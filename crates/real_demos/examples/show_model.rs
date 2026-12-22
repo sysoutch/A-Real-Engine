@@ -21,7 +21,7 @@ struct Orbit {
 
 fn main() {
     let pictures = [(0.1, "model-front"), (0.2, "model-side")];
-    launch("Real Engine: model", game, bot, &pictures);
+    launch("A Real Engine: model", game, bot, &pictures);
 }
 
 /// Turns the model for the second picture.

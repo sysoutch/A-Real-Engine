@@ -84,6 +84,40 @@ mod tests {
 
     #[test]
     fn all_coins_can_be_collected_and_the_next_round_starts() {
+        can_be_won(game);
+    }
+
+    /// The same game with its scripts in C#.
+    #[test]
+    fn the_csharp_version_can_be_won_too() {
+        if !real_script::dotnet::can_compile() {
+            return eprintln!("skipped, because there is no .NET SDK");
+        }
+        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../games/coin_rush_csharp");
+        let project = real_runtime::Project::load(folder.as_ref()).unwrap();
+        let files = project.assets().into_iter();
+        let mut files: Vec<_> = files
+            .map(|(_, name)| (name.clone(), project.read(&name).unwrap()))
+            .collect();
+        files.push(("project.ron".into(), project.read("project.ron").unwrap()));
+        can_be_won(|app| real_runtime::add_files(app, files).unwrap());
+    }
+
+    /// Adding a function for scripts without its C# version would be easy to
+    /// miss.
+    #[test]
+    fn csharp_knows_all_functions() {
+        let mut app = App::new();
+        app.insert_resource(real_audio::Audio::silent());
+        app.add_plugin(real_runtime::plugin);
+        let text = include_str!("../../real_script/csharp/Api.cs");
+        for item in app.world.resource::<real_script::ScriptApi>().items() {
+            let name = item.name;
+            assert!(text.contains(&format!("\"{name}\"")), "{name} is missing");
+        }
+    }
+
+    fn can_be_won(game: impl FnOnce(&mut App)) {
         let mut app = App::new();
         app.insert_resource(real_audio::Audio::silent());
         game(&mut app);

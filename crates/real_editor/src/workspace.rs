@@ -56,8 +56,9 @@ pub enum Dialog {
     Unsaved(Next),
     /// Asks for the name of a new scene.
     NewScene(String),
-    /// Asks for the name of a new script, for this object if there is one.
-    NewScript(String, Option<Id>),
+    /// Asks for the name of a new script, for this object if there is one, and
+    /// whether it is written in C#.
+    NewScript(String, Option<Id>, bool),
     Recover(Box<Recovery>),
 }
 
@@ -120,7 +121,7 @@ pub struct Workspace {
     pub view_rect: egui::Rect,
 
     pub assets: Vec<(AssetKind, String)>,
-    stamps: HashMap<String, SystemTime>,
+    pub stamps: HashMap<String, SystemTime>,
     looked: Instant,
     pub names: Names,
 
@@ -227,6 +228,7 @@ impl Workspace {
                 workspace.stamps.insert(name.clone(), stamp);
             }
         }
+        workspace.prepare_csharp();
         workspace.collect_names();
         workspace.look_for_recovery();
         workspace.live.follow(&workspace.document);
@@ -661,6 +663,7 @@ impl Workspace {
     pub fn refresh(&mut self) {
         self.looked = Instant::now();
         self.assets = self.project.assets();
+        self.forget_scripts();
         let mut materials = None;
         for (kind, name) in self.assets.clone() {
             let stamp = stamp(&self.project.path(&name));

@@ -17,3 +17,6 @@ real_scene.workspace = true
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 image.workspace = true
 pollster.workspace = true
+
+[dev-dependencies]
+real_script.workspace = true

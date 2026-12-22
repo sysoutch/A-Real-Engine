@@ -160,7 +160,7 @@ fn main() {
         }
     }
     app.insert_resource(WindowConfig {
-        title: "Real Engine: particles".into(),
+        title: "A Real Engine: particles".into(),
         ..Default::default()
     });
     app.add_systems(Stage::Update, control);

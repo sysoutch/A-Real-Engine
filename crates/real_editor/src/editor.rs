@@ -112,9 +112,9 @@ impl Editor {
         match &self.workspace {
             Some(workspace) => {
                 let star = if workspace.is_changed() { "*" } else { "" };
-                format!("{}{star} - Real Engine", workspace.project.settings.name)
+                format!("{}{star} - A Real Engine", workspace.project.settings.name)
             }
-            None => "Real Engine".into(),
+            None => "A Real Engine".into(),
         }
     }
 
@@ -170,7 +170,7 @@ impl Editor {
         egui::CentralPanel::default_margins().show(ui, |ui| {
             ui.vertical_centered(|ui| {
                 ui.add_space(ui.available_height() * 0.12);
-                ui.label(RichText::new("Real Engine").size(38.0).strong());
+                ui.label(RichText::new("A Real Engine").size(38.0).strong());
                 ui.add_space(24.0);
                 ui.set_max_width(460.0);
 

@@ -27,7 +27,7 @@ pub struct WindowConfig {
 impl Default for WindowConfig {
     fn default() -> Self {
         Self {
-            title: "Real Engine".into(),
+            title: "A Real Engine".into(),
             width: 1280,
             height: 720,
         }

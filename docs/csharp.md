@@ -1,0 +1,117 @@
+# Scripting in C#
+
+C# scripts do what [Lua scripts](scripting.md) do, and both can be used in one
+game. `games/coin_rush_csharp` is a complete small game.
+
+C# runs on Windows, Linux and macOS. It does not run in browsers and on phones
+yet, so use Lua for games that go there.
+
+## What you need
+
+The .NET SDK 10 or newer from <https://dotnet.microsoft.com/download>. Start the
+editor again after installing it. Nothing else is downloaded.
+
+## A first script
+
+Select an object in the editor, press **Add script**, then **New script…**, and
+choose **C#**.
+
+```csharp
+public class Player : Script
+{
+    public float speed = 5; // can be changed in the inspector
+    Vector home;
+
+    // Once, before the first update.
+    public override void Start() => home = Entity.Position;
+
+    // Every frame. `dt` is the time since the last one, in seconds.
+    public override void Update(float dt)
+    {
+        Entity.Position += Input.Direction() * speed * dt;
+    }
+}
+```
+
+- The class has the name of its file: `scripts/big enemy.cs` needs a class
+  `BigEnemy`. Other files can hold whatever the scripts share.
+- `Entity` is the object in the scene.
+- Public fields with a number, text, true/false or a `Vector` appear in the
+  inspector.
+- An object's place is set as a whole, or changed with `+=`.
+  `Entity.Position.X = 5` is a mistake that the compiler finds.
+- A class of your own named like one of the engine's, such as `Camera`, hides
+  that one. The engine's is then still there as `RealEngine.Camera`.
+
+## Names
+
+All [script functions](script-api.md) exist with C# names:
+
+| Lua | C# |
+| --- | --- |
+| `input.key_pressed("space")` | `Input.KeyPressed("space")` |
+| `audio.play("coin", { volume = 0.5 })` | `Audio.Play("coin", volume: 0.5f)` |
+| `find("Player")`, `spawn(…)`, `quit()` | `Find("Player")`, `Spawn(…)`, `Quit()` |
+| `entity:look_at(place)` | `Entity.LookAt(place)` |
+| `entity:script("health")` | `other.Script<Health>()` |
+| `entity:send("hurt", 5)` | `other.Send("Hurt", 5)` |
+| `entity:get("PointLight").intensity` | `Entity.GetComponent("PointLight")["intensity"].Number` |
+| `entity:set("PointLight", { intensity = 5 })` | `Entity.SetComponent("PointLight", new { intensity = 5 })` |
+| `print(…)` | `Print(…)` or `Console.WriteLine(…)` |
+
+Functions that a script can have: `Start`, `Update`, `FixedUpdate`, `OnTouch`,
+`OnLeave`, `OnClick`, `OnChange`, `OnAnimationEnd` and `Reloaded`.
+
+`Send` also reaches Lua scripts, where `OnHit` is called `on_hit`, and the other
+way round. They are told a moment later, at the latest in the next frame.
+`Script<T>()` only finds C# scripts.
+
+Functions that a game adds in Rust are called by name:
+`Call("game.add_score", 5)`.
+
+## Waiting
+
+```csharp
+After(2, () => Entity.Destroy());
+var blinking = Every(0.5f, () => Print("blink"));
+blinking.Cancel();
+
+Run(Countdown());
+IEnumerator Countdown()
+{
+    Print("three");
+    yield return 1f;   // seconds
+    Print("two");
+    yield return null; // until the next frame
+}
+
+Tween(0.5f, part => Entity.Position = from.Lerp(to, part), ease: "bounce");
+```
+
+## Changing scripts while the game runs
+
+Save the file. The scripts are compiled in the background, and the game goes on
+with the new version a moment later. Objects and `static` fields keep their
+values.
+
+- Fields that nobody changed get the value of the new version.
+- `After`, `Every`, `Run` and `Tween` end, because they belong to the old
+  version. Start them again in `Reloaded()`.
+- If there is a mistake, the old version goes on.
+
+## Mistakes
+
+They are shown in the console with file and line. A script that fails rests on
+that object until it is changed; everything else goes on.
+
+- **An endless loop freezes the program**, and a function that calls itself
+  forever ends it, both also in the editor. Unlike in Lua, that cannot be stopped.
+- **C# can do whatever a program can**, such as deleting files. Only play or edit
+  projects from people you trust. Lua cannot do that.
+- The engine can only be used while it runs a script, not from other threads.
+
+## Code editors
+
+The editor writes `Scripts.csproj` into the project. Open the project's folder in
+Visual Studio, Rider or VS Code, and it suggests the engine's functions. The
+engine does not use this file, and does not use NuGet packages.

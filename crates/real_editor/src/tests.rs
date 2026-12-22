@@ -155,7 +155,7 @@ fn scripts_can_be_changed_while_the_game_runs() {
     let ball = find_by_name(&robot.workspace().document, "Ball").unwrap();
     let file = robot
         .workspace()
-        .new_script("big lift", Some(ball))
+        .new_script("big lift", Some(ball), false)
         .unwrap();
     assert_eq!(file, "scripts/big lift.lua");
     let text = std::fs::read_to_string(folder.0.join(&file)).unwrap();
@@ -176,6 +176,35 @@ fn scripts_can_be_changed_while_the_game_runs() {
     robot.workspace().refresh();
     robot.wait(5);
     assert!((height(&mut robot, "Ball") - 90.0).abs() < 1.0);
+}
+
+#[test]
+fn new_csharp_scripts_have_a_class_of_their_own() {
+    let folder = Folder::new("csharp");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, "Test", false);
+    robot.wait(1);
+    let mut create = |name: &str| robot.workspace().new_script(name, None, true).unwrap();
+    let files = [create("big enemy"), create("big enemy"), create("camera")];
+    let classes = ["BigEnemy", "BigEnemy2", "MyCamera"];
+    for (file, class) in files.iter().zip(classes) {
+        let text = std::fs::read_to_string(folder.0.join(file)).unwrap();
+        let start = format!("public class {class} : Script\n");
+        assert!(text.starts_with(&start), "{file}: {text}");
+    }
+    if !real_script::dotnet::can_compile() {
+        return;
+    }
+    // All of them compile, and the inspector shows their settings.
+    let started = std::time::Instant::now();
+    loop {
+        let world = &mut robot.workspace().live.app.world;
+        match real_script::properties(world, &files[1]) {
+            Ok(settings) => return assert_eq!(settings.len(), 1),
+            Err(problem) if started.elapsed().as_secs() > 60 => panic!("{problem}"),
+            Err(_) => std::thread::sleep(std::time::Duration::from_millis(20)),
+        }
+    }
 }
 
 #[test]

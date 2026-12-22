@@ -5,7 +5,7 @@ use real_demos::{launch, platformer};
 
 fn main() {
     launch(
-        "Real Engine: platformer",
+        "A Real Engine: platformer",
         platformer::game,
         platformer::bot,
         &[

@@ -2,12 +2,20 @@
 //!
 //! Objects with a [`Scripts`] component run the script files named in it. The
 //! functions that scripts can call are in [`ScriptApi`], which is the same for
-//! every language. Games can add their own to it. Lua is the first language.
+//! every language. Games can add their own to it. Files ending with `.lua` and
+//! `.cs` can be mixed in one game.
 
 mod api;
 mod component;
 mod core;
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+mod csharp;
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
+#[path = "csharp_missing.rs"]
+mod csharp;
 mod data;
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+pub mod dotnet;
 mod lua;
 
 use std::collections::BTreeMap;
@@ -20,7 +28,6 @@ use serde::{Deserialize, Serialize};
 pub use crate::api::{Item, Kind, ScriptApi};
 pub use crate::core::{is_two_d, world_matrix};
 pub use crate::data::{map, Args, Data, Options};
-pub use crate::lua::properties;
 
 /// A setting that a script offers in the editor.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -39,6 +46,125 @@ impl From<Property> for Data {
             Property::Text(value) => Self::Text(value),
             Property::Vector(value) => Self::Vector(value),
         }
+    }
+}
+
+type Settings = Result<Vec<(String, Property)>, String>;
+
+/// Turns what a language answered into settings. They come in the order in
+/// which the file mentions them, because Lua tables have none.
+fn settings_from(world: &World, file: &str, answer: Data) -> Vec<(String, Property)> {
+    let Data::List(list) = answer else {
+        // An empty table: nothing to change.
+        return Vec::new();
+    };
+    let property = |data| {
+        let Data::Map(mut fields) = data else {
+            return None;
+        };
+        let value = match fields.remove("value")? {
+            Data::Bool(value) => Property::Bool(value),
+            Data::Number(value) => Property::Number(value),
+            Data::Text(value) => Property::Text(value),
+            Data::Vector(value) => Property::Vector(value),
+            _ => return None,
+        };
+        match fields.remove("name")? {
+            Data::Text(name) => Some((name, value)),
+            _ => None,
+        }
+    };
+    let files = &world.resource::<ScriptFiles>().files;
+    let source = files.get(file).map_or("", |file| &*file.text);
+    let mut settings: Vec<_> = list.into_iter().filter_map(property).collect();
+    let words: Vec<&str> = source
+        .split(|c: char| !c.is_alphanumeric() && c != '_')
+        .collect();
+    settings.sort_by_cached_key(|(name, _)| {
+        let place = words.iter().position(|word| word == name);
+        (place.unwrap_or(usize::MAX), name.clone())
+    });
+    settings
+}
+
+/// The settings that a script offers, with their usual values. For editors.
+pub fn properties(world: &mut World, file: &str) -> Settings {
+    if !world.resource::<ScriptFiles>().files.contains_key(file) {
+        return Err("This file does not exist.".into());
+    }
+    let settings = if is_csharp(file) {
+        csharp::properties(world, file)
+    } else {
+        lua::properties(world, file)
+    };
+    // A script could have asked for something while it was loaded.
+    *world.resource_mut::<core::Later>() = core::Later::default();
+    settings
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Language {
+    Lua,
+    CSharp,
+}
+
+fn is_csharp(file: &str) -> bool {
+    file.to_ascii_lowercase().ends_with(".cs")
+}
+
+/// The scripts of an object in one language, as scripts are told about them.
+fn describe(scripts: &Scripts, language: Language) -> Data {
+    let wanted = |script: &&Script| {
+        script.enabled && is_csharp(&script.file) == (language == Language::CSharp)
+    };
+    let describe = |script: &Script| {
+        let values = script.values.clone().into_iter();
+        let values = values.map(|(name, value)| (name, value.into()));
+        map([
+            ("file", script.file.clone().into()),
+            ("values", Data::Map(values.collect())),
+        ])
+    };
+    Data::List(scripts.0.iter().filter(wanted).map(describe).collect())
+}
+
+/// A call from a script in one language to those in another. They cannot run
+/// inside of each other, so it arrives when the other language is next.
+#[derive(Debug, Clone)]
+struct Letter {
+    to: Language,
+    target: Entity,
+    name: String,
+    arguments: Vec<Data>,
+}
+
+#[derive(Resource, Default)]
+struct Letters(Vec<Letter>);
+
+impl Letter {
+    /// Only if the object has scripts in that language.
+    fn post(self, world: &mut World) {
+        let scripts = world.get::<Scripts>(self.target);
+        let found = scripts.is_some_and(|scripts| {
+            let mut files = scripts.0.iter().map(|script| &script.file);
+            files.any(|file| is_csharp(file) == (self.to == Language::CSharp))
+        });
+        if found {
+            world.resource_mut::<Letters>().0.push(self);
+        }
+    }
+}
+
+impl Letters {
+    fn take(world: &mut World, language: Language) -> Vec<Letter> {
+        let mut letters = world.resource_mut::<Self>();
+        if letters.0.is_empty() {
+            return Vec::new();
+        }
+        let all = std::mem::take(&mut letters.0);
+        let (own, others) = all.into_iter().partition(|letter| letter.to == language);
+        letters.0 = others;
+        own
     }
 }
 
@@ -102,6 +228,13 @@ impl ScriptFiles {
         self.files.insert(name, File { text, version });
     }
 
+    /// For files that were deleted or have another name now.
+    pub fn remove(&mut self, name: &str) {
+        if self.files.remove(name).is_some() {
+            self.version += 1;
+        }
+    }
+
     pub fn names(&self) -> impl Iterator<Item = &str> {
         self.files.keys().map(String::as_str)
     }
@@ -129,12 +262,32 @@ pub fn plugin(app: &mut App) {
     app.insert_resource(api)
         .insert_resource(ScriptFiles::default())
         .insert_resource(ScriptEvents::default())
-        .insert_resource(core::Later::default());
+        .insert_resource(core::Later::default())
+        .insert_resource(Letters::default())
+        .insert_resource(csharp::Slot::default());
     app.world
         .resource_mut::<Registry>()
         .register::<Scripts>("Scripts");
-    app.add_systems(Stage::FixedUpdate, lua::fixed_update.in_set(RunScripts))
-        .add_systems(Stage::Update, lua::update.in_set(RunScripts));
+    app.add_systems(Stage::FixedUpdate, fixed_update.in_set(RunScripts))
+        .add_systems(Stage::Update, update.in_set(RunScripts));
+}
+
+fn fixed_update(world: &mut World) {
+    let delta = world.resource::<Time>().fixed_delta;
+    run(world, "fixed_update", delta, &[]);
+}
+
+fn update(world: &mut World) {
+    let delta = world.resource::<Time>().delta;
+    let events = std::mem::take(&mut world.resource_mut::<ScriptEvents>().0);
+    run(world, "update", delta, &events);
+}
+
+fn run(world: &mut World, method: &str, delta: f32, events: &[ScriptEvent]) {
+    lua::run(world, method, delta, events);
+    csharp::run(world, method, delta, events);
+    // Objects are removed and scenes changed when nobody is using them.
+    core::finish(world);
 }
 
 #[cfg(test)]

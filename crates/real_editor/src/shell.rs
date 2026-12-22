@@ -67,7 +67,7 @@ pub fn run(setup: fn(&mut App), project: Option<&Path>) -> Result<(), String> {
 impl Shell {
     fn open(&self, event_loop: &ActiveEventLoop) -> Result<Graphics, String> {
         let attributes = Window::default_attributes()
-            .with_title("Real Engine")
+            .with_title("A Real Engine")
             .with_inner_size(winit::dpi::LogicalSize::new(1440.0, 860.0))
             .with_maximized(true);
         let window = event_loop

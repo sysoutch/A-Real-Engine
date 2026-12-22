@@ -11,9 +11,11 @@ use omnilua::{
 use real_engine::prelude::*;
 
 use crate::api::{Item, Kind, ScriptApi};
-use crate::core::{finish, Later};
 use crate::data::{map, Data};
-use crate::{Property, ScriptEvents, ScriptFiles, Scripts};
+use crate::{
+    describe, is_csharp, settings_from, Language, Letter, Letters, ScriptEvent, ScriptFiles,
+    Scripts, Settings,
+};
 
 /// How much all scripts together may do in one go. Only endless loops get here,
 /// after a few tenths of a second.
@@ -27,9 +29,9 @@ const SOURCE: i64 = -1;
 const SCRIPTS: i64 = -2;
 const REPORT: i64 = -3;
 const LOG: i64 = -4;
+const SEND: i64 = -5;
 
 type LuaResult<T> = omnilua::Result<T>;
-type Settings = Result<Vec<(String, Property)>, String>;
 
 /// Stored outside the ECS's shared resources, because Lua stays on one thread.
 struct Runtime {
@@ -81,6 +83,7 @@ impl Runtime {
             ("scripts", SCRIPTS),
             ("report", REPORT),
             ("log", LOG),
+            ("send", SEND),
         ] {
             ops.set(name, number)?;
         }
@@ -249,16 +252,19 @@ impl Runtime {
                     return Ok(Data::Nil);
                 };
                 self.known.borrow_mut().insert(*entity);
-                let enabled = scripts.0.iter().filter(|script| script.enabled);
-                let describe = |script: &crate::Script| {
-                    let values = script.values.clone().into_iter();
-                    let values = values.map(|(name, value)| (name, value.into()));
-                    map([
-                        ("file", script.file.clone().into()),
-                        ("values", Data::Map(values.collect())),
-                    ])
-                };
-                Data::List(enabled.map(describe).collect())
+                describe(scripts, Language::Lua)
+            }
+            SEND => {
+                if let [Data::Entity(target), Data::Text(name), arguments @ ..] = &*data {
+                    Letter {
+                        to: Language::CSharp,
+                        target: *target,
+                        name: name.clone(),
+                        arguments: arguments.to_vec(),
+                    }
+                    .post(world);
+                }
+                Data::Nil
             }
             REPORT => {
                 let (file, problem) = (text(0), text(1));
@@ -353,7 +359,7 @@ impl Runtime {
         let changed: Vec<Data> = files
             .files
             .iter()
-            .filter(|(_, file)| file.version > self.version)
+            .filter(|(name, file)| file.version > self.version && !is_csharp(name))
             .map(|(name, _)| name.as_str().into())
             .collect();
         self.version = files.version;
@@ -369,7 +375,13 @@ impl Runtime {
         })
     }
 
-    fn frame(&mut self, world: &mut World, method: &str, delta: f32) -> LuaResult<()> {
+    fn frame(
+        &mut self,
+        world: &mut World,
+        method: &str,
+        delta: f32,
+        events: &[ScriptEvent],
+    ) -> LuaResult<()> {
         self.refresh(world)?;
         let mut gone = Vec::new();
         self.known.borrow_mut().retain(|&entity| {
@@ -386,10 +398,16 @@ impl Runtime {
             .filter(|entity| !known.contains(entity))
             .collect();
         drop(known);
-        let events = match method {
-            "update" => std::mem::take(&mut world.resource_mut::<ScriptEvents>().0),
-            _ => Vec::new(),
-        };
+        let events = events.iter().map(|event| {
+            (
+                event.target,
+                event.name.to_string(),
+                event.arguments.clone(),
+            )
+        });
+        let letters = Letters::take(world, Language::Lua).into_iter();
+        let letters = letters.map(|letter| (letter.target, letter.name, letter.arguments));
+        let events: Vec<_> = events.chain(letters).collect();
 
         let this = &*self;
         this.enter(world, || {
@@ -402,9 +420,9 @@ impl Runtime {
             this.run_all("start", 0.0)?;
             if !events.is_empty() {
                 let deliver: Function = this.engine.get("deliver")?;
-                for event in events {
-                    let mut values = vec![Data::Entity(event.target), event.name.into()];
-                    values.extend(event.arguments);
+                for (target, name, arguments) in events {
+                    let mut values = vec![Data::Entity(target), name.into()];
+                    values.extend(arguments);
                     let values: LuaResult<Vec<Value>> =
                         values.into_iter().map(|value| this.to_lua(value)).collect();
                     if let Err(error) = deliver.call::<_, ()>(Variadic::from(values?)) {
@@ -428,47 +446,12 @@ impl Runtime {
             Err(error) => this.stopped(error).map(|_| Err("it was stopped".into())),
         })?;
         let settings = match found {
-            Ok(Data::List(list)) => {
-                let files = &world.resource::<ScriptFiles>().files;
-                let source = files.get(file).map_or("", |file| &*file.text);
-                Ok(in_order(list, source))
-            }
-            // An empty table: nothing to change.
-            Ok(Data::Map(_)) => Ok(Vec::new()),
+            Ok(answer @ (Data::List(_) | Data::Map(_))) => Ok(settings_from(world, file, answer)),
             _ => Err("This script has a mistake, see the console.".to_string()),
         };
         self.settings.insert(file.into(), settings.clone());
         Ok(settings)
     }
-}
-
-/// Lua tables have no order, so use the one in the file.
-fn in_order(list: Vec<Data>, source: &str) -> Vec<(String, Property)> {
-    let property = |data| {
-        let Data::Map(mut fields) = data else {
-            return None;
-        };
-        let value = match fields.remove("value")? {
-            Data::Bool(value) => Property::Bool(value),
-            Data::Number(value) => Property::Number(value),
-            Data::Text(value) => Property::Text(value),
-            Data::Vector(value) => Property::Vector(value),
-            _ => return None,
-        };
-        match fields.remove("name")? {
-            Data::Text(name) => Some((name, value)),
-            _ => None,
-        }
-    };
-    let mut settings: Vec<_> = list.into_iter().filter_map(property).collect();
-    let words: Vec<&str> = source
-        .split(|c: char| !c.is_alphanumeric() && c != '_')
-        .collect();
-    settings.sort_by_cached_key(|(name, _)| {
-        let place = words.iter().position(|word| word == name);
-        (place.unwrap_or(usize::MAX), name.clone())
-    });
-    settings
 }
 
 /// Finds "scripts/util.lua" as "util", "util.lua", "scripts/util" or
@@ -522,40 +505,24 @@ fn with_runtime<R>(
     result
 }
 
-fn run(world: &mut World, method: &str, delta: f32) {
-    // Games without scripts do not pay for them.
+pub(crate) fn run(world: &mut World, method: &str, delta: f32, events: &[ScriptEvent]) {
+    // Games without Lua do not pay for it.
     if !world.contains_non_send::<Runtime>() {
-        let mut scripted = world.query_filtered::<(), With<Scripts>>();
-        if scripted.iter(world).next().is_none() {
-            world.resource_mut::<ScriptEvents>().0.clear();
+        let used = |scripts: &Scripts| scripts.0.iter().any(|script| !is_csharp(&script.file));
+        let mut scripted = world.query::<&Scripts>();
+        if !scripted.iter(world).any(used) {
             return;
         }
     }
-    let result = with_runtime(world, |runtime, world| runtime.frame(world, method, delta));
+    let result = with_runtime(world, |runtime, world| {
+        runtime.frame(world, method, delta, events)
+    });
     if let Err(error) = result {
         log::error!("could not run scripts: {error}");
     }
-    finish(world);
 }
 
-pub(crate) fn fixed_update(world: &mut World) {
-    let delta = world.resource::<Time>().fixed_delta;
-    run(world, "fixed_update", delta);
-}
-
-pub(crate) fn update(world: &mut World) {
-    let delta = world.resource::<Time>().delta;
-    run(world, "update", delta);
-}
-
-/// The settings that a script offers, with their usual values. For editors.
-pub fn properties(world: &mut World, file: &str) -> Settings {
-    let known = world.resource::<ScriptFiles>().files.contains_key(file);
-    if !known {
-        return Err("This file does not exist.".into());
-    }
-    let settings = with_runtime(world, |runtime, world| runtime.settings_of(world, file));
-    // A script could have asked for something while it was loaded.
-    *world.resource_mut::<Later>() = Later::default();
-    settings.and_then(|settings| settings)
+pub(crate) fn properties(world: &mut World, file: &str) -> Settings {
+    with_runtime(world, |runtime, world| runtime.settings_of(world, file))
+        .and_then(|settings| settings)
 }

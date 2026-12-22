@@ -5,7 +5,7 @@ use real_demos::{knockdown, launch};
 
 fn main() {
     launch(
-        "Real Engine: knockdown",
+        "A Real Engine: knockdown",
         knockdown::game,
         knockdown::bot,
         &[

@@ -190,7 +190,7 @@ pub fn save(folder: &Path, setup: fn(&mut App)) -> Result<(), String> {
     robot.wait(2);
     robot.save_picture(&folder.join("4-material.png"))?;
 
-    let script = robot.workspace().new_script("jumper", Some(ball));
+    let script = robot.workspace().new_script("jumper", Some(ball), false);
     let script = script.ok_or("no script")?;
     let text = "local Jumper = {\n\theight = 5, -- meters per second\n\tevery_seconds = 1.5,\n\tsound = \"jump\",\n}\n\
         function Jumper:start()\n\tself:every(self.every_seconds, function()\n\

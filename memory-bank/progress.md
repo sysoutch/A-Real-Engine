@@ -5,6 +5,13 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- GAME-10 and GAME-11 done: C# scripts with hot reload, also in the editor. Guide
+  in `docs/csharp.md`. `games/coin_rush_csharp` is Coin rush in C#.
+  - Needs the .NET SDK 10. Tests of C# are skipped without it.
+  - Not in browsers and on phones (GAME-12). An exported game cannot bring its
+    compiled scripts and .NET along yet; that belongs to export.
+- The website is made in its own session, in `website/`.
+- The engine is called "A Real Engine" now.
 - GAME-4 to 7 done: animation of models and sprites, in `real_animation`. Guide
   in `docs/animation.md`. Coin rush has a hero who stands, runs, jumps and cheers.
   - Smooth changes, mixing by a value (walk to run), rules that switch

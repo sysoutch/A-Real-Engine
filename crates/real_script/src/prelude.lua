@@ -500,6 +500,8 @@ function methods.send(object, name, ...)
 			guarded(state, run, state.self, ...)
 		end
 	end
+	-- Scripts in other languages hear it a moment later.
+	host(ops.send, object, name, ...)
 end
 
 function print(...)

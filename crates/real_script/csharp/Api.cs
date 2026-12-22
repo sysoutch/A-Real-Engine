@@ -1,0 +1,278 @@
+// Every function of the engine, with types. The names in quotes are those of
+// `ScriptApi`. A test checks that none is missing.
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RealEngine.Internal;
+
+namespace RealEngine;
+
+/// <summary>What the camera sees at one place on the screen.</summary>
+public readonly record struct Ray(Vector Origin, Vector Direction);
+
+/// <summary>The first thing in a direction.</summary>
+public sealed record RayHit(Entity Object, Vector Point, Vector Normal, float Distance);
+
+/// <summary>Can be used without its name: <c>Find("Player")</c>.</summary>
+public static class Engine
+{
+    /// <summary>The object with this name, or null.</summary>
+    public static Entity Find(string name) => Host.Function("find", name).Entity;
+    /// <summary>All objects with this name.</summary>
+    public static Entity[] FindAll(string name) => Entities(Host.Function("find_all", name));
+    /// <summary>"windows", "macos", "linux", "android", "ios" or "web".</summary>
+    public static string Platform() => Host.Function("platform").Text;
+    /// <summary>Ends the game.</summary>
+    public static void Quit() => Host.Function("quit");
+
+    /// <summary>Adds an object from a prefab or model.</summary>
+    public static Entity Spawn(string prefab, Vector? position = null, Vector? rotation = null) =>
+        Host.Function("spawn", prefab, position, rotation).Entity;
+
+    /// <summary>Adds an object from components: <c>Spawn(new { name = "Box", MeshRenderer = new { } })</c>.</summary>
+    public static Entity Spawn(object components, Vector? position = null, Vector? rotation = null) =>
+        Host.Function("spawn", Data.Of(components), position, rotation).Entity;
+
+    /// <summary>Shows values in the console.</summary>
+    public static void Print(params object[] values) => Host.Log(string.Join("  ", values.Select(Show)));
+
+    /// <summary>Calls a function that a game added to the engine's script functions.</summary>
+    public static Data Call(string function, params object[] values) =>
+        Host.Function(function, values.Select(Data.Of).ToArray());
+
+    static object Show(object value) => value ?? "null";
+
+    internal static Entity[] Entities(Data list) => list.List.Select(item => item.Entity).ToArray();
+
+    internal static Data Options(params ReadOnlySpan<(string, Data)> options)
+    {
+        var map = new Dictionary<string, Data>();
+        foreach (var (name, value) in options)
+            if (!value.IsNil)
+                map[name] = value;
+        return map;
+    }
+}
+
+public static class Input
+{
+    /// <summary>Where the player wants to go, from WASD, the arrow keys or the left stick. X is right, Y is up, and the length is at most 1.</summary>
+    public static Vector Direction() => Host.Function("input.direction").Vector;
+    /// <summary>Whether a key is held down, such as "a", "space" or "left".</summary>
+    public static bool Key(string name) => Host.Function("input.key", name).Bool;
+    public static bool KeyPressed(string name) => Host.Function("input.key_pressed", name).Bool;
+    public static bool KeyReleased(string name) => Host.Function("input.key_released", name).Bool;
+    /// <summary>-1, 0 or 1 from two keys.</summary>
+    public static float Axis(string negative, string positive) => Host.Function("input.axis", negative, positive).Number;
+    /// <summary>Whether "left", "right" or "middle" is held down.</summary>
+    public static bool Mouse(string button) => Host.Function("input.mouse", button).Bool;
+    public static bool MousePressed(string button) => Host.Function("input.mouse_pressed", button).Bool;
+    public static bool MouseReleased(string button) => Host.Function("input.mouse_released", button).Bool;
+    /// <summary>How far the mouse moved since the last frame.</summary>
+    public static Vector MouseMoved() => Host.Function("input.mouse_moved").Vector;
+    /// <summary>The mouse position in pixels from the top left.</summary>
+    public static Vector Cursor() => Host.Function("input.cursor").Vector;
+    /// <summary>How far the mouse wheel turned since the last frame.</summary>
+    public static Vector Scroll() => Scrolled(Host.Function("input.scroll"));
+    /// <summary>Hides the mouse and keeps it in the window, for looking around.</summary>
+    public static void LockMouse(bool locked) => Host.Function("input.lock_mouse", locked);
+    /// <summary>Whether a gamepad button is held down, such as "a", "start" or "left trigger".</summary>
+    public static bool Pad(string button) => Host.Function("input.pad", button).Bool;
+    public static bool PadPressed(string button) => Host.Function("input.pad_pressed", button).Bool;
+    /// <summary>-1 to 1 for "left x", "left y", "right x" or "right y".</summary>
+    public static float PadAxis(string axis) => Host.Function("input.pad_axis", axis).Number;
+
+    static Vector Scrolled(Data data) => data.Kind == Data.Kinds.Number ? new Vector(0, data.Number) : data.Vector;
+}
+
+public static class Audio
+{
+    /// <summary>Plays a sound. <paramref name="variation"/> changes the pitch at random.</summary>
+    public static void Play(string sound, float? volume = null, float? pitch = null, float? variation = null, float? pan = null, Vector? position = null) =>
+        Host.Function("audio.play", sound, Engine.Options(("volume", volume), ("pitch", pitch), ("variation", variation), ("pan", pan), ("position", position)));
+    /// <summary>Plays music instead of the current one.</summary>
+    public static void Music(string sound, float? volume = null, float? fade = null, bool? loop = null) =>
+        Host.Function("audio.music", sound, Engine.Options(("volume", volume), ("fade", fade), ("loop", loop)));
+    public static void StopMusic(float fade = 0) => Host.Function("audio.stop_music", fade);
+    /// <summary>0 to 1 for "music", "effects", "voice" or "interface".</summary>
+    public static void SetVolume(string group, float volume) => Host.Function("audio.set_volume", group, volume);
+}
+
+public static class Camera
+{
+    /// <summary>Where the mouse is in a 2D world.</summary>
+    public static Vector Mouse() => Host.Function("camera.mouse").Vector;
+    /// <summary>What the camera sees at a place on screen in pixels, or under the mouse.</summary>
+    public static Ray Ray(Vector? pixels = null)
+    {
+        var ray = Host.Function("camera.ray", pixels);
+        return new Ray(ray["origin"].Vector, ray["direction"].Vector);
+    }
+}
+
+public static class Particles
+{
+    /// <summary>Shows "fire", "smoke", "sparks", "explosion", "snow", "magic" or "dust" once.</summary>
+    public static void Play(string effect, Vector place, float? scale = null) =>
+        Host.Function("particles.play", effect, place, Engine.Options(("scale", scale)));
+}
+
+public static class Physics
+{
+    /// <summary>The first thing in a direction, or null.</summary>
+    public static RayHit Raycast(Vector origin, Vector direction, float? distance = null, Entity ignore = null)
+    {
+        var hit = Host.Function("physics.raycast", origin, direction, distance, ignore);
+        return hit.IsNil ? null : new RayHit(hit["object"].Entity, hit["point"].Vector, hit["normal"].Vector, hit["distance"].Number);
+    }
+    /// <summary>The objects with a collider around a point, for example under the mouse.</summary>
+    public static Entity[] At(Vector place) => Engine.Entities(Host.Function("physics.at", place));
+    /// <summary>The objects with a collider that reach into a ball or circle.</summary>
+    public static Entity[] Near(Vector place, float radius, Entity ignore = null) =>
+        Engine.Entities(Host.Function("physics.near", place, radius, ignore));
+    public static void SetGravity(Vector gravity) => Host.Function("physics.set_gravity", gravity);
+}
+
+public static class Scene
+{
+    /// <summary>The name of the scene that is shown.</summary>
+    public static string Name() => Host.Function("scene.name").Text;
+    /// <summary>Leaves this scene and shows another one.</summary>
+    public static void Load(string name) => Host.Function("scene.load", name);
+    public static void Restart() => Host.Function("scene.restart");
+}
+
+public static class Time
+{
+    /// <summary>Seconds since the last frame.</summary>
+    public static float Delta() => Host.Function("time.delta").Number;
+    /// <summary>Seconds since the game started.</summary>
+    public static double Now() => Host.Function("time.now").Double;
+    /// <summary>1 is normal, 0.5 is slow motion, 0 stops everything.</summary>
+    public static void SetSpeed(float speed) => Host.Function("time.set_speed", speed);
+}
+
+public static class Ui
+{
+    /// <summary>Whether the mouse is over a part of the interface.</summary>
+    public static bool Hovered() => Host.Function("ui.hovered").Bool;
+    /// <summary>Chooses a button or slider for the arrow keys and gamepads, or none.</summary>
+    public static void Focus(Entity entity = null) => Host.Function("ui.focus", entity);
+}
+
+/// <summary>An object of the game.</summary>
+public sealed class Entity : IEquatable<Entity>
+{
+    internal readonly ulong Id;
+
+    internal Entity(ulong id) => Id = id;
+
+    Data Get(string name) => Host.Call(Host.Kinds.Get, name, this);
+    void Set(string name, Data value) => Host.Call(Host.Kinds.Set, name, this, value);
+
+    /// <summary>The name from the editor.</summary>
+    public string Name { get => Get("name").Text; set => Set("name", value); }
+    /// <summary>The place inside its parent. Change it as a whole.</summary>
+    public Vector Position { get => Get("position").Vector; set => Set("position", value); }
+    /// <summary>The place in the world, whatever its parent is.</summary>
+    public Vector WorldPosition { get => Get("world_position").Vector; set => Set("world_position", value); }
+    /// <summary>In degrees around X, Y and Z.</summary>
+    public Vector Rotation { get => Get("rotation").Vector; set => Set("rotation", value); }
+    public Vector Scale { get => Get("scale").Vector; set => Set("scale", value); }
+    /// <summary>The object it belongs to, or null.</summary>
+    public Entity Parent { get => Get("parent").Entity; set => Set("parent", value); }
+    public Entity[] Children => Engine.Entities(Get("children"));
+    /// <summary>Where it looks, with a length of 1.</summary>
+    public Vector Forward => Get("forward").Vector;
+    public Vector Right => Get("right").Vector;
+    public Vector Up => Get("up").Vector;
+
+    /// <summary>In meters per second.</summary>
+    public Vector Velocity { get => Get("velocity").Vector; set => Set("velocity", value); }
+    /// <summary>The turning speed in degrees per second around X, Y and Z.</summary>
+    public Vector Spin { get => Get("spin").Vector; set => Set("spin", value); }
+    /// <summary>In kilograms, or null without a RigidBody.</summary>
+    public float? Mass => Get("mass") is { IsNil: false } mass ? mass.Number : null;
+    /// <summary>Whether an object with a CharacterController stands on something.</summary>
+    public bool Grounded => Get("grounded").Bool;
+
+    /// <summary>What a UiText says.</summary>
+    public string Text { get => Get("text").Text; set => Set("text", value ?? ""); }
+    /// <summary>Whether an interface element and everything inside is shown.</summary>
+    public bool Visible { get => Get("visible").Bool; set => Set("visible", value); }
+    /// <summary>0 to 1, for an interface element and everything inside.</summary>
+    public float Opacity { get => Get("opacity").Number; set => Set("opacity", value); }
+    /// <summary>How full a UiBar is, from 0 to 1.</summary>
+    public float Value { get => Get("value").Number; set => Set("value", value); }
+    /// <summary>Whether a UiButton can be pressed.</summary>
+    public bool Enabled { get => Get("enabled").Bool; set => Set("enabled", value); }
+
+    /// <summary>The name of the animation or state that is shown, or null.</summary>
+    public string Animation => Get("animation").Text;
+    /// <summary>The names that <see cref="Play"/> knows.</summary>
+    public string[] Animations => Get("animations").List.Select(name => name.Text).ToArray();
+
+    /// <summary>Whether it is still in the game.</summary>
+    public bool Exists => Host.TryCall(Host.Kinds.Get, "name", out _, this);
+
+    Data Method(string name, params ReadOnlySpan<Data> values)
+    {
+        Span<Data> all = new Data[values.Length + 1];
+        all[0] = this;
+        values.CopyTo(all[1..]);
+        return Host.Call(Host.Kinds.Method, name, all);
+    }
+
+    /// <summary>Removes the object and everything that belongs to it, after all scripts have run.</summary>
+    public void Destroy() => Method("destroy");
+    /// <summary>Keeps the object when another scene is loaded.</summary>
+    public void Keep() => Method("keep");
+    /// <summary>Turns towards a place in the world.</summary>
+    public void LookAt(Vector place) => Method("look_at", place);
+    /// <summary>Turns by an angle in degrees around its own X, Y and Z.</summary>
+    public void Turn(Vector degrees) => Method("turn", degrees);
+    /// <summary>Moves a body somewhere else without touching what is in between, and stops it.</summary>
+    public void Teleport(Vector place) => Method("teleport", place);
+    /// <summary>Gives a body a single push. Heavier ones move less.</summary>
+    public void Push(Vector impulse) => Method("push", impulse);
+    /// <summary>Pushes a body all the time, until it is changed.</summary>
+    public void SetForce(Vector force) => Method("set_force", force);
+    /// <summary>Starts or stops the object's ParticleEmitter.</summary>
+    public void Emit(bool on) => Method("emit", on);
+
+    /// <summary>A copy of a component's settings, or nil: <c>Get("PointLight")["intensity"].Number</c>.</summary>
+    public Data GetComponent(string component) => Method("get", component);
+    /// <summary>Changes some settings of a component, and adds it if it is missing: <c>SetComponent("PointLight", new { intensity = 5 })</c>.</summary>
+    public void SetComponent(string component, object changes = null) => Method("set", component, Data.Of(changes));
+    /// <summary>Takes a component away.</summary>
+    public void RemoveComponent(string component) => Method("remove", component);
+
+    /// <summary>Changes to an animation of the object or of what belongs to it. Does nothing if it is playing already.</summary>
+    public void Play(string animation, float? fade = null, float? speed = null, bool? loop = null, bool? restart = null) =>
+        Method("play", animation, Engine.Options(("fade", fade), ("speed", speed), ("loop", loop), ("restart", restart)));
+    /// <summary>Plays an animation on top of the current one. <paramref name="part"/> limits it to a part of the model.</summary>
+    public void PlayOver(string animation, string part = null, float? fade = null, float? speed = null, bool? loop = null) =>
+        Method("play_over", animation, Engine.Options(("part", part), ("fade", fade), ("speed", speed), ("loop", loop)));
+    /// <summary>Ends what <see cref="PlayOver"/> started.</summary>
+    public void StopOver() => Method("stop_over");
+    /// <summary>Sets a value that the rules in AnimationStates ask about.</summary>
+    public void Animate(string value, float number) => Method("animate", value, number);
+    /// <summary>Sets off the rules in AnimationStates that wait for this trigger.</summary>
+    public void Trigger(string value) => Method("trigger", value);
+
+    /// <summary>The script of this type on the object, or null: <c>other.Script&lt;Player&gt;()</c>.</summary>
+    public T Script<T>() where T : class => Host.ScriptOf<T>(this);
+
+    /// <summary>
+    /// Calls a function in all scripts of the object that have it. Scripts in
+    /// other languages are told a moment later.
+    /// </summary>
+    public void Send(string function, params object[] values) => Host.Send(this, function, values);
+
+    public bool Equals(Entity other) => other is not null && Id == other.Id;
+    public override bool Equals(object other) => Equals(other as Entity);
+    public override int GetHashCode() => Id.GetHashCode();
+    public static bool operator ==(Entity a, Entity b) => a is null ? b is null : a.Equals(b);
+    public static bool operator !=(Entity a, Entity b) => !(a == b);
+    public override string ToString() => Host.TryCall(Host.Kinds.Get, "name", out var name, this) ? name.Text : "(removed object)";
+}

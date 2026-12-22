@@ -17,6 +17,7 @@ use crate::gizmo::{Setup, Tool};
 use crate::inspector::{self, readable, Fields};
 use crate::objects::TEMPLATES;
 use crate::overlay;
+use crate::scripts::choose_language;
 use crate::workspace::{file_label, Action, Dialog, Next, Tab, Workspace};
 
 const PLAYING: Color32 = Color32::from_rgb(90, 200, 120);
@@ -964,7 +965,7 @@ impl Workspace {
                         "Models, images, sounds, fonts and scripts",
                         &[
                             "glb", "gltf", "png", "jpg", "jpeg", "wav", "ogg", "mp3", "flac",
-                            "ttf", "otf", "lua",
+                            "ttf", "otf", "lua", "cs",
                         ],
                     )
                     .pick_files();
@@ -974,7 +975,11 @@ impl Workspace {
                 self.new_material(None);
             }
             if ui.button("New script").clicked() {
-                self.dialog = Some(Dialog::NewScript("script".into(), None));
+                self.dialog = Some(Dialog::NewScript(
+                    "new script".into(),
+                    None,
+                    self.uses_csharp(),
+                ));
             }
             ui.weak(
                 "Drag things into the scene. Drop files from your computer here to import them.",
@@ -1080,7 +1085,7 @@ impl Workspace {
                     })
                     .inner
                 }
-                Dialog::NewScene(name) => match ask_name(ui, "New scene", name) {
+                Dialog::NewScene(name) => match ask_name(ui, "New scene", name, |_| {}) {
                     Answer::Waiting => true,
                     Answer::Cancelled => false,
                     Answer::Name(name) => {
@@ -1088,14 +1093,17 @@ impl Workspace {
                         false
                     }
                 },
-                Dialog::NewScript(name, owner) => match ask_name(ui, "New script", name) {
-                    Answer::Waiting => true,
-                    Answer::Cancelled => false,
-                    Answer::Name(name) => {
-                        self.new_script(&name, *owner);
-                        false
+                Dialog::NewScript(name, owner, csharp) => {
+                    let language = |ui: &mut Ui| choose_language(ui, csharp);
+                    match ask_name(ui, "New script", name, language) {
+                        Answer::Waiting => true,
+                        Answer::Cancelled => false,
+                        Answer::Name(name) => {
+                            self.new_script(&name, *owner, *csharp);
+                            false
+                        }
                     }
-                },
+                }
                 Dialog::Recover(_) => {
                     ui.heading("Recover unsaved work?");
                     ui.label("The editor was closed without saving, but it kept a copy.");
@@ -1132,10 +1140,11 @@ enum Answer {
 }
 
 /// Asks for a name that can be used for a file.
-fn ask_name(ui: &mut Ui, title: &str, name: &mut String) -> Answer {
+fn ask_name(ui: &mut Ui, title: &str, name: &mut String, more: impl FnOnce(&mut Ui)) -> Answer {
     ui.heading(title);
     let field = ui.text_edit_singleline(name);
     let entered = field.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter));
+    more(ui);
     ui.add_space(8.0);
     let forbidden = |c: char| c.is_control() || r#"\/:*?"<>|."#.contains(c);
     let usable = !name.trim().is_empty() && !name.contains(forbidden);

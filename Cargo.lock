@@ -3317,6 +3317,7 @@ dependencies = [
  "real_physics",
  "real_runtime",
  "real_scene",
+ "real_script",
 ]
 
 [[package]]
@@ -3431,6 +3432,7 @@ name = "real_script"
 version = "0.1.0"
 dependencies = [
  "bevy_ecs",
+ "libloading",
  "log",
  "omnilua",
  "real_engine",

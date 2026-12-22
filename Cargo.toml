@@ -41,6 +41,8 @@ gltf = { version = "1.4.1", default-features = false, features = [
 ] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 kira = "0.12.6"
+# Loads .NET, for C# scripts.
+libloading = "0.8"
 log = "0.4"
 # Lua in plain Rust. It is young, so the version is fixed and raised by hand.
 omnilua = { version = "=0.7.6", default-features = false, features = ["coroutine", "utf8"] }

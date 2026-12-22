@@ -8,7 +8,7 @@
 | `real_animation` | Plays, blends and switches animations by moving entities; sprite animation |
 | `real_audio` | Sound effects, music, positional audio |
 | `real_scene` | Component registry, RON scenes, prefabs |
-| `real_script` | Script API, Lua, the `Scripts` component |
+| `real_script` | Script API, Lua, C#, the `Scripts` component |
 | `real_ui` | Text, layout and input of game interfaces; writes `Overlay` every frame |
 | `real_runtime` | Project folders and their files; plays a project |
 | `real_editor` | The editor. Desktop only, empty on the web |
@@ -30,7 +30,17 @@ knows nothing about Lua, so other languages use the same list. `real_script` has
 the functions for the core; `real_runtime` adds physics, sound and particles in
 `script.rs`, and the interface in `interface.rs`. `prelude.lua` holds vectors, objects, timers and reloading. Removing
 objects and changing scenes wait until all scripts have run. After changing the
-API, run `cargo run -p real_runtime --example script_api` to update the docs.
+API, run `cargo run -p real_runtime --example script_api` to update the docs, and
+add the C# version to `real_script/csharp/Api.cs` (a test in `real_demos` finds
+what is missing).
+
+C#: `dotnet.rs` finds .NET, calls its compiler directly and starts it inside the
+program. `csharp.rs` and `csharp/Host.cs` are the two halves of the connection:
+one function in each direction, and one `Raw` value type. The world is lent to C#
+only while it runs. Every world has its own copy of the scripts, so the editor and
+the playing game do not share static fields. Compiled files are kept in the user's
+cache folder and reused. Calls between languages are `Letters`, because neither
+can run inside of the other.
 
 Interface: elements are entities with `UiElement`. `arrange` measures and places
 them in `PostUpdate`, and `interact` uses those places in the next `PreUpdate`.

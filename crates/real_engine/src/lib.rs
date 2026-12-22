@@ -1,4 +1,4 @@
-//! Real Engine: a 2D and 3D game engine.
+//! A Real Engine: a 2D and 3D game engine.
 
 pub mod animation;
 pub mod app;

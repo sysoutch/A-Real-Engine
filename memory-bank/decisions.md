@@ -9,6 +9,8 @@
 | Physics | `rapier2d`, `rapier3d` | One API over both, fixed timestep |
 | Editor | `egui`, not Tauri | Draws in the same renderer as the game view |
 | Scripting | Lua, then C# and JavaScript/TypeScript, one shared script API | Lua is small and runs everywhere; C# needs the .NET runtime, so desktop first |
+| Name | "A Real Engine", chosen by the user. Crates, folders and the C# namespace stay `real_*` and `RealEngine` | Renaming them has no use for anyone |
+| C# | .NET 10 inside the program (hostfxr), compiled with the SDK's own `csc` | No MSBuild, NuGet or network needed, and reloading takes about a second. Players will need .NET too until export brings it along (GAME-12, export) |
 | Lua runtime | `omnilua` 0.7.6, standard Lua 5.4 in Rust | Works in the browser. `mlua` needs a C compiler for that, and any script error in `luaur` stopped the whole web page. Young, and slow at vector math, so scripts only see our own API and it can be replaced |
 | Game UI | Own crate `real_ui`, not `egui` | Players need a look of its own, gamepads and scene files; `egui` is for tools |
 | Text | `cosmic-text` 0.19, with the font from `epaint_default_fonts` | Plain Rust, so it works in the browser; handles all scripts and right-to-left text |

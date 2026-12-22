@@ -125,6 +125,7 @@ Task IDs are stable: use them in progress notes and session briefs.
 - [ ] EDIT-9 Console and profiler panels (console done, profiler missing)
 - [ ] EDIT-10 Tilemap, particle and animation editors
 - [x] EDIT-11 Autosave and crash recovery
+- [ ] EDIT-12 A real icon set in the whole editor instead of emojis (asked for by the user; do this right after C#)
 
 ## 9. Gameplay
 
@@ -137,10 +138,11 @@ Task IDs are stable: use them in progress notes and session briefs.
 - [x] GAME-7 Tweens and timers
 - [ ] GAME-15 More animation: shape keys, movement taken from the animation, feet that reach the ground
 - [x] GAME-8 Game UI: text, images, buttons, anchors, gamepad focus
+- [ ] GAME-16 The same icon set for the interfaces of games
 - [ ] GAME-14 More game UI: text input, scrolling, fades
 - [ ] GAME-9 Navigation and pathfinding
-- [ ] GAME-10 C# scripts on desktop, same script API as Lua
-- [ ] GAME-11 C# hot reload
+- [x] GAME-10 C# scripts on desktop, same script API as Lua
+- [x] GAME-11 C# hot reload
 - [ ] GAME-12 C# on web and mobile
 - [ ] GAME-13 JavaScript and TypeScript scripts, same script API
 

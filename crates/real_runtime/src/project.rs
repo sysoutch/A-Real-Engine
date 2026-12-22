@@ -18,6 +18,7 @@ pub const SCENE_END: &str = ".scene.ron";
 pub const MATERIAL_END: &str = ".material.ron";
 pub const PREFAB_END: &str = ".prefab.ron";
 pub const SCRIPT_END: &str = ".lua";
+pub const CSHARP_END: &str = ".cs";
 const SETTINGS: &str = "project.ron";
 /// Longer files are decoded while they play instead of up front.
 const STREAMED_SIZE: usize = 1_000_000;
@@ -73,7 +74,7 @@ impl AssetKind {
             Some(Self::Model)
         } else if ends(&[".wav", ".ogg", ".mp3", ".flac"]) {
             Some(Self::Sound)
-        } else if ends(&[SCRIPT_END]) {
+        } else if ends(&[SCRIPT_END, CSHARP_END]) {
             Some(Self::Script)
         } else if ends(&[".ttf", ".otf"]) {
             Some(Self::Font)

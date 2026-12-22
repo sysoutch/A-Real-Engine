@@ -226,6 +226,167 @@ fn spawned_objects_can_be_used_at_once_and_scenes_can_change() {
     assert_eq!(notes(&mut app), ["size 7"]);
 }
 
+/// Computers without .NET skip the tests of C#.
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+fn has_dotnet() -> bool {
+    let found = dotnet::can_compile();
+    if !found {
+        eprintln!("skipped, because there is no .NET SDK");
+    }
+    found
+}
+
+#[test]
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+fn csharp_does_what_lua_does_and_both_talk_to_each_other() {
+    if !has_dotnet() {
+        return;
+    }
+    let mut app = app(&[
+        (
+            "scripts/big mover.cs",
+            r#"
+            public class BigMover : Script
+            {
+                public float speed = 2;
+                public string title = "x";
+                public Vector at = new(1, 2);
+                public List<int> list = [];
+                int hidden;
+
+                public override void Start()
+                {
+                    After(0.5f, () => Call("note", "after " + Entity.Name));
+                    Run(Steps());
+                    Find("b").Send("Hello", Entity, 5.5);
+                    Find("c").Script<Other>().Count += 2;
+                    Find("c").Send("Greet", "hi");
+                    var made = Spawn(new { name = "made", Scripts = new[] { new { file = "scripts/other.cs" } } }, new Vector(3, 0));
+                    made.Script<Other>().Count = 7;
+                    try { Input.Key("nothing"); }
+                    catch (ScriptException problem) { Call("note", problem.Message); }
+                }
+                IEnumerator Steps()
+                {
+                    yield return 0.25f;
+                    Call("note", "waited");
+                }
+                public override void Update(float dt) =>
+                    Entity.Position += Vector.Right * speed * dt;
+                void OnAnswer(string text, float number) => Call("note", $"{text} {number}");
+            }
+            "#,
+        ),
+        (
+            "scripts/other.cs",
+            r#"
+            public class Other : Script
+            {
+                public int Count;
+                public override void Start() => Call("note", $"{Entity} {Count} {Entity.Position.X}");
+                void Greet(string text) => Call("note", text);
+            }
+            "#,
+        ),
+        (
+            "scripts/b.lua",
+            r#"
+            local B = {}
+            function B:hello(from, number)
+                note("hello " .. number)
+                from:send("on_answer", "yes", 1.5)
+            end
+            return B
+            "#,
+        ),
+    ]);
+    let a = add(&mut app, "a", "scripts/big mover.cs");
+    app.world.get_mut::<Scripts>(a).unwrap().0[0]
+        .values
+        .insert("speed".into(), Property::Number(4.0));
+    add(&mut app, "b", "scripts/b.lua");
+    add(&mut app, "c", "scripts/other.cs");
+    for _ in 0..8 {
+        app.tick(0.125);
+    }
+    let mut notes = notes(&mut app);
+    notes.sort();
+    let mut wanted = [
+        "after a",
+        "c 2 0",
+        "hello 5.5",
+        "hi",
+        "made 7 3",
+        "there is no key named `nothing`",
+        "waited",
+        "yes 1.5",
+    ];
+    wanted.sort();
+    assert_eq!(notes, wanted);
+    assert_eq!(x(&app, a), 4.0);
+    assert_eq!(
+        properties(&mut app.world, "scripts/big mover.cs").unwrap(),
+        [
+            ("speed".into(), Property::Number(2.0)),
+            ("title".into(), Property::Text("x".into())),
+            ("at".into(), Property::Vector(Vec3::new(1.0, 2.0, 0.0))),
+        ]
+    );
+}
+
+#[test]
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+fn csharp_keeps_its_state_when_it_changes_and_names_the_line_of_mistakes() {
+    if !has_dotnet() {
+        return;
+    }
+    let version = |usual: i32, update: &str| {
+        format!(
+            "public class Counter : Script {{
+                class Bag {{ public List<Mode> modes = []; }}
+                enum Mode {{ Calm, Wild }}
+                static int all;
+                public int step = {usual};
+                public int kept = 1;
+                int count;
+                Bag bag = new();
+                Counter self;
+                public override void Start() {{ kept = 5; self = this; bag.modes.Add(Mode.Wild); }}
+                public override void Reloaded() => Call(\"note\", $\"{{self == this}} {{bag.modes[0]}}\");
+                public override void Update(float dt) {{
+                    count++; all++;
+                    {update}
+                }}
+            }}"
+        )
+    };
+    let show = "Call(\"note\", $\"{count == all} {count > 2} {step} {kept}\");";
+    let mut app = app(&[("counter.cs", &version(1, ""))]);
+    add(&mut app, "a", "counter.cs");
+    app.tick(0.01);
+    app.tick(0.01);
+
+    // What is wrong does not replace what works.
+    let build = |app: &mut App, text: &str| {
+        write(app, "counter.cs", text);
+        dotnet::build(vec![("counter.cs".into(), text.into())]).result(true)
+    };
+    let problems = build(&mut app, &version(1, "oops")).unwrap().unwrap_err();
+    assert!(problems[0].starts_with("counter.cs:14: "), "{problems:?}");
+    app.tick(0.01);
+
+    build(&mut app, &version(2, show)).unwrap().unwrap();
+    app.tick(0.01);
+    assert_eq!(notes(&mut app), ["True Wild", "True True 2 5"]);
+
+    // A mistake only stops the script that made it.
+    let wrong = "Call(\"note\", \"once\");\nEntity none = null; none.Destroy();";
+    build(&mut app, &version(2, wrong)).unwrap().unwrap();
+    app.tick(0.01);
+    app.tick(0.01);
+    assert_eq!(notes(&mut app), ["True Wild", "once"]);
+}
+
 #[test]
 fn tweens_go_from_0_to_1_and_end() {
     let mut app = app(&[(

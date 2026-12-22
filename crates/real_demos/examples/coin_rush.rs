@@ -5,7 +5,7 @@ use real_demos::{coin_rush, launch};
 
 fn main() {
     launch(
-        "Real Engine: coin rush",
+        "A Real Engine: coin rush",
         coin_rush::game,
         coin_rush::bot,
         &[(0.3, "coins-start"), (3.0, "coins-middle")],

@@ -122,7 +122,7 @@ fn main() {
         }
     }
     app.insert_resource(WindowConfig {
-        title: "Real Engine: water, snow and ice, grass".into(),
+        title: "A Real Engine: water, snow and ice, grass".into(),
         ..Default::default()
     });
     app.add_systems(Stage::Update, fly);
