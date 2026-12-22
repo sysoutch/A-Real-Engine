@@ -2,6 +2,7 @@
 name = "real_runtime"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 description = "Loads and plays Real Engine projects"
 default-run = "real_player"
 

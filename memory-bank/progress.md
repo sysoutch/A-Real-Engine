@@ -5,6 +5,8 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- The engine is open source under the MIT license now. `README.md` and `CLAUDE.md`
+  added. The project moves to another computer: see `moving.md`.
 - GAME-10 and GAME-11 done: C# scripts with hot reload, also in the editor. Guide
   in `docs/csharp.md`. `games/coin_rush_csharp` is Coin rush in C#.
   - Needs the .NET SDK 10. Tests of C# are skipped without it.

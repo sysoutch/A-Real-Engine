@@ -2,6 +2,7 @@
 name = "real_particles"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 description = "2D and 3D particles for Real Engine"
 
 [dependencies]

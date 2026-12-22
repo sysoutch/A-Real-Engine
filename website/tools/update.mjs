@@ -142,6 +142,8 @@ ${body}
 </html>
 `;
 
+writeFileSync(join(site, "license.txt"), read(repository, "LICENSE"));
+
 for (const [id, title] of pages) {
   writeFileSync(join(site, "docs", `${id}.html`), page(id, title, convert(read(repository, "docs", `${id}.md`))));
 }

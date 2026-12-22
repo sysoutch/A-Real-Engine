@@ -2,6 +2,7 @@
 name = "real_physics"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 description = "2D and 3D physics for Real Engine"
 
 [dependencies]

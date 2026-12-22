@@ -1,0 +1,40 @@
+# Moving to another computer
+
+## Copy
+
+The whole folder, with the hidden `.git` folder, but without `target/` (34 GB)
+and `dist/`. Both are made again by building. The rest is about 60 MB.
+
+Conversations with Claude do not come along. What it needs to know is in
+`CLAUDE.md` and in this folder.
+
+## Install on the new computer
+
+| What | Needed for |
+| --- | --- |
+| Visual Studio Build Tools with "Desktop development with C++" | Building anything in Rust on Windows |
+| Rust from rustup.rs (1.100.1 was used) | Everything |
+| Git | Saving versions |
+| Node.js (26 was used) | The two local web servers and the website's guides |
+| .NET SDK 10 (10.0.405 was used) | C# scripts |
+| `rustup target add wasm32-unknown-unknown` | Browser builds |
+| `cargo install wasm-bindgen-cli --version 0.2.130` | Browser builds. The version must match `Cargo.lock` |
+
+## Check that it works
+
+1. `cargo test --workspace`. The first time takes long, because it builds
+   everything. Without .NET, tests of C# are skipped.
+2. `cargo run -p real_editor`, open `games/coin_rush` and press Play.
+3. `git status` shows no changes.
+
+## Next: put the website online
+
+- Address: arealengine.com, registered. Host: the owner's own Vultr server.
+  Nothing is set up on it yet.
+- Upload `website/` only, never `dist/`. About 40 MB; `website/tools/` is not
+  needed there. All files are static.
+- The server must send `.wasm` as `application/wasm`, compress it, and use HTTPS
+  (WebGPU does not work without it).
+- Point the domain's A record (and AAAA for IPv6) to the server, also for `www`.
+- Still missing: where the code will be public, and a contact for the page.
+- Sign in to the server with an SSH key. Never store its password in this folder.

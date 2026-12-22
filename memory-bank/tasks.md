@@ -160,6 +160,8 @@ Task IDs are stable: use them in progress notes and session briefs.
 - [ ] SHIP-10 Android build
 - [ ] SHIP-11 Linux build
 - [ ] SHIP-12 macOS and iOS builds (need a Mac)
+- [ ] SHIP-13 Website online at arealengine.com
+- [ ] SHIP-14 Code public, with the license texts of all libraries in finished games
 
 **Production ready means SHIP-5 and SHIP-9 are done, not just the code.**
 

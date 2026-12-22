@@ -1,0 +1,50 @@
+# A Real Engine
+
+A game engine like Unity in Rust, for 2D and 3D, meant to become production
+ready. It is for the owner's own games, and open source (MIT) for everyone else.
+Website: https://arealengine.com (not online yet).
+
+## Read first
+
+- `memory-bank/tasks.md`: the whole plan with IDs
+- `memory-bank/progress.md`: what was done, checked and not checked, newest first
+- `memory-bank/architecture.md` and `memory-bank/decisions.md`
+- `memory-bank/moving.md`: what a new computer needs
+
+## How the owner wants to work
+
+- Focus on implementing. Keep tests short, and do as much at once as is sensible.
+- Track the plan in `memory-bank/`. Update tasks and progress with every feature.
+- Real icon sets (Phosphor), never emojis, in the editor, in games and on the website.
+- Say in simple words what was checked and what was not.
+- Commit finished work locally. Never push, publish or deploy without being asked.
+- Ask before downloading anything.
+- This repository will be public. Keep names, email addresses, server addresses
+  and passwords out of files, commits and builds. Files in `dist/` contain the
+  Windows user name; copies in `website/` must not.
+
+## Structure
+
+- The visible name is "A Real Engine". Crates, folders and the C# namespace stay
+  `real_*` and `RealEngine`.
+- Feature crates depend only on `real_engine` (`real_script` also on
+  `real_scene`). `real_runtime` joins them, and `real_editor` builds on that.
+- New script functions work in Lua and C#: add them to
+  `crates/real_script/csharp/Api.cs` too (a test checks this), then run
+  `cargo run -p real_runtime --example script_api` to renew `docs/script-api.md`.
+- New editor icons go through `crates/real_editor/src/icons.rs`.
+- After changing `docs/`, run `node website/tools/update.mjs`.
+
+## Checks before a commit
+
+```
+cargo test --workspace
+cargo clippy --workspace --all-targets
+cargo fmt --check
+```
+
+- Pictures of the editor: `cargo run -p real_editor -- --shot <folder>`
+- Pictures of a demo: `cargo run -p real_demos --example coin_rush -- --shot <folder>`
+- Browser: `web\build.ps1 coin_rush -Package real_demos`, then the "web" server in
+  `.claude/launch.json`. Add `?webgl` to the address to test WebGL2.
+- Website: the "website" server in `.claude/launch.json`, port 8090.

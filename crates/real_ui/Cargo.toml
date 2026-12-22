@@ -2,6 +2,7 @@
 name = "real_ui"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 description = "Game user interfaces for Real Engine"
 
 [dependencies]

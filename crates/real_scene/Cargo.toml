@@ -2,6 +2,7 @@
 name = "real_scene"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 description = "Scene files for Real Engine"
 
 [dependencies]
