@@ -148,7 +148,8 @@ impl Camera {
 /// Which shader a material uses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Surface {
-    /// Physically based. `params` is metallic, roughness.
+    /// Physically based. `params` is metallic, roughness, and how strong the
+    /// normal texture and the shading in the surface texture are.
     Lit,
     /// `params` is wave height, wave speed, wave size, foam amount.
     Water,
@@ -156,6 +157,18 @@ pub enum Surface {
     SnowIce,
     /// `params` is wind strength, wind speed, color variation.
     Grass,
+}
+
+/// How a [`Surface::Lit`] material uses the alpha of its color and texture.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+pub enum Transparency {
+    /// Not at all.
+    #[default]
+    None,
+    /// Holes where alpha is below this limit, for leaves and fences.
+    Cutout(f32),
+    /// See-through, for glass. Casts no shadow.
+    Blend,
 }
 
 #[derive(Debug, Clone)]
@@ -166,7 +179,19 @@ pub struct Material {
     pub color2: Vec4,
     pub emissive: Vec3,
     pub params: Vec4,
+    /// Multiplied with `color`. The other textures are only for [`Surface::Lit`].
     pub texture: Option<Handle<Image>>,
+    /// Small bumps, as directions with green pointing up.
+    pub normal_texture: Option<Handle<Image>>,
+    /// Shading in red, roughness in green, metal in blue.
+    pub surface_texture: Option<Handle<Image>>,
+    /// Multiplied with `emissive`.
+    pub emissive_texture: Option<Handle<Image>>,
+    pub transparency: Transparency,
+    /// Also show the back of triangles.
+    pub double_sided: bool,
+    /// Show the plain color, without light, shadow or fog.
+    pub unlit: bool,
 }
 
 impl Material {
@@ -176,8 +201,14 @@ impl Material {
             color,
             color2: Vec4::ZERO,
             emissive: Vec3::ZERO,
-            params: Vec4::new(0.0, 0.7, 0.0, 0.0),
+            params: Vec4::new(0.0, 0.7, 1.0, 1.0),
             texture: None,
+            normal_texture: None,
+            surface_texture: None,
+            emissive_texture: None,
+            transparency: Transparency::None,
+            double_sided: false,
+            unlit: false,
         }
     }
 

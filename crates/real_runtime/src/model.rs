@@ -1,0 +1,199 @@
+//! Turns model files into prefabs, and gives their meshes a solid shape.
+
+use std::collections::BTreeMap;
+
+use real_engine::model::Model;
+use real_engine::prelude::*;
+use real_physics::{Collider, ColliderShape, PhysicsSet};
+use real_scene::{Prefabs, RawValue, Scene, SceneEntity, VERSION};
+use serde::{Deserialize, Serialize};
+
+/// Makes a model usable: as the prefab `name`, and its parts as the assets
+/// "name#part". Doing it again replaces them.
+pub fn add_model(world: &mut World, name: &str, bytes: &[u8]) -> Result<(), String> {
+    let model = Model::from_bytes(bytes)?;
+    let full = |part: &str| format!("{name}#{part}");
+
+    let mut images = world.resource_mut::<Assets<Image>>();
+    let mut handles = Vec::new();
+    for (part, image) in model.images {
+        handles.push(images.add_named(full(&part), image));
+    }
+    let mut materials = world.resource_mut::<Assets<Material>>();
+    let mut material_names = Vec::new();
+    for (part, read) in model.materials {
+        let image = |index: Option<usize>| index.map(|index| handles[index]);
+        let material = Material {
+            texture: image(read.texture),
+            normal_texture: image(read.normal_texture),
+            surface_texture: image(read.surface_texture),
+            emissive_texture: image(read.emissive_texture),
+            ..read.material
+        };
+        materials.add_named(full(&part), material);
+        material_names.push(full(&part));
+    }
+    let mut meshes = world.resource_mut::<Assets<Mesh>>();
+    let mut mesh_names = Vec::new();
+    for (part, mesh) in model.meshes {
+        meshes.add_named(full(&part), mesh);
+        mesh_names.push(full(&part));
+    }
+
+    let file = name.rsplit('/').next().unwrap_or(name);
+    // Without a place of its own, the parts would not be placed either.
+    let root = RawValue::from_rust(&Transform::default()).map_err(|error| error.to_string())?;
+    let mut entities = vec![SceneEntity {
+        name: Some(file.split('.').next().unwrap_or(file).into()),
+        components: BTreeMap::from([("Transform".into(), root)]),
+        ..Default::default()
+    }];
+    for node in model.nodes {
+        let mut components = BTreeMap::new();
+        let place = RawValue::from_rust(&node.transform).map_err(|error| error.to_string())?;
+        components.insert("Transform".to_string(), place);
+        if let Some(mesh) = node.mesh {
+            let mesh = &mesh_names[mesh];
+            let material = node.material.map_or("default", |i| &material_names[i]);
+            let text = format!("(mesh: {mesh:?}, material: {material:?})");
+            let text = RawValue::from_ron(&text).map_err(|error| error.to_string())?;
+            components.insert("MeshRenderer".to_string(), text.to_owned());
+        }
+        entities.push(SceneEntity {
+            name: Some(node.name),
+            parent: Some(node.parent.map_or(0, |parent| parent + 1)),
+            prefab: None,
+            components,
+        });
+    }
+    let scene = Scene {
+        version: VERSION,
+        environment: None,
+        entities,
+    };
+    world.resource_mut::<Prefabs>().0.insert(name.into(), scene);
+    Ok(())
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum MeshShape {
+    /// Every triangle, for scenery. Hollow, so avoid it on moving bodies.
+    #[default]
+    Exact,
+    /// Each part wrapped tightly without dents, for things that move.
+    Wrapped,
+}
+
+/// Makes everything that is shown solid: the mesh of this entity and those
+/// below it, except where there is a [`Collider`] already.
+#[derive(Component, Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[require(Transform)]
+#[serde(default)]
+pub struct MeshCollider {
+    pub shape: MeshShape,
+    pub friction: f32,
+    /// Bounciness: 0 stops dead, 1 keeps all speed.
+    pub restitution: f32,
+    /// Reports overlaps without blocking anything.
+    pub sensor: bool,
+}
+
+impl Default for MeshCollider {
+    fn default() -> Self {
+        let collider = Collider::default();
+        Self {
+            shape: MeshShape::Exact,
+            friction: collider.friction,
+            restitution: collider.restitution,
+            sensor: collider.sensor,
+        }
+    }
+}
+
+/// The collider was made for a [`MeshCollider`].
+#[derive(Component)]
+struct Made;
+
+/// Colliders that were added by hand stay as they are.
+type CanBeSolid = Or<(Without<Collider>, With<Made>)>;
+
+pub(crate) fn plugin(app: &mut App) {
+    app.add_systems(Stage::FixedPost, make_solid.before(PhysicsSet::Step));
+}
+
+fn make_solid(
+    mut commands: Commands,
+    changed: Query<(Entity, &MeshCollider), Changed<MeshCollider>>,
+    children: Query<&Children>,
+    shown: Query<&MeshRenderer, CanBeSolid>,
+    meshes: Res<Assets<Mesh>>,
+) {
+    for (root, settings) in &changed {
+        for entity in std::iter::once(root).chain(children.iter_descendants(root)) {
+            let mesh = shown.get(entity).ok();
+            let Some(mesh) = mesh.and_then(|renderer| meshes.get(renderer.mesh)) else {
+                continue;
+            };
+            let points = mesh.vertices.iter().map(|vertex| vertex.position.into());
+            let points: Vec<Vec3> = points.collect();
+            let shape = match settings.shape {
+                MeshShape::Exact => ColliderShape::Mesh {
+                    vertices: points,
+                    indices: mesh.indices.as_chunks::<3>().0.to_vec(),
+                },
+                MeshShape::Wrapped => ColliderShape::Convex { points },
+            };
+            let mut collider = Collider::new(shape)
+                .with_friction(settings.friction)
+                .with_restitution(settings.restitution);
+            collider.sensor = settings.sensor;
+            commands.entity(entity).insert((collider, Made));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use real_physics::RigidBody;
+
+    /// A `.gltf` with its data inside: a square floor below the middle.
+    const FLOOR: &str = r#"{
+        "asset": {"version": "2.0"}, "scenes": [{"nodes": [0]}],
+        "nodes": [{"name": "Slab", "mesh": 0, "translation": [0, -2, 0], "scale": [9, 1, 9]}],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "mode": 5, "material": 0}]}],
+        "materials": [{"name": "Stone"}],
+        "accessors": [{"bufferView": 0, "componentType": 5126, "count": 4, "type": "VEC3",
+            "min": [-1, 0, -1], "max": [1, 0, 1]}],
+        "bufferViews": [{"buffer": 0, "byteLength": 48}],
+        "buffers": [{"byteLength": 48, "uri": "data:application/octet-stream;base64,AACAvwAAAAAAAIC/AACAvwAAAAAAAIA/AACAPwAAAAAAAIC/AACAPwAAAAAAAIA/"}]
+    }"#;
+
+    #[test]
+    fn models_are_prefabs_that_can_be_solid() {
+        real_engine::show_log();
+        let mut app = App::new();
+        app.insert_resource(real_audio::Audio::silent());
+        let scene = r#"(version: 1, entities: [
+            (prefab: Some("models/floor.gltf"), components: {"MeshCollider": ()}),
+            (name: Some("Ball"), components: {
+                "RigidBody": (), "Collider": (shape: Sphere(radius: 0.5)),
+            }),
+        ])"#;
+        let files = [
+            ("project.ron", "(main_scene: \"a.scene.ron\")"),
+            ("models/floor.gltf", FLOOR),
+            ("a.scene.ron", scene),
+        ];
+        let files = files.map(|(name, text)| (name.to_string(), text.into()));
+        crate::add_files(&mut app, files.into()).unwrap();
+        for _ in 0..180 {
+            app.tick(1.0 / 60.0);
+        }
+        let mut ball = app.world.query_filtered::<&Transform, With<RigidBody>>();
+        let height = ball.single(&app.world).unwrap().translation.y;
+        assert!((height + 1.5).abs() < 0.05, "{height}");
+        let materials = app.world.resource::<Assets<Material>>();
+        assert!(materials.find("models/floor.gltf#Stone").is_some());
+    }
+}

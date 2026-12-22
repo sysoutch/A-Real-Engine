@@ -16,6 +16,7 @@ real_script = { path = "crates/real_script" }
 real_runtime = { path = "crates/real_runtime" }
 real_ui = { path = "crates/real_ui" }
 # "debug" puts system and resource names in error messages.
+base64 = "0.13"
 bevy_ecs = { version = "0.20.1", features = ["debug"] }
 bytemuck = { version = "1.25", features = ["derive"] }
 cosmic-text = { version = "0.19.0", default-features = false, features = ["std", "swash"] }
@@ -28,7 +29,15 @@ epaint_default_fonts = "0.38.1"
 gilrs = "0.11.2"
 # Must match the version rapier uses.
 glam = { version = "0.33", features = ["bytemuck", "serde"] }
-gltf = "1.4.1"
+gltf = { version = "1.4.1", default-features = false, features = [
+    "names",
+    "utils",
+    "KHR_materials_emissive_strength",
+    "KHR_materials_pbrSpecularGlossiness",
+    "KHR_materials_transmission",
+    "KHR_materials_unlit",
+    "KHR_texture_transform",
+] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 kira = "0.12.6"
 log = "0.4"
@@ -40,6 +49,8 @@ rapier3d = "0.36.1"
 rfd = "0.18"
 ron = "0.12"
 serde = { version = "1", features = ["derive"] }
+serde_json = "1.0"
+urlencoding = "2.1"
 wasm-bindgen-futures = "0.4"
 web-sys = { version = "0.3", features = ["Document", "Element", "Window"] }
 console_error_panic_hook = "0.1"

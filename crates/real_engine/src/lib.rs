@@ -4,6 +4,7 @@ pub mod app;
 pub mod assets;
 pub mod input;
 mod logging;
+pub mod model;
 pub mod render;
 pub mod time;
 pub mod transform;
@@ -22,7 +23,7 @@ pub mod prelude {
     pub use crate::render::{
         srgb, Billboard, Billboards, Camera, DirectionalLight, Environment, Image, Line, Lines,
         Material, Mesh, MeshRenderer, Overlay, OverlayQuad, PointLight, Projection, Sprite,
-        Surface,
+        Surface, Transparency,
     };
     pub use crate::time::Time;
     pub use crate::transform::{GlobalTransform, Transform};

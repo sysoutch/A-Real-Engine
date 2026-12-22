@@ -12,6 +12,8 @@
 | Lua runtime | `omnilua` 0.7.6, standard Lua 5.4 in Rust | Works in the browser. `mlua` needs a C compiler for that, and any script error in `luaur` stopped the whole web page. Young, and slow at vector math, so scripts only see our own API and it can be replaced |
 | Game UI | Own crate `real_ui`, not `egui` | Players need a look of its own, gamepads and scene files; `egui` is for tools |
 | Text | `cosmic-text` 0.19, with the font from `epaint_default_fonts` | Plain Rust, so it works in the browser; handles all scripts and right-to-left text |
+| Models | glTF only, a file acts as a prefab | Open format that all tools export; FBX has no good reader in plain Rust |
+| Bump textures | Directions come from neighboring pixels, not stored tangents | Works on every mesh, with less memory. Slightly less exact than tangents |
 | three.js | Not supported directly | It is its own renderer; glTF models carry over |
 | Scenes | RON text files | Readable and easy to diff |
 | Platforms | Windows, web, Android, then Linux, macOS, iOS | Consoles need licensed SDKs |

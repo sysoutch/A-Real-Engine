@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use real_audio::Sound;
+use real_engine::model::pack;
 use real_engine::prelude::*;
 use real_scene::{Prefabs, Scene, Scenes};
 use real_script::ScriptFiles;
@@ -50,6 +51,7 @@ pub enum AssetKind {
     Prefab,
     Material,
     Image,
+    Model,
     Sound,
     Script,
     Font,
@@ -67,6 +69,8 @@ impl AssetKind {
             Some(Self::Material)
         } else if ends(&[".png", ".jpg", ".jpeg"]) {
             Some(Self::Image)
+        } else if ends(&[".glb", ".gltf"]) {
+            Some(Self::Model)
         } else if ends(&[".wav", ".ogg", ".mp3", ".flac"]) {
             Some(Self::Sound)
         } else if ends(&[SCRIPT_END]) {
@@ -178,9 +182,33 @@ impl Project {
     }
 
     pub fn load_asset(&self, world: &mut World, kind: AssetKind, name: &str) -> Result<(), String> {
-        let bytes = std::fs::read(self.path(name)).map_err(|error| error.to_string())?;
+        let bytes = self.read(name)?;
         load_bytes(world, &self.settings, kind, name, bytes)
     }
+
+    /// The content of a file. A model contains everything that it refers to.
+    pub fn read(&self, name: &str) -> Result<Vec<u8>, String> {
+        let path = self.path(name);
+        let bytes = std::fs::read(&path).map_err(|error| error.to_string())?;
+        if is_split(name) {
+            pack_file(&path, &bytes)
+        } else {
+            Ok(bytes)
+        }
+    }
+}
+
+/// Whether a file is a model that can refer to others.
+fn is_split(name: &str) -> bool {
+    name.to_ascii_lowercase().ends_with(".gltf")
+}
+
+/// Puts a `.gltf` and the files it refers to into one. `bytes` is what is in
+/// the file at `path`.
+pub fn pack_file(path: &Path, bytes: &[u8]) -> Result<Vec<u8>, String> {
+    let folder = path.parent().unwrap_or(path);
+    let find = |name: &str| std::fs::read(folder.join(name)).ok();
+    pack(bytes, &find).map(|packed| packed.into_owned())
 }
 
 fn load_bytes(
@@ -197,6 +225,7 @@ fn load_bytes(
             image.nearest = settings.pixel_art;
             world.resource_mut::<Assets<Image>>().add_named(name, image);
         }
+        AssetKind::Model => crate::add_model(world, name, &bytes)?,
         AssetKind::Sound => {
             let sound = if bytes.len() > STREAMED_SIZE {
                 Sound::streamed(bytes)
@@ -251,7 +280,7 @@ pub fn open(folder: &Path) -> Result<App, String> {
     let project = Project::load(folder)?;
     let names = project.assets().into_iter().map(|(_, name)| name);
     let names = std::iter::once(SETTINGS.to_string()).chain(names);
-    let read = |name: String| match std::fs::read(project.path(&name)) {
+    let read = |name: String| match project.read(&name) {
         Ok(bytes) => Some((name, bytes)),
         Err(error) => {
             log::error!("{name}: {error}");
@@ -266,7 +295,26 @@ pub fn open(folder: &Path) -> Result<App, String> {
 /// Sets up a game from the files of a project, which can come from anywhere,
 /// such as the program itself. The names are the paths inside the project's
 /// folder.
-pub fn add_files(app: &mut App, files: Vec<(String, Vec<u8>)>) -> Result<(), String> {
+pub fn add_files(app: &mut App, mut files: Vec<(String, Vec<u8>)>) -> Result<(), String> {
+    for index in 0..files.len() {
+        let (name, bytes) = &files[index];
+        if !is_split(name) {
+            continue;
+        }
+        let folder = name
+            .rsplit_once('/')
+            .map(|(folder, _)| format!("{folder}/"));
+        let folder = folder.unwrap_or_default();
+        let packed = pack(bytes, &|part| {
+            let wanted = format!("{folder}{part}");
+            let found = files.iter().find(|(name, _)| *name == wanted);
+            found.map(|(_, bytes)| bytes.clone())
+        });
+        match packed.map(|packed| packed.into_owned()) {
+            Ok(packed) => files[index].1 = packed,
+            Err(error) => log::error!("{name}: {error}"),
+        }
+    }
     let settings = files.iter().find(|(name, _)| name == SETTINGS);
     let (_, settings) = settings.ok_or_else(|| format!("there is no {SETTINGS}"))?;
     let settings: ProjectSettings =

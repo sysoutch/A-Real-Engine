@@ -444,6 +444,23 @@ fn vec4_color(ui: &mut Ui, label: &str, color: &mut Vec4) {
     ui.end_row();
 }
 
+fn texture_field(ui: &mut Ui, id: &str, images: &[String], texture: &mut Option<String>) {
+    ui.horizontal(|ui| {
+        let mut on = texture.is_some();
+        let usable = on || !images.is_empty();
+        if ui
+            .add_enabled(usable, egui::Checkbox::new(&mut on, ""))
+            .on_disabled_hover_text("Import an image first")
+            .changed()
+        {
+            *texture = on.then(|| images.first().cloned()).flatten();
+        }
+        if let Some(texture) = texture {
+            pick_name(ui, id, images, texture);
+        }
+    });
+}
+
 pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
     egui::Grid::new("material").num_columns(2).show(ui, |ui| {
         ui.label("Surface");
@@ -464,6 +481,7 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
             // The other numbers mean something else on every surface.
             *file = MaterialFile {
                 texture: file.texture.take(),
+                double_sided: file.double_sided,
                 ..MaterialFile::with_surface(surface)
             };
         }
@@ -492,7 +510,13 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
             Surface::Grass => vec4_color(ui, "Root color", &mut file.color2),
         }
         for (index, name) in MaterialFile::param_names(file.surface).iter().enumerate() {
-            if name.is_empty() {
+            let used = file.surface != Surface::Lit
+                || match index {
+                    2 => file.normal_texture.is_some(),
+                    3 => file.surface_texture.is_some(),
+                    _ => true,
+                };
+            if name.is_empty() || !used {
                 continue;
             }
             ui.label(*name);
@@ -505,21 +529,82 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
             ui.end_row();
         }
         if file.surface == Surface::Lit {
-            ui.label("Texture");
+            let before = (
+                file.normal_texture.is_some(),
+                file.surface_texture.is_some(),
+                file.emissive_texture.is_some(),
+            );
+            for (name, help, texture) in [
+                (
+                    "Texture",
+                    "The color, multiplied with the one above",
+                    &mut file.texture,
+                ),
+                (
+                    "Bump texture",
+                    "A normal map: small bumps, as directions with green pointing up",
+                    &mut file.normal_texture,
+                ),
+                (
+                    "Surface texture",
+                    "Shading in red, roughness in green, metal in blue",
+                    &mut file.surface_texture,
+                ),
+                (
+                    "Glow texture",
+                    "Multiplied with the glow",
+                    &mut file.emissive_texture,
+                ),
+            ] {
+                ui.label(name).on_hover_text(help);
+                texture_field(ui, name, images, texture);
+                ui.end_row();
+            }
+            // Something that was just added should be visible.
+            if file.normal_texture.is_some() && !before.0 && file.params.z == 0.0 {
+                file.params.z = 1.0;
+            }
+            if file.surface_texture.is_some() && !before.1 && file.params.w == 0.0 {
+                file.params.w = 1.0;
+            }
+            if file.emissive_texture.is_some() && !before.2 && file.emissive == Vec3::ZERO {
+                file.emissive = Vec3::ONE;
+            }
+
+            ui.label("See-through");
             ui.horizontal(|ui| {
-                let mut on = file.texture.is_some();
-                let usable = on || !images.is_empty();
-                if ui
-                    .add_enabled(usable, egui::Checkbox::new(&mut on, ""))
-                    .on_disabled_hover_text("Import an image first")
-                    .changed()
-                {
-                    file.texture = on.then(|| images.first().cloned()).flatten();
+                for (option, name, help) in [
+                    (Transparency::None, "No", "Ignores alpha"),
+                    (
+                        Transparency::Cutout(0.5),
+                        "Holes",
+                        "Holes where alpha is low, for leaves and fences",
+                    ),
+                    (
+                        Transparency::Blend,
+                        "Glass",
+                        "Alpha of the color and texture",
+                    ),
+                ] {
+                    let kind = std::mem::discriminant::<Transparency>;
+                    let chosen = kind(&file.transparency) == kind(&option);
+                    let button = ui.selectable_label(chosen, name).on_hover_text(help);
+                    if button.clicked() && !chosen {
+                        file.transparency = option;
+                    }
                 }
-                if let Some(texture) = &mut file.texture {
-                    pick_name(ui, "texture", images, texture);
+                if let Transparency::Cutout(limit) = &mut file.transparency {
+                    ui.add(DragValue::new(limit).range(0.0..=1.0).speed(0.01));
                 }
             });
+            ui.end_row();
+            ui.label("Ignore light");
+            ui.checkbox(&mut file.unlit, "");
+            ui.end_row();
+        }
+        if matches!(file.surface, Surface::Lit | Surface::SnowIce) {
+            ui.label("Show both sides");
+            ui.checkbox(&mut file.double_sided, "");
             ui.end_row();
         }
     });

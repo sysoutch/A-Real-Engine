@@ -10,8 +10,8 @@ use real_audio::Sound;
 use real_engine::prelude::*;
 use real_engine::render::{Eye, Renderer};
 use real_runtime::{
-    read_materials, AssetKind, MaterialFile, Project, BUILTIN_MATERIALS, MATERIAL_END, PREFAB_END,
-    SCENE_END,
+    pack_file, read_materials, AssetKind, MaterialFile, Project, BUILTIN_MATERIALS, MATERIAL_END,
+    PREFAB_END, SCENE_END,
 };
 use real_scene::{Prefabs, RawValue, Registry, Scene, Value};
 use real_ui::{Font, UiElement};
@@ -78,6 +78,8 @@ pub enum Action {
     Delete,
     Focus,
     MakePrefab(Id),
+    /// Makes the parts of a prefab or model ordinary objects.
+    Unpack(Id),
     SelectAll,
 }
 
@@ -357,8 +359,32 @@ impl Workspace {
                     log::error!("could not save the prefab: {error}");
                 }
             }
+            Action::Unpack(id) => self.unpack(id),
             Action::SelectAll => self.selection = self.document.ids().to_vec(),
         }
+    }
+
+    fn unpack(&mut self, id: Id) {
+        let prefabs = &self.live.app.world.resource::<Prefabs>().0;
+        let node = self.document.get(id);
+        let Some(prefab) = node.and_then(|node| prefabs.get(node.prefab.as_ref()?)) else {
+            return;
+        };
+        let mut scene = prefab.clone();
+        if scene.entities.is_empty() {
+            return;
+        }
+        let root = scene.entities.remove(0);
+        for entity in &mut scene.entities {
+            entity.parent = entity.parent.and_then(|parent| parent.checked_sub(1));
+        }
+        self.document.insert(&scene, Some(id));
+        self.document.edit(id, |node| {
+            node.prefab = root.prefab;
+            for (name, value) in root.components {
+                node.components.entry(name).or_insert(value);
+            }
+        });
     }
 
     /// Adds an object where the camera looks, or at its parent.
@@ -395,7 +421,7 @@ impl Workspace {
             };
             let bounds = live
                 .entity(id)
-                .and_then(|entity| self.picker.bounds(&live.app.world, entity));
+                .and_then(|entity| self.picker.whole(&live.app.world, entity));
             let (low, high) = bounds.map_or((Vec3::ZERO, Vec3::ZERO), |b| (b.min, b.max));
             let center = matrix.transform_point3((low + high) * 0.5);
             let reach = matrix.transform_vector3((high - low) * 0.5).length();
@@ -462,7 +488,7 @@ impl Workspace {
                 self.go(Next::Scene(name.into()));
                 return;
             }
-            AssetKind::Prefab => Node {
+            AssetKind::Prefab | AssetKind::Model => Node {
                 prefab: Some(name.into()),
                 ..Default::default()
             },
@@ -565,15 +591,15 @@ impl Workspace {
         let file = from
             .and_then(|from| match self.document.materials.get(from) {
                 Some(file) => Some((**file).clone()),
-                None => match from {
-                    "water" => Some(MaterialFile::with_surface(Surface::Water)),
-                    "snow and ice" => Some(MaterialFile::with_surface(Surface::SnowIce)),
-                    "grass" => Some(MaterialFile::with_surface(Surface::Grass)),
-                    _ => None,
-                },
+                None => {
+                    let world = &self.live.app.world;
+                    let materials = world.resource::<Assets<Material>>();
+                    let material = materials.get(materials.find(from)?)?;
+                    Some(MaterialFile::describe(material, world.resource()))
+                }
             })
             .unwrap_or_default();
-        let base = from.map_or("material".into(), file_label);
+        let base = safe_name(&from.map_or("material".into(), file_label), "material");
         let name = self.free_name("materials", &base, MATERIAL_END);
         self.document.materials.insert(name.clone(), Arc::new(file));
         self.material = Some(name.clone());
@@ -602,17 +628,8 @@ impl Workspace {
         if let Some(root) = scene.entities.first_mut() {
             root.components.remove("Transform");
         }
-        let safe: String = node
-            .name
-            .chars()
-            .filter(|c| c.is_alphanumeric() || " -_".contains(*c))
-            .collect();
-        let base = if safe.trim().is_empty() {
-            "prefab"
-        } else {
-            safe.trim()
-        };
-        let name = self.free_name("prefabs", base, PREFAB_END);
+        let base = safe_name(&node.name, "prefab");
+        let name = self.free_name("prefabs", &base, PREFAB_END);
         let text = scene.to_ron().map_err(|error| error.to_string())?;
         self.project.write(&name, &text)?;
         self.live
@@ -659,7 +676,7 @@ impl Workspace {
                 let world = &mut play.live.app.world;
                 self.project.load_asset(world, kind, &name).ok();
             }
-            if kind == AssetKind::Prefab {
+            if matches!(kind, AssetKind::Prefab | AssetKind::Model) {
                 self.live.forget_prefab(&name);
             }
             if kind == AssetKind::Material && !self.document.materials.contains_key(&name) {
@@ -697,31 +714,57 @@ impl Workspace {
                 .map(String::from)
                 .into_iter()
                 .chain(own)
+                // Those that are part of a model.
+                .chain(
+                    names::<Material>(world)
+                        .into_iter()
+                        .filter(|name| name.contains('#')),
+                )
                 .collect(),
         };
     }
 
     /// Copies files into the project. Never replaces an existing one.
     pub fn import(&mut self, files: Vec<PathBuf>) {
-        for file in files {
+        for file in &files {
             let full = file.file_name().unwrap_or_default().to_string_lossy();
+            // The data of a model that comes in several files.
+            if full.to_ascii_lowercase().ends_with(".bin") {
+                continue;
+            }
             let folder = match AssetKind::of(&full) {
                 Some(AssetKind::Image) => "images",
+                Some(AssetKind::Model) => "models",
                 Some(AssetKind::Sound) => "sounds",
                 Some(AssetKind::Script) => "scripts",
                 Some(AssetKind::Font) => "fonts",
                 _ => {
                     log::warn!(
-                        "{full}: only images, sounds, fonts and scripts can be imported so far"
+                        "{full}: only models, images, sounds, fonts and scripts can be imported so far"
                     );
                     continue;
                 }
             };
             let (base, end) = full.rsplit_once('.').unwrap_or((&full, ""));
+            let split = end.eq_ignore_ascii_case("gltf");
+            let end = if split { "glb" } else { end };
             let name = self.free_name(folder, base, &format!(".{end}"));
-            let copied = std::fs::create_dir_all(self.project.path(folder))
-                .and_then(|()| std::fs::copy(&file, self.project.path(&name)));
-            match copied {
+            let copy = || {
+                let target = self.project.path(&name);
+                std::fs::create_dir_all(self.project.path(folder))
+                    .and_then(|()| match split {
+                        true => std::fs::read(file),
+                        false => std::fs::copy(file, &target).map(|_| Vec::new()),
+                    })
+                    .map_err(|error| error.to_string())
+                    .and_then(|bytes| match split {
+                        true => pack_file(file, &bytes).and_then(|packed| {
+                            std::fs::write(&target, packed).map_err(|error| error.to_string())
+                        }),
+                        false => Ok(()),
+                    })
+            };
+            match copy() {
                 Ok(_) => log::info!("imported {name}"),
                 Err(error) => log::error!("could not import {}: {error}", file.display()),
             }
@@ -952,6 +995,7 @@ impl Workspace {
         self.selection.retain(|&id| document.get(id).is_some());
         if let Some(name) = &self.material {
             let known = BUILTIN_MATERIALS.contains(&name.as_str());
+            let known = known || name.contains('#');
             if !known && !document.materials.contains_key(name) {
                 self.material = None;
             }
@@ -1038,8 +1082,22 @@ fn component_node(registry: &Registry, name: &str, text: &str) -> Node {
     node
 }
 
-/// "images/big tree.png" becomes "big tree".
+/// What is left of a name that is fine for a file.
+fn safe_name(name: &str, other: &str) -> String {
+    let safe: String = name
+        .chars()
+        .filter(|c| c.is_alphanumeric() || " -_".contains(*c))
+        .collect();
+    let safe = safe.trim();
+    if safe.is_empty() { other } else { safe }.into()
+}
+
+/// "images/big tree.png" becomes "big tree", and "models/tree.glb#Leaves"
+/// becomes "Leaves".
 pub fn file_label(name: &str) -> String {
+    if let Some((_, part)) = name.split_once('#') {
+        return part.into();
+    }
     let file = name.rsplit('/').next().unwrap_or(name);
     file.split('.').next().unwrap_or(file).into()
 }

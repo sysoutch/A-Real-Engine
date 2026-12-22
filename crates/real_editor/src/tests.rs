@@ -179,6 +179,60 @@ fn scripts_can_be_changed_while_the_game_runs() {
 }
 
 #[test]
+fn models_can_be_imported_placed_and_unpacked() {
+    let folder = Folder::new("model");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, "Test", false);
+    robot.wait(1);
+    // The files of a model as they come from another program.
+    let source = folder.0.join(".source");
+    std::fs::create_dir_all(&source).unwrap();
+    let text = r#"{
+        "asset": {"version": "2.0"}, "scenes": [{"nodes": [0]}],
+        "nodes": [{"name": "Pole", "translation": [0, 4, 0], "children": [1]},
+            {"name": "Flag", "mesh": 0}],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "material": 0}]}],
+        "materials": [{"name": "Cloth", "emissiveFactor": [1, 0, 0]}],
+        "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3",
+            "min": [0, 0, 0], "max": [1, 1, 0]}],
+        "bufferViews": [{"buffer": 0, "byteLength": 36}],
+        "buffers": [{"uri": "flag.bin", "byteLength": 36}]
+    }"#;
+    let corners = [0.0f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+    let bytes: Vec<u8> = corners.iter().flat_map(|c| c.to_le_bytes()).collect();
+    std::fs::write(source.join("flag.bin"), bytes).unwrap();
+    std::fs::write(source.join("flag.gltf"), text).unwrap();
+
+    let workspace = robot.workspace();
+    workspace.import(vec![source.join("flag.gltf"), source.join("flag.bin")]);
+    let kind = real_runtime::AssetKind::Model;
+    workspace.drop_asset(kind, "models/flag.glb", Vec3::X, None);
+    let flag = workspace.selection[0];
+    robot.wait(2);
+    let parts = |robot: &mut Robot| {
+        let live = robot.workspace().shown();
+        let world = &mut live.app.world;
+        let mut parts = world.query::<(&GlobalTransform, &MeshRenderer, &Name)>();
+        let part = parts.iter(world).find(|part| part.2.as_str() == "Flag");
+        part.map(|part| part.0.translation())
+    };
+    assert_eq!(parts(&mut robot), Some(Vec3::new(1.0, 4.0, 0.0)));
+
+    robot.workspace().run(Action::Unpack(flag));
+    robot.wait(2);
+    assert_eq!(parts(&mut robot), Some(Vec3::new(1.0, 4.0, 0.0)));
+    let document = &robot.workspace().document;
+    let pole = find_by_name(document, "Pole").unwrap();
+    assert_eq!(document.get(pole).unwrap().parent, Some(flag));
+    let copy = robot
+        .workspace()
+        .new_material(Some("models/flag.glb#Cloth"));
+    assert_eq!(copy, "materials/Cloth.material.ron");
+    let materials = &robot.workspace().document.materials;
+    assert_eq!(materials[&copy].emissive, Vec3::X);
+}
+
+#[test]
 fn unsaved_work_can_be_recovered() {
     let folder = Folder::new("recover");
     let mut robot = Robot::new(|_| {}, None);

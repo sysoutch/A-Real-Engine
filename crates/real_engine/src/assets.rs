@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::marker::PhantomData;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
 
 use bevy_ecs::prelude::Resource;
 
@@ -40,17 +41,39 @@ fn next_version() -> u64 {
     NEXT.fetch_add(1, Ordering::Relaxed)
 }
 
-#[derive(Clone)]
 struct Slot<T> {
-    value: T,
+    value: Arc<T>,
     version: u64,
 }
 
-/// A clone keeps all handles and names valid.
-#[derive(Resource, Clone)]
+impl<T> Slot<T> {
+    fn new(value: T) -> Self {
+        Self {
+            value: Arc::new(value),
+            version: next_version(),
+        }
+    }
+}
+
+/// A clone keeps all handles and names valid. It is cheap, because both share
+/// the assets until one of them changes.
+#[derive(Resource)]
 pub struct Assets<T: Send + Sync + 'static> {
     slots: Vec<Slot<T>>,
     names: HashMap<String, u32>,
+}
+
+impl<T: Send + Sync + 'static> Clone for Assets<T> {
+    fn clone(&self) -> Self {
+        let slots = self.slots.iter().map(|slot| Slot {
+            value: slot.value.clone(),
+            version: slot.version,
+        });
+        Self {
+            slots: slots.collect(),
+            names: self.names.clone(),
+        }
+    }
 }
 
 impl<T: Send + Sync + 'static> Default for Assets<T> {
@@ -64,10 +87,7 @@ impl<T: Send + Sync + 'static> Default for Assets<T> {
 
 impl<T: Send + Sync + 'static> Assets<T> {
     pub fn add(&mut self, value: T) -> Handle<T> {
-        self.slots.push(Slot {
-            value,
-            version: next_version(),
-        });
+        self.slots.push(Slot::new(value));
         Handle {
             index: self.slots.len() as u32 - 1,
             marker: PhantomData,
@@ -79,9 +99,7 @@ impl<T: Send + Sync + 'static> Assets<T> {
     pub fn add_named(&mut self, name: impl Into<String>, value: T) -> Handle<T> {
         let name = name.into();
         if let Some(handle) = self.find(&name) {
-            if let Some(current) = self.get_mut(handle) {
-                *current = value;
-            }
+            self.slots[handle.index as usize] = Slot::new(value);
             return handle;
         }
         let handle = self.add(value);
@@ -113,14 +131,17 @@ impl<T: Send + Sync + 'static> Assets<T> {
     pub fn get(&self, handle: Handle<T>) -> Option<&T> {
         self.slots
             .get(handle.index as usize)
-            .map(|slot| &slot.value)
+            .map(|slot| &*slot.value)
     }
 
     /// Also marks the asset as changed, so it is uploaded to the GPU again.
-    pub fn get_mut(&mut self, handle: Handle<T>) -> Option<&mut T> {
+    pub fn get_mut(&mut self, handle: Handle<T>) -> Option<&mut T>
+    where
+        T: Clone,
+    {
         self.slots.get_mut(handle.index as usize).map(|slot| {
             slot.version = next_version();
-            &mut slot.value
+            Arc::make_mut(&mut slot.value)
         })
     }
 
@@ -134,6 +155,6 @@ impl<T: Send + Sync + 'static> Assets<T> {
     pub(crate) fn versioned(&self, index: u32) -> Option<(&T, u64)> {
         self.slots
             .get(index as usize)
-            .map(|slot| (&slot.value, slot.version))
+            .map(|slot| (&*slot.value, slot.version))
     }
 }

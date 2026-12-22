@@ -5,6 +5,17 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- REND-8, REND-5 and REND-19 done: glTF models, imported in the editor and used
+  like prefabs. Guide in `docs/models.md`. Coin rush has trees.
+  - `cargo run -p real_demos --example show_model -- <file>` shows any model.
+  - New for all materials: bump, surface and glow textures, holes, glass, both
+    sides, ignoring light. Objects with a negative scale are drawn correctly.
+  - `MeshCollider` makes what an object shows solid.
+  - Checked with models made by a script, on desktop, WebGPU and WebGL2. Not
+    checked: models from Blender or a shop, and very large ones.
+  - Not read: animations, shape keys, lights, cameras, compressed files.
+  - Parents in scene files are positions in the list. When editing one by hand,
+    add objects at the end.
 - GAME-8 done: game UI in `real_ui`, arranged in the editor's Game tab. Guide in
   `docs/interface.md`. Coin rush has a score, a menu, pause and a volume slider.
   - Checked in the browser with WebGPU (mouse, slider, keyboard) and WebGL2
@@ -29,7 +40,7 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   - `real_editor --shot <folder>` saves pictures of a tour through the editor.
   - Tests drive the real panels with a made-up mouse. Not tried by hand: file
     dialogs, dropping files from Explorer, mouse capture in the game view.
-  - Not possible yet: importing models (REND-8), editing the entities inside a
+  - Not possible yet: editing the entities inside a
     prefab, joints (references to entities cannot be saved), editing while the
     game runs, changing several selected objects in the inspector at once.
 - DEMO-1 and DEMO-2 done: `cargo run -p real_demos --example platformer` and

@@ -10,7 +10,7 @@ use real_physics::{Collider, ColliderShape, Dimension};
 
 use crate::camera::{EditorCamera, Ray, Screen};
 use crate::document::Id;
-use crate::live::Live;
+use crate::live::{Live, Shows};
 
 /// The smallest box around something, in its own space.
 #[derive(Debug, Clone, Copy)]
@@ -61,7 +61,8 @@ impl Bounds {
 
 #[derive(Default)]
 pub struct Picker {
-    bounds: HashMap<Handle<Mesh>, Option<Bounds>>,
+    /// With the version of the mesh that they were measured for.
+    bounds: HashMap<Handle<Mesh>, (u64, Option<Bounds>)>,
 }
 
 /// Things without a body of their own, shown as an icon.
@@ -83,10 +84,36 @@ pub fn icon(world: &World, entity: Entity) -> Option<&'static str> {
 
 impl Picker {
     fn mesh_bounds(&mut self, world: &World, handle: Handle<Mesh>) -> Option<Bounds> {
-        *self.bounds.entry(handle).or_insert_with(|| {
-            let mesh = world.resource::<Assets<Mesh>>().get(handle)?;
-            Bounds::around(mesh.vertices.iter().map(|vertex| vertex.position.into()))
-        })
+        let meshes = world.resource::<Assets<Mesh>>();
+        let version = meshes.version(handle)?;
+        if let Some((known, bounds)) = self.bounds.get(&handle) {
+            if *known == version {
+                return *bounds;
+            }
+        }
+        let vertices = meshes.get(handle)?.vertices.iter();
+        let bounds = Bounds::around(vertices.map(|vertex| vertex.position.into()));
+        self.bounds.insert(handle, (version, bounds));
+        bounds
+    }
+
+    /// Like [`Self::bounds`], including the parts of the entity's prefab.
+    pub fn whole(&mut self, world: &World, entity: Entity) -> Option<Bounds> {
+        let place = |entity| world.get::<GlobalTransform>(entity).map(|global| global.0);
+        let inverse = place(entity)?.inverse();
+        let mut inside = vec![entity];
+        let mut points = Vec::new();
+        while let Some(part) = inside.pop() {
+            let children = world.get::<Children>(part).into_iter().flatten();
+            let own = children.filter(|&&child| world.get::<Shows>(child).is_none());
+            inside.extend(own);
+            if part == entity {
+                points.extend(self.bounds(world, part).iter().flat_map(|b| [b.min, b.max]));
+            } else if let (Some(bounds), Some(matrix)) = (self.bounds(world, part), place(part)) {
+                points.extend(bounds.corners(inverse * matrix));
+            }
+        }
+        Bounds::around(points.into_iter().filter(|point| point.is_finite()))
     }
 
     /// The box around an entity's picture, in its own space.
@@ -281,12 +308,14 @@ pub fn selection(
         let mut inside = vec![entity];
         while let Some(entity) = inside.pop() {
             if let Some(children) = world.get::<Children>(entity) {
-                inside.extend_from_slice(children);
+                // Those of a prefab are part of its own box.
+                let shown = children.iter();
+                inside.extend(shown.filter(|&child| world.get::<Shows>(child).is_some()));
             }
             let Some(matrix) = world.get::<GlobalTransform>(entity).map(|global| global.0) else {
                 continue;
             };
-            if let Some(bounds) = picker.bounds(world, entity) {
+            if let Some(bounds) = picker.whole(world, entity) {
                 push_box(lines, bounds.corners(matrix), SELECTED);
             }
         }

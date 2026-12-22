@@ -5,6 +5,7 @@ edition.workspace = true
 description = "A 2D and 3D game engine"
 
 [dependencies]
+base64.workspace = true
 bevy_ecs.workspace = true
 bytemuck.workspace = true
 gilrs.workspace = true
@@ -14,6 +15,8 @@ image.workspace = true
 log.workspace = true
 pollster.workspace = true
 serde.workspace = true
+serde_json.workspace = true
+urlencoding.workspace = true
 web-time.workspace = true
 wgpu.workspace = true
 winit.workspace = true

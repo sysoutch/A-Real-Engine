@@ -209,5 +209,37 @@
                 "UiButton": (),
             },
         ),
+        (
+            name: Some("Tree"),
+            prefab: Some("models/tree.glb"),
+            components: {
+                "Transform": (translation: (-8.6, 0, -8.4), rotation: (0, 0.0000, 0, 1.0000), scale: (1.5, 1.5, 1.5)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            prefab: Some("models/tree.glb"),
+            components: {
+                "Transform": (translation: (8.5, 0, -8.7), rotation: (0, 0.5646, 0, 0.8253), scale: (1.2, 1.2, 1.2)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            prefab: Some("models/tree.glb"),
+            components: {
+                "Transform": (translation: (-8.9, 0, 3), rotation: (0, 0.7833, 0, 0.6216), scale: (1.1, 1.1, 1.1)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            prefab: Some("models/tree.glb"),
+            components: {
+                "Transform": (translation: (8.8, 0, -3.5), rotation: (0, 0.2955, 0, 0.9553), scale: (1.35, 1.35, 1.35)),
+                "MeshCollider": (),
+            },
+        ),
     ],
 )

@@ -9,6 +9,8 @@ pub struct Vertex {
     pub position: [f32; 3],
     pub normal: [f32; 3],
     pub uv: [f32; 2],
+    /// Linear. Multiplied with the color of lit materials.
+    pub color: [u8; 4],
 }
 
 impl Vertex {
@@ -17,6 +19,7 @@ impl Vertex {
             position: position.into(),
             normal: normal.into(),
             uv: uv.into(),
+            color: [255; 4],
         }
     }
 }

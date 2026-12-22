@@ -12,13 +12,15 @@ use glam::{Mat4, Quat, Vec3, Vec4};
 use wgpu::util::DeviceExt;
 
 use super::overlay::OverlayPass;
+use super::pipelines::{Blend, Look, Pipeline, Pipelines};
+use super::texture::{upload, Purpose};
 use super::*;
 use crate::assets::Assets;
 use crate::time::Time;
 use crate::transform::GlobalTransform;
 
-const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
-const SAMPLES: u32 = 4;
+pub(super) const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+pub(super) const SAMPLES: u32 = 4;
 const SHADOW_SIZE: u32 = 2048;
 const MAX_POINTS: usize = 8;
 
@@ -51,11 +53,13 @@ struct MaterialUniform {
     color2: Vec4,
     emissive: Vec4,
     params: Vec4,
+    /// Cutout limit, unlit, see-through.
+    options: Vec4,
 }
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
-struct Instance {
+pub(super) struct Instance {
     model: Mat4,
     color: Vec4,
     region: Vec4,
@@ -63,7 +67,7 @@ struct Instance {
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
-struct LineVertex {
+pub(super) struct LineVertex {
     position: [f32; 3],
     color: [f32; 4],
 }
@@ -75,12 +79,6 @@ pub struct Eye<'a> {
     pub transform: Mat4,
     /// Drawn in addition to the world's [`Lines`].
     pub lines: &'a [Line],
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-enum Pipeline {
-    Surface(Surface),
-    Sprite { additive: bool },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -119,6 +117,7 @@ struct GpuMesh {
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,
     count: u32,
+    center: Vec3,
 }
 
 struct GpuImage {
@@ -128,7 +127,8 @@ struct GpuImage {
 }
 
 struct GpuMaterial {
-    versions: (u64, u64),
+    /// Of the material and its images.
+    versions: [u64; 5],
     group: wgpu::BindGroup,
 }
 
@@ -151,18 +151,17 @@ pub struct Renderer {
     globals_layout: wgpu::BindGroupLayout,
     shadow_layout: wgpu::BindGroupLayout,
     material_layout: wgpu::BindGroupLayout,
-    pipelines: HashMap<Pipeline, wgpu::RenderPipeline>,
-    sky_pipeline: wgpu::RenderPipeline,
-    shadow_pipeline: wgpu::RenderPipeline,
-    line_pipeline: wgpu::RenderPipeline,
+    pipelines: Pipelines,
     overlay: OverlayPass,
     shadow_view: wgpu::TextureView,
     shadow_sampler: wgpu::Sampler,
     smooth: wgpu::Sampler,
     nearest: wgpu::Sampler,
     white: wgpu::TextureView,
+    /// A normal map without bumps.
+    even: wgpu::TextureView,
     meshes: HashMap<u32, GpuMesh>,
-    images: HashMap<u32, GpuImage>,
+    images: HashMap<(u32, Purpose), GpuImage>,
     materials: HashMap<u32, GpuMaterial>,
     sprites: HashMap<Option<u32>, GpuMaterial>,
     views: Vec<ViewSlot>,
@@ -175,14 +174,6 @@ pub struct Renderer {
 /// Enough for the editor's views, without keeping every size of a window that
 /// is being resized.
 const MAX_TARGETS: usize = 3;
-
-fn is_blended(surface: Surface) -> bool {
-    surface == Surface::Water
-}
-
-fn casts_shadow(surface: Surface) -> bool {
-    matches!(surface, Surface::Lit | Surface::SnowIce)
-}
 
 async fn open_device(
     instance: &wgpu::Instance,
@@ -242,8 +233,6 @@ impl Renderer {
     }
 
     fn new(device: wgpu::Device, queue: wgpu::Queue, format: wgpu::TextureFormat) -> Self {
-        let shader = device.create_shader_module(wgpu::include_wgsl!("shader.wgsl"));
-
         let uniform = |binding| wgpu::BindGroupLayoutEntry {
             binding,
             visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
@@ -291,207 +280,19 @@ impl Renderer {
                 uniform(0),
                 texture(1, wgpu::TextureSampleType::Float { filterable: true }),
                 sampler(2, wgpu::SamplerBindingType::Filtering),
+                texture(3, wgpu::TextureSampleType::Float { filterable: true }),
+                texture(4, wgpu::TextureSampleType::Float { filterable: true }),
+                texture(5, wgpu::TextureSampleType::Float { filterable: true }),
             ],
         );
 
-        let pipeline_layout = |groups: &[Option<&wgpu::BindGroupLayout>]| {
-            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: None,
-                bind_group_layouts: groups,
-                immediate_size: 0,
-            })
-        };
-        let main_layout = pipeline_layout(&[Some(&globals_layout), Some(&material_layout)]);
-        let sky_layout = pipeline_layout(&[Some(&globals_layout)]);
-        let depth_layout = pipeline_layout(&[Some(&shadow_layout)]);
-
-        let vertex_attributes =
-            wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2];
-        let instance_attributes = wgpu::vertex_attr_array![
-            3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4,
-            7 => Float32x4, 8 => Float32x4
-        ];
-        let vertex_buffer = wgpu::VertexBufferLayout {
-            array_stride: size_of::<Vertex>() as u64,
-            step_mode: wgpu::VertexStepMode::Vertex,
-            attributes: &vertex_attributes,
-        };
-        let instance_buffer = wgpu::VertexBufferLayout {
-            array_stride: size_of::<Instance>() as u64,
-            step_mode: wgpu::VertexStepMode::Instance,
-            attributes: &instance_attributes,
-        };
-        let mesh_buffers = [Some(vertex_buffer), Some(instance_buffer.clone())];
-        let sprite_buffers = [Some(instance_buffer)];
-
-        struct Spec<'a> {
-            label: &'a str,
-            layout: &'a wgpu::PipelineLayout,
-            vertex: &'a str,
-            fragment: Option<&'a str>,
-            buffers: &'a [Option<wgpu::VertexBufferLayout<'a>>],
-            blend: Option<wgpu::BlendState>,
-            cull: bool,
-            depth_write: bool,
-            depth_compare: wgpu::CompareFunction,
-            topology: wgpu::PrimitiveTopology,
-        }
-        let triangles = wgpu::PrimitiveTopology::TriangleList;
-        let build = |spec: Spec| {
-            let shadow = spec.fragment.is_none();
-            let targets = [Some(wgpu::ColorTargetState {
-                format,
-                blend: spec.blend,
-                write_mask: wgpu::ColorWrites::ALL,
-            })];
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some(spec.label),
-                layout: Some(spec.layout),
-                vertex: wgpu::VertexState {
-                    module: &shader,
-                    entry_point: Some(spec.vertex),
-                    compilation_options: Default::default(),
-                    buffers: spec.buffers,
-                },
-                primitive: wgpu::PrimitiveState {
-                    topology: spec.topology,
-                    cull_mode: spec.cull.then_some(wgpu::Face::Back),
-                    ..Default::default()
-                },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: DEPTH,
-                    depth_write_enabled: Some(spec.depth_write),
-                    depth_compare: Some(spec.depth_compare),
-                    stencil: Default::default(),
-                    bias: if shadow {
-                        wgpu::DepthBiasState {
-                            constant: 2,
-                            slope_scale: 2.0,
-                            clamp: 0.0,
-                        }
-                    } else {
-                        Default::default()
-                    },
-                }),
-                multisample: wgpu::MultisampleState {
-                    count: if shadow { 1 } else { SAMPLES },
-                    ..Default::default()
-                },
-                fragment: spec.fragment.map(|entry| wgpu::FragmentState {
-                    module: &shader,
-                    entry_point: Some(entry),
-                    compilation_options: Default::default(),
-                    targets: &targets,
-                }),
-                multiview_mask: None,
-                cache: None,
-            })
-        };
-
-        let surface = |label, vertex, fragment, cull, blend| {
-            build(Spec {
-                label,
-                layout: &main_layout,
-                vertex,
-                fragment: Some(fragment),
-                buffers: &mesh_buffers,
-                blend,
-                cull,
-                depth_write: blend.is_none(),
-                depth_compare: wgpu::CompareFunction::Less,
-                topology: triangles,
-            })
-        };
-        let sprite = |label, blend| {
-            build(Spec {
-                label,
-                layout: &main_layout,
-                vertex: "vs_sprite",
-                fragment: Some("fs_sprite"),
-                buffers: &sprite_buffers,
-                blend: Some(blend),
-                cull: false,
-                depth_write: false,
-                depth_compare: wgpu::CompareFunction::LessEqual,
-                topology: triangles,
-            })
-        };
-        let alpha = wgpu::BlendState::ALPHA_BLENDING;
-        let additive = wgpu::BlendState {
-            color: wgpu::BlendComponent {
-                src_factor: wgpu::BlendFactor::SrcAlpha,
-                dst_factor: wgpu::BlendFactor::One,
-                operation: wgpu::BlendOperation::Add,
-            },
-            alpha: wgpu::BlendComponent::OVER,
-        };
-        let pipelines = HashMap::from([
-            (
-                Pipeline::Surface(Surface::Lit),
-                surface("lit", "vs_mesh", "fs_lit", true, None),
-            ),
-            (
-                Pipeline::Surface(Surface::Water),
-                surface("water", "vs_water", "fs_water", false, Some(alpha)),
-            ),
-            (
-                Pipeline::Surface(Surface::SnowIce),
-                surface("snow and ice", "vs_mesh", "fs_snow_ice", true, None),
-            ),
-            (
-                Pipeline::Surface(Surface::Grass),
-                surface("grass", "vs_grass", "fs_grass", false, None),
-            ),
-            (
-                Pipeline::Sprite { additive: false },
-                sprite("sprite", alpha),
-            ),
-            (
-                Pipeline::Sprite { additive: true },
-                sprite("additive sprite", additive),
-            ),
-        ]);
-        let sky_pipeline = build(Spec {
-            label: "sky",
-            layout: &sky_layout,
-            vertex: "vs_sky",
-            fragment: Some("fs_sky"),
-            buffers: &[],
-            blend: None,
-            cull: false,
-            depth_write: false,
-            depth_compare: wgpu::CompareFunction::Always,
-            topology: triangles,
-        });
-        let line_attributes = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x4];
-        let line_pipeline = build(Spec {
-            label: "lines",
-            layout: &sky_layout,
-            vertex: "vs_line",
-            fragment: Some("fs_line"),
-            buffers: &[Some(wgpu::VertexBufferLayout {
-                array_stride: size_of::<LineVertex>() as u64,
-                step_mode: wgpu::VertexStepMode::Vertex,
-                attributes: &line_attributes,
-            })],
-            blend: Some(alpha),
-            cull: false,
-            depth_write: false,
-            depth_compare: wgpu::CompareFunction::LessEqual,
-            topology: wgpu::PrimitiveTopology::LineList,
-        });
-        let shadow_pipeline = build(Spec {
-            label: "shadow",
-            layout: &depth_layout,
-            vertex: "vs_shadow",
-            fragment: None,
-            buffers: &mesh_buffers,
-            blend: None,
-            cull: false,
-            depth_write: true,
-            depth_compare: wgpu::CompareFunction::Less,
-            topology: triangles,
-        });
+        let pipelines = Pipelines::new(
+            &device,
+            format,
+            &globals_layout,
+            &shadow_layout,
+            &material_layout,
+        );
 
         let shadow_view = make_target(&device, "shadow map", (SHADOW_SIZE, SHADOW_SIZE), 1, DEPTH);
         let make_sampler = |filter, compare| {
@@ -508,6 +309,15 @@ impl Renderer {
                 },
                 mag_filter: filter,
                 min_filter: filter,
+                mipmap_filter: match filter {
+                    wgpu::FilterMode::Linear => wgpu::MipmapFilterMode::Linear,
+                    wgpu::FilterMode::Nearest => wgpu::MipmapFilterMode::Nearest,
+                },
+                // Keeps floors sharp that are seen from the side.
+                anisotropy_clamp: match filter {
+                    wgpu::FilterMode::Linear if !compare => 8,
+                    _ => 1,
+                },
                 compare: compare.then_some(wgpu::CompareFunction::LessEqual),
                 ..Default::default()
             })
@@ -515,16 +325,17 @@ impl Renderer {
         let shadow_sampler = make_sampler(wgpu::FilterMode::Linear, true);
         let smooth = make_sampler(wgpu::FilterMode::Linear, false);
         let nearest = make_sampler(wgpu::FilterMode::Nearest, false);
-        let white = upload_image(
-            &device,
-            &queue,
-            &Image {
+        let single = |rgba: [u8; 4], purpose| {
+            let image = Image {
                 width: 1,
                 height: 1,
-                rgba: vec![255; 4],
+                rgba: rgba.to_vec(),
                 nearest: false,
-            },
-        );
+            };
+            upload(&device, &queue, &image, purpose)
+        };
+        let white = single([255; 4], Purpose::Picture);
+        let even = single([128, 128, 255, 255], Purpose::Data);
         let instances = make_vertex_buffer::<Instance>(&device, 1024);
         let overlay = OverlayPass::new(&device, format, &shadow_layout, &material_layout);
         let lines = make_vertex_buffer::<LineVertex>(&device, 256);
@@ -537,15 +348,13 @@ impl Renderer {
             shadow_layout,
             material_layout,
             pipelines,
-            sky_pipeline,
-            shadow_pipeline,
-            line_pipeline,
             overlay,
             shadow_view,
             shadow_sampler,
             smooth,
             nearest,
             white,
+            even,
             meshes: HashMap::new(),
             images: HashMap::new(),
             materials: HashMap::new(),
@@ -614,6 +423,17 @@ impl Renderer {
                 .prepare(&self.device, &self.queue, size, encode, overlay);
         }
 
+        for draw in views
+            .iter()
+            .flat_map(|view| view.opaque.iter().chain(&view.blended))
+        {
+            self.pipelines.prepare(&self.device, draw.pipeline);
+            if matches!(draw.pipeline, Pipeline::Mesh(look) if look.blend == Blend::Cutout) {
+                let shadow = Pipeline::Shadow { cutout: true };
+                self.pipelines.prepare(&self.device, shadow);
+            }
+        }
+
         let bytes: &[u8] = bytemuck::cast_slice(&instances);
         if bytes.len() as u64 > self.instances.size() {
             let count = instances.len().next_power_of_two();
@@ -675,14 +495,14 @@ impl Renderer {
             });
             pass.set_bind_group(0, &slot.main, &[]);
             if view.sky {
-                pass.set_pipeline(&self.sky_pipeline);
+                pass.set_pipeline(self.pipelines.get(Pipeline::Sky));
                 pass.draw(0..3, 0..1);
             }
             for draw in view.opaque.iter().chain(&view.blended) {
                 self.draw(&mut pass, draw);
             }
             if !lines.is_empty() {
-                pass.set_pipeline(&self.line_pipeline);
+                pass.set_pipeline(self.pipelines.get(Pipeline::Lines));
                 pass.set_vertex_buffer(0, self.lines.slice(..));
                 pass.draw(0..lines.len() as u32, 0..1);
             }
@@ -725,24 +545,35 @@ impl Renderer {
             }),
             ..Default::default()
         });
-        pass.set_pipeline(&self.shadow_pipeline);
         pass.set_bind_group(0, &slot.shadow, &[]);
         for draw in &view.opaque {
-            if matches!(draw.pipeline, Pipeline::Surface(surface) if casts_shadow(surface)) {
-                self.draw_geometry(&mut pass, draw);
+            let Pipeline::Mesh(look) = draw.pipeline else {
+                continue;
+            };
+            let Some(material) = self.group(draw).filter(|_| look.casts_shadow()) else {
+                continue;
+            };
+            let cutout = look.blend == Blend::Cutout;
+            pass.set_pipeline(self.pipelines.get(Pipeline::Shadow { cutout }));
+            if cutout {
+                pass.set_bind_group(1, &material.group, &[]);
             }
+            self.draw_geometry(&mut pass, draw);
+        }
+    }
+
+    fn group(&self, draw: &Draw) -> Option<&GpuMaterial> {
+        match draw.binding {
+            Binding::Material(index) => self.materials.get(&index),
+            Binding::Image(index) => self.sprites.get(&index),
         }
     }
 
     fn draw(&self, pass: &mut wgpu::RenderPass, draw: &Draw) {
-        let group = match draw.binding {
-            Binding::Material(index) => self.materials.get(&index),
-            Binding::Image(index) => self.sprites.get(&index),
-        };
-        let Some(group) = group else {
+        let Some(group) = self.group(draw) else {
             return;
         };
-        pass.set_pipeline(&self.pipelines[&draw.pipeline]);
+        pass.set_pipeline(self.pipelines.get(draw.pipeline));
         pass.set_bind_group(1, &group.group, &[]);
         self.draw_geometry(pass, draw);
     }
@@ -847,7 +678,7 @@ impl Renderer {
                 let position = transform.w_axis.truncate();
                 let forward = -transform.z_axis.truncate().normalize_or(Vec3::Z);
 
-                let mut batches: BTreeMap<(Surface, u32, u32), Vec<Instance>> = BTreeMap::new();
+                let mut batches: BTreeMap<(Look, u32, u32), Vec<Instance>> = BTreeMap::new();
                 let mut blended = Vec::new();
                 for (renderer, model) in &models {
                     let Some(material) = materials.get(renderer.material) else {
@@ -859,28 +690,31 @@ impl Renderer {
                         region: Vec4::ZERO,
                     };
                     let (material_index, mesh) = (renderer.material.index, renderer.mesh.index);
-                    if is_blended(material.surface) {
+                    let look = Look::new(material, model.determinant() < 0.0);
+                    if look.blend == Blend::Alpha {
+                        let center = self.meshes.get(&mesh).map(|mesh| mesh.center);
+                        let center = model.transform_point3(center.unwrap_or_default());
                         blended.push(Blended {
-                            depth: (model.w_axis.truncate() - position).dot(forward),
-                            pipeline: Pipeline::Surface(material.surface),
+                            depth: (center - position).dot(forward),
+                            pipeline: Pipeline::Mesh(look),
                             binding: Binding::Material(material_index),
                             mesh: Some(mesh),
                             instance,
                         });
                     } else {
                         batches
-                            .entry((material.surface, material_index, mesh))
+                            .entry((look, material_index, mesh))
                             .or_default()
                             .push(instance);
                     }
                 }
                 let opaque = batches
                     .into_iter()
-                    .map(|((surface, material, mesh), batch)| {
+                    .map(|((look, material, mesh), batch)| {
                         let start = instances.len() as u32;
                         instances.extend(batch);
                         Draw {
-                            pipeline: Pipeline::Surface(surface),
+                            pipeline: Pipeline::Mesh(look),
                             binding: Binding::Material(material),
                             mesh: Some(mesh),
                             instances: start..instances.len() as u32,
@@ -1055,8 +889,15 @@ impl Renderer {
                     usage,
                 })
         };
+        let corners = mesh
+            .vertices
+            .iter()
+            .map(|vertex| Vec3::from(vertex.position));
+        let low = corners.clone().reduce(Vec3::min).unwrap_or_default();
+        let high = corners.reduce(Vec3::max).unwrap_or_default();
         let mesh = GpuMesh {
             version,
+            center: (low + high) * 0.5,
             vertices: buffer(
                 bytemuck::cast_slice(&mesh.vertices),
                 wgpu::BufferUsages::VERTEX,
@@ -1071,17 +912,18 @@ impl Renderer {
     }
 
     /// Uploads an image if needed and returns its version.
-    fn prepare_image(&mut self, world: &World, index: Option<u32>) -> u64 {
+    fn prepare_image(&mut self, world: &World, index: Option<u32>, purpose: Purpose) -> u64 {
         let Some(index) = index else {
             return 0;
         };
         let Some((image, version)) = world.resource::<Assets<Image>>().versioned(index) else {
             return 0;
         };
-        if self.images.get(&index).map(|image| image.version) != Some(version) {
-            let view = upload_image(&self.device, &self.queue, image);
+        let key = (index, purpose);
+        if self.images.get(&key).map(|image| image.version) != Some(version) {
+            let view = upload(&self.device, &self.queue, image, purpose);
             self.images.insert(
-                index,
+                key,
                 GpuImage {
                     version,
                     view,
@@ -1097,32 +939,54 @@ impl Renderer {
         else {
             return;
         };
-        let texture = material.texture.map(|texture| texture.index);
-        let versions = (version, self.prepare_image(world, texture));
+        let images = [
+            (material.texture, Purpose::Color),
+            (material.normal_texture, Purpose::Data),
+            (material.surface_texture, Purpose::Data),
+            (material.emissive_texture, Purpose::Color),
+        ]
+        .map(|(image, purpose)| (image.map(|image| image.index), purpose));
+        let [a, b, c, d] = images.map(|(image, purpose)| self.prepare_image(world, image, purpose));
+        let versions = [version, a, b, c, d];
         if self.materials.get(&index).map(|m| m.versions) == Some(versions) {
             return;
         }
+        let (cutout, blend) = match material.transparency {
+            Transparency::None => (0.0, 0.0),
+            // Zero would mean that there is no limit.
+            Transparency::Cutout(limit) => (limit.max(0.001), 0.0),
+            Transparency::Blend => (0.0, 1.0),
+        };
         let uniform = MaterialUniform {
             color: material.color,
             color2: material.color2,
             emissive: material.emissive.extend(0.0),
             params: material.params,
+            options: Vec4::new(cutout, material.unlit as u32 as f32, blend, 0.0),
         };
-        let group = self.make_material_group(uniform, texture);
+        let group = self.make_material_group(uniform, images);
         self.materials
             .insert(index, GpuMaterial { versions, group });
     }
 
     fn prepare_sprite(&mut self, world: &World, image: Option<u32>) {
-        let versions = (0, self.prepare_image(world, image));
+        let version = self.prepare_image(world, image, Purpose::Picture);
+        let versions = [version, 0, 0, 0, 0];
         if self.sprites.get(&image).map(|m| m.versions) == Some(versions) {
             return;
         }
-        let group = self.make_material_group(MaterialUniform::zeroed(), image);
+        let mut images = [(None, Purpose::Data); 4];
+        images[0] = (image, Purpose::Picture);
+        let group = self.make_material_group(MaterialUniform::zeroed(), images);
         self.sprites.insert(image, GpuMaterial { versions, group });
     }
 
-    fn make_material_group(&self, uniform: MaterialUniform, image: Option<u32>) -> wgpu::BindGroup {
+    /// The images are color, normals, surface and emissive.
+    fn make_material_group(
+        &self,
+        uniform: MaterialUniform,
+        images: [(Option<u32>, Purpose); 4],
+    ) -> wgpu::BindGroup {
         let buffer = self
             .device
             .create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -1130,8 +994,12 @@ impl Renderer {
                 contents: bytemuck::bytes_of(&uniform),
                 usage: wgpu::BufferUsages::UNIFORM,
             });
-        let image = image.and_then(|index| self.images.get(&index));
-        let sampler = match image {
+        let images = images.map(|(index, purpose)| self.images.get(&(index?, purpose)));
+        let view = |index: usize, other| {
+            let view = images[index].map_or(other, |image| &image.view);
+            wgpu::BindingResource::TextureView(view)
+        };
+        let sampler = match images[0] {
             Some(image) if image.nearest => &self.nearest,
             _ => &self.smooth,
         };
@@ -1145,13 +1013,23 @@ impl Renderer {
                 },
                 wgpu::BindGroupEntry {
                     binding: 1,
-                    resource: wgpu::BindingResource::TextureView(
-                        image.map_or(&self.white, |image| &image.view),
-                    ),
+                    resource: view(0, &self.white),
                 },
                 wgpu::BindGroupEntry {
                     binding: 2,
                     resource: wgpu::BindingResource::Sampler(sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: view(1, &self.even),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: view(2, &self.white),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: view(3, &self.white),
                 },
             ],
         })
@@ -1302,26 +1180,6 @@ fn make_vertex_buffer<T>(device: &wgpu::Device, count: usize) -> wgpu::Buffer {
         usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     })
-}
-
-fn upload_image(device: &wgpu::Device, queue: &wgpu::Queue, image: &Image) -> wgpu::TextureView {
-    device
-        .create_texture_with_data(
-            queue,
-            &wgpu::TextureDescriptor {
-                label: Some("image"),
-                size: extent((image.width, image.height)),
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: wgpu::TextureFormat::Rgba8UnormSrgb,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-            },
-            wgpu::util::TextureDataOrder::LayerMajor,
-            &image.rgba,
-        )
-        .create_view(&Default::default())
 }
 
 /// The window's drawable area.

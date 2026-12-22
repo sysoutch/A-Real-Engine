@@ -26,10 +26,10 @@ Task IDs are stable: use them in progress notes and session briefs.
 - [x] REND-2 Perspective and orthographic cameras, draw order
 - [x] REND-3 Batched sprites: atlas regions, tint, flip, layers
 - [x] REND-4 Meshes: built-in shapes, instancing, depth
-- [~] REND-5 PBR materials: base color, metallic, roughness, normal, emissive
+- [x] REND-5 PBR materials: base color, metallic, roughness, normal, emissive
 - [~] REND-6 Directional, point and spot lights
 - [~] REND-7 Directional shadow maps, then cascades
-- [ ] REND-8 glTF import: meshes, materials, textures, node hierarchy
+- [x] REND-8 glTF import: meshes, materials, textures, node hierarchy
 - [ ] REND-9 HDR, tone mapping, bloom, anti-aliasing
 - [ ] REND-10 Skybox and image-based lighting
 - [~] REND-11 Frustum culling and transparent sorting
@@ -41,7 +41,7 @@ Task IDs are stable: use them in progress notes and session briefs.
 - [~] REND-17 Quality levels that fit WebGL2 and mobile GPU limits
 
 - [ ] REND-18 Camera viewports for split screen
-- [ ] REND-19 Texture mipmaps
+- [x] REND-19 Texture mipmaps
 
 ### Volumetrics
 

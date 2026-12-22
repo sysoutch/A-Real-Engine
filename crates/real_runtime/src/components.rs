@@ -7,6 +7,8 @@ use real_physics::{CharacterController, Collider, Dimension, ExternalForces, Rig
 use real_scene::{find, name_of, Hint, Registry};
 use serde::{Deserialize, Serialize};
 
+use crate::MeshCollider;
+
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
 struct EmitterFile {
@@ -49,6 +51,7 @@ pub(crate) fn register(registry: &mut Registry) {
     registry
         .register::<RigidBody>("RigidBody")
         .register::<Collider>("Collider")
+        .register::<MeshCollider>("MeshCollider")
         .register::<Dimension>("Dimension")
         .register::<Velocity>("Velocity")
         .register::<ExternalForces>("ExternalForces")
@@ -105,6 +108,8 @@ pub(crate) fn register(registry: &mut Registry) {
         .hint("CharacterController.max_slope", Hint::Angle)
         .hint("Collider.friction", Hint::Range(0.0, 2.0))
         .hint("Collider.restitution", Hint::Range(0.0, 1.0))
+        .hint("MeshCollider.friction", Hint::Range(0.0, 2.0))
+        .hint("MeshCollider.restitution", Hint::Range(0.0, 1.0))
         .hint("AudioListener.pan_strength", Hint::Range(0.0, 1.0))
         .hint("AudioSource.sound", Hint::Sound)
         .hint("AudioSource.volume", Hint::Range(0.0, 2.0))

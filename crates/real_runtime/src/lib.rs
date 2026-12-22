@@ -4,13 +4,15 @@
 mod components;
 mod interface;
 mod material;
+mod model;
 mod project;
 mod script;
 
 pub use material::MaterialFile;
+pub use model::{add_model, MeshCollider, MeshShape};
 pub use project::{
-    add_files, open, read_materials, AssetKind, Project, ProjectSettings, MATERIAL_END, PREFAB_END,
-    SCENE_END, SCRIPT_END,
+    add_files, open, pack_file, read_materials, AssetKind, Project, ProjectSettings, MATERIAL_END,
+    PREFAB_END, SCENE_END, SCRIPT_END,
 };
 
 use real_audio::{Sound, Synth};
@@ -24,6 +26,7 @@ pub fn plugin(app: &mut App) {
         .add_plugin(real_scene::plugin)
         .add_plugin(real_script::plugin)
         .add_plugin(real_ui::plugin)
+        .add_plugin(model::plugin)
         .add_plugin(script::plugin)
         .add_plugin(interface::plugin);
     components::register(&mut app.world.resource_mut());

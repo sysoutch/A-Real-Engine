@@ -3,7 +3,9 @@
 mod gpu;
 mod mesh;
 mod overlay;
+mod pipelines;
 mod scene;
+mod texture;
 
 pub use gpu::{Eye, Renderer, WindowSurface};
 pub use mesh::{Mesh, Vertex};

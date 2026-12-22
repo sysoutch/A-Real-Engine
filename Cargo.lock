@@ -1451,13 +1451,10 @@ version = "1.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e3ce1918195723ce6ac74e80542c5a96a40c2b26162c1957a5cd70799b8cacf7"
 dependencies = [
- "base64",
  "byteorder",
  "gltf-json",
- "image",
  "lazy_static",
  "serde_json",
- "urlencoding",
 ]
 
 [[package]]
@@ -3308,6 +3305,7 @@ dependencies = [
  "real_particles",
  "real_physics",
  "real_runtime",
+ "real_scene",
 ]
 
 [[package]]
@@ -3341,6 +3339,7 @@ dependencies = [
 name = "real_engine"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "bevy_ecs",
  "bytemuck",
  "console_error_panic_hook",
@@ -3352,6 +3351,8 @@ dependencies = [
  "log",
  "pollster",
  "serde",
+ "serde_json",
+ "urlencoding",
  "wasm-bindgen-futures",
  "web-sys",
  "web-time",

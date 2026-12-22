@@ -37,6 +37,14 @@ Letters are drawn once into one shared image. The renderer draws `Overlay` after
 all cameras, but not for the editor's scene view. The editor calls `arrange` for
 the scene being edited, which never runs.
 
+Models: `real_engine::model` reads a glTF file without knowing scenes.
+`real_runtime::add_model` turns it into the prefab "models/x.glb" and assets named
+"models/x.glb#part", so scenes, scripts and the editor need no code of their own
+for models. Characters are moved into their saved pose while reading; skeletal
+animation (GAME-5) has to replace that.
+
+Pipelines are built when a material first needs them (`render/pipelines.rs`).
+
 Several sessions may work in this folder at once:
 
 - Do not commit, switch branches or discard changes. The main session commits.

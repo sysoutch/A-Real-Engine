@@ -686,7 +686,11 @@ impl Workspace {
             item(ui, "Rename", Action::Rename(id));
             item(ui, "Duplicate", Action::Duplicate);
             item(ui, "Delete", Action::Delete);
-            item(ui, "Save as prefab", Action::MakePrefab(id));
+            if node.prefab.is_some() {
+                item(ui, "Unpack into parts", Action::Unpack(id));
+            } else {
+                item(ui, "Save as prefab", Action::MakePrefab(id));
+            }
             ui.separator();
             ui.menu_button("Create inside", |ui| create_menu(ui, Some(id), actions));
         });
@@ -762,7 +766,10 @@ impl Workspace {
     fn material_inspector(&mut self, ui: &mut Ui, name: &str) {
         ui.heading(file_label(name));
         let Some(file) = self.document.materials.get(name) else {
-            ui.label("This material comes with the engine.");
+            ui.label(match name.split_once('#') {
+                Some((model, _)) => format!("This material belongs to {model}."),
+                None => "This material comes with the engine.".into(),
+            });
             if ui.button("Make a copy to change").clicked() {
                 self.new_material(Some(name));
             }
@@ -952,9 +959,10 @@ impl Workspace {
             if ui.button("Import…").clicked() {
                 let picked = rfd::FileDialog::new()
                     .add_filter(
-                        "Images, sounds, fonts and scripts",
+                        "Models, images, sounds, fonts and scripts",
                         &[
-                            "png", "jpg", "jpeg", "wav", "ogg", "mp3", "flac", "ttf", "otf", "lua",
+                            "glb", "gltf", "png", "jpg", "jpeg", "wav", "ogg", "mp3", "flac",
+                            "ttf", "otf", "lua",
                         ],
                     )
                     .pick_files();
@@ -991,6 +999,7 @@ impl Workspace {
                 for (kind, title, icon) in [
                     (AssetKind::Scene, "Scenes", "🎬"),
                     (AssetKind::Prefab, "Prefabs", "📦"),
+                    (AssetKind::Model, "Models", "🗿"),
                     (AssetKind::Material, "Materials", "🎨"),
                     (AssetKind::Image, "Images", "🖼"),
                     (AssetKind::Sound, "Sounds", "🔊"),
