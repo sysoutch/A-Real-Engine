@@ -28,6 +28,20 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- Releases are made on GitHub (SHIP-19). `.github/workflows/release.yml`
+  runs the tests, builds the installer and makes the release when a tag
+  names the version in `Cargo.toml`; started by hand it makes a draft.
+  Release 0.2.0 is out: https://github.com/sysoutch/arealengine/releases/tag/v0.2.0
+  with the setup, its checksum and the licenses.
+  - The website's download button leads to the newest release. `update.mjs`
+    asks GitHub for it and writes `website/download/latest.json`, which tells
+    editors about newer versions. The setup is no longer on the web server.
+  - Checked: the draft run and the tagged run both passed (tests 19 minutes,
+    installer 13); the setup from the draft was installed, its editor opened
+    and played Coin rush, the programs hold no name of the build computer,
+    uninstalled cleanly. Not checked: the published setup run by hand, how
+    Windows SmartScreen treats it, a release made a second time.
+
 - The hub shows a picture of what the chosen preset makes, at the top of the
   summary of a new project. It changes with kind, game type, camera and angle.
   - 46 pictures, one per preset, taken while the preset plays and without
