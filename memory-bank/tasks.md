@@ -197,7 +197,8 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
 - [ ] SHIP-10 Android build
 - [ ] SHIP-11 Linux build
 - [ ] SHIP-12 macOS and iOS builds (need a Mac)
-- [~] SHIP-13 Website online at arealengine.com (DNS and deploy script done, not deployed)
+- [x] SHIP-13 Website online at arealengine.com (hidden from search engines until launch)
+- [ ] SHIP-15 At launch: let search engines in (robots.txt and the X-Robots-Tag line in nginx.conf)
 - [ ] SHIP-14 Code public, with the license texts of all libraries in finished games
 
 **Production ready means SHIP-5 and SHIP-9 are done, not just the code.**

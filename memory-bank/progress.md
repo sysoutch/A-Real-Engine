@@ -5,6 +5,17 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- SHIP-13: the website is online at https://arealengine.com and www, deployed
+  by the user with `website\tools\deploy.ps1 -Setup`. HTTPS from Let's Encrypt
+  (renews itself, first expiry 2027-03-22). Hidden from search engines:
+  `robots.txt` forbids everything and every answer carries `X-Robots-Tag:
+  noindex`. Checked from outside: both names, the redirect to HTTPS, the header
+  on pages, files and error pages, `.wasm` as `application/wasm` and compressed,
+  `tools/` not online, urage.net still answering.
+  - The server's `/var/www/html` had to be given to the deploying user once,
+    because the script swaps folders next to the site's own.
+  - Later deploys: `website\tools\deploy.ps1`, which asks for the password.
+
 - The plan was decided with the user: see the new rows in `decisions.md` and
   "Order of work" in `tasks.md`. Block 1 is speed.
 - Block 1 started:
