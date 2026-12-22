@@ -149,7 +149,9 @@ impl Camera {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Surface {
     /// Physically based. `params` is metallic, roughness, and how strong the
-    /// normal texture and the shading in the surface texture are.
+    /// normal texture and the shading in the surface texture are. Smooth ones
+    /// mirror what is on the screen, and `extra` starts with how much more
+    /// than their material would.
     Lit,
     /// `params` is wave height, wave speed, wave size, foam amount. `extra`
     /// is the width of the foam along the shore, how far one sees into the
@@ -168,7 +170,7 @@ pub enum Surface {
     /// yellowish, and bare earth with pebbles and cracks where it is brown or
     /// gray. `params` is the size of the detail, how bumpy it is, the amount
     /// of pebbles, and the amount of bare patches when there is no `texture`
-    /// to say where they are.
+    /// to say where they are. `extra` starts with the amount of puddles.
     Ground,
 }
 
@@ -210,7 +212,21 @@ pub struct Material {
     pub unlit: bool,
 }
 
+/// Surfaces rougher than this mirror nothing. Also in `shader.wgsl`.
+const MIRROR_ROUGHEST: f32 = 0.45;
+
 impl Material {
+    /// Whether it shows mirror images of other things, and so must be drawn
+    /// after them.
+    pub(super) fn mirrors(&self) -> bool {
+        match self.surface {
+            Surface::Lit => !self.unlit && self.params.y < MIRROR_ROUGHEST,
+            Surface::Ground => self.extra.x > 0.0,
+            Surface::Water => true,
+            Surface::SnowIce | Surface::Grass => false,
+        }
+    }
+
     pub fn lit(color: Vec4) -> Self {
         Self {
             surface: Surface::Lit,
@@ -410,6 +426,9 @@ pub struct Environment {
     pub ambient_occlusion: f32,
     /// How far away something can be and still darken a place.
     pub ambient_occlusion_radius: f32,
+    /// Smooth surfaces and water mirror what is on the screen, and water bends
+    /// the view of what lies below it.
+    pub reflections: bool,
     /// The middle of the square that keeps trails in snow, as X and Z.
     pub trail_center: Vec2,
     /// The width of that square. Smaller gives finer trails.
@@ -431,6 +450,7 @@ impl Default for Environment {
             shadow_strength: 1.0,
             ambient_occlusion: 0.6,
             ambient_occlusion_radius: 0.8,
+            reflections: true,
             trail_center: Vec2::ZERO,
             trail_size: 64.0,
             trail_refill: 0.0,

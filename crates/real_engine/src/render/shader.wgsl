@@ -13,7 +13,7 @@ struct Globals {
     sky: vec4<f32>,           // color, target needs sRGB encoding
     horizon: vec4<f32>,       // color, fog density
     counts: vec4<f32>,        // point lights, ambient, presences, camera is under water
-    shadows: vec4<f32>,       // size of a shadow pixel, softness, strength
+    shadows: vec4<f32>,       // size of a shadow pixel, softness, strength, scene color can be read
     occlusion: vec4<f32>,     // strength, radius, scene depth can be read, openness can be read
     depth: vec4<f32>,         // turns a stored depth into a distance, see view_depth
     water: vec4<f32>,         // height of the surface, how far one sees, light pattern, there is water
@@ -43,6 +43,9 @@ struct Material {
 @group(0) @binding(4) var scene_depth: texture_2d<f32>;
 @group(0) @binding(7) var depth_sampler: sampler;
 @group(0) @binding(8) var occlusion_map: texture_2d<f32>; // how open each pixel is
+// The picture of everything solid that does not mirror, finished and ready to
+// show. Water and shiny surfaces are drawn after it and read it.
+@group(0) @binding(9) var scene_color: texture_2d<f32>;
 @group(0) @binding(5) var trail_map: texture_2d<f32>;     // pressed snow in red, piled snow in green
 @group(0) @binding(6) var trail_sampler: sampler;
 
@@ -229,6 +232,99 @@ fn scene_distance(pixel: vec2<f32>) -> f32 {
     }
     let size = vec2<f32>(textureDimensions(scene_depth));
     return view_depth(textureSampleLevel(scene_depth, depth_sampler, pixel / size, 0.0).x);
+}
+
+// A different number for every pixel that still looks even from afar.
+// "Interleaved gradient noise" by Jorge Jimenez.
+fn pixel_noise(pixel: vec2<f32>) -> f32 {
+    return fract(52.9829189 * fract(dot(pixel, vec2<f32>(0.06711056, 0.00583715))));
+}
+
+// Steps along a mirrored ray, each a little longer than the one before.
+const MIRROR_STEPS: i32 = 30;
+const MIRROR_GROWTH: f32 = 1.15;
+// Surfaces rougher than this mirror nothing.
+const MIRROR_ROUGHEST: f32 = 0.45;
+
+// Whether this picture can show mirror images at all.
+fn mirrors() -> bool {
+    return globals.shadows.w > 0.5 && globals.counts.w < 0.5;
+}
+
+// What a surface mirrors, found on the screen: follows the mirrored ray until
+// it goes behind something in the scene depth, and takes the color there.
+// Alpha is 0 when the ray leaves the screen or hits nothing, and the caller
+// shows the sky instead. `blur` spreads the image, for surfaces that are not
+// quite smooth. The color is finished, as the picture shows it.
+fn mirror_image(pixel: vec2<f32>, world: vec3<f32>, n: vec3<f32>, blur: f32) -> vec4<f32> {
+    let from_camera = normalize(world - globals.camera.xyz);
+    let ray = reflect(from_camera, n);
+    // Rays that come back towards the camera show things behind it.
+    let visible = smoothstep(-0.1, 0.25, dot(ray, from_camera));
+    if visible <= 0.0 {
+        return vec4<f32>(0.0);
+    }
+    let start = world + n * 0.03;
+    var stride = 0.1 * (1.0 + distance(globals.camera.xyz, world) * 0.04);
+    // Starting at a different place in every pixel turns steps into fine grain.
+    var travelled = stride * pixel_noise(pixel);
+    var before = 0.0;
+    var hit = vec3<f32>(0.0, 0.0, -1.0);
+    for (var k = 0; k < MIRROR_STEPS; k++) {
+        let clip = globals.view_proj * vec4<f32>(start + ray * travelled, 1.0);
+        if clip.w <= 0.0 {
+            break;
+        }
+        let ndc = clip.xyz / clip.w;
+        let uv = ndc.xy * vec2<f32>(0.5, -0.5) + 0.5;
+        if any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0)) {
+            break;
+        }
+        let behind = view_depth(ndc.z)
+            - view_depth(textureSampleLevel(scene_depth, depth_sampler, uv, 0.0).x);
+        // Far behind means the ray passed behind something, not into it.
+        if behind > 0.0 && behind < stride * 1.5 + 0.25 {
+            hit = vec3<f32>(uv, travelled);
+            break;
+        }
+        before = travelled;
+        travelled += stride;
+        stride *= MIRROR_GROWTH;
+    }
+    if hit.z < 0.0 {
+        return vec4<f32>(0.0);
+    }
+    // Halve the last step a few times to find where the ray went in.
+    var near = before;
+    var far = hit.z;
+    for (var k = 0; k < 5; k++) {
+        let middle = (near + far) * 0.5;
+        let clip = globals.view_proj * vec4<f32>(start + ray * middle, 1.0);
+        let ndc = clip.xyz / clip.w;
+        let uv = ndc.xy * vec2<f32>(0.5, -0.5) + 0.5;
+        let behind = view_depth(ndc.z)
+            - view_depth(textureSampleLevel(scene_depth, depth_sampler, uv, 0.0).x);
+        if behind > 0.0 {
+            far = middle;
+            hit = vec3<f32>(uv, middle);
+        } else {
+            near = middle;
+        }
+    }
+    let uv = hit.xy;
+    // Images fade out towards the edge of the screen, where they would end.
+    let edge = min(uv, 1.0 - uv);
+    let inside = smoothstep(0.0, 0.07, edge.x) * smoothstep(0.0, 0.07, edge.y);
+    let spread = blur * (0.004 + 0.02 * clamp(hit.z * 0.1, 0.0, 1.0));
+    var color = textureSampleLevel(scene_color, trail_sampler, uv, 0.0).rgb;
+    if spread > 0.0 {
+        color = (color
+            + textureSampleLevel(scene_color, trail_sampler, uv + vec2<f32>(spread, spread * 0.6), 0.0).rgb
+            + textureSampleLevel(scene_color, trail_sampler, uv + vec2<f32>(-spread * 0.6, spread), 0.0).rgb
+            + textureSampleLevel(scene_color, trail_sampler, uv + vec2<f32>(-spread, -spread * 0.6), 0.0).rgb
+            + textureSampleLevel(scene_color, trail_sampler, uv + vec2<f32>(spread * 0.6, -spread), 0.0).rgb) / 5.0;
+    }
+    return vec4<f32>(color, inside * visible);
 }
 
 // How open the place behind a pixel is: 1 in the open, less in corners and
@@ -616,9 +712,21 @@ fn fs_lit(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4
     }
     let openness = mix(1.0, surface.r, material.params.w)
         * openness_at(in.clip.xy);
-    let color = shade(in.world, n, geometric, base.rgb,
-        material.params.x * surface.b, material.params.y * surface.g, openness) + glow;
-    return vec4<f32>(finish(color, in.world), alpha);
+    let metallic = material.params.x * surface.b;
+    let roughness = material.params.y * surface.g;
+    let color = shade(in.world, n, geometric, base.rgb, metallic, roughness, openness) + glow;
+    var shown = finish(color, in.world);
+    // Smooth surfaces mirror what is on the screen.
+    let smoothness = 1.0 - smoothstep(0.05, MIRROR_ROUGHEST, roughness);
+    if mirrors() && smoothness > 0.0 {
+        let v = normalize(globals.camera.xyz - in.world);
+        let f0 = mix(vec3<f32>(0.04), base.rgb, metallic);
+        let fresnel = f0 + (1.0 - f0) * pow(1.0 - max(dot(n, v), 0.0), 5.0);
+        let image = mirror_image(in.clip.xy, in.world, n, roughness / MIRROR_ROUGHEST);
+        let amount = clamp(fresnel + material.extra.x, vec3<f32>(0.0), vec3<f32>(1.0));
+        shown = mix(shown, image.rgb, amount * smoothness * image.a * openness);
+    }
+    return vec4<f32>(shown, alpha);
 }
 
 // ------------------------------------------------------------------ water
@@ -682,7 +790,7 @@ fn rings(world: vec3<f32>, t: f32) -> vec3<f32> {
             (1.0 - smoothstep(radius * 0.7, radius * 1.25, distance)) * 0.8
             + smoothstep(0.86, 1.0, ring) * fade * 0.5);
     }
-    return sum * material.extra.w;
+    return sum;
 }
 
 @fragment
@@ -702,7 +810,7 @@ fn fs_water(in: Varyings) -> @location(0) vec4<f32> {
     let ripple = vec2<f32>(
         fbm(ripple_p + vec2<f32>(e, 0.0)) - r0,
         fbm(ripple_p + vec2<f32>(0.0, e)) - r0) / e;
-    let ring = rings(in.world, t);
+    let ring = rings(in.world, t) * material.extra.w;
     let slope = waves(p, t).yz * material.params.x / size + ripple * 0.10 * detail + ring.xy;
     let n = normalize(vec3<f32>(-slope.x, 1.0, -slope.y));
 
@@ -728,9 +836,21 @@ fn fs_water(in: Varyings) -> @location(0) vec4<f32> {
     let fresnel = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
 
     // How much water lies between the surface and the ground behind it.
-    let thickness = max(scene_distance(in.clip.xy) - view_depth(in.clip.z), 0.0);
+    let surface = view_depth(in.clip.z);
+    let thickness = max(scene_distance(in.clip.xy) - surface, 0.0);
+    // Waves bend the view of what lies below, more where the water is deeper.
+    let size_px = vec2<f32>(textureDimensions(scene_color));
+    var below_px = in.clip.xy + n.xz * vec2<f32>(1.0, -1.0) * size_px.y * 0.06
+        * clamp(thickness, 0.0, 1.5) / (1.0 + surface * 0.15);
+    below_px = clamp(below_px, vec2<f32>(0.5), size_px - 0.5);
+    // Not when that would show something in front of the water.
+    var seen_through = scene_distance(below_px) - surface;
+    if seen_through <= 0.0 {
+        below_px = in.clip.xy;
+        seen_through = thickness;
+    }
     let reach = max(material.extra.y, 0.05);
-    let murk = 1.0 - exp(-thickness / reach);
+    let murk = 1.0 - exp(-seen_through / reach);
 
     // Looking straight down shows the deep color, and crests let light through.
     let crest = smoothstep(-0.4, 1.0, in.uv.x);
@@ -766,7 +886,19 @@ fn fs_water(in: Varyings) -> @location(0) vec4<f32> {
 
     // Clear where it is shallow, so the ground shows through.
     let alpha = clamp(mix(mix(0.10, 0.94, murk), 1.0, fresnel) + foam, 0.0, 1.0);
-    return vec4<f32>(finish(color, in.world), alpha);
+    var shown = finish(color, in.world);
+    if !mirrors() {
+        return vec4<f32>(shown, alpha);
+    }
+    // The bent picture of what lies below, with the water over it, and the
+    // mirror image of what stands around the water on top.
+    let below = textureSampleLevel(scene_color, trail_sampler, below_px / size_px, 0.0).rgb;
+    shown = mix(below, shown, alpha);
+    // Calmer than the waves are, or the image would break into shreds.
+    let mirror_n = normalize(mix(vec3<f32>(0.0, 1.0, 0.0), n, 0.35));
+    let image = mirror_image(in.clip.xy, in.world, mirror_n, 0.25);
+    shown = mix(shown, image.rgb, fresnel * image.a * (1.0 - foam));
+    return vec4<f32>(shown, 1.0);
 }
 
 // ----------------------------------------------------------- snow and ice
@@ -1031,8 +1163,32 @@ fn fs_ground(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) v
 
     let open = openness_at(in.clip.xy)
         * mix(1.0, mix(0.8, 1.0, tuft_height), edge * near);
-    let color = shade(in.world, n, geometric, base, 0.0, 0.9, open);
-    return vec4<f32>(finish(color, in.world), 1.0);
+
+    // Puddles gather in patches on level ground. Around them the ground is
+    // damp: darker and a little shiny.
+    let level = smoothstep(0.9, 0.985, geometric.y);
+    let hollow = fbm(p * 0.42 + 21.0) + height * 0.06;
+    let filled = material.extra.x * 0.72;
+    let puddle = (1.0 - smoothstep(filled - 0.05, filled, hollow)) * level
+        * step(0.0001, material.extra.x);
+    let damp = (1.0 - smoothstep(filled, filled + 0.14, hollow)) * level
+        * step(0.0001, material.extra.x);
+    let wet_base = base * mix(1.0, 0.55, damp) * mix(1.0, 0.6, puddle);
+    let t = globals.camera.w;
+    let ripple = vec3<f32>(
+        noise(p * 9.0 + vec2<f32>(t * 0.6, 0.0)) - 0.5, 0.0,
+        noise(p * 9.0 + vec2<f32>(7.0, t * 0.5)) - 0.5) * 0.012;
+    let wet_n = normalize(mix(n, geometric + ripple, puddle));
+    let color = shade(in.world, wet_n, geometric, wet_base, 0.0,
+        mix(mix(0.9, 0.5, damp), 0.04, puddle), open);
+    var shown = finish(color, in.world);
+    if mirrors() && puddle > 0.0 {
+        let v = normalize(globals.camera.xyz - in.world);
+        let fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(wet_n, v), 0.0), 5.0);
+        let image = mirror_image(in.clip.xy, in.world, wet_n, 0.1);
+        shown = mix(shown, image.rgb, clamp(fresnel + 0.3, 0.0, 1.0) * puddle * image.a);
+    }
+    return vec4<f32>(shown, 1.0);
 }
 
 // ------------------------------------------------------------------ grass

@@ -20,6 +20,14 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
     pattern that repeats every 4 pixels), one blurs over 4 by 4 pixels without
     crossing depth edges. Shaders of the picture only read the result. It also
     dims direct light a little, or it would hardly show in sunlight.
+  - REND-22, ASSET-12: mirror images found on the screen. Lit materials with a
+    roughness below 0.45 show them (more with **Mirror**), ground has
+    **Puddles**, and water mirrors its shore and bends the view of what lies
+    below. The picture is then drawn in up to three steps, each resolved into a
+    picture the next one reads: what mirrors nothing, shiny solid things, then
+    water. Colors are read finished (tone mapped), so images are mixed in after
+    `finish`. Only what is on screen can be mirrored. One switch in the
+    environment, **Mirror images**, turns all of it off.
   - ASSET-11: grass is in the scene depth, moved by the same wind as in the
     picture. Grass takes only strong corner shade, because blades always hide
     each other.

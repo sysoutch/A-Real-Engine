@@ -112,6 +112,8 @@ struct Draw {
     binding: Binding,
     mesh: Option<u32>,
     instances: Range<u32>,
+    /// Shows mirror images, so it is drawn after everything that does not.
+    late: bool,
 }
 
 /// Something that must be drawn back to front.
@@ -132,6 +134,11 @@ struct View {
     depth: bool,
     /// Find how open every pixel is, from the scene depth.
     occlusion: bool,
+    /// Draw in steps: first what mirrors nothing, then what reads that
+    /// picture.
+    split: bool,
+    /// There is water to draw.
+    water: bool,
     under_water: bool,
     opaque: Vec<Draw>,
     blended: Vec<Draw>,
@@ -172,11 +179,33 @@ struct GpuMaterial {
 
 struct ViewSlot {
     buffer: wgpu::Buffer,
-    /// Made for the [`Targets`] with this number, whose pictures they read:
-    /// one for the shaders of the picture, one for those that only need the
-    /// scene depth.
-    main: Option<(u64, wgpu::BindGroup, wgpu::BindGroup)>,
+    /// Made for the [`Targets`] with this number, whose pictures they read.
+    main: Option<(u64, Groups)>,
     shadow: wgpu::BindGroup,
+}
+
+/// The parts of a picture, in the order they are drawn.
+#[derive(Clone, Copy, PartialEq, PartialOrd)]
+enum Stage {
+    /// The sky and solid things that mirror nothing.
+    Plain,
+    /// Solid things that mirror others.
+    Shiny,
+    /// Water and everything else that is drawn back to front.
+    Blended,
+}
+
+/// What the passes of one view read.
+struct Groups {
+    /// For the shaders of the picture. Its scene color holds what mirrors
+    /// nothing.
+    main: wgpu::BindGroup,
+    /// The same without the scene color, for the step that draws it.
+    early: wgpu::BindGroup,
+    /// The same with shiny solid things in the scene color too, for water.
+    last: wgpu::BindGroup,
+    /// For passes that only need the scene depth.
+    scene_depth: wgpu::BindGroup,
 }
 
 struct Targets {
@@ -191,6 +220,10 @@ struct Targets {
     occlusion_raw: wgpu::TextureView,
     occlusion_raw_group: wgpu::BindGroup,
     occlusion: wgpu::TextureView,
+    /// What mirrors nothing, finished, for water and shiny things to read.
+    scene_color: wgpu::TextureView,
+    /// The same with shiny solid things, for water to read.
+    scene_color_shiny: wgpu::TextureView,
     /// The finished picture, when something still has to change it.
     resolved: wgpu::TextureView,
     /// Lets a shader read `resolved` as if it were a material's color image.
@@ -365,6 +398,7 @@ impl Renderer {
                 sampler(6, wgpu::SamplerBindingType::Filtering),
                 sampler(7, wgpu::SamplerBindingType::NonFiltering),
                 texture(8, wgpu::TextureSampleType::Float { filterable: true }),
+                texture(9, wgpu::TextureSampleType::Float { filterable: true }),
             ],
         );
         // For passes that only read the scene depth.
@@ -607,14 +641,18 @@ impl Renderer {
             let current = self.views[index].main.as_ref().map(|groups| groups.0);
             if current != Some(targets.number) {
                 let buffer = &self.views[index].buffer;
-                let main = self.make_main_group(buffer, targets);
-                let depth = self.make_scene_depth_group(buffer, targets);
-                self.views[index].main = Some((targets.number, main, depth));
+                let groups = Groups {
+                    main: self.make_main_group(buffer, targets, &targets.scene_color),
+                    early: self.make_main_group(buffer, targets, &self.white),
+                    last: self.make_main_group(buffer, targets, &targets.scene_color_shiny),
+                    scene_depth: self.make_scene_depth_group(buffer, targets),
+                };
+                self.views[index].main = Some((targets.number, groups));
             }
         }
-        let main_group = |slot: &'_ ViewSlot| -> wgpu::BindGroup {
-            slot.main.as_ref().expect("made above").1.clone()
-        };
+        fn groups(slot: &ViewSlot) -> &Groups {
+            &slot.main.as_ref().expect("made above").1
+        }
         // The picture goes through one more step when a camera is under water.
         let picture = match dived {
             Some(_) => &targets.resolved,
@@ -637,39 +675,97 @@ impl Renderer {
                 None if index == 0 => wgpu::LoadOp::Clear(wgpu::Color::BLACK),
                 None => wgpu::LoadOp::Load,
             };
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("main"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &targets.color,
-                    depth_slice: None,
-                    resolve_target: Some(picture),
-                    ops: wgpu::Operations {
-                        load,
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: &targets.depth,
-                    depth_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(1.0),
-                        store: wgpu::StoreOp::Discard,
+            // With mirrors the picture is drawn in steps, and each step can
+            // read what the ones before it drew: first what mirrors nothing,
+            // then shiny solid things, then water and other see-through things.
+            // Each entry is where a step ends, and what it reads.
+            let groups = groups(slot);
+            let shiny = view.opaque.iter().any(|draw| draw.late);
+            let steps: &[(Stage, &wgpu::BindGroup)] = match (view.split, shiny, view.water) {
+                (false, ..) => &[(Stage::Blended, &groups.main)],
+                (true, true, true) => &[
+                    (Stage::Plain, &groups.early),
+                    (Stage::Shiny, &groups.main),
+                    (Stage::Blended, &groups.last),
+                ],
+                (true, ..) => &[
+                    (Stage::Plain, &groups.early),
+                    (Stage::Blended, &groups.main),
+                ],
+            };
+            let mut next = Stage::Plain;
+            for (index, &(end, group)) in steps.iter().enumerate() {
+                let (first, last) = (index == 0, index + 1 == steps.len());
+                let kept = match index {
+                    0 => &targets.scene_color,
+                    _ => &targets.scene_color_shiny,
+                };
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("main"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &targets.color,
+                        depth_slice: None,
+                        resolve_target: Some(if last { picture } else { kept }),
+                        ops: wgpu::Operations {
+                            load: if first { load } else { wgpu::LoadOp::Load },
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                        view: &targets.depth,
+                        depth_ops: Some(wgpu::Operations {
+                            load: if first {
+                                wgpu::LoadOp::Clear(1.0)
+                            } else {
+                                wgpu::LoadOp::Load
+                            },
+                            store: if last {
+                                wgpu::StoreOp::Discard
+                            } else {
+                                wgpu::StoreOp::Store
+                            },
+                        }),
+                        stencil_ops: None,
                     }),
-                    stencil_ops: None,
-                }),
-                ..Default::default()
-            });
-            pass.set_bind_group(0, &main_group(slot), &[]);
-            if view.sky {
-                pass.set_pipeline(self.pipelines.get(Pipeline::Sky));
-                pass.draw(0..3, 0..1);
-            }
-            for draw in view.opaque.iter().chain(&view.blended) {
-                self.draw(&mut pass, draw);
-            }
-            if !lines.is_empty() {
-                pass.set_pipeline(self.pipelines.get(Pipeline::Lines));
-                pass.set_vertex_buffer(0, self.lines.slice(..));
-                pass.draw(0..lines.len() as u32, 0..1);
+                    ..Default::default()
+                });
+                pass.set_bind_group(0, group, &[]);
+                let stages = [Stage::Plain, Stage::Shiny, Stage::Blended];
+                for stage in stages
+                    .into_iter()
+                    .filter(|stage| (next..=end).contains(stage))
+                {
+                    match stage {
+                        Stage::Plain => {
+                            if view.sky {
+                                pass.set_pipeline(self.pipelines.get(Pipeline::Sky));
+                                pass.draw(0..3, 0..1);
+                            }
+                            for draw in view.opaque.iter().filter(|draw| !draw.late) {
+                                self.draw(&mut pass, draw);
+                            }
+                        }
+                        Stage::Shiny => {
+                            for draw in view.opaque.iter().filter(|draw| draw.late) {
+                                self.draw(&mut pass, draw);
+                            }
+                        }
+                        Stage::Blended => {
+                            for draw in &view.blended {
+                                self.draw(&mut pass, draw);
+                            }
+                            if !lines.is_empty() {
+                                pass.set_pipeline(self.pipelines.get(Pipeline::Lines));
+                                pass.set_vertex_buffer(0, self.lines.slice(..));
+                                pass.draw(0..lines.len() as u32, 0..1);
+                            }
+                        }
+                    }
+                }
+                next = match end {
+                    Stage::Plain => Stage::Shiny,
+                    _ => Stage::Blended,
+                };
             }
         }
         if views.is_empty() {
@@ -703,7 +799,7 @@ impl Renderer {
                 ..Default::default()
             });
             pass.set_pipeline(self.pipelines.get(Pipeline::UnderWater));
-            pass.set_bind_group(0, &main_group(&self.views[index]), &[]);
+            pass.set_bind_group(0, &groups(&self.views[index]).early, &[]);
             pass.set_bind_group(1, &targets.resolved_group, &[]);
             pass.draw(0..3, 0..1);
         }
@@ -772,9 +868,10 @@ impl Renderer {
         slot: &ViewSlot,
         targets: &Targets,
     ) {
-        let Some((_, _, scene_depth)) = &slot.main else {
+        let Some((_, groups)) = &slot.main else {
             return;
         };
+        let scene_depth = &groups.scene_depth;
         let steps = [
             (Pipeline::Occlusion, &targets.occlusion_raw, None),
             (
@@ -876,6 +973,8 @@ impl Renderer {
             ),
             occlusion_raw,
             occlusion: make_target(&self.device, "blurred occlusion", size, 1, OCCLUSION),
+            scene_color: make_target(&self.device, "scene color", size, 1, self.format),
+            scene_color_shiny: make_target(&self.device, "scene color", size, 1, self.format),
             color: make_target(&self.device, "color", size, SAMPLES, self.format),
             depth: make_target(&self.device, "depth", size, SAMPLES, DEPTH),
             scene_depth: make_target(&self.device, "scene depth", size, 1, DEPTH),
@@ -1045,6 +1144,7 @@ impl Renderer {
             .collect();
         let surroundings = Surroundings { waters, presences };
         let occlusion = world.resource::<Environment>().ambient_occlusion > 0.0;
+        let reflections = world.resource::<Environment>().reflections;
 
         cameras
             .iter()
@@ -1061,7 +1161,8 @@ impl Renderer {
                 let position = transform.w_axis.truncate();
                 let forward = -transform.z_axis.truncate().normalize_or(Vec3::Z);
 
-                let mut batches: BTreeMap<(Look, u32, u32), Vec<Instance>> = BTreeMap::new();
+                // Those that show mirror images come last.
+                let mut batches: BTreeMap<(bool, Look, u32, u32), Vec<Instance>> = BTreeMap::new();
                 let mut blended = Vec::new();
                 for model in &models {
                     let (renderer, matrix) = (&model.renderer, &model.matrix);
@@ -1087,15 +1188,16 @@ impl Renderer {
                             instance,
                         });
                     } else {
+                        let late = reflections && material.mirrors();
                         batches
-                            .entry((look, material_index, mesh))
+                            .entry((late, look, material_index, mesh))
                             .or_default()
                             .push(instance);
                     }
                 }
                 let opaque = batches
                     .into_iter()
-                    .map(|((look, material, mesh), batch)| {
+                    .map(|((late, look, material, mesh), batch)| {
                         let start = instances.len() as u32;
                         instances.extend(batch);
                         Draw {
@@ -1103,6 +1205,7 @@ impl Renderer {
                             binding: Binding::Material(material),
                             mesh: Some(mesh),
                             instances: start..instances.len() as u32,
+                            late,
                         }
                     })
                     .collect();
@@ -1169,6 +1272,7 @@ impl Renderer {
                             last.instances.end = index + 1;
                         }
                         _ => draws.push(Draw {
+                            late: false,
                             pipeline: item.pipeline,
                             binding: item.binding,
                             mesh: item.mesh,
@@ -1179,12 +1283,19 @@ impl Renderer {
 
                 // Only worth drawing when something reads it.
                 let opaque: Vec<Draw> = opaque;
+                let mirrors = reflections
+                    && (!surroundings.waters.is_empty() || opaque.iter().any(|draw| draw.late));
                 let depth = camera.sky
                     && !opaque.is_empty()
-                    && (occlusion || !surroundings.waters.is_empty());
+                    && (occlusion || mirrors || !surroundings.waters.is_empty());
+                // Under water the picture is too hazy for mirror images.
+                let split = depth && mirrors && globals.counts.w < 0.5;
+                globals.shadows.w = split as u32 as f32;
                 globals.occlusion.z = depth as u32 as f32;
                 globals.occlusion.w = (depth && occlusion) as u32 as f32;
                 View {
+                    split,
+                    water: !surroundings.waters.is_empty(),
                     occlusion: depth && occlusion,
                     under_water: camera.sky && globals.counts.w > 0.5,
                     globals,
@@ -1548,7 +1659,12 @@ impl Renderer {
 
     /// What the shaders of the picture read: the camera, and the pictures that
     /// were drawn before it.
-    fn make_main_group(&self, buffer: &wgpu::Buffer, targets: &Targets) -> wgpu::BindGroup {
+    fn make_main_group(
+        &self,
+        buffer: &wgpu::Buffer,
+        targets: &Targets,
+        scene_color: &wgpu::TextureView,
+    ) -> wgpu::BindGroup {
         let bones = self.bones.create_view(&Default::default());
         let trails = self.trails.create_view(&Default::default());
         self.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -1590,6 +1706,10 @@ impl Renderer {
                 wgpu::BindGroupEntry {
                     binding: 8,
                     resource: wgpu::BindingResource::TextureView(&targets.occlusion),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 9,
+                    resource: wgpu::BindingResource::TextureView(scene_color),
                 },
             ],
         })

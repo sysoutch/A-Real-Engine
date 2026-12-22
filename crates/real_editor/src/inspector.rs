@@ -800,6 +800,11 @@ pub fn environment(ui: &mut Ui, environment: &mut Environment) {
                     }
                 });
             ui.end_row();
+            ui.label("Mirror images").on_hover_text(
+                "Smooth surfaces, puddles and water mirror what is on the screen, and water bends the view of what lies below it",
+            );
+            ui.checkbox(&mut environment.reflections, "");
+            ui.end_row();
             ui.label("Snow trail middle")
                 .on_hover_text("The middle of the square that keeps trails, as X and Z");
             ui.horizontal(|ui| {

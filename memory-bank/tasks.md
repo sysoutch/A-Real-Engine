@@ -30,7 +30,7 @@ Task IDs are stable: use them in progress notes and session briefs.
 - [~] REND-6 Directional, point and spot lights
 - [~] REND-7 Directional shadow maps, then cascades (settings for detail, softness and strength done)
 - [x] REND-8 glTF import: meshes, materials, textures, node hierarchy
-- [ ] REND-9 HDR, tone mapping, bloom, anti-aliasing
+- [ ] REND-9 HDR, tone mapping, bloom, anti-aliasing, and post-processing presets that make a scene look nicer at once
 - [ ] REND-10 Skybox and image-based lighting
 - [~] REND-11 Frustum culling and transparent sorting
 - [ ] REND-12 Tilemaps
@@ -43,7 +43,8 @@ Task IDs are stable: use them in progress notes and session briefs.
 - [ ] REND-18 Camera viewports for split screen
 - [x] REND-20 Ambient occlusion from scene depth, with strength and reach settings
 - [x] REND-21 Blur for ambient occlusion, so it can reach further without grain
-- [ ] REND-22 Screen space reflections on shiny surfaces such as wet ground and polished floors
+- [x] REND-22 Screen space reflections on smooth surfaces, puddles and water
+- [ ] REND-23 Mirror images of what is off screen (now the sky shows there instead)
 - [x] REND-19 Texture mipmaps
 
 ### Volumetrics
@@ -68,7 +69,7 @@ Task IDs are stable: use them in progress notes and session briefs.
 - [x] ASSET-1 Water: waves, fresnel, sun glints, foam
 - [x] ASSET-2 Snow and ice: slope blend, sparkle, cracks
 - [x] ASSET-3 Stylized grass: wind, color variation
-- [~] ASSET-4 Water shoreline foam and refraction from scene depth (foam and depth color done, refraction missing)
+- [x] ASSET-4 Water shoreline foam and refraction from scene depth
 - [x] ASSET-5 Grass: color from the ground picture, hue variation, bending around a `Presence`
 - [x] ASSET-6 Snow trails: footprints, path, skis, treads, with refill
 - [x] ASSET-7 Water: light pattern on the ground below, rings around a `Presence`
@@ -76,7 +77,8 @@ Task IDs are stable: use them in progress notes and session briefs.
 - [x] ASSET-9 Ground: turf and earth detail drawn on a color picture
 - [ ] ASSET-10 Trees, rocks and props for the landscape example (models from URage Now)
 - [x] ASSET-11 Grass in the scene depth, so it gets corner shade and shore foam too
-- [ ] ASSET-12 Water mirrors the scene and bends what lies below it
+- [x] ASSET-12 Water mirrors the scene and bends what lies below it
+- [ ] ASSET-13 Object replacer: swap a model for a variant such as its low-poly version
 
 ## 3. Physics
 
@@ -134,6 +136,7 @@ Task IDs are stable: use them in progress notes and session briefs.
 - [x] EDIT-6 Undo and redo for every edit
 - [x] EDIT-7 Play, pause, step, and restore on stop
 - [x] EDIT-8 Asset browser with import and drag into scene
+- [ ] EDIT-13 Hub before the editor, with presets for kind, platform, game type, camera and angle
 - [ ] EDIT-9 Console and profiler panels (console done, profiler missing)
 - [ ] EDIT-10 Tilemap, particle and animation editors
 - [x] EDIT-11 Autosave and crash recovery

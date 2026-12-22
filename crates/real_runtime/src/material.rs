@@ -108,7 +108,8 @@ impl MaterialFile {
     /// sense for each. Empty ones are not used.
     pub fn extra_names(surface: Surface) -> [(&'static str, f32); 4] {
         match surface {
-            Surface::Lit | Surface::Ground => [("", 0.0); 4],
+            Surface::Lit => [("Mirror", 1.0), ("", 0.0), ("", 0.0), ("", 0.0)],
+            Surface::Ground => [("Puddles", 1.0), ("", 0.0), ("", 0.0), ("", 0.0)],
             Surface::Water => [
                 ("Shore foam", 3.0),
                 ("Clearness", 20.0),

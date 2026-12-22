@@ -82,6 +82,20 @@ sky straight above and mirrors the water further out.
 This works for water that lies flat. The nearest body of water to the camera is
 the one that counts.
 
+## Mirror images
+
+Smooth things mirror what is on the screen:
+
+- A normal material mirrors when its **Roughness** is below 0.45, more the
+  smoother it is. **Mirror** adds to that, for polished floors that should show
+  clear images even when seen from above.
+- **Puddles** on a ground material fills hollows on level ground with water.
+- Water mirrors what stands around it, and bends the view of what lies below.
+
+Only things that are on the screen can be mirrored. Where an image would show
+something else, the sky shows instead. **Mirror images** in the scene's
+environment turns all of this off, which helps on phones and old computers.
+
 ## Shadows and corner shade
 
 In the scene's environment:

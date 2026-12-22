@@ -25,6 +25,9 @@ fn snowy(x: f32, z: f32) -> f32 {
 
 /// Width of the ground, and of the picture that colors it.
 const GROUND: f32 = 60.0;
+/// The middle and width of the polished floor.
+const FLOOR: Vec2 = Vec2::new(-17.5, 15.5);
+const FLOOR_WIDTH: f32 = 7.0;
 /// Where the snow keeps trails.
 const SNOW_FIELD: Vec2 = Vec2::new(14.0, 5.0);
 
@@ -115,11 +118,15 @@ const VIEWS: [(&str, Vec3, Vec3); 10] = [
         Vec3::new(8.6, 1.9, -1.0),
     ),
     (
-        "grass",
-        Vec3::new(-8.0, 2.3, 9.5),
-        Vec3::new(-13.0, 0.8, 3.0),
+        "mirror",
+        Vec3::new(-11.5, 2.6, 21.0),
+        Vec3::new(-17.5, 1.0, 15.5),
     ),
 ];
+
+fn red_pillar(materials: &mut Assets<Material>) -> Handle<Material> {
+    materials.add(Material::lit(srgb(0.8, 0.15, 0.12)).metallic_roughness(0.0, 0.35))
+}
 
 /// Moves something in a loop over the ground.
 #[derive(Component)]
@@ -172,11 +179,14 @@ fn setup(
     ));
 
     let picture = images.add(ground_picture());
-    let soil = materials.add(Material {
+    let mut soil = Material {
         texture: Some(picture),
         color: Vec4::ONE,
         ..Material::ground()
-    });
+    };
+    // Some puddles, which mirror what stands around them.
+    soil.extra.x = 0.55;
+    let soil = materials.add(soil);
     let snow = materials.add(Material::snow_ice());
     let water = materials.add(Material::water());
     let mut grass = Material::grass();
@@ -207,7 +217,8 @@ fn setup(
     commands.spawn(MeshRenderer {
         mesh: meshes.add(Mesh::grass(44.0, 90_000, 0.55, |x, z| {
             let y = ground(x, z);
-            (y > 0.35 && snowy(x, z) < -0.1 && path(x, z) < 0.6).then_some(y)
+            let paved = (x - FLOOR.x).abs().max((z - FLOOR.y).abs()) < FLOOR_WIDTH * 0.5 + 0.3;
+            (y > 0.35 && snowy(x, z) < -0.1 && path(x, z) < 0.6 && !paved).then_some(y)
         })),
         material: grass,
     });
@@ -267,6 +278,54 @@ fn setup(
                 size * 0.7,
                 size * 0.9,
             )),
+        ));
+    }
+
+    // A polished floor with pillars on it, which it mirrors.
+    let mut polished = Material::lit(srgb(0.16, 0.17, 0.2)).metallic_roughness(0.0, 0.08);
+    polished.extra.x = 0.35;
+    let polished = materials.add(polished);
+    let brass = materials.add(Material::lit(srgb(0.9, 0.62, 0.25)).metallic_roughness(1.0, 0.3));
+    let (floor_x, floor_z) = (FLOOR.x, FLOOR.y);
+    let floor_y = ground(floor_x, floor_z) + 0.35;
+    commands.spawn((
+        MeshRenderer {
+            mesh: block,
+            material: polished,
+        },
+        Transform::from_xyz(floor_x, floor_y, floor_z).with_scale(Vec3::new(
+            FLOOR_WIDTH,
+            0.6,
+            FLOOR_WIDTH,
+        )),
+    ));
+    let pillar = meshes.add(Mesh::cylinder(0.3, 2.4));
+    for (index, (x, z)) in [
+        (-2.2, -2.2),
+        (2.2, -2.2),
+        (-2.2, 2.2),
+        (2.2, 2.2),
+        (0.0, 0.0),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let material = [wood, brass, red_pillar(&mut materials), stone, brass][index];
+        commands.spawn((
+            MeshRenderer {
+                mesh: if index == 4 { boulder } else { pillar },
+                material,
+            },
+            Transform::from_xyz(
+                floor_x + x,
+                floor_y + if index == 4 { 1.1 } else { 1.5 },
+                floor_z + z,
+            )
+            .with_scale(if index == 4 {
+                Vec3::splat(0.8)
+            } else {
+                Vec3::ONE
+            }),
         ));
     }
 
