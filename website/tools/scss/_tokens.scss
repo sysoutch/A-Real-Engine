@@ -92,7 +92,7 @@ section { scroll-margin-top: 24px; }
 .touch-note { display: none; }
 @media (hover: none) and (pointer: coarse) { .touch-note { display: block; } }
 
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .button {
   display: inline-flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 24px 8px 20px;
   border: 0; border-radius: var(--radius); background: var(--button); color: #fff;
@@ -101,4 +101,7 @@ section { scroll-margin-top: 24px; }
 }
 .button:active { transform: scale(0.97); }
 @include mouse { .button:hover { background: var(--button-over); } }
-.plain { padding-block: 12px; font-size: 20px; color: var(--ink); }
+/* The second choice next to a blue button: light, with a fine edge. */
+.button.second { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
+@include mouse { .button.second:hover { background: #f1f6f9; box-shadow: inset 0 0 0 1.5px var(--ink-soft); } }
+@media (forced-colors: active) { .button.second { border: 1px solid ButtonText; } }

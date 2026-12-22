@@ -1,12 +1,29 @@
 # A Real Engine
 
+[![A meadow with a pond, pines, barrels and snowy hills, drawn by the engine](website/img/landscape.webp)](https://arealengine.com)
+
 A game engine for 2D and 3D games, written in Rust. Build scenes in the editor,
 write the game in Lua or C#, and run it on Windows or in a browser.
 
+- **Try it in the browser:** [arealengine.com](https://arealengine.com) has a
+  landscape to fly through, Coin rush and a platformer. Nothing to install.
+- **Get it for Windows:** the setup is on
+  [arealengine.com](https://arealengine.com/#start).
+- **Work with an assistant:** an assistant such as Claude can build and play
+  your game in the open editor while you watch.
+  [How that works](docs/assistant.md).
+
 The engine is young. `memory-bank/tasks.md` shows what works and what is planned.
 
-Website, with games to play in the browser and the setup for Windows:
-[arealengine.com](https://arealengine.com)
+## Pictures
+
+All of these come from the engine.
+
+| | |
+|---|---|
+| [![Coin rush: an island with pines, coins and a hero](website/img/coin-rush-small.webp)](https://arealengine.com/play/?game=coin_rush)<br>Coin rush, a whole small game. [Play it](https://arealengine.com/play/?game=coin_rush) | [![A 2D platformer in pixel art, with hills, clouds and coins](website/img/platformer.webp)](https://arealengine.com/play/?game=platformer)<br>The 2D platformer. [Play it](https://arealengine.com/play/?game=platformer) |
+| ![The editor with Coin rush open: hierarchy, scene view, inspector and files](website/img/editor.webp)<br>The editor | ![The hub, where a new project is put together from presets](website/img/hub.webp)<br>The hub makes a project from presets |
+| ![Stone paths, a crossing and railway tracks on grass](website/img/roads.webp)<br>Paths, roads and railway tracks | ![Balls knocking down a wall of blocks](website/img/knockdown.webp)<br>Physics |
 
 ## Start
 
