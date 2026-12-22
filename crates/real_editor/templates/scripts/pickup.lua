@@ -14,7 +14,7 @@ function Pickup:on_touch(other)
 	end
 	self.taken = true
 	audio.play(self.sound, { variation = 0.05 })
-	particles.play("sparks", self.entity.world_position)
+	particles.play("glitter", self.entity.world_position)
 	self.entity:destroy()
 end
 

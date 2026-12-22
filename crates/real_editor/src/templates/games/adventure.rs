@@ -1,6 +1,7 @@
 //! Adventure: two rooms, signs to read and gems to find.
 
-use crate::templates::build::{Build, Button, Look, Plan, Rig, FOUR_WAY};
+use crate::templates::build::{Build, Button, Plan, Rig, FOUR_WAY};
+use crate::templates::looks::Look;
 use crate::templates::scene::Value;
 
 const WIDTH: f32 = 28.0;
@@ -14,6 +15,8 @@ const GEMS: [[f32; 2]; 3] = [[9.0, 6.0], [10.0, -6.0], [-9.0, 6.0]];
 pub fn build(build: &mut Build) {
     build.lay_out(Plan::Ground);
     build.floor(WIDTH, HEIGHT);
+    build.plants(WIDTH, HEIGHT);
+    build.hills();
     let (half_width, half_height) = (WIDTH * 0.5, HEIGHT * 0.5);
     // The wall between the rooms has a door in the middle.
     let part = (HEIGHT - DOOR) * 0.5;
@@ -26,7 +29,7 @@ pub fn build(build: &mut Build) {
         ([DIVIDER, beside_door], [1.0, part]),
         ([DIVIDER, -beside_door], [1.0, part]),
     ] {
-        build.solid("Wall", Look::Wall, at, size, WALL_HEIGHT);
+        build.solid("Wall", Look::Stone, at, size, WALL_HEIGHT);
     }
     build.sign([-5.0, 3.0], "Welcome! Two gems lie behind the wall.");
     build.sign(

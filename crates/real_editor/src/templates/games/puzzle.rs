@@ -1,6 +1,7 @@
 //! Puzzle: push every crate onto a mark.
 
-use crate::templates::build::{Build, Look, Plan, FOUR_WAY};
+use crate::templates::build::{Build, Plan, FOUR_WAY};
+use crate::templates::looks::Look;
 
 /// `#` is a wall, `o` a crate, `x` a mark and `P` the player. Every sign is
 /// one square.
@@ -21,6 +22,7 @@ pub fn build(build: &mut Build) {
     let (columns, rows) = (BOARD[0].len() as f32, BOARD.len() as f32);
     build.lay_out(Plan::Ground);
     build.floor(columns, rows);
+    build.plants(columns, rows);
     for (row, line) in BOARD.iter().enumerate() {
         for (column, sign) in line.chars().enumerate() {
             // The middle of the board is the middle of the world.
@@ -30,16 +32,16 @@ pub fn build(build: &mut Build) {
             ];
             match sign {
                 '#' => {
-                    build.solid("Wall", Look::Wall, at, [1.0, 1.0], 1.0);
+                    build.solid("Wall", Look::Stone, at, [1.0, 1.0], 1.0);
                 }
                 'o' => {
-                    build.solid("Crate", Look::Crate, at, [0.8, 0.8], 0.8);
+                    build.crate_box("Crate", at, [0.8, 0.8], 0.8);
                 }
                 'x' => {
                     build.mark("Mark", Look::Mark, at, 0.8);
                 }
                 'P' => {
-                    let player = build.solid("Player", Look::Player, at, [0.7, 0.7], 0.9);
+                    let player = build.stepper(at, 0.7, 0.9);
                     build.add_script(player, "step", &[("two_d", two_d.into())]);
                 }
                 _ => {}

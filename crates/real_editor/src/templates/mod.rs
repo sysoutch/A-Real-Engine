@@ -2,10 +2,13 @@
 //! type that the hub offers. The scripts are in `templates/scripts`.
 
 mod build;
+mod figure;
 mod files;
 mod games;
+mod looks;
 mod options;
 mod scene;
+mod scenery;
 #[cfg(test)]
 mod tests;
 
@@ -22,8 +25,11 @@ pub fn files(recipe: &Recipe) -> Result<Vec<(String, String)>, String> {
     if let Some(problem) = recipe.problem() {
         return Err(problem);
     }
-    let mut build = build::Build::new(recipe);
-    match recipe.game {
+    Ok(make(build::Build::new(recipe)).into_iter().collect())
+}
+
+fn make(mut build: build::Build) -> std::collections::BTreeMap<String, String> {
+    match build.recipe.game {
         Game::Empty => games::empty::build(&mut build),
         Game::Platformer => games::platformer::build(&mut build),
         Game::Shooter => games::shooter::build(&mut build),
@@ -32,7 +38,7 @@ pub fn files(recipe: &Recipe) -> Result<Vec<(String, String)>, String> {
         Game::Adventure => games::adventure::build(&mut build),
         Game::Puzzle => games::puzzle::build(&mut build),
     }
-    Ok(build.finish().into_iter().collect())
+    build.finish()
 }
 
 pub fn settings(recipe: &Recipe) -> ProjectSettings {
@@ -64,10 +70,13 @@ pub fn create(folder: &Path, recipe: &Recipe) -> Result<(), String> {
     Ok(())
 }
 
-/// What a new scene starts with: the scene of an empty project.
+/// What a new scene starts with: the scene of an empty project, with only
+/// what comes with the engine, because the project it is for has none of an
+/// empty project's files.
 pub fn starter_scene(two_d: bool) -> Result<real_scene::Scene, String> {
     let kind = if two_d { Kind::TwoD } else { Kind::ThreeD };
-    let files = files(&Recipe::new("", kind, Game::Empty))?;
+    let recipe = Recipe::new("", kind, Game::Empty);
+    let files = make(build::Build::plain(&recipe));
     let scene = files
         .iter()
         .find(|(name, _)| name.ends_with(real_runtime::SCENE_END));

@@ -3,6 +3,44 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-22 (presets that look good)
+
+- What the hub's presets make looks like a small game now instead of a gray
+  box (SHIP-7b). How they play is the same: colliders, sizes and places stayed.
+- 3D: the level is an island with turf, in clear water with sand below and
+  hills at the horizon. Grass and bushes grow on a strip behind the walls,
+  where nobody walks. Walls and platforms are stone with a little moss. The
+  scene has its own sky, light fog, soft shadows, corner shade and a mild look
+  with some glow.
+- The player is a figure of shapes (cap, head, pack, arms, legs) instead of a
+  pill, the kart has a driver, a stripe and a wing. Coins are coins, gems
+  stand on a corner, both shine a little light on the ground. Targets are red
+  balls with a white band on a post, cover and crates are wooden boxes with
+  bands, signs are a board on a post, building blocks stay single blocks. The
+  kart track is asphalt with a middle line and a start line.
+- 2D: a sky with haze and hills behind games seen from the side, an island
+  with a beach in water for games seen from above. Ground has grass on earth,
+  blocks have a lighter top or a darker front, the player has a face, targets
+  have rings, pickups a shine.
+- Everything is built in: shapes, the engine's ground, grass, bush and water
+  surfaces. New projects still have no pictures or models.
+- `build.rs` is split: `looks.rs` (materials and colors), `scenery.rs`
+  (environment, water, hills, plants, 2D backdrop), `figure.rs` (player and
+  kart). What only decorates goes into one group "Scenery" at the end of the
+  scene, so the level comes first in the hierarchy.
+- A new scene in a project that exists (`starter_scene`) uses only what comes
+  with the engine, because that project has none of the preset's materials. A
+  test checks it.
+- Picking something up shows `glitter` instead of `sparks`.
+- All 46 pictures in `crates/real_editor/previews` are new.
+- One line of `crates/real_editor/src/tests.rs` changed: an empty project has
+  materials now, so the test for recovery counts from there.
+- Checked: tests, clippy, format; all 46 pictures looked at several times in
+  the stylized style and once in low poly; pictures of the whole editor while
+  editing and playing, and of the hub. Not checked: played by hand in a real
+  window, a new scene made from the menu (only its test), phones and browsers,
+  Low quality. The low-poly water has wide bands far out, as in Coin rush.
+
 ## 2026-12-22 (assistant tried from Claude Code, explosion sound)
 
 - The MCP server was used from Claude Code itself (AI-10), on copies of both

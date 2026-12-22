@@ -275,6 +275,16 @@ fn every_script_belongs_to_a_project() {
 }
 
 #[test]
+fn a_new_scene_needs_no_files_of_the_project() {
+    for two_d in [false, true] {
+        let scene = super::starter_scene(two_d).unwrap();
+        let text = scene.to_ron().unwrap();
+        assert!(!text.contains("materials/"), "{text}");
+        assert!(!text.contains("scripts/"), "{text}");
+    }
+}
+
+#[test]
 fn choices_that_do_not_fit_are_refused_and_settled() {
     let mut recipe = Recipe::new("Test", Kind::ThreeD, Game::Kart);
     recipe.angle = Some(Angle::Side);

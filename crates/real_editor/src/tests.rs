@@ -469,6 +469,8 @@ fn unsaved_work_can_be_recovered() {
     let folder = Folder::new("recover");
     let mut robot = Robot::new(|_| {}, None);
     robot.editor.create(&folder.0, &empty(false));
+    // An empty project brings a few materials of its own.
+    let materials = robot.workspace().document.materials.len();
     robot.workspace().run(Action::Create("Sphere", None));
     robot.workspace().new_material(Some("water"));
     robot.wait(1);
@@ -490,7 +492,7 @@ fn unsaved_work_can_be_recovered() {
     };
     workspace.recover(*recovery);
     assert!(find_by_name(&workspace.document, "Sphere").is_some());
-    assert_eq!(workspace.document.materials.len(), 1);
+    assert_eq!(workspace.document.materials.len(), materials + 1);
     assert!(workspace.is_changed() && workspace.can_undo());
 }
 
