@@ -229,6 +229,7 @@ tool.
 - [ ] SHIP-11 Linux build
 - [ ] SHIP-12 macOS and iOS builds (need a Mac)
 - [x] SHIP-13 Website online at arealengine.com (hidden from search engines until launch)
+- [x] SHIP-13b The first page shows working with an assistant: a request, the steps, a real picture of the editor
 - [ ] SHIP-15 At launch: let search engines in (robots.txt and the X-Robots-Tag line in nginx.conf)
 - [x] SHIP-14 Code public (done: github.com/sysoutch/arealengine), with the license texts of all libraries in finished games (the installer, and exported games get the installer's `licenses.txt`)
 - [x] SHIP-19 GitHub Action that builds the installer and makes a release

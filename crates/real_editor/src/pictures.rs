@@ -312,11 +312,12 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
     match part {
         "replacer" => replacer_tour(&mut robot, folder, folder),
         "website" => website_tour(&mut robot, folder),
+        "assistant" => assistant_picture(&mut robot, folder),
         "hub" => hub_tour(&mut robot, folder),
         "previews" => previews_tour(&mut robot, folder),
         "export" => export_tour(&mut robot, folder),
         _ => Err(format!(
-            "there is no part named `{part}`. Known: replacer, website, hub, previews, export"
+            "there is no part named `{part}`. Known: replacer, website, assistant, hub, previews, export"
         )),
     }
 }
@@ -586,7 +587,61 @@ fn website_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     workspace.material = Some(material);
     workspace.camera.look_at(Vec3::new(0.0, 0.0, 0.5), 7.5);
     robot.wait(30);
-    robot.save_picture(&folder.join("paths.png"))
+    robot.save_picture(&folder.join("paths.png"))?;
+    assistant_picture(robot, folder)
+}
+
+/// Where the assistant's campfire stands in Coin rush: on the free grass
+/// near the jetty.
+const CAMPFIRE: [f32; 3] = [5.6, 0.0, 5.4];
+/// How far the stones around it lie from its middle, in meters.
+const STONE_RING: f32 = 0.85;
+
+/// Coin rush after an assistant was asked for a campfire by the jetty. The
+/// objects come from the same tool an assistant calls, so the new objects
+/// are selected and the bar at the top says what was done.
+fn assistant_picture(robot: &mut Robot, folder: &Path) -> Result<(), String> {
+    use serde_json::json;
+    robot.size = (1440, 860);
+    robot.scale = 1.5;
+    let project = folder.join(format!("project-{}-assistant", std::process::id()));
+    copy_folder(Path::new("games/coin_rush"), &project).map_err(|error| error.to_string())?;
+    robot.editor.open(&project);
+    robot.wait(3);
+    let [x, y, z] = CAMPFIRE;
+    let stone = |angle: f32, size: f32| {
+        let (sin, cos) = angle.to_radians().sin_cos();
+        json!({
+            "prefab": "models/rock.glb", "name": "Fire stone",
+            "position": [x + cos * STONE_RING, y - 0.12, z + sin * STONE_RING],
+            "rotation": [0.0, angle * 2.0, 0.0], "scale": size,
+        })
+    };
+    let objects = json!([
+        {"effect": "fire", "name": "Campfire", "position": [x, y + 0.15, z], "scale": 1.7},
+        {"kind": "Point light", "name": "Firelight", "position": [x, y + 2.2, z]},
+        stone(10.0, 0.42), stone(82.0, 0.36), stone(154.0, 0.44), stone(226.0, 0.38), stone(298.0, 0.41),
+        {"kind": "Bush", "position": [x + 1.9, y, z - 1.1], "scale": 0.9},
+        {"kind": "Bush", "position": [x + 0.9, y, z + 2.0], "scale": 0.65},
+        // The last one carries the handles, so it stands away from the fire.
+        {"kind": "Bush", "position": [x - 2.2, y, z - 1.0], "scale": 0.8},
+    ]);
+    let mut state = crate::assistant::State::default();
+    let arguments = json!({ "objects": objects });
+    let outcome =
+        crate::assistant::call(&mut robot.editor, &mut state, "objects_create", &arguments)?;
+    let crate::assistant::Outcome::Done(made) = outcome else {
+        return Err("objects_create answered with something else than text".into());
+    };
+    let camera = &mut robot.workspace().camera;
+    camera.turn_to(0.35, -0.5);
+    camera.look_at(Vec3::new(x - 0.4, 0.5, z), 3.3);
+    // Until the fire burns.
+    robot.wait(120);
+    // The bar shows a line for a few seconds only, and the frames above took longer.
+    crate::assistant::note(&made);
+    robot.wait(2);
+    robot.save_picture(&folder.join("assistant.png"))
 }
 
 fn copy_folder(from: &Path, to: &Path) -> std::io::Result<()> {

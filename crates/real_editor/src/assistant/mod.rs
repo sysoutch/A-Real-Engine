@@ -54,7 +54,7 @@ const PICTURE_WAIT: Duration = Duration::from_secs(5);
 /// What the assistant did last, and when. The bar at the top shows it.
 static ACTIVITY: Mutex<Option<(String, Instant)>> = Mutex::new(None);
 
-fn note(text: &str) {
+pub(crate) fn note(text: &str) {
     // A line that leads to a list ends with a colon, which the bar has no use for.
     let line = text
         .lines()

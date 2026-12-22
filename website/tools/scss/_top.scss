@@ -18,3 +18,5 @@ section[id], .docs h2, .docs h3 { scroll-margin-top: 72px; }
 @include from(tablet) { .top nav { gap: 0 24px; } }
 .top nav a { padding-block: 12px; font-size: 16px; line-height: 1.5; color: var(--ink); text-decoration: none; }
 @include mouse { .top nav a:hover { text-decoration: underline; } }
+/* A phone has room for five links in one row, so this one waits for more. */
+@include below(tablet) { .top nav .roomy { display: none; } }
