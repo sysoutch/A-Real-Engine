@@ -1,0 +1,457 @@
+use std::collections::{BTreeMap, HashMap};
+use std::fmt;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use real_engine::prelude::*;
+use ron::ser::PrettyConfig;
+use ron::value::RawValue;
+use serde::{Deserialize, Serialize};
+
+use crate::registry::Registry;
+
+/// The file format this engine writes. Raise it when the format changes, and
+/// convert older files in [`migrate`].
+pub const VERSION: u32 = 1;
+
+/// How deep prefabs may contain each other before it is treated as a loop.
+const MAX_PREFAB_DEPTH: u32 = 16;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Scene {
+    pub version: u32,
+    #[serde(default)]
+    pub entities: Vec<SceneEntity>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SceneEntity {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Position of the parent in [`Scene::entities`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parent: Option<usize>,
+    /// Start from this prefab. `components` then replace the prefab's own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prefab: Option<String>,
+    pub components: BTreeMap<String, Box<RawValue>>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum SceneError {
+    /// The text is not a valid scene file.
+    Syntax(String),
+    /// The file was written by a newer engine.
+    TooNew(u32),
+    /// The entity at this position has a missing or looping parent.
+    Parent(usize),
+    MissingPrefab(String),
+    PrefabLoop(String),
+    Component {
+        entity: String,
+        component: String,
+        problem: String,
+    },
+    File(String),
+}
+
+impl fmt::Display for SceneError {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            Self::Syntax(problem) => write!(f, "the scene file is not valid: {problem}"),
+            Self::TooNew(version) => write!(
+                f,
+                "the scene uses format {version}, but this engine only knows up to {VERSION}"
+            ),
+            Self::Parent(index) => write!(f, "entity {index} has a missing or looping parent"),
+            Self::MissingPrefab(name) => write!(f, "there is no prefab named `{name}`"),
+            Self::PrefabLoop(name) => write!(f, "prefab `{name}` contains itself"),
+            Self::Component {
+                entity,
+                component,
+                problem,
+            } => write!(f, "`{component}` on `{entity}`: {problem}"),
+            Self::File(problem) => write!(f, "could not access the scene file: {problem}"),
+        }
+    }
+}
+
+impl std::error::Error for SceneError {}
+
+/// Which loaded scene an entity belongs to.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct SceneId(u64);
+
+/// Position in the scene file. Entity IDs are reused in any order, so without
+/// this every save would shuffle the file.
+#[derive(Component, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct FileOrder(usize);
+
+/// Scenes that others can include by name.
+#[derive(Resource, Debug, Default)]
+pub struct Prefabs(pub HashMap<String, Scene>);
+
+/// The prefab an entity was created from.
+#[derive(Component, Debug, Clone)]
+pub struct Prefab(pub String);
+
+/// Marks the inner entities of a prefab. They come from the prefab's own file,
+/// so scenes do not save them again.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct FromPrefab;
+
+/// Components from the file that are not registered. They are kept, so saving
+/// a scene never loses data that this program does not know.
+#[derive(Component, Debug, Clone, Default)]
+pub struct UnknownComponents(BTreeMap<String, Box<RawValue>>);
+
+impl Scene {
+    pub fn from_ron(text: &str) -> Result<Self, SceneError> {
+        let scene: Self =
+            ron::from_str(text).map_err(|error| SceneError::Syntax(error.to_string()))?;
+        if scene.version > VERSION {
+            return Err(SceneError::TooNew(scene.version));
+        }
+        Ok(migrate(scene))
+    }
+
+    pub fn to_ron(&self) -> Result<String, SceneError> {
+        ron::ser::to_string_pretty(self, PrettyConfig::default().new_line("\n"))
+            .map_err(|error| SceneError::Syntax(error.to_string()))
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn read(path: impl AsRef<std::path::Path>) -> Result<Self, SceneError> {
+        let path = path.as_ref();
+        let text = std::fs::read_to_string(path)
+            .map_err(|error| SceneError::File(format!("{}: {error}", path.display())))?;
+        Self::from_ron(&text)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn write(&self, path: impl AsRef<std::path::Path>) -> Result<(), SceneError> {
+        let path = path.as_ref();
+        crate::save::write_safely(path, &self.to_ron()?)
+            .map_err(|error| SceneError::File(format!("{}: {error}", path.display())))
+    }
+}
+
+/// Brings scenes from older formats up to date.
+fn migrate(mut scene: Scene) -> Scene {
+    // Version 1 is the first format, so there is nothing to convert yet.
+    scene.version = VERSION;
+    scene
+}
+
+/// Adds a scene to the world, next to what is already there. If anything is
+/// wrong, the world is left without any of the scene's entities.
+pub fn spawn(world: &mut World, scene: &Scene) -> Result<SceneId, SceneError> {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    let id = SceneId(NEXT.fetch_add(1, Ordering::Relaxed));
+    let registry = world.resource::<Registry>().clone();
+    let mut spawned = Vec::new();
+    let result = spawn_entities(world, &registry, scene, id, 0, None, &mut spawned);
+    if let Err(error) = result {
+        for entity in spawned {
+            world.try_despawn(entity).ok();
+        }
+        return Err(error);
+    }
+    Ok(id)
+}
+
+/// Removes everything a scene added.
+pub fn unload(world: &mut World, id: SceneId) {
+    let members: Vec<Entity> = world
+        .query::<(Entity, &SceneId)>()
+        .iter(world)
+        .filter(|(_, member)| **member == id)
+        .map(|(entity, _)| entity)
+        .collect();
+    for entity in members {
+        // Children may already be gone together with their parent.
+        world.try_despawn(entity).ok();
+    }
+}
+
+/// Spawns `scene`. For a prefab, its first entity is merged into `root`.
+fn spawn_entities(
+    world: &mut World,
+    registry: &Registry,
+    scene: &Scene,
+    id: SceneId,
+    depth: u32,
+    root: Option<Entity>,
+    spawned: &mut Vec<Entity>,
+) -> Result<(), SceneError> {
+    check_parents(scene)?;
+    let entities: Vec<Entity> = (0..scene.entities.len())
+        .map(|index| match root {
+            Some(root) if index == 0 => root,
+            Some(_) => world.spawn((id, FromPrefab)).id(),
+            None => world.spawn((id, FileOrder(index))).id(),
+        })
+        .collect();
+    let new = root.is_some() as usize;
+    spawned.extend(entities.iter().skip(new));
+
+    for (index, (description, &entity)) in scene.entities.iter().zip(&entities).enumerate() {
+        match description.parent {
+            Some(parent) => {
+                world.entity_mut(entity).insert(ChildOf(entities[parent]));
+            }
+            // Everything in a prefab hangs below its first entity.
+            None if index > 0 => {
+                if let Some(root) = root {
+                    world.entity_mut(entity).insert(ChildOf(root));
+                }
+            }
+            None => {}
+        }
+
+        if let Some(name) = &description.prefab {
+            if depth >= MAX_PREFAB_DEPTH {
+                return Err(SceneError::PrefabLoop(name.clone()));
+            }
+            let prefab = world
+                .resource::<Prefabs>()
+                .0
+                .get(name)
+                .cloned()
+                .ok_or_else(|| SceneError::MissingPrefab(name.clone()))?;
+            spawn_entities(world, registry, &prefab, id, depth + 1, Some(entity), spawned)?;
+            world.entity_mut(entity).insert(Prefab(name.clone()));
+        }
+
+        if let Some(name) = &description.name {
+            world.entity_mut(entity).insert(Name::new(name.clone()));
+        }
+        let mut unknown = BTreeMap::new();
+        for (name, value) in &description.components {
+            let Some(entry) = registry.entries.get(name) else {
+                log::warn!("scene contains an unknown component `{name}`");
+                unknown.insert(name.clone(), value.clone());
+                continue;
+            };
+            (entry.load)(world, entity, value).map_err(|problem| SceneError::Component {
+                entity: description
+                    .name
+                    .clone()
+                    .unwrap_or_else(|| format!("entity {index}")),
+                component: name.clone(),
+                problem,
+            })?;
+        }
+        if !unknown.is_empty() {
+            world.entity_mut(entity).insert(UnknownComponents(unknown));
+        }
+    }
+    Ok(())
+}
+
+fn check_parents(scene: &Scene) -> Result<(), SceneError> {
+    let count = scene.entities.len();
+    for start in 0..count {
+        let mut current = start;
+        // A valid chain reaches a root within `count` steps.
+        for step in 0.. {
+            match scene.entities[current].parent {
+                None => break,
+                Some(parent) if parent < count && step < count => current = parent,
+                Some(_) => return Err(SceneError::Parent(start)),
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Turns the entities of a loaded scene back into a file. Pass `None` to save
+/// every named or registered entity in the world.
+pub fn capture(world: &mut World, id: Option<SceneId>) -> Result<Scene, SceneError> {
+    let registry = world.resource::<Registry>().clone();
+    let mut entities: Vec<_> = world
+        .query_filtered::<(Entity, Option<&SceneId>, Option<&FileOrder>), Without<FromPrefab>>()
+        .iter(world)
+        .filter(|(_, member, _)| id.is_none() || member.copied() == id)
+        .map(|(entity, member, order)| {
+            // New entities have no order yet and go to the end.
+            let order = order.map_or(usize::MAX, |order| order.0);
+            (member.copied(), order, entity)
+        })
+        .collect();
+    entities.sort();
+
+    let mut kept = Vec::new();
+    for (_, _, entity) in entities {
+        let name = world.get::<Name>(entity).map(|name| name.to_string());
+        let prefab = world.get::<Prefab>(entity).map(|prefab| prefab.0.clone());
+        let mut components = world
+            .get::<UnknownComponents>(entity)
+            .map(|unknown| unknown.0.clone())
+            .unwrap_or_default();
+        for (component, entry) in &registry.entries {
+            let value =
+                (entry.save)(world, entity).map_err(|problem| SceneError::Component {
+                    entity: name.clone().unwrap_or_else(|| entity.to_string()),
+                    component: component.clone(),
+                    problem,
+                })?;
+            if let Some(value) = value {
+                components.insert(component.clone(), value);
+            }
+        }
+        if name.is_some() || prefab.is_some() || !components.is_empty() {
+            kept.push((
+                entity,
+                SceneEntity {
+                    name,
+                    parent: None,
+                    prefab,
+                    components,
+                },
+            ));
+        }
+    }
+
+    let positions: HashMap<Entity, usize> = kept
+        .iter()
+        .enumerate()
+        .map(|(index, (entity, _))| (*entity, index))
+        .collect();
+    let entities = kept
+        .into_iter()
+        .map(|(entity, mut description)| {
+            description.parent = world
+                .get::<ChildOf>(entity)
+                .and_then(|child| positions.get(&child.parent()).copied());
+            description
+        })
+        .collect();
+    Ok(Scene {
+        version: VERSION,
+        entities,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn app() -> App {
+        let mut app = App::new();
+        app.add_plugin(crate::plugin);
+        app
+    }
+
+    fn position(app: &mut App, name: &str) -> Vec3 {
+        app.world
+            .query::<(&Name, &GlobalTransform)>()
+            .iter(&app.world)
+            .find(|(found, _)| found.as_str() == name)
+            .map(|(_, transform)| transform.translation())
+            .unwrap()
+    }
+
+    #[test]
+    fn scenes_survive_saving_and_loading() {
+        let mut first = app();
+        let mesh = Mesh::plane(1.0, 1);
+        let renderer = MeshRenderer {
+            mesh: first
+                .world
+                .resource_mut::<Assets<Mesh>>()
+                .add_named("floor", mesh.clone()),
+            material: first
+                .world
+                .resource_mut::<Assets<Material>>()
+                .add_named("snow", Material::snow_ice()),
+        };
+        let parent = first
+            .world
+            .spawn((Name::new("parent"), Transform::from_xyz(1.0, 0.0, 0.0)))
+            .id();
+        first.world.spawn((
+            Name::new("child"),
+            Transform::from_xyz(0.0, 2.0, 0.0),
+            renderer,
+            ChildOf(parent),
+        ));
+        first.world.spawn(Camera::orthographic(9.0));
+        let text = capture(&mut first.world, None).unwrap().to_ron().unwrap();
+
+        let mut second = app();
+        let scene = Scene::from_ron(&text).unwrap();
+        // The assets are missing, so nothing at all may be left behind.
+        let before = second.world.query::<&Transform>().iter(&second.world).count();
+        assert!(spawn(&mut second.world, &scene).is_err());
+        assert_eq!(
+            second.world.query::<&Transform>().iter(&second.world).count(),
+            before
+        );
+
+        second
+            .world
+            .resource_mut::<Assets<Mesh>>()
+            .add_named("floor", mesh);
+        second
+            .world
+            .resource_mut::<Assets<Material>>()
+            .add_named("snow", Material::snow_ice());
+        let id = spawn(&mut second.world, &scene).unwrap();
+        second.tick(0.0);
+        assert_eq!(position(&mut second, "child"), Vec3::new(1.0, 2.0, 0.0));
+        let again = capture(&mut second.world, Some(id)).unwrap();
+        assert_eq!(again.to_ron().unwrap(), text);
+
+        unload(&mut second.world, id);
+        assert_eq!(
+            second.world.query::<&SceneId>().iter(&second.world).count(),
+            0
+        );
+    }
+
+    #[test]
+    fn prefabs_can_be_overridden_and_unknown_components_are_kept() {
+        let mut app = app();
+        let tree = r#"(version: 1, entities: [
+            (name: Some("tree"), components: {"Transform": (translation: (9, 9, 9))}),
+            (name: Some("leaves"), parent: Some(0), components: {"Transform": (translation: (0, 3, 0))}),
+        ])"#;
+        app.world
+            .resource_mut::<Prefabs>()
+            .0
+            .insert("tree".into(), Scene::from_ron(tree).unwrap());
+        let scene = Scene::from_ron(
+            r#"(version: 1, entities: [(prefab: Some("tree"), components: {
+                "Transform": (translation: (5, 0, 0)),
+                "FromTheFuture": (speed: 3),
+            })])"#,
+        )
+        .unwrap();
+        let id = spawn(&mut app.world, &scene).unwrap();
+        app.tick(0.0);
+        assert_eq!(position(&mut app, "leaves"), Vec3::new(5.0, 3.0, 0.0));
+
+        let saved = capture(&mut app.world, Some(id)).unwrap();
+        assert_eq!(saved.entities.len(), 1);
+        assert_eq!(saved.entities[0].prefab.as_deref(), Some("tree"));
+        assert!(saved.entities[0].components.contains_key("FromTheFuture"));
+    }
+
+    #[test]
+    fn broken_files_are_reported() {
+        let mut app = app();
+        let looped = Scene::from_ron(
+            "(version: 1, entities: [(parent: Some(1)), (parent: Some(0))])",
+        )
+        .unwrap();
+        assert_eq!(
+            spawn(&mut app.world, &looped).unwrap_err(),
+            SceneError::Parent(0)
+        );
+        assert_eq!(
+            Scene::from_ron("(version: 999)").unwrap_err(),
+            SceneError::TooNew(999)
+        );
+    }
+}

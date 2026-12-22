@@ -1,0 +1,102 @@
+use bevy_ecs::prelude::*;
+use glam::{Mat4, Quat, Vec3};
+use serde::{Deserialize, Serialize};
+
+/// Position, rotation and scale relative to the parent. In 2D, `translation.z`
+/// is the draw layer.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[require(GlobalTransform)]
+#[serde(default)]
+pub struct Transform {
+    pub translation: Vec3,
+    pub rotation: Quat,
+    pub scale: Vec3,
+}
+
+impl Default for Transform {
+    fn default() -> Self {
+        Self {
+            translation: Vec3::ZERO,
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        }
+    }
+}
+
+impl Transform {
+    pub fn from_xyz(x: f32, y: f32, z: f32) -> Self {
+        Self::from_translation(Vec3::new(x, y, z))
+    }
+
+    pub fn from_translation(translation: Vec3) -> Self {
+        Self {
+            translation,
+            ..Self::default()
+        }
+    }
+
+    pub fn with_rotation(mut self, rotation: Quat) -> Self {
+        self.rotation = rotation;
+        self
+    }
+
+    pub fn with_scale(mut self, scale: Vec3) -> Self {
+        self.scale = scale;
+        self
+    }
+
+    /// Turns so that -Z points at `target`.
+    pub fn looking_at(mut self, target: Vec3, up: Vec3) -> Self {
+        let forward = (target - self.translation).normalize_or(Vec3::NEG_Z);
+        let right = forward
+            .cross(up)
+            .try_normalize()
+            .unwrap_or_else(|| forward.any_orthonormal_vector());
+        let up = right.cross(forward);
+        self.rotation = Quat::from_mat3(&glam::Mat3::from_cols(right, up, -forward));
+        self
+    }
+
+    pub fn forward(&self) -> Vec3 {
+        self.rotation * Vec3::NEG_Z
+    }
+
+    pub fn right(&self) -> Vec3 {
+        self.rotation * Vec3::X
+    }
+
+    pub fn matrix(&self) -> Mat4 {
+        Mat4::from_scale_rotation_translation(self.scale, self.rotation, self.translation)
+    }
+}
+
+/// World-space transform, computed from the hierarchy after every update.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Default)]
+pub struct GlobalTransform(pub Mat4);
+
+impl GlobalTransform {
+    pub fn translation(&self) -> Vec3 {
+        self.0.w_axis.truncate()
+    }
+}
+
+pub(crate) fn propagate_transforms(
+    roots: Query<(Entity, &Transform), Without<ChildOf>>,
+    nodes: Query<(&Transform, Option<&Children>)>,
+    mut globals: Query<&mut GlobalTransform>,
+    mut stack: Local<Vec<(Entity, Mat4)>>,
+) {
+    stack.extend(roots.iter().map(|(entity, _)| (entity, Mat4::IDENTITY)));
+    while let Some((entity, parent)) = stack.pop() {
+        let Ok((transform, children)) = nodes.get(entity) else {
+            continue;
+        };
+        let world = parent * transform.matrix();
+        if let Ok(mut global) = globals.get_mut(entity) {
+            global.set_if_neq(GlobalTransform(world));
+        }
+        if let Some(children) = children {
+            stack.extend((**children).iter().map(|&child| (child, world)));
+        }
+    }
+}

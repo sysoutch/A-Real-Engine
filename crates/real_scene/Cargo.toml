@@ -1,0 +1,12 @@
+[package]
+name = "real_scene"
+version.workspace = true
+edition.workspace = true
+description = "Scene files for Real Engine"
+
+[dependencies]
+bevy_ecs.workspace = true
+log.workspace = true
+real_engine.workspace = true
+ron.workspace = true
+serde.workspace = true

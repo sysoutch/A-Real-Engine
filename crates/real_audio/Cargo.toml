@@ -1,0 +1,15 @@
+[package]
+name = "real_audio"
+version.workspace = true
+edition.workspace = true
+description = "Audio for Real Engine"
+
+[dependencies]
+bevy_ecs.workspace = true
+kira.workspace = true
+log.workspace = true
+real_engine.workspace = true
+serde.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3"

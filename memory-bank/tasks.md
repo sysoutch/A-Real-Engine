@@ -1,0 +1,165 @@
+# Tasks
+
+A 2D and 3D game engine in Rust, built for our own games first and usable by
+others. A feature goes in when a game needs it.
+
+Status: `[ ]` to do, `[~]` in progress, `[x]` done and checked.
+Task IDs are stable: use them in progress notes and session briefs.
+
+## 1. Core
+
+- [x] CORE-1 Workspace, build profiles, compatible dependency versions
+- [x] CORE-2 App builder with startup, fixed-update, update and render stages
+- [~] CORE-3 Window, resize, minimize, fullscreen, clean exit
+- [x] CORE-4 Time: delta, fixed timestep, pause, time scale
+- [~] CORE-5 Input: keyboard, mouse, gamepad, named actions
+- [x] CORE-6 Transform hierarchy with parent/child propagation
+- [ ] CORE-7 Asset store: typed handles, loading, missing-asset fallback
+- [ ] CORE-8 Asset hot reload
+- [ ] CORE-9 Logging and readable error reports
+- [ ] CORE-10 Touch input and on-screen controls
+- [ ] CORE-11 Suspend and resume, needed on mobile
+
+## 2. Renderer
+
+- [~] REND-1 Device setup, surface handling, lost-device recovery
+- [~] REND-2 Perspective and orthographic cameras, draw order
+- [~] REND-3 Batched sprites: atlas regions, tint, flip, layers
+- [x] REND-4 Meshes: built-in shapes, instancing, depth
+- [~] REND-5 PBR materials: base color, metallic, roughness, normal, emissive
+- [~] REND-6 Directional, point and spot lights
+- [~] REND-7 Directional shadow maps, then cascades
+- [ ] REND-8 glTF import: meshes, materials, textures, node hierarchy
+- [ ] REND-9 HDR, tone mapping, bloom, anti-aliasing
+- [ ] REND-10 Skybox and image-based lighting
+- [~] REND-11 Frustum culling and transparent sorting
+- [ ] REND-12 Tilemaps
+- [ ] REND-13 2D lights
+- [ ] REND-14 Debug lines and shapes
+- [ ] REND-15 Custom shaders and materials
+- [x] REND-16 Render to image, used for automated visual checks
+- [~] REND-17 Quality levels that fit WebGL2 and mobile GPU limits
+
+- [ ] REND-18 Camera viewports for split screen
+- [ ] REND-19 Texture mipmaps
+
+### Volumetrics
+
+- [ ] VOL-1 Scene depth readable by later passes, on WebGL2 too
+- [ ] VOL-2 Volumetric sunlight: shafts through gaps, using the shadow map
+- [ ] VOL-3 Volumetric fog: height falloff, drifting noise, local fog areas
+- [ ] VOL-4 Volumetric light from point and spot lights
+- [ ] VOL-5 Volumetric smoke: lit, self-shadowed smoke volumes
+- [ ] VOL-6 Half-resolution mode and lower step counts for web and phones
+
+### Ray tracing (optional, desktop graphics cards that support it)
+
+- [ ] RT-1 Detect support, build acceleration structures from the scene
+- [ ] RT-2 Ray-traced shadows
+- [ ] RT-3 Ray-traced reflections
+- [ ] RT-4 Ray-traced ambient light, with noise removal
+- [ ] RT-5 Setting to switch it, falling back to normal rendering
+
+### Built-in shader assets
+
+- [x] ASSET-1 Water: waves, fresnel, sun glints, foam
+- [x] ASSET-2 Snow and ice: slope blend, sparkle, cracks
+- [x] ASSET-3 Stylized grass: wind, color variation
+- [ ] ASSET-4 Water shoreline foam and refraction from scene depth
+
+## 3. Physics
+
+- [ ] PHYS-1 Shared body and collider components for 2D and 3D
+- [ ] PHYS-2 Fixed stepping with render interpolation
+- [ ] PHYS-3 Collision and trigger events, collision layers
+- [ ] PHYS-4 Raycasts, shape casts, overlap queries
+- [ ] PHYS-5 Joints
+- [ ] PHYS-6 Character controllers
+- [ ] PHYS-7 Mesh and convex colliders
+- [ ] PHYS-8 Collider debug drawing
+
+## 4. Particles
+
+- [ ] PART-1 One emitter component for 2D and 3D: rate, bursts, lifetime
+- [ ] PART-2 Shapes: point, circle, sphere, box, cone
+- [ ] PART-3 Color, size, velocity and rotation over lifetime
+- [ ] PART-4 Gravity, drag, local or world space
+- [ ] PART-5 Batched billboards, alpha and additive blending
+- [ ] PART-6 Textures and flipbook animation
+- [ ] PART-7 GPU simulation for very large counts, CPU fallback on WebGL2
+
+## 5. Audio
+
+- [ ] AUD-1 Sound effects and streamed music
+- [ ] AUD-2 Volume groups, pitch, looping, fades
+- [ ] AUD-3 Positional audio for 2D and 3D
+- [ ] AUD-4 Keep running when there is no audio device
+
+## 6. Scenes
+
+- [x] SCEN-1 Component registry for saving and inspecting
+- [x] SCEN-2 Save and load scenes as RON
+- [x] SCEN-3 Prefabs with overrides
+- [x] SCEN-4 Scene switching and additive loading
+- [x] SCEN-5 Versioned files with migration
+- [x] SCEN-6 Player save data
+
+## 7. Demos
+
+- [ ] DEMO-1 2D platformer: tiles, jumping, pickups, particles, sound
+- [ ] DEMO-2 3D scene: walk around, knock over objects, shadows, particles
+- [ ] DEMO-3 Stress scene for sprites, bodies and particles
+
+**Milestone 1 is done when DEMO-1 and DEMO-2 are playable.**
+
+## 8. Editor
+
+- [ ] EDIT-1 Shell: docked panels, project open and create
+- [ ] EDIT-2 Live scene view with 2D and 3D navigation
+- [ ] EDIT-3 Hierarchy: create, rename, reparent, duplicate, delete
+- [ ] EDIT-4 Inspector generated from the component registry
+- [ ] EDIT-5 Picking and move, rotate, scale gizmos with snapping
+- [ ] EDIT-6 Undo and redo for every edit
+- [ ] EDIT-7 Play, pause, step, and restore on stop
+- [ ] EDIT-8 Asset browser with import and drag into scene
+- [ ] EDIT-9 Console and profiler panels
+- [ ] EDIT-10 Tilemap, particle and animation editors
+- [ ] EDIT-11 Autosave and crash recovery
+
+## 9. Gameplay
+
+- [ ] GAME-1 Lua scripts attached to entities
+- [ ] GAME-2 Script hot reload, with errors shown instead of crashing
+- [ ] GAME-3 Script API: input, transforms, physics, audio, spawning
+- [ ] GAME-4 Sprite animation
+- [ ] GAME-5 Skeletal animation with blending
+- [ ] GAME-6 Animation state machines
+- [ ] GAME-7 Tweens and timers
+- [ ] GAME-8 Game UI: text, images, buttons, anchors, gamepad focus
+- [ ] GAME-9 Navigation and pathfinding
+- [ ] GAME-10 C# scripts on desktop, same script API as Lua
+- [ ] GAME-11 C# hot reload
+- [ ] GAME-12 C# on web and mobile
+- [ ] GAME-13 JavaScript and TypeScript scripts, same script API
+
+## 10. Shipping
+
+- [ ] SHIP-1 One-click Windows build with packed assets
+- [ ] SHIP-2 Web build: WebGPU, with WebGL2 fallback
+- [ ] SHIP-3 Frame profiler and performance budgets
+- [ ] SHIP-4 Crash reports written to disk
+- [ ] SHIP-5 Checks on NVIDIA, AMD and Intel GPUs
+- [ ] SHIP-6 Getting-started guide, API docs, examples
+- [ ] SHIP-7 Project templates for 2D and 3D
+- [ ] SHIP-8 Automated builds and tests
+- [ ] SHIP-9 Ship one complete small game
+- [ ] SHIP-10 Android build
+- [ ] SHIP-11 Linux build
+- [ ] SHIP-12 macOS and iOS builds (need a Mac)
+
+**Production ready means SHIP-5 and SHIP-9 are done, not just the code.**
+
+## Later, if a game needs it
+
+Networking, terrain, global illumination, VR, visual scripting,
+plugin marketplace.

@@ -1,0 +1,305 @@
+//! Components and assets that describe what to draw.
+
+use bevy_ecs::prelude::*;
+use glam::camera::rh::proj::directx::{orthographic, perspective};
+use glam::{Mat4, Vec2, Vec3, Vec4};
+
+use serde::{Deserialize, Serialize};
+
+use super::Mesh;
+use crate::assets::Handle;
+use crate::transform::Transform;
+
+/// Converts a color as picked in an image editor to the linear values used for
+/// lighting.
+pub fn srgb(r: f32, g: f32, b: f32) -> Vec4 {
+    let linear = |c: f32| {
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    Vec4::new(linear(r), linear(g), linear(b), 1.0)
+}
+
+#[derive(Debug, Clone)]
+pub struct Image {
+    pub width: u32,
+    pub height: u32,
+    /// sRGB pixels, four bytes each, top row first.
+    pub rgba: Vec<u8>,
+    /// Keep hard pixel edges, for pixel art.
+    pub nearest: bool,
+}
+
+impl Image {
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, image::ImageError> {
+        let decoded = image::load_from_memory(bytes)?.into_rgba8();
+        Ok(Self {
+            width: decoded.width(),
+            height: decoded.height(),
+            rgba: decoded.into_raw(),
+            nearest: false,
+        })
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub enum Projection {
+    Perspective {
+        fov_y: f32,
+        near: f32,
+        far: f32,
+    },
+    /// `height` is how many world units fit vertically.
+    Orthographic {
+        height: f32,
+        near: f32,
+        far: f32,
+    },
+}
+
+#[derive(Component, Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[require(Transform)]
+pub struct Camera {
+    pub projection: Projection,
+    /// Cameras with a higher order draw on top of lower ones.
+    pub order: i32,
+    /// Background color, or `None` to draw over what is already there.
+    pub clear: Option<Vec4>,
+    /// Draw the environment's sky instead of the clear color.
+    pub sky: bool,
+}
+
+impl Camera {
+    pub fn perspective() -> Self {
+        Self {
+            projection: Projection::Perspective {
+                fov_y: 60f32.to_radians(),
+                near: 0.1,
+                far: 500.0,
+            },
+            order: 0,
+            clear: Some(Vec4::new(0.0, 0.0, 0.0, 1.0)),
+            sky: true,
+        }
+    }
+
+    pub fn orthographic(height: f32) -> Self {
+        Self {
+            projection: Projection::Orthographic {
+                height,
+                near: -1000.0,
+                far: 1000.0,
+            },
+            order: 0,
+            clear: Some(srgb(0.1, 0.11, 0.14)),
+            sky: false,
+        }
+    }
+
+    pub fn matrix(&self, aspect: f32) -> Mat4 {
+        match self.projection {
+            Projection::Perspective { fov_y, near, far } => {
+                perspective(fov_y, aspect, near, far)
+            }
+            Projection::Orthographic { height, near, far } => {
+                let y = height * 0.5;
+                let x = y * aspect;
+                orthographic(-x, x, -y, y, near, far)
+            }
+        }
+    }
+}
+
+/// Which shader a material uses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Surface {
+    /// Physically based. `params` is metallic, roughness.
+    Lit,
+    /// `params` is wave height, wave speed, wave size, foam amount.
+    Water,
+    /// `params` is snow coverage, sparkle, crack amount, texture scale.
+    SnowIce,
+    /// `params` is wind strength, wind speed, color variation.
+    Grass,
+}
+
+#[derive(Debug, Clone)]
+pub struct Material {
+    pub surface: Surface,
+    pub color: Vec4,
+    /// Deep water, ice, or grass-root color, depending on the surface.
+    pub color2: Vec4,
+    pub emissive: Vec3,
+    pub params: Vec4,
+    pub texture: Option<Handle<Image>>,
+}
+
+impl Material {
+    pub fn lit(color: Vec4) -> Self {
+        Self {
+            surface: Surface::Lit,
+            color,
+            color2: Vec4::ZERO,
+            emissive: Vec3::ZERO,
+            params: Vec4::new(0.0, 0.7, 0.0, 0.0),
+            texture: None,
+        }
+    }
+
+    pub fn metallic_roughness(mut self, metallic: f32, roughness: f32) -> Self {
+        self.params.x = metallic;
+        self.params.y = roughness;
+        self
+    }
+
+    /// Use with a finely divided [`Mesh::plane`], which the waves bend.
+    pub fn water() -> Self {
+        Self {
+            surface: Surface::Water,
+            color: srgb(0.16, 0.62, 0.66),
+            color2: srgb(0.02, 0.16, 0.30),
+            params: Vec4::new(0.12, 1.0, 1.0, 0.6),
+            ..Self::lit(Vec4::ONE)
+        }
+    }
+
+    /// Snow settles on surfaces facing up, and ice shows on steep ones.
+    pub fn snow_ice() -> Self {
+        Self {
+            surface: Surface::SnowIce,
+            color: srgb(0.93, 0.96, 1.0),
+            color2: srgb(0.36, 0.66, 0.84),
+            params: Vec4::new(0.5, 1.0, 0.7, 1.0),
+            ..Self::lit(Vec4::ONE)
+        }
+    }
+
+    /// Use with [`Mesh::grass`].
+    pub fn grass() -> Self {
+        Self {
+            surface: Surface::Grass,
+            color: srgb(0.66, 0.86, 0.32),
+            color2: srgb(0.12, 0.38, 0.17),
+            params: Vec4::new(0.35, 1.0, 1.0, 0.0),
+            ..Self::lit(Vec4::ONE)
+        }
+    }
+}
+
+#[derive(Component, Debug, Clone, Copy)]
+#[require(Transform)]
+pub struct MeshRenderer {
+    pub mesh: Handle<Mesh>,
+    pub material: Handle<Material>,
+}
+
+#[derive(Component, Debug, Clone, Copy)]
+#[require(Transform)]
+pub struct Sprite {
+    pub image: Option<Handle<Image>>,
+    /// Size in world units, before the transform's scale.
+    pub size: Vec2,
+    pub color: Vec4,
+    /// Part of the image to show: left, top, right, bottom in 0..1.
+    pub region: Vec4,
+    pub flip_x: bool,
+    pub flip_y: bool,
+}
+
+impl Default for Sprite {
+    fn default() -> Self {
+        Self {
+            image: None,
+            size: Vec2::ONE,
+            color: Vec4::ONE,
+            region: Vec4::new(0.0, 0.0, 1.0, 1.0),
+            flip_x: false,
+            flip_y: false,
+        }
+    }
+}
+
+/// A camera-facing quad, drawn for one frame.
+#[derive(Debug, Clone, Copy)]
+pub struct Billboard {
+    pub position: Vec3,
+    pub size: f32,
+    pub rotation: f32,
+    pub color: Vec4,
+    pub region: Vec4,
+    pub image: Option<Handle<Image>>,
+    /// Adds light instead of covering, for fire and sparks.
+    pub additive: bool,
+}
+
+/// Billboards to draw this frame. Particles fill this in every frame.
+#[derive(Resource, Debug, Default)]
+pub struct Billboards(pub Vec<Billboard>);
+
+/// Sunlight, shining along the transform's forward direction. Casts shadows.
+/// Only the first one is used.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[require(Transform)]
+#[serde(default)]
+pub struct DirectionalLight {
+    pub color: Vec3,
+    pub intensity: f32,
+    pub shadows: bool,
+}
+
+impl Default for DirectionalLight {
+    fn default() -> Self {
+        Self {
+            color: Vec3::new(1.0, 0.95, 0.86),
+            intensity: 3.0,
+            shadows: true,
+        }
+    }
+}
+
+/// The eight nearest to the camera are used.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[require(Transform)]
+#[serde(default)]
+pub struct PointLight {
+    pub color: Vec3,
+    pub intensity: f32,
+    pub range: f32,
+}
+
+impl Default for PointLight {
+    fn default() -> Self {
+        Self {
+            color: Vec3::ONE,
+            intensity: 10.0,
+            range: 10.0,
+        }
+    }
+}
+
+#[derive(Resource, Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Environment {
+    pub sky: Vec4,
+    pub horizon: Vec4,
+    /// Strength of light coming from the sky.
+    pub ambient: f32,
+    pub fog_density: f32,
+    /// Half the width of the area around the camera that has shadows.
+    pub shadow_distance: f32,
+}
+
+impl Default for Environment {
+    fn default() -> Self {
+        Self {
+            sky: srgb(0.14, 0.42, 0.88),
+            horizon: srgb(0.74, 0.86, 0.95),
+            ambient: 0.6,
+            fog_density: 0.004,
+            shadow_distance: 30.0,
+        }
+    }
+}

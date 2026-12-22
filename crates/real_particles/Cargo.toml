@@ -1,0 +1,15 @@
+[package]
+name = "real_particles"
+version.workspace = true
+edition.workspace = true
+description = "2D and 3D particles for Real Engine"
+
+[dependencies]
+bevy_ecs.workspace = true
+real_engine.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+image.workspace = true
+pollster.workspace = true
+ron.workspace = true

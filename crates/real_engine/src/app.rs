@@ -1,0 +1,179 @@
+use bevy_ecs::prelude::*;
+use bevy_ecs::schedule::{ScheduleLabel, Schedules};
+use bevy_ecs::system::ScheduleSystem;
+
+use crate::assets::Assets;
+use crate::input::Input;
+use crate::render::{Billboards, Environment, Image, Material, Mesh};
+use crate::time::Time;
+use crate::transform::propagate_transforms;
+use crate::window::{self, WindowConfig, WindowState};
+
+/// When a system runs.
+#[derive(ScheduleLabel, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Stage {
+    /// Once, before the first frame.
+    Startup,
+    /// Zero or more times per frame at a constant rate. Gameplay that moves
+    /// physics objects belongs here.
+    FixedUpdate,
+    /// Engine simulation, right after each `FixedUpdate`.
+    FixedPost,
+    /// Once per frame.
+    Update,
+    /// Engine work that depends on the final game state, such as transforms.
+    PostUpdate,
+}
+
+/// Set to true to close the game after the current frame.
+#[derive(Resource, Debug, Default)]
+pub struct AppExit(pub bool);
+
+pub struct App {
+    pub world: World,
+    started: bool,
+}
+
+impl Default for App {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl App {
+    pub fn new() -> Self {
+        let mut world = World::new();
+        world.init_resource::<Schedules>();
+        world.init_resource::<Time>();
+        world.init_resource::<Input>();
+        world.init_resource::<AppExit>();
+        world.init_resource::<WindowConfig>();
+        world.init_resource::<WindowState>();
+        world.init_resource::<Environment>();
+        world.init_resource::<Billboards>();
+        world.init_resource::<Assets<Mesh>>();
+        world.init_resource::<Assets<Image>>();
+        world.init_resource::<Assets<Material>>();
+
+        let mut app = Self {
+            world,
+            started: false,
+        };
+        for stage in [
+            Stage::Startup,
+            Stage::FixedUpdate,
+            Stage::FixedPost,
+            Stage::Update,
+            Stage::PostUpdate,
+        ] {
+            app.world
+                .resource_mut::<Schedules>()
+                .insert(Schedule::new(stage));
+        }
+        app.add_systems(Stage::PostUpdate, propagate_transforms);
+        app
+    }
+
+    pub fn add_systems<M>(
+        &mut self,
+        stage: Stage,
+        systems: impl IntoScheduleConfigs<ScheduleSystem, M>,
+    ) -> &mut Self {
+        self.world
+            .resource_mut::<Schedules>()
+            .add_systems(stage, systems);
+        self
+    }
+
+    pub fn insert_resource(&mut self, resource: impl Resource) -> &mut Self {
+        self.world.insert_resource(resource);
+        self
+    }
+
+    /// Lets a module register its own systems and resources.
+    pub fn add_plugin(&mut self, plugin: impl FnOnce(&mut App)) -> &mut Self {
+        plugin(self);
+        self
+    }
+
+    /// Advances the game by one frame. Works without a window, which is how
+    /// tests and tools drive the engine.
+    pub fn tick(&mut self, real_delta: f32) {
+        if !self.started {
+            self.started = true;
+            self.world.run_schedule(Stage::Startup);
+        }
+
+        self.world.resource_mut::<Time>().begin_frame(real_delta);
+        while self.world.resource_mut::<Time>().take_fixed_step() {
+            self.world.resource_mut::<Input>().begin_fixed();
+            self.world.run_schedule(Stage::FixedUpdate);
+            self.world.run_schedule(Stage::FixedPost);
+            self.world.resource_mut::<Input>().end_fixed();
+        }
+        self.world.run_schedule(Stage::Update);
+        self.world.run_schedule(Stage::PostUpdate);
+
+        self.world.resource_mut::<Input>().end_frame();
+        self.world.clear_trackers();
+    }
+
+    pub fn should_exit(&self) -> bool {
+        self.world.resource::<AppExit>().0
+    }
+
+    /// Opens the window and runs until the game exits.
+    pub fn run(self) -> Result<(), winit::error::EventLoopError> {
+        window::run(self)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::input::KeyCode;
+    use crate::transform::{GlobalTransform, Transform};
+    use glam::Vec3;
+
+    #[derive(Resource, Default)]
+    struct Count {
+        steps: u32,
+        jumps: u32,
+    }
+
+    fn count(mut count: ResMut<Count>, input: Res<Input>) {
+        count.steps += 1;
+        count.jumps += input.key_pressed(KeyCode::Space) as u32;
+    }
+
+    #[test]
+    fn fixed_steps_see_each_press_exactly_once() {
+        let mut app = App::new();
+        app.insert_resource(Count::default());
+        app.world.resource_mut::<Time>().fixed_delta = 0.1;
+        app.add_systems(Stage::FixedUpdate, count);
+
+        app.world.resource_mut::<Input>().set_key(KeyCode::Space, true);
+        app.tick(0.05); // too short for a fixed step
+        assert_eq!(app.world.resource::<Count>().steps, 0);
+        app.tick(0.2); // two steps
+        let count = app.world.resource::<Count>();
+        assert_eq!((count.steps, count.jumps), (2, 1));
+    }
+
+    #[test]
+    fn children_follow_their_parent() {
+        let mut app = App::new();
+        let parent = app
+            .world
+            .spawn(Transform::from_xyz(1.0, 0.0, 0.0).with_scale(Vec3::splat(2.0)))
+            .id();
+        let child = app
+            .world
+            .spawn((Transform::from_xyz(0.0, 3.0, 0.0), ChildOf(parent)))
+            .id();
+        app.tick(0.016);
+        let global = app.world.get::<GlobalTransform>(child).unwrap();
+        assert_eq!(global.translation(), Vec3::new(1.0, 6.0, 0.0));
+    }
+}

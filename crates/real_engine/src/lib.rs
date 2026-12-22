@@ -1,0 +1,27 @@
+//! Real Engine: a 2D and 3D game engine.
+
+pub mod app;
+pub mod assets;
+pub mod input;
+pub mod render;
+pub mod time;
+pub mod transform;
+mod window;
+
+pub use bevy_ecs;
+pub use glam;
+
+pub mod prelude {
+    pub use crate::app::{App, AppExit, Stage};
+    pub use crate::assets::{Assets, Handle};
+    pub use crate::input::{GamepadAxis, GamepadButton, Input, KeyCode, MouseButton};
+    pub use crate::render::{
+        srgb, Billboard, Billboards, Camera, DirectionalLight, Environment, Image, Material, Mesh,
+        MeshRenderer, PointLight, Projection, Sprite, Surface,
+    };
+    pub use crate::time::Time;
+    pub use crate::transform::{GlobalTransform, Transform};
+    pub use crate::window::{WindowConfig, WindowState};
+    pub use bevy_ecs::prelude::*;
+    pub use glam::{EulerRot, Mat4, Quat, Vec2, Vec3, Vec4};
+}

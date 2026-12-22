@@ -1,0 +1,112 @@
+//! The engine's own components.
+
+use real_engine::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::registry::{LoadError, Registry};
+
+#[derive(Serialize, Deserialize)]
+struct MeshRendererFile {
+    mesh: String,
+    material: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(default)]
+struct SpriteFile {
+    image: Option<String>,
+    size: Vec2,
+    color: Vec4,
+    region: Vec4,
+    flip_x: bool,
+    flip_y: bool,
+}
+
+impl Default for SpriteFile {
+    fn default() -> Self {
+        let sprite = Sprite::default();
+        Self {
+            image: None,
+            size: sprite.size,
+            color: sprite.color,
+            region: sprite.region,
+            flip_x: sprite.flip_x,
+            flip_y: sprite.flip_y,
+        }
+    }
+}
+
+fn name_of<T: Send + Sync + 'static>(
+    world: &World,
+    handle: Handle<T>,
+    kind: &str,
+) -> Result<String, LoadError> {
+    world
+        .resource::<Assets<T>>()
+        .name(handle)
+        .map(String::from)
+        .ok_or_else(|| format!("the {kind} has no name; add it with `Assets::add_named`"))
+}
+
+fn find<T: Send + Sync + 'static>(
+    world: &World,
+    name: &str,
+    kind: &str,
+) -> Result<Handle<T>, LoadError> {
+    world
+        .resource::<Assets<T>>()
+        .find(name)
+        .ok_or_else(|| format!("there is no {kind} named `{name}`"))
+}
+
+pub(crate) fn register(registry: &mut Registry) {
+    registry
+        .register::<Transform>("Transform")
+        .register::<Camera>("Camera")
+        .register::<DirectionalLight>("DirectionalLight")
+        .register::<PointLight>("PointLight")
+        .register_as::<MeshRenderer, MeshRendererFile>(
+            "MeshRenderer",
+            |world, renderer| {
+                Ok(MeshRendererFile {
+                    mesh: name_of(world, renderer.mesh, "mesh")?,
+                    material: name_of(world, renderer.material, "material")?,
+                })
+            },
+            |world, file| {
+                Ok(MeshRenderer {
+                    mesh: find(world, &file.mesh, "mesh")?,
+                    material: find(world, &file.material, "material")?,
+                })
+            },
+        )
+        .register_as::<Sprite, SpriteFile>(
+            "Sprite",
+            |world, sprite| {
+                Ok(SpriteFile {
+                    image: sprite
+                        .image
+                        .map(|image| name_of(world, image, "image"))
+                        .transpose()?,
+                    size: sprite.size,
+                    color: sprite.color,
+                    region: sprite.region,
+                    flip_x: sprite.flip_x,
+                    flip_y: sprite.flip_y,
+                })
+            },
+            |world, file| {
+                Ok(Sprite {
+                    image: file
+                        .image
+                        .map(|name| find(world, &name, "image"))
+                        .transpose()?,
+                    size: file.size,
+                    color: file.color,
+                    region: file.region,
+                    flip_x: file.flip_x,
+                    flip_y: file.flip_y,
+                })
+            },
+        );
+}

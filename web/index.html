@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Real Engine</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #14161c; overflow: hidden; }
+  canvas { display: block; width: 100% !important; height: 100% !important; touch-action: none; outline: none; }
+  #status { position: fixed; inset: 0; display: grid; place-items: center; color: #dfe5ee; font: 16px system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<div id="status">Loading…</div>
+<script type="module">
+  // ?webgl turns WebGPU off, to test what older browsers get.
+  if (new URLSearchParams(location.search).has("webgl")) {
+    Object.defineProperty(navigator, "gpu", { value: undefined });
+  }
+  const status = document.getElementById("status");
+  try {
+    const { default: start } = await import("./game.js");
+    await start();
+    status.remove();
+  } catch (error) {
+    console.error(error);
+    status.textContent = "This game could not start in your browser.";
+  }
+</script>
+</body>
+</html>

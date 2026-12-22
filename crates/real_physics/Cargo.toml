@@ -1,0 +1,17 @@
+[package]
+name = "real_physics"
+version.workspace = true
+edition.workspace = true
+description = "2D and 3D physics for Real Engine"
+
+[dependencies]
+real_engine.workspace = true
+# "serialize" lets joints save the entities they connect.
+bevy_ecs = { workspace = true, features = ["serialize"] }
+log.workspace = true
+rapier2d.workspace = true
+rapier3d.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+ron.workspace = true

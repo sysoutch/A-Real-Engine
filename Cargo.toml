@@ -1,0 +1,48 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+
+[workspace.dependencies]
+real_engine = { path = "crates/real_engine" }
+real_physics = { path = "crates/real_physics" }
+real_particles = { path = "crates/real_particles" }
+real_audio = { path = "crates/real_audio" }
+real_scene = { path = "crates/real_scene" }
+# "debug" puts system and resource names in error messages.
+bevy_ecs = { version = "0.20.1", features = ["debug"] }
+bytemuck = { version = "1.25", features = ["derive"] }
+egui = "0.38.1"
+egui-wgpu = "0.38.1"
+egui-winit = "0.38.1"
+gilrs = "0.11.2"
+# Must match the version rapier uses.
+glam = { version = "0.33", features = ["bytemuck", "serde"] }
+gltf = "1.4.1"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+kira = "0.12.6"
+log = "0.4"
+pollster = "1.0"
+rapier2d = "0.36.1"
+rapier3d = "0.36.1"
+ron = "0.12"
+serde = { version = "1", features = ["derive"] }
+wasm-bindgen-futures = "0.4"
+console_error_panic_hook = "0.1"
+console_log = "1.0"
+web-time = "1.1"
+# Must match the version egui-wgpu uses.
+wgpu = "30.0"
+winit = "0.30"
+
+# Dependencies are optimized even in dev builds: physics and image decoding are
+# unusably slow otherwise, and they are only compiled once.
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
