@@ -97,6 +97,7 @@ section { scroll-margin-top: 24px; }
 .icon { display: inline-block; flex: none; width: 24px; height: 24px; background: currentColor; mask: center / contain no-repeat; }
 .icon.play { mask-image: url("../icons/play-fill.svg"); }
 .icon.stop { mask-image: url("../icons/stop-fill.svg"); }
+.icon.pause { mask-image: url("../icons/pause-fill.svg"); }
 .icon.full { mask-image: url("../icons/corners-out.svg"); }
 .icon.windows { mask-image: url("../icons/windows-logo.svg"); }
 .icon.browsers { mask-image: url("../icons/browsers.svg"); }
@@ -127,12 +128,12 @@ section { scroll-margin-top: 24px; }
 .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .stage.playing > .poster { visibility: hidden; }
 .playbar { position: absolute; z-index: 2; left: 0; right: 0; bottom: 16px; display: flex; justify-content: center; gap: 8px; pointer-events: none; }
-.playbar button {
+.playbar button, .toggle {
   display: inline-flex; align-items: center; gap: 8px;
   min-height: 44px; padding: 8px 16px 8px 12px; border: 0; border-radius: var(--radius); pointer-events: auto;
   background: var(--editor); color: var(--on-dark); font: 300 16px/1.2 var(--font); cursor: pointer;
 }
-@media (hover: hover) { .playbar button:hover { background: var(--ink); } }
+@media (hover: hover) { .playbar button:hover, .toggle:hover { background: var(--ink); } }
 .playbar button:focus-visible { outline-color: var(--ink); box-shadow: 0 0 0 3px var(--on-dark); }
 
 /* Opening */
@@ -219,6 +220,22 @@ section { scroll-margin-top: 24px; }
   .landscape > .wide { position: relative; z-index: 1; }
 }
 @media (min-width: 1280px) { .landscape > picture { margin-top: -128px; } .landscape { padding-top: 96px; } }
+
+/* Clips. The first is twice as wide where there is room for it. */
+.moving { background: var(--paper); padding-block: 64px; }
+.moving .toggle { margin-top: 24px; }
+.clips { list-style: none; margin: 32px 0 0; padding: 0; display: grid; gap: 48px 32px; }
+.clips video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: var(--radius); background: var(--sky); }
+.clips h3 { margin: 16px 0 4px; }
+.clips p { color: var(--ink-soft); max-width: 34em; }
+@media (min-width: 768px) {
+  .clips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .clips .first { grid-column: span 2; }
+}
+@media (min-width: 1280px) {
+  .clips { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 64px 48px; }
+}
+@media (min-width: 1024px) { .moving { padding-block: 96px; } }
 
 /* 2D */
 .flat { background: linear-gradient(var(--flat-sky) 60%, var(--flat-ground) 60%); padding-top: 64px; min-height: 480px; }

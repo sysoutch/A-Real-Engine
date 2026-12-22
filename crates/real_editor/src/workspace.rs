@@ -1,6 +1,6 @@
 //! An open project: what is being edited, and everything that can be done to it.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
@@ -10,8 +10,8 @@ use real_audio::Sound;
 use real_engine::prelude::*;
 use real_engine::render::{Eye, Renderer};
 use real_runtime::{
-    pack_file, read_materials, AssetKind, MaterialFile, Project, BUILTIN_MATERIALS, MATERIAL_END,
-    PREFAB_END, SCENE_END,
+    full_name, low_poly_name, pack_file, read_materials, AssetKind, MaterialFile, Project,
+    BUILTIN_MATERIALS, MATERIAL_END, PREFAB_END, SCENE_END,
 };
 use real_scene::{Prefabs, RawValue, Registry, Scene, Value};
 use real_ui::{Font, UiElement};
@@ -82,6 +82,9 @@ pub enum Action {
     MakePrefab(Id),
     /// Makes the parts of a prefab or model ordinary objects.
     Unpack(Id),
+    /// Makes an object use another prefab or model. With `true`, every object
+    /// made from the same one does.
+    Replace(Id, String, bool),
     SelectAll,
 }
 
@@ -149,6 +152,14 @@ pub struct Workspace {
     pub rename: Option<(Id, String)>,
     pub collapsed: HashSet<Id>,
     pub filter: String,
+    /// What is typed into the search field of a "Replace with…" menu, and
+    /// which menu that is.
+    pub replace_search: (Option<(Id, bool)>, String),
+    /// How much the picture may cost. A setting of the player's computer, so
+    /// it is kept for this session only and never saved with a scene.
+    pub quality: Quality,
+    /// Where some things were drawn in the last frame, for tests and pictures.
+    pub spots: Vec<(String, egui::Rect)>,
 
     pub dialog: Option<Dialog>,
     pub message: Option<(String, Instant)>,
@@ -218,6 +229,9 @@ impl Workspace {
             rename: None,
             collapsed: HashSet::new(),
             filter: String::new(),
+            replace_search: (None, String::new()),
+            quality: Quality::default(),
+            spots: Vec::new(),
             dialog: None,
             message: None,
             show: None,
@@ -237,7 +251,6 @@ impl Workspace {
         Ok(workspace)
     }
 
-    /// Creates a project with a scene to start from.
     pub fn say(&mut self, text: impl Into<String>) {
         self.message = Some((text.into(), Instant::now()));
     }
@@ -251,6 +264,28 @@ impl Workspace {
         match &mut self.play {
             Some(play) => &mut play.live,
             None => &mut self.live,
+        }
+    }
+
+    /// Where something was drawn in the last frame.
+    pub fn spot(&self, name: &str) -> Option<egui::Rect> {
+        let found = self.spots.iter().find(|(known, _)| known == name);
+        found.map(|(_, rect)| *rect)
+    }
+
+    /// The quality of the world that is on screen. A running game may have
+    /// changed its own.
+    pub fn quality_shown(&mut self) -> Quality {
+        *self.shown().app.world.resource::<Quality>()
+    }
+
+    /// Shows the scene and the running game as a computer with this setting
+    /// would.
+    pub fn set_quality(&mut self, quality: Quality) {
+        self.quality = quality;
+        self.live.app.world.insert_resource(quality);
+        if let Some(play) = &mut self.play {
+            play.live.app.world.insert_resource(quality);
         }
     }
 
@@ -347,6 +382,10 @@ impl Workspace {
                 }
             }
             Action::Unpack(id) => self.unpack(id),
+            Action::Replace(id, with, all) => {
+                let ids = if all { self.alike(id) } else { vec![id] };
+                self.replace(&ids, &with);
+            }
             Action::SelectAll => self.selection = self.document.ids().to_vec(),
         }
     }
@@ -372,6 +411,100 @@ impl Workspace {
                 node.components.entry(name).or_insert(value);
             }
         });
+    }
+
+    /// Every object made from the same prefab or model as this one, itself
+    /// included, in the order of the scene.
+    pub fn alike(&self, id: Id) -> Vec<Id> {
+        let prefab = |id: Id| self.document.get(id)?.prefab.as_deref();
+        let Some(wanted) = prefab(id) else {
+            return Vec::new();
+        };
+        let ids = self.document.ids().iter().copied();
+        ids.filter(|&other| prefab(other) == Some(wanted)).collect()
+    }
+
+    /// The other version of a model, if the project has it: the low-poly one
+    /// of a full model, or the full one of a low-poly model. The flag says
+    /// whether it is the low-poly one.
+    pub fn partner(&self, model: &str) -> Option<(String, bool)> {
+        let known = |name: &String| {
+            let mut models = self.assets.iter().filter(|a| a.0 == AssetKind::Model);
+            models.any(|(_, other)| other == name)
+        };
+        let low = low_poly_name(model).filter(known).map(|name| (name, true));
+        low.or_else(|| full_name(model).filter(known).map(|name| (name, false)))
+    }
+
+    /// The prefabs and models an object could be made from instead.
+    pub fn replacements(&self, instead_of: &str) -> Vec<(AssetKind, String)> {
+        let fits = |(kind, name): &&(AssetKind, String)| {
+            matches!(kind, AssetKind::Prefab | AssetKind::Model) && name != instead_of
+        };
+        self.assets.iter().filter(fits).cloned().collect()
+    }
+
+    /// Makes objects use another prefab or model.
+    ///
+    /// Each object stays the same object: its place in the hierarchy, its
+    /// transform and the objects inside it stay. It keeps its name, unless
+    /// that was the name of the old prefab, then it gets the new one. It keeps
+    /// the components that were added to it. Components that changed one of
+    /// the old prefab's own are left out, so that the new prefab shows as it
+    /// was made.
+    pub fn replace(&mut self, ids: &[Id], with: &str) {
+        let prefabs = &self.live.app.world.resource::<Prefabs>().0;
+        if !prefabs.contains_key(with) {
+            self.say(format!("{with} could not be read, see the console"));
+            return;
+        }
+        let mut replaced = 0;
+        let mut left_out = BTreeSet::new();
+        for &id in ids {
+            let node = self.document.get(id);
+            let Some(old) = node.and_then(|node| node.prefab.clone()) else {
+                continue;
+            };
+            if old == with {
+                continue;
+            }
+            // What the old prefab brought along itself.
+            let first = prefabs.get(&old).and_then(|scene| scene.entities.first());
+            let own = first.map(|first| &first.components);
+            let is_own = |name: &str| own.is_some_and(|own| own.contains_key(name));
+            self.document.edit(id, |node| {
+                if node.name == file_label(&old) {
+                    node.name = file_label(with);
+                }
+                // The place it had without one of its own.
+                if let Some(place) = own.and_then(|own| own.get("Transform")) {
+                    let place = place.clone();
+                    node.components.entry("Transform".into()).or_insert(place);
+                }
+                node.components.retain(|name, _| {
+                    let stays = name == "Transform" || !is_own(name);
+                    if !stays {
+                        left_out.insert(name.clone());
+                    }
+                    stays
+                });
+                node.prefab = Some(with.into());
+            });
+            replaced += 1;
+        }
+        if replaced == 0 {
+            return;
+        }
+        let objects = match replaced {
+            1 => "1 object".to_string(),
+            count => format!("{count} objects"),
+        };
+        let mut text = format!("{objects} now made from {}", file_label(with));
+        if !left_out.is_empty() {
+            let names: Vec<&str> = left_out.iter().map(String::as_str).collect();
+            text += &format!(", without the changed {}", names.join(", "));
+        }
+        self.say(text);
     }
 
     /// Adds an object where the camera looks, or at its parent.
@@ -929,6 +1062,7 @@ impl Workspace {
             paused: false,
             step: false,
         });
+        self.set_quality(self.quality);
         self.gizmo.release();
         self.rename = None;
         self.game_focus = true;

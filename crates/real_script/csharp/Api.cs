@@ -133,6 +133,18 @@ public static class Physics
     public static void SetGravity(Vector gravity) => Host.Function("physics.set_gravity", gravity);
 }
 
+public static class Quality
+{
+    /// <summary>How much the picture may cost on this computer: "low", "medium", "high" or "ultra".</summary>
+    public static string Get() => Host.Function("quality.get").Text;
+    /// <summary>Changes it to "low", "medium", "high" or "ultra", for example from a settings menu.</summary>
+    public static void Set(string name) => Host.Function("quality.set", name);
+    /// <summary>With true the quality steps down by itself when the game stays below 50 pictures a second. It never steps up by itself.</summary>
+    public static void Auto(bool on) => Host.Function("quality.auto", on);
+    /// <summary>Whether the quality steps down by itself.</summary>
+    public static bool IsAuto() => Host.Function("quality.is_auto").Bool;
+}
+
 public static class Scene
 {
     /// <summary>The name of the scene that is shown.</summary>

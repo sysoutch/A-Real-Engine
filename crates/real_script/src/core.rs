@@ -306,6 +306,16 @@ fn input(api: &mut ScriptApi) {
     });
 }
 
+/// The name scripts use for a quality.
+fn quality_name(level: QualityLevel) -> &'static str {
+    match level {
+        QualityLevel::Low => "low",
+        QualityLevel::Medium => "medium",
+        QualityLevel::High => "high",
+        QualityLevel::Ultra => "ultra",
+    }
+}
+
 fn game(api: &mut ScriptApi) {
     api.function("time.delta", "", "Seconds since the last frame", |world, _| {
         Ok(world.resource::<Time>().delta)
@@ -339,6 +349,25 @@ fn game(api: &mut ScriptApi) {
     })
     .function("platform", "", "What the game runs on: `\"windows\"`, `\"macos\"`, `\"linux\"`, `\"android\"`, `\"ios\"` or `\"web\"`", |_, _| {
         Ok(if cfg!(target_arch = "wasm32") { "web" } else { std::env::consts::OS })
+    })
+    .function("quality.get", "", "How much the picture may cost on this computer: `\"low\"`, `\"medium\"`, `\"high\"` or `\"ultra\"`", |world, _| {
+        Ok(quality_name(world.resource::<Quality>().level))
+    })
+    .function("quality.set", "name", "Changes the quality to `\"low\"`, `\"medium\"`, `\"high\"` or `\"ultra\"`, for example from a settings menu", |world, args| {
+        let name = args.text(0)?;
+        let level = QualityLevel::ALL
+            .into_iter()
+            .find(|level| quality_name(*level).eq_ignore_ascii_case(name.trim()))
+            .ok_or_else(|| format!("there is no quality named `{name}`. Use low, medium, high or ultra"))?;
+        world.resource_mut::<Quality>().level = level;
+        Ok(())
+    })
+    .function("quality.auto", "on", "With `true` the quality steps down by itself when the game stays below 50 pictures a second. It never steps up by itself", |world, args| {
+        world.resource_mut::<Quality>().auto_tune = args.flag(0)?;
+        Ok(())
+    })
+    .function("quality.is_auto", "", "Whether the quality steps down by itself", |world, _| {
+        Ok(world.resource::<Quality>().auto_tune)
     })
     .function("quit", "", "Ends the game", |world, _| {
         world.resource_mut::<AppExit>().0 = true;

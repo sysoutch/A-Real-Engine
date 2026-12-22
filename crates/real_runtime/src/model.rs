@@ -93,6 +93,69 @@ pub fn add_model(world: &mut World, name: &str, bytes: &[u8]) -> Result<(), Stri
         entities,
     };
     world.resource_mut::<Prefabs>().0.insert(name.into(), scene);
+    // Either half of a pair may arrive first.
+    pair_low_poly(world, name)?;
+    if let Some(full) = full_name(name) {
+        pair_low_poly(world, &full)?;
+    }
+    Ok(())
+}
+
+/// What marks the lighter version of a model: "tree_low.glb" belongs to
+/// "tree.glb".
+const LOW_POLY_ENDING: &str = "_low";
+
+/// The name of the lighter version of a model file.
+pub fn low_poly_name(name: &str) -> Option<String> {
+    let (stem, ending) = name.rsplit_once('.')?;
+    (!stem.ends_with(LOW_POLY_ENDING)).then(|| format!("{stem}{LOW_POLY_ENDING}.{ending}"))
+}
+
+/// The name of the model that a lighter version belongs to.
+pub fn full_name(name: &str) -> Option<String> {
+    let (stem, ending) = name.rsplit_once('.')?;
+    let stem = stem.strip_suffix(LOW_POLY_ENDING)?;
+    Some(format!("{stem}.{ending}"))
+}
+
+/// Gives the parts of a model their lighter versions, when a model with the
+/// same name and "_low" at the end exists. The parts are matched in order, so
+/// both files need the same number of them.
+fn pair_low_poly(world: &mut World, name: &str) -> Result<(), String> {
+    let Some(low_name) = low_poly_name(name) else {
+        return Ok(());
+    };
+    let prefabs = &world.resource::<Prefabs>().0;
+    let (Some(full), Some(low)) = (prefabs.get(name), prefabs.get(&low_name)) else {
+        return Ok(());
+    };
+    let shown = |scene: &Scene| -> Vec<usize> {
+        let entities = scene.entities.iter().enumerate();
+        let shown = entities.filter(|(_, entity)| entity.components.contains_key("MeshRenderer"));
+        shown.map(|(index, _)| index).collect()
+    };
+    let (full_parts, low_parts) = (shown(full), shown(low));
+    if full_parts.len() != low_parts.len() {
+        log::warn!(
+            "`{low_name}` has {} parts and `{name}` has {}, so it is not used as its low-poly version",
+            low_parts.len(),
+            full_parts.len()
+        );
+        return Ok(());
+    }
+    // A mesh renderer and a low-poly version are written the same way, apart
+    // from the distance, which stays automatic.
+    let versions: Vec<_> = low_parts
+        .iter()
+        .map(|part| low.entities[*part].components["MeshRenderer"].clone())
+        .collect();
+    let prefabs = &mut world.resource_mut::<Prefabs>().0;
+    let full = prefabs.get_mut(name).expect("found above");
+    for (part, version) in full_parts.into_iter().zip(versions) {
+        full.entities[part]
+            .components
+            .insert("LowPoly".into(), version);
+    }
     Ok(())
 }
 
@@ -216,5 +279,51 @@ mod tests {
         assert!((height + 1.5).abs() < 0.05, "{height}");
         let materials = app.world.resource::<Assets<Material>>();
         assert!(materials.find("models/floor.gltf#Stone").is_some());
+    }
+
+    #[test]
+    fn a_model_finds_its_low_poly_version_by_name() {
+        assert_eq!(
+            low_poly_name("models/tree.glb").as_deref(),
+            Some("models/tree_low.glb")
+        );
+        assert_eq!(
+            full_name("models/tree_low.glb").as_deref(),
+            Some("models/tree.glb")
+        );
+        assert_eq!(low_poly_name("models/tree_low.glb"), None);
+        assert_eq!(full_name("models/tree.glb"), None);
+
+        // In either order of loading.
+        for names in [
+            ["models/slab.gltf", "models/slab_low.gltf"],
+            ["models/slab_low.gltf", "models/slab.gltf"],
+        ] {
+            let mut app = App::new();
+            app.insert_resource(real_audio::Audio::silent());
+            let scene = r#"(version: 1, entities: [(prefab: Some("models/slab.gltf"))])"#;
+            let mut files = vec![
+                (
+                    "project.ron".to_string(),
+                    "(main_scene: \"a.scene.ron\")".into(),
+                ),
+                ("a.scene.ron".to_string(), scene.into()),
+            ];
+            files.extend(names.map(|name| (name.to_string(), FLOOR.into())));
+            crate::add_files(&mut app, files.into_iter().collect()).unwrap();
+            app.tick(0.0);
+            let mut shown = app.world.query::<(&MeshRenderer, &LowPoly)>();
+            let (renderer, low_poly) = shown.single(&app.world).unwrap();
+            let meshes = app.world.resource::<Assets<Mesh>>();
+            let name = |mesh| meshes.name(mesh).unwrap_or_default().to_string();
+            assert!(
+                name(renderer.mesh).starts_with("models/slab.gltf#"),
+                "{names:?}"
+            );
+            assert!(
+                name(low_poly.mesh).starts_with("models/slab_low.gltf#"),
+                "{names:?}"
+            );
+        }
     }
 }

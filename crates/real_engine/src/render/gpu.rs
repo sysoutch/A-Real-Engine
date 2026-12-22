@@ -199,6 +199,8 @@ struct GpuMesh {
 /// A mesh to draw, and where.
 struct Model {
     renderer: MeshRenderer,
+    /// Its lighter version, if it has one.
+    low_poly: Option<LowPoly>,
     matrix: Mat4,
     /// Where its bones start.
     bones: Option<u32>,
@@ -601,7 +603,17 @@ impl Renderer {
         eye: Option<&Eye>,
     ) {
         let started = web_time::Instant::now();
-        self.fit_shadows(world.resource::<Environment>().shadow_resolution);
+        self.fit_shadows(allowed(world).shadow_resolution);
+        // On low quality a smaller picture is drawn and stretched at the end.
+        let window = size;
+        let scale = quality_of(world).render_scale();
+        let size = match scale < 1.0 {
+            true => (
+                ((size.0 as f32 * scale) as u32).max(1),
+                ((size.1 as f32 * scale) as u32).max(1),
+            ),
+            false => size,
+        };
         self.upload_trails(world);
         let mut instances = Vec::new();
         let mut bones = Vec::new();
@@ -635,7 +647,7 @@ impl Renderer {
             }
             let encode = !self.format.is_srgb();
             self.overlay
-                .prepare(&self.device, &self.queue, size, encode, overlay);
+                .prepare(&self.device, &self.queue, window, encode, overlay);
         }
 
         for draw in views
@@ -653,11 +665,14 @@ impl Renderer {
         let dived = views.iter().position(|view| view.under_water);
         // The view whose look the finished picture gets: the one below water,
         // or else the first that shows a world.
-        let look = world.resource::<Environment>().look;
-        let finished = dived.or_else(|| {
-            let wanted = !look.is_plain() && eye.is_none_or(|eye| eye.camera.sky);
-            views.iter().position(|view| view.sky && wanted)
-        });
+        let look = allowed(world).look;
+        let finished = dived
+            .or_else(|| {
+                let wanted = !look.is_plain() && eye.is_none_or(|eye| eye.camera.sky);
+                views.iter().position(|view| view.sky && wanted)
+            })
+            // The last step is also the one that stretches a smaller picture.
+            .or((size != window && !views.is_empty()).then_some(0));
         let glows = finished.is_some() && !look.is_plain() && look.bloom > 0.0;
         if finished.is_some() {
             let steps =
@@ -1198,15 +1213,19 @@ impl Renderer {
             .collect();
         let mut skinned = Vec::new();
         let mut models: Vec<Model> = Vec::new();
-        for (renderer, transform, bones) in world
-            .query::<(&MeshRenderer, &GlobalTransform, Option<&BoneEntities>)>()
-            .iter(world)
-        {
+        type Shown<'a> = (
+            &'a MeshRenderer,
+            Option<&'a LowPoly>,
+            &'a GlobalTransform,
+            Option<&'a BoneEntities>,
+        );
+        for (renderer, low_poly, transform, bones) in world.query::<Shown>().iter(world) {
             if let Some(bones) = bones {
                 skinned.push((models.len(), bones.entities.clone()));
             }
             models.push(Model {
                 renderer: *renderer,
+                low_poly: low_poly.copied(),
                 matrix: transform.0,
                 bones: None,
             });
@@ -1228,9 +1247,13 @@ impl Renderer {
         }
         let materials = world.resource::<Assets<Material>>();
         let billboards = &world.resource::<Billboards>().0;
-        for Model { renderer, .. } in &models {
-            self.prepare_mesh(world, renderer.mesh.index);
-            self.prepare_material(world, renderer.material.index);
+        for model in &models {
+            self.prepare_mesh(world, model.renderer.mesh.index);
+            self.prepare_material(world, model.renderer.material.index);
+            if let Some(low_poly) = model.low_poly {
+                self.prepare_mesh(world, low_poly.mesh.index);
+                self.prepare_material(world, low_poly.material.index);
+            }
         }
         for (sprite, _) in &sprites {
             self.prepare_sprite(world, sprite.image.map(|image| image.index));
@@ -1266,8 +1289,10 @@ impl Renderer {
             })
             .collect();
         let surroundings = Surroundings { waters, presences };
-        let occlusion = world.resource::<Environment>().ambient_occlusion > 0.0;
-        let reflections = world.resource::<Environment>().reflections;
+        let quality = quality_of(world);
+        let allowed = allowed(world);
+        let occlusion = allowed.ambient_occlusion > 0.0;
+        let reflections = allowed.reflections;
 
         cameras
             .iter()
@@ -1292,7 +1317,24 @@ impl Renderer {
                 let seen = Frustum::new(globals.view_proj);
                 let lit = Frustum::new(globals.light_view_proj);
                 for model in &models {
-                    let (renderer, matrix) = (&model.renderer, &model.matrix);
+                    let matrix = &model.matrix;
+                    // From far away, and everywhere on low quality, the
+                    // lighter version takes the place of the full one.
+                    let mut renderer = model.renderer;
+                    if let Some(low_poly) = model.low_poly {
+                        let full = self.meshes.get(&renderer.mesh.index);
+                        let (center, radius) = full.map_or((Vec3::ZERO, 1.0), |shape| {
+                            (shape.center, shape.radius * largest_scale(matrix))
+                        });
+                        let distance = matrix.transform_point3(center).distance(position);
+                        if low_poly.shown(radius, distance, &quality) {
+                            renderer = MeshRenderer {
+                                mesh: low_poly.mesh,
+                                material: low_poly.material,
+                            };
+                        }
+                    }
+                    let renderer = &renderer;
                     let Some(material) = materials.get(renderer.material) else {
                         continue;
                     };
@@ -1310,10 +1352,7 @@ impl Renderer {
                     let (in_view, in_light) = match self.meshes.get(&mesh) {
                         Some(shape) => {
                             let center = matrix.transform_point3(shape.center);
-                            let scale = [matrix.x_axis, matrix.y_axis, matrix.z_axis]
-                                .map(|axis| axis.truncate().length())
-                                .into_iter()
-                                .fold(0.0, f32::max);
+                            let scale = largest_scale(matrix);
                             let room = match (model.bones.is_some(), material.surface) {
                                 (true, _) => MOVING_ROOM * 2.0,
                                 (_, Surface::Grass | Surface::Water) => MOVING_ROOM,
@@ -1490,7 +1529,7 @@ impl Renderer {
         shadows: bool,
         surroundings: &Surroundings,
     ) -> Globals {
-        let environment = world.resource::<Environment>();
+        let environment = &allowed(world);
         let position = transform.w_axis.truncate();
         let forward = -transform.z_axis.truncate().normalize_or(Vec3::Z);
         let view_proj = camera.matrix(size.0 as f32 / size.1 as f32) * transform.inverse();
@@ -2051,6 +2090,25 @@ impl Renderer {
             nearest: false,
         })
     }
+}
+
+/// The quality in use. Worlds made without an app have none, and get the
+/// usual one.
+fn quality_of(world: &World) -> Quality {
+    world.get_resource::<Quality>().copied().unwrap_or_default()
+}
+
+/// What the scene asks for, cut down to what the quality allows.
+fn allowed(world: &World) -> Environment {
+    quality_of(world).limit(world.resource::<Environment>())
+}
+
+/// How much the largest of a matrix's three scales stretches things.
+fn largest_scale(matrix: &Mat4) -> f32 {
+    [matrix.x_axis, matrix.y_axis, matrix.z_axis]
+        .map(|axis| axis.truncate().length())
+        .into_iter()
+        .fold(0.0, f32::max)
 }
 
 /// Adds the matrices of a character's bones. They replace its own place.

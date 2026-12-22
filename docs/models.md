@@ -25,6 +25,34 @@ The materials of a model belong to its file. To change one, unpack the model,
 choose **Edit material** on a part, make a copy, and pick the copy as the
 part's material.
 
+## Low-poly versions and quality
+
+A model named `tree_low.glb` next to `tree.glb` is the lighter version of the
+tree. It is shown from far away, and everywhere on low quality. Both files need
+the same number of parts.
+
+The **Game** tab has a quality picker: Low, Medium, High and Ultra show the
+scene as a weaker or stronger computer would. **Auto** steps down one level
+while the game plays and stays below 50 pictures a second. It never steps up by
+itself. Quality is a setting of the player's computer, so it is not saved with
+the scene. Scripts read and change it with `quality.get()`, `quality.set(name)`,
+`quality.auto(on)` and `quality.is_auto()`.
+
+## Replacing objects
+
+Right-click an object that was made from a model or prefab:
+
+- **Replace with low-poly version** or **Replace with full version** swaps a
+  model for its partner.
+- **Replace with…** lists every other prefab and model of the project.
+- **Replace all like this…** does the same for every object in the scene that
+  was made from the same one. Undo takes it back in one step.
+
+The object stays where it is, with its place in the hierarchy and the objects
+inside it. It keeps its name, unless that was the name of the old model, then
+it gets the new one. Components you added stay. Components that changed one of
+the old prefab's own are left out, so the new one shows as it was made.
+
 ## Solid models
 
 Add a **Mesh Collider** to the model, and everything it shows becomes solid.

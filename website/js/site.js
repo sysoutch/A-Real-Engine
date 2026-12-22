@@ -88,3 +88,39 @@ for (const box of document.querySelectorAll("[data-tabs]")) {
   box.classList.add("tabbed");
   show(0);
 }
+
+// Clips play without sound while they are on screen, and one button stops
+// them all. Whoever asked for less motion gets the usual controls instead, as
+// does a browser without this file.
+for (const list of document.querySelectorAll("[data-clips]")) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) continue;
+  const clips = [...list.querySelectorAll("video")];
+  const seen = new Set();
+  let paused = false;
+  const update = () => {
+    for (const clip of clips) {
+      // A browser may refuse to start a film. Its picture stays then.
+      if (!paused && seen.has(clip)) clip.play().catch(() => {});
+      else clip.pause();
+    }
+  };
+  const watcher = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) seen.add(entry.target);
+      else seen.delete(entry.target);
+    }
+    update();
+  }, { threshold: 0.4 });
+  for (const clip of clips) {
+    clip.controls = false;
+    watcher.observe(clip);
+  }
+  const toggle = iconButton("pause", "Pause the clips");
+  toggle.className = "toggle";
+  toggle.addEventListener("click", () => {
+    paused = !paused;
+    toggle.replaceChildren(...iconButton(paused ? "play" : "pause", paused ? "Play the clips" : "Pause the clips").childNodes);
+    update();
+  });
+  list.before(toggle);
+}

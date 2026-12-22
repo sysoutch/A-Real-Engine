@@ -40,12 +40,14 @@ use real_engine::app::App;
 /// Opens the editor. `setup` adds the game's own components and systems.
 ///
 /// Reads the command line: a project folder to open right away, or
-/// `--shot <folder>` to save pictures of the editor instead.
+/// `--shot <folder>` to save pictures of the editor instead. A third word
+/// saves one part of them only: `--shot <folder> replacer`.
 pub fn run(setup: fn(&mut App)) {
     console::install();
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let result = match arguments.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["--shot", folder] => pictures::save(Path::new(folder), setup),
+        ["--shot", folder, part] => pictures::save_part(Path::new(folder), part, setup),
         [project] => shell::run(setup, Some(Path::new(project))),
         [] => shell::run(setup, None),
         _ => Err("usage: real_editor [project folder]".into()),

@@ -151,22 +151,76 @@
     </div>
     <img src="img/icon-picker.webp" width="1624" height="975" loading="lazy" alt="The menu of Coin rush in the editor. The Pause button is selected, and a list of icons with a search field is open next to its settings.">
   </div>
+  <div class="wide split menus">
+    <div class="text">
+      <h3>Start from a preset</h3>
+      <p>A new project begins with a few choices: 2D or 3D, where it should run, and what kind of game it is. A jump and run, a shooter, a kart racer, blocks, an adventure or a puzzle.</p>
+      <p>Each one comes with a small level, a player you can move, a camera and a few short scripts, and it plays as soon as it is made.</p>
+    </div>
+    <img src="img/hub.webp" width="1232" height="790" loading="lazy" alt="The page for a new project. 3D, Desktop and Shooter are chosen, with a first person camera. Below are the other game types and the camera angles.">
+  </div>
 </section>
 
 <section class="landscape stage" data-game="landscape" data-title="Landscape" aria-labelledby="landscape-title">
   <picture class="poster">
     <source media="(max-width: 767px)" srcset="img/landscape-small.webp">
-    <img src="img/landscape.webp" width="2000" height="1000" loading="lazy" alt="Grass around a pond with foam on the waves. Behind it are snowy hills and blocks of cracked ice.">
+    <img src="img/landscape.webp" width="2000" height="1000" loading="lazy" alt="A pond in a meadow with two pine trees, barrels and a path of bare earth. Behind it are snowy hills with trails in the snow and blocks of cracked ice.">
   </picture>
   <div class="wide poster">
     <div class="text">
-      <h2 id="landscape-title">Water, snow, ice and grass are built in</h2>
-      <p>The grass bends in the wind, the waves carry foam, and snow settles on whatever faces up.</p>
+      <h2 id="landscape-title">Water, snow, grass and ground are built in</h2>
+      <p>The grass bends in the wind, foam gathers along the shore, and snow settles on whatever faces up. None of it needs a texture.</p>
       <p class="actions">
         <a class="button" href="play/?game=landscape" data-start><span class="icon play" aria-hidden="true"></span>See it move</a>
-        <span class="note">Loads 6 MB. Fly with WASD.</span>
+        <span class="note">Loads 8 MB. Fly with WASD, jump to places with the number keys.</span>
       </p>
     </div>
+  </div>
+</section>
+
+<section class="moving" aria-labelledby="moving-title">
+  <div class="wide">
+    <div class="text">
+      <h2 id="moving-title">It answers to what happens in it</h2>
+      <p>Add one part to whatever walks, drives or swims, and the grass, the snow and the water react. These clips come from the landscape above.</p>
+    </div>
+    <ul class="clips" data-clips>
+      <li class="first">
+        <video muted loop playsinline controls preload="none" width="960" height="540" poster="clips/grass.webp" aria-label="A red figure walks through tall grass. The blades lie down around it and stand up again behind it.">
+          <source src="clips/grass.mp4" type="video/mp4">
+        </video>
+        <h3>Grass makes way</h3>
+        <p>Blades lie down around anything that walks through and stand up again behind it. They take their color from the ground they grow on, so a meadow turns yellow where the soil is dry.</p>
+      </li>
+      <li>
+        <video muted loop playsinline controls preload="none" width="960" height="540" poster="clips/trails.webp" aria-label="Four red balls roll over a snowy hill and leave footprints, a groove, two ski lines and tire treads.">
+          <source src="clips/trails.mp4" type="video/mp4">
+        </video>
+        <h3>Snow keeps trails</h3>
+        <p>Footprints, a ploughed path, ski lines or tire treads. Fresh snow can fill them again.</p>
+      </li>
+      <li>
+        <video muted loop playsinline controls preload="none" width="960" height="540" poster="clips/under_water.webp" aria-label="The camera sinks from the shore of a pond below the surface, where stones lie on the ground in rippling light.">
+          <source src="clips/under_water.mp4" type="video/mp4">
+        </video>
+        <h3>The view from below</h3>
+        <p>When the camera dives, the picture sways, far things fade into the water and light falls in from above.</p>
+      </li>
+      <li>
+        <video muted loop playsinline controls preload="none" width="960" height="540" poster="clips/mirror.webp" aria-label="The camera moves around a polished dark floor that mirrors the pillars and the golden ball standing on it.">
+          <source src="clips/mirror.mp4" type="video/mp4">
+        </video>
+        <h3>Smooth things mirror</h3>
+        <p>Polished floors, puddles and water show what stands around them. Water also bends the view of what lies below.</p>
+      </li>
+      <li>
+        <video muted loop playsinline controls preload="none" width="960" height="540" poster="clips/looks.webp" aria-label="The same landscape in nine looks, one after the other: plain, natural, vivid, warm, cold, cinematic, dreamy, black and white, and faded.">
+          <source src="clips/looks.mp4" type="video/mp4">
+        </video>
+        <h3>Nine looks</h3>
+        <p>One setting changes the mood of a scene: warm, cold, cinematic, dreamy, or black and white. Each can be adjusted.</p>
+      </li>
+    </ul>
   </div>
 </section>
 
@@ -232,7 +286,7 @@
     <dl class="planned">
       <div><dt>Finished games</dt><dd>Exporting a game with one click. So far this takes commands.</dd></div>
       <div><dt>Scripts</dt><dd>JavaScript and TypeScript, and C# in browsers and on phones.</dd></div>
-      <div><dt>Light</dt><dd>Fog and smoke with volume, sun shafts, bloom, and ray tracing for graphics cards that can do it.</dd></div>
+      <div><dt>Light</dt><dd>Fog and smoke with volume, sun shafts, and ray tracing for graphics cards that can do it.</dd></div>
       <div><dt>2D</dt><dd>Tilemaps and 2D lights.</dd></div>
       <div><dt>Editor</dt><dd>Editors for tilemaps, particles and animations, and a view that shows what costs time.</dd></div>
       <div><dt>Characters</dt><dd>Finding a way around obstacles, and moving faces.</dd></div>
@@ -268,6 +322,8 @@
       <a href="docs/models.html">3D models</a>
       <a href="docs/animation.html">Animation</a>
       <a href="docs/interface.html">User interfaces</a>
+      <a href="docs/landscape.html">Landscapes</a>
+      <a href="docs/projects.html">Projects</a>
     </nav>
     <p>A Real Engine is open source under the <a href="license.txt">MIT license</a>.</p>
     <p>All pictures on this page come from the engine. The text is set in Ubuntu (<a href="fonts/Ubuntu-Light-license.txt">license</a>) and Hack (<a href="fonts/Hack-Regular-license.txt">license</a>), the fonts of its editor. The icons are from Phosphor (<a href="icons/Phosphor-license.txt">license</a>).</p>

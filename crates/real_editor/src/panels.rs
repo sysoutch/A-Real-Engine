@@ -4,11 +4,12 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
+use egui::containers::menu::{MenuConfig, SubMenuButton};
 use egui::{
     pos2, vec2, Align2, Color32, FontId, Key, KeyboardShortcut, Modifiers, PointerButton, Rect,
     RichText, Sense, Ui,
 };
-use real_engine::prelude::{Entity, GlobalTransform, Vec2, Vec3};
+use real_engine::prelude::{Entity, GlobalTransform, Quality, QualityLevel, Vec2, Vec3};
 use real_runtime::AssetKind;
 
 use crate::console;
@@ -102,6 +103,7 @@ impl Workspace {
     // ------------------------------------------------------------------ top bar
 
     pub fn top_bar(&mut self, ui: &mut Ui) {
+        self.spots.clear();
         let mut actions = Vec::new();
         egui::MenuBar::new().ui(ui, |ui| {
             ui.menu_button("File", |ui| {
@@ -505,7 +507,41 @@ impl Workspace {
         }
     }
 
+    /// Shows the scene as a weaker or stronger computer would.
+    fn game_toolbar(&mut self, ui: &mut Ui) {
+        let shown = self.quality_shown();
+        let mut wanted = shown;
+        ui.horizontal(|ui| {
+            ui.label(icons::with(icons::GAUGE, "Quality"))
+                .on_hover_text(
+                    "How much the picture may cost. Every player sets this for their own \
+                 computer, so it is not saved with the scene.",
+                );
+            for level in QualityLevel::ALL {
+                let (name, hint) = quality_words(level);
+                let button = ui.selectable_value(&mut wanted.level, level, name);
+                self.spots.push((format!("quality {name}"), button.rect));
+                button.on_hover_text(hint);
+            }
+            ui.separator();
+            let auto = ui.toggle_value(
+                &mut wanted.auto_tune,
+                icons::with(icons::MAGIC_WAND, "Auto"),
+            );
+            self.spots.push(("quality Auto".into(), auto.rect));
+            auto.on_hover_text(format!(
+                "While the game plays, the quality steps down one level when the picture \
+                 stays below {} pictures a second. It never steps up by itself.",
+                Quality::SLOWEST
+            ));
+        });
+        if wanted != shown {
+            self.set_quality(wanted);
+        }
+    }
+
     fn game_tab(&mut self, ui: &mut Ui) {
+        self.game_toolbar(ui);
         let rect = ui.available_rect_before_wrap();
         if rect.width() < 2.0 || rect.height() < 2.0 {
             return;
@@ -642,6 +678,7 @@ impl Workspace {
         let size = vec2(ui.available_width(), height);
         let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
         let response = ui.interact(rect, egui::Id::unique(("row", id)), Sense::click_and_drag());
+        self.spots.push((format!("row {}", node.name), rect));
         let left = rect.left() + 4.0 + depth as f32 * 14.0;
         let painter = ui.painter().clone();
         let selected = self.selection.contains(&id);
@@ -715,10 +752,13 @@ impl Workspace {
             item(ui, "Rename", Action::Rename(id));
             item(ui, "Duplicate", Action::Duplicate);
             item(ui, "Delete", Action::Delete);
-            if node.prefab.is_some() {
-                item(ui, "Unpack into parts", Action::Unpack(id));
-            } else {
-                item(ui, "Save as prefab", Action::MakePrefab(id));
+            match &node.prefab {
+                Some(prefab) => {
+                    item(ui, "Unpack into parts", Action::Unpack(id));
+                    ui.separator();
+                    self.replace_menu(ui, id, prefab, actions);
+                }
+                None => item(ui, "Save as prefab", Action::MakePrefab(id)),
             }
             ui.separator();
             ui.menu_button("Create inside", |ui| create_menu(ui, Some(id), actions));
@@ -752,6 +792,118 @@ impl Workspace {
                     (ids, Some(id), None)
                 });
             }
+        }
+    }
+
+    /// The entries of an object's menu that make it use another prefab or
+    /// model.
+    fn replace_menu(&mut self, ui: &mut Ui, id: Id, prefab: &str, actions: &mut Vec<Action>) {
+        let partner = self.partner(prefab);
+        if let Some((name, low)) = &partner {
+            let label = match low {
+                true => "Replace with low-poly version",
+                false => "Replace with full version",
+            };
+            let button = ui.button(label);
+            self.spots.push((label.into(), button.rect));
+            if button.on_hover_text(name).clicked() {
+                actions.push(Action::Replace(id, name.clone(), false));
+                ui.close();
+            }
+        }
+        // A click into the search field must not close the menu.
+        let stays_open =
+            || MenuConfig::new().close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+        for (title, all) in [("Replace with…", false), ("Replace all like this…", true)] {
+            let button = SubMenuButton::new(title).config(stays_open());
+            let (button, _) = button.ui(ui, |ui| {
+                self.replace_choices(ui, id, prefab, all, &partner, actions);
+            });
+            self.spots
+                .push((title.trim_end_matches('…').into(), button.rect));
+        }
+    }
+
+    /// Every prefab and model that could take the place of `prefab`, for this
+    /// object or for `all` that are made from the same.
+    fn replace_choices(
+        &mut self,
+        ui: &mut Ui,
+        id: Id,
+        prefab: &str,
+        all: bool,
+        partner: &Option<(String, bool)>,
+        actions: &mut Vec<Action>,
+    ) {
+        ui.set_min_width(REPLACE_WIDTH);
+        ui.set_max_width(REPLACE_WIDTH);
+        if self.replace_search.0 != Some((id, all)) {
+            self.replace_search = (Some((id, all)), String::new());
+        }
+        let mut chosen = None;
+        if all {
+            let count = self.alike(id).len();
+            let objects = if count == 1 { "object" } else { "objects" };
+            let from = file_label(prefab);
+            ui.add(
+                egui::Label::new(
+                    RichText::new(format!("{count} {objects} made from {from}")).weak(),
+                )
+                .truncate(),
+            );
+        }
+        // For a single object, the same is one step up in the menu.
+        if let (true, Some((name, low))) = (all, partner) {
+            let label = match low {
+                true => "Low-poly version",
+                false => "Full version",
+            };
+            let label = icons::with(icons::ARROWS_LEFT_RIGHT, label);
+            if ui.button(label).on_hover_text(name).clicked() {
+                chosen = Some(name.clone());
+            }
+        }
+        let choices = self.replacements(prefab);
+        if all {
+            ui.separator();
+        }
+        if choices.is_empty() {
+            ui.weak("The project has no other prefab or model.");
+        }
+        let search = choices.len() > SEARCH_FROM;
+        if search {
+            let field = egui::TextEdit::singleline(&mut self.replace_search.1)
+                .hint_text(icons::with(icons::MAGNIFYING_GLASS, "Search"))
+                .margin(egui::Margin::symmetric(6, 4))
+                .desired_width(f32::INFINITY);
+            let field = ui.add(field);
+            // Typing works right away.
+            if ui.memory(|memory| memory.focused().is_none()) {
+                field.request_focus();
+            }
+        }
+        let wanted = self.replace_search.1.trim().to_lowercase();
+        let fits = |name: &str| !search || file_label(name).to_lowercase().contains(&wanted);
+        let mut any = false;
+        egui::ScrollArea::vertical()
+            .max_height(REPLACE_HEIGHT)
+            .show(ui, |ui| {
+                for (kind, name) in choices.iter().filter(|choice| fits(&choice.1)) {
+                    any = true;
+                    let label = icons::with(icons::of_asset(*kind), &file_label(name));
+                    let button = ui.add(egui::Button::new(label).truncate());
+                    if button.on_hover_text(name).clicked() {
+                        chosen = Some(name.clone());
+                    }
+                }
+            });
+        if !any && !choices.is_empty() {
+            ui.weak("Nothing has this in its name.");
+        }
+        if let Some(name) = chosen {
+            actions.push(Action::Replace(id, name, all));
+            self.replace_search = (None, String::new());
+            ui.close();
         }
     }
 
@@ -1183,6 +1335,33 @@ impl Workspace {
         } else if modal.inner && !cancelled && self.dialog.is_none() {
             self.dialog = Some(dialog);
         }
+    }
+}
+
+/// How wide and how high the list of a "Replace with…" menu gets.
+const REPLACE_WIDTH: f32 = 240.0;
+const REPLACE_HEIGHT: f32 = 300.0;
+/// From how many choices on such a menu has a search field.
+const SEARCH_FROM: usize = 8;
+
+/// The name of a quality, and what it leaves out.
+fn quality_words(level: QualityLevel) -> (&'static str, &'static str) {
+    match level {
+        QualityLevel::Low => (
+            "Low",
+            "For old laptops and phones: a smaller picture that is stretched, small shadows, \
+             no corner shade, mirror images or glow, and low-poly models everywhere.",
+        ),
+        QualityLevel::Medium => (
+            "Medium",
+            "Corner shade and glow, but no mirror images, smaller shadows, and low-poly \
+             models from nearer on.",
+        ),
+        QualityLevel::High => ("High", "Everything the scene asks for."),
+        QualityLevel::Ultra => (
+            "Ultra",
+            "Everything, with the largest shadows, and full models from further away.",
+        ),
     }
 }
 

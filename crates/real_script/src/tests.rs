@@ -226,6 +226,41 @@ fn spawned_objects_can_be_used_at_once_and_scenes_can_change() {
     assert_eq!(notes(&mut app), ["size 7"]);
 }
 
+#[test]
+fn scripts_read_and_change_the_quality() {
+    let mut app = app(&[(
+        "q.lua",
+        r#"
+        local Q = {}
+        function Q:start()
+            note(quality.get() .. " " .. tostring(quality.is_auto()))
+            quality.set("Low")
+            quality.auto(true)
+            note(quality.get() .. " " .. tostring(quality.is_auto()))
+            local _, text = pcall(function() quality.set("best") end)
+            note(tostring(text))
+            local _, text = pcall(function() quality.auto("yes") end)
+            note(tostring(text))
+        end
+        return Q
+        "#,
+    )]);
+    add(&mut app, "q", "q.lua");
+    app.tick(0.01);
+    assert_eq!(
+        notes(&mut app),
+        [
+            "high false",
+            "low true",
+            "q.lua:8: there is no quality named `best`. Use low, medium, high or ultra",
+            "q.lua:10: argument 1 should be true or false, not text",
+        ]
+    );
+    let quality = *app.world.resource::<Quality>();
+    assert_eq!(quality.level, QualityLevel::Low);
+    assert!(quality.auto_tune);
+}
+
 /// Computers without .NET skip the tests of C#.
 #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 fn has_dotnet() -> bool {
@@ -265,6 +300,11 @@ fn csharp_does_what_lua_does_and_both_talk_to_each_other() {
                     made.Script<Other>().Count = 7;
                     try { Input.Key("nothing"); }
                     catch (ScriptException problem) { Call("note", problem.Message); }
+                    Quality.Set("medium");
+                    Quality.Auto(true);
+                    try { Quality.Set("best"); }
+                    catch (ScriptException problem) { Call("note", problem.Message); }
+                    Call("note", $"quality {Quality.Get()} {Quality.IsAuto()}");
                 }
                 IEnumerator Steps()
                 {
@@ -317,7 +357,9 @@ fn csharp_does_what_lua_does_and_both_talk_to_each_other() {
         "hello 5.5",
         "hi",
         "made 7 3",
+        "quality medium True",
         "there is no key named `nothing`",
+        "there is no quality named `best`. Use low, medium, high or ultra",
         "waited",
         "yes 1.5",
     ];

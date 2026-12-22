@@ -669,3 +669,243 @@ pub struct FrameStats {
     /// graphics card needs is not in it.
     pub prepare_ms: f32,
 }
+
+/// How much the picture may cost. A setting of the player's computer, not of
+/// a scene: it only ever takes away from what the scene's [`Environment`]
+/// asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize)]
+pub enum QualityLevel {
+    /// For old laptops and phones: a smaller picture that is stretched, small
+    /// shadows, no corner shade, mirror images or glow, low-poly models.
+    Low,
+    /// Corner shade and glow, but no mirror images, and low-poly models from
+    /// nearer on.
+    Medium,
+    /// Everything the scene asks for.
+    #[default]
+    High,
+    /// The same with the largest shadows, and full models from further away.
+    Ultra,
+}
+
+impl QualityLevel {
+    pub const ALL: [Self; 4] = [Self::Low, Self::Medium, Self::High, Self::Ultra];
+
+    /// The next cheaper one, if there is one.
+    pub fn lower(self) -> Option<Self> {
+        match self {
+            Self::Low => None,
+            Self::Medium => Some(Self::Low),
+            Self::High => Some(Self::Medium),
+            Self::Ultra => Some(Self::High),
+        }
+    }
+}
+
+/// The quality in use, and whether it may go down on its own.
+#[derive(Resource, Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Quality {
+    pub level: QualityLevel,
+    /// Steps down one level whenever the picture stays below
+    /// [`Quality::SLOWEST`] pictures a second for a few seconds. It never
+    /// steps up again by itself, so the picture does not flip back and forth.
+    pub auto_tune: bool,
+}
+
+impl Default for Quality {
+    fn default() -> Self {
+        Self {
+            level: QualityLevel::High,
+            auto_tune: false,
+        }
+    }
+}
+
+impl Quality {
+    /// Pictures a second below which [`Quality::auto_tune`] steps down.
+    pub const SLOWEST: f32 = 50.0;
+    /// Seconds that it watches before it decides.
+    pub const PATIENCE: f32 = 3.0;
+
+    /// What the scene asks for, cut down to what this level allows.
+    pub fn limit(&self, environment: &Environment) -> Environment {
+        let mut allowed = environment.clone();
+        let largest_shadows = match self.level {
+            QualityLevel::Low => 1024,
+            QualityLevel::Medium => 2048,
+            QualityLevel::High => 4096,
+            QualityLevel::Ultra => 8192,
+        };
+        allowed.shadow_resolution = allowed.shadow_resolution.min(largest_shadows);
+        if self.level == QualityLevel::Ultra {
+            allowed.shadow_resolution = allowed.shadow_resolution.max(4096);
+        }
+        if self.level <= QualityLevel::Medium {
+            allowed.reflections = false;
+        }
+        if self.level == QualityLevel::Low {
+            allowed.ambient_occlusion = 0.0;
+            // The colors of a look cost next to nothing, its glow does.
+            allowed.look.bloom = 0.0;
+        }
+        allowed
+    }
+
+    /// The share of the window's width and height that is drawn. The rest is
+    /// stretched.
+    pub fn render_scale(&self) -> f32 {
+        match self.level {
+            QualityLevel::Low => 0.75,
+            _ => 1.0,
+        }
+    }
+
+    /// How much further or nearer than usual models change to their low-poly
+    /// version. `None` shows the low-poly version everywhere.
+    pub fn detail_reach(&self) -> Option<f32> {
+        match self.level {
+            QualityLevel::Low => None,
+            QualityLevel::Medium => Some(0.6),
+            QualityLevel::High => Some(1.0),
+            QualityLevel::Ultra => Some(2.0),
+        }
+    }
+}
+
+/// What has been seen since the last decision: seconds, pictures, and whether
+/// the first stretch after the start is over.
+#[derive(Default)]
+pub(crate) struct Watched {
+    seconds: f32,
+    pictures: u32,
+    settled: bool,
+}
+
+/// Steps the quality down when the computer cannot keep up.
+pub(crate) fn tune_quality(
+    time: Res<crate::time::Time>,
+    mut quality: ResMut<Quality>,
+    mut watched: Local<Watched>,
+) {
+    if !quality.auto_tune {
+        *watched = Watched::default();
+        return;
+    }
+    watched.seconds += time.real_delta;
+    watched.pictures += 1;
+    if watched.seconds < Quality::PATIENCE {
+        return;
+    }
+    let rate = watched.pictures as f32 / watched.seconds;
+    // The first stretch builds programs and loads things, which says nothing
+    // about how fast the game will run.
+    let judged = std::mem::replace(&mut watched.settled, true);
+    (watched.seconds, watched.pictures) = (0.0, 0);
+    if judged && rate < Quality::SLOWEST {
+        if let Some(lower) = quality.level.lower() {
+            log::info!("{rate:.0} pictures a second: quality goes down to {lower:?}");
+            quality.level = lower;
+        }
+    }
+}
+
+/// A second, lighter version of what a [`MeshRenderer`] on the same entity
+/// shows. It is shown from far away, and everywhere on low quality.
+#[derive(Component, Debug, Clone, Copy)]
+#[require(Transform)]
+pub struct LowPoly {
+    pub mesh: Handle<Mesh>,
+    pub material: Handle<Material>,
+    /// From how many meters away it is shown. Zero picks a distance from the
+    /// size of the thing: [`LowPoly::REACH`] times its radius.
+    pub distance: f32,
+}
+
+impl LowPoly {
+    /// How many of its own radii a thing is away when it gets small enough on
+    /// the screen that the low-poly version looks the same.
+    pub const REACH: f32 = 14.0;
+
+    /// Whether to show it for something of this radius, this far from the
+    /// camera.
+    pub fn shown(&self, radius: f32, distance: f32, quality: &Quality) -> bool {
+        let Some(reach) = quality.detail_reach() else {
+            return true;
+        };
+        let from = if self.distance > 0.0 {
+            self.distance
+        } else {
+            radius * Self::REACH
+        };
+        distance > from * reach
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn quality_only_takes_away() {
+        let scene = Environment {
+            look: Look::preset(LookPreset::Warm),
+            shadow_resolution: 2048,
+            ..Default::default()
+        };
+        let at = |level| {
+            Quality {
+                level,
+                auto_tune: false,
+            }
+            .limit(&scene)
+        };
+        assert_eq!(at(QualityLevel::High), scene);
+        let low = at(QualityLevel::Low);
+        assert_eq!((low.shadow_resolution, low.ambient_occlusion), (1024, 0.0));
+        assert!(!low.reflections && low.look.bloom == 0.0);
+        // The colors of the look stay.
+        assert_eq!(low.look.temperature, scene.look.temperature);
+        assert!(!at(QualityLevel::Medium).reflections);
+        assert_eq!(at(QualityLevel::Ultra).shadow_resolution, 4096);
+
+        // A scene that turned something off keeps it off on every level.
+        let plain = Environment {
+            ambient_occlusion: 0.0,
+            reflections: false,
+            ..Default::default()
+        };
+        let ultra = Quality {
+            level: QualityLevel::Ultra,
+            auto_tune: false,
+        }
+        .limit(&plain);
+        assert!(ultra.ambient_occlusion == 0.0 && !ultra.reflections);
+    }
+
+    #[test]
+    fn low_poly_shows_from_afar_and_always_on_low() {
+        let variant = LowPoly {
+            mesh: crate::assets::Assets::<Mesh>::default().add(Mesh::default()),
+            material: crate::assets::Assets::<Material>::default().add(Material::lit(Vec4::ONE)),
+            distance: 0.0,
+        };
+        let at = |level| Quality {
+            level,
+            auto_tune: false,
+        };
+        let high = at(QualityLevel::High);
+        assert!(!variant.shown(1.0, 5.0, &high));
+        assert!(variant.shown(1.0, 20.0, &high));
+        // Larger things stay detailed for longer.
+        assert!(!variant.shown(3.0, 20.0, &high));
+        assert!(variant.shown(1.0, 1.0, &at(QualityLevel::Low)));
+        assert!(variant.shown(1.0, 10.0, &at(QualityLevel::Medium)));
+        assert!(!variant.shown(1.0, 20.0, &at(QualityLevel::Ultra)));
+        let fixed = LowPoly {
+            distance: 50.0,
+            ..variant
+        };
+        assert!(!fixed.shown(1.0, 40.0, &high) && fixed.shown(1.0, 60.0, &high));
+    }
+}

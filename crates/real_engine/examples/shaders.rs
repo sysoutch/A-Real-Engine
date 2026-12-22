@@ -2,10 +2,12 @@
 //! its color from the ground and bends around a walker, trails in the snow,
 //! foam along the shore, and the view from below the water.
 //!
+//! `-- --clip <folder>` saves the pictures of short films instead, all of
+//! them or those named after the folder.
+//!
 //! `cargo run --example shaders` opens a window: WASD, Q/E and right mouse
-//! button to fly, and the number keys jump to places worth seeing. L swaps
-//! the trees and barrels for their low-poly versions, and P goes through the
-//! looks. `-- --shot <folder>` saves pictures instead.
+//! button to fly, and the number keys jump to places worth seeing. L goes
+//! through the quality levels, and P through the looks. `-- --shot <folder>` saves pictures instead.
 
 use real_engine::prelude::*;
 
@@ -32,7 +34,7 @@ fn snowy(x: f32, z: f32) -> f32 {
 /// Width of the ground, and of the picture that colors it.
 const GROUND: f32 = 60.0;
 /// The middle and width of the polished floor.
-const FLOOR: Vec2 = Vec2::new(-17.5, 15.5);
+const FLOOR: Vec2 = Vec2::new(-21.0, 18.5);
 const FLOOR_WIDTH: f32 = 7.0;
 /// Where the snow keeps trails.
 const SNOW_FIELD: Vec2 = Vec2::new(14.0, 5.0);
@@ -125,24 +127,10 @@ const VIEWS: [(&str, Vec3, Vec3); 10] = [
     ),
     (
         "mirror",
-        Vec3::new(-11.5, 2.6, 21.0),
-        Vec3::new(-17.5, 1.0, 15.5),
+        Vec3::new(FLOOR.x + 6.0, 2.6, FLOOR.y + 5.5),
+        Vec3::new(FLOOR.x, 1.0, FLOOR.y),
     ),
 ];
-
-/// A model in two versions: as it was made, and with few triangles. The L key
-/// swaps all of them, which shows what an object replacer does.
-#[derive(Component)]
-struct Variants {
-    full: Shape,
-    low_poly: Shape,
-    /// How large and where, without the shape's own offset.
-    place: Transform,
-}
-
-/// What `F` and `L` show.
-#[derive(Resource, Default)]
-struct ShowLowPoly(bool);
 
 /// (model, x, z, height, turn)
 const PROPS: [(usize, f32, f32, f32, f32); 12] = [
@@ -176,17 +164,19 @@ fn place_props(
         let place = Transform::from_xyz(x, ground(x, z) - height * 0.04, z)
             .with_rotation(Quat::from_rotation_y(turn))
             .with_scale(Vec3::splat(height));
+        // Both versions stand the same way, so the low-poly one can take the
+        // place of the full one from far away and on low quality.
         commands.spawn((
             MeshRenderer {
                 mesh: full.mesh,
                 material: full.material,
             },
-            full.transform(place),
-            Variants {
-                full,
-                low_poly,
-                place,
+            LowPoly {
+                mesh: low_poly.mesh,
+                material: low_poly.material,
+                distance: 0.0,
             },
+            full.transform(place),
         ));
     }
 }
@@ -202,25 +192,12 @@ fn next_look(input: Res<Input>, mut environment: ResMut<Environment>) {
     }
 }
 
-/// L swaps every model for its low-poly version, and back.
-fn swap_variants(
-    input: Res<Input>,
-    mut show: ResMut<ShowLowPoly>,
-    mut props: Query<(&Variants, &mut MeshRenderer, &mut Transform)>,
-) {
-    if !input.key_pressed(KeyCode::KeyL) {
-        return;
-    }
-    show.0 = !show.0;
-    for (variants, mut renderer, mut transform) in &mut props {
-        let shape = if show.0 {
-            variants.low_poly
-        } else {
-            variants.full
-        };
-        renderer.mesh = shape.mesh;
-        renderer.material = shape.material;
-        *transform = shape.transform(variants.place);
+/// L goes on to the next quality level: low, medium, high, ultra.
+fn next_quality(input: Res<Input>, mut quality: ResMut<Quality>) {
+    if input.key_pressed(KeyCode::KeyL) {
+        let levels = QualityLevel::ALL;
+        let index = levels.iter().position(|level| *level == quality.level);
+        quality.level = levels[(index.unwrap_or(0) + 1) % levels.len()];
     }
 }
 
@@ -539,16 +516,26 @@ fn fly(
 
 fn main() {
     let mut app = App::new();
-    app.insert_resource(ShowLowPoly::default());
     app.add_systems(Stage::Startup, (setup, place_props));
-    app.add_systems(Stage::Update, (follow_routes, swap_variants, next_look));
+    app.add_systems(Stage::Update, (follow_routes, next_quality, next_look));
 
     #[cfg(not(target_arch = "wasm32"))]
     {
         let arguments: Vec<String> = std::env::args().collect();
         if arguments.get(1).map(String::as_str) == Some("--shot") {
             let folder = arguments.get(2).expect("--shot needs a folder");
-            save_pictures(app, folder);
+            // A size such as 2000x1000 may follow; the usual one is 1280x720.
+            let size = arguments.get(3).and_then(|text| {
+                let (width, height) = text.split_once('x')?;
+                Some((width.parse().ok()?, height.parse().ok()?))
+            });
+            save_pictures(app, folder, size.unwrap_or((1280, 720)));
+            return;
+        }
+        if arguments.get(1).map(String::as_str) == Some("--clip") {
+            let folder = arguments.get(2).expect("--clip needs a folder");
+            // Names after the folder pick single clips.
+            save_clips(app, folder, &arguments[3..]);
             return;
         }
     }
@@ -560,8 +547,122 @@ fn main() {
     app.run().expect("the window closed with an error");
 }
 
+/// Pictures a second in a clip, and the size of each.
 #[cfg(not(target_arch = "wasm32"))]
-fn save_pictures(mut app: App, folder: &str) {
+const CLIP_RATE: u32 = 30;
+#[cfg(not(target_arch = "wasm32"))]
+const CLIP_SIZE: (u32, u32) = (1280, 720);
+
+/// A short film: its name, its length in seconds, and where the camera is and
+/// what it looks at for a time from 0 to 1.
+#[cfg(not(target_arch = "wasm32"))]
+type Clip = (&'static str, f32, fn(f32) -> (Vec3, Vec3));
+
+/// Slow at both ends, so the camera starts and stops softly.
+#[cfg(not(target_arch = "wasm32"))]
+fn ease(t: f32) -> f32 {
+    t * t * (3.0 - 2.0 * t)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+const CLIPS: [Clip; 6] = [
+    // Around the lake, over the meadow.
+    ("landscape", 8.0, |t| {
+        let angle = 2.55 - ease(t) * 0.8;
+        let eye = Vec3::new(
+            LAKE.x + angle.cos() * 12.5,
+            4.8 - t * 0.9,
+            LAKE.y + angle.sin() * 12.5,
+        );
+        (eye, Vec3::new(1.5, 0.4, 3.0))
+    }),
+    // The walker pushes through the grass.
+    ("grass", 6.0, |t| {
+        (
+            Vec3::new(-13.5 + (t - 0.5) * 1.4, 3.0, 14.4),
+            Vec3::new(-13.5, 0.9, 9.8),
+        )
+    }),
+    // Four things leave four kinds of trail.
+    ("trails", 7.0, |t| {
+        (
+            Vec3::new(11.5 + ease(t) * 2.5, 5.4, 12.8),
+            Vec3::new(14.0, 1.6, 5.0),
+        )
+    }),
+    // From the shore down below the surface.
+    ("under_water", 7.0, |t| {
+        let down = ease((t * 1.6).min(1.0));
+        let eye = Vec3::new(2.4 - t * 0.8, 1.5 - down * 2.4, 10.4 - t * 1.0);
+        (eye, Vec3::new(-0.8, -0.3 - down * 0.4, 5.2))
+    }),
+    // Around the polished floor.
+    ("mirror", 7.0, |t| {
+        let angle = 1.15 + ease(t) * 1.1;
+        let eye = Vec3::new(
+            FLOOR.x + angle.cos() * 8.0,
+            3.1,
+            FLOOR.y + angle.sin() * 8.0,
+        );
+        (eye, Vec3::new(FLOOR.x, 1.3, FLOOR.y))
+    }),
+    // One view in every look; the looks change in `save_clips`.
+    ("looks", 9.0, |_| {
+        (Vec3::new(-7.0, 4.2, 17.0), Vec3::new(1.5, 0.6, 0.0))
+    }),
+];
+
+/// Saves every picture of every clip as `<folder>/<clip>/0001.png` and so on.
+/// A tool such as ffmpeg turns them into films.
+#[cfg(not(target_arch = "wasm32"))]
+fn save_clips(mut app: App, folder: &str, only: &[String]) {
+    let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
+        .expect("no graphics card available");
+    app.world.resource_mut::<Environment>().look = Look::preset(LookPreset::Natural);
+    let step = 1.0 / CLIP_RATE as f32;
+    // Long enough for the trails to show what they are.
+    for _ in 0..360 {
+        app.tick(0.05);
+    }
+    for (name, seconds, path) in CLIPS {
+        if !only.is_empty() && !only.iter().any(|wanted| wanted == name) {
+            continue;
+        }
+        let into = format!("{folder}/{name}");
+        std::fs::create_dir_all(&into).expect("could not make the folder for a clip");
+        let count = (seconds * CLIP_RATE as f32) as u32;
+        for frame in 0..count {
+            let t = frame as f32 / (count - 1).max(1) as f32;
+            if name == "looks" {
+                let looks = LookPreset::ALL;
+                let look = looks[((t * looks.len() as f32) as usize).min(looks.len() - 1)];
+                app.world.resource_mut::<Environment>().look = Look::preset(look);
+            }
+            let (eye, target) = path(t);
+            let mut cameras = app.world.query_filtered::<&mut Transform, With<Camera>>();
+            for mut transform in cameras.iter_mut(&mut app.world) {
+                *transform = Transform::from_translation(eye).looking_at(target, Vec3::Y);
+            }
+            app.tick(step);
+            let picture = renderer
+                .capture(&mut app.world, CLIP_SIZE.0, CLIP_SIZE.1)
+                .expect("could not read the picture back");
+            image::save_buffer(
+                format!("{into}/{:04}.png", frame + 1),
+                &picture.rgba,
+                picture.width,
+                picture.height,
+                image::ColorType::Rgba8,
+            )
+            .expect("could not save a picture");
+        }
+        println!("saved {count} pictures to {into}");
+        app.world.resource_mut::<Environment>().look = Look::preset(LookPreset::Natural);
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn save_pictures(mut app: App, folder: &str, (width, height): (u32, u32)) {
     let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
         .expect("no graphics card available");
     // Long enough for the trails to show what they are.
@@ -579,7 +680,7 @@ fn save_pictures(mut app: App, folder: &str) {
         }
         app.tick(0.0);
         let picture = renderer
-            .capture(&mut app.world, 1280, 720)
+            .capture(&mut app.world, width, height)
             .expect("could not read the picture back");
         let path = format!("{folder}/{name}.png");
         image::save_buffer(
@@ -593,6 +694,31 @@ fn save_pictures(mut app: App, folder: &str) {
         println!("saved {path}");
     }
 
+    // The same view on every quality level.
+    for level in QualityLevel::ALL {
+        app.world.resource_mut::<Quality>().level = level;
+        let (_, eye, target) = VIEWS[6];
+        let mut cameras = app.world.query_filtered::<&mut Transform, With<Camera>>();
+        for mut transform in cameras.iter_mut(&mut app.world) {
+            *transform = Transform::from_translation(eye).looking_at(target, Vec3::Y);
+        }
+        app.tick(0.0);
+        let picture = renderer
+            .capture(&mut app.world, width, height)
+            .expect("could not read the picture back");
+        let path = format!("{folder}/quality_{level:?}.png").to_lowercase();
+        image::save_buffer(
+            &path,
+            &picture.rgba,
+            picture.width,
+            picture.height,
+            image::ColorType::Rgba8,
+        )
+        .expect("could not save the picture");
+        println!("saved {path}");
+    }
+    app.world.resource_mut::<Quality>().level = QualityLevel::High;
+
     // The same view in every look.
     let (_, eye, target) = VIEWS[6];
     let mut cameras = app.world.query_filtered::<&mut Transform, With<Camera>>();
@@ -603,7 +729,7 @@ fn save_pictures(mut app: App, folder: &str) {
         app.world.resource_mut::<Environment>().look = Look::preset(preset);
         app.tick(0.0);
         let picture = renderer
-            .capture(&mut app.world, 1280, 720)
+            .capture(&mut app.world, width, height)
             .expect("could not read the picture back");
         let path = format!("{folder}/look_{preset:?}.png").to_lowercase();
         image::save_buffer(

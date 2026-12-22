@@ -269,6 +269,202 @@ fn models_can_be_imported_placed_and_unpacked() {
 }
 
 #[test]
+fn objects_are_replaced_with_another_model_and_it_can_be_undone() {
+    let folder = Folder::new("replace");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, &empty(false));
+    robot.wait(1);
+    let workspace = robot.workspace();
+    for name in [
+        "models/tree.gltf",
+        "models/tree_low.gltf",
+        "models/rock.gltf",
+    ] {
+        workspace
+            .project
+            .write(name, crate::pictures::SQUARE)
+            .unwrap();
+    }
+    workspace.refresh();
+    let model = real_runtime::AssetKind::Model;
+    let places = [Vec3::new(1.0, 0.0, 2.0), Vec3::new(-4.0, 0.0, 0.5)];
+    let trees = places.map(|place| {
+        workspace.drop_asset(model, "models/tree.gltf", place, None);
+        workspace.selection[0]
+    });
+    // The first one has a name of its own, something inside it, and a
+    // component that was added.
+    workspace
+        .document
+        .edit(trees[0], |node| node.name = "Old oak".into());
+    workspace.run(Action::Create("Point light", Some(trees[0])));
+    let light = workspace.selection[0];
+    workspace.add_component(trees[0], "RigidBody");
+    workspace.run(Action::Create("Cube", None));
+    let cube = workspace.selection[0];
+    assert_eq!(workspace.alike(trees[0]), trees);
+    assert!(workspace.alike(cube).is_empty());
+    let partner = workspace.partner("models/tree.gltf");
+    assert_eq!(partner, Some(("models/tree_low.gltf".into(), true)));
+    let partner = workspace.partner("models/tree_low.gltf");
+    assert_eq!(partner, Some(("models/tree.gltf".into(), false)));
+    assert_eq!(workspace.partner("models/rock.gltf"), None);
+    robot.wait(2);
+    let before = robot.workspace().document.clone();
+
+    // What is drawn for an object: the names of its meshes.
+    let meshes = |robot: &mut Robot, id| {
+        let live = robot.workspace().shown();
+        let world = &mut live.app.world;
+        let mut parts = world.query::<(Entity, &MeshRenderer)>();
+        let parts: Vec<_> = parts.iter(world).map(|(e, r)| (e, r.mesh)).collect();
+        let names = live.app.world.resource::<Assets<Mesh>>();
+        let own = parts.iter().filter(|part| live.id_of(part.0) == Some(id));
+        let own = own.map(|part| names.name(part.1).unwrap_or_default().to_string());
+        own.collect::<Vec<_>>()
+    };
+    assert_eq!(meshes(&mut robot, trees[0]).len(), 1);
+    assert!(meshes(&mut robot, trees[0])[0].starts_with("models/tree.gltf#"));
+
+    // One of them, through the menu of its row.
+    let row = robot.spot("row Old oak").unwrap();
+    robot.right_click(row);
+    let entry = robot.spot("Replace with low-poly version").unwrap();
+    robot.click(entry);
+    robot.wait(2);
+    let document = robot.workspace().document.clone();
+    let first = document.get(trees[0]).unwrap();
+    assert_eq!(first.prefab.as_deref(), Some("models/tree_low.gltf"));
+    assert_eq!(first.name, "Old oak");
+    assert_eq!(first.transform().unwrap().translation, places[0]);
+    assert!(first.components.contains_key("RigidBody"));
+    assert_eq!(document.get(light).unwrap().parent, Some(trees[0]));
+    assert_eq!(document.ids(), before.ids());
+    assert_eq!(document.get(trees[1]), before.get(trees[1]));
+    assert!(meshes(&mut robot, trees[0])[0].starts_with("models/tree_low.gltf#"));
+    assert!(meshes(&mut robot, trees[1])[0].starts_with("models/tree.gltf#"));
+    let one_replaced = document;
+
+    // All that are like the second one. The first is no longer among them.
+    robot
+        .workspace()
+        .run(Action::Replace(trees[1], "models/rock.gltf".into(), true));
+    robot.wait(2);
+    let document = robot.workspace().document.clone();
+    let second = document.get(trees[1]).unwrap();
+    assert_eq!(second.prefab.as_deref(), Some("models/rock.gltf"));
+    assert_eq!(second.name, "rock");
+    assert_eq!(second.transform().unwrap().translation, places[1]);
+    assert_eq!(document.get(trees[0]), one_replaced.get(trees[0]));
+
+    // Both at once, as one step.
+    robot.workspace().document.edit(trees[1], |node| {
+        node.prefab = Some("models/tree_low.gltf".into())
+    });
+    robot.wait(1);
+    let two_alike = robot.workspace().document.clone();
+    robot
+        .workspace()
+        .run(Action::Replace(trees[0], "models/tree.gltf".into(), true));
+    robot.wait(2);
+    let document = robot.workspace().document.clone();
+    for (tree, place) in trees.into_iter().zip(places) {
+        let node = document.get(tree).unwrap();
+        assert_eq!(node.prefab.as_deref(), Some("models/tree.gltf"));
+        assert_eq!(node.transform().unwrap().translation, place);
+        assert!(meshes(&mut robot, tree)[0].starts_with("models/tree.gltf#"));
+    }
+    assert_eq!(document.get(trees[0]).unwrap().name, "Old oak");
+    assert_eq!(document.get(light).unwrap().parent, Some(trees[0]));
+    let light_shown = robot.workspace().shown().entity(light);
+    assert!(light_shown.is_some());
+
+    robot.workspace().undo();
+    robot.wait(1);
+    assert!(robot.workspace().document.is_same(&two_alike));
+    for _ in 0..2 {
+        robot.workspace().undo();
+    }
+    robot.wait(1);
+    assert!(robot.workspace().document.is_same(&one_replaced));
+    robot.workspace().undo();
+    robot.wait(1);
+    assert!(robot.workspace().document.is_same(&before));
+    assert!(meshes(&mut robot, trees[0])[0].starts_with("models/tree.gltf#"));
+
+    // What changed a component of the old prefab is left out, what was added
+    // stays.
+    let lamp = r#"(version: 1, entities: [(name: Some("lamp"), components: {"PointLight": ()})])"#;
+    let workspace = robot.workspace();
+    workspace
+        .project
+        .write("prefabs/lamp.prefab.ron", lamp)
+        .unwrap();
+    workspace.refresh();
+    let prefab = real_runtime::AssetKind::Prefab;
+    workspace.drop_asset(prefab, "prefabs/lamp.prefab.ron", Vec3::Y, None);
+    let lamp = workspace.selection[0];
+    workspace.add_component(lamp, "PointLight");
+    workspace.add_component(lamp, "RigidBody");
+    workspace.run(Action::Replace(lamp, "models/rock.gltf".into(), false));
+    robot.wait(2);
+    let node = robot.workspace().document.get(lamp).cloned().unwrap();
+    assert_eq!(node.name, "rock");
+    let kept: Vec<&str> = node.components.keys().map(String::as_str).collect();
+    assert_eq!(kept, ["RigidBody", "Transform"]);
+    assert_eq!(node.transform().unwrap().translation, Vec3::Y);
+    robot.workspace().undo();
+    robot.wait(1);
+    assert!(robot.workspace().document.get(lamp).is_none());
+    assert!(robot.workspace().document.is_same(&before));
+
+    // While the game runs, the scene stays as it is.
+    robot.workspace().start();
+    robot
+        .workspace()
+        .run(Action::Replace(trees[0], "models/rock.gltf".into(), true));
+    robot.workspace().stop();
+    assert!(robot.workspace().document.is_same(&before));
+}
+
+#[test]
+fn the_game_view_shows_other_qualities() {
+    let folder = Folder::new("quality");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, &empty(false));
+    robot.workspace().show = Some(crate::workspace::Tab::Game);
+    robot.wait(3);
+    let before = robot.workspace().document.clone();
+    let low = robot.spot("quality Low").unwrap();
+    robot.click(low);
+    let auto = robot.spot("quality Auto").unwrap();
+    robot.click(auto);
+    let wanted = Quality {
+        level: QualityLevel::Low,
+        auto_tune: true,
+    };
+    assert_eq!(robot.workspace().quality_shown(), wanted);
+    // It is not part of the scene.
+    assert!(robot.workspace().document.is_same(&before));
+    assert!(!robot.workspace().is_changed());
+
+    // The game starts with it, and what it changes itself is shown.
+    robot.workspace().start();
+    robot.wait(2);
+    assert_eq!(robot.workspace().quality_shown(), wanted);
+    let play = robot.workspace().play.as_mut().unwrap();
+    play.live.app.world.resource_mut::<Quality>().level = QualityLevel::Medium;
+    robot.wait(2);
+    let ultra = robot.spot("quality Ultra").unwrap();
+    robot.click(ultra);
+    assert_eq!(robot.workspace().quality_shown().level, QualityLevel::Ultra);
+    robot.workspace().stop();
+    robot.wait(2);
+    assert_eq!(robot.workspace().quality_shown().level, QualityLevel::Ultra);
+    assert!(robot.workspace().quality.auto_tune);
+}
+
+#[test]
 fn unsaved_work_can_be_recovered() {
     let folder = Folder::new("recover");
     let mut robot = Robot::new(|_| {}, None);

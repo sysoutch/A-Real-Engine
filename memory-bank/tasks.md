@@ -57,7 +57,7 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
 - [ ] REND-14 Debug lines and shapes
 - [ ] REND-15 Custom shaders and materials
 - [x] REND-16 Render to image, used for automated visual checks
-- [~] REND-17 Quality levels that fit WebGL2 and mobile GPU limits
+- [x] REND-17 Quality levels Low, Medium, High, Ultra with auto-tune (anti-aliasing is the same on all levels so far)
 
 - [ ] REND-18 Camera viewports for split screen
 - [x] REND-20 Ambient occlusion from scene depth, with strength and reach settings
@@ -100,7 +100,7 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
 - [ ] ASSET-14 2D sprites and sprite animations rendered from 3D models, optionally pixelized
 - [x] ASSET-11 Grass in the scene depth, so it gets corner shade and shore foam too
 - [x] ASSET-12 Water mirrors the scene and bends what lies below it
-- [ ] ASSET-13 Object replacer: swap a model for a variant such as its low-poly version
+- [x] ASSET-13 Model variants: low-poly versions by distance and quality, and the object replacer in the editor
 
 ## 3. Physics
 

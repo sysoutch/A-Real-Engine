@@ -41,6 +41,13 @@
 <p>When you export the model again over the file in <code>models</code>, the editor shows the new version.</p>
 <p>A model is one object in the hierarchy. Right-click it and choose <strong>Unpack into parts</strong> to change, move or remove its parts. It then no longer follows the file.</p>
 <p>The materials of a model belong to its file. To change one, unpack the model, choose <strong>Edit material</strong> on a part, make a copy, and pick the copy as the part's material.</p>
+<h2 id="low-poly-versions-and-quality">Low-poly versions and quality</h2>
+<p>A model named <code>tree_low.glb</code> next to <code>tree.glb</code> is the lighter version of the tree. It is shown from far away, and everywhere on low quality. Both files need the same number of parts.</p>
+<p>The <strong>Game</strong> tab has a quality picker: Low, Medium, High and Ultra show the scene as a weaker or stronger computer would. <strong>Auto</strong> steps down one level while the game plays and stays below 50 pictures a second. It never steps up by itself. Quality is a setting of the player's computer, so it is not saved with the scene. Scripts read and change it with <code>quality.get()</code>, <code>quality.set(name)</code>, <code>quality.auto(on)</code> and <code>quality.is_auto()</code>.</p>
+<h2 id="replacing-objects">Replacing objects</h2>
+<p>Right-click an object that was made from a model or prefab:</p>
+<ul><li><strong>Replace with low-poly version</strong> or <strong>Replace with full version</strong> swaps a model for its partner.</li><li><strong>Replace with…</strong> lists every other prefab and model of the project.</li><li><strong>Replace all like this…</strong> does the same for every object in the scene that was made from the same one. Undo takes it back in one step.</li></ul>
+<p>The object stays where it is, with its place in the hierarchy and the objects inside it. It keeps its name, unless that was the name of the old model, then it gets the new one. Components you added stay. Components that changed one of the old prefab's own are left out, so the new one shows as it was made.</p>
 <h2 id="solid-models">Solid models</h2>
 <p>Add a <strong>Mesh Collider</strong> to the model, and everything it shows becomes solid.</p>
 <div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Shape</th><th scope="col">Use</th></tr></thead><tbody><tr><td>Exact</td><td>Scenery: every triangle counts. Such a shape is hollow, so it does not suit things that move</td></tr><tr><td>Wrapped</td><td>Things with a Rigid Body: each part is wrapped tightly, without dents</td></tr></tbody></table></div>

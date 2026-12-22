@@ -10,7 +10,7 @@ mod project;
 mod script;
 
 pub use material::MaterialFile;
-pub use model::{add_model, MeshCollider, MeshShape};
+pub use model::{add_model, full_name, low_poly_name, MeshCollider, MeshShape};
 pub use project::{
     add_files, open, pack_file, read_materials, AssetKind, Platform, Project, ProjectSettings,
     CSHARP_END, MATERIAL_END, PREFAB_END, SCENE_END, SCRIPT_END,

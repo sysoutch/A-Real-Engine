@@ -2,7 +2,8 @@
 //! of its effects costs.
 //!
 //! `cargo run --release -p real_engine --example stress` prints a table: one
-//! row for everything on, then one row for each thing turned off alone.
+//! row for everything on, one for each thing turned off alone, and one for
+//! each quality level.
 //! `-- 60` sets how many objects stand along each side of the field (the
 //! default is 40, which makes 1600).
 
@@ -18,14 +19,6 @@ const SPACING: f32 = 4.0;
 const SIZE: (u32, u32) = (1920, 1080);
 /// Pictures per measurement.
 const FRAMES: u32 = 40;
-
-/// Both versions of what stands at a place, so a measurement can swap them.
-#[derive(Component)]
-struct Versions {
-    full: Shape,
-    low_poly: Shape,
-    place: Transform,
-}
 
 #[derive(Resource)]
 struct Side(u32);
@@ -84,58 +77,49 @@ fn setup(
                     mesh: full.mesh,
                     material: full.material,
                 },
-                full.transform(place),
-                Versions {
-                    full,
-                    low_poly,
-                    place,
+                LowPoly {
+                    mesh: low_poly.mesh,
+                    material: low_poly.material,
+                    distance: 0.0,
                 },
+                full.transform(place),
             ));
         }
     }
 }
 
-fn show(world: &mut World, low_poly: bool) {
-    let mut objects = world.query::<(&Versions, &mut MeshRenderer, &mut Transform)>();
-    for (versions, mut renderer, mut transform) in objects.iter_mut(world) {
-        let shape = if low_poly {
-            versions.low_poly
-        } else {
-            versions.full
-        };
-        renderer.mesh = shape.mesh;
-        renderer.material = shape.material;
-        *transform = shape.transform(versions.place);
-    }
-}
+/// A name, the quality level, and what else it changes.
+type Change = (&'static str, QualityLevel, fn(&mut Environment, &mut bool));
 
-/// A name, and what it changes compared to everything on.
-type Change = (&'static str, fn(&mut Environment, &mut bool, &mut bool));
-
-const CHANGES: [Change; 8] = [
-    ("everything on", |_, _, _| {}),
-    ("no corner shade", |environment, _, _| {
+/// The first row shows every model in full, which is what a scene without
+/// low-poly versions costs. The last four are the quality levels as players
+/// get them.
+const CHANGES: [Change; 10] = [
+    ("no low-poly", QualityLevel::High, |_, _| {}),
+    ("no corner shade", QualityLevel::High, |environment, _| {
         environment.ambient_occlusion = 0.0
     }),
-    ("no mirror images", |environment, _, _| {
+    ("no mirror images", QualityLevel::High, |environment, _| {
         environment.reflections = false
     }),
-    ("plain look", |environment, _, _| {
+    ("plain look", QualityLevel::High, |environment, _| {
         environment.look = Look::default()
     }),
-    ("shadows 1024", |environment, _, _| {
+    ("shadows 1024", QualityLevel::High, |environment, _| {
         environment.shadow_resolution = 1024
     }),
-    ("no shadows", |_, shadows, _| *shadows = false),
-    ("low-poly models", |_, _, low_poly| *low_poly = true),
-    ("all of the above", |environment, shadows, low_poly| {
-        environment.ambient_occlusion = 0.0;
-        environment.reflections = false;
-        environment.look = Look::default();
-        *shadows = false;
-        *low_poly = true;
+    ("no shadows", QualityLevel::High, |_, shadows| {
+        *shadows = false
     }),
+    ("Ultra", QualityLevel::Ultra, |_, _| {}),
+    ("High", QualityLevel::High, |_, _| {}),
+    ("Medium", QualityLevel::Medium, |_, _| {}),
+    ("Low", QualityLevel::Low, |_, _| {}),
 ];
+
+/// Rows before this one keep every model in full, to measure one thing at a
+/// time.
+const FIRST_LEVEL: usize = 6;
 
 fn main() {
     let side = std::env::args()
@@ -163,16 +147,24 @@ fn main() {
         look: Look::preset(LookPreset::Natural),
         ..Default::default()
     };
-    for (name, change) in CHANGES {
+    for (row, (name, level, change)) in CHANGES.into_iter().enumerate() {
         let mut environment = everything.clone();
-        let (mut shadows, mut low_poly) = (true, false);
-        change(&mut environment, &mut shadows, &mut low_poly);
+        let mut shadows = true;
+        change(&mut environment, &mut shadows);
         app.world.insert_resource(environment);
+        app.world.insert_resource(Quality {
+            level,
+            auto_tune: false,
+        });
         let mut suns = app.world.query::<&mut DirectionalLight>();
         for mut sun in suns.iter_mut(&mut app.world) {
             sun.shadows = shadows;
         }
-        show(&mut app.world, low_poly);
+        // A distance nothing reaches keeps the full models in the first rows.
+        let mut versions = app.world.query::<&mut LowPoly>();
+        for mut version in versions.iter_mut(&mut app.world) {
+            version.distance = if row < FIRST_LEVEL { f32::MAX } else { 0.0 };
+        }
         app.tick(0.0);
         let time = renderer.time_frames(&mut app.world, SIZE, FRAMES);
         let stats = *app.world.resource::<FrameStats>();

@@ -18,6 +18,22 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 - The plan was decided with the user: see the new rows in `decisions.md` and
   "Order of work" in `tasks.md`. Block 1 is speed.
+- Block 1, second part:
+  - REND-17: `Quality` resource with four levels and auto-tune (steps down
+    below 50 pictures a second after 3 seconds, never up). A level only takes
+    away from what the scene's `Environment` asks for. Low draws 75% of the
+    width and height and stretches it in the last pass. Scripts: `quality.get`,
+    `set`, `auto`, `is_auto`. The editor's Game view has a picker.
+  - ASSET-13: `LowPoly` component, shown from far away (14 radii, less on
+    Medium, more on Ultra) and everywhere on Low. `x.glb` and `x_low.glb` are
+    paired on import. The hierarchy has "Replace with…" and "Replace all like
+    this…", with undo.
+  - Stress scene, 1600 models at 1080p on an RTX 3090: Ultra 2.9 ms, High 2.3,
+    Medium 2.0, Low 1.1, and 3.2 without low-poly versions.
+  - The website got new pictures and five clips. The landscape example records
+    them: `--clip <folder>`, and `--shot <folder> 2000x1000` for a size.
+  - Not checked: auto-tune stepping down in a real game, any weak computer, the
+    replacer by hand in the real window.
 - Block 1 started:
   - `FrameStats` resource: draws, objects, triangles, passes and the
     processor's time, written after every picture.

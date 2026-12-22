@@ -23,6 +23,24 @@ impl Default for MeshRendererFile {
 
 #[derive(Serialize, Deserialize)]
 #[serde(default)]
+struct LowPolyFile {
+    mesh: String,
+    material: String,
+    distance: f32,
+}
+
+impl Default for LowPolyFile {
+    fn default() -> Self {
+        Self {
+            mesh: "cube".into(),
+            material: "default".into(),
+            distance: 0.0,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(default)]
 struct SpriteFile {
     image: Option<String>,
     size: Vec2,
@@ -79,6 +97,8 @@ pub(crate) fn register(registry: &mut Registry) {
         .hint("SnowTrail.depth", Hint::Range(0.0, 1.0))
         .hint("MeshRenderer.mesh", Hint::Mesh)
         .hint("MeshRenderer.material", Hint::Material)
+        .hint("LowPoly.mesh", Hint::Mesh)
+        .hint("LowPoly.material", Hint::Material)
         .hint("Sprite.image", Hint::Image)
         .hint("Sprite.color", Hint::Color)
         .register::<Transform>("Transform")
@@ -99,6 +119,23 @@ pub(crate) fn register(registry: &mut Registry) {
                 Ok(MeshRenderer {
                     mesh: find(world, &file.mesh, "mesh")?,
                     material: find(world, &file.material, "material")?,
+                })
+            },
+        )
+        .register_as::<LowPoly, LowPolyFile>(
+            "LowPoly",
+            |world, low_poly| {
+                Ok(LowPolyFile {
+                    mesh: name_of(world, low_poly.mesh, "mesh")?,
+                    material: name_of(world, low_poly.material, "material")?,
+                    distance: low_poly.distance,
+                })
+            },
+            |world, file| {
+                Ok(LowPoly {
+                    mesh: find(world, &file.mesh, "mesh")?,
+                    material: find(world, &file.material, "material")?,
+                    distance: file.distance,
                 })
             },
         )

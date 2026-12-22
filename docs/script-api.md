@@ -36,6 +36,10 @@ for how to write scripts. Arguments in brackets can be left out.
 - `physics.near(place, radius, [ignore])`: A list of the objects with a collider that reach into a ball or circle
 - `physics.raycast(origin, direction, [distance], [ignore])`: The first thing in a direction, or nil: a table with `object`, `point`, `normal` and `distance`
 - `physics.set_gravity(gravity)`: Normally `vec(0, -9.81, 0)`. Use `vec()` for a game seen from above
+- `quality.auto(on)`: With `true` the quality steps down by itself when the game stays below 50 pictures a second. It never steps up by itself
+- `quality.get()`: How much the picture may cost on this computer: `"low"`, `"medium"`, `"high"` or `"ultra"`
+- `quality.is_auto()`: Whether the quality steps down by itself
+- `quality.set(name)`: Changes the quality to `"low"`, `"medium"`, `"high"` or `"ultra"`, for example from a settings menu
 - `scene.load(name)`: Leaves this scene and shows another one
 - `scene.name()`: The name of the scene that is shown
 - `scene.restart()`: Starts this scene again

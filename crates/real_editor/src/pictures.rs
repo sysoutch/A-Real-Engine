@@ -13,7 +13,7 @@ use crate::hub::Page;
 use crate::panels::find_by_name;
 use crate::screen::Screen;
 use crate::templates::{Angle, Camera, Game, Kind, Platform, Recipe};
-use crate::workspace::{Action, Workspace};
+use crate::workspace::{Action, Tab, Workspace};
 
 const SIZE: (u32, u32) = (1600, 900);
 const STEP: f32 = 1.0 / 60.0;
@@ -132,6 +132,29 @@ impl Robot {
         self.button(true);
         self.button(false);
         self.wait(1);
+    }
+
+    /// A click with the right mouse button, which opens menus.
+    pub fn right_click(&mut self, at: Pos2) {
+        self.point(at);
+        for pressed in [true, false] {
+            let event = Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Secondary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            self.frame(vec![event], None);
+        }
+        self.wait(2);
+    }
+
+    /// The middle of something an open project drew in the last frame.
+    pub fn spot(&mut self, name: &str) -> Result<Pos2, String> {
+        self.wait(1);
+        let spot = self.workspace().spot(name);
+        spot.map(|rect| rect.center())
+            .ok_or_else(|| format!("the editor shows no `{name}`"))
     }
 
     #[cfg(test)]
@@ -257,7 +280,130 @@ pub fn save(folder: &Path, setup: fn(&mut App)) -> Result<(), String> {
     robot.workspace().select(camera, false);
     robot.wait(2);
     robot.save_picture(&folder.join("6-2d.png"))?;
+    replacer_tour(&mut robot, folder, &folder.join("replacer"))?;
     presets_tour(&mut robot, folder)
+}
+
+/// Saves the pictures of one part of the tour only, straight into `folder`.
+pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), String> {
+    let renderer = pollster::block_on(Renderer::headless(false))?;
+    let mut robot = Robot::new(setup, Some(renderer));
+    robot.wait(3);
+    match part {
+        "replacer" => replacer_tour(&mut robot, folder, folder),
+        _ => Err(format!("there is no part named `{part}`. Known: replacer")),
+    }
+}
+
+/// A model with one part, as the text of a `.gltf` file: a flat square.
+pub const SQUARE: &str = r#"{
+    "asset": {"version": "2.0"}, "scenes": [{"nodes": [0]}],
+    "nodes": [{"name": "Slab", "mesh": 0, "translation": [0, 1, 0]}],
+    "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "mode": 5, "material": 0}]}],
+    "materials": [{"name": "Stone"}],
+    "accessors": [{"bufferView": 0, "componentType": 5126, "count": 4, "type": "VEC3",
+        "min": [-1, 0, -1], "max": [1, 0, 1]}],
+    "bufferViews": [{"buffer": 0, "byteLength": 48}],
+    "buffers": [{"byteLength": 48, "uri": "data:application/octet-stream;base64,AACAvwAAAAAAAIC/AACAvwAAAAAAAIA/AACAPwAAAAAAAIC/AACAPwAAAAAAAIA/"}]
+}"#;
+
+/// Pictures of the quality picker of the game view, and of the menu that
+/// replaces objects with another prefab or model. The project is made inside
+/// `place`, and the pictures go into `folder`.
+fn replacer_tour(robot: &mut Robot, place: &Path, folder: &Path) -> Result<(), String> {
+    let project = place.join(format!("project-{}-replace", std::process::id()));
+    robot
+        .editor
+        .create(&project, &Recipe::new("Forest", Kind::ThreeD, Game::Empty));
+    robot.wait(3);
+    let models = [
+        "tree",
+        "tree_low",
+        "rock",
+        "rock_low",
+        "barrel",
+        "bench",
+        "bush",
+        "fence",
+        "lamp post",
+        "a market stall with a very long name that does not fit",
+    ];
+    for model in models {
+        let name = format!("models/{model}.gltf");
+        robot.workspace().project.write(&name, SQUARE)?;
+    }
+    robot.workspace().refresh();
+    let model = real_runtime::AssetKind::Model;
+    for x in [-3.0, 0.0, 3.0] {
+        let at = real_engine::prelude::Vec3::new(x, 0.0, 2.0);
+        robot
+            .workspace()
+            .drop_asset(model, "models/tree.gltf", at, None);
+    }
+    robot
+        .workspace()
+        .drop_asset(model, "models/rock_low.gltf", Default::default(), None);
+    robot.wait(3);
+
+    // The game view, as a weak computer shows it.
+    robot.workspace().show = Some(Tab::Game);
+    robot.wait(3);
+    robot.save_picture(&folder.join("1-quality-high.png"))?;
+    let low = robot.spot("quality Low")?;
+    robot.click(low);
+    let auto = robot.spot("quality Auto")?;
+    robot.click(auto);
+    // Long enough for the hover text.
+    robot.wait(60);
+    robot.save_picture(&folder.join("2-quality-low-auto.png"))?;
+    let medium = robot.spot("quality Medium")?;
+    robot.point(medium);
+    robot.wait(60);
+    robot.save_picture(&folder.join("3-quality-hover.png"))?;
+    robot.workspace().start();
+    robot.wait(30);
+    robot.save_picture(&folder.join("4-quality-playing.png"))?;
+    robot.workspace().stop();
+    robot.wait(2);
+
+    // The menu of an object made from a model.
+    let row = robot.spot("row tree")?;
+    robot.right_click(row);
+    robot.save_picture(&folder.join("5-object-menu.png"))?;
+    let with = robot.spot("Replace with")?;
+    robot.point(with);
+    robot.wait(20);
+    robot.save_picture(&folder.join("6-replace-with.png"))?;
+    robot.workspace().replace_search.1 = "ro".into();
+    robot.wait(3);
+    robot.save_picture(&folder.join("7-replace-search.png"))?;
+    robot.workspace().replace_search.1 = "zebra".into();
+    robot.wait(3);
+    robot.save_picture(&folder.join("8-replace-search-finds-nothing.png"))?;
+    robot.workspace().replace_search.1.clear();
+    let all = robot.spot("Replace all like this")?;
+    robot.point(all);
+    robot.wait(20);
+    robot.save_picture(&folder.join("9-replace-all.png"))?;
+    // The low-poly version, at the top of the open list.
+    let first = all + vec2(200.0, 22.0);
+    robot.point(first);
+    robot.wait(5);
+    robot.save_picture(&folder.join("10-replace-all-hover.png"))?;
+    robot.click(first);
+    robot.wait(5);
+    robot.save_picture(&folder.join("11-replaced-all.png"))?;
+
+    // The other way round, and a project with nothing else to choose.
+    let row = robot.spot("row rock_low")?;
+    robot.right_click(row);
+    let with = robot.spot("Replace with")?;
+    robot.point(with);
+    robot.wait(20);
+    robot.save_picture(&folder.join("12-low-poly-object-menu.png"))?;
+    robot.point(Pos2::ZERO);
+    robot.click(Pos2::new(800.0, 20.0));
+    Ok(())
 }
 
 /// Frames until what moves smoothly in the hub has arrived.
