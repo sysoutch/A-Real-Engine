@@ -28,6 +28,17 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- The code is public: https://github.com/sysoutch/arealengine, branch `main`.
+  - Before that, every file and every version of every file in the history
+    was searched for the Windows user name, the server's address, mail
+    addresses and keys: nothing. All commits got one author with GitHub's
+    no-reply address. The history as it was before is the local branch
+    `backup/before-public`, which is not pushed and must not be.
+  - This checkout now commits as that author (`git config` of this
+    repository only).
+  - The website and the readme link to the repository. Not done: a GitHub
+    Action that builds the installer and makes a release (SHIP-19).
+
 - Version 0.2.0, with a new installer in `dist\installer` and in
   `website\download`. Once it is deployed, copies of 0.1.0 offer it in their
   hub.
