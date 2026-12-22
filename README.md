@@ -23,7 +23,7 @@ All of these come from the engine.
 |---|---|
 | [![Coin rush: an island with pines, coins and a hero](website/img/coin-rush-small.webp)](https://arealengine.com/play/?game=coin_rush)<br>Coin rush, a whole small game. [Play it](https://arealengine.com/play/?game=coin_rush) | [![A 2D platformer in pixel art, with hills, clouds and coins](website/img/platformer.webp)](https://arealengine.com/play/?game=platformer)<br>The 2D platformer. [Play it](https://arealengine.com/play/?game=platformer) |
 | ![The editor with Coin rush open: hierarchy, scene view, inspector and files](website/img/editor.webp)<br>The editor | ![The hub, where a new project is put together from presets](website/img/hub.webp)<br>The hub makes a project from presets |
-| ![Stone paths, a crossing and railway tracks on grass](website/img/roads.webp)<br>Paths, roads and railway tracks | ![Balls knocking down a wall of blocks](website/img/knockdown.webp)<br>Physics |
+| ![Paths of sand, earth, asphalt and snow in grass, each with another edge](website/img/roads.webp)<br>Paths and roads with edges of stones, snow and ice | ![Balls knocking over stacks of crates and a row of dominoes, with an explosion](website/img/knockdown.webp)<br>Physics and particles |
 
 ## Start
 
