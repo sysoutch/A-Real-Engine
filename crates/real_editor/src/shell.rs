@@ -15,6 +15,7 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Window, WindowId};
 
+use crate::assistant::Assistant;
 use crate::editor::{style, Editor};
 use crate::screen::Screen;
 
@@ -28,6 +29,8 @@ struct Graphics {
 
 struct Shell {
     editor: Editor,
+    /// Lets an assistant work in this editor. `None` if no door could be opened.
+    assistant: Option<Assistant>,
     context: egui::Context,
     graphics: Option<Graphics>,
     gamepads: Gamepads,
@@ -45,8 +48,12 @@ pub fn run(setup: fn(&mut App), project: Option<&Path>) -> Result<(), String> {
     if let Some(folder) = project {
         editor.open(folder);
     }
+    let assistant = Assistant::open()
+        .map_err(|problem| log::warn!("{problem}"))
+        .ok();
     let mut shell = Shell {
         editor,
+        assistant,
         context,
         graphics: None,
         gamepads: Gamepads::default(),
@@ -151,6 +158,9 @@ impl Shell {
         surface.draw(renderer, size, |renderer, target| {
             screen.draw(renderer, &mut self.editor, &shapes, pixels, target, size);
         });
+        if let Some(assistant) = &mut self.assistant {
+            assistant.take_pictures(renderer, screen, &mut self.editor, &shapes, pixels, size);
+        }
         screen.free(output.textures_delta);
 
         let title = self.editor.title();
@@ -245,6 +255,11 @@ impl ApplicationHandler for Shell {
     }
 
     fn about_to_wait(&mut self, _: &ActiveEventLoop) {
+        // Here and not in a frame, so that it also happens while the window
+        // is minimized and nothing is drawn.
+        if let Some(assistant) = &mut self.assistant {
+            assistant.work(&mut self.editor);
+        }
         if let Some(graphics) = &self.graphics {
             graphics.window.request_redraw();
         }

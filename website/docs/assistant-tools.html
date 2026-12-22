@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The assistant's tools – A Real Engine</title>
+<link rel="icon" href="../img/gem.svg" type="image/svg+xml">
+<link rel="icon" href="../img/icon.png" sizes="64x64">
+<link rel="apple-touch-icon" href="../img/icon-180.png">
+<link rel="stylesheet" href="../css/site.css">
+<script src="../js/site.js" defer></script>
+</head>
+<body class="docs-page">
+<!-- Made by tools/update.mjs. Change the file in docs/ instead. -->
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <a class="name" href="../"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round"><polygon points="6,26 20,10 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="20,10 44,10 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%)"/><polygon points="20,10 32,26 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 42,26 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 58,26 42,26" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="6,26 22,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="22,26 32,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="32,26 42,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="42,26 58,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%);stroke:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%)"/></g></svg>A Real Engine</a>
+  <nav aria-label="Main">
+    <a href="../#scripts">Scripts</a>
+    <a href="../#editor">Editor</a>
+    <a href="../#platforms">Platforms</a>
+    <a href="../#start">Get started</a>
+    <a href="./">Docs</a>
+  </nav>
+</header>
+<div class="wide docs">
+<aside aria-label="Guides">
+  <a href="projects.html">Starting a project</a>
+  <a href="assistant.html">Working with an assistant</a>
+  <a href="assistant-tools.html" aria-current="page">The assistant's tools</a>
+  <a href="scripting.html">Scripting in Lua</a>
+  <a href="csharp.html">Scripting in C#</a>
+  <a href="script-api.html">Script functions</a>
+  <a href="models.html">3D models</a>
+  <a href="animation.html">Animation</a>
+  <a href="landscape.html">Landscapes</a>
+  <a href="interface.html">User interfaces</a>
+</aside>
+<main id="main"><article>
+<h1 id="the-assistant-s-tools">The assistant's tools</h1>
+<p>What an assistant can do in the open editor, through the <code>real-engine</code> MCP server. <a href="assistant.html">Working with an assistant</a> says how to set it up.</p>
+<p>This page is written by <code>cargo run -p real_editor -- --tools docs/assistant-tools.md</code>.</p>
+<h2 id="editor-status">editor_status</h2>
+<p>Says which project and scene the editor shows, whether the scene has unsaved changes, whether the game is running, and what is selected. Call it first.</p>
+<h2 id="editor-close">editor_close</h2>
+<p>Closes the editor. Only when the user asks for it, or when the editor itself has to be built again.</p>
+<ul><li><code>unsaved</code>: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.</li></ul>
+<h2 id="project-open">project_open</h2>
+<p>Opens a project in the editor: a folder with a project.ron in it.</p>
+<ul><li><code>folder</code>, needed</li><li><code>unsaved</code>: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.</li></ul>
+<h2 id="project-create">project_create</h2>
+<p>Makes a new project from one of the editor's presets and opens it. The folder must be empty or not exist yet. The preset brings a scene, a player, a camera and scripts that can be played at once. It also writes the files an assistant needs: .mcp.json, the real-engine skill and AGENTS.md.</p>
+<ul><li><code>angle</code>: Where a camera that is not in the player's head looks from. The usual one if left out. One of: Free, Side, Top down, Isometric.</li><li><code>camera</code>: 3D only. The usual one of the game if left out. One of: First person, Third person, Both.</li><li><code>folder</code>, needed: The full path of the new project's folder.</li><li><code>game</code>, needed: Empty has a camera, a light and falling boxes, and no scripts. One of: Empty, Jump and run, Shooter, Kart, Blocks, Adventure, Puzzle.</li><li><code>kind</code>, needed: One of: 2D, 3D.</li><li><code>name</code>: The name of the game. The folder's name if left out.</li><li><code>platforms</code>: Desktop if left out. Mobile adds buttons on the screen.</li><li><code>unsaved</code>: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.</li></ul>
+<h2 id="project-files">project_files</h2>
+<p>Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts and fonts. Also looks for files that were just written, so call it after adding files to the project folder.</p>
+<ul><li><code>kind</code>: One of: scene, prefab, material, image, model, sound, script, font.</li></ul>
+<h2 id="project-setup-assistant">project_setup_assistant</h2>
+<p>Writes the files an assistant needs into the open project: .mcp.json, the real-engine skill and AGENTS.md. Renews the skill if the engine brings a newer one. Never changes an AGENTS.md or CLAUDE.md that exists.</p>
+<h2 id="catalog">catalog</h2>
+<p>Lists what the engine brings: the kinds of objects for objects_create, the particle effects, the built-in meshes and materials, and the names of all components.</p>
+<h2 id="component-describe">component_describe</h2>
+<p>Shows a component with all its fields and their usual values, as it is written in a scene file, and the choices of fields that have a fixed set of them.</p>
+<ul><li><code>name</code>, needed: Such as MeshRenderer, Collider, RigidBody, Camera, UiText.</li></ul>
+<h2 id="scene-open">scene_open</h2>
+<p>Opens another scene of the project.</p>
+<ul><li><code>scene</code>, needed: Such as scenes/level2.scene.ron, or just level2.</li><li><code>unsaved</code>: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.</li></ul>
+<h2 id="scene-new">scene_new</h2>
+<p>Makes a new scene with a camera and a light, saves it and opens it.</p>
+<ul><li><code>name</code>, needed</li><li><code>unsaved</code>: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.</li></ul>
+<h2 id="scene-save">scene_save</h2>
+<p>Saves the scene and the materials. Changes are only in the editor until then.</p>
+<h2 id="scene-objects">scene_objects</h2>
+<p>Lists the objects of the open scene as a tree: number, name, components and position. Use the numbers in other tools.</p>
+<ul><li><code>filter</code>: Only objects whose name contains this.</li><li><code>under</code>: An object of the scene: its number from scene_objects, or its name if only one object has it.</li></ul>
+<h2 id="object-get">object_get</h2>
+<p>Shows one object in full: every component as it is written in the scene file, its place in the world, and the objects inside it. While the game runs, also where it is in the game.</p>
+<ul><li><code>object</code>, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.</li></ul>
+<h2 id="objects-create">objects_create</h2>
+<p>Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Bush, Sun, Point light, 3D camera, Sprite, Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.</p>
+<ul><li><code>objects</code>, needed</li></ul>
+<h2 id="object-change">object_change</h2>
+<p>Changes one object: its name, its parent, where it is, its components and scripts. Only what is given changes.</p>
+<ul><li><code>components</code>: Components by name, each written as in a scene file, for example {&quot;MeshRenderer&quot;: &quot;(mesh: \&quot;sphere\&quot;, material: \&quot;water\&quot;)&quot;, &quot;RigidBody&quot;: &quot;()&quot;}. Only the fields that are named change. null removes a component. component_describe shows the fields.</li><li><code>name</code></li><li><code>object</code>, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.</li><li><code>parent</code>: The object it is inside of: a number or a name. In object_change, &quot;none&quot; moves it to the top level.</li><li><code>position</code>: x, y, z in meters, relative to its parent. Y is up.</li><li><code>rotation</code>: Degrees around x, y and z.</li><li><code>scale</code>: One number for all directions, or x, y, z.</li><li><code>scripts</code>: Script files to add, such as scripts/player.lua.</li></ul>
+<h2 id="objects-delete">objects_delete</h2>
+<p>Removes objects, and everything inside them.</p>
+<ul><li><code>objects</code>, needed</li></ul>
+<h2 id="objects-duplicate">objects_duplicate</h2>
+<p>Copies objects with everything inside them, and can move the copies.</p>
+<ul><li><code>objects</code>, needed</li><li><code>offset</code>: How far to move the copies: x, y, z.</li></ul>
+<h2 id="objects-select">objects_select</h2>
+<p>Selects objects in the editor and turns the scene view to them, so that the user sees what is being talked about.</p>
+<ul><li><code>look</code>: Turn the view to them. True if left out.</li><li><code>objects</code>, needed</li></ul>
+<h2 id="material-get">material_get</h2>
+<p>Without a name, lists the materials of the project and the built-in ones. With a name, shows that material as it is written in its file, and what its numbered settings mean.</p>
+<ul><li><code>material</code></li></ul>
+<h2 id="material-set">material_set</h2>
+<p>Changes a material, or makes a new one. Only the fields that are given change. Colors are linear, not sRGB. Built-in materials cannot be changed: make a copy with <code>from</code>. Give a material to an object with object_change and the component MeshRenderer, field material.</p>
+<ul><li><code>change</code>: As in a material file, for example (color: (0.8, 0.2, 0.1, 1.0), params: (0.4, 1.0, 0.0, 0.0)).</li><li><code>from</code>: For a new material: the material to copy, such as water, grass, &quot;snow and ice&quot; or one of the project's.</li><li><code>material</code>, needed: Such as materials/rock.material.ron, or just rock.</li></ul>
+<h2 id="environment-get">environment_get</h2>
+<p>Shows the scene's sky, light from the sky, fog, shadows, ambient occlusion, reflections and the look of the finished picture.</p>
+<h2 id="environment-set">environment_set</h2>
+<p>Changes the scene's sky, fog, shadows and look. Only the fields that are given change, also inside <code>look</code>.</p>
+<ul><li><code>change</code>, needed: As shown by environment_get, for example (fog_density: 0.01, look: (bloom: 0.4, saturation: 1.2)).</li></ul>
+<h2 id="view-look">view_look</h2>
+<p>Moves the camera of the scene view, which is the editor's own and not the game's. Looks at an object or a point, from a direction and a distance.</p>
+<ul><li><code>distance</code>: How far away from the point, in meters.</li><li><code>object</code>: An object of the scene: its number from scene_objects, or its name if only one object has it.</li><li><code>pitch</code>: Degrees. -90 looks straight down, 0 level.</li><li><code>target</code>: A point to look at: x, y, z.</li><li><code>yaw</code>: Degrees. 0 looks along -Z, 90 along -X, 180 along +Z.</li></ul>
+<h2 id="view-picture">view_picture</h2>
+<p>Takes a picture and returns it. <code>scene</code> is the scene view with the editor's camera, <code>game</code> is what the game's camera shows with the interface, and <code>window</code> is the whole editor as the user sees it. Look at the result after every change that can be seen.</p>
+<ul><li><code>height</code></li><li><code>view</code>, needed: One of: scene, game, window.</li><li><code>width</code></li></ul>
+<h2 id="game-start">game_start</h2>
+<p>Starts the game inside the editor, from the open scene. The scene cannot be changed while it runs.</p>
+<h2 id="game-stop">game_stop</h2>
+<p>Stops the game. The scene is as it was before.</p>
+<h2 id="game-status">game_status</h2>
+<p>Says whether the game runs, for how long, and which texts its interface shows right now, such as a score.</p>
+<h2 id="game-input">game_input</h2>
+<p>Holds keys down in the running game for a while and answers when they are released. Use it to try the game: walk, jump, shoot. Keys have the names scripts use: letters, digits, left, right, up, down, space, enter, escape, shift, ctrl.</p>
+<ul><li><code>keys</code>, needed</li><li><code>seconds</code>: 0.25 if left out, 10 at most.</li></ul>
+<h2 id="console-read">console_read</h2>
+<p>Shows the newest messages of the editor's console: problems in scenes and scripts, and what scripts print.</p>
+<ul><li><code>clear</code>: Empty the console afterwards.</li><li><code>count</code>: 40 if left out.</li><li><code>level</code>: One of: all, warnings, errors.</li></ul>
+<h2 id="edit-undo">edit_undo</h2>
+<p>Takes back the last changes of the scene. Each tool call that changed it is one step.</p>
+<ul><li><code>steps</code></li></ul>
+<h2 id="edit-redo">edit_redo</h2>
+<p>Does again what was taken back.</p>
+<ul><li><code>steps</code></li></ul>
+<h2 id="say">say</h2>
+<p>Shows a short line in the editor's bar, to tell the user what is being done.</p>
+<ul><li><code>text</code>, needed</li></ul>
+</article></main>
+</div>
+<footer>
+  <div class="wide">
+    <div class="pocket" data-gems="../">
+      <p class="pocket-text" role="status">A Real Engine. As opposed to the other kind.</p>
+    </div>
+    <div class="end">
+      <div class="about">
+        <p class="name"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round"><polygon points="6,26 20,10 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="20,10 44,10 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%)"/><polygon points="20,10 32,26 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 42,26 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 58,26 42,26" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="6,26 22,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="22,26 32,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="32,26 42,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="42,26 58,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%);stroke:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%)"/></g></svg>A Real Engine</p>
+        <p>Open source under the <a href="../license.txt">MIT license</a>. Use it for anything, also for games you sell.</p>
+      </div>
+      <nav aria-label="Guides">
+        <p class="label">Guides</p>
+        <a href="../docs/projects.html">Starting a project</a>
+        <a href="../docs/assistant.html">Working with an assistant</a>
+        <a href="../docs/assistant-tools.html">The assistant's tools</a>
+        <a href="../docs/scripting.html">Scripting in Lua</a>
+        <a href="../docs/csharp.html">Scripting in C#</a>
+        <a href="../docs/script-api.html">Script functions</a>
+        <a href="../docs/models.html">3D models</a>
+        <a href="../docs/animation.html">Animation</a>
+        <a href="../docs/landscape.html">Landscapes</a>
+        <a href="../docs/interface.html">User interfaces</a>
+      </nav>
+      <a class="maker" href="https://urage.net/">
+        <img src="../img/urage.webp" width="72" height="72" alt="">
+        <span><span class="label">Made by URage</span>We got angry at other engines, so we built one.</span>
+      </a>
+    </div>
+    <p class="small">All pictures and clips on this page come from the engine. The text is set in Ubuntu (<a href="../fonts/Ubuntu-license.txt">license</a>) and Hack (<a href="../fonts/Hack-Regular-license.txt">license</a>), the fonts of its editor, and the headings in Bricolage Grotesque (<a href="../fonts/BricolageGrotesque-license.txt">license</a>). The icons are from Phosphor (<a href="../icons/Phosphor-license.txt">license</a>). No gems were harmed in the making of this website.</p>
+  </div>
+</footer>
+</body>
+</html>

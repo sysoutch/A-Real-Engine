@@ -24,6 +24,9 @@ C# scripts also need the .NET SDK 10.
 
 ## Guides
 
+- [Working with an assistant](docs/assistant.md) such as Claude, which builds
+  and plays the game in the open editor while you watch, and
+  [its tools](docs/assistant-tools.md)
 - [Scripting in Lua](docs/scripting.md) and [in C#](docs/csharp.md), and
   [all script functions](docs/script-api.md)
 - [3D models](docs/models.md)

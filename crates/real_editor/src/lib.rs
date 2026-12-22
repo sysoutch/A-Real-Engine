@@ -11,6 +11,7 @@
 //! ```
 #![cfg(not(target_arch = "wasm32"))]
 
+mod assistant;
 mod camera;
 mod console;
 mod document;
@@ -41,11 +42,14 @@ use real_engine::app::App;
 ///
 /// Reads the command line: a project folder to open right away, or
 /// `--shot <folder>` to save pictures of the editor instead. A third word
-/// saves one part of them only: `--shot <folder> replacer`.
+/// saves one part of them only: `--shot <folder> replacer`. `--tools <file>`
+/// writes the page about the assistant's tools.
 pub fn run(setup: fn(&mut App)) {
     console::install();
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let result = match arguments.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        ["--tools", file] => std::fs::write(file, assistant::document())
+            .map_err(|error| format!("could not write {file}: {error}")),
         ["--shot", folder] => pictures::save(Path::new(folder), setup),
         ["--shot", folder, part] => pictures::save_part(Path::new(folder), part, setup),
         [project] => shell::run(setup, Some(Path::new(project))),

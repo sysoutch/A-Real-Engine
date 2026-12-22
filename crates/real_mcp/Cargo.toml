@@ -1,0 +1,10 @@
+[package]
+name = "real_mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Lets an assistant such as Claude work in the open editor of Real Engine"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

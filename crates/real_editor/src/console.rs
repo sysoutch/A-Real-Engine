@@ -56,6 +56,21 @@ pub fn install() {
     }
 }
 
+/// The newest messages, oldest first: level, text, and how often in a row.
+pub fn recent(count: usize) -> Vec<(Level, String, u32)> {
+    let messages = MESSAGES.lock().unwrap_or_else(|error| error.into_inner());
+    let from = messages.len().saturating_sub(count);
+    let recent = messages[from..].iter();
+    recent
+        .map(|message| (message.level, message.text.clone(), message.count))
+        .collect()
+}
+
+pub fn clear() {
+    let mut messages = MESSAGES.lock().unwrap_or_else(|error| error.into_inner());
+    messages.clear();
+}
+
 pub fn ui(ui: &mut Ui) {
     let mut messages = MESSAGES.lock().unwrap_or_else(|error| error.into_inner());
     ui.horizontal(|ui| {

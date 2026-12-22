@@ -11,6 +11,9 @@ A project is a folder with a `project.ron` in it. **Open folder…** opens any
 such folder, and the cross at the end of a line takes a project off the list.
 The folder stays where it is.
 
+An assistant such as Claude can do all of this too, and then go on working in
+the editor while you watch: see [Working with an assistant](assistant.md).
+
 ## A new project
 
 Choose what to start from, give it a name and a folder, and press **Create

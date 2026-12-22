@@ -26,7 +26,7 @@ use real_scene::Registry;
 use serde::{Deserialize, Serialize};
 
 pub use crate::api::{Item, Kind, ScriptApi};
-pub use crate::core::{is_two_d, world_matrix};
+pub use crate::core::{is_two_d, key_named, world_matrix};
 pub use crate::data::{map, Args, Data, Options};
 
 /// A setting that a script offers in the editor.

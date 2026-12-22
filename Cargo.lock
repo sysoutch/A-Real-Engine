@@ -3334,6 +3334,7 @@ dependencies = [
 name = "real_editor"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "bevy_ecs",
  "egui",
  "egui-phosphor",
@@ -3346,6 +3347,7 @@ dependencies = [
  "real_animation",
  "real_audio",
  "real_engine",
+ "real_mcp",
  "real_particles",
  "real_physics",
  "real_runtime",
@@ -3355,6 +3357,7 @@ dependencies = [
  "rfd",
  "ron",
  "serde",
+ "serde_json",
  "wgpu",
  "winit",
 ]
@@ -3382,6 +3385,14 @@ dependencies = [
  "web-time",
  "wgpu",
  "winit",
+]
+
+[[package]]
+name = "real_mcp"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

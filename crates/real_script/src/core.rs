@@ -209,6 +209,11 @@ names!(key, KeyCode, "key", [
     "f7" F7, "f8" F8, "f9" F9, "f10" F10, "f11" F11, "f12" F12,
 ]);
 
+/// The key that scripts know by this name, such as `w`, `space` or `left`.
+pub fn key_named(name: &str) -> Result<KeyCode, String> {
+    key(name)
+}
+
 names!(mouse, MouseButton, "mouse button", [
     "left" Left, "right" Right, "middle" Middle, "back" Back, "forward" Forward,
 ]);

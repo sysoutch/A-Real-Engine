@@ -33,6 +33,14 @@ Website: https://arealengine.com (not online yet).
   `crates/real_script/csharp/Api.cs` too (a test checks this), then run
   `cargo run -p real_runtime --example script_api` to renew `docs/script-api.md`.
 - New editor icons go through `crates/real_editor/src/icons.rs`.
+- The engine is made to be used with an assistant. Its tools are in
+  `crates/real_editor/src/assistant/tools.rs`: when the editor learns something
+  new, add or extend a tool for it, then run
+  `cargo run -p real_editor -- --tools docs/assistant-tools.md` (a test checks
+  this). What an assistant has to know goes into
+  `.claude/skills/real-engine/SKILL.md`, which new projects get a copy of.
+- `.mcp.json` connects this repository's own editor. An open editor locks
+  `real_editor.exe`: close it with the tool `editor_close` before building.
 - Presets for new projects are in `crates/real_editor/src/templates`, and their
   Lua scripts in `crates/real_editor/templates/scripts`. A test makes and plays
   every combination, so add new choices to `options.rs` first.

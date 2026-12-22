@@ -17,6 +17,7 @@ real_scene = { path = "crates/real_scene" }
 real_script = { path = "crates/real_script" }
 real_runtime = { path = "crates/real_runtime" }
 real_ui = { path = "crates/real_ui" }
+real_mcp = { path = "crates/real_mcp" }
 # "debug" puts system and resource names in error messages.
 base64 = "0.13"
 bevy_ecs = { version = "0.20.1", features = ["debug"] }

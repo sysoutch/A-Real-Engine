@@ -166,6 +166,23 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
 - [x] EDIT-11 Autosave and crash recovery
 - [x] EDIT-12 A real icon set (Phosphor) in the whole editor instead of emojis
 
+## 8b. Assistants (LLM first)
+
+The engine is made to be used with an assistant such as Claude, which works in
+the open editor while the user watches. Every new feature of the editor gets a
+tool.
+
+- [x] AI-1 MCP server `real_mcp` and a door in the editor, on this computer only
+- [x] AI-2 Tools for projects, scenes, objects, components, materials, the environment, the view, pictures, play, keys and the console
+- [x] AI-3 The skill `real-engine`, and `.mcp.json`, `AGENTS.md` and `CLAUDE.md` in every new project
+- [x] AI-4 Guide `docs/assistant.md`, and the tool list written from the code
+- [ ] AI-5 Mouse and interface buttons in the running game
+- [ ] AI-6 Tools for prefabs, animations, particles and the interface layout
+- [ ] AI-7 Build and export through tools (needs SHIP-1 and SHIP-2)
+- [ ] AI-8 URage Now through tools: pictures, models, low-poly versions (with ASSET-15)
+- [ ] AI-9 Draw at full speed while an assistant works and the window is behind others
+- [ ] AI-10 Checked with assistants other than Claude Code
+
 ## 9. Gameplay
 
 - [x] GAME-1 Lua scripts attached to entities

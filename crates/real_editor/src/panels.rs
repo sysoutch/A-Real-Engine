@@ -24,6 +24,7 @@ use crate::templates;
 use crate::workspace::{file_label, Action, Dialog, Next, Tab, Workspace};
 
 const PLAYING: Color32 = Color32::from_rgb(90, 200, 120);
+const ASSISTANT: Color32 = Color32::from_rgb(120, 180, 255);
 
 /// Entities dragged out of the hierarchy.
 struct DraggedNodes(Vec<Id>);
@@ -167,6 +168,8 @@ impl Workspace {
                 ui.menu_button("Create", |ui| create_menu(ui, None, &mut actions));
             });
 
+            ui.menu_button("Assistant", |ui| self.assistant_menu(ui));
+
             ui.separator();
             self.play_buttons(ui);
 
@@ -182,9 +185,37 @@ impl Workspace {
                         ui.label(RichText::new(text).color(Color32::from_rgb(240, 200, 100)));
                     }
                 }
+                if let Some((true, did)) = crate::assistant::activity() {
+                    let text = did.unwrap_or_else(|| "Assistant".into());
+                    ui.label(RichText::new(icons::with(icons::ROBOT, &text)).color(ASSISTANT))
+                        .on_hover_text("An assistant is working in this editor");
+                }
             });
         });
         self.run_all(actions);
+    }
+
+    fn assistant_menu(&mut self, ui: &mut Ui) {
+        ui.set_max_width(320.0);
+        ui.label(
+            "An assistant such as Claude can work in this editor while you watch: build \
+             scenes, write scripts and play the game.",
+        );
+        ui.weak("It needs three small files in the project. New projects have them.");
+        ui.separator();
+        let button = ui.button(icons::with(icons::ROBOT, "Set up for this project"));
+        let hint = "Writes .mcp.json, the real-engine skill and AGENTS.md, and renews the \
+                    skill. Your own notes are never changed.";
+        if button.on_hover_text(hint).clicked() {
+            match crate::assistant::set_up(&self.project.folder) {
+                Ok(written) => self.say(written.summary()),
+                Err(problem) => {
+                    log::error!("{problem}");
+                    self.say("Could not set up the assistant, see the console");
+                }
+            }
+            ui.close();
+        }
     }
 
     fn play_buttons(&mut self, ui: &mut Ui) {

@@ -5,6 +5,25 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- LLM first: an assistant such as Claude works in the open editor while the
+  user watches (AI-1 to AI-4).
+  - `real_mcp` is the MCP server. The editor has 32 tools: make and open
+    projects and scenes, add and change objects with any component, materials,
+    environment, scene view, pictures of scene, game and window, play, keys,
+    console, undo. Each call is one undo step, and wrong field names are
+    refused with the right ones listed.
+  - New projects get `.mcp.json`, the skill `real-engine`, `AGENTS.md` and
+    `CLAUDE.md`. Assistant → Set up for this project does it for old ones.
+  - The bar at the top shows what the assistant just did.
+  - `docs/assistant.md`, and `docs/assistant-tools.md` written from the code.
+  - Checked: the tools on an editor without a window (tests), and by hand
+    through `real_mcp` with a real editor: opened it, made an Adventure
+    project, added a pond, bushes, a fire and a light, changed a material and
+    the fog, took pictures of scene, game and window, played with W held and
+    read the score, saved, closed. Not checked: from Claude Code itself (it
+    reads `.mcp.json` only at its next start), other assistants, C# projects,
+    Linux and macOS, two editors at once.
+
 - The website has a switch between stylized and low poly in the opening and in
   the Coin rush part. It changes the still picture, and the running game too;
   the game reports back when its style is changed with K or in its menu.

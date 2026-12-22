@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "real-engine": {
+      "command": "cargo",
+      "args": ["run", "-q", "-p", "real_mcp"]
+    }
+  }
+}

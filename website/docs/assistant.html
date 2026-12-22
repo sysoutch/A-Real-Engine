@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Working with an assistant – A Real Engine</title>
+<link rel="icon" href="../img/gem.svg" type="image/svg+xml">
+<link rel="icon" href="../img/icon.png" sizes="64x64">
+<link rel="apple-touch-icon" href="../img/icon-180.png">
+<link rel="stylesheet" href="../css/site.css">
+<script src="../js/site.js" defer></script>
+</head>
+<body class="docs-page">
+<!-- Made by tools/update.mjs. Change the file in docs/ instead. -->
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <a class="name" href="../"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round"><polygon points="6,26 20,10 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="20,10 44,10 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%)"/><polygon points="20,10 32,26 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 42,26 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 58,26 42,26" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="6,26 22,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="22,26 32,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="32,26 42,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="42,26 58,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%);stroke:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%)"/></g></svg>A Real Engine</a>
+  <nav aria-label="Main">
+    <a href="../#scripts">Scripts</a>
+    <a href="../#editor">Editor</a>
+    <a href="../#platforms">Platforms</a>
+    <a href="../#start">Get started</a>
+    <a href="./">Docs</a>
+  </nav>
+</header>
+<div class="wide docs">
+<aside aria-label="Guides">
+  <a href="projects.html">Starting a project</a>
+  <a href="assistant.html" aria-current="page">Working with an assistant</a>
+  <a href="assistant-tools.html">The assistant's tools</a>
+  <a href="scripting.html">Scripting in Lua</a>
+  <a href="csharp.html">Scripting in C#</a>
+  <a href="script-api.html">Script functions</a>
+  <a href="models.html">3D models</a>
+  <a href="animation.html">Animation</a>
+  <a href="landscape.html">Landscapes</a>
+  <a href="interface.html">User interfaces</a>
+</aside>
+<main id="main"><article>
+<h1 id="working-with-an-assistant">Working with an assistant</h1>
+<p>A Real Engine is made to be used together with an assistant such as Claude. The assistant works in the open editor: it makes a project, builds scenes, changes materials, writes scripts, starts the game and plays it. You see every step in the editor's window as it happens, and every step can be undone.</p>
+<p>It does this through an MCP server, the program <code>real_mcp</code>, that comes with the engine. The server has no logic of its own. It passes each call on to the editor, where the <a href="assistant-tools.html">tools</a> are.</p>
+<h2 id="a-new-project">A new project</h2>
+<p>Projects made in the hub, or by the assistant itself, have everything set up. Start your assistant in the project's folder and ask for what you want:</p>
+<pre tabindex="0"><code>Add a pond next to the house and put a few bushes around it.</code></pre>
+<p>The first time, the assistant asks whether it may use the server named <code>real-engine</code> from the project. After that it opens the editor by itself if it is not open yet.</p>
+<p>To start from nothing, start the assistant in any folder that has the server set up, for example the engine's own, and say what game you want. It makes the project from one of the editor's presets and opens it.</p>
+<h2 id="a-project-you-already-have">A project you already have</h2>
+<p>Open it in the editor and choose <strong>Assistant → Set up for this project</strong>. That writes four small files into the project:</p>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">File</th><th scope="col">What it is for</th></tr></thead><tbody><tr><td><code>.mcp.json</code></td><td>Tells the assistant where the server is</td></tr><tr><td><code>.claude/skills/real-engine/SKILL.md</code></td><td>Teaches it how to work in the editor</td></tr><tr><td><code>AGENTS.md</code></td><td>A short note about the project, for assistants that read it</td></tr><tr><td><code>CLAUDE.md</code></td><td>Points Claude to <code>AGENTS.md</code></td></tr></tbody></table></div>
+<p>Your own <code>AGENTS.md</code>, <code>CLAUDE.md</code> and other servers in <code>.mcp.json</code> are never changed. The skill is renewed when the engine brings a newer one, so choose the menu entry again after updating the engine.</p>
+<p><code>.mcp.json</code> names the server's program with its full path on your computer. Leave it out of a repository that others use, or let them set it up again.</p>
+<h2 id="what-you-see">What you see</h2>
+<ul><li>New and changed objects appear at once, and get selected.</li><li>The bar at the top shows what the assistant just did, in blue, next to a robot.</li><li>When it plays the game, the game view comes to the front. Your mouse stays yours: the game does not catch it while the assistant plays.</li><li><strong>Edit → Undo</strong> takes back the assistant's steps like your own. Each call that changed the scene is one step.</li></ul>
+<p>You can work in the editor at the same time. The assistant reads the scene anew before it changes something, so it sees what you did.</p>
+<h2 id="what-it-can-do">What it can do</h2>
+<ul><li>Make and open projects, scenes and saves.</li><li>Add, change, copy and remove objects, many at once, with any component.</li><li>Change materials and make new ones, and set the sky, fog, shadows and look.</li><li>Turn the scene view, and take pictures of the scene, the game and the whole editor to check its own work.</li><li>Start and stop the game, hold keys, read what the interface shows and where objects are, and read the console.</li></ul>
+<p><a href="assistant-tools.html">The assistant's tools</a> lists every tool.</p>
+<p>Scripts, models, images and sounds are ordinary files. The assistant writes them into the project's folder with its own means, and the editor notices.</p>
+<h2 id="what-it-cannot-do-yet">What it cannot do yet</h2>
+<ul><li>Press buttons of the game's interface or use the mouse in the game.</li><li>Edit prefabs other than by changing the scene they are used in.</li><li>Build the game for the web or as a program.</li></ul>
+<h2 id="safety">Safety</h2>
+<p>The editor listens on your own computer only, on a port that changes with every start. A program needs a key to use it, which is in a file in your temporary folder that only programs running as you can read. Nothing is sent anywhere.</p>
+<p>The assistant can change and save scenes and materials of the open project, and it can close the editor. It cannot leave a scene with unsaved changes without saying whether to save or discard them, and a dialog that the editor shows you stays yours to answer.</p>
+<h2 id="other-assistants">Other assistants</h2>
+<p>Any program that speaks the Model Context Protocol over standard input and output can start <code>real_mcp</code>:</p>
+<pre tabindex="0"><code>real_mcp [--project &lt;folder&gt;] [--editor &lt;program&gt;]</code></pre>
+<p>Without <code>--project</code>, the folder it is started in is the project. Without <code>--editor</code>, it starts the <code>real_editor</code> next to itself, or the program named in the environment variable <code>REAL_EDITOR</code>. A game that opens the editor from its own program, to bring its own components, names that program there.</p>
+<h2 id="adding-tools">Adding tools</h2>
+<p>Tools are plain functions in <code>crates/real_editor/src/assistant/tools.rs</code>. Write the function, add it to <code>TOOLS</code>, and run</p>
+<pre tabindex="0"><code>cargo run -p real_editor -- --tools docs/assistant-tools.md</code></pre>
+<p><code>real_mcp</code> asks the editor for its tools, so it needs no change, and an assistant that is connected hears about new tools when the editor is opened again.</p>
+</article></main>
+</div>
+<footer>
+  <div class="wide">
+    <div class="pocket" data-gems="../">
+      <p class="pocket-text" role="status">A Real Engine. As opposed to the other kind.</p>
+    </div>
+    <div class="end">
+      <div class="about">
+        <p class="name"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round"><polygon points="6,26 20,10 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="20,10 44,10 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%)"/><polygon points="20,10 32,26 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 42,26 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 58,26 42,26" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="6,26 22,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="22,26 32,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="32,26 42,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="42,26 58,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%);stroke:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%)"/></g></svg>A Real Engine</p>
+        <p>Open source under the <a href="../license.txt">MIT license</a>. Use it for anything, also for games you sell.</p>
+      </div>
+      <nav aria-label="Guides">
+        <p class="label">Guides</p>
+        <a href="../docs/projects.html">Starting a project</a>
+        <a href="../docs/assistant.html">Working with an assistant</a>
+        <a href="../docs/assistant-tools.html">The assistant's tools</a>
+        <a href="../docs/scripting.html">Scripting in Lua</a>
+        <a href="../docs/csharp.html">Scripting in C#</a>
+        <a href="../docs/script-api.html">Script functions</a>
+        <a href="../docs/models.html">3D models</a>
+        <a href="../docs/animation.html">Animation</a>
+        <a href="../docs/landscape.html">Landscapes</a>
+        <a href="../docs/interface.html">User interfaces</a>
+      </nav>
+      <a class="maker" href="https://urage.net/">
+        <img src="../img/urage.webp" width="72" height="72" alt="">
+        <span><span class="label">Made by URage</span>We got angry at other engines, so we built one.</span>
+      </a>
+    </div>
+    <p class="small">All pictures and clips on this page come from the engine. The text is set in Ubuntu (<a href="../fonts/Ubuntu-license.txt">license</a>) and Hack (<a href="../fonts/Hack-Regular-license.txt">license</a>), the fonts of its editor, and the headings in Bricolage Grotesque (<a href="../fonts/BricolageGrotesque-license.txt">license</a>). The icons are from Phosphor (<a href="../icons/Phosphor-license.txt">license</a>). No gems were harmed in the making of this website.</p>
+  </div>
+</footer>
+</body>
+</html>

@@ -13,6 +13,8 @@ const read = (...path) => readFileSync(join(...path), "utf8").replaceAll("\r\n",
 
 const pages = [
   ["projects", "Starting a project"],
+  ["assistant", "Working with an assistant"],
+  ["assistant-tools", "The assistant's tools"],
   ["scripting", "Scripting in Lua"],
   ["csharp", "Scripting in C#"],
   ["script-api", "Script functions"],

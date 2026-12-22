@@ -69,6 +69,16 @@ matrices of a frame are in one texture, because WebGL2 has no storage buffers.
 
 Pipelines are built when a material first needs them (`render/pipelines.rs`).
 
+Assistants: `real_editor::assistant` opens a "door", a TCP port on this computer
+only, and writes where it is and its key to `<temp>/a-real-engine/editors`.
+`real_mcp` is the MCP server an assistant starts. It finds the door of the
+editor that has its project open and passes every tool call through. The tools
+(`assistant/tools.rs`) run in the editor's own thread between frames
+(`Shell::about_to_wait`), and change the `Document` like the panels do, so undo,
+autosave and the live view need nothing extra. Pictures are taken after a frame
+was drawn. `real_mcp` is its own small crate because an open editor locks its
+program file, and the server must stay usable while the editor is rebuilt.
+
 Several sessions may work in this folder at once:
 
 - Do not commit, switch branches or discard changes. The main session commits.

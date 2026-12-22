@@ -68,6 +68,12 @@ impl EditorCamera {
         self.position = center - self.forward() * self.distance;
     }
 
+    /// Where it looks from and in which direction, as yaw and pitch in
+    /// radians, and how far away the point is that it turns around.
+    pub fn view(&self) -> (Vec3, f32, f32, f32) {
+        (self.position, self.yaw, self.pitch, self.distance)
+    }
+
     pub fn transform(&self) -> Mat4 {
         if self.two_d {
             Mat4::from_translation(self.center.extend(0.0))
