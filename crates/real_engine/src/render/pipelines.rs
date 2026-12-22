@@ -85,7 +85,8 @@ impl Look {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) enum Pipeline {
     Mesh(Look),
-    Sprite {
+    Sprite,
+    Billboard {
         additive: bool,
     },
     Sky,
@@ -181,7 +182,7 @@ impl Pipelines {
                 cutout: false,
                 skinned: false,
             },
-            Pipeline::Sprite { additive: false },
+            Pipeline::Sprite,
             Pipeline::Mesh(Look::new(&Material::lit(glam::Vec4::ONE), false, false)),
         ] {
             pipelines.prepare(device, pipeline);
@@ -264,11 +265,17 @@ impl Pipelines {
                 };
                 (&self.main, buffers, vertex, Some(fragment))
             }
-            Pipeline::Sprite { .. } => (
+            Pipeline::Sprite => (
                 &self.main,
                 &sprite_buffers[..],
                 "vs_sprite",
                 Some("fs_sprite"),
+            ),
+            Pipeline::Billboard { .. } => (
+                &self.main,
+                &sprite_buffers[..],
+                "vs_billboard",
+                Some("fs_billboard"),
             ),
             Pipeline::Sky => (&self.plain, &[][..], "vs_sky", Some("fs_sky")),
             Pipeline::Lines => (&self.plain, &line_buffers[..], "vs_line", Some("fs_line")),
@@ -327,8 +334,8 @@ impl Pipelines {
         };
         let blend = match pipeline {
             Pipeline::Mesh(look) if look.blend == Blend::Alpha => Some(alpha),
-            Pipeline::Sprite { additive: true } => Some(additive),
-            Pipeline::Sprite { .. } | Pipeline::Lines => Some(alpha),
+            Pipeline::Billboard { additive: true } => Some(additive),
+            Pipeline::Sprite | Pipeline::Billboard { .. } | Pipeline::Lines => Some(alpha),
             _ => None,
         };
         let (cull, mirrored) = match pipeline {
@@ -377,7 +384,9 @@ impl Pipelines {
                     Pipeline::Mesh(_) | Pipeline::Shadow { .. } | Pipeline::Depth { .. } => {
                         wgpu::CompareFunction::Less
                     }
-                    Pipeline::Sprite { .. } | Pipeline::Lines => wgpu::CompareFunction::LessEqual,
+                    Pipeline::Sprite | Pipeline::Billboard { .. } | Pipeline::Lines => {
+                        wgpu::CompareFunction::LessEqual
+                    }
                     _ => wgpu::CompareFunction::Always,
                 }),
                 stencil: Default::default(),

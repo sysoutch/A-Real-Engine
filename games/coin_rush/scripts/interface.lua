@@ -4,43 +4,73 @@ local Game = require("game")
 -- about all buttons.
 local Interface = {}
 
+local HELP = "Collect all coins, and do not let the spiky ball catch you."
+
+local function clock(seconds)
+	return string.format("%d:%02d", math.floor(seconds / 60), math.floor(seconds % 60))
+end
+
 function Interface:start()
+	self.coins = 0
+	self.seconds = 0
 	find("Volume").value = Game.volume
 	-- A page in a browser cannot end itself.
 	find("Quit").visible = platform() ~= "web"
 	if Game.started then
 		self:close()
 	else
-		self:open("Coin rush", "Play")
+		self:open("Coin rush", HELP, "Play")
 	end
 end
 
-function Interface:open(title, button)
+function Interface:open(title, help, button)
+	Game.playing = false
 	find("Title").text = title
+	find("Help").text = help
 	find("Play").text = button
 	find("Menu").visible = true
+	find("Status").visible = Game.started
 	find("Pause").visible = false
-	time.set_speed(0)
+	-- Before and after a round, the world goes on behind the menu.
+	local paused = Game.started and not self.won
+	time.set_speed(paused and 0 or 1)
 end
 
 function Interface:close()
+	Game.playing = true
 	find("Menu").visible = false
+	find("Status").visible = true
 	find("Pause").visible = true
 	time.set_speed(1)
 end
 
--- Called by the camera after the fireworks.
+-- Called by the camera after the party.
 function Interface:win()
 	self.won = true
-	self:open("You win!", "Play again")
+	local best = Game.best
+	local help = "All coins in " .. clock(self.seconds) .. "."
+	if not best then
+		help = help .. " Can you do it faster?"
+	elseif self.seconds < best then
+		help = help .. " That is your fastest round!"
+	else
+		help = help .. " Your fastest round took " .. clock(best) .. "."
+	end
+	Game.best = math.min(best or self.seconds, self.seconds)
+	self:open("You win!", help, "Play again")
 end
 
-function Interface:update()
-	find("Coins").text = "Coins left: " .. Game.coins_left
+function Interface:update(dt)
+	if Game.playing then
+		self.seconds = self.seconds + dt
+	end
+	self.coins = math.max(self.coins, Game.coins_left)
+	find("Coins").text = (self.coins - Game.coins_left) .. " / " .. self.coins
+	find("Time").text = clock(self.seconds)
 	if input.key_pressed("escape") or input.pad_pressed("start") then
-		if not find("Menu").visible then
-			self:open("Paused", "Go on")
-		elseif Game.started and not self.won then
+		if Game.playing then
+			self:open("Paused", HELP, "Go on")
+		elseif Game.started and find("Menu").visible and not self.won then
 			self:close()
 		end
 	end
@@ -49,7 +79,10 @@ end
 function Interface:on_click(button)
 	audio.play("click")
 	if button.name == "Pause" then
-		self:open("Paused", "Go on")
+		-- Not during the party after the last coin.
+		if Game.playing then
+			self:open("Paused", HELP, "Go on")
+		end
 	elseif button.name == "Quit" then
 		quit()
 	elseif self.won then
@@ -62,7 +95,7 @@ end
 
 function Interface:on_change(bar, value)
 	local icon = value == 0 and "speaker-x" or value < 0.5 and "speaker-low" or "speaker-high"
-	find("Volume label").icon = icon
+	find("Volume icon").icon = icon
 	Game.volume = value
 	audio.set_volume("effects", value)
 	audio.set_volume("interface", value)

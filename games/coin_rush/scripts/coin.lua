@@ -9,7 +9,7 @@ function Coin:start()
 end
 
 function Coin:update(dt)
-	self.entity:turn(vec(0, 0, self.turn_speed * dt))
+	self.entity:turn(vec(0, self.turn_speed * dt, 0))
 end
 
 function Coin:on_touch(other)
@@ -21,9 +21,10 @@ function Coin:on_touch(other)
 	Game.coins_left = Game.coins_left - 1
 	audio.play("coin", { variation = 0.05 })
 	other:play_over("Cheer")
-	particles.play("sparks", self.entity.position)
+	particles.play("glitter", self.entity.position)
 	self.entity:destroy()
 	if Game.coins_left == 0 then
+		Game.playing = false
 		find("Camera"):script("camera"):celebrate()
 	end
 end

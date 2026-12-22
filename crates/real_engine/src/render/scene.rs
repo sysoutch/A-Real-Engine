@@ -352,6 +352,8 @@ impl Default for Sprite {
 pub struct Billboard {
     pub position: Vec3,
     pub size: f32,
+    /// Multiplies the width. 1 is a square.
+    pub squeeze: f32,
     pub rotation: f32,
     /// Draws a streak this long, ending at `position`, instead of a square.
     /// Replaces `rotation`. Zero turns it off.
@@ -361,6 +363,12 @@ pub struct Billboard {
     pub image: Option<Handle<Image>>,
     /// Adds light instead of covering, for fire and sparks.
     pub additive: bool,
+    /// Fades out over this distance before it meets something solid, so that
+    /// smoke does not end in a hard line at a wall. Zero turns it off.
+    pub soft: f32,
+    /// How much the scene's light falls on it: 0 shows its own color, 1 shades
+    /// it like a small ball of cloth. Only in 3D.
+    pub lit: f32,
 }
 
 /// Billboards to draw this frame. Particles fill this in every frame.

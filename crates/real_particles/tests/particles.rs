@@ -1,6 +1,7 @@
 use real_engine::prelude::*;
 use real_particles::{
-    plugin, presets, Burst, EmitterSettings, Flipbook, FlipbookPlay, ParticleEmitter, Shape, Space,
+    plugin, presets, Burst, EmitterSettings, Flipbook, FlipbookPlay, ParticleEmitter, Picture,
+    Shape, Space,
 };
 
 fn app_with(settings: EmitterSettings, transform: Transform) -> (App, Entity) {
@@ -248,4 +249,28 @@ fn emitters_use_the_final_transform_of_their_parent() {
         assert!(count(&app) > 0);
         assert!(positions(&app).iter().all(|p| *p == expected));
     }
+}
+
+#[test]
+fn particles_differ_in_picture_and_tint() {
+    let red = Vec4::new(1.0, 0.0, 0.0, 1.0);
+    let blue = Vec4::new(0.0, 0.0, 1.0, 1.0);
+    let settings = EmitterSettings {
+        rate: 200.0,
+        picture: Picture::Cloud,
+        tints: vec![red, blue],
+        soft: 0.5,
+        ..still()
+    };
+    let (mut app, _) = app_with(settings, Transform::default().with_scale(Vec3::splat(2.0)));
+    app.tick(0.5);
+    let billboards = &app.world.resource::<Billboards>().0;
+    for tint in [red, blue] {
+        assert!(billboards.iter().any(|b| b.color == tint));
+    }
+    let left = |b: &Billboard| b.region.x.min(b.region.z);
+    assert!(billboards.iter().any(|b| left(b) == 0.0));
+    assert!(billboards.iter().any(|b| left(b) == 0.5));
+    // Larger effects end more softly.
+    assert!(billboards.iter().all(|b| b.soft == 1.0));
 }

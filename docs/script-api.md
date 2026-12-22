@@ -31,7 +31,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `input.pad_axis(axis)`: A gamepad stick from -1 to 1: `"left x"`, `"left y"`, `"right x"` or `"right y"`
 - `input.pad_pressed(button)`: Whether a gamepad button was just pressed
 - `input.scroll()`: How far the mouse wheel turned since the last frame
-- `particles.play(effect, place, [options])`: Shows `"fire"`, `"smoke"`, `"sparks"`, `"explosion"`, `"snow"`, `"magic"` or `"dust"` once. Options: `scale`
+- `particles.play(effect, place, [options])`: Shows `"fire"`, `"embers"`, `"smoke"`, `"sparks"`, `"explosion"`, `"snow"`, `"rain"`, `"splash"`, `"magic"`, `"glitter"`, `"confetti"` or `"dust"` once. Options: `scale`
 - `physics.at(place)`: A list of the objects with a collider around a point, for example under the mouse
 - `physics.near(place, radius, [ignore])`: A list of the objects with a collider that reach into a ball or circle
 - `physics.raycast(origin, direction, [distance], [ignore])`: The first thing in a direction, or nil: a table with `object`, `point`, `normal` and `distance`

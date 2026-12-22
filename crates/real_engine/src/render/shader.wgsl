@@ -1393,8 +1393,7 @@ fn fs_grass(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) ve
 
 // ---------------------------------------------------- sprites, billboards
 
-@vertex
-fn vs_sprite(@builtin(vertex_index) index: u32, i: InstanceIn) -> Varyings {
+fn sprite_corner(index: u32, i: InstanceIn) -> Varyings {
     var corners = array<vec2<f32>, 6>(
         vec2<f32>(0.0, 0.0), vec2<f32>(0.0, 1.0), vec2<f32>(1.0, 0.0),
         vec2<f32>(1.0, 0.0), vec2<f32>(0.0, 1.0), vec2<f32>(1.0, 1.0));
@@ -1414,6 +1413,73 @@ fn vs_sprite(@builtin(vertex_index) index: u32, i: InstanceIn) -> Varyings {
 fn fs_sprite(in: Varyings) -> @location(0) vec4<f32> {
     let color = textureSample(color_texture, color_sampler, in.uv) * in.color;
     return vec4<f32>(encode_target(clamp(color.rgb, vec3<f32>(0.0), vec3<f32>(1.0))), color.a);
+}
+
+@vertex
+fn vs_sprite(@builtin(vertex_index) index: u32, i: InstanceIn) -> Varyings {
+    return sprite_corner(index, i);
+}
+
+// Like a sprite, and it knows how softly it ends and how much light it takes.
+// Both are in the last row of its matrix.
+@vertex
+fn vs_billboard(@builtin(vertex_index) index: u32, i: InstanceIn) -> Varyings {
+    var plain = i;
+    plain.m0.w = 0.0;
+    plain.m1.w = 0.0;
+    var out = sprite_corner(index, plain);
+    // Which way a round thing would face here. Between the corners it is
+    // blended, so it must not be made one long yet.
+    let away = (out.world - i.m3.xyz) * 2.0;
+    out.normal = away / max(length(i.m1.xyz), 0.0001)
+        + normalize(cross(i.m0.xyz, i.m1.xyz)) * 0.75;
+    out.origin = vec3<f32>(i.m0.w, i.m1.w, 0.0);
+    return out;
+}
+
+// One look at the shadow map, for things that are soft anyway.
+fn soft_shadow(world: vec3<f32>) -> f32 {
+    let clip = globals.light_view_proj * vec4<f32>(world, 1.0);
+    if max(abs(clip.x), abs(clip.y)) > 0.95 {
+        return 1.0;
+    }
+    let lit = textureSampleCompareLevel(
+        shadow_map, shadow_sampler, clip.xy * vec2<f32>(0.5, -0.5) + 0.5, clip.z - 0.0004);
+    return mix(1.0, lit, globals.sun_direction.w * globals.shadows.z);
+}
+
+// Light that falls on smoke and dust. It wraps far around, because light also
+// goes through them.
+fn cloud_light(world: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
+    let around = dot(n, globals.sun_direction.xyz) * 0.5 + 0.5;
+    var light = globals.sun_color.rgb * around * soft_shadow(world) / 3.14159;
+    for (var i = 0; i < i32(globals.counts.x); i++) {
+        let lamp = globals.points[i];
+        let offset = lamp.position_range.xyz - world;
+        let distance2 = max(dot(offset, offset), 0.05);
+        let ratio = distance2 / (lamp.position_range.w * lamp.position_range.w);
+        let window = clamp(1.0 - ratio * ratio, 0.0, 1.0);
+        let side = dot(n, offset / sqrt(distance2)) * 0.5 + 0.5;
+        light += lamp.color.rgb * side * window * window / distance2 / 3.14159;
+    }
+    let sky = mix(globals.horizon.rgb * 0.4, globals.sky.rgb * 0.5 + globals.horizon.rgb * 0.5, n.y * 0.5 + 0.5);
+    return light + sky * globals.counts.y;
+}
+
+@fragment
+fn fs_billboard(in: Varyings) -> @location(0) vec4<f32> {
+    let color = textureSample(color_texture, color_sampler, in.uv) * in.color;
+    var opacity = color.a;
+    if in.origin.x > 0.0 && globals.occlusion.z > 0.5 {
+        let room = scene_distance(in.clip.xy) - view_depth(in.clip.z);
+        opacity *= smoothstep(0.0, 1.0, room / in.origin.x);
+    }
+    var shown = encode_target(clamp(color.rgb, vec3<f32>(0.0), vec3<f32>(1.0)));
+    if in.origin.y > 0.0 {
+        let shaded = color.rgb * cloud_light(in.world, normalize(in.normal));
+        shown = mix(shown, finish(shaded, in.world), clamp(in.origin.y, 0.0, 1.0));
+    }
+    return vec4<f32>(shown, opacity);
 }
 
 // ------------------------------------------------------- finished picture

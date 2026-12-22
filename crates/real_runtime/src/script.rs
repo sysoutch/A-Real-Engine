@@ -288,7 +288,7 @@ fn effects(api: &mut ScriptApi) {
     .function(
         "particles.play",
         "effect, place, [options]",
-        "Shows `\"fire\"`, `\"smoke\"`, `\"sparks\"`, `\"explosion\"`, `\"snow\"`, `\"magic\"` or `\"dust\"` once. Options: `scale`",
+        "Shows `\"fire\"`, `\"embers\"`, `\"smoke\"`, `\"sparks\"`, `\"explosion\"`, `\"snow\"`, `\"rain\"`, `\"splash\"`, `\"magic\"`, `\"glitter\"`, `\"confetti\"` or `\"dust\"` once. Options: `scale`",
         |world, args| {
             let name = args.text(0)?;
             let place = args.vector(1)?;

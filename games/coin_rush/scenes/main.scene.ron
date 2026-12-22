@@ -1,18 +1,18 @@
 (
     version: 1,
     environment: Some((
-        sky: (0.022, 0.179, 0.828, 1.0),
-        horizon: (0.570, 0.787, 0.955, 1.0),
-        ambient: 0.75,
+        sky: (0.030, 0.200, 0.780, 1.0),
+        horizon: (0.620, 0.800, 0.930, 1.0),
+        ambient: 0.8,
         fog_density: 0.006,
         shadow_distance: 24,
-        shadow_resolution: 2048,
+        shadow_resolution: 4096,
         shadow_softness: 1.5,
         shadow_strength: 0.85,
         ambient_occlusion: 0.7,
         ambient_occlusion_radius: 0.8,
         reflections: true,
-        look: (exposure: 1.05, contrast: 1.12, saturation: 1.3, temperature: 0.05, bloom: 0.3, bloom_threshold: 0.8, vignette: 0.14, fade: 0, grain: 0),
+        look: (exposure: 1.05, contrast: 1.1, saturation: 1.22, temperature: 0.12, bloom: 0.35, bloom_threshold: 0.78, vignette: 0.16, fade: 0, grain: 0),
     )),
     entities: [
         (
@@ -42,17 +42,31 @@
         (
             name: Some("Low block"),
             components: {
-                "Transform": (translation: (5, 0.75, -4), scale: (3, 1.5, 3)),
-                "MeshRenderer": (mesh: "cube", material: "materials/stone.material.ron"),
-                "Collider": (),
+                "Transform": (translation: (5, 0.75, -4)),
+                "Collider": (shape: Box(size: (3, 1.5, 3))),
+            },
+        ),
+        (
+            name: Some("Stones"),
+            parent: Some(3),
+            prefab: Some("models/block_low.glb"),
+            components: {
+                "Transform": (translation: (0, -0.75, 0)),
             },
         ),
         (
             name: Some("High block"),
             components: {
-                "Transform": (translation: (-5, 1.25, -4), scale: (3, 2.5, 3)),
-                "MeshRenderer": (mesh: "cube", material: "materials/stone.material.ron"),
-                "Collider": (),
+                "Transform": (translation: (-5, 1.25, -4)),
+                "Collider": (shape: Box(size: (3, 2.5, 3))),
+            },
+        ),
+        (
+            name: Some("Stones"),
+            parent: Some(5),
+            prefab: Some("models/block_high.glb"),
+            components: {
+                "Transform": (translation: (0, -1.25, 0)),
             },
         ),
         (
@@ -66,204 +80,8 @@
             },
         ),
         (
-            name: Some("Chaser"),
-            components: {
-                "Transform": (translation: (0, 1, -9)),
-                "MeshRenderer": (mesh: "sphere", material: "materials/chaser.material.ron"),
-                "Collider": (shape: Sphere(radius: 0.5)),
-                "RigidBody": (),
-                "Presence": (radius: 0.8),
-                "Scripts": [(file: "scripts/chaser.lua", values: {"speed": Number(3.0)})],
-            },
-        ),
-        (
-            name: Some("Coin"),
-            prefab: Some("prefabs/coin.prefab.ron"),
-            components: {
-                "Transform": (translation: (3, 0.8, 0), rotation: (0.7071068, 0.0, 0.0, 0.7071068), scale: (0.7, 0.12, 0.7)),
-            },
-        ),
-        (
-            name: Some("Coin"),
-            prefab: Some("prefabs/coin.prefab.ron"),
-            components: {
-                "Transform": (translation: (6, 0.8, 3), rotation: (0.7071068, 0.0, 0.0, 0.7071068), scale: (0.7, 0.12, 0.7)),
-            },
-        ),
-        (
-            name: Some("Coin"),
-            prefab: Some("prefabs/coin.prefab.ron"),
-            components: {
-                "Transform": (translation: (5, 2.3, -4), rotation: (0.7071068, 0.0, 0.0, 0.7071068), scale: (0.7, 0.12, 0.7)),
-            },
-        ),
-        (
-            name: Some("Coin"),
-            prefab: Some("prefabs/coin.prefab.ron"),
-            components: {
-                "Transform": (translation: (0, 0.8, -7), rotation: (0.7071068, 0.0, 0.0, 0.7071068), scale: (0.7, 0.12, 0.7)),
-            },
-        ),
-        (
-            name: Some("Coin"),
-            prefab: Some("prefabs/coin.prefab.ron"),
-            components: {
-                "Transform": (translation: (-5, 3.3, -4), rotation: (0.7071068, 0.0, 0.0, 0.7071068), scale: (0.7, 0.12, 0.7)),
-            },
-        ),
-        (
-            name: Some("Coin"),
-            prefab: Some("prefabs/coin.prefab.ron"),
-            components: {
-                "Transform": (translation: (-7, 0.8, 1), rotation: (0.7071068, 0.0, 0.0, 0.7071068), scale: (0.7, 0.12, 0.7)),
-            },
-        ),
-        (
-            name: Some("Coin"),
-            prefab: Some("prefabs/coin.prefab.ron"),
-            components: {
-                "Transform": (translation: (-3, 0.8, 6), rotation: (0.7071068, 0.0, 0.0, 0.7071068), scale: (0.7, 0.12, 0.7)),
-            },
-        ),
-        (
-            name: Some("Coin"),
-            prefab: Some("prefabs/coin.prefab.ron"),
-            components: {
-                "Transform": (translation: (3, 0.8, 7), rotation: (0.7071068, 0.0, 0.0, 0.7071068), scale: (0.7, 0.12, 0.7)),
-            },
-        ),
-        (
-            name: Some("Interface"),
-            components: {
-                "UiElement": (fill: (1, 1)),
-                "Scripts": [(file: "scripts/interface.lua")],
-            },
-        ),
-        (
-            name: Some("Coins"),
-            parent: Some(15),
-            components: {
-                "UiElement": (anchor: TopLeft, position: (28, 20)),
-                "UiText": (text: "Coins left: 8", size: 36, color: (1, 0.72, 0.15, 1), outline: 2),
-                "UiIcon": (name: "coin", filled: true, size: 36, color: (1, 0.72, 0.15, 1), outline: 2),
-            },
-        ),
-        (
-            name: Some("Pause"),
-            parent: Some(15),
-            components: {
-                "UiElement": (anchor: TopRight, position: (-24, 20), size: (120, 48)),
-                "UiPanel": (corner: 10),
-                "UiText": (text: "Pause", size: 24),
-                "UiIcon": (name: "pause", filled: true, size: 22),
-                "UiButton": (keyboard: false),
-            },
-        ),
-        (
-            name: Some("Menu"),
-            parent: Some(15),
-            components: {
-                "UiElement": (fill: (1, 1), order: 1),
-                "UiPanel": (color: (0, 0, 0, 0.5), corner: 0),
-            },
-        ),
-        (
-            name: Some("Window"),
-            parent: Some(18),
-            components: {
-                "UiElement": (size: (440, 0), padding: (40, 32)),
-                "UiPanel": (color: (0.02, 0.03, 0.05, 0.95), corner: 20, border: 2, border_color: (1, 0.72, 0.15, 1)),
-                "UiList": (gap: 18, align: Stretch),
-            },
-        ),
-        (
-            name: Some("Title"),
-            parent: Some(19),
-            components: {
-                "UiText": (text: "Coin rush", size: 56, color: (1, 0.72, 0.15, 1)),
-            },
-        ),
-        (
-            name: Some("Help"),
-            parent: Some(19),
-            components: {
-                "UiText": (text: "Collect all coins and stay away from the red ball. Walk with WASD, the arrow keys or a gamepad, and jump with Space.", size: 22, color: (0.6, 0.65, 0.75, 1)),
-            },
-        ),
-        (
-            name: Some("Play"),
-            parent: Some(19),
-            components: {
-                "UiElement": (size: (0, 64)),
-                "UiPanel": (color: (0.03, 0.16, 0.5, 1), corner: 12),
-                "UiText": (text: "Play", size: 30),
-                "UiIcon": (name: "play", filled: true, size: 28),
-                "UiButton": (),
-            },
-        ),
-        (
-            name: Some("Volume label"),
-            parent: Some(19),
-            components: {
-                "UiText": (text: "Volume", size: 22),
-                "UiIcon": (name: "speaker-high", size: 24),
-            },
-        ),
-        (
-            name: Some("Volume"),
-            parent: Some(19),
-            components: {
-                "UiElement": (size: (0, 14)),
-                "UiPanel": (color: (0.1, 0.11, 0.14, 1)),
-                "UiBar": (value: 1, color: (1, 0.72, 0.15, 1), slider: true),
-            },
-        ),
-        (
-            name: Some("Quit"),
-            parent: Some(19),
-            components: {
-                "UiElement": (size: (0, 52), position: (0, 6)),
-                "UiPanel": (color: (0.1, 0.11, 0.14, 1), corner: 12),
-                "UiText": (text: "Quit", size: 24),
-                "UiIcon": (name: "sign-out", size: 24),
-                "UiButton": (),
-            },
-        ),
-        (
-            name: Some("Tree"),
-            prefab: Some("models/tree.glb"),
-            components: {
-                "Transform": (translation: (-8.6, 0, -8.4), rotation: (0, 0.0000, 0, 1.0000), scale: (1.5, 1.5, 1.5)),
-                "MeshCollider": (),
-            },
-        ),
-        (
-            name: Some("Tree"),
-            prefab: Some("models/tree.glb"),
-            components: {
-                "Transform": (translation: (8.5, 0, -8.7), rotation: (0, 0.5646, 0, 0.8253), scale: (1.2, 1.2, 1.2)),
-                "MeshCollider": (),
-            },
-        ),
-        (
-            name: Some("Tree"),
-            prefab: Some("models/tree.glb"),
-            components: {
-                "Transform": (translation: (-8.9, 0, 3), rotation: (0, 0.7833, 0, 0.6216), scale: (1.1, 1.1, 1.1)),
-                "MeshCollider": (),
-            },
-        ),
-        (
-            name: Some("Tree"),
-            prefab: Some("models/tree.glb"),
-            components: {
-                "Transform": (translation: (8.8, 0, -3.5), rotation: (0, 0.2955, 0, 0.9553), scale: (1.35, 1.35, 1.35)),
-                "MeshCollider": (),
-            },
-        ),
-        (
             name: Some("Hero"),
-            parent: Some(5),
+            parent: Some(7),
             prefab: Some("models/hero.glb"),
             components: {
                 "Transform": (translation: (0, -1, 0)),
@@ -283,7 +101,267 @@
                 ),
             },
         ),
-            (
+        (
+            name: Some("Chaser"),
+            components: {
+                "Transform": (translation: (0, 1, -9)),
+                "Collider": (shape: Sphere(radius: 0.5)),
+                "RigidBody": (),
+                "Presence": (radius: 0.8),
+                "Scripts": [(file: "scripts/chaser.lua", values: {"speed": Number(3.0)})],
+            },
+        ),
+        (
+            name: Some("Spikes"),
+            parent: Some(9),
+            prefab: Some("models/chaser.glb"),
+            components: {
+                "Transform": (translation: (0, 0, 0)),
+            },
+        ),
+        (
+            name: Some("Face"),
+            parent: Some(9),
+            prefab: Some("models/chaser_face.glb"),
+            components: {
+                "Transform": (translation: (0, 0, 0)),
+            },
+        ),
+        (
+            name: Some("Coin"),
+            prefab: Some("prefabs/coin.prefab.ron"),
+            components: {
+                "Transform": (translation: (3, 0.8, 0), rotation: (0, 0.8674, 0, 0.4976)),
+            },
+        ),
+        (
+            name: Some("Coin"),
+            prefab: Some("prefabs/coin.prefab.ron"),
+            components: {
+                "Transform": (translation: (6, 0.8, 3), rotation: (0, 0.5646, 0, 0.8253)),
+            },
+        ),
+        (
+            name: Some("Coin"),
+            prefab: Some("prefabs/coin.prefab.ron"),
+            components: {
+                "Transform": (translation: (5, 2.3, -4), rotation: (0, 0.6816, 0, 0.7317)),
+            },
+        ),
+        (
+            name: Some("Coin"),
+            prefab: Some("prefabs/coin.prefab.ron"),
+            components: {
+                "Transform": (translation: (0, 0.8, -7), rotation: (0, 0.8415, 0, 0.5403)),
+            },
+        ),
+        (
+            name: Some("Coin"),
+            prefab: Some("prefabs/coin.prefab.ron"),
+            components: {
+                "Transform": (translation: (-5, 3.3, -4), rotation: (0, 0.9490, 0, 0.3153)),
+            },
+        ),
+        (
+            name: Some("Coin"),
+            prefab: Some("prefabs/coin.prefab.ron"),
+            components: {
+                "Transform": (translation: (-7, 0.8, 1), rotation: (0, 0.5227, 0, 0.8525)),
+            },
+        ),
+        (
+            name: Some("Coin"),
+            prefab: Some("prefabs/coin.prefab.ron"),
+            components: {
+                "Transform": (translation: (-3, 0.8, 6), rotation: (0, 0.4350, 0, 0.9004)),
+            },
+        ),
+        (
+            name: Some("Coin"),
+            prefab: Some("prefabs/coin.prefab.ron"),
+            components: {
+                "Transform": (translation: (3, 0.8, 7), rotation: (0, 0.0500, 0, 0.9988)),
+            },
+        ),
+        (
+            name: Some("Interface"),
+            components: {
+                "UiElement": (fill: (1, 1)),
+                "Scripts": [(file: "scripts/interface.lua")],
+            },
+        ),
+        (
+            name: Some("Status"),
+            parent: Some(20),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (24, 20), size: (0, 56), padding: (22, 0)),
+                "UiPanel": (color: (0.012, 0.022, 0.05, 0.78), corner: 28),
+                "UiList": (direction: Right, gap: 26),
+            },
+        ),
+        (
+            name: Some("Coins"),
+            parent: Some(21),
+            components: {
+                "UiText": (text: "0 / 8", size: 30, font: Some("fonts/title.ttf"), color: (1, 0.72, 0.15, 1)),
+                "UiIcon": (name: "coin", filled: true, size: 34, gap: 10, color: (1, 0.72, 0.15, 1)),
+            },
+        ),
+        (
+            name: Some("Time"),
+            parent: Some(21),
+            components: {
+                "UiText": (text: "0:00", size: 30, font: Some("fonts/title.ttf")),
+                "UiIcon": (name: "timer", filled: true, size: 30, gap: 10, color: (0.62, 0.69, 0.80, 1)),
+            },
+        ),
+        (
+            name: Some("Pause"),
+            parent: Some(20),
+            components: {
+                "UiElement": (anchor: TopRight, position: (-24, 20), size: (140, 56)),
+                "UiPanel": (color: (0.012, 0.022, 0.05, 0.78), corner: 28),
+                "UiText": (text: "Pause", size: 24),
+                "UiIcon": (name: "pause", filled: true, size: 22),
+                "UiButton": (keyboard: false),
+            },
+        ),
+        (
+            name: Some("Menu"),
+            parent: Some(20),
+            components: {
+                "UiElement": (fill: (1, 1), order: 1),
+                "UiPanel": (color: (0.0, 0.01, 0.03, 0.1), corner: 0),
+            },
+        ),
+        (
+            name: Some("Window"),
+            parent: Some(25),
+            components: {
+                "UiElement": (size: (480, 0), padding: (44, 36)),
+                "UiPanel": (color: (0.012, 0.022, 0.05, 0.94), corner: 28, border: 2, border_color: (1, 1, 1, 0.08)),
+                "UiList": (gap: 20, align: Stretch),
+            },
+        ),
+        (
+            name: Some("Title"),
+            parent: Some(26),
+            components: {
+                "UiText": (text: "Coin rush", size: 68, font: Some("fonts/title.ttf"), color: (1, 0.72, 0.15, 1)),
+            },
+        ),
+        (
+            name: Some("Help"),
+            parent: Some(26),
+            components: {
+                "UiText": (text: "Collect all coins, and do not let the spiky ball catch you.", size: 22, color: (0.62, 0.69, 0.80, 1)),
+            },
+        ),
+        (
+            name: Some("Keys"),
+            parent: Some(26),
+            components: {
+                "UiElement": (padding: (48, 0)),
+                "UiList": (direction: Right, gap: 10),
+            },
+        ),
+        (
+            name: Some("Walk key"),
+            parent: Some(29),
+            components: {
+                "UiElement": (size: (78, 36)),
+                "UiPanel": (color: (0.06, 0.085, 0.14, 1), corner: 8, border: 1, border_color: (1, 1, 1, 0.16)),
+                "UiText": (text: "WASD", size: 18),
+            },
+        ),
+        (
+            name: Some("Walk text"),
+            parent: Some(29),
+            components: {
+                "UiElement": (padding: (4, 0)),
+                "UiText": (text: "Walk", size: 20, color: (0.62, 0.69, 0.80, 1)),
+            },
+        ),
+        (
+            name: Some("Jump key"),
+            parent: Some(29),
+            components: {
+                "UiElement": (size: (78, 36)),
+                "UiPanel": (color: (0.06, 0.085, 0.14, 1), corner: 8, border: 1, border_color: (1, 1, 1, 0.16)),
+                "UiText": (text: "Space", size: 18),
+            },
+        ),
+        (
+            name: Some("Jump text"),
+            parent: Some(29),
+            components: {
+                "UiElement": (padding: (4, 0)),
+                "UiText": (text: "Jump", size: 20, color: (0.62, 0.69, 0.80, 1)),
+            },
+        ),
+        (
+            name: Some("Play"),
+            parent: Some(26),
+            components: {
+                "UiElement": (size: (0, 72)),
+                "UiPanel": (color: (1, 0.52, 0.03, 1), corner: 18),
+                "UiText": (text: "Play", size: 32, font: Some("fonts/title.ttf"), color: (0.055, 0.02, 0, 1)),
+                "UiIcon": (name: "play", filled: true, size: 28, gap: 12, color: (0.055, 0.02, 0, 1)),
+                "UiButton": (hover_color: (1, 1, 1, 0.25), pressed_color: (0, 0, 0, 0.2)),
+            },
+        ),
+        (
+            name: Some("Volume row"),
+            parent: Some(26),
+            components: {
+                "UiElement": (size: (0, 32)),
+                "UiList": (direction: Right, gap: 16),
+            },
+        ),
+        (
+            name: Some("Volume icon"),
+            parent: Some(35),
+            components: {
+                "UiIcon": (name: "speaker-high", filled: true, size: 28, color: (0.62, 0.69, 0.80, 1)),
+            },
+        ),
+        (
+            name: Some("Volume"),
+            parent: Some(35),
+            components: {
+                "UiElement": (size: (340, 12)),
+                "UiPanel": (color: (0.06, 0.085, 0.14, 1), corner: 6),
+                "UiBar": (value: 1, color: (1, 0.72, 0.15, 1), slider: true),
+            },
+        ),
+        (
+            name: Some("Quit"),
+            parent: Some(26),
+            components: {
+                "UiElement": (size: (0, 52)),
+                "UiPanel": (color: (0.06, 0.085, 0.14, 1), corner: 14),
+                "UiText": (text: "Quit", size: 22),
+                "UiIcon": (name: "sign-out", size: 24),
+                "UiButton": (),
+            },
+        ),
+        (
+            name: Some("Shore"),
+            prefab: Some("models/beach.glb"),
+            components: {
+                "Transform": (translation: (0, 0, 0)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Jetty"),
+            prefab: Some("models/jetty.glb"),
+            components: {
+                "Transform": (translation: (9.6, 0, 1)),
+                "MeshCollider": (),
+            },
+        ),
+        (
             name: Some("Grass"),
             components: {
                 "Transform": (translation: (-5, 0, -5), scale: (1, 0.42, 1)),
@@ -309,6 +387,244 @@
             components: {
                 "Transform": (translation: (5, 0, 5), scale: (1, 0.42, 1)),
                 "MeshRenderer": (mesh: "grass patch", material: "materials/grass.material.ron"),
+            },
+        ),
+        (
+            name: Some("Pine"),
+            prefab: Some("models/pine.glb"),
+            components: {
+                "Transform": (translation: (-8.6, 2.162, -8.4), rotation: (0, 0.1987, 0, 0.9801), scale: (2.3, 2.3, 2.3)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            prefab: Some("models/tree.glb"),
+            components: {
+                "Transform": (translation: (8.5, 0, -8.7), rotation: (0, 0.5646, 0, 0.8253), scale: (1.35, 1.35, 1.35)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            prefab: Some("models/tree_gold.glb"),
+            components: {
+                "Transform": (translation: (-8.9, 0, 3), rotation: (0, 0.7833, 0, 0.6216), scale: (1.05, 1.05, 1.05)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Pine"),
+            prefab: Some("models/pine.glb"),
+            components: {
+                "Transform": (translation: (8.8, 1.786, -3.5), rotation: (0, 0.2955, 0, 0.9553), scale: (1.9, 1.9, 1.9)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            prefab: Some("models/tree.glb"),
+            components: {
+                "Transform": (translation: (-3.2, 0, -9), rotation: (0, 0.3894, 0, 0.9211), scale: (1.1, 1.1, 1.1)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Pine"),
+            prefab: Some("models/pine.glb"),
+            components: {
+                "Transform": (translation: (3.4, 1.927, -9.2), rotation: (0, 0.8912, 0, 0.4536), scale: (2.05, 2.05, 2.05)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            prefab: Some("models/tree.glb"),
+            components: {
+                "Transform": (translation: (9, 0, 5.2), rotation: (0, 0.0998, 0, 0.9950), scale: (1, 1, 1)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            prefab: Some("models/tree.glb"),
+            components: {
+                "Transform": (translation: (-9.1, 0, -2.8), rotation: (0, 0.6816, 0, 0.7317), scale: (1.25, 1.25, 1.25)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Tree"),
+            prefab: Some("models/tree_gold.glb"),
+            components: {
+                "Transform": (translation: (8.9, 0, 8.7), rotation: (0, 0.4794, 0, 0.8776), scale: (1.1, 1.1, 1.1)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Pine"),
+            prefab: Some("models/pine.glb"),
+            components: {
+                "Transform": (translation: (-8.8, 1.786, 8.8), rotation: (0, 0.1987, 0, 0.9801), scale: (1.9, 1.9, 1.9)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Pine"),
+            prefab: Some("models/pine.glb"),
+            components: {
+                "Transform": (translation: (-6.2, 1.504, -9.4), rotation: (0, 0.9927, 0, 0.1205), scale: (1.6, 1.6, 1.6)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Pine"),
+            prefab: Some("models/pine.glb"),
+            components: {
+                "Transform": (translation: (9.3, 1.457, -6.2), rotation: (0, 0.8134, 0, 0.5817), scale: (1.55, 1.55, 1.55)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            components: {
+                "Transform": (translation: (-9, 0, -6), scale: (1.1, 1.1, 1.1)),
+                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            components: {
+                "Transform": (translation: (-4.7, 0, -9.4), scale: (0.8, 0.8, 0.8)),
+                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            components: {
+                "Transform": (translation: (6.4, 0, -9.2), scale: (1.2, 1.2, 1.2)),
+                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            components: {
+                "Transform": (translation: (9.2, 0, -0.9), scale: (1, 1, 1)),
+                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            components: {
+                "Transform": (translation: (9.2, 0, 3.4), scale: (0.8, 0.8, 0.8)),
+                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            components: {
+                "Transform": (translation: (5.6, 0, 9.2), scale: (0.9, 0.9, 0.9)),
+                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            components: {
+                "Transform": (translation: (-5.4, 0, 9.1), scale: (1.2, 1.2, 1.2)),
+                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            components: {
+                "Transform": (translation: (-9.2, 0, 6), scale: (0.95, 0.95, 0.95)),
+                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            components: {
+                "Transform": (translation: (1.2, 0, -9.3), scale: (0.8, 0.8, 0.8)),
+                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            components: {
+                "Transform": (translation: (-9.3, 0, -0.2), scale: (0.85, 0.85, 0.85)),
+                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
+            },
+        ),
+        (
+            name: Some("Rock"),
+            prefab: Some("models/rock.glb"),
+            components: {
+                "Transform": (translation: (-11.6, -0.45, -6.5), rotation: (0, 0.1494, 0, 0.9888), scale: (1.1, 1.1, 1.1)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Rock"),
+            prefab: Some("models/rock.glb"),
+            components: {
+                "Transform": (translation: (-12.3, -0.7, -5.2), rotation: (0, 0.8134, 0, 0.5817), scale: (0.7, 0.7, 0.7)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Rock"),
+            prefab: Some("models/rock.glb"),
+            components: {
+                "Transform": (translation: (11.9, -0.6, -8), rotation: (0, 0.9490, 0, 0.3153), scale: (1.2, 1.2, 1.2)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Rock"),
+            prefab: Some("models/rock.glb"),
+            components: {
+                "Transform": (translation: (12.6, -0.8, -1.4), rotation: (0, 0.4350, 0, 0.9004), scale: (0.8, 0.8, 0.8)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Rock"),
+            prefab: Some("models/rock.glb"),
+            components: {
+                "Transform": (translation: (-11.8, -0.6, 8.2), rotation: (0, 0.6442, 0, 0.7648), scale: (1, 1, 1)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Rock"),
+            prefab: Some("models/rock.glb"),
+            components: {
+                "Transform": (translation: (4.4, -0.5, -11.6), rotation: (0, 0.0998, 0, 0.9950), scale: (1.05, 1.05, 1.05)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Rock"),
+            prefab: Some("models/rock.glb"),
+            components: {
+                "Transform": (translation: (5.7, -0.65, -12), rotation: (0, 0.8912, 0, 0.4536), scale: (0.7, 0.7, 0.7)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Rock"),
+            prefab: Some("models/rock.glb"),
+            components: {
+                "Transform": (translation: (-1.6, -0.5, 11.7), rotation: (0, 0.5227, 0, 0.8525), scale: (0.75, 0.75, 0.75)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Rock"),
+            prefab: Some("models/rock.glb"),
+            components: {
+                "Transform": (translation: (11.4, -0.5, 7.5), rotation: (0, 0.2474, 0, 0.9689), scale: (0.7, 0.7, 0.7)),
+                "MeshCollider": (),
             },
         ),
         (
@@ -351,124 +667,6 @@
             components: {
                 "Transform": (translation: (-72, -7, 0), scale: (44, 17, 56)),
                 "MeshRenderer": (mesh: "sphere", material: "materials/hill.material.ron"),
-            },
-        ),
-        (
-            name: Some("Tree"),
-            prefab: Some("models/tree.glb"),
-            components: {
-                "Transform": (translation: (-3.2, 0, -9.0), rotation: (0, 0.38, 0, 0.92), scale: (1.0, 1.0, 1.0)),
-                "MeshCollider": (),
-            },
-        ),
-        (
-            name: Some("Tree"),
-            prefab: Some("models/tree.glb"),
-            components: {
-                "Transform": (translation: (3.6, 0, -9.1), rotation: (0, 0.9, 0, 0.44), scale: (1.25, 1.25, 1.25)),
-                "MeshCollider": (),
-            },
-        ),
-        (
-            name: Some("Tree"),
-            prefab: Some("models/tree.glb"),
-            components: {
-                "Transform": (translation: (9.0, 0, 2.6), rotation: (0, 0.1, 0, 0.99), scale: (0.95, 0.95, 0.95)),
-                "MeshCollider": (),
-            },
-        ),
-        (
-            name: Some("Tree"),
-            prefab: Some("models/tree.glb"),
-            components: {
-                "Transform": (translation: (-9.1, 0, -2.8), rotation: (0, 0.7, 0, 0.71), scale: (1.3, 1.3, 1.3)),
-                "MeshCollider": (),
-            },
-        ),
-        (
-            name: Some("Tree"),
-            prefab: Some("models/tree.glb"),
-            components: {
-                "Transform": (translation: (9.1, 0, 8.6), rotation: (0, 0.5, 0, 0.87), scale: (1.1, 1.1, 1.1)),
-                "MeshCollider": (),
-            },
-        ),
-        (
-            name: Some("Tree"),
-            prefab: Some("models/tree.glb"),
-            components: {
-                "Transform": (translation: (-8.8, 0, 8.8), rotation: (0, 0.2, 0, 0.98), scale: (1.2, 1.2, 1.2)),
-                "MeshCollider": (),
-            },
-        ),
-            (
-            name: Some("Bush"),
-            components: {
-                "Transform": (translation: (-9.0, 0, -6.0), scale: (1.1, 1.1, 1.1)),
-                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
-            },
-        ),
-        (
-            name: Some("Bush"),
-            components: {
-                "Transform": (translation: (-6.3, 0, -9.1), scale: (0.9, 0.9, 0.9)),
-                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
-            },
-        ),
-        (
-            name: Some("Bush"),
-            components: {
-                "Transform": (translation: (6.4, 0, -9.2), scale: (1.2, 1.2, 1.2)),
-                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
-            },
-        ),
-        (
-            name: Some("Bush"),
-            components: {
-                "Transform": (translation: (9.2, 0, -0.4), scale: (1.0, 1.0, 1.0)),
-                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
-            },
-        ),
-        (
-            name: Some("Bush"),
-            components: {
-                "Transform": (translation: (9.0, 0, 5.6), scale: (1.15, 1.15, 1.15)),
-                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
-            },
-        ),
-        (
-            name: Some("Bush"),
-            components: {
-                "Transform": (translation: (5.6, 0, 9.2), scale: (0.9, 0.9, 0.9)),
-                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
-            },
-        ),
-        (
-            name: Some("Bush"),
-            components: {
-                "Transform": (translation: (-5.4, 0, 9.1), scale: (1.2, 1.2, 1.2)),
-                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
-            },
-        ),
-        (
-            name: Some("Bush"),
-            components: {
-                "Transform": (translation: (-9.2, 0, 6.0), scale: (0.95, 0.95, 0.95)),
-                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
-            },
-        ),
-        (
-            name: Some("Bush"),
-            components: {
-                "Transform": (translation: (1.2, 0, -9.3), scale: (0.8, 0.8, 0.8)),
-                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
-            },
-        ),
-        (
-            name: Some("Bush"),
-            components: {
-                "Transform": (translation: (-9.3, 0, -0.2), scale: (0.85, 0.85, 0.85)),
-                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
             },
         ),
     ],

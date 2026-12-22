@@ -121,6 +121,7 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
 - [x] PART-4 Gravity, drag, local or world space
 - [x] PART-5 Batched billboards, alpha and additive blending
 - [x] PART-6 Textures and flipbook animation
+- [x] PART-8 Drawn pictures, tints, soft edges, scene light and twelve effects
 - [ ] PART-7 GPU simulation for very large counts, CPU fallback on WebGL2
 
 ## 5. Audio

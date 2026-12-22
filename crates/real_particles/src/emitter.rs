@@ -5,6 +5,7 @@ use real_engine::glam::{Mat3, Mat4, Vec3, Vec4};
 use real_engine::prelude::{Billboard, Handle, Image, Transform};
 use serde::{Deserialize, Serialize};
 
+use crate::pictures::{ParticlePictures, KINDS};
 use crate::settings::{Blend, EmitterSettings, Flipbook, FlipbookPlay, Shape, Space, Span};
 
 const PREWARM_STEP: f32 = 1.0 / 30.0;
@@ -15,7 +16,7 @@ const PREWARM_STEP: f32 = 1.0 / 30.0;
 #[serde(transparent)]
 pub struct ParticleEmitter {
     pub settings: EmitterSettings,
-    /// `None` uses a soft round dot.
+    /// `None` uses the picture in the settings.
     #[serde(skip)]
     pub image: Option<Handle<Image>>,
     #[serde(skip)]
@@ -53,6 +54,7 @@ struct Particle {
     brightness: f32,
     rotation: f32,
     spin: f32,
+    flutter: f32,
     /// Random, in 0..1.
     variation: f32,
 }
@@ -224,11 +226,20 @@ impl ParticleEmitter {
     pub(crate) fn draw(
         &self,
         placement: &Placement,
-        default_image: Handle<Image>,
+        pictures: &ParticlePictures,
         billboards: &mut Vec<Billboard>,
     ) {
         let settings = &self.settings;
-        let image = Some(self.image.unwrap_or(default_image));
+        let image = Some(self.image.unwrap_or(pictures.get(settings.picture)));
+        // Pictures of our own may come in several kinds.
+        let book = settings.flipbook.or_else(|| {
+            let kinds = self.image.is_none() && settings.picture.has_kinds();
+            kinds.then_some(Flipbook {
+                columns: KINDS,
+                rows: KINDS,
+                play: FlipbookPlay::RandomFrame,
+            })
+        });
         let local = settings.space == Space::Local;
         let turn = if local && settings.flat {
             placement.axes.x_axis.y.atan2(placement.axes.x_axis.x)
@@ -236,6 +247,7 @@ impl ParticleEmitter {
             0.0
         };
         let scale = if local { placement.scale } else { 1.0 };
+        let scale_of_world = placement.scale;
 
         billboards.extend(self.state.particles.iter().filter_map(|particle| {
             let time = particle.age / particle.lifetime;
@@ -255,19 +267,36 @@ impl ParticleEmitter {
             if local {
                 stretch = placement.matrix.transform_vector3(stretch);
             }
+            let mut region = book.map_or(Vec4::new(0.0, 0.0, 1.0, 1.0), |book| {
+                region(&book, particle)
+            });
+            // Its own random number, spread out so that it has nothing to do
+            // with the frame picked above.
+            let pick = (particle.variation * 977.0).fract();
+            if settings.mirror && pick < 0.5 {
+                (region.x, region.z) = (region.z, region.x);
+            }
+            let mut color = color;
+            if !settings.tints.is_empty() {
+                let index = (pick * settings.tints.len() as f32) as usize;
+                color *= settings.tints[index.min(settings.tints.len() - 1)];
+            }
             Some(Billboard {
                 position,
                 size,
+                // Paper seen from the side is thin.
+                squeeze: match particle.flutter {
+                    0.0 => 1.0,
+                    speed => (particle.age * speed + pick * TAU).cos().abs().max(0.12),
+                },
                 stretch,
                 rotation: particle.rotation + particle.spin * particle.age + turn,
                 color: (color.truncate() * particle.brightness).extend(color.w),
-                region: settings
-                    .flipbook
-                    .map_or(Vec4::new(0.0, 0.0, 1.0, 1.0), |book| {
-                        region(&book, particle)
-                    }),
+                region,
                 image,
                 additive: settings.blend == Blend::Additive,
+                soft: settings.soft * scale_of_world,
+                lit: settings.light.sample(time).unwrap_or(0.0),
             })
         }));
     }
@@ -388,6 +417,10 @@ fn create(settings: &EmitterSettings, placement: &Placement, random: &mut Random
         rotation: random.span(settings.rotation),
         spin: random.span(settings.spin),
         variation: random.unit(),
+        flutter: match settings.flutter.max > 0.0 {
+            true => random.span(settings.flutter),
+            false => 0.0,
+        },
     }
 }
 

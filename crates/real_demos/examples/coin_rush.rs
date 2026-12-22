@@ -8,6 +8,10 @@ fn main() {
         "A Real Engine: coin rush",
         coin_rush::game,
         coin_rush::bot,
-        &[(0.3, "coins-start"), (3.0, "coins-middle")],
+        &[
+            (0.6, "coins-start"),
+            (3.0, "coins-middle"),
+            (6.5, "coins-later"),
+        ],
     );
 }

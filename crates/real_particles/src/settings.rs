@@ -3,6 +3,8 @@ use std::ops::{Add, Mul};
 use real_engine::glam::{Vec3, Vec4};
 use serde::{Deserialize, Serialize};
 
+use crate::pictures::Picture;
+
 /// A random value between `min` and `max`, picked once per particle.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Span {
@@ -168,13 +170,28 @@ pub struct EmitterSettings {
     pub size_curve: Curve<f32>,
     /// Linear color and opacity. See [`real_engine::render::srgb`].
     pub color: Curve<Vec4>,
+    /// Every particle picks one of these and multiplies its color with it.
+    pub tints: Vec<Vec4>,
     /// Multiplies the color, without the opacity.
     pub brightness: Span,
     /// Angle at birth, in radians.
     pub rotation: Span,
     /// Radians per second.
     pub spin: Span,
+    /// How fast particles turn over like falling paper, in radians per second.
+    pub flutter: Span,
+    /// Turns half of the particles around, left to right, so that a picture
+    /// does not repeat as visibly.
+    pub mirror: bool,
+    /// What particles look like. An image of your own replaces it.
+    pub picture: Picture,
     pub blend: Blend,
+    /// Fades particles out over this distance where they meet solid things.
+    /// Only in 3D.
+    pub soft: f32,
+    /// How much the scene's light falls on particles, over their life: 0 shows
+    /// their own color, 1 shades them like smoke. Only in 3D.
+    pub light: Curve<f32>,
     pub flipbook: Option<Flipbook>,
 }
 
@@ -205,10 +222,16 @@ impl Default for EmitterSettings {
             size: 0.2.into(),
             size_curve: Curve::constant(1.0),
             color: Curve::constant(Vec4::ONE),
+            tints: Vec::new(),
             brightness: 1.0.into(),
             rotation: 0.0.into(),
             spin: 0.0.into(),
+            flutter: 0.0.into(),
+            mirror: false,
+            picture: Picture::Dot,
             blend: Blend::Alpha,
+            soft: 0.0,
+            light: Curve::constant(0.0),
             flipbook: None,
         }
     }

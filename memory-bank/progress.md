@@ -5,6 +5,24 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- Particles look like what they are now.
+  - An emitter picks a `picture` drawn in code (dot, cloud, flame, star, paper;
+    `real_particles/src/pictures.rs`), several `tints`, `flutter`, `mirror`,
+    `soft` (fades where it touches things) and `light` (how much the scene's
+    light colors it).
+  - Twelve effects instead of seven: embers, rain, splash, glitter and confetti
+    are new, and the old ones were drawn again.
+  - The renderer draws them with their own shader (`vs_billboard`,
+    `fs_billboard`), leaves out what the camera does not see, and fades what is
+    right in front of it. Low quality has no soft edges.
+- Coin rush got its own models: coin, mossy blocks, a spiked ball with a face,
+  three trees, rocks, a beach and a jetty. `node games/tools/models.mjs` draws
+  them for both copies. New menu, coin and time display, best time (until the
+  game closes), a camera that circles the island behind the menu, and confetti
+  at the end.
+  - Checked: both copies are won by the test bot, pictures of the menu and two
+    moments of play. Not checked: the win screen by eye, playing by hand.
+
 - The grass surface grows flowers and bushes now.
   - `Mesh::grass` adds a flower for about every 45 blades. The material's
     **Flowers** (last number of `extra`) says which share shows, and its

@@ -1,15 +1,33 @@
+local Game = require("game")
+
 local Chaser = {
 	speed = 2.5, -- meters per second
 	rest = 2, -- seconds before it starts, and after it caught the player
 }
 
 function Chaser:start()
-	self.wait_until = time.now() + self.rest
+	self.home = self.entity.position
+	self.face = self.entity.children[2]
+	self.waited = 0
 end
 
-function Chaser:fixed_update()
+-- The ball rolls, but its face always looks at the player.
+function Chaser:update()
 	local player = find("Player")
-	if not player or time.now() < self.wait_until then
+	if player then
+		local way = player.position - self.entity.position
+		way.y = 0
+		self.face:look_at(self.entity.position + way)
+	end
+end
+
+function Chaser:fixed_update(dt)
+	local player = find("Player")
+	if not player or not Game.playing then
+		return
+	end
+	self.waited = self.waited + dt
+	if self.waited < self.rest then
 		return
 	end
 	local entity = self.entity
@@ -18,13 +36,17 @@ function Chaser:fixed_update()
 	local velocity = way:normalized() * self.speed
 	velocity.y = entity.velocity.y
 	entity.velocity = velocity
+
+	if entity.position.y < -4 then
+		entity:teleport(self.home)
+	end
 end
 
 function Chaser:on_touch(other)
 	local player = other:script("player")
-	if player and time.now() >= self.wait_until then
-		player:hurt()
-		self.wait_until = time.now() + self.rest
+	if player and Game.playing and self.waited >= self.rest then
+		player:hurt("explosion")
+		self.waited = 0
 	end
 end
 

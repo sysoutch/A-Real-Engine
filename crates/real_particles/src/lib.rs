@@ -17,10 +17,12 @@
 //! ```
 
 mod emitter;
+mod pictures;
 pub mod presets;
 mod settings;
 
 pub use emitter::ParticleEmitter;
+pub use pictures::{ParticlePictures, Picture};
 pub use settings::{
     Blend, Burst, Curve, EmitterSettings, Flipbook, FlipbookPlay, Shape, Space, Span,
 };
@@ -28,18 +30,14 @@ pub use settings::{
 use emitter::Placement;
 use real_engine::prelude::*;
 
-/// The soft round dot used by emitters without an image.
-#[derive(Resource, Debug, Clone, Copy)]
-pub struct DefaultParticleImage(pub Handle<Image>);
-
 /// Contains the system that clears and fills [`Billboards`]. To draw your own,
 /// add them in [`Stage::PostUpdate`], `.after(ParticleSet)`.
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ParticleSet;
 
 pub fn plugin(app: &mut App) {
-    let dot = app.world.resource_mut::<Assets<Image>>().add(soft_dot(64));
-    app.insert_resource(DefaultParticleImage(dot));
+    let pictures = ParticlePictures::new(&mut app.world.resource_mut());
+    app.insert_resource(pictures);
     app.add_systems(
         Stage::PostUpdate,
         update_particles
@@ -61,27 +59,10 @@ pub fn preview(world: &mut World, delta: f32) {
         .expect("only needs what the plugin adds");
 }
 
-fn soft_dot(size: u32) -> Image {
-    let mut rgba = Vec::with_capacity((size * size * 4) as usize);
-    for y in 0..size {
-        for x in 0..size {
-            let offset = Vec2::new(x as f32 + 0.5, y as f32 + 0.5) / size as f32 * 2.0 - 1.0;
-            let inside = (1.0 - offset.length_squared()).max(0.0);
-            rgba.extend([255, 255, 255, (inside * inside * 255.0).round() as u8]);
-        }
-    }
-    Image {
-        width: size,
-        height: size,
-        rgba,
-        nearest: false,
-    }
-}
-
 fn update_particles(
     mut commands: Commands,
     time: Res<Time>,
-    dot: Res<DefaultParticleImage>,
+    pictures: Res<ParticlePictures>,
     keep: Option<Res<KeepFinished>>,
     mut billboards: ResMut<Billboards>,
     mut emitters: Query<(Entity, &mut ParticleEmitter, &GlobalTransform)>,
@@ -92,7 +73,7 @@ fn update_particles(
         let emitter = emitter.bypass_change_detection();
         let placement = Placement::new(transform.0, emitter.settings.flat);
         emitter.update(time.delta, &placement, entity.to_bits());
-        emitter.draw(&placement, dot.0, &mut billboards.0);
+        emitter.draw(&placement, &pictures, &mut billboards.0);
         let gone = emitter.settings.despawn_when_finished && emitter.is_finished();
         if gone && keep.is_none() {
             commands.entity(entity).despawn();

@@ -1436,7 +1436,7 @@ impl Renderer {
                     }
                     blended.push(Blended {
                         depth: (model.w_axis.truncate() - position).dot(forward),
-                        pipeline: Pipeline::Sprite { additive: false },
+                        pipeline: Pipeline::Sprite,
                         binding: Binding::Image(sprite.image.map(|image| image.index)),
                         mesh: None,
                         instance: Instance {
@@ -1447,28 +1447,48 @@ impl Renderer {
                     });
                 }
                 let facing = Quat::from_mat4(transform);
+                let perspective = matches!(camera.projection, Projection::Perspective { .. });
+                let mut soft = false;
                 for billboard in billboards {
+                    let depth = (billboard.position - position).dot(forward);
+                    // Right in front of the camera, a single flake would cover
+                    // the whole picture, so it fades out on its way there.
+                    let near = match perspective {
+                        true => ((depth / billboard.size.max(1e-4) - 0.5) / 2.0).clamp(0.0, 1.0),
+                        false => 1.0,
+                    };
+                    let reach = billboard.size + billboard.stretch.length();
+                    if near == 0.0 || !seen.touches(billboard.position, reach) {
+                        continue;
+                    }
+                    soft |= billboard.soft > 0.0;
                     let mut scale = Vec3::splat(billboard.size);
+                    scale.x *= billboard.squeeze;
                     let mut angle = billboard.rotation;
                     if billboard.stretch != Vec3::ZERO {
                         let seen = facing.inverse() * billboard.stretch;
                         scale.x += seen.x.hypot(seen.y);
                         angle = seen.y.atan2(seen.x);
                     }
+                    let mut model = Mat4::from_scale_rotation_translation(
+                        scale,
+                        facing * Quat::from_rotation_z(angle),
+                        billboard.position - billboard.stretch * 0.5,
+                    );
+                    // The last row of the matrix is always the same, so it has
+                    // room for what only billboards need.
+                    model.x_axis.w = billboard.soft;
+                    model.y_axis.w = if camera.sky { billboard.lit } else { 0.0 };
                     blended.push(Blended {
-                        depth: (billboard.position - position).dot(forward),
-                        pipeline: Pipeline::Sprite {
+                        depth,
+                        pipeline: Pipeline::Billboard {
                             additive: billboard.additive,
                         },
                         binding: Binding::Image(billboard.image.map(|image| image.index)),
                         mesh: None,
                         instance: Instance {
-                            model: Mat4::from_scale_rotation_translation(
-                                scale,
-                                facing * Quat::from_rotation_z(angle),
-                                billboard.position - billboard.stretch * 0.5,
-                            ),
-                            color: billboard.color,
+                            model,
+                            color: billboard.color * Vec4::new(1.0, 1.0, 1.0, near),
                             region: billboard.region,
                         },
                     });
@@ -1503,7 +1523,10 @@ impl Renderer {
                     && (!surroundings.waters.is_empty() || opaque.iter().any(|draw| draw.late));
                 let depth = camera.sky
                     && !opaque.is_empty()
-                    && (occlusion || mirrors || !surroundings.waters.is_empty());
+                    && (occlusion
+                        || mirrors
+                        || !surroundings.waters.is_empty()
+                        || (soft && quality.level > QualityLevel::Low));
                 let split = depth && mirrors;
                 globals.shadows.w = split as u32 as f32;
                 globals.occlusion.z = depth as u32 as f32;

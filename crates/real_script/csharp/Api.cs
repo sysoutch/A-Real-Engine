@@ -112,7 +112,7 @@ public static class Camera
 
 public static class Particles
 {
-    /// <summary>Shows "fire", "smoke", "sparks", "explosion", "snow", "magic" or "dust" once.</summary>
+    /// <summary>Shows "fire", "embers", "smoke", "sparks", "explosion", "snow", "rain", "splash", "magic", "glitter", "confetti" or "dust" once.</summary>
     public static void Play(string effect, Vector place, float? scale = null) =>
         Host.Function("particles.play", effect, place, Engine.Options(("scale", scale)));
 }

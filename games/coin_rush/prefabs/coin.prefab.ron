@@ -4,11 +4,15 @@
         (
             name: Some("Coin"),
             components: {
-                "Transform": (rotation: (0.7071068, 0.0, 0.0, 0.7071068), scale: (0.7, 0.12, 0.7)),
-                "MeshRenderer": (mesh: "cylinder", material: "materials/gold.material.ron"),
-                "Collider": (shape: Box(size: (1.2, 6.0, 1.2)), sensor: true),
+                "Collider": (shape: Box(size: (1, 1, 1)), sensor: true),
                 "Scripts": [(file: "scripts/coin.lua")],
             },
+        ),
+        (
+            name: Some("Gold"),
+            parent: Some(0),
+            prefab: Some("models/coin.glb"),
+            components: {},
         ),
     ],
 )

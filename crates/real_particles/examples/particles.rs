@@ -6,14 +6,44 @@
 //! pictures instead.
 
 use real_engine::prelude::*;
-use real_particles::{presets, ParticleEmitter};
+use real_particles::{presets, EmitterSettings, ParticleEmitter};
 
 /// The 2D effects are far away from the 3D ones, so the cameras never see both.
 const FLAT: Vec3 = Vec3::new(1000.0, 0.0, 0.0);
-const SPACING: f32 = 3.2;
+const SPACING: f32 = 2.35;
+/// What stands on a pedestal, left to right. Snow and rain fall behind them.
+const SHOWN: [&str; 8] = [
+    "fire",
+    "smoke",
+    "sparks",
+    "explosion",
+    "magic",
+    "glitter",
+    "confetti",
+    "dust",
+];
 
 fn place(index: usize) -> f32 {
-    (index as f32 - 2.5) * SPACING
+    (index as f32 - (SHOWN.len() - 1) as f32 / 2.0) * SPACING
+}
+
+/// Where a pedestal stands. The row bends away from the camera.
+fn spot(index: usize) -> Vec3 {
+    let x = place(index);
+    Vec3::new(x, 0.0, x * x * -0.03)
+}
+
+fn settings_of(name: &str) -> EmitterSettings {
+    let (_, make) = presets::ALL
+        .iter()
+        .find(|(known, _)| *known == name)
+        .expect("a preset with this name");
+    EmitterSettings {
+        seed: Some(7),
+        // Kept alive so that Space can restart them.
+        despawn_when_finished: false,
+        ..make()
+    }
 }
 
 fn setup(
@@ -22,69 +52,93 @@ fn setup(
     mut materials: ResMut<Assets<Material>>,
     mut environment: ResMut<Environment>,
 ) {
-    environment.sky = srgb(0.05, 0.07, 0.16);
-    environment.horizon = srgb(0.20, 0.22, 0.34);
-    environment.ambient = 1.5;
+    environment.sky = srgb(0.04, 0.06, 0.15);
+    environment.horizon = srgb(0.23, 0.24, 0.38);
+    environment.ambient = 1.2;
+    environment.look.bloom = 0.55;
+    environment.look.bloom_threshold = 0.6;
+    environment.look.contrast = 1.08;
+    environment.look.vignette = 0.2;
     commands.spawn((
         DirectionalLight {
             color: Vec3::new(0.6, 0.7, 1.0),
-            intensity: 2.5,
+            intensity: 2.8,
             shadows: true,
         },
-        Transform::default().looking_at(Vec3::new(-0.4, -0.8, -0.5), Vec3::Y),
+        Transform::default().looking_at(Vec3::new(-0.5, -0.7, -0.5), Vec3::Y),
     ));
     commands.spawn(MeshRenderer {
-        mesh: meshes.add(Mesh::plane(80.0, 1)),
-        material: materials.add(Material::lit(srgb(0.24, 0.25, 0.29))),
+        mesh: meshes.add(Mesh::plane(120.0, 1)),
+        material: materials.add(Material {
+            // Bare, trodden earth that is a little wet.
+            color2: srgb(0.27, 0.27, 0.31),
+            color: srgb(0.21, 0.23, 0.27),
+            params: Vec4::new(1.0, 0.5, 1.0, 0.6),
+            ..Material::ground()
+        }),
     });
-    let pedestal = meshes.add(Mesh::cuboid(Vec3::new(1.6, 0.3, 1.6)));
-    let stone = materials.add(Material::lit(srgb(0.36, 0.37, 0.42)));
+    let base = meshes.add(Mesh::cylinder(0.95, 0.18));
+    let top = meshes.add(Mesh::cylinder(0.78, 0.22));
+    let stone = materials.add(Material::lit(srgb(0.42, 0.43, 0.50)).metallic_roughness(0.0, 0.8));
+    let dark = materials.add(Material::lit(srgb(0.28, 0.29, 0.36)).metallic_roughness(0.0, 0.8));
 
-    let mut index = 0;
-    for (name, preset) in presets::ALL {
-        let mut settings = preset();
-        settings.seed = Some(7);
-        // Kept alive so that Space can restart them.
-        settings.despawn_when_finished = false;
-
-        if name == "snow" {
+    for (index, name) in SHOWN.into_iter().enumerate() {
+        let spot = spot(index);
+        let height = match name {
+            "explosion" | "glitter" => 1.7,
+            _ => 0.45,
+        };
+        for (mesh, material, y) in [(base, dark, 0.09), (top, stone, 0.29)] {
             commands.spawn((
-                ParticleEmitter::new(settings.clone()),
-                Transform::from_xyz(0.0, 7.5, -9.0).with_scale(Vec3::new(1.5, 1.0, 1.0)),
+                MeshRenderer { mesh, material },
+                Transform::from_translation(spot + Vec3::Y * y),
             ));
-            commands.spawn((
-                ParticleEmitter::new(settings.in_2d()),
-                Transform::from_translation(FLAT + Vec3::new(0.0, 5.5, -1.0))
-                    .with_scale(Vec3::new(1.8, 1.0, 1.0)),
-            ));
-            continue;
         }
-
-        let x = place(index);
-        index += 1;
-        let height = if name == "explosion" { 1.6 } else { 0.5 };
-        commands.spawn((
-            MeshRenderer {
-                mesh: pedestal,
-                material: stone,
-            },
-            Transform::from_xyz(x, 0.15, 0.0),
-        ));
-        commands.spawn((
-            ParticleEmitter::new(settings.clone()),
-            Transform::from_xyz(x, height, 0.0),
-        ));
+        let lamp = match name {
+            "fire" => Some((Vec3::new(1.0, 0.5, 0.16), 9.0)),
+            "sparks" => Some((Vec3::new(1.0, 0.7, 0.35), 3.5)),
+            "magic" => Some((Vec3::new(0.35, 0.5, 1.0), 5.0)),
+            _ => None,
+        };
+        if let Some((color, intensity)) = lamp {
+            commands.spawn((
+                PointLight {
+                    color,
+                    intensity,
+                    range: 6.0,
+                },
+                Transform::from_translation(spot + Vec3::new(0.0, 1.1, 0.5)),
+            ));
+        }
+        // A fire is flames and what they carry up.
+        let embers = (name == "fire").then_some("embers");
+        for name in [name].into_iter().chain(embers) {
+            commands.spawn((
+                ParticleEmitter::new(settings_of(name)),
+                Transform::from_translation(spot + Vec3::Y * height),
+            ));
+            commands.spawn((
+                ParticleEmitter::new(settings_of(name).in_2d()),
+                Transform::from_translation(FLAT + Vec3::new(spot.x, height - 2.4, 1.0)),
+            ));
+        }
         commands.spawn((
             Sprite {
                 size: Vec2::new(1.6, 0.3),
                 color: srgb(0.36, 0.37, 0.42),
                 ..Default::default()
             },
-            Transform::from_translation(FLAT + Vec3::new(x, -1.85, 0.0)),
+            Transform::from_translation(FLAT + Vec3::new(spot.x, -2.15, 0.0)),
+        ));
+    }
+    for (name, x, height) in [("snow", -9.0, 7.5), ("rain", 9.0, 9.0)] {
+        commands.spawn((
+            ParticleEmitter::new(settings_of(name)),
+            Transform::from_xyz(x, height, -9.0),
         ));
         commands.spawn((
-            ParticleEmitter::new(settings.in_2d()),
-            Transform::from_translation(FLAT + Vec3::new(x, height - 2.0, 1.0)),
+            ParticleEmitter::new(settings_of(name).in_2d()),
+            Transform::from_translation(FLAT + Vec3::new(x * 0.7, 6.5, -1.0)),
         ));
     }
     commands.spawn(view(false));
@@ -93,11 +147,11 @@ fn setup(
 fn view(flat: bool) -> (Camera, Transform) {
     if flat {
         (
-            Camera::orthographic(11.5),
+            Camera::orthographic(13.5),
             Transform::from_translation(FLAT),
         )
     } else {
-        look(Vec3::new(0.0, 2.6, 10.5), Vec3::new(0.0, 1.9, 0.0))
+        look(Vec3::new(0.0, 2.3, 8.8), Vec3::new(0.0, 2.25, 0.0))
     }
 }
 
@@ -169,22 +223,28 @@ fn main() {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn save_pictures(mut app: App, folder: &str) {
+    std::fs::create_dir_all(folder).expect("could not make the folder for the pictures");
     let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
         .expect("no graphics card available");
     let close = |index: usize| {
-        let x = place(index);
-        look(Vec3::new(x, 1.9, 4.2), Vec3::new(x, 1.4, 0.0))
+        let spot = spot(index);
+        look(
+            spot + Vec3::new(0.0, 1.9, 4.2),
+            spot + Vec3::new(0.0, 1.4, 0.0),
+        )
     };
     app.tick(0.0);
     let mut now = 0;
     // The number is the time of the picture in hundredths of a second.
     for (name, time, (camera, transform)) in [
         ("explosion_1", 8, close(3)),
-        ("overview", 20, view(false)),
-        ("overview_2d", 20, view(true)),
-        ("explosion_2", 24, close(3)),
-        ("dust", 26, close(5)),
+        ("glitter", 20, close(5)),
+        ("overview", 30, view(false)),
+        ("overview_2d", 30, view(true)),
+        ("explosion_2", 32, close(3)),
+        ("dust", 36, close(7)),
         ("explosion_3", 60, close(3)),
+        ("confetti", 60, close(6)),
         ("fire", 80, close(0)),
         ("smoke", 80, close(1)),
         ("sparks", 80, close(2)),
@@ -192,7 +252,12 @@ fn save_pictures(mut app: App, folder: &str) {
         (
             "snow",
             80,
-            look(Vec3::new(0.0, 2.5, -3.0), Vec3::new(0.0, 3.0, -9.0)),
+            look(Vec3::new(-9.0, 2.5, -3.0), Vec3::new(-9.0, 3.0, -9.0)),
+        ),
+        (
+            "rain",
+            80,
+            look(Vec3::new(9.0, 2.5, -3.0), Vec3::new(9.0, 3.0, -9.0)),
         ),
     ] {
         while now < time {
@@ -205,7 +270,7 @@ fn save_pictures(mut app: App, folder: &str) {
         }
         app.tick(0.0);
         let picture = renderer
-            .capture(&mut app.world, 1280, 720)
+            .capture(&mut app.world, 1920, 1080)
             .expect("could not read the picture back");
         let path = format!("{folder}/{name}.png");
         image::save_buffer(
