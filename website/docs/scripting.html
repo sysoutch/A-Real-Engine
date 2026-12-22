@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scripting in Lua – A Real Engine</title>
+<link rel="icon" href="../img/icon.png">
+<link rel="stylesheet" href="../css/site.css">
+</head>
+<body class="docs-page">
+<!-- Made by tools/update.mjs. Change the file in docs/ instead. -->
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <a class="name" href="../">A Real Engine</a>
+  <nav aria-label="Main">
+    <a href="../#scripts">Scripts</a>
+    <a href="../#editor">Editor</a>
+    <a href="../#platforms">Platforms</a>
+    <a href="../#start">Get started</a>
+    <a href="./">Docs</a>
+  </nav>
+</header>
+<div class="wide docs">
+<aside aria-label="Guides">
+  <a href="scripting.html" aria-current="page">Scripting in Lua</a>
+  <a href="csharp.html">Scripting in C#</a>
+  <a href="script-api.html">Script functions</a>
+  <a href="models.html">3D models</a>
+  <a href="animation.html">Animation</a>
+  <a href="interface.html">User interfaces</a>
+</aside>
+<main id="main"><article>
+<h1 id="scripting">Scripting</h1>
+<p>Scripts are written in Lua 5.4, or in <a href="csharp.html">C#</a>. This page is about Lua. Scripts are files in the project that end in <code>.lua</code>. All functions are listed in <a href="script-api.html">script functions</a>, and <code>games/coin_rush</code> is a complete small game.</p>
+<h2 id="a-first-script">A first script</h2>
+<p>Select an object in the editor, press <strong>Add script</strong>, then <strong>New script…</strong>. The file opens in the program your computer uses for <code>.lua</code> files.</p>
+<pre tabindex="0"><code><span class="k">local</span> Player = {
+	speed = 5, <span class="c">-- can be changed in the inspector</span>
+}
+
+<span class="c">-- Once, before the first update.</span>
+<span class="k">function</span> Player:start()
+	self.home = self.entity.position
+<span class="k">end</span>
+
+<span class="c">-- Every frame. `dt` is the time since the last one, in seconds.</span>
+<span class="k">function</span> Player:update(dt)
+	<span class="k">local</span> entity = self.entity
+	entity.position = entity.position + input.direction() * self.speed * dt
+<span class="k">end</span>
+
+<span class="k">return</span> Player</code></pre>
+<ul><li><code>self</code> belongs to one object. Keep your own values in it.</li><li><code>self.entity</code> is the object in the scene.</li><li>Numbers, text, true/false and <code>vec(x, y, z)</code> in the table at the top appear in the inspector. Names that start with <code>_</code> do not.</li><li>Saving the file changes the running game at once. Objects keep their values.</li></ul>
+<h2 id="when-functions-are-called">When functions are called</h2>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Function</th><th scope="col">When</th></tr></thead><tbody><tr><td><code>start()</code></td><td>Once, before the first update</td></tr><tr><td><code>update(dt)</code></td><td>Every frame</td></tr><tr><td><code>fixed_update(dt)</code></td><td>60 times a second, before each physics step. Move physics objects here</td></tr><tr><td><code>on_touch(other)</code></td><td>Something started touching this object, or entered its sensor</td></tr><tr><td><code>on_leave(other)</code></td><td>It stopped touching</td></tr><tr><td><code>on_click(button)</code></td><td>A button of the interface was pressed: this object, or one inside of it</td></tr><tr><td><code>on_animation_end(name)</code></td><td>An animation that does not repeat is over, here or on something that belongs to this object</td></tr><tr><td><code>on_change(bar, value)</code></td><td>The player moved a slider, in the same way</td></tr></tbody></table></div>
+<h2 id="vectors">Vectors</h2>
+<p><code>vec(1, 2, 3)</code> has <code>x</code>, <code>y</code> and <code>z</code>. Vectors can be added, subtracted, and multiplied or divided by a number. They have <code>length()</code>, <code>normalized()</code>, <code>dot(other)</code>, <code>cross(other)</code>, <code>distance(other)</code>, <code>lerp(other, part)</code>, <code>limited(longest)</code> and <code>copy()</code>.</p>
+<p>Reading <code>entity.position</code> gives a copy, so change it as a whole:</p>
+<pre tabindex="0"><code><span class="k">local</span> place = entity.position
+place.y = 0
+entity.position = place</code></pre>
+<p>In 2D, <code>z</code> decides what is drawn in front.</p>
+<h2 id="waiting">Waiting</h2>
+<pre tabindex="0"><code>self:after(2, <span class="k">function</span>() self.entity:destroy() <span class="k">end</span>)
+<span class="k">local</span> blinking = self:every(0.5, <span class="k">function</span>() print(<span class="s">&quot;blink&quot;</span>) <span class="k">end</span>)
+self:cancel(blinking)
+
+self:task(<span class="k">function</span>()
+	print(<span class="s">&quot;three&quot;</span>)
+	wait(1)
+	print(<span class="s">&quot;two&quot;</span>)
+<span class="k">end</span>)</code></pre>
+<p>To change something smoothly, use <code>tween</code>. It calls the function every frame with a number that goes from 0 to 1:</p>
+<pre tabindex="0"><code><span class="k">local</span> from, to = self.entity.position, vec(0, 5, 0)
+self:tween(0.5, <span class="k">function</span>(part)
+	self.entity.position = from:lerp(to, part)
+<span class="k">end</span>, { ease = <span class="s">&quot;bounce&quot;</span>, done = <span class="k">function</span>() print(<span class="s">&quot;there&quot;</span>) <span class="k">end</span> })</code></pre>
+<p><code>ease</code> can be <code>&quot;smooth&quot;</code> (the usual one), <code>&quot;linear&quot;</code>, <code>&quot;in&quot;</code>, <code>&quot;out&quot;</code>, <code>&quot;back&quot;</code> (goes a little too far) or <code>&quot;bounce&quot;</code>.</p>
+<h2 id="animations">Animations</h2>
+<p><a href="animation.html">Animation</a> explains how characters and sprites move.</p>
+<h2 id="several-scripts">Several scripts</h2>
+<pre tabindex="0"><code>other:script(<span class="s">&quot;health&quot;</span>).points       <span class="c">-- a value of another object's script</span>
+other:script(<span class="s">&quot;health&quot;</span>):hurt(5)      <span class="c">-- calls one of its functions</span>
+other:send(<span class="s">&quot;hurt&quot;</span>, 5)               <span class="c">-- calls it in all scripts that have it</span>
+<span class="k">local</span> Game = require(<span class="s">&quot;game&quot;</span>)        <span class="c">-- shares scripts/game.lua between scripts</span></code></pre>
+<h2 id="text-buttons-and-bars">Text, buttons and bars</h2>
+<p><a href="interface.html">User interfaces</a> explains how to make them.</p>
+<pre tabindex="0"><code><span class="k">function</span> Menu:on_click(button)
+	<span class="k">if</span> button.name == <span class="s">&quot;Play&quot;</span> <span class="k">then</span>
+		self.entity.visible = <span class="k">false</span>
+	<span class="k">end</span>
+<span class="k">end</span>
+
+find(<span class="s">&quot;Score&quot;</span>).text = <span class="s">&quot;Score: &quot;</span> .. score
+find(<span class="s">&quot;Health&quot;</span>).value = 0.5 <span class="c">-- half full</span>
+<span class="k">if</span> input.mouse_pressed(<span class="s">&quot;left&quot;</span>) <span class="k">and</span> <span class="k">not</span> ui.hovered() <span class="k">then</span> shoot() <span class="k">end</span></code></pre>
+<h2 id="any-component">Any component</h2>
+<p>Everything in the inspector can be read and changed by its name in the scene file:</p>
+<pre tabindex="0"><code>self.entity:set(<span class="s">&quot;PointLight&quot;</span>, { intensity = 5 })
+print(self.entity:get(<span class="s">&quot;PointLight&quot;</span>).intensity)
+spawn({ name = <span class="s">&quot;Box&quot;</span>, MeshRenderer = {}, Collider = {}, RigidBody = {} }, vec(0, 5, 0))</code></pre>
+<h2 id="mistakes">Mistakes</h2>
+<p>A mistake is shown in the console with the file and line. That script then rests on that object until the file is fixed, and everything else goes on. Endless loops are stopped. Scripts cannot reach files or programs on the computer.</p>
+<h2 id="adding-functions-from-rust">Adding functions from Rust</h2>
+<pre tabindex="0"><code>app.world.resource_mut::&lt;ScriptApi&gt;().function(
+    <span class="s">&quot;game.add_score&quot;</span>,
+    <span class="s">&quot;points&quot;</span>,
+    <span class="s">&quot;Adds to the score&quot;</span>,
+    |world, args| {
+        world.resource_mut::&lt;Score&gt;().0 += args.number(0)?;
+        Ok(())
+    },
+);</code></pre>
+</article></main>
+</div>
+</body>
+</html>

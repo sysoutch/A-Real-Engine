@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Animation – A Real Engine</title>
+<link rel="icon" href="../img/icon.png">
+<link rel="stylesheet" href="../css/site.css">
+</head>
+<body class="docs-page">
+<!-- Made by tools/update.mjs. Change the file in docs/ instead. -->
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <a class="name" href="../">A Real Engine</a>
+  <nav aria-label="Main">
+    <a href="../#scripts">Scripts</a>
+    <a href="../#editor">Editor</a>
+    <a href="../#platforms">Platforms</a>
+    <a href="../#start">Get started</a>
+    <a href="./">Docs</a>
+  </nav>
+</header>
+<div class="wide docs">
+<aside aria-label="Guides">
+  <a href="scripting.html">Scripting in Lua</a>
+  <a href="csharp.html">Scripting in C#</a>
+  <a href="script-api.html">Script functions</a>
+  <a href="models.html">3D models</a>
+  <a href="animation.html" aria-current="page">Animation</a>
+  <a href="interface.html">User interfaces</a>
+</aside>
+<main id="main"><article>
+<h1 id="animation">Animation</h1>
+<h2 id="characters-and-other-models">Characters and other models</h2>
+<p><a href="models.html">Import the model</a> and drag it into the scene. If its file has animations, the model gets an <strong>Animation Player</strong>. It starts with the animation that has &quot;idle&quot; in its name, or with the only one there is.</p>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Field</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td>Clip</td><td>The animation to play, such as <code>Run</code></td></tr><tr><td>Model</td><td>The file whose animations can be named without it</td></tr><tr><td>Speed</td><td>1 is normal, 2 is twice as fast, -1 is backwards</td></tr><tr><td>Looping</td><td>Start again at the end</td></tr><tr><td>Fade</td><td>Seconds to change from one animation to the next</td></tr><tr><td>Paused</td><td>Stand still</td></tr></tbody></table></div>
+<p>Models move while you edit. <strong>Animate</strong> above the scene turns that off.</p>
+<p>Animations fit every model whose parts have the same names. So a file can hold only animations, and be used by many characters. Choose such a clip with the name of its file, such as <code>models/dance.glb#Dance</code>.</p>
+<h2 id="in-scripts">In scripts</h2>
+<pre tabindex="0"><code>self.entity:play(<span class="s">&quot;Run&quot;</span>)
+self.entity:play(<span class="s">&quot;Jump&quot;</span>, { fade = 0.1, loop = <span class="k">false</span> })
+self.entity:play_over(<span class="s">&quot;Wave&quot;</span>, { part = <span class="s">&quot;Arm left&quot;</span> })  <span class="c">-- while it keeps running</span>
+self.entity:stop_over()
+print(self.entity.animation, #self.entity.animations)
+
+<span class="k">function</span> Hero:on_animation_end(name)
+	<span class="k">if</span> name == <span class="s">&quot;Jump&quot;</span> <span class="k">then</span>
+		self.entity:play(<span class="s">&quot;Idle&quot;</span>)
+	<span class="k">end</span>
+<span class="k">end</span></code></pre>
+<p>These also work on an object whose model is one of its children. Calling <code>play</code> every frame is fine, because it does nothing if that animation is playing already.</p>
+<h2 id="rules-instead-of-scripts">Rules instead of scripts</h2>
+<p><strong>Animation States</strong> next to the Animation Player switches animations by rules.</p>
+<ul><li><strong>States</strong>: each shows the clip with its own name, or those in its list. With several clips, the value called <strong>Blend by</strong> mixes them: <code>Walk</code> at 1.5 and <code>Run</code> at 6 show something in between at 3. The first state is the start.</li><li><strong>Transitions</strong>: from one state to another, or from any state if <strong>From</strong> is empty. All conditions must be true. <strong>At end</strong> also waits for the end of the animation. The first transition that fits is used.</li></ul>
+<p>A condition compares a value (<strong>Above</strong>, <strong>Below</strong>) or waits for a trigger (<strong>Triggered</strong>). If the object, or one it belongs to, moves with physics, these are known already:</p>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Value</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td><code>speed</code></td><td>Meters per second along the ground</td></tr><tr><td><code>rise</code></td><td>Meters per second upwards</td></tr><tr><td><code>grounded</code></td><td>1 on the ground, 0 in the air. Only with a Character Controller</td></tr></tbody></table></div>
+<p>Scripts can add their own. A value that was never set fits no condition.</p>
+<pre tabindex="0"><code>self.entity:animate(<span class="s">&quot;tired&quot;</span>, 0.7)
+self.entity:trigger(<span class="s">&quot;attack&quot;</span>)</code></pre>
+<p>With Animation States, <code>play</code> goes to the state with that name.</p>
+<p><code>games/coin_rush</code> shows all of this: open it in the editor and select <code>Hero</code>.</p>
+<h2 id="sprites">Sprites</h2>
+<p>Put the pictures side by side into one image, in rows of the same size. Add a <strong>Sprite Animation</strong> to an object with a Sprite, and set how many columns and rows the image has. Each clip has a name, the number of its first picture (counted from 0, row by row), how many pictures it has, and how many are shown per second.</p>
+<p><code>play</code>, <code>animation</code>, <code>animations</code> and <code>on_animation_end</code> work the same way. <code>fade</code> and <code>loop</code> do not apply, because each clip has its own setting for looping.</p>
+<h2 id="not-yet">Not yet</h2>
+<p>Shape keys (often used for faces), and moving a character by the movement inside its animation. Export animations &quot;in place&quot;.</p>
+</article></main>
+</div>
+</body>
+</html>

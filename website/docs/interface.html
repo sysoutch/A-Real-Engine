@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>User interfaces – A Real Engine</title>
+<link rel="icon" href="../img/icon.png">
+<link rel="stylesheet" href="../css/site.css">
+</head>
+<body class="docs-page">
+<!-- Made by tools/update.mjs. Change the file in docs/ instead. -->
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <a class="name" href="../">A Real Engine</a>
+  <nav aria-label="Main">
+    <a href="../#scripts">Scripts</a>
+    <a href="../#editor">Editor</a>
+    <a href="../#platforms">Platforms</a>
+    <a href="../#start">Get started</a>
+    <a href="./">Docs</a>
+  </nav>
+</header>
+<div class="wide docs">
+<aside aria-label="Guides">
+  <a href="scripting.html">Scripting in Lua</a>
+  <a href="csharp.html">Scripting in C#</a>
+  <a href="script-api.html">Script functions</a>
+  <a href="models.html">3D models</a>
+  <a href="animation.html">Animation</a>
+  <a href="interface.html" aria-current="page">User interfaces</a>
+</aside>
+<main id="main"><article>
+<h1 id="user-interfaces">User interfaces</h1>
+<p>Text, pictures, buttons and bars on the screen. They are objects in a scene like all others, made with <strong>Create &gt; Interface</strong> and arranged in the <strong>Game</strong> tab: click to select, drag to move, hold Ctrl for steps of 10. <code>games/coin_rush</code> has a score, a menu and a volume slider to look at.</p>
+<h2 id="sizes">Sizes</h2>
+<p>Lengths are in units. The shorter side of the screen always has 720 of them, so an interface looks the same on a phone and on a large monitor.</p>
+<h2 id="uielement-where-it-is">UiElement: where it is</h2>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Field</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td>Anchor</td><td>The corner, edge or middle of the surrounding area it sticks to</td></tr><tr><td>Position</td><td>How far from there, to the right and down</td></tr><tr><td>Size</td><td>0 makes it as large as its content</td></tr><tr><td>Fill</td><td>Adds a part of the surrounding size. <code>1, 1</code> fills everything</td></tr><tr><td>Padding</td><td>Empty space inside its edges</td></tr><tr><td>Visible, Opacity</td><td>Also apply to everything inside</td></tr><tr><td>Order</td><td>Higher numbers are on top, and come later in lists</td></tr><tr><td>Follow</td><td>Stays at the object in the world that it belongs to, for names and health bars</td></tr></tbody></table></div>
+<p>The surrounding area is the screen, or the element it is inside of in the hierarchy.</p>
+<h2 id="what-it-shows">What it shows</h2>
+<ul><li><strong>UiPanel</strong>: a box or a picture. Slice keeps that many pixels at the edges of an image from being stretched, for frames.</li><li><strong>UiText</strong>: lines break where the element ends if it has a width. All languages work that the font has letters for. Import <code>.ttf</code> or <code>.otf</code> files to use other fonts.</li><li><strong>UiIcon</strong>: one of 1500 icons, alone or in front of the element's UiText. Press its name in the inspector to search for one, or look at <a href="https://phosphoricons.com">phosphoricons.com</a>. <strong>Filled</strong> is easier to see on top of a game, and so is an <strong>Outline</strong>.</li><li><strong>UiBar</strong>: health, progress, or a slider that players can move.</li><li><strong>UiButton</strong>: makes an element clickable. A normal button also has a UiPanel and a UiText.</li><li><strong>UiList</strong>: puts what is inside below or beside each other, in the order of the hierarchy.</li></ul>
+<h2 id="control">Control</h2>
+<p>Mouse and touch work by themselves. With the arrow keys, the control pad or the left stick, players choose a button or slider, and Enter, Space or the lower gamepad button (A) presses it. Turn off <strong>Keyboard</strong> for buttons that are on screen while the game goes on, so that these keys only control the game.</p>
+<p>Interfaces also work while the game is stopped with <code>time.set_speed(0)</code>.</p>
+<h2 id="scripts">Scripts</h2>
+<p>A script hears about its own element and everything inside, so one script can take care of a whole menu. See <a href="scripting.html">scripting</a>.</p>
+<p><code>find(&quot;Heart&quot;).icon = &quot;heart-break&quot;</code> shows another icon, and <code>&quot;&quot;</code> shows none. In C#, it is <code>Find(&quot;Heart&quot;).Icon</code>.</p>
+<h2 id="icons-in-your-own-games">Icons in your own games</h2>
+<p>The icons are from Phosphor and free to use, also in games that you sell. Their license (MIT) asks you to include its text, for example in the credits. It is in <code>crates/real_ui/icons/LICENSE.txt</code>.</p>
+<h2 id="from-rust">From Rust</h2>
+<pre tabindex="0"><code><span class="k">let</span> menu = (UiElement::default(), UiPanel::default(), UiList::default());
+<span class="k">let</span> menu = world.spawn(menu).id();
+world.spawn((UiText::new(<span class="s">&quot;Play&quot;</span>, 30.0), UiButton::default(), ChildOf(menu)));
+
+<span class="k">fn</span> play(state: Res&lt;UiState&gt;) {
+    <span class="k">for</span> event <span class="k">in</span> &amp;state.events {
+        <span class="k">if</span> <span class="k">let</span> UiEvent::Clicked(button) = event { /* ... */ }
+    }
+}</code></pre>
+</article></main>
+</div>
+</body>
+</html>

@@ -6,6 +6,12 @@
       "runtimeExecutable": "node",
       "runtimeArgs": ["web/serve.mjs"],
       "port": 8080
+    },
+    {
+      "name": "website",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["website/tools/serve.mjs", "8090"],
+      "port": 8090
     }
   ]
 }
