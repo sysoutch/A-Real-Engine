@@ -38,6 +38,28 @@ itself. Quality is a setting of the player's computer, so it is not saved with
 the scene. Scripts read and change it with `quality.get()`, `quality.set(name)`,
 `quality.auto(on)` and `quality.is_auto()`.
 
+## Stylized or low poly
+
+A game can be drawn in two styles, and change between them while it runs:
+
+- **Stylized**: soft shading, fine grass, rippling water. Every game starts
+  with it.
+- **Low poly**: flat facets, one color each. Models show their `_low` version
+  from everywhere, blades of grass become tufts, and water gets large facets.
+  Patterns of stylized materials and moving leaves are left out.
+
+Scripts change it with `style.set("low poly")` and `style.set("stylized")`, and
+`style.get()` says which one is on. The menu of Coin rush does it with two
+buttons. In Rust it is the resource `ArtStyle`, and `SimpleMeshes` says which
+mesh takes the place of another one.
+
+On a web page the style is also the attribute `data-style` of the `<html>`
+element around the game. Change it and the game follows, and the other way
+round.
+
+Pictures on materials stay as they are, so a model with a detailed picture
+still shows it.
+
 ## Replacing objects
 
 Right-click an object that was made from a model or prefab:

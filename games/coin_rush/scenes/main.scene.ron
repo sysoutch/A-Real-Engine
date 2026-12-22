@@ -311,6 +311,36 @@
             },
         ),
         (
+            name: Some("Style row"),
+            parent: Some(26),
+            components: {
+                "UiElement": (size: (0, 48)),
+                "UiList": (direction: Right, gap: 10),
+            },
+        ),
+        (
+            name: Some("Stylized"),
+            parent: Some(35),
+            components: {
+                "UiElement": (size: (191, 48)),
+                "UiPanel": (color: (0.06, 0.085, 0.14, 1), corner: 14, border: 2, border_color: (1, 0.72, 0.15, 1)),
+                "UiText": (text: "Stylized", size: 20),
+                "UiIcon": (name: "plant", filled: true, size: 22, gap: 8),
+                "UiButton": (),
+            },
+        ),
+        (
+            name: Some("Low poly"),
+            parent: Some(35),
+            components: {
+                "UiElement": (size: (191, 48)),
+                "UiPanel": (color: (0.06, 0.085, 0.14, 1), corner: 14, border: 0, border_color: (1, 0.72, 0.15, 1)),
+                "UiText": (text: "Low poly", size: 20),
+                "UiIcon": (name: "polygon", filled: true, size: 22, gap: 8),
+                "UiButton": (),
+            },
+        ),
+        (
             name: Some("Volume row"),
             parent: Some(26),
             components: {
@@ -320,14 +350,14 @@
         ),
         (
             name: Some("Volume icon"),
-            parent: Some(35),
+            parent: Some(38),
             components: {
                 "UiIcon": (name: "speaker-high", filled: true, size: 28, color: (0.62, 0.69, 0.80, 1)),
             },
         ),
         (
             name: Some("Volume"),
-            parent: Some(35),
+            parent: Some(38),
             components: {
                 "UiElement": (size: (340, 12)),
                 "UiPanel": (color: (0.06, 0.085, 0.14, 1), corner: 6),

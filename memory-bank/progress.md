@@ -5,6 +5,18 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- Games can be drawn stylized or low poly, and change while they run.
+  - `ArtStyle` is the resource, `SimpleMeshes` says which mesh stands in for
+    another. The shader draws flat facets (`facet()`) and leaves patterns out.
+  - Built-in shapes have their simpler partner. Models whose painted corners
+    blend get one color per triangle, unless they have a texture or bones.
+  - Scripts: `style.get()` and `style.set(name)`, in Lua and C#. Coin rush has
+    two buttons in its menu, the landscape and knockdown use K.
+  - On web pages the style is the attribute `data-style` of the game's page
+    (`share_style` in `window.rs`). The website's switch uses it.
+- Knockdown has a paved yard with walls, torches, hills and trees, and real
+  crates, dominoes and drums. `games/tools/models.mjs` draws its models too.
+
 - Particles look like what they are now.
   - An emitter picks a `picture` drawn in code (dot, cloud, flame, star, paper;
     `real_particles/src/pictures.rs`), several `tints`, `flutter`, `mirror`,

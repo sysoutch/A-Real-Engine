@@ -7,7 +7,9 @@
 //!
 //! `cargo run --example shaders` opens a window: WASD, Q/E and right mouse
 //! button to fly, and the number keys jump to places worth seeing. L goes
-//! through the quality levels, and P through the looks. `-- --shot <folder>` saves pictures instead.
+//! through the quality levels, and P through the looks, and K switches between
+//! the stylized and the low-poly style. `-- --shot <folder>` saves pictures
+//! instead.
 
 use real_engine::prelude::*;
 
@@ -33,6 +35,8 @@ fn snowy(x: f32, z: f32) -> f32 {
 
 /// Width of the ground, and of the picture that colors it.
 const GROUND: f32 = 60.0;
+/// How many triangles the ground has along a side in the low-poly style.
+const SIDES: u32 = 42;
 /// The middle and width of the polished floor.
 const FLOOR: Vec2 = Vec2::new(-21.0, 18.5);
 const FLOOR_WIDTH: f32 = 7.0;
@@ -153,11 +157,16 @@ fn place_props(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<Material>>,
     mut images: ResMut<Assets<Image>>,
+    mut simple: ResMut<SimpleMeshes>,
 ) {
     let shapes = model_files().map(|(full, low_poly)| {
         let mut read = |bytes| Shape::read(bytes, &mut meshes, &mut materials, &mut images);
         (read(full), read(low_poly))
     });
+    for (_, low_poly) in shapes {
+        let faceted = meshes.get(low_poly.mesh).map(Mesh::faceted);
+        simple.insert(low_poly.mesh, meshes.add(faceted.unwrap_or_default()));
+    }
     for (model, x, z, height, turn) in PROPS {
         let (full, low_poly) = shapes[model];
         // A little into the ground, so nothing floats on a slope.
@@ -189,6 +198,13 @@ fn next_look(input: Res<Input>, mut environment: ResMut<Environment>) {
         let index = looks.iter().position(|look| Some(*look) == current);
         let next = looks[index.map_or(0, |index| (index + 1) % looks.len())];
         environment.look = Look::preset(next);
+    }
+}
+
+/// K switches between the stylized and the low-poly style.
+fn next_style(input: Res<Input>, mut style: ResMut<ArtStyle>) {
+    if input.key_pressed(KeyCode::KeyK) {
+        *style = style.other();
     }
 }
 
@@ -243,7 +259,14 @@ fn setup(
     mut materials: ResMut<Assets<Material>>,
     mut images: ResMut<Assets<Image>>,
     mut environment: ResMut<Environment>,
+    mut simple: ResMut<SimpleMeshes>,
 ) {
+    // Shapes and what they are in the low-poly style.
+    let mut both = |meshes: &mut Assets<Mesh>, full: Mesh, low_poly: Mesh| {
+        let full = meshes.add(full);
+        simple.insert(full, meshes.add(low_poly));
+        full
+    };
     environment.trail_center = SNOW_FIELD;
     environment.trail_size = 32.0;
     commands.spawn((
@@ -275,43 +298,64 @@ fn setup(
 
     // The snow lies slightly above the soil, and sinks below it at its edge.
     commands.spawn(MeshRenderer {
-        mesh: meshes.add(Mesh::terrain(GROUND, 200, ground)),
+        mesh: both(
+            &mut meshes,
+            Mesh::terrain(GROUND, 200, ground),
+            Mesh::terrain(GROUND, SIDES, ground).faceted(),
+        ),
         material: soil,
     });
+    let snowfield = |x, z| ground(x, z) + snowy(x, z).clamp(-0.3, 0.18);
     commands.spawn(MeshRenderer {
-        mesh: meshes.add(Mesh::terrain(GROUND, 240, |x, z| {
-            ground(x, z) + snowy(x, z).clamp(-0.3, 0.18)
-        })),
+        mesh: both(
+            &mut meshes,
+            Mesh::terrain(GROUND, 240, snowfield),
+            Mesh::terrain(GROUND, SIDES, snowfield).faceted(),
+        ),
         material: snow,
     });
     commands.spawn((
         MeshRenderer {
-            mesh: meshes.add(Mesh::plane(24.0, 160)),
+            mesh: both(&mut meshes, Mesh::plane(24.0, 160), Mesh::plane(24.0, 20)),
             material: water,
         },
         Transform::from_xyz(LAKE.x, 0.0, LAKE.y),
     ));
+    let meadow = |x: f32, z: f32| {
+        let y = ground(x, z);
+        let paved = (x - FLOOR.x).abs().max((z - FLOOR.y).abs()) < FLOOR_WIDTH * 0.5 + 0.3;
+        (y > 0.35 && snowy(x, z) < -0.1 && path(x, z) < 0.6 && !paved).then_some(y)
+    };
     commands.spawn(MeshRenderer {
-        mesh: meshes.add(Mesh::grass(44.0, 90_000, 0.55, |x, z| {
-            let y = ground(x, z);
-            let paved = (x - FLOOR.x).abs().max((z - FLOOR.y).abs()) < FLOOR_WIDTH * 0.5 + 0.3;
-            (y > 0.35 && snowy(x, z) < -0.1 && path(x, z) < 0.6 && !paved).then_some(y)
-        })),
+        mesh: both(
+            &mut meshes,
+            Mesh::grass(44.0, 90_000, 0.55, meadow),
+            Mesh::tufts(44.0, 5_200, 0.6, |x, z| meadow(x, z).map(|y| y - 0.08)),
+        ),
         material: grass,
     });
+    let thicket = |x: f32, z: f32| {
+        let y = ground(x, z);
+        let paved = (x - FLOOR.x).abs().max((z - FLOOR.y).abs()) < FLOOR_WIDTH * 0.5 + 1.0;
+        // On dry meadow only, and not where the walkers and clips pass.
+        let free = y > 0.5 && snowy(x, z) < -0.25 && path(x, z) < 0.25 && !paved;
+        free.then_some(y)
+    };
     commands.spawn(MeshRenderer {
-        mesh: meshes.add(Mesh::bushes(44.0, 60, 1.0, |x, z| {
-            let y = ground(x, z);
-            let paved = (x - FLOOR.x).abs().max((z - FLOOR.y).abs()) < FLOOR_WIDTH * 0.5 + 1.0;
-            // On dry meadow only, and not where the walkers and clips pass.
-            let free = y > 0.5 && snowy(x, z) < -0.25 && path(x, z) < 0.25 && !paved;
-            free.then_some(y)
-        })),
+        mesh: both(
+            &mut meshes,
+            Mesh::bushes(44.0, 60, 1.0, thicket),
+            Mesh::simple_bushes(44.0, 60, 1.0, thicket),
+        ),
         material: materials.add(Material::bush()),
     });
 
     // Ice boulders.
-    let boulder = meshes.add(Mesh::sphere(1.0));
+    let boulder = both(
+        &mut meshes,
+        Mesh::sphere(1.0),
+        Mesh::icosphere(1.0, 1).faceted(),
+    );
     let block = meshes.add(Mesh::cuboid(Vec3::ONE));
     for (mesh, x, z, scale, turn) in [
         (boulder, 7.5, 3.0, Vec3::new(1.3, 1.1, 1.2), 0.0),
@@ -330,6 +374,12 @@ fn setup(
         ));
     }
 
+    let crate_model = Shape::read(
+        include_bytes!("../../real_demos/models/crate.glb"),
+        &mut meshes,
+        &mut materials,
+        &mut images,
+    );
     // Crates in the meadow and stones in the lake, which darken the corners
     // between them and show the light that waves throw on the lake bed.
     let wood = materials.add(Material::lit(srgb(0.62, 0.44, 0.26)).metallic_roughness(0.0, 0.8));
@@ -342,11 +392,13 @@ fn setup(
     ] {
         commands.spawn((
             MeshRenderer {
-                mesh: block,
-                material: wood,
+                mesh: crate_model.mesh,
+                material: crate_model.material,
             },
-            Transform::from_xyz(x, ground(x, z) + 0.45 + up, z)
-                .with_rotation(Quat::from_rotation_y(turn)),
+            crate_model.transform(
+                Transform::from_xyz(x, ground(x, z) - 0.05 + up, z)
+                    .with_rotation(Quat::from_rotation_y(turn)),
+            ),
         ));
     }
     for (x, z, size) in [
@@ -419,8 +471,16 @@ fn setup(
     // A walker in the meadow, a buoy in the lake, and one of every kind of
     // trail in the snow.
     let red = materials.add(Material::lit(srgb(0.85, 0.22, 0.18)).metallic_roughness(0.0, 0.5));
-    let body = meshes.add(Mesh::capsule(0.35, 1.5));
-    let ball = meshes.add(Mesh::sphere(0.35));
+    let body = both(
+        &mut meshes,
+        Mesh::capsule(0.35, 1.5),
+        Mesh::simple_capsule(0.35, 1.5),
+    );
+    let ball = both(
+        &mut meshes,
+        Mesh::sphere(0.35),
+        Mesh::icosphere(0.35, 1).faceted(),
+    );
     commands.spawn((
         MeshRenderer {
             mesh: body,
@@ -527,7 +587,10 @@ fn fly(
 fn main() {
     let mut app = App::new();
     app.add_systems(Stage::Startup, (setup, place_props));
-    app.add_systems(Stage::Update, (follow_routes, next_quality, next_look));
+    app.add_systems(
+        Stage::Update,
+        (follow_routes, next_quality, next_look, next_style),
+    );
 
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -539,7 +602,9 @@ fn main() {
                 let (width, height) = text.split_once('x')?;
                 Some((width.parse().ok()?, height.parse().ok()?))
             });
-            save_pictures(app, folder, size.unwrap_or((1280, 720)));
+            // And after the size, the name of a single view.
+            let only = arguments.get(4).map(String::as_str);
+            save_pictures(app, folder, size.unwrap_or((1280, 720)), only);
             return;
         }
         if arguments.get(1).map(String::as_str) == Some("--clip") {
@@ -672,7 +737,7 @@ fn save_clips(mut app: App, folder: &str, only: &[String]) {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn save_pictures(mut app: App, folder: &str, (width, height): (u32, u32)) {
+fn save_pictures(mut app: App, folder: &str, (width, height): (u32, u32), only: Option<&str>) {
     let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
         .expect("no graphics card available");
     // Long enough for the trails to show what they are.
@@ -680,7 +745,14 @@ fn save_pictures(mut app: App, folder: &str, (width, height): (u32, u32)) {
         app.tick(0.05);
     }
     std::fs::create_dir_all(folder).expect("could not make the folder for the pictures");
-    for (name, eye, target) in VIEWS {
+    // The picture at the top of the website, with room for text at its left.
+    let website = (
+        "website",
+        Vec3::new(-8.8, 3.9, 16.4),
+        Vec3::new(-7.4, 0.8, 0.0),
+    );
+    let views = VIEWS.into_iter().chain([website]);
+    for (name, eye, target) in views.filter(|view| only.is_none_or(|only| only == view.0)) {
         for _ in 0..20 {
             app.tick(0.05);
         }
@@ -688,21 +760,34 @@ fn save_pictures(mut app: App, folder: &str, (width, height): (u32, u32)) {
         for mut transform in cameras.iter_mut(&mut app.world) {
             *transform = Transform::from_translation(eye).looking_at(target, Vec3::Y);
         }
-        app.tick(0.0);
-        let picture = renderer
-            .capture(&mut app.world, width, height)
-            .expect("could not read the picture back");
-        let path = format!("{folder}/{name}.png");
-        image::save_buffer(
-            &path,
-            &picture.rgba,
-            picture.width,
-            picture.height,
-            image::ColorType::Rgba8,
-        )
-        .expect("could not save the picture");
-        println!("saved {path}");
+        // The same moment in both styles.
+        for style in ArtStyle::ALL {
+            *app.world.resource_mut::<ArtStyle>() = style;
+            app.tick(0.0);
+            let picture = renderer
+                .capture(&mut app.world, width, height)
+                .expect("could not read the picture back");
+            let low = if style == ArtStyle::LowPoly {
+                "_low_poly"
+            } else {
+                ""
+            };
+            let path = format!("{folder}/{name}{low}.png");
+            image::save_buffer(
+                &path,
+                &picture.rgba,
+                picture.width,
+                picture.height,
+                image::ColorType::Rgba8,
+            )
+            .expect("could not save the picture");
+            println!("saved {path}");
+        }
     }
+    if only.is_some() {
+        return;
+    }
+    *app.world.resource_mut::<ArtStyle>() = ArtStyle::Stylized;
 
     // With the camera half in the water, at three heights around the surface.
     for (name, level) in [

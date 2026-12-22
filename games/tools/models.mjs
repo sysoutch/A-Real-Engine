@@ -1,4 +1,4 @@
-// Draws the models of Coin rush: node games/tools/models.mjs
+// Draws the models of Coin rush and of the knockdown demo: node games/tools/models.mjs
 //
 // Every model is made of triangles with a color per corner, so none needs a
 // picture. Sizes are meters, Y is up. Models that look somewhere look along -Z,
@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 
 const games = join(dirname(fileURLToPath(import.meta.url)), "..");
 const folders = ["coin_rush", "coin_rush_csharp"].map((game) => join(games, game, "models"));
+const knockdown = [join(games, "../crates/real_demos/models")];
 
 // ------------------------------------------------------------------ numbers
 
@@ -180,7 +181,7 @@ function icosphere(detail) {
 
 // ------------------------------------------------------------------ writing
 
-function write(name, parts) {
+function write(name, parts, places = folders) {
   const chunks = [];
   const [views, accessors] = [[], []];
   let length = 0;
@@ -243,7 +244,7 @@ function write(name, parts) {
     word(head.length, 0x4e4f534a), head,
     word(body.length, 0x004e4942), body,
   ]);
-  for (const folder of folders) writeFileSync(join(folder, `${name}.glb`), file);
+  for (const folder of places) writeFileSync(join(folder, `${name}.glb`), file);
   const triangles = parts.reduce((sum, part) => sum + part.corners.length / 3, 0);
   console.log(`${name}.glb: ${triangles} triangles, ${Math.ceil(file.length / 1024)} KB`);
 }
@@ -518,6 +519,132 @@ function jetty() {
   write("jetty", [wood]);
 }
 
+// A crate: planks held by a frame. Its shades are gray enough for a material
+// to tint it.
+function crate(name, size, planks, seed) {
+  const random = randomFrom(seed);
+  const wood = new Part("Wood", { rough: 0.85 });
+  const [light, frame, gap] = ["#e6c49a", "#c79a68", "#4a3220"].map(color);
+  const [w, h, d] = size;
+  const bar = Math.min(w, h, d) * 0.17;
+  const inset = 0.022;
+  wood.box([0, 0, 0], [w - inset * 2.6, h - inset * 2.6, d - inset * 2.6], gap, 0.004);
+  // The planks lie along the longest side and make up all six faces.
+  for (let index = 0; index < planks; index++) {
+    const tint = () => scale(light, random(0.72, 1.06));
+    const wide = (h - inset * 2) / planks;
+    const y = -h / 2 + inset + wide * (index + 0.5);
+    wood.box([0, y, 0], [w - inset * 2, wide - 0.012, d - inset * 2], tint(), 0.006);
+  }
+  for (const y of [-1, 1]) {
+    const across = (d - inset * 2) / planks;
+    for (let index = 0; index < planks; index++) {
+      wood.box([0, (y * (h - inset * 2 - 0.02)) / 2, -d / 2 + inset + across * (index + 0.5)], [w - inset * 2 + 0.002, 0.024, across - 0.012], scale(light, random(0.72, 1.06)), 0.004);
+    }
+  }
+  const beam = (middle, long) => wood.box(middle, long, scale(frame, random(0.88, 1.05)), 0.008);
+  for (const a of [-1, 1]) for (const b of [-1, 1]) {
+    beam([(a * (w - bar)) / 2, 0, (b * (d - bar)) / 2], [bar, h, bar]);
+    beam([0, (a * (h - bar)) / 2, (b * (d - bar)) / 2], [w - bar * 2, bar, bar - 0.008]);
+    beam([(a * (w - bar)) / 2, (b * (h - bar)) / 2, 0], [bar - 0.008, bar, d - bar * 2]);
+  }
+  // A nail in every corner of the front and back.
+  const iron = color("#4c4a4d");
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) {
+    wood.box([(x * (w - bar)) / 2, (y * (h - bar)) / 2, (z * (d + 0.002)) / 2], [bar * 0.3, bar * 0.3, 0.008], iron, 0.002);
+  }
+  write(name, [wood], knockdown);
+}
+
+// `top` and `bottom` are the numbers of dots on its two halves.
+function domino(name, top, bottom) {
+  const [w, h, d] = [0.55, 1, 0.12];
+  const ivory = new Part("Ivory", { rough: 0.35 });
+  const [white, ink] = ["#f3ead8", "#23262e"].map(color);
+  ivory.box([0, 0, 0], [w, h, d], white, 0.022);
+  const patterns = [[], [[0, 0]], [[-1, 1], [1, -1]], [[-1, 1], [0, 0], [1, -1]], [[-1, 1], [1, 1], [-1, -1], [1, -1]], [[-1, 1], [1, 1], [0, 0], [-1, -1], [1, -1]], [[-1, 1], [1, 1], [-1, 0], [1, 0], [-1, -1], [1, -1]]];
+  for (const side of [-1, 1]) {
+    ivory.box([0, 0, side * d / 2], [w * 0.74, 0.016, 0.004], ink, 0.001);
+    const dots = [...patterns[top].map((dot) => [dot, 0.25]), ...patterns[bottom].map((dot) => [dot, -0.25])];
+    for (const [[x, y], half] of dots) {
+      const middle = [x * 0.135, half + y * 0.135, side * (d / 2 + 0.0015)];
+      for (let index = 0; index < 14; index++) {
+        const at = (step) => add(middle, [Math.cos((step / 14) * TAU) * 0.047, Math.sin((step / 14) * TAU) * 0.047 * side, 0]);
+        ivory.triangle([middle, at(index), at(index + 1)], ink);
+      }
+    }
+  }
+  write(name, [ivory], knockdown);
+}
+
+// A steel barrel with two ribs, a yellow band and a bung in the lid.
+function drum() {
+  const steel = new Part("Steel", { metal: 0.1, rough: 0.42 });
+  const [red, dark, yellow, black] = ["#d3281d", "#8e150f", "#ffc21f", "#1f1d20"].map(color);
+  const [r, h] = [0.325, 0.5];
+  const outline = [[0, -h, dark], [r, -h, dark], [r + 0.012, -h + 0.02, dark], [r + 0.012, -h + 0.04, dark], [r, -h + 0.055, red]];
+  for (const y of [-0.17, 0.17]) outline.push([r, y - 0.03, red], [r + 0.014, y - 0.012, red], [r + 0.014, y + 0.012, red], [r, y + 0.03, red]);
+  outline.push([r, h - 0.055, red], [r + 0.012, h - 0.04, dark], [r + 0.012, h - 0.02, dark], [r, h, dark], [r - 0.025, h, dark], [r - 0.03, h - 0.025, dark], [0, h - 0.025, red]);
+  steel.lathe(outline, 28);
+  // Slanted yellow and black stripes between the ribs.
+  const sides = 56;
+  for (let side = 0; side < sides; side++) {
+    const at = (step, y) => {
+      const angle = (step / sides) * TAU;
+      return [Math.cos(angle) * (r + 0.004), y, -Math.sin(angle) * (r + 0.004)];
+    };
+    const tint = side % 8 < 4 ? yellow : black;
+    steel.quad([at(side, -0.1), at(side + 1, -0.1), at(side + 5, 0.1), at(side + 4, 0.1)], tint);
+  }
+  steel.lathe([[0.045, h - 0.025, dark], [0.045, h - 0.005, dark], [0, h - 0.005, dark]], 8, { middle: [0.18, 0, 0] });
+  write("drum", [steel], knockdown);
+}
+
+// A stone post with an iron basket for a fire. It stands on the ground.
+function torch() {
+  const random = randomFrom(5);
+  const [stone, iron] = [new Part("Stone", { rough: 0.92 }), new Part("Iron", { metal: 0.6, rough: 0.5 })];
+  const shades = ["#8d877c", "#a39c8e", "#7b766d"].map(color);
+  stone.box([0, 0.09, 0], [0.72, 0.18, 0.72], shades[0], 0.03);
+  stone.box([0, 0.24, 0], [0.58, 0.13, 0.58], shades[1], 0.03);
+  for (let row = 0; row < 5; row++) {
+    stone.box([0, 0.42 + row * 0.24, 0], [0.42 + random(-0.015, 0.015), 0.23, 0.42 + random(-0.015, 0.015)], shades[row % 3], 0.025, random(-0.05, 0.05));
+  }
+  stone.box([0, 1.56, 0], [0.56, 0.1, 0.56], shades[1], 0.025);
+  const [black, rust] = ["#26262b", "#4b4346"].map(color);
+  iron.lathe([[0.1, 1.6, black], [0.2, 1.66, black], [0.27, 1.8, rust], [0.25, 1.8, rust], [0.17, 1.7, black], [0, 1.68, black]], 14);
+  for (let index = 0; index < 7; index++) {
+    const angle = (index / 7) * TAU;
+    iron.spike([Math.cos(angle) * 0.26, 1.78, Math.sin(angle) * 0.26], unit([Math.cos(angle) * 0.25, 1, Math.sin(angle) * 0.25]), 0.025, 0.17, black, rust, 5);
+  }
+  for (let index = 0; index < 5; index++) {
+    const angle = index * 1.3;
+    iron.box([Math.cos(angle) * 0.07, 1.78, Math.sin(angle) * 0.07], [0.3, 0.07, 0.07], color("#3a2416"), 0.012, angle);
+  }
+  write("torch", [stone, iron], knockdown);
+}
+
+// One length of a low wall along X, four meters long.
+function wall() {
+  const random = randomFrom(31);
+  const stone = new Part("Stone", { rough: 0.92 });
+  const shades = ["#98907f", "#aaa18f", "#857e71", "#8f9478"].map(color);
+  stone.box([0, 0.26, 0], [3.96, 0.5, 0.34], color("#4d483f"), 0.01);
+  for (let row = 0; row < 3; row++) {
+    let x = -2;
+    while (x < 1.99) {
+      let long = Math.min(random(0.4, 0.75), 2 - x);
+      if (2 - x - long < 0.25) long = 2 - x;
+      stone.box([x + long / 2, 0.1 + row * 0.2, random(-0.012, 0.012)], [long - 0.02, 0.185, 0.42], scale(shades[Math.floor(random(0, 4))], random(0.88, 1.08)), 0.025);
+      x += long;
+    }
+  }
+  for (let index = 0; index < 5; index++) {
+    stone.box([-1.6 + index * 0.8, 0.67, 0], [0.785, 0.13, 0.54], scale(shades[1], random(0.95, 1.12)), 0.03);
+  }
+  write("wall", [stone], knockdown);
+}
+
 coin();
 block("block_low", 3, 1.5, 11);
 block("block_high", 3, 2.5, 23);
@@ -527,3 +654,11 @@ tree("tree_gold", 9, ["#7a5a1c", "#c99a2a", "#ffe071"]);
 rock();
 beach();
 jetty();
+crate("crate", [0.7, 0.7, 0.7], 4, 3);
+crate("chest", [0.8, 0.4, 0.4], 3, 8);
+domino("domino_1", 6, 1);
+domino("domino_2", 3, 4);
+domino("domino_3", 5, 2);
+drum();
+torch();
+wall();

@@ -47,6 +47,12 @@
 <h2 id="low-poly-versions-and-quality">Low-poly versions and quality</h2>
 <p>A model named <code>tree_low.glb</code> next to <code>tree.glb</code> is the lighter version of the tree. It is shown from far away, and everywhere on low quality. Both files need the same number of parts.</p>
 <p>The <strong>Game</strong> tab has a quality picker: Low, Medium, High and Ultra show the scene as a weaker or stronger computer would. <strong>Auto</strong> steps down one level while the game plays and stays below 50 pictures a second. It never steps up by itself. Quality is a setting of the player's computer, so it is not saved with the scene. Scripts read and change it with <code>quality.get()</code>, <code>quality.set(name)</code>, <code>quality.auto(on)</code> and <code>quality.is_auto()</code>.</p>
+<h2 id="stylized-or-low-poly">Stylized or low poly</h2>
+<p>A game can be drawn in two styles, and change between them while it runs:</p>
+<ul><li><strong>Stylized</strong>: soft shading, fine grass, rippling water. Every game starts with it.</li><li><strong>Low poly</strong>: flat facets, one color each. Models show their <code>_low</code> version from everywhere, blades of grass become tufts, and water gets large facets. Patterns of stylized materials and moving leaves are left out.</li></ul>
+<p>Scripts change it with <code>style.set(&quot;low poly&quot;)</code> and <code>style.set(&quot;stylized&quot;)</code>, and <code>style.get()</code> says which one is on. The menu of Coin rush does it with two buttons. In Rust it is the resource <code>ArtStyle</code>, and <code>SimpleMeshes</code> says which mesh takes the place of another one.</p>
+<p>On a web page the style is also the attribute <code>data-style</code> of the <code>&lt;html&gt;</code> element around the game. Change it and the game follows, and the other way round.</p>
+<p>Pictures on materials stay as they are, so a model with a detailed picture still shows it.</p>
 <h2 id="replacing-objects">Replacing objects</h2>
 <p>Right-click an object that was made from a model or prefab:</p>
 <ul><li><strong>Replace with low-poly version</strong> or <strong>Replace with full version</strong> swaps a model for its partner.</li><li><strong>Replace with…</strong> lists every other prefab and model of the project.</li><li><strong>Replace all like this…</strong> does the same for every object in the scene that was made from the same one. Undo takes it back in one step.</li></ul>

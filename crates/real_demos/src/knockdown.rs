@@ -4,7 +4,9 @@ use std::collections::VecDeque;
 
 use bevy_ecs::prelude::*;
 use real_audio::{Audio, AudioListener, Play, Sound, Synth};
+use real_engine::model::Model;
 use real_engine::prelude::*;
+use real_engine::render::{Look as PictureLook, LookPreset};
 use real_particles::{presets, ParticleEmitter};
 use real_physics::prelude::*;
 
@@ -16,6 +18,10 @@ const BLAST_RADIUS: f32 = 5.0;
 const BLAST_SPEED: f32 = 13.0;
 /// The paved square reaches this far from the center.
 const PLAZA: f32 = 13.0;
+/// The low walls around it stand here, and leave gaps to walk through.
+const WALLS: f32 = 14.0;
+/// Width of the land.
+const LAND: f32 = 150.0;
 
 #[derive(Component)]
 struct Player;
@@ -47,13 +53,17 @@ pub struct Look {
 #[derive(Resource, Default)]
 struct Balls(VecDeque<Entity>);
 
-#[derive(Resource, Clone, Copy)]
+/// A mesh with the material it wears.
+type Look3d = (Handle<Mesh>, Handle<Material>);
+
+#[derive(Resource, Clone)]
 struct Kit {
-    cube: Handle<Mesh>,
     sphere: Handle<Mesh>,
-    wood: [Handle<Material>; 3],
-    stone: Handle<Material>,
-    red: Handle<Material>,
+    /// The same crates in three shades of wood.
+    chests: [Look3d; 3],
+    crates: [Look3d; 3],
+    dominoes: [Look3d; 3],
+    drum: Look3d,
     ball: Handle<Material>,
     ice: Handle<Material>,
     hit: Handle<Sound>,
@@ -72,7 +82,7 @@ pub fn game(app: &mut App) {
             Stage::FixedUpdate,
             (walk, throw, hits, rebuild.pipe(build_again)).chain(),
         )
-        .add_systems(Stage::Update, (look, flicker, fade_flashes));
+        .add_systems(Stage::Update, (look, style, flicker, fade_flashes));
 }
 
 fn setup(
@@ -81,21 +91,59 @@ fn setup(
     mut materials: ResMut<Assets<Material>>,
     mut images: ResMut<Assets<Image>>,
     mut sounds: ResMut<Assets<Sound>>,
+    mut simple: ResMut<SimpleMeshes>,
 ) {
-    let mut paint = |color: Vec4, roughness| {
-        materials.add(Material::lit(color).metallic_roughness(0.0, roughness))
+    // Reads a model. Every part of it is a mesh with its own material.
+    let mut read = |bytes: &[u8]| -> Vec<Look3d> {
+        let model = Model::from_bytes(bytes).expect("a model of the demo is damaged");
+        let parts = model.nodes.iter().filter_map(|node| {
+            let mesh = model.meshes[node.mesh?].1.clone();
+            let mut material = model.materials[node.material?].1.clone();
+            let picture = material.texture.map(|index| model.images[index].1.clone());
+            material.material.texture = picture.map(|picture| images.add(picture));
+            Some((meshes.add(mesh), materials.add(material.material)))
+        });
+        parts.collect()
+    };
+    macro_rules! model {
+        ($path:literal) => {
+            read(include_bytes!($path))
+        };
+    }
+    let chest = model!("../models/chest.glb")[0];
+    let cube = model!("../models/crate.glb")[0];
+    let drum = model!("../models/drum.glb")[0];
+    let dominoes = [
+        model!("../models/domino_1.glb")[0],
+        model!("../models/domino_2.glb")[0],
+        model!("../models/domino_3.glb")[0],
+    ];
+    let torch = model!("../models/torch.glb");
+    let wall = model!("../models/wall.glb");
+    let trees = [
+        model!("../../../games/coin_rush/models/pine.glb"),
+        model!("../../../games/coin_rush/models/tree.glb"),
+        model!("../../../games/coin_rush/models/tree_gold.glb"),
+    ];
+    let rock = model!("../../../games/coin_rush/models/rock.glb");
+    let mut woods = |(mesh, _): Look3d| {
+        [
+            srgb(0.93, 0.80, 0.66),
+            srgb(0.80, 0.62, 0.48),
+            srgb(1.0, 0.93, 0.80),
+        ]
+        .map(|tint| {
+            let wood = Material::lit(tint).metallic_roughness(0.0, 0.8);
+            (mesh, materials.add(wood))
+        })
     };
     let kit = Kit {
-        cube: meshes.add(Mesh::cuboid(Vec3::ONE)),
+        chests: woods(chest),
+        crates: woods(cube),
+        dominoes,
+        drum,
         sphere: meshes.add(Mesh::sphere(0.5)),
-        wood: [
-            paint(srgb(0.80, 0.58, 0.36), 0.75),
-            paint(srgb(0.72, 0.49, 0.29), 0.75),
-            paint(srgb(0.88, 0.68, 0.45), 0.75),
-        ],
-        stone: paint(srgb(0.55, 0.56, 0.60), 0.85),
-        red: paint(srgb(0.82, 0.16, 0.12), 0.4),
-        ball: paint(srgb(0.15, 0.35, 0.80), 0.25),
+        ball: materials.add(Material::lit(srgb(0.95, 0.42, 0.08)).metallic_roughness(0.0, 0.3)),
         ice: materials.add(Material::snow_ice()),
         hit: sounds.add(Synth::hit().into()),
         throw: sounds.add(
@@ -109,69 +157,157 @@ fn setup(
         ),
         explosion: sounds.add(Synth::explosion().into()),
     };
+    simple.insert(kit.sphere, meshes.add(Mesh::icosphere(0.5, 1).faceted()));
     commands.insert_resource(kit);
+    // Late in the afternoon.
     commands.insert_resource(Environment {
-        fog_density: 0.008,
+        sky: srgb(0.20, 0.46, 0.84),
+        horizon: srgb(0.90, 0.88, 0.80),
+        ambient: 0.55,
+        fog_density: 0.0035,
+        shadow_distance: 24.0,
+        look: PictureLook {
+            temperature: 0.12,
+            saturation: 1.2,
+            contrast: 1.12,
+            ..PictureLook::preset(LookPreset::Natural)
+        },
         ..Default::default()
     });
-
     commands.spawn((
-        DirectionalLight::default(),
-        Transform::default().looking_at(Vec3::new(-0.5, -0.85, -0.55), Vec3::Y),
+        DirectionalLight {
+            color: Vec3::new(1.0, 0.86, 0.66),
+            intensity: 2.9,
+            ..Default::default()
+        },
+        Transform::default().looking_at(Vec3::new(-0.72, -0.62, -0.55), Vec3::Y),
     ));
 
-    // Ground. One collider carries both the plaza and the meadow.
+    // The land. What is seen is also what carries things.
+    let land = Mesh::terrain(LAND, 75, land_height);
+    let corners = land.vertices.iter().map(|vertex| vertex.position.into());
+    let triangles = land
+        .indices
+        .chunks(3)
+        .map(|three| [three[0], three[1], three[2]]);
+    commands.spawn((
+        Collider::mesh(corners.collect(), triangles.collect()),
+        MeshRenderer {
+            mesh: meshes.add(land),
+            material: materials
+                .add(Material::lit(srgb(0.27, 0.40, 0.11)).metallic_roughness(0.0, 0.95)),
+        },
+    ));
+    // The square lies on it like a slab.
     commands.spawn((
         Transform::from_xyz(0.0, -0.5, 0.0),
-        Collider::cuboid(Vec3::new(90.0, 1.0, 90.0)),
+        Collider::cuboid(Vec3::new(PLAZA * 2.0, 1.0, PLAZA * 2.0)),
     ));
-    let paving = images.add(paving(16));
+    let (stones, bumps) = paving();
+    let mut square = Mesh::plane(PLAZA * 2.0, 1);
+    for vertex in &mut square.vertices {
+        vertex.uv = vertex.uv.map(|part| part * PLAZA * 2.0 / PAVING);
+    }
     commands.spawn(MeshRenderer {
-        mesh: meshes.add(Mesh::plane(PLAZA * 2.0, 1)),
+        mesh: meshes.add(square),
         material: materials.add(Material {
-            texture: Some(paving),
-            ..Material::lit(Vec4::ONE).metallic_roughness(0.0, 0.8)
+            texture: Some(images.add(stones)),
+            normal_texture: Some(images.add(bumps)),
+            ..Material::lit(Vec4::ONE).metallic_roughness(0.0, 0.85)
         }),
     });
-    commands.spawn((
-        MeshRenderer {
-            mesh: meshes.add(Mesh::plane(90.0, 1)),
-            material: materials
-                .add(Material::lit(srgb(0.24, 0.36, 0.10)).metallic_roughness(0.0, 0.95)),
-        },
-        Transform::from_xyz(0.0, -0.03, 0.0),
-    ));
+    let meadow = |x: f32, z: f32| (x.abs().max(z.abs()) > PLAZA + 0.05).then(|| land_height(x, z));
+    let grass = meshes.add(Mesh::grass(62.0, 120_000, 0.45, meadow));
+    simple.insert(grass, meshes.add(Mesh::tufts(62.0, 9_000, 0.6, meadow)));
     commands.spawn(MeshRenderer {
-        mesh: meshes.add(Mesh::grass(64.0, 110_000, 0.5, |x, z| {
-            (x.abs().max(z.abs()) > PLAZA + 0.1).then_some(-0.03)
-        })),
-        material: materials.add(Material::grass()),
+        mesh: grass,
+        material: materials.add(Material {
+            // White and yellow flowers, some of them.
+            extra: Material::grass().extra.with_w(0.35),
+            emissive: Vec3::new(1.0, 0.8, 0.35),
+            ..Material::grass()
+        }),
     });
+
+    // Walls around the square, with a gap in the middle of every side.
+    for side in 0..4 {
+        let turn = Quat::from_rotation_y(side as f32 * std::f32::consts::FRAC_PI_2);
+        for x in [-12.0, -8.0, -4.0, 4.0, 8.0, 12.0] {
+            let place = Transform::from_translation(turn * Vec3::new(x, -0.05, -WALLS));
+            stand(&mut commands, &wall, place.with_rotation(turn));
+        }
+    }
+    // Trees and rocks, thicker towards the hills.
+    let mut random = 7u32;
+    let mut chance = move |low: f32, high: f32| {
+        random = random.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        low + (random >> 8) as f32 / (1 << 24) as f32 * (high - low)
+    };
+    for index in 0..150 {
+        let angle = chance(0.0, std::f32::consts::TAU);
+        let far = 19.0 + 50.0 * chance(0.0, 1.0).powf(0.8);
+        let (x, z) = (angle.cos() * far, angle.sin() * far);
+        let place = Transform::from_xyz(x, land_height(x, z) - 0.05, z)
+            .with_rotation(Quat::from_rotation_y(chance(0.0, 6.0)));
+        if index % 9 == 0 {
+            stand(
+                &mut commands,
+                &rock,
+                place.with_scale(Vec3::splat(chance(0.8, 2.2))),
+            );
+            continue;
+        }
+        // Mostly pines up on the hills, and one golden tree now and then.
+        let kind = if far > 34.0 || index % 3 == 0 {
+            0
+        } else {
+            1 + (index % 7 == 0) as usize
+        };
+        let size = if kind == 0 {
+            chance(3.2, 5.4)
+        } else {
+            chance(1.5, 2.2)
+        };
+        stand(
+            &mut commands,
+            &trees[kind],
+            place.with_scale(Vec3::splat(size)),
+        );
+    }
 
     // Torches.
     for (index, (x, z)) in [(-7.5, -8.0), (7.5, -8.0)].into_iter().enumerate() {
-        let size = Vec3::new(0.35, 1.8, 0.35);
+        const FIRE: f32 = 1.85;
+        stand(&mut commands, &torch, Transform::from_xyz(x, 0.0, z));
         commands.spawn((
-            Transform::from_xyz(x, size.y * 0.5, z).with_scale(size),
-            MeshRenderer {
-                mesh: kit.cube,
-                material: kit.stone,
-            },
-            Collider::cuboid(Vec3::ONE),
+            Transform::from_xyz(x, 0.8, z),
+            Collider::cuboid(Vec3::new(0.5, 1.6, 0.5)),
         ));
-        commands.spawn((
-            Transform::from_xyz(x, size.y + 0.1, z),
-            ParticleEmitter::new(presets::fire()),
-        ));
+        for effect in [presets::fire(), presets::embers()] {
+            commands.spawn((
+                Transform::from_xyz(x, FIRE, z),
+                ParticleEmitter::new(effect),
+            ));
+        }
         commands.spawn((
             Flicker(index as f32 * 9.0),
-            Transform::from_xyz(x, size.y + 0.7, z),
+            Transform::from_xyz(x, FIRE + 0.6, z),
             PointLight {
                 color: Vec3::new(1.0, 0.55, 0.2),
-                intensity: 14.0,
-                range: 9.0,
+                intensity: 8.0,
+                range: 8.0,
             },
         ));
+    }
+    // Things cannot leave the square through the walls.
+    for side in 0..4 {
+        let turn = Quat::from_rotation_y(side as f32 * std::f32::consts::FRAC_PI_2);
+        for x in [-8.0, 8.0] {
+            commands.spawn((
+                Transform::from_translation(turn * Vec3::new(x, 0.35, -WALLS)).with_rotation(turn),
+                Collider::cuboid(Vec3::new(12.0, 0.75, 0.5)),
+            ));
+        }
     }
 
     let player = commands
@@ -202,52 +338,140 @@ fn setup(
     ));
 }
 
-/// Stone tiles with darker joints and slightly different shades.
-fn paving(tiles: u32) -> Image {
-    const TILE: u32 = 32;
-    let size = tiles * TILE;
-    let rgba = (0..size * size)
-        .flat_map(|index| {
-            let (x, y) = (index % size, index / size);
-            let shade = (x / TILE * 7 + y / TILE * 13 + (x / TILE) * (y / TILE) * 5) % 9;
-            let joint = x % TILE == 0 || y % TILE == 0;
-            let level = if joint { 118 } else { 164 + shade as u8 * 3 };
-            [level, level, level.saturating_sub(8), 255]
+/// Puts a model with all its parts somewhere, as something to look at only.
+fn stand(commands: &mut Commands, parts: &[Look3d], place: Transform) {
+    for &(mesh, material) in parts {
+        commands.spawn((place, MeshRenderer { mesh, material }));
+    }
+}
+
+/// A flat meadow around the square that rises to hills.
+fn land_height(x: f32, z: f32) -> f32 {
+    let far = Vec2::new(x, z).length();
+    let rise = ((far - 24.0) / 40.0).clamp(0.0, 1.0);
+    let waves = (x * 0.09 + 1.0).sin() * (z * 0.08).cos() + (x * 0.05 - z * 0.06).sin();
+    rise * rise * (9.0 + waves * 4.5) - 0.04
+}
+
+/// Width in meters of the piece of paving that repeats.
+const PAVING: f32 = 6.5;
+
+/// Worn stones in rows with moss between them: their colors and their bumps.
+fn paving() -> (Image, Image) {
+    const SIZE: usize = 1024;
+    const ROWS: usize = 8;
+    let hash = |a: usize, b: usize| {
+        let mut n = (a as u32).wrapping_mul(374_761_393) ^ (b as u32).wrapping_mul(668_265_263);
+        n = (n ^ (n >> 13)).wrapping_mul(1_274_126_177);
+        ((n ^ (n >> 16)) & 0xffff) as f32 / 65535.0
+    };
+    // Smooth noise that repeats at the edges.
+    let noise = |x: f32, y: f32, cells: usize| {
+        let (x, y) = (x * cells as f32, y * cells as f32);
+        let (column, row) = (x as usize, y as usize);
+        let ease = |t: f32| t * t * (3.0 - 2.0 * t);
+        let (u, v) = (ease(x.fract()), ease(y.fract()));
+        let at = |c: usize, r: usize| hash((column + c) % cells + cells * 57, (row + r) % cells);
+        let low = at(0, 0) + (at(1, 0) - at(0, 0)) * u;
+        let high = at(0, 1) + (at(1, 1) - at(0, 1)) * u;
+        low + (high - low) * v
+    };
+    // Where the stones of each row begin, over the width of the picture.
+    let rows: Vec<Vec<f32>> = (0..ROWS)
+        .map(|row| {
+            let count = 5 + (hash(row, 91) * 2.99) as usize;
+            let start = 0.5 * hash(row, 17) / count as f32;
+            let begin = |index| (index as f32 + 0.45 * hash(row, index + 5)) / count as f32;
+            (0..count).map(|index| start + begin(index)).collect()
         })
         .collect();
-    Image {
-        width: size,
-        height: size,
+    let mut heights = vec![0.0f32; SIZE * SIZE];
+    let mut rgba = Vec::with_capacity(SIZE * SIZE * 4);
+    for (index, height) in heights.iter_mut().enumerate() {
+        let (x, y) = (
+            (index % SIZE) as f32 / SIZE as f32,
+            (index / SIZE) as f32 / SIZE as f32,
+        );
+        // Wavy, so that no edge is quite straight.
+        let bend = (noise(x, y, 24) - 0.5) * 0.008;
+        let along = (y + bend).rem_euclid(1.0) * ROWS as f32;
+        let row = along as usize % ROWS;
+        let stones = &rows[row];
+        let across = (x + bend).rem_euclid(1.0);
+        let found = stones.iter().rposition(|begin| *begin <= across);
+        let stone = found.unwrap_or(stones.len() - 1);
+        let from = stones[stone] - if found.is_none() { 1.0 } else { 0.0 };
+        let to = match stones.get(stone + 1).filter(|_| found.is_some()) {
+            Some(next) => *next,
+            None if found.is_none() => stones[0],
+            None => stones[0] + 1.0,
+        };
+        // Distance to the edge of the stone in meters, with round corners.
+        let edge = Vec2::new(
+            (across - from).min(to - across) * PAVING,
+            along.fract().min(1.0 - along.fract()) * PAVING / ROWS as f32,
+        );
+        let corner = 0.09;
+        let inside = corner - (Vec2::splat(corner) - edge).max(Vec2::ZERO).length();
+        let raised = ((inside - 0.012) / 0.035).clamp(0.0, 1.0);
+        let rough = noise(x, y, 40) * 0.6 + noise(x, y, 150) * 0.4;
+        *height = raised * raised * (3.0 - 2.0 * raised) + rough * 0.3;
+
+        let shade = 0.80 + 0.3 * hash(stone + 40, row) + (rough - 0.5) * 0.22;
+        let warm = hash(stone, row + 70);
+        let stone_color = Vec3::new(0.60 + warm * 0.05, 0.57, 0.52 - warm * 0.05) * shade;
+        let moss = Vec3::new(0.25, 0.30, 0.13) * (0.7 + 0.6 * rough);
+        let dirt = Vec3::new(0.30, 0.25, 0.19) * (0.8 + 0.4 * rough);
+        let joint = dirt.lerp(moss, ((noise(x, y, 7) - 0.35) * 4.0).clamp(0.0, 1.0));
+        let color = joint.lerp(stone_color, raised);
+        rgba.extend(
+            color
+                .to_array()
+                .map(|part| (part.clamp(0.0, 1.0) * 255.0) as u8),
+        );
+        rgba.push(255);
+    }
+    let bumps = (0..SIZE * SIZE).flat_map(|index| {
+        let (x, y) = (index % SIZE, index / SIZE);
+        let at = |x: usize, y: usize| heights[y % SIZE * SIZE + x % SIZE];
+        let slope = Vec3::new(
+            at(x + SIZE - 1, y) - at(x + 1, y),
+            at(x, y + 1) - at(x, y + SIZE - 1),
+            1.6,
+        );
+        let way = (slope.normalize() * 0.5 + 0.5) * 255.0;
+        [way.x as u8, way.y as u8, way.z as u8, 255]
+    });
+    let image = |rgba| Image {
+        width: SIZE as u32,
+        height: SIZE as u32,
         rgba,
         nearest: false,
-    }
+    };
+    (image(rgba), image(bumps.collect()))
 }
 
 fn spawn_prop(
     commands: &mut Commands,
-    kit: &Kit,
-    material: Handle<Material>,
+    (mesh, material): Look3d,
+    collider: Collider,
     transform: Transform,
-    density: f32,
 ) -> Entity {
-    let (mesh, collider) = if material == kit.ice {
-        (kit.sphere, Collider::sphere(0.5))
-    } else {
-        (kit.cube, Collider::cuboid(Vec3::ONE))
-    };
     commands
         .spawn((
             Prop,
             transform,
             MeshRenderer { mesh, material },
             RigidBody::dynamic(),
-            collider.with_density(density).with_friction(0.6),
+            collider.with_friction(0.6),
         ))
         .id()
 }
 
 fn build_props(mut commands: Commands, kit: Res<Kit>) {
-    // A brick wall.
+    let commands = &mut commands;
+    // A wall of long crates.
+    let size = Vec3::new(0.8, 0.4, 0.4);
     for row in 0..8 {
         for column in 0..6 {
             let shift = if row % 2 == 0 { 0.0 } else { 0.3 };
@@ -255,49 +479,49 @@ fn build_props(mut commands: Commands, kit: Res<Kit>) {
                 (column as f32 - 2.5) * 0.81 + shift - 0.2,
                 0.2 + row as f32 * 0.4,
                 -3.0,
-            )
-            .with_scale(Vec3::new(0.8, 0.4, 0.4));
-            spawn_prop(
-                &mut commands,
-                &kit,
-                kit.wood[(row + column) % 3],
-                place,
-                0.4,
             );
+            let look = kit.chests[(row * 2 + column * 5 + row * column) % 3];
+            let shape = Collider::cuboid(size).with_density(0.4);
+            spawn_prop(commands, look, shape, place);
         }
     }
-    // A pyramid of cubes.
+    // A pyramid of crates.
     for row in 0..4 {
         for column in 0..4 - row {
             let x = -6.5 + column as f32 * 0.72 + row as f32 * 0.36;
-            let place =
-                Transform::from_xyz(x, 0.35 + row as f32 * 0.7, -1.5).with_scale(Vec3::splat(0.7));
-            spawn_prop(
-                &mut commands,
-                &kit,
-                kit.wood[(row * 2 + column) % 3],
-                place,
-                0.4,
-            );
+            let place = Transform::from_xyz(x, 0.35 + row as f32 * 0.7, -1.5);
+            let shape = Collider::cuboid(Vec3::splat(0.7)).with_density(0.4);
+            spawn_prop(commands, kit.crates[(row * 2 + column) % 3], shape, place);
         }
     }
     // Dominoes in a curve, each turned to face along it.
     for index in 0..14 {
         let along = index as f32 * 0.42;
         let place = Transform::from_xyz(4.2 + (along * 0.55).sin() * 1.6, 0.5, 3.0 - along)
-            .with_rotation(Quat::from_rotation_y(-((along * 0.55).cos() * 0.88).atan()))
-            .with_scale(Vec3::new(0.55, 1.0, 0.12));
-        spawn_prop(&mut commands, &kit, kit.stone, place, 0.5);
+            .with_rotation(Quat::from_rotation_y(-((along * 0.55).cos() * 0.88).atan()));
+        let shape = Collider::cuboid(Vec3::new(0.55, 1.0, 0.12)).with_density(0.5);
+        spawn_prop(commands, kit.dominoes[index % 3], shape, place);
     }
     // Ice boulders.
     for (x, z, size) in [(-3.4, 1.6, 1.0), (7.0, -4.0, 1.3)] {
         let place = Transform::from_xyz(x, size * 0.5, z).with_scale(Vec3::splat(size));
-        spawn_prop(&mut commands, &kit, kit.ice, place, 0.9);
+        let shape = Collider::sphere(0.5).with_density(0.9);
+        spawn_prop(commands, (kit.sphere, kit.ice), shape, place);
     }
     // Barrels.
-    for (x, z) in [(1.2, -4.3), (-3.6, -3.5), (6.3, -1.0)] {
-        let place = Transform::from_xyz(x, 0.5, z).with_scale(Vec3::new(0.65, 1.0, 0.65));
-        let barrel = spawn_prop(&mut commands, &kit, kit.red, place, 0.4);
+    let rim = (0..24).map(|index| {
+        let angle = (index / 2) as f32 / 12.0 * std::f32::consts::TAU;
+        let height = if index % 2 == 0 { -0.5 } else { 0.5 };
+        Vec3::new(angle.cos() * 0.337, height, angle.sin() * 0.337)
+    });
+    let shape = Collider::convex(rim.collect()).with_density(0.4);
+    for (index, (x, z)) in [(1.2, -4.3), (-3.6, -3.5), (6.3, -1.0)]
+        .into_iter()
+        .enumerate()
+    {
+        let place =
+            Transform::from_xyz(x, 0.5, z).with_rotation(Quat::from_rotation_y(index as f32 * 1.7));
+        let barrel = spawn_prop(commands, kit.drum, shape.clone(), place);
         commands.entity(barrel).insert(Barrel);
     }
 }
@@ -320,6 +544,13 @@ fn walk(
         if state.grounded && jump {
             velocity.linear.y = JUMP_SPEED;
         }
+    }
+}
+
+/// K switches between the stylized and the low-poly style.
+fn style(input: Res<Input>, mut style: ResMut<ArtStyle>) {
+    if input.key_pressed(KeyCode::KeyK) {
+        *style = style.other();
     }
 }
 
@@ -500,7 +731,7 @@ fn build_again(In(wanted): In<bool>, commands: Commands, kit: Res<Kit>) {
 fn flicker(time: Res<Time>, mut lights: Query<(&Flicker, &mut PointLight)>) {
     for (flicker, mut light) in &mut lights {
         let t = time.elapsed as f32 * 7.0 + flicker.0;
-        light.intensity = 14.0 + (t.sin() + (t * 2.3).sin() * 0.6 + (t * 5.1).sin() * 0.3) * 2.2;
+        light.intensity = 8.0 + (t.sin() + (t * 2.3).sin() * 0.6 + (t * 5.1).sin() * 0.3) * 1.3;
     }
 }
 

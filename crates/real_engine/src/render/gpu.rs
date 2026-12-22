@@ -1253,12 +1253,26 @@ impl Renderer {
         }
         let materials = world.resource::<Assets<Material>>();
         let billboards = &world.resource::<Billboards>().0;
+        let low_poly_style = world.get_resource::<ArtStyle>() == Some(&ArtStyle::LowPoly);
+        let simple_mesh = |mesh| {
+            let simple = world.get_resource::<SimpleMeshes>()?;
+            simple.get(mesh)
+        };
         for model in &models {
             self.prepare_mesh(world, model.renderer.mesh.index);
             self.prepare_material(world, model.renderer.material.index);
             if let Some(low_poly) = model.low_poly {
                 self.prepare_mesh(world, low_poly.mesh.index);
                 self.prepare_material(world, low_poly.material.index);
+            }
+            if low_poly_style {
+                let meshes = [
+                    Some(model.renderer.mesh),
+                    model.low_poly.map(|low| low.mesh),
+                ];
+                for simple in meshes.into_iter().flatten().filter_map(simple_mesh) {
+                    self.prepare_mesh(world, simple.index);
+                }
             }
         }
         for (sprite, _) in &sprites {
@@ -1334,12 +1348,15 @@ impl Renderer {
                             (shape.center, shape.radius * largest_scale(matrix))
                         });
                         let distance = matrix.transform_point3(center).distance(position);
-                        if low_poly.shown(radius, distance, &quality) {
+                        if low_poly_style || low_poly.shown(radius, distance, &quality) {
                             renderer = MeshRenderer {
                                 mesh: low_poly.mesh,
                                 material: low_poly.material,
                             };
                         }
+                    }
+                    if low_poly_style {
+                        renderer.mesh = simple_mesh(renderer.mesh).unwrap_or(renderer.mesh);
                     }
                     let renderer = &renderer;
                     let Some(material) = materials.get(renderer.material) else {
@@ -1691,7 +1708,7 @@ impl Renderer {
             look_grain: Vec4::new(
                 environment.look.grain.clamp(0.0, 1.0),
                 (!environment.look.is_plain()) as u32 as f32,
-                0.0,
+                (world.get_resource::<ArtStyle>() == Some(&ArtStyle::LowPoly)) as u32 as f32,
                 0.0,
             ),
             trails: world

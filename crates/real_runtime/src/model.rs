@@ -22,7 +22,9 @@ pub fn add_model(world: &mut World, name: &str, bytes: &[u8]) -> Result<(), Stri
     }
     let mut materials = world.resource_mut::<Assets<Material>>();
     let mut material_names = Vec::new();
+    let mut textured = Vec::new();
     for (part, read) in model.materials {
+        textured.push(read.texture.is_some());
         let image = |index: Option<usize>| index.map(|index| handles[index]);
         let material = Material {
             texture: image(read.texture),
@@ -36,9 +38,24 @@ pub fn add_model(world: &mut World, name: &str, bytes: &[u8]) -> Result<(), Stri
     }
     let mut meshes = world.resource_mut::<Assets<Mesh>>();
     let mut mesh_names = Vec::new();
-    for (part, mesh) in model.meshes {
-        meshes.add_named(full(&part), mesh);
+    // Painted corners blend into each other, which the low-poly style does not
+    // want: there every triangle gets one color.
+    let mut flat_meshes = Vec::new();
+    for (index, (part, mesh)) in model.meshes.into_iter().enumerate() {
+        let has_picture = model.nodes.iter().any(|node| {
+            let material = node.material.filter(|_| node.mesh == Some(index));
+            material.is_some_and(|material| textured[material])
+        });
+        let flat = (!has_picture && mesh.has_blended_colors()).then(|| meshes.add(mesh.faceted()));
+        flat_meshes.push((meshes.add_named(full(&part), mesh), flat));
         mesh_names.push(full(&part));
+    }
+    let mut simple = world.resource_mut::<SimpleMeshes>();
+    for (mesh, flat) in flat_meshes {
+        match flat {
+            Some(flat) => simple.insert(mesh, flat),
+            None => simple.remove(mesh),
+        }
     }
 
     let mut clips = world.resource_mut::<Assets<AnimationClip>>();

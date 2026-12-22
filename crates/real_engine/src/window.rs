@@ -118,6 +118,8 @@ struct Runner {
     applied_lock: bool,
     #[cfg(target_arch = "wasm32")]
     browser_lock: BrowserLock,
+    #[cfg(target_arch = "wasm32")]
+    page_style: Option<crate::render::ArtStyle>,
 }
 
 /// Browsers grant the mouse lock late or never, and take it back on Escape.
@@ -147,6 +149,8 @@ pub(crate) fn run(app: App) -> Result<(), EventLoopError> {
             held: false,
             requested: Instant::now(),
         },
+        #[cfg(target_arch = "wasm32")]
+        page_style: None,
     };
     #[cfg(target_arch = "wasm32")]
     {
@@ -162,6 +166,33 @@ pub(crate) fn run(app: App) -> Result<(), EventLoopError> {
 }
 
 impl Runner {
+    /// The page around the game and the game share the art style through the
+    /// attribute `data-style` of the page. Whoever changes it, the other
+    /// follows.
+    #[cfg(target_arch = "wasm32")]
+    fn share_style(&mut self) {
+        use crate::render::ArtStyle;
+        let page = web_sys::window()
+            .and_then(|window| window.document())
+            .and_then(|document| document.document_element());
+        let Some(page) = page else {
+            return;
+        };
+        let mut style = self.app.world.resource_mut::<ArtStyle>();
+        let wanted = page
+            .get_attribute("data-style")
+            .and_then(|name| ArtStyle::from_name(&name));
+        if wanted != self.page_style {
+            if let Some(wanted) = wanted {
+                *style = wanted;
+            }
+        }
+        if wanted != Some(*style) {
+            let _ = page.set_attribute("data-style", style.name());
+        }
+        self.page_style = Some(*style);
+    }
+
     /// Clears `cursor_locked` when the browser does not hold the mouse, so that
     /// the game can ask for it again.
     #[cfg(target_arch = "wasm32")]
@@ -179,7 +210,10 @@ impl Runner {
 
     fn apply_window_state(&mut self) {
         #[cfg(target_arch = "wasm32")]
-        self.check_browser_lock();
+        {
+            self.check_browser_lock();
+            self.share_style();
+        }
         let Some(window) = &self.window else {
             return;
         };

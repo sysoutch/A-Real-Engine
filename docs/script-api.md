@@ -43,6 +43,8 @@ for how to write scripts. Arguments in brackets can be left out.
 - `scene.load(name)`: Leaves this scene and shows another one
 - `scene.name()`: The name of the scene that is shown
 - `scene.restart()`: Starts this scene again
+- `style.get()`: How the game is drawn: `"stylized"` or `"low poly"`
+- `style.set(name)`: Draws the whole game `"stylized"`, or `"low poly"` with flat facets and plain colors
 - `time.delta()`: Seconds since the last frame
 - `time.now()`: Seconds since the game started
 - `time.set_speed(speed)`: 1 is normal, 0.5 is slow motion, 0 stops everything

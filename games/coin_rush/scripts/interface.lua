@@ -23,6 +23,15 @@ function Interface:start()
 	end
 end
 
+-- Marks the style in use. A web page around the game can change it too.
+function Interface:show_style()
+	if self.style ~= style.get() then
+		self.style = style.get()
+		find("Stylized"):set("UiPanel", { border = self.style == "stylized" and 2 or 0 })
+		find("Low poly"):set("UiPanel", { border = self.style == "low poly" and 2 or 0 })
+	end
+end
+
 function Interface:open(title, help, button)
 	Game.playing = false
 	find("Title").text = title
@@ -61,6 +70,7 @@ function Interface:win()
 end
 
 function Interface:update(dt)
+	self:show_style()
 	if Game.playing then
 		self.seconds = self.seconds + dt
 	end
@@ -83,6 +93,8 @@ function Interface:on_click(button)
 		if Game.playing then
 			self:open("Paused", HELP, "Go on")
 		end
+	elseif button.name == "Stylized" or button.name == "Low poly" then
+		style.set(button.name)
 	elseif button.name == "Quit" then
 		quit()
 	elseif self.won then

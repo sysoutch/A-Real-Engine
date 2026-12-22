@@ -145,6 +145,14 @@ public static class Quality
     public static bool IsAuto() => Host.Function("quality.is_auto").Bool;
 }
 
+public static class Style
+{
+    /// <summary>How the game is drawn: "stylized" or "low poly".</summary>
+    public static string Get() => Host.Function("style.get").Text;
+    /// <summary>Draws the whole game "stylized", or "low poly" with flat facets and plain colors.</summary>
+    public static void Set(string name) => Host.Function("style.set", name);
+}
+
 public static class Scene
 {
     /// <summary>The name of the scene that is shown.</summary>

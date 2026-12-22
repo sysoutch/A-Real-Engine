@@ -725,6 +725,62 @@ impl QualityLevel {
     }
 }
 
+/// How everything is drawn. Changing it while the game runs changes the whole
+/// picture at once, so a game can leave the choice to its player.
+#[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum ArtStyle {
+    /// Soft shading, fine grass and rippling water.
+    #[default]
+    Stylized,
+    /// Flat facets and plain colors. Things show their [`LowPoly`] version
+    /// from everywhere, and meshes the one in [`SimpleMeshes`].
+    LowPoly,
+}
+
+impl ArtStyle {
+    pub const ALL: [Self; 2] = [Self::Stylized, Self::LowPoly];
+
+    /// The name for scripts and web pages.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Stylized => "stylized",
+            Self::LowPoly => "low poly",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        let mut all = Self::ALL.into_iter();
+        all.find(|style| style.name().eq_ignore_ascii_case(name.trim()))
+    }
+
+    pub fn other(self) -> Self {
+        match self {
+            Self::Stylized => Self::LowPoly,
+            Self::LowPoly => Self::Stylized,
+        }
+    }
+}
+
+/// Simpler meshes that take the place of others in [`ArtStyle::LowPoly`]: a
+/// lake of large facets for one of fine waves, tufts for blades of grass.
+#[derive(Resource, Debug, Clone, Default)]
+pub struct SimpleMeshes(std::collections::HashMap<u32, Handle<Mesh>>);
+
+impl SimpleMeshes {
+    /// Shows `simple` wherever `mesh` would be.
+    pub fn insert(&mut self, mesh: Handle<Mesh>, simple: Handle<Mesh>) {
+        self.0.insert(mesh.index, simple);
+    }
+
+    pub fn remove(&mut self, mesh: Handle<Mesh>) {
+        self.0.remove(&mesh.index);
+    }
+
+    pub fn get(&self, mesh: Handle<Mesh>) -> Option<Handle<Mesh>> {
+        self.0.get(&mesh.index).copied()
+    }
+}
+
 /// The quality in use, and whether it may go down on its own.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]

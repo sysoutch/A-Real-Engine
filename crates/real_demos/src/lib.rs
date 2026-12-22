@@ -11,7 +11,7 @@ pub type Bot = fn(&mut World, f32);
 
 /// Opens the game in a window. With `--shot <folder>`, the bot plays instead,
 /// and pictures are saved at the given times. A size like `2000x1000` may
-/// follow the folder.
+/// follow the folder, and after it `"low poly"` for that style.
 pub fn launch(title: &str, game: fn(&mut App), bot: Bot, pictures: &[(f32, &str)]) {
     // Problems while loading should be visible too.
     real_engine::show_log();
@@ -23,6 +23,10 @@ pub fn launch(title: &str, game: fn(&mut App), bot: Bot, pictures: &[(f32, &str)
             let folder = arguments.get(2).expect("--shot needs a folder");
             app.insert_resource(real_audio::Audio::silent());
             game(&mut app);
+            // And after the size, the style.
+            if let Some(style) = arguments.get(4).and_then(|name| ArtStyle::from_name(name)) {
+                *app.world.resource_mut::<ArtStyle>() = style;
+            }
             let size = arguments
                 .get(3)
                 .and_then(|size| size.split_once('x'))

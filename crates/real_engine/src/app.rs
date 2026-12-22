@@ -6,8 +6,8 @@ use crate::animation::AnimationClip;
 use crate::assets::Assets;
 use crate::input::Input;
 use crate::render::{
-    find_bones, leave_trails, tune_quality, Billboards, Environment, Image, Lines, Material, Mesh,
-    Overlay, Quality, SnowTrails,
+    find_bones, leave_trails, tune_quality, ArtStyle, Billboards, Environment, Image, Lines,
+    Material, Mesh, Overlay, Quality, SimpleMeshes, SnowTrails,
 };
 use crate::time::Time;
 use crate::transform::propagate_transforms;
@@ -70,6 +70,8 @@ impl App {
         world.init_resource::<Overlay>();
         world.init_resource::<SnowTrails>();
         world.init_resource::<Quality>();
+        world.init_resource::<ArtStyle>();
+        world.init_resource::<SimpleMeshes>();
         world.init_resource::<Assets<Mesh>>();
         world.init_resource::<Assets<Image>>();
         world.init_resource::<Assets<Material>>();

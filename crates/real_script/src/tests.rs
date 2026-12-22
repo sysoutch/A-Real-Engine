@@ -261,6 +261,35 @@ fn scripts_read_and_change_the_quality() {
     assert!(quality.auto_tune);
 }
 
+#[test]
+fn scripts_read_and_change_the_style() {
+    let mut app = app(&[(
+        "s.lua",
+        r#"
+        local S = {}
+        function S:start()
+            note(style.get())
+            style.set("low poly")
+            note(style.get())
+            local _, text = pcall(function() style.set("cubist") end)
+            note(tostring(text))
+        end
+        return S
+        "#,
+    )]);
+    add(&mut app, "s", "s.lua");
+    app.tick(0.01);
+    assert_eq!(
+        notes(&mut app),
+        [
+            "stylized",
+            "low poly",
+            "s.lua:7: there is no style named `cubist`. Use stylized or low poly",
+        ]
+    );
+    assert_eq!(*app.world.resource::<ArtStyle>(), ArtStyle::LowPoly);
+}
+
 /// Computers without .NET skip the tests of C#.
 #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 fn has_dotnet() -> bool {
@@ -305,6 +334,8 @@ fn csharp_does_what_lua_does_and_both_talk_to_each_other() {
                     try { Quality.Set("best"); }
                     catch (ScriptException problem) { Call("note", problem.Message); }
                     Call("note", $"quality {Quality.Get()} {Quality.IsAuto()}");
+                    Style.Set("low poly");
+                    Call("note", $"style {Style.Get()}");
                 }
                 IEnumerator Steps()
                 {
@@ -358,6 +389,7 @@ fn csharp_does_what_lua_does_and_both_talk_to_each_other() {
         "hi",
         "made 7 3",
         "quality medium True",
+        "style low poly",
         "there is no key named `nothing`",
         "there is no quality named `best`. Use low, medium, high or ultra",
         "waited",

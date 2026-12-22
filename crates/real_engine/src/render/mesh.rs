@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::f32::consts::{PI, TAU};
 
 use bytemuck::{Pod, Zeroable};
@@ -82,6 +83,116 @@ impl Mesh {
         mesh
     }
 
+    /// A ball of even triangles: 20 of them, and four times as many for every
+    /// step of `detail`.
+    pub fn icosphere(radius: f32, detail: u32) -> Self {
+        let t = (1.0 + 5.0f32.sqrt()) / 2.0;
+        let mut points: Vec<Vec3> = [
+            (-1.0, t, 0.0),
+            (1.0, t, 0.0),
+            (-1.0, -t, 0.0),
+            (1.0, -t, 0.0),
+            (0.0, -1.0, t),
+            (0.0, 1.0, t),
+            (0.0, -1.0, -t),
+            (0.0, 1.0, -t),
+            (t, 0.0, -1.0),
+            (t, 0.0, 1.0),
+            (-t, 0.0, -1.0),
+            (-t, 0.0, 1.0),
+        ]
+        .map(|point| Vec3::from(point).normalize())
+        .to_vec();
+        let mut triangles: Vec<[u32; 3]> = vec![
+            [0, 11, 5],
+            [0, 5, 1],
+            [0, 1, 7],
+            [0, 7, 10],
+            [0, 10, 11],
+            [1, 5, 9],
+            [5, 11, 4],
+            [11, 10, 2],
+            [10, 7, 6],
+            [7, 1, 8],
+            [3, 9, 4],
+            [3, 4, 2],
+            [3, 2, 6],
+            [3, 6, 8],
+            [3, 8, 9],
+            [4, 9, 5],
+            [2, 4, 11],
+            [6, 2, 10],
+            [8, 6, 7],
+            [9, 8, 1],
+        ];
+        for _ in 0..detail {
+            // Neighbors share the corner between them.
+            let mut known = HashMap::new();
+            let mut middle = |a: u32, b: u32| {
+                *known.entry((a.min(b), a.max(b))).or_insert_with(|| {
+                    points.push((points[a as usize] + points[b as usize]).normalize());
+                    points.len() as u32 - 1
+                })
+            };
+            triangles = triangles
+                .into_iter()
+                .flat_map(|[a, b, c]| {
+                    let (ab, bc, ca) = (middle(a, b), middle(b, c), middle(c, a));
+                    [[a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]]
+                })
+                .collect();
+        }
+        let vertices = points.iter().map(|point| {
+            let uv = Vec2::new(point.x.atan2(point.z) / TAU + 0.5, point.y.acos() / PI);
+            Vertex::new(*point * radius, *point, uv)
+        });
+        Self {
+            vertices: vertices.collect(),
+            indices: triangles.concat(),
+            skin: None,
+        }
+    }
+
+    /// Whether a triangle fades from one color to another. Never true for
+    /// characters, which [`Mesh::faceted`] would leave without their bones.
+    pub fn has_blended_colors(&self) -> bool {
+        self.skin.is_none()
+            && self.indices.chunks_exact(3).any(|three| {
+                let [a, b, c] = [0, 1, 2].map(|i| self.vertices[three[i] as usize].color);
+                a != b || b != c
+            })
+    }
+
+    /// The same shape with flat triangles of one color each: every triangle
+    /// takes its color and its place in a texture from its middle.
+    pub fn faceted(&self) -> Self {
+        let mut flat = Self::default();
+        for three in self.indices.chunks_exact(3) {
+            let corners = [0, 1, 2].map(|index| self.vertices[three[index] as usize]);
+            let [a, b, c] = corners.map(|corner| Vec3::from(corner.position));
+            let normal = (b - a).cross(c - a).normalize_or(Vec3::Y);
+            let uv = corners
+                .map(|corner| Vec2::from(corner.uv))
+                .iter()
+                .sum::<Vec2>()
+                / 3.0;
+            let color = [0, 1, 2, 3].map(|part| {
+                let sum: u32 = corners.iter().map(|corner| corner.color[part] as u32).sum();
+                (sum / 3) as u8
+            });
+            for corner in corners {
+                flat.indices.push(flat.vertices.len() as u32);
+                flat.vertices.push(Vertex {
+                    normal: normal.into(),
+                    uv: uv.into(),
+                    color,
+                    ..corner
+                });
+            }
+        }
+        flat
+    }
+
     /// A cylinder standing along Y, with flat ends.
     pub fn cylinder(radius: f32, height: f32) -> Self {
         let (y, up) = (height * 0.5, Vec2::Y);
@@ -98,29 +209,43 @@ impl Mesh {
 
     /// A cylinder with round ends. `height` includes them.
     pub fn capsule(radius: f32, height: f32) -> Self {
-        const STEPS: u32 = 10;
+        Self::capsule_with(radius, height, 10, Self::SEGMENTS)
+    }
+
+    /// A capsule of few triangles, for the low-poly style.
+    pub fn simple_capsule(radius: f32, height: f32) -> Self {
+        Self::capsule_with(radius, height, 2, 8).faceted()
+    }
+
+    fn capsule_with(radius: f32, height: f32, steps: u32, segments: u32) -> Self {
         let straight = (height * 0.5 - radius).max(0.0);
-        let profile: Vec<_> = (0..=2 * STEPS + 1)
+        let profile: Vec<_> = (0..=2 * steps + 1)
             .map(|index| {
-                let lower = index > STEPS;
+                let lower = index > steps;
                 let step = index - lower as u32;
-                let (sin, cos) = (step as f32 / (2 * STEPS) as f32 * PI).sin_cos();
+                let (sin, cos) = (step as f32 / (2 * steps) as f32 * PI).sin_cos();
                 let normal = Vec2::new(sin, cos);
                 let shift = if lower { -straight } else { straight };
                 (normal * radius + Vec2::Y * shift, normal)
             })
             .collect();
-        Self::lathe(&profile)
+        Self::lathe_with(&profile, segments)
     }
+
+    /// How many sides round things have.
+    const SEGMENTS: u32 = 32;
 
     /// Turns an outline of (point, normal) around the Y axis, top to bottom.
     fn lathe(profile: &[(Vec2, Vec2)]) -> Self {
-        const SEGMENTS: u32 = 32;
+        Self::lathe_with(profile, Self::SEGMENTS)
+    }
+
+    fn lathe_with(profile: &[(Vec2, Vec2)], segments: u32) -> Self {
         let mut mesh = Self::default();
         let rows = profile.len() as u32 - 1;
         for (row, (point, normal)) in profile.iter().enumerate() {
-            for segment in 0..=SEGMENTS {
-                let u = segment as f32 / SEGMENTS as f32;
+            for segment in 0..=segments {
+                let u = segment as f32 / segments as f32;
                 let (sin, cos) = (u * TAU).sin_cos();
                 let turn = |v: Vec2| Vec3::new(v.x * cos, v.y, -v.x * sin);
                 mesh.vertices.push(Vertex::new(
@@ -130,7 +255,7 @@ impl Mesh {
                 ));
             }
         }
-        mesh.push_grid_indices(SEGMENTS, rows);
+        mesh.push_grid_indices(segments, rows);
         mesh
     }
 
@@ -229,6 +354,59 @@ impl Mesh {
         mesh
     }
 
+    /// Tufts of a few broad blades, and flowers between them: what
+    /// [`Mesh::grass`] is in the low-poly style.
+    pub fn tufts(
+        size: f32,
+        count: u32,
+        height: f32,
+        ground: impl Fn(f32, f32) -> Option<f32>,
+    ) -> Self {
+        let mut mesh = Self::default();
+        let mut random = Random(0x71C2_44D9);
+        for index in 0..count {
+            let x = (random.next() - 0.5) * size;
+            let z = (random.next() - 0.5) * size;
+            let start = random.next() * TAU;
+            let shade = random.next().min(0.999);
+            let tall = height * (0.7 + 0.6 * random.next());
+            let Some(y) = ground(x, z) else {
+                continue;
+            };
+            let root = Vec3::new(x, y, z);
+            if index % 6 == 0 {
+                let facing = Vec3::new(start.cos() * 0.4, 1.0, start.sin() * 0.4).normalize();
+                mesh.push_flower(root, tall * 1.1, facing, height * 0.24, &mut random);
+                continue;
+            }
+            for blade in 0..4 {
+                let angle = start + blade as f32 * TAU / 4.0 + random.next() * 0.7;
+                let out = Vec3::new(angle.cos(), 0.0, angle.sin());
+                let side = Vec3::new(-out.z, 0.0, out.x) * tall * 0.17;
+                let tip = root + out * tall * 0.5 + Vec3::Y * tall * (0.75 + 0.35 * random.next());
+                let normal = (out + Vec3::Y).normalize();
+                let base = mesh.vertices.len() as u32;
+                for (place, up) in [(root + side, 0.1), (root - side, 0.1), (tip, 1.0)] {
+                    mesh.vertices
+                        .push(Vertex::new(place, normal, Vec2::new(shade, up)));
+                }
+                mesh.indices.extend([base, base + 1, base + 2]);
+            }
+        }
+        mesh
+    }
+
+    /// The bushes that [`Mesh::bushes`] would make, at the same places, as
+    /// lumps with flat sides.
+    pub fn simple_bushes(
+        size: f32,
+        count: u32,
+        height: f32,
+        ground: impl Fn(f32, f32) -> Option<f32>,
+    ) -> Self {
+        Self::bushes_as(size, count, height, true, ground)
+    }
+
     /// Round bushes of single leaves scattered over a square, standing on
     /// `ground(x, z)`. Use them with a grass material: they sway in the wind,
     /// give way to passers-by, and carry blossoms when the material has
@@ -237,6 +415,16 @@ impl Mesh {
         size: f32,
         count: u32,
         height: f32,
+        ground: impl Fn(f32, f32) -> Option<f32>,
+    ) -> Self {
+        Self::bushes_as(size, count, height, false, ground)
+    }
+
+    fn bushes_as(
+        size: f32,
+        count: u32,
+        height: f32,
+        simple: bool,
         ground: impl Fn(f32, f32) -> Option<f32>,
     ) -> Self {
         const LEAVES: u32 = 150;
@@ -266,6 +454,7 @@ impl Mesh {
             const SIDES: u32 = 8;
             const RINGS: u32 = 4;
             let base = mesh.vertices.len() as u32;
+            let first_index = mesh.indices.len();
             for ring in 0..=RINGS {
                 let rise = ring as f32 / RINGS as f32;
                 let up = (rise * 1.7 - 0.7).min(1.0);
@@ -324,6 +513,12 @@ impl Mesh {
                 }
                 let up = ((place.y - y) / tall).clamp(0.0, 1.0);
                 mesh.push_bloom(place, out, tall * 0.13, up, &mut random);
+            }
+            if simple {
+                // Everything above was only for the same random numbers.
+                mesh.vertices.truncate(base as usize);
+                mesh.indices.truncate(first_index);
+                mesh.push_lump(middle, reach, base);
             }
         }
         mesh
@@ -411,6 +606,28 @@ impl Mesh {
             .extend([0, 1, 2, 0, 2, 3].map(|index| base + index));
     }
 
+    /// A bush without leaves, with a few dents.
+    fn push_lump(&mut self, middle: Vec3, reach: Vec3, seed: u32) {
+        let mut random = Random(seed.wrapping_mul(0x9E37_79B9) | 1);
+        let mut lump = Self::icosphere(1.0, 1);
+        let shade = random.next();
+        for vertex in &mut lump.vertices {
+            let out = Vec3::from(vertex.position) * (0.86 + 0.26 * random.next());
+            vertex.position = (middle + out * reach).into();
+            vertex.uv = [0.0, (out.y * 0.5 + 0.5).clamp(0.0, 1.0)];
+        }
+        let base = self.vertices.len() as u32;
+        let flat = lump.faceted();
+        for (index, mut vertex) in flat.vertices.into_iter().enumerate() {
+            // Every side a little lighter or darker than the next.
+            let side = ((index / 3) as f32 * 0.618).fract() * 0.3;
+            vertex.uv[0] = GRASS_LEAF + (shade * 0.6 + side).min(0.999);
+            self.vertices.push(vertex);
+        }
+        self.indices
+            .extend(flat.indices.iter().map(|index| base + index));
+    }
+
     fn push_grid_indices(&mut self, columns: u32, rows: u32) {
         let stride = columns + 1;
         for row in 0..rows {
@@ -440,5 +657,32 @@ impl Random {
         self.0 ^= self.0 >> 17;
         self.0 ^= self.0 << 5;
         (self.0 >> 8) as f32 / (1 << 24) as f32
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn facets_have_one_color_and_no_gaps() {
+        let mut ball = Mesh::icosphere(1.0, 1);
+        assert_eq!(ball.indices.len(), 80 * 3);
+        assert!(!ball.has_blended_colors());
+        for (index, vertex) in ball.vertices.iter_mut().enumerate() {
+            vertex.color = [index as u8, 0, 0, 255];
+        }
+        assert!(ball.has_blended_colors());
+        let flat = ball.faceted();
+        assert!(!flat.has_blended_colors());
+        assert_eq!(flat.indices.len(), ball.indices.len());
+        // Every corner stays where it was, so neighbors still meet.
+        for (flat_index, index) in flat.indices.iter().zip(&ball.indices) {
+            let (new, old) = (
+                flat.vertices[*flat_index as usize],
+                ball.vertices[*index as usize],
+            );
+            assert_eq!(new.position, old.position);
+        }
     }
 }

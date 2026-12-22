@@ -7,6 +7,7 @@ public class Interface : Script
     bool won;
     int coins;
     float seconds;
+    string style;
 
     static string Clock(float seconds) => $"{(int)seconds / 60}:{(int)seconds % 60:00}";
 
@@ -19,6 +20,16 @@ public class Interface : Script
             Close();
         else
             Open("Coin rush", Help, "Play");
+    }
+
+    // Marks the style in use. A web page around the game can change it too.
+    void ShowStyle()
+    {
+        if (style == Style.Get())
+            return;
+        style = Style.Get();
+        Find("Stylized").SetComponent("UiPanel", new { border = style == "stylized" ? 2 : 0 });
+        Find("Low poly").SetComponent("UiPanel", new { border = style == "low poly" ? 2 : 0 });
     }
 
     void Open(string title, string help, string button)
@@ -59,6 +70,7 @@ public class Interface : Script
 
     public override void Update(float dt)
     {
+        ShowStyle();
         if (Game.Playing)
             seconds += dt;
         coins = Math.Max(coins, Game.CoinsLeft);
@@ -80,6 +92,10 @@ public class Interface : Script
             // Not during the party after the last coin.
             if (Game.Playing)
                 Open("Paused", Help, "Go on");
+        }
+        else if (button.Name is "Stylized" or "Low poly")
+        {
+            Style.Set(button.Name);
         }
         else if (button.Name == "Quit")
         {

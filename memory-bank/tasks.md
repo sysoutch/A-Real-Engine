@@ -100,6 +100,7 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
 - [ ] ASSET-14 2D sprites and sprite animations rendered from 3D models, optionally pixelized
 - [x] ASSET-11 Grass in the scene depth, so it gets corner shade and shore foam too
 - [x] ASSET-12 Water mirrors the scene and bends what lies below it
+- [x] ASSET-15 Two styles for whole games, stylized and low poly, changed while playing
 - [x] ASSET-13 Model variants: low-poly versions by distance and quality, and the object replacer in the editor
 
 ## 3. Physics

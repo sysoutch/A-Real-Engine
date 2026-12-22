@@ -24,7 +24,7 @@ struct Globals {
     trails: vec4<f32>,        // middle x and z, width, there are trails
     look: vec4<f32>,          // exposure, contrast, saturation, temperature
     look_glow: vec4<f32>,     // bloom, bloom threshold, vignette, fade
-    look_grain: vec4<f32>,    // grain, the look changes the picture
+    look_grain: vec4<f32>,    // grain, the look changes the picture, low-poly style
     presences: array<vec4<f32>, 8>, // position, radius
     points: array<PointLight, 8>,
 };
@@ -373,7 +373,7 @@ fn light_pattern(world: vec3<f32>) -> f32 {
     let below = globals.water.x - world.y;
     let area = globals.water_area;
     let inside = world.x > area.x && world.z > area.y && world.x < area.z && world.z < area.w;
-    if globals.water.w < 0.5 || below <= 0.0 || !inside {
+    if globals.water.w < 0.5 || below <= 0.0 || !inside || low_poly() {
         return 0.0;
     }
     let t = globals.camera.w;
@@ -670,6 +670,22 @@ fn fs_line(in: LineVaryings) -> @location(0) vec4<f32> {
     return vec4<f32>(encode_target(in.color.rgb), in.color.a);
 }
 
+// ---------------------------------------------------------- low-poly style
+
+fn low_poly() -> bool {
+    return globals.look_grain.z > 0.5;
+}
+
+// The way a whole triangle faces, on the same side as its smooth normal.
+fn facet(world: vec3<f32>, smooth_n: vec3<f32>) -> vec3<f32> {
+    let across = cross(dpdx(world), dpdy(world));
+    let size = length(across);
+    if size < 1e-12 {
+        return smooth_n;
+    }
+    return across / size * select(-1.0, 1.0, dot(across, smooth_n) >= 0.0);
+}
+
 // -------------------------------------------------------------------- lit
 
 fn mesh_varyings(v: VertexIn, i: InstanceIn, m: mat4x4<f32>) -> Varyings {
@@ -722,9 +738,12 @@ fn fs_lit(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4
     let surface = textureSample(surface_texture, color_sampler, in.uv).rgb;
     let glow = textureSample(emissive_texture, color_sampler, in.uv).rgb * material.emissive.rgb;
 
-    let geometric = normalize(in.normal) * select(-1.0, 1.0, front);
-    let n = bend_normal(
+    let smooth_n = normalize(in.normal) * select(-1.0, 1.0, front);
+    let flat_n = facet(in.world, smooth_n);
+    let geometric = select(smooth_n, flat_n, low_poly());
+    let bent = bend_normal(
         geometric, in.world, in.uv, vec3<f32>(bump.xy * material.params.z, max(bump.z, 0.01)));
+    let n = select(bent, geometric, low_poly());
     let edge = max(fwidth(base.a), 0.0001);
 
     var alpha = select(1.0, base.a, material.options.z > 0.5);
@@ -833,7 +852,9 @@ fn fs_water(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) ve
     let from_below = !front;
 
     // Fine ripples fade out with distance so they do not shimmer.
-    let detail = 1.0 / (1.0 + length(to_camera) * 0.05);
+    let plain = low_poly();
+    let detail = select(1.0 / (1.0 + length(to_camera) * 0.05), 0.0, plain);
+    let flat_n = facet(in.world, vec3<f32>(0.0, 1.0, 0.0));
     let e = 0.08;
     let ripple_p = p * 2.6 + vec2<f32>(t * 0.45, t * 0.3);
     let r0 = fbm(ripple_p);
@@ -842,7 +863,9 @@ fn fs_water(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) ve
         fbm(ripple_p + vec2<f32>(0.0, e)) - r0) / e;
     let ring = rings(in.world, t) * material.extra.w;
     let slope = waves(p, t).yz * material.params.x / size + ripple * 0.10 * detail + ring.xy;
-    let n = normalize(vec3<f32>(-slope.x, 1.0, -slope.y));
+    // Low waves would hardly show their facets, so those lean more than they do.
+    let n = select(normalize(vec3<f32>(-slope.x, 1.0, -slope.y)),
+        normalize(flat_n * vec3<f32>(3.0, 1.0, 3.0)), plain);
 
     let sun = globals.sun_direction.xyz;
     let lit = shadow(in.world, n);
@@ -911,6 +934,9 @@ fn fs_water(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) ve
     let lines = smoothstep(0.55, 0.9, sin(near * 9.0 + t * 1.6 + foam_noise * 4.0))
         * (1.0 - smoothstep(0.3, 1.0, near)) * mix(0.35, 1.0, lace);
     foam += max(edge, lines) * step(0.0001, material.extra.x) * step(thickness, shore * 4.0);
+    // The low-poly style has one clean band along the shore.
+    foam = select(foam, 0.9 * step(thickness, shore * 0.35 * (1.0 + 0.3 * sin(t * 1.4)))
+        * step(0.0001, material.extra.x), plain);
     foam = clamp(foam + ring.z * mix(0.4, 1.0, lace), 0.0, 1.0);
     color = mix(color, vec3<f32>(0.92, 0.97, 1.0) * daylight * 1.3, foam);
 
@@ -1029,8 +1055,22 @@ fn trail_at(world: vec3<f32>, n: vec3<f32>) -> Trail {
 
 @fragment
 fn fs_snow_ice(in: Varyings) -> @location(0) vec4<f32> {
-    let geometric = normalize(in.normal);
+    let smooth_n = normalize(in.normal);
+    let flat_n = facet(in.world, smooth_n);
+    let geometric = select(smooth_n, flat_n, low_poly());
     let v = normalize(globals.camera.xyz - in.world);
+    if low_poly() {
+        // Every facet is either snow or ice, in one color. Trails still show.
+        let trail = trail_at(in.world, geometric);
+        let pressed = clamp(trail.pressed * material.extra.x, 0.0, 1.0);
+        let is_snow = geometric.y > 1.0 - material.params.x;
+        let white = material.color.rgb * mix(vec3<f32>(0.95, 0.98, 1.0), vec3<f32>(0.6, 0.7, 0.88), pressed);
+        let ice = mix(material.color2.rgb, vec3<f32>(0.8, 0.93, 1.0), 0.2 + 0.3 * abs(geometric.x));
+        let base = select(ice, white, is_snow) * in.color.rgb;
+        let color = shade(in.world, geometric, geometric, base, 0.0,
+            select(0.35, 0.9, is_snow), openness_at(in.clip.xy));
+        return vec4<f32>(finish(color, in.world), 1.0);
+    }
     let q = in.world * material.params.w;
     let p = surface_uv(q, geometric);
 
@@ -1131,7 +1171,9 @@ fn nearest_point(p: vec2<f32>) -> vec2<f32> {
 
 @fragment
 fn fs_ground(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
-    let geometric = normalize(in.normal) * select(-1.0, 1.0, front);
+    let smooth_n = normalize(in.normal) * select(-1.0, 1.0, front);
+    let flat_n = facet(in.world, smooth_n);
+    let geometric = select(smooth_n, flat_n, low_poly());
     let p = in.world.xz / max(material.params.x, 0.05);
     // Fine detail fades with distance, where it would only flicker.
     let near = 1.0 / (1.0 + distance(globals.camera.xyz, in.world) * 0.05);
@@ -1147,6 +1189,11 @@ fn fs_ground(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) v
     let turf = select(patchy, from_image, has_image);
     let turf_color = select(material.color.rgb, seen, has_image);
     let earth_color = select(material.color2.rgb, seen, has_image);
+    if low_poly() {
+        let base = mix(earth_color, turf_color * 1.15, step(0.5, turf)) * in.color.rgb;
+        let color = shade(in.world, geometric, geometric, base, 0.0, 0.95, openness_at(in.clip.xy));
+        return vec4<f32>(finish(color, in.world), 1.0);
+    }
 
     // Turf: short strokes in two directions that read as blades lying over
     // each other, with lighter and darker clumps.
@@ -1255,7 +1302,11 @@ fn grass_place(v: VertexIn, i: InstanceIn) -> vec4<f32> {
     var world = (model_matrix(i) * vec4<f32>(v.position, 1.0)).xyz;
     let t = globals.camera.w * material.params.y;
     // Bushes are stiffer than blades and flowers.
-    let soft = select(1.0, 0.3, floor(v.uv.x) >= GRASS_LEAF);
+    var soft = select(1.0, 0.3, floor(v.uv.x) >= GRASS_LEAF);
+    if low_poly() && soft < 1.0 {
+        // The sides of a lump would come apart.
+        soft = 0.0;
+    }
     // Broad gusts roll across the field, with a small flutter per blade.
     let gust = noise(world.xz * 0.16 - vec2<f32>(t * 0.9, t * 0.55));
     let flutter = sin(t * 5.0 + fract(v.uv.x) * 40.0 + world.x) * 0.12;
@@ -1318,7 +1369,8 @@ fn fs_grass(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) ve
     let bloom = kind == GRASS_PETAL || kind == GRASS_HEART;
     let leaf = kind >= GRASS_LEAF;
     // Leaves of a bush keep facing outwards, whichever side shows.
-    let blade_n = normalize(in.normal) * select(select(-1.0, 1.0, front), 1.0, leaf);
+    let round_n = normalize(in.normal) * select(select(-1.0, 1.0, front), 1.0, leaf);
+    let blade_n = select(round_n, facet(in.world, round_n), low_poly() && leaf);
     // Mostly the ground's normal, so the field reads as one soft surface. A
     // bush is round and shows it.
     let n = normalize(mix(vec3<f32>(0.0, 1.0, 0.0), blade_n, select(0.35, 0.8, leaf)));
