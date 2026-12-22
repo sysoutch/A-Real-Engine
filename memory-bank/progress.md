@@ -16,6 +16,10 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   - Sprites and the orthographic camera are written but not checked on screen.
   - No glTF import, mipmaps, bloom or culling yet.
 - Core done: app loop, time, input, transforms, window.
-- The engine compiles for the web, but starting in a browser is not written.
-- Git is not installed, so there is no version history.
+- SHIP-2 started: the shader showcase runs in a browser with WebGPU and with
+  WebGL2 (5.7 MB before compression). Frame rate, input and phones not tested.
+- Git is set up on branch `main`, on this computer only.
+- Browser build: `web/build.ps1`, then `node web/serve.mjs`. Add `?webgl` to
+  the address to test without WebGPU.
+- Volumetrics (VOL) and optional ray tracing (RT) added to the plan.
 - Taskitty is not installed, so planning lives in this folder.

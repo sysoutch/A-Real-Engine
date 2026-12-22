@@ -12,8 +12,9 @@ Each feature crate exposes `pub fn plugin(app: &mut App)`, used as
 `app.add_plugin(real_physics::plugin)`. Feature crates depend on `real_engine`,
 never on each other.
 
-Several sessions may work in this folder at once, and there is no Git here:
+Several sessions may work in this folder at once:
 
+- Do not commit, switch branches or discard changes. The main session commits.
 - Change only your own crate. Ask before touching `real_engine`.
 - Build and test with `-p <crate>`.
 - Write notes to `memory-bank/progress-<crate>.md`, not to shared files.

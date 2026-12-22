@@ -145,7 +145,7 @@ Task IDs are stable: use them in progress notes and session briefs.
 ## 10. Shipping
 
 - [ ] SHIP-1 One-click Windows build with packed assets
-- [ ] SHIP-2 Web build: WebGPU, with WebGL2 fallback
+- [~] SHIP-2 Web build: WebGPU, with WebGL2 fallback
 - [ ] SHIP-3 Frame profiler and performance budgets
 - [ ] SHIP-4 Crash reports written to disk
 - [ ] SHIP-5 Checks on NVIDIA, AMD and Intel GPUs
