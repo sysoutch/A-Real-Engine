@@ -278,3 +278,55 @@ fn the_list_of_tools_in_the_docs_is_current() {
         "run `cargo run -p real_editor -- --tools docs/assistant-tools.md`"
     );
 }
+
+#[test]
+fn discarding_leaves_nothing_to_bring_back() {
+    let folder = Folder::new("discard");
+    let mut hands = Hands::new();
+    hands.ok(
+        "project_create",
+        json!({ "folder": folder.0, "kind": "3D", "game": "Empty" }),
+    );
+    hands.ok("objects_create", json!({ "objects": [{ "name": "Gone" }] }));
+    hands.robot.workspace().write_recovery();
+    let recovery = folder.0.join(".editor/recovery.ron");
+    assert!(recovery.exists());
+    hands.ok(
+        "project_open",
+        json!({ "folder": folder.0, "unsaved": "discard" }),
+    );
+    assert!(!recovery.exists());
+    assert!(hands.robot.workspace().dialog.is_none());
+}
+
+#[test]
+fn hidden_texts_are_not_reported_and_the_list_follows_the_selection() {
+    let folder = Folder::new("shown");
+    let mut hands = Hands::new();
+    hands.ok(
+        "project_create",
+        json!({ "folder": folder.0, "kind": "3D", "game": "Empty" }),
+    );
+    let many: Vec<Value> = (0..80)
+        .map(|n| json!({ "name": format!("Box {n}") }))
+        .collect();
+    hands.ok("objects_create", json!({ "objects": many }));
+    hands.ok(
+        "objects_create",
+        json!({ "objects": [
+            { "name": "Seen", "kind": "Text", "components": { "UiText": "(text: \"seen\")" } },
+            { "name": "Away", "kind": "Text", "components": {
+                "UiText": "(text: \"away\")", "UiElement": "(visible: false)" } },
+        ] }),
+    );
+    hands.ok("objects_select", json!({ "objects": ["Box 70"] }));
+    hands.robot.wait(3);
+    assert!(hands.robot.workspace().listed.rows.start > 0);
+
+    hands.ok("game_start", json!({}));
+    hands.robot.wait(5);
+    let status = hands.ok("game_status", json!({}));
+    assert!(status.contains("seen"), "{status}");
+    assert!(!status.contains("away"), "{status}");
+    hands.ok("game_stop", json!({}));
+}

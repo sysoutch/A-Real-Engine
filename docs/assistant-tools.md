@@ -180,7 +180,7 @@ Says whether the game runs, for how long, and which texts its interface shows ri
 
 ## game_input
 
-Holds keys down in the running game for a while and answers when they are released. Use it to try the game: walk, jump, shoot. Keys have the names scripts use: letters, digits, left, right, up, down, space, enter, escape, shift, ctrl.
+Holds keys down in the running game for a while and answers when they are released. Use it to try the game: walk, jump, shoot. Keys have the names scripts use: letters, digits, left, right, up, down, space, enter, escape, shift, ctrl. Menus work with keys too: the first arrow or enter only chooses a button, the next enter presses it.
 
 - `keys`, needed
 - `seconds`: 0.25 if left out, 10 at most.

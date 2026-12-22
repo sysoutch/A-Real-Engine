@@ -3,6 +3,29 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-22 (assistant tried from Claude Code, explosion sound)
+
+- The MCP server was used from Claude Code itself (AI-10), on copies of both
+  Coin rush projects. Fixed what that showed:
+  - `game_status` listed hidden texts too.
+  - `unsaved: "discard"` kept the autosaved copy, which the next start offered
+    to bring back.
+  - With two editors open, the server moved to whichever changed project last.
+    It now stays with the one it talks to.
+  - A game picture of another size than the view had the interface laid out
+    for the view.
+  - The hierarchy did not scroll to what was selected, and taking a picture
+    replaced the bar's line about the last change.
+- Menus in a game work with keys (`enter` twice), now said in the skill and the
+  tool.
+- The explosion is a low thump under noise that gets duller, at about half the
+  loudness. A chain of barrels plays it once. The platformer's hurt sound is a
+  short one of its own.
+- Checked: tests, clippy, format; in a real editor with pictures; two editors
+  and discard through `real_mcp`. Not checked: the sound by ear, the Assistant
+  menu clicked by hand, other assistants, Linux and macOS. The browser builds
+  on the website still have the old sound.
+
 ## 2026-12-22
 
 - Paths, roads, soft edges and relief (ASSET-16 to ASSET-19), and a better opening

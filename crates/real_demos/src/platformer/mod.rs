@@ -152,7 +152,14 @@ fn setup(
     commands.insert_resource(Sounds {
         jump: sounds.add(Synth::jump().into()),
         coin: sounds.add(Synth::coin().into()),
-        hurt: sounds.add(Synth::explosion().into()),
+        hurt: sounds.add(
+            Synth {
+                seconds: 0.45,
+                frequency: (1500.0, 200.0),
+                ..Synth::explosion()
+            }
+            .into(),
+        ),
         land: sounds.add(Synth::hit().into()),
         win: sounds.add(
             Synth {

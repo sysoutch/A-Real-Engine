@@ -4,6 +4,14 @@ use crate::Sound;
 
 const SAMPLE_RATE: u32 = 44_100;
 
+/// The low thump of a bang: where its pitch starts and ends in Hz, and how fast
+/// it dies.
+const THUMP: (f32, f32) = (90.0, 34.0);
+const THUMP_FADE: f32 = 6.0;
+/// How fast the loudness of a bang's rumble wavers, in Hz, and how much.
+const ROLL_SPEED: f32 = 18.0;
+const ROLL_DEPTH: f32 = 0.45;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Wave {
     Sine,
@@ -11,6 +19,9 @@ pub enum Wave {
     Triangle,
     /// Random values; the frequency controls how rough it sounds.
     Noise,
+    /// A bang: a low thump under rolling noise. The frequency is how bright it
+    /// is, and the volume is its loudest point.
+    Boom,
 }
 
 /// Generates simple effects, so a game has sound before it has sound files.
@@ -69,13 +80,13 @@ impl Synth {
 
     pub fn explosion() -> Self {
         Self {
-            wave: Wave::Noise,
-            seconds: 0.9,
-            frequency: (5000.0, 150.0),
+            wave: Wave::Boom,
+            seconds: 1.4,
+            frequency: (2400.0, 110.0),
             step: None,
-            attack: 0.004,
-            decay: 2.0,
-            volume: 0.5,
+            attack: 0.006,
+            decay: 2.4,
+            volume: 0.28,
         }
     }
 
@@ -94,6 +105,9 @@ impl Synth {
     pub fn samples(&self) -> Vec<f32> {
         // Capped so a typo cannot use up all memory.
         let count = (self.seconds.clamp(0.0, 30.0) * SAMPLE_RATE as f32) as usize;
+        if self.wave == Wave::Boom {
+            return self.boom(count);
+        }
         let (start, end) = (self.frequency.0.max(1.0), self.frequency.1.max(1.0));
         let mut random = Random::default();
         let mut noise = random.signed();
@@ -118,12 +132,51 @@ impl Synth {
                     Wave::Square => 1.0 - 2.0 * (phase >= 0.5) as i32 as f32,
                     Wave::Triangle => 1.0 - 4.0 * (phase - 0.5).abs(),
                     Wave::Noise => noise,
+                    // Made by `boom`.
+                    Wave::Boom => 0.0,
                 };
                 let attack = (time / self.attack.max(0.0001)).min(1.0);
                 let fade = (1.0 - progress).powf(self.decay.max(0.0));
                 (value * attack * fade * self.volume).clamp(-1.0, 1.0)
             })
             .collect()
+    }
+
+    fn boom(&self, count: usize) -> Vec<f32> {
+        let (start, end) = (self.frequency.0.max(1.0), self.frequency.1.max(1.0));
+        let rate = SAMPLE_RATE as f32;
+        // How far a low-pass filter moves towards its input in one sample.
+        let follow = |cutoff: f32| 1.0 - (-TAU * cutoff / rate).exp();
+        let mut random = Random::default();
+        // Twice filtered, so that nothing hisses.
+        let (mut soft, mut softer) = (0.0f32, 0.0f32);
+        let mut roll = 0.0f32;
+        let mut phase = 0.0f32;
+        let mut samples: Vec<f32> = (0..count)
+            .map(|i| {
+                let time = i as f32 / rate;
+                let progress = i as f32 / count as f32;
+                let cutoff = start * (end / start).powf(progress.sqrt());
+                soft += (random.signed() - soft) * follow(cutoff);
+                softer += (soft - softer) * follow(cutoff);
+                roll += (random.signed() - roll) * follow(ROLL_SPEED);
+                // The filtered noise is much weaker the duller it gets.
+                let noise = softer * (rate / cutoff).sqrt() * 0.45;
+                let waver = 1.0 + (roll * 12.0).clamp(-1.0, 1.0) * ROLL_DEPTH * progress;
+                let pitch = THUMP.1 + (THUMP.0 - THUMP.1) * (-time * THUMP_FADE).exp();
+                phase = (phase + pitch / rate).fract();
+                let thump = (phase * TAU).sin() * (-time * THUMP_FADE).exp();
+                let attack = (time / self.attack.max(0.0001)).min(1.0);
+                let fade = (1.0 - progress).powf(self.decay.max(0.0));
+                // Rounded off instead of cut off where it gets too strong.
+                ((noise * waver + thump * 0.9) * attack * fade).tanh()
+            })
+            .collect();
+        // The loudest point is the volume, whatever the settings.
+        let loudest = samples.iter().fold(0.0f32, |most, v| most.max(v.abs()));
+        let gain = self.volume.clamp(0.0, 1.0) / loudest.max(0.0001);
+        samples.iter_mut().for_each(|value| *value *= gain);
+        samples
     }
 }
 

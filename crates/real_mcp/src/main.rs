@@ -20,6 +20,7 @@ fn main() {
 
 #[cfg(not(target_arch = "wasm32"))]
 mod server {
+    use std::cell::Cell;
     use std::io::{BufRead, Write};
     use std::path::{Path, PathBuf};
     use std::process::{Command, Stdio};
@@ -39,6 +40,9 @@ mod server {
     struct Server {
         project: Option<PathBuf>,
         editor: Option<String>,
+        /// The process of the editor talked to last. With several open, the
+        /// assistant stays with it.
+        talking: Cell<Option<u32>>,
         /// The tool list the assistant saw last, to tell it when it changes.
         listed: Option<Value>,
     }
@@ -48,6 +52,7 @@ mod server {
             project: None,
             editor: std::env::var("REAL_EDITOR").ok(),
             listed: None,
+            talking: Cell::new(None),
         };
         let mut arguments = std::env::args().skip(1);
         while let Some(argument) = arguments.next() {
@@ -132,7 +137,14 @@ mod server {
         /// The editor that belongs to this project: the one that has it open,
         /// else one that shows the hub. Without a project, any editor.
         fn door(&self, project: Option<&Path>) -> Result<Door, String> {
-            let doors = Door::all();
+            let door = self.choose(Door::all(), project)?;
+            self.talking.set(Some(door.process));
+            Ok(door)
+        }
+
+        fn choose(&self, mut doors: Vec<Door>, project: Option<&Path>) -> Result<Door, String> {
+            // The one talked to last comes first, the others newest first.
+            doors.sort_by_key(|door| Some(door.process) != self.talking.get());
             let Some(project) = project else {
                 return doors
                     .into_iter()
@@ -317,6 +329,7 @@ mod server {
                     if asked.is_some() {
                         self.project = project;
                     }
+                    self.talking.set(Some(process));
                     return Ok("The editor is open now. The user can watch.".into());
                 }
             }
@@ -386,5 +399,34 @@ mod server {
             .and_then(|part| part.get("text"))
             .and_then(Value::as_str);
         text.unwrap_or("Done.").to_string()
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        fn door(process: u32, project: Option<&str>) -> Door {
+            Door {
+                port: 0,
+                key: String::new(),
+                project: project.map(String::from),
+                process,
+            }
+        }
+
+        #[test]
+        fn the_editor_talked_to_is_kept_when_another_one_is_newer() {
+            let server = Server {
+                project: None,
+                editor: None,
+                listed: None,
+                talking: Cell::new(Some(1)),
+            };
+            let doors = vec![door(2, Some("b")), door(1, Some("a"))];
+            assert_eq!(server.choose(doors, None).unwrap().process, 1);
+            // Gone: the newest takes over.
+            let doors = vec![door(3, None), door(2, None)];
+            assert_eq!(server.choose(doors, None).unwrap().process, 3);
+        }
     }
 }

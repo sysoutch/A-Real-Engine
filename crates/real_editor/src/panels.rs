@@ -634,36 +634,59 @@ impl Workspace {
         });
         ui.separator();
 
+        let newest = self.selection.last().copied();
+        let reveal = newest.filter(|_| newest != self.listed.selection);
+        self.listed.selection = newest;
+        if let Some(id) = reveal {
+            self.open_down_to(id);
+        }
         let tree = self.document.tree();
         let rows = self.visible_rows(&tree);
         let height = ui.spacing().interact_size.y.max(20.0);
         let mut drop: Option<(Vec<Id>, Option<Id>, Option<Id>)> = None;
-        egui::ScrollArea::vertical().auto_shrink(false).show_rows(
-            ui,
-            height,
-            rows.len(),
-            |ui, range| {
-                for &(id, depth) in &rows[range] {
-                    let has_children = tree.contains_key(&Some(id)) && self.filter.is_empty();
-                    self.row(ui, id, depth, height, has_children, &mut actions, &mut drop);
-                }
-                // The empty space below the rows.
-                let rest = ui.available_size().max(vec2(0.0, 24.0));
-                let (_, empty) = ui.allocate_exact_size(rest, Sense::click());
-                if empty.clicked() {
-                    self.selection.clear();
-                    self.material = None;
-                }
-                if let Some(nodes) = empty.dnd_release_payload::<DraggedNodes>() {
-                    drop = Some((nodes.0.clone(), None, None));
-                }
-                empty.context_menu(|ui| create_menu(ui, None, &mut actions));
-            },
-        );
+        let mut area = egui::ScrollArea::vertical().auto_shrink(false);
+        let row = reveal.and_then(|id| rows.iter().position(|&(other, _)| other == id));
+        if let Some(row) = row {
+            let top = row as f32 * (height + ui.spacing().item_spacing.y);
+            // Rows already in sight stay where they are. The first and last of
+            // those drawn may be cut off.
+            let inside = self.listed.rows.start + 1..self.listed.rows.end.saturating_sub(1);
+            if !inside.contains(&row) {
+                area = area.vertical_scroll_offset((top - ui.available_height() * 0.5).max(0.0));
+            }
+        }
+        area.show_rows(ui, height, rows.len(), |ui, range| {
+            self.listed.rows = range.clone();
+            self.listed.rows = range.clone();
+            for &(id, depth) in &rows[range] {
+                let has_children = tree.contains_key(&Some(id)) && self.filter.is_empty();
+                self.row(ui, id, depth, height, has_children, &mut actions, &mut drop);
+            }
+            // The empty space below the rows.
+            let rest = ui.available_size().max(vec2(0.0, 24.0));
+            let (_, empty) = ui.allocate_exact_size(rest, Sense::click());
+            if empty.clicked() {
+                self.selection.clear();
+                self.material = None;
+            }
+            if let Some(nodes) = empty.dnd_release_payload::<DraggedNodes>() {
+                drop = Some((nodes.0.clone(), None, None));
+            }
+            empty.context_menu(|ui| create_menu(ui, None, &mut actions));
+        });
         if let (Some((ids, parent, before)), None) = (drop, &self.play) {
             self.document.reparent(&ids, parent, before);
         }
         self.run_all(actions);
+    }
+
+    /// Opens everything an object is inside of, so that its row exists.
+    fn open_down_to(&mut self, id: Id) {
+        let mut inside = self.document.get(id).and_then(|node| node.parent);
+        while let Some(parent) = inside {
+            self.collapsed.remove(&parent);
+            inside = self.document.get(parent).and_then(|node| node.parent);
+        }
     }
 
     fn visible_rows(&self, tree: &HashMap<Option<Id>, Vec<Id>>) -> Vec<(Id, usize)> {
