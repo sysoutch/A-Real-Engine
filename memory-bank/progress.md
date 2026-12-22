@@ -5,6 +5,16 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- The website opens with the landscape now, which also runs in that place.
+  The clips follow it, then Coin rush as a part of its own before its script
+  (`_rush.scss`). The separate landscape part further down is gone.
+  - nginx tells browsers to ask each time for pictures and clips, because a
+    deploy replaces them under the same name. Before, a browser kept the old
+    ones for a week. Needs one deploy with `-Setup`.
+  - Checked: opening at 430, 768, 1280, 1920 and 2560, the Coin rush part at
+    430 and 1280, starting and stopping the landscape in the opening. Not
+    checked: starting Coin rush from its new place, the live site.
+
 - The logo is a cut gem of nine flat faces now, drawn once in
   `website/tools/update.mjs` (`gemFaces`). All its colors come from one hue,
   `--gem-hue`. The foot's game has eight gems in eight colors; picking one up
