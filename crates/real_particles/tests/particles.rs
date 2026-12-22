@@ -224,3 +224,28 @@ fn presets_survive_saving_and_missing_fields_use_defaults() {
     assert_eq!(partial.settings.rate, 5.0);
     assert_eq!(partial.settings.duration, 1.0);
 }
+
+#[test]
+fn emitters_use_the_final_transform_of_their_parent() {
+    let settings = EmitterSettings {
+        space: Space::Local,
+        ..still()
+    };
+    let (mut app, emitter) = app_with(settings, Transform::from_xyz(0.0, 3.0, 0.0));
+    let parent = app.world.spawn(Transform::default()).id();
+    app.world.entity_mut(emitter).insert(ChildOf(parent));
+    app.add_systems(
+        Stage::Update,
+        |mut parents: Query<&mut Transform, Without<ChildOf>>| {
+            for mut transform in &mut parents {
+                transform.translation.x += 1.0;
+            }
+        },
+    );
+    for frame in 1..=5 {
+        app.tick(0.1);
+        let expected = Vec3::new(frame as f32, 3.0, 0.0);
+        assert!(count(&app) > 0);
+        assert!(positions(&app).iter().all(|p| *p == expected));
+    }
+}

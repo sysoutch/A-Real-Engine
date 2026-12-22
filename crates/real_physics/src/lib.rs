@@ -40,6 +40,7 @@ mod events;
 mod joint;
 mod query;
 mod systems;
+mod walk2d;
 
 pub use character::{CharacterController, CharacterState};
 pub use components::{
@@ -81,7 +82,11 @@ pub fn plugin(app: &mut App) {
         systems::interpolate.in_set(PhysicsSet::Interpolate),
     );
     let mut restore = systems::restore.into_configs();
-    for set in transform_propagation(app) {
+    let propagation = transform_propagation(app);
+    if propagation.is_empty() {
+        log::warn!("transform propagation not found; physics objects may not move smoothly");
+    }
+    for set in propagation {
         restore = restore.after(set);
     }
     app.add_systems(Stage::PostUpdate, restore);

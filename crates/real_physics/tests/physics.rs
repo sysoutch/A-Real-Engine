@@ -55,7 +55,11 @@ fn falls_and_lands_in_both_dimensions() {
         let end = position(&app, body);
         assert!((end.y - 1.0).abs() < 0.02, "{dimension:?} rests at {end}");
         // The draw layer stays exact in 2D; 3D solving may drift a little.
-        let tolerance = if dimension == Dimension::D2 { 0.0 } else { 0.01 };
+        let tolerance = if dimension == Dimension::D2 {
+            0.0
+        } else {
+            0.01
+        };
         assert!((end.z - 7.0).abs() <= tolerance, "{end}");
         let expected = [floor, body];
         assert!(!started.is_empty());
@@ -91,7 +95,13 @@ fn sensors_report_enter_and_exit() {
         started += seen.0.len();
         stopped += seen.1.len();
         assert_eq!((started, stopped), (1, 1), "{dimension:?}");
-        assert_eq!(seen.0[0], TriggerStarted { sensor, other: mover });
+        assert_eq!(
+            seen.0[0],
+            TriggerStarted {
+                sensor,
+                other: mover
+            }
+        );
 
         // Despawning inside the sensor also ends the overlap.
         let inside = app
@@ -102,7 +112,10 @@ fn sensors_report_enter_and_exit() {
         app.world.despawn(inside);
         run(&mut app, 2);
         let seen = app.world.resource::<Seen>();
-        let last = TriggerStopped { sensor, other: inside };
+        let last = TriggerStopped {
+            sensor,
+            other: inside,
+        };
         assert_eq!(seen.1.last(), Some(&last), "{dimension:?}");
     }
 }
@@ -131,10 +144,7 @@ fn nothing_leaks_when_entities_go_away() {
         .world
         .spawn((RigidBody::dynamic(), Collider::default()))
         .id();
-    let child = app
-        .world
-        .spawn((Collider::sphere(1.0), ChildOf(body)))
-        .id();
+    let child = app.world.spawn((Collider::sphere(1.0), ChildOf(body))).id();
     app.world.spawn(Joint::fixed(floor, body));
     run(&mut app, 1);
     assert_eq!(count(&app), [0, 2]);
@@ -246,8 +256,7 @@ fn joints_hold() {
             let body = app
                 .world
                 .spawn((
-                    Transform::from_xyz(1.0, 0.0, 0.0)
-                        .with_rotation(Quat::from_rotation_z(0.5)),
+                    Transform::from_xyz(1.0, 0.0, 0.0).with_rotation(Quat::from_rotation_z(0.5)),
                     RigidBody::dynamic(),
                     // They all start in the same place.
                     Collider::sphere(0.1).with_layers(1, 0),
@@ -257,9 +266,7 @@ fn joints_hold() {
             app.world.spawn(joint(anchor, body));
             body
         };
-        let fixed = attach(|a, b| {
-            Joint::fixed(a, b).with_anchors(Vec3::X, Vec3::ZERO)
-        });
+        let fixed = attach(|a, b| Joint::fixed(a, b).with_anchors(Vec3::X, Vec3::ZERO));
         let hinge = attach(|a, b| {
             let anchor = Quat::from_rotation_z(-0.5) * Vec3::NEG_X;
             Joint::revolute(a, b, Vec3::Z).with_anchors(Vec3::ZERO, anchor)
@@ -292,65 +299,130 @@ fn joints_hold() {
 
 #[test]
 fn characters_walk_step_jump_and_push() {
-    for dimension in BOTH {
+    // Both directions, because Rapier treats them differently in 2D.
+    for (dimension, side) in BOTH.into_iter().flat_map(|d| [(d, 1.0), (d, -1.0)]) {
+        let case = format!("{dimension:?} side {side}");
         let mut app = app();
         floor(&mut app, dimension);
-        let mut block = |x: f32, y: f32, size: Vec3, turn: f32| {
-            let transform = Transform::from_xyz(x, y, 0.0);
+        let mut block = |x: f32, y: f32, size: Vec3, degrees: f32| {
+            let turn = Quat::from_rotation_z((degrees * side).to_radians());
             app.world.spawn((
-                transform.with_rotation(Quat::from_rotation_z(turn)),
+                Transform::from_xyz(x * side, y, 0.0).with_rotation(turn),
                 Collider::cuboid(size),
                 dimension,
             ));
         };
-        // A low step to the right, a steep ramp to the left.
+        // A low step ahead, a ramp too steep to climb behind.
         block(4.0, 0.1, Vec3::new(4.0, 0.2, 4.0), 0.0);
-        block(-5.0, 0.0, Vec3::new(8.0, 1.0, 8.0), -70_f32.to_radians());
-        let player = app
+        block(-5.0, 0.0, Vec3::new(8.0, 1.0, 8.0), -70.0);
+        let player = character(&mut app, dimension, Vec3::new(0.0, 1.2, 0.0));
+
+        let (rest, state) = walk(&mut app, player, 0.0, 60);
+        assert!(
+            state.grounded && (rest.y - 0.92).abs() < 0.02,
+            "{case} {rest}"
+        );
+
+        for _ in 0..70 {
+            let (_, state) = walk(&mut app, player, 3.0 * side, 1);
+            assert!(state.grounded, "{case} lost the ground on a step");
+        }
+        let place = position(&app, player);
+        assert!(place.x * side > 2.7, "{case} {place}");
+        assert!((place.y - 1.12).abs() < 0.02, "{case} {place}");
+
+        app.world.get_mut::<Velocity>(player).unwrap().linear.y = 5.0;
+        let (up, state) = walk(&mut app, player, 0.0, 20);
+        assert!(!state.grounded && up.y > 1.9, "{case} {up}");
+
+        let (blocked, _) = walk(&mut app, player, -3.0 * side, 240);
+        assert!(blocked.x * side < 0.0, "{case} stuck at {blocked}");
+        assert!(blocked.y < 1.0, "{case} climbed to {blocked}");
+
+        let start = Vec3::new(blocked.x + 1.2 * side, 0.5, blocked.z);
+        let pushed = app
             .world
             .spawn((
-                Transform::from_xyz(0.0, 1.2, 3.0 * (dimension == Dimension::D2) as u8 as f32),
-                CharacterController::default(),
-                Collider::capsule(0.3, 1.8),
+                Transform::from_translation(start),
+                RigidBody::dynamic(),
+                Collider::default(),
                 dimension,
             ))
             .id();
-        let walk = |app: &mut App, speed: f32, steps: u32| {
-            for _ in 0..steps {
-                app.world.get_mut::<Velocity>(player).unwrap().linear.x = speed;
-                run(app, 1);
-            }
-            let state = *app.world.get::<CharacterState>(player).unwrap();
-            (position(app, player), state)
-        };
-
-        let (rest, state) = walk(&mut app, 0.0, 60);
-        assert!(state.grounded, "{dimension:?} {rest}");
-        assert!((rest.y - 0.9).abs() < 0.05, "{dimension:?} {rest}");
-
-        let (place, state) = walk(&mut app, 3.0, 60);
-        assert!(state.grounded && place.x > 2.7, "{dimension:?} {place}");
-        assert!((place.y - 1.1).abs() < 0.05, "{dimension:?} {place}");
-
-        app.world.get_mut::<Velocity>(player).unwrap().linear.y = 5.0;
-        let (up, state) = walk(&mut app, 0.0, 20);
-        assert!(!state.grounded && up.y > 1.9, "{dimension:?} {up}");
-
-        // Back down the step and against the ramp, which is too steep.
-        let (blocked, _) = walk(&mut app, -3.0, 240);
-        assert!(blocked.y < 1.2, "{dimension:?} climbed to {blocked}");
-
-        let crate_at = Transform::from_translation(blocked + Vec3::new(1.5, -0.35, 0.0));
-        let pushed = app
-            .world
-            .spawn((crate_at, RigidBody::dynamic(), Collider::default(), dimension))
-            .id();
-        walk(&mut app, 3.0, 60);
-        let moved = position(&app, pushed).x - crate_at.translation.x;
-        assert!(moved > 0.5, "{dimension:?} pushed by {moved}");
+        walk(&mut app, player, 3.0 * side, 60);
+        let moved = (position(&app, pushed).x - start.x) * side;
+        assert!(moved > 0.5, "{case} pushed by {moved}");
     }
 }
 
+#[test]
+fn characters_handle_slopes_and_moving_platforms() {
+    for (dimension, side) in BOTH.into_iter().flat_map(|d| [(d, 1.0), (d, -1.0)]) {
+        let case = format!("{dimension:?} side {side}");
+        for degrees in [30.0_f32, 65.0] {
+            let mut app = app();
+            let turn = Quat::from_rotation_z((degrees * side).to_radians());
+            app.world.spawn((
+                Transform::default().with_rotation(turn),
+                Collider::cuboid(Vec3::new(60.0, 1.0, 60.0)),
+                dimension,
+            ));
+            let player = character(&mut app, dimension, Vec3::Y * 2.5);
+            walk(&mut app, player, 0.0, 60);
+            let (before, _) = walk(&mut app, player, 0.0, 1);
+            let (after, state) = walk(&mut app, player, 0.0, 30);
+            let fell = before.y - after.y;
+            if degrees < 50.0 {
+                assert!(state.grounded && fell.abs() < 0.01, "{case} slid {fell}");
+                let (top, _) = walk(&mut app, player, 3.0 * side, 30);
+                assert!(top.y > after.y + 0.4, "{case} did not climb: {top}");
+                for _ in 0..30 {
+                    let (_, state) = walk(&mut app, player, -3.0 * side, 1);
+                    assert!(state.grounded, "{case} hopped downhill");
+                }
+            } else {
+                assert!(!state.grounded && fell > 0.5, "{case} stuck, fell {fell}");
+            }
+        }
+
+        let mut app = app();
+        let platform = app
+            .world
+            .spawn((
+                RigidBody::kinematic(),
+                Velocity::linear(Vec3::new(2.0 * side, 0.5, 0.0)),
+                Collider::cuboid(Vec3::new(4.0, 1.0, 4.0)),
+                dimension,
+            ))
+            .id();
+        let player = character(&mut app, dimension, Vec3::Y * 1.42);
+        let (_, state) = walk(&mut app, player, 0.0, 60);
+        assert_eq!(state.ground, Some(platform), "{case}");
+        let offset = position(&app, player) - position(&app, platform);
+        assert!(offset.x.abs() < 0.2, "{case} left behind by {offset}");
+        assert!((offset.y - 1.42).abs() < 0.05, "{case} {offset}");
+    }
+}
+
+fn character(app: &mut App, dimension: Dimension, at: Vec3) -> Entity {
+    app.world
+        .spawn((
+            Transform::from_translation(at),
+            CharacterController::default(),
+            Collider::capsule(0.3, 1.8),
+            dimension,
+        ))
+        .id()
+}
+
+fn walk(app: &mut App, player: Entity, speed: f32, steps: u32) -> (Vec3, CharacterState) {
+    for _ in 0..steps {
+        app.world.get_mut::<Velocity>(player).unwrap().linear.x = speed;
+        run(app, 1);
+    }
+    let state = *app.world.get::<CharacterState>(player).unwrap();
+    (position(app, player), state)
+}
 #[test]
 fn convex_and_mesh_shapes_collide_and_bad_ones_are_ignored() {
     for dimension in BOTH {

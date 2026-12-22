@@ -8,9 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::character::{CharacterController, CharacterState};
 use crate::components::{Collider, Dimension, ExternalForces, RigidBody, Teleport, Velocity};
-use crate::events::{
-    CollisionStarted, CollisionStopped, Contact, TriggerStarted, TriggerStopped,
-};
+use crate::events::{CollisionStarted, CollisionStopped, Contact, TriggerStarted, TriggerStopped};
 use crate::joint::Joint;
 use crate::query::Physics;
 
@@ -200,7 +198,9 @@ pub(crate) fn step(
     let mut send = |contact| outbox.send(contact);
     let gravity_2d = settings.gravity_2d.extend(0.0);
     physics.d2.step(&mut ecs, gravity_2d, dt, &mut send);
-    physics.d3.step(&mut ecs, settings.gravity_3d, dt, &mut send);
+    physics
+        .d3
+        .step(&mut ecs, settings.gravity_3d, dt, &mut send);
     for entity in &ecs.teleports {
         commands.entity(entity).try_remove::<Teleport>();
     }

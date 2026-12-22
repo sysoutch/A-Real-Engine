@@ -7,8 +7,9 @@ mod backend;
 pub(crate) use backend::Simulation;
 
 use rapier3d as rapier;
+use rapier3d::control::{CharacterCollision, KinematicCharacterController};
 use rapier3d::math::{Pose, Pose3, Rotation, Vector};
-use rapier3d::prelude::{LockedAxes, SharedShape, TriMeshFlags};
+use rapier3d::prelude::{LockedAxes, QueryPipeline, Shape, SharedShape, TriMeshFlags};
 use real_engine::glam::{Quat, Vec3};
 
 use crate::components::Dimension;
@@ -44,6 +45,24 @@ fn pose3(p: &Pose) -> Pose3 {
 /// Turns the joint's X axis onto `axis`.
 fn joint_rotation(axis: Vec3, _hinge: bool) -> Rotation {
     Quat::from_rotation_arc(Vec3::X, axis.normalize_or(Vec3::X))
+}
+
+/// Moves a character and returns the distance covered. Rapier finds moving
+/// ground by itself, so `_carry` is only needed in 2D.
+#[allow(clippy::too_many_arguments)]
+fn walk(
+    settings: &KinematicCharacterController,
+    dt: f32,
+    queries: &QueryPipeline,
+    shape: &dyn Shape,
+    start: &Pose,
+    wanted: Vector,
+    _carry: Option<Vector>,
+    hits: &mut Vec<CharacterCollision>,
+) -> Vector {
+    settings
+        .move_shape(dt, queries, shape, start, wanted, |hit| hits.push(hit))
+        .translation
 }
 
 fn cuboid(half: Vec3) -> SharedShape {

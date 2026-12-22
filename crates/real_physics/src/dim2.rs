@@ -7,11 +7,13 @@ mod backend;
 pub(crate) use backend::Simulation;
 
 use rapier2d as rapier;
+use rapier2d::control::{CharacterCollision, KinematicCharacterController};
 use rapier2d::math::{Pose, Pose3, Rotation, Vector};
-use rapier2d::prelude::{LockedAxes, SharedShape};
+use rapier2d::prelude::{LockedAxes, QueryPipeline, Shape, SharedShape};
 use real_engine::glam::{Quat, Vec3};
 
 use crate::components::Dimension;
+use crate::walk2d::Walker;
 
 const DIMENSION: Dimension = Dimension::D2;
 /// Axes that exist in this dimension.
@@ -57,6 +59,27 @@ fn joint_rotation(axis: Vec3, hinge: bool) -> Rotation {
     } else {
         Rotation::new(axis.y.atan2(axis.x))
     }
+}
+
+/// Moves a character and returns the distance covered. `carry` is the movement of
+/// the ground, `None` when not standing on any.
+#[allow(clippy::too_many_arguments)]
+fn walk(
+    settings: &KinematicCharacterController,
+    _dt: f32,
+    queries: &QueryPipeline,
+    shape: &dyn Shape,
+    start: &Pose,
+    wanted: Vector,
+    carry: Option<Vector>,
+    hits: &mut Vec<CharacterCollision>,
+) -> Vector {
+    let walker = Walker {
+        settings,
+        queries,
+        shape,
+    };
+    walker.walk(start, wanted, carry, hits)
 }
 
 fn cuboid(half: Vec3) -> SharedShape {

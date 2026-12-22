@@ -9,9 +9,7 @@ use bevy_ecs::entity::{Entity, EntityHashMap};
 use real_engine::glam::{Mat4, Quat, Vec3};
 use real_engine::transform::Transform;
 
-use super::rapier::control::{
-    CharacterAutostep, CharacterLength, KinematicCharacterController,
-};
+use super::rapier::control::{CharacterAutostep, CharacterLength, KinematicCharacterController};
 use super::rapier::math::{Pose, Pose3, Rotation, Vector};
 use super::rapier::parry::query::{
     DefaultQueryDispatcher, PersistentQueryDispatcher, ShapeCastOptions,
@@ -26,15 +24,11 @@ use super::rapier::prelude::{
     SoftBodySet, SoftBodyTearEvent,
 };
 use super::{
-    angular, angular3, cuboid, joint_rotation, mesh, pose, pose3, vector, vector3, DIMENSION,
+    angular, angular3, cuboid, joint_rotation, mesh, pose, pose3, vector, vector3, walk, DIMENSION,
     VALID_AXES,
 };
-use crate::components::{
-    BodyKind, Collider, ColliderShape, Dimension, RigidBody, Velocity,
-};
-use crate::events::{
-    CollisionStarted, CollisionStopped, Contact, TriggerStarted, TriggerStopped,
-};
+use crate::components::{BodyKind, Collider, ColliderShape, Dimension, RigidBody, Velocity};
+use crate::events::{CollisionStarted, CollisionStopped, Contact, TriggerStarted, TriggerStopped};
 use crate::joint::{Joint, JointKind, JointMotor};
 use crate::query::{PhysicsFilter, PhysicsHit};
 use crate::systems::{Ecs, Placement};
@@ -415,7 +409,11 @@ impl Simulation {
     }
 
     fn remove_collider(&mut self, entity: Entity) {
-        let Some(handle) = self.colliders.remove(&entity).and_then(|entry| entry.handle) else {
+        let Some(handle) = self
+            .colliders
+            .remove(&entity)
+            .and_then(|entry| entry.handle)
+        else {
             return;
         };
         self.world.remove_collider(handle);
@@ -653,28 +651,49 @@ impl Simulation {
 
             let mut hits = Vec::new();
             let queries = world.query_pipeline_with_filter(filter);
-            let movement = controller.move_shape(
-                dt,
-                &queries,
-                &*shape,
-                &start,
-                vector(wanted * dt),
-                |hit| hits.push(hit),
-            );
-            let end = Pose::from_translation(movement.translation) * start;
-            // Rapier also calls steep slopes ground, so look for footing here.
-            let ground = if rising {
-                None
-            } else {
+            // Not moving at all is how Rapier is asked to fix overlaps.
+            let settle = KinematicCharacterController {
+                snap_to_ground: None,
+                ..controller
+            };
+            let freed = settle
+                .move_shape(dt, &queries, &*shape, &start, Vector::ZERO, |_| {})
+                .translation;
+            let from = Pose::from_translation(freed) * start;
+
+            let footing = |place: &Pose| {
+                let reach = skin + GROUND_REACH;
                 find_ground(
                     &queries,
                     &*shape,
-                    &end,
+                    place,
                     vector(up),
-                    skin + GROUND_REACH,
+                    reach,
                     settings.max_slope,
                 )
             };
+            let carry = footing(&from).map(|(handle, _)| {
+                world.colliders[handle]
+                    .parent()
+                    .and_then(|body| world.bodies.get(body))
+                    .filter(|body| body.is_kinematic())
+                    .map_or(Vector::ZERO, |body| {
+                        body.velocity_at_point(from.translation) * dt
+                    })
+            });
+            let walked = walk(
+                &controller,
+                dt,
+                &queries,
+                &*shape,
+                &from,
+                vector(wanted * dt),
+                carry,
+                &mut hits,
+            );
+            let end = Pose::from_translation(walked) * from;
+            // Rapier also calls steep slopes ground, so look for footing here.
+            let ground = if rising { None } else { footing(&end) };
 
             if settings.push_mass > 0.0 && !hits.is_empty() {
                 controller.solve_character_collision_impulses(
@@ -691,29 +710,44 @@ impl Simulation {
                 );
             }
 
-            let translation = vector3(movement.translation);
+            let translation = vector3(freed + walked);
             let mut target = entry.current;
             target.translation += translation;
             world.bodies[entry.handle].set_next_kinematic_position(pose(target));
 
             let actual = translation / dt;
+            // Rounding the edge of a step has no footing for a moment.
+            let climbing = state.grounded && !rising && actual.dot(up) > 0.01;
+            let grounded = ground.is_some() || climbing;
             // Lose the speed that went into a floor, ceiling or steep slope,
             // but never gain any from being lifted over a step.
-            let vertical = match (ground.is_some(), rising) {
+            let vertical = match (grounded, rising) {
                 (true, _) => 0.0,
                 (_, true) => wanted.dot(up).min(actual.dot(up)).max(0.0),
-                (_, false) => wanted.dot(up).max(actual.dot(up).min(0.0)),
+                (_, false) => {
+                    let (before, after) = (velocity.linear.dot(up), wanted.dot(up));
+                    let passed = (actual.dot(up) / after.min(-1.0e-6)).clamp(0.0, 1.0);
+                    if passed < 0.25 {
+                        after * passed
+                    } else {
+                        // Sliding: only as much of gravity as the slope lets through.
+                        before + (after - before) * passed
+                    }
+                }
             };
             let result = wanted - up * wanted.dot(up) + up * vertical;
             if velocity.linear != result {
                 velocity.linear = result;
             }
             state.velocity = actual;
-            state.grounded = ground.is_some();
-            state.ground = ground
-                .and_then(|(handle, _)| self.owners.get(&handle))
-                .map(|owner| owner.entity);
-            state.ground_normal = ground.map_or(Vec3::ZERO, |(_, normal)| vector3(normal));
+            state.grounded = grounded;
+            if let Some((handle, normal)) = ground {
+                state.ground = self.owners.get(&handle).map(|owner| owner.entity);
+                state.ground_normal = vector3(normal);
+            } else if !grounded {
+                state.ground = None;
+                state.ground_normal = Vec3::ZERO;
+            }
         }
     }
 
@@ -1116,9 +1150,7 @@ fn build_joint(joint: &Joint, rest: Rotation) -> GenericJoint {
         .local_frame1(Pose::from_parts(vector(joint.anchor_a), turn))
         .local_frame2(Pose::from_parts(vector(joint.anchor_b), rest * turn));
     match joint.kind {
-        JointKind::Revolute { limits, motor, .. } => {
-            drive(builder, JointAxis::AngX, limits, motor)
-        }
+        JointKind::Revolute { limits, motor, .. } => drive(builder, JointAxis::AngX, limits, motor),
         JointKind::Prismatic { limits, motor, .. } => {
             drive(builder, JointAxis::LinX, limits, motor)
         }
