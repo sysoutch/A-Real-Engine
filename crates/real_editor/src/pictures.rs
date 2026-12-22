@@ -313,10 +313,97 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "replacer" => replacer_tour(&mut robot, folder, folder),
         "website" => website_tour(&mut robot, folder),
         "hub" => hub_tour(&mut robot, folder),
+        "previews" => previews_tour(&mut robot, folder),
         _ => Err(format!(
-            "there is no part named `{part}`. Known: replacer, website, hub"
+            "there is no part named `{part}`. Known: replacer, website, hub, previews"
         )),
     }
+}
+
+/// How large the pictures of the presets are that the hub shows.
+const PREVIEW: (u32, u32) = (640, 360);
+
+impl Robot {
+    /// Saves what the running game shows, without the editor around it and
+    /// without the game's interface.
+    fn save_game(&mut self, path: &Path, size: (u32, u32)) -> Result<(), String> {
+        let (renderer, _) = self.screen.as_mut().ok_or("no graphics")?;
+        let texture = renderer.device().create_texture(&wgpu::TextureDescriptor {
+            label: Some("preview"),
+            size: wgpu::Extent3d {
+                width: size.0,
+                height: size.1,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: renderer.format(),
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let target = texture.create_view(&Default::default());
+        let workspace = self.editor.workspace.as_mut().ok_or("no project is open")?;
+        // Without the game's texts, which nobody can read at this size.
+        let world = &mut workspace.shown().app.world;
+        world
+            .resource_mut::<real_engine::render::Overlay>()
+            .0
+            .clear();
+        workspace.render(1, renderer, &target, size);
+        let picture = renderer.read(&texture)?;
+        let colors: Vec<u8> = picture
+            .rgba
+            .chunks_exact(4)
+            .flat_map(|pixel| [pixel[0], pixel[1], pixel[2]])
+            .collect();
+        if let Some(folder) = path.parent() {
+            std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
+        }
+        let file = std::fs::File::create(path).map_err(|error| error.to_string())?;
+        let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(file, 84);
+        encoder
+            .encode(&colors, size.0, size.1, image::ExtendedColorType::Rgb8)
+            .map_err(|error| error.to_string())?;
+        println!("saved {}", path.display());
+        Ok(())
+    }
+}
+
+/// A small picture of what every preset makes, for the hub's page for new
+/// projects. They belong into `crates/real_editor/previews`, together with
+/// the list that this writes:
+/// `cargo run -p real_editor -- --shot crates/real_editor/previews previews`
+fn previews_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
+    let number = std::process::id();
+    let made = std::env::temp_dir().join(format!("real_editor_previews_{number}"));
+    let mut list = String::from(
+        "// Written by `cargo run -p real_editor -- --shot crates/real_editor/previews previews`.\n\
+         // One picture per preset, by the preset's short name.\n\
+         pub const ALL: &[(&str, &[u8])] = &[\n",
+    );
+    for recipe in Recipe::all(Platform::Desktop) {
+        let name = recipe.slug();
+        robot.editor.create(&made.join(&name), &recipe);
+        robot.wait(3);
+        if robot.editor.workspace.is_none() {
+            let problem = &robot.editor.hub.problem;
+            return Err(format!("{name} was not made: {problem:?}"));
+        }
+        robot.workspace().start();
+        robot.wait(PLAY_FRAMES);
+        robot.save_game(&folder.join(format!("{name}.jpg")), PREVIEW)?;
+        robot.workspace().stop();
+        robot.wait(1);
+        list += &format!(
+            "    ({name:?}, include_bytes!({:?})),\n",
+            format!("{name}.jpg")
+        );
+    }
+    list += "];\n";
+    std::fs::write(folder.join("list.rs"), list).map_err(|error| error.to_string())?;
+    std::fs::remove_dir_all(&made).ok();
+    Ok(())
 }
 
 /// The pictures of the editor on the website, with Coin rush in it.

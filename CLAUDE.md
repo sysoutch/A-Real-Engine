@@ -43,7 +43,9 @@ Website: https://arealengine.com. Code: https://github.com/sysoutch/arealengine.
   `real_editor.exe`: close it with the tool `editor_close` before building.
 - Presets for new projects are in `crates/real_editor/src/templates`, and their
   Lua scripts in `crates/real_editor/templates/scripts`. A test makes and plays
-  every combination, so add new choices to `options.rs` first.
+  every combination, so add new choices to `options.rs` first. The hub
+  shows a picture of each preset: after changing what a preset makes, run
+  `cargo run -p real_editor -- --shot crates/real_editor/previews previews`.
 - After changing `docs/`, run `node website/tools/update.mjs`.
 - The website's styles are SCSS in `website/tools/scss`, one file per part of the
   page. The same command builds them into `website/css/site.css` (needs

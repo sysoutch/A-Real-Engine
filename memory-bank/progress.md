@@ -28,6 +28,17 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- The hub shows a picture of what the chosen preset makes, at the top of the
+  summary of a new project. It changes with kind, game type, camera and angle.
+  - 46 pictures, one per preset, taken while the preset plays and without
+    its texts, in `crates/real_editor/previews` (0.8 MB in the editor).
+    `cargo run -p real_editor -- --shot crates/real_editor/previews previews`
+    makes them and their list again; a test fails if a preset has none.
+  - The Create button is above the list of what the project brings now, and
+    the summary scrolls, so the button is in view in low windows too.
+  - Checked: hub pictures at 640x480, 900x600, 1280x720 and larger. Not
+    checked: clicked through by hand in a real window.
+
 - The code is public: https://github.com/sysoutch/arealengine, branch `main`.
   - Before that, every file and every version of every file in the history
     was searched for the Windows user name, the server's address, mail

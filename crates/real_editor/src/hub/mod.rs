@@ -2,6 +2,7 @@
 //! projects that were opened lately and makes new ones from presets.
 
 mod new_project;
+mod previews;
 mod projects;
 mod recent;
 mod theme;
@@ -63,6 +64,7 @@ pub struct Hub {
     refused: Option<(&'static str, &'static str)>,
     summary: Option<Summary>,
     logo: Option<egui::TextureHandle>,
+    previews: previews::Previews,
     /// A version after this one that can be downloaded.
     pub newer: Option<String>,
     /// Whether the website is asked for newer versions.
@@ -96,6 +98,7 @@ impl Hub {
             refused: None,
             summary: None,
             logo: None,
+            previews: previews::Previews::default(),
             spots: Vec::new(),
         }
     }

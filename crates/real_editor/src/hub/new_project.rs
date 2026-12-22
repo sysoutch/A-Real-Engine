@@ -6,13 +6,16 @@ use egui::{vec2, ScrollArea, Ui, UiBuilder};
 
 use super::theme::*;
 use super::widgets::{self, Mark, Weight};
-use super::{Hub, Outcome};
+use super::{previews, Hub, Outcome};
 use crate::icons;
 use crate::templates::{self, Angle, Camera, Game, Kind, Platform, Recipe, PLATFORMS};
 
 /// Width of the box on the right, and the page width from which it is beside
 /// the choices instead of below them.
 const SUMMARY: f32 = 320.0;
+/// The picture of the preset is not stretched beyond this width, where the
+/// summary is below the choices and as wide as the page.
+const PREVIEW_MOST: f32 = 480.0;
 const BESIDE_FROM: f32 = 900.0;
 const CARD_MIN: f32 = 196.0;
 const CARD_MAX: f32 = 280.0;
@@ -105,8 +108,10 @@ pub fn show(hub: &mut Hub, ui: &mut Ui) -> Option<Outcome> {
     let area = ui.available_rect_before_wrap();
     let mut outcome = None;
     if area.width() >= BESIDE_FROM {
-        let (left, right) = area.split_left_right_at_x(area.right() - SUMMARY);
-        let left = left.with_max_x(left.right() - 28.0 + SCROLL_BAR);
+        // The summary keeps its width next to the bar it scrolls with.
+        let split = area.right() - SUMMARY - SCROLL_BAR;
+        let (left, right) = area.split_left_right_at_x(split);
+        let left = left.with_max_x(left.right() - 28.0 + SCROLL_BAR * 2.0);
         ui.scope_builder(UiBuilder::new().max_rect(left), |ui| {
             ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
                 ui.set_width(ui.available_width() - SCROLL_BAR);
@@ -115,7 +120,15 @@ pub fn show(hub: &mut Hub, ui: &mut Ui) -> Option<Outcome> {
             });
         });
         ui.scope_builder(UiBuilder::new().max_rect(right), |ui| {
-            outcome = summary(hub, ui);
+            // In a low window the list at its end is reached by scrolling.
+            ScrollArea::vertical()
+                .id_salt("summary")
+                .auto_shrink(false)
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width() - SCROLL_BAR);
+                    outcome = summary(hub, ui);
+                    ui.add_space(28.0);
+                });
         });
     } else {
         ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
@@ -386,6 +399,25 @@ fn summary(hub: &mut Hub, ui: &mut Ui) -> Option<Outcome> {
         ui.set_width(ui.available_width());
         let width = ui.available_width();
 
+        // What the choices on the left make, as it looks when it plays.
+        if let Some(picture) = hub.previews.of(ui.ctx(), &hub.recipe) {
+            let size = vec2(
+                width.min(PREVIEW_MOST),
+                width.min(PREVIEW_MOST) / previews::SHAPE,
+            );
+            let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+            let source = egui::load::SizedTexture::new(picture, size);
+            egui::Image::new(source)
+                .corner_radius(RADIUS)
+                .alt_text("How a project made from these choices starts")
+                .paint_at(ui, rect);
+            let edge = egui::Stroke::new(1.0, LINE);
+            ui.painter()
+                .rect_stroke(rect, RADIUS, edge, egui::StrokeKind::Inside);
+            hub.spots.push(("preview".into(), rect));
+            ui.add_space(16.0);
+        }
+
         field_label(ui, "Name");
         ui.add(field(&mut hub.recipe.name).desired_width(width));
         ui.add_space(14.0);
@@ -417,19 +449,9 @@ fn summary(hub: &mut Hub, ui: &mut Ui) -> Option<Outcome> {
             ui.add(egui::Label::new(words).selectable(false).wrap());
         }
 
-        ui.add_space(16.0);
-        let line = ui.available_rect_before_wrap();
-        ui.painter()
-            .hline(line.x_range(), line.top(), egui::Stroke::new(1.0, LINE));
-        ui.add_space(16.0);
-        widgets::text(ui, "You get", BODY, WEAK);
-        ui.add_space(8.0);
-        for (icon, words) in promises(summary) {
-            widgets::note(ui, icon, &words, TEXT);
-            ui.add_space(6.0);
-        }
-
-        ui.add_space(12.0);
+        // The button comes before the list of what the project brings, so
+        // that it is in view also in a low window.
+        ui.add_space(14.0);
         let ready = summary.problem.is_none();
         if let Some(problem) = summary.problem.clone().or(hub.problem.clone()) {
             widgets::note(ui, icons::WARNING, &problem, ERROR);
@@ -441,6 +463,19 @@ fn summary(hub: &mut Hub, ui: &mut Ui) -> Option<Outcome> {
         if ready && create.clicked() {
             let folder = target(&hub.recipe, &hub.place);
             outcome = Some(Outcome::Create(folder, hub.recipe.clone()));
+        }
+
+        ui.add_space(18.0);
+        let line = ui.available_rect_before_wrap();
+        ui.painter()
+            .hline(line.x_range(), line.top(), egui::Stroke::new(1.0, LINE));
+        ui.add_space(16.0);
+        widgets::text(ui, "You get", BODY, WEAK);
+        ui.add_space(8.0);
+        let summary = hub.summary.as_ref().expect("made before the page is shown");
+        for (icon, words) in promises(summary) {
+            widgets::note(ui, icon, &words, TEXT);
+            ui.add_space(6.0);
         }
     });
     hub.spots.push(("summary".into(), shown.response.rect));
