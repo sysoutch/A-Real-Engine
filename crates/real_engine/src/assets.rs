@@ -152,6 +152,15 @@ impl<T: Send + Sync + 'static> Assets<T> {
             .map(|slot| slot.version)
     }
 
+    /// How many there are. Assets are never taken away, so this only grows.
+    pub(crate) fn count(&self) -> usize {
+        self.slots.len()
+    }
+
+    pub(crate) fn all(&self) -> impl Iterator<Item = &T> {
+        self.slots.iter().map(|slot| &*slot.value)
+    }
+
     pub(crate) fn versioned(&self, index: u32) -> Option<(&T, u64)> {
         self.slots
             .get(index as usize)

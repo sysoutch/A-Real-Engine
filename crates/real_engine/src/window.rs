@@ -134,7 +134,15 @@ pub(crate) fn run(app: App) -> Result<(), EventLoopError> {
     console_error_panic_hook::set_once();
     crate::show_log();
     let event_loop = EventLoop::new()?;
+    // A program of its own asks again right away, and the display holds each
+    // frame until it is shown. In a browser that asking is a stream of small
+    // tasks, which leaves the browser too little room to draw: it showed
+    // every fifth frame of a fast screen. There the browser's own frame
+    // clock leads instead, and each frame asks for the next one.
+    #[cfg(not(target_arch = "wasm32"))]
     event_loop.set_control_flow(ControlFlow::Poll);
+    #[cfg(target_arch = "wasm32")]
+    event_loop.set_control_flow(ControlFlow::Wait);
     let runner = Runner {
         app,
         window: None,

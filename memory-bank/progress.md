@@ -28,6 +28,25 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- Games in the browser run more evenly.
+  - On the web the loop no longer polls (`ControlFlow::Wait` on wasm, in
+    `window.rs`): the browser's frame clock leads, and each frame asks for
+    the next. Polling ran a stream of small tasks next to the drawing, and
+    about one frame in a hundred came late.
+  - The programs of all materials are built when the materials arrive, and
+    both particle programs at the start (`gpu.rs`, `pipelines.rs`). Before,
+    a look was built when it first came into view, which stopped the game
+    for a moment.
+  - Measured on a 144 Hz screen in Chrome, in a window of its own with the
+    slowing of covered windows switched off (the app's built-in browser
+    slows hidden pages and gave wrong numbers at first). Before: 99 of 100
+    frames within 13 to 19 ms, and a stop of 87 ms while playing Coin rush.
+    After: within 7.2 ms, longest gap while playing 10 ms, on all three
+    games, also with WebGL2.
+  - Not checked: a slower computer, a 60 Hz screen, phones, other browsers,
+    the live site. If it still lags for the owner, the next thing to
+    measure is their own browser and screen.
+
 - Releases are made on GitHub (SHIP-19). `.github/workflows/release.yml`
   runs the tests, builds the installer and makes the release when a tag
   names the version in `Cargo.toml`; started by hand it makes a draft.

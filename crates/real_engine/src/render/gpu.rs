@@ -322,6 +322,8 @@ pub struct Renderer {
     scene_depth_layout: wgpu::BindGroupLayout,
     material_layout: wgpu::BindGroupLayout,
     pipelines: Pipelines,
+    /// How many materials have their programs built already.
+    warmed: usize,
     overlay: OverlayPass,
     shadow_view: wgpu::TextureView,
     shadow_size: u32,
@@ -584,6 +586,7 @@ impl Renderer {
             scene_depth_layout,
             material_layout,
             pipelines,
+            warmed: 0,
             overlay,
             shadow_view,
             shadow_size,
@@ -685,6 +688,21 @@ impl Renderer {
         let seams = views.iter().any(|view| view.seams);
         if seams {
             self.pipelines.prepare(&self.device, Pipeline::Seams);
+        }
+        // Building a program takes long enough to make a game stop for a
+        // moment, most of all in a browser. So the programs of all materials
+        // are built when the materials arrive, which is while a scene loads,
+        // and not when something with a new look first comes into view.
+        let materials = world.resource::<Assets<Material>>();
+        if materials.count() != self.warmed {
+            self.warmed = materials.count();
+            for material in materials.all() {
+                let look = Look::new(material, false, false);
+                let all = [Some(Pipeline::Mesh(look)), look.shadow(), look.depth(false)];
+                for pipeline in all.into_iter().flatten() {
+                    self.pipelines.prepare(&self.device, pipeline);
+                }
+            }
         }
         for draw in views
             .iter()
