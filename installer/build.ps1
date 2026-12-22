@@ -51,4 +51,11 @@ try {
     if ($LASTEXITCODE) { throw 'Inno Setup failed' }
     $setup = Get-Item (Join-Path $root "dist\installer\a-real-engine-$version-setup.exe")
     '{0}: {1:N1} MB' -f $setup.FullName, ($setup.Length / 1MB)
+    # The website offers it under a name that stays the same. The copy is not
+    # in the repository: a deploy takes it from here.
+    $download = Join-Path $root 'website\download'
+    New-Item -ItemType Directory -Force $download | Out-Null
+    Copy-Item $setup.FullName (Join-Path $download 'a-real-engine-setup.exe')
+    @{ version = $version; bytes = $setup.Length } | ConvertTo-Json | Set-Content (Join-Path $download 'latest.json')
+    'Copied to website\download. Run node website/tools/update.mjs so the page names this version.'
 } finally { Pop-Location }

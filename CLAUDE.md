@@ -67,4 +67,6 @@ cargo fmt --check
   `winget install JRSoftware.InnoSetup`). It stops if a program contains the
   Windows user name, or if a library has a license that is not on the list in
   `installer/licenses.mjs`. Look at the terms before adding one there.
+  It also copies the setup into `website\download` for the page's download
+  button; run `node website/tools/update.mjs` afterwards, then deploy.
 - Website: the "website" server in `.claude/launch.json`, port 8090.

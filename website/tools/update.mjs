@@ -3,7 +3,7 @@
 // styles from tools/scss.
 //   node website/tools/update.mjs
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -274,6 +274,22 @@ writeFileSync(
     `${start}\n${block(read(repository, path), extname(path).slice(1))}\n${end}`)
     .replace(/<!-- footer -->[\s\S]*?<!-- end footer -->/, `<!-- footer -->\n${footer("")}\n<!-- end footer -->`)
     .replace(/<!-- logo -->[\s\S]*?<!-- end logo -->/, `<!-- logo -->${logo()}<!-- end logo -->`)
+    .replace(/<!-- download -->[\s\S]*?<!-- end download -->/, (all) => {
+      // Written by installer/build.ps1. Without it the page stays as it was.
+      const latest = join(site, "download", "latest.json");
+      if (!existsSync(latest)) {
+        console.error("No installer in website/download, so the download button was left as it was.");
+        return all;
+      }
+      const { version, bytes } = JSON.parse(read(latest).replace(/^\uFEFF/, ""));
+      const size = (bytes / 1e6).toFixed(0);
+      return `<!-- download -->
+      <p class="actions">
+        <a class="button" href="download/a-real-engine-setup.exe" download="a-real-engine-${version}-setup.exe"><span class="icon windows" aria-hidden="true"></span>Download for Windows</a>
+      </p>
+      <p class="note">Version ${version}, ${size} MB, for Windows 10 and 11. Installs for you alone, without an administrator.</p>
+      <!-- end download -->`;
+    })
     .replace(/<!-- share -->[\s\S]*?<!-- end share -->/, (all) => {
       const page = read(first);
       const title = page.match(/<title>([^<]*)<\/title>/)[1];

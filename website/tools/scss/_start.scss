@@ -2,6 +2,9 @@
 
 /* Get started */
 .start { background: var(--fog); padding-block: 64px; }
+.start .actions { margin-top: 24px; }
+.start .actions + .note { margin-top: 12px; }
+.start .note { color: var(--ink-soft); }
 .steps { list-style: none; counter-reset: step; display: grid; gap: 32px; padding: 0; }
 .steps li { counter-increment: step; position: relative; padding-left: 56px; min-width: 0; }
 .steps li::before {

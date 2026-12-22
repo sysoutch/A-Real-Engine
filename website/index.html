@@ -53,7 +53,7 @@
     <p class="lead">Build scenes in the editor, write the game in Lua or C#, and run it on Windows or in a browser. This landscape runs in the engine, and you can fly through it right here, stylized or low poly.</p>
     <p class="actions">
       <a class="button" href="play/?game=landscape" data-start><span class="icon play" aria-hidden="true"></span>Fly through it</a>
-      <a class="plain" href="#start">Get started</a>
+      <a class="plain" href="#start">Download for Windows</a>
     </p>
     <p class="note">Loads 10 MB. Fly with WASD, jump to places with the number keys, change the style with K.</p>
     <p class="note touch-note">You need a keyboard to fly.</p>
@@ -359,14 +359,20 @@
   <div class="wide split">
     <div class="text">
       <h2 id="start-title">Get started</h2>
-      <p>A Real Engine is open source under the <a href="license.txt">MIT license</a>: use it for anything, also for games you sell. The code is not public yet. If you have the engine’s folder, these are the first steps on Windows.</p>
-      <p>The first command takes a while, because it builds the engine. After that it starts quickly.</p>
+      <p>The setup brings the editor, the player and Coin rush as an example. A Real Engine is open source under the <a href="license.txt">MIT license</a>: use it for anything, also for games you sell.</p>
+      <!-- download -->
+      <p class="actions">
+        <a class="button" href="download/a-real-engine-setup.exe" download="a-real-engine-0.1.0-setup.exe"><span class="icon windows" aria-hidden="true"></span>Download for Windows</a>
+      </p>
+      <p class="note">Version 0.1.0, 19 MB, for Windows 10 and 11. Installs for you alone, without an administrator.</p>
+      <!-- end download -->
+      <p class="note">This is an early version, and it is not signed yet. Windows may say that it does not know the publisher: choose “More info”, then “Run anyway”. The code is not public yet.</p>
     </div>
     <ol class="steps">
-      <li><p>Install Rust from <a href="https://rustup.rs/">rustup.rs</a>.</p></li>
-      <li><p>Open the editor. Run this in the engine’s folder:</p><pre><code>cargo run -p real_editor</code></pre></li>
-      <li><p>Open <code>games/coin_rush</code> in it and press Play, or start the game without the editor:</p><pre><code>cargo run -p real_runtime -- games/coin_rush</code></pre></li>
-      <li><p>Add a script of your own. <a href="docs/scripting.html">The Lua guide</a> begins with one that walks.</p></li>
+      <li><p>Download the setup and run it. It adds A Real Engine to the Start menu, and you can remove it again under Apps.</p></li>
+      <li><p>Open A Real Engine. In its hub, choose 2D or 3D and the kind of game, and press Create project.</p></li>
+      <li><p>Press Play. The project starts with a small level, a player and a camera, so there is something to change at once.</p></li>
+      <li><p>Add a script of your own. <a href="docs/scripting.html">The Lua guide</a> begins with one that walks. Or let an assistant such as Claude build with you: <a href="docs/assistant.html">it works in the open editor</a>.</p></li>
     </ol>
   </div>
 </section>

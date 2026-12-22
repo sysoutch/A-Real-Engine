@@ -28,6 +28,16 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- The website offers the installer: a "Download for Windows" button in Get
+  started, with version and size, new steps that begin with the setup, and a
+  plain note that it is not signed yet. The opening links there.
+  - `installer\build.ps1` copies the setup to `website\download` (not in the
+    repository) and writes its version and size; `update.mjs` puts them on
+    the page; `deploy.ps1` stops if the setup is missing.
+  - Checked: the section at 375, 1280 and 1920, the file served locally equal
+    to the built one, the deploy check. Not checked: the download on the live
+    site, the button clicked in other browsers.
+
 - The installer brings the licenses of everything the programs are made of,
   as `licenses.txt`. `installer/licenses.mjs` reads the libraries from
   `cargo metadata` (328 for Windows, without what is only needed to build or

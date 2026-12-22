@@ -4,3 +4,5 @@
 Scripts.csproj
 taskitty.json
 /shots
+# The installer, copied here by installer/build.ps1 so that deploys carry it.
+/website/download/

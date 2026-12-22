@@ -1,7 +1,9 @@
 # Starting a project
 
 The editor opens with the hub. It lists the projects you opened lately, and
-makes new ones from presets:
+makes new ones from presets. On Windows, the setup from
+[arealengine.com](https://arealengine.com/#start) puts A Real Engine into the
+Start menu. From the engine's own folder it starts with:
 
 ```
 cargo run -p real_editor
