@@ -11,6 +11,7 @@ use glam::camera::rh::view::look_at_mat4;
 use glam::{Mat4, Quat, Vec3, Vec4};
 use wgpu::util::DeviceExt;
 
+use super::culling::{box_around, cut, join, Frustum, Hidden, Occluder, Piece};
 use super::overlay::OverlayPass;
 use super::pipelines::{Blend, BloomStep, Look, Pipeline, Pipelines, OBJECTS, OCCLUSION};
 use super::skin::BoneEntities;
@@ -127,6 +128,8 @@ struct Draw {
     binding: Binding,
     mesh: Option<u32>,
     instances: Range<u32>,
+    /// The parts of a large mesh to draw. Empty means all of it.
+    ranges: Vec<Range<u32>>,
     /// Shows mirror images, so it is drawn after everything that does not.
     late: bool,
 }
@@ -164,33 +167,6 @@ struct View {
     blended: Vec<Draw>,
 }
 
-/// The six sides of what a camera or the sun sees, each as a direction that
-/// points inwards and a distance.
-struct Frustum([Vec4; 6]);
-
-impl Frustum {
-    /// From a matrix that turns places into clip space with depth from 0 to 1.
-    fn new(clip: Mat4) -> Self {
-        let rows = clip.transpose();
-        let (x, y, z, w) = (rows.x_axis, rows.y_axis, rows.z_axis, rows.w_axis);
-        Self([w + x, w - x, w + y, w - y, z, w - z].map(|side| {
-            let length = side.truncate().length();
-            if length > 0.0 {
-                side / length
-            } else {
-                side
-            }
-        }))
-    }
-
-    /// Whether any part of a ball can be inside.
-    fn touches(&self, center: Vec3, radius: f32) -> bool {
-        self.0
-            .iter()
-            .all(|side| side.truncate().dot(center) + side.w >= -radius)
-    }
-}
-
 struct GpuMesh {
     version: u64,
     vertices: wgpu::Buffer,
@@ -205,9 +181,41 @@ struct GpuMesh {
     high: Vec3,
     /// The distance from `center` to its farthest corner.
     radius: f32,
+    /// The parts of a large mesh, in the order of its indices.
+    pieces: Vec<Piece>,
     /// For each vertex, the bones that hold it.
     skin: Option<wgpu::Buffer>,
 }
+
+impl GpuMesh {
+    /// How many triangles the parts have. No parts mean all of it.
+    fn triangles(&self, ranges: &[Range<u32>]) -> u32 {
+        match ranges {
+            [] => self.count / 3,
+            _ => ranges.iter().map(|range| range.len() as u32 / 3).sum(),
+        }
+    }
+}
+
+/// A model with everything that decides whether and how a camera draws it.
+struct Candidate {
+    look: Look,
+    material: u32,
+    mesh: u32,
+    instance: Instance,
+    late: bool,
+    /// How much larger than its mesh it can get, see [`MOVING_ROOM`].
+    room: f32,
+    in_view: bool,
+    in_light: bool,
+}
+
+/// Copies of a mesh, each with its [`Candidate::room`].
+type Batch = Vec<(Instance, f32)>;
+
+/// How many of the same large mesh are drawn in pieces. More of them see
+/// nearly every piece anyway.
+const FEW: usize = 4;
 
 /// A mesh to draw, and where.
 struct Model {
@@ -325,6 +333,7 @@ pub struct Renderer {
     scene_depth_layout: wgpu::BindGroupLayout,
     material_layout: wgpu::BindGroupLayout,
     pipelines: Pipelines,
+    hidden: Hidden,
     /// How many materials were looked at for programs to build ahead.
     warmed: usize,
     /// Programs that are built ahead, one per frame.
@@ -591,6 +600,7 @@ impl Renderer {
             scene_depth_layout,
             material_layout,
             pipelines,
+            hidden: Hidden::default(),
             warmed: 0,
             to_warm: Vec::new(),
             overlay,
@@ -758,11 +768,23 @@ impl Renderer {
         // The view whose look the finished picture gets: the one below water,
         // or else the first that shows a world.
         let look = allowed(world).look;
+        // Bumps that are painted into a flat surface have edges in its middle,
+        // where the usual smoothing of outlines does not look.
+        let painted_edges = views.iter().position(|view| {
+            view.sky
+                && view.opaque.iter().any(
+                    |draw| matches!(draw.pipeline, Pipeline::Mesh(look) if look.relief && look.view == ViewMode::Material),
+                )
+        });
+        if let Some(index) = painted_edges {
+            views[index].globals.look_grain.w = 1.0;
+        }
         let finished = dived
             .or_else(|| {
                 let wanted = !look.is_plain() && eye.is_none_or(|eye| eye.camera.sky);
                 views.iter().position(|view| view.sky && wanted)
             })
+            .or(painted_edges.filter(|_| eye.is_none_or(|eye| eye.camera.sky)))
             // The last step is also the one that stretches a smaller picture.
             .or((size != window && !views.is_empty()).then_some(0));
         let glows = finished.is_some() && !look.is_plain() && look.bloom > 0.0;
@@ -1004,11 +1026,14 @@ impl Renderer {
                 group.map(|material| &material.group)
             });
         }
-        let mut stats = FrameStats::default();
+        let mut stats = FrameStats {
+            hidden: self.hidden.found,
+            ..Default::default()
+        };
         for view in &views {
             for draw in view.opaque.iter().chain(&view.blended) {
                 let mesh = draw.mesh.and_then(|mesh| self.meshes.get(&mesh));
-                let triangles = mesh.map_or(2, |mesh| mesh.count / 3) as u64;
+                let triangles = mesh.map_or(2, |mesh| mesh.triangles(&draw.ranges)) as u64;
                 stats.in_view += triangles * draw.instances.len() as u64;
             }
             // Solid things are drawn once for the picture and once more for
@@ -1023,8 +1048,8 @@ impl Renderer {
             {
                 let count = draw.instances.len() as u32;
                 let mesh = draw.mesh.and_then(|mesh| self.meshes.get(&mesh));
-                let triangles = mesh.map_or(2, |mesh| mesh.count / 3);
-                stats.draws += times;
+                let triangles = mesh.map_or(2, |mesh| mesh.triangles(&draw.ranges));
+                stats.draws += times * draw.ranges.len().max(1) as u32;
                 stats.objects += count * times;
                 stats.triangles += (triangles * count * times) as u64;
             }
@@ -1285,7 +1310,13 @@ impl Renderer {
                     (false, _) => (&mesh.indices, mesh.count),
                 };
                 pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
-                pass.draw_indexed(0..indexed, 0, 0..count);
+                if wire || draw.ranges.is_empty() {
+                    pass.draw_indexed(0..indexed, 0, 0..count);
+                } else {
+                    for range in &draw.ranges {
+                        pass.draw_indexed(range.clone(), 0, 0..count);
+                    }
+                }
             }
             None => {
                 pass.set_vertex_buffer(0, self.instances.slice(offset..));
@@ -1446,7 +1477,14 @@ impl Renderer {
             && !low_poly_style
             && matches!(quality.level, QualityLevel::High | QualityLevel::Ultra);
 
-        cameras
+        let culling = world.get_resource::<Culling>().copied().unwrap_or_default();
+        // Taken out, because the rest of the renderer is only read below.
+        let mut hidden = std::mem::take(&mut self.hidden);
+        hidden.begin();
+        // One looks through the wireframe.
+        let see_through = world.get_resource::<ViewMode>() == Some(&ViewMode::Wire);
+        let hiding = culling.hidden && !see_through && hidden.is_worth_it();
+        let views = cameras
             .iter()
             .map(|(camera, transform)| {
                 let shadows = camera.sky && sun.is_some_and(|(light, _)| light.shadows);
@@ -1462,8 +1500,10 @@ impl Renderer {
                 let forward = -transform.z_axis.truncate().normalize_or(Vec3::Z);
 
                 // Those that show mirror images come last.
-                let mut batches: BTreeMap<(bool, Look, u32, u32), Vec<Instance>> = BTreeMap::new();
-                let mut casting: BTreeMap<(Look, u32, u32), Vec<Instance>> = BTreeMap::new();
+                let mut batches: BTreeMap<(bool, Look, u32, u32), Batch> = BTreeMap::new();
+                let mut casting: BTreeMap<(Look, u32, u32), Batch> = BTreeMap::new();
+                let mut candidates: Vec<Candidate> = Vec::with_capacity(models.len());
+                let mut occluders: Vec<Occluder> = Vec::new();
                 let mut blended = Vec::new();
                 // What neither the camera nor the sun can see is left out.
                 let seen = Frustum::new(globals.view_proj);
@@ -1512,7 +1552,7 @@ impl Renderer {
                     // A ball around the mesh, as large as its largest scale
                     // makes it. Bones, wind and waves move things out of
                     // their mesh, so those get room.
-                    let (in_view, in_light) = match self.meshes.get(&mesh) {
+                    let (in_view, in_light, room) = match self.meshes.get(&mesh) {
                         Some(shape) => {
                             let center = matrix.transform_point3(shape.center);
                             let scale = largest_scale(matrix);
@@ -1522,15 +1562,75 @@ impl Renderer {
                                 _ => 1.0,
                             };
                             let radius = shape.radius * scale * room + MOVING_MARGIN * (room - 1.0);
-                            (seen.touches(center, radius), lit.touches(center, radius))
+                            let in_view = seen.touches(center, radius);
+                            // What bends in the wind, has holes or can be seen
+                            // through hides nothing.
+                            let solid = look.blend == Blend::None
+                                && look.surface != Surface::Grass
+                                && !look.skinned;
+                            let occluder = Occluder {
+                                mesh,
+                                matrix: *matrix,
+                                double_sided: look.double_sided,
+                                apparent: radius / center.distance(position).max(0.01),
+                                triangles: shape.count as usize / 3,
+                            };
+                            if hiding && camera.sky && in_view && solid && occluder.is_useful() {
+                                occluders.push(occluder);
+                            }
+                            (in_view, lit.touches(center, radius), room)
                         }
-                        None => (true, true),
+                        None => (true, true, 1.0),
                     };
+                    candidates.push(Candidate {
+                        look,
+                        material: material_index,
+                        mesh,
+                        instance,
+                        late: reflections && material.mirrors(),
+                        room,
+                        in_view,
+                        in_light,
+                    });
+                }
+
+                let meshes = world.resource::<Assets<Mesh>>();
+                let hides = !occluders.is_empty()
+                    && hidden.draw(globals.view_proj, size, occluders, |mesh| {
+                        meshes.versioned(mesh)
+                    });
+                // Whether a box of a mesh is behind something else.
+                let mut is_hidden =
+                    |matrix: &Mat4, low: Vec3, high: Vec3, room: f32, triangles: u32| {
+                        let (low, high) = box_around(matrix, low, high);
+                        let margin = Vec3::splat(MOVING_MARGIN * (room - 1.0));
+                        let is_hidden = hides && hidden.hides(low - margin, high + margin);
+                        if is_hidden {
+                            hidden.count(triangles);
+                        }
+                        is_hidden
+                    };
+                for candidate in candidates {
+                    let Candidate {
+                        look,
+                        material: material_index,
+                        mesh,
+                        instance,
+                        late,
+                        room,
+                        mut in_view,
+                        in_light,
+                    } = candidate;
+                    let matrix = &instance.model;
+                    let shape = self.meshes.get(&mesh);
+                    if let (true, Some(shape), false) = (in_view, shape, look.skinned) {
+                        in_view = !is_hidden(matrix, shape.low, shape.high, room, shape.count / 3);
+                    }
                     if shadows && in_light && look.shadow().is_some() {
                         casting
                             .entry((look, material_index, mesh))
                             .or_default()
-                            .push(instance);
+                            .push((instance, room));
                     }
                     if !in_view {
                         continue;
@@ -1546,39 +1646,74 @@ impl Renderer {
                             instance,
                         });
                     } else {
-                        let late = reflections && material.mirrors();
                         batches
                             .entry((late, look, material_index, mesh))
                             .or_default()
-                            .push(instance);
+                            .push((instance, room));
                     }
                 }
+                // The parts of a large mesh that any of its few copies shows.
+                // Nothing at all is `None`.
+                let mut parts = |mesh: u32,
+                                 batch: &[(Instance, f32)],
+                                 within: &Frustum,
+                                 also_hidden: bool|
+                 -> Option<Vec<Range<u32>>> {
+                    let pieces = match self.meshes.get(&mesh) {
+                        Some(mesh) if culling.pieces && batch.len() <= FEW => &mesh.pieces,
+                        _ => return Some(Vec::new()),
+                    };
+                    if pieces.is_empty() {
+                        return Some(Vec::new());
+                    }
+                    let visible = pieces.iter().filter(|piece| {
+                        batch.iter().any(|(instance, room)| {
+                            let (low, high) = box_around(&instance.model, piece.low, piece.high);
+                            let radius = (high - low).length() * 0.5 + MOVING_MARGIN * (room - 1.0);
+                            within.touches((low + high) * 0.5, radius)
+                                && !(also_hidden
+                                    && is_hidden(
+                                        &instance.model,
+                                        piece.low,
+                                        piece.high,
+                                        *room,
+                                        piece.indices.len() as u32 / 3,
+                                    ))
+                        })
+                    });
+                    let ranges = join(visible.map(|piece| piece.indices.clone()));
+                    (!ranges.is_empty()).then_some(ranges)
+                };
                 let opaque = batches
                     .into_iter()
-                    .map(|((late, look, material, mesh), batch)| {
+                    .filter_map(|((late, look, material, mesh), batch)| {
+                        let ranges = parts(mesh, &batch, &seen, true)?;
                         let start = instances.len() as u32;
-                        instances.extend(batch);
-                        Draw {
+                        instances.extend(batch.into_iter().map(|(instance, _)| instance));
+                        Some(Draw {
+                            ranges,
                             pipeline: Pipeline::Mesh(look),
                             binding: Binding::Material(material),
                             mesh: Some(mesh),
                             instances: start..instances.len() as u32,
                             late,
-                        }
+                        })
                     })
                     .collect();
                 let casters = casting
                     .into_iter()
-                    .map(|((look, material, mesh), batch)| {
+                    .filter_map(|((look, material, mesh), batch)| {
+                        let ranges = parts(mesh, &batch, &lit, false)?;
                         let start = instances.len() as u32;
-                        instances.extend(batch);
-                        Draw {
+                        instances.extend(batch.into_iter().map(|(instance, _)| instance));
+                        Some(Draw {
+                            ranges,
                             pipeline: Pipeline::Mesh(look),
                             binding: Binding::Material(material),
                             mesh: Some(mesh),
                             instances: start..instances.len() as u32,
                             late: false,
-                        }
+                        })
                     })
                     .collect();
 
@@ -1686,6 +1821,7 @@ impl Renderer {
                             last.instances.end = index + 1;
                         }
                         _ => draws.push(Draw {
+                            ranges: Vec::new(),
                             late: false,
                             pipeline: item.pipeline,
                             binding: item.binding,
@@ -1726,7 +1862,10 @@ impl Renderer {
                     blended: draws,
                 }
             })
-            .collect()
+            .collect();
+        hidden.finish();
+        self.hidden = hidden;
+        views
     }
 
     fn globals(
@@ -1849,7 +1988,7 @@ impl Renderer {
             relief: {
                 let (steps, sun_steps, far) = match quality_of(world).level {
                     QualityLevel::Ultra => (18.0, 7.0, 30.0),
-                    _ => (6.0, 3.0, 14.0),
+                    _ => (14.0, 3.0, 14.0),
                 };
                 Vec4::new(steps, sun_steps, far, environment.relief.max(0.0))
             },
@@ -1986,8 +2125,14 @@ impl Renderer {
             .map(|vertex| Vec3::from(vertex.position));
         let low = corners.clone().reduce(Vec3::min).unwrap_or_default();
         let high = corners.reduce(Vec3::max).unwrap_or_default();
+        let (sorted, pieces) = match cut(mesh) {
+            Some((indices, pieces)) => (Some(indices), pieces),
+            None => (None, Vec::new()),
+        };
+        let indices = sorted.as_ref().unwrap_or(&mesh.indices);
         let mesh = GpuMesh {
             version,
+            pieces,
             center: (low + high) * 0.5,
             low,
             high,
@@ -1996,10 +2141,7 @@ impl Renderer {
                 bytemuck::cast_slice(&mesh.vertices),
                 wgpu::BufferUsages::VERTEX,
             ),
-            indices: buffer(
-                bytemuck::cast_slice(&mesh.indices),
-                wgpu::BufferUsages::INDEX,
-            ),
+            indices: buffer(bytemuck::cast_slice(indices), wgpu::BufferUsages::INDEX),
             count: mesh.indices.len() as u32,
             edges: None,
             skin: mesh.skin.as_ref().map(|skin| {
@@ -2626,26 +2768,5 @@ impl WindowSurface {
         if stale {
             self.surface.configure(&renderer.device, &self.config);
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_what_a_camera_can_see_touches_its_frustum() {
-        let camera = Camera::perspective();
-        // At the origin, looking down -Z.
-        let seen = Frustum::new(camera.matrix(16.0 / 9.0));
-        assert!(seen.touches(Vec3::new(0.0, 0.0, -10.0), 1.0));
-        assert!(!seen.touches(Vec3::new(0.0, 0.0, 10.0), 1.0), "behind");
-        assert!(
-            !seen.touches(Vec3::new(40.0, 0.0, -10.0), 1.0),
-            "to the side"
-        );
-        assert!(!seen.touches(Vec3::new(0.0, 0.0, -600.0), 1.0), "too far");
-        // Its middle is outside, but it is large enough to reach in.
-        assert!(seen.touches(Vec3::new(40.0, 0.0, -10.0), 40.0));
     }
 }

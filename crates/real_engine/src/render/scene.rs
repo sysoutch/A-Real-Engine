@@ -795,11 +795,34 @@ pub struct FrameStats {
     /// Triangles of what the cameras see, each counted once however many
     /// passes draw it.
     pub in_view: u64,
+    /// Objects and pieces of large meshes that were left out because they are
+    /// behind something else.
+    pub hidden: u32,
     /// Passes over the scene or the screen.
     pub passes: u32,
     /// Milliseconds the processor spent preparing the picture. The time the
     /// graphics card needs is not in it.
     pub prepare_ms: f32,
+}
+
+/// What the renderer leaves out on top of what is outside of the picture. A
+/// resource: without it, everything is on. The picture is the same either way,
+/// so turning it off is only good for measuring.
+#[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Culling {
+    /// Things that are behind other things.
+    pub hidden: bool,
+    /// Parts of large meshes, such as a field of grass.
+    pub pieces: bool,
+}
+
+impl Default for Culling {
+    fn default() -> Self {
+        Self {
+            hidden: true,
+            pieces: true,
+        }
+    }
 }
 
 /// How everything is drawn, to look at a scene the way a modelling program

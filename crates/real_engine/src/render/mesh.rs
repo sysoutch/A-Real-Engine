@@ -315,7 +315,10 @@ impl Mesh {
             };
             let side = Vec3::new(angle.cos(), 0.0, angle.sin()) * blade_height * 0.055;
             let forward = Vec3::new(-angle.sin(), 0.0, angle.cos());
-            mesh.push_blade(Vec3::new(x, y, z), side, forward, height, lean, shade);
+            // A little below the ground, or on a slope one side of the root
+            // would hang in the air.
+            let root = Vec3::new(x, y - blade_height * 0.09, z);
+            mesh.push_blade(root, side, forward, height, lean, shade);
         }
         // Their own random numbers, so that the blades stay where they were.
         let mut random = Random(0x51ED_270B);

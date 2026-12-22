@@ -41,6 +41,9 @@ pub struct ProjectSettings {
     pub pixel_art: bool,
     /// New objects are for a 2D game.
     pub two_d: bool,
+    /// Leave out false jumps of the mouse, which browsers report now and then.
+    /// Only matters in browsers.
+    pub fix_mouse_jumps: bool,
     /// What the game is made for. Projects from before this was asked are for
     /// desktop.
     pub platforms: Vec<Platform>,
@@ -53,6 +56,7 @@ impl Default for ProjectSettings {
             main_scene: "scenes/main.scene.ron".into(),
             pixel_art: false,
             two_d: false,
+            fix_mouse_jumps: true,
             platforms: vec![Platform::Desktop],
         }
     }
@@ -343,6 +347,9 @@ pub fn add_files(app: &mut App, mut files: Vec<(String, Vec<u8>)>) -> Result<(),
         title: settings.name.clone(),
         ..Default::default()
     });
+    app.world
+        .resource_mut::<real_engine::input::Input>()
+        .fix_mouse_jumps = settings.fix_mouse_jumps;
     let mut materials = Vec::new();
     for (name, bytes) in files {
         let result = match AssetKind::of(&name) {

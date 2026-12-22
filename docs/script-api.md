@@ -19,6 +19,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `input.axis(negative, positive)`: -1, 0 or 1 from two keys
 - `input.cursor()`: The mouse position in pixels from the top left
 - `input.direction()`: Where the player wants to go, from WASD, the arrow keys or the left stick. X is right, Y is up, and the length is at most 1
+- `input.fix_mouse_jumps(on)`: Whether false jumps of the mouse are left out, which browsers report now and then. The project's settings say how a game starts: on, unless changed. For a setting in the game's menu
 - `input.key(name)`: Whether a key is held down, such as `"a"`, `"space"` or `"left"`
 - `input.key_pressed(name)`: Whether a key was just pressed
 - `input.key_released(name)`: Whether a key was just let go

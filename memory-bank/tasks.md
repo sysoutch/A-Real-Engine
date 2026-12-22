@@ -63,7 +63,19 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
 - [x] REND-20 Ambient occlusion from scene depth, with strength and reach settings
 - [x] REND-21 Blur for ambient occlusion, so it can reach further without grain
 - [x] REND-22 Screen space reflections on smooth surfaces, puddles and water
-- [ ] REND-24 Speed for big scenes: frustum culling, LODs, static objects, impostors, baked light and shadow
+- [~] REND-24 Speed for big scenes. Done: many copies in one draw, frustum culling, pieces of large meshes, occlusion culling, one low-poly step by distance, quality levels with auto-tune, mipmaps, programs built ahead. Missing, most useful first:
+  - [ ] REND-25 Shadows: near and far maps (cascades), and keep the shadows of things that stand still instead of drawing them every frame
+  - [ ] REND-26 Lower resolution of the 3D picture by itself when a frame takes too long, before other things get worse
+  - [ ] REND-27 Grass and bushes thin out with distance instead of ending
+  - [ ] REND-28 More than one low-poly step per model, and impostors (a flat picture of a model) far away
+  - [ ] REND-29 Texture sizes by quality, changed while the game runs
+  - [ ] REND-30 Compressed textures (BC on desktop, ASTC and ETC on phones): a quarter of the memory
+  - [ ] REND-31 Smaller meshes: 16 bit indices, packed normals, order that suits the graphics card's cache
+  - [ ] REND-32 Things that stand still joined into one mesh when a game is exported
+  - [ ] REND-33 Baked light and shadow for things that stand still
+  - [ ] REND-34 Many lamps: sort them into blocks of the view (clusters)
+  - [ ] REND-35 Culling on the graphics card with indirect draws (not in WebGL2)
+  - [ ] REND-36 Load models and images in the background while the game runs
 - [ ] REND-23 Mirror images of what is off screen (now the sky shows there instead)
 - [x] REND-19 Texture mipmaps
 

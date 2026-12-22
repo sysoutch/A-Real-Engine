@@ -95,6 +95,12 @@ pub struct Input {
     /// Whether `cursor` comes from a finger, which acts as the left mouse
     /// button. It points at nothing while the button is up.
     pub touch: bool,
+    /// Leaves out false jumps of the mouse. Browsers report one now and then
+    /// while the mouse is locked, and the view would snap around. Does nothing
+    /// outside of browsers, where the mouse is read without such jumps.
+    pub fix_mouse_jumps: bool,
+    /// How far the mouse moved in the last event that counted.
+    last_move: f32,
     /// The one that moves the cursor.
     finger: Option<u64>,
     in_fixed: bool,
@@ -109,6 +115,8 @@ impl Default for Input {
             axes: HashMap::new(),
             cursor: Vec2::ZERO,
             mouse_delta: Vec2::ZERO,
+            fix_mouse_jumps: true,
+            last_move: 0.0,
             scroll: Vec2::ZERO,
             touch: false,
             finger: None,
@@ -179,6 +187,18 @@ impl Input {
 
     pub fn set_pad_axis(&mut self, axis: GamepadAxis, value: f32) {
         self.axes.insert(axis, value);
+    }
+
+    /// Adds one movement of the mouse as a browser reports it, unless it is a
+    /// false jump. A hand speeds up over several events, a false jump comes out
+    /// of nowhere. `scale` is how many pixels of the screen one of the page has.
+    pub fn move_in_browser(&mut self, moved: Vec2, scale: f32) {
+        let size = moved.length() / scale.max(1.0);
+        if self.fix_mouse_jumps && size > 180.0 && size > self.last_move * 4.0 + 40.0 {
+            return;
+        }
+        self.last_move = size;
+        self.mouse_delta += moved;
     }
 
     /// Takes over keyboard and mouse changes from a window. Mouse movement for
@@ -259,5 +279,28 @@ impl Input {
         self.pad.frame.clear();
         self.mouse_delta = Vec2::ZERO;
         self.scroll = Vec2::ZERO;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn false_jumps_of_the_mouse_are_left_out() {
+        let mut input = Input::default();
+        input.move_in_browser(Vec2::new(5.0, 0.0), 1.0);
+        input.move_in_browser(Vec2::new(-640.0, 90.0), 1.0);
+        assert_eq!(input.mouse_delta, Vec2::new(5.0, 0.0));
+        // A quick turn of the hand builds up, and all of it counts.
+        for speed in [30.0, 90.0, 260.0, 500.0] {
+            input.move_in_browser(Vec2::new(speed, 0.0), 1.0);
+        }
+        assert_eq!(input.mouse_delta, Vec2::new(885.0, 0.0));
+        input.fix_mouse_jumps = false;
+        input.end_frame();
+        input.move_in_browser(Vec2::new(1.0, 0.0), 1.0);
+        input.move_in_browser(Vec2::new(640.0, 0.0), 1.0);
+        assert_eq!(input.mouse_delta, Vec2::new(641.0, 0.0));
     }
 }

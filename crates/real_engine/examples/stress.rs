@@ -4,6 +4,8 @@
 //! `cargo run --release -p real_engine --example stress` prints a table: one
 //! row for everything on, one for each thing turned off alone, and one for
 //! each quality level.
+//! `-- 40 walls` puts walls between the objects, as in a town or a house, to
+//! measure what leaving out hidden things saves.
 //! `-- 60` sets how many objects stand along each side of the field (the
 //! default is 40, which makes 1600).
 
@@ -23,8 +25,12 @@ const FRAMES: u32 = 40;
 #[derive(Resource)]
 struct Side(u32);
 
+#[derive(Resource)]
+struct Walls(bool);
+
 fn setup(
     side: Res<Side>,
+    walls: Res<Walls>,
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<Material>>,
@@ -56,6 +62,29 @@ fn setup(
         },
         Transform::from_xyz(width * 0.5 + 16.0, 0.05, width * 0.2),
     ));
+
+    if walls.0 {
+        // Four objects apart, with a door in every third place.
+        let mesh = meshes.add(Mesh::cuboid(Vec3::new(SPACING * 3.9, 6.0, 0.4)));
+        let material = materials.add(Material::lit(Vec4::new(0.55, 0.5, 0.42, 1.0)));
+        let count = side.0 / 4;
+        for row in 1..count {
+            for column in 0..count {
+                if (row + column) % 3 == 0 {
+                    continue;
+                }
+                let along = (column as f32 + 0.5) * SPACING * 4.0 - width * 0.5;
+                let across = row as f32 * SPACING * 4.0 - width * 0.5;
+                let show = MeshRenderer { mesh, material };
+                commands.spawn((show, Transform::from_xyz(along, 3.0, across)));
+                commands.spawn((
+                    show,
+                    Transform::from_xyz(across, 3.0, along)
+                        .with_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2)),
+                ));
+            }
+        }
+    }
 
     let shapes = model_files().map(|(full, low_poly)| {
         let mut read = |bytes| Shape::read(bytes, &mut meshes, &mut materials, &mut images);
@@ -94,7 +123,7 @@ type Change = (&'static str, QualityLevel, fn(&mut Environment, &mut bool));
 /// The first row shows every model in full, which is what a scene without
 /// low-poly versions costs. The last four are the quality levels as players
 /// get them.
-const CHANGES: [Change; 11] = [
+const CHANGES: [Change; 13] = [
     ("no low-poly", QualityLevel::High, |_, _| {}),
     ("no corner shade", QualityLevel::High, |environment, _| {
         environment.ambient_occlusion = 0.0
@@ -114,6 +143,8 @@ const CHANGES: [Change; 11] = [
     ("no shadows", QualityLevel::High, |_, shadows| {
         *shadows = false
     }),
+    (NOTHING_HIDDEN, QualityLevel::High, |_, _| {}),
+    (WHOLE_MESHES, QualityLevel::High, |_, _| {}),
     ("Ultra", QualityLevel::Ultra, |_, _| {}),
     ("High", QualityLevel::High, |_, _| {}),
     ("Medium", QualityLevel::Medium, |_, _| {}),
@@ -122,7 +153,10 @@ const CHANGES: [Change; 11] = [
 
 /// Rows before this one keep every model in full, to measure one thing at a
 /// time.
-const FIRST_LEVEL: usize = 7;
+const FIRST_LEVEL: usize = 9;
+
+const NOTHING_HIDDEN: &str = "nothing hidden";
+const WHOLE_MESHES: &str = "whole meshes";
 
 fn main() {
     let side = std::env::args()
@@ -131,6 +165,7 @@ fn main() {
         .unwrap_or(40);
     let mut app = App::new();
     app.insert_resource(Side(side));
+    app.insert_resource(Walls(std::env::args().any(|text| text == "walls")));
     app.add_systems(Stage::Startup, setup);
     app.tick(0.0);
     let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
@@ -143,8 +178,8 @@ fn main() {
         SIZE.1
     );
     println!(
-        "{:<18} {:>8} {:>7} {:>7} {:>12} {:>7} {:>9}",
-        "", "ms", "fps", "draws", "triangles", "passes", "prepare"
+        "{:<18} {:>8} {:>7} {:>7} {:>12} {:>7} {:>7} {:>9}",
+        "", "ms", "fps", "draws", "triangles", "passes", "hidden", "prepare"
     );
     let everything = Environment {
         look: Look::preset(LookPreset::Natural),
@@ -159,6 +194,10 @@ fn main() {
             level,
             auto_tune: false,
         });
+        app.world.insert_resource(Culling {
+            hidden: name != NOTHING_HIDDEN,
+            pieces: name != WHOLE_MESHES,
+        });
         let mut suns = app.world.query::<&mut DirectionalLight>();
         for mut sun in suns.iter_mut(&mut app.world) {
             sun.shadows = shadows;
@@ -172,12 +211,38 @@ fn main() {
         let time = renderer.time_frames(&mut app.world, SIZE, FRAMES);
         let stats = *app.world.resource::<FrameStats>();
         println!(
-            "{name:<18} {time:>8.2} {:>7.0} {:>7} {:>12} {:>7} {:>7.2}ms",
+            "{name:<18} {time:>8.2} {:>7.0} {:>7} {:>12} {:>7} {:>7} {:>7.2}ms",
             1000.0 / time,
             stats.draws,
             stats.triangles,
             stats.passes,
+            stats.hidden,
             stats.prepare_ms
         );
     }
+
+    // Leaving things out must not change a single pixel.
+    let mut turned = 0.0f32;
+    let mut wrong = 0;
+    for _ in 0..24 {
+        turned += std::f32::consts::TAU / 24.0;
+        let mut cameras = app.world.query_filtered::<&mut Transform, With<Camera>>();
+        for mut camera in cameras.iter_mut(&mut app.world) {
+            camera.rotation = Quat::from_rotation_y(turned);
+            camera.translation += Vec3::new(turned.cos(), 0.0, turned.sin()) * 2.5;
+        }
+        app.tick(0.0);
+        let mut picture = |on: bool| {
+            app.world.insert_resource(Culling {
+                hidden: on,
+                pieces: on,
+            });
+            renderer
+                .capture(&mut app.world, SIZE.0, SIZE.1)
+                .expect("no picture")
+                .rgba
+        };
+        wrong += (picture(true) != picture(false)) as u32;
+    }
+    println!("{wrong} of 24 pictures change when hidden things are left out");
 }

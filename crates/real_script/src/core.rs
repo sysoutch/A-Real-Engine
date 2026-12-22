@@ -294,6 +294,10 @@ fn input(api: &mut ScriptApi) {
         world.resource_mut::<WindowState>().cursor_locked = args.flag(0)?;
         Ok(())
     })
+    .function("input.fix_mouse_jumps", "on", "Whether false jumps of the mouse are left out, which browsers report now and then. The project's settings say how a game starts: on, unless changed. For a setting in the game's menu", |world, args| {
+        world.resource_mut::<Input>().fix_mouse_jumps = args.flag(0)?;
+        Ok(())
+    })
     .function("camera.ray", "[pixels]", "What the camera sees at a place on screen, or under the mouse: a table with `origin` and `direction`", |world, args| {
         let point = match args.maybe_vector(0)? {
             Some(point) => point.truncate(),

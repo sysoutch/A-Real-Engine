@@ -6,7 +6,7 @@
 const games = {
   coin_rush: { name: "Coin rush", size: 25664439, back: "#c3d4dd", escape: true, touch: { stick: true, jump: true } },
   platformer: { name: "Platformer", size: 12501863, back: "#63abee", touch: { sides: true, jump: true } },
-  landscape: { name: "Landscape", size: 9708797, back: "#9abbdb", touch: { stick: true, places: 10 } },
+  landscape: { name: "Landscape", size: 9708797, back: "#9abbdb", mouse: true, touch: { stick: true, places: 10 } },
 };
 
 const parameters = new URLSearchParams(location.search);
@@ -61,6 +61,7 @@ function short(number) {
 
 const QUALITIES = [["auto", "Auto"], ["low", "Low"], ["medium", "Medium"], ["high", "High"], ["ultra", "Ultra"]];
 const VIEWS = [["material", "Material"], ["solid", "Solid"], ["wire", "Wireframe"]];
+const FIXES = [["on", "On"], ["off", "Off"]];
 const fingers = matchMedia("(hover: none) and (pointer: coarse)").matches;
 
 // The quality the visitor chose last, or what suits the device: a phone
@@ -74,6 +75,13 @@ function quality() {
 document.documentElement.dataset.quality = parameters.get("quality") ?? quality();
 // See `follow_page_view` in the engine.
 document.documentElement.dataset.view = VIEWS.some(([name]) => name === parameters.get("view")) ? parameters.get("view") : "material";
+
+// See `follow_page_view` in the engine. On, unless the visitor turned it off.
+if (game.mouse) {
+  let saved = null;
+  try { saved = localStorage.getItem("mouseFix"); } catch { /* It is on then. */ }
+  document.documentElement.dataset.mouseFix = saved === "off" ? "off" : "on";
+}
 
 // Shows what the game costs, twice a second: pictures per second, and what
 // the game writes into `data-stats` of the page (draw calls, triangles in
@@ -122,6 +130,8 @@ function showPanel(canvas) {
     // or only the edges of their triangles. Not remembered: it is for a look.
     chooser("View", "How things are drawn", "view", VIEWS, false),
   );
+  // For games where the mouse turns the view.
+  if (game.mouse && !fingers) panel.append(chooser("Mouse fix", "Leave out false jumps of the mouse, which browsers report now and then", "mouseFix", FIXES, true));
   // On a page of its own, a way back to the website.
   if (window.top === window) {
     const back = Object.assign(document.createElement("a"), { id: "back", href: "../", textContent: "Website" });

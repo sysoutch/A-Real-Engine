@@ -76,6 +76,8 @@ public static class Input
     public static Vector Scroll() => Scrolled(Host.Function("input.scroll"));
     /// <summary>Hides the mouse and keeps it in the window, for looking around.</summary>
     public static void LockMouse(bool locked) => Host.Function("input.lock_mouse", locked);
+    /// <summary>Whether false jumps of the mouse are left out, which browsers report now and then. On, unless the project's settings say otherwise.</summary>
+    public static void FixMouseJumps(bool on) => Host.Function("input.fix_mouse_jumps", on);
     /// <summary>Whether a gamepad button is held down, such as "a", "start" or "left trigger".</summary>
     public static bool Pad(string button) => Host.Function("input.pad", button).Bool;
     public static bool PadPressed(string button) => Host.Function("input.pad_pressed", button).Bool;

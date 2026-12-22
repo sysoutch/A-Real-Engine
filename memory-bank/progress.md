@@ -5,6 +5,30 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- Speed: hidden things are not drawn, and large meshes are cut into pieces.
+  - What is outside of the camera was already left out, moving or not, for the
+    picture and for shadows. New: a mesh with 8,000 triangles or more is sorted
+    into blocks (`render/culling.rs`), and only the blocks in view are drawn.
+    For meshes with up to four copies, with up to four ranges each.
+  - What stands behind other things is left out too (occlusion culling). A
+    small depth picture is drawn on the processor from the largest things,
+    so it works in every browser and is never a frame late. It steps back when
+    it saves less than 20,000 triangles. `Culling` turns both off.
+  - Checked: 47 pictures of two games and 24 of a scene with walls are the same
+    pixel by pixel with and without. In the walls scene 11.9 million triangles
+    become 4.3 million, 8.2 become 0.5 without shadows. Times were noisy.
+- Picture: the waterline follows the real surface when the camera looks down,
+  and light beams under water run along the sun's direction and fade towards
+  the ground. Stones have clean edges at flat angles, and a last step smooths
+  stairs along painted edges (High and Ultra). Turf has small blades close up.
+  Roots of grass reach into the ground on slopes. Trails in snow have twice the
+  resolution, a smooth curve between pixels, and no beads any more.
+- Fix for mouse jumps: browsers report a movement now and then that never
+  happened. The engine leaves it out (`Input::move_in_browser`), on by default.
+  It is in the project's settings, `input.fix_mouse_jumps` in Lua and
+  `Input.FixMouseJumps` in C#, and a choice under the landscape on the website.
+  Tested with made up movements only, not with a mouse that really jumps.
+- New tool `project_settings` for assistants.
 - The page that runs the games on the website shows what a game costs and
   lets the visitor change how it is drawn.
   - A panel at the bottom left: pictures per second, draw calls, triangles

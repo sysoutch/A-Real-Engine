@@ -118,7 +118,7 @@ fn ground_picture() -> Image {
 
 /// Places worth looking from: a name, where the camera is and what it looks at.
 /// The number keys jump to them, and `--shot` takes a picture from each.
-const VIEWS: [(&str, Vec3, Vec3); 13] = [
+const VIEWS: [(&str, Vec3, Vec3); 14] = [
     (
         "bending",
         Vec3::new(-13.5, 3.4, 14.4),
@@ -185,6 +185,12 @@ const VIEWS: [(&str, Vec3, Vec3); 13] = [
         "snowy_path",
         Vec3::new(1.4, 3.2, 14.6),
         Vec3::new(9.0, 1.2, 13.2),
+    ),
+    // Low over the path, where its stones show their sides.
+    (
+        "stones",
+        Vec3::new(-0.5, 0.95, 12.3),
+        Vec3::new(-6.0, 0.35, 11.2),
     ),
 ];
 
@@ -932,16 +938,20 @@ fn save_pictures(mut app: App, folder: &str, (width, height): (u32, u32), only: 
     *app.world.resource_mut::<ArtStyle>() = ArtStyle::Stylized;
 
     // With the camera half in the water, at three heights around the surface.
-    for (name, level) in [
-        ("waterline_above", 0.22),
-        ("waterline", 0.02),
-        ("waterline_below", -0.16),
+    for (name, level, up) in [
+        ("waterline_above", 0.22, -0.05),
+        ("waterline", 0.02, -0.05),
+        ("waterline_below", -0.16, -0.05),
+        // Looking down at the ground, away from the sun, and up to it.
+        ("waterline_down", 0.03, -2.2),
+        ("under_water_down", -0.5, -4.0),
+        ("under_water_up", -0.9, 3.0),
     ] {
         let eye = Vec3::new(1.6, level, 9.4);
         let mut cameras = app.world.query_filtered::<&mut Transform, With<Camera>>();
         for mut transform in cameras.iter_mut(&mut app.world) {
             *transform = Transform::from_translation(eye)
-                .looking_at(Vec3::new(-0.8, level - 0.05, 5.2), Vec3::Y);
+                .looking_at(Vec3::new(-0.8, level + up, 5.2), Vec3::Y);
         }
         app.tick(0.0);
         let picture = renderer

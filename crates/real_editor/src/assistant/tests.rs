@@ -226,6 +226,14 @@ fn a_project_is_made_built_and_played() {
             "{road}"
         );
     }
+    let settings = hands.ok(
+        "project_settings",
+        json!({ "change": "(fix_mouse_jumps: false, platforms: [Desktop, Web])" }),
+    );
+    assert!(
+        settings.contains("fix_mouse_jumps: false") && settings.contains("Web"),
+        "{settings}"
+    );
     let sky = hands.ok(
         "environment_set",
         json!({ "change": "(fog_density: 0.02, look: (bloom: 0.5))" }),

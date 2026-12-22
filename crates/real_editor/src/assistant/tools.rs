@@ -96,6 +96,12 @@ const TOOLS: &[Tool] = &[
         run: project_create,
     },
     Tool {
+        name: "project_settings",
+        about: "Shows the project's settings: name, the scene the game starts with, pixel art, whether it is 2D, the fix for mouse jumps in browsers, and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.",
+        input: r#""properties": {"change": {"type": "string", "description": "Only the fields to change, for example (name: \"Racer\", platforms: [Desktop, Web])."}}"#,
+        run: project_settings,
+    },
+    Tool {
         name: "project_files",
         about: "Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts and fonts. Also looks for files that were just written, so call it after adding files to the project folder.",
         input: r#""properties": {"kind": {"enum": ["scene", "prefab", "material", "image", "model", "sound", "script", "font"]}}"#,
@@ -1548,6 +1554,36 @@ fn material_set(context: &mut Context, arguments: &Value) -> Answer {
 fn environment_get(context: &mut Context, _: &Value) -> Answer {
     let workspace = context.workspace()?;
     done(written(&*workspace.document.environment)?)
+}
+
+fn project_settings(context: &mut Context, arguments: &Value) -> Answer {
+    let workspace = context.workspace()?;
+    let old = written(&workspace.project.settings)?;
+    let Some(change) = arguments.get("change").and_then(Value::as_str) else {
+        return done(old);
+    };
+    let new: real_runtime::ProjectSettings = ron::from_str(&merge(&old, change))
+        .map_err(|error| format!("The change could not be read: {error}"))?;
+    let text = written(&new)?;
+    let missing = unknown(change, &text);
+    if !missing.is_empty() {
+        return Err(format!(
+            "The settings have no field `{}`. They are written like this:\n{text}",
+            missing.join("`, `")
+        ));
+    }
+    if new.platforms.is_empty() {
+        return Err("A game needs at least one platform.".into());
+    }
+    if !workspace.project.path(&new.main_scene).is_file() {
+        return Err(format!("There is no scene {}.", new.main_scene));
+    }
+    let before = std::mem::replace(&mut workspace.project.settings, new);
+    if let Err(error) = workspace.project.save() {
+        workspace.project.settings = before;
+        return Err(error);
+    }
+    done(format!("The settings are now:\n{text}"))
 }
 
 fn environment_set(context: &mut Context, arguments: &Value) -> Answer {

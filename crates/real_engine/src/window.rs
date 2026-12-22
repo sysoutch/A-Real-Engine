@@ -244,13 +244,20 @@ impl Runner {
     }
 
     /// The page around the game chooses how things are drawn through its
-    /// attribute `data-view`: `material`, `solid` or `wire`.
+    /// attribute `data-view`: `material`, `solid` or `wire`. Its attribute
+    /// `data-mouse-fix` turns the fix for mouse jumps `on` or `off`.
     #[cfg(target_arch = "wasm32")]
     fn follow_page_view(&mut self) {
         use crate::render::ViewMode;
         let page = web_sys::window()
             .and_then(|window| window.document())
             .and_then(|document| document.document_element());
+        let fix = page
+            .as_ref()
+            .and_then(|page| page.get_attribute("data-mouse-fix"));
+        if let Some(fix) = fix {
+            self.app.world.resource_mut::<Input>().fix_mouse_jumps = fix != "off";
+        }
         let wanted = page.and_then(|page| page.get_attribute("data-view"));
         if wanted == self.page_view {
             return;
@@ -449,8 +456,14 @@ impl ApplicationHandler for Runner {
 
     fn device_event(&mut self, _: &ActiveEventLoop, _: DeviceId, event: DeviceEvent) {
         if let DeviceEvent::MouseMotion { delta } = event {
-            self.app.world.resource_mut::<Input>().mouse_delta +=
-                Vec2::new(delta.0 as f32, delta.1 as f32);
+            let moved = Vec2::new(delta.0 as f32, delta.1 as f32);
+            if cfg!(target_arch = "wasm32") {
+                let scale = self.app.world.resource::<WindowState>().scale_factor;
+                let mut input = self.app.world.resource_mut::<Input>();
+                input.move_in_browser(moved, scale);
+            } else {
+                self.app.world.resource_mut::<Input>().mouse_delta += moved;
+            }
         }
     }
 

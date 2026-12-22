@@ -26,7 +26,7 @@ struct Globals {
     trails: vec4<f32>,        // middle x and z, width, there are trails
     look: vec4<f32>,          // exposure, contrast, saturation, temperature
     look_glow: vec4<f32>,     // bloom, bloom threshold, vignette, fade
-    look_grain: vec4<f32>,    // grain, the look changes the picture, low-poly style
+    look_grain: vec4<f32>,    // grain, the look changes the picture, low-poly style, smooth stairs
     presences: array<vec4<f32>, 8>, // position, radius
     points: array<PointLight, 8>,
 };
@@ -201,9 +201,6 @@ fn under_water(color: vec3<f32>, offset: vec3<f32>) -> vec3<f32> {
     return mix(color * kept, water_haze(offset / max(distance, 0.0001)), haze);
 }
 
-// How far in front of the camera its glass is taken to be.
-const LENS: f32 = 0.15;
-
 // How deep below the waves the glass of the camera is where it looks in this
 // direction. Negative above them. Waves pass over the glass, so one picture
 // can be under water in its lower part and above it in the rest.
@@ -211,7 +208,12 @@ fn lens_depth(direction: vec3<f32>) -> f32 {
     if globals.counts.w < 0.5 {
         return -1.0;
     }
-    let place = globals.camera.xyz + direction * LENS;
+    // The glass is where the picture starts, which is also where it cuts off
+    // the surface of the water. Any other place would give a second line next
+    // to that cut.
+    let ahead = globals.view_proj * vec4<f32>(globals.camera.xyz + direction, 1.0);
+    let glass = globals.inv_view_proj * vec4<f32>(ahead.xy / max(ahead.w, 0.0001), 0.0, 1.0);
+    let place = glass.xyz / glass.w;
     let area = globals.water_area;
     if place.x < area.x || place.z < area.y || place.x > area.z || place.z > area.w {
         return -1.0;
@@ -1406,18 +1408,40 @@ fn trail_at(world: vec3<f32>, n: vec3<f32>) -> Trail {
     if area.w < 0.5 || !inside {
         return out;
     }
-    let texel = 1.0 / vec2<f32>(textureDimensions(trail_map));
     // From afar single pixels would flicker, so trails fade out there.
     let near = 1.0 - smoothstep(35.0, 70.0, distance(globals.camera.xyz, world));
-    let here = textureSampleLevel(trail_map, trail_sampler, uv, 0.0).rg;
-    let right = textureSampleLevel(trail_map, trail_sampler, uv + vec2<f32>(texel.x, 0.0), 0.0).rg;
-    let left = textureSampleLevel(trail_map, trail_sampler, uv - vec2<f32>(texel.x, 0.0), 0.0).rg;
-    let front = textureSampleLevel(trail_map, trail_sampler, uv + vec2<f32>(0.0, texel.y), 0.0).rg;
-    let back = textureSampleLevel(trail_map, trail_sampler, uv - vec2<f32>(0.0, texel.y), 0.0).rg;
+    // A smooth curve through the 16 pixels around, and its slope. Blending
+    // only the nearest four shows every pixel as a step along a line.
+    let size = vec2<i32>(textureDimensions(trail_map));
+    let spot = uv * vec2<f32>(size) - 0.5;
+    let first = floor(spot);
+    let f = spot - first;
+    let r = 1.0 - f;
+    let weights = array<vec2<f32>, 4>(
+        r * r * r / 6.0,
+        (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0,
+        (4.0 - 6.0 * r * r + 3.0 * r * r * r) / 6.0,
+        f * f * f / 6.0);
+    let slopes = array<vec2<f32>, 4>(
+        -r * r * 0.5, (1.5 * f - 2.0) * f, (2.0 - 1.5 * r) * r, f * f * 0.5);
+    var here = vec2<f32>(0.0);
+    var along_x = vec2<f32>(0.0);
+    var along_z = vec2<f32>(0.0);
+    for (var y = 0; y < 4; y++) {
+        for (var x = 0; x < 4; x++) {
+            let at = clamp(vec2<i32>(first) + vec2<i32>(x - 1, y - 1), vec2<i32>(0), size - 1);
+            let value = textureLoad(trail_map, at, 0).rg;
+            here += value * weights[x].x * weights[y].y;
+            along_x += value * slopes[x].x * weights[y].y;
+            along_z += value * weights[x].x * slopes[y].y;
+        }
+    }
+    // For each pixel of a map with 1024 of them, which the strength is made for.
+    let per_pixel = 2.0 * f32(size.x) / 1024.0;
     // Only on ground that faces up; walls keep no footprints.
     let flat = smoothstep(0.45, 0.8, n.y) * near;
-    let height_x = (right.g - right.r) - (left.g - left.r);
-    let height_z = (front.g - front.r) - (back.g - back.r);
+    let height_x = (along_x.g - along_x.r) * per_pixel;
+    let height_z = (along_z.g - along_z.r) * per_pixel;
     out.pressed = here.r * flat;
     out.piled = here.g * flat;
     out.slope = vec3<f32>(-height_x, 0.0, -height_z) * 1.6 * flat;
@@ -1888,6 +1912,39 @@ fn grass_lies(road: f32, tuft: f32, far: f32) -> f32 {
 const BAND_END: f32 = 2.4;
 const TURF_HIGH: f32 = 0.9;
 
+// Short blades that lie over each other, which one only sees close up: X is how
+// bright this place is, Y how high it lies, and Z whether there is a blade.
+fn turf_blades(at: vec2<f32>) -> vec3<f32> {
+    var found = vec3<f32>(0.0);
+    for (var layer = 0; layer < 2; layer++) {
+        let q = at * 17.0 + f32(layer) * 7.37;
+        let cell = floor(q);
+        for (var i = 0; i < 9; i++) {
+            let c = cell + vec2<f32>(f32(i % 3 - 1), f32(i / 3 - 1));
+            let number = hash2(c + f32(layer) * 31.7);
+            // Neighbors lean the same way, more or less.
+            let angle = noise(c * 0.09) * 9.0 + number * 2.2;
+            let way = vec2<f32>(cos(angle), sin(angle));
+            let offset = q - c - cell_point(c + 3.3);
+            let along = dot(offset, way) / 1.05 + 0.5;
+            if along <= 0.0 || along >= 1.0 {
+                continue;
+            }
+            let bow = (along - 0.5) * (along - 0.5) * (number - 0.5) * 0.9;
+            let aside = dot(offset, vec2<f32>(-way.y, way.x)) + bow;
+            let wide = 0.17 * sqrt(along) * (1.0 - along) * 2.2 + 0.004;
+            let across = abs(aside) / wide;
+            // The tips lie on top of the roots of others.
+            let high = along * 0.55 + fract(number * 13.7) * 0.35 + f32(layer) * 0.1;
+            if across < 1.0 && high > found.y {
+                let fold = mix(0.86, 1.12, step(0.0, aside)) - across * across * 0.22;
+                found = vec3<f32>(fold * mix(0.55, 1.18, along) * mix(0.85, 1.15, fract(number * 5.1)), high, 1.0);
+            }
+        }
+    }
+    return found;
+}
+
 fn ground_look(g: GroundView, at: vec2<f32>) -> GroundLook {
     let p = at / max(material.params.x, 0.05);
     let aside = g.uv_x * (at.x - g.world.x) + g.uv_z * (at.y - g.world.y);
@@ -1931,6 +1988,13 @@ fn ground_look(g: GroundView, at: vec2<f32>) -> GroundLook {
         tuft_height = clamp(stroke_a * 0.5 + stroke_b * 0.4 + noise(p * 33.0) * 0.25 - 0.08, 0.0, 1.0);
         grown = turf_color * mix(0.66, 1.2, tuft_height) * mix(0.84, 1.14, fbm(p * 2.3 + 5.0));
         grown = mix(grown, grown * vec3<f32>(1.25, 1.08, 0.55), smoothstep(0.55, 0.8, broad) * 0.5);
+        // Single blades, until they get smaller than a few pixels.
+        let close = 1.0 - smoothstep(0.0025, 0.007, g.footprint);
+        if close > 0.0 {
+            let blade = turf_blades(at);
+            grown *= mix(1.0, mix(0.74, blade.x * 1.12, blade.z), close * 0.85);
+            tuft_height = clamp(tuft_height + (blade.y - 0.5) * 0.22 * close * turf, 0.0, 1.0);
+        }
     }
 
     // Earth: darker damp places, fine grains, thin cracks and round pebbles.
@@ -2416,8 +2480,14 @@ fn pebble_near(p: vec2<f32>) -> vec2<f32> {
 // How the view goes over the ground on the way down, for each unit of height.
 // `rise` is how many meters that unit is.
 fn view_slide(view: vec3<f32>, n: vec3<f32>, rise: f32) -> vec2<f32> {
-    // At a low angle it would jump too far.
-    return view.xz * rise / max(-dot(view, n), 0.16);
+    return view.xz * rise / max(-dot(view, n), 0.03);
+}
+
+// How far the view may go over the ground before it leaves the stones that
+// `find_near` knows, which are those one cell around.
+fn view_reach(turf: f32, laid: f32) -> f32 {
+    let on_gravel = abs(material.extra.w - ROAD_GRAVEL) < 0.5 && laid >= 0.5 && turf < 1.0;
+    return select(0.32, 0.11, on_gravel);
 }
 
 // Set for each program. Without it, everything about bumps is left out.
@@ -2439,7 +2509,8 @@ struct GroundHit {
 // in one place: every place more where a shader does that makes it many seconds
 // slower to start in browsers.
 fn ground_hit(start: vec2<f32>, slide: vec2<f32>, top: f32, n: vec3<f32>, rise: f32, aside: f32) -> GroundHit {
-    let steps = i32(globals.relief.x);
+    // The further the view goes over the ground, the more it could step over.
+    let steps = i32(globals.relief.x * mix(0.5, 1.9, clamp(length(slide) * top / 0.32, 0.0, 1.0)));
     let first = start - slide * (top - RELIEF_EVEN);
     let up = dot(globals.sun_direction.xyz, n);
     let sun_way = globals.sun_direction.xz * rise / max(up, 0.25);
@@ -2454,10 +2525,11 @@ fn ground_hit(start: vec2<f32>, slide: vec2<f32>, top: f32, n: vec3<f32>, rise: 
     // 0: down the view, 1: closer between two steps, 2 to 4: the height where it
     // ends and beside it, 5 and more: to the sun.
     var part = 0;
+    var closer = 0;
     var step = 1;
     var t = 1.0 / f32(steps);
     var level = 0.0;
-    for (var i = 0; i < 48; i++) {
+    for (var i = 0; i < 64; i++) {
         var place = first + slide * top * t;
         if part == 2 {
             place = hit.at;
@@ -2489,7 +2561,8 @@ fn ground_hit(start: vec2<f32>, slide: vec2<f32>, top: f32, n: vec3<f32>, rise: 
                 let guess = mix(above.x, below.x, above.y / max(above.y - below.y, 0.0001));
                 hit.at = first + slide * top * guess;
                 t = guess;
-                part++;
+                closer++;
+                part = select(1, 2, closer > 3);
             }
             continue;
         }
@@ -2604,10 +2677,14 @@ fn fs_ground(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) v
     hit.at = in.world.xz;
     let e = max(g.footprint, 0.006);
     if has_relief {
-        let slide = view_slide(view_direction(in.world), geometric, rise * deep);
+        // At a flat angle the bumps get lower instead of the view going too
+        // far, where it would meet stones that are somewhere else.
+        let full = view_slide(view_direction(in.world), geometric, rise * deep);
+        let lower = min(view_reach(turf, laid) / max(length(full) * top, 0.0001), 1.0);
+        let slide = full * lower;
         let middle = in.world.xz - slide * (top * 0.5 - RELIEF_EVEN);
         find_near(g, middle, turf, laid);
-        hit = ground_hit(in.world.xz, slide, top, geometric, rise * deep, e);
+        hit = ground_hit(in.world.xz, slide, top, geometric, rise * deep * lower, e);
     }
     let look = ground_look(g, hit.at);
     let base = look.color * in.color.rgb;
@@ -3036,17 +3113,52 @@ fn apply_look(stored: vec3<f32>, uv: vec2<f32>, ndc: vec2<f32>, pixel: vec2<f32>
     return to_light(seen);
 }
 
+// Brightness as the eye sees it, roughly.
+fn brightness(color: vec3<f32>) -> f32 {
+    let seen = dot(color, vec3<f32>(0.299, 0.587, 0.114));
+    return select(sqrt(max(seen, 0.0)), seen, globals.sky.a > 0.5);
+}
+
+// Finds stairs along edges in the finished picture and blends along them.
+// After "FXAA" by Timothy Lottes, in its short form.
+fn smooth_edges(uv: vec2<f32>, here: vec3<f32>) -> vec3<f32> {
+    let pixel = 1.0 / vec2<f32>(textureDimensions(color_texture));
+    let nw = brightness(textureSampleLevel(color_texture, color_sampler, uv + vec2<f32>(-0.5, -0.5) * pixel, 0.0).rgb);
+    let ne = brightness(textureSampleLevel(color_texture, color_sampler, uv + vec2<f32>(0.5, -0.5) * pixel, 0.0).rgb);
+    let sw = brightness(textureSampleLevel(color_texture, color_sampler, uv + vec2<f32>(-0.5, 0.5) * pixel, 0.0).rgb);
+    let se = brightness(textureSampleLevel(color_texture, color_sampler, uv + vec2<f32>(0.5, 0.5) * pixel, 0.0).rgb);
+    let middle = brightness(here);
+    let least = min(middle, min(min(nw, ne), min(sw, se)));
+    let most = max(middle, max(max(nw, ne), max(sw, se)));
+    if most - least < max(0.03, most * 0.1) {
+        return here;
+    }
+    var way = vec2<f32>(sw + se - nw - ne, nw + sw - ne - se);
+    let soft = max((nw + ne + sw + se) * 0.03, 0.008);
+    way = clamp(way / (min(abs(way.x), abs(way.y)) + soft), vec2<f32>(-8.0), vec2<f32>(8.0)) * pixel;
+    let near = 0.5 * (textureSampleLevel(color_texture, color_sampler, uv - way / 6.0, 0.0).rgb
+        + textureSampleLevel(color_texture, color_sampler, uv + way / 6.0, 0.0).rgb);
+    let wide = near * 0.5 + 0.25 * (textureSampleLevel(color_texture, color_sampler, uv - way * 0.5, 0.0).rgb
+        + textureSampleLevel(color_texture, color_sampler, uv + way * 0.5, 0.0).rgb);
+    let found = brightness(wide);
+    return select(wide, near, found < least || found > most);
+}
+
 @fragment
 fn fs_finish(in: SkyVaryings) -> @location(0) vec4<f32> {
     let uv = in.ndc * vec2<f32>(0.5, -0.5) + 0.5;
     var color = textureSampleLevel(color_texture, color_sampler, uv, 0.0).rgb;
+    if globals.look_grain.w > 0.5 {
+        color = smooth_edges(uv, color);
+    }
     if globals.counts.w > 0.5 {
         // Only the part of the glass that is below the waves, with a dark line
         // where the water clings to it.
         let far = globals.inv_view_proj * vec4<f32>(in.ndc, 1.0, 1.0);
-        let depth = lens_depth(normalize(far.xyz / far.w - globals.camera.xyz));
+        let direction = normalize(far.xyz / far.w - globals.camera.xyz);
+        let depth = lens_depth(direction);
         let wet = smoothstep(-0.002, 0.002, depth);
-        color = mix(color, under_water_view(uv, in.ndc), wet);
+        color = mix(color, under_water_view(uv, in.ndc, direction), wet);
         color *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, 0.006, abs(depth))) * f32(depth > -0.5);
     }
     if globals.look_grain.y > 0.5 {
@@ -3057,7 +3169,7 @@ fn fs_finish(in: SkyVaryings) -> @location(0) vec4<f32> {
 
 // What being below the surface does to the picture: it sways, the colors
 // part a little at the edges, and light falls in from above.
-fn under_water_view(uv: vec2<f32>, ndc: vec2<f32>) -> vec3<f32> {
+fn under_water_view(uv: vec2<f32>, ndc: vec2<f32>, direction: vec3<f32>) -> vec3<f32> {
     let t = globals.camera.w;
     let sway = vec2<f32>(
         sin(uv.y * 17.0 + t * 1.7) + sin(uv.y * 41.0 - t * 2.3) * 0.4,
@@ -3072,14 +3184,19 @@ fn under_water_view(uv: vec2<f32>, ndc: vec2<f32>) -> vec3<f32> {
         textureSampleLevel(color_texture, color_sampler, clamp(uv + sway - split, low, high), 0.0).b);
 
     // Beams that fan out from where the sun stands above the water.
-    let sun = globals.view_proj * vec4<f32>(globals.camera.xyz + globals.sun_direction.xyz * 100.0, 1.0);
-    let towards = sun.xy / max(abs(sun.w), 0.001) * sign(sun.w);
-    let offset = ndc - towards;
-    let angle = atan2(offset.y, offset.x);
+    // Beams run parallel, so they also seem to meet on the far side, down on
+    // the ground. There they are long gone: the light fades on its way.
+    let sun = globals.sun_direction.xyz;
+    let side = normalize(cross(sun, vec3<f32>(0.31, 0.17, 0.94)));
+    let around = vec2<f32>(dot(direction, side), dot(direction, cross(sun, side)));
+    let turn = around / max(length(around), 0.0001);
     let beams = smoothstep(0.52, 0.85,
-        noise(vec2<f32>(angle * 7.0, t * 0.35)) * 0.6 + noise(vec2<f32>(angle * 19.0, -t * 0.5)) * 0.4);
-    let reach = exp(-length(offset) * 1.1) * clamp(globals.sun_direction.y * 2.0, 0.0, 1.0);
-    color += vec3<f32>(0.55, 0.85, 0.80) * beams * reach * 0.3;
+        noise(turn * 7.0 + vec2<f32>(t * 0.25, 40.0)) * 0.6
+        + noise(turn * 19.0 + vec2<f32>(80.0, -t * 0.35)) * 0.4);
+    let from_sun = dot(direction, sun);
+    let reach = smoothstep(-0.35, 0.75, from_sun) * smoothstep(-0.55, 0.15, direction.y)
+        * smoothstep(0.0, 0.12, length(around)) * clamp(sun.y * 2.0, 0.0, 1.0);
+    color += vec3<f32>(0.55, 0.85, 0.80) * beams * reach * 0.16;
 
     color *= mix(1.0, 0.7, smoothstep(0.35, 1.9, rim));
     return color;

@@ -34,6 +34,12 @@ Makes a new project from one of the editor's presets and opens it. The folder mu
 - `platforms`: Desktop if left out. Mobile adds buttons on the screen.
 - `unsaved`: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.
 
+## project_settings
+
+Shows the project's settings: name, the scene the game starts with, pixel art, whether it is 2D, the fix for mouse jumps in browsers, and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.
+
+- `change`: Only the fields to change, for example (name: "Racer", platforms: [Desktop, Web]).
+
 ## project_files
 
 Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts and fonts. Also looks for files that were just written, so call it after adding files to the project folder.

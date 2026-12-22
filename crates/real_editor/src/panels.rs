@@ -1077,6 +1077,11 @@ impl Workspace {
             ui.checkbox(&mut settings.pixel_art, "")
                 .on_hover_text("Keep hard pixel edges. Applies when the project is opened again.");
             ui.end_row();
+            ui.label("Fix mouse jumps");
+            ui.checkbox(&mut settings.fix_mouse_jumps, "").on_hover_text(
+                "Browsers sometimes report a mouse movement that never happened, and the view snaps around. This leaves such jumps out. Only matters for games in a browser.",
+            );
+            ui.end_row();
         });
         if settings != self.project.settings {
             self.project.settings = settings;

@@ -14,13 +14,16 @@ use crate::time::Time;
 use crate::transform::{GlobalTransform, Transform};
 
 /// Pixels along one side of the picture.
-const RESOLUTION: u32 = 1024;
+const RESOLUTION: u32 = 2048;
 /// Bytes per pixel: how deep the snow is pressed, and how high it is piled up.
 const CHANNELS: usize = 2;
 /// Jumps longer than this are not a trail, for example after a respawn.
 const LONGEST_STEP: f32 = 4.0;
-/// Seconds between two steps of filling up, which each change the whole picture.
+/// Seconds in which every part of the picture fills up a little once.
 const REFILL_STEP: f32 = 0.25;
+/// Filling up goes through the picture in this many strips, one after the
+/// other. All at once would be a hitch four times a second.
+const STRIPS: u32 = 16;
 
 /// What kind of mark a [`SnowTrail`] leaves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -73,6 +76,8 @@ pub struct SnowTrails {
     /// Left, top, right and bottom of what changed since the renderer looked.
     dirty: Option<[u32; 4]>,
     since_refill: f32,
+    /// The next one to fill up.
+    strip: u32,
 }
 
 /// What the renderer needs to send.
@@ -134,8 +139,8 @@ impl SnowTrails {
     fn press(&mut self, from: Vec2, to: Vec2, half_width: f32, depth: f32, rim: f32) {
         let scale = RESOLUTION as f32 / self.size;
         let (a, b) = (self.to_pixels(from), self.to_pixels(to));
-        // At least a pixel wide, or thin lines would have gaps.
-        let radius = (half_width * scale).max(0.75);
+        // At least this many pixels wide, or thin lines would have steps.
+        let radius = (half_width * scale).max(1.5);
         let reach = radius * if rim > 0.0 { 1.9 } else { 1.0 } + 1.5;
         let low = (a.min(b) - reach).floor().max(Vec2::ZERO);
         let high = (a.max(b) + reach)
@@ -159,11 +164,17 @@ impl SnowTrails {
                 let pressed = depth * (1.0 - smooth(0.55, 1.0, distance));
                 let at = (y * RESOLUTION + x) as usize * CHANNELS;
                 let pixel = &mut self.pixels[at..at + CHANNELS];
+                // A trail is many short lines. The snow around the round end
+                // of each must not land in the groove of the one before.
+                let open = 1.0 - (pixel[0] as f32 / (depth * 255.0).max(1.0)).min(1.0);
                 pixel[0] = pixel[0].max((pressed * 255.0) as u8);
                 // Pressed snow is flat, so a pile that was there is gone.
                 let kept = pixel[1] as f32 * (1.0 - pressed / depth.max(0.001));
-                let piled =
-                    rim * depth * smooth(0.8, 1.15, distance) * (1.0 - smooth(1.2, 1.9, distance));
+                let piled = open
+                    * rim
+                    * depth
+                    * smooth(0.8, 1.15, distance)
+                    * (1.0 - smooth(1.2, 1.9, distance));
                 pixel[1] = kept.max(piled * 255.0) as u8;
             }
         }
@@ -177,16 +188,19 @@ impl SnowTrails {
         });
     }
 
-    /// Lets fresh snow cover the trails a little.
-    fn refill(&mut self, amount: f32) {
+    /// Lets fresh snow cover the trails in one strip a little.
+    fn refill(&mut self, strip: u32, amount: f32) {
         let step = (amount * 255.0).ceil().clamp(1.0, 255.0) as u8;
         let mut changed = false;
-        for value in &mut self.pixels {
+        let rows = RESOLUTION / STRIPS;
+        let length = (rows * RESOLUTION) as usize * CHANNELS;
+        let start = strip as usize * length;
+        for value in &mut self.pixels[start..start + length] {
             changed |= *value > 0;
             *value = value.saturating_sub(step);
         }
         if changed {
-            self.dirty = Some([0, 0, RESOLUTION, RESOLUTION]);
+            self.mark([0, strip * rows, RESOLUTION, (strip + 1) * rows]);
         }
     }
 }
@@ -221,10 +235,12 @@ pub(crate) fn leave_trails(
     }
     if environment.trail_refill > 0.0 && !trails.pixels.is_empty() {
         trails.since_refill += time.delta;
-        if trails.since_refill >= REFILL_STEP {
-            let amount = trails.since_refill / environment.trail_refill;
-            trails.since_refill = 0.0;
-            trails.refill(amount);
+        let pause = REFILL_STEP / STRIPS as f32;
+        while trails.since_refill >= pause {
+            trails.since_refill -= pause;
+            let strip = trails.strip;
+            trails.strip = (strip + 1) % STRIPS;
+            trails.refill(strip, REFILL_STEP / environment.trail_refill);
         }
     }
 
@@ -342,6 +358,22 @@ mod tests {
     }
 
     #[test]
+    fn a_groove_of_many_short_lines_stays_clear() {
+        let mut trails = SnowTrails::default();
+        trails.fit(Vec2::ZERO, 32.0);
+        for step in 0..60 {
+            let place = |step: i32| Vec2::new(step as f32 * 0.05, step as f32 * 0.02);
+            trails.press(place(step), place(step + 1), 0.05, 0.8, 0.35);
+        }
+        for step in 5..55 {
+            let p = trails.to_pixels(Vec2::new(step as f32 * 0.05, step as f32 * 0.02));
+            let at = (p.y as u32 * RESOLUTION + p.x as u32) as usize * CHANNELS;
+            assert!(trails.pixels[at] > 180, "pressed at step {step}");
+            assert_eq!(trails.pixels[at + 1], 0, "no pile at step {step}");
+        }
+    }
+
+    #[test]
     fn footprints_are_apart_and_snow_fills_them() {
         let mut trails = SnowTrails::default();
         trails.fit(Vec2::ZERO, 32.0);
@@ -358,7 +390,7 @@ mod tests {
         assert_eq!(prints(row(0.15)), 4);
         assert_eq!(prints(row(-0.15)), 4);
 
-        trails.refill(1.0);
+        (0..STRIPS).for_each(|strip| trails.refill(strip, 1.0));
         assert!(trails.pixels.iter().all(|value| *value == 0));
     }
 }
