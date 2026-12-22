@@ -183,7 +183,7 @@ tool.
 - [x] AI-4 Guide `docs/assistant.md`, and the tool list written from the code
 - [x] AI-5 Clicks in the running game: on interface parts by their text, or at a point (`game_click`)
 - [ ] AI-6 Tools for prefabs, animations, particles and the interface layout
-- [ ] AI-7 Build and export through tools (needs SHIP-1 and SHIP-2)
+- [~] AI-7 Build and export through tools (`project_export` for Windows done; web needs SHIP-2)
 - [ ] AI-8 URage Now through tools: pictures, models, low-poly versions (with ASSET-15)
 - [ ] AI-9 Draw at full speed while an assistant works and the window is behind others
 - [ ] AI-10 Checked with assistants other than Claude Code
@@ -209,7 +209,7 @@ tool.
 
 ## 10. Shipping
 
-- [ ] SHIP-1 One-click Windows build with packed assets
+- [x] SHIP-1 One-click Windows build with packed assets (File → "Export for Windows…", tool `project_export`; open: the game's own icon, compressing the pack)
 - [~] SHIP-2 Web build: WebGPU, with WebGL2 fallback
 - [~] SHIP-3 Frame profiler and performance budgets (`FrameStats` and `Renderer::time_frames` done; no panel in the editor, no time per pass on the graphics card)
 - [x] SHIP-16 Windows installer of the engine itself, built locally (`installer\build.ps1`, Inno Setup)
@@ -226,7 +226,7 @@ tool.
 - [ ] SHIP-12 macOS and iOS builds (need a Mac)
 - [x] SHIP-13 Website online at arealengine.com (hidden from search engines until launch)
 - [ ] SHIP-15 At launch: let search engines in (robots.txt and the X-Robots-Tag line in nginx.conf)
-- [~] SHIP-14 Code public (done: github.com/sysoutch/arealengine), with the license texts of all libraries in finished games (done for the installer, missing for exported games)
+- [x] SHIP-14 Code public (done: github.com/sysoutch/arealengine), with the license texts of all libraries in finished games (the installer, and exported games get the installer's `licenses.txt`)
 - [x] SHIP-19 GitHub Action that builds the installer and makes a release
 
 **Production ready means SHIP-5 and SHIP-9 are done, not just the code.**

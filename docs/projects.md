@@ -41,9 +41,38 @@ fit together cannot be chosen, and says why when the mouse is on it.
 | Camera | First person, third person, or both with **V** to change. Only in 3D |
 | Angle | Where a camera outside of the player looks from: free, sidescroller, top-down or isometric |
 
-Exporting a finished game for these platforms is not part of the engine yet. The
-choice sets up the controls and is kept in `project.ron`. It can be changed in
-the editor under **Project**.
+The choice sets up the controls and is kept in `project.ron`. It can be changed
+in the editor under **Project**. A finished game can be exported for Windows,
+see [below](#exporting-a-game). The other platforms follow.
+
+## Exporting a game
+
+**File → Export for Windows…** asks for a folder and writes the game into it.
+It then runs on any Windows computer, without the engine:
+
+| File | What it is |
+| --- | --- |
+| `My game.exe` | Starts the game. It is named after the project, opens no console, and shows the project's name in its window |
+| `My game.pack` | The project's files in one: scenes, models, images, sounds, fonts and scripts |
+| `licenses.txt` | The license texts of the libraries in the program. They have to come along |
+| `csharp` | The compiled C# scripts. Only when the game has some |
+
+The folder is the whole game: zip it to give it away. The game starts with the
+scene that `project.ron` names as `main_scene`, as **Play** does.
+
+- The export takes the project as it is saved, so save first.
+- Only what a game uses is packed. Files of the editor, of an assistant and of
+  code editors stay out.
+- A game with Lua scripts needs nothing else. A game with C# scripts needs the
+  free .NET Runtime on the computer it is played on, and tells so when it is
+  missing. Exporting one needs the .NET SDK, as writing C# does.
+- An editor that was built from source has no `licenses.txt` next to it and
+  says so. `node installer/licenses.mjs licenses.txt` makes one.
+- The program has the engine's icon for now, and Windows may warn about a
+  program it does not know.
+
+An assistant does the same with the tool `project_export`, and a script with
+`real_editor --export <project folder> <folder>`, which opens no window.
 
 ## Game types
 

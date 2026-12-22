@@ -3,6 +3,40 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-22 (Windows export, SHIP-1)
+
+- **File → Export for Windows…** writes a game that runs without the engine
+  (`real_editor/src/export.rs`): the player under the game's name, the
+  project's files in `<name>.pack`, `licenses.txt`, and a folder `csharp` when
+  the game has C# scripts. A dialog shows what was written and what to know
+  before giving it away. The same from an assistant (`project_export`) and
+  from a script (`real_editor --export <project> <folder>`).
+- `real_player` without a folder plays the pack next to itself
+  (`real_runtime/src/pack.rs`, format in `architecture.md`). A game that
+  cannot start says why in a message box.
+- C# scripts are compiled at export and loaded from the game's folder
+  (`dotnet::export`, `dotnet::use_compiled`), so players need the .NET
+  Runtime, not the SDK.
+- The export stops, and says why, when the first scene is missing, a C#
+  script does not compile, or the player is not next to the editor. It notes
+  unsaved changes, a missing `licenses.txt` (built from source) and a debug
+  build.
+- SHIP-14 is done with this: exported games get the installer's licenses file.
+- Checked: tests (Coin rush exported and opened from its pack, a C# game, a
+  missing scene, names of files), clippy, format. With release builds of
+  editor and player: Coin rush and a small C# game exported from the command
+  line, started, and looked at in pictures of their windows: right title, no
+  console, the C# script ran, licenses copied. The message box with a file
+  missing. Pictures of the menu and of the dialog in its three states
+  (`--shot <folder> export`).
+- Not checked: the menu entry clicked by hand with the folder dialog (the
+  pictures set the result directly), `project_export` through a real
+  assistant, a computer without .NET or without the engine's build tools, an
+  installed editor from the setup, sounds by ear.
+- Open: the game has the engine's icon and file description, the pack is not
+  compressed, a `.gltf` with separate images packs those twice, Windows warns
+  about unsigned programs (SHIP-17).
+
 ## 2026-12-22 (assistant tried from Claude Code, explosion sound)
 
 - The MCP server was used from Claude Code itself (AI-10), on copies of both

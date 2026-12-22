@@ -85,6 +85,23 @@ autosave and the live view need nothing extra. Pictures are taken after a frame
 was drawn. `real_mcp` is its own small crate because an open editor locks its
 program file, and the server must stay usable while the editor is rebuilt.
 
+Exported games: `real_editor::export` copies `real_player.exe`, which lies next
+to the editor, under the game's name, and writes the project's files into a
+pack with the same name (`real_runtime::pack`). Started without a folder, the
+player opens `<its own name>.pack` next to itself. Nothing is compiled, so the
+user needs no Rust. The pack is plain and not compressed, all numbers
+little-endian: `REALPACK`, version `u32` (1), number of files `u32`, then for
+each file the length of its name `u32`, the name (its path in the project, with
+`/`), its length `u64` and its content. It holds `project.ron` and every file
+that `Project::assets` knows, a `.gltf` with its parts put into it; hidden
+folders and other files stay out. C# cannot be loaded from memory, so
+`real_script::dotnet::export` compiles the scripts into a folder `csharp` next
+to the game (`Game.dll`, `RealEngine.dll` and its settings), and
+`dotnet::use_compiled` makes the player take them from there instead of
+compiling: the computer then needs the .NET Runtime, not the SDK. A game that
+cannot start says why in a message box, because it has no console.
+`licenses.txt` is copied from next to the editor, where the installer puts it.
+
 Several sessions may work in this folder at once:
 
 - Do not commit, switch branches or discard changes. The main session commits.

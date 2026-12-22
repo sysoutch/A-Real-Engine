@@ -70,6 +70,9 @@
 <h2 id="project-files">project_files</h2>
 <p>Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts and fonts. Also looks for files that were just written, so call it after adding files to the project folder.</p>
 <ul><li><code>kind</code>: One of: scene, prefab, material, image, model, sound, script, font.</li></ul>
+<h2 id="project-export">project_export</h2>
+<p>Exports the project as a game for Windows that runs without the engine: a program named after the game, its files in a pack, and the licenses. Uses the project as it is saved, so call scene_save first. Answers with the files it wrote and with what to know before giving the game away.</p>
+<ul><li><code>folder</code>, needed: The folder to write the game into. It is created if needed.</li></ul>
 <h2 id="project-setup-assistant">project_setup_assistant</h2>
 <p>Writes the files an assistant needs into the open project: .mcp.json, the real-engine skill and AGENTS.md. Renews the skill if the engine brings a newer one. Never changes an AGENTS.md or CLAUDE.md that exists.</p>
 <h2 id="catalog">catalog</h2>

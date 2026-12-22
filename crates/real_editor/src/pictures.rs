@@ -15,7 +15,7 @@ use crate::inspector::ICON_BUTTON;
 use crate::panels::find_by_name;
 use crate::screen::Screen;
 use crate::templates::{Angle, Camera, Game, Kind, Platform, Recipe};
-use crate::workspace::{Action, Tab, Workspace};
+use crate::workspace::{Action, Dialog, Tab, Workspace};
 use real_runtime::AssetKind;
 
 const SIZE: (u32, u32) = (1600, 900);
@@ -314,10 +314,47 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "website" => website_tour(&mut robot, folder),
         "hub" => hub_tour(&mut robot, folder),
         "previews" => previews_tour(&mut robot, folder),
+        "export" => export_tour(&mut robot, folder),
         _ => Err(format!(
-            "there is no part named `{part}`. Known: replacer, website, hub, previews"
+            "there is no part named `{part}`. Known: replacer, website, hub, previews, export"
         )),
     }
+}
+
+/// The File menu, and what the editor shows after an export: one that worked,
+/// one with everything there is to say, and one that did not work.
+fn export_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
+    let project = folder.join(format!("project-{}-export", std::process::id()));
+    robot
+        .editor
+        .create(&project, &Recipe::new("Boxes", Kind::ThreeD, Game::Empty));
+    robot.wait(3);
+    // Where the File menu is.
+    robot.click(Pos2::new(24.0, 12.0));
+    robot.wait(3);
+    robot.save_picture(&folder.join("export-1-menu.png"))?;
+    robot.click(Pos2::new(900.0, 600.0));
+    robot.wait(2);
+
+    let to = folder.join("exported game");
+    let result = robot.workspace().export_to(&to);
+    robot.workspace().dialog = Some(Dialog::Exported(Box::new(result)));
+    robot.wait(3);
+    robot.save_picture(&folder.join("export-2-done.png"))?;
+
+    robot.workspace().run(Action::Create("Cube", None));
+    robot.workspace().new_script("spinner", None, true);
+    robot.workspace().refresh();
+    let result = robot.workspace().export_to(&to);
+    robot.workspace().dialog = Some(Dialog::Exported(Box::new(result)));
+    robot.wait(3);
+    robot.save_picture(&folder.join("export-3-notes.png"))?;
+
+    robot.workspace().project.settings.main_scene = "scenes/gone.scene.ron".into();
+    let result = robot.workspace().export_to(&to);
+    robot.workspace().dialog = Some(Dialog::Exported(Box::new(result)));
+    robot.wait(3);
+    robot.save_picture(&folder.join("export-4-failed.png"))
 }
 
 /// How large the pictures of the presets are that the hub shows.

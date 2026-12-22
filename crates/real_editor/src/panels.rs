@@ -127,6 +127,11 @@ impl Workspace {
                     ui.close();
                 }
                 ui.separator();
+                if ui.button("Export for Windows…").clicked() {
+                    ui.close();
+                    self.export_asking();
+                }
+                ui.separator();
                 if ui.button("Close project").clicked() {
                     self.go(Next::CloseProject);
                     ui.close();
@@ -1363,6 +1368,7 @@ impl Workspace {
                         }
                     }
                 }
+                Dialog::Exported(result) => crate::export::show(ui, result, self.silent),
                 Dialog::Recover(_) => {
                     ui.heading("Recover unsaved work?");
                     ui.label("The editor was closed without saving, but it kept a copy.");
