@@ -37,7 +37,7 @@ pub fn plugin(app: &mut App) {
 }
 
 /// Names of the materials that come with the engine.
-pub const BUILTIN_MATERIALS: [&str; 4] = ["default", "water", "snow and ice", "grass"];
+pub const BUILTIN_MATERIALS: [&str; 5] = ["default", "water", "snow and ice", "grass", "bush"];
 
 fn add_builtin_assets(world: &mut World) {
     let mut meshes = world.resource_mut::<Assets<Mesh>>();
@@ -51,6 +51,7 @@ fn add_builtin_assets(world: &mut World) {
         "grass patch",
         Mesh::grass(10.0, 9000, 0.45, |_, _| Some(0.0)),
     );
+    meshes.add_named("bush", Mesh::bushes(0.0, 1, 1.0, |_, _| Some(0.0)));
 
     let mut materials = world.resource_mut::<Assets<Material>>();
     for name in BUILTIN_MATERIALS {
@@ -74,6 +75,7 @@ fn builtin_material(name: &str) -> Material {
         "water" => Material::water(),
         "snow and ice" => Material::snow_ice(),
         "grass" => Material::grass(),
+        "bush" => Material::bush(),
         _ => Material::lit(srgb(0.8, 0.8, 0.8)),
     }
 }

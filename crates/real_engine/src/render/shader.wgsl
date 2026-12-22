@@ -1233,16 +1233,35 @@ fn turn_hue(color: vec3<f32>, angle: f32) -> vec3<f32> {
     return color * c + cross(axis, color) * sin(angle) + axis * dot(axis, color) * (1.0 - c);
 }
 
+// What a vertex of a grass mesh belongs to: the whole part of its first
+// texture coordinate. The rest is a random number of its plant. The mesh
+// builder knows the same numbers.
+const GRASS_STEM: f32 = 1.0;
+const GRASS_PETAL: f32 = 2.0;
+const GRASS_HEART: f32 = 3.0;
+const GRASS_LEAF: f32 = 4.0;
+
+// Flowers that the material does not want. "Flowers" says which share shows.
+fn flower_hidden(uv_x: f32) -> bool {
+    let kind = floor(uv_x);
+    return kind >= GRASS_STEM && kind < GRASS_LEAF && fract(uv_x) >= material.extra.w;
+}
+
+// A place that is never drawn, for all corners of a hidden triangle.
+const NOWHERE: vec4<f32> = vec4<f32>(2.0, 2.0, 2.0, 1.0);
+
 // Where wind and passers-by put a vertex of a blade. W is how strong the gust is.
 fn grass_place(v: VertexIn, i: InstanceIn) -> vec4<f32> {
     var world = (model_matrix(i) * vec4<f32>(v.position, 1.0)).xyz;
     let t = globals.camera.w * material.params.y;
+    // Bushes are stiffer than blades and flowers.
+    let soft = select(1.0, 0.3, floor(v.uv.x) >= GRASS_LEAF);
     // Broad gusts roll across the field, with a small flutter per blade.
     let gust = noise(world.xz * 0.16 - vec2<f32>(t * 0.9, t * 0.55));
-    let flutter = sin(t * 5.0 + v.uv.x * 40.0 + world.x) * 0.12;
+    let flutter = sin(t * 5.0 + fract(v.uv.x) * 40.0 + world.x) * 0.12;
     // The tip moves most, the root stays where it is.
     let height = v.uv.y * v.uv.y;
-    let bend = (gust * 1.3 - 0.25 + flutter) * material.params.x * height;
+    let bend = (gust * 1.3 - 0.25 + flutter) * material.params.x * height * soft;
     var pushed = 0.0;
     for (var k = 0; k < i32(globals.counts.z); k++) {
         let presence = globals.presences[k];
@@ -1251,7 +1270,7 @@ fn grass_place(v: VertexIn, i: InstanceIn) -> vec4<f32> {
         let radius = presence.w;
         // Not for things that fly over the field.
         let reaches = 1.0 - smoothstep(radius, radius + 0.8, abs(presence.y - world.y));
-        let push = clamp(1.0 - distance / radius, 0.0, 1.0) * reaches * material.extra.y;
+        let push = clamp(1.0 - distance / radius, 0.0, 1.0) * reaches * material.extra.y * soft;
         if push > 0.0 {
             // Blades lie down away from it, and flat right below it.
             let away = offset / max(distance, 0.001);
@@ -1274,12 +1293,18 @@ fn vs_grass(v: VertexIn, i: InstanceIn) -> Varyings {
     out.uv = v.uv;
     out.color = vec4<f32>(i.color.rgb, place.w);
     out.origin = i.m3.xyz;
+    if flower_hidden(v.uv.x) {
+        out.clip = NOWHERE;
+    }
     return out;
 }
 
 // For the scene depth, so that water and corners know where grass stands.
 @vertex
 fn vs_depth_grass(v: VertexIn, i: InstanceIn) -> @builtin(position) vec4<f32> {
+    if flower_hidden(v.uv.x) {
+        return NOWHERE;
+    }
     return globals.view_proj * vec4<f32>(grass_place(v, i).xyz, 1.0);
 }
 
@@ -1288,9 +1313,15 @@ fn fs_grass(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) ve
     let height = in.uv.y;
     let v = normalize(globals.camera.xyz - in.world);
     let sun = globals.sun_direction.xyz;
-    let blade_n = normalize(in.normal) * select(-1.0, 1.0, front);
-    // Mostly the ground's normal, so the field reads as one soft surface.
-    let n = normalize(mix(vec3<f32>(0.0, 1.0, 0.0), blade_n, 0.35));
+    let kind = floor(in.uv.x + 0.0005);
+    let chance = fract(in.uv.x);
+    let bloom = kind == GRASS_PETAL || kind == GRASS_HEART;
+    let leaf = kind >= GRASS_LEAF;
+    // Leaves of a bush keep facing outwards, whichever side shows.
+    let blade_n = normalize(in.normal) * select(select(-1.0, 1.0, front), 1.0, leaf);
+    // Mostly the ground's normal, so the field reads as one soft surface. A
+    // bush is round and shows it.
+    let n = normalize(mix(vec3<f32>(0.0, 1.0, 0.0), blade_n, select(0.35, 0.8, leaf)));
 
     let patches = fbm(in.world.xz * 0.22);
     var tip = material.color.rgb;
@@ -1314,21 +1345,39 @@ fn fs_grass(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) ve
     // Every clump and every blade gets a hue of its own, which hides that
     // they are all the same shape.
     let clump = fbm(in.world.xz * 0.45 + 11.0) - 0.5;
-    var turn = clump * 2.2 + (in.uv.x - 0.5) * 0.9;
+    var turn = clump * 2.2 + (chance - 0.5) * 0.9;
     // Towards yellow and orange more than towards blue, which grass rarely is.
     // Never so far that green turns red or pink.
     turn = clamp(select(turn * 0.3, turn * 1.3, turn < 0.0) * material.extra.x, -0.55, 0.3);
     tip = max(turn_hue(tip, turn), vec3<f32>(0.0));
     root = max(turn_hue(root, turn * 0.6), vec3<f32>(0.0));
 
-    tip *= mix(0.82, 1.15, in.uv.x);
-    let base = mix(root, tip, smoothstep(0.0, 0.95, height)) * in.color.rgb;
+    tip *= mix(0.82, 1.15, chance);
+    // A bush is lit from outside all around, so it is never as dark as the
+    // foot of a blade.
+    let low = select(0.0, 0.3, leaf);
+    var base = mix(root, tip, low + (1.0 - low) * smoothstep(0.0, 0.95, height)) * in.color.rgb;
+    var occlusion = mix(select(0.35, 0.6, leaf), 1.0, height);
+    if bloom {
+        // A third of the flowers are nearly white, a third have the
+        // material's color, and a third a neighbor of it.
+        var petal = material.emissive.rgb;
+        petal = select(petal, vec3<f32>(1.0), dot(petal, vec3<f32>(1.0)) <= 0.0);
+        let which = fract(chance * 7.31 + 0.17);
+        if which < 0.34 {
+            petal = mix(petal, vec3<f32>(1.0), 0.85);
+        } else if which > 0.67 {
+            petal = max(turn_hue(petal, 0.9), vec3<f32>(0.0));
+        }
+        base = select(petal, vec3<f32>(1.0, 0.56, 0.02), kind == GRASS_HEART) * in.color.rgb;
+        tip = base;
+        occlusion = 1.0;
+    }
 
     // Two soft light bands give the painted look.
     let lit = shadow(in.world, vec3<f32>(0.0, 1.0, 0.0));
     let diffuse = max(dot(n, sun), 0.0) * lit;
     let band = smoothstep(0.12, 0.30, diffuse) * 0.55 + smoothstep(0.55, 0.78, diffuse) * 0.45;
-    let occlusion = mix(0.35, 1.0, height);
     var color = base * (globals.sun_color.rgb * band * 0.36 * (1.0 + light_pattern(in.world))
         + (globals.sky.rgb + globals.horizon.rgb) * 0.5 * globals.counts.y) * occlusion;
 

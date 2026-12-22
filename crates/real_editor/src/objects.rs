@@ -58,6 +58,11 @@ pub const TEMPLATES: &[Template] = &[
         "Grass",
         &[("MeshRenderer", r#"(mesh: "grass patch", material: "grass")"#)],
     ),
+    template(
+        "3D",
+        "Bush",
+        &[("MeshRenderer", r#"(mesh: "bush", material: "bush")"#)],
+    ),
     template("2D", "Sprite", &[SPRITE]),
     template("2D", "Solid block", &[SPRITE, FLAT, ("Collider", "()")]),
     template("Physics", "Falling box", &[

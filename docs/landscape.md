@@ -43,6 +43,19 @@ Use it with a mesh of blades from `Mesh::grass`.
   player. The eight nearest to the camera count.
 - **Wind strength**, **Wind speed** and **Color variation** are as before.
 
+### Flowers and bushes
+
+Every grass mesh has flowers among its blades. **Flowers** on the material says
+which share of them shows, from none to all, and **Flower color** sets their
+color. A third of them are nearly white, a third have that color and a third a
+neighbor of it, so a meadow never looks sown in rows.
+
+A **Bush** from the Add menu is a round bush of single leaves. In code,
+`Mesh::bushes` scatters many of them over an area. Bushes use a grass material
+too, so they sway in the wind, give way to anything with a `Presence`, and carry
+blossoms when **Flowers** is above zero. The material `bush` that comes with the
+engine is darker and calmer than `grass`.
+
 ## Snow and trails
 
 Add a `SnowTrail` component to a thing that moves over snow, at the height where

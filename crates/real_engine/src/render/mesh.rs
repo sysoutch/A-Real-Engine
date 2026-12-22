@@ -167,6 +167,9 @@ impl Mesh {
 
     /// Grass blades scattered over a square, standing on `ground(x, z)`.
     /// Blades where `ground` returns `None` are left out.
+    ///
+    /// Flowers stand among the blades, one for about every 45 of them. How
+    /// many of those show is up to the material, see `Material::grass`.
     pub fn grass(
         size: f32,
         blades: u32,
@@ -183,7 +186,7 @@ impl Mesh {
             let angle = random.next() * TAU;
             let height = blade_height * (0.6 + 0.7 * random.next());
             let lean = height * 0.45 * random.next();
-            let shade = random.next();
+            let shade = random.next().min(0.999);
             let Some(y) = ground(x, z) else {
                 continue;
             };
@@ -209,7 +212,203 @@ impl Mesh {
             mesh.indices
                 .extend([0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4, 4, 5, 6].map(|index| base + index));
         }
+        // Their own random numbers, so that the blades stay where they were.
+        let mut random = Random(0x51ED_270B);
+        for _ in 0..blades / 45 {
+            let x = (random.next() - 0.5) * size;
+            let z = (random.next() - 0.5) * size;
+            let height = blade_height * (0.95 + 0.6 * random.next());
+            let lean = random.next() * TAU;
+            let Some(y) = ground(x, z) else {
+                continue;
+            };
+            let root = Vec3::new(x, y, z);
+            let facing = (Vec3::Y + Vec3::new(lean.cos(), 0.0, lean.sin()) * 0.45).normalize();
+            mesh.push_flower(root, height, facing, blade_height * 0.17, &mut random);
+        }
         mesh
+    }
+
+    /// Round bushes of single leaves scattered over a square, standing on
+    /// `ground(x, z)`. Use them with a grass material: they sway in the wind,
+    /// give way to passers-by, and carry blossoms when the material has
+    /// flowers. A `size` of zero puts one bush in the middle.
+    pub fn bushes(
+        size: f32,
+        count: u32,
+        height: f32,
+        ground: impl Fn(f32, f32) -> Option<f32>,
+    ) -> Self {
+        const LEAVES: u32 = 150;
+        const BLOSSOMS: u32 = 7;
+        let mut mesh = Self::default();
+        let mut random = Random(0x2F6B_91C3);
+        for _ in 0..count {
+            let x = (random.next() - 0.5) * size;
+            let z = (random.next() - 0.5) * size;
+            let tall = height * (0.7 + 0.6 * random.next());
+            let wide = tall * (0.65 + 0.3 * random.next());
+            let Some(y) = ground(x, z) else {
+                continue;
+            };
+            let middle = Vec3::new(x, y + tall * 0.5, z);
+            let reach = Vec3::new(wide, tall * 0.5, wide);
+            // A place on the bush's round outside, and the way out from there.
+            let outside = |random: &mut Random, depth: f32| {
+                let turn = random.next() * TAU;
+                let up = random.next() * 1.7 - 0.7;
+                let flat = (1.0 - up * up).max(0.0).sqrt();
+                let out = Vec3::new(turn.cos() * flat, up, turn.sin() * flat);
+                (middle + out * reach * depth, out)
+            };
+            // A closed shape inside, so that no gap between leaves shows the
+            // far side or the ground.
+            const SIDES: u32 = 8;
+            const RINGS: u32 = 4;
+            let base = mesh.vertices.len() as u32;
+            for ring in 0..=RINGS {
+                let rise = ring as f32 / RINGS as f32;
+                let up = (rise * 1.7 - 0.7).min(1.0);
+                let flat = (1.0 - up * up).max(0.0).sqrt();
+                for side in 0..=SIDES {
+                    let turn = side as f32 / SIDES as f32 * TAU;
+                    let out = Vec3::new(turn.cos() * flat, up, turn.sin() * flat);
+                    let place = middle + out * reach * 0.66;
+                    let height = ((place.y - y) / tall).clamp(0.0, 1.0) * 0.4;
+                    mesh.vertices.push(Vertex::new(
+                        place,
+                        out,
+                        Vec2::new(GRASS_LEAF + 0.5, height),
+                    ));
+                }
+            }
+            mesh.push_grid_indices(SIDES, RINGS);
+            let added = (SIDES * RINGS * 6) as usize;
+            let start = mesh.indices.len() - added;
+            for index in &mut mesh.indices[start..] {
+                *index += base;
+            }
+            for index in 0..LEAVES {
+                // Every third leaf sits further in and closes the gaps.
+                let inner = index % 3 == 0;
+                let depth = if inner { 0.6 } else { 0.86 } + 0.14 * random.next();
+                let (place, out) = outside(&mut random, depth);
+                let shade = random.next().min(0.999);
+                // Leaves lie on the bush like scales, their tips a little up
+                // and out, so the whole stays round.
+                let across = out.cross(Vec3::Y).try_normalize().unwrap_or(Vec3::X);
+                let along = (across.cross(out) + out * 0.35).normalize();
+                let leaf = tall * (0.22 + 0.1 * random.next());
+                let base = mesh.vertices.len() as u32;
+                for corner in [
+                    place - along * leaf * 0.5,
+                    place + across * leaf * 0.42 - along * leaf * 0.05,
+                    place + across * leaf * 0.3 + along * leaf * 0.45,
+                    place + along * leaf * 0.8,
+                    place - across * leaf * 0.3 + along * leaf * 0.45,
+                    place - across * leaf * 0.42 - along * leaf * 0.05,
+                ] {
+                    // Inner leaves count as lower, which makes them darker.
+                    let up =
+                        ((corner.y - y) / tall).clamp(0.0, 1.0) * if inner { 0.45 } else { 1.0 };
+                    mesh.vertices
+                        .push(Vertex::new(corner, out, Vec2::new(GRASS_LEAF + shade, up)));
+                }
+                mesh.indices
+                    .extend([0, 1, 5, 1, 2, 5, 2, 4, 5, 2, 3, 4].map(|index| base + index));
+            }
+            for _ in 0..BLOSSOMS {
+                let (place, out) = outside(&mut random, 1.08);
+                if out.y < -0.1 {
+                    continue;
+                }
+                let up = ((place.y - y) / tall).clamp(0.0, 1.0);
+                mesh.push_bloom(place, out, tall * 0.13, up, &mut random);
+            }
+        }
+        mesh
+    }
+
+    /// A flower on a stem, see [`Mesh::grass`].
+    fn push_flower(
+        &mut self,
+        root: Vec3,
+        height: f32,
+        facing: Vec3,
+        size: f32,
+        random: &mut Random,
+    ) {
+        let pick = random.next().min(0.999);
+        let top = root + Vec3::Y * height + Vec3::new(facing.x, 0.0, facing.z) * height * 0.12;
+        let side = facing.cross(Vec3::Y).try_normalize().unwrap_or(Vec3::X) * size * 0.07;
+        let base = self.vertices.len() as u32;
+        for (place, up) in [(root, 0.0), (top, 1.0)] {
+            for sign in [-1.0, 1.0] {
+                self.vertices.push(Vertex::new(
+                    place + side * sign,
+                    Vec3::Y,
+                    Vec2::new(GRASS_STEM + pick, up),
+                ));
+            }
+        }
+        self.indices
+            .extend([0, 1, 3, 0, 3, 2].map(|index| base + index));
+        // The same number again, so stem and bloom show or hide together.
+        self.push_bloom_as(top, facing, size, 1.0, pick, random);
+    }
+
+    /// Petals around a heart, facing `facing`. `up` is how high it sits on
+    /// its plant, which decides how far the wind moves it.
+    fn push_bloom(&mut self, middle: Vec3, facing: Vec3, size: f32, up: f32, random: &mut Random) {
+        let pick = random.next().min(0.999);
+        self.push_bloom_as(middle, facing, size, up, pick, random);
+    }
+
+    fn push_bloom_as(
+        &mut self,
+        middle: Vec3,
+        facing: Vec3,
+        size: f32,
+        up: f32,
+        pick: f32,
+        random: &mut Random,
+    ) {
+        const PETALS: u32 = 6;
+        let across = facing.cross(Vec3::Y).try_normalize().unwrap_or(Vec3::X);
+        let along = across.cross(facing);
+        let around =
+            |angle: f32, far: f32| middle + (across * angle.cos() + along * angle.sin()) * far;
+        let start = random.next() * TAU;
+        for petal in 0..PETALS {
+            let angle = start + petal as f32 / PETALS as f32 * TAU;
+            let base = self.vertices.len() as u32;
+            // Petals rise a little towards their tips, like a shallow bowl.
+            for corner in [
+                middle,
+                around(angle - 0.42, size * 0.8) + facing * size * 0.12,
+                around(angle, size) + facing * size * 0.2,
+                around(angle + 0.42, size * 0.8) + facing * size * 0.12,
+            ] {
+                self.vertices.push(Vertex::new(
+                    corner,
+                    facing,
+                    Vec2::new(GRASS_PETAL + pick, up),
+                ));
+            }
+            self.indices
+                .extend([0, 1, 2, 0, 2, 3].map(|index| base + index));
+        }
+        let base = self.vertices.len() as u32;
+        for corner in 0..4 {
+            let angle = start + corner as f32 * TAU / 4.0;
+            self.vertices.push(Vertex::new(
+                around(angle, size * 0.3) + facing * size * 0.1,
+                facing,
+                Vec2::new(GRASS_HEART + pick, up),
+            ));
+        }
+        self.indices
+            .extend([0, 1, 2, 0, 2, 3].map(|index| base + index));
     }
 
     fn push_grid_indices(&mut self, columns: u32, rows: u32) {
@@ -223,6 +422,14 @@ impl Mesh {
         }
     }
 }
+
+// What a vertex of a grass mesh belongs to. The whole part of its first
+// texture coordinate says so, and the rest is a random number of its plant.
+// Blades have 0. The grass shader knows the same numbers.
+const GRASS_STEM: f32 = 1.0;
+const GRASS_PETAL: f32 = 2.0;
+const GRASS_HEART: f32 = 3.0;
+const GRASS_LEAF: f32 = 4.0;
 
 struct Random(u32);
 

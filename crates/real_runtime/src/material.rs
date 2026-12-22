@@ -121,7 +121,7 @@ impl MaterialFile {
                 ("Hue variation", 2.0),
                 ("Bending", 3.0),
                 ("Ground image width", 500.0),
-                ("", 0.0),
+                ("Flowers", 1.0),
             ],
         }
     }

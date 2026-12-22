@@ -585,7 +585,15 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
             }
             Surface::Water => vec4_color(ui, "Deep color", &mut file.color2),
             Surface::SnowIce => vec4_color(ui, "Ice color", &mut file.color2),
-            Surface::Grass => vec4_color(ui, "Root color", &mut file.color2),
+            Surface::Grass => {
+                vec4_color(ui, "Root color", &mut file.color2);
+                ui.label("Flower color");
+                let mut shown = file.emissive.to_array();
+                if ui.color_edit_button_rgb(&mut shown).changed() {
+                    file.emissive = shown.into();
+                }
+                ui.end_row();
+            }
             Surface::Ground => vec4_color(ui, "Earth color", &mut file.color2),
         }
         for (index, name) in MaterialFile::param_names(file.surface).iter().enumerate() {

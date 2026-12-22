@@ -5,6 +5,28 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- The grass surface grows flowers and bushes now.
+  - `Mesh::grass` adds a flower for about every 45 blades. The material's
+    **Flowers** (last number of `extra`) says which share shows, and its
+    **Flower color** (`emissive`) their color. Hidden flowers cost vertices but
+    no pixels.
+  - `Mesh::bushes` makes round bushes of leaves with a closed core and
+    blossoms. Built-in mesh `bush`, built-in material `bush`, and **Bush** in
+    the editor's Add menu.
+  - A vertex says what it is with the whole part of its first texture
+    coordinate (blade 0, stem 1, petal 2, heart 3, leaf 4). `mesh.rs` and
+    `shader.wgsl` both hold these numbers.
+- Coin rush is an island now: ground with turf, grass with flowers that gives
+  way to the hero, bushes, more trees, a lake around it, hills far off, a sky,
+  corner shade and a vivid look. Both copies (Lua and C#) share the scene and
+  materials.
+- The website has new pictures and clips of the landscape (the under-water
+  clip was older than the waterline fix) and of Coin rush, and new browser
+  builds of both.
+  - Checked: pictures on desktop, all tests, clippy, fmt. Not checked: the
+    editor's pictures on the website still show the old Coin rush level; the
+    C# copy was not started; flowers and bushes by hand in the editor.
+
 - The website opens with the landscape now, which also runs in that place.
   The clips follow it, then Coin rush as a part of its own before its script
   (`_rush.scss`). The separate landscape part further down is gone.

@@ -299,6 +299,16 @@ fn setup(
         })),
         material: grass,
     });
+    commands.spawn(MeshRenderer {
+        mesh: meshes.add(Mesh::bushes(44.0, 60, 1.0, |x, z| {
+            let y = ground(x, z);
+            let paved = (x - FLOOR.x).abs().max((z - FLOOR.y).abs()) < FLOOR_WIDTH * 0.5 + 1.0;
+            // On dry meadow only, and not where the walkers and clips pass.
+            let free = y > 0.5 && snowy(x, z) < -0.25 && path(x, z) < 0.25 && !paved;
+            free.then_some(y)
+        })),
+        material: materials.add(Material::bush()),
+    });
 
     // Ice boulders.
     let boulder = meshes.add(Mesh::sphere(1.0));

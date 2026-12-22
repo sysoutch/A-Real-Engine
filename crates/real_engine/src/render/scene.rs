@@ -286,15 +286,30 @@ impl Material {
         }
     }
 
-    /// Use with [`Mesh::grass`].
+    /// Use with [`Mesh::grass`] and [`Mesh::bushes`]. `emissive` is the color
+    /// of the flowers, and the last number of `extra` the share of them that
+    /// shows.
     pub fn grass() -> Self {
         Self {
             surface: Surface::Grass,
             color: srgb(0.66, 0.86, 0.32),
             color2: srgb(0.12, 0.38, 0.17),
+            emissive: srgb(1.0, 0.42, 0.62).truncate(),
             params: Vec4::new(0.35, 1.0, 1.0, 0.0),
-            extra: Vec4::new(0.5, 1.0, 60.0, 0.0),
+            extra: Vec4::new(0.5, 1.0, 60.0, 0.4),
             ..Self::lit(Vec4::ONE)
+        }
+    }
+
+    /// Darker and calmer than grass, with more blossoms. Use with
+    /// [`Mesh::bushes`].
+    pub fn bush() -> Self {
+        Self {
+            color: srgb(0.36, 0.62, 0.26),
+            color2: srgb(0.15, 0.36, 0.20),
+            params: Vec4::new(0.3, 1.0, 0.6, 0.0),
+            extra: Vec4::new(0.35, 1.0, 60.0, 0.7),
+            ..Self::grass()
         }
     }
 }
