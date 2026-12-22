@@ -27,6 +27,21 @@
 | Volumetrics | Ray marching in fragment shaders, on every platform | No compute shaders, so WebGL2 works with fewer steps |
 | Ray tracing | Optional extra after volumetrics, never required | Experimental in `wgpu`, and not available on web or most phones |
 | Tests | Short, on behavior that breaks silently | Effort goes into implementation |
+| Target | Bottlefield running in this engine. A small shipped game comes first | Decided with the user on 2026-12-22. The small game forces export, crash reports and speed work that Bottlefield needs too |
+| Leading platform | The browser. Every feature works there first, desktop gets extras | Bottlefield is a browser game. Ray tracing and the like stay optional |
+| Next script language | JavaScript/TypeScript, before C# in the browser | Bottlefield is JavaScript and stays so. The browser runs scripts itself; desktop brings a small JavaScript engine. One script API for all languages, with generated TypeScript types |
+| Bottlefield | A fresh slice, not a port: the `bar` map, the cola drink with its rifle, waypoint bots | The game is 175,000 lines of plain JavaScript tied to three.js and the DOM. Data tables and ideas carry over, the structure does not. The full game is decided once the slice exists |
+| First shipped game | Coin rush as a complete game: five levels, menu, settings for volume and quality, saved progress, win screen. On arealengine.com first, itch.io later | It exists, with a hero, a test bot and a C# twin, so effort goes into shipping |
+| Speed target | 60 frames per second at 1080p on integrated laptop graphics with the Low preset | Low-end machines must win too |
+| Quality presets | Low, Medium, High, Ultra, with an auto-tune that steps down when frames drop. Low has no mirror images, corner shade or glow, 1024 pixel shadows, a lower render resolution and low-poly variants. It keeps fog, plain shadows and the color part of looks | The same kinds of switches as Bottlefield's. The profiler decides the rest |
+| Model variants | `name.glb` and `name_low.glb` are variants of each other. One component shows the right one by distance and by quality preset; the editor's replacer swaps by hand | LODs and the object replacer are the same thing |
+| Generated models | One shared `assets/` library. At most 3 MB for the full version, 150 KB for the low-poly one, pictures at most 1024 pixels wide. Remeshed with QuadRemesher | Examples, hub presets and the replacer draw from one place, and the repository stays small |
+| URage Now | Optional add-on. The editor's panel only shows when a server answers | The engine must be complete without it |
+| HTML interfaces | The engine's own interface is the standard. On web a game may also lay an HTML page over the game and talk to scripts | Bottlefield's interface is 49,000 lines of HTML and CSS |
+| Custom shaders | A small piece of shader code that plugs into the built-in lighting, before the Bottlefield slice | Liquid level, glass and bullet holes need it |
+| Networking | WebRTC with one player as host, as Bottlefield does it, and nothing more general. After the single-player slice | Build what the game uses |
+| Export | Windows: one folder with the program, one packed file of assets, the license texts of all libraries. Web: a folder ready to upload, compressed, with the user name of the computer removed | Both were done by hand on 2026-12-22 |
+| Going public | On GitHub under `sysoutch`, at the moment Coin rush ships | One launch with a playable game, the website and the code |
 
 ## Conventions
 

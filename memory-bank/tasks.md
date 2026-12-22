@@ -6,6 +6,24 @@ others. A feature goes in when a game needs it.
 Status: `[ ]` to do, `[~]` in progress, `[x]` done and checked.
 Task IDs are stable: use them in progress notes and session briefs.
 
+## Order of work
+
+Decided on 2026-12-22, see `decisions.md`. Each block is needed by the next.
+
+1. **Speed**: frame profiler (SHIP-3), stress scene (DEMO-3), culling (REND-11),
+   model variants for LODs and the object replacer (ASSET-13), static objects,
+   quality presets with auto-tune (REND-17). The rest of REND-24 comes later.
+2. **Export**: one click for web and Windows (SHIP-1, SHIP-2).
+3. **Coin rush shipped** as a complete game (SHIP-9), website online (SHIP-13),
+   code public (SHIP-14).
+4. **JavaScript and TypeScript scripts** (GAME-13).
+5. **Custom shaders** (REND-15).
+6. **Bottlefield slice** (DEMO-4).
+7. **Networking** in Bottlefield's shape.
+
+After that, when a game needs it: impostors and baked light (REND-24), URage Now
+in the editor (ASSET-15), sprites from models (ASSET-14), phones.
+
 ## 1. Core
 
 - [x] CORE-1 Workspace, build profiles, compatible dependency versions
