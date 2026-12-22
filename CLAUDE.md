@@ -67,6 +67,11 @@ cargo fmt --check
   `winget install JRSoftware.InnoSetup`). It stops if a program contains the
   Windows user name, or if a library has a license that is not on the list in
   `installer/licenses.mjs`. Look at the terms before adding one there.
-  It also copies the setup into `website\download` for the page's download
-  button; run `node website/tools/update.mjs` afterwards, then deploy.
+- A release on GitHub: raise the version in `Cargo.toml`, commit and push,
+  then push a tag that names it (`git tag v0.3.0`, `git push origin v0.3.0`).
+  `.github/workflows/release.yml` tests, builds the installer and makes the
+  release. Started by hand under Actions, it makes a draft instead. Only when
+  the owner asks. After a release, `node website/tools/update.mjs` points the
+  page's download button to it and renews `website/download/latest.json`,
+  which tells editors that a newer version is out; then deploy.
 - Website: the "website" server in `.claude/launch.json`, port 8090.

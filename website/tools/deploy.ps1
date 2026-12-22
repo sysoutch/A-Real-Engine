@@ -33,10 +33,6 @@ $named = $files | Where-Object { Select-String -Path $_.FullName -Pattern $env:U
 if ($named) {
     throw "These files contain the user name '$env:USERNAME' and must not go online:`n$($named.FullName -join "`n")"
 }
-# The page offers the installer, which is not in the repository.
-if (-not (Test-Path (Join-Path $site 'download\a-real-engine-setup.exe'))) {
-    throw 'The installer is missing in website\download. Build it first: .\installer\build.ps1'
-}
 $size = ($files | Measure-Object Length -Sum).Sum / 1MB
 '{0} files, {1:N1} MB, to {2}:{3}' -f $files.Count, $size, $Server, $Folder
 if ($Check) { return }

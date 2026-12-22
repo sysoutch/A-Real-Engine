@@ -3,7 +3,7 @@
 // styles from tools/scss.
 //   node website/tools/update.mjs
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -265,6 +265,35 @@ try {
   console.error("The styles were not built, because Sass did not run. css/site.css stays as it was.");
 }
 
+// The setup is on GitHub, as the newest release. The page links to it and
+// names its version and size, and download/latest.json tells the same to
+// editors that look for a newer version. Without a connection, or before the
+// first release, both stay as they are.
+const releases = "https://api.github.com/repos/sysoutch/arealengine/releases/latest";
+async function newestRelease() {
+  try {
+    const answer = await fetch(releases, {
+      headers: { Accept: "application/vnd.github+json", "User-Agent": "arealengine-website" },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!answer.ok) throw new Error(`GitHub answered ${answer.status}`);
+    const found = await answer.json();
+    const setup = found.assets.find((asset) => /^a-real-engine-[\d.]+-setup\.exe$/.test(asset.name));
+    const version = found.tag_name.replace(/^v/, "");
+    if (!setup || !/^\d+(\.\d+)*$/.test(version)) throw new Error("the newest release has no setup");
+    return { version, bytes: setup.size, address: setup.browser_download_url };
+  } catch (error) {
+    console.error(`The download button was left as it was: ${error.message}`);
+    return null;
+  }
+}
+const release = await newestRelease();
+if (release) {
+  mkdirSync(join(site, "download"), { recursive: true });
+  const latest = { version: release.version, bytes: release.bytes };
+  writeFileSync(join(site, "download", "latest.json"), JSON.stringify(latest, null, 2) + "\n");
+}
+
 writeFileSync(join(site, "img", "gem.svg"), gem(64, 'xmlns="http://www.w3.org/2000/svg"') + "\n");
 
 const first = join(site, "index.html");
@@ -275,17 +304,12 @@ writeFileSync(
     .replace(/<!-- footer -->[\s\S]*?<!-- end footer -->/, `<!-- footer -->\n${footer("")}\n<!-- end footer -->`)
     .replace(/<!-- logo -->[\s\S]*?<!-- end logo -->/, `<!-- logo -->${logo()}<!-- end logo -->`)
     .replace(/<!-- download -->[\s\S]*?<!-- end download -->/, (all) => {
-      // Written by installer/build.ps1. Without it the page stays as it was.
-      const latest = join(site, "download", "latest.json");
-      if (!existsSync(latest)) {
-        console.error("No installer in website/download, so the download button was left as it was.");
-        return all;
-      }
-      const { version, bytes } = JSON.parse(read(latest).replace(/^\uFEFF/, ""));
+      if (!release) return all;
+      const { version, bytes, address } = release;
       const size = (bytes / 1e6).toFixed(0);
       return `<!-- download -->
       <p class="actions">
-        <a class="button" href="download/a-real-engine-setup.exe" download="a-real-engine-${version}-setup.exe"><span class="icon windows" aria-hidden="true"></span>Download for Windows</a>
+        <a class="button" href="${address}"><span class="icon windows" aria-hidden="true"></span>Download for Windows</a>
       </p>
       <p class="note">Version ${version}, ${size} MB, for Windows 10 and 11. Installs for you alone, without an administrator.</p>
       <!-- end download -->`;
