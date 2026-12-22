@@ -1,6 +1,6 @@
 # Builds the programs for release and packs them into the Windows installer:
 #   .\installer\build.ps1
-# Needs Inno Setup 6: winget install JRSoftware.InnoSetup
+# Needs Inno Setup 6 (winget install JRSoftware.InnoSetup) and Node.js.
 # The installer is written to dist\installer. Nothing is uploaded.
 param([switch]$SkipBuild)
 $ErrorActionPreference = 'Stop'
@@ -43,7 +43,11 @@ try {
             }
         }
     }
-    & $compiler /Q "/DVersion=$version" "/DFiles=$files" (Join-Path $PSScriptRoot 'real-engine.iss')
+    # Their licenses ask that the texts come along.
+    $licenses = Join-Path $target 'licenses.txt'
+    node (Join-Path $PSScriptRoot 'licenses.mjs') $licenses
+    if ($LASTEXITCODE) { throw 'the licenses could not be collected' }
+    & $compiler /Q "/DVersion=$version" "/DFiles=$files" "/DLicenses=$licenses" (Join-Path $PSScriptRoot 'real-engine.iss')
     if ($LASTEXITCODE) { throw 'Inno Setup failed' }
     $setup = Get-Item (Join-Path $root "dist\installer\a-real-engine-$version-setup.exe")
     '{0}: {1:N1} MB' -f $setup.FullName, ($setup.Length / 1MB)

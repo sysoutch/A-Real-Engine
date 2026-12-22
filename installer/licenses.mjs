@@ -1,0 +1,191 @@
+// Collects the license texts of every library that is part of the engine's
+// programs into one file, which goes into the installer:
+//   node installer/licenses.mjs <file to write>
+// It stops if a library has a license that nobody looked at yet.
+
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const output = process.argv[2];
+if (!output) {
+  console.error("usage: node installer/licenses.mjs <file to write>");
+  process.exit(2);
+}
+
+// The programs of the installer, and the computers they are built for.
+const programs = ["real_editor", "real_runtime", "real_mcp"];
+const platform = "x86_64-pc-windows-msvc";
+
+// Licenses that allow giving the programs away, with what they ask for: the
+// text in this file. MPL-2.0 also asks that the source of those libraries
+// stays available, which it is, unchanged, on crates.io.
+const allowed = new Set([
+  "MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "Zlib", "ISC", "0BSD", "BSD-2-Clause",
+  "BSD-3-Clause", "BSL-1.0", "Unlicense", "CC0-1.0", "Unicode-3.0", "Unicode-DFS-2016", "MPL-2.0",
+  "OFL-1.1", "Ubuntu-font-1.0",
+]);
+
+// "(MIT OR Apache-2.0) AND Unicode-3.0" is fine if, in every part joined by
+// AND, at least one choice is allowed. Old crates write "/" for OR.
+function fits(expression) {
+  const parts = expression.replaceAll("/", " OR ").split(/\s+AND\s+/);
+  return parts.every((part) =>
+    part.replace(/[()]/g, "").split(/\s+OR\s+/).some((choice) => allowed.has(choice.trim())));
+}
+
+const metadata = JSON.parse(
+  execFileSync("cargo", ["metadata", "--format-version", "1", "--filter-platform", platform], {
+    cwd: root,
+    encoding: "utf8",
+    maxBuffer: 1 << 28,
+  }),
+);
+const packages = new Map(metadata.packages.map((one) => [one.id, one]));
+const nodes = new Map(metadata.resolve.nodes.map((node) => [node.id, node]));
+
+// Everything the programs are made of. What is only needed to build or to
+// test them is not in the program files.
+const used = new Set();
+const open = metadata.packages.filter((one) => programs.includes(one.name)).map((one) => one.id);
+while (open.length) {
+  const id = open.pop();
+  if (used.has(id)) continue;
+  used.add(id);
+  for (const dependency of nodes.get(id).deps) {
+    if (dependency.dep_kinds.some((kind) => kind.kind === null)) open.push(dependency.pkg);
+  }
+}
+
+const isText = /^(licen[sc]e|copying|unlicense|notice|copyright|authors)/i;
+const libraries = [...used]
+  .map((id) => packages.get(id))
+  .filter((one) => one.source !== null) // Not the engine's own crates.
+  .sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));
+
+const problems = [];
+const texts = new Map(); // text -> the libraries it belongs to
+const without = [];
+for (const library of libraries) {
+  const label = `${library.name} ${library.version}`;
+  if (!library.license) {
+    if (!library.license_file) problems.push(`${label} names no license`);
+  } else if (!fits(library.license)) {
+    problems.push(`${label} has the license "${library.license}", which is not on the list in installer/licenses.mjs`);
+  }
+  const folder = dirname(library.manifest_path);
+  const files = readdirSync(folder).filter((name) => isText.test(name)).sort();
+  // Fonts and other things inside a library come with texts next to them.
+  for (const inner of readdirSync(folder, { withFileTypes: true })) {
+    if (!inner.isDirectory() || !/^(fonts?|licen[sc]es?)$/i.test(inner.name)) continue;
+    const texts = readdirSync(join(folder, inner.name)).filter((name) => /\.(txt|md)$/i.test(name) || isText.test(name));
+    files.push(...texts.sort().map((name) => join(inner.name, name)));
+  }
+  if (library.license_file && !files.includes(library.license_file)) files.push(library.license_file);
+  let found = false;
+  for (const file of files) {
+    const path = join(folder, file);
+    if (!existsSync(path)) continue;
+    const text = readFileSync(path, "utf8").replaceAll("\r\n", "\n").trim();
+    if (!text) continue;
+    found = true;
+    if (!texts.has(text)) texts.set(text, []);
+    texts.get(text).push(label);
+  }
+  if (!found) without.push(library);
+}
+if (problems.length) {
+  console.error(`The licenses were not written:\n  ${problems.join("\n  ")}`);
+  process.exit(1);
+}
+
+const line = "=".repeat(78);
+const wrap = (words, indent = "  ") => {
+  const lines = [];
+  let current = indent;
+  for (const word of words) {
+    if (current.length + word.length > 76 && current.trim()) {
+      lines.push(current.trimEnd());
+      current = indent;
+    }
+    current += `${word}, `;
+  }
+  lines.push(current.trimEnd().replace(/,$/, ""));
+  return lines.join("\n");
+};
+
+const own = (path) => readFileSync(join(root, path), "utf8").replaceAll("\r\n", "\n").trim();
+
+let text = `Licenses of what A Real Engine is made of
+${line}
+
+A Real Engine itself is under the MIT license, which is in license.txt.
+
+Its programs contain ${libraries.length} libraries by other people, the icons of Phosphor
+and the standard library of Rust. Their licenses ask that these texts come
+along. Games made with the engine contain many of the same libraries.
+
+Libraries under the Mozilla Public License 2.0 are used unchanged. Their
+source is on https://crates.io under the name and version given here.
+
+Contents:
+  1. The libraries and their licenses
+  2. Other parts
+  3. The license texts
+
+
+1. The libraries and their licenses
+${line}
+
+${libraries.map((one) => `  ${one.name} ${one.version}: ${one.license ?? "see its text below"}`).join("\n")}
+
+
+2. Other parts
+${line}
+
+The standard library of Rust is part of every program. It is under the MIT
+license or the Apache License 2.0, copyright of The Rust Project
+contributors, https://www.rust-lang.org. Both texts are below.
+
+The fonts of the editor, Ubuntu, Hack and Noto Emoji, come with the library
+epaint_default_fonts. Their licenses are below, under its name.
+
+The icons in games and in the editor are from Phosphor,
+https://phosphoricons.com:
+
+${own("crates/real_ui/icons/LICENSE.txt")}
+`;
+
+if (without.length) {
+  text += `
+These libraries name their license and bring no text of their own. The texts
+of these licenses are below, with other libraries:
+
+${without
+  .map((one) => {
+    const by = one.authors?.length ? `, by ${one.authors.join(", ")}` : "";
+    const where = one.repository ? `, ${one.repository}` : "";
+    return `  ${one.name} ${one.version}: ${one.license}${by}${where}`;
+  })
+  .join("\n")}
+`;
+}
+
+text += `
+
+3. The license texts
+${line}
+`;
+// Texts shared by many libraries first, which are the general ones.
+const blocks = [...texts].sort((a, b) => b[1].length - a[1].length || a[1][0].localeCompare(b[1][0]));
+for (const [body, labels] of blocks) {
+  text += `\n${line}\nFor:\n${wrap(labels)}\n${line}\n\n${body}\n`;
+}
+
+mkdirSync(dirname(output), { recursive: true });
+writeFileSync(output, text.replaceAll("\n", "\r\n"));
+console.log(
+  `${output}: ${libraries.length} libraries, ${texts.size} texts, ${without.length} without a text of their own, ${(text.length / 1024).toFixed(0)} KB`,
+);

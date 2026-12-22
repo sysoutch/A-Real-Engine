@@ -28,6 +28,20 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- The installer brings the licenses of everything the programs are made of,
+  as `licenses.txt`. `installer/licenses.mjs` reads the libraries from
+  `cargo metadata` (328 for Windows, without what is only needed to build or
+  test), takes the license texts from each library's folder, also those next
+  to its fonts, and prints equal texts once. It stops if a library has a
+  license that is not on its list, so a new library with other terms does
+  not get in unnoticed.
+  - 30 libraries name a license and bring no text. They are listed with
+    authors and address, and the text of each of those licenses is in the
+    file from other libraries.
+  - Checked: the file is in the installed folder and equal to the built one,
+    every license named in it has its text there, no user name in it. Not
+    checked by a lawyer. Exported games do not get the file yet (SHIP-14).
+
 - The engine has a Windows installer (SHIP-16): `installer\build.ps1` builds
   the editor, the player and the MCP server for release in `target\installer`
   and packs them with Inno Setup into `dist\installer` (18.5 MB).

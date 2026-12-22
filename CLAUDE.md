@@ -65,5 +65,6 @@ cargo fmt --check
 - Windows installer: `installer\build.ps1` builds the programs for release and
   packs them with Inno Setup into `dist\installer` (needs
   `winget install JRSoftware.InnoSetup`). It stops if a program contains the
-  Windows user name.
+  Windows user name, or if a library has a license that is not on the list in
+  `installer/licenses.mjs`. Look at the terms before adding one there.
 - Website: the "website" server in `.claude/launch.json`, port 8090.

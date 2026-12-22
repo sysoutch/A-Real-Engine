@@ -43,6 +43,8 @@ Source: "{#Files}\real_editor.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Files}\real_player.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Files}\real_mcp.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "license.txt"; Flags: ignoreversion
+; The licenses of the libraries in the programs, written by licenses.mjs.
+Source: "{#Licenses}"; DestDir: "{app}"; DestName: "licenses.txt"; Flags: ignoreversion
 Source: "..\docs\*.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 ; A whole small game to open, look at and change.
 Source: "..\games\coin_rush\*"; DestDir: "{app}\examples\Coin rush"; Excludes: ".editor,*.tmp,Scripts.csproj"; Flags: ignoreversion recursesubdirs
