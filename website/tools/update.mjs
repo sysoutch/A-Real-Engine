@@ -1,6 +1,8 @@
-// Copies text that lives elsewhere in the repository into the website: the
-// guides from docs/, and the scripts shown on the first page.
+// Makes the parts of the website that come from elsewhere: the guides from
+// docs/, the scripts shown on the first page, the foot of every page, and the
+// styles from tools/scss.
 //   node website/tools/update.mjs
+import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -110,6 +112,30 @@ function convert(markdown) {
   return out.join("\n");
 }
 
+// The same on every page. `root` leads from the page to the website's folder.
+const footer = (root) => `<footer>
+  <div class="wide">
+    <div class="pocket" data-coins="${root}img/logo-small.webp">
+      <p class="pocket-text" role="status">A Real Engine. As opposed to the other kind.</p>
+    </div>
+    <div class="end">
+      <div class="about">
+        <p class="name"><img src="${root}img/logo-small.webp" width="32" height="32" alt="">A Real Engine</p>
+        <p>Open source under the <a href="${root}license.txt">MIT license</a>. Use it for anything, also for games you sell.</p>
+      </div>
+      <nav aria-label="Guides">
+        <p class="label">Guides</p>
+${pages.map(([id, name]) => `        <a href="${root}docs/${id}.html">${name}</a>`).join("\n")}
+      </nav>
+      <a class="maker" href="https://urage.net/">
+        <img src="${root}img/urage.webp" width="72" height="72" alt="">
+        <span><span class="label">Made by URage</span>We got angry at other engines, so we built one.</span>
+      </a>
+    </div>
+    <p class="small">All pictures and clips on this page come from the engine. The text is set in Ubuntu (<a href="${root}fonts/Ubuntu-Light-license.txt">license</a>) and Hack (<a href="${root}fonts/Hack-Regular-license.txt">license</a>), the fonts of its editor. The icons are from Phosphor (<a href="${root}icons/Phosphor-license.txt">license</a>). No coins were harmed in the making of this website.</p>
+  </div>
+</footer>`;
+
 const page = (id, title, body) => `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -117,13 +143,15 @@ const page = (id, title, body) => `<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} – A Real Engine</title>
 <link rel="icon" href="../img/icon.png">
+<link rel="apple-touch-icon" href="../img/icon-180.png">
 <link rel="stylesheet" href="../css/site.css">
+<script src="../js/site.js" defer></script>
 </head>
 <body class="docs-page">
 <!-- Made by tools/update.mjs. Change the file in docs/ instead. -->
 <a class="skip" href="#main">Skip to the content</a>
 <header class="top">
-  <a class="name" href="../">A Real Engine</a>
+  <a class="name" href="../"><img src="../img/logo-small.webp" width="32" height="32" alt="">A Real Engine</a>
   <nav aria-label="Main">
     <a href="../#scripts">Scripts</a>
     <a href="../#editor">Editor</a>
@@ -140,6 +168,7 @@ ${pages.map(([other, name]) => `  <a href="${other}.html"${other === id ? ' aria
 ${body}
 </article></main>
 </div>
+${footer("../")}
 </body>
 </html>
 `;
@@ -161,13 +190,23 @@ writeFileSync(
     guide("script-api", "Script functions", "Every function and property that scripts can use, in one list."),
     guide("models", "3D models", "How to bring in glTF models, make them solid and use them in scripts."),
     guide("animation", "Animation", "How characters and sprites move, and how rules switch between animations."),
+    guide("landscape", "Landscapes", "Water, snow, grass and ground, mirror images, looks, shadows and quality."),
     guide("interface", "User interfaces", "How to make menus, scores, health bars and sliders."),
   ].join("\n")),
 );
+
+// The styles are written in tools/scss and built into the one file that the
+// pages load. Needs Sass: npm install -g sass
+try {
+  execFileSync("sass", [join(site, "tools", "scss", "site.scss"), join(site, "css", "site.css"), "--no-source-map", "--style=compressed"], { stdio: "inherit", shell: process.platform === "win32" });
+} catch {
+  console.error("The styles were not built, because Sass did not run. css/site.css stays as it was.");
+}
 
 const first = join(site, "index.html");
 writeFileSync(
   first,
   read(first).replace(/(<!-- code (\S+) -->)[\s\S]*?(<!-- end code -->)/g, (_, start, path, end) =>
-    `${start}\n${block(read(repository, path), extname(path).slice(1))}\n${end}`),
+    `${start}\n${block(read(repository, path), extname(path).slice(1))}\n${end}`)
+    .replace(/<!-- footer -->[\s\S]*?<!-- end footer -->/, `<!-- footer -->\n${footer("")}\n<!-- end footer -->`),
 );

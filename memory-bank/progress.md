@@ -18,6 +18,17 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 - The plan was decided with the user: see the new rows in `decisions.md` and
   "Order of work" in `tasks.md`. Block 1 is speed.
+- Website: a logo (a coin with a play sign, drawn by URage Now and cut out),
+  a top bar that stays in view, four facts under the opening, pills in the
+  platform table, numbered steps, pictures that open large, and a new foot on
+  every page with a small coin game and the URage logo. Styles moved to SCSS.
+  Icons are drawn out of the Phosphor font that the editor uses, with
+  fontTools, into `website/icons`.
+  - Looked at on screen at 430, 768 and 1280 pixels wide, first page and one
+    guide. Not checked: 1920 and 2560 after the rework, other browsers, the
+    play page. New fonts are not chosen yet.
+- Under water is decided for every pixel against the waves now, so a camera
+  half in the water shows both sides with a waterline.
 - Block 1, second part:
   - REND-17: `Quality` resource with four levels and auto-tune (steps down
     below 50 pictures a second after 3 seconds, never up). A level only takes

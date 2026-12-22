@@ -1,0 +1,24 @@
+@use "sass:map";
+
+// The widths at which the layout changes, and short ways to ask for them.
+$widths: (tablet: 768px, laptop: 1024px, desktop: 1280px, wide: 1440px);
+
+// Styles for screens at least as wide as the named width.
+@mixin from($name) {
+  @media (min-width: #{map.get($widths, $name)}) { @content; }
+}
+
+// Styles for screens narrower than the named width.
+@mixin below($name) {
+  @media (max-width: #{map.get($widths, $name) - 1px}) { @content; }
+}
+
+// Only where a mouse can hover, so that nothing sticks after a tap.
+@mixin mouse {
+  @media (hover: hover) { @content; }
+}
+
+// For people who asked their computer for less motion.
+@mixin calm {
+  @media (prefers-reduced-motion: reduce) { @content; }
+}

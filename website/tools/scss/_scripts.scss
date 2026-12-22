@@ -1,0 +1,30 @@
+@use "mixins" as *;
+
+/* Scripts */
+.scripts { background: var(--grass); padding-block: 64px; }
+.scripts a, .physics a { color: var(--ink); }
+.scripts figure { display: grid; gap: 12px; margin-block: 16px; }
+.scripts figure img { border-radius: var(--radius); }
+.scripts figcaption { font-size: 16px; line-height: 1.5; }
+.code { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.code h3 { margin-bottom: 8px; }
+.code pre, .docs pre, .steps pre {
+  overflow-x: auto; padding: 16px; border-radius: var(--radius);
+  background: var(--code-back); color: var(--on-dark); font-size: 14px; line-height: 1.6; tab-size: 4;
+}
+.code pre code, .docs pre code, .steps pre code { font-size: inherit; padding: 0; background: none; }
+.code pre { tab-size: 2; }
+@include from(tablet) { .code pre { padding: 24px; tab-size: 4; } }
+.k { color: var(--code-word); }
+.s { color: var(--code-text); }
+.c { color: var(--code-note); }
+.code.tabbed { gap: 0; }
+.code.tabbed h3 { display: none; }
+.code.tabbed pre { border-radius: 0 0 var(--radius) var(--radius); }
+.tabs { display: flex; padding: 8px 8px 0; background: var(--code-back); border-bottom: 1px solid var(--code-line); border-radius: var(--radius) var(--radius) 0 0; }
+.tabs button {
+  min-height: 44px; padding: 8px 16px; border: 0; border-bottom: 3px solid transparent; background: none;
+  color: var(--on-dark-soft); font: 300 18px/1.2 var(--font); cursor: pointer;
+}
+.tabs button[aria-selected="true"] { color: var(--on-dark); border-bottom-color: var(--link-dark); }
+@include from(laptop) { .scripts { padding-block: 96px; } }

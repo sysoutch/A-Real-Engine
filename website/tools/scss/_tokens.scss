@@ -1,0 +1,97 @@
+@use "mixins" as *;
+
+/* Every section takes its background from the engine picture inside it, so that
+   pictures need no frame. Change a picture and its color here together. */
+
+@font-face { font-family: "Ubuntu"; src: url("../fonts/Ubuntu-Light.ttf") format("truetype"); font-weight: 300; font-display: swap; }
+@font-face { font-family: "Hack"; src: url("../fonts/Hack-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+
+:root {
+  /* From the pictures */
+  --fog: #c3d4dd;
+  --grass: #8ebb91;
+  --editor: #282b32;
+  --sky: #9abbdb;
+  --flat-sky: #8cccf2;
+  --flat-ground: #70b294;
+  --night-top: #111534;
+  --night-floor: #191f38;
+
+  --paper: #e9f0f3;
+  --line: #a9bdc8;
+  --ink: #14202a;
+  --ink-soft: #33454f;
+  --on-dark: #f3f6f8;
+  --on-dark-soft: #b9c3cc;
+  --button: #2f6fbf;
+  --button-over: #275fa6;
+  --link: #174a87;
+  --link-dark: #ffda66;
+
+  --code-back: #1d2026;
+  --code-line: #3c414b;
+  --code-word: #8fc0ff;
+  --code-text: #ffda66;
+  --code-note: #9ccf9f;
+
+  --font: "Ubuntu", "Segoe UI", system-ui, sans-serif;
+  --mono: "Hack", Consolas, monospace;
+
+  --radius: 8px;
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --edge: 16px;
+}
+
+@include from(tablet) { :root { --edge: 32px; } }
+@include from(desktop) { :root { --edge: 48px; } }
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+html, body { overflow-x: clip; }
+body {
+  margin: 0; background: var(--fog); color: var(--ink);
+  font: 300 18px/1.6 var(--font); font-synthesis: none;
+}
+
+h1, h2, h3, p, figure, dl, dd, ol, pre { margin: 0; }
+h1, h2, h3 { font-weight: 300; line-height: 1.15; text-wrap: balance; overflow-wrap: break-word; }
+h2 { font-size: 30px; }
+h3 { font-size: 20px; line-height: 1.3; }
+@include from(tablet) { h2 { font-size: 36px; } }
+@include from(desktop) { h2 { font-size: 48px; } }
+p { text-wrap: pretty; }
+img { display: block; max-width: 100%; height: auto; }
+a { color: var(--link); text-underline-offset: 4px; text-decoration-thickness: 1px; }
+code, pre { font-family: var(--mono); }
+code { font-size: 16px; }
+
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
+.editor :focus-visible, .night :focus-visible, .code :focus-visible, .steps pre:focus-visible, footer :focus-visible { outline-color: var(--link-dark); }
+
+.skip { position: absolute; left: 16px; top: -96px; z-index: 3; padding: 12px 16px; background: var(--ink); color: var(--on-dark); }
+.skip:focus { top: 16px; }
+
+.wide { width: 100%; max-width: 1296px; margin-inline: auto; padding-inline: var(--edge); }
+.text { max-width: 560px; display: grid; gap: 16px; }
+.text h2 { margin-bottom: 8px; }
+.split { display: grid; gap: 48px; }
+@include from(laptop) {
+  .split { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: start; }
+}
+section { scroll-margin-top: 24px; }
+
+.note { font-size: 16px; line-height: 1.5; }
+.touch-note { display: none; }
+@media (hover: none) and (pointer: coarse) { .touch-note { display: block; } }
+
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+.button {
+  display: inline-flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 24px 8px 20px;
+  border: 0; border-radius: var(--radius); background: var(--button); color: #fff;
+  font: 300 20px/1.2 var(--font); text-decoration: none; cursor: pointer;
+  transition: transform 140ms var(--ease);
+}
+.button:active { transform: scale(0.97); }
+@include mouse { .button:hover { background: var(--button-over); } }
+.plain { padding-block: 12px; font-size: 20px; color: var(--ink); }

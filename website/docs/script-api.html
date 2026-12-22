@@ -5,13 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Script functions – A Real Engine</title>
 <link rel="icon" href="../img/icon.png">
+<link rel="apple-touch-icon" href="../img/icon-180.png">
 <link rel="stylesheet" href="../css/site.css">
+<script src="../js/site.js" defer></script>
 </head>
 <body class="docs-page">
 <!-- Made by tools/update.mjs. Change the file in docs/ instead. -->
 <a class="skip" href="#main">Skip to the content</a>
 <header class="top">
-  <a class="name" href="../">A Real Engine</a>
+  <a class="name" href="../"><img src="../img/logo-small.webp" width="32" height="32" alt="">A Real Engine</a>
   <nav aria-label="Main">
     <a href="../#scripts">Scripts</a>
     <a href="../#editor">Editor</a>
@@ -42,5 +44,34 @@
 <ul><li><code>object:animate(value, number)</code>: Sets a value that the rules in AnimationStates ask about. <code>speed</code>, <code>rise</code> and <code>grounded</code> are set by the engine if the object moves with physics</li><li><code>object:destroy()</code>: Removes the object and everything that belongs to it, after all scripts have run</li><li><code>object:emit(on)</code>: Starts or stops the object's ParticleEmitter</li><li><code>object:get(component)</code>: A copy of a component's settings as a table, or nil if it has no such component</li><li><code>object:keep()</code>: Keeps the object when another scene is loaded</li><li><code>object:look_at(place)</code>: Turns towards a place in the world</li><li><code>object:play(animation, [options])</code>: Changes to an animation of the object or of what belongs to it. Does nothing if it is playing already. Options: <code>fade</code> in seconds, <code>speed</code>, <code>loop</code> and <code>restart</code></li><li><code>object:play_over(animation, [options])</code>: Plays an animation on top of the current one, such as waving while walking. Options: <code>part</code> (only move this part of the model and what hangs on it), <code>fade</code>, <code>speed</code> and <code>loop</code></li><li><code>object:push(impulse)</code>: Gives a body a single push. Heavier ones move less</li><li><code>object:remove(component)</code>: Takes a component away</li><li><code>object:set(component, [changes])</code>: Changes some settings of a component, and adds it if it is missing: <code>object:set(&quot;PointLight&quot;, { intensity = 5 })</code></li><li><code>object:set_force(force)</code>: Pushes a body all the time, until it is changed</li><li><code>object:stop_over()</code>: Ends what <code>play_over</code> started</li><li><code>object:teleport(place)</code>: Moves a body somewhere else without touching what is in between, and stops it</li><li><code>object:trigger(value)</code>: Sets off the rules in AnimationStates that wait for this trigger, for one frame</li><li><code>object:turn(degrees)</code>: Turns by an angle around its own X, Y and Z</li></ul>
 </article></main>
 </div>
+<footer>
+  <div class="wide">
+    <div class="pocket" data-coins="../img/logo-small.webp">
+      <p class="pocket-text" role="status">A Real Engine. As opposed to the other kind.</p>
+    </div>
+    <div class="end">
+      <div class="about">
+        <p class="name"><img src="../img/logo-small.webp" width="32" height="32" alt="">A Real Engine</p>
+        <p>Open source under the <a href="../license.txt">MIT license</a>. Use it for anything, also for games you sell.</p>
+      </div>
+      <nav aria-label="Guides">
+        <p class="label">Guides</p>
+        <a href="../docs/projects.html">Starting a project</a>
+        <a href="../docs/scripting.html">Scripting in Lua</a>
+        <a href="../docs/csharp.html">Scripting in C#</a>
+        <a href="../docs/script-api.html">Script functions</a>
+        <a href="../docs/models.html">3D models</a>
+        <a href="../docs/animation.html">Animation</a>
+        <a href="../docs/landscape.html">Landscapes</a>
+        <a href="../docs/interface.html">User interfaces</a>
+      </nav>
+      <a class="maker" href="https://urage.net/">
+        <img src="../img/urage.webp" width="72" height="72" alt="">
+        <span><span class="label">Made by URage</span>We got angry at other engines, so we built one.</span>
+      </a>
+    </div>
+    <p class="small">All pictures and clips on this page come from the engine. The text is set in Ubuntu (<a href="../fonts/Ubuntu-Light-license.txt">license</a>) and Hack (<a href="../fonts/Hack-Regular-license.txt">license</a>), the fonts of its editor. The icons are from Phosphor (<a href="../icons/Phosphor-license.txt">license</a>). No coins were harmed in the making of this website.</p>
+  </div>
+</footer>
 </body>
 </html>

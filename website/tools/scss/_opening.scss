@@ -1,0 +1,35 @@
+@use "mixins" as *;
+
+/* Opening */
+.opening { background: var(--fog); padding-bottom: 48px; }
+.opening-text { position: relative; z-index: 1; display: grid; gap: 16px; padding: 24px var(--edge) 0; }
+.opening h1 { font-size: 36px; line-height: 1.1; }
+.lead { font-size: 20px; line-height: 1.5; max-width: 30em; }
+.opening .note { color: var(--ink-soft); }
+.badges { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, max-content); gap: 8px 24px; font-size: 16px; color: var(--ink-soft); }
+@media (max-width: 379px) { .badges { grid-template-columns: 1fr; } }
+.badges li { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.badges .icon { width: 20px; height: 20px; }
+.level { width: 100%; }
+@include from(tablet) {
+  .opening h1 { font-size: 60px; line-height: 1.05; }
+}
+@include from(laptop) {
+  .opening { min-height: 640px; height: 50vw; max-height: max(640px, 100svh); padding: 0; }
+  .opening-text {
+    width: 100%; max-width: 1296px; margin-inline: auto; padding-top: 48px; gap: 24px;
+    justify-items: start; pointer-events: none;
+  }
+  .opening-text > * { max-width: 400px; pointer-events: auto; }
+  .opening-text .badges { max-width: 352px; }
+  .opening-text .note { max-width: 304px; }
+  .opening-text .lead { max-width: 352px; }
+  .level { position: absolute; right: 0; bottom: 0; width: 72vw; max-width: 1500px; height: 100%; object-fit: contain; object-position: right center; }
+}
+@include from(wide) {
+  .opening-text { padding-top: 64px; }
+  .opening h1 { font-size: 72px; }
+  .opening-text > *, .opening-text .lead { max-width: 432px; }
+  .opening .opening-text h1 { max-width: 560px; }
+  .level { right: max(0px, calc(50vw - 980px)); }
+}

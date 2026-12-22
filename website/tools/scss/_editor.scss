@@ -1,0 +1,18 @@
+@use "mixins" as *;
+
+/* Editor */
+.editor { background: var(--editor); color: var(--on-dark); padding-block: 64px; }
+.editor-picture { display: block; max-width: 1920px; margin: 48px auto; border-block: 1px solid var(--code-line); }
+.facts { display: grid; gap: 32px; }
+.facts h3 { margin-bottom: 8px; }
+.facts p { color: var(--on-dark-soft); max-width: 34em; }
+@include from(tablet) { .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; } }
+.menus { margin-top: 64px; }
+.menus .text { gap: 8px; }
+.menus p { color: var(--on-dark-soft); }
+.menus p + p { margin-top: 8px; }
+.menus img { border: 1px solid var(--code-line); border-radius: var(--radius); }
+.zoom { display: block; cursor: zoom-in; border-radius: var(--radius); }
+.zoom img { display: block; transition: transform 300ms var(--ease); }
+@include mouse { .zoom:hover img { transform: scale(1.015); } }
+@include from(laptop) { .editor { padding-block: 96px; } }

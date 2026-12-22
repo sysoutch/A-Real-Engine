@@ -8,6 +8,7 @@
 <link rel="canonical" href="https://arealengine.com/">
 <meta name="theme-color" content="#c3d4dd">
 <link rel="icon" href="img/icon.png">
+<link rel="apple-touch-icon" href="img/icon-180.png">
 <link rel="preload" href="fonts/Ubuntu-Light.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="css/site.css">
 <script src="js/site.js" defer></script>
@@ -16,7 +17,7 @@
 <a class="skip" href="#main">Skip to the content</a>
 
 <header class="top">
-  <a class="name" href="./">A Real Engine</a>
+  <a class="name" href="./"><img src="img/logo-small.webp" width="32" height="32" alt="">A Real Engine</a>
   <nav aria-label="Main">
     <a href="#scripts">Scripts</a>
     <a href="#editor">Editor</a>
@@ -38,6 +39,12 @@
     </p>
     <p class="note">Loads 22 MB. Walk with WASD or the arrow keys, jump with Space.</p>
     <p class="note touch-note">You need a keyboard or a gamepad to walk.</p>
+    <ul class="badges">
+      <li><span class="icon cube" aria-hidden="true"></span>2D and 3D</li>
+      <li><span class="icon code" aria-hidden="true"></span>Lua and C#</li>
+      <li><span class="icon browsers" aria-hidden="true"></span>Windows and browsers</li>
+      <li><span class="icon scales" aria-hidden="true"></span>Free and open source</li>
+    </ul>
   </div>
   <picture class="poster">
     <source media="(max-width: 767px)" srcset="img/coin-rush-small.webp">
@@ -149,7 +156,7 @@
       <p>Text, buttons, bars and sliders are objects in the scene too. Players can use them with a mouse, touch, a keyboard or a gamepad.</p>
       <p>Games come with 1,530 icons, which you search by name in the editor. The coin and the pause sign in Coin rush are two of them.</p>
     </div>
-    <img src="img/icon-picker.webp" width="1624" height="975" loading="lazy" alt="The menu of Coin rush in the editor. The Pause button is selected, and a list of icons with a search field is open next to its settings.">
+    <a class="zoom" href="img/icon-picker.webp"><img src="img/icon-picker.webp" width="1624" height="975" loading="lazy" alt="The menu of Coin rush in the editor. The Pause button is selected, and a list of icons with a search field is open next to its settings."></a>
   </div>
   <div class="wide split menus">
     <div class="text">
@@ -157,7 +164,7 @@
       <p>A new project begins with a few choices: 2D or 3D, where it should run, and what kind of game it is. A jump and run, a shooter, a kart racer, blocks, an adventure or a puzzle.</p>
       <p>Each one comes with a small level, a player you can move, a camera and a few short scripts, and it plays as soon as it is made.</p>
     </div>
-    <img src="img/hub.webp" width="1232" height="790" loading="lazy" alt="The page for a new project. 3D, Desktop and Shooter are chosen, with a first person camera. Below are the other game types and the camera angles.">
+    <a class="zoom" href="img/hub.webp"><img src="img/hub.webp" width="1232" height="790" loading="lazy" alt="The page for a new project. 3D, Desktop and Shooter are chosen, with a first person camera. Below are the other game types and the camera angles."></a>
   </div>
 </section>
 
@@ -272,11 +279,11 @@
     <table>
       <thead><tr><th scope="col">Platform</th><th scope="col">State</th><th scope="col">Good to know</th></tr></thead>
       <tbody>
-        <tr><th scope="row"><span class="icon windows" aria-hidden="true"></span>Windows</th><td class="state"><span class="icon works" aria-hidden="true"></span>Works</td><td>The editor and the games. The engine is developed here.</td></tr>
-        <tr><th scope="row"><span class="icon browsers" aria-hidden="true"></span>Browsers</th><td class="state"><span class="icon works" aria-hidden="true"></span>Works</td><td>With WebGPU, or WebGL2 in older browsers. Saved games do not work there yet, and real phones have not been tested.</td></tr>
-        <tr><th scope="row"><span class="icon android" aria-hidden="true"></span>Android</th><td class="state"><span class="icon planned-sign" aria-hidden="true"></span>Planned</td><td>Next in line after Windows and browsers.</td></tr>
-        <tr><th scope="row"><span class="icon linux" aria-hidden="true"></span>Linux</th><td class="state"><span class="icon planned-sign" aria-hidden="true"></span>Planned</td><td>Not built or tested yet.</td></tr>
-        <tr><th scope="row"><span class="icon apple" aria-hidden="true"></span>macOS and iOS</th><td class="state"><span class="icon planned-sign" aria-hidden="true"></span>Planned</td><td>Not built or tested yet.</td></tr>
+        <tr><th scope="row"><span class="icon windows" aria-hidden="true"></span>Windows</th><td class="state"><span class="pill works"><span class="icon works" aria-hidden="true"></span>Works</span></td><td>The editor and the games. The engine is developed here.</td></tr>
+        <tr><th scope="row"><span class="icon browsers" aria-hidden="true"></span>Browsers</th><td class="state"><span class="pill works"><span class="icon works" aria-hidden="true"></span>Works</span></td><td>With WebGPU, or WebGL2 in older browsers. Saved games do not work there yet, and real phones have not been tested.</td></tr>
+        <tr><th scope="row"><span class="icon android" aria-hidden="true"></span>Android</th><td class="state"><span class="pill later"><span class="icon planned-sign" aria-hidden="true"></span>Planned</span></td><td>Next in line after Windows and browsers.</td></tr>
+        <tr><th scope="row"><span class="icon linux" aria-hidden="true"></span>Linux</th><td class="state"><span class="pill later"><span class="icon planned-sign" aria-hidden="true"></span>Planned</span></td><td>Not built or tested yet.</td></tr>
+        <tr><th scope="row"><span class="icon apple" aria-hidden="true"></span>macOS and iOS</th><td class="state"><span class="pill later"><span class="icon planned-sign" aria-hidden="true"></span>Planned</span></td><td>Not built or tested yet.</td></tr>
       </tbody>
     </table>
     </div>
@@ -312,22 +319,36 @@
 
 </main>
 
+<!-- footer -->
 <footer>
   <div class="wide">
-    <p class="name">A Real Engine</p>
-    <nav aria-label="Documentation">
-      <a href="docs/scripting.html">Scripting in Lua</a>
-      <a href="docs/csharp.html">Scripting in C#</a>
-      <a href="docs/script-api.html">Script functions</a>
-      <a href="docs/models.html">3D models</a>
-      <a href="docs/animation.html">Animation</a>
-      <a href="docs/interface.html">User interfaces</a>
-      <a href="docs/landscape.html">Landscapes</a>
-      <a href="docs/projects.html">Projects</a>
-    </nav>
-    <p>A Real Engine is open source under the <a href="license.txt">MIT license</a>.</p>
-    <p>All pictures on this page come from the engine. The text is set in Ubuntu (<a href="fonts/Ubuntu-Light-license.txt">license</a>) and Hack (<a href="fonts/Hack-Regular-license.txt">license</a>), the fonts of its editor. The icons are from Phosphor (<a href="icons/Phosphor-license.txt">license</a>).</p>
+    <div class="pocket" data-coins="img/logo-small.webp">
+      <p class="pocket-text" role="status">A Real Engine. As opposed to the other kind.</p>
+    </div>
+    <div class="end">
+      <div class="about">
+        <p class="name"><img src="img/logo-small.webp" width="32" height="32" alt="">A Real Engine</p>
+        <p>Open source under the <a href="license.txt">MIT license</a>. Use it for anything, also for games you sell.</p>
+      </div>
+      <nav aria-label="Guides">
+        <p class="label">Guides</p>
+        <a href="docs/projects.html">Starting a project</a>
+        <a href="docs/scripting.html">Scripting in Lua</a>
+        <a href="docs/csharp.html">Scripting in C#</a>
+        <a href="docs/script-api.html">Script functions</a>
+        <a href="docs/models.html">3D models</a>
+        <a href="docs/animation.html">Animation</a>
+        <a href="docs/landscape.html">Landscapes</a>
+        <a href="docs/interface.html">User interfaces</a>
+      </nav>
+      <a class="maker" href="https://urage.net/">
+        <img src="img/urage.webp" width="72" height="72" alt="">
+        <span><span class="label">Made by URage</span>We got angry at other engines, so we built one.</span>
+      </a>
+    </div>
+    <p class="small">All pictures and clips on this page come from the engine. The text is set in Ubuntu (<a href="fonts/Ubuntu-Light-license.txt">license</a>) and Hack (<a href="fonts/Hack-Regular-license.txt">license</a>), the fonts of its editor. The icons are from Phosphor (<a href="icons/Phosphor-license.txt">license</a>). No coins were harmed in the making of this website.</p>
   </div>
 </footer>
+<!-- end footer -->
 </body>
 </html>

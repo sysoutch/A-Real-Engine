@@ -1,0 +1,21 @@
+@use "mixins" as *;
+
+/* Platforms and plans */
+.status { background: var(--paper); padding-block: 64px; }
+.status h2 { margin-bottom: 24px; }
+.table { overflow-x: auto; margin-bottom: 96px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 16px 24px 16px 0; text-align: left; vertical-align: top; font-weight: 300; border-bottom: 1px solid var(--line); }
+thead th { color: var(--ink-soft); font-size: 16px; padding-block: 8px; }
+.status tbody th { font-size: 20px; line-height: 1.45; white-space: nowrap; }
+.planned { display: grid; gap: 24px 48px; margin-top: 32px; }
+.planned dt { font-size: 20px; line-height: 1.45; }
+.planned dd { color: var(--ink-soft); }
+@include below(tablet) {
+  .status table, .status tbody, .status tr, .status th, .status td { display: block; }
+  .status thead { display: none; }
+  .status tr { padding-block: 16px; border-bottom: 1px solid var(--line); }
+  .status th, .status td { padding: 0; border: 0; }
+}
+@include from(tablet) { .planned { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 64px; } }
+@include from(laptop) { .status { padding-block: 96px; } }

@@ -6,7 +6,7 @@
 const games = {
   coin_rush: { name: "Coin rush", size: 22413043, back: "#c3d4dd", escape: true },
   platformer: { name: "Platformer", size: 11912535, back: "#8cccf2" },
-  landscape: { name: "Landscape", size: 7919330, back: "#9abbdb" },
+  landscape: { name: "Landscape", size: 7924181, back: "#9abbdb" },
 };
 
 const parameters = new URLSearchParams(location.search);

@@ -1,0 +1,8 @@
+@use "mixins" as *;
+
+// For people who asked their computer for less motion.
+@include calm {
+  html { scroll-behavior: auto; }
+  .button, .coin, .name img, .maker img, .zoom img { transition: none; }
+  .name:hover img, .maker:hover img, .zoom:hover img, .coin:hover { transform: none; }
+}

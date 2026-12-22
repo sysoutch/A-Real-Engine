@@ -1,0 +1,12 @@
+@use "mixins" as *;
+
+/* Get started */
+.start { background: var(--fog); padding-block: 64px; }
+.steps { list-style: none; counter-reset: step; display: grid; gap: 32px; padding: 0; }
+.steps li { counter-increment: step; position: relative; padding-left: 56px; min-width: 0; }
+.steps li::before {
+  content: counter(step); position: absolute; left: 0; top: -4px; width: 36px; height: 36px; border-radius: 50%;
+  display: grid; place-content: center; background: var(--ink); color: var(--fog); font-size: 18px; line-height: 1;
+}
+.steps pre { margin-top: 12px; font-size: 16px; }
+@include from(laptop) { .start { padding-block: 96px; } }

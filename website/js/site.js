@@ -124,3 +124,52 @@ for (const list of document.querySelectorAll("[data-clips]")) {
   });
   list.before(toggle);
 }
+
+// A small game in the foot of the page: eight coins to collect, as in Coin
+// rush. Without this file there is only the sentence.
+const COINS = 8;
+const said = [
+  "Eight coins are lying around down here. Somebody should pick them up.",
+  "Seven left. The red ball is not in this footer, so take your time.",
+  "Six left.",
+  "Five left. This is going well.",
+  "Four left. Halfway there.",
+  "Three left.",
+  "Two left. No pressure.",
+  "One left. It knows.",
+];
+for (const pocket of document.querySelectorAll("[data-coins]")) {
+  const text = pocket.querySelector(".pocket-text");
+  const row = make("div", { className: "coins" });
+  const again = iconButton("play", "Drop them again");
+  again.className = "toggle";
+  let left = COINS;
+  const start = () => {
+    left = COINS;
+    text.textContent = said[0];
+    again.hidden = true;
+    row.replaceChildren(...Array.from({ length: COINS }, () => {
+      const coin = make("button", { type: "button", className: "coin" });
+      coin.setAttribute("aria-label", "Collect a coin");
+      coin.append(make("img", { src: pocket.dataset.coins, alt: "", width: 40, height: 40 }));
+      coin.addEventListener("click", () => {
+        coin.classList.add("taken");
+        coin.disabled = true;
+        left -= 1;
+        if (left > 0) {
+          text.textContent = said[COINS - left];
+          // The next coin gets the focus, so the keyboard can go on.
+          row.querySelector(".coin:not(.taken)")?.focus({ preventScroll: true });
+          return;
+        }
+        text.replaceChildren("All eight. That was the whole game. ", make("a", { href: pocket.dataset.coins.replace("img/logo-small.webp", "") + "play/?game=coin_rush", textContent: "The real one has a hero and a red ball." }));
+        again.hidden = false;
+        again.focus({ preventScroll: true });
+      });
+      return coin;
+    }));
+  };
+  again.addEventListener("click", start);
+  pocket.append(row, again);
+  start();
+}

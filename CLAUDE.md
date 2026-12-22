@@ -37,6 +37,10 @@ Website: https://arealengine.com (not online yet).
   Lua scripts in `crates/real_editor/templates/scripts`. A test makes and plays
   every combination, so add new choices to `options.rs` first.
 - After changing `docs/`, run `node website/tools/update.mjs`.
+- The website's styles are SCSS in `website/tools/scss`, one file per part of the
+  page. The same command builds them into `website/css/site.css` (needs
+  `npm install -g sass`). Never edit `site.css` by hand. The foot of every page
+  is written in `update.mjs` too.
 
 ## Checks before a commit
 

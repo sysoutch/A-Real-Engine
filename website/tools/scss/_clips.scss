@@ -1,0 +1,17 @@
+@use "mixins" as *;
+
+/* Clips. The first is twice as wide where there is room for it. */
+.moving { background: var(--paper); padding-block: 64px; }
+.moving .toggle { margin-top: 24px; }
+.clips { list-style: none; margin: 32px 0 0; padding: 0; display: grid; gap: 48px 32px; }
+.clips video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: var(--radius); background: var(--sky); }
+.clips h3 { margin: 16px 0 4px; }
+.clips p { color: var(--ink-soft); max-width: 34em; }
+@include from(tablet) {
+  .clips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .clips .first { grid-column: span 2; }
+}
+@include from(desktop) {
+  .clips { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 64px 48px; }
+}
+@include from(laptop) { .moving { padding-block: 96px; } }

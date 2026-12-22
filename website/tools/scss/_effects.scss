@@ -1,0 +1,21 @@
+@use "mixins" as *;
+
+/* Effects. The labels stand under the pedestals, so they are placed in percent
+   of the picture. Its empty lower part is cut off by the section. */
+.night { background: linear-gradient(var(--night-top) 40%, var(--night-floor)); color: var(--on-dark); padding-top: 64px; display: flow-root; overflow: clip; }
+.night .wide { position: relative; z-index: 1; }
+.night code { color: var(--code-text); overflow-wrap: anywhere; }
+.effects { position: relative; max-width: 1296px; margin: 0 auto; }
+.effects img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover;
+  mask-image: linear-gradient(transparent, #000 12%, #000 72%, transparent 92%), linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  mask-composite: intersect; }
+.effects span { position: absolute; top: 69%; transform: translateX(-50%); font-size: 12px; white-space: nowrap; }
+.effects span:nth-child(1) { left: 11.5%; }
+.effects span:nth-child(2) { left: 27%; }
+.effects span:nth-child(3) { left: 42.3%; }
+.effects span:nth-child(4) { left: 57.8%; }
+.effects span:nth-child(5) { left: 73%; }
+.effects span:nth-child(6) { left: 88.5%; }
+.effects span:nth-child(7) { left: 50%; top: 82%; color: var(--on-dark-soft); }
+@include from(tablet) { .effects span { font-size: 18px; } .effects { margin-bottom: -48px; } }
+@include from(laptop) { .night { padding-top: 96px; } .effects { margin-top: -64px; } }

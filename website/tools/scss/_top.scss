@@ -1,0 +1,18 @@
+@use "mixins" as *;
+
+/* Top. It stays in view, with the page showing through a little. */
+.top {
+  position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 0 32px; padding: 8px max(var(--edge), calc((100vw - 1296px) / 2 + var(--edge)));
+  background: color-mix(in srgb, var(--fog) 84%, transparent); backdrop-filter: blur(12px) saturate(1.4);
+}
+.docs-page .top { background: color-mix(in srgb, var(--paper) 84%, transparent); }
+.name { display: inline-flex; align-items: center; gap: 12px; font-size: 24px; line-height: 1.3; color: inherit; text-decoration: none; }
+.name img { width: 32px; height: 32px; transition: transform 500ms var(--ease); }
+@include mouse { .name:hover img { transform: rotate(180deg); } }
+/* Links from the top land below it. */
+section[id], .docs h2, .docs h3 { scroll-margin-top: 72px; }
+.top nav { display: flex; flex-wrap: wrap; gap: 0 12px; }
+@include from(tablet) { .top nav { gap: 0 24px; } }
+.top nav a { padding-block: 12px; font-size: 16px; line-height: 1.5; color: var(--ink); text-decoration: none; }
+@include mouse { .top nav a:hover { text-decoration: underline; } }

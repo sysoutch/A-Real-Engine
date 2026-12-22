@@ -1,0 +1,26 @@
+@use "mixins" as *;
+
+/* Icons are files from Phosphor, shown in the color of the text beside them. */
+.icon { display: inline-block; flex: none; width: 24px; height: 24px; background: currentColor; mask: center / contain no-repeat; }
+.icon.play { mask-image: url("../icons/play-fill.svg"); }
+.icon.stop { mask-image: url("../icons/stop-fill.svg"); }
+.icon.pause { mask-image: url("../icons/pause-fill.svg"); }
+.icon.cube { mask-image: url("../icons/cube.svg"); }
+.icon.code { mask-image: url("../icons/code.svg"); }
+.icon.scales { mask-image: url("../icons/scales.svg"); }
+.icon.full { mask-image: url("../icons/corners-out.svg"); }
+.icon.windows { mask-image: url("../icons/windows-logo.svg"); }
+.icon.browsers { mask-image: url("../icons/browsers.svg"); }
+.icon.android { mask-image: url("../icons/android-logo.svg"); }
+.icon.linux { mask-image: url("../icons/linux-logo.svg"); }
+.icon.apple { mask-image: url("../icons/apple-logo.svg"); }
+.icon.works { mask-image: url("../icons/check-circle-fill.svg"); }
+.icon.planned-sign { mask-image: url("../icons/clock.svg"); }
+.button .icon, .playbar .icon { width: 20px; height: 20px; }
+.state { white-space: nowrap; }
+.pill { display: inline-flex; align-items: center; gap: 8px; padding: 4px 14px 4px 10px; border-radius: 999px; font-size: 16px; line-height: 1.5; }
+.pill .icon { width: 20px; height: 20px; }
+.pill.works { background: #cfe8d2; color: #14401f; }
+.pill.later { background: #dfe6ea; color: var(--ink-soft); }
+.status th .icon { margin-right: 12px; vertical-align: -5px; }
+@media (forced-colors: active) { .icon { forced-color-adjust: none; background: CanvasText; } }
