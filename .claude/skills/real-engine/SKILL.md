@@ -73,6 +73,21 @@ written as in a scene file, which is RON:
 - `environment_get` and `environment_set` are for the sky, fog, shadows,
   ambient occlusion, reflections and the look of the finished picture.
 
+## Paths, roads and grass
+
+- Kinds for paths: "Straight path", "Path bend", "Path crossing", "Railway
+  track" and "Railway bend". Each is a square of 8 by 8 meters. Put them 8
+  meters apart and turn them in steps of 90 degrees, so that they meet.
+- To change what a path is made of, copy its material with `material_set`
+  (`from`: path, "path bend" or "path crossing"), and give the copy to the
+  pieces. `material_get` says which numbers are the road (concrete,
+  cobblestones, sand, …) and its edge (stones, grass, snow, …). Every road goes
+  with every edge. Use the same path width for pieces that meet.
+- Railway pieces are only rails and sleepers. Lay them on path pieces of the
+  same shape, with gravel as the road.
+- A few "Grass tufts" here and there look better than "Grass" everywhere, and
+  players see coins and enemies more easily.
+
 ## Scripts
 
 Scripts are files in the project's `scripts` folder, in Lua (`.lua`) or C#

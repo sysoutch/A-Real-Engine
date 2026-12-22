@@ -6,7 +6,7 @@ use std::path::Path;
 
 use serde_json::{json, Value};
 
-const SKILL: &str = include_str!("../../../../.claude/skills/real-engine/SKILL.md");
+pub(super) const SKILL: &str = include_str!("../../../../.claude/skills/real-engine/SKILL.md");
 const SKILL_FILE: &str = ".claude/skills/real-engine/SKILL.md";
 const SERVERS_FILE: &str = ".mcp.json";
 const SERVER: &str = "real-engine";

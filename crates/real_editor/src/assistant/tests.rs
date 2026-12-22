@@ -195,6 +195,37 @@ fn a_project_is_made_built_and_played() {
         )
         .unwrap_err();
     assert!(problem.contains("no field `colr`"), "{problem}");
+    // What the skill says about paths.
+    for (index, kind) in [
+        "Straight path",
+        "Path bend",
+        "Path crossing",
+        "Railway track",
+        "Railway bend",
+        "Grass tufts",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        assert!(crate::assistant::files::SKILL
+            .replace("\n  ", " ")
+            .contains(kind));
+        hands.ok(
+            "objects_create",
+            json!({ "objects": [{ "kind": kind, "position": [index * 8, 0, 20] }] }),
+        );
+    }
+    for from in ["path", "path bend", "path crossing"] {
+        let road = hands.ok(
+            "material_set",
+            json!({ "material": format!("my {from}"), "from": from,
+                    "change": "(extra: (0.0, 1.0, 0.6, 3.0))" }),
+        );
+        assert!(
+            road.contains("3 Cobblestones") && road.contains("1 Stones"),
+            "{road}"
+        );
+    }
     let sky = hands.ok(
         "environment_set",
         json!({ "change": "(fog_density: 0.02, look: (bloom: 0.5))" }),
