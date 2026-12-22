@@ -8,6 +8,7 @@ use real_scene::RawValue;
 use real_script::{dotnet, Property, Script, ScriptFiles, Scripts};
 
 use crate::document::Id;
+use crate::icons;
 use crate::inspector::readable;
 use crate::workspace::{file_label, Dialog, Workspace};
 
@@ -229,7 +230,7 @@ impl Workspace {
     }
 
     pub fn script_menu(&mut self, ui: &mut Ui, id: Id) {
-        ui.menu_button("➕ Add script", |ui| {
+        ui.menu_button(icons::with(icons::PLUS, "Add script"), |ui| {
             let files = self.assets.iter();
             let files: Vec<String> = files
                 .filter(|(kind, _)| *kind == AssetKind::Script)
@@ -269,13 +270,15 @@ impl Workspace {
             ui.horizontal(|ui| {
                 ui.checkbox(&mut script.enabled, "")
                     .on_hover_text("Whether this script runs");
-                ui.label(RichText::new(format!("📜 {}", file_label(&script.file))).strong())
-                    .on_hover_text(&script.file);
+                ui.label(
+                    RichText::new(icons::with(icons::CODE, &file_label(&script.file))).strong(),
+                )
+                .on_hover_text(&script.file);
                 if ui.small_button("Open").clicked() {
                     self.open_script(&script.file);
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button("✖").on_hover_text("Remove").clicked() {
+                    if ui.small_button(icons::X).on_hover_text("Remove").clicked() {
                         remove = Some(index);
                     }
                 });
@@ -339,7 +342,7 @@ fn setting(ui: &mut Ui, script: &mut Script, name: &str, usual: &Property) {
         }
         let reset = own.is_some()
             && ui
-                .small_button("⟲")
+                .small_button(icons::ARROW_COUNTER_CLOCKWISE)
                 .on_hover_text("Use the value from the script")
                 .clicked();
         if reset {

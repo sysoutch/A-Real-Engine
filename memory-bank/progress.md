@@ -10,6 +10,8 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   - Needs the .NET SDK 10. Tests of C# are skipped without it.
   - Not in browsers and on phones (GAME-12). An exported game cannot bring its
     compiled scripts and .NET along yet; that belongs to export.
+- EDIT-12 done: Phosphor icons instead of emojis in the editor, also in front of
+  objects in the hierarchy.
 - The website is made in its own session, in `website/`.
 - The engine is called "A Real Engine" now.
 - GAME-4 to 7 done: animation of models and sprites, in `real_animation`. Guide

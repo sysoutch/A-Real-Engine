@@ -158,7 +158,11 @@ impl Fields<'_> {
                 for (index, item) in items.iter_mut().enumerate() {
                     ui.push_id(index, |ui| {
                         ui.horizontal(|ui| {
-                            if ui.small_button("✖").on_hover_text("Remove").clicked() {
+                            if ui
+                                .small_button(crate::icons::X)
+                                .on_hover_text("Remove")
+                                .clicked()
+                            {
                                 gone = Some(index);
                             }
                             ui.vertical(|ui| changed |= self.value(ui, &path, item, choices));
@@ -184,7 +188,9 @@ impl Fields<'_> {
     }
 
     fn add_item(&self, ui: &mut Ui, items: &mut Vec<Value>) -> bool {
-        let add = ui.small_button("➕ Add").clicked();
+        let add = ui
+            .small_button(crate::icons::with(crate::icons::PLUS, "Add"))
+            .clicked();
         if add {
             // A copy of the last item is a better start than an empty one.
             items.push(items.last().cloned().unwrap_or(Value::Default));

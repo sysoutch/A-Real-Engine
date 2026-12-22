@@ -6,6 +6,7 @@ use egui::{Color32, CornerRadius, RichText, Stroke, Ui};
 use egui_dock::{DockArea, DockState, NodeIndex, Style};
 use real_engine::app::App;
 
+use crate::icons;
 use crate::workspace::{Next, Tab, Workspace};
 
 const MAX_RECENT: usize = 8;
@@ -36,6 +37,7 @@ fn layout() -> DockState<Tab> {
 /// Colors and spacing of the editor.
 pub fn style(context: &egui::Context) {
     context.set_theme(egui::Theme::Dark);
+    crate::icons::add_to(context);
     // A second pass would run everything the panels do twice.
     context.options_mut(|options| options.max_passes = std::num::NonZeroUsize::MIN);
     context.all_styles_mut(|style| {
@@ -188,7 +190,10 @@ impl Editor {
                     let forbidden = |c: char| c.is_control() || r#"\/:*?"<>|"#.contains(c);
                     let name = self.new_name.trim().to_string();
                     let usable = !name.is_empty() && !name.contains(forbidden);
-                    let button = ui.add_enabled(usable, egui::Button::new("Choose a place…"));
+                    let button = ui.add_enabled(
+                        usable,
+                        egui::Button::new(icons::with(icons::FOLDER_PLUS, "Choose a place…")),
+                    );
                     if button.clicked() {
                         let place = rfd::FileDialog::new()
                             .set_title("Where should the project's folder go?")
@@ -201,7 +206,10 @@ impl Editor {
                 ui.add_space(12.0);
                 card(ui, |ui| {
                     ui.heading("Open a project");
-                    if ui.button("Choose a folder…").clicked() {
+                    if ui
+                        .button(icons::with(icons::FOLDER_OPEN, "Choose a folder…"))
+                        .clicked()
+                    {
                         open = rfd::FileDialog::new().pick_folder();
                     }
                     for folder in &self.recent {

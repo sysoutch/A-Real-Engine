@@ -14,6 +14,7 @@ use real_runtime::AssetKind;
 use crate::console;
 use crate::document::{Document, Id};
 use crate::gizmo::{Setup, Tool};
+use crate::icons;
 use crate::inspector::{self, readable, Fields};
 use crate::objects::TEMPLATES;
 use crate::overlay;
@@ -185,23 +186,28 @@ impl Workspace {
 
     fn play_buttons(&mut self, ui: &mut Ui) {
         let Some(play) = &mut self.play else {
-            let button = ui.button(RichText::new("▶ Play").color(PLAYING));
+            let button = ui.button(RichText::new(icons::with(icons::PLAY, "Play")).color(PLAYING));
             if button.on_hover_text("Ctrl+P").clicked() {
                 self.start();
             }
             return;
         };
         let mut stop = false;
-        let button = ui.button(RichText::new("■ Stop").color(Color32::from_rgb(240, 110, 100)));
+        let button = ui.button(
+            RichText::new(icons::with(icons::STOP, "Stop")).color(Color32::from_rgb(240, 110, 100)),
+        );
         if button
             .on_hover_text("Ctrl+P. The scene goes back to how it was.")
             .clicked()
         {
             stop = true;
         }
-        ui.toggle_value(&mut play.paused, "⏸ Pause");
+        ui.toggle_value(&mut play.paused, icons::with(icons::PAUSE, "Pause"));
         if ui
-            .add_enabled(play.paused, egui::Button::new("⏭ Step"))
+            .add_enabled(
+                play.paused,
+                egui::Button::new(icons::with(icons::SKIP_FORWARD, "Step")),
+            )
             .on_hover_text("Go on by one sixtieth of a second")
             .clicked()
         {
@@ -320,11 +326,18 @@ impl Workspace {
                 (Tool::Rotate, "Rotate", "E"),
                 (Tool::Scale, "Scale", "R"),
             ] {
-                ui.selectable_value(&mut self.tool, tool, name)
-                    .on_hover_text(hint);
+                ui.selectable_value(
+                    &mut self.tool,
+                    tool,
+                    icons::with(icons::of_tool(tool), name),
+                )
+                .on_hover_text(hint);
             }
             ui.separator();
-            let space = if self.local { "Local" } else { "World" };
+            let space = match self.local {
+                true => icons::with(icons::CUBE_FOCUS, "Local"),
+                false => icons::with(icons::GLOBE, "World"),
+            };
             if ui
                 .button(space)
                 .on_hover_text("Whether handles follow the object or the world")
@@ -332,7 +345,7 @@ impl Workspace {
             {
                 self.local = !self.local;
             }
-            ui.toggle_value(&mut self.snap.on, "Snap")
+            ui.toggle_value(&mut self.snap.on, icons::with(icons::MAGNET, "Snap"))
                 .on_hover_text("Move in steps. Holding Ctrl does the same.");
             ui.menu_button("Steps", |ui| {
                 let snap = &mut self.snap;
@@ -354,9 +367,12 @@ impl Workspace {
             });
             ui.separator();
             ui.toggle_value(&mut self.camera.two_d, "2D");
-            ui.toggle_value(&mut self.grid, "Grid");
-            ui.toggle_value(&mut self.animate, "Animate")
-                .on_hover_text("Show how models move while editing");
+            ui.toggle_value(&mut self.grid, icons::with(icons::GRID_FOUR, "Grid"));
+            ui.toggle_value(
+                &mut self.animate,
+                icons::with(icons::PERSON_SIMPLE_RUN, "Animate"),
+            )
+            .on_hover_text("Show how models move while editing");
         });
     }
 
@@ -538,7 +554,7 @@ impl Workspace {
         let mut actions = Vec::new();
         ui.horizontal(|ui| {
             ui.add_enabled_ui(self.play.is_none(), |ui| {
-                ui.menu_button("➕", |ui| create_menu(ui, None, &mut actions))
+                ui.menu_button(icons::PLUS, |ui| create_menu(ui, None, &mut actions))
                     .response
                     .on_hover_text("Create an object");
             });
@@ -641,7 +657,11 @@ impl Workspace {
             painter.text(
                 arrow.center(),
                 Align2::CENTER_CENTER,
-                if open { "⏷" } else { "⏵" },
+                if open {
+                    icons::CARET_DOWN
+                } else {
+                    icons::CARET_RIGHT
+                },
                 FontId::proportional(12.0),
                 ui.visuals().weak_text_color(),
             );
@@ -661,8 +681,13 @@ impl Workspace {
             (name, None) if selected => (name, Color32::WHITE),
             (name, None) => (name, ui.visuals().text_color()),
         };
+        let font = egui::TextStyle::Body.resolve(ui.style());
+        let icon = icons::of_node(&node);
+        let pale = ui.visuals().weak_text_color();
+        let place = text.left_center();
+        painter.text(place, Align2::LEFT_CENTER, icon, font, pale);
         painter.with_clip_rect(text).text(
-            text.left_center(),
+            place + vec2(20.0, 0.0),
             Align2::LEFT_CENTER,
             name,
             egui::TextStyle::Body.resolve(ui.style()),
@@ -876,7 +901,7 @@ impl Workspace {
                     ui.strong(readable(name));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if name != "Transform" {
-                            remove = ui.small_button("✖").on_hover_text("Remove").clicked();
+                            remove = ui.small_button(icons::X).on_hover_text("Remove").clicked();
                         }
                     });
                 })
@@ -919,7 +944,7 @@ impl Workspace {
         }
 
         ui.horizontal(|ui| {
-            ui.menu_button("➕ Add component", |ui| {
+            ui.menu_button(icons::with(icons::PLUS, "Add component"), |ui| {
                 egui::ScrollArea::vertical()
                     .max_height(400.0)
                     .show(ui, |ui| {
@@ -959,7 +984,10 @@ impl Workspace {
 
     fn assets_tab(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
-            if ui.button("Import…").clicked() {
+            if ui
+                .button(icons::with(icons::DOWNLOAD_SIMPLE, "Import…"))
+                .clicked()
+            {
                 let picked = rfd::FileDialog::new()
                     .add_filter(
                         "Models, images, sounds, fonts and scripts",
@@ -971,10 +999,13 @@ impl Workspace {
                     .pick_files();
                 self.import(picked.unwrap_or_default());
             }
-            if ui.button("New material").clicked() {
+            if ui
+                .button(icons::with(icons::PALETTE, "New material"))
+                .clicked()
+            {
                 self.new_material(None);
             }
-            if ui.button("New script").clicked() {
+            if ui.button(icons::with(icons::CODE, "New script")).clicked() {
                 self.dialog = Some(Dialog::NewScript(
                     "new script".into(),
                     None,
@@ -1003,15 +1034,15 @@ impl Workspace {
         assets.extend(materials.map(|name| (AssetKind::Material, name)));
         egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
             ui.horizontal_top(|ui| {
-                for (kind, title, icon) in [
-                    (AssetKind::Scene, "Scenes", "🎬"),
-                    (AssetKind::Prefab, "Prefabs", "📦"),
-                    (AssetKind::Model, "Models", "🗿"),
-                    (AssetKind::Material, "Materials", "🎨"),
-                    (AssetKind::Image, "Images", "🖼"),
-                    (AssetKind::Sound, "Sounds", "🔊"),
-                    (AssetKind::Script, "Scripts", "📜"),
-                    (AssetKind::Font, "Fonts", "🔤"),
+                for (kind, title) in [
+                    (AssetKind::Scene, "Scenes"),
+                    (AssetKind::Prefab, "Prefabs"),
+                    (AssetKind::Model, "Models"),
+                    (AssetKind::Material, "Materials"),
+                    (AssetKind::Image, "Images"),
+                    (AssetKind::Sound, "Sounds"),
+                    (AssetKind::Script, "Scripts"),
+                    (AssetKind::Font, "Fonts"),
                 ] {
                     ui.vertical(|ui| {
                         ui.set_min_width(150.0);
@@ -1019,7 +1050,7 @@ impl Workspace {
                         let mut any = false;
                         for (_, name) in assets.iter().filter(|asset| asset.0 == kind) {
                             any = true;
-                            self.asset(ui, kind, name, icon);
+                            self.asset(ui, kind, name);
                         }
                         if !any {
                             ui.weak("none");
@@ -1031,13 +1062,13 @@ impl Workspace {
         });
     }
 
-    fn asset(&mut self, ui: &mut Ui, kind: AssetKind, name: &str, icon: &str) {
+    fn asset(&mut self, ui: &mut Ui, kind: AssetKind, name: &str) {
         let selected = match kind {
             AssetKind::Material => self.material.as_deref() == Some(name),
             AssetKind::Scene => self.scene_name == name,
             _ => false,
         };
-        let text = format!("{icon} {}", file_label(name));
+        let text = icons::with(icons::of_asset(kind), &file_label(name));
         let response = ui
             .add(egui::Button::selectable(selected, text).sense(Sense::click_and_drag()))
             .on_hover_text(name);

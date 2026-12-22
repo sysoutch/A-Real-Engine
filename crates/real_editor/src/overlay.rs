@@ -10,6 +10,7 @@ use real_physics::{Collider, ColliderShape, Dimension};
 
 use crate::camera::{EditorCamera, Ray, Screen};
 use crate::document::Id;
+use crate::icons;
 use crate::live::{Live, Shows};
 
 /// The smallest box around something, in its own space.
@@ -68,15 +69,15 @@ pub struct Picker {
 /// Things without a body of their own, shown as an icon.
 pub fn icon(world: &World, entity: Entity) -> Option<&'static str> {
     if world.get::<Camera>(entity).is_some() {
-        Some("🎥")
+        Some(icons::VIDEO_CAMERA)
     } else if world.get::<DirectionalLight>(entity).is_some() {
-        Some("☀")
+        Some(icons::SUN)
     } else if world.get::<PointLight>(entity).is_some() {
-        Some("💡")
+        Some(icons::LIGHTBULB)
     } else if world.get::<ParticleEmitter>(entity).is_some() {
-        Some("✨")
+        Some(icons::SPARKLE)
     } else if world.get::<AudioSource>(entity).is_some() {
-        Some("🔊")
+        Some(icons::SPEAKER_HIGH)
     } else {
         None
     }

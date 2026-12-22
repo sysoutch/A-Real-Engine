@@ -125,7 +125,7 @@ Task IDs are stable: use them in progress notes and session briefs.
 - [ ] EDIT-9 Console and profiler panels (console done, profiler missing)
 - [ ] EDIT-10 Tilemap, particle and animation editors
 - [x] EDIT-11 Autosave and crash recovery
-- [ ] EDIT-12 A real icon set in the whole editor instead of emojis (asked for by the user; do this right after C#)
+- [x] EDIT-12 A real icon set (Phosphor) in the whole editor instead of emojis
 
 ## 9. Gameplay
 

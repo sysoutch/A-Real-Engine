@@ -16,6 +16,7 @@ mod console;
 mod document;
 mod editor;
 mod gizmo;
+mod icons;
 mod inspector;
 mod interface;
 mod live;
