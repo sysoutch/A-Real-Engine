@@ -19,6 +19,10 @@ const MAX_PREFAB_DEPTH: u32 = 16;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Scene {
     pub version: u32,
+    /// Sky, fog and shadows. `None` leaves the current ones, which suits scenes
+    /// that are added to others. [`capture`] does not fill it in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment: Option<Environment>,
     #[serde(default)]
     pub entities: Vec<SceneEntity>,
 }
@@ -157,7 +161,30 @@ pub fn spawn(world: &mut World, scene: &Scene) -> Result<SceneId, SceneError> {
         }
         return Err(error);
     }
+    if let Some(environment) = &scene.environment {
+        world.insert_resource(environment.clone());
+    }
     Ok(id)
+}
+
+/// Adds a single entity, with everything its prefab contains. Ignores
+/// `parent`.
+pub fn spawn_one(world: &mut World, description: &SceneEntity) -> Result<Entity, SceneError> {
+    let scene = Scene {
+        version: VERSION,
+        environment: None,
+        entities: vec![SceneEntity {
+            parent: None,
+            ..description.clone()
+        }],
+    };
+    let id = spawn(world, &scene)?;
+    let entity = world
+        .query_filtered::<(Entity, &SceneId), With<FileOrder>>()
+        .iter(world)
+        .find(|(_, member)| **member == id)
+        .map(|(entity, _)| entity);
+    Ok(entity.expect("the scene has one entity"))
 }
 
 /// Removes everything a scene added.
@@ -336,6 +363,7 @@ pub fn capture(world: &mut World, id: Option<SceneId>) -> Result<Scene, SceneErr
         .collect();
     Ok(Scene {
         version: VERSION,
+        environment: None,
         entities,
     })
 }

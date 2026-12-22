@@ -215,6 +215,26 @@ fn fs_sky(in: SkyVaryings) -> @location(0) vec4<f32> {
     return vec4<f32>(finish(sky_color(direction), globals.camera.xyz), 1.0);
 }
 
+// ------------------------------------------------------------------ lines
+
+struct LineVaryings {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) color: vec4<f32>,
+};
+
+@vertex
+fn vs_line(@location(0) position: vec3<f32>, @location(1) color: vec4<f32>) -> LineVaryings {
+    var out: LineVaryings;
+    out.clip = globals.view_proj * vec4<f32>(position, 1.0);
+    out.color = color;
+    return out;
+}
+
+@fragment
+fn fs_line(in: LineVaryings) -> @location(0) vec4<f32> {
+    return vec4<f32>(encode_target(in.color.rgb), in.color.a);
+}
+
 // -------------------------------------------------------------------- lit
 
 @vertex

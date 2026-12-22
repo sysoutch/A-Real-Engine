@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::marker::PhantomData;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use bevy_ecs::prelude::Resource;
 
@@ -32,12 +33,21 @@ impl<T> std::fmt::Debug for Handle<T> {
     }
 }
 
+/// Versions are never used twice, so copies of [`Assets`] that change in
+/// different ways can share one renderer.
+fn next_version() -> u64 {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
+#[derive(Clone)]
 struct Slot<T> {
     value: T,
     version: u64,
 }
 
-#[derive(Resource)]
+/// A clone keeps all handles and names valid.
+#[derive(Resource, Clone)]
 pub struct Assets<T: Send + Sync + 'static> {
     slots: Vec<Slot<T>>,
     names: HashMap<String, u32>,
@@ -54,7 +64,10 @@ impl<T: Send + Sync + 'static> Default for Assets<T> {
 
 impl<T: Send + Sync + 'static> Assets<T> {
     pub fn add(&mut self, value: T) -> Handle<T> {
-        self.slots.push(Slot { value, version: 0 });
+        self.slots.push(Slot {
+            value,
+            version: next_version(),
+        });
         Handle {
             index: self.slots.len() as u32 - 1,
             marker: PhantomData,
@@ -90,6 +103,13 @@ impl<T: Send + Sync + 'static> Assets<T> {
             .map(|(name, _)| name.as_str())
     }
 
+    /// All names, in alphabetical order.
+    pub fn names(&self) -> Vec<&str> {
+        let mut names: Vec<_> = self.names.keys().map(String::as_str).collect();
+        names.sort_unstable();
+        names
+    }
+
     pub fn get(&self, handle: Handle<T>) -> Option<&T> {
         self.slots
             .get(handle.index as usize)
@@ -99,7 +119,7 @@ impl<T: Send + Sync + 'static> Assets<T> {
     /// Also marks the asset as changed, so it is uploaded to the GPU again.
     pub fn get_mut(&mut self, handle: Handle<T>) -> Option<&mut T> {
         self.slots.get_mut(handle.index as usize).map(|slot| {
-            slot.version += 1;
+            slot.version = next_version();
             &mut slot.value
         })
     }

@@ -5,6 +5,16 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- Editor started: EDIT-1 to 8 and 11 done. `cargo run -p real_editor` opens it,
+  `cargo run -p real_runtime -- <project folder>` plays a project without it.
+  - `real_editor --shot <folder>` saves pictures of a tour through the editor.
+  - Tests drive the real panels with a made-up mouse. Not tried by hand: file
+    dialogs, dropping files from Explorer, mouse capture in the game view.
+  - Not possible yet: importing models (REND-8), editing the entities inside a
+    prefab, joints (references to entities cannot be saved), editing while the
+    game runs, changing several selected objects in the inspector at once.
+  - Games have no behaviour of their own until scripting (GAME-1) exists,
+    unless they are written in Rust and call `real_editor::run`.
 - DEMO-1 and DEMO-2 done: `cargo run -p real_demos --example platformer` and
   `--example knockdown`. A bot plays both in the tests. In the browser, keyboard
   and mouse clicks work and both draw correctly.

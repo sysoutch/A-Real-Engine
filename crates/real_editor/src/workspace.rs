@@ -1,0 +1,967 @@
+//! An open project: what is being edited, and everything that can be done to it.
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, Instant, SystemTime};
+
+use egui::Context;
+use real_audio::Sound;
+use real_engine::prelude::*;
+use real_engine::render::{Eye, Renderer};
+use real_runtime::{
+    read_materials, AssetKind, MaterialFile, Project, BUILTIN_MATERIALS, MATERIAL_END, PREFAB_END,
+    SCENE_END,
+};
+use real_scene::{Prefabs, RawValue, Registry, Scene};
+use serde::{Deserialize, Serialize};
+use winit::event::{ElementState, WindowEvent};
+
+use crate::camera::EditorCamera;
+use crate::document::{Document, Id, Node};
+use crate::gizmo::{Gizmo, Snap, Tool};
+use crate::inspector::{Angles, Names};
+use crate::live::Live;
+use crate::objects;
+use crate::overlay::Picker;
+
+const UNDO_STEPS: usize = 300;
+const AUTOSAVE_AFTER: Duration = Duration::from_secs(30);
+const RECOVERY: &str = ".editor/recovery.ron";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Tab {
+    Scene,
+    Game,
+    Hierarchy,
+    Inspector,
+    Assets,
+    Console,
+}
+
+/// Something to do once unsaved changes are dealt with.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Next {
+    Quit,
+    CloseProject,
+    Scene(String),
+    NewScene(String),
+}
+
+pub enum Dialog {
+    Unsaved(Next),
+    /// Asks for the name of a new scene.
+    NewScene(String),
+    Recover(Box<Recovery>),
+}
+
+/// Unsaved work, written regularly in case the editor crashes.
+#[derive(Serialize, Deserialize)]
+pub struct Recovery {
+    scene_name: String,
+    scene: Scene,
+    materials: BTreeMap<String, MaterialFile>,
+}
+
+#[derive(Debug, Clone)]
+pub enum Action {
+    Create(&'static str, Option<Id>),
+    Effect(&'static str, Option<Id>),
+    Rename(Id),
+    Duplicate,
+    Delete,
+    Focus,
+    MakePrefab(Id),
+    SelectAll,
+}
+
+pub struct Play {
+    pub live: Live,
+    pub paused: bool,
+    pub step: bool,
+}
+
+/// A picture inside the editor's window.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct View {
+    pub texture: egui::TextureId,
+    /// Wanted size in pixels. Zero while hidden.
+    pub size: (u32, u32),
+}
+
+pub struct Workspace {
+    pub project: Project,
+    pub scene_name: String,
+    setup: fn(&mut App),
+    /// Play without sound, for tests and pictures.
+    silent: bool,
+
+    pub document: Document,
+    /// The state the next undo step starts from.
+    committed: Document,
+    saved: Document,
+    undo: Vec<Document>,
+    redo: Vec<Document>,
+
+    pub live: Live,
+    pub play: Option<Play>,
+    /// The game gets keyboard and mouse.
+    pub game_focus: bool,
+    pub game_rect: egui::Rect,
+    /// Where the scene view is in the window.
+    pub view_rect: egui::Rect,
+
+    pub assets: Vec<(AssetKind, String)>,
+    stamps: HashMap<String, SystemTime>,
+    pub names: Names,
+
+    /// The last one is the main one.
+    pub selection: Vec<Id>,
+    /// Shown in the inspector instead of the selection.
+    pub material: Option<String>,
+
+    pub camera: EditorCamera,
+    pub tool: Tool,
+    pub local: bool,
+    pub snap: Snap,
+    pub grid: bool,
+    pub gizmo: Gizmo,
+    pub picker: Picker,
+    pub lines: Vec<Line>,
+    pub views: [View; 2],
+
+    pub angles: Angles,
+    pub rename: Option<(Id, String)>,
+    pub collapsed: HashSet<Id>,
+    pub filter: String,
+
+    pub dialog: Option<Dialog>,
+    pub message: Option<(String, Instant)>,
+    /// Brings a panel to the front.
+    pub show: Option<Tab>,
+    /// Set once unsaved changes were dealt with.
+    pub leave: Option<Next>,
+    autosaved: (Instant, Document),
+}
+
+impl Workspace {
+    pub fn open(folder: &Path, setup: fn(&mut App), silent: bool) -> Result<Self, String> {
+        let project = Project::load(folder)?;
+        let mut live = Live::new(setup);
+        project.load_assets(&mut live.app.world);
+        let materials: BTreeMap<_, _> = read_materials(&project)
+            .into_iter()
+            .map(|(name, file)| (name, Arc::new(file)))
+            .collect();
+        let scene_name = project.settings.main_scene.clone();
+        let document = if project.path(&scene_name).exists() {
+            let scene = Scene::read(project.path(&scene_name))
+                .map_err(|error| format!("{scene_name}: {error}"))?;
+            Document::from_scene(&scene, materials)
+        } else {
+            let mut document = Document::default();
+            document.materials = materials;
+            document
+        };
+        let mut camera = EditorCamera::default();
+        camera.two_d = project.settings.two_d;
+        let mut workspace = Self {
+            project,
+            scene_name,
+            setup,
+            silent,
+            committed: document.clone(),
+            saved: document.clone(),
+            autosaved: (Instant::now(), document.clone()),
+            document,
+            undo: Vec::new(),
+            redo: Vec::new(),
+            live,
+            play: None,
+            game_focus: false,
+            game_rect: egui::Rect::ZERO,
+            view_rect: egui::Rect::ZERO,
+            assets: Vec::new(),
+            stamps: HashMap::new(),
+            names: Names::default(),
+            selection: Vec::new(),
+            material: None,
+            camera,
+            tool: Tool::Move,
+            local: false,
+            snap: Snap::default(),
+            grid: true,
+            gizmo: Gizmo::default(),
+            picker: Picker::default(),
+            lines: Vec::new(),
+            views: [View::default(); 2],
+            angles: Angles::default(),
+            rename: None,
+            collapsed: HashSet::new(),
+            filter: String::new(),
+            dialog: None,
+            message: None,
+            show: None,
+            leave: None,
+        };
+        workspace.assets = workspace.project.assets();
+        for (_, name) in &workspace.assets {
+            if let Some(stamp) = stamp(&workspace.project.path(name)) {
+                workspace.stamps.insert(name.clone(), stamp);
+            }
+        }
+        workspace.collect_names();
+        workspace.look_for_recovery();
+        workspace.live.follow(&workspace.document);
+        workspace.live.app.update_transforms();
+        Ok(workspace)
+    }
+
+    /// Creates a project with a scene to start from.
+    pub fn create(
+        folder: &Path,
+        name: &str,
+        two_d: bool,
+        setup: fn(&mut App),
+        silent: bool,
+    ) -> Result<Self, String> {
+        let settings = real_runtime::ProjectSettings {
+            name: name.into(),
+            two_d,
+            ..Default::default()
+        };
+        let project = Project::create(folder, settings)?;
+        let live = Live::new(setup);
+        let document = objects::starter(live.app.world.resource(), two_d);
+        let scene = document.to_scene(None);
+        let text = scene.to_ron().map_err(|error| error.to_string())?;
+        project.write(&project.settings.main_scene, &text)?;
+        Self::open(folder, setup, silent)
+    }
+
+    pub fn say(&mut self, text: impl Into<String>) {
+        self.message = Some((text.into(), Instant::now()));
+    }
+
+    pub fn registry(&self) -> Registry {
+        self.live.app.world.resource::<Registry>().clone()
+    }
+
+    /// The world that is on screen.
+    pub fn shown(&mut self) -> &mut Live {
+        match &mut self.play {
+            Some(play) => &mut play.live,
+            None => &mut self.live,
+        }
+    }
+
+    // ------------------------------------------------------------------ history
+
+    pub fn is_changed(&self) -> bool {
+        !self.document.is_same(&self.saved)
+    }
+
+    /// Makes everything since the last call one undo step.
+    pub fn commit(&mut self) {
+        if self.document.is_same(&self.committed) {
+            return;
+        }
+        let before = std::mem::replace(&mut self.committed, self.document.clone());
+        self.undo.push(before);
+        if self.undo.len() > UNDO_STEPS {
+            self.undo.remove(0);
+        }
+        self.redo.clear();
+    }
+
+    pub fn can_undo(&self) -> bool {
+        !self.undo.is_empty() || !self.document.is_same(&self.committed)
+    }
+
+    pub fn can_redo(&self) -> bool {
+        !self.redo.is_empty()
+    }
+
+    pub fn undo(&mut self) {
+        self.commit();
+        if let Some(before) = self.undo.pop() {
+            self.redo
+                .push(std::mem::replace(&mut self.document, before));
+            self.committed = self.document.clone();
+        }
+    }
+
+    pub fn redo(&mut self) {
+        self.commit();
+        if let Some(after) = self.redo.pop() {
+            self.undo.push(std::mem::replace(&mut self.document, after));
+            self.committed = self.document.clone();
+        }
+    }
+
+    // ------------------------------------------------------------------ editing
+
+    pub fn select(&mut self, id: Id, add: bool) {
+        self.material = None;
+        if !add {
+            self.selection = vec![id];
+        } else if let Some(index) = self.selection.iter().position(|&other| other == id) {
+            self.selection.remove(index);
+        } else {
+            self.selection.push(id);
+        }
+    }
+
+    pub fn run(&mut self, action: Action) {
+        // The game has its own copy of the scene, so nothing would seem to happen.
+        if self.play.is_some() && !matches!(action, Action::Focus | Action::SelectAll) {
+            self.say("Stop the game to change the scene");
+            return;
+        }
+        match action {
+            Action::Create(name, parent) => {
+                let node = objects::find(name).node(&self.registry());
+                self.place(node, parent);
+            }
+            Action::Effect(name, parent) => {
+                let two_d = self.camera.two_d;
+                if let Some(node) = objects::effect(&self.registry(), name, two_d) {
+                    self.place(node, parent);
+                }
+            }
+            Action::Rename(id) => {
+                if let Some(node) = self.document.get(id) {
+                    self.rename = Some((id, node.name.clone()));
+                }
+            }
+            Action::Duplicate => {
+                self.selection = self.document.duplicate(&self.selection);
+            }
+            Action::Delete => {
+                self.document.remove(&self.selection);
+                self.selection.clear();
+            }
+            Action::Focus => self.focus(),
+            Action::MakePrefab(id) => {
+                if let Err(error) = self.make_prefab(id) {
+                    log::error!("could not save the prefab: {error}");
+                }
+            }
+            Action::SelectAll => self.selection = self.document.ids().to_vec(),
+        }
+    }
+
+    /// Adds an object where the camera looks, or at its parent.
+    pub fn place(&mut self, mut node: Node, parent: Option<Id>) -> Id {
+        node.parent = parent;
+        if parent.is_none() {
+            let mut focus = self.camera.focus();
+            if !self.camera.two_d {
+                focus = focus.round();
+            }
+            self.move_to(&mut node, focus);
+        }
+        let id = self.document.add(node);
+        self.select(id, false);
+        id
+    }
+
+    fn move_to(&self, node: &mut Node, position: Vec3) {
+        let mut transform = node.transform().unwrap_or_default();
+        transform.translation = position;
+        node.set_transform(&transform);
+    }
+
+    fn focus(&mut self) {
+        let mut around: Option<(Vec3, Vec3)> = None;
+        let selection = self.selection.clone();
+        for id in selection {
+            let matrix = self.document.world_matrix(id);
+            let live = match &self.play {
+                Some(play) => &play.live,
+                None => &self.live,
+            };
+            let bounds = live
+                .entity(id)
+                .and_then(|entity| self.picker.bounds(&live.app.world, entity));
+            let (low, high) = bounds.map_or((Vec3::ZERO, Vec3::ZERO), |b| (b.min, b.max));
+            let center = matrix.transform_point3((low + high) * 0.5);
+            let reach = matrix.transform_vector3((high - low) * 0.5).length();
+            let (low, high) = (center - reach, center + reach);
+            around = Some(match around {
+                Some((min, max)) => (min.min(low), max.max(high)),
+                None => (low, high),
+            });
+        }
+        if let Some((low, high)) = around {
+            let radius = (high - low).length() * 0.35;
+            self.camera.look_at((low + high) * 0.5, radius);
+        }
+    }
+
+    pub fn add_component(&mut self, id: Id, name: &str) {
+        let registry = self.registry();
+        let text = match registry.close(name, &real_scene::Value::Default) {
+            Ok(text) => text,
+            Err(error) => {
+                log::error!("could not add `{name}`: {error}");
+                return;
+            }
+        };
+        let flat = self.camera.two_d && matches!(name, "RigidBody" | "Collider");
+        self.document.edit(id, |node| {
+            node.components.insert(name.into(), text);
+            if flat && !node.components.contains_key("Dimension") {
+                if let Ok(text) = RawValue::from_rust(&real_physics::Dimension::D2) {
+                    node.components.insert("Dimension".into(), text);
+                }
+            }
+        });
+    }
+
+    /// The selected entities as text, for the clipboard.
+    pub fn copy(&self) -> Option<String> {
+        let roots = self.document.topmost(&self.selection);
+        if roots.is_empty() {
+            return None;
+        }
+        self.document.to_scene(Some(&roots)).to_ron().ok()
+    }
+
+    pub fn paste(&mut self, text: &str) {
+        match Scene::from_ron(text) {
+            Ok(scene) => self.selection = self.document.insert(&scene, None),
+            Err(_) => self.say("The clipboard does not contain objects"),
+        }
+    }
+
+    /// A project file dropped into the scene view.
+    pub fn drop_asset(&mut self, kind: AssetKind, name: &str, at: Vec3, onto: Option<Id>) {
+        let registry = self.registry();
+        let label = file_label(name);
+        let node = match kind {
+            AssetKind::Material => {
+                if let Some(id) = onto {
+                    self.set_material(id, name);
+                }
+                return;
+            }
+            AssetKind::Scene => {
+                self.go(Next::Scene(name.into()));
+                return;
+            }
+            AssetKind::Prefab => Node {
+                prefab: Some(name.into()),
+                ..Default::default()
+            },
+            AssetKind::Image => {
+                let images = self.live.app.world.resource::<Assets<Image>>();
+                let shape = images.find(name).and_then(|image| images.get(image));
+                let aspect = shape.map_or(1.0, |i| i.width as f32 / i.height.max(1) as f32);
+                let text = format!("(image: Some({name:?}), size: ({aspect:?}, 1.0))");
+                component_node(&registry, "Sprite", &text)
+            }
+            AssetKind::Sound => {
+                component_node(&registry, "AudioSource", &format!("(sound: {name:?})"))
+            }
+        };
+        let mut node = Node {
+            name: label,
+            ..node
+        };
+        self.move_to(&mut node, at);
+        let id = self.document.add(node);
+        self.select(id, false);
+    }
+
+    fn set_material(&mut self, id: Id, name: &str) {
+        let registry = self.registry();
+        let Some(node) = self.document.get(id) else {
+            return;
+        };
+        let Some(text) = node.components.get("MeshRenderer") else {
+            self.say("Only objects with a mesh can have a material");
+            return;
+        };
+        let Ok((mut value, _)) = registry.open("MeshRenderer", text) else {
+            return;
+        };
+        if let real_scene::Value::Struct(_, fields) = &mut value {
+            for (field, value) in fields {
+                if *field == "material" {
+                    *value = real_scene::Value::Text(name.into());
+                }
+            }
+        }
+        if let Ok(text) = registry.close("MeshRenderer", &value) {
+            self.document.edit(id, |node| {
+                node.components.insert("MeshRenderer".into(), text);
+            });
+        }
+    }
+
+    /// Creates a material, as a copy of `from` if given, and shows it.
+    pub fn new_material(&mut self, from: Option<&str>) -> String {
+        let file = from
+            .and_then(|from| match self.document.materials.get(from) {
+                Some(file) => Some((**file).clone()),
+                None => match from {
+                    "water" => Some(MaterialFile::with_surface(Surface::Water)),
+                    "snow and ice" => Some(MaterialFile::with_surface(Surface::SnowIce)),
+                    "grass" => Some(MaterialFile::with_surface(Surface::Grass)),
+                    _ => None,
+                },
+            })
+            .unwrap_or_default();
+        let base = from.map_or("material".into(), file_label);
+        let name = self.free_name("materials", &base, MATERIAL_END);
+        self.document.materials.insert(name.clone(), Arc::new(file));
+        self.material = Some(name.clone());
+        name
+    }
+
+    /// A file name in `folder` that is not used yet.
+    fn free_name(&self, folder: &str, base: &str, end: &str) -> String {
+        (1..)
+            .map(|number| match number {
+                1 => format!("{folder}/{base}{end}"),
+                _ => format!("{folder}/{base} {number}{end}"),
+            })
+            .find(|name| {
+                !self.project.path(name).exists() && !self.document.materials.contains_key(name)
+            })
+            .expect("numbers never run out")
+    }
+
+    fn make_prefab(&mut self, id: Id) -> Result<(), String> {
+        let Some(node) = self.document.get(id).cloned() else {
+            return Ok(());
+        };
+        let mut scene = self.document.to_scene(Some(&[id]));
+        // Every use has its own place, so the original starts at the center.
+        if let Some(root) = scene.entities.first_mut() {
+            root.components.remove("Transform");
+        }
+        let safe: String = node
+            .name
+            .chars()
+            .filter(|c| c.is_alphanumeric() || " -_".contains(*c))
+            .collect();
+        let base = if safe.trim().is_empty() {
+            "prefab"
+        } else {
+            safe.trim()
+        };
+        let name = self.free_name("prefabs", base, PREFAB_END);
+        let text = scene.to_ron().map_err(|error| error.to_string())?;
+        self.project.write(&name, &text)?;
+        self.live
+            .app
+            .world
+            .resource_mut::<Prefabs>()
+            .0
+            .insert(name.clone(), scene);
+        // The object becomes the first use of the new prefab.
+        let inner: Vec<Id> = self.document.tree().remove(&Some(id)).unwrap_or_default();
+        self.document.remove(&inner);
+        self.document.edit(id, |node| {
+            node.prefab = Some(name.clone());
+            node.components.retain(|name, _| name == "Transform");
+        });
+        self.refresh();
+        self.say(format!("Saved {name}"));
+        Ok(())
+    }
+
+    // -------------------------------------------------------------------- files
+
+    /// Looks for files that were added or changed outside the editor.
+    pub fn refresh(&mut self) {
+        self.assets = self.project.assets();
+        let mut materials = None;
+        for (kind, name) in self.assets.clone() {
+            let stamp = stamp(&self.project.path(&name));
+            if self.stamps.get(&name).copied() == stamp {
+                continue;
+            }
+            if let Some(stamp) = stamp {
+                self.stamps.insert(name.clone(), stamp);
+            }
+            if let Err(error) = self
+                .project
+                .load_asset(&mut self.live.app.world, kind, &name)
+            {
+                log::error!("{name}: {error}");
+            }
+            if kind == AssetKind::Prefab {
+                self.live.forget_prefab(&name);
+            }
+            if kind == AssetKind::Material && !self.document.materials.contains_key(&name) {
+                let all = materials.get_or_insert_with(|| read_materials(&self.project));
+                let Some(file) = all.remove(&name).map(Arc::new) else {
+                    continue;
+                };
+                // A new file is not an edit that undo should take back.
+                let others = [&mut self.document, &mut self.committed, &mut self.saved];
+                for document in others
+                    .into_iter()
+                    .chain(&mut self.undo)
+                    .chain(&mut self.redo)
+                {
+                    document.materials.insert(name.clone(), file.clone());
+                }
+            }
+        }
+    }
+
+    /// Updates the lists of names that fields can refer to.
+    pub fn collect_names(&mut self) {
+        fn names<T: Send + Sync + 'static>(world: &World) -> Vec<String> {
+            let names = world.resource::<Assets<T>>().names();
+            names.into_iter().map(String::from).collect()
+        }
+        let world = &self.live.app.world;
+        let own = self.document.materials.keys().cloned();
+        self.names = Names {
+            meshes: names::<Mesh>(world),
+            images: names::<Image>(world),
+            sounds: names::<Sound>(world),
+            materials: BUILTIN_MATERIALS
+                .map(String::from)
+                .into_iter()
+                .chain(own)
+                .collect(),
+        };
+    }
+
+    /// Copies files into the project. Never replaces an existing one.
+    pub fn import(&mut self, files: Vec<PathBuf>) {
+        for file in files {
+            let full = file.file_name().unwrap_or_default().to_string_lossy();
+            let folder = match AssetKind::of(&full) {
+                Some(AssetKind::Image) => "images",
+                Some(AssetKind::Sound) => "sounds",
+                _ => {
+                    log::warn!("{full}: only images and sounds can be imported so far");
+                    continue;
+                }
+            };
+            let (base, end) = full.rsplit_once('.').unwrap_or((&full, ""));
+            let name = self.free_name(folder, base, &format!(".{end}"));
+            let copied = std::fs::create_dir_all(self.project.path(folder))
+                .and_then(|()| std::fs::copy(&file, self.project.path(&name)));
+            match copied {
+                Ok(_) => log::info!("imported {name}"),
+                Err(error) => log::error!("could not import {}: {error}", file.display()),
+            }
+        }
+        self.refresh();
+    }
+
+    pub fn save(&mut self) -> bool {
+        self.commit();
+        let result = self.write_all();
+        match result {
+            Ok(()) => {
+                self.saved = self.document.clone();
+                self.forget_recovery();
+                self.refresh();
+                self.say(format!("Saved {}", self.scene_name));
+                true
+            }
+            Err(error) => {
+                log::error!("could not save: {error}");
+                self.say("Could not save, see the console");
+                false
+            }
+        }
+    }
+
+    fn write_all(&self) -> Result<(), String> {
+        for (name, file) in &self.document.materials {
+            if self
+                .saved
+                .materials
+                .get(name)
+                .is_some_and(|old| old == file)
+            {
+                continue;
+            }
+            let text = ron::ser::to_string_pretty(&**file, Default::default())
+                .map_err(|error| error.to_string())?;
+            self.project.write(name, &text)?;
+        }
+        let text = self.document.to_scene(None).to_ron();
+        let text = text.map_err(|error| error.to_string())?;
+        self.project.write(&self.scene_name, &text)
+    }
+
+    /// Leaves the current scene, after asking about unsaved changes.
+    pub fn go(&mut self, next: Next) {
+        if self.is_changed() {
+            self.dialog = Some(Dialog::Unsaved(next));
+        } else {
+            self.go_now(next);
+        }
+    }
+
+    /// Leaves without asking again. Unsaved changes are lost.
+    pub fn go_now(&mut self, next: Next) {
+        self.stop();
+        if !self.recovery_is_undecided() {
+            self.forget_recovery();
+        }
+        match &next {
+            Next::Scene(name) => match Scene::read(self.project.path(name)) {
+                Ok(scene) => self.replace_scene(name.clone(), &scene),
+                Err(error) => log::error!("{name}: {error}"),
+            },
+            Next::NewScene(name) => {
+                let name = self.free_name("scenes", name, SCENE_END);
+                let start = objects::starter(&self.registry(), self.project.settings.two_d);
+                self.replace_scene(name, &start.to_scene(None));
+                self.save();
+            }
+            Next::Quit | Next::CloseProject => self.leave = Some(next),
+        }
+    }
+
+    fn replace_scene(&mut self, name: String, scene: &Scene) {
+        // Materials belong to the project, but unsaved changes to them were
+        // discarded together with the scene.
+        self.document = Document::from_scene(scene, self.saved.materials.clone());
+        self.scene_name = name;
+        self.committed = self.document.clone();
+        self.saved = self.document.clone();
+        self.autosaved = (Instant::now(), self.document.clone());
+        self.undo.clear();
+        self.redo.clear();
+        self.selection.clear();
+        self.material = None;
+        self.rename = None;
+    }
+
+    // ----------------------------------------------------------------- recovery
+
+    fn look_for_recovery(&mut self) {
+        let Ok(text) = std::fs::read_to_string(self.project.path(RECOVERY)) else {
+            return;
+        };
+        match ron::from_str(&text) {
+            Ok(recovery) => self.dialog = Some(Dialog::Recover(Box::new(recovery))),
+            Err(error) => log::warn!("could not read the recovery file: {error}"),
+        }
+    }
+
+    pub fn recover(&mut self, recovery: Recovery) {
+        let mut materials = self.saved.materials.clone();
+        let recovered = recovery.materials.into_iter();
+        materials.extend(recovered.map(|(name, file)| (name, Arc::new(file))));
+        // The file on disk stays what undoing everything leads back to.
+        if recovery.scene_name != self.scene_name {
+            match Scene::read(self.project.path(&recovery.scene_name)) {
+                Ok(scene) => self.replace_scene(recovery.scene_name, &scene),
+                Err(_) => self.replace_scene(recovery.scene_name, &recovery.scene),
+            }
+        }
+        self.document = Document::from_scene(&recovery.scene, materials);
+        self.commit();
+        self.say("Recovered. Save to keep it.");
+    }
+
+    pub fn forget_recovery(&mut self) {
+        // Only ever written by the editor. Missing is fine.
+        std::fs::remove_file(self.project.path(RECOVERY)).ok();
+        self.autosaved = (Instant::now(), self.document.clone());
+    }
+
+    /// A recovery file that nobody decided about yet must survive.
+    fn recovery_is_undecided(&self) -> bool {
+        matches!(self.dialog, Some(Dialog::Recover(_)))
+    }
+
+    fn autosave(&mut self) {
+        if self.recovery_is_undecided()
+            || self.autosaved.0.elapsed() < AUTOSAVE_AFTER
+            || self.document.is_same(&self.autosaved.1)
+        {
+            return;
+        }
+        self.write_recovery();
+    }
+
+    pub fn write_recovery(&mut self) {
+        self.autosaved = (Instant::now(), self.document.clone());
+        let materials = self.document.materials.iter();
+        let recovery = Recovery {
+            scene_name: self.scene_name.clone(),
+            scene: self.document.to_scene(None),
+            materials: materials
+                .map(|(name, file)| (name.clone(), (**file).clone()))
+                .collect(),
+        };
+        let written = ron::to_string(&recovery)
+            .map_err(|error| error.to_string())
+            .and_then(|text| self.project.write(RECOVERY, &text));
+        if let Err(error) = written {
+            log::warn!("could not write the recovery file: {error}");
+        }
+    }
+
+    // --------------------------------------------------------------------- play
+
+    pub fn start(&mut self) {
+        self.commit();
+        self.live.follow(&self.document);
+        self.play = Some(Play {
+            live: self.live.play(self.setup, &self.document, self.silent),
+            paused: false,
+            step: false,
+        });
+        self.gizmo.release();
+        self.rename = None;
+        self.game_focus = true;
+        self.show = Some(Tab::Game);
+    }
+
+    pub fn stop(&mut self) {
+        if self.play.take().is_some() {
+            self.game_focus = false;
+            self.show = Some(Tab::Scene);
+        }
+    }
+
+    /// Whether the game wants to hide and hold the mouse.
+    pub fn holds_mouse(&self) -> bool {
+        self.game_focus
+            && self.play.as_ref().is_some_and(|play| {
+                let state = play.live.app.world.resource::<WindowState>();
+                state.cursor_locked && !play.paused
+            })
+    }
+
+    /// Passes input on to the running game.
+    pub fn window_event(&mut self, event: &WindowEvent, pixels_per_point: f32) {
+        let (focus, rect) = (self.game_focus, self.game_rect);
+        let Some(play) = &mut self.play else {
+            return;
+        };
+        let mut input = play.live.app.world.resource_mut::<Input>();
+        // Releases always arrive, so that no key stays down forever.
+        let released = match event {
+            WindowEvent::KeyboardInput { event, .. } => event.state == ElementState::Released,
+            WindowEvent::MouseInput { state, .. } => *state == ElementState::Released,
+            WindowEvent::Focused(_) => true,
+            _ => false,
+        };
+        if focus || released {
+            input.window_event(event);
+        }
+        if let (WindowEvent::CursorMoved { .. }, true) = (event, focus) {
+            let corner = rect.min.to_vec2() * pixels_per_point;
+            input.cursor -= Vec2::new(corner.x, corner.y);
+        }
+    }
+
+    // -------------------------------------------------------------------- frame
+
+    /// Everything that happens after the panels were shown.
+    pub fn finish_frame(&mut self, context: &Context, delta: f32) {
+        let busy = context.egui_is_using_pointer() || context.text_edit_focused();
+        if !busy {
+            self.commit();
+        }
+        let document = &self.document;
+        self.selection.retain(|&id| document.get(id).is_some());
+        if let Some(name) = &self.material {
+            let known = BUILTIN_MATERIALS.contains(&name.as_str());
+            if !known && !document.materials.contains_key(name) {
+                self.material = None;
+            }
+        }
+        self.live.follow(document);
+        self.live.app.update_transforms();
+
+        let pixels = context.pixels_per_point();
+        if let Some(play) = &mut self.play {
+            let world = &mut play.live.app.world;
+            let mut state = world.resource_mut::<WindowState>();
+            state.width = (self.game_rect.width() * pixels) as u32;
+            state.height = (self.game_rect.height() * pixels) as u32;
+            state.scale_factor = pixels;
+            state.focused = self.game_focus;
+            let step = std::mem::take(&mut play.step);
+            let result = match (play.paused, step) {
+                (false, _) => play.live.tick(delta),
+                (true, true) => play.live.tick(1.0 / 60.0),
+                (true, false) => Ok(()),
+            };
+            let ended = play.live.app.should_exit();
+            if let Err(problem) = result {
+                log::error!("the game crashed: {problem}");
+                self.say("The game crashed, see the console");
+                self.stop();
+            } else if ended {
+                self.stop();
+            }
+        } else {
+            let world = &mut self.live.app.world;
+            // Water and grass move while editing.
+            world.resource_mut::<Time>().elapsed += delta as f64;
+            real_particles::preview(world, delta);
+        }
+        self.autosave();
+    }
+
+    /// Draws one of [`Self::views`].
+    pub fn render(
+        &mut self,
+        view: usize,
+        renderer: &mut Renderer,
+        target: &wgpu::TextureView,
+        size: (u32, u32),
+    ) {
+        let eye = Eye {
+            camera: self.camera.camera(),
+            transform: self.camera.transform(),
+            lines: &self.lines,
+        };
+        let live = match &mut self.play {
+            Some(play) => &mut play.live,
+            None => &mut self.live,
+        };
+        let world = &mut live.app.world;
+        if view == 0 {
+            renderer.render_eye(world, target, size, &eye);
+        } else {
+            renderer.render(world, target, size);
+        }
+    }
+}
+
+fn component_node(registry: &Registry, name: &str, text: &str) -> Node {
+    let mut node = Node::default();
+    let part = RawValue::from_ron(text)
+        .map_err(|error| error.to_string())
+        .and_then(|text| registry.open(name, text))
+        .and_then(|(value, _)| registry.close(name, &value));
+    match part {
+        Ok(part) => {
+            node.components.insert(name.into(), part);
+        }
+        Err(error) => log::error!("`{name}`: {error}"),
+    }
+    node
+}
+
+/// "images/big tree.png" becomes "big tree".
+pub fn file_label(name: &str) -> String {
+    let file = name.rsplit('/').next().unwrap_or(name);
+    file.split('.').next().unwrap_or(file).into()
+}
+
+fn stamp(path: &Path) -> Option<SystemTime> {
+    std::fs::metadata(path)
+        .and_then(|data| data.modified())
+        .ok()
+}

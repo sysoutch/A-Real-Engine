@@ -4,6 +4,6 @@ mod gpu;
 mod mesh;
 mod scene;
 
-pub use gpu::{Renderer, WindowSurface};
+pub use gpu::{Eye, Renderer, WindowSurface};
 pub use mesh::{Mesh, Vertex};
 pub use scene::*;

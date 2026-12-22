@@ -8,9 +8,8 @@ use glam::Vec2;
 use web_time::Instant;
 use winit::application::ApplicationHandler;
 use winit::error::EventLoopError;
-use winit::event::{DeviceEvent, DeviceId, ElementState, MouseScrollDelta, WindowEvent};
+use winit::event::{DeviceEvent, DeviceId, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
-use winit::keyboard::PhysicalKey;
 use winit::window::{CursorGrabMode, Fullscreen, Window, WindowId};
 
 use crate::app::App;
@@ -62,6 +61,49 @@ impl Default for WindowState {
     }
 }
 
+/// Connected gamepads.
+pub struct Gamepads(Option<Gilrs>);
+
+impl Default for Gamepads {
+    fn default() -> Self {
+        Self(
+            Gilrs::new()
+                .map_err(|error| log::warn!("gamepads are unavailable: {error}"))
+                .ok(),
+        )
+    }
+}
+
+impl Gamepads {
+    /// Writes everything that changed since the last call to `input`.
+    pub fn poll(&mut self, input: &mut Input) {
+        while let Some(event) = self.0.as_mut().and_then(Gilrs::next_event) {
+            match event.event {
+                EventType::ButtonPressed(button, _) => input.set_pad(button, true),
+                EventType::ButtonReleased(button, _) => input.set_pad(button, false),
+                EventType::AxisChanged(axis, value, _) => input.set_pad_axis(axis, value),
+                _ => {}
+            }
+        }
+    }
+}
+
+/// Hides the cursor and keeps it in the window, or gives it back.
+pub fn set_cursor_lock(window: &Window, lock: bool) {
+    let result = if lock {
+        // Windows supports confining the cursor, macOS locking it.
+        window
+            .set_cursor_grab(CursorGrabMode::Locked)
+            .or_else(|_| window.set_cursor_grab(CursorGrabMode::Confined))
+    } else {
+        window.set_cursor_grab(CursorGrabMode::None)
+    };
+    if let Err(error) = result {
+        log::warn!("could not change the cursor lock: {error}");
+    }
+    window.set_cursor_visible(!lock);
+}
+
 type Graphics = (Renderer, WindowSurface);
 
 struct Runner {
@@ -70,7 +112,7 @@ struct Runner {
     graphics: Option<Graphics>,
     /// Filled once graphics have started, which takes a few frames in a browser.
     starting: Rc<RefCell<Option<Result<Graphics, String>>>>,
-    gilrs: Option<Gilrs>,
+    gamepads: Gamepads,
     last_frame: Instant,
     applied_fullscreen: bool,
     applied_lock: bool,
@@ -93,15 +135,12 @@ pub(crate) fn run(app: App) -> Result<(), EventLoopError> {
     }
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
-    let gilrs = Gilrs::new()
-        .map_err(|error| log::warn!("gamepads are unavailable: {error}"))
-        .ok();
     let runner = Runner {
         app,
         window: None,
         graphics: None,
         starting: Rc::default(),
-        gilrs,
+        gamepads: Gamepads::default(),
         last_frame: Instant::now(),
         applied_fullscreen: false,
         applied_lock: false,
@@ -125,21 +164,6 @@ pub(crate) fn run(app: App) -> Result<(), EventLoopError> {
 }
 
 impl Runner {
-    fn poll_gamepads(&mut self) {
-        let Some(gilrs) = &mut self.gilrs else {
-            return;
-        };
-        let mut input = self.app.world.resource_mut::<Input>();
-        while let Some(event) = gilrs.next_event() {
-            match event.event {
-                EventType::ButtonPressed(button, _) => input.set_pad(button, true),
-                EventType::ButtonReleased(button, _) => input.set_pad(button, false),
-                EventType::AxisChanged(axis, value, _) => input.set_pad_axis(axis, value),
-                _ => {}
-            }
-        }
-    }
-
     /// Clears `cursor_locked` when the browser does not hold the mouse, so that
     /// the game can ask for it again.
     #[cfg(target_arch = "wasm32")]
@@ -173,18 +197,7 @@ impl Runner {
             if lock {
                 self.browser_lock.requested = Instant::now();
             }
-            let result = if lock {
-                // Windows supports confining the cursor, macOS locking it.
-                window
-                    .set_cursor_grab(CursorGrabMode::Locked)
-                    .or_else(|_| window.set_cursor_grab(CursorGrabMode::Confined))
-            } else {
-                window.set_cursor_grab(CursorGrabMode::None)
-            };
-            if let Err(error) = result {
-                log::warn!("could not change the cursor lock: {error}");
-            }
-            window.set_cursor_visible(!lock);
+            set_cursor_lock(window, lock);
         }
     }
 
@@ -198,7 +211,10 @@ impl Runner {
             return;
         }
         if let Some((renderer, surface)) = &mut self.graphics {
-            surface.draw(renderer, &mut self.app.world, width, height);
+            let world = &mut self.app.world;
+            surface.draw(renderer, (width, height), |renderer, target| {
+                renderer.render(world, target, (width, height));
+            });
         }
     }
 
@@ -217,7 +233,8 @@ impl Runner {
         if self.graphics.is_none() {
             return;
         }
-        self.poll_gamepads();
+        self.gamepads
+            .poll(&mut self.app.world.resource_mut::<Input>());
         let now = Instant::now();
         let delta = now.duration_since(self.last_frame).as_secs_f32();
         self.last_frame = now;
@@ -260,7 +277,7 @@ impl ApplicationHandler for Runner {
         state.height = size.height;
         state.scale_factor = window.scale_factor() as f32;
         let starting = self.starting.clone();
-        let opening = WindowSurface::open(window.clone());
+        let opening = WindowSurface::open(window.clone(), true);
         let start = async move {
             let result = opening.await;
             *starting.borrow_mut() = Some(result);
@@ -275,6 +292,7 @@ impl ApplicationHandler for Runner {
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
         let world = &mut self.app.world;
+        world.resource_mut::<Input>().window_event(&event);
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::RedrawRequested => self.frame(event_loop),
@@ -288,30 +306,6 @@ impl ApplicationHandler for Runner {
             }
             WindowEvent::Focused(focused) => {
                 world.resource_mut::<WindowState>().focused = focused;
-                if !focused {
-                    world.resource_mut::<Input>().release_all();
-                }
-            }
-            WindowEvent::KeyboardInput { event, .. } => {
-                if let PhysicalKey::Code(key) = event.physical_key {
-                    let down = event.state == ElementState::Pressed;
-                    world.resource_mut::<Input>().set_key(key, down);
-                }
-            }
-            WindowEvent::MouseInput { state, button, .. } => {
-                let down = state == ElementState::Pressed;
-                world.resource_mut::<Input>().set_mouse(button, down);
-            }
-            WindowEvent::CursorMoved { position, .. } => {
-                world.resource_mut::<Input>().cursor =
-                    Vec2::new(position.x as f32, position.y as f32);
-            }
-            WindowEvent::MouseWheel { delta, .. } => {
-                let lines = match delta {
-                    MouseScrollDelta::LineDelta(x, y) => Vec2::new(x, y),
-                    MouseScrollDelta::PixelDelta(p) => Vec2::new(p.x as f32, p.y as f32) / 40.0,
-                };
-                world.resource_mut::<Input>().scroll += lines;
             }
             _ => {}
         }

@@ -473,11 +473,13 @@ fn hits(
     }
 }
 
+type PropOrBall = Or<(With<Prop>, With<Ball>)>;
+
 fn rebuild(
     mut commands: Commands,
     input: Res<Input>,
     mut balls: ResMut<Balls>,
-    props: Query<Entity, Or<(With<Prop>, With<Ball>)>>,
+    props: Query<Entity, PropOrBall>,
 ) -> bool {
     let wanted = input.key_pressed(KeyCode::KeyR);
     if wanted {

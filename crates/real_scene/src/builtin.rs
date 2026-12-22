@@ -3,12 +3,22 @@
 use real_engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::registry::{LoadError, Registry};
+use crate::registry::{Hint, LoadError, Registry};
 
 #[derive(Serialize, Deserialize)]
+#[serde(default)]
 struct MeshRendererFile {
     mesh: String,
     material: String,
+}
+
+impl Default for MeshRendererFile {
+    fn default() -> Self {
+        Self {
+            mesh: "cube".into(),
+            material: "default".into(),
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -36,7 +46,8 @@ impl Default for SpriteFile {
     }
 }
 
-fn name_of<T: Send + Sync + 'static>(
+/// The name an asset is saved under.
+pub fn name_of<T: Send + Sync + 'static>(
     world: &World,
     handle: Handle<T>,
     kind: &str,
@@ -48,7 +59,7 @@ fn name_of<T: Send + Sync + 'static>(
         .ok_or_else(|| format!("the {kind} has no name; add it with `Assets::add_named`"))
 }
 
-fn find<T: Send + Sync + 'static>(
+pub fn find<T: Send + Sync + 'static>(
     world: &World,
     name: &str,
     kind: &str,
@@ -61,6 +72,14 @@ fn find<T: Send + Sync + 'static>(
 
 pub(crate) fn register(registry: &mut Registry) {
     registry
+        .hint("Camera.clear", Hint::Color)
+        .hint("Camera.projection.fov_y", Hint::Angle)
+        .hint("DirectionalLight.color", Hint::Color)
+        .hint("PointLight.color", Hint::Color)
+        .hint("MeshRenderer.mesh", Hint::Mesh)
+        .hint("MeshRenderer.material", Hint::Material)
+        .hint("Sprite.image", Hint::Image)
+        .hint("Sprite.color", Hint::Color)
         .register::<Transform>("Transform")
         .register::<Camera>("Camera")
         .register::<DirectionalLight>("DirectionalLight")

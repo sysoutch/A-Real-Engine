@@ -4,7 +4,7 @@ use bevy_ecs::system::ScheduleSystem;
 
 use crate::assets::Assets;
 use crate::input::Input;
-use crate::render::{Billboards, Environment, Image, Material, Mesh};
+use crate::render::{Billboards, Environment, Image, Lines, Material, Mesh};
 use crate::time::Time;
 use crate::transform::propagate_transforms;
 use crate::window::{self, WindowConfig, WindowState};
@@ -62,6 +62,7 @@ impl App {
         world.init_resource::<WindowState>();
         world.init_resource::<Environment>();
         world.init_resource::<Billboards>();
+        world.init_resource::<Lines>();
         world.init_resource::<Assets<Mesh>>();
         world.init_resource::<Assets<Image>>();
         world.init_resource::<Assets<Material>>();
@@ -119,6 +120,7 @@ impl App {
             self.world.run_schedule(Stage::Startup);
         }
 
+        self.world.resource_mut::<Lines>().0.clear();
         self.world.resource_mut::<Time>().begin_frame(real_delta);
         while self.world.resource_mut::<Time>().take_fixed_step() {
             self.world.resource_mut::<Input>().begin_fixed();
@@ -132,6 +134,13 @@ impl App {
 
         self.world.resource_mut::<Input>().end_frame();
         self.world.clear_trackers();
+    }
+
+    /// Brings `GlobalTransform` up to date without running the game, for tools.
+    pub fn update_transforms(&mut self) {
+        self.world
+            .run_system_cached(propagate_transforms)
+            .expect("only needs components that always exist");
     }
 
     pub fn should_exit(&self) -> bool {

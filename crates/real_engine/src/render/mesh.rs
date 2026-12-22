@@ -75,6 +75,58 @@ impl Mesh {
         mesh
     }
 
+    /// A cylinder standing along Y, with flat ends.
+    pub fn cylinder(radius: f32, height: f32) -> Self {
+        let (y, up) = (height * 0.5, Vec2::Y);
+        // The rim is listed twice to keep a hard edge.
+        Self::lathe(&[
+            (Vec2::new(0.0, y), up),
+            (Vec2::new(radius, y), up),
+            (Vec2::new(radius, y), Vec2::X),
+            (Vec2::new(radius, -y), Vec2::X),
+            (Vec2::new(radius, -y), -up),
+            (Vec2::new(0.0, -y), -up),
+        ])
+    }
+
+    /// A cylinder with round ends. `height` includes them.
+    pub fn capsule(radius: f32, height: f32) -> Self {
+        const STEPS: u32 = 10;
+        let straight = (height * 0.5 - radius).max(0.0);
+        let profile: Vec<_> = (0..=2 * STEPS + 1)
+            .map(|index| {
+                let lower = index > STEPS;
+                let step = index - lower as u32;
+                let (sin, cos) = (step as f32 / (2 * STEPS) as f32 * PI).sin_cos();
+                let normal = Vec2::new(sin, cos);
+                let shift = if lower { -straight } else { straight };
+                (normal * radius + Vec2::Y * shift, normal)
+            })
+            .collect();
+        Self::lathe(&profile)
+    }
+
+    /// Turns an outline of (point, normal) around the Y axis, top to bottom.
+    fn lathe(profile: &[(Vec2, Vec2)]) -> Self {
+        const SEGMENTS: u32 = 32;
+        let mut mesh = Self::default();
+        let rows = profile.len() as u32 - 1;
+        for (row, (point, normal)) in profile.iter().enumerate() {
+            for segment in 0..=SEGMENTS {
+                let u = segment as f32 / SEGMENTS as f32;
+                let (sin, cos) = (u * TAU).sin_cos();
+                let turn = |v: Vec2| Vec3::new(v.x * cos, v.y, -v.x * sin);
+                mesh.vertices.push(Vertex::new(
+                    turn(*point),
+                    turn(*normal),
+                    Vec2::new(u, row as f32 / rows as f32),
+                ));
+            }
+        }
+        mesh.push_grid_indices(SEGMENTS, rows);
+        mesh
+    }
+
     /// A flat square facing up.
     pub fn plane(size: f32, divisions: u32) -> Self {
         Self::terrain(size, divisions, |_, _| 0.0)

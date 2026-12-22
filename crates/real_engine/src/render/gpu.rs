@@ -60,6 +60,22 @@ struct Instance {
     region: Vec4,
 }
 
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct LineVertex {
+    position: [f32; 3],
+    color: [f32; 4],
+}
+
+/// Looks at the world without needing a camera in it, for tools.
+pub struct Eye<'a> {
+    pub camera: Camera,
+    /// Where the camera is.
+    pub transform: Mat4,
+    /// Drawn in addition to the world's [`Lines`].
+    pub lines: &'a [Line],
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Pipeline {
     Surface(Surface),
@@ -137,6 +153,7 @@ pub struct Renderer {
     pipelines: HashMap<Pipeline, wgpu::RenderPipeline>,
     sky_pipeline: wgpu::RenderPipeline,
     shadow_pipeline: wgpu::RenderPipeline,
+    line_pipeline: wgpu::RenderPipeline,
     shadow_view: wgpu::TextureView,
     shadow_sampler: wgpu::Sampler,
     smooth: wgpu::Sampler,
@@ -148,8 +165,14 @@ pub struct Renderer {
     sprites: HashMap<Option<u32>, GpuMaterial>,
     views: Vec<ViewSlot>,
     instances: wgpu::Buffer,
-    targets: Option<Targets>,
+    lines: wgpu::Buffer,
+    /// One per picture size in use, most recent last.
+    targets: Vec<Targets>,
 }
+
+/// Enough for the editor's views, without keeping every size of a window that
+/// is being resized.
+const MAX_TARGETS: usize = 3;
 
 fn is_blended(surface: Surface) -> bool {
     surface == Surface::Water
@@ -187,18 +210,33 @@ async fn open_device(
 }
 
 impl Renderer {
-    /// A renderer without a window, for tools and tests.
-    pub async fn headless() -> Result<Self, String> {
+    /// A renderer without a window, for tools and tests. See
+    /// [`WindowSurface::open`] for `srgb`.
+    pub async fn headless(srgb: bool) -> Result<Self, String> {
         let instance = wgpu::util::new_instance_with_webgpu_detection(
             wgpu::InstanceDescriptor::new_without_display_handle(),
         )
         .await;
         let (_, device, queue) = open_device(&instance, None).await?;
-        Ok(Self::new(
-            device,
-            queue,
-            wgpu::TextureFormat::Rgba8UnormSrgb,
-        ))
+        let format = if srgb {
+            wgpu::TextureFormat::Rgba8UnormSrgb
+        } else {
+            wgpu::TextureFormat::Rgba8Unorm
+        };
+        Ok(Self::new(device, queue, format))
+    }
+
+    pub fn device(&self) -> &wgpu::Device {
+        &self.device
+    }
+
+    pub fn queue(&self) -> &wgpu::Queue {
+        &self.queue
+    }
+
+    /// What targets passed to [`Self::render`] must be made of.
+    pub fn format(&self) -> wgpu::TextureFormat {
+        self.format
     }
 
     fn new(device: wgpu::Device, queue: wgpu::Queue, format: wgpu::TextureFormat) -> Self {
@@ -294,7 +332,9 @@ impl Renderer {
             cull: bool,
             depth_write: bool,
             depth_compare: wgpu::CompareFunction,
+            topology: wgpu::PrimitiveTopology,
         }
+        let triangles = wgpu::PrimitiveTopology::TriangleList;
         let build = |spec: Spec| {
             let shadow = spec.fragment.is_none();
             let targets = [Some(wgpu::ColorTargetState {
@@ -312,6 +352,7 @@ impl Renderer {
                     buffers: spec.buffers,
                 },
                 primitive: wgpu::PrimitiveState {
+                    topology: spec.topology,
                     cull_mode: spec.cull.then_some(wgpu::Face::Back),
                     ..Default::default()
                 },
@@ -356,6 +397,7 @@ impl Renderer {
                 cull,
                 depth_write: blend.is_none(),
                 depth_compare: wgpu::CompareFunction::Less,
+                topology: triangles,
             })
         };
         let sprite = |label, blend| {
@@ -369,6 +411,7 @@ impl Renderer {
                 cull: false,
                 depth_write: false,
                 depth_compare: wgpu::CompareFunction::LessEqual,
+                topology: triangles,
             })
         };
         let alpha = wgpu::BlendState::ALPHA_BLENDING;
@@ -416,6 +459,24 @@ impl Renderer {
             cull: false,
             depth_write: false,
             depth_compare: wgpu::CompareFunction::Always,
+            topology: triangles,
+        });
+        let line_attributes = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x4];
+        let line_pipeline = build(Spec {
+            label: "lines",
+            layout: &sky_layout,
+            vertex: "vs_line",
+            fragment: Some("fs_line"),
+            buffers: &[Some(wgpu::VertexBufferLayout {
+                array_stride: size_of::<LineVertex>() as u64,
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes: &line_attributes,
+            })],
+            blend: Some(alpha),
+            cull: false,
+            depth_write: false,
+            depth_compare: wgpu::CompareFunction::LessEqual,
+            topology: wgpu::PrimitiveTopology::LineList,
         });
         let shadow_pipeline = build(Spec {
             label: "shadow",
@@ -427,6 +488,7 @@ impl Renderer {
             cull: false,
             depth_write: true,
             depth_compare: wgpu::CompareFunction::Less,
+            topology: triangles,
         });
 
         let shadow_view = make_target(&device, "shadow map", (SHADOW_SIZE, SHADOW_SIZE), 1, DEPTH);
@@ -461,7 +523,8 @@ impl Renderer {
                 nearest: false,
             },
         );
-        let instances = make_instance_buffer(&device, 1024);
+        let instances = make_vertex_buffer::<Instance>(&device, 1024);
+        let lines = make_vertex_buffer::<LineVertex>(&device, 256);
 
         Self {
             device,
@@ -473,6 +536,7 @@ impl Renderer {
             pipelines,
             sky_pipeline,
             shadow_pipeline,
+            line_pipeline,
             shadow_view,
             shadow_sampler,
             smooth,
@@ -484,19 +548,58 @@ impl Renderer {
             sprites: HashMap::new(),
             views: Vec::new(),
             instances,
-            targets: None,
+            lines,
+            targets: Vec::new(),
         }
     }
 
-    /// Draws every camera into `target`.
-    fn render(&mut self, world: &mut World, target: &wgpu::TextureView, size: (u32, u32)) {
+    /// Draws what every camera in the world sees into `target`.
+    pub fn render(&mut self, world: &mut World, target: &wgpu::TextureView, size: (u32, u32)) {
+        self.render_from(world, target, size, None);
+    }
+
+    /// Draws what `eye` sees into `target`, ignoring the world's cameras.
+    pub fn render_eye(
+        &mut self,
+        world: &mut World,
+        target: &wgpu::TextureView,
+        size: (u32, u32),
+        eye: &Eye,
+    ) {
+        self.render_from(world, target, size, Some(eye));
+    }
+
+    fn render_from(
+        &mut self,
+        world: &mut World,
+        target: &wgpu::TextureView,
+        size: (u32, u32),
+        eye: Option<&Eye>,
+    ) {
         let mut instances = Vec::new();
-        let views = self.collect(world, size, &mut instances);
+        let views = self.collect(world, size, eye, &mut instances);
+        let lines: Vec<LineVertex> = world
+            .resource::<Lines>()
+            .0
+            .iter()
+            .chain(eye.map_or(&[][..], |eye| eye.lines))
+            .flat_map(|line| [(line.from, line.color), (line.to, line.color)])
+            .map(|(position, color)| LineVertex {
+                position: position.into(),
+                color: color.into(),
+            })
+            .collect();
+        let bytes: &[u8] = bytemuck::cast_slice(&lines);
+        if bytes.len() as u64 > self.lines.size() {
+            let count = lines.len().next_power_of_two();
+            self.lines = make_vertex_buffer::<LineVertex>(&self.device, count);
+        }
+        self.queue.write_buffer(&self.lines, 0, bytes);
 
         let bytes: &[u8] = bytemuck::cast_slice(&instances);
         if bytes.len() as u64 > self.instances.size() {
             let count = instances.len().next_power_of_two();
-            self.instances = make_instance_buffer(&self.device, count);
+            self.instances = make_vertex_buffer::<Instance>(&self.device, count);
         }
         self.queue.write_buffer(&self.instances, 0, bytes);
         while self.views.len() < views.len() {
@@ -507,14 +610,19 @@ impl Renderer {
             self.queue
                 .write_buffer(&slot.buffer, 0, bytemuck::bytes_of(&view.globals));
         }
-        if self.targets.as_ref().is_none_or(|t| t.size != size) {
-            self.targets = Some(Targets {
+        let targets = match self.targets.iter().position(|t| t.size == size) {
+            Some(index) => self.targets.remove(index),
+            None => Targets {
                 size,
                 color: make_target(&self.device, "color", size, SAMPLES, self.format),
                 depth: make_target(&self.device, "depth", size, SAMPLES, DEPTH),
-            });
+            },
+        };
+        if self.targets.len() == MAX_TARGETS {
+            self.targets.remove(0);
         }
-        let targets = self.targets.as_ref().expect("created above");
+        self.targets.push(targets);
+        let targets = &self.targets[self.targets.len() - 1];
 
         let mut encoder = self.device.create_command_encoder(&Default::default());
         for (index, (view, slot)) in views.iter().zip(&self.views).enumerate() {
@@ -554,6 +662,11 @@ impl Renderer {
             }
             for draw in view.opaque.iter().chain(&view.blended) {
                 self.draw(&mut pass, draw);
+            }
+            if !lines.is_empty() {
+                pass.set_pipeline(&self.line_pipeline);
+                pass.set_vertex_buffer(0, self.lines.slice(..));
+                pass.draw(0..lines.len() as u32, 0..1);
             }
         }
         if views.is_empty() {
@@ -654,13 +767,17 @@ impl Renderer {
         &mut self,
         world: &mut World,
         size: (u32, u32),
+        eye: Option<&Eye>,
         instances: &mut Vec<Instance>,
     ) -> Vec<View> {
-        let mut cameras: Vec<(Camera, Mat4)> = world
-            .query::<(&Camera, &GlobalTransform)>()
-            .iter(world)
-            .map(|(camera, transform)| (*camera, transform.0))
-            .collect();
+        let mut cameras: Vec<(Camera, Mat4)> = match eye {
+            Some(eye) => vec![(eye.camera, eye.transform)],
+            None => world
+                .query::<(&Camera, &GlobalTransform)>()
+                .iter(world)
+                .map(|(camera, transform)| (*camera, transform.0))
+                .collect(),
+        };
         cameras.sort_by_key(|(camera, _)| camera.order);
         let sun = world
             .query::<(&DirectionalLight, &GlobalTransform)>()
@@ -1071,7 +1188,14 @@ impl Renderer {
         });
         let view = texture.create_view(&Default::default());
         self.render(world, &view, (width, height));
+        self.read(&texture)
+    }
 
+    /// Copies a texture back from the graphics card. It needs `COPY_SRC` usage
+    /// and four bytes per pixel.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn read(&self, texture: &wgpu::Texture) -> Result<Image, String> {
+        let (width, height) = (texture.width(), texture.height());
         let row = (width * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
         let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("capture"),
@@ -1147,10 +1271,10 @@ fn make_target(
         .create_view(&Default::default())
 }
 
-fn make_instance_buffer(device: &wgpu::Device, count: usize) -> wgpu::Buffer {
+fn make_vertex_buffer<T>(device: &wgpu::Device, count: usize) -> wgpu::Buffer {
     device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("instances"),
-        size: (count * size_of::<Instance>()) as u64,
+        label: Some("changing vertices"),
+        size: (count * size_of::<T>()) as u64,
         usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     })
@@ -1183,8 +1307,11 @@ pub struct WindowSurface {
 }
 
 impl WindowSurface {
-    pub(crate) async fn open(
+    /// `srgb` lets the graphics card convert linear colors when it can. Turn it
+    /// off to mix the engine's picture with tools that write sRGB themselves.
+    pub async fn open(
         window: Arc<winit::window::Window>,
+        srgb: bool,
     ) -> Result<(Renderer, Self), String> {
         let size = window.inner_size();
         let instance = wgpu::util::new_instance_with_webgpu_detection(
@@ -1199,7 +1326,7 @@ impl WindowSurface {
             .get_default_config(&adapter, size.width.max(1), size.height.max(1))
             .ok_or("this graphics card cannot draw to the window")?;
         let formats = surface.get_capabilities(&adapter).formats;
-        if let Some(format) = formats.iter().find(|format| format.is_srgb()) {
+        if let Some(format) = formats.iter().find(|format| format.is_srgb() == srgb) {
             config.format = *format;
         }
         config.present_mode = wgpu::PresentMode::AutoVsync;
@@ -1208,12 +1335,13 @@ impl WindowSurface {
         Ok((renderer, Self { surface, config }))
     }
 
-    pub(crate) fn draw(
+    /// Gets the next picture, lets `paint` fill it, and shows it. Skips the
+    /// frame when the window cannot show anything.
+    pub fn draw(
         &mut self,
         renderer: &mut Renderer,
-        world: &mut World,
-        width: u32,
-        height: u32,
+        (width, height): (u32, u32),
+        paint: impl FnOnce(&mut Renderer, &wgpu::TextureView),
     ) {
         if (self.config.width, self.config.height) != (width, height) {
             self.config.width = width;
@@ -1235,7 +1363,7 @@ impl WindowSurface {
             }
         };
         let view = frame.texture.create_view(&Default::default());
-        renderer.render(world, &view, (width, height));
+        paint(renderer, &view);
         renderer.queue.present(frame);
         if stale {
             self.surface.configure(&renderer.device, &self.config);

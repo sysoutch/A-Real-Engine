@@ -1,0 +1,251 @@
+//! A world that follows a document.
+
+use std::collections::{HashMap, HashSet};
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::Arc;
+
+use bevy_ecs::prelude::*;
+use real_audio::{Audio, Sound};
+use real_engine::prelude::*;
+use real_scene::{Prefabs, Registry, SceneEntity};
+
+use crate::document::{Document, Id, Node};
+
+/// The document entity that a world entity shows.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct Shows(pub Id);
+
+pub struct Live {
+    pub app: App,
+    entities: HashMap<Id, Entity>,
+    shown: Document,
+}
+
+impl Live {
+    /// A world for editing, which never runs.
+    pub fn new(setup: fn(&mut App)) -> Self {
+        let mut app = App::new();
+        app.insert_resource(Audio::silent());
+        Self::with(app, setup)
+    }
+
+    /// A second world with the same assets and entities, ready to play.
+    pub fn play(&self, setup: fn(&mut App), document: &Document, silent: bool) -> Self {
+        let mut app = App::new();
+        if silent {
+            app.insert_resource(Audio::silent());
+        }
+        let mut live = Self::with(app, setup);
+        // Both worlds ran the same setup, so built-in handles stay valid.
+        let (from, to) = (&self.app.world, &mut live.app.world);
+        to.insert_resource(from.resource::<Assets<Mesh>>().clone());
+        to.insert_resource(from.resource::<Assets<Image>>().clone());
+        to.insert_resource(from.resource::<Assets<Material>>().clone());
+        to.insert_resource(from.resource::<Assets<Sound>>().clone());
+        to.insert_resource(Prefabs(from.resource::<Prefabs>().0.clone()));
+        live.follow(document);
+        live
+    }
+
+    fn with(mut app: App, setup: fn(&mut App)) -> Self {
+        app.add_plugin(real_runtime::plugin);
+        setup(&mut app);
+        Self {
+            app,
+            entities: HashMap::new(),
+            shown: Document::default(),
+        }
+    }
+
+    pub fn entity(&self, id: Id) -> Option<Entity> {
+        self.entities.get(&id).copied()
+    }
+
+    /// The document entity that `entity` belongs to. Parts of a prefab belong to
+    /// the entity that uses the prefab.
+    pub fn id_of(&self, mut entity: Entity) -> Option<Id> {
+        let world = &self.app.world;
+        loop {
+            if let Some(shows) = world.get::<Shows>(entity) {
+                return Some(shows.0);
+            }
+            entity = world.get::<ChildOf>(entity)?.parent();
+        }
+    }
+
+    /// Makes entities that use this prefab appear again, after it changed.
+    pub fn forget_prefab(&mut self, name: &str) {
+        for (&id, &entity) in &self.entities {
+            let uses = self.shown.get(id).and_then(|node| node.prefab.as_deref()) == Some(name);
+            if uses {
+                self.app.world.entity_mut(entity).insert(Outdated);
+            }
+        }
+    }
+
+    /// Applies everything that changed since the last call.
+    pub fn follow(&mut self, document: &Document) {
+        let world = &mut self.app.world;
+        for (name, file) in &document.materials {
+            let known = self.shown.materials.get(name);
+            if known.is_some_and(|known| Arc::ptr_eq(known, file)) {
+                continue;
+            }
+            let material = file.to_material(world.resource());
+            world
+                .resource_mut::<Assets<Material>>()
+                .add_named(name.clone(), material);
+        }
+        world
+            .resource_mut::<Environment>()
+            .set_if_neq((*document.environment).clone());
+
+        let registry = world.resource::<Registry>().clone();
+        let outdated: HashSet<Entity> = world
+            .query_filtered::<Entity, With<Outdated>>()
+            .iter(world)
+            .collect();
+        let mut rebuild = Vec::new();
+        let mut patch = Vec::new();
+        for &id in document.ids() {
+            let (Some(new), old) = (document.get(id), self.shown.get(id)) else {
+                continue;
+            };
+            let is_outdated = self.entity(id).is_none_or(|e| outdated.contains(&e));
+            match old {
+                Some(old) if !is_outdated => {
+                    if Arc::ptr_eq(old, new) {
+                        continue;
+                    }
+                    // Without the override, the prefab's own value must come back.
+                    let lost = |name: &String| !new.components.contains_key(name);
+                    if old.prefab != new.prefab
+                        || (new.prefab.is_some() && old.components.keys().any(lost))
+                    {
+                        rebuild.push(id);
+                    } else {
+                        patch.push(id);
+                    }
+                }
+                _ => rebuild.push(id),
+            }
+        }
+
+        // Despawning takes children along, so those that stay are taken off first.
+        let gone: Vec<Id> = self
+            .entities
+            .keys()
+            .copied()
+            .filter(|&id| document.get(id).is_none())
+            .chain(rebuild.iter().copied())
+            .collect();
+        let world = &mut self.app.world;
+        for id in gone {
+            let Some(entity) = self.entities.remove(&id) else {
+                continue;
+            };
+            let children: Vec<Entity> = world
+                .get::<Children>(entity)
+                .map(|children| children.to_vec())
+                .unwrap_or_default();
+            for child in children {
+                if world.get::<Shows>(child).is_some() {
+                    world.entity_mut(child).remove::<ChildOf>();
+                }
+            }
+            world.try_despawn(entity).ok();
+        }
+
+        for id in rebuild {
+            let node = &document.get(id).expect("comes from the document");
+            let entity = spawn(world, node);
+            world.entity_mut(entity).insert(Shows(id));
+            for (name, text) in &node.components {
+                insert(world, &registry, entity, node, name, text);
+            }
+            self.entities.insert(id, entity);
+        }
+        for id in patch {
+            let (Some(old), Some(new)) = (self.shown.get(id), document.get(id)) else {
+                continue;
+            };
+            let entity = self.entities[&id];
+            world.entity_mut(entity).insert(Name::new(new.name.clone()));
+            for name in old.components.keys() {
+                if !new.components.contains_key(name) {
+                    registry.remove(world, entity, name);
+                }
+            }
+            for (name, text) in &new.components {
+                if old.components.get(name) != Some(text) {
+                    insert(world, &registry, entity, new, name, text);
+                }
+            }
+        }
+
+        for &id in document.ids() {
+            let (Some(node), Some(&entity)) = (document.get(id), self.entities.get(&id)) else {
+                continue;
+            };
+            let wanted = node.parent.and_then(|id| self.entities.get(&id)).copied();
+            let current = world.get::<ChildOf>(entity).map(ChildOf::parent);
+            if wanted != current {
+                match wanted {
+                    Some(parent) => world.entity_mut(entity).insert(ChildOf(parent)),
+                    None => world.entity_mut(entity).remove::<ChildOf>(),
+                };
+            }
+        }
+        self.shown = document.clone();
+    }
+
+    /// Runs one frame. A crash in the game becomes an error.
+    pub fn tick(&mut self, delta: f32) -> Result<(), String> {
+        catch_unwind(AssertUnwindSafe(|| self.app.tick(delta))).map_err(|panic| {
+            panic
+                .downcast_ref::<String>()
+                .cloned()
+                .or_else(|| panic.downcast_ref::<&str>().map(|text| text.to_string()))
+                .unwrap_or_else(|| "unknown problem".into())
+        })
+    }
+}
+
+/// The entity's prefab changed.
+#[derive(Component)]
+struct Outdated;
+
+fn spawn(world: &mut World, node: &Node) -> Entity {
+    if node.prefab.is_some() {
+        let description = SceneEntity {
+            prefab: node.prefab.clone(),
+            ..Default::default()
+        };
+        match real_scene::spawn_one(world, &description) {
+            Ok(entity) => {
+                world
+                    .entity_mut(entity)
+                    .insert(Name::new(node.name.clone()));
+                return entity;
+            }
+            Err(error) => log::error!("{}: {error}", node.name),
+        }
+    }
+    world
+        .spawn((Name::new(node.name.clone()), Transform::default()))
+        .id()
+}
+
+fn insert(
+    world: &mut World,
+    registry: &Registry,
+    entity: Entity,
+    node: &Node,
+    name: &str,
+    text: &real_scene::RawValue,
+) {
+    if let Err(problem) = registry.insert(world, entity, name, text) {
+        log::error!("`{name}` on `{}`: {problem}", node.name);
+        registry.remove(world, entity, name);
+    }
+}

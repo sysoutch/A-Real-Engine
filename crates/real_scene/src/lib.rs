@@ -7,13 +7,19 @@ mod builtin;
 mod registry;
 mod save;
 mod scene;
+mod value;
 
-pub use registry::{LoadError, Registry};
+pub use builtin::{find, name_of};
+pub use registry::{Hint, LoadError, Registry};
 pub use save::{SaveError, SaveStore};
 pub use scene::{
-    capture, spawn, unload, FromPrefab, Prefab, Prefabs, Scene, SceneEntity, SceneError, SceneId,
-    UnknownComponents, VERSION,
+    capture, spawn, spawn_one, unload, FromPrefab, Prefab, Prefabs, Scene, SceneEntity, SceneError,
+    SceneId, UnknownComponents, VERSION,
 };
+pub use value::{Choices, Problem, Value};
+
+/// Component data as it is written in scene files.
+pub use ron::value::RawValue;
 
 use real_engine::prelude::App;
 

@@ -48,20 +48,48 @@ impl Image {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum Projection {
     Perspective {
+        #[serde(default = "defaults::fov_y")]
         fov_y: f32,
+        #[serde(default = "defaults::near")]
         near: f32,
+        #[serde(default = "defaults::far")]
         far: f32,
     },
     /// `height` is how many world units fit vertically.
     Orthographic {
+        #[serde(default = "defaults::height")]
         height: f32,
+        #[serde(default = "defaults::near_2d")]
         near: f32,
+        #[serde(default = "defaults::far_2d")]
         far: f32,
     },
 }
 
+mod defaults {
+    pub fn fov_y() -> f32 {
+        60f32.to_radians()
+    }
+    pub fn near() -> f32 {
+        0.1
+    }
+    pub fn far() -> f32 {
+        500.0
+    }
+    pub fn height() -> f32 {
+        10.0
+    }
+    pub fn near_2d() -> f32 {
+        -1000.0
+    }
+    pub fn far_2d() -> f32 {
+        1000.0
+    }
+}
+
 #[derive(Component, Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[require(Transform)]
+#[serde(default)]
 pub struct Camera {
     pub projection: Projection,
     /// Cameras with a higher order draw on top of lower ones.
@@ -72,13 +100,19 @@ pub struct Camera {
     pub sky: bool,
 }
 
+impl Default for Camera {
+    fn default() -> Self {
+        Self::perspective()
+    }
+}
+
 impl Camera {
     pub fn perspective() -> Self {
         Self {
             projection: Projection::Perspective {
-                fov_y: 60f32.to_radians(),
-                near: 0.1,
-                far: 500.0,
+                fov_y: defaults::fov_y(),
+                near: defaults::near(),
+                far: defaults::far(),
             },
             order: 0,
             clear: Some(Vec4::new(0.0, 0.0, 0.0, 1.0)),
@@ -90,8 +124,8 @@ impl Camera {
         Self {
             projection: Projection::Orthographic {
                 height,
-                near: -1000.0,
-                far: 1000.0,
+                near: defaults::near_2d(),
+                far: defaults::far_2d(),
             },
             order: 0,
             clear: Some(srgb(0.1, 0.11, 0.14)),
@@ -112,7 +146,7 @@ impl Camera {
 }
 
 /// Which shader a material uses.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Surface {
     /// Physically based. `params` is metallic, roughness.
     Lit,
@@ -239,6 +273,19 @@ pub struct Billboard {
 /// Billboards to draw this frame. Particles fill this in every frame.
 #[derive(Resource, Debug, Default)]
 pub struct Billboards(pub Vec<Billboard>);
+
+/// A thin line in the world, hidden by what is in front of it.
+#[derive(Debug, Clone, Copy)]
+pub struct Line {
+    pub from: Vec3,
+    pub to: Vec3,
+    /// Linear color and opacity.
+    pub color: Vec4,
+}
+
+/// Lines to draw this frame, for debugging. Emptied when the next one starts.
+#[derive(Resource, Debug, Default)]
+pub struct Lines(pub Vec<Line>);
 
 /// Sunlight, shining along the transform's forward direction. Casts shadows.
 /// Only the first one is used.

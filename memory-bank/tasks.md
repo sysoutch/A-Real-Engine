@@ -114,17 +114,17 @@ Task IDs are stable: use them in progress notes and session briefs.
 
 ## 8. Editor
 
-- [ ] EDIT-1 Shell: docked panels, project open and create
-- [ ] EDIT-2 Live scene view with 2D and 3D navigation
-- [ ] EDIT-3 Hierarchy: create, rename, reparent, duplicate, delete
-- [ ] EDIT-4 Inspector generated from the component registry
-- [ ] EDIT-5 Picking and move, rotate, scale gizmos with snapping
-- [ ] EDIT-6 Undo and redo for every edit
-- [ ] EDIT-7 Play, pause, step, and restore on stop
-- [ ] EDIT-8 Asset browser with import and drag into scene
-- [ ] EDIT-9 Console and profiler panels
+- [x] EDIT-1 Shell: docked panels, project open and create
+- [x] EDIT-2 Live scene view with 2D and 3D navigation
+- [x] EDIT-3 Hierarchy: create, rename, reparent, duplicate, delete
+- [x] EDIT-4 Inspector generated from the component registry
+- [x] EDIT-5 Picking and move, rotate, scale gizmos with snapping
+- [x] EDIT-6 Undo and redo for every edit
+- [x] EDIT-7 Play, pause, step, and restore on stop
+- [x] EDIT-8 Asset browser with import and drag into scene
+- [ ] EDIT-9 Console and profiler panels (console done, profiler missing)
 - [ ] EDIT-10 Tilemap, particle and animation editors
-- [ ] EDIT-11 Autosave and crash recovery
+- [x] EDIT-11 Autosave and crash recovery
 
 ## 9. Gameplay
 

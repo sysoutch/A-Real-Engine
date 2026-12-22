@@ -1,0 +1,186 @@
+//! Ready-made objects for the Create menu, and the scenes of new projects.
+
+use real_engine::prelude::*;
+use real_scene::{RawValue, Registry, Value};
+
+use crate::document::{Document, Node};
+
+pub struct Template {
+    pub group: &'static str,
+    pub name: &'static str,
+    /// Components as in a scene file. Missing fields get their defaults.
+    parts: &'static [(&'static str, &'static str)],
+}
+
+const fn template(
+    group: &'static str,
+    name: &'static str,
+    parts: &'static [(&'static str, &'static str)],
+) -> Template {
+    Template { group, name, parts }
+}
+
+const BALL: (&str, &str) = ("Collider", "(shape: Sphere(radius: 0.5))");
+const BODY: (&str, &str) = ("RigidBody", "()");
+const FLAT: (&str, &str) = ("Dimension", "D2");
+const SPRITE: (&str, &str) = ("Sprite", "()");
+
+pub const TEMPLATES: &[Template] = &[
+    template("", "Empty", &[]),
+    template(
+        "3D",
+        "Cube",
+        &[("MeshRenderer", "()"), ("Collider", "()")],
+    ),
+    template(
+        "3D",
+        "Sphere",
+        &[("MeshRenderer", r#"(mesh: "sphere")"#), BALL],
+    ),
+    template("3D", "Cylinder", &[("MeshRenderer", r#"(mesh: "cylinder")"#)]),
+    template(
+        "3D",
+        "Capsule",
+        &[
+            ("MeshRenderer", r#"(mesh: "capsule")"#),
+            ("Collider", "(shape: Capsule(radius: 0.5, height: 2.0))"),
+        ],
+    ),
+    template("3D", "Plane", &[("MeshRenderer", r#"(mesh: "plane")"#)]),
+    template(
+        "3D",
+        "Water",
+        &[("MeshRenderer", r#"(mesh: "water plane", material: "water")"#)],
+    ),
+    template(
+        "3D",
+        "Grass",
+        &[("MeshRenderer", r#"(mesh: "grass patch", material: "grass")"#)],
+    ),
+    template("2D", "Sprite", &[SPRITE]),
+    template("2D", "Solid block", &[SPRITE, FLAT, ("Collider", "()")]),
+    template("Physics", "Falling box", &[
+        ("MeshRenderer", "()"),
+        ("Collider", "()"),
+        BODY,
+    ]),
+    template("Physics", "Falling ball", &[
+        ("MeshRenderer", r#"(mesh: "sphere")"#),
+        BALL,
+        BODY,
+    ]),
+    template("Physics", "Falling block (2D)", &[
+        SPRITE,
+        FLAT,
+        ("Collider", "()"),
+        BODY,
+    ]),
+    template("Light", "Sun", &[
+        ("DirectionalLight", "()"),
+        ("Transform", "(rotation: (-0.42, 0.28, 0.14, 0.85))"),
+    ]),
+    template("Light", "Point light", &[("PointLight", "()")]),
+    template("Camera", "3D camera", &[
+        ("Camera", "()"),
+        ("AudioListener", "(ignore_z: false, pan_strength: 0.8)"),
+    ]),
+    template("Camera", "2D camera", &[
+        (
+            "Camera",
+            "(projection: Orthographic(height: 10.0), sky: false, clear: Some((0.05, 0.1, 0.18, 1.0)))",
+        ),
+        ("AudioListener", "(ignore_z: true, pan_strength: 0.8)"),
+    ]),
+    template("Sound", "Sound", &[("AudioSource", "()")]),
+];
+
+pub fn find(name: &str) -> &'static Template {
+    TEMPLATES
+        .iter()
+        .find(|template| template.name == name)
+        .expect("a known template")
+}
+
+impl Template {
+    pub fn node(&self, registry: &Registry) -> Node {
+        let mut node = Node {
+            name: self.name.into(),
+            ..Default::default()
+        };
+        node.set_transform(&Transform::default());
+        for (name, text) in self.parts {
+            let part = RawValue::from_ron(text)
+                .map_err(|error| error.to_string())
+                .and_then(|text| registry.open(name, text))
+                // Closing it again writes all fields.
+                .and_then(|(value, _)| registry.close(name, &value));
+            match part {
+                Ok(part) => {
+                    node.components.insert(name.to_string(), part);
+                }
+                Err(error) => log::error!("{}: `{name}`: {error}", self.name),
+            }
+        }
+        // A quaternion written by hand is never exactly normalized.
+        if let Some(mut transform) = node.transform() {
+            transform.rotation = transform.rotation.normalize();
+            node.set_transform(&transform);
+        }
+        node
+    }
+}
+
+/// One of the ready-made particle effects.
+pub fn effect(registry: &Registry, name: &str, two_d: bool) -> Option<Node> {
+    let (_, make) = real_particles::presets::ALL
+        .iter()
+        .find(|(known, _)| *known == name)?;
+    let mut settings = make();
+    settings.flat = two_d;
+    // It would remove itself, which makes no sense for something placed by hand.
+    settings.despawn_when_finished = false;
+    let (settings, _) = Value::describe(&settings).ok()?;
+    let value = Value::Struct("ParticleEmitter", vec![("settings", settings)]);
+    let mut node = Node {
+        name: name.into(),
+        ..Default::default()
+    };
+    node.set_transform(&Transform::default());
+    node.components.insert(
+        "ParticleEmitter".into(),
+        registry.close("ParticleEmitter", &value).ok()?,
+    );
+    Some(node)
+}
+
+/// What a new project starts with.
+pub fn starter(registry: &Registry, two_d: bool) -> Document {
+    let mut document = Document::default();
+    let mut add = |template: &str, name: &str, position: [f32; 3], scale: [f32; 3]| {
+        let mut node = find(template).node(registry);
+        node.name = name.into();
+        let mut transform = node.transform().unwrap_or_default();
+        transform.translation = position.into();
+        transform.scale = scale.into();
+        if template == "3D camera" {
+            transform = transform.looking_at(Vec3::new(0.0, 1.0, 0.0), Vec3::Y);
+        }
+        node.set_transform(&transform);
+        document.add(node);
+    };
+    let one = [1.0; 3];
+    if two_d {
+        add("2D camera", "Camera", [0.0; 3], one);
+        add("Solid block", "Ground", [0.0, -3.0, 0.0], [14.0, 1.0, 1.0]);
+        add("Falling block (2D)", "Box", [0.0, 2.0, 0.0], one);
+        add("Falling block (2D)", "Box", [0.6, 3.5, 0.0], one);
+    } else {
+        add("3D camera", "Camera", [5.0, 4.0, 9.0], one);
+        add("Sun", "Sun", [0.0, 8.0, 0.0], one);
+        add("Cube", "Ground", [0.0, -0.5, 0.0], [20.0, 1.0, 20.0]);
+        add("Falling box", "Box", [0.0, 0.5, 0.0], one);
+        add("Falling box", "Box", [0.3, 2.5, 0.0], one);
+        add("Falling ball", "Ball", [-1.5, 4.0, 0.0], one);
+    }
+    document
+}

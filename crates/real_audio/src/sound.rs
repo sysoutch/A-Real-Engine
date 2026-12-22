@@ -19,7 +19,10 @@ impl fmt::Display for SoundError {
 
 impl std::error::Error for SoundError {}
 
+/// Cheap to clone; copies share the samples.
+///
 /// A sound asset, stored in `Assets<Sound>`. Reads wav, ogg, mp3 and flac.
+#[derive(Clone)]
 pub struct Sound {
     /// How many one-shot copies may play at once. Starting another one stops
     /// the oldest. Does not limit audio sources or music.
@@ -37,6 +40,9 @@ impl fmt::Debug for Sound {
     }
 }
 
+// Games have few sounds, so their size here does not matter.
+#[allow(clippy::large_enum_variant)]
+#[derive(Clone)]
 pub(crate) enum SoundData {
     Decoded(StaticSoundData),
     /// Compressed file contents, decoded on a thread while playing.

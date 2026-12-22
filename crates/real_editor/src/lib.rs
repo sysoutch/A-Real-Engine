@@ -1,0 +1,52 @@
+//! The Real Engine editor.
+//!
+//! A game with its own components and systems opens the editor from its own
+//! program, so that both are available in it:
+//!
+//! ```no_run
+//! fn game(app: &mut real_engine::app::App) {
+//!     // Register components in `real_scene::Registry` and add systems here.
+//! }
+//! real_editor::run(game);
+//! ```
+#![cfg(not(target_arch = "wasm32"))]
+
+mod camera;
+mod console;
+mod document;
+mod editor;
+mod gizmo;
+mod inspector;
+mod live;
+mod objects;
+mod overlay;
+mod panels;
+mod pictures;
+mod screen;
+mod shell;
+#[cfg(test)]
+mod tests;
+mod workspace;
+
+use std::path::Path;
+
+use real_engine::app::App;
+
+/// Opens the editor. `setup` adds the game's own components and systems.
+///
+/// Reads the command line: a project folder to open right away, or
+/// `--shot <folder>` to save pictures of the editor instead.
+pub fn run(setup: fn(&mut App)) {
+    console::install();
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let result = match arguments.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        ["--shot", folder] => pictures::save(Path::new(folder), setup),
+        [project] => shell::run(setup, Some(Path::new(project))),
+        [] => shell::run(setup, None),
+        _ => Err("usage: real_editor [project folder]".into()),
+    };
+    if let Err(error) = result {
+        eprintln!("{error}");
+        std::process::exit(1);
+    }
+}

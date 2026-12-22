@@ -48,6 +48,19 @@ pub fn plugin(app: &mut App) {
     );
 }
 
+/// While this exists, finished emitters stay, for editors.
+#[derive(Resource, Debug, Clone, Copy, Default)]
+pub struct KeepFinished;
+
+/// Moves all particles on without running the game, for editors.
+pub fn preview(world: &mut World, delta: f32) {
+    world.init_resource::<KeepFinished>();
+    world.resource_mut::<Time>().delta = delta;
+    world
+        .run_system_cached(update_particles)
+        .expect("only needs what the plugin adds");
+}
+
 fn soft_dot(size: u32) -> Image {
     let mut rgba = Vec::with_capacity((size * size * 4) as usize);
     for y in 0..size {
@@ -69,6 +82,7 @@ fn update_particles(
     mut commands: Commands,
     time: Res<Time>,
     dot: Res<DefaultParticleImage>,
+    keep: Option<Res<KeepFinished>>,
     mut billboards: ResMut<Billboards>,
     mut emitters: Query<(Entity, &mut ParticleEmitter, &GlobalTransform)>,
 ) {
@@ -79,7 +93,8 @@ fn update_particles(
         let placement = Placement::new(transform.0, emitter.settings.flat);
         emitter.update(time.delta, &placement, entity.to_bits());
         emitter.draw(&placement, dot.0, &mut billboards.0);
-        if emitter.settings.despawn_when_finished && emitter.is_finished() {
+        let gone = emitter.settings.despawn_when_finished && emitter.is_finished();
+        if gone && keep.is_none() {
             commands.entity(entity).despawn();
         }
     }

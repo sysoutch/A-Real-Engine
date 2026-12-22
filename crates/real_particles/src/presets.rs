@@ -6,8 +6,11 @@ use real_engine::prelude::{srgb, Vec3, Vec4};
 
 use crate::settings::{Blend, Burst, Curve, EmitterSettings, Shape, Space};
 
+/// A name and what makes its settings.
+pub type Preset = (&'static str, fn() -> EmitterSettings);
+
 /// Every preset with its name, for editors and menus.
-pub const ALL: [(&str, fn() -> EmitterSettings); 7] = [
+pub const ALL: [Preset; 7] = [
     ("fire", fire),
     ("smoke", smoke),
     ("sparks", sparks),

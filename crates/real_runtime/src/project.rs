@@ -1,0 +1,242 @@
+//! A project is a folder with a `project.ron`. Every other file in it is an
+//! asset, named by its path inside the folder.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use real_audio::Sound;
+use real_engine::prelude::*;
+use real_scene::{Prefabs, Scene};
+use serde::{Deserialize, Serialize};
+
+use crate::MaterialFile;
+
+pub const SCENE_END: &str = ".scene.ron";
+pub const MATERIAL_END: &str = ".material.ron";
+pub const PREFAB_END: &str = ".prefab.ron";
+const SETTINGS: &str = "project.ron";
+/// Longer files are decoded while they play instead of up front.
+const STREAMED_SIZE: u64 = 1_000_000;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ProjectSettings {
+    pub name: String,
+    /// The scene a game starts with.
+    pub main_scene: String,
+    /// Keep hard edges in all images.
+    pub pixel_art: bool,
+    /// New objects are for a 2D game.
+    pub two_d: bool,
+}
+
+impl Default for ProjectSettings {
+    fn default() -> Self {
+        Self {
+            name: "My game".into(),
+            main_scene: "scenes/main.scene.ron".into(),
+            pixel_art: false,
+            two_d: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum AssetKind {
+    Scene,
+    Prefab,
+    Material,
+    Image,
+    Sound,
+}
+
+impl AssetKind {
+    pub fn of(name: &str) -> Option<Self> {
+        let name = name.to_ascii_lowercase();
+        let ends = |ends: &[&str]| ends.iter().any(|end| name.ends_with(end));
+        if ends(&[SCENE_END]) {
+            Some(Self::Scene)
+        } else if ends(&[PREFAB_END]) {
+            Some(Self::Prefab)
+        } else if ends(&[MATERIAL_END]) {
+            Some(Self::Material)
+        } else if ends(&[".png", ".jpg", ".jpeg"]) {
+            Some(Self::Image)
+        } else if ends(&[".wav", ".ogg", ".mp3", ".flac"]) {
+            Some(Self::Sound)
+        } else {
+            None
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Project {
+    pub folder: PathBuf,
+    pub settings: ProjectSettings,
+}
+
+impl Project {
+    pub fn load(folder: &Path) -> Result<Self, String> {
+        let path = folder.join(SETTINGS);
+        let text = std::fs::read_to_string(&path)
+            .map_err(|error| format!("{} is not a project: {error}", folder.display()))?;
+        let settings =
+            ron::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))?;
+        Ok(Self {
+            folder: folder.into(),
+            settings,
+        })
+    }
+
+    /// Creates the folder if needed. Never touches an existing project.
+    pub fn create(folder: &Path, settings: ProjectSettings) -> Result<Self, String> {
+        if folder.join(SETTINGS).exists() {
+            return Err(format!("{} already is a project", folder.display()));
+        }
+        let project = Self {
+            folder: folder.into(),
+            settings,
+        };
+        project.save()?;
+        Ok(project)
+    }
+
+    pub fn save(&self) -> Result<(), String> {
+        let text = ron::ser::to_string_pretty(&self.settings, Default::default())
+            .map_err(|error| error.to_string())?;
+        self.write(SETTINGS, &text)
+    }
+
+    pub fn path(&self, name: &str) -> PathBuf {
+        self.folder.join(name)
+    }
+
+    /// Writes a file of the project, creating its folder if needed.
+    pub fn write(&self, name: &str, text: &str) -> Result<(), String> {
+        let path = self.path(name);
+        let write = || {
+            if let Some(folder) = path.parent() {
+                std::fs::create_dir_all(folder)?;
+            }
+            // Written next to it first, so a crash never leaves half a file.
+            let temporary = path.with_extension("tmp");
+            std::fs::write(&temporary, text)?;
+            std::fs::rename(&temporary, &path)
+        };
+        write().map_err(|error| format!("could not write {}: {error}", path.display()))
+    }
+
+    /// The names of all assets, sorted by kind and name.
+    pub fn assets(&self) -> Vec<(AssetKind, String)> {
+        let mut found = Vec::new();
+        let mut folders = vec![self.folder.clone()];
+        while let Some(folder) = folders.pop() {
+            let Ok(entries) = std::fs::read_dir(&folder) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let hidden = entry.file_name().to_string_lossy().starts_with('.');
+                // `file_type` does not follow links, which could form a loop.
+                let Ok(kind) = entry.file_type() else {
+                    continue;
+                };
+                if hidden {
+                    continue;
+                }
+                if kind.is_dir() {
+                    folders.push(entry.path());
+                } else if let Ok(path) = entry.path().strip_prefix(&self.folder) {
+                    let name = path.to_string_lossy().replace('\\', "/");
+                    if let Some(kind) = AssetKind::of(&name) {
+                        found.push((kind, name));
+                    }
+                }
+            }
+        }
+        found.sort();
+        found
+    }
+
+    /// Loads everything except scenes and materials. Problems are logged and
+    /// the file is skipped.
+    pub fn load_assets(&self, world: &mut World) {
+        for (kind, name) in self.assets() {
+            if let Err(error) = self.load_asset(world, kind, &name) {
+                log::error!("{name}: {error}");
+            }
+        }
+    }
+
+    pub fn load_asset(&self, world: &mut World, kind: AssetKind, name: &str) -> Result<(), String> {
+        let path = self.path(name);
+        let read = || std::fs::read(&path).map_err(|error| error.to_string());
+        match kind {
+            AssetKind::Image => {
+                let mut image = Image::from_bytes(&read()?).map_err(|error| error.to_string())?;
+                image.nearest = self.settings.pixel_art;
+                world.resource_mut::<Assets<Image>>().add_named(name, image);
+            }
+            AssetKind::Sound => {
+                let bytes = read()?;
+                let sound = if bytes.len() as u64 > STREAMED_SIZE {
+                    Sound::streamed(bytes)
+                } else {
+                    Sound::from_bytes(&bytes)
+                };
+                let sound = sound.map_err(|error| error.to_string())?;
+                world.resource_mut::<Assets<Sound>>().add_named(name, sound);
+            }
+            AssetKind::Prefab => {
+                let prefab = Scene::read(&path).map_err(|error| error.to_string())?;
+                world
+                    .resource_mut::<Prefabs>()
+                    .0
+                    .insert(name.into(), prefab);
+            }
+            AssetKind::Scene | AssetKind::Material => {}
+        }
+        Ok(())
+    }
+}
+
+/// All materials of a project by name. Problems are logged and skipped.
+pub fn read_materials(project: &Project) -> BTreeMap<String, MaterialFile> {
+    let mut materials = BTreeMap::new();
+    for (kind, name) in project.assets() {
+        if kind != AssetKind::Material {
+            continue;
+        }
+        let text = std::fs::read_to_string(project.path(&name)).map_err(|error| error.to_string());
+        let file = text.and_then(|text| ron::from_str(&text).map_err(|error| error.to_string()));
+        match file {
+            Ok(file) => {
+                materials.insert(name, file);
+            }
+            Err(error) => log::error!("{name}: {error}"),
+        }
+    }
+    materials
+}
+
+/// A game that is ready to run, showing the project's main scene.
+pub fn open(folder: &Path) -> Result<App, String> {
+    let project = Project::load(folder)?;
+    let mut app = App::new();
+    app.add_plugin(crate::plugin);
+    app.insert_resource(WindowConfig {
+        title: project.settings.name.clone(),
+        ..Default::default()
+    });
+    project.load_assets(&mut app.world);
+    for (name, file) in read_materials(&project) {
+        let material = file.to_material(app.world.resource());
+        app.world
+            .resource_mut::<Assets<Material>>()
+            .add_named(name, material);
+    }
+    let scene = Scene::read(project.path(&project.settings.main_scene))
+        .map_err(|error| error.to_string())?;
+    real_scene::spawn(&mut app.world, &scene).map_err(|error| error.to_string())?;
+    Ok(app)
+}

@@ -8,6 +8,9 @@ pub use gilrs::{Axis as GamepadAxis, Button as GamepadButton};
 pub use winit::event::MouseButton;
 pub use winit::keyboard::KeyCode;
 
+use winit::event::{ElementState, MouseScrollDelta, WindowEvent};
+use winit::keyboard::PhysicalKey;
+
 /// Presses and releases are kept separately for frame updates and fixed steps.
 /// A frame may run zero or several fixed steps, so sharing one set would make
 /// fixed-update systems miss presses or see them twice.
@@ -169,6 +172,32 @@ impl Input {
 
     pub fn set_pad_axis(&mut self, axis: GamepadAxis, value: f32) {
         self.axes.insert(axis, value);
+    }
+
+    /// Takes over keyboard and mouse changes from a window. Mouse movement for
+    /// `mouse_delta` arrives separately, as a device event.
+    pub fn window_event(&mut self, event: &WindowEvent) {
+        match event {
+            WindowEvent::Focused(false) => self.release_all(),
+            WindowEvent::KeyboardInput { event, .. } => {
+                if let PhysicalKey::Code(key) = event.physical_key {
+                    self.set_key(key, event.state == ElementState::Pressed);
+                }
+            }
+            WindowEvent::MouseInput { state, button, .. } => {
+                self.set_mouse(*button, *state == ElementState::Pressed);
+            }
+            WindowEvent::CursorMoved { position, .. } => {
+                self.cursor = Vec2::new(position.x as f32, position.y as f32);
+            }
+            WindowEvent::MouseWheel { delta, .. } => {
+                self.scroll += match delta {
+                    MouseScrollDelta::LineDelta(x, y) => Vec2::new(*x, *y),
+                    MouseScrollDelta::PixelDelta(p) => Vec2::new(p.x as f32, p.y as f32) / 40.0,
+                };
+            }
+            _ => {}
+        }
     }
 
     /// Releases everything. Called when the window loses focus, because the

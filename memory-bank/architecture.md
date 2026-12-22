@@ -7,11 +7,20 @@
 | `real_particles` | Emitters; writes `Billboards` every frame |
 | `real_audio` | Sound effects, music, positional audio |
 | `real_scene` | Component registry, RON scenes, prefabs |
+| `real_runtime` | Project folders and their files; plays a project |
+| `real_editor` | The editor. Desktop only, empty on the web |
 | `real_demos` | Small games that show and test the engine; uses all crates |
 
 Each feature crate exposes `pub fn plugin(app: &mut App)`, used as
 `app.add_plugin(real_physics::plugin)`. Feature crates depend on `real_engine`,
-never on each other.
+never on each other. `real_runtime` puts them all together, and `real_editor`
+builds on that.
+
+Editor: `Document` is the scene being edited and the only thing that is changed,
+saved and undone. `Live` is a world that follows it, so systems never write back.
+Undo keeps whole documents, which share unchanged parts. Playing uses a second
+`Live` that is thrown away on stop. The inspector is built from the component
+registry, so a registered component needs no editor code.
 
 Several sessions may work in this folder at once:
 

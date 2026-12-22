@@ -1,0 +1,144 @@
+//! Makes the components of all engine features available to scene files.
+
+use real_audio::{AudioListener, AudioSource, Falloff, Group, Sound};
+use real_engine::prelude::*;
+use real_particles::{EmitterSettings, ParticleEmitter};
+use real_physics::{CharacterController, Collider, Dimension, ExternalForces, RigidBody, Velocity};
+use real_scene::{find, name_of, Hint, Registry};
+use serde::{Deserialize, Serialize};
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+struct EmitterFile {
+    image: Option<String>,
+    settings: EmitterSettings,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(default)]
+struct AudioSourceFile {
+    sound: String,
+    group: Group,
+    volume: f32,
+    pitch: f32,
+    pan: f32,
+    looping: bool,
+    paused: bool,
+    falloff: Option<Falloff>,
+    despawn_when_finished: bool,
+}
+
+impl Default for AudioSourceFile {
+    fn default() -> Self {
+        Self {
+            sound: "coin".into(),
+            group: Group::Effects,
+            volume: 1.0,
+            pitch: 1.0,
+            pan: 0.0,
+            looping: false,
+            paused: false,
+            falloff: Some(Falloff::default()),
+            despawn_when_finished: false,
+        }
+    }
+}
+
+// `Joint` is left out: it names other entities, which scene files cannot yet.
+pub(crate) fn register(registry: &mut Registry) {
+    registry
+        .register::<RigidBody>("RigidBody")
+        .register::<Collider>("Collider")
+        .register::<Dimension>("Dimension")
+        .register::<Velocity>("Velocity")
+        .register::<ExternalForces>("ExternalForces")
+        .register::<CharacterController>("CharacterController")
+        .register::<AudioListener>("AudioListener")
+        .register_as::<ParticleEmitter, EmitterFile>(
+            "ParticleEmitter",
+            |world, emitter| {
+                Ok(EmitterFile {
+                    image: emitter
+                        .image
+                        .map(|image| name_of(world, image, "image"))
+                        .transpose()?,
+                    settings: emitter.settings.clone(),
+                })
+            },
+            |world, file| {
+                let mut emitter = ParticleEmitter::new(file.settings);
+                emitter.image = file
+                    .image
+                    .map(|name| find::<Image>(world, &name, "image"))
+                    .transpose()?;
+                Ok(emitter)
+            },
+        )
+        .register_as::<AudioSource, AudioSourceFile>(
+            "AudioSource",
+            |world, source| {
+                Ok(AudioSourceFile {
+                    sound: name_of(world, source.sound, "sound")?,
+                    group: source.group,
+                    volume: source.volume,
+                    pitch: source.pitch,
+                    pan: source.pan,
+                    looping: source.looping,
+                    paused: source.paused,
+                    falloff: source.falloff,
+                    despawn_when_finished: source.despawn_when_finished,
+                })
+            },
+            |world, file| {
+                let mut source = AudioSource::new(find::<Sound>(world, &file.sound, "sound")?);
+                source.group = file.group;
+                source.volume = file.volume;
+                source.pitch = file.pitch;
+                source.pan = file.pan;
+                source.looping = file.looping;
+                source.paused = file.paused;
+                source.falloff = file.falloff;
+                source.despawn_when_finished = file.despawn_when_finished;
+                Ok(source)
+            },
+        )
+        .hint("CharacterController.max_slope", Hint::Angle)
+        .hint("Collider.friction", Hint::Range(0.0, 2.0))
+        .hint("Collider.restitution", Hint::Range(0.0, 1.0))
+        .hint("AudioListener.pan_strength", Hint::Range(0.0, 1.0))
+        .hint("AudioSource.sound", Hint::Sound)
+        .hint("AudioSource.volume", Hint::Range(0.0, 2.0))
+        .hint("AudioSource.pan", Hint::Range(-1.0, 1.0))
+        .hint("ParticleEmitter.image", Hint::Image)
+        .hint("ParticleEmitter.settings.color.*.1", Hint::Color)
+        .hint("ParticleEmitter.settings.shape.angle", Hint::Angle)
+        .hint("ParticleEmitter.settings.rotation.min", Hint::Angle)
+        .hint("ParticleEmitter.settings.rotation.max", Hint::Angle)
+        .hint("ParticleEmitter.settings.spin.min", Hint::Angle)
+        .hint("ParticleEmitter.settings.spin.max", Hint::Angle);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use real_scene::Value;
+
+    /// The editor can add every component, show it, and write it back unchanged.
+    #[test]
+    fn every_component_has_a_usable_default() {
+        let mut app = App::new();
+        app.insert_resource(real_audio::Audio::silent());
+        app.add_plugin(crate::plugin);
+        let registry = app.world.resource::<Registry>().clone();
+        for name in registry.names() {
+            let text = registry.close(name, &Value::Default).expect(name);
+            let (value, _) = registry.open(name, &text).expect(name);
+            assert_eq!(registry.close(name, &value).expect(name), text);
+            let entity = app.world.spawn_empty().id();
+            registry
+                .insert(&mut app.world, entity, name, &text)
+                .expect(name);
+        }
+        app.tick(1.0 / 60.0);
+    }
+}

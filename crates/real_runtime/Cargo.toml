@@ -1,0 +1,21 @@
+[package]
+name = "real_runtime"
+version.workspace = true
+edition.workspace = true
+description = "Loads and plays Real Engine projects"
+default-run = "real_player"
+
+[[bin]]
+name = "real_player"
+path = "src/main.rs"
+
+[dependencies]
+bevy_ecs.workspace = true
+log.workspace = true
+real_audio.workspace = true
+real_engine.workspace = true
+real_particles.workspace = true
+real_physics.workspace = true
+real_scene.workspace = true
+ron.workspace = true
+serde.workspace = true

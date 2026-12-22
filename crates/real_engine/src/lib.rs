@@ -11,13 +11,15 @@ mod window;
 pub use bevy_ecs;
 pub use glam;
 
+pub use window::{set_cursor_lock, Gamepads};
+
 pub mod prelude {
     pub use crate::app::{App, AppExit, EngineSet, Stage};
     pub use crate::assets::{Assets, Handle};
     pub use crate::input::{GamepadAxis, GamepadButton, Input, KeyCode, MouseButton};
     pub use crate::render::{
-        srgb, Billboard, Billboards, Camera, DirectionalLight, Environment, Image, Material, Mesh,
-        MeshRenderer, PointLight, Projection, Sprite, Surface,
+        srgb, Billboard, Billboards, Camera, DirectionalLight, Environment, Image, Line, Lines,
+        Material, Mesh, MeshRenderer, PointLight, Projection, Sprite, Surface,
     };
     pub use crate::time::Time;
     pub use crate::transform::{GlobalTransform, Transform};

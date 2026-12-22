@@ -1,0 +1,161 @@
+//! Drives the real panels with a made-up mouse, without graphics.
+
+use std::path::PathBuf;
+
+use egui::vec2;
+use real_engine::prelude::*;
+
+use crate::panels::find_by_name;
+use crate::pictures::Robot;
+use crate::workspace::{Action, Dialog, Next};
+
+/// A folder that is removed again at the end of the test.
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new(name: &str) -> Self {
+        let name = format!("real_editor_{}_{name}", std::process::id());
+        Self(std::env::temp_dir().join(name))
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        std::fs::remove_dir_all(&self.0).ok();
+    }
+}
+
+fn height(robot: &mut Robot, name: &str) -> f32 {
+    let id = find_by_name(&robot.workspace().document, name).unwrap();
+    let live = robot.workspace().shown();
+    let entity = live.entity(id).unwrap();
+    let world = &live.app.world;
+    world
+        .get::<GlobalTransform>(entity)
+        .unwrap()
+        .translation()
+        .y
+}
+
+#[test]
+fn objects_can_be_dragged_undone_and_saved() {
+    let folder = Folder::new("edit");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, "Test", true);
+    robot.wait(3);
+    let workspace = robot.workspace();
+    workspace.run(Action::Create("Sprite", None));
+    let id = workspace.selection[0];
+    robot.wait(2);
+
+    // In 2D, the camera looks at the new sprite, so the handles are in the
+    // middle of the view.
+    let view = robot.workspace().view_rect;
+    let handle = view.center() + vec2(60.0, 0.0);
+    robot.drag(handle, handle + vec2(100.0, 40.0));
+    let place = |robot: &mut Robot| {
+        let node = robot.workspace().document.get(id).cloned();
+        node.unwrap().transform().unwrap().translation
+    };
+    let moved = place(&mut robot);
+    assert!(moved.x > 0.5, "{moved}");
+    assert_eq!(moved.y, 0.0);
+
+    robot.workspace().undo();
+    robot.wait(1);
+    assert_eq!(place(&mut robot), Vec3::ZERO);
+    robot.workspace().redo();
+    robot.wait(1);
+    assert_eq!(place(&mut robot), moved);
+
+    assert!(robot.workspace().save());
+    let scene = robot.workspace().scene_name.clone();
+    robot.workspace().go(Next::Scene(scene));
+    robot.wait(2);
+    assert!(!robot.workspace().is_changed());
+    let id = find_by_name(&robot.workspace().document, "Sprite").unwrap();
+    let node = robot.workspace().document.get(id).cloned().unwrap();
+    assert_eq!(node.transform().unwrap().translation, moved);
+}
+
+#[test]
+fn clicking_selects_what_is_under_the_mouse() {
+    let folder = Folder::new("pick");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, "Test", false);
+    robot.wait(3);
+    let ball = find_by_name(&robot.workspace().document, "Ball").unwrap();
+    robot.workspace().select(ball, false);
+    robot.workspace().run(Action::Focus);
+    robot.workspace().selection.clear();
+    robot.wait(2);
+    let center = robot.workspace().view_rect.center();
+    robot.click(center);
+    assert_eq!(robot.workspace().selection, [ball]);
+}
+
+#[test]
+fn playing_never_changes_the_scene() {
+    let folder = Folder::new("play");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, "Test", false);
+    robot.wait(2);
+    let before = height(&mut robot, "Ball");
+    robot.workspace().start();
+    robot.wait(60);
+    assert!(height(&mut robot, "Ball") < before - 1.0);
+    robot.workspace().stop();
+    robot.wait(1);
+    assert_eq!(height(&mut robot, "Ball"), before);
+    assert!(!robot.workspace().is_changed());
+}
+
+#[test]
+fn unsaved_work_can_be_recovered() {
+    let folder = Folder::new("recover");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, "Test", false);
+    robot.workspace().run(Action::Create("Sphere", None));
+    robot.workspace().new_material(Some("water"));
+    robot.wait(1);
+    robot.workspace().write_recovery();
+
+    // Closing without an answer keeps the copy for the next time.
+    robot.editor.open(&folder.0);
+    robot.wait(1);
+    robot.editor.close();
+    robot.wait(1);
+    assert!(robot.editor.quit);
+    robot.editor.open(&folder.0);
+    robot.wait(1);
+
+    let workspace = robot.workspace();
+    assert!(find_by_name(&workspace.document, "Sphere").is_none());
+    let Some(Dialog::Recover(recovery)) = workspace.dialog.take() else {
+        panic!("nothing to recover");
+    };
+    workspace.recover(*recovery);
+    assert!(find_by_name(&workspace.document, "Sphere").is_some());
+    assert_eq!(workspace.document.materials.len(), 1);
+    assert!(workspace.is_changed() && workspace.can_undo());
+}
+
+#[test]
+fn prefabs_keep_what_they_were_made_from() {
+    let folder = Folder::new("prefab");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, "Test", false);
+    robot.wait(2);
+    let ball = find_by_name(&robot.workspace().document, "Ball").unwrap();
+    robot.workspace().run(Action::MakePrefab(ball));
+    robot.workspace().select(ball, false);
+    robot.workspace().run(Action::Duplicate);
+    robot.wait(2);
+    let ids = [ball, robot.workspace().selection[0]];
+    assert_ne!(ids[0], ids[1]);
+    for id in ids {
+        let live = robot.workspace().shown();
+        let entity = live.entity(id).unwrap();
+        assert!(live.app.world.get::<MeshRenderer>(entity).is_some());
+    }
+}
