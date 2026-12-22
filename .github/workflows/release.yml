@@ -1,0 +1,115 @@
+# Builds the Windows installer and puts it on GitHub as a release.
+#
+# A release is made by pushing a tag that names the version in Cargo.toml:
+#   git tag v0.2.0
+#   git push origin v0.2.0
+# Started by hand instead (Actions, Release, Run workflow), it makes a draft
+# that only the owner sees, to look at before anything is public.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+# One release at a time. A second one waits instead of cutting in.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: Tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      # For the tests of C# scripts. Without it they are skipped.
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal --component rustfmt
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target/debug
+          key: test-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: test-${{ runner.os }}-
+      - name: Format
+        run: cargo fmt --check
+      - name: Tests
+        run: cargo test --workspace
+
+  installer:
+    name: Installer
+    needs: test
+    runs-on: windows-latest
+    permissions:
+      # To make the release and attach the installer.
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        id: version
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "The tag $env:GITHUB_REF_NAME does not fit version $version in Cargo.toml."
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --yes --no-progress
+          }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target/installer
+          key: installer-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: installer-${{ runner.os }}-
+      - name: Build the installer
+        shell: pwsh
+        run: .\installer\build.ps1
+      - name: Checksum
+        shell: pwsh
+        run: |
+          $setup = "dist\installer\a-real-engine-${{ steps.version.outputs.version }}-setup.exe"
+          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
+          "$hash  $(Split-Path $setup -Leaf)" | Set-Content "$setup.sha256"
+          Copy-Item target\installer\licenses.txt dist\installer\licenses.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: dist/installer/
+      - name: Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = '${{ steps.version.outputs.version }}'
+          $tag = "v$version"
+          $files = Get-ChildItem dist\installer -File | ForEach-Object FullName
+          $options = @('--title', "A Real Engine $version", '--notes-file', '.github\release-notes.md', '--generate-notes')
+          if ($env:GITHUB_REF_TYPE -ne 'tag') {
+            # Started by hand: a draft. An older draft of this version goes.
+            gh release view $tag --json isDraft --jq .isDraft 2>$null | Set-Variable draft
+            if ($draft -eq 'true') { gh release delete $tag --yes }
+            if ($draft -eq 'false') { throw "$tag is released already. Raise the version in Cargo.toml first." }
+            $options += '--draft', '--target', $env:GITHUB_SHA
+          } else {
+            $options += '--verify-tag'
+          }
+          gh release create $tag @files @options
+          if ($LASTEXITCODE) { throw 'the release could not be made' }
