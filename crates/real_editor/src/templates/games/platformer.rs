@@ -1,6 +1,7 @@
 //! Jump and run: platforms in a row, coins above them.
 
-use crate::templates::build::{Build, Button, Look, Plan, Rig, FOUR_WAY, TWO_WAY};
+use crate::templates::build::{Build, Button, Plan, Rig, FOUR_WAY, TWO_WAY};
+use crate::templates::looks::Look;
 use crate::templates::options::{Angle, Camera};
 
 const THICKNESS: f32 = 0.5;
@@ -16,10 +17,12 @@ pub fn build(build: &mut Build) {
     build.lay_out(Plan::Side);
     for (middle, width) in GROUND {
         build.solid("Ground", Look::Ground, [middle, -0.5], [width, 1.0], 0.0);
+        build.verge(middle - width * 0.5, middle + width * 0.5);
     }
+    build.hills();
     for (middle, top, width) in PLATFORMS {
         let at = [middle, top - THICKNESS * 0.5];
-        build.solid("Platform", Look::Wall, at, [width, THICKNESS], 0.0);
+        build.solid("Platform", Look::Stone, at, [width, THICKNESS], 0.0);
         build.pickup("Coin", Look::Gold, [middle, top + COIN_ABOVE]);
     }
     build.pickup("Coin", Look::Gold, [28.0, COIN_ABOVE]);

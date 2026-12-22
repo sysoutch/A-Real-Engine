@@ -100,6 +100,11 @@ impl Object {
         self
     }
 
+    /// Adds a component to an object that exists already.
+    pub fn add_part(&mut self, name: &'static str, text: impl Into<String>) {
+        self.parts.push((name, text.into()));
+    }
+
     /// `name` is the file in `templates/scripts`, without its ending.
     pub fn script(mut self, name: &'static str, values: &[(&'static str, Value)]) -> Self {
         self.add_script(name, values);
@@ -126,13 +131,18 @@ impl Object {
         self
     }
 
+    /// Puts an object that exists already somewhere else.
+    pub fn move_to(&mut self, place: Vec3) {
+        self.transform.get_or_insert_default().translation = place;
+    }
+
     pub fn place(&self) -> Vec3 {
         self.transform.unwrap_or_default().translation
     }
 }
 
 /// A number as short as it can be written.
-fn number(value: f32) -> String {
+pub fn number(value: f32) -> String {
     let rounded = (value * 10_000.0).round() / 10_000.0;
     // No "-0".
     format!("{}", if rounded == 0.0 { 0.0 } else { rounded })
@@ -156,6 +166,11 @@ pub fn color(color: [f32; 3]) -> String {
         number(stored.y),
         number(stored.z)
     )
+}
+
+/// A color that shines by itself, which has no opacity.
+pub fn light(color: [f32; 3]) -> String {
+    vector(srgb(color[0], color[1], color[2]).truncate())
 }
 
 fn transform_text(transform: &Transform) -> String {
@@ -194,6 +209,9 @@ fn script_text(script: &Script) -> String {
 /// The objects of a scene or of a prefab, in the order of the hierarchy.
 #[derive(Debug, Clone, Default)]
 pub struct Scene {
+    /// Sky, fog, shadows and the look of the picture, as in a scene file.
+    /// Without it the scene gets the engine's usual ones.
+    pub environment: Option<String>,
     objects: Vec<Object>,
 }
 
@@ -216,10 +234,11 @@ impl Scene {
 
     /// The file, in the format of `real_scene`.
     pub fn text(&self) -> String {
-        let mut text = format!(
-            "(\n    version: {},\n    entities: [\n",
-            real_scene::VERSION
-        );
+        let mut text = format!("(\n    version: {},\n", real_scene::VERSION);
+        if let Some(environment) = &self.environment {
+            writeln!(text, "    environment: Some({environment}),").ok();
+        }
+        text += "    entities: [\n";
         for object in &self.objects {
             text += "        (\n";
             writeln!(text, "            name: Some({:?}),", object.name).ok();

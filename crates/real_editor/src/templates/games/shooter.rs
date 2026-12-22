@@ -1,6 +1,7 @@
 //! Shooter: an arena with targets that disappear when they are hit.
 
-use crate::templates::build::{Build, Button, Look, Plan, Rig, FOUR_WAY, TWO_WAY};
+use crate::templates::build::{Build, Button, Plan, Rig, FOUR_WAY, TWO_WAY};
+use crate::templates::looks::Look;
 use crate::templates::options::Angle;
 use crate::templates::scene::Value;
 
@@ -68,6 +69,8 @@ pub fn build(build: &mut Build) {
 fn arena(build: &mut Build) -> usize {
     build.lay_out(Plan::Ground);
     build.floor(ARENA, ARENA);
+    build.plants(ARENA, ARENA);
+    build.hills();
     let half = ARENA * 0.5;
     for (at, size) in [
         ([0.0, half], [ARENA + 1.0, 1.0]),
@@ -75,13 +78,13 @@ fn arena(build: &mut Build) -> usize {
         ([half, 0.0], [1.0, ARENA + 1.0]),
         ([-half, 0.0], [1.0, ARENA + 1.0]),
     ] {
-        build.solid("Wall", Look::Wall, at, size, WALL_HEIGHT);
+        build.solid("Wall", Look::Stone, at, size, WALL_HEIGHT);
     }
     for at in COVER {
-        build.solid("Cover", Look::Wall, at, [2.0, 2.0], 1.4);
+        build.crate_box("Cover", at, [2.0, 2.0], 1.4);
     }
     for at in TARGETS {
-        build.solid("Target", Look::Target, at, [1.2, 1.2], 1.6);
+        build.target(at, [1.2, 1.2], 1.6);
     }
     build.player([0.0, -6.0])
 }
@@ -93,15 +96,15 @@ fn side(build: &mut Build) -> usize {
     for (middle, top, width) in PLATFORMS {
         build.solid(
             "Platform",
-            Look::Wall,
+            Look::Stone,
             [middle, top - 0.25],
             [width, 0.5],
             0.0,
         );
-        build.solid("Target", Look::Target, [middle, top + 0.5], [1.0, 1.0], 0.0);
+        build.target([middle, top + 0.5], [1.0, 1.0], 0.0);
     }
     for middle in [-13.0, 14.0] {
-        build.solid("Target", Look::Target, [middle, 0.5], [1.0, 1.0], 0.0);
+        build.target([middle, 0.5], [1.0, 1.0], 0.0);
     }
     build.player([0.0, 0.0])
 }

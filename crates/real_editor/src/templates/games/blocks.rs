@@ -1,6 +1,7 @@
 //! Blocks: a world on a grid of one meter, to build in.
 
-use crate::templates::build::{Build, Button, Look, Plan, Rig, FOUR_WAY, TWO_WAY};
+use crate::templates::build::{Build, Button, Plan, Rig, FOUR_WAY, TWO_WAY};
+use crate::templates::looks::Look;
 use crate::templates::options::Angle;
 
 const FIELD: f32 = 30.0;
@@ -12,6 +13,13 @@ const WALL: [[f32; 2]; 6] = [
     [1.0, 3.0],
     [2.0, 3.0],
     [2.0, 2.0],
+];
+/// What lies on that wall in 3D, with the number of blocks below.
+const ON_THE_WALL: [([f32; 2], f32); 4] = [
+    ([2.0, 3.0], 1.0),
+    ([2.0, 2.0], 1.0),
+    ([1.0, 3.0], 1.0),
+    ([2.0, 3.0], 2.0),
 ];
 /// The same seen from the side: stairs.
 const STAIRS: [[f32; 2]; 6] = [
@@ -30,14 +38,21 @@ pub fn build(build: &mut Build) {
         // Its top is half a block below zero, where the first row begins.
         build.solid("Ground", Look::Ground, [0.0, -1.0], [FIELD, 1.0], 0.0);
         for at in STAIRS {
-            build.solid("Block", Look::Block, at, [1.0, 1.0], 0.0);
+            build.block(at, 0.0);
         }
         build.player([-3.0, -0.5])
     } else {
         build.lay_out(Plan::Ground);
         build.floor(FIELD, FIELD);
+        build.plants(FIELD, FIELD);
+        build.hills();
         for at in WALL {
-            build.solid("Block", Look::Block, at, [1.0, 1.0], 1.0);
+            build.block(at, 0.0);
+        }
+        if !build.flat() {
+            for (at, level) in ON_THE_WALL {
+                build.block(at, level);
+            }
         }
         build.player([0.0, -3.5])
     };

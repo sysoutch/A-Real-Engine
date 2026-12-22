@@ -222,6 +222,7 @@ tool.
 - [ ] SHIP-5 Checks on NVIDIA, AMD and Intel GPUs
 - [ ] SHIP-6 Getting-started guide, API docs, examples
 - [x] SHIP-7 Project templates for 2D and 3D (the presets of the hub)
+- [x] SHIP-7b Presets that look good: island, water, plants, stone, a figure, clear pickups and targets, shaded 2D
 - [ ] SHIP-8 Automated builds and tests
 - [ ] SHIP-9 Ship one complete small game
 - [ ] SHIP-10 Android build

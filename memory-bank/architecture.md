@@ -30,7 +30,10 @@ what to open or make; `Editor` does it. Its colors and widgets are in
 `theme.rs` and `widgets.rs`, and it remembers where it drew things (`spots`), so
 that tests and pictures can click them. Presets are in `real_editor/src/templates`
 and know nothing about the hub: `files(recipe)` gives all files of a project as
-text, which tests run without a disk.
+text, which tests run without a disk. A game type says where things are
+(`games/*.rs`), `build.rs` makes them for 2D and 3D, `looks.rs` has their
+materials and colors, `scenery.rs` what stands around a level, and `figure.rs`
+the player and the kart.
 
 Scripts: `ScriptApi` lists every function scripts can call, with its help, and
 knows nothing about Lua, so other languages use the same list. `real_script` has
