@@ -78,6 +78,7 @@ anew before it changes something, so it sees what you did.
   editor says so and names a direction with a free view.
 - Start and stop the game, hold keys, click its buttons, read what the
   interface shows and where objects are, and read the console.
+- Export the game for Windows, as a folder that runs without the engine.
 
 [The assistant's tools](assistant-tools.md) lists every tool.
 
@@ -89,7 +90,7 @@ them into the project's folder with its own means, and the editor notices.
 - Use the right mouse button, the wheel or a gamepad in the game.
 - Change a prefab's file after it was made. It can unpack a use of it,
   change the parts and save them as a new prefab instead.
-- Build the game for the web or as a program.
+- Build the game for a browser. It can export it for Windows.
 
 ## Safety
 

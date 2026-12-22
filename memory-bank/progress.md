@@ -172,6 +172,19 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- Four branches from parallel sessions are merged into main: the export of
+  games for Windows, the better looking presets, ten more tools for
+  assistants, and the website's part about working with an assistant. Their
+  own notes follow below.
+  - Checked on the merged code: `cargo test --workspace`, clippy and format;
+    a copy of Coin rush exported from the command line, started, and its
+    window looked at; in a real editor through `real_mcp`: `view_look` naming
+    what hides the jetty, `interface_get`, `animation_get`, `particles_get`,
+    `prefab_replace` and `project_export`. The guide and the website now say
+    that an assistant can export for Windows.
+  - Not checked: the export's menu entry clicked by hand, the presets played
+    by hand, the website's new section on the live site.
+
 - Games in the browser run more evenly.
   - On the web the loop no longer polls (`ControlFlow::Wait` on wasm, in
     `window.rs`): the browser's frame clock leads, and each frame asks for
