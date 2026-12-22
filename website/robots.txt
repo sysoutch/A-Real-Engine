@@ -1,0 +1,5 @@
+# The website is not announced yet, so nobody should list it.
+# At launch: allow everything here, and remove the X-Robots-Tag line in
+# tools/nginx.conf.
+User-agent: *
+Disallow: /
