@@ -117,5 +117,97 @@
                 "Transform": (translation: (3, 0.8, 7), rotation: (0.7071068, 0.0, 0.0, 0.7071068), scale: (0.7, 0.12, 0.7)),
             },
         ),
+        (
+            name: Some("Interface"),
+            components: {
+                "UiElement": (fill: (1, 1)),
+                "Scripts": [(file: "scripts/interface.lua")],
+            },
+        ),
+        (
+            name: Some("Coins"),
+            parent: Some(15),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (28, 20)),
+                "UiText": (text: "Coins left: 8", size: 36, color: (1, 0.72, 0.15, 1), outline: 2),
+            },
+        ),
+        (
+            name: Some("Pause"),
+            parent: Some(15),
+            components: {
+                "UiElement": (anchor: TopRight, position: (-24, 20), size: (120, 48)),
+                "UiPanel": (corner: 10),
+                "UiText": (text: "Pause", size: 24),
+                "UiButton": (keyboard: false),
+            },
+        ),
+        (
+            name: Some("Menu"),
+            parent: Some(15),
+            components: {
+                "UiElement": (fill: (1, 1), order: 1),
+                "UiPanel": (color: (0, 0, 0, 0.5), corner: 0),
+            },
+        ),
+        (
+            name: Some("Window"),
+            parent: Some(18),
+            components: {
+                "UiElement": (size: (440, 0), padding: (40, 32)),
+                "UiPanel": (color: (0.02, 0.03, 0.05, 0.95), corner: 20, border: 2, border_color: (1, 0.72, 0.15, 1)),
+                "UiList": (gap: 18, align: Stretch),
+            },
+        ),
+        (
+            name: Some("Title"),
+            parent: Some(19),
+            components: {
+                "UiText": (text: "Coin rush", size: 56, color: (1, 0.72, 0.15, 1)),
+            },
+        ),
+        (
+            name: Some("Help"),
+            parent: Some(19),
+            components: {
+                "UiText": (text: "Collect all coins and stay away from the red ball. Walk with WASD, the arrow keys or a gamepad, and jump with Space.", size: 22, color: (0.6, 0.65, 0.75, 1)),
+            },
+        ),
+        (
+            name: Some("Play"),
+            parent: Some(19),
+            components: {
+                "UiElement": (size: (0, 64)),
+                "UiPanel": (color: (0.03, 0.16, 0.5, 1), corner: 12),
+                "UiText": (text: "Play", size: 30),
+                "UiButton": (),
+            },
+        ),
+        (
+            name: Some("Volume label"),
+            parent: Some(19),
+            components: {
+                "UiText": (text: "Volume", size: 22),
+            },
+        ),
+        (
+            name: Some("Volume"),
+            parent: Some(19),
+            components: {
+                "UiElement": (size: (0, 14)),
+                "UiPanel": (color: (0.1, 0.11, 0.14, 1)),
+                "UiBar": (value: 1, color: (1, 0.72, 0.15, 1), slider: true),
+            },
+        ),
+        (
+            name: Some("Quit"),
+            parent: Some(19),
+            components: {
+                "UiElement": (size: (0, 52), position: (0, 6)),
+                "UiPanel": (color: (0.1, 0.11, 0.14, 1), corner: 12),
+                "UiText": (text: "Quit", size: 24),
+                "UiButton": (),
+            },
+        ),
     ],
 )

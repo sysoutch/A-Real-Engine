@@ -18,5 +18,6 @@ real_particles.workspace = true
 real_physics.workspace = true
 real_scene.workspace = true
 real_script.workspace = true
+real_ui.workspace = true
 ron.workspace = true
 serde.workspace = true

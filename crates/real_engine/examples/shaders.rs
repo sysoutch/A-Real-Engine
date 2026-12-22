@@ -131,7 +131,7 @@ fn main() {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn save_pictures(mut app: App, folder: &str) {
-    let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(true))
+    let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
         .expect("no graphics card available");
     for (name, eye, target) in [
         (

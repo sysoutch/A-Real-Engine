@@ -337,6 +337,9 @@ fn game(api: &mut ScriptApi) {
     .function("scene.name", "", "The name of the scene that is shown", |world, _| {
         Ok(world.resource::<Scenes>().current.clone())
     })
+    .function("platform", "", "What the game runs on: `\"windows\"`, `\"macos\"`, `\"linux\"`, `\"android\"`, `\"ios\"` or `\"web\"`", |_, _| {
+        Ok(if cfg!(target_arch = "wasm32") { "web" } else { std::env::consts::OS })
+    })
     .function("quit", "", "Ends the game", |world, _| {
         world.resource_mut::<AppExit>().0 = true;
         Ok(())

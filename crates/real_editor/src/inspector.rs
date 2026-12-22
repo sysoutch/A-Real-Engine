@@ -12,6 +12,7 @@ pub struct Names {
     pub materials: Vec<String>,
     pub images: Vec<String>,
     pub sounds: Vec<String>,
+    pub fonts: Vec<String>,
 }
 
 /// Rotations are shown as angles. The same rotation has many angles, so the
@@ -225,6 +226,12 @@ impl Fields<'_> {
             Value::Number(number) => number_field(ui, number, hint),
             Value::Text(text) => match self.known_names(hint) {
                 Some(names) => pick_name(ui, path, names, text),
+                None if hint == Some(Hint::Paragraph) => {
+                    let field = egui::TextEdit::multiline(text)
+                        .desired_rows(2)
+                        .desired_width(ui.available_width());
+                    ui.add(field).changed()
+                }
                 None => ui.text_edit_singleline(text).changed(),
             },
             Value::None => {
@@ -307,6 +314,7 @@ impl Fields<'_> {
             Hint::Material => Some(&self.names.materials),
             Hint::Image => Some(&self.names.images),
             Hint::Sound => Some(&self.names.sounds),
+            Hint::Font => Some(&self.names.fonts),
             _ => None,
         }
     }

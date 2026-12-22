@@ -21,6 +21,7 @@ real_physics.workspace = true
 real_runtime.workspace = true
 real_scene.workspace = true
 real_script.workspace = true
+real_ui.workspace = true
 rfd.workspace = true
 ron.workspace = true
 serde.workspace = true

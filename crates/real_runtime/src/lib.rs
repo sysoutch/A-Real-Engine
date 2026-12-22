@@ -2,6 +2,7 @@
 //! components in scene files, built-in assets, and projects.
 
 mod components;
+mod interface;
 mod material;
 mod project;
 mod script;
@@ -22,7 +23,9 @@ pub fn plugin(app: &mut App) {
         .add_plugin(real_audio::plugin)
         .add_plugin(real_scene::plugin)
         .add_plugin(real_script::plugin)
-        .add_plugin(script::plugin);
+        .add_plugin(real_ui::plugin)
+        .add_plugin(script::plugin)
+        .add_plugin(interface::plugin);
     components::register(&mut app.world.resource_mut());
     add_builtin_assets(&mut app.world);
 }

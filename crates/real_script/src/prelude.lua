@@ -17,7 +17,6 @@ for _, name in ipairs({ "load", "loadstring", "loadfile", "dofile", "io", "os", 
 	_G[name] = nil
 end
 
-
 ---------------------------------------------------------------------- vectors
 
 local Vec = {}

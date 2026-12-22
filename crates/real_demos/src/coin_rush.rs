@@ -10,7 +10,7 @@ macro_rules! project {
     };
 }
 
-const FILES: [(&str, &[u8]); 13] = project![
+const FILES: [(&str, &[u8]); 14] = project![
     "project.ron",
     "scenes/main.scene.ron",
     "prefabs/coin.prefab.ron",
@@ -24,6 +24,7 @@ const FILES: [(&str, &[u8]); 13] = project![
     "scripts/coin.lua",
     "scripts/camera.lua",
     "scripts/chaser.lua",
+    "scripts/interface.lua",
 ];
 
 pub fn game(app: &mut App) {
@@ -40,8 +41,12 @@ fn places(world: &mut World, wanted: &str) -> Vec<Vec3> {
         .collect()
 }
 
-/// Walks to the closest coin and jumps where it is needed.
-pub fn bot(world: &mut World, _: f32) {
+/// Walks to the closest coin and jumps where it is needed. In menus, it presses
+/// the first button.
+pub fn bot(world: &mut World, time: f32) {
+    // One press chooses the button, and the next one uses it.
+    let enter = time > 1.0 && ((time * 5.0) as u32).is_multiple_of(2);
+    world.resource_mut::<Input>().set_key(KeyCode::Enter, enter);
     let Some(&player) = places(world, "Player").first() else {
         return;
     };

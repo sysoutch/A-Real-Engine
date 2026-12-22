@@ -9,6 +9,7 @@ use real_audio::{Audio, Sound};
 use real_engine::prelude::*;
 use real_scene::{Prefabs, Registry, SceneEntity, Scenes};
 use real_script::ScriptFiles;
+use real_ui::{Created, Font, UiElement};
 
 use crate::document::{Document, Id, Node};
 
@@ -50,6 +51,7 @@ impl Live {
         to.insert_resource(from.resource::<Assets<Image>>().clone());
         to.insert_resource(from.resource::<Assets<Material>>().clone());
         to.insert_resource(from.resource::<Assets<Sound>>().clone());
+        to.insert_resource(from.resource::<Assets<Font>>().clone());
         to.insert_resource(Prefabs(from.resource::<Prefabs>().0.clone()));
         to.insert_resource(from.resource::<ScriptFiles>().clone());
         let mut scenes = from.resource::<Scenes>().clone();
@@ -145,6 +147,8 @@ impl Live {
             }
         }
 
+        let mut moved = !rebuild.is_empty() || document.ids() != self.shown.ids();
+
         // Despawning takes children along, so those that stay are taken off first.
         let gone: Vec<Id> = self
             .entities
@@ -204,13 +208,45 @@ impl Live {
             let wanted = node.parent.and_then(|id| self.entities.get(&id)).copied();
             let current = world.get::<ChildOf>(entity).map(ChildOf::parent);
             if wanted != current {
+                moved = true;
                 match wanted {
                     Some(parent) => world.entity_mut(entity).insert(ChildOf(parent)),
                     None => world.entity_mut(entity).remove::<ChildOf>(),
                 };
             }
         }
+        if moved {
+            self.sort(document);
+        }
         self.shown = document.clone();
+    }
+
+    /// Puts children and interface elements in the order of the document.
+    fn sort(&mut self, document: &Document) {
+        let world = &mut self.app.world;
+        for (parent, ids) in document.tree() {
+            let Some(parent) = parent.and_then(|id| self.entities.get(&id)).copied() else {
+                continue;
+            };
+            let current = world.get::<Children>(parent).map(|all| all.to_vec());
+            let current = current.unwrap_or_default();
+            // Those of a prefab come first.
+            let inner = current.iter().copied();
+            let wanted: Vec<Entity> = inner
+                .filter(|&child| world.get::<Shows>(child).is_none())
+                .chain(ids.iter().filter_map(|id| self.entities.get(id)).copied())
+                .collect();
+            if wanted != current {
+                world.entity_mut(parent).replace_children(&wanted);
+            }
+        }
+        for (index, id) in document.ids().iter().enumerate() {
+            if let Some(&entity) = self.entities.get(id) {
+                if world.get::<UiElement>(entity).is_some() {
+                    world.entity_mut(entity).insert(Created(index as u64));
+                }
+            }
+        }
     }
 
     /// Runs one frame. A crash in the game becomes an error.

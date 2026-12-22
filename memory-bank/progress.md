@@ -5,6 +5,16 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- GAME-8 done: game UI in `real_ui`, arranged in the editor's Game tab. Guide in
+  `docs/interface.md`. Coin rush has a score, a menu, pause and a volume slider.
+  - Checked in the browser with WebGPU (mouse, slider, keyboard) and WebGL2
+    (made-up finger touch). The bot in the tests uses the menus.
+  - Not checked: real gamepads and phones, importing a font by hand.
+  - Not possible yet: typing text, scrolling lists, changing the size of an
+    element with the mouse. Hidden elements cannot be seen while editing.
+  - Coin rush in the browser grew from 15.5 to 18.5 MB before compression.
+  - All windows now blend colors as sRGB, like the browser and the editor.
+    Before, transparent things looked lighter in desktop games.
 - GAME-1 to 3 done: Lua scripts with hot reload, also in the editor. Guide in
   `docs/scripting.md`. Example project in `games/coin_rush`, also
   `cargo run -p real_demos --example coin_rush`.
@@ -14,7 +24,6 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
     frame on this computer; 1000 nearly empty updates take 1.7 ms. Browser speed
     was not measured with whole games.
   - The example is 15.5 MB in the browser before compression.
-  - Scripts cannot show text on screen until GAME-8 exists.
 - Editor started: EDIT-1 to 8 and 11 done. `cargo run -p real_editor` opens it,
   `cargo run -p real_runtime -- <project folder>` plays a project without it.
   - `real_editor --shot <folder>` saves pictures of a tour through the editor.

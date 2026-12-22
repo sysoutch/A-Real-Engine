@@ -8,7 +8,7 @@ use egui::{
     pos2, vec2, Align2, Color32, FontId, Key, KeyboardShortcut, Modifiers, PointerButton, Rect,
     RichText, Sense, Ui,
 };
-use real_engine::prelude::{Entity, GlobalTransform, Vec3};
+use real_engine::prelude::{Entity, GlobalTransform, Vec2, Vec3};
 use real_runtime::AssetKind;
 
 use crate::console;
@@ -379,6 +379,9 @@ impl Workspace {
         if self.grid {
             self.lines = overlay::grid(&self.camera, &screen);
         }
+        // Interfaces are arranged in the game view.
+        let selection = self.selection.iter().copied();
+        let selection: Vec<Id> = selection.filter(|&id| !self.is_interface(id)).collect();
         let live = match &mut self.play {
             Some(play) => &mut play.live,
             None => &mut self.live,
@@ -434,7 +437,7 @@ impl Workspace {
             two_d: self.camera.two_d,
             snap,
             screen: &screen,
-            selection: &self.selection,
+            selection: &selection,
         };
         let hover = response.hover_pos();
         if editing {
@@ -499,6 +502,16 @@ impl Workspace {
                 ui.painter()
                     .rect_stroke(rect, 0.0, line, egui::StrokeKind::Inside);
             }
+        } else {
+            let pointer = ui.input(|input| input.pointer.latest_pos());
+            let dropped = response.dnd_release_payload::<DraggedAsset>();
+            if let (Some(asset), Some(at)) = (dropped, response.hover_pos().or(pointer)) {
+                let place = (at - rect.min) * ui.pixels_per_point();
+                let onto = self.element_at(Vec2::new(place.x, place.y));
+                let at = self.dropped_at(rect, at);
+                self.drop_on_interface(asset.0, &asset.1, at, onto);
+            }
+            self.edit_interface(ui, &response, rect);
         }
         let world = &mut self.shown().app.world;
         let cameras = world
@@ -835,7 +848,11 @@ impl Workspace {
 
         let registry = self.registry();
         let mut names: Vec<&String> = node.components.keys().collect();
-        names.sort_by_key(|name| (*name != "Transform", *name != "Scripts", *name));
+        names.sort_by_key(|name| {
+            let first = ["Transform", "UiElement", "Scripts"];
+            let place = first.iter().position(|first| first == name);
+            (place.unwrap_or(first.len()), *name)
+        });
         for name in names {
             let text = &node.components[name];
             let state = egui::collapsing_header::CollapsingState::load_with_default_open(
@@ -935,8 +952,10 @@ impl Workspace {
             if ui.button("Import…").clicked() {
                 let picked = rfd::FileDialog::new()
                     .add_filter(
-                        "Images, sounds and scripts",
-                        &["png", "jpg", "jpeg", "wav", "ogg", "mp3", "flac", "lua"],
+                        "Images, sounds, fonts and scripts",
+                        &[
+                            "png", "jpg", "jpeg", "wav", "ogg", "mp3", "flac", "ttf", "otf", "lua",
+                        ],
                     )
                     .pick_files();
                 self.import(picked.unwrap_or_default());
@@ -976,6 +995,7 @@ impl Workspace {
                     (AssetKind::Image, "Images", "🖼"),
                     (AssetKind::Sound, "Sounds", "🔊"),
                     (AssetKind::Script, "Scripts", "📜"),
+                    (AssetKind::Font, "Fonts", "🔤"),
                 ] {
                     ui.vertical(|ui| {
                         ui.set_min_width(150.0);

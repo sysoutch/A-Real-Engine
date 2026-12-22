@@ -10,10 +10,13 @@
 | Editor | `egui`, not Tauri | Draws in the same renderer as the game view |
 | Scripting | Lua, then C# and JavaScript/TypeScript, one shared script API | Lua is small and runs everywhere; C# needs the .NET runtime, so desktop first |
 | Lua runtime | `omnilua` 0.7.6, standard Lua 5.4 in Rust | Works in the browser. `mlua` needs a C compiler for that, and any script error in `luaur` stopped the whole web page. Young, and slow at vector math, so scripts only see our own API and it can be replaced |
+| Game UI | Own crate `real_ui`, not `egui` | Players need a look of its own, gamepads and scene files; `egui` is for tools |
+| Text | `cosmic-text` 0.19, with the font from `epaint_default_fonts` | Plain Rust, so it works in the browser; handles all scripts and right-to-left text |
 | three.js | Not supported directly | It is its own renderer; glTF models carry over |
 | Scenes | RON text files | Readable and easy to diff |
 | Platforms | Windows, web, Android, then Linux, macOS, iOS | Consoles need licensed SDKs |
 | Web graphics | WebGPU, with WebGL2 fallback | No compute or storage buffers in core rendering, so both work |
+| Blending | In sRGB on every platform | Browsers with WebGPU offer nothing else, and a game should look the same everywhere. To revisit with HDR (REND-9) |
 | Volumetrics | Ray marching in fragment shaders, on every platform | No compute shaders, so WebGL2 works with fewer steps |
 | Ray tracing | Optional extra after volumetrics, never required | Experimental in `wgpu`, and not available on web or most phones |
 | Tests | Short, on behavior that breaks silently | Effort goes into implementation |

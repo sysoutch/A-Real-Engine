@@ -2,8 +2,10 @@
 
 mod gpu;
 mod mesh;
+mod overlay;
 mod scene;
 
 pub use gpu::{Eye, Renderer, WindowSurface};
 pub use mesh::{Mesh, Vertex};
+pub use overlay::{Overlay, OverlayQuad};
 pub use scene::*;

@@ -4,6 +4,7 @@ use real_engine::prelude::*;
 use real_scene::{RawValue, Registry, Value};
 
 use crate::document::{Document, Node};
+use crate::interface::is_interface;
 
 pub struct Template {
     pub group: &'static str,
@@ -92,6 +93,36 @@ pub const TEMPLATES: &[Template] = &[
         ("AudioListener", "(ignore_z: true, pan_strength: 0.8)"),
     ]),
     template("Sound", "Sound", &[("AudioSource", "()")]),
+    template("Interface", "Text", &[("UiElement", "()"), ("UiText", "()")]),
+    template("Interface", "Panel", &[
+        ("UiElement", "(size: (400.0, 300.0))"),
+        ("UiPanel", "()"),
+    ]),
+    template("Interface", "Image", &[
+        ("UiElement", "(size: (200.0, 200.0))"),
+        ("UiPanel", "(color: (1.0, 1.0, 1.0, 1.0), corner: 0.0)"),
+    ]),
+    template("Interface", "Button", &[
+        ("UiElement", "(size: (240.0, 64.0))"),
+        ("UiPanel", "(color: (0.03, 0.16, 0.5, 1.0), corner: 12.0)"),
+        ("UiText", r#"(text: "Button")"#),
+        ("UiButton", "()"),
+    ]),
+    template("Interface", "Bar", &[
+        ("UiElement", "(size: (300.0, 28.0), padding: (4.0, 4.0))"),
+        ("UiPanel", "()"),
+        ("UiBar", "()"),
+    ]),
+    template("Interface", "Slider", &[
+        ("UiElement", "(size: (300.0, 16.0))"),
+        ("UiPanel", "(color: (0.1, 0.1, 0.12, 1.0))"),
+        ("UiBar", "(color: (0.05, 0.25, 0.8, 1.0), slider: true)"),
+    ]),
+    template("Interface", "List", &[
+        ("UiElement", "(padding: (24.0, 24.0))"),
+        ("UiPanel", "()"),
+        ("UiList", "()"),
+    ]),
 ];
 
 pub fn find(name: &str) -> &'static Template {
@@ -107,7 +138,6 @@ impl Template {
             name: self.name.into(),
             ..Default::default()
         };
-        node.set_transform(&Transform::default());
         for (name, text) in self.parts {
             let part = RawValue::from_ron(text)
                 .map_err(|error| error.to_string())
@@ -120,6 +150,9 @@ impl Template {
                 }
                 Err(error) => log::error!("{}: `{name}`: {error}", self.name),
             }
+        }
+        if is_interface(&node) {
+            return node;
         }
         // A quaternion written by hand is never exactly normalized.
         if let Some(mut transform) = node.transform() {

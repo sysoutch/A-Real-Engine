@@ -5,7 +5,7 @@ use bevy_ecs::prelude::Resource;
 use glam::Vec2;
 
 pub use gilrs::{Axis as GamepadAxis, Button as GamepadButton};
-pub use winit::event::MouseButton;
+pub use winit::event::{MouseButton, TouchPhase};
 pub use winit::keyboard::KeyCode;
 
 use winit::event::{ElementState, MouseScrollDelta, WindowEvent};
@@ -92,6 +92,11 @@ pub struct Input {
     pub mouse_delta: Vec2,
     /// Scroll this frame, in lines.
     pub scroll: Vec2,
+    /// Whether `cursor` comes from a finger, which acts as the left mouse
+    /// button. It points at nothing while the button is up.
+    pub touch: bool,
+    /// The one that moves the cursor.
+    finger: Option<u64>,
     in_fixed: bool,
 }
 
@@ -105,6 +110,8 @@ impl Default for Input {
             cursor: Vec2::ZERO,
             mouse_delta: Vec2::ZERO,
             scroll: Vec2::ZERO,
+            touch: false,
+            finger: None,
             in_fixed: false,
         }
     }
@@ -189,6 +196,11 @@ impl Input {
             }
             WindowEvent::CursorMoved { position, .. } => {
                 self.cursor = Vec2::new(position.x as f32, position.y as f32);
+                self.touch = false;
+            }
+            WindowEvent::Touch(touch) => {
+                let at = Vec2::new(touch.location.x as f32, touch.location.y as f32);
+                self.set_touch(touch.id, touch.phase, at);
             }
             WindowEvent::MouseWheel { delta, .. } => {
                 self.scroll += match delta {
@@ -200,6 +212,26 @@ impl Input {
         }
     }
 
+    /// A finger on a touch screen. The first one acts as the mouse.
+    pub fn set_touch(&mut self, finger: u64, phase: TouchPhase, at: Vec2) {
+        if phase == TouchPhase::Started && self.finger.is_none() {
+            self.finger = Some(finger);
+        }
+        if self.finger != Some(finger) {
+            return;
+        }
+        self.touch = true;
+        self.cursor = at;
+        match phase {
+            TouchPhase::Started => self.set_mouse(MouseButton::Left, true),
+            TouchPhase::Moved => {}
+            TouchPhase::Ended | TouchPhase::Cancelled => {
+                self.finger = None;
+                self.set_mouse(MouseButton::Left, false);
+            }
+        }
+    }
+
     /// Releases everything. Called when the window loses focus, because the
     /// matching key-up events go to another window.
     pub fn release_all(&mut self) {
@@ -207,6 +239,7 @@ impl Input {
         self.mouse.release_all();
         self.pad.release_all();
         self.axes.clear();
+        self.finger = None;
     }
 
     pub(crate) fn begin_fixed(&mut self) {

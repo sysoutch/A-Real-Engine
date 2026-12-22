@@ -8,6 +8,7 @@
 | `real_audio` | Sound effects, music, positional audio |
 | `real_scene` | Component registry, RON scenes, prefabs |
 | `real_script` | Script API, Lua, the `Scripts` component |
+| `real_ui` | Text, layout and input of game interfaces; writes `Overlay` every frame |
 | `real_runtime` | Project folders and their files; plays a project |
 | `real_editor` | The editor. Desktop only, empty on the web |
 | `real_demos` | Small games that show and test the engine; uses all crates |
@@ -25,10 +26,16 @@ registry, so a registered component needs no editor code.
 
 Scripts: `ScriptApi` lists every function scripts can call, with its help, and
 knows nothing about Lua, so other languages use the same list. `real_script` has
-the functions for the core; `real_runtime/src/script.rs` adds physics, sound and
-particles. `prelude.lua` holds vectors, objects, timers and reloading. Removing
+the functions for the core; `real_runtime` adds physics, sound and particles in
+`script.rs`, and the interface in `interface.rs`. `prelude.lua` holds vectors, objects, timers and reloading. Removing
 objects and changing scenes wait until all scripts have run. After changing the
 API, run `cargo run -p real_runtime --example script_api` to update the docs.
+
+Interface: elements are entities with `UiElement`. `arrange` measures and places
+them in `PostUpdate`, and `interact` uses those places in the next `PreUpdate`.
+Letters are drawn once into one shared image. The renderer draws `Overlay` after
+all cameras, but not for the editor's scene view. The editor calls `arrange` for
+the scene being edited, which never runs.
 
 Several sessions may work in this folder at once:
 

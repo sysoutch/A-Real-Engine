@@ -1,0 +1,68 @@
+# User interfaces
+
+Text, pictures, buttons and bars on the screen. They are objects in a scene like
+all others, made with **Create > Interface** and arranged in the **Game** tab:
+click to select, drag to move, hold Ctrl for steps of 10.
+`games/coin_rush` has a score, a menu and a volume slider to look at.
+
+## Sizes
+
+Lengths are in units. The shorter side of the screen always has 720 of them, so
+an interface looks the same on a phone and on a large monitor.
+
+## UiElement: where it is
+
+| Field | Meaning |
+| --- | --- |
+| Anchor | The corner, edge or middle of the surrounding area it sticks to |
+| Position | How far from there, to the right and down |
+| Size | 0 makes it as large as its content |
+| Fill | Adds a part of the surrounding size. `1, 1` fills everything |
+| Padding | Empty space inside its edges |
+| Visible, Opacity | Also apply to everything inside |
+| Order | Higher numbers are on top, and come later in lists |
+| Follow | Stays at the object in the world that it belongs to, for names and health bars |
+
+The surrounding area is the screen, or the element it is inside of in the
+hierarchy.
+
+## What it shows
+
+- **UiPanel**: a box or a picture. Slice keeps that many pixels at the edges of
+  an image from being stretched, for frames.
+- **UiText**: lines break where the element ends if it has a width. All
+  languages work that the font has letters for. Import `.ttf` or `.otf` files to
+  use other fonts.
+- **UiBar**: health, progress, or a slider that players can move.
+- **UiButton**: makes an element clickable. A normal button also has a UiPanel
+  and a UiText.
+- **UiList**: puts what is inside below or beside each other, in the order of
+  the hierarchy.
+
+## Control
+
+Mouse and touch work by themselves. With the arrow keys, the control pad or the
+left stick, players choose a button or slider, and Enter, Space or the lower
+gamepad button (A) presses it. Turn off **Keyboard** for buttons that are on
+screen while the game goes on, so that these keys only control the game.
+
+Interfaces also work while the game is stopped with `time.set_speed(0)`.
+
+## Scripts
+
+A script hears about its own element and everything inside, so one script can
+take care of a whole menu. See [scripting](scripting.md).
+
+## From Rust
+
+```rust
+let menu = (UiElement::default(), UiPanel::default(), UiList::default());
+let menu = world.spawn(menu).id();
+world.spawn((UiText::new("Play", 30.0), UiButton::default(), ChildOf(menu)));
+
+fn play(state: Res<UiState>) {
+    for event in &state.events {
+        if let UiEvent::Clicked(button) = event { /* ... */ }
+    }
+}
+```

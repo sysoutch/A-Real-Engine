@@ -1,0 +1,331 @@
+//! Arranges text and keeps a picture with all letters in use.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use cosmic_text::fontdb::{Database, Source, Stretch, Style, Weight};
+use cosmic_text::{
+    Align, Attrs, Buffer, CacheKey, Family, FontSystem, LayoutGlyph, Metrics, Shaping, SwashCache,
+    SwashContent,
+};
+use real_engine::prelude::*;
+
+use crate::components::UiText;
+
+/// Every WebGL2 device can show pictures of this size.
+const ATLAS_SIZE: u32 = 2048;
+const FIRST_ATLAS_SIZE: u32 = 512;
+const LINE_HEIGHT: f32 = 1.25;
+
+/// A TrueType or OpenType font.
+#[derive(Clone)]
+pub struct Font(Arc<Vec<u8>>);
+
+impl Font {
+    pub fn from_bytes(bytes: Vec<u8>) -> Result<Self, String> {
+        let bytes = Arc::new(bytes);
+        let mut fonts = Database::new();
+        fonts.load_font_source(Source::Binary(bytes.clone()));
+        match fonts.len() {
+            0 => Err("this is not a usable font".into()),
+            _ => Ok(Self(bytes)),
+        }
+    }
+}
+
+/// A font and its version, or the engine's own.
+type FontKey = Option<(Handle<Font>, u64)>;
+
+/// How to ask for a font that was loaded.
+#[derive(Clone)]
+struct Face {
+    family: String,
+    weight: Weight,
+    style: Style,
+    stretch: Stretch,
+}
+
+struct Line {
+    width: f32,
+    /// Where the letters stand, from the top.
+    base: f32,
+    glyphs: Vec<LayoutGlyph>,
+}
+
+/// Text that is ready to draw, in pixels.
+pub(crate) struct Laid {
+    pub size: Vec2,
+    lines: Vec<Line>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash)]
+struct LaidKey {
+    text: String,
+    font: FontKey,
+    size: u32,
+    width: Option<u32>,
+}
+
+#[derive(Clone, Copy)]
+struct Glyph {
+    /// From the point where the letter stands to its top left.
+    offset: Vec2,
+    size: Vec2,
+    /// In the atlas, in pixels.
+    at: Vec2,
+    /// Emoji bring their own colors.
+    colored: bool,
+}
+
+/// The box a text is drawn in, in pixels.
+pub(crate) struct TextBox {
+    pub min: Vec2,
+    pub size: Vec2,
+    /// Pixels per unit.
+    pub scale: f32,
+    pub opacity: f32,
+}
+
+#[derive(Resource)]
+pub(crate) struct Text {
+    fonts: FontSystem,
+    faces: HashMap<FontKey, Face>,
+    painter: SwashCache,
+    laid: HashMap<LaidKey, (Arc<Laid>, u64)>,
+    frame: u64,
+
+    pub atlas: Handle<Image>,
+    pixels: Vec<u8>,
+    atlas_size: u32,
+    glyphs: HashMap<CacheKey, Option<Glyph>>,
+    /// Where the next letter goes, and the height of its row.
+    next: (u32, u32),
+    row: u32,
+    changed: bool,
+    pub overflow: bool,
+}
+
+fn add_font(fonts: &mut FontSystem, bytes: Arc<dyn AsRef<[u8]> + Send + Sync>) -> Option<Face> {
+    let database = fonts.db_mut();
+    let ids = database.load_font_source(Source::Binary(bytes));
+    let face = database.face(*ids.first()?)?;
+    Some(Face {
+        family: face.families.first()?.0.clone(),
+        weight: face.weight,
+        style: face.style,
+        stretch: face.stretch,
+    })
+}
+
+impl Text {
+    pub fn new(images: &mut Assets<Image>) -> Self {
+        let mut fonts = FontSystem::new_with_locale_and_db("en-US".into(), Database::new());
+        let bytes = Arc::new(epaint_default_fonts::UBUNTU_LIGHT);
+        let face = add_font(&mut fonts, bytes).expect("the built-in font works");
+        let mut text = Self {
+            fonts,
+            faces: HashMap::from([(None, face)]),
+            painter: SwashCache::new(),
+            laid: HashMap::new(),
+            frame: 0,
+            atlas: images.add(Image {
+                width: 1,
+                height: 1,
+                rgba: vec![0; 4],
+                nearest: false,
+            }),
+            pixels: Vec::new(),
+            atlas_size: FIRST_ATLAS_SIZE,
+            glyphs: HashMap::new(),
+            next: (0, 0),
+            row: 0,
+            changed: false,
+            overflow: false,
+        };
+        text.clear_atlas();
+        text
+    }
+
+    fn clear_atlas(&mut self) {
+        self.pixels = vec![0; (self.atlas_size * self.atlas_size * 4) as usize];
+        self.glyphs.clear();
+        self.next = (0, 0);
+        self.row = 0;
+        self.overflow = false;
+    }
+
+    /// Makes room after `overflow`. Everything has to be drawn again.
+    pub fn grow(&mut self) {
+        self.atlas_size = (self.atlas_size * 2).min(ATLAS_SIZE);
+        self.clear_atlas();
+    }
+
+    pub fn begin(&mut self) {
+        self.frame += 1;
+    }
+
+    /// Forgets text that is gone, and hands over new letters.
+    pub fn finish(&mut self, images: &mut Assets<Image>) {
+        let frame = self.frame;
+        self.laid.retain(|_, (_, used)| *used + 2 > frame);
+        if std::mem::take(&mut self.changed) {
+            if let Some(image) = images.get_mut(self.atlas) {
+                image.width = self.atlas_size;
+                image.height = self.atlas_size;
+                image.rgba.clone_from(&self.pixels);
+            }
+        }
+    }
+
+    /// `scale` is pixels per unit, `width` in pixels is where lines break.
+    pub fn lay_out(
+        &mut self,
+        fonts: &Assets<Font>,
+        text: &UiText,
+        scale: f32,
+        width: Option<f32>,
+    ) -> Arc<Laid> {
+        let size = (text.size * scale).clamp(1.0, 400.0);
+        let width = width.map(|width| width.max(1.0));
+        let font: FontKey = text
+            .font
+            .and_then(|font| Some((font, fonts.version(font)?)));
+        let key = LaidKey {
+            text: text.text.clone(),
+            font,
+            size: size.to_bits(),
+            width: width.map(f32::to_bits),
+        };
+        let frame = self.frame;
+        if let Some((laid, used)) = self.laid.get_mut(&key) {
+            *used = frame;
+            return laid.clone();
+        }
+        if !self.faces.contains_key(&font) {
+            let bytes = font.and_then(|(font, _)| Some(fonts.get(font)?.0.clone()));
+            let face = bytes.and_then(|bytes| add_font(&mut self.fonts, bytes));
+            let face = face.unwrap_or_else(|| self.faces[&None].clone());
+            self.faces.insert(font, face);
+        }
+        let face = &self.faces[&font];
+        let style = Attrs::new()
+            .family(Family::Name(&face.family))
+            .weight(face.weight)
+            .style(face.style)
+            .stretch(face.stretch);
+        let mut buffer = Buffer::new_empty(Metrics::new(size, size * LINE_HEIGHT));
+        buffer.set_size(width, None);
+        buffer.set_text(&text.text, &style, Shaping::Advanced, Some(Align::Left));
+        buffer.shape_until_scroll(&mut self.fonts, false);
+        let mut laid = Laid {
+            size: Vec2::ZERO,
+            lines: Vec::new(),
+        };
+        for run in buffer.layout_runs() {
+            laid.size.x = laid.size.x.max(run.line_w);
+            laid.size.y = laid.size.y.max(run.line_top + run.line_height);
+            laid.lines.push(Line {
+                width: run.line_w,
+                base: run.line_y,
+                glyphs: run.glyphs.to_vec(),
+            });
+        }
+        let laid = Arc::new(laid);
+        self.laid.insert(key, (laid.clone(), frame));
+        laid
+    }
+
+    fn glyph(&mut self, key: CacheKey) -> Option<Glyph> {
+        if let Some(glyph) = self.glyphs.get(&key) {
+            return *glyph;
+        }
+        let picture = self.painter.get_image_uncached(&mut self.fonts, key);
+        let picture = picture.filter(|p| p.placement.width > 0 && p.placement.height > 0);
+        let Some(picture) = picture else {
+            self.glyphs.insert(key, None);
+            return None;
+        };
+        let (width, height) = (picture.placement.width, picture.placement.height);
+        // One empty pixel between letters.
+        if self.next.0 + width + 1 > self.atlas_size {
+            self.next = (0, self.next.1 + self.row);
+            self.row = 0;
+        }
+        let (left, top) = self.next;
+        if left + width + 1 > self.atlas_size || top + height + 1 > self.atlas_size {
+            self.overflow = true;
+            return None;
+        }
+        self.next.0 += width + 1;
+        self.row = self.row.max(height + 1);
+        self.changed = true;
+
+        let colored = picture.content == SwashContent::Color;
+        for y in 0..height {
+            for x in 0..width {
+                let from = (y * width + x) as usize;
+                let to = (((top + y) * self.atlas_size + left + x) * 4) as usize;
+                let pixel = if colored {
+                    let part = |index| picture.data.get(from * 4 + index).copied().unwrap_or(0);
+                    [part(0), part(1), part(2), part(3)]
+                } else {
+                    [255, 255, 255, picture.data.get(from).copied().unwrap_or(0)]
+                };
+                self.pixels[to..to + 4].copy_from_slice(&pixel);
+            }
+        }
+        let glyph = Glyph {
+            offset: Vec2::new(picture.placement.left as f32, -picture.placement.top as f32),
+            size: Vec2::new(width as f32, height as f32),
+            at: Vec2::new(left as f32, top as f32),
+            colored,
+        };
+        self.glyphs.insert(key, Some(glyph));
+        Some(glyph)
+    }
+
+    /// Adds the letters of a text.
+    pub fn draw(&mut self, quads: &mut Vec<OverlayQuad>, laid: &Laid, text: &UiText, at: &TextBox) {
+        let align = text.align.fraction();
+        let top = (at.min.y + (at.size.y - laid.size.y) * align.y).round();
+        let mut letters: Vec<(Vec2, Glyph)> = Vec::new();
+        for line in &laid.lines {
+            let left = at.min.x + (at.size.x - line.width) * align.x;
+            for glyph in &line.glyphs {
+                let placed = glyph.physical((left, top + line.base.round()), 1.0);
+                if let Some(glyph) = self.glyph(placed.cache_key) {
+                    let place = Vec2::new(placed.x as f32, placed.y as f32) + glyph.offset;
+                    letters.push((place, glyph));
+                }
+            }
+        }
+        let pixel = 1.0 / self.atlas_size as f32;
+        let atlas = self.atlas;
+        let mut add = |shift: Vec2, color: Vec4, plain: bool| {
+            for (place, glyph) in &letters {
+                let (low, high) = (glyph.at * pixel, (glyph.at + glyph.size) * pixel);
+                let color = match glyph.colored && plain {
+                    true => Vec4::ONE.with_w(color.w),
+                    false => color,
+                };
+                quads.push(OverlayQuad {
+                    min: *place + shift,
+                    size: glyph.size,
+                    color: color.with_w(color.w * at.opacity),
+                    image: Some(atlas),
+                    region: Vec4::new(low.x, low.y, high.x, high.y),
+                    ..Default::default()
+                });
+            }
+        };
+        let outline = text.outline * at.scale;
+        if outline > 0.0 {
+            let steps = if outline > 2.0 { 16 } else { 8 };
+            for step in 0..steps {
+                let angle = step as f32 / steps as f32 * std::f32::consts::TAU;
+                add(Vec2::from_angle(angle) * outline, text.outline_color, false);
+            }
+        }
+        add(Vec2::ZERO, text.color, true);
+    }
+}

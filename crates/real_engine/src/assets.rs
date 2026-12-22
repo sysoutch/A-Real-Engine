@@ -124,6 +124,13 @@ impl<T: Send + Sync + 'static> Assets<T> {
         })
     }
 
+    /// Changes whenever the asset does.
+    pub fn version(&self, handle: Handle<T>) -> Option<u64> {
+        self.slots
+            .get(handle.index as usize)
+            .map(|slot| slot.version)
+    }
+
     pub(crate) fn versioned(&self, index: u32) -> Option<(&T, u64)> {
         self.slots
             .get(index as usize)

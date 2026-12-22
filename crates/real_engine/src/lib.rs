@@ -21,7 +21,8 @@ pub mod prelude {
     pub use crate::input::{GamepadAxis, GamepadButton, Input, KeyCode, MouseButton};
     pub use crate::render::{
         srgb, Billboard, Billboards, Camera, DirectionalLight, Environment, Image, Line, Lines,
-        Material, Mesh, MeshRenderer, PointLight, Projection, Sprite, Surface,
+        Material, Mesh, MeshRenderer, Overlay, OverlayQuad, PointLight, Projection, Sprite,
+        Surface,
     };
     pub use crate::time::Time;
     pub use crate::transform::{GlobalTransform, Transform};

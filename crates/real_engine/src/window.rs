@@ -275,7 +275,7 @@ impl ApplicationHandler for Runner {
         state.height = size.height;
         state.scale_factor = window.scale_factor() as f32;
         let starting = self.starting.clone();
-        let opening = WindowSurface::open(window.clone(), true);
+        let opening = WindowSurface::open(window.clone(), false);
         let start = async move {
             let result = opening.await;
             *starting.borrow_mut() = Some(result);

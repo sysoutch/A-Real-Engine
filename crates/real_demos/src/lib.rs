@@ -51,7 +51,7 @@ pub fn play(app: &mut App, bot: Bot, seconds: f32, mut done: impl FnMut(&mut App
 
 #[cfg(not(target_arch = "wasm32"))]
 fn save_pictures(mut app: App, bot: Bot, pictures: &[(f32, &str)], folder: &str) {
-    let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(true))
+    let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
         .expect("no graphics card available");
     let end = pictures.last().map_or(0.0, |picture| picture.0) + 1.0;
     let mut next = 0;

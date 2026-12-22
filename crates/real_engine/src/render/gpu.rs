@@ -11,6 +11,7 @@ use glam::camera::rh::view::look_at_mat4;
 use glam::{Mat4, Quat, Vec3, Vec4};
 use wgpu::util::DeviceExt;
 
+use super::overlay::OverlayPass;
 use super::*;
 use crate::assets::Assets;
 use crate::time::Time;
@@ -154,6 +155,7 @@ pub struct Renderer {
     sky_pipeline: wgpu::RenderPipeline,
     shadow_pipeline: wgpu::RenderPipeline,
     line_pipeline: wgpu::RenderPipeline,
+    overlay: OverlayPass,
     shadow_view: wgpu::TextureView,
     shadow_sampler: wgpu::Sampler,
     smooth: wgpu::Sampler,
@@ -524,6 +526,7 @@ impl Renderer {
             },
         );
         let instances = make_vertex_buffer::<Instance>(&device, 1024);
+        let overlay = OverlayPass::new(&device, format, &shadow_layout, &material_layout);
         let lines = make_vertex_buffer::<LineVertex>(&device, 256);
 
         Self {
@@ -537,6 +540,7 @@ impl Renderer {
             sky_pipeline,
             shadow_pipeline,
             line_pipeline,
+            overlay,
             shadow_view,
             shadow_sampler,
             smooth,
@@ -553,7 +557,8 @@ impl Renderer {
         }
     }
 
-    /// Draws what every camera in the world sees into `target`.
+    /// Draws what every camera in the world sees into `target`, and the
+    /// [`Overlay`] on top.
     pub fn render(&mut self, world: &mut World, target: &wgpu::TextureView, size: (u32, u32)) {
         self.render_from(world, target, size, None);
     }
@@ -595,6 +600,19 @@ impl Renderer {
             self.lines = make_vertex_buffer::<LineVertex>(&self.device, count);
         }
         self.queue.write_buffer(&self.lines, 0, bytes);
+
+        let overlay = match eye {
+            Some(_) => &[][..],
+            None => &world.resource::<Overlay>().0,
+        };
+        if !overlay.is_empty() {
+            for quads in overlay.chunk_by(|a, b| a.image == b.image) {
+                self.prepare_sprite(world, quads[0].image.map(|image| image.index));
+            }
+            let encode = !self.format.is_srgb();
+            self.overlay
+                .prepare(&self.device, &self.queue, size, encode, overlay);
+        }
 
         let bytes: &[u8] = bytemuck::cast_slice(&instances);
         if bytes.len() as u64 > self.instances.size() {
@@ -683,6 +701,12 @@ impl Renderer {
                     },
                 })],
                 ..Default::default()
+            });
+        }
+        if !overlay.is_empty() {
+            self.overlay.draw(&mut encoder, target, overlay, |image| {
+                let group = self.sprites.get(&image.map(|image| image.index));
+                group.map(|material| &material.group)
             });
         }
         self.queue.submit([encoder.finish()]);

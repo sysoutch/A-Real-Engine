@@ -1,0 +1,283 @@
+//! Connects user interfaces to scene files and scripts.
+
+use bevy_ecs::component::Mutable;
+use real_engine::prelude::*;
+use real_scene::{find, name_of, Hint, Registry};
+use real_script::{Args, Data, RunScripts, ScriptApi, ScriptEvent, ScriptEvents};
+use real_ui::{
+    Anchor, Font, UiBar, UiButton, UiElement, UiEvent, UiList, UiPanel, UiState, UiText,
+};
+use serde::{Deserialize, Serialize};
+
+pub(crate) fn plugin(app: &mut App) {
+    register(&mut app.world.resource_mut());
+    functions(&mut app.world.resource_mut());
+    app.add_systems(Stage::Update, report.before(RunScripts));
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(default)]
+struct PanelFile {
+    color: Vec4,
+    image: Option<String>,
+    slice: f32,
+    corner: f32,
+    border: f32,
+    border_color: Vec4,
+}
+
+impl Default for PanelFile {
+    fn default() -> Self {
+        let panel = UiPanel::default();
+        Self {
+            color: panel.color,
+            image: None,
+            slice: panel.slice,
+            corner: panel.corner,
+            border: panel.border,
+            border_color: panel.border_color,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(default)]
+struct TextFile {
+    text: String,
+    size: f32,
+    color: Vec4,
+    align: Anchor,
+    font: Option<String>,
+    outline: f32,
+    outline_color: Vec4,
+}
+
+impl Default for TextFile {
+    fn default() -> Self {
+        let text = UiText::default();
+        Self {
+            text: text.text,
+            size: text.size,
+            color: text.color,
+            align: text.align,
+            font: None,
+            outline: text.outline,
+            outline_color: text.outline_color,
+        }
+    }
+}
+
+fn register(registry: &mut Registry) {
+    registry
+        .register::<UiElement>("UiElement")
+        .register::<UiList>("UiList")
+        .register::<UiButton>("UiButton")
+        .register::<UiBar>("UiBar")
+        .register_as::<UiPanel, PanelFile>(
+            "UiPanel",
+            |world, panel| {
+                let image = panel.image.map(|image| name_of(world, image, "image"));
+                Ok(PanelFile {
+                    color: panel.color,
+                    image: image.transpose()?,
+                    slice: panel.slice,
+                    corner: panel.corner,
+                    border: panel.border,
+                    border_color: panel.border_color,
+                })
+            },
+            |world, file| {
+                let image = file.image.map(|name| find::<Image>(world, &name, "image"));
+                Ok(UiPanel {
+                    color: file.color,
+                    image: image.transpose()?,
+                    slice: file.slice,
+                    corner: file.corner,
+                    border: file.border,
+                    border_color: file.border_color,
+                })
+            },
+        )
+        .register_as::<UiText, TextFile>(
+            "UiText",
+            |world, text| {
+                let font = text.font.map(|font| name_of(world, font, "font"));
+                Ok(TextFile {
+                    text: text.text.clone(),
+                    size: text.size,
+                    color: text.color,
+                    align: text.align,
+                    font: font.transpose()?,
+                    outline: text.outline,
+                    outline_color: text.outline_color,
+                })
+            },
+            |world, file| {
+                let font = file.font.map(|name| find::<Font>(world, &name, "font"));
+                Ok(UiText {
+                    text: file.text,
+                    size: file.size,
+                    color: file.color,
+                    align: file.align,
+                    font: font.transpose()?,
+                    outline: file.outline,
+                    outline_color: file.outline_color,
+                })
+            },
+        )
+        .hint("UiElement.opacity", Hint::Range(0.0, 1.0))
+        .hint("UiPanel.color", Hint::Color)
+        .hint("UiPanel.border_color", Hint::Color)
+        .hint("UiPanel.image", Hint::Image)
+        .hint("UiText.text", Hint::Paragraph)
+        .hint("UiText.color", Hint::Color)
+        .hint("UiText.outline_color", Hint::Color)
+        .hint("UiText.font", Hint::Font)
+        .hint("UiButton.hover_color", Hint::Color)
+        .hint("UiButton.pressed_color", Hint::Color)
+        .hint("UiBar.color", Hint::Color)
+        .hint("UiBar.value", Hint::Range(0.0, 1.0));
+}
+
+/// Tells an element and everything it is inside of, so that one script can
+/// take care of a whole menu.
+fn report(state: Res<UiState>, parents: Query<&ChildOf>, mut events: ResMut<ScriptEvents>) {
+    for event in &state.events {
+        let (name, entity, arguments) = match *event {
+            UiEvent::Clicked(entity) => ("on_click", entity, vec![entity.into()]),
+            UiEvent::Changed(entity, value) => {
+                ("on_change", entity, vec![entity.into(), value.into()])
+            }
+        };
+        for target in std::iter::once(entity).chain(parents.iter_ancestors(entity)) {
+            events.0.push(ScriptEvent {
+                target,
+                name,
+                arguments: arguments.clone(),
+            });
+        }
+    }
+}
+
+fn part<'a, T: Component>(world: &'a World, entity: Entity, name: &str) -> Result<&'a T, String> {
+    let part = world.get::<T>(entity);
+    part.ok_or_else(|| format!("this object has no {name}"))
+}
+
+fn change<T: Component<Mutability = Mutable>>(
+    world: &mut World,
+    entity: Entity,
+    name: &str,
+    change: impl FnOnce(&mut T),
+) -> Result<(), String> {
+    let part = world.get_mut::<T>(entity);
+    change(&mut *part.ok_or_else(|| format!("this object has no {name}"))?);
+    Ok(())
+}
+
+/// Numbers are fine as well, because scores are what is shown most.
+fn as_text(args: Args) -> Result<String, String> {
+    match args.get(0) {
+        Data::Number(number) => Ok(number.to_string()),
+        _ => Ok(args.text(0)?.into()),
+    }
+}
+
+fn functions(api: &mut ScriptApi) {
+    api.function(
+        "ui.hovered",
+        "",
+        "Whether the mouse is over a part of the interface, so that a click is not meant for the world behind it",
+        |world, _| Ok(world.resource::<UiState>().over),
+    )
+    .function(
+        "ui.focus",
+        "[object]",
+        "Chooses a button or slider for the arrow keys and gamepads, or none",
+        |world, args| {
+            world.resource_mut::<UiState>().focused = args.maybe_entity(0)?;
+            Ok(())
+        },
+    )
+    .get("text", "What a UiText says", |world, entity| {
+        Ok(part::<UiText>(world, entity, "UiText")?.text.clone())
+    })
+    .set("text", |world, entity, args| {
+        let text = as_text(args)?;
+        change::<UiText>(world, entity, "UiText", |part| part.text = text)
+    })
+    .get("visible", "Whether an interface element and everything inside is shown", |world, entity| {
+        Ok(part::<UiElement>(world, entity, "UiElement")?.visible)
+    })
+    .set("visible", |world, entity, args| {
+        let visible = args.flag(0)?;
+        change::<UiElement>(world, entity, "UiElement", |part| part.visible = visible)
+    })
+    .get("opacity", "0 to 1, for an interface element and everything inside", |world, entity| {
+        Ok(part::<UiElement>(world, entity, "UiElement")?.opacity)
+    })
+    .set("opacity", |world, entity, args| {
+        let opacity = args.number(0)?;
+        change::<UiElement>(world, entity, "UiElement", |part| part.opacity = opacity)
+    })
+    .get("value", "How full a UiBar is, from 0 to 1", |world, entity| {
+        Ok(part::<UiBar>(world, entity, "UiBar")?.value)
+    })
+    .set("value", |world, entity, args| {
+        let value = args.number(0)?.clamp(0.0, 1.0);
+        change::<UiBar>(world, entity, "UiBar", |part| part.value = value)
+    })
+    .get("enabled", "Whether a UiButton can be pressed", |world, entity| {
+        Ok(part::<UiButton>(world, entity, "UiButton")?.enabled)
+    })
+    .set("enabled", |world, entity, args| {
+        let enabled = args.flag(0)?;
+        change::<UiButton>(world, entity, "UiButton", |part| part.enabled = enabled)
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use real_script::{Script, ScriptFiles, Scripts};
+
+    /// One script on a menu hears about the buttons inside.
+    #[test]
+    fn scripts_control_the_interface() {
+        let mut app = App::new();
+        app.insert_resource(real_audio::Audio::silent());
+        app.add_plugin(crate::plugin);
+        let text = r#"
+            local Menu = {}
+            function Menu:start()
+                find("Label"):set("UiElement", { anchor = "Top", position = vec(0, 30) })
+                ui.focus(find("Go"))
+            end
+            function Menu:on_click(button)
+                find("Label").text = 5
+                button.visible = false
+                self.entity.opacity = 0.5
+            end
+            return Menu
+        "#;
+        app.world
+            .resource_mut::<ScriptFiles>()
+            .set("menu.lua", text);
+        let scripts = Scripts(vec![Script::new("menu.lua")]);
+        let menu = app.world.spawn((UiElement::default(), scripts)).id();
+        let label = (Name::new("Label"), UiText::default(), ChildOf(menu));
+        let label = app.world.spawn(label).id();
+        let button = (Name::new("Go"), UiText::default(), UiButton::default());
+        let button = app.world.spawn((button, ChildOf(menu))).id();
+        app.tick(0.01);
+        app.tick(0.01);
+        let element = *app.world.get::<UiElement>(label).unwrap();
+        assert_eq!(element.position, Vec2::new(0.0, 30.0));
+        let mut input = app.world.resource_mut::<Input>();
+        input.set_key(KeyCode::Enter, true);
+        app.tick(0.01);
+        assert_eq!(app.world.get::<UiText>(label).unwrap().text, "5");
+        assert!(!app.world.get::<UiElement>(button).unwrap().visible);
+        assert_eq!(app.world.get::<UiElement>(menu).unwrap().opacity, 0.5);
+    }
+}

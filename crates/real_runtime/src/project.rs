@@ -8,6 +8,7 @@ use real_audio::Sound;
 use real_engine::prelude::*;
 use real_scene::{Prefabs, Scene, Scenes};
 use real_script::ScriptFiles;
+use real_ui::Font;
 use serde::{Deserialize, Serialize};
 
 use crate::MaterialFile;
@@ -51,6 +52,7 @@ pub enum AssetKind {
     Image,
     Sound,
     Script,
+    Font,
 }
 
 impl AssetKind {
@@ -69,6 +71,8 @@ impl AssetKind {
             Some(Self::Sound)
         } else if ends(&[SCRIPT_END]) {
             Some(Self::Script)
+        } else if ends(&[".ttf", ".otf"]) {
+            Some(Self::Font)
         } else {
             None
         }
@@ -213,6 +217,10 @@ fn load_bytes(
         AssetKind::Script => {
             let text = text(bytes)?;
             world.resource_mut::<ScriptFiles>().set(name, text);
+        }
+        AssetKind::Font => {
+            let font = Font::from_bytes(bytes)?;
+            world.resource_mut::<Assets<Font>>().add_named(name, font);
         }
         AssetKind::Material => {}
     }

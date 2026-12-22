@@ -230,7 +230,7 @@ impl Document {
             let local = space.inverse() * self.world_matrix(id);
             self.edit(id, |node| {
                 node.parent = parent;
-                if local.is_finite() {
+                if local.is_finite() && !crate::interface::is_interface(node) {
                     let (scale, rotation, translation) = local.to_scale_rotation_translation();
                     node.set_transform(&Transform {
                         translation,

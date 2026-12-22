@@ -43,6 +43,8 @@ return Player
 | `fixed_update(dt)` | 60 times a second, before each physics step. Move physics objects here |
 | `on_touch(other)` | Something started touching this object, or entered its sensor |
 | `on_leave(other)` | It stopped touching |
+| `on_click(button)` | A button of the interface was pressed: this object, or one inside of it |
+| `on_change(bar, value)` | The player moved a slider, in the same way |
 
 ## Vectors
 
@@ -82,6 +84,22 @@ other:script("health").points       -- a value of another object's script
 other:script("health"):hurt(5)      -- calls one of its functions
 other:send("hurt", 5)               -- calls it in all scripts that have it
 local Game = require("game")        -- shares scripts/game.lua between scripts
+```
+
+## Text, buttons and bars
+
+[User interfaces](interface.md) explains how to make them.
+
+```lua
+function Menu:on_click(button)
+	if button.name == "Play" then
+		self.entity.visible = false
+	end
+end
+
+find("Score").text = "Score: " .. score
+find("Health").value = 0.5 -- half full
+if input.mouse_pressed("left") and not ui.hovered() then shoot() end
 ```
 
 ## Any component

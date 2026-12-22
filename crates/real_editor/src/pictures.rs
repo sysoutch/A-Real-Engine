@@ -206,6 +206,18 @@ pub fn save(folder: &Path, setup: fn(&mut App)) -> Result<(), String> {
     robot.wait(100);
     robot.save_picture(&folder.join("5-play.png"))?;
 
+    robot.workspace().stop();
+    robot.wait(2);
+    robot.workspace().run(Action::Create("List", None));
+    let list = robot.workspace().selection[0];
+    for part in ["Text", "Button", "Slider", "Bar"] {
+        robot.workspace().run(Action::Create(part, Some(list)));
+    }
+    let button = find_by_name(&robot.workspace().document, "Button").ok_or("no button")?;
+    robot.workspace().select(button, false);
+    robot.wait(5);
+    robot.save_picture(&folder.join("8-interface.png"))?;
+
     let project = folder.join(format!("project-{number}-2d"));
     robot.editor.create(&project, "Flat", true);
     robot.wait(3);

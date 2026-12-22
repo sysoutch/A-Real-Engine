@@ -38,6 +38,9 @@ pub enum Hint {
     Material,
     Image,
     Sound,
+    Font,
+    /// Text with several lines.
+    Paragraph,
 }
 
 /// Components that scenes can save, by the name used in the file.

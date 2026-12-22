@@ -95,6 +95,42 @@ fn clicking_selects_what_is_under_the_mouse() {
 }
 
 #[test]
+fn interfaces_are_arranged_in_the_game_view() {
+    let folder = Folder::new("interface");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, "Test", false);
+    robot.wait(1);
+    robot.workspace().run(Action::Create("Button", None));
+    let button = robot.workspace().selection[0];
+    robot.workspace().selection.clear();
+    robot.wait(3);
+    let center = robot.workspace().game_rect.center();
+    robot.click(center);
+    assert_eq!(robot.workspace().selection, [button]);
+    robot.drag(center, center + vec2(50.0, 30.0));
+    let rect = robot.workspace().game_rect;
+    let area = robot.workspace().element_area(button).unwrap();
+    let moved = area.center() - Vec2::new(rect.width(), rect.height()) * 0.5;
+    assert!((moved - Vec2::new(50.0, 30.0)).length() < 2.0, "{moved}");
+
+    // Lists follow the order of the hierarchy, also after a change.
+    robot.workspace().run(Action::Create("List", None));
+    let list = robot.workspace().selection[0];
+    let names = ["Text", "Slider", "Image"];
+    let ids = names.map(|name| {
+        robot.workspace().run(Action::Create(name, Some(list)));
+        robot.workspace().selection[0]
+    });
+    robot.wait(2);
+    let document = &mut robot.workspace().document;
+    document.reparent(&[ids[2]], Some(list), Some(ids[0]));
+    robot.wait(2);
+    let top = |robot: &mut Robot, id| robot.workspace().element_area(id).unwrap().min.y;
+    let tops = [ids[2], ids[0], ids[1]].map(|id| top(&mut robot, id));
+    assert!(tops[0] < tops[1] && tops[1] < tops[2], "{tops:?}");
+}
+
+#[test]
 fn playing_never_changes_the_scene() {
     let folder = Folder::new("play");
     let mut robot = Robot::new(|_| {}, None);

@@ -14,9 +14,8 @@ function Camera:update(dt)
 	entity:look_at(player.position)
 end
 
--- All coins are collected: fireworks, then the next round.
+-- All coins are collected: fireworks, then the menu.
 function Camera:celebrate()
-	print("You win!")
 	self:task(function()
 		for _ = 1, 6 do
 			local place = vec(math.random(-6, 6), math.random(3, 6), math.random(-6, 2))
@@ -24,7 +23,7 @@ function Camera:celebrate()
 			audio.play("explosion", { position = place, variation = 0.3 })
 			wait(0.4)
 		end
-		scene.restart()
+		find("Interface"):script("interface"):win()
 	end)
 end
 

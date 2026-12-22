@@ -17,7 +17,7 @@ Task IDs are stable: use them in progress notes and session briefs.
 - [ ] CORE-7 Asset store: typed handles, loading, missing-asset fallback
 - [ ] CORE-8 Asset hot reload
 - [ ] CORE-9 Logging and readable error reports
-- [ ] CORE-10 Touch input and on-screen controls
+- [~] CORE-10 Touch input and on-screen controls (one finger acts as the mouse)
 - [ ] CORE-11 Suspend and resume, needed on mobile
 
 ## 2. Renderer
@@ -135,7 +135,8 @@ Task IDs are stable: use them in progress notes and session briefs.
 - [ ] GAME-5 Skeletal animation with blending
 - [ ] GAME-6 Animation state machines
 - [ ] GAME-7 Tweens and timers
-- [ ] GAME-8 Game UI: text, images, buttons, anchors, gamepad focus
+- [x] GAME-8 Game UI: text, images, buttons, anchors, gamepad focus
+- [ ] GAME-14 More game UI: text input, scrolling, fades
 - [ ] GAME-9 Navigation and pathfinding
 - [ ] GAME-10 C# scripts on desktop, same script API as Lua
 - [ ] GAME-11 C# hot reload

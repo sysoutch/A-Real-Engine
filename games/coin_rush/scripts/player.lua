@@ -23,12 +23,6 @@ function Player:fixed_update()
 	end
 end
 
-function Player:update()
-	if input.key_pressed("escape") then
-		quit()
-	end
-end
-
 -- Called by the chaser.
 function Player:hurt()
 	particles.play("explosion", self.entity.position, { scale = 0.6 })

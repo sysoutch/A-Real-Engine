@@ -13,7 +13,8 @@ use real_runtime::{
     read_materials, AssetKind, MaterialFile, Project, BUILTIN_MATERIALS, MATERIAL_END, PREFAB_END,
     SCENE_END,
 };
-use real_scene::{Prefabs, RawValue, Registry, Scene};
+use real_scene::{Prefabs, RawValue, Registry, Scene, Value};
+use real_ui::{Font, UiElement};
 use serde::{Deserialize, Serialize};
 use winit::event::{ElementState, WindowEvent};
 
@@ -21,6 +22,7 @@ use crate::camera::EditorCamera;
 use crate::document::{Document, Id, Node};
 use crate::gizmo::{Gizmo, Snap, Tool};
 use crate::inspector::{Angles, Names};
+use crate::interface::{is_interface, Drag};
 use crate::live::Live;
 use crate::objects;
 use crate::overlay::Picker;
@@ -131,6 +133,7 @@ pub struct Workspace {
     pub snap: Snap,
     pub grid: bool,
     pub gizmo: Gizmo,
+    pub element_drag: Option<Drag>,
     pub picker: Picker,
     pub lines: Vec<Line>,
     pub views: [View; 2],
@@ -198,6 +201,7 @@ impl Workspace {
             snap: Snap::default(),
             grid: true,
             gizmo: Gizmo::default(),
+            element_drag: None,
             picker: Picker::default(),
             lines: Vec::new(),
             views: [View::default(); 2],
@@ -360,7 +364,9 @@ impl Workspace {
     /// Adds an object where the camera looks, or at its parent.
     pub fn place(&mut self, mut node: Node, parent: Option<Id>) -> Id {
         node.parent = parent;
-        if parent.is_none() {
+        if is_interface(&node) {
+            self.show = Some(Tab::Game);
+        } else if parent.is_none() {
             let mut focus = self.camera.focus();
             if !self.camera.two_d {
                 focus = focus.round();
@@ -448,7 +454,7 @@ impl Workspace {
         let node = match kind {
             AssetKind::Material => {
                 if let Some(id) = onto {
-                    self.set_material(id, name);
+                    self.set_name(id, "MeshRenderer", "material", name);
                 }
                 return;
             }
@@ -470,6 +476,13 @@ impl Workspace {
             AssetKind::Sound => {
                 component_node(&registry, "AudioSource", &format!("(sound: {name:?})"))
             }
+            AssetKind::Font => {
+                match onto {
+                    Some(id) => self.set_name(id, "UiText", "font", name),
+                    None => self.say("Drop a font onto a text in the game view"),
+                }
+                return;
+            }
             AssetKind::Script => {
                 match onto {
                     Some(id) => {
@@ -490,30 +503,61 @@ impl Workspace {
         self.select(id, false);
     }
 
-    fn set_material(&mut self, id: Id, name: &str) {
+    /// Makes a component use another asset.
+    fn set_name(&mut self, id: Id, component: &str, field: &str, name: &str) {
         let registry = self.registry();
         let Some(node) = self.document.get(id) else {
             return;
         };
-        let Some(text) = node.components.get("MeshRenderer") else {
-            self.say("Only objects with a mesh can have a material");
+        let Some(text) = node.components.get(component) else {
+            self.say(match component {
+                "UiText" => "Only a text can have a font",
+                _ => "Only objects with a mesh can have a material",
+            });
             return;
         };
-        let Ok((mut value, _)) = registry.open("MeshRenderer", text) else {
+        let Ok((mut value, _)) = registry.open(component, text) else {
             return;
         };
-        if let real_scene::Value::Struct(_, fields) = &mut value {
-            for (field, value) in fields {
-                if *field == "material" {
-                    *value = real_scene::Value::Text(name.into());
+        if let Value::Struct(_, fields) = &mut value {
+            for (known, value) in fields {
+                if *known == field {
+                    let name = Value::Text(name.into());
+                    *value = match value {
+                        Value::Text(_) => name,
+                        _ => Value::Some(Box::new(name)),
+                    };
                 }
             }
         }
-        if let Ok(text) = registry.close("MeshRenderer", &value) {
+        if let Ok(text) = registry.close(component, &value) {
             self.document.edit(id, |node| {
-                node.components.insert("MeshRenderer".into(), text);
+                node.components.insert(component.into(), text);
             });
         }
+    }
+
+    /// A project file dropped into the game view, onto the interface.
+    pub fn drop_on_interface(&mut self, kind: AssetKind, name: &str, at: Vec2, onto: Option<Id>) {
+        if kind != AssetKind::Image {
+            if matches!(kind, AssetKind::Font | AssetKind::Script) {
+                self.drop_asset(kind, name, Vec3::ZERO, onto);
+            } else {
+                self.say("Only images, fonts and scripts can be dropped onto the interface");
+            }
+            return;
+        }
+        let text = format!("(image: Some({name:?}), color: (1.0, 1.0, 1.0, 1.0), corner: 0.0)");
+        let node = Node {
+            name: file_label(name),
+            ..component_node(&self.registry(), "UiPanel", &text)
+        };
+        let id = self.place(node, None);
+        let element = UiElement {
+            position: at,
+            ..Default::default()
+        };
+        self.set_element(id, &element);
     }
 
     /// Creates a material, as a copy of `from` if given, and shows it.
@@ -648,6 +692,7 @@ impl Workspace {
             meshes: names::<Mesh>(world),
             images: names::<Image>(world),
             sounds: names::<Sound>(world),
+            fonts: names::<Font>(world),
             materials: BUILTIN_MATERIALS
                 .map(String::from)
                 .into_iter()
@@ -664,8 +709,11 @@ impl Workspace {
                 Some(AssetKind::Image) => "images",
                 Some(AssetKind::Sound) => "sounds",
                 Some(AssetKind::Script) => "scripts",
+                Some(AssetKind::Font) => "fonts",
                 _ => {
-                    log::warn!("{full}: only images, sounds and scripts can be imported so far");
+                    log::warn!(
+                        "{full}: only images, sounds, fonts and scripts can be imported so far"
+                    );
                     continue;
                 }
             };
@@ -882,7 +930,11 @@ impl Workspace {
         if focus || released {
             input.window_event(event);
         }
-        if let (WindowEvent::CursorMoved { .. }, true) = (event, focus) {
+        let moves = matches!(
+            event,
+            WindowEvent::CursorMoved { .. } | WindowEvent::Touch(_)
+        );
+        if moves && focus {
             let corner = rect.min.to_vec2() * pixels_per_point;
             input.cursor -= Vec2::new(corner.x, corner.y);
         }
@@ -908,12 +960,15 @@ impl Workspace {
         self.live.app.update_transforms();
 
         let pixels = context.pixels_per_point();
+        let (width, height) = (self.game_rect.width(), self.game_rect.height());
+        let world = &mut self.shown().app.world;
+        let mut state = world.resource_mut::<WindowState>();
+        state.width = (width * pixels).round() as u32;
+        state.height = (height * pixels).round() as u32;
+        state.scale_factor = pixels;
         if let Some(play) = &mut self.play {
             let world = &mut play.live.app.world;
             let mut state = world.resource_mut::<WindowState>();
-            state.width = (self.game_rect.width() * pixels) as u32;
-            state.height = (self.game_rect.height() * pixels) as u32;
-            state.scale_factor = pixels;
             state.focused = self.game_focus;
             let step = std::mem::take(&mut play.step);
             let result = match (play.paused, step) {
@@ -934,6 +989,7 @@ impl Workspace {
             // Water and grass move while editing.
             world.resource_mut::<Time>().elapsed += delta as f64;
             real_particles::preview(world, delta);
+            real_ui::arrange(world);
         }
         self.autosave();
         if self.looked.elapsed() > LOOK_AFTER {

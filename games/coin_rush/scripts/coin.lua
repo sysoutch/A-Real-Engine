@@ -22,7 +22,6 @@ function Coin:on_touch(other)
 	audio.play("coin", { variation = 0.05 })
 	particles.play("sparks", self.entity.position)
 	self.entity:destroy()
-	print("coins left: " .. Game.coins_left)
 	if Game.coins_left == 0 then
 		find("Camera"):script("camera"):celebrate()
 	end
