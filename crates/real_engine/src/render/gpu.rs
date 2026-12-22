@@ -12,7 +12,7 @@ use glam::{Mat4, Quat, Vec3, Vec4};
 use wgpu::util::DeviceExt;
 
 use super::overlay::OverlayPass;
-use super::pipelines::{Blend, Look, Pipeline, Pipelines};
+use super::pipelines::{Blend, Look, Pipeline, Pipelines, OCCLUSION};
 use super::skin::BoneEntities;
 use super::texture::{upload, Purpose};
 use super::*;
@@ -130,6 +130,8 @@ struct View {
     shadows: bool,
     /// Draw solid things into the scene depth first.
     depth: bool,
+    /// Find how open every pixel is, from the scene depth.
+    occlusion: bool,
     under_water: bool,
     opaque: Vec<Draw>,
     blended: Vec<Draw>,
@@ -170,8 +172,10 @@ struct GpuMaterial {
 
 struct ViewSlot {
     buffer: wgpu::Buffer,
-    /// Made for the [`Targets`] with this number, whose scene depth it reads.
-    main: Option<(u64, wgpu::BindGroup)>,
+    /// Made for the [`Targets`] with this number, whose pictures they read:
+    /// one for the shaders of the picture, one for those that only need the
+    /// scene depth.
+    main: Option<(u64, wgpu::BindGroup, wgpu::BindGroup)>,
     shadow: wgpu::BindGroup,
 }
 
@@ -183,6 +187,10 @@ struct Targets {
     depth: wgpu::TextureView,
     /// Solid things only, with one sample per pixel so that shaders can read it.
     scene_depth: wgpu::TextureView,
+    /// How open the place behind every pixel is: first grainy, then blurred.
+    occlusion_raw: wgpu::TextureView,
+    occlusion_raw_group: wgpu::BindGroup,
+    occlusion: wgpu::TextureView,
     /// The finished picture, when something still has to change it.
     resolved: wgpu::TextureView,
     /// Lets a shader read `resolved` as if it were a material's color image.
@@ -215,6 +223,7 @@ pub struct Renderer {
     format: wgpu::TextureFormat,
     globals_layout: wgpu::BindGroupLayout,
     shadow_layout: wgpu::BindGroupLayout,
+    scene_depth_layout: wgpu::BindGroupLayout,
     material_layout: wgpu::BindGroupLayout,
     pipelines: Pipelines,
     overlay: OverlayPass,
@@ -355,6 +364,16 @@ impl Renderer {
                 texture(5, wgpu::TextureSampleType::Float { filterable: true }),
                 sampler(6, wgpu::SamplerBindingType::Filtering),
                 sampler(7, wgpu::SamplerBindingType::NonFiltering),
+                texture(8, wgpu::TextureSampleType::Float { filterable: true }),
+            ],
+        );
+        // For passes that only read the scene depth.
+        let scene_depth_layout = layout(
+            "scene depth",
+            &[
+                uniform(0),
+                texture(4, wgpu::TextureSampleType::Float { filterable: false }),
+                sampler(7, wgpu::SamplerBindingType::NonFiltering),
             ],
         );
         let shadow_layout = layout("shadow globals", &[uniform(0), bones]);
@@ -376,6 +395,7 @@ impl Renderer {
             format,
             &globals_layout,
             &shadow_layout,
+            &scene_depth_layout,
             &material_layout,
         );
 
@@ -450,6 +470,7 @@ impl Renderer {
             format,
             globals_layout,
             shadow_layout,
+            scene_depth_layout,
             material_layout,
             pipelines,
             overlay,
@@ -553,6 +574,11 @@ impl Renderer {
         if dived.is_some() {
             self.pipelines.prepare(&self.device, Pipeline::UnderWater);
         }
+        if views.iter().any(|view| view.occlusion) {
+            self.pipelines.prepare(&self.device, Pipeline::Occlusion);
+            self.pipelines
+                .prepare(&self.device, Pipeline::OcclusionBlur);
+        }
 
         let bytes: &[u8] = bytemuck::cast_slice(&instances);
         if bytes.len() as u64 > self.instances.size() {
@@ -578,10 +604,12 @@ impl Renderer {
         self.targets.push(targets);
         let targets = &self.targets[self.targets.len() - 1];
         for index in 0..views.len() {
-            let current = self.views[index].main.as_ref().map(|(number, _)| *number);
+            let current = self.views[index].main.as_ref().map(|groups| groups.0);
             if current != Some(targets.number) {
-                let group = self.make_main_group(&self.views[index].buffer, targets);
-                self.views[index].main = Some((targets.number, group));
+                let buffer = &self.views[index].buffer;
+                let main = self.make_main_group(buffer, targets);
+                let depth = self.make_scene_depth_group(buffer, targets);
+                self.views[index].main = Some((targets.number, main, depth));
             }
         }
         let main_group = |slot: &'_ ViewSlot| -> wgpu::BindGroup {
@@ -600,6 +628,9 @@ impl Renderer {
             }
             if view.depth {
                 self.draw_depth(&mut encoder, view, slot, Some(&targets.scene_depth));
+            }
+            if view.occlusion {
+                self.draw_occlusion(&mut encoder, slot, targets);
             }
             let load = match view.clear {
                 Some(color) => wgpu::LoadOp::Clear(self.clear_color(color)),
@@ -723,10 +754,55 @@ impl Renderer {
                 continue;
             };
             pass.set_pipeline(self.pipelines.get(pipeline));
-            if look.blend == Blend::Cutout {
+            let reads_material = match scene_depth {
+                Some(_) => look.depth_reads_material(),
+                None => look.blend == Blend::Cutout,
+            };
+            if reads_material {
                 pass.set_bind_group(1, &material.group, &[]);
             }
             self.draw_geometry(&mut pass, draw);
+        }
+    }
+
+    /// Finds how open the place behind every pixel is, then blurs the result.
+    fn draw_occlusion(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        slot: &ViewSlot,
+        targets: &Targets,
+    ) {
+        let Some((_, _, scene_depth)) = &slot.main else {
+            return;
+        };
+        let steps = [
+            (Pipeline::Occlusion, &targets.occlusion_raw, None),
+            (
+                Pipeline::OcclusionBlur,
+                &targets.occlusion,
+                Some(&targets.occlusion_raw_group),
+            ),
+        ];
+        for (pipeline, target, image) in steps {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("occlusion"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: target,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::WHITE),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                ..Default::default()
+            });
+            pass.set_pipeline(self.pipelines.get(pipeline));
+            pass.set_bind_group(0, scene_depth, &[]);
+            if let Some(image) = image {
+                pass.set_bind_group(1, image, &[]);
+            }
+            pass.draw(0..3, 0..1);
         }
     }
 
@@ -789,9 +865,17 @@ impl Renderer {
                 view_formats: &[],
             })
             .create_view(&Default::default());
+        let occlusion_raw = make_target(&self.device, "occlusion", size, 1, OCCLUSION);
         Targets {
             number: self.targets_made,
             size,
+            occlusion_raw_group: self.make_group(
+                MaterialUniform::zeroed(),
+                [Some(&occlusion_raw), None, None, None],
+                &self.smooth,
+            ),
+            occlusion_raw,
+            occlusion: make_target(&self.device, "blurred occlusion", size, 1, OCCLUSION),
             color: make_target(&self.device, "color", size, SAMPLES, self.format),
             depth: make_target(&self.device, "depth", size, SAMPLES, DEPTH),
             scene_depth: make_target(&self.device, "scene depth", size, 1, DEPTH),
@@ -1099,7 +1183,9 @@ impl Renderer {
                     && !opaque.is_empty()
                     && (occlusion || !surroundings.waters.is_empty());
                 globals.occlusion.z = depth as u32 as f32;
+                globals.occlusion.w = (depth && occlusion) as u32 as f32;
                 View {
+                    occlusion: depth && occlusion,
                     under_water: camera.sky && globals.counts.w > 0.5,
                     globals,
                     clear: camera.clear,
@@ -1496,6 +1582,32 @@ impl Renderer {
                 wgpu::BindGroupEntry {
                     binding: 6,
                     resource: wgpu::BindingResource::Sampler(&self.trail_sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 7,
+                    resource: wgpu::BindingResource::Sampler(&self.depth_sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 8,
+                    resource: wgpu::BindingResource::TextureView(&targets.occlusion),
+                },
+            ],
+        })
+    }
+
+    /// For passes that only read the camera and the scene depth.
+    fn make_scene_depth_group(&self, buffer: &wgpu::Buffer, targets: &Targets) -> wgpu::BindGroup {
+        self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("scene depth"),
+            layout: &self.scene_depth_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: buffer.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::TextureView(&targets.scene_depth),
                 },
                 wgpu::BindGroupEntry {
                     binding: 7,

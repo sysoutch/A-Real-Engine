@@ -14,7 +14,7 @@ struct Globals {
     horizon: vec4<f32>,       // color, fog density
     counts: vec4<f32>,        // point lights, ambient, presences, camera is under water
     shadows: vec4<f32>,       // size of a shadow pixel, softness, strength
-    occlusion: vec4<f32>,     // strength, radius, scene depth can be read
+    occlusion: vec4<f32>,     // strength, radius, scene depth can be read, openness can be read
     depth: vec4<f32>,         // turns a stored depth into a distance, see view_depth
     water: vec4<f32>,         // height of the surface, how far one sees, light pattern, there is water
     water_area: vec4<f32>,    // lowest x and z, highest x and z
@@ -42,6 +42,7 @@ struct Material {
 // sampler that does not blend, which is the one way WebGL2 gives them out.
 @group(0) @binding(4) var scene_depth: texture_2d<f32>;
 @group(0) @binding(7) var depth_sampler: sampler;
+@group(0) @binding(8) var occlusion_map: texture_2d<f32>; // how open each pixel is
 @group(0) @binding(5) var trail_map: texture_2d<f32>;     // pressed snow in red, piled snow in green
 @group(0) @binding(6) var trail_sampler: sampler;
 
@@ -230,44 +231,17 @@ fn scene_distance(pixel: vec2<f32>) -> f32 {
     return view_depth(textureSampleLevel(scene_depth, depth_sampler, pixel / size, 0.0).x);
 }
 
-// A different number for every pixel that still looks even from afar.
-// "Interleaved gradient noise" by Jorge Jimenez.
-fn pixel_noise(pixel: vec2<f32>) -> f32 {
-    return fract(52.9829189 * fract(dot(pixel, vec2<f32>(0.06711056, 0.00583715))));
-}
-
-// How open a place is: 1 in the open, less in corners and next to things.
-// Looks at a few places above the surface and counts those that lie behind
-// something in the scene depth.
-fn openness_around(pixel: vec2<f32>, world: vec3<f32>, n: vec3<f32>) -> f32 {
-    let strength = globals.occlusion.x * globals.occlusion.z;
+// How open the place behind a pixel is: 1 in the open, less in corners and
+// next to things. Worked out once for the whole picture, see fs_occlusion.
+fn openness_at(pixel: vec2<f32>) -> f32 {
+    let strength = globals.occlusion.x * globals.occlusion.w;
     if strength <= 0.0 {
         return 1.0;
     }
-    const COUNT = 10;
-    let radius = globals.occlusion.y;
-    let helper = select(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 1.0, 0.0), abs(n.x) > 0.7);
-    let right = normalize(cross(n, helper));
-    let forward = cross(n, right);
-    let turn = pixel_noise(pixel) * 6.2832;
-    var hidden = 0.0;
-    for (var k = 0; k < COUNT; k++) {
-        let share = (f32(k) + 0.5) / f32(COUNT);
-        // The golden angle spreads the places evenly.
-        let angle = turn + f32(k) * 2.39996;
-        let flat = sqrt(share) * 0.92;
-        let direction = (right * cos(angle) + forward * sin(angle)) * flat
-            + n * sqrt(1.0 - flat * flat);
-        let place = world + direction * radius * mix(0.25, 1.0, share);
-        let clip = globals.view_proj * vec4<f32>(place, 1.0);
-        let ndc = clip.xyz / clip.w;
-        let at = clamp(ndc.xy * vec2<f32>(0.5, -0.5) + 0.5, vec2<f32>(0.0), vec2<f32>(1.0));
-        let gap = view_depth(ndc.z)
-            - view_depth(textureSampleLevel(scene_depth, depth_sampler, at, 0.0).x);
-        // Things far in front are not near this place, they only cover it.
-        hidden += step(radius * 0.04, gap) * (1.0 - smoothstep(radius, radius * 2.5, gap));
-    }
-    return 1.0 - strength * hidden / f32(COUNT);
+    let size = vec2<f32>(textureDimensions(occlusion_map));
+    let open = textureSampleLevel(occlusion_map, trail_sampler, pixel / size, 0.0).r;
+    // Squared, so that half hidden places are clearly darker than open ones.
+    return 1.0 - strength * (1.0 - open * open);
 }
 
 // The bright net that waves throw on the ground below them.
@@ -309,6 +283,9 @@ fn light_term(
     return (diffuse + distribution * visibility * fresnel) * nl;
 }
 
+// How much of the corner shade also dims lamps and the sun.
+const DIRECT_SHADE: f32 = 0.45;
+
 fn shade(
     world: vec3<f32>, n: vec3<f32>, geometric: vec3<f32>,
     base: vec3<f32>, metallic: f32, roughness_in: f32, openness: f32,
@@ -327,6 +304,10 @@ fn shade(
         color += light_term(n, v, normalize(offset), base, metallic, roughness)
             * light.color.rgb * window * window / distance2;
     }
+
+    // Corners also get a little less direct light. That is not how light
+    // works, but without it shade only shows where the sun does not reach.
+    color *= mix(1.0, openness, DIRECT_SHADE);
 
     // Light from the sky above and the ground below.
     let ground = globals.horizon.rgb * vec3<f32>(0.34, 0.32, 0.28);
@@ -411,6 +392,111 @@ fn vs_depth_cutout(v: VertexIn, i: InstanceIn) -> CutoutVaryings {
 @vertex
 fn vs_depth_cutout_skinned(v: VertexIn, i: InstanceIn, b: BonesIn) -> CutoutVaryings {
     return cutout_depth(v, i, skin_matrix(i, b));
+}
+
+// ----------------------------------------------------------- corner shade
+
+// Ambient occlusion: for every pixel, how open the place behind it is. Read
+// from the scene depth alone, then blurred, then used by the shaders of the
+// picture.
+
+// Places looked at around every pixel.
+const OCCLUSION_COUNT: i32 = 10;
+// The pattern of turns repeats after this many pixels, and the blur is as wide.
+const OCCLUSION_TILE: i32 = 4;
+
+struct ScenePlace {
+    world: vec3<f32>,
+    distance: f32,
+};
+
+// What the scene depth holds at a point of the screen, 0 to 1 from the top left.
+fn scene_place(uv: vec2<f32>) -> ScenePlace {
+    var out: ScenePlace;
+    let depth = textureSampleLevel(scene_depth, depth_sampler, uv, 0.0).x;
+    let ndc = vec3<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth);
+    let far = globals.inv_view_proj * vec4<f32>(ndc, 1.0);
+    out.world = far.xyz / far.w;
+    out.distance = view_depth(depth);
+    return out;
+}
+
+@fragment
+fn fs_occlusion(in: SkyVaryings) -> @location(0) vec4<f32> {
+    let size = vec2<f32>(textureDimensions(scene_depth));
+    let uv = in.clip.xy / size;
+    let depth = textureSampleLevel(scene_depth, depth_sampler, uv, 0.0).x;
+    if depth >= 0.999999 {
+        return vec4<f32>(1.0);
+    }
+    let here = scene_place(uv);
+    // The direction the surface faces, from its neighbors. On each axis the
+    // neighbor that is nearer in depth belongs to the same surface.
+    let step_x = vec2<f32>(1.0 / size.x, 0.0);
+    let step_y = vec2<f32>(0.0, 1.0 / size.y);
+    let left = scene_place(uv - step_x);
+    let right = scene_place(uv + step_x);
+    let up = scene_place(uv - step_y);
+    let down = scene_place(uv + step_y);
+    let along_x = select(right.world - here.world, here.world - left.world,
+        abs(left.distance - here.distance) < abs(right.distance - here.distance));
+    let along_y = select(down.world - here.world, here.world - up.world,
+        abs(up.distance - here.distance) < abs(down.distance - here.distance));
+    var n = normalize(cross(along_y, along_x));
+    if dot(n, globals.camera.xyz - here.world) < 0.0 {
+        n = -n;
+    }
+
+    let radius = globals.occlusion.y;
+    let helper = select(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 1.0, 0.0), abs(n.x) > 0.7);
+    let side = normalize(cross(n, helper));
+    let forward = cross(n, side);
+    // Every pixel of a tile turns the places by another angle. The blur over
+    // one tile then sees all of them.
+    let cell = vec2<i32>(in.clip.xy) % OCCLUSION_TILE;
+    let tiles = OCCLUSION_TILE * OCCLUSION_TILE;
+    let turn = f32((cell.x + cell.y * OCCLUSION_TILE) * 7 % tiles) / f32(tiles) * 6.2832;
+    var hidden = 0.0;
+    for (var k = 0; k < OCCLUSION_COUNT; k++) {
+        let share = (f32(k) + 0.5) / f32(OCCLUSION_COUNT);
+        // The golden angle spreads the places evenly.
+        let angle = turn + f32(k) * 2.39996;
+        let flat = sqrt(share) * 0.92;
+        let direction = (side * cos(angle) + forward * sin(angle)) * flat
+            + n * sqrt(1.0 - flat * flat);
+        let place = here.world + direction * radius * mix(0.25, 1.0, share);
+        let clip = globals.view_proj * vec4<f32>(place, 1.0);
+        let ndc = clip.xyz / clip.w;
+        let at = clamp(ndc.xy * vec2<f32>(0.5, -0.5) + 0.5, vec2<f32>(0.0), vec2<f32>(1.0));
+        let gap = view_depth(ndc.z)
+            - view_depth(textureSampleLevel(scene_depth, depth_sampler, at, 0.0).x);
+        // Things far in front are not near this place, they only cover it.
+        hidden += step(radius * 0.04, gap) * (1.0 - smoothstep(radius, radius * 2.5, gap));
+    }
+    return vec4<f32>(vec3<f32>(1.0 - hidden / f32(OCCLUSION_COUNT)), 1.0);
+}
+
+// Evens out the grain. Pixels at another depth belong to something else and
+// count less, so shade does not leak over edges.
+@fragment
+fn fs_occlusion_blur(in: SkyVaryings) -> @location(0) vec4<f32> {
+    let size = vec2<f32>(textureDimensions(scene_depth));
+    let center = scene_distance(in.clip.xy);
+    let reach = center * 0.02 + globals.occlusion.y * 0.5;
+    let low = vec2<f32>(0.5) / size;
+    var sum = 0.0;
+    var weight = 0.0;
+    for (var y = 0; y < OCCLUSION_TILE; y++) {
+        for (var x = 0; x < OCCLUSION_TILE; x++) {
+            let offset = vec2<f32>(f32(x), f32(y)) - f32(OCCLUSION_TILE - 1) * 0.5;
+            let at = clamp((in.clip.xy + offset) / size, low, 1.0 - low);
+            let distance = view_depth(textureSampleLevel(scene_depth, depth_sampler, at, 0.0).x);
+            let w = max(1.0 - abs(distance - center) / reach, 0.0) + 0.001;
+            sum += textureSampleLevel(color_texture, color_sampler, at, 0.0).r * w;
+            weight += w;
+        }
+    }
+    return vec4<f32>(vec3<f32>(sum / weight), 1.0);
 }
 
 // -------------------------------------------------------------------- sky
@@ -529,7 +615,7 @@ fn fs_lit(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4
         return vec4<f32>(encode_target(plain), alpha);
     }
     let openness = mix(1.0, surface.r, material.params.w)
-        * openness_around(in.clip.xy, in.world, geometric);
+        * openness_at(in.clip.xy);
     let color = shade(in.world, n, geometric, base.rgb,
         material.params.x * surface.b, material.params.y * surface.g, openness) + glow;
     return vec4<f32>(finish(color, in.world), alpha);
@@ -824,7 +910,7 @@ fn fs_snow_ice(in: Varyings) -> @location(0) vec4<f32> {
     let facing_up = geometric.y + (drift - 0.5) * 0.55;
     let limit = 1.0 - material.params.x;
     let snow = smoothstep(limit - 0.07, limit + 0.07, facing_up);
-    let open = openness_around(in.clip.xy, in.world, geometric);
+    let open = openness_at(in.clip.xy);
 
     // Snow: soft bumps, bluish shade, and grains that glint as the view moves.
     let trail = trail_at(in.world, geometric);
@@ -943,13 +1029,16 @@ fn fs_ground(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) v
     let strength = material.params.y * 0.035 * near * max(material.params.x, 0.05);
     let n = normalize(abs(area) * geometric - slope * strength);
 
-    let open = openness_around(in.clip.xy, in.world, geometric)
+    let open = openness_at(in.clip.xy)
         * mix(1.0, mix(0.8, 1.0, tuft_height), edge * near);
     let color = shade(in.world, n, geometric, base, 0.0, 0.9, open);
     return vec4<f32>(finish(color, in.world), 1.0);
 }
 
 // ------------------------------------------------------------------ grass
+
+// How much of the corner shade grass takes.
+const GRASS_SHADE: f32 = 0.7;
 
 // Turns a color around the gray axis, which changes its hue and nothing else.
 fn turn_hue(color: vec3<f32>, angle: f32) -> vec3<f32> {
@@ -958,9 +1047,8 @@ fn turn_hue(color: vec3<f32>, angle: f32) -> vec3<f32> {
     return color * c + cross(axis, color) * sin(angle) + axis * dot(axis, color) * (1.0 - c);
 }
 
-@vertex
-fn vs_grass(v: VertexIn, i: InstanceIn) -> Varyings {
-    var out: Varyings;
+// Where wind and passers-by put a vertex of a blade. W is how strong the gust is.
+fn grass_place(v: VertexIn, i: InstanceIn) -> vec4<f32> {
     var world = (model_matrix(i) * vec4<f32>(v.position, 1.0)).xyz;
     let t = globals.camera.w * material.params.y;
     // Broad gusts roll across the field, with a small flutter per blade.
@@ -987,13 +1075,26 @@ fn vs_grass(v: VertexIn, i: InstanceIn) -> Varyings {
         }
     }
     world += vec3<f32>(bend * 0.85, -abs(bend) * 0.25, bend * 0.5) * (1.0 - pushed * 0.8);
-    out.clip = globals.view_proj * vec4<f32>(world, 1.0);
-    out.world = world;
+    return vec4<f32>(world, gust);
+}
+
+@vertex
+fn vs_grass(v: VertexIn, i: InstanceIn) -> Varyings {
+    var out: Varyings;
+    let place = grass_place(v, i);
+    out.clip = globals.view_proj * vec4<f32>(place.xyz, 1.0);
+    out.world = place.xyz;
     out.normal = world_normal(model_matrix(i), v.normal);
     out.uv = v.uv;
-    out.color = vec4<f32>(i.color.rgb, gust);
+    out.color = vec4<f32>(i.color.rgb, place.w);
     out.origin = i.m3.xyz;
     return out;
+}
+
+// For the scene depth, so that water and corners know where grass stands.
+@vertex
+fn vs_depth_grass(v: VertexIn, i: InstanceIn) -> @builtin(position) vec4<f32> {
+    return globals.view_proj * vec4<f32>(grass_place(v, i).xyz, 1.0);
 }
 
 @fragment
@@ -1029,7 +1130,8 @@ fn fs_grass(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) ve
     let clump = fbm(in.world.xz * 0.45 + 11.0) - 0.5;
     var turn = clump * 2.2 + (in.uv.x - 0.5) * 0.9;
     // Towards yellow and orange more than towards blue, which grass rarely is.
-    turn = select(turn * 0.3, turn * 1.3, turn < 0.0) * material.extra.x;
+    // Never so far that green turns red or pink.
+    turn = clamp(select(turn * 0.3, turn * 1.3, turn < 0.0) * material.extra.x, -0.55, 0.3);
     tip = max(turn_hue(tip, turn), vec3<f32>(0.0));
     root = max(turn_hue(root, turn * 0.6), vec3<f32>(0.0));
 
@@ -1048,6 +1150,9 @@ fn fs_grass(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) ve
     let through = pow(max(dot(-v, sun), 0.0), 3.0) * height * lit;
     color += tip * globals.sun_color.rgb * through * 0.35;
     color += tip * smoothstep(0.62, 0.9, in.color.a) * height * height * 0.35 * lit;
+    // Blades hide each other all the time, which is not what should show.
+    // Only strong shade counts, as next to a wall or a crate.
+    color *= mix(1.0, smoothstep(0.0, 0.75, openness_at(in.clip.xy)), GRASS_SHADE);
     return vec4<f32>(finish(color, in.world), 1.0);
 }
 

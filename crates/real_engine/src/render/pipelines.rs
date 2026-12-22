@@ -59,10 +59,26 @@ impl Look {
 
     /// The program that draws it into the scene depth, if it is solid.
     pub fn depth(&self) -> Option<Pipeline> {
+        if self.surface == Surface::Grass {
+            return Some(Pipeline::Depth {
+                cutout: false,
+                skinned: false,
+                grass: true,
+            });
+        }
         self.shadow().map(|shadow| match shadow {
-            Pipeline::Shadow { cutout, skinned } => Pipeline::Depth { cutout, skinned },
+            Pipeline::Shadow { cutout, skinned } => Pipeline::Depth {
+                cutout,
+                skinned,
+                grass: false,
+            },
             other => other,
         })
+    }
+
+    /// Whether drawing only its depth needs its material.
+    pub fn depth_reads_material(&self) -> bool {
+        self.blend == Blend::Cutout || self.surface == Surface::Grass
     }
 }
 
@@ -82,10 +98,29 @@ pub(super) enum Pipeline {
     Depth {
         cutout: bool,
         skinned: bool,
+        /// Blades that the wind moves.
+        grass: bool,
     },
+    /// Finds how open the place behind every pixel is.
+    Occlusion,
+    /// Evens out the grain of [`Pipeline::Occlusion`].
+    OcclusionBlur,
     /// Changes the finished picture while the camera is below water.
     UnderWater,
 }
+
+impl Pipeline {
+    /// Fills the whole picture and needs no depth.
+    fn is_screen_pass(self) -> bool {
+        matches!(
+            self,
+            Self::Occlusion | Self::OcclusionBlur | Self::UnderWater
+        )
+    }
+}
+
+/// What the openness of every pixel is stored as.
+pub(super) const OCCLUSION: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
 
 pub(super) struct Pipelines {
     shader: wgpu::ShaderModule,
@@ -94,6 +129,8 @@ pub(super) struct Pipelines {
     plain: wgpu::PipelineLayout,
     shadow: wgpu::PipelineLayout,
     shadow_cutout: wgpu::PipelineLayout,
+    occlusion: wgpu::PipelineLayout,
+    occlusion_blur: wgpu::PipelineLayout,
     made: HashMap<Pipeline, wgpu::RenderPipeline>,
 }
 
@@ -103,6 +140,7 @@ impl Pipelines {
         format: wgpu::TextureFormat,
         globals: &wgpu::BindGroupLayout,
         shadow: &wgpu::BindGroupLayout,
+        scene_depth: &wgpu::BindGroupLayout,
         material: &wgpu::BindGroupLayout,
     ) -> Self {
         let layout = |groups: &[Option<&wgpu::BindGroupLayout>]| {
@@ -119,6 +157,8 @@ impl Pipelines {
             plain: layout(&[Some(globals)]),
             shadow: layout(&[Some(shadow)]),
             shadow_cutout: layout(&[Some(shadow), Some(material)]),
+            occlusion: layout(&[Some(scene_depth)]),
+            occlusion_blur: layout(&[Some(scene_depth), Some(material)]),
             made: HashMap::new(),
         };
         // Nearly every game needs these, so they are not left for later.
@@ -221,7 +261,23 @@ impl Pipelines {
             Pipeline::Sky => (&self.plain, &[][..], "vs_sky", Some("fs_sky")),
             Pipeline::Lines => (&self.plain, &line_buffers[..], "vs_line", Some("fs_line")),
             Pipeline::UnderWater => (&self.main, &[][..], "vs_sky", Some("fs_under_water")),
-            Pipeline::Shadow { cutout, skinned } | Pipeline::Depth { cutout, skinned } => {
+            Pipeline::Occlusion => (&self.occlusion, &[][..], "vs_sky", Some("fs_occlusion")),
+            Pipeline::OcclusionBlur => (
+                &self.occlusion_blur,
+                &[][..],
+                "vs_sky",
+                Some("fs_occlusion_blur"),
+            ),
+            Pipeline::Depth { grass: true, .. } => (
+                &self.shadow_cutout,
+                &mesh_buffers[..],
+                "vs_depth_grass",
+                None,
+            ),
+            Pipeline::Shadow { cutout, skinned }
+            | Pipeline::Depth {
+                cutout, skinned, ..
+            } => {
                 let buffers = match skinned {
                     true => &skinned_buffers[..],
                     false => &mesh_buffers[..],
@@ -258,7 +314,10 @@ impl Pipelines {
             _ => (false, false),
         };
         let targets = [Some(wgpu::ColorTargetState {
-            format: self.format,
+            format: match pipeline {
+                Pipeline::Occlusion | Pipeline::OcclusionBlur => OCCLUSION,
+                _ => self.format,
+            },
             blend,
             // A cutout's alpha only decides how much of a pixel it covers.
             write_mask: if cutout {
@@ -289,7 +348,7 @@ impl Pipelines {
                 cull_mode: cull.then_some(wgpu::Face::Back),
                 ..Default::default()
             },
-            depth_stencil: (pipeline != Pipeline::UnderWater).then(|| wgpu::DepthStencilState {
+            depth_stencil: (!pipeline.is_screen_pass()).then(|| wgpu::DepthStencilState {
                 format: DEPTH,
                 depth_write_enabled: Some(blend.is_none() && pipeline != Pipeline::Sky),
                 depth_compare: Some(match pipeline {
@@ -297,7 +356,7 @@ impl Pipelines {
                         wgpu::CompareFunction::Less
                     }
                     Pipeline::Sprite { .. } | Pipeline::Lines => wgpu::CompareFunction::LessEqual,
-                    Pipeline::Sky | Pipeline::UnderWater => wgpu::CompareFunction::Always,
+                    _ => wgpu::CompareFunction::Always,
                 }),
                 stencil: Default::default(),
                 bias: if shadow {
@@ -311,7 +370,7 @@ impl Pipelines {
                 },
             }),
             multisample: wgpu::MultisampleState {
-                count: if depth_only || pipeline == Pipeline::UnderWater {
+                count: if depth_only || pipeline.is_screen_pass() {
                     1
                 } else {
                     SAMPLES

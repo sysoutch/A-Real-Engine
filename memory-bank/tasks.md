@@ -42,7 +42,8 @@ Task IDs are stable: use them in progress notes and session briefs.
 
 - [ ] REND-18 Camera viewports for split screen
 - [x] REND-20 Ambient occlusion from scene depth, with strength and reach settings
-- [ ] REND-21 Blur for ambient occlusion, so it can reach further without grain
+- [x] REND-21 Blur for ambient occlusion, so it can reach further without grain
+- [ ] REND-22 Screen space reflections on shiny surfaces such as wet ground and polished floors
 - [x] REND-19 Texture mipmaps
 
 ### Volumetrics
@@ -74,7 +75,8 @@ Task IDs are stable: use them in progress notes and session briefs.
 - [x] ASSET-8 Underwater look: haze, sway, light beams, surface seen from below
 - [x] ASSET-9 Ground: turf and earth detail drawn on a color picture
 - [ ] ASSET-10 Trees, rocks and props for the landscape example (models from URage Now)
-- [ ] ASSET-11 Grass in the scene depth, so it gets corner shade and shore foam too
+- [x] ASSET-11 Grass in the scene depth, so it gets corner shade and shore foam too
+- [ ] ASSET-12 Water mirrors the scene and bends what lies below it
 
 ## 3. Physics
 

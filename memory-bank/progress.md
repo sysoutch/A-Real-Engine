@@ -15,8 +15,14 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   - VOL-1: a scene depth pass before the picture, only when something reads it
     (corner shade is on, or there is water). Grass and water are not in it.
     WebGL2 only gives depth out through a sampler that does not blend.
-  - REND-20: ambient occlusion, read from the scene depth inside the lit, snow
-    and ground shaders. Ten places per pixel and no blur, so keep the reach small.
+  - REND-20, REND-21: ambient occlusion in two passes of its own after the
+    scene depth: one finds how open every pixel is (ten places, turned by a
+    pattern that repeats every 4 pixels), one blurs over 4 by 4 pixels without
+    crossing depth edges. Shaders of the picture only read the result. It also
+    dims direct light a little, or it would hardly show in sunlight.
+  - ASSET-11: grass is in the scene depth, moved by the same wind as in the
+    picture. Grass takes only strong corner shade, because blades always hide
+    each other.
   - REND-7: shadow detail (1024 to 8192), softness and strength in `Environment`.
   - ASSET-5: grass takes colors from a picture of the ground, varies in hue, and
     bends around anything with a `Presence`.

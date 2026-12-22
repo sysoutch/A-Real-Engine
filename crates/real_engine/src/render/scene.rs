@@ -430,7 +430,7 @@ impl Default for Environment {
             shadow_softness: 1.0,
             shadow_strength: 1.0,
             ambient_occlusion: 0.6,
-            ambient_occlusion_radius: 0.6,
+            ambient_occlusion_radius: 0.8,
             trail_center: Vec2::ZERO,
             trail_size: 64.0,
             trail_refill: 0.0,

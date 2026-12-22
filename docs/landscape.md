@@ -93,6 +93,7 @@ In the scene's environment:
   lighter.
 - **Corner shade** darkens corners and gaps between things, which is called
   ambient occlusion. **Corner shade reach** is how far away something can be and
-  still darken a place. Zero strength turns it off and saves the work.
+  still darken a place. Zero strength turns it off and saves the work. Grass
+  takes part: it gets darker next to a wall or a crate.
 
 On phones and old computers, use low shadow detail and turn corner shade off.
