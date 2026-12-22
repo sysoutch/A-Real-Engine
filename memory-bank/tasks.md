@@ -128,9 +128,9 @@ Task IDs are stable: use them in progress notes and session briefs.
 
 ## 9. Gameplay
 
-- [ ] GAME-1 Lua scripts attached to entities
-- [ ] GAME-2 Script hot reload, with errors shown instead of crashing
-- [ ] GAME-3 Script API: input, transforms, physics, audio, spawning
+- [x] GAME-1 Lua scripts attached to entities
+- [x] GAME-2 Script hot reload, with errors shown instead of crashing
+- [x] GAME-3 Script API: input, transforms, physics, audio, spawning
 - [ ] GAME-4 Sprite animation
 - [ ] GAME-5 Skeletal animation with blending
 - [ ] GAME-6 Animation state machines

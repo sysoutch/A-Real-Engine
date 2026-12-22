@@ -12,6 +12,7 @@ real_physics = { path = "crates/real_physics" }
 real_particles = { path = "crates/real_particles" }
 real_audio = { path = "crates/real_audio" }
 real_scene = { path = "crates/real_scene" }
+real_script = { path = "crates/real_script" }
 real_runtime = { path = "crates/real_runtime" }
 # "debug" puts system and resource names in error messages.
 bevy_ecs = { version = "0.20.1", features = ["debug"] }
@@ -27,6 +28,8 @@ gltf = "1.4.1"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 kira = "0.12.6"
 log = "0.4"
+# Lua in plain Rust. It is young, so the version is fixed and raised by hand.
+omnilua = { version = "=0.7.6", default-features = false, features = ["coroutine", "utf8"] }
 pollster = "1.0"
 rapier2d = "0.36.1"
 rapier3d = "0.36.1"

@@ -13,8 +13,8 @@ pub use builtin::{find, name_of};
 pub use registry::{Hint, LoadError, Registry};
 pub use save::{SaveError, SaveStore};
 pub use scene::{
-    capture, spawn, spawn_one, unload, FromPrefab, Prefab, Prefabs, Scene, SceneEntity, SceneError,
-    SceneId, UnknownComponents, VERSION,
+    capture, change, match_name, spawn, spawn_one, unload, FromPrefab, Keep, Prefab, Prefabs,
+    Scene, SceneEntity, SceneError, SceneId, Scenes, UnknownComponents, VERSION,
 };
 pub use value::{Choices, Problem, Value};
 
@@ -28,4 +28,5 @@ pub fn plugin(app: &mut App) {
     builtin::register(&mut registry);
     app.insert_resource(registry);
     app.insert_resource(Prefabs::default());
+    app.insert_resource(Scenes::default());
 }

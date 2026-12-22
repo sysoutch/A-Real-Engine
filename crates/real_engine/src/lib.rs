@@ -3,6 +3,7 @@
 pub mod app;
 pub mod assets;
 pub mod input;
+mod logging;
 pub mod render;
 pub mod time;
 pub mod transform;
@@ -10,6 +11,7 @@ mod window;
 
 pub use bevy_ecs;
 pub use glam;
+pub use logging::show_log;
 
 pub use window::{set_cursor_lock, Gamepads};
 

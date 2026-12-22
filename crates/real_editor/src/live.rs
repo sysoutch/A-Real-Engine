@@ -7,7 +7,8 @@ use std::sync::Arc;
 use bevy_ecs::prelude::*;
 use real_audio::{Audio, Sound};
 use real_engine::prelude::*;
-use real_scene::{Prefabs, Registry, SceneEntity};
+use real_scene::{Prefabs, Registry, SceneEntity, Scenes};
+use real_script::ScriptFiles;
 
 use crate::document::{Document, Id, Node};
 
@@ -30,7 +31,14 @@ impl Live {
     }
 
     /// A second world with the same assets and entities, ready to play.
-    pub fn play(&self, setup: fn(&mut App), document: &Document, silent: bool) -> Self {
+    /// `scene` is the document's file name.
+    pub fn play(
+        &self,
+        setup: fn(&mut App),
+        document: &Document,
+        scene: &str,
+        silent: bool,
+    ) -> Self {
         let mut app = App::new();
         if silent {
             app.insert_resource(Audio::silent());
@@ -43,6 +51,12 @@ impl Live {
         to.insert_resource(from.resource::<Assets<Material>>().clone());
         to.insert_resource(from.resource::<Assets<Sound>>().clone());
         to.insert_resource(Prefabs(from.resource::<Prefabs>().0.clone()));
+        to.insert_resource(from.resource::<ScriptFiles>().clone());
+        let mut scenes = from.resource::<Scenes>().clone();
+        // Going back to this scene shows it as it is now, not as it was saved.
+        scenes.all.insert(scene.into(), document.to_scene(None));
+        scenes.current = scene.into();
+        to.insert_resource(scenes);
         live.follow(document);
         live
     }

@@ -111,6 +111,38 @@ fn playing_never_changes_the_scene() {
 }
 
 #[test]
+fn scripts_can_be_changed_while_the_game_runs() {
+    let folder = Folder::new("script");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, "Test", false);
+    robot.wait(1);
+    let ball = find_by_name(&robot.workspace().document, "Ball").unwrap();
+    let file = robot
+        .workspace()
+        .new_script("big lift", Some(ball))
+        .unwrap();
+    assert_eq!(file, "scripts/big lift.lua");
+    let text = std::fs::read_to_string(folder.0.join(&file)).unwrap();
+    assert!(text.starts_with("local BigLift = {"), "{text}");
+
+    let lift = |height: u32| {
+        format!(
+            "local L = {{ x = 1 }} function L:update() \
+             self.entity.position = vec(0, {height}, 0) end return L"
+        )
+    };
+    robot.workspace().project.write(&file, &lift(50)).unwrap();
+    robot.workspace().refresh();
+    robot.workspace().start();
+    robot.wait(5);
+    assert!((height(&mut robot, "Ball") - 50.0).abs() < 1.0);
+    robot.workspace().project.write(&file, &lift(90)).unwrap();
+    robot.workspace().refresh();
+    robot.wait(5);
+    assert!((height(&mut robot, "Ball") - 90.0).abs() < 1.0);
+}
+
+#[test]
 fn unsaved_work_can_be_recovered() {
     let folder = Folder::new("recover");
     let mut robot = Robot::new(|_| {}, None);

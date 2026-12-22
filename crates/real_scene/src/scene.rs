@@ -50,6 +50,7 @@ pub enum SceneError {
     /// The entity at this position has a missing or looping parent.
     Parent(usize),
     MissingPrefab(String),
+    MissingScene(String),
     PrefabLoop(String),
     Component {
         entity: String,
@@ -69,6 +70,7 @@ impl fmt::Display for SceneError {
             ),
             Self::Parent(index) => write!(f, "entity {index} has a missing or looping parent"),
             Self::MissingPrefab(name) => write!(f, "there is no prefab named `{name}`"),
+            Self::MissingScene(name) => write!(f, "there is no scene named `{name}`"),
             Self::PrefabLoop(name) => write!(f, "prefab `{name}` contains itself"),
             Self::Component {
                 entity,
@@ -94,6 +96,17 @@ struct FileOrder(usize);
 /// Scenes that others can include by name.
 #[derive(Resource, Debug, Default)]
 pub struct Prefabs(pub HashMap<String, Scene>);
+
+/// The scenes a game can switch between with [`change`].
+#[derive(Resource, Debug, Default, Clone)]
+pub struct Scenes {
+    pub all: HashMap<String, Scene>,
+    pub current: String,
+}
+
+/// Stays when the scene is changed.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct Keep;
 
 /// The prefab an entity was created from.
 #[derive(Component, Debug, Clone)]
@@ -185,6 +198,40 @@ pub fn spawn_one(world: &mut World, description: &SceneEntity) -> Result<Entity,
         .find(|(_, member)| **member == id)
         .map(|(entity, _)| entity);
     Ok(entity.expect("the scene has one entity"))
+}
+
+/// Removes all objects except those marked with [`Keep`], and shows another of
+/// the [`Scenes`]. Nothing changes if there is no such scene.
+pub fn change(world: &mut World, name: &str) -> Result<SceneId, SceneError> {
+    let mut scenes = world.resource_mut::<Scenes>();
+    let Some(scene) = scenes.all.get(name).cloned() else {
+        return Err(SceneError::MissingScene(name.into()));
+    };
+    scenes.current = name.into();
+    type Object = Or<(With<Transform>, With<Name>, With<SceneId>)>;
+    let old: Vec<Entity> = world
+        .query_filtered::<Entity, (Object, Without<Keep>)>()
+        .iter(world)
+        .collect();
+    for entity in old {
+        // It may be gone already, together with its parent.
+        world.try_despawn(entity).ok();
+    }
+    spawn(world, &scene)
+}
+
+/// Finds a file by its whole name, or by the part that people see:
+/// "level 1" for "scenes/level 1.scene.ron".
+pub fn match_name<'a>(
+    names: impl Iterator<Item = &'a str> + Clone,
+    wanted: &str,
+) -> Option<&'a str> {
+    let label = |name: &'a str| {
+        let file = name.rsplit('/').next().unwrap_or(name);
+        file.split('.').next().unwrap_or(file)
+    };
+    let exact = names.clone().find(|name| *name == wanted);
+    exact.or_else(|| names.clone().find(|name| label(name) == wanted))
 }
 
 /// Removes everything a scene added.

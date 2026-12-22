@@ -1,5 +1,6 @@
 //! Small games that show and test Real Engine.
 
+pub mod coin_rush;
 pub mod knockdown;
 pub mod platformer;
 
@@ -11,6 +12,8 @@ pub type Bot = fn(&mut World, f32);
 /// Opens the game in a window. With `--shot <folder>`, the bot plays instead,
 /// and pictures are saved at the given times.
 pub fn launch(title: &str, game: fn(&mut App), bot: Bot, pictures: &[(f32, &str)]) {
+    // Problems while loading should be visible too.
+    real_engine::show_log();
     let mut app = App::new();
     #[cfg(not(target_arch = "wasm32"))]
     {

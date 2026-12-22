@@ -3,13 +3,13 @@
 
 mod components;
 mod material;
-#[cfg(not(target_arch = "wasm32"))]
 mod project;
+mod script;
 
 pub use material::MaterialFile;
-#[cfg(not(target_arch = "wasm32"))]
 pub use project::{
-    open, read_materials, AssetKind, Project, ProjectSettings, MATERIAL_END, PREFAB_END, SCENE_END,
+    add_files, open, read_materials, AssetKind, Project, ProjectSettings, MATERIAL_END, PREFAB_END,
+    SCENE_END, SCRIPT_END,
 };
 
 use real_audio::{Sound, Synth};
@@ -20,7 +20,9 @@ pub fn plugin(app: &mut App) {
     app.add_plugin(real_physics::plugin)
         .add_plugin(real_particles::plugin)
         .add_plugin(real_audio::plugin)
-        .add_plugin(real_scene::plugin);
+        .add_plugin(real_scene::plugin)
+        .add_plugin(real_script::plugin)
+        .add_plugin(script::plugin);
     components::register(&mut app.world.resource_mut());
     add_builtin_assets(&mut app.world);
 }

@@ -9,6 +9,7 @@ fn main() {
         eprintln!("usage: real_player <project folder>");
         std::process::exit(2);
     };
+    real_engine::show_log();
     let result = real_runtime::open(std::path::Path::new(&folder))
         .and_then(|app| app.run().map_err(|error| error.to_string()));
     if let Err(error) = result {

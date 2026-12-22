@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 
 use real_audio::Sound;
 use real_engine::prelude::*;
-use real_scene::{Prefabs, Scene};
+use real_scene::{Prefabs, Scene, Scenes};
+use real_script::ScriptFiles;
 use serde::{Deserialize, Serialize};
 
 use crate::MaterialFile;
@@ -14,9 +15,10 @@ use crate::MaterialFile;
 pub const SCENE_END: &str = ".scene.ron";
 pub const MATERIAL_END: &str = ".material.ron";
 pub const PREFAB_END: &str = ".prefab.ron";
+pub const SCRIPT_END: &str = ".lua";
 const SETTINGS: &str = "project.ron";
 /// Longer files are decoded while they play instead of up front.
-const STREAMED_SIZE: u64 = 1_000_000;
+const STREAMED_SIZE: usize = 1_000_000;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -48,6 +50,7 @@ pub enum AssetKind {
     Material,
     Image,
     Sound,
+    Script,
 }
 
 impl AssetKind {
@@ -64,6 +67,8 @@ impl AssetKind {
             Some(Self::Image)
         } else if ends(&[".wav", ".ogg", ".mp3", ".flac"]) {
             Some(Self::Sound)
+        } else if ends(&[SCRIPT_END]) {
+            Some(Self::Script)
         } else {
             None
         }
@@ -158,8 +163,8 @@ impl Project {
         found
     }
 
-    /// Loads everything except scenes and materials. Problems are logged and
-    /// the file is skipped.
+    /// Loads everything except materials. Problems are logged and the file is
+    /// skipped.
     pub fn load_assets(&self, world: &mut World) {
         for (kind, name) in self.assets() {
             if let Err(error) = self.load_asset(world, kind, &name) {
@@ -169,35 +174,49 @@ impl Project {
     }
 
     pub fn load_asset(&self, world: &mut World, kind: AssetKind, name: &str) -> Result<(), String> {
-        let path = self.path(name);
-        let read = || std::fs::read(&path).map_err(|error| error.to_string());
-        match kind {
-            AssetKind::Image => {
-                let mut image = Image::from_bytes(&read()?).map_err(|error| error.to_string())?;
-                image.nearest = self.settings.pixel_art;
-                world.resource_mut::<Assets<Image>>().add_named(name, image);
-            }
-            AssetKind::Sound => {
-                let bytes = read()?;
-                let sound = if bytes.len() as u64 > STREAMED_SIZE {
-                    Sound::streamed(bytes)
-                } else {
-                    Sound::from_bytes(&bytes)
-                };
-                let sound = sound.map_err(|error| error.to_string())?;
-                world.resource_mut::<Assets<Sound>>().add_named(name, sound);
-            }
-            AssetKind::Prefab => {
-                let prefab = Scene::read(&path).map_err(|error| error.to_string())?;
-                world
-                    .resource_mut::<Prefabs>()
-                    .0
-                    .insert(name.into(), prefab);
-            }
-            AssetKind::Scene | AssetKind::Material => {}
-        }
-        Ok(())
+        let bytes = std::fs::read(self.path(name)).map_err(|error| error.to_string())?;
+        load_bytes(world, &self.settings, kind, name, bytes)
     }
+}
+
+fn load_bytes(
+    world: &mut World,
+    settings: &ProjectSettings,
+    kind: AssetKind,
+    name: &str,
+    bytes: Vec<u8>,
+) -> Result<(), String> {
+    let text = |bytes| String::from_utf8(bytes).map_err(|_| "this is not a text file".to_string());
+    match kind {
+        AssetKind::Image => {
+            let mut image = Image::from_bytes(&bytes).map_err(|error| error.to_string())?;
+            image.nearest = settings.pixel_art;
+            world.resource_mut::<Assets<Image>>().add_named(name, image);
+        }
+        AssetKind::Sound => {
+            let sound = if bytes.len() > STREAMED_SIZE {
+                Sound::streamed(bytes)
+            } else {
+                Sound::from_bytes(&bytes)
+            };
+            let sound = sound.map_err(|error| error.to_string())?;
+            world.resource_mut::<Assets<Sound>>().add_named(name, sound);
+        }
+        AssetKind::Prefab | AssetKind::Scene => {
+            let scene = Scene::from_ron(&text(bytes)?).map_err(|error| error.to_string())?;
+            let known = match kind {
+                AssetKind::Prefab => &mut world.resource_mut::<Prefabs>().0,
+                _ => &mut world.resource_mut::<Scenes>().all,
+            };
+            known.insert(name.into(), scene);
+        }
+        AssetKind::Script => {
+            let text = text(bytes)?;
+            world.resource_mut::<ScriptFiles>().set(name, text);
+        }
+        AssetKind::Material => {}
+    }
+    Ok(())
 }
 
 /// All materials of a project by name. Problems are logged and skipped.
@@ -222,21 +241,53 @@ pub fn read_materials(project: &Project) -> BTreeMap<String, MaterialFile> {
 /// A game that is ready to run, showing the project's main scene.
 pub fn open(folder: &Path) -> Result<App, String> {
     let project = Project::load(folder)?;
+    let names = project.assets().into_iter().map(|(_, name)| name);
+    let names = std::iter::once(SETTINGS.to_string()).chain(names);
+    let read = |name: String| match std::fs::read(project.path(&name)) {
+        Ok(bytes) => Some((name, bytes)),
+        Err(error) => {
+            log::error!("{name}: {error}");
+            None
+        }
+    };
     let mut app = App::new();
+    add_files(&mut app, names.filter_map(read).collect())?;
+    Ok(app)
+}
+
+/// Sets up a game from the files of a project, which can come from anywhere,
+/// such as the program itself. The names are the paths inside the project's
+/// folder.
+pub fn add_files(app: &mut App, files: Vec<(String, Vec<u8>)>) -> Result<(), String> {
+    let settings = files.iter().find(|(name, _)| name == SETTINGS);
+    let (_, settings) = settings.ok_or_else(|| format!("there is no {SETTINGS}"))?;
+    let settings: ProjectSettings =
+        ron::de::from_bytes(settings).map_err(|error| format!("{SETTINGS}: {error}"))?;
     app.add_plugin(crate::plugin);
     app.insert_resource(WindowConfig {
-        title: project.settings.name.clone(),
+        title: settings.name.clone(),
         ..Default::default()
     });
-    project.load_assets(&mut app.world);
-    for (name, file) in read_materials(&project) {
+    let mut materials = Vec::new();
+    for (name, bytes) in files {
+        let result = match AssetKind::of(&name) {
+            Some(AssetKind::Material) => ron::de::from_bytes::<MaterialFile>(&bytes)
+                .map(|file| materials.push((name.clone(), file)))
+                .map_err(|error| error.to_string()),
+            Some(kind) => load_bytes(&mut app.world, &settings, kind, &name, bytes),
+            None => Ok(()),
+        };
+        if let Err(error) = result {
+            log::error!("{name}: {error}");
+        }
+    }
+    // Only now, because they can use any image.
+    for (name, file) in materials {
         let material = file.to_material(app.world.resource());
         app.world
             .resource_mut::<Assets<Material>>()
             .add_named(name, material);
     }
-    let scene = Scene::read(project.path(&project.settings.main_scene))
-        .map_err(|error| error.to_string())?;
-    real_scene::spawn(&mut app.world, &scene).map_err(|error| error.to_string())?;
-    Ok(app)
+    real_scene::change(&mut app.world, &settings.main_scene).map_err(|error| error.to_string())?;
+    Ok(())
 }

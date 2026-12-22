@@ -835,7 +835,7 @@ impl Workspace {
 
         let registry = self.registry();
         let mut names: Vec<&String> = node.components.keys().collect();
-        names.sort_by_key(|name| (*name != "Transform", *name));
+        names.sort_by_key(|name| (*name != "Transform", *name != "Scripts", *name));
         for name in names {
             let text = &node.components[name];
             let state = egui::collapsing_header::CollapsingState::load_with_default_open(
@@ -854,6 +854,10 @@ impl Workspace {
                     });
                 })
                 .body(|ui| {
+                    if name == "Scripts" {
+                        self.script_inspector(ui, id, text);
+                        return;
+                    }
                     let (mut value, choices) = match registry.open(name, text) {
                         Ok(opened) => opened,
                         Err(problem) => {
@@ -887,19 +891,24 @@ impl Workspace {
             ui.separator();
         }
 
-        ui.menu_button("➕ Add component", |ui| {
-            egui::ScrollArea::vertical()
-                .max_height(400.0)
-                .show(ui, |ui| {
-                    for name in registry.names() {
-                        if !node.components.contains_key(name)
-                            && ui.button(readable(name)).clicked()
-                        {
-                            self.add_component(id, name);
-                            ui.close();
+        ui.horizontal(|ui| {
+            ui.menu_button("➕ Add component", |ui| {
+                egui::ScrollArea::vertical()
+                    .max_height(400.0)
+                    .show(ui, |ui| {
+                        for name in registry.names() {
+                            if !node.components.contains_key(name)
+                                && ui.button(readable(name)).clicked()
+                            {
+                                self.add_component(id, name);
+                                ui.close();
+                            }
                         }
-                    }
-                });
+                    });
+            });
+            if !node.components.contains_key("Scripts") {
+                self.script_menu(ui, id);
+            }
         });
     }
 
@@ -926,14 +935,17 @@ impl Workspace {
             if ui.button("Import…").clicked() {
                 let picked = rfd::FileDialog::new()
                     .add_filter(
-                        "Images and sounds",
-                        &["png", "jpg", "jpeg", "wav", "ogg", "mp3", "flac"],
+                        "Images, sounds and scripts",
+                        &["png", "jpg", "jpeg", "wav", "ogg", "mp3", "flac", "lua"],
                     )
                     .pick_files();
                 self.import(picked.unwrap_or_default());
             }
             if ui.button("New material").clicked() {
                 self.new_material(None);
+            }
+            if ui.button("New script").clicked() {
+                self.dialog = Some(Dialog::NewScript("script".into(), None));
             }
             ui.weak(
                 "Drag things into the scene. Drop files from your computer here to import them.",
@@ -963,6 +975,7 @@ impl Workspace {
                     (AssetKind::Material, "Materials", "🎨"),
                     (AssetKind::Image, "Images", "🖼"),
                     (AssetKind::Sound, "Sounds", "🔊"),
+                    (AssetKind::Script, "Scripts", "📜"),
                 ] {
                     ui.vertical(|ui| {
                         ui.set_min_width(150.0);
@@ -998,6 +1011,7 @@ impl Workspace {
         match kind {
             AssetKind::Material if response.clicked() => self.material = Some(name.into()),
             AssetKind::Scene if response.double_clicked() => self.go(Next::Scene(name.into())),
+            AssetKind::Script if response.double_clicked() => self.open_script(name),
             _ => {}
         }
     }
@@ -1035,27 +1049,22 @@ impl Workspace {
                     })
                     .inner
                 }
-                Dialog::NewScene(name) => {
-                    ui.heading("New scene");
-                    let field = ui.text_edit_singleline(name);
-                    let entered =
-                        field.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter));
-                    ui.add_space(8.0);
-                    let forbidden = |c: char| c.is_control() || r#"\/:*?"<>|."#.contains(c);
-                    let usable = !name.trim().is_empty() && !name.contains(forbidden);
-                    ui.horizontal(|ui| {
-                        let create = ui.add_enabled(usable, egui::Button::new("Create"));
-                        if create.clicked() || (entered && usable) {
-                            return Err(Next::NewScene(name.trim().into()));
-                        }
-                        Ok(!ui.button("Cancel").clicked())
-                    })
-                    .inner
-                    .unwrap_or_else(|next| {
-                        self.go(next);
+                Dialog::NewScene(name) => match ask_name(ui, "New scene", name) {
+                    Answer::Waiting => true,
+                    Answer::Cancelled => false,
+                    Answer::Name(name) => {
+                        self.go(Next::NewScene(name));
                         false
-                    })
-                }
+                    }
+                },
+                Dialog::NewScript(name, owner) => match ask_name(ui, "New script", name) {
+                    Answer::Waiting => true,
+                    Answer::Cancelled => false,
+                    Answer::Name(name) => {
+                        self.new_script(&name, *owner);
+                        false
+                    }
+                },
                 Dialog::Recover(_) => {
                     ui.heading("Recover unsaved work?");
                     ui.label("The editor was closed without saving, but it kept a copy.");
@@ -1083,6 +1092,33 @@ impl Workspace {
             self.dialog = Some(dialog);
         }
     }
+}
+
+enum Answer {
+    Waiting,
+    Cancelled,
+    Name(String),
+}
+
+/// Asks for a name that can be used for a file.
+fn ask_name(ui: &mut Ui, title: &str, name: &mut String) -> Answer {
+    ui.heading(title);
+    let field = ui.text_edit_singleline(name);
+    let entered = field.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter));
+    ui.add_space(8.0);
+    let forbidden = |c: char| c.is_control() || r#"\/:*?"<>|."#.contains(c);
+    let usable = !name.trim().is_empty() && !name.contains(forbidden);
+    ui.horizontal(|ui| {
+        let create = ui.add_enabled(usable, egui::Button::new("Create"));
+        if create.clicked() || (entered && usable) {
+            return Answer::Name(name.trim().into());
+        }
+        if ui.button("Cancel").clicked() {
+            return Answer::Cancelled;
+        }
+        Answer::Waiting
+    })
+    .inner
 }
 
 /// Used by tests and pictures to find an object by name.

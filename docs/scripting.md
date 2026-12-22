@@ -1,0 +1,116 @@
+# Scripting
+
+Scripts are written in Lua 5.4. They are files in the project that end in
+`.lua`. All functions are listed in [script functions](script-api.md), and
+`games/coin_rush` is a complete small game.
+
+## A first script
+
+Select an object in the editor, press **Add script**, then **New script…**.
+The file opens in the program your computer uses for `.lua` files.
+
+```lua
+local Player = {
+	speed = 5, -- can be changed in the inspector
+}
+
+-- Once, before the first update.
+function Player:start()
+	self.home = self.entity.position
+end
+
+-- Every frame. `dt` is the time since the last one, in seconds.
+function Player:update(dt)
+	local entity = self.entity
+	entity.position = entity.position + input.direction() * self.speed * dt
+end
+
+return Player
+```
+
+- `self` belongs to one object. Keep your own values in it.
+- `self.entity` is the object in the scene.
+- Numbers, text, true/false and `vec(x, y, z)` in the table at the top appear in
+  the inspector. Names that start with `_` do not.
+- Saving the file changes the running game at once. Objects keep their values.
+
+## When functions are called
+
+| Function | When |
+| --- | --- |
+| `start()` | Once, before the first update |
+| `update(dt)` | Every frame |
+| `fixed_update(dt)` | 60 times a second, before each physics step. Move physics objects here |
+| `on_touch(other)` | Something started touching this object, or entered its sensor |
+| `on_leave(other)` | It stopped touching |
+
+## Vectors
+
+`vec(1, 2, 3)` has `x`, `y` and `z`. Vectors can be added, subtracted, and
+multiplied or divided by a number. They have `length()`, `normalized()`,
+`dot(other)`, `cross(other)`, `distance(other)`, `lerp(other, part)`,
+`limited(longest)` and `copy()`.
+
+Reading `entity.position` gives a copy, so change it as a whole:
+
+```lua
+local place = entity.position
+place.y = 0
+entity.position = place
+```
+
+In 2D, `z` decides what is drawn in front.
+
+## Waiting
+
+```lua
+self:after(2, function() self.entity:destroy() end)
+local blinking = self:every(0.5, function() print("blink") end)
+self:cancel(blinking)
+
+self:task(function()
+	print("three")
+	wait(1)
+	print("two")
+end)
+```
+
+## Several scripts
+
+```lua
+other:script("health").points       -- a value of another object's script
+other:script("health"):hurt(5)      -- calls one of its functions
+other:send("hurt", 5)               -- calls it in all scripts that have it
+local Game = require("game")        -- shares scripts/game.lua between scripts
+```
+
+## Any component
+
+Everything in the inspector can be read and changed by its name in the scene
+file:
+
+```lua
+self.entity:set("PointLight", { intensity = 5 })
+print(self.entity:get("PointLight").intensity)
+spawn({ name = "Box", MeshRenderer = {}, Collider = {}, RigidBody = {} }, vec(0, 5, 0))
+```
+
+## Mistakes
+
+A mistake is shown in the console with the file and line. That script then rests
+on that object until the file is fixed, and everything else goes on. Endless
+loops are stopped. Scripts cannot reach files or programs on the computer.
+
+## Adding functions from Rust
+
+```rust
+app.world.resource_mut::<ScriptApi>().function(
+    "game.add_score",
+    "points",
+    "Adds to the score",
+    |world, args| {
+        world.resource_mut::<Score>().0 += args.number(0)?;
+        Ok(())
+    },
+);
+```

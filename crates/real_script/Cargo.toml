@@ -1,0 +1,14 @@
+[package]
+name = "real_script"
+version.workspace = true
+edition.workspace = true
+description = "Game scripts for Real Engine"
+
+[dependencies]
+bevy_ecs.workspace = true
+log.workspace = true
+omnilua.workspace = true
+real_engine.workspace = true
+real_scene.workspace = true
+serde.workspace = true
+web-time.workspace = true

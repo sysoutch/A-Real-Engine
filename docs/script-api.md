@@ -1,0 +1,74 @@
+# Script functions
+
+Made by `cargo run -p real_runtime --example script_api`. See [scripting](scripting.md)
+for how to write scripts. Arguments in brackets can be left out.
+
+## Functions
+
+- `find(name)`: The object with this name, or nil
+- `find_all(name)`: A list of all objects with this name
+- `quit()`: Ends the game
+- `spawn(what, [position], [rotation])`: Adds an object: the name of a prefab, or a table of components such as `{ name = "Box", MeshRenderer = {} }`
+- `audio.music(sound, [options])`: Plays music instead of the current one. Options: `volume`, `fade` in seconds and `loop`
+- `audio.play(sound, [options])`: Plays a sound. Options: `volume`, `pitch`, `variation` (random pitch), `pan` and `position` in the world
+- `audio.set_volume(group, volume)`: 0 to 1 for `"music"`, `"effects"`, `"voice"` or `"interface"`
+- `audio.stop_music([fade])`: Ends the music, fading out over some seconds
+- `camera.mouse()`: Where the mouse is in a 2D world
+- `camera.ray([pixels])`: What the camera sees at a place on screen, or under the mouse: a table with `origin` and `direction`
+- `input.axis(negative, positive)`: -1, 0 or 1 from two keys
+- `input.cursor()`: The mouse position in pixels from the top left
+- `input.direction()`: Where the player wants to go, from WASD, the arrow keys or the left stick. X is right, Y is up, and the length is at most 1
+- `input.key(name)`: Whether a key is held down, such as `"a"`, `"space"` or `"left"`
+- `input.key_pressed(name)`: Whether a key was just pressed
+- `input.key_released(name)`: Whether a key was just let go
+- `input.lock_mouse(locked)`: Hides the mouse and keeps it in the window, for looking around
+- `input.mouse(button)`: Whether a mouse button is held down: `"left"`, `"right"` or `"middle"`
+- `input.mouse_moved()`: How far the mouse moved since the last frame
+- `input.mouse_pressed(button)`: Whether a mouse button was just pressed
+- `input.mouse_released(button)`: Whether a mouse button was just let go
+- `input.pad(button)`: Whether a gamepad button is held down, such as `"a"`, `"start"` or `"left trigger"`
+- `input.pad_axis(axis)`: A gamepad stick from -1 to 1: `"left x"`, `"left y"`, `"right x"` or `"right y"`
+- `input.pad_pressed(button)`: Whether a gamepad button was just pressed
+- `input.scroll()`: How far the mouse wheel turned since the last frame
+- `particles.play(effect, place, [options])`: Shows `"fire"`, `"smoke"`, `"sparks"`, `"explosion"`, `"snow"`, `"magic"` or `"dust"` once. Options: `scale`
+- `physics.at(place)`: A list of the objects with a collider around a point, for example under the mouse
+- `physics.near(place, radius, [ignore])`: A list of the objects with a collider that reach into a ball or circle
+- `physics.raycast(origin, direction, [distance], [ignore])`: The first thing in a direction, or nil: a table with `object`, `point`, `normal` and `distance`
+- `physics.set_gravity(gravity)`: Normally `vec(0, -9.81, 0)`. Use `vec()` for a game seen from above
+- `scene.load(name)`: Leaves this scene and shows another one
+- `scene.name()`: The name of the scene that is shown
+- `scene.restart()`: Starts this scene again
+- `time.delta()`: Seconds since the last frame
+- `time.now()`: Seconds since the game started
+- `time.set_speed(speed)`: 1 is normal, 0.5 is slow motion, 0 stops everything
+
+## Properties of objects
+
+- `object.children (read only)`: A list of the objects that belong to it
+- `object.forward (read only)`: Where it looks, with a length of 1
+- `object.grounded (read only)`: Whether an object with a CharacterController stands on something
+- `object.mass (read only)`: The mass in kilograms, or nil without a RigidBody
+- `object.name`: The name from the editor
+- `object.parent`: The object it belongs to, or nil
+- `object.position`: The place inside its parent. Change it as a whole: writing to `position.x` only changes a copy
+- `object.right (read only)`: The direction to its right, with a length of 1
+- `object.rotation`: The rotation in degrees around X, Y and Z
+- `object.scale`: The size along X, Y and Z
+- `object.spin`: The turning speed in degrees per second around X, Y and Z
+- `object.up (read only)`: The direction above it, with a length of 1
+- `object.velocity`: The speed in meters per second along X, Y and Z
+- `object.world_position`: The place in the world, whatever its parent is
+
+## Functions of objects
+
+- `object:destroy()`: Removes the object and everything that belongs to it, after all scripts have run
+- `object:emit(on)`: Starts or stops the object's ParticleEmitter
+- `object:get(component)`: A copy of a component's settings as a table, or nil if it has no such component
+- `object:keep()`: Keeps the object when another scene is loaded
+- `object:look_at(place)`: Turns towards a place in the world
+- `object:push(impulse)`: Gives a body a single push. Heavier ones move less
+- `object:remove(component)`: Takes a component away
+- `object:set(component, [changes])`: Changes some settings of a component, and adds it if it is missing: `object:set("PointLight", { intensity = 5 })`
+- `object:set_force(force)`: Pushes a body all the time, until it is changed
+- `object:teleport(place)`: Moves a body somewhere else without touching what is in between, and stops it
+- `object:turn(degrees)`: Turns by an angle around its own X, Y and Z

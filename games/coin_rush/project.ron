@@ -1,0 +1,6 @@
+(
+    name: "Coin rush",
+    main_scene: "scenes/main.scene.ron",
+    pixel_art: false,
+    two_d: false,
+)

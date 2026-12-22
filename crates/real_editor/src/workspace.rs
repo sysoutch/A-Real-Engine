@@ -27,6 +27,8 @@ use crate::overlay::Picker;
 
 const UNDO_STEPS: usize = 300;
 const AUTOSAVE_AFTER: Duration = Duration::from_secs(30);
+/// How often to look for files that were changed by other programs.
+const LOOK_AFTER: Duration = Duration::from_secs(1);
 const RECOVERY: &str = ".editor/recovery.ron";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -52,6 +54,8 @@ pub enum Dialog {
     Unsaved(Next),
     /// Asks for the name of a new scene.
     NewScene(String),
+    /// Asks for the name of a new script, for this object if there is one.
+    NewScript(String, Option<Id>),
     Recover(Box<Recovery>),
 }
 
@@ -94,7 +98,7 @@ pub struct Workspace {
     pub scene_name: String,
     setup: fn(&mut App),
     /// Play without sound, for tests and pictures.
-    silent: bool,
+    pub silent: bool,
 
     pub document: Document,
     /// The state the next undo step starts from.
@@ -113,6 +117,7 @@ pub struct Workspace {
 
     pub assets: Vec<(AssetKind, String)>,
     stamps: HashMap<String, SystemTime>,
+    looked: Instant,
     pub names: Names,
 
     /// The last one is the main one.
@@ -183,6 +188,7 @@ impl Workspace {
             view_rect: egui::Rect::ZERO,
             assets: Vec::new(),
             stamps: HashMap::new(),
+            looked: Instant::now(),
             names: Names::default(),
             selection: Vec::new(),
             material: None,
@@ -464,6 +470,16 @@ impl Workspace {
             AssetKind::Sound => {
                 component_node(&registry, "AudioSource", &format!("(sound: {name:?})"))
             }
+            AssetKind::Script => {
+                match onto {
+                    Some(id) => {
+                        self.add_script(id, name);
+                        self.select(id, false);
+                    }
+                    None => self.say("Drop a script onto an object"),
+                }
+                return;
+            }
         };
         let mut node = Node {
             name: label,
@@ -521,7 +537,7 @@ impl Workspace {
     }
 
     /// A file name in `folder` that is not used yet.
-    fn free_name(&self, folder: &str, base: &str, end: &str) -> String {
+    pub fn free_name(&self, folder: &str, base: &str, end: &str) -> String {
         (1..)
             .map(|number| match number {
                 1 => format!("{folder}/{base}{end}"),
@@ -577,6 +593,7 @@ impl Workspace {
 
     /// Looks for files that were added or changed outside the editor.
     pub fn refresh(&mut self) {
+        self.looked = Instant::now();
         self.assets = self.project.assets();
         let mut materials = None;
         for (kind, name) in self.assets.clone() {
@@ -592,6 +609,11 @@ impl Workspace {
                 .load_asset(&mut self.live.app.world, kind, &name)
             {
                 log::error!("{name}: {error}");
+            }
+            // Changed scripts take effect in the running game.
+            if let (AssetKind::Script, Some(play)) = (kind, &mut self.play) {
+                let world = &mut play.live.app.world;
+                self.project.load_asset(world, kind, &name).ok();
             }
             if kind == AssetKind::Prefab {
                 self.live.forget_prefab(&name);
@@ -641,8 +663,9 @@ impl Workspace {
             let folder = match AssetKind::of(&full) {
                 Some(AssetKind::Image) => "images",
                 Some(AssetKind::Sound) => "sounds",
+                Some(AssetKind::Script) => "scripts",
                 _ => {
-                    log::warn!("{full}: only images and sounds can be imported so far");
+                    log::warn!("{full}: only images, sounds and scripts can be imported so far");
                     continue;
                 }
             };
@@ -814,7 +837,9 @@ impl Workspace {
         self.commit();
         self.live.follow(&self.document);
         self.play = Some(Play {
-            live: self.live.play(self.setup, &self.document, self.silent),
+            live: self
+                .live
+                .play(self.setup, &self.document, &self.scene_name, self.silent),
             paused: false,
             step: false,
         });
@@ -911,6 +936,9 @@ impl Workspace {
             real_particles::preview(world, delta);
         }
         self.autosave();
+        if self.looked.elapsed() > LOOK_AFTER {
+            self.refresh();
+        }
     }
 
     /// Draws one of [`Self::views`].

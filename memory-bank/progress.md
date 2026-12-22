@@ -5,6 +5,16 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- GAME-1 to 3 done: Lua scripts with hot reload, also in the editor. Guide in
+  `docs/scripting.md`. Example project in `games/coin_rush`, also
+  `cargo run -p real_demos --example coin_rush`.
+  - A bot wins the example in the tests. Played in a browser with WebGPU, drawn
+    with WebGL2. A script error there stops that script, not the page.
+  - 1000 objects that each read, compute and write a position take 11 ms per
+    frame on this computer; 1000 nearly empty updates take 1.7 ms. Browser speed
+    was not measured with whole games.
+  - The example is 15.5 MB in the browser before compression.
+  - Scripts cannot show text on screen until GAME-8 exists.
 - Editor started: EDIT-1 to 8 and 11 done. `cargo run -p real_editor` opens it,
   `cargo run -p real_runtime -- <project folder>` plays a project without it.
   - `real_editor --shot <folder>` saves pictures of a tour through the editor.
@@ -13,8 +23,6 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   - Not possible yet: importing models (REND-8), editing the entities inside a
     prefab, joints (references to entities cannot be saved), editing while the
     game runs, changing several selected objects in the inspector at once.
-  - Games have no behaviour of their own until scripting (GAME-1) exists,
-    unless they are written in Rust and call `real_editor::run`.
 - DEMO-1 and DEMO-2 done: `cargo run -p real_demos --example platformer` and
   `--example knockdown`. A bot plays both in the tests. In the browser, keyboard
   and mouse clicks work and both draw correctly.

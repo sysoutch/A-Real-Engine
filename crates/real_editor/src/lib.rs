@@ -23,6 +23,7 @@ mod overlay;
 mod panels;
 mod pictures;
 mod screen;
+mod scripts;
 mod shell;
 #[cfg(test)]
 mod tests;

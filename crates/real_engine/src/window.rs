@@ -129,10 +129,8 @@ struct BrowserLock {
 
 pub(crate) fn run(app: App) -> Result<(), EventLoopError> {
     #[cfg(target_arch = "wasm32")]
-    {
-        console_error_panic_hook::set_once();
-        console_log::init_with_level(log::Level::Info).ok();
-    }
+    console_error_panic_hook::set_once();
+    crate::show_log();
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
     let runner = Runner {

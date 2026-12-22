@@ -166,6 +166,16 @@ impl Registry {
         (self.entry(name)?.load)(world, entity, text)
     }
 
+    /// A component as in a scene file, or `None` if the entity does not have it.
+    pub fn read(
+        &self,
+        world: &World,
+        entity: Entity,
+        name: &str,
+    ) -> Result<Option<Box<RawValue>>, LoadError> {
+        (self.entry(name)?.save)(world, entity)
+    }
+
     pub fn remove(&self, world: &mut World, entity: Entity, name: &str) {
         if let Ok(entry) = self.entry(name) {
             (entry.remove)(world, entity);
