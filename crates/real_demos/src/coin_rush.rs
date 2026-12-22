@@ -10,7 +10,7 @@ macro_rules! project {
     };
 }
 
-const FILES: [(&str, &[u8]); 32] = project![
+const FILES: [(&str, &[u8]); 30] = project![
     "project.ron",
     "scenes/main.scene.ron",
     "prefabs/coin.prefab.ron",
@@ -28,8 +28,6 @@ const FILES: [(&str, &[u8]); 32] = project![
     "models/chaser_face.glb",
     "models/block_low.glb",
     "models/block_high.glb",
-    "models/tree.glb",
-    "models/tree_gold.glb",
     "models/pine.glb",
     "models/pine_low.glb",
     "models/rock.glb",

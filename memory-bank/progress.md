@@ -28,6 +28,22 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- Coin rush has only pines now: the six round trees are pines too, in both
+  copies of the game, and the browser build no longer carries the round ones.
+  New pictures in both styles, new browser builds of Coin rush and the
+  platformer (which was older than the new explosion sound).
+- Links to the site show a picture and text where they are shared: Open Graph
+  and Twitter tags on the first page, every guide and the play page.
+  `website/tools/share.py` draws `img/share.jpg` from the landscape picture,
+  the gem and the fonts (needs Pillow). `update.mjs` writes the tags, and the
+  list of guides from one line per guide (`abouts`).
+  - Checked: Coin rush on WebGPU and WebGL2 and the platformer start in the
+    browser, the page shows the new picture, the tags and the picture are
+    served. Not checked: how Discord and others show the link (needs the live
+    site), the C# copy of Coin rush started.
+  - While `robots.txt` shuts everyone out, sites that obey it (X, Facebook)
+    show no preview. Discord does.
+
 - Paths, roads, soft edges and relief (ASSET-16 to ASSET-19), and a better opening
   and Coin rush part on the website.
   - Ground materials have a path (straight, bend, crossing), a road (earth,

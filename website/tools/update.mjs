@@ -24,8 +24,30 @@ const pages = [
   ["interface", "User interfaces"],
 ];
 
+// One line about each guide, for the list of guides and for shared links.
+const abouts = {
+  projects: "The hub, and the presets for game types, cameras and platforms. Start here.",
+  assistant: "Let an assistant such as Claude build and play your game in the open editor while you watch.",
+  "assistant-tools": "Everything an assistant can do in the editor, tool by tool.",
+  scripting: "How to write a first script, wait, react to touches and find mistakes.",
+  csharp: "What is different in C#, what you need for it, and the names of the functions.",
+  "script-api": "Every function and property that scripts can use, in one list.",
+  models: "How to bring in glTF models, make them solid and use them in scripts.",
+  animation: "How characters and sprites move, and how rules switch between animations.",
+  landscape: "Water, snow, grass and ground, mirror images, looks, shadows and quality.",
+  interface: "How to make menus, scores, health bars and sliders.",
+};
+const about = (id) => {
+  if (!id) return "The guides of A Real Engine, a game engine for 2D and 3D games.";
+  if (!abouts[id]) throw new Error(`add a line about docs/${id}.md to abouts`);
+  return abouts[id];
+};
+
 const escape = (text) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+
+const unescape = (text) =>
+  text.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&amp;", "&");
 
 const words = {
   lua: "and break do else elseif end false for function if in local nil not or repeat return then true until while",
@@ -164,12 +186,33 @@ ${pages.map(([id, name]) => `        <a href="${root}docs/${id}.html">${name}</a
   </div>
 </footer>`;
 
+// What shows where a link to a page is shared: in chats, on social networks
+// and in search results. The picture is made by tools/share.py.
+const home = "https://arealengine.com/";
+const share = (title, description, path) => `<meta property="og:type" content="website">
+<meta property="og:site_name" content="A Real Engine">
+<meta property="og:title" content="${escape(title)}">
+<meta property="og:description" content="${escape(description)}">
+<meta property="og:url" content="${home}${path}">
+<meta property="og:image" content="${home}img/share.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A meadow with a pond, pines and snowy hills, drawn by the engine. On it: A Real Engine, a game engine for 2D and 3D.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${escape(title)}">
+<meta name="twitter:description" content="${escape(description)}">
+<meta name="twitter:image" content="${home}img/share.jpg">`;
+
 const page = (id, title, body) => `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} – A Real Engine</title>
+<meta name="description" content="${escape(about(id))}">
+<link rel="canonical" href="${home}docs/${id ? `${id}.html` : ""}">
+${share(`${title} – A Real Engine`, about(id), `docs/${id ? `${id}.html` : ""}`)}
 <link rel="icon" href="../img/gem.svg" type="image/svg+xml">
 <link rel="icon" href="../img/icon.png" sizes="64x64">
 <link rel="apple-touch-icon" href="../img/icon-180.png">
@@ -208,20 +251,10 @@ for (const [id, title] of pages) {
   writeFileSync(join(site, "docs", `${id}.html`), page(id, title, convert(read(repository, "docs", `${id}.md`))));
 }
 
-const guide = (id, title, text) => `<h2><a href="${id}.html">${title}</a></h2>\n<p>${text}</p>`;
+const guide = ([id, title]) => `<h2><a href="${id}.html">${title}</a></h2>\n<p>${abouts[id]}</p>`;
 writeFileSync(
   join(site, "docs", "index.html"),
-  page("", "Docs", [
-    "<h1>Docs</h1>",
-    guide("projects", "Starting a project", "The hub, and the presets for game types, cameras and platforms. Start here."),
-    guide("scripting", "Scripting in Lua", "How to write a first script, wait, react to touches and find mistakes."),
-    guide("csharp", "Scripting in C#", "What is different in C#, what you need for it, and the names of the functions."),
-    guide("script-api", "Script functions", "Every function and property that scripts can use, in one list."),
-    guide("models", "3D models", "How to bring in glTF models, make them solid and use them in scripts."),
-    guide("animation", "Animation", "How characters and sprites move, and how rules switch between animations."),
-    guide("landscape", "Landscapes", "Water, snow, grass and ground, mirror images, looks, shadows and quality."),
-    guide("interface", "User interfaces", "How to make menus, scores, health bars and sliders."),
-  ].join("\n")),
+  page("", "Docs", ["<h1>Docs</h1>", ...pages.map(guide)].join("\n")),
 );
 
 // The styles are written in tools/scss and built into the one file that the
@@ -240,5 +273,11 @@ writeFileSync(
   read(first).replace(/(<!-- code (\S+) -->)[\s\S]*?(<!-- end code -->)/g, (_, start, path, end) =>
     `${start}\n${block(read(repository, path), extname(path).slice(1))}\n${end}`)
     .replace(/<!-- footer -->[\s\S]*?<!-- end footer -->/, `<!-- footer -->\n${footer("")}\n<!-- end footer -->`)
-    .replace(/<!-- logo -->[\s\S]*?<!-- end logo -->/, `<!-- logo -->${logo()}<!-- end logo -->`),
+    .replace(/<!-- logo -->[\s\S]*?<!-- end logo -->/, `<!-- logo -->${logo()}<!-- end logo -->`)
+    .replace(/<!-- share -->[\s\S]*?<!-- end share -->/, (all) => {
+      const page = read(first);
+      const title = page.match(/<title>([^<]*)<\/title>/)[1];
+      const description = page.match(/<meta name="description" content="([^"]*)">/)[1];
+      return `<!-- share -->\n${share(unescape(title), unescape(description), "")}\n<!-- end share -->`;
+    }),
 );
