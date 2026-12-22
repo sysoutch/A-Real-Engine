@@ -1,28 +1,7 @@
 @use "mixins" as *;
 
 /* Coin rush */
-.rush { background: var(--fog); padding-block: 48px; }
-.rush-text { position: relative; z-index: 1; display: grid; gap: 16px; padding: 24px var(--edge) 0; }
+.rush { background: var(--fog); }
 .rush h2 { font-size: 36px; line-height: 1.1; }
-.level { width: 100%; }
-@include from(tablet) {
-  .rush h2 { font-size: 44px; line-height: 1.1; }
-}
-@include from(laptop) {
-  .rush { min-height: 560px; height: 44vw; max-height: max(560px, 90svh); padding: 0; }
-  .rush-text {
-    width: 100%; max-width: 1296px; margin-inline: auto; padding-top: 48px; gap: 24px;
-    justify-items: start; pointer-events: none;
-  }
-  .rush-text > * { max-width: 400px; pointer-events: auto; }
-  .rush-text .note { max-width: 304px; }
-  .rush-text .lead { max-width: 352px; }
-  .level { position: absolute; right: 0; bottom: 0; width: 72vw; max-width: 1500px; height: 100%; object-fit: contain; object-position: right center; }
-}
-@include from(wide) {
-  .rush-text { padding-top: 64px; }
-  .rush h2 { font-size: 52px; }
-  .rush-text > *, .rush-text .lead { max-width: 432px; }
-  .rush .rush-text h2 { max-width: 560px; }
-  .level { right: max(0px, calc(50vw - 980px)); }
-}
+@include from(tablet) { .rush h2 { font-size: 44px; } }
+@include from(laptop) { .rush { min-height: 600px; height: 46vw; max-height: max(600px, 94svh); } }

@@ -60,8 +60,8 @@ impl Shape {
     }
 }
 
-/// The models of the example. Browsers only get the low-poly ones, which are
-/// a fiftieth of the size.
+/// The models of the example, each with its low-poly version. Browsers get
+/// copies whose pictures are JPEG files, at a third of the size.
 pub fn model_files() -> [(&'static [u8], &'static [u8]); 2] {
     macro_rules! pair {
         ($name:literal) => {{
@@ -69,7 +69,7 @@ pub fn model_files() -> [(&'static [u8], &'static [u8]); 2] {
             #[cfg(not(target_arch = "wasm32"))]
             let full: &[u8] = include_bytes!(concat!("../landscape/", $name, ".glb"));
             #[cfg(target_arch = "wasm32")]
-            let full = low;
+            let full: &[u8] = include_bytes!(concat!("../landscape/", $name, "_web.glb"));
             (full, low)
         }};
     }

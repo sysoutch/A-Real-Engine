@@ -9,13 +9,18 @@
 .effects img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover;
   mask-image: linear-gradient(transparent, #000 12%, #000 72%, transparent 92%), linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
   mask-composite: intersect; }
-.effects span { position: absolute; top: 69%; transform: translateX(-50%); font-size: 12px; white-space: nowrap; }
-.effects span:nth-child(1) { left: 11.5%; }
-.effects span:nth-child(2) { left: 27%; }
-.effects span:nth-child(3) { left: 42.3%; }
-.effects span:nth-child(4) { left: 57.8%; }
-.effects span:nth-child(5) { left: 73%; }
-.effects span:nth-child(6) { left: 88.5%; }
-.effects span:nth-child(7) { left: 50%; top: 82%; color: var(--on-dark-soft); }
-@include from(tablet) { .effects span { font-size: 18px; } .effects { margin-bottom: -48px; } }
-@include from(laptop) { .night { padding-top: 96px; } .effects { margin-top: -64px; } }
+.effects span { position: absolute; top: 77%; transform: translateX(-50%); font-size: 12px; white-space: nowrap; }
+.effects span:nth-child(1) { left: 12.3%; }
+.effects span:nth-child(2) { left: 20.8%; }
+.effects span:nth-child(3) { left: 31.1%; }
+.effects span:nth-child(4) { left: 43.4%; }
+.effects span:nth-child(5) { left: 56.5%; }
+.effects span:nth-child(6) { left: 68.8%; }
+.effects span:nth-child(7) { left: 79.3%; }
+.effects span:nth-child(8) { left: 87.4%; }
+/* The names would touch on small screens, so every other one hangs lower. */
+.effects span:nth-child(even) { top: 84%; }
+.effects span:nth-child(9) { left: 50%; top: 92%; color: var(--on-dark-soft); }
+@include from(tablet) { .effects span:nth-child(even) { top: 77%; } .effects span:nth-child(9) { top: 86%; } }
+@include from(tablet) { .effects span { font-size: 16px; } }
+@include from(laptop) { .night { padding-top: 96px; } .effects { margin-block: -64px -48px; } }

@@ -1,12 +1,12 @@
 // Starts one of the games in this folder: index.html?game=coin_rush
-// Add &webgl to try it without WebGPU, as in older browsers.
+// Add &style=low+poly to start in that style, and &webgl to try it without WebGPU, as in older browsers.
 
 // `size` is that of game_bg.wasm in bytes. It only moves the loading bar. `back`
 // is the color behind the picture that the visitor clicked.
 const games = {
-  coin_rush: { name: "Coin rush", size: 22413043, back: "#c3d4dd", escape: true },
-  platformer: { name: "Platformer", size: 12365186, back: "#63abee" },
-  landscape: { name: "Landscape", size: 7924181, back: "#9abbdb" },
+  coin_rush: { name: "Coin rush", size: 24746057, back: "#c3d4dd", escape: true },
+  platformer: { name: "Platformer", size: 12380772, back: "#63abee" },
+  landscape: { name: "Landscape", size: 9578308, back: "#9abbdb" },
 };
 
 const parameters = new URLSearchParams(location.search);
@@ -18,6 +18,9 @@ const bar = document.getElementById("bar");
 document.title = `${game.name} – A Real Engine`;
 message.textContent = `Loading ${game.name}`;
 document.documentElement.style.setProperty("--back", game.back);
+
+// The engine reads the style from here, and writes it when the game changes it.
+if (parameters.has("style")) document.documentElement.dataset.style = parameters.get("style");
 
 if (parameters.has("webgl")) {
   Object.defineProperty(navigator, "gpu", { value: undefined });

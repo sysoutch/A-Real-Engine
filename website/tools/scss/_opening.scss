@@ -1,8 +1,7 @@
 @use "mixins" as *;
 
 /* Opening */
-.opening { background: var(--fog); padding-bottom: 48px; }
-.opening-text { position: relative; z-index: 1; display: grid; gap: 16px; padding: 24px var(--edge) 0; }
+.opening { background: var(--fog); }
 .opening h1 { font-size: 36px; line-height: 1.1; }
 .lead { font-size: 20px; line-height: 1.5; max-width: 30em; }
 .opening .note { color: var(--ink-soft); }
@@ -10,31 +9,12 @@
 @media (max-width: 379px) { .badges { grid-template-columns: 1fr; } }
 .badges li { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .badges .icon { width: 20px; height: 20px; }
-.view { display: block; width: 100%; }
 @include from(tablet) {
   .opening h1 { font-size: 60px; line-height: 1.05; }
 }
 @include from(laptop) {
-  /* The picture fills the part, and the text stands on a veil of fog at its left. */
-  .opening { min-height: 640px; height: 50vw; max-height: max(640px, 100svh); padding: 0; overflow: hidden; }
-  .opening::after {
-    content: ""; position: absolute; inset: 0; pointer-events: none;
-    background: linear-gradient(90deg, rgb(195 212 221 / 0.94) 0, rgb(195 212 221 / 0.86) 26%, rgb(195 212 221 / 0) 54%);
-  }
-  .opening.playing::after { display: none; }
-  .opening-text {
-    width: 100%; max-width: 1296px; margin-inline: auto; padding-top: 48px; gap: 24px;
-    justify-items: start; pointer-events: none; z-index: 2;
-  }
-  .opening-text > * { max-width: 400px; pointer-events: auto; }
-  .opening-text .badges { max-width: 352px; }
-  .opening-text .note { max-width: 304px; }
-  .opening-text .lead { max-width: 352px; }
-  .view { position: absolute; inset: 0; height: 100%; object-fit: cover; object-position: 62% center; }
+  /* The picture fills the part, and the text stands on a card at its left. */
+  .opening { min-height: 712px; height: 50vw; max-height: max(712px, 100svh); }
+  .opening h1 { font-size: 52px; }
 }
-@include from(wide) {
-  .opening-text { padding-top: 64px; }
-  .opening h1 { font-size: 72px; }
-  .opening-text > *, .opening-text .lead { max-width: 432px; }
-  .opening .opening-text h1 { max-width: 560px; }
-}
+@include from(wide) { .opening h1 { font-size: 60px; } }

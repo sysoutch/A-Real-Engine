@@ -4,11 +4,50 @@
 .stage { position: relative; }
 .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .stage.playing > .poster { visibility: hidden; }
-.playbar { position: absolute; z-index: 2; left: 0; right: 0; bottom: 16px; display: flex; justify-content: center; gap: 8px; pointer-events: none; }
-.playbar button, .toggle {
+.view, .level { display: block; width: 100%; }
+
+/* On small screens the text of a large stage stands above its picture. On
+   larger ones the picture fills the part and the text gets a card on it. */
+.opening, .rush { display: grid; grid-template-columns: minmax(0, 1fr); }
+.opening > picture, .rush > picture { grid-area: 2 / 1; }
+.opening-text, .rush-text { display: grid; gap: 16px; padding: 24px var(--edge); }
+@include from(laptop) {
+  .opening, .rush { position: relative; overflow: hidden; }
+  .opening-text, .rush-text {
+    position: relative; z-index: 1; align-self: center; justify-self: start; justify-items: start;
+    width: 448px; gap: 20px; padding: 32px; border-radius: 16px; background: var(--paper);
+    margin-inline-start: max(var(--edge), calc((100vw - 1296px) / 2 + var(--edge)));
+  }
+  .opening > picture, .rush > picture { grid-area: auto; position: absolute; inset: 0; }
+  .view, .level { position: absolute; inset: 0; height: 100%; object-fit: cover; }
+}
+@include from(wide) { .opening-text, .rush-text { width: 496px; padding: 40px; } }
+
+/* The same place in the low-poly style lies over the first picture. */
+.stage [data-low-poly] { opacity: 0; transition: opacity 260ms var(--ease); }
+.stage.low-poly [data-low-poly] { opacity: 1; }
+@include calm { .stage [data-low-poly] { transition: none; } }
+
+/* The switch between the two styles */
+.styles {
+  display: inline-flex; gap: 4px; padding: 4px; border-radius: calc(var(--radius) + 4px);
+  background: var(--editor); pointer-events: auto;
+}
+.styles button {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 14px 8px 10px;
+  border: 0; border-radius: var(--radius); background: transparent; color: var(--on-dark-soft);
+  font: 500 16px/1.2 var(--font); white-space: nowrap; cursor: pointer;
+  transition: background-color 140ms var(--ease), color 140ms var(--ease);
+}
+@include mouse { .styles button:hover { color: var(--on-dark); } }
+.styles button[aria-pressed="true"] { background: var(--on-dark); color: var(--ink); }
+.styles button:focus-visible { outline-color: var(--link-dark); outline-offset: -3px; }
+
+.playbar { position: absolute; z-index: 2; left: 0; right: 0; bottom: 16px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; pointer-events: none; }
+.playbar > button, .toggle {
   display: inline-flex; align-items: center; gap: 8px;
   min-height: 44px; padding: 8px 16px 8px 12px; border: 0; border-radius: var(--radius); pointer-events: auto;
   background: var(--editor); color: var(--on-dark); font: 500 16px/1.2 var(--font); cursor: pointer;
 }
-@include mouse { .playbar button:hover, .toggle:hover { background: var(--ink); } }
-.playbar button:focus-visible { outline-color: var(--ink); box-shadow: 0 0 0 3px var(--on-dark); }
+@include mouse { .playbar > button:hover, .toggle:hover { background: var(--ink); } }
+.playbar > button:focus-visible { outline-color: var(--ink); box-shadow: 0 0 0 3px var(--on-dark); }

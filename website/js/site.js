@@ -12,25 +12,100 @@ function iconButton(icon, text) {
   return button;
 }
 
+// Games that can be drawn in two styles get a switch. It changes the picture
+// before the game starts, and the game itself while it runs. The game keeps
+// the style in the attribute `data-style` of its page, so that a choice in its
+// own menu shows up here too.
+const STYLES = [["stylized", "Stylized", "plant"], ["low poly", "Low poly", "polygon"]];
+
+function styleSwitch(stage) {
+  const row = make("div", { className: "styles", role: "group" });
+  row.setAttribute("aria-label", `Style of ${stage.dataset.title}`);
+  const other = stage.querySelector("[data-low-poly]");
+  let chosen = STYLES[0][0];
+  let page = null;
+  let watcher = null;
+  const load = () => {
+    for (const part of other?.querySelectorAll("[data-src], [data-srcset]") ?? []) {
+      if (part.dataset.srcset) part.srcset = part.dataset.srcset;
+      if (part.dataset.src) part.src = part.dataset.src;
+      part.removeAttribute("data-srcset");
+      part.removeAttribute("data-src");
+    }
+  };
+  const show = (style) => {
+    chosen = style;
+    if (style !== STYLES[0][0]) load();
+    stage.classList.toggle("low-poly", style !== STYLES[0][0]);
+    buttons.forEach((button, index) => button.setAttribute("aria-pressed", String(STYLES[index][0] === style)));
+  };
+  const buttons = STYLES.map(([style, label, icon]) => {
+    const button = iconButton(icon, label);
+    button.addEventListener("click", () => {
+      show(style);
+      if (page) page.dataset.style = style;
+    });
+    return button;
+  });
+  row.append(...buttons);
+  // The second picture is only fetched by those who are about to look at it.
+  for (const type of ["pointerenter", "focusin"]) row.addEventListener(type, load, { once: true });
+  show(chosen);
+  return {
+    row,
+    get chosen() { return chosen; },
+    follow(frame) {
+      frame.addEventListener("load", () => {
+        page = frame.contentDocument?.documentElement ?? null;
+        if (!page) return;
+        page.dataset.style = chosen;
+        watcher = new MutationObserver(() => {
+          const now = page?.dataset.style;
+          if (now !== chosen && STYLES.some(([style]) => style === now)) show(now);
+        });
+        watcher.observe(page, { attributeFilter: ["data-style"] });
+      });
+    },
+    leave() {
+      watcher?.disconnect();
+      page = watcher = null;
+    },
+  };
+}
+
 // Starts a game in the place of its picture. Only one runs at a time.
 let stop = () => {};
 
 for (const stage of document.querySelectorAll(".stage")) {
   const button = stage.querySelector("[data-start]");
+  const styles = stage.querySelector("[data-low-poly]") ? styleSwitch(stage) : null;
+  const place = make("div", { className: "styles-place" });
+  if (styles) {
+    place.append(styles.row);
+    button.closest(".actions").after(place);
+  }
   button.addEventListener("click", (event) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
     stop();
 
     const { game, title } = stage.dataset;
-    const frame = make("iframe", { src: `play/index.html?game=${game}`, title, allow: "fullscreen; gamepad; autoplay" });
+    const frame = make("iframe", { src: `play/index.html?game=${game}${styles ? `&style=${encodeURIComponent(styles.chosen)}` : ""}`, title, allow: "fullscreen; gamepad; autoplay" });
     const bar = make("div", { className: "playbar" });
     const end = iconButton("stop", `Stop ${title}`);
     const full = iconButton("full", "Full screen");
     bar.append(end);
     if (document.fullscreenEnabled) bar.append(full);
+    if (styles) {
+      bar.append(styles.row);
+      styles.follow(frame);
+    }
 
     stop = () => {
+      if (styles) {
+        styles.leave();
+        place.append(styles.row);
+      }
       frame.remove();
       bar.remove();
       stage.classList.remove("playing");

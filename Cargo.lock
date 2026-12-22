@@ -3327,6 +3327,7 @@ dependencies = [
  "real_runtime",
  "real_scene",
  "real_script",
+ "real_ui",
 ]
 
 [[package]]

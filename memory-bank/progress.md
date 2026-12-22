@@ -5,6 +5,22 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- The website has a switch between stylized and low poly in the opening and in
+  the Coin rush part. It changes the still picture, and the running game too;
+  the game reports back when its style is changed with K or in its menu.
+  - New pictures of the landscape, Coin rush (both styles), the editor, the
+    hub, particles and knockdown, new clips, and new browser builds of all
+    three games. Text over pictures sits on a card now.
+  - Browsers show the full trees and barrels (`*_web.glb`, pictures as JPEG).
+    Before, they only had the low-poly ones, so both styles looked alike there.
+  - Landscape: bushes keep away from trunks, barrels and crates, and no grass
+    grows through them. In low poly a bush had swallowed a barrel.
+  - Demo pictures take a style and `plain`, which hides the game's interface:
+    `-- --shot <folder> 2400x1200 "low poly" plain`.
+  - Checked: the page at 430, 768, 1280, 1920 and 2560, the switch by mouse
+    and keyboard, landscape and Coin rush on WebGPU and WebGL2. Not checked: a
+    real phone, other browsers, weak graphics, the live site.
+
 - Games can be drawn stylized or low poly, and change while they run.
   - `ArtStyle` is the resource, `SimpleMeshes` says which mesh stands in for
     another. The shader draws flat facets (`facet()`) and leaves patterns out.

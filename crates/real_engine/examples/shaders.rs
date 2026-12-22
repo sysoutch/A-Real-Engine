@@ -11,6 +11,8 @@
 //! the stylized and the low-poly style. `-- --shot <folder>` saves pictures
 //! instead.
 
+use std::cell::RefCell;
+
 use real_engine::prelude::*;
 
 #[path = "common/props.rs"]
@@ -151,6 +153,27 @@ const PROPS: [(usize, f32, f32, f32, f32); 12] = [
     (1, -8.7, 6.3, 1.1, 2.2),
     (1, -12.3, 5.4, 1.1, 4.4),
 ];
+
+/// Wooden crates: (x, z, height above the ground, turn)
+const CRATES: [(f32, f32, f32, f32); 4] = [
+    (-11.2, 6.2, 0.0, 0.2),
+    (-10.1, 6.5, 0.0, -0.3),
+    (-10.7, 6.3, 1.0, 0.6),
+    (-9.9, 5.3, 0.0, 1.0),
+];
+
+/// Whether the widest bush would fit here without growing into a trunk, a
+/// barrel or a crate.
+fn room_for_bush(x: f32, z: f32) -> bool {
+    const BUSH: f32 = 1.25;
+    let props = PROPS
+        .iter()
+        .map(|&(_, x, z, height, _)| (x, z, height * 0.12 + 0.35));
+    let crates = CRATES.iter().map(|&(x, z, ..)| (x, z, 0.75));
+    props
+        .chain(crates)
+        .all(|(px, pz, wide)| Vec2::new(x - px, z - pz).length() > BUSH + wide)
+}
 
 fn place_props(
     mut commands: Commands,
@@ -321,24 +344,17 @@ fn setup(
         },
         Transform::from_xyz(LAKE.x, 0.0, LAKE.y),
     ));
-    let meadow = |x: f32, z: f32| {
-        let y = ground(x, z);
-        let paved = (x - FLOOR.x).abs().max((z - FLOOR.y).abs()) < FLOOR_WIDTH * 0.5 + 0.3;
-        (y > 0.35 && snowy(x, z) < -0.1 && path(x, z) < 0.6 && !paved).then_some(y)
-    };
-    commands.spawn(MeshRenderer {
-        mesh: both(
-            &mut meshes,
-            Mesh::grass(44.0, 90_000, 0.55, meadow),
-            Mesh::tufts(44.0, 5_200, 0.6, |x, z| meadow(x, z).map(|y| y - 0.08)),
-        ),
-        material: grass,
-    });
+    // Bushes first: grass and flowers must not grow through them.
+    let middles = RefCell::new(Vec::new());
     let thicket = |x: f32, z: f32| {
         let y = ground(x, z);
         let paved = (x - FLOOR.x).abs().max((z - FLOOR.y).abs()) < FLOOR_WIDTH * 0.5 + 1.0;
         // On dry meadow only, and not where the walkers and clips pass.
-        let free = y > 0.5 && snowy(x, z) < -0.25 && path(x, z) < 0.25 && !paved;
+        let free =
+            y > 0.5 && snowy(x, z) < -0.25 && path(x, z) < 0.25 && !paved && room_for_bush(x, z);
+        if free {
+            middles.borrow_mut().push(Vec2::new(x, z));
+        }
         free.then_some(y)
     };
     commands.spawn(MeshRenderer {
@@ -348,6 +364,23 @@ fn setup(
             Mesh::simple_bushes(44.0, 60, 1.0, thicket),
         ),
         material: materials.add(Material::bush()),
+    });
+    let middles = middles.into_inner();
+    let meadow = |x: f32, z: f32| {
+        let y = ground(x, z);
+        let paved = (x - FLOOR.x).abs().max((z - FLOOR.y).abs()) < FLOOR_WIDTH * 0.5 + 0.3;
+        let bush = middles
+            .iter()
+            .any(|middle| middle.distance(Vec2::new(x, z)) < 0.55);
+        (y > 0.35 && snowy(x, z) < -0.1 && path(x, z) < 0.6 && !paved && !bush).then_some(y)
+    };
+    commands.spawn(MeshRenderer {
+        mesh: both(
+            &mut meshes,
+            Mesh::grass(44.0, 90_000, 0.55, meadow),
+            Mesh::tufts(44.0, 5_200, 0.6, |x, z| meadow(x, z).map(|y| y - 0.08)),
+        ),
+        material: grass,
     });
 
     // Ice boulders.
@@ -384,12 +417,7 @@ fn setup(
     // between them and show the light that waves throw on the lake bed.
     let wood = materials.add(Material::lit(srgb(0.62, 0.44, 0.26)).metallic_roughness(0.0, 0.8));
     let stone = materials.add(Material::lit(srgb(0.52, 0.52, 0.55)).metallic_roughness(0.0, 0.9));
-    for (x, z, up, turn) in [
-        (-11.2, 6.2, 0.0, 0.2),
-        (-10.1, 6.5, 0.0, -0.3),
-        (-10.7, 6.3, 1.0, 0.6),
-        (-9.9, 5.3, 0.0, 1.0),
-    ] {
+    for (x, z, up, turn) in CRATES {
         commands.spawn((
             MeshRenderer {
                 mesh: crate_model.mesh,

@@ -11,7 +11,8 @@ pub type Bot = fn(&mut World, f32);
 
 /// Opens the game in a window. With `--shot <folder>`, the bot plays instead,
 /// and pictures are saved at the given times. A size like `2000x1000` may
-/// follow the folder, and after it `"low poly"` for that style.
+/// follow the folder, after it `"low poly"` for that style, and after that
+/// `plain` to leave out the interface.
 pub fn launch(title: &str, game: fn(&mut App), bot: Bot, pictures: &[(f32, &str)]) {
     // Problems while loading should be visible too.
     real_engine::show_log();
@@ -26,6 +27,9 @@ pub fn launch(title: &str, game: fn(&mut App), bot: Bot, pictures: &[(f32, &str)
             // And after the size, the style.
             if let Some(style) = arguments.get(4).and_then(|name| ArtStyle::from_name(name)) {
                 *app.world.resource_mut::<ArtStyle>() = style;
+            }
+            if arguments.get(5).is_some_and(|plain| plain == "plain") {
+                app.add_systems(Stage::Update, hide_interface);
             }
             let size = arguments
                 .get(3)
@@ -43,6 +47,15 @@ pub fn launch(title: &str, game: fn(&mut App), bot: Bot, pictures: &[(f32, &str)
     });
     game(&mut app);
     app.run().expect("the window closed with an error");
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn hide_interface(mut elements: Query<(&mut real_ui::UiElement, &Name)>) {
+    for (mut element, name) in &mut elements {
+        if name.as_str() == "Interface" {
+            element.visible = false;
+        }
+    }
 }
 
 const STEP: f32 = 1.0 / 60.0;
