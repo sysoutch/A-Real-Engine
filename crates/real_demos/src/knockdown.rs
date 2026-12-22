@@ -700,7 +700,11 @@ fn hits(
                 range: 14.0,
             },
         ));
-        audio.play_with(kit.explosion, Play::at(center));
+        // One bang for a whole chain: the same sound at the same moment would
+        // only add up to a louder one.
+        if next == 1 {
+            audio.play_with(kit.explosion, Play::at(center));
+        }
     }
 }
 

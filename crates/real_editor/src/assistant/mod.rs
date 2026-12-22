@@ -43,7 +43,12 @@ const PICTURE_WAIT: Duration = Duration::from_secs(5);
 static ACTIVITY: Mutex<Option<(String, Instant)>> = Mutex::new(None);
 
 fn note(text: &str) {
-    let line = text.lines().next().unwrap_or_default();
+    // A line that leads to a list ends with a colon, which the bar has no use for.
+    let line = text
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .trim_end_matches(':');
     let short: String = line.chars().take(90).collect();
     let mut activity = ACTIVITY.lock().unwrap_or_else(|error| error.into_inner());
     *activity = Some((short, Instant::now()));
@@ -190,7 +195,6 @@ impl Assistant {
                         .push((Instant::now() + time, text, request.answer));
                 }
                 Ok(Outcome::Picture(view, size)) => {
-                    note("Looked at the picture");
                     self.pictures
                         .push((view, size, request.answer, Instant::now()));
                 }
@@ -313,6 +317,7 @@ fn take_picture(
     size: Option<(u32, u32)>,
 ) -> Result<(Vec<u8>, u32, u32), String> {
     let index = usize::from(view == View::Game);
+    let asked = size.is_some();
     let size = match (view, &editor.workspace) {
         (View::Window, _) => window,
         (_, None) => return Err("No project is open, so there is no such view.".into()),
@@ -338,6 +343,9 @@ fn take_picture(
     let target = texture.create_view(&Default::default());
     match (view, &mut editor.workspace) {
         (View::Window, _) => screen.draw(renderer, editor, shapes, pixels_per_point, &target, size),
+        (View::Game, Some(workspace)) if asked => {
+            workspace.render_game_as(renderer, &target, size);
+        }
         (_, Some(workspace)) => workspace.render(index, renderer, &target, size),
         (_, None) => {}
     }

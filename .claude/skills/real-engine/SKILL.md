@@ -92,6 +92,8 @@ before writing a script. Do not invent functions.
 - `game_input` holds keys for a while (`w`, `a`, `s`, `d`, `space`, `left`,
   …). `game_status` shows the texts of the interface, such as a score.
   `view_picture` with `game` shows what the player sees.
+- A menu in the game works with keys: the first arrow or `enter` chooses a
+  button, the next `enter` presses it. Look at a picture to see which.
 - `object_get` says where an object is in the running game.
 - `game_stop` when done. Test what you built before saying it works.
 

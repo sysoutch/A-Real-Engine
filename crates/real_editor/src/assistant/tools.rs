@@ -15,7 +15,7 @@ use real_engine::input::Input;
 use real_engine::prelude::*;
 use real_runtime::{AssetKind, MaterialFile, BUILTIN_MATERIALS, MATERIAL_END};
 use real_scene::{RawValue, Value as Tree};
-use real_ui::UiText;
+use real_ui::{UiState, UiText};
 use serde_json::{json, Map, Value};
 
 use super::ron_text::{merge, unknown};
@@ -260,7 +260,7 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "game_input",
-        about: "Holds keys down in the running game for a while and answers when they are released. Use it to try the game: walk, jump, shoot. Keys have the names scripts use: letters, digits, left, right, up, down, space, enter, escape, shift, ctrl.",
+        about: "Holds keys down in the running game for a while and answers when they are released. Use it to try the game: walk, jump, shoot. Keys have the names scripts use: letters, digits, left, right, up, down, space, enter, escape, shift, ctrl. Menus work with keys too: the first arrow or enter only chooses a button, the next enter presses it.",
         input: r#""properties": {
             "keys": {"type": "array", "items": {"type": "string"}, "minItems": 1},
             "seconds": {"type": "number", "description": "0.25 if left out, 10 at most."}
@@ -486,12 +486,22 @@ fn leave(workspace: &mut Workspace, arguments: &Value) -> Result<(), String> {
     match text(arguments, "unsaved") {
         Some("save") if workspace.save() => Ok(()),
         Some("save") => Err("The scene could not be saved, see console_read.".into()),
-        Some("discard") => Ok(()),
+        Some("discard") => {
+            // Or the next start offers to bring back what was just thrown away.
+            workspace.forget_recovery();
+            Ok(())
+        }
         _ => Err(format!(
             "{} has unsaved changes. Say what to do with them: unsaved \"save\" or \"discard\".",
             workspace.scene_name
         )),
     }
+}
+
+/// A number with its word, in the singular where there is one.
+fn counted(number: usize, word: &str) -> String {
+    let many = if number == 1 { "" } else { "s" };
+    format!("{number} {word}{many}")
 }
 
 // --------------------------------------------------------- editor and project
@@ -1120,7 +1130,7 @@ fn objects_create(context: &mut Context, arguments: &Value) -> Answer {
     }
     workspace.selection = made.clone();
     workspace.material = None;
-    let mut text = format!("Added {} objects:\n", made.len());
+    let mut text = format!("Added {}:\n", counted(made.len(), "object"));
     for id in made.iter().take(40) {
         if let Some(node) = workspace.document.get(*id) {
             let _ = writeln!(text, "  {}", line_of(workspace, *id, node));
@@ -1493,10 +1503,14 @@ fn game_status(context: &mut Context, _: &Value) -> Answer {
         if play.paused { "paused" } else { "running" },
         short(seconds as f32)
     );
-    let mut texts = world.query::<&UiText>();
+    // Only what is laid out: hidden parts, and parts inside hidden ones, have
+    // no place on the screen.
+    let mut texts = world.query::<(Entity, &UiText)>();
+    let interface = world.resource::<UiState>();
     let shown: Vec<&str> = texts
         .iter(world)
-        .map(|text| text.text.as_str())
+        .filter(|(entity, _)| interface.area(*entity).is_some())
+        .map(|(_, text)| text.text.as_str())
         .filter(|text| !text.trim().is_empty())
         .collect();
     if !shown.is_empty() {
@@ -1584,8 +1598,9 @@ fn edit_undo(context: &mut Context, arguments: &Value) -> Answer {
         taken += 1;
     }
     done(format!(
-        "Took back {taken} steps. The scene has {} objects now.",
-        workspace.document.ids().len()
+        "Took back {}. The scene has {} now.",
+        counted(taken as usize, "step"),
+        counted(workspace.document.ids().len(), "object"),
     ))
 }
 
@@ -1598,8 +1613,9 @@ fn edit_redo(context: &mut Context, arguments: &Value) -> Answer {
         done_again += 1;
     }
     done(format!(
-        "Did {done_again} steps again. The scene has {} objects now.",
-        workspace.document.ids().len()
+        "Did {} again. The scene has {} now.",
+        counted(done_again as usize, "step"),
+        counted(workspace.document.ids().len(), "object"),
     ))
 }
 

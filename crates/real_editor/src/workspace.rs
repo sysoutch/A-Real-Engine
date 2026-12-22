@@ -63,6 +63,15 @@ pub enum Dialog {
     Recover(Box<Recovery>),
 }
 
+/// Where the hierarchy's list is.
+#[derive(Default)]
+pub struct Listed {
+    /// The newest selected object it has seen.
+    pub selection: Option<Id>,
+    /// The rows it drew last.
+    pub rows: std::ops::Range<usize>,
+}
+
 /// Unsaved work, written regularly in case the editor crashes.
 #[derive(Serialize, Deserialize)]
 pub struct Recovery {
@@ -151,6 +160,8 @@ pub struct Workspace {
     pub angles: Angles,
     pub rename: Option<(Id, String)>,
     pub collapsed: HashSet<Id>,
+    /// What the hierarchy last scrolled to, and where its list is.
+    pub listed: Listed,
     pub filter: String,
     /// What is typed into the search field of a "Replace with…" menu, and
     /// which menu that is.
@@ -228,6 +239,7 @@ impl Workspace {
             angles: Angles::default(),
             rename: None,
             collapsed: HashSet::new(),
+            listed: Listed::default(),
             filter: String::new(),
             replace_search: (None, String::new()),
             quality: Quality::default(),
@@ -1188,6 +1200,29 @@ impl Workspace {
         if self.looked.elapsed() > LOOK_AFTER {
             self.refresh();
         }
+    }
+
+    /// Draws the game as a window of `size` pixels would show it, with the
+    /// interface laid out for that size.
+    pub fn render_game_as(
+        &mut self,
+        renderer: &mut Renderer,
+        target: &wgpu::TextureView,
+        size: (u32, u32),
+    ) {
+        let before = self.arrange_game_for(size, 1.0);
+        self.render(1, renderer, target, size);
+        self.arrange_game_for((before.0, before.1), before.2);
+    }
+
+    /// Lays the interface out for a window, and says what the window was.
+    fn arrange_game_for(&mut self, size: (u32, u32), scale: f32) -> (u32, u32, f32) {
+        let world = &mut self.shown().app.world;
+        let mut state = world.resource_mut::<WindowState>();
+        let before = (state.width, state.height, state.scale_factor);
+        (state.width, state.height, state.scale_factor) = (size.0, size.1, scale);
+        real_ui::arrange(world);
+        before
     }
 
     /// Draws one of [`Self::views`].
