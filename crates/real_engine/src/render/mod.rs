@@ -7,6 +7,7 @@ mod pipelines;
 mod scene;
 mod skin;
 mod texture;
+mod trail;
 
 pub use gpu::{Eye, Renderer, WindowSurface};
 pub use mesh::{Mesh, Vertex};
@@ -14,3 +15,5 @@ pub use overlay::{Overlay, OverlayQuad};
 pub use scene::*;
 pub(crate) use skin::find_bones;
 pub use skin::{Bone, BoneWeights, Skin};
+pub(crate) use trail::leave_trails;
+pub use trail::{SnowTrail, SnowTrails, TrailKind};

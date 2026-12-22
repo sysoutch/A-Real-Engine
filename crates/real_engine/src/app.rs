@@ -5,7 +5,10 @@ use bevy_ecs::system::ScheduleSystem;
 use crate::animation::AnimationClip;
 use crate::assets::Assets;
 use crate::input::Input;
-use crate::render::{find_bones, Billboards, Environment, Image, Lines, Material, Mesh, Overlay};
+use crate::render::{
+    find_bones, leave_trails, Billboards, Environment, Image, Lines, Material, Mesh, Overlay,
+    SnowTrails,
+};
 use crate::time::Time;
 use crate::transform::propagate_transforms;
 use crate::window::{self, WindowConfig, WindowState};
@@ -65,6 +68,7 @@ impl App {
         world.init_resource::<Billboards>();
         world.init_resource::<Lines>();
         world.init_resource::<Overlay>();
+        world.init_resource::<SnowTrails>();
         world.init_resource::<Assets<Mesh>>();
         world.init_resource::<Assets<Image>>();
         world.init_resource::<Assets<Material>>();
@@ -92,6 +96,7 @@ impl App {
                 .chain()
                 .in_set(EngineSet::Transforms),
         );
+        app.add_systems(Stage::PostUpdate, leave_trails.after(EngineSet::Transforms));
         app
     }
 

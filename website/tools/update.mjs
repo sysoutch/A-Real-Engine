@@ -15,6 +15,7 @@ const pages = [
   ["script-api", "Script functions"],
   ["models", "3D models"],
   ["animation", "Animation"],
+  ["landscape", "Landscapes"],
   ["interface", "User interfaces"],
 ];
 

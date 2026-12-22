@@ -22,8 +22,12 @@ use crate::transform::GlobalTransform;
 
 pub(super) const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 pub(super) const SAMPLES: u32 = 4;
-const SHADOW_SIZE: u32 = 2048;
+/// Smaller shadow pictures are too blurred to be of use.
+const SMALLEST_SHADOWS: u32 = 256;
+const LARGEST_SHADOWS: u32 = 8192;
 const MAX_POINTS: usize = 8;
+/// Also in `shader.wgsl`.
+const MAX_PRESENCES: usize = 8;
 /// Also in `shader.wgsl`.
 const BONES_WIDTH: u32 = 1024;
 /// What every graphics card can do.
@@ -48,6 +52,15 @@ struct Globals {
     sky: Vec4,
     horizon: Vec4,
     counts: Vec4,
+    shadows: Vec4,
+    occlusion: Vec4,
+    depth: Vec4,
+    water: Vec4,
+    water_area: Vec4,
+    water_color: Vec4,
+    water_deep: Vec4,
+    trails: Vec4,
+    presences: [Vec4; MAX_PRESENCES],
     points: [PointUniform; MAX_POINTS],
 }
 
@@ -58,6 +71,7 @@ struct MaterialUniform {
     color2: Vec4,
     emissive: Vec4,
     params: Vec4,
+    extra: Vec4,
     /// Cutout limit, unlit, see-through.
     options: Vec4,
 }
@@ -114,6 +128,9 @@ struct View {
     clear: Option<Vec4>,
     sky: bool,
     shadows: bool,
+    /// Draw solid things into the scene depth first.
+    depth: bool,
+    under_water: bool,
     opaque: Vec<Draw>,
     blended: Vec<Draw>,
 }
@@ -124,6 +141,9 @@ struct GpuMesh {
     indices: wgpu::Buffer,
     count: u32,
     center: Vec3,
+    /// Opposite corners of the box around it.
+    low: Vec3,
+    high: Vec3,
     /// For each vertex, the bones that hold it.
     skin: Option<wgpu::Buffer>,
 }
@@ -150,14 +170,43 @@ struct GpuMaterial {
 
 struct ViewSlot {
     buffer: wgpu::Buffer,
-    main: wgpu::BindGroup,
+    /// Made for the [`Targets`] with this number, whose scene depth it reads.
+    main: Option<(u64, wgpu::BindGroup)>,
     shadow: wgpu::BindGroup,
 }
 
 struct Targets {
+    /// Different for all that were ever made.
+    number: u64,
     size: (u32, u32),
     color: wgpu::TextureView,
     depth: wgpu::TextureView,
+    /// Solid things only, with one sample per pixel so that shaders can read it.
+    scene_depth: wgpu::TextureView,
+    /// The finished picture, when something still has to change it.
+    resolved: wgpu::TextureView,
+    /// Lets a shader read `resolved` as if it were a material's color image.
+    resolved_group: wgpu::BindGroup,
+}
+
+/// The sun with its place, and all point lights with theirs.
+type Lights<'a> = (Option<(DirectionalLight, Mat4)>, &'a [(PointLight, Vec3)]);
+
+/// A body of water in the world.
+struct Water {
+    /// Opposite corners of the box around it.
+    low: Vec3,
+    high: Vec3,
+    color: Vec4,
+    deep: Vec4,
+    extra: Vec4,
+}
+
+/// What shaders of other things react to.
+struct Surroundings {
+    waters: Vec<Water>,
+    /// Position and radius.
+    presences: Vec<Vec4>,
 }
 
 pub struct Renderer {
@@ -170,6 +219,13 @@ pub struct Renderer {
     pipelines: Pipelines,
     overlay: OverlayPass,
     shadow_view: wgpu::TextureView,
+    shadow_size: u32,
+    /// Marks in snow, see [`SnowTrails`].
+    trails: wgpu::Texture,
+    trail_sampler: wgpu::Sampler,
+    /// Reads single pixels of the scene depth.
+    depth_sampler: wgpu::Sampler,
+    targets_made: u64,
     shadow_sampler: wgpu::Sampler,
     smooth: wgpu::Sampler,
     nearest: wgpu::Sampler,
@@ -295,6 +351,10 @@ impl Renderer {
                 texture(1, wgpu::TextureSampleType::Depth),
                 sampler(2, wgpu::SamplerBindingType::Comparison),
                 bones,
+                texture(4, wgpu::TextureSampleType::Float { filterable: false }),
+                texture(5, wgpu::TextureSampleType::Float { filterable: true }),
+                sampler(6, wgpu::SamplerBindingType::Filtering),
+                sampler(7, wgpu::SamplerBindingType::NonFiltering),
             ],
         );
         let shadow_layout = layout("shadow globals", &[uniform(0), bones]);
@@ -319,7 +379,25 @@ impl Renderer {
             &material_layout,
         );
 
-        let shadow_view = make_target(&device, "shadow map", (SHADOW_SIZE, SHADOW_SIZE), 1, DEPTH);
+        let shadow_size = Environment::default().shadow_resolution;
+        let shadow_view = make_target(&device, "shadow map", (shadow_size, shadow_size), 1, DEPTH);
+        let trail_size = SnowTrails::resolution();
+        let trails = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("snow trails"),
+            size: extent((trail_size, trail_size)),
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rg8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        let trail_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
+        let depth_sampler = device.create_sampler(&Default::default());
         let make_sampler = |filter, compare| {
             device.create_sampler(&wgpu::SamplerDescriptor {
                 address_mode_u: if compare {
@@ -376,6 +454,11 @@ impl Renderer {
             pipelines,
             overlay,
             shadow_view,
+            shadow_size,
+            trails,
+            trail_sampler,
+            depth_sampler,
+            targets_made: 0,
             shadow_sampler,
             smooth,
             nearest,
@@ -417,6 +500,8 @@ impl Renderer {
         size: (u32, u32),
         eye: Option<&Eye>,
     ) {
+        self.fit_shadows(world.resource::<Environment>().shadow_resolution);
+        self.upload_trails(world);
         let mut instances = Vec::new();
         let mut bones = Vec::new();
         let views = self.collect(world, size, eye, &mut instances, &mut bones);
@@ -458,10 +543,15 @@ impl Renderer {
         {
             self.pipelines.prepare(&self.device, draw.pipeline);
             if let Pipeline::Mesh(look) = draw.pipeline {
-                if let Some(shadow) = look.shadow() {
-                    self.pipelines.prepare(&self.device, shadow);
+                for other in [look.shadow(), look.depth()].into_iter().flatten() {
+                    self.pipelines.prepare(&self.device, other);
                 }
             }
+        }
+        // The view whose camera is below water, if any.
+        let dived = views.iter().position(|view| view.under_water);
+        if dived.is_some() {
+            self.pipelines.prepare(&self.device, Pipeline::UnderWater);
         }
 
         let bytes: &[u8] = bytemuck::cast_slice(&instances);
@@ -480,22 +570,36 @@ impl Renderer {
         }
         let targets = match self.targets.iter().position(|t| t.size == size) {
             Some(index) => self.targets.remove(index),
-            None => Targets {
-                size,
-                color: make_target(&self.device, "color", size, SAMPLES, self.format),
-                depth: make_target(&self.device, "depth", size, SAMPLES, DEPTH),
-            },
+            None => self.make_targets(size),
         };
         if self.targets.len() == MAX_TARGETS {
             self.targets.remove(0);
         }
         self.targets.push(targets);
         let targets = &self.targets[self.targets.len() - 1];
+        for index in 0..views.len() {
+            let current = self.views[index].main.as_ref().map(|(number, _)| *number);
+            if current != Some(targets.number) {
+                let group = self.make_main_group(&self.views[index].buffer, targets);
+                self.views[index].main = Some((targets.number, group));
+            }
+        }
+        let main_group = |slot: &'_ ViewSlot| -> wgpu::BindGroup {
+            slot.main.as_ref().expect("made above").1.clone()
+        };
+        // The picture goes through one more step when a camera is under water.
+        let picture = match dived {
+            Some(_) => &targets.resolved,
+            None => target,
+        };
 
         let mut encoder = self.device.create_command_encoder(&Default::default());
         for (index, (view, slot)) in views.iter().zip(&self.views).enumerate() {
             if view.shadows {
-                self.draw_shadows(&mut encoder, view, slot);
+                self.draw_depth(&mut encoder, view, slot, None);
+            }
+            if view.depth {
+                self.draw_depth(&mut encoder, view, slot, Some(&targets.scene_depth));
             }
             let load = match view.clear {
                 Some(color) => wgpu::LoadOp::Clear(self.clear_color(color)),
@@ -507,7 +611,7 @@ impl Renderer {
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: &targets.color,
                     depth_slice: None,
-                    resolve_target: Some(target),
+                    resolve_target: Some(picture),
                     ops: wgpu::Operations {
                         load,
                         store: wgpu::StoreOp::Store,
@@ -523,7 +627,7 @@ impl Renderer {
                 }),
                 ..Default::default()
             });
-            pass.set_bind_group(0, &slot.main, &[]);
+            pass.set_bind_group(0, &main_group(slot), &[]);
             if view.sky {
                 pass.set_pipeline(self.pipelines.get(Pipeline::Sky));
                 pass.draw(0..3, 0..1);
@@ -553,6 +657,25 @@ impl Renderer {
                 ..Default::default()
             });
         }
+        if let Some(index) = dived {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("under water"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: target,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                ..Default::default()
+            });
+            pass.set_pipeline(self.pipelines.get(Pipeline::UnderWater));
+            pass.set_bind_group(0, &main_group(&self.views[index]), &[]);
+            pass.set_bind_group(1, &targets.resolved_group, &[]);
+            pass.draw(0..3, 0..1);
+        }
         if !overlay.is_empty() {
             self.overlay.draw(&mut encoder, target, overlay, |image| {
                 let group = self.sprites.get(&image.map(|image| image.index));
@@ -562,11 +685,23 @@ impl Renderer {
         self.queue.submit([encoder.finish()]);
     }
 
-    fn draw_shadows(&self, encoder: &mut wgpu::CommandEncoder, view: &View, slot: &ViewSlot) {
+    /// Draws solid things without color: into the shadow map as the sun sees
+    /// them, or into `scene_depth` as the camera does.
+    fn draw_depth(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        view: &View,
+        slot: &ViewSlot,
+        scene_depth: Option<&wgpu::TextureView>,
+    ) {
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("shadow"),
+            label: Some(if scene_depth.is_some() {
+                "scene depth"
+            } else {
+                "shadow"
+            }),
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &self.shadow_view,
+                view: scene_depth.unwrap_or(&self.shadow_view),
                 depth_ops: Some(wgpu::Operations {
                     load: wgpu::LoadOp::Clear(1.0),
                     store: wgpu::StoreOp::Store,
@@ -580,14 +715,92 @@ impl Renderer {
             let Pipeline::Mesh(look) = draw.pipeline else {
                 continue;
             };
-            let (Some(material), Some(shadow)) = (self.group(draw), look.shadow()) else {
+            let pipeline = match scene_depth {
+                Some(_) => look.depth(),
+                None => look.shadow(),
+            };
+            let (Some(material), Some(pipeline)) = (self.group(draw), pipeline) else {
                 continue;
             };
-            pass.set_pipeline(self.pipelines.get(shadow));
+            pass.set_pipeline(self.pipelines.get(pipeline));
             if look.blend == Blend::Cutout {
                 pass.set_bind_group(1, &material.group, &[]);
             }
             self.draw_geometry(&mut pass, draw);
+        }
+    }
+
+    /// Makes the shadow picture as large as asked for, or as the graphics card
+    /// allows.
+    fn fit_shadows(&mut self, wanted: u32) {
+        let largest = LARGEST_SHADOWS.min(self.device.limits().max_texture_dimension_2d);
+        let size = wanted.clamp(SMALLEST_SHADOWS, largest);
+        if size != self.shadow_size {
+            self.shadow_size = size;
+            self.shadow_view = make_target(&self.device, "shadow map", (size, size), 1, DEPTH);
+            // They refer to the old picture.
+            self.views.clear();
+        }
+    }
+
+    /// Sends the part of the snow trails that changed.
+    fn upload_trails(&mut self, world: &mut World) {
+        let Some(mut trails) = world.get_resource_mut::<SnowTrails>() else {
+            return;
+        };
+        let Some(update) = trails.bypass_change_detection().take_update() else {
+            return;
+        };
+        let [left, top, right, bottom] = update.changed;
+        let texel = self.trails.format().block_copy_size(None).unwrap_or(2);
+        let row = update.resolution * texel;
+        self.queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                origin: wgpu::Origin3d {
+                    x: left,
+                    y: top,
+                    z: 0,
+                },
+                ..self.trails.as_image_copy()
+            },
+            update.pixels,
+            wgpu::TexelCopyBufferLayout {
+                offset: (top * row + left * texel) as u64,
+                bytes_per_row: Some(row),
+                rows_per_image: None,
+            },
+            extent((right - left, bottom - top)),
+        );
+    }
+
+    fn make_targets(&mut self, size: (u32, u32)) -> Targets {
+        self.targets_made += 1;
+        let resolved = self
+            .device
+            .create_texture(&wgpu::TextureDescriptor {
+                label: Some("resolved"),
+                size: extent(size),
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: self.format,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                    | wgpu::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            })
+            .create_view(&Default::default());
+        Targets {
+            number: self.targets_made,
+            size,
+            color: make_target(&self.device, "color", size, SAMPLES, self.format),
+            depth: make_target(&self.device, "depth", size, SAMPLES, DEPTH),
+            scene_depth: make_target(&self.device, "scene depth", size, 1, DEPTH),
+            resolved_group: self.make_group(
+                MaterialUniform::zeroed(),
+                [Some(&resolved), None, None, None],
+                &self.smooth,
+            ),
+            resolved,
         }
     }
 
@@ -692,6 +905,11 @@ impl Renderer {
                 bones: None,
             });
         }
+        let presences: Vec<Vec4> = world
+            .query::<(&Presence, &GlobalTransform)>()
+            .iter(world)
+            .map(|(presence, transform)| transform.translation().extend(presence.radius.max(0.01)))
+            .collect();
         let sprites: Vec<(Sprite, Mat4)> = world
             .query::<(&Sprite, &GlobalTransform)>()
             .iter(world)
@@ -714,13 +932,48 @@ impl Renderer {
         for billboard in billboards {
             self.prepare_sprite(world, billboard.image.map(|image| image.index));
         }
+        let waters = models
+            .iter()
+            .filter_map(|model| {
+                let material = materials.get(model.renderer.material)?;
+                let mesh = self.meshes.get(&model.renderer.mesh.index)?;
+                (material.surface == Surface::Water).then(|| {
+                    let corners = (0..8).map(|corner| {
+                        let pick = |bit: u32, low: f32, high: f32| match corner >> bit & 1 {
+                            0 => low,
+                            _ => high,
+                        };
+                        model.matrix.transform_point3(Vec3::new(
+                            pick(0, mesh.low.x, mesh.high.x),
+                            pick(1, mesh.low.y, mesh.high.y),
+                            pick(2, mesh.low.z, mesh.high.z),
+                        ))
+                    });
+                    Water {
+                        low: corners.clone().reduce(Vec3::min).unwrap_or_default(),
+                        high: corners.reduce(Vec3::max).unwrap_or_default(),
+                        color: material.color,
+                        deep: material.color2,
+                        extra: material.extra,
+                    }
+                })
+            })
+            .collect();
+        let surroundings = Surroundings { waters, presences };
+        let occlusion = world.resource::<Environment>().ambient_occlusion > 0.0;
 
         cameras
             .iter()
             .map(|(camera, transform)| {
                 let shadows = camera.sky && sun.is_some_and(|(light, _)| light.shadows);
-                let globals =
-                    self.globals(world, size, (camera, *transform), sun, &points, shadows);
+                let mut globals = self.globals(
+                    world,
+                    size,
+                    (camera, *transform),
+                    (sun, &points),
+                    shadows,
+                    &surroundings,
+                );
                 let position = transform.w_axis.truncate();
                 let forward = -transform.z_axis.truncate().normalize_or(Vec3::Z);
 
@@ -840,11 +1093,19 @@ impl Renderer {
                     }
                 }
 
+                // Only worth drawing when something reads it.
+                let opaque: Vec<Draw> = opaque;
+                let depth = camera.sky
+                    && !opaque.is_empty()
+                    && (occlusion || !surroundings.waters.is_empty());
+                globals.occlusion.z = depth as u32 as f32;
                 View {
+                    under_water: camera.sky && globals.counts.w > 0.5,
                     globals,
                     clear: camera.clear,
                     sky: camera.sky,
                     shadows,
+                    depth,
                     opaque,
                     blended: draws,
                 }
@@ -857,9 +1118,9 @@ impl Renderer {
         world: &World,
         size: (u32, u32),
         (camera, transform): (&Camera, Mat4),
-        sun: Option<(DirectionalLight, Mat4)>,
-        points: &[(PointLight, Vec3)],
+        (sun, points): Lights,
         shadows: bool,
+        surroundings: &Surroundings,
     ) -> Globals {
         let environment = world.resource::<Environment>();
         let position = transform.w_axis.truncate();
@@ -882,7 +1143,7 @@ impl Renderer {
         let turn = look_at_mat4(Vec3::ZERO, -to_sun, up);
         let mut center = turn.transform_point3(position + forward * extent * 0.7);
         // Moving in whole shadow pixels keeps shadow edges from crawling.
-        let texel = 2.0 * extent / SHADOW_SIZE as f32;
+        let texel = 2.0 * extent / self.shadow_size as f32;
         center.x = (center.x / texel).round() * texel;
         center.y = (center.y / texel).round() * texel;
         let light_view_proj = orthographic(-extent, extent, -extent, extent, -150.0, 150.0)
@@ -901,6 +1162,35 @@ impl Renderer {
             uniform.color = (light.color * light.intensity).extend(0.0);
         }
 
+        let by_distance = |a: &Vec3, b: &Vec3| {
+            a.distance_squared(position)
+                .total_cmp(&b.distance_squared(position))
+        };
+        let mut near = surroundings.presences.clone();
+        near.sort_by(|a, b| by_distance(&a.truncate(), &b.truncate()));
+        near.truncate(MAX_PRESENCES);
+        let mut presences = [Vec4::ZERO; MAX_PRESENCES];
+        presences[..near.len()].copy_from_slice(&near);
+
+        // How far the camera is from a body of water, seen from above.
+        let beside = |water: &Water| {
+            let outside = (water.low - position)
+                .max(position - water.high)
+                .max(Vec3::ZERO);
+            outside.x.hypot(outside.z)
+        };
+        let water = surroundings
+            .waters
+            .iter()
+            .min_by(|a, b| beside(a).total_cmp(&beside(b)));
+        let dived = water.is_some_and(|water| beside(water) == 0.0 && position.y < water.high.y);
+        let depth = match camera.projection {
+            Projection::Perspective { near, far, .. } => {
+                Vec4::new(near * far, 0.0, far, near - far)
+            }
+            Projection::Orthographic { near, far, .. } => Vec4::new(near, far - near, 1.0, 0.0),
+        };
+
         Globals {
             view_proj,
             inv_view_proj: view_proj.inverse(),
@@ -916,7 +1206,39 @@ impl Renderer {
                 .horizon
                 .truncate()
                 .extend(environment.fog_density),
-            counts: Vec4::new(nearest.len() as f32, environment.ambient, 0.0, 0.0),
+            counts: Vec4::new(
+                nearest.len() as f32,
+                environment.ambient,
+                near.len() as f32,
+                dived as u32 as f32,
+            ),
+            shadows: Vec4::new(
+                1.0 / self.shadow_size as f32,
+                environment.shadow_softness.clamp(0.0, 3.0),
+                environment.shadow_strength.clamp(0.0, 1.0),
+                0.0,
+            ),
+            // Whether the scene depth can be read is known once the view is built.
+            occlusion: Vec4::new(
+                environment.ambient_occlusion.clamp(0.0, 1.0),
+                environment.ambient_occlusion_radius.max(0.01),
+                0.0,
+                0.0,
+            ),
+            depth,
+            water: water.map_or(Vec4::ZERO, |water| {
+                Vec4::new(water.high.y, water.extra.y, water.extra.z, 1.0)
+            }),
+            water_area: water.map_or(Vec4::ZERO, |water| {
+                Vec4::new(water.low.x, water.low.z, water.high.x, water.high.z)
+            }),
+            water_color: water.map_or(Vec4::ZERO, |water| water.color),
+            water_deep: water.map_or(Vec4::ZERO, |water| water.deep),
+            trails: world
+                .get_resource::<SnowTrails>()
+                .and_then(SnowTrails::area)
+                .map_or(Vec4::ZERO, |(center, size)| center.extend(size).extend(1.0)),
+            presences,
             points: uniforms,
         }
     }
@@ -969,6 +1291,8 @@ impl Renderer {
         let mesh = GpuMesh {
             version,
             center: (low + high) * 0.5,
+            low,
+            high,
             vertices: buffer(
                 bytemuck::cast_slice(&mesh.vertices),
                 wgpu::BufferUsages::VERTEX,
@@ -1034,12 +1358,23 @@ impl Renderer {
             Transparency::Cutout(limit) => (limit.max(0.001), 0.0),
             Transparency::Blend => (0.0, 1.0),
         };
+        let mut params = material.params;
+        if material.surface == Surface::Grass && material.texture.is_none() {
+            // Without a picture of the ground there is no color to take from it.
+            params.w = 0.0;
+        }
         let uniform = MaterialUniform {
             color: material.color,
             color2: material.color2,
             emissive: material.emissive.extend(0.0),
-            params: material.params,
-            options: Vec4::new(cutout, material.unlit as u32 as f32, blend, 0.0),
+            params,
+            extra: material.extra,
+            options: Vec4::new(
+                cutout,
+                material.unlit as u32 as f32,
+                blend,
+                material.texture.is_some() as u32 as f32,
+            ),
         };
         let group = self.make_material_group(uniform, images);
         self.materials
@@ -1064,6 +1399,25 @@ impl Renderer {
         uniform: MaterialUniform,
         images: [(Option<u32>, Purpose); 4],
     ) -> wgpu::BindGroup {
+        let images = images.map(|(index, purpose)| self.images.get(&(index?, purpose)));
+        let sampler = match images[0] {
+            Some(image) if image.nearest => &self.nearest,
+            _ => &self.smooth,
+        };
+        self.make_group(
+            uniform,
+            images.map(|image| image.map(|image| &image.view)),
+            sampler,
+        )
+    }
+
+    /// Missing images are replaced by ones that change nothing.
+    fn make_group(
+        &self,
+        uniform: MaterialUniform,
+        images: [Option<&wgpu::TextureView>; 4],
+        sampler: &wgpu::Sampler,
+    ) -> wgpu::BindGroup {
         let buffer = self
             .device
             .create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -1071,14 +1425,8 @@ impl Renderer {
                 contents: bytemuck::bytes_of(&uniform),
                 usage: wgpu::BufferUsages::UNIFORM,
             });
-        let images = images.map(|(index, purpose)| self.images.get(&(index?, purpose)));
         let view = |index: usize, other| {
-            let view = images[index].map_or(other, |image| &image.view);
-            wgpu::BindingResource::TextureView(view)
-        };
-        let sampler = match images[0] {
-            Some(image) if image.nearest => &self.nearest,
-            _ => &self.smooth,
+            wgpu::BindingResource::TextureView(images[index].unwrap_or(other))
         };
         self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("material"),
@@ -1112,15 +1460,12 @@ impl Renderer {
         })
     }
 
-    fn make_view_slot(&self) -> ViewSlot {
-        let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("globals"),
-            size: size_of::<Globals>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
+    /// What the shaders of the picture read: the camera, and the pictures that
+    /// were drawn before it.
+    fn make_main_group(&self, buffer: &wgpu::Buffer, targets: &Targets) -> wgpu::BindGroup {
         let bones = self.bones.create_view(&Default::default());
-        let main = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        let trails = self.trails.create_view(&Default::default());
+        self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("globals"),
             layout: &self.globals_layout,
             entries: &[
@@ -1140,8 +1485,34 @@ impl Renderer {
                     binding: 3,
                     resource: wgpu::BindingResource::TextureView(&bones),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::TextureView(&targets.scene_depth),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: wgpu::BindingResource::TextureView(&trails),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 6,
+                    resource: wgpu::BindingResource::Sampler(&self.trail_sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 7,
+                    resource: wgpu::BindingResource::Sampler(&self.depth_sampler),
+                },
             ],
+        })
+    }
+
+    fn make_view_slot(&self) -> ViewSlot {
+        let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("globals"),
+            size: size_of::<Globals>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
         });
+        let bones = self.bones.create_view(&Default::default());
         let shadow = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("shadow globals"),
             layout: &self.shadow_layout,
@@ -1158,7 +1529,7 @@ impl Renderer {
         });
         ViewSlot {
             buffer,
-            main,
+            main: None,
             shadow,
         }
     }

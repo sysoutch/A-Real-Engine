@@ -23,9 +23,13 @@ Conversations with Claude do not come along. What it needs to know is in
 ## Check that it works
 
 1. `cargo test --workspace`. The first time takes long, because it builds
-   everything. Without .NET, tests of C# are skipped.
+   everything. Without the .NET SDK 10, tests of C# are skipped and still count
+   as passed: `cargo test -p real_script csharp -- --nocapture` prints "skipped"
+   then. An older SDK is not enough.
 2. `cargo run -p real_editor`, open `games/coin_rush` and press Play.
-3. `git status` shows no changes.
+3. `web\build.ps1 coin_rush -Package real_demos`. It fails at the end when
+   `wasm-bindgen --version` is not the one in `Cargo.lock`.
+4. `git status` shows no changes.
 
 ## Next: put the website online
 

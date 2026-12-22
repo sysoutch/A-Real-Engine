@@ -2,3 +2,4 @@
 /dist
 .editor/
 Scripts.csproj
+taskitty.json

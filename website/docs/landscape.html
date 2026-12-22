@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Landscapes – A Real Engine</title>
+<link rel="icon" href="../img/icon.png">
+<link rel="stylesheet" href="../css/site.css">
+</head>
+<body class="docs-page">
+<!-- Made by tools/update.mjs. Change the file in docs/ instead. -->
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <a class="name" href="../">A Real Engine</a>
+  <nav aria-label="Main">
+    <a href="../#scripts">Scripts</a>
+    <a href="../#editor">Editor</a>
+    <a href="../#platforms">Platforms</a>
+    <a href="../#start">Get started</a>
+    <a href="./">Docs</a>
+  </nav>
+</header>
+<div class="wide docs">
+<aside aria-label="Guides">
+  <a href="scripting.html">Scripting in Lua</a>
+  <a href="csharp.html">Scripting in C#</a>
+  <a href="script-api.html">Script functions</a>
+  <a href="models.html">3D models</a>
+  <a href="animation.html">Animation</a>
+  <a href="landscape.html" aria-current="page">Landscapes</a>
+  <a href="interface.html">User interfaces</a>
+</aside>
+<main id="main"><article>
+<h1 id="landscapes">Landscapes</h1>
+<p>Water, snow and ice, grass and ground are surfaces that a material can have. They need no textures. To see them all:</p>
+<pre tabindex="0"><code>cargo run -p real_engine --example shaders</code></pre>
+<p>Fly with WASD, Q and E and the right mouse button. The number keys jump to places worth seeing, such as the view from below the water.</p>
+<p>In the editor, make a material with <strong>New material</strong> and pick its <strong>Surface</strong>. In code, start from <code>Material::water()</code>, <code>Material::snow_ice()</code>, <code>Material::grass()</code> or <code>Material::ground()</code>.</p>
+<h2 id="ground">Ground</h2>
+<p>Fine detail on the floor of a landscape: turf with short strokes, and bare earth with grains, cracks and pebbles.</p>
+<ul><li>With a <strong>Texture</strong>, the picture says what grows where. Greenish and yellowish places get turf, brownish and gray ones bare earth. The picture can be small and blurred, because the detail is drawn on top of it.</li><li>Without one, <strong>Color</strong> is the turf, <strong>Earth color</strong> the earth, and <strong>Bare patches</strong> says how much of the ground is earth.</li><li><strong>Detail size</strong> makes everything larger or smaller. <strong>Bumps</strong> and <strong>Pebbles</strong> set how rough it looks.</li></ul>
+<h2 id="grass">Grass</h2>
+<p>Use it with a mesh of blades from <code>Mesh::grass</code>.</p>
+<ul><li><strong>Color from ground</strong> takes the color of each blade from a picture of the ground seen from above, set as <strong>Texture</strong>. Use the same picture as the ground below, and the meadow turns yellow where the ground is dry and stops looking like one green carpet. <strong>Ground image width</strong> is the width of the square that the picture covers, around the place of the grass object.</li><li><strong>Hue variation</strong> gives every clump and every blade a slightly different hue, more towards yellow than towards blue.</li><li><strong>Bending</strong> makes blades lie down around anything that has a <code>Presence</code> component. Add one to the player, with a radius a little wider than the player. The eight nearest to the camera count.</li><li><strong>Wind strength</strong>, <strong>Wind speed</strong> and <strong>Color variation</strong> are as before.</li></ul>
+<h2 id="snow-and-trails">Snow and trails</h2>
+<p>Add a <code>SnowTrail</code> component to a thing that moves over snow, at the height where it touches the ground. It leaves marks on every snowy surface below it:</p>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Kind</th><th scope="col">Looks like</th></tr></thead><tbody><tr><td><code>Footprints</code></td><td>Single prints, left and right in turn</td></tr><tr><td><code>Path</code></td><td>One wide groove with snow piled up along its sides</td></tr><tr><td><code>Skis</code></td><td>Two thin lines</td></tr><tr><td><code>Treads</code></td><td>Two bands with cross bars, as wheels and tank tracks leave them</td></tr></tbody></table></div>
+<p><code>width</code> is the width of the whole trail and <code>depth</code> how deep it presses. Turn <code>active</code> off while the thing is in the air.</p>
+<p>Trails are kept in a square of the world, set in the scene's environment: <strong>Snow trail middle</strong> and <strong>Snow trail area</strong>. The square has 1024 pixels on each side, so a smaller one gives finer trails: 32 units wide is fine enough for footprints. <strong>Snow trail refill</strong> lets snow cover the trails again after that many seconds. <strong>Trail depth</strong> on the material sets how strong they look.</p>
+<h2 id="water">Water</h2>
+<ul><li><strong>Shore foam</strong> is the width of the foam where water meets land or anything that stands in it.</li><li><strong>Clearness</strong> is how far one sees into the water. Shallow places show the ground, deep ones the deep color.</li><li><strong>Light on the ground</strong> is the bright net that waves throw on everything below the surface.</li><li><strong>Rings</strong> spread from every <code>Presence</code> that touches the surface.</li></ul>
+<p>When the camera dives below the surface, the picture changes on its own: things fade into the color of the water, red first, the picture sways, and beams of light fall in from where the sun stands. The surface seen from below shows the sky straight above and mirrors the water further out.</p>
+<p>This works for water that lies flat. The nearest body of water to the camera is the one that counts.</p>
+<h2 id="shadows-and-corner-shade">Shadows and corner shade</h2>
+<p>In the scene's environment:</p>
+<ul><li><strong>Shadow detail</strong> is the size of the shadow picture: low, medium, high or very high. <strong>Shadow distance</strong> is how far from the camera shadows reach. A short distance with high detail gives the sharpest shadows.</li><li><strong>Shadow softness</strong> blurs their edges, and <strong>Shadow strength</strong> makes them lighter.</li><li><strong>Corner shade</strong> darkens corners and gaps between things, which is called ambient occlusion. <strong>Corner shade reach</strong> is how far away something can be and still darken a place. Zero strength turns it off and saves the work.</li></ul>
+<p>On phones and old computers, use low shadow detail and turn corner shade off.</p>
+</article></main>
+</div>
+</body>
+</html>

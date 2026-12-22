@@ -28,7 +28,7 @@ Task IDs are stable: use them in progress notes and session briefs.
 - [x] REND-4 Meshes: built-in shapes, instancing, depth
 - [x] REND-5 PBR materials: base color, metallic, roughness, normal, emissive
 - [~] REND-6 Directional, point and spot lights
-- [~] REND-7 Directional shadow maps, then cascades
+- [~] REND-7 Directional shadow maps, then cascades (settings for detail, softness and strength done)
 - [x] REND-8 glTF import: meshes, materials, textures, node hierarchy
 - [ ] REND-9 HDR, tone mapping, bloom, anti-aliasing
 - [ ] REND-10 Skybox and image-based lighting
@@ -41,11 +41,13 @@ Task IDs are stable: use them in progress notes and session briefs.
 - [~] REND-17 Quality levels that fit WebGL2 and mobile GPU limits
 
 - [ ] REND-18 Camera viewports for split screen
+- [x] REND-20 Ambient occlusion from scene depth, with strength and reach settings
+- [ ] REND-21 Blur for ambient occlusion, so it can reach further without grain
 - [x] REND-19 Texture mipmaps
 
 ### Volumetrics
 
-- [ ] VOL-1 Scene depth readable by later passes, on WebGL2 too
+- [x] VOL-1 Scene depth readable by later passes, on WebGL2 too
 - [ ] VOL-2 Volumetric sunlight: shafts through gaps, using the shadow map
 - [ ] VOL-3 Volumetric fog: height falloff, drifting noise, local fog areas
 - [ ] VOL-4 Volumetric light from point and spot lights
@@ -65,7 +67,14 @@ Task IDs are stable: use them in progress notes and session briefs.
 - [x] ASSET-1 Water: waves, fresnel, sun glints, foam
 - [x] ASSET-2 Snow and ice: slope blend, sparkle, cracks
 - [x] ASSET-3 Stylized grass: wind, color variation
-- [ ] ASSET-4 Water shoreline foam and refraction from scene depth
+- [~] ASSET-4 Water shoreline foam and refraction from scene depth (foam and depth color done, refraction missing)
+- [x] ASSET-5 Grass: color from the ground picture, hue variation, bending around a `Presence`
+- [x] ASSET-6 Snow trails: footprints, path, skis, treads, with refill
+- [x] ASSET-7 Water: light pattern on the ground below, rings around a `Presence`
+- [x] ASSET-8 Underwater look: haze, sway, light beams, surface seen from below
+- [x] ASSET-9 Ground: turf and earth detail drawn on a color picture
+- [ ] ASSET-10 Trees, rocks and props for the landscape example (models from URage Now)
+- [ ] ASSET-11 Grass in the scene depth, so it gets corner shade and shore foam too
 
 ## 3. Physics
 
@@ -109,6 +118,7 @@ Task IDs are stable: use them in progress notes and session briefs.
 - [x] DEMO-1 2D platformer: tiles, jumping, pickups, particles, sound
 - [x] DEMO-2 3D scene: walk around, knock over objects, shadows, particles
 - [ ] DEMO-3 Stress scene for sprites, bodies and particles
+- [ ] DEMO-4 Bottlefield slice: list what the engine lacks for it, then one map and one drink, single player. The game stays in JavaScript, so this needs GAME-13
 
 **Milestone 1 is done when DEMO-1 and DEMO-2 are playable.**
 

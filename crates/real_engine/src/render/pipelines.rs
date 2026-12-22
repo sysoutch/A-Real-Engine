@@ -33,7 +33,7 @@ impl Look {
         };
         let double_sided = match material.surface {
             Surface::Water | Surface::Grass => true,
-            Surface::Lit | Surface::SnowIce => material.double_sided,
+            Surface::Lit | Surface::SnowIce | Surface::Ground => material.double_sided,
         };
         Self {
             surface: material.surface,
@@ -47,10 +47,21 @@ impl Look {
 
     /// The program for its shadow, if it has one.
     pub fn shadow(&self) -> Option<Pipeline> {
-        let solid = matches!(self.surface, Surface::Lit | Surface::SnowIce);
+        let solid = matches!(
+            self.surface,
+            Surface::Lit | Surface::SnowIce | Surface::Ground
+        );
         (solid && self.blend != Blend::Alpha).then_some(Pipeline::Shadow {
             cutout: self.blend == Blend::Cutout,
             skinned: self.skinned,
+        })
+    }
+
+    /// The program that draws it into the scene depth, if it is solid.
+    pub fn depth(&self) -> Option<Pipeline> {
+        self.shadow().map(|shadow| match shadow {
+            Pipeline::Shadow { cutout, skinned } => Pipeline::Depth { cutout, skinned },
+            other => other,
         })
     }
 }
@@ -58,10 +69,22 @@ impl Look {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) enum Pipeline {
     Mesh(Look),
-    Sprite { additive: bool },
+    Sprite {
+        additive: bool,
+    },
     Sky,
     Lines,
-    Shadow { cutout: bool, skinned: bool },
+    Shadow {
+        cutout: bool,
+        skinned: bool,
+    },
+    /// Solid things as the camera sees them, without color.
+    Depth {
+        cutout: bool,
+        skinned: bool,
+    },
+    /// Changes the finished picture while the camera is below water.
+    UnderWater,
 }
 
 pub(super) struct Pipelines {
@@ -171,6 +194,8 @@ impl Pipelines {
             alpha: wgpu::BlendComponent::OVER,
         };
         let shadow = matches!(pipeline, Pipeline::Shadow { .. });
+        // These draw no color.
+        let depth_only = matches!(pipeline, Pipeline::Shadow { .. } | Pipeline::Depth { .. });
         let cutout = matches!(pipeline, Pipeline::Mesh(look) if look.blend == Blend::Cutout);
         let (layout, buffers, vertex, fragment) = match pipeline {
             Pipeline::Mesh(look) => {
@@ -183,6 +208,7 @@ impl Pipelines {
                     Surface::Water => ("vs_water", "fs_water"),
                     Surface::SnowIce => (mesh, "fs_snow_ice"),
                     Surface::Grass => ("vs_grass", "fs_grass"),
+                    Surface::Ground => (mesh, "fs_ground"),
                 };
                 (&self.main, buffers, vertex, Some(fragment))
             }
@@ -194,16 +220,21 @@ impl Pipelines {
             ),
             Pipeline::Sky => (&self.plain, &[][..], "vs_sky", Some("fs_sky")),
             Pipeline::Lines => (&self.plain, &line_buffers[..], "vs_line", Some("fs_line")),
-            Pipeline::Shadow { cutout, skinned } => {
+            Pipeline::UnderWater => (&self.main, &[][..], "vs_sky", Some("fs_under_water")),
+            Pipeline::Shadow { cutout, skinned } | Pipeline::Depth { cutout, skinned } => {
                 let buffers = match skinned {
                     true => &skinned_buffers[..],
                     false => &mesh_buffers[..],
                 };
-                let vertex = match (cutout, skinned) {
-                    (false, false) => "vs_shadow",
-                    (false, true) => "vs_shadow_skinned",
-                    (true, false) => "vs_shadow_cutout",
-                    (true, true) => "vs_shadow_cutout_skinned",
+                let vertex = match (shadow, cutout, skinned) {
+                    (true, false, false) => "vs_shadow",
+                    (true, false, true) => "vs_shadow_skinned",
+                    (true, true, false) => "vs_shadow_cutout",
+                    (true, true, true) => "vs_shadow_cutout_skinned",
+                    (false, false, false) => "vs_depth",
+                    (false, false, true) => "vs_depth_skinned",
+                    (false, true, false) => "vs_depth_cutout",
+                    (false, true, true) => "vs_depth_cutout_skinned",
                 };
                 match cutout {
                     true => (
@@ -258,13 +289,15 @@ impl Pipelines {
                 cull_mode: cull.then_some(wgpu::Face::Back),
                 ..Default::default()
             },
-            depth_stencil: Some(wgpu::DepthStencilState {
+            depth_stencil: (pipeline != Pipeline::UnderWater).then(|| wgpu::DepthStencilState {
                 format: DEPTH,
                 depth_write_enabled: Some(blend.is_none() && pipeline != Pipeline::Sky),
                 depth_compare: Some(match pipeline {
-                    Pipeline::Mesh(_) | Pipeline::Shadow { .. } => wgpu::CompareFunction::Less,
+                    Pipeline::Mesh(_) | Pipeline::Shadow { .. } | Pipeline::Depth { .. } => {
+                        wgpu::CompareFunction::Less
+                    }
                     Pipeline::Sprite { .. } | Pipeline::Lines => wgpu::CompareFunction::LessEqual,
-                    Pipeline::Sky => wgpu::CompareFunction::Always,
+                    Pipeline::Sky | Pipeline::UnderWater => wgpu::CompareFunction::Always,
                 }),
                 stencil: Default::default(),
                 bias: if shadow {
@@ -278,7 +311,11 @@ impl Pipelines {
                 },
             }),
             multisample: wgpu::MultisampleState {
-                count: if shadow { 1 } else { SAMPLES },
+                count: if depth_only || pipeline == Pipeline::UnderWater {
+                    1
+                } else {
+                    SAMPLES
+                },
                 // Gives cutouts smooth edges.
                 alpha_to_coverage_enabled: cutout,
                 ..Default::default()
@@ -287,7 +324,7 @@ impl Pipelines {
                 module: &self.shader,
                 entry_point: Some(entry),
                 compilation_options: Default::default(),
-                targets: if shadow { &[] } else { &targets },
+                targets: if depth_only { &[] } else { &targets },
             }),
             multiview_mask: None,
             cache: None,

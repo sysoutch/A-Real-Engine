@@ -1,7 +1,9 @@
-//! Shows the water, snow and ice, and stylized grass shaders.
+//! Shows the water, snow and ice, and stylized grass shaders: grass that takes
+//! its color from the ground and bends around a walker, trails in the snow,
+//! foam along the shore, and the view from below the water.
 //!
 //! `cargo run --example shaders` opens a window: WASD, Q/E and right mouse
-//! button to fly. `-- --shot <folder>` saves pictures instead.
+//! button to fly, and the number keys jump to places worth seeing. `-- --shot <folder>` saves pictures instead.
 
 use real_engine::prelude::*;
 
@@ -21,11 +23,145 @@ fn snowy(x: f32, z: f32) -> f32 {
     ((x - 5.0 + edge) * 0.5).max((-z - 6.0 + edge) * 0.5)
 }
 
+/// Width of the ground, and of the picture that colors it.
+const GROUND: f32 = 60.0;
+/// Where the snow keeps trails.
+const SNOW_FIELD: Vec2 = Vec2::new(14.0, 5.0);
+
+/// How much a place belongs to the trodden path through the meadow, 0 to 1.
+fn path(x: f32, z: f32) -> f32 {
+    let middle = 12.0 + (x * 0.22).sin() * 2.2 + (x * 0.07).cos() * 1.5;
+    (1.0 - ((z - middle).abs() - 0.5) / 0.9).clamp(0.0, 1.0)
+}
+
+/// How much a place belongs to a patch of dry, yellow meadow, 0 to 1.
+fn dry(x: f32, z: f32) -> f32 {
+    let patches =
+        (x * 0.19 + 1.0).sin() * (z * 0.23 - 0.5).cos() + (x * 0.07 - z * 0.11).sin() * 0.6;
+    ((patches - 0.25) * 2.5).clamp(0.0, 1.0)
+}
+
+/// The ground seen from above: soil, dry patches and a path. The terrain shows
+/// it, and the grass takes its colors from it.
+fn ground_picture() -> Image {
+    const SIZE: u32 = 256;
+    let byte = |c: f32| (c.clamp(0.0, 1.0) * 255.0) as u8;
+    let mut rgba = Vec::with_capacity((SIZE * SIZE * 4) as usize);
+    for row in 0..SIZE {
+        for column in 0..SIZE {
+            let x = (column as f32 + 0.5) / SIZE as f32 * GROUND - GROUND * 0.5;
+            let z = (row as f32 + 0.5) / SIZE as f32 * GROUND - GROUND * 0.5;
+            let soil = Vec3::new(0.24, 0.40, 0.12);
+            let straw = Vec3::new(0.62, 0.52, 0.12);
+            let earth = Vec3::new(0.42, 0.30, 0.17);
+            let color = soil.lerp(straw, dry(x, z)).lerp(earth, path(x, z));
+            rgba.extend([byte(color.x), byte(color.y), byte(color.z), 255]);
+        }
+    }
+    Image {
+        width: SIZE,
+        height: SIZE,
+        rgba,
+        nearest: false,
+    }
+}
+
+/// Places worth looking from: a name, where the camera is and what it looks at.
+/// The number keys jump to them, and `--shot` takes a picture from each.
+const VIEWS: [(&str, Vec3, Vec3); 10] = [
+    (
+        "bending",
+        Vec3::new(-13.5, 3.4, 14.4),
+        Vec3::new(-13.5, 0.9, 9.8),
+    ),
+    (
+        "ground",
+        Vec3::new(-2.6, 2.0, 12.6),
+        Vec3::new(-6.0, 0.3, 10.9),
+    ),
+    (
+        "occlusion",
+        Vec3::new(-8.6, 2.6, 8.6),
+        Vec3::new(-10.5, 0.9, 6.0),
+    ),
+    (
+        "trails",
+        Vec3::new(11.5, 5.2, 12.5),
+        Vec3::new(14.0, 1.6, 5.0),
+    ),
+    (
+        "shore",
+        Vec3::new(-6.4, 1.7, 10.6),
+        Vec3::new(-3.4, 0.0, 7.4),
+    ),
+    (
+        "under_water",
+        Vec3::new(1.6, -0.9, 9.4),
+        Vec3::new(-0.8, -0.6, 5.2),
+    ),
+    (
+        "overview",
+        Vec3::new(-7.0, 4.2, 17.0),
+        Vec3::new(1.5, 0.6, 0.0),
+    ),
+    (
+        "water",
+        Vec3::new(-2.5, 1.5, 12.5),
+        Vec3::new(1.0, 0.0, 4.0),
+    ),
+    (
+        "snow_ice",
+        Vec3::new(5.0, 3.6, 4.6),
+        Vec3::new(8.6, 1.9, -1.0),
+    ),
+    (
+        "grass",
+        Vec3::new(-8.0, 2.3, 9.5),
+        Vec3::new(-13.0, 0.8, 3.0),
+    ),
+];
+
+/// Moves something in a loop over the ground.
+#[derive(Component)]
+struct Route {
+    center: Vec2,
+    reach: Vec2,
+    /// Rounds per second, and where in the round it starts.
+    speed: f32,
+    start: f32,
+    /// Height above the ground.
+    lift: f32,
+    on_snow: bool,
+    /// Stays at this height instead of following the ground.
+    swims: bool,
+}
+
+fn follow_routes(time: Res<Time>, mut movers: Query<(&Route, &mut Transform)>) {
+    for (route, mut transform) in &mut movers {
+        let angle = (time.elapsed as f32 * route.speed + route.start) * std::f32::consts::TAU;
+        // A figure of eight when it is longer than wide.
+        let (x, z) = (angle.cos(), (angle * 2.0).sin() * 0.5 + angle.sin() * 0.5);
+        let place = route.center + route.reach * Vec2::new(x, z);
+        let mut y = ground(place.x, place.y);
+        if route.on_snow {
+            y += snowy(place.x, place.y).clamp(-0.3, 0.18);
+        }
+        if route.swims {
+            y = 0.0;
+        }
+        transform.translation = Vec3::new(place.x, y + route.lift, place.y);
+    }
+}
+
 fn setup(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<Material>>,
+    mut images: ResMut<Assets<Image>>,
+    mut environment: ResMut<Environment>,
 ) {
+    environment.trail_center = SNOW_FIELD;
+    environment.trail_size = 32.0;
     commands.spawn((
         Camera::perspective(),
         Transform::from_xyz(-7.0, 4.2, 17.0).looking_at(Vec3::new(1.5, 0.6, 0.0), Vec3::Y),
@@ -35,18 +171,28 @@ fn setup(
         Transform::default().looking_at(Vec3::new(-0.55, -0.62, -0.45), Vec3::Y),
     ));
 
-    let soil = materials.add(Material::lit(srgb(0.24, 0.36, 0.10)).metallic_roughness(0.0, 0.95));
+    let picture = images.add(ground_picture());
+    let soil = materials.add(Material {
+        texture: Some(picture),
+        color: Vec4::ONE,
+        ..Material::ground()
+    });
     let snow = materials.add(Material::snow_ice());
     let water = materials.add(Material::water());
-    let grass = materials.add(Material::grass());
+    let mut grass = Material::grass();
+    grass.texture = Some(picture);
+    // Mostly the color of the ground below, over a square as wide as the ground.
+    grass.params.w = 0.8;
+    grass.extra.z = GROUND;
+    let grass = materials.add(grass);
 
     // The snow lies slightly above the soil, and sinks below it at its edge.
     commands.spawn(MeshRenderer {
-        mesh: meshes.add(Mesh::terrain(60.0, 200, ground)),
+        mesh: meshes.add(Mesh::terrain(GROUND, 200, ground)),
         material: soil,
     });
     commands.spawn(MeshRenderer {
-        mesh: meshes.add(Mesh::terrain(60.0, 240, |x, z| {
+        mesh: meshes.add(Mesh::terrain(GROUND, 240, |x, z| {
             ground(x, z) + snowy(x, z).clamp(-0.3, 0.18)
         })),
         material: snow,
@@ -61,7 +207,7 @@ fn setup(
     commands.spawn(MeshRenderer {
         mesh: meshes.add(Mesh::grass(44.0, 90_000, 0.55, |x, z| {
             let y = ground(x, z);
-            (y > 0.35 && snowy(x, z) < -0.1).then_some(y)
+            (y > 0.35 && snowy(x, z) < -0.1 && path(x, z) < 0.6).then_some(y)
         })),
         material: grass,
     });
@@ -85,6 +231,113 @@ fn setup(
                 .with_rotation(Quat::from_euler(EulerRot::YXZ, turn, 0.12, 0.1)),
         ));
     }
+
+    // Crates in the meadow and stones in the lake, which darken the corners
+    // between them and show the light that waves throw on the lake bed.
+    let wood = materials.add(Material::lit(srgb(0.62, 0.44, 0.26)).metallic_roughness(0.0, 0.8));
+    let stone = materials.add(Material::lit(srgb(0.52, 0.52, 0.55)).metallic_roughness(0.0, 0.9));
+    for (x, z, up, turn) in [
+        (-11.2, 6.2, 0.0, 0.2),
+        (-10.1, 6.5, 0.0, -0.3),
+        (-10.7, 6.3, 1.0, 0.6),
+        (-9.9, 5.3, 0.0, 1.0),
+    ] {
+        commands.spawn((
+            MeshRenderer {
+                mesh: block,
+                material: wood,
+            },
+            Transform::from_xyz(x, ground(x, z) + 0.45 + up, z)
+                .with_rotation(Quat::from_rotation_y(turn)),
+        ));
+    }
+    for (x, z, size) in [
+        (-1.5, 5.0, 0.9),
+        (0.3, 4.2, 0.6),
+        (1.2, 6.8, 1.1),
+        (-0.6, 8.2, 0.5),
+    ] {
+        commands.spawn((
+            MeshRenderer {
+                mesh: boulder,
+                material: stone,
+            },
+            Transform::from_xyz(x, ground(x, z) + size * 0.25, z).with_scale(Vec3::new(
+                size,
+                size * 0.7,
+                size * 0.9,
+            )),
+        ));
+    }
+
+    // A walker in the meadow, a buoy in the lake, and one of every kind of
+    // trail in the snow.
+    let red = materials.add(Material::lit(srgb(0.85, 0.22, 0.18)).metallic_roughness(0.0, 0.5));
+    let body = meshes.add(Mesh::capsule(0.35, 1.5));
+    let ball = meshes.add(Mesh::sphere(0.35));
+    commands.spawn((
+        MeshRenderer {
+            mesh: body,
+            material: red,
+        },
+        Presence { radius: 1.3 },
+        Route {
+            center: Vec2::new(-13.5, 10.0),
+            reach: Vec2::new(2.2, 1.2),
+            speed: 0.07,
+            start: 0.0,
+            lift: 0.75,
+            on_snow: false,
+            swims: false,
+        },
+    ));
+    commands.spawn((
+        MeshRenderer {
+            mesh: ball,
+            material: red,
+        },
+        Presence { radius: 0.45 },
+        Route {
+            center: Vec2::new(-1.8, 9.0),
+            reach: Vec2::new(1.2, 0.8),
+            speed: 0.03,
+            start: 0.3,
+            lift: 0.05,
+            on_snow: false,
+            swims: true,
+        },
+    ));
+    for (index, (kind, width)) in [
+        (TrailKind::Footprints, 0.5),
+        (TrailKind::Path, 0.7),
+        (TrailKind::Skis, 0.45),
+        (TrailKind::Treads, 1.1),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let row = index as f32;
+        commands.spawn((
+            MeshRenderer {
+                mesh: ball,
+                material: red,
+            },
+            SnowTrail {
+                kind,
+                width,
+                ..Default::default()
+            },
+            Route {
+                center: SNOW_FIELD + Vec2::new(-1.5 + row * 0.6, -2.4 + row * 2.3),
+                reach: Vec2::new(4.6, 1.1),
+                speed: 0.045,
+                start: row * 0.19,
+                lift: 0.3,
+                on_snow: true,
+                swims: false,
+            },
+        ));
+    }
 }
 
 fn fly(
@@ -95,6 +348,23 @@ fn fly(
     mut camera: Single<&mut Transform, With<Camera>>,
 ) {
     exit.0 |= input.key_pressed(KeyCode::Escape);
+    let digits = [
+        KeyCode::Digit1,
+        KeyCode::Digit2,
+        KeyCode::Digit3,
+        KeyCode::Digit4,
+        KeyCode::Digit5,
+        KeyCode::Digit6,
+        KeyCode::Digit7,
+        KeyCode::Digit8,
+        KeyCode::Digit9,
+        KeyCode::Digit0,
+    ];
+    for (key, (_, eye, target)) in digits.into_iter().zip(VIEWS) {
+        if input.key_pressed(key) {
+            **camera = Transform::from_translation(eye).looking_at(target, Vec3::Y);
+        }
+    }
     window.cursor_locked = input.mouse(MouseButton::Right);
     if window.cursor_locked {
         let (yaw, pitch, _) = camera.rotation.to_euler(EulerRot::YXZ);
@@ -111,6 +381,7 @@ fn fly(
 fn main() {
     let mut app = App::new();
     app.add_systems(Stage::Startup, setup);
+    app.add_systems(Stage::Update, follow_routes);
 
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -133,28 +404,12 @@ fn main() {
 fn save_pictures(mut app: App, folder: &str) {
     let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
         .expect("no graphics card available");
-    for (name, eye, target) in [
-        (
-            "overview",
-            Vec3::new(-7.0, 4.2, 17.0),
-            Vec3::new(1.5, 0.6, 0.0),
-        ),
-        (
-            "water",
-            Vec3::new(-2.5, 1.5, 12.5),
-            Vec3::new(1.0, 0.0, 4.0),
-        ),
-        (
-            "snow_ice",
-            Vec3::new(5.0, 3.6, 4.6),
-            Vec3::new(8.6, 1.9, -1.0),
-        ),
-        (
-            "grass",
-            Vec3::new(-8.0, 2.3, 9.5),
-            Vec3::new(-13.0, 0.8, 3.0),
-        ),
-    ] {
+    // Long enough for the trails to show what they are.
+    for _ in 0..360 {
+        app.tick(0.05);
+    }
+    std::fs::create_dir_all(folder).expect("could not make the folder for the pictures");
+    for (name, eye, target) in VIEWS {
         for _ in 0..20 {
             app.tick(0.05);
         }

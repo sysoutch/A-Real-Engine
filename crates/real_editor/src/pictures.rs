@@ -146,6 +146,9 @@ impl Robot {
         self.frame(Vec::new(), Some(&texture.create_view(&Default::default())));
         let (renderer, _) = self.screen.as_ref().ok_or("no graphics")?;
         let picture = renderer.read(&texture)?;
+        if let Some(folder) = path.parent() {
+            std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
+        }
         image::save_buffer(
             path,
             &picture.rgba,

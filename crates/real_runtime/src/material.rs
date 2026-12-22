@@ -10,6 +10,7 @@ pub struct MaterialFile {
     pub color2: Vec4,
     pub emissive: Vec3,
     pub params: Vec4,
+    pub extra: Vec4,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub texture: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -37,6 +38,7 @@ impl MaterialFile {
             Surface::Water => Material::water(),
             Surface::SnowIce => Material::snow_ice(),
             Surface::Grass => Material::grass(),
+            Surface::Ground => Material::ground(),
         };
         Self::describe(&material, &Assets::default())
     }
@@ -49,6 +51,7 @@ impl MaterialFile {
             color2: material.color2,
             emissive: material.emissive,
             params: material.params,
+            extra: material.extra,
             texture: name(material.texture),
             normal_texture: name(material.normal_texture),
             surface_texture: name(material.surface_texture),
@@ -74,6 +77,7 @@ impl MaterialFile {
             color2: self.color2,
             emissive: self.emissive,
             params: self.params,
+            extra: self.extra,
             texture: image(&self.texture),
             normal_texture: image(&self.normal_texture),
             surface_texture: image(&self.surface_texture),
@@ -90,7 +94,48 @@ impl MaterialFile {
             Surface::Lit => ["Metallic", "Roughness", "Bumps", "Shading"],
             Surface::Water => ["Wave height", "Wave speed", "Wave size", "Foam"],
             Surface::SnowIce => ["Snow", "Sparkle", "Cracks", "Texture scale"],
-            Surface::Grass => ["Wind strength", "Wind speed", "Color variation", ""],
+            Surface::Grass => [
+                "Wind strength",
+                "Wind speed",
+                "Color variation",
+                "Color from ground",
+            ],
+            Surface::Ground => ["Detail size", "Bumps", "Pebbles", "Bare patches"],
+        }
+    }
+
+    /// Names of the four numbers in `extra`, with the highest value that makes
+    /// sense for each. Empty ones are not used.
+    pub fn extra_names(surface: Surface) -> [(&'static str, f32); 4] {
+        match surface {
+            Surface::Lit | Surface::Ground => [("", 0.0); 4],
+            Surface::Water => [
+                ("Shore foam", 3.0),
+                ("Clearness", 20.0),
+                ("Light on the ground", 3.0),
+                ("Rings", 3.0),
+            ],
+            Surface::SnowIce => [("Trail depth", 3.0), ("", 0.0), ("", 0.0), ("", 0.0)],
+            Surface::Grass => [
+                ("Hue variation", 2.0),
+                ("Bending", 3.0),
+                ("Ground image width", 500.0),
+                ("", 0.0),
+            ],
+        }
+    }
+
+    /// Whether the surface uses the color image, and what it is for.
+    pub fn texture_use(surface: Surface) -> Option<&'static str> {
+        match surface {
+            Surface::Lit => Some("The color, multiplied with the one above"),
+            Surface::Grass => Some(
+                "A picture of the ground seen from above. The grass takes its colors from it",
+            ),
+            Surface::Ground => Some(
+                "The color of the ground. Green and yellow places get turf, brown and gray ones bare earth",
+            ),
+            Surface::Water | Surface::SnowIce => None,
         }
     }
 }

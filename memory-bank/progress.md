@@ -5,6 +5,36 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- Checked on the new computer after the move. It needed `wasm-bindgen-cli`
+  0.2.130 (0.2.100 was installed) and the .NET SDK 10 (only 8 and 9 were). Both
+  are installed now. Rust 1.97.1 and Node 22 are older than on the old computer
+  and work. Tests of C# pass silently when the SDK is missing: run one with
+  `-- --nocapture` and look for "skipped".
+- Landscape shaders, guide in `docs/landscape.md`, all shown by
+  `cargo run -p real_engine --example shaders` (number keys jump to the views):
+  - VOL-1: a scene depth pass before the picture, only when something reads it
+    (corner shade is on, or there is water). Grass and water are not in it.
+    WebGL2 only gives depth out through a sampler that does not blend.
+  - REND-20: ambient occlusion, read from the scene depth inside the lit, snow
+    and ground shaders. Ten places per pixel and no blur, so keep the reach small.
+  - REND-7: shadow detail (1024 to 8192), softness and strength in `Environment`.
+  - ASSET-5: grass takes colors from a picture of the ground, varies in hue, and
+    bends around anything with a `Presence`.
+  - ASSET-6: `SnowTrail` with four kinds. Trails live in a 1024 pixel picture on
+    the CPU (`SnowTrails`); only the changed part is sent to the graphics card.
+  - ASSET-4, 7, 8: shore foam, clear shallows, light pattern below water, rings,
+    and the underwater look. Under water the picture goes through one more pass.
+  - ASSET-9: `Surface::Ground` for turf and earth.
+  - `Material` has four more numbers, `extra`. Old material files load unchanged.
+  - Checked: pictures of every view on desktop (Vulkan), the same views in the
+    browser on WebGPU and WebGL2, all tests, clippy, fmt, editor and Coin rush
+    pictures. Not checked: speed on weak graphics cards and phones, the new
+    settings by hand in the editor, more than one body of water, trails in a
+    saved scene.
+- `--shot` makes its folder now.
+- Taskitty tracks the work from now on; `taskitty.json` is not in git, because
+  it holds a path with the user name.
+
 - The engine is open source under the MIT license now. `README.md` and `CLAUDE.md`
   added. The project moves to another computer: see `moving.md`.
 - GAME-10 and GAME-11 done: C# scripts with hot reload, also in the editor. Guide

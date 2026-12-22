@@ -151,12 +151,25 @@ pub enum Surface {
     /// Physically based. `params` is metallic, roughness, and how strong the
     /// normal texture and the shading in the surface texture are.
     Lit,
-    /// `params` is wave height, wave speed, wave size, foam amount.
+    /// `params` is wave height, wave speed, wave size, foam amount. `extra`
+    /// is the width of the foam along the shore, how far one sees into the
+    /// water, the strength of the light pattern on the ground below, and the
+    /// strength of rings around a [`Presence`].
     Water,
-    /// `params` is snow coverage, sparkle, crack amount, texture scale.
+    /// `params` is snow coverage, sparkle, crack amount, texture scale. `extra`
+    /// is how deep trails look.
     SnowIce,
-    /// `params` is wind strength, wind speed, color variation.
+    /// `params` is wind strength, wind speed, color variation, and how much
+    /// color comes from the ground image in `texture`. `extra` is hue
+    /// variation, how far blades bend away from a [`Presence`], and the width
+    /// of the square that the ground image covers around the object.
     Grass,
+    /// Soil with fine detail drawn on it: turf where the color is greenish or
+    /// yellowish, and bare earth with pebbles and cracks where it is brown or
+    /// gray. `params` is the size of the detail, how bumpy it is, the amount
+    /// of pebbles, and the amount of bare patches when there is no `texture`
+    /// to say where they are.
+    Ground,
 }
 
 /// How a [`Surface::Lit`] material uses the alpha of its color and texture.
@@ -175,11 +188,14 @@ pub enum Transparency {
 pub struct Material {
     pub surface: Surface,
     pub color: Vec4,
-    /// Deep water, ice, or grass-root color, depending on the surface.
+    /// Deep water, ice, grass-root or bare-earth color, depending on the surface.
     pub color2: Vec4,
     pub emissive: Vec3,
     pub params: Vec4,
-    /// Multiplied with `color`. The other textures are only for [`Surface::Lit`].
+    /// More numbers. What they mean depends on the surface.
+    pub extra: Vec4,
+    /// Multiplied with `color`. For grass, the picture of the ground below it.
+    /// The other textures are only for [`Surface::Lit`].
     pub texture: Option<Handle<Image>>,
     /// Small bumps, as directions with green pointing up.
     pub normal_texture: Option<Handle<Image>>,
@@ -202,6 +218,7 @@ impl Material {
             color2: Vec4::ZERO,
             emissive: Vec3::ZERO,
             params: Vec4::new(0.0, 0.7, 1.0, 1.0),
+            extra: Vec4::ZERO,
             texture: None,
             normal_texture: None,
             surface_texture: None,
@@ -225,6 +242,7 @@ impl Material {
             color: srgb(0.16, 0.62, 0.66),
             color2: srgb(0.02, 0.16, 0.30),
             params: Vec4::new(0.12, 1.0, 1.0, 0.6),
+            extra: Vec4::new(0.5, 2.5, 1.0, 1.0),
             ..Self::lit(Vec4::ONE)
         }
     }
@@ -236,6 +254,18 @@ impl Material {
             color: srgb(0.93, 0.96, 1.0),
             color2: srgb(0.36, 0.66, 0.84),
             params: Vec4::new(0.5, 1.0, 0.7, 1.0),
+            extra: Vec4::new(1.0, 0.0, 0.0, 0.0),
+            ..Self::lit(Vec4::ONE)
+        }
+    }
+
+    /// Turf and earth, for the floor of a landscape.
+    pub fn ground() -> Self {
+        Self {
+            surface: Surface::Ground,
+            color: srgb(0.30, 0.46, 0.16),
+            color2: srgb(0.42, 0.30, 0.17),
+            params: Vec4::new(1.0, 1.0, 1.0, 0.5),
             ..Self::lit(Vec4::ONE)
         }
     }
@@ -247,6 +277,7 @@ impl Material {
             color: srgb(0.66, 0.86, 0.32),
             color2: srgb(0.12, 0.38, 0.17),
             params: Vec4::new(0.35, 1.0, 1.0, 0.0),
+            extra: Vec4::new(0.5, 1.0, 60.0, 0.0),
             ..Self::lit(Vec4::ONE)
         }
     }
@@ -369,6 +400,22 @@ pub struct Environment {
     pub fog_density: f32,
     /// Half the width of the area around the camera that has shadows.
     pub shadow_distance: f32,
+    /// Width of the shadow picture in pixels. More is sharper and costs more.
+    pub shadow_resolution: u32,
+    /// How blurred the edges of shadows are, 0 to 3.
+    pub shadow_softness: f32,
+    /// How dark shadows are, 0 to 1.
+    pub shadow_strength: f32,
+    /// How dark corners and gaps between things get, 0 to 1. Zero turns it off.
+    pub ambient_occlusion: f32,
+    /// How far away something can be and still darken a place.
+    pub ambient_occlusion_radius: f32,
+    /// The middle of the square that keeps trails in snow, as X and Z.
+    pub trail_center: Vec2,
+    /// The width of that square. Smaller gives finer trails.
+    pub trail_size: f32,
+    /// Seconds until snow has filled a trail again. Zero keeps trails.
+    pub trail_refill: f32,
 }
 
 impl Default for Environment {
@@ -379,6 +426,29 @@ impl Default for Environment {
             ambient: 0.6,
             fog_density: 0.004,
             shadow_distance: 30.0,
+            shadow_resolution: 2048,
+            shadow_softness: 1.0,
+            shadow_strength: 1.0,
+            ambient_occlusion: 0.6,
+            ambient_occlusion_radius: 0.6,
+            trail_center: Vec2::ZERO,
+            trail_size: 64.0,
+            trail_refill: 0.0,
         }
+    }
+}
+
+/// Something that its surroundings react to: grass bends away from it and water
+/// makes rings around it. The eight nearest to the camera are used.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[require(Transform)]
+#[serde(default)]
+pub struct Presence {
+    pub radius: f32,
+}
+
+impl Default for Presence {
+    fn default() -> Self {
+        Self { radius: 0.8 }
     }
 }

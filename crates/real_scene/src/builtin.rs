@@ -76,6 +76,7 @@ pub(crate) fn register(registry: &mut Registry) {
         .hint("Camera.projection.fov_y", Hint::Angle)
         .hint("DirectionalLight.color", Hint::Color)
         .hint("PointLight.color", Hint::Color)
+        .hint("SnowTrail.depth", Hint::Range(0.0, 1.0))
         .hint("MeshRenderer.mesh", Hint::Mesh)
         .hint("MeshRenderer.material", Hint::Material)
         .hint("Sprite.image", Hint::Image)
@@ -84,6 +85,8 @@ pub(crate) fn register(registry: &mut Registry) {
         .register::<Camera>("Camera")
         .register::<DirectionalLight>("DirectionalLight")
         .register::<PointLight>("PointLight")
+        .register::<Presence>("Presence")
+        .register::<SnowTrail>("SnowTrail")
         .register_as::<MeshRenderer, MeshRendererFile>(
             "MeshRenderer",
             |world, renderer| {

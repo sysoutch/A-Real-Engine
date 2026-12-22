@@ -550,6 +550,7 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
                     Surface::Water,
                     Surface::SnowIce,
                     Surface::Grass,
+                    Surface::Ground,
                 ] {
                     ui.selectable_value(&mut surface, option, readable(&format!("{option:?}")));
                 }
@@ -585,6 +586,7 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
             Surface::Water => vec4_color(ui, "Deep color", &mut file.color2),
             Surface::SnowIce => vec4_color(ui, "Ice color", &mut file.color2),
             Surface::Grass => vec4_color(ui, "Root color", &mut file.color2),
+            Surface::Ground => vec4_color(ui, "Earth color", &mut file.color2),
         }
         for (index, name) in MaterialFile::param_names(file.surface).iter().enumerate() {
             let used = file.surface != Surface::Lit
@@ -604,6 +606,22 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
             };
             ui.add(egui::Slider::new(&mut file.params[index], 0.0..=high).max_decimals(2));
             ui.end_row();
+        }
+        let extra = MaterialFile::extra_names(file.surface);
+        for (index, (name, high)) in extra.into_iter().enumerate() {
+            if name.is_empty() {
+                continue;
+            }
+            ui.label(name);
+            ui.add(egui::Slider::new(&mut file.extra[index], 0.0..=high).max_decimals(2));
+            ui.end_row();
+        }
+        if file.surface != Surface::Lit {
+            if let Some(help) = MaterialFile::texture_use(file.surface) {
+                ui.label("Texture").on_hover_text(help);
+                texture_field(ui, "Texture", images, &mut file.texture);
+                ui.end_row();
+            }
         }
         if file.surface == Surface::Lit {
             let before = (
@@ -679,12 +697,28 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
             ui.checkbox(&mut file.unlit, "");
             ui.end_row();
         }
-        if matches!(file.surface, Surface::Lit | Surface::SnowIce) {
+        if matches!(
+            file.surface,
+            Surface::Lit | Surface::SnowIce | Surface::Ground
+        ) {
             ui.label("Show both sides");
             ui.checkbox(&mut file.double_sided, "");
             ui.end_row();
         }
     });
+}
+
+/// The sizes of the shadow picture that can be picked.
+const SHADOW_DETAILS: [u32; 4] = [1024, 2048, 4096, 8192];
+
+fn shadow_detail_name(size: u32) -> String {
+    let name = match size {
+        ..=1024 => "Low",
+        1025..=2048 => "Medium",
+        2049..=4096 => "High",
+        _ => "Very high",
+    };
+    format!("{name} ({size})")
 }
 
 pub fn environment(ui: &mut Ui, environment: &mut Environment) {
@@ -693,17 +727,88 @@ pub fn environment(ui: &mut Ui, environment: &mut Environment) {
         .show(ui, |ui| {
             vec4_color(ui, "Sky", &mut environment.sky);
             vec4_color(ui, "Horizon and fog", &mut environment.horizon);
-            for (name, number, high) in [
-                ("Light from the sky", &mut environment.ambient, 3.0),
-                ("Fog", &mut environment.fog_density, 0.2),
-                ("Shadow distance", &mut environment.shadow_distance, 200.0),
+            for (name, help, number, high) in [
+                (
+                    "Light from the sky",
+                    "",
+                    &mut environment.ambient,
+                    3.0,
+                ),
+                ("Fog", "", &mut environment.fog_density, 0.2),
+                (
+                    "Shadow distance",
+                    "Half the width of the area around the camera that has shadows",
+                    &mut environment.shadow_distance,
+                    200.0,
+                ),
+                (
+                    "Shadow softness",
+                    "How blurred the edges of shadows are",
+                    &mut environment.shadow_softness,
+                    3.0,
+                ),
+                (
+                    "Shadow strength",
+                    "How dark shadows are",
+                    &mut environment.shadow_strength,
+                    1.0,
+                ),
+                (
+                    "Corner shade",
+                    "Ambient occlusion: how dark corners and gaps between things get. Zero turns it off",
+                    &mut environment.ambient_occlusion,
+                    1.0,
+                ),
+                (
+                    "Corner shade reach",
+                    "How far away something can be and still darken a place",
+                    &mut environment.ambient_occlusion_radius,
+                    3.0,
+                ),
+                (
+                    "Snow trail area",
+                    "Width of the square that keeps trails in snow. Smaller gives finer trails",
+                    &mut environment.trail_size,
+                    256.0,
+                ),
+                (
+                    "Snow trail refill",
+                    "Seconds until snow has filled a trail again. Zero keeps trails",
+                    &mut environment.trail_refill,
+                    600.0,
+                ),
             ] {
-                ui.label(name);
+                let label = ui.label(name);
+                if !help.is_empty() {
+                    label.on_hover_text(help);
+                }
                 let slider = egui::Slider::new(number, 0.0..=high);
                 ui.add(slider.max_decimals(if high < 1.0 { 4 } else { 2 }));
                 ui.end_row();
             }
+            ui.label("Shadow detail")
+                .on_hover_text("Width of the shadow picture. More is sharper and costs more");
+            ComboBox::from_id_salt("shadow detail")
+                .selected_text(shadow_detail_name(environment.shadow_resolution))
+                .show_ui(ui, |ui| {
+                    for size in SHADOW_DETAILS {
+                        ui.selectable_value(
+                            &mut environment.shadow_resolution,
+                            size,
+                            shadow_detail_name(size),
+                        );
+                    }
+                });
+            ui.end_row();
+            ui.label("Snow trail middle")
+                .on_hover_text("The middle of the square that keeps trails, as X and Z");
+            ui.horizontal(|ui| {
+                ui.add(DragValue::new(&mut environment.trail_center.x).speed(0.1));
+                ui.add(DragValue::new(&mut environment.trail_center.y).speed(0.1));
+            });
+            ui.end_row();
         });
+    environment.trail_size = environment.trail_size.max(1.0);
     // Without any area, shadows cannot be drawn.
     environment.shadow_distance = environment.shadow_distance.max(1.0);
 }
