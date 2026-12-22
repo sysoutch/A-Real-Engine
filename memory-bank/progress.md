@@ -5,6 +5,21 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- The platformer has new art, all drawn in code in
+  `crates/real_demos/src/platformer/art.rs`: ground tiles that know their open
+  sides (16 shapes in 4 kinds), a hero with six poses, a turning coin, spikes,
+  crate, plank, waving flag, plants, a sky that fades, sun, clouds, mountains,
+  hills and bushes that move at different speeds, and a plate for the coin
+  counter that shrinks in narrow windows.
+  - `--shot <folder>` of the demos takes a size like `2000x1000` now, and tells
+    the game that size.
+  - The website has the new build and picture, and a "Why another engine?"
+    section (`_why.scss`).
+  - Checked: pictures on desktop at 1280x720, 2000x1000 and 430x800, the game
+    in the browser on WebGPU and WebGL2, all tests, clippy, fmt, the new website
+    section at 430, 768 and 1280. Not checked: walking by hand in the browser
+    (the test's bot finishes the level), the flag at the end on screen, phones.
+
 - SHIP-13: the website is online at https://arealengine.com and www, deployed
   by the user with `website\tools\deploy.ps1 -Setup`. HTTPS from Let's Encrypt
   (renews itself, first expiry 2027-03-22). Hidden from search engines:

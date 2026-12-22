@@ -10,7 +10,8 @@ use real_engine::prelude::*;
 pub type Bot = fn(&mut World, f32);
 
 /// Opens the game in a window. With `--shot <folder>`, the bot plays instead,
-/// and pictures are saved at the given times.
+/// and pictures are saved at the given times. A size like `2000x1000` may
+/// follow the folder.
 pub fn launch(title: &str, game: fn(&mut App), bot: Bot, pictures: &[(f32, &str)]) {
     // Problems while loading should be visible too.
     real_engine::show_log();
@@ -22,7 +23,12 @@ pub fn launch(title: &str, game: fn(&mut App), bot: Bot, pictures: &[(f32, &str)
             let folder = arguments.get(2).expect("--shot needs a folder");
             app.insert_resource(real_audio::Audio::silent());
             game(&mut app);
-            save_pictures(app, bot, pictures, folder);
+            let size = arguments
+                .get(3)
+                .and_then(|size| size.split_once('x'))
+                .and_then(|(width, height)| Some((width.parse().ok()?, height.parse().ok()?)))
+                .unwrap_or((1280, 720));
+            save_pictures(app, bot, pictures, folder, size);
             return;
         }
     }
@@ -50,18 +56,29 @@ pub fn play(app: &mut App, bot: Bot, seconds: f32, mut done: impl FnMut(&mut App
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn save_pictures(mut app: App, bot: Bot, pictures: &[(f32, &str)], folder: &str) {
+fn save_pictures(
+    mut app: App,
+    bot: Bot,
+    pictures: &[(f32, &str)],
+    folder: &str,
+    (width, height): (u32, u32),
+) {
     let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
         .expect("no graphics card available");
     std::fs::create_dir_all(folder).expect("could not make the folder for the pictures");
     let end = pictures.last().map_or(0.0, |picture| picture.0) + 1.0;
+    // Games that fit themselves to the window need to know the size.
+    {
+        let mut window = app.world.resource_mut::<WindowState>();
+        (window.width, window.height) = (width, height);
+    }
     let mut next = 0;
     let mut time = 0.0;
     play(&mut app, bot, end, |app| {
         time += STEP;
         while let Some((_, name)) = pictures.get(next).filter(|picture| picture.0 <= time) {
             let picture = renderer
-                .capture(&mut app.world, 1280, 720)
+                .capture(&mut app.world, width, height)
                 .expect("could not read the picture back");
             let path = format!("{folder}/{name}.png");
             image::save_buffer(

@@ -1,5 +1,8 @@
 //! A 2D platformer: tiles, coins, spikes, a crate, a moving platform and a goal.
 
+mod art;
+
+use art::Pose;
 use bevy_ecs::prelude::*;
 use real_audio::{Audio, Play, Sound, Synth};
 use real_engine::prelude::*;
@@ -67,6 +70,11 @@ struct Backdrop {
 #[derive(Component)]
 struct CoinIcon(usize);
 
+/// Holds the coin counter. It shrinks when the window is narrower than this
+/// many meters.
+#[derive(Component)]
+struct Counter(f32);
+
 #[derive(Component)]
 struct Movable(Vec3);
 
@@ -107,36 +115,19 @@ pub fn game(app: &mut App) {
         );
 }
 
-/// Builds an image from text, one character per pixel.
-fn pixel_art(rows: &[&str]) -> Image {
-    let rgba = rows
-        .iter()
-        .flat_map(|row| row.bytes())
-        .flat_map(|pixel| match pixel {
-            b'r' => [214, 64, 69, 255],
-            b'h' => [92, 52, 38, 255],
-            b's' => [246, 201, 160, 255],
-            b'k' => [38, 34, 48, 255],
-            b'b' => [54, 98, 196, 255],
-            b'g' => [112, 196, 82, 255],
-            b'G' => [78, 158, 66, 255],
-            b'd' => [142, 96, 64, 255],
-            b'D' => [116, 76, 54, 255],
-            b'y' => [255, 214, 72, 255],
-            b'Y' => [255, 244, 176, 255],
-            b'o' => [214, 146, 40, 255],
-            b'w' => [196, 140, 84, 255],
-            b'W' => [148, 98, 56, 255],
-            b'i' => [206, 214, 226, 255],
-            b'I' => [138, 148, 168, 255],
-            _ => [0, 0, 0, 0],
-        })
-        .collect();
-    Image {
-        width: rows[0].len() as u32,
-        height: rows.len() as u32,
-        rgba,
-        nearest: true,
+/// Whether there is ground at this row and column of the level. Left of the
+/// level and below it the ground goes on.
+fn is_ground(row: i32, x: i32) -> bool {
+    let row = row.min(LEVEL.len() as i32 - 1);
+    row >= 0 && LEVEL[row as usize].as_bytes().get(x.max(0) as usize) == Some(&b'#')
+}
+
+fn open_sides(row: i32, x: i32) -> art::Open {
+    art::Open {
+        top: !is_ground(row - 1, x),
+        bottom: !is_ground(row + 1, x),
+        left: !is_ground(row, x - 1),
+        right: !is_ground(row, x + 1),
     }
 }
 
@@ -146,42 +137,17 @@ fn setup(
     mut sounds: ResMut<Assets<Sound>>,
     mut progress: ResMut<Progress>,
 ) {
-    // Two walking frames side by side.
-    let player_image = images.add(pixel_art(&[
-        "..rrrr....rrrr..",
-        ".rrrrrr..rrrrrr.",
-        ".hssks...hssks..",
-        ".hssss...hssss..",
-        "..bbbb....bbbb..",
-        ".sbbbbs..sbbbbs.",
-        "..b..b....bb.b..",
-        "..k..k...k....k.",
-    ]));
-    let grass_image = images.add(pixel_art(&[
-        "gggggggg", "gGggGggg", "GdGGdGGd", "dddddddd", "ddDddddd", "dddddDdd", "dddddddd",
-        "dDddddDd",
-    ]));
-    let dirt_image = images.add(pixel_art(&[
-        "dddddddd", "ddddDddd", "dDdddddd", "dddddddd", "ddddddDd", "ddDddddd", "dddddddd",
-        "dddddDdd",
-    ]));
-    let coin_image = images.add(pixel_art(&[
-        "..oooo..", ".oyyyyo.", "oyYyyyyo", "oyYyoyyo", "oyYyoyyo", "oyyyyyyo", ".oyyyyo.",
-        "..oooo..",
-    ]));
-    let spike_image = images.add(pixel_art(&[
-        "........", "........", "...i....", "...i...i", "..iI..iI", "..iI..iI", ".iiI.iiI",
-        ".iiIIiiI",
-    ]));
-    let crate_image = images.add(pixel_art(&[
-        "WWWWWWWW", "WwwwwwWW", "WwwwwWwW", "WwwwWwwW", "WwwWwwwW", "WwWwwwwW", "WWwwwwwW",
-        "WWWWWWWW",
-    ]));
-    let flag_image = images.add(pixel_art(&[
-        "kyyyyy..", "kyyyyyyy", "kyyyyy..", "kyy.....", "k.......", "k.......", "k.......",
-        "k.......",
-    ]));
-    let round_image = images.add(disc(128));
+    let player_image = images.add(art::hero());
+    let ground_image = images.add(art::ground());
+    let coin_image = images.add(art::coin());
+    let spike_image = images.add(art::spikes());
+    let crate_image = images.add(art::crate_box());
+    let plank_image = images.add(art::plank());
+    let flag_image = images.add(art::flag());
+    let decorations: Vec<_> = art::decorations()
+        .into_iter()
+        .map(|image| images.add(image))
+        .collect();
 
     commands.insert_resource(Sounds {
         jump: sounds.add(Synth::jump().into()),
@@ -203,6 +169,38 @@ fn setup(
         size,
         ..Default::default()
     };
+    // One more row than the level has, so the ground reaches the lower edge
+    // of the picture.
+    for row in 0..=LEVEL.len() as i32 {
+        let y = LEVEL.len() as f32 - 1.0 - row as f32;
+        // And one more column on the left, for the same reason.
+        for x in -1..LEVEL[0].len() as i32 {
+            if !is_ground(row, x) {
+                continue;
+            }
+            let open = open_sides(row, x);
+            commands.spawn((
+                Transform::from_xyz(x as f32, y, 0.0),
+                Sprite {
+                    region: art::ground_region(open, (x, row)),
+                    ..sprite(ground_image, Vec2::ONE)
+                },
+            ));
+            let above = LEVEL[(row - 1).max(0) as usize].as_bytes();
+            let free = x >= 0 && above[x as usize] == b' ';
+            let plant = if (row, x) == (8, 7) {
+                Some(art::SIGN)
+            } else {
+                art::decoration_at(x, row)
+            };
+            if let (true, true, Some(plant)) = (open.top, free && row > 0, plant) {
+                commands.spawn((
+                    Transform::from_xyz(x as f32, y + 1.0, 0.5),
+                    sprite(decorations[plant], Vec2::ONE),
+                ));
+            }
+        }
+    }
     for (row, line) in LEVEL.iter().enumerate() {
         let y = (LEVEL.len() - 1 - row) as f32;
         let tiles = line.as_bytes();
@@ -214,15 +212,9 @@ fn setup(
                     // One collider per row of tiles, so there are no seams to
                     // catch on.
                     let length = tiles[x..].iter().take_while(|tile| **tile == b'#').count();
-                    let open = row == 0 || LEVEL[row - 1].as_bytes().get(x) != Some(&b'#');
-                    let size = Vec2::new(length as f32, 1.0);
                     commands.spawn((
                         Transform::from_xyz(x as f32 + (length as f32 - 1.0) * 0.5, y, 0.0),
-                        Sprite {
-                            region: Vec4::new(0.0, 0.0, size.x, 1.0),
-                            ..sprite(if open { grass_image } else { dirt_image }, size)
-                        },
-                        Collider::rect(size),
+                        Collider::rect(Vec2::new(length as f32, 1.0)),
                         Dimension::D2,
                     ));
                     x += length;
@@ -247,7 +239,7 @@ fn setup(
                         Body,
                         Transform::default(),
                         Sprite {
-                            region: Vec4::new(0.0, 0.0, 0.5, 1.0),
+                            region: art::pose_region(Pose::Stand),
                             ..sprite(player_image, Vec2::ONE)
                         },
                         ChildOf(player),
@@ -258,7 +250,10 @@ fn setup(
                     commands.spawn((
                         Coin,
                         at(2.0),
-                        sprite(coin_image, Vec2::splat(0.7)),
+                        Sprite {
+                            region: art::coin_region(0.0),
+                            ..sprite(coin_image, Vec2::splat(0.75))
+                        },
                         Collider::circle(0.4).as_sensor(),
                         Dimension::D2,
                     ));
@@ -292,10 +287,7 @@ fn setup(
                             reach: 2.6,
                         },
                         Transform::from_xyz(x as f32 + 0.5, y + 0.25, 1.0),
-                        Sprite {
-                            region: Vec4::new(0.0, 0.0, 6.0, 1.0),
-                            ..sprite(crate_image, size)
-                        },
+                        sprite(plank_image, size),
                         RigidBody::kinematic(),
                         Collider::rect(size),
                         Dimension::D2,
@@ -305,7 +297,10 @@ fn setup(
                     commands.spawn((
                         Goal,
                         Transform::from_xyz(x as f32, y + 0.5, 1.0),
-                        sprite(flag_image, Vec2::splat(2.0)),
+                        Sprite {
+                            region: art::flag_region(0.0),
+                            ..sprite(flag_image, Vec2::new(1.0, 2.0))
+                        },
                         Collider::rect(Vec2::new(1.0, 2.0)).as_sensor(),
                         Dimension::D2,
                     ));
@@ -325,79 +320,98 @@ fn setup(
             Transform::from_xyz(8.0, 4.5, 0.0),
         ))
         .id();
+
+    // The coin counter: a dark plate with one place for every coin.
+    let spacing = 0.55;
+    let plate_size = Vec2::new(progress.total as f32 * spacing + 0.45, 0.8);
+    let plate_image = images.add(art::plate((plate_size.x / plate_size.y * 14.0) as u32));
+    let counter = commands
+        .spawn((
+            Counter(plate_size.x + 0.6),
+            Transform::from_xyz(0.0, VIEW_HEIGHT * 0.5 - 0.75, 89.0),
+            ChildOf(camera),
+        ))
+        .id();
+    commands.spawn((
+        Transform::default(),
+        sprite(plate_image, plate_size),
+        ChildOf(counter),
+    ));
     for index in 0..progress.total {
-        let x = (index as f32 - (progress.total as f32 - 1.0) * 0.5) * 0.55;
+        let x = (index as f32 - (progress.total as f32 - 1.0) * 0.5) * spacing;
         commands.spawn((
             CoinIcon(index),
-            Transform::from_xyz(x, VIEW_HEIGHT * 0.5 - 0.6, 90.0),
-            sprite(coin_image, Vec2::splat(0.45)),
-            ChildOf(camera),
+            Transform::from_xyz(x, 0.0, 1.0),
+            Sprite {
+                region: art::coin_region(0.0),
+                ..sprite(coin_image, Vec2::splat(0.5))
+            },
+            ChildOf(counter),
         ));
     }
 
-    // (x, y, width, height, how much it follows the camera, layer, color)
-    let mut backdrop = vec![(5.0, 9.0, 2.6, 2.6, 1.0, -90.0, srgb(1.0, 0.95, 0.70))];
-    for index in 0..9 {
-        let x = index as f32 * 9.0 - 6.0;
+    // The sky and the sun stay where they are in the picture.
+    let sky_image = images.add(art::sky());
+    let sun_image = images.add(art::sun());
+    commands.spawn((
+        Transform::from_xyz(0.0, 0.0, -99.0),
+        sprite(sky_image, Vec2::new(80.0, VIEW_HEIGHT + 0.2)),
+        ChildOf(camera),
+    ));
+    commands.spawn((
+        Transform::from_xyz(4.5, 3.0, -98.0),
+        sprite(sun_image, Vec2::splat(6.0)),
+        ChildOf(camera),
+    ));
+
+    // Everything else far away moves with the camera, slower the nearer it is.
+    let meters =
+        |image: &Image| Vec2::new(image.width as f32, image.height as f32) / art::PIXELS as f32;
+    let mut far = |image: Image, repeats: f32, scale: f32, x: f32, bottom: f32, follow, layer| {
+        let size = meters(&image) * scale * Vec2::new(repeats, 1.0);
+        let home = Vec3::new(x, bottom + size.y * 0.5, layer);
+        let image = images.add(image);
+        commands.spawn((
+            Backdrop { home, follow },
+            Transform::from_translation(home),
+            Sprite {
+                region: Vec4::new(0.0, 0.0, repeats, 1.0),
+                ..sprite(image, size)
+            },
+        ));
+    };
+    far(art::mountains(), 10.0, 1.0, 6.0, -1.0, 0.85, -90.0);
+    far(art::hills(), 10.0, 1.0, 12.0, 0.2, 0.65, -80.0);
+    far(art::bushes(), 10.0, 1.0, 20.0, 0.6, 0.35, -70.0);
+    for index in 0..14 {
+        let cloud = art::clouds().swap_remove(index % 3);
+        let near = index % 2 == 0;
         let wobble = (index as f32 * 2.3).sin();
-        backdrop.push((
-            x,
-            -1.0,
-            17.0 + wobble * 3.0,
-            11.0 + wobble * 2.0,
-            0.7,
-            -80.0,
-            srgb(0.53, 0.75, 0.78),
-        ));
-        backdrop.push((
-            x + 4.0,
-            -2.0,
-            14.0 - wobble * 3.0,
-            9.0,
-            0.45,
-            -70.0,
-            srgb(0.44, 0.70, 0.58),
-        ));
-        for (dx, dy, size) in [(0.0, 0.0, 1.0), (0.9, 0.25, 1.4), (1.9, 0.0, 1.1)] {
-            backdrop.push((
-                x + dx,
-                8.0 + wobble * 1.2 + dy,
-                size * 1.5,
-                size,
-                0.85,
-                -85.0,
-                Vec4::ONE,
-            ));
-        }
+        far(
+            cloud,
+            1.0,
+            if near { 2.0 } else { 1.0 },
+            index as f32 * 5.5 - 4.0 + wobble * 1.5,
+            if near { 7.6 } else { 9.6 } + wobble * 0.8,
+            if near { 0.8 } else { 0.9 },
+            if near { -85.0 } else { -95.0 },
+        );
     }
-    for (x, y, width, height, follow, layer, color) in backdrop {
-        let home = Vec3::new(x, y, layer);
+    // Under the hills and bushes it stays green down to the edge.
+    let block = images.add(art::block());
+    for (top, follow, layer, color) in [
+        (0.3, 0.65, -80.5, srgb(0.314, 0.612, 0.494)),
+        (0.7, 0.35, -70.5, srgb(0.204, 0.502, 0.322)),
+    ] {
+        let home = Vec3::new(20.0, top - 2.0, layer);
         commands.spawn((
             Backdrop { home, follow },
             Transform::from_translation(home),
             Sprite {
                 color,
-                ..sprite(round_image, Vec2::new(width, height))
+                ..sprite(block, Vec2::new(160.0, 4.0))
             },
         ));
-    }
-}
-
-/// A white circle with a soft one-pixel edge.
-fn disc(size: u32) -> Image {
-    let radius = size as f32 * 0.5;
-    let rgba = (0..size * size)
-        .flat_map(|index| {
-            let pixel = Vec2::new((index % size) as f32, (index / size) as f32) + 0.5;
-            let inside = radius - pixel.distance(Vec2::splat(radius));
-            [255, 255, 255, (inside.clamp(0.0, 1.0) * 255.0) as u8]
-        })
-        .collect();
-    Image {
-        width: size,
-        height: size,
-        rgba,
-        nearest: false,
     }
 }
 
@@ -590,9 +604,24 @@ fn animate(
         if velocity.linear.x.abs() > 0.3 {
             sprite.flip_x = velocity.linear.x < 0.0;
         }
-        let second = !state.grounded || (player.walked * 1.6).fract() > 0.5;
-        let left = if second { 0.5 } else { 0.0 };
-        sprite.region = Vec4::new(left, 0.0, left + 0.5, 1.0);
+        let pose = if !state.grounded {
+            if velocity.linear.y > 0.0 {
+                Pose::Jump
+            } else {
+                Pose::Fall
+            }
+        } else if velocity.linear.x.abs() > 0.3 {
+            if (player.walked * 1.8).fract() > 0.5 {
+                Pose::Stride
+            } else {
+                Pose::Pass
+            }
+        } else if time.elapsed % 3.2 > 3.05 {
+            Pose::Blink
+        } else {
+            Pose::Stand
+        };
+        sprite.region = art::pose_region(pose);
 
         // Stretch while moving fast up or down, and squash just after landing.
         let stretch = if state.grounded {
@@ -633,20 +662,40 @@ fn move_backdrop(
     }
 }
 
-fn show_coins(progress: Res<Progress>, mut icons: Query<(&CoinIcon, &mut Sprite)>) {
+fn show_coins(
+    progress: Res<Progress>,
+    window: Res<WindowState>,
+    mut icons: Query<(&CoinIcon, &mut Sprite)>,
+    mut counters: Query<(&Counter, &mut Transform)>,
+) {
+    let view_width = VIEW_HEIGHT * window.width as f32 / window.height.max(1) as f32;
+    for (counter, mut transform) in &mut counters {
+        let scale = (view_width / counter.0).min(1.0);
+        transform.scale = Vec3::new(scale, scale, 1.0);
+        // The upper edge stays where it is.
+        transform.translation.y = VIEW_HEIGHT * 0.5 - 0.35 - 0.4 * scale;
+    }
     for (icon, mut sprite) in &mut icons {
         sprite.color = if icon.0 < progress.coins {
             Vec4::ONE
         } else {
-            Vec4::new(0.05, 0.08, 0.15, 0.35)
+            Vec4::new(0.0, 0.0, 0.0, 0.45)
         };
     }
 }
 
-fn spin_coins(time: Res<Time>, mut coins: Query<(&Transform, &mut Sprite), With<Coin>>) {
+#[allow(clippy::type_complexity)]
+fn spin_coins(
+    time: Res<Time>,
+    mut coins: Query<(&Transform, &mut Sprite), (With<Coin>, Without<Goal>)>,
+    mut flags: Query<&mut Sprite, With<Goal>>,
+) {
     for (transform, mut sprite) in &mut coins {
-        let turn = (time.elapsed as f32 * 3.5 + transform.translation.x * 0.6).cos();
-        sprite.size.x = 0.7 * turn.abs().max(0.15);
+        sprite.region =
+            art::coin_region(time.elapsed as f32 * 1.1 + transform.translation.x * 0.13);
+    }
+    for mut sprite in &mut flags {
+        sprite.region = art::flag_region(time.elapsed as f32 * 1.6);
     }
 }
 

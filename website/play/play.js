@@ -5,7 +5,7 @@
 // is the color behind the picture that the visitor clicked.
 const games = {
   coin_rush: { name: "Coin rush", size: 22413043, back: "#c3d4dd", escape: true },
-  platformer: { name: "Platformer", size: 11912535, back: "#8cccf2" },
+  platformer: { name: "Platformer", size: 12365186, back: "#63abee" },
   landscape: { name: "Landscape", size: 7924181, back: "#9abbdb" },
 };
 

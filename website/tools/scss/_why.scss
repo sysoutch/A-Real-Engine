@@ -1,0 +1,18 @@
+@use "mixins" as *;
+
+/* Why another engine */
+.why { background: var(--editor); color: var(--on-dark); padding-block: 64px; }
+.why .text p { color: var(--on-dark-soft); }
+.reasons { display: grid; gap: 32px; margin: 48px 0 0; padding: 0; list-style: none; }
+.reasons li { padding-top: 24px; border-top: 1px solid var(--code-line); }
+.reasons .icon { width: 32px; height: 32px; color: var(--link-dark); }
+.reasons h3 { margin: 12px 0 8px; font: 600 22px/1.3 var(--display); letter-spacing: -0.01em; }
+.reasons p { color: var(--on-dark-soft); }
+@include from(tablet) { .reasons { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 48px; } }
+@include from(laptop) {
+  .why { padding-block: 96px; }
+  .reasons { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .reasons li { grid-column: span 2; }
+  /* Five reasons: the last two share the second row evenly. */
+  .reasons li:nth-child(4), .reasons li:nth-child(5) { grid-column: span 3; }
+}
