@@ -28,6 +28,13 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- Version 0.2.0, with a new installer in `dist\installer` and in
+  `website\download`. Once it is deployed, copies of 0.1.0 offer it in their
+  hub.
+  - Checked: installed into a test folder, the installed editor says 0.2.0,
+    uninstalled cleanly; all tests. Not checked: 0.2.0 installed over a real
+    0.1.0, and a 0.1.0 editor showing the offer (needs the deploy).
+
 - The editor tells when a newer version is out. At most once a day the hub
   reads `download/latest.json` from the website, in the background and with
   `curl`, so no network library came in. A newer version shows as "Get
