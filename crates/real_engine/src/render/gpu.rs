@@ -26,6 +26,9 @@ pub(super) const SAMPLES: u32 = 4;
 const SMALLEST_SHADOWS: u32 = 256;
 const LARGEST_SHADOWS: u32 = 8192;
 const MAX_POINTS: usize = 8;
+/// How far above the calm surface and beside the water a camera still counts
+/// as possibly wet, on top of the height of the waves.
+const SPLASH_ROOM: f32 = 0.5;
 /// How much larger than its mesh something is taken to be when bones, wind or
 /// waves move it, and how many meters are added on top.
 const MOVING_ROOM: f32 = 1.5;
@@ -63,6 +66,7 @@ struct Globals {
     water_area: Vec4,
     water_color: Vec4,
     water_deep: Vec4,
+    water_waves: Vec4,
     trails: Vec4,
     look: Vec4,
     look_glow: Vec4,
@@ -287,6 +291,8 @@ struct Water {
     high: Vec3,
     color: Vec4,
     deep: Vec4,
+    /// Wave height, speed and size, and the amount of foam.
+    params: Vec4,
     extra: Vec4,
 }
 
@@ -1283,6 +1289,7 @@ impl Renderer {
                         high: corners.reduce(Vec3::max).unwrap_or_default(),
                         color: material.color,
                         deep: material.color2,
+                        params: material.params,
                         extra: material.extra,
                     }
                 })
@@ -1497,8 +1504,7 @@ impl Renderer {
                 let depth = camera.sky
                     && !opaque.is_empty()
                     && (occlusion || mirrors || !surroundings.waters.is_empty());
-                // Under water the picture is too hazy for mirror images.
-                let split = depth && mirrors && globals.counts.w < 0.5;
+                let split = depth && mirrors;
                 globals.shadows.w = split as u32 as f32;
                 globals.occlusion.z = depth as u32 as f32;
                 globals.occlusion.w = (depth && occlusion) as u32 as f32;
@@ -1590,7 +1596,12 @@ impl Renderer {
             .waters
             .iter()
             .min_by(|a, b| beside(a).total_cmp(&beside(b)));
-        let dived = water.is_some_and(|water| beside(water) == 0.0 && position.y < water.high.y);
+        // Whether the camera can be under water at all. Waves and the size of
+        // its glass decide the rest for every pixel.
+        let dived = water.is_some_and(|water| {
+            let reach = water.params.x.abs() + SPLASH_ROOM;
+            beside(water) < SPLASH_ROOM && position.y < water.high.y + reach
+        });
         let depth = match camera.projection {
             Projection::Perspective { near, far, .. } => {
                 Vec4::new(near * far, 0.0, far, near - far)
@@ -1641,6 +1652,7 @@ impl Renderer {
             }),
             water_color: water.map_or(Vec4::ZERO, |water| water.color),
             water_deep: water.map_or(Vec4::ZERO, |water| water.deep),
+            water_waves: water.map_or(Vec4::ZERO, |water| water.params),
             look: Vec4::new(
                 environment.look.exposure.max(0.0),
                 environment.look.contrast.max(0.0),

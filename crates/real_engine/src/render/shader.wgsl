@@ -12,7 +12,7 @@ struct Globals {
     sun_color: vec4<f32>,
     sky: vec4<f32>,           // color, target needs sRGB encoding
     horizon: vec4<f32>,       // color, fog density
-    counts: vec4<f32>,        // point lights, ambient, presences, camera is under water
+    counts: vec4<f32>,        // point lights, ambient, presences, the camera may be under water
     shadows: vec4<f32>,       // size of a shadow pixel, softness, strength, scene color can be read
     occlusion: vec4<f32>,     // strength, radius, scene depth can be read, openness can be read
     depth: vec4<f32>,         // turns a stored depth into a distance, see view_depth
@@ -20,6 +20,7 @@ struct Globals {
     water_area: vec4<f32>,    // lowest x and z, highest x and z
     water_color: vec4<f32>,
     water_deep: vec4<f32>,
+    water_waves: vec4<f32>,   // height, speed and size of the waves
     trails: vec4<f32>,        // middle x and z, width, there are trails
     look: vec4<f32>,          // exposure, contrast, saturation, temperature
     look_glow: vec4<f32>,     // bloom, bloom threshold, vignette, fade
@@ -191,12 +192,32 @@ fn under_water(color: vec3<f32>, offset: vec3<f32>) -> vec3<f32> {
     return mix(color * kept, water_haze(offset / max(distance, 0.0001)), haze);
 }
 
+// How far in front of the camera its glass is taken to be.
+const LENS: f32 = 0.15;
+
+// How deep below the waves the glass of the camera is where it looks in this
+// direction. Negative above them. Waves pass over the glass, so one picture
+// can be under water in its lower part and above it in the rest.
+fn lens_depth(direction: vec3<f32>) -> f32 {
+    if globals.counts.w < 0.5 {
+        return -1.0;
+    }
+    let place = globals.camera.xyz + direction * LENS;
+    let area = globals.water_area;
+    if place.x < area.x || place.z < area.y || place.x > area.z || place.z > area.w {
+        return -1.0;
+    }
+    let size = max(globals.water_waves.z, 0.01);
+    let wave = waves(place.xz / size, globals.camera.w * globals.water_waves.y).x;
+    return globals.water.x + wave * globals.water_waves.x - place.y;
+}
+
 // ACES curve fit by Krzysztof Narkowicz.
 fn finish(color: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
     let offset = world - globals.camera.xyz;
     let fog = 1.0 - exp(-length(offset) * globals.horizon.a);
     var fogged = mix(color, globals.horizon.rgb, fog);
-    if globals.counts.w > 0.5 {
+    if lens_depth(offset / max(length(offset), 0.0001)) > 0.0 {
         fogged = under_water(color, offset);
     }
     let x = fogged * 0.8;
@@ -251,7 +272,7 @@ const MIRROR_ROUGHEST: f32 = 0.45;
 
 // Whether this picture can show mirror images at all.
 fn mirrors() -> bool {
-    return globals.shadows.w > 0.5 && globals.counts.w < 0.5;
+    return globals.shadows.w > 0.5;
 }
 
 // What a surface mirrors, found on the screen: follows the mirrored ray until
@@ -261,6 +282,10 @@ fn mirrors() -> bool {
 // quite smooth. The color is finished, as the picture shows it.
 fn mirror_image(pixel: vec2<f32>, world: vec3<f32>, n: vec3<f32>, blur: f32) -> vec4<f32> {
     let from_camera = normalize(world - globals.camera.xyz);
+    // Seen from under water the picture is too hazy for mirror images.
+    if lens_depth(from_camera) > 0.0 {
+        return vec4<f32>(0.0);
+    }
     let ray = reflect(from_camera, n);
     // Rays that come back towards the camera show things behind it.
     let visible = smoothstep(-0.1, 0.25, dot(ray, from_camera));
@@ -618,7 +643,7 @@ fn vs_sky(@builtin(vertex_index) index: u32) -> SkyVaryings {
 fn fs_sky(in: SkyVaryings) -> @location(0) vec4<f32> {
     let far = globals.inv_view_proj * vec4<f32>(in.ndc, 1.0, 1.0);
     let direction = normalize(far.xyz / far.w - globals.camera.xyz);
-    if globals.counts.w > 0.5 {
+    if lens_depth(direction) > 0.0 {
         return vec4<f32>(finish(water_haze(direction), globals.camera.xyz + direction * 10000.0), 1.0);
     }
     // Passing the camera position means no fog.
@@ -797,13 +822,15 @@ fn rings(world: vec3<f32>, t: f32) -> vec3<f32> {
 }
 
 @fragment
-fn fs_water(in: Varyings) -> @location(0) vec4<f32> {
+fn fs_water(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let t = globals.camera.w * material.params.y;
     let size = max(material.params.z, 0.01);
     let p = in.world.xz / size;
     let to_camera = globals.camera.xyz - in.world;
     let v = normalize(to_camera);
-    let from_below = globals.counts.w > 0.5;
+    // The underside of the surface is what one sees from below, whatever the
+    // waves do.
+    let from_below = !front;
 
     // Fine ripples fade out with distance so they do not shimmer.
     let detail = 1.0 / (1.0 + length(to_camera) * 0.05);
@@ -1439,7 +1466,13 @@ fn fs_finish(in: SkyVaryings) -> @location(0) vec4<f32> {
     let uv = in.ndc * vec2<f32>(0.5, -0.5) + 0.5;
     var color = textureSampleLevel(color_texture, color_sampler, uv, 0.0).rgb;
     if globals.counts.w > 0.5 {
-        color = under_water_view(uv, in.ndc);
+        // Only the part of the glass that is below the waves, with a dark line
+        // where the water clings to it.
+        let far = globals.inv_view_proj * vec4<f32>(in.ndc, 1.0, 1.0);
+        let depth = lens_depth(normalize(far.xyz / far.w - globals.camera.xyz));
+        let wet = smoothstep(-0.002, 0.002, depth);
+        color = mix(color, under_water_view(uv, in.ndc), wet);
+        color *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, 0.006, abs(depth))) * f32(depth > -0.5);
     }
     if globals.look_grain.y > 0.5 {
         color = apply_look(color, uv, in.ndc, in.clip.xy);

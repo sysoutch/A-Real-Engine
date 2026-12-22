@@ -694,6 +694,34 @@ fn save_pictures(mut app: App, folder: &str, (width, height): (u32, u32)) {
         println!("saved {path}");
     }
 
+    // With the camera half in the water, at three heights around the surface.
+    for (name, level) in [
+        ("waterline_above", 0.22),
+        ("waterline", 0.02),
+        ("waterline_below", -0.16),
+    ] {
+        let eye = Vec3::new(1.6, level, 9.4);
+        let mut cameras = app.world.query_filtered::<&mut Transform, With<Camera>>();
+        for mut transform in cameras.iter_mut(&mut app.world) {
+            *transform = Transform::from_translation(eye)
+                .looking_at(Vec3::new(-0.8, level - 0.05, 5.2), Vec3::Y);
+        }
+        app.tick(0.0);
+        let picture = renderer
+            .capture(&mut app.world, width, height)
+            .expect("could not read the picture back");
+        let path = format!("{folder}/{name}.png");
+        image::save_buffer(
+            &path,
+            &picture.rgba,
+            picture.width,
+            picture.height,
+            image::ColorType::Rgba8,
+        )
+        .expect("could not save the picture");
+        println!("saved {path}");
+    }
+
     // The same view on every quality level.
     for level in QualityLevel::ALL {
         app.world.resource_mut::<Quality>().level = level;
