@@ -6,7 +6,11 @@
 #
 # Where it goes is not in the repository. Set it once for your user:
 #   [Environment]::SetEnvironmentVariable('AREALENGINE_DEPLOY', 'name@server', 'User')
-# and sign in with an SSH key, never a password in a file.
+# and sign in with an SSH key, never a password in a file. Without a key the
+# server asks for the password once per connection: once to upload, and with
+# -Setup once more, plus the one for sudo. To make a key and put it there:
+#   ssh-keygen -t ed25519
+#   Get-Content $HOME\.ssh\id_ed25519.pub | ssh name@server "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"
 param(
     [string]$Server = $env:AREALENGINE_DEPLOY,
     [string]$Folder = '/var/www/html/arealengine.com',
@@ -37,13 +41,18 @@ if ($Check) { return }
 # visitor never sees a half-copied site, and the last version stays as .old.
 # Always a list: a single text would be handed to tar letter by letter.
 [string[]]$excludes = @($leftOut | ForEach-Object { "--exclude=./$_" })
-$unpack = "set -e; rm -rf '$Folder.new'; mkdir -p '$Folder.new'; tar -xzf - -C '$Folder.new'; " +
+# With -Setup the nginx settings travel in the same upload and are taken out
+# again before the swap, which saves a connection and a password.
+$settings = '/tmp/arealengine.com.conf'
+$takeOut = if ($Setup) { "mv '$Folder.new/nginx.conf' '$settings'; " } else { '' }
+$unpack = "set -e; rm -rf '$Folder.new'; mkdir -p '$Folder.new'; tar -xzf - -C '$Folder.new'; $takeOut" +
     "rm -rf '$Folder.old'; if [ -d '$Folder' ]; then mv '$Folder' '$Folder.old'; fi; mv '$Folder.new' '$Folder'"
 $archive = Join-Path ([IO.Path]::GetTempPath()) 'arealengine-site.tgz'
 # Windows' own tar, by its full path: Git brings another one that reads the
 # "C:" of a path as the name of a computer.
 $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
-& $tar -czf $archive -C $site $excludes .
+[string[]]$extra = if ($Setup) { @('-C', $PSScriptRoot, 'nginx.conf') } else { @() }
+& $tar -czf $archive -C $site $excludes . $extra
 if ($LASTEXITCODE) { throw 'could not pack the website' }
 try {
     # cmd passes the bytes on unchanged, which PowerShell's own pipe may not.
@@ -56,12 +65,12 @@ try {
 
 if ($Setup) {
     # The site's settings for nginx, then a certificate, which HTTPS needs.
-    scp (Join-Path $PSScriptRoot 'nginx.conf') "${Server}:/tmp/arealengine.com.conf"
-    if ($LASTEXITCODE) { throw 'could not send the nginx settings' }
-    $install = "sudo mv /tmp/arealengine.com.conf /etc/nginx/sites-available/arealengine.com && " +
+    # Certbot writes the certificate's lines into the settings again. It keeps
+    # the certificate it has and asks nothing.
+    $install = "sudo mv $settings /etc/nginx/sites-available/arealengine.com && " +
         "sudo ln -sf /etc/nginx/sites-available/arealengine.com /etc/nginx/sites-enabled/arealengine.com && " +
         "sudo nginx -t && sudo systemctl reload nginx && " +
-        "sudo certbot --nginx -d arealengine.com -d www.arealengine.com"
+        "sudo certbot --nginx --reinstall --non-interactive -d arealengine.com -d www.arealengine.com"
     ssh -t $Server $install
     if ($LASTEXITCODE) { throw 'setting up nginx failed; see the messages above' }
     'nginx is set up.'
