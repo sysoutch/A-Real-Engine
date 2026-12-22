@@ -3,6 +3,34 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-22 (website: the assistant)
+
+- The first page has a part about working with an assistant, after the editor
+  and before the platformer: what the user asks ("Put a campfire next to the
+  jetty, with a few bushes around it"), the four steps the assistant takes
+  with the names of its tools, a picture of the editor after that request,
+  and three short texts on undo, what it needs and what it cannot do yet.
+  Links go to the guide and the tool list. The top bar has a link to it from
+  768 pixels on; a phone keeps its five links in one row.
+- The picture is real: `--shot <folder> website` now ends with Coin rush after
+  the tool `objects_create` added a fire, a light, five stones and three
+  bushes, with the blue line in the top bar. `--shot <folder> assistant`
+  takes only that one. `assistant::note` is visible inside the crate for it.
+- "Why another engine?" has six reasons in two rows of three. The new one says
+  that every feature of the editor gets a tool, which the part above does not.
+- `hub.webp` and `editor.webp` are retaken: the hub shows the preset's picture
+  and "Look for new versions", the editor shows Coin rush with its pines.
+  `icon-picker.webp` is the old one, because the site shows a cut of it.
+- Eight more icons from the Phosphor font in `website/icons`, drawn with
+  fontTools like the others.
+- Checked: the page on screen at 430, 768, 1280, 1440, 1920 and 2560 pixels
+  wide, the new part and the parts around it; nothing wider than a phone's
+  screen; every link on the page leads somewhere; keyboard focus through the
+  new part; `deploy.ps1 -Check`; clippy and the tests of `real_editor`.
+  Not checked: other browsers than the one in the app, a real phone, a screen
+  reader, the pictures opened large on a phone, the whole workspace's tests.
+  Not deployed.
+
 ## 2026-12-22 (assistant tried from Claude Code, explosion sound)
 
 - The MCP server was used from Claude Code itself (AI-10), on copies of both

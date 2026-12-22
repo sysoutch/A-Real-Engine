@@ -20,6 +20,14 @@
 .icon.apple { mask-image: url("../icons/apple-logo.svg"); }
 .icon.works { mask-image: url("../icons/check-circle-fill.svg"); }
 .icon.planned-sign { mask-image: url("../icons/clock.svg"); }
+.icon.robot { mask-image: url("../icons/robot.svg"); }
+.icon.chat { mask-image: url("../icons/chat-text.svg"); }
+.icon.read { mask-image: url("../icons/list-magnifying-glass.svg"); }
+.icon.add { mask-image: url("../icons/plus-circle.svg"); }
+.icon.camera { mask-image: url("../icons/camera.svg"); }
+.icon.play-line { mask-image: url("../icons/play.svg"); }
+.icon.undo { mask-image: url("../icons/arrow-counter-clockwise.svg"); }
+.icon.plugs { mask-image: url("../icons/plugs-connected.svg"); }
 .button .icon, .playbar .icon, .styles .icon { width: 20px; height: 20px; }
 .state { white-space: nowrap; }
 .pill { display: inline-flex; align-items: center; gap: 8px; padding: 4px 14px 4px 10px; border-radius: 999px; font-size: 16px; line-height: 1.5; }

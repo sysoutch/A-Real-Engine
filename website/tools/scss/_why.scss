@@ -11,8 +11,6 @@
 @include from(tablet) { .reasons { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 48px; } }
 @include from(laptop) {
   .why { padding-block: 96px; }
-  .reasons { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .reasons li { grid-column: span 2; }
-  /* Five reasons: the last two share the second row evenly. */
-  .reasons li:nth-child(4), .reasons li:nth-child(5) { grid-column: span 3; }
+  /* Six reasons: two rows of three. */
+  .reasons { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
