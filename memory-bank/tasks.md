@@ -75,7 +75,8 @@ Task IDs are stable: use them in progress notes and session briefs.
 - [x] ASSET-7 Water: light pattern on the ground below, rings around a `Presence`
 - [x] ASSET-8 Underwater look: haze, sway, light beams, surface seen from below
 - [x] ASSET-9 Ground: turf and earth detail drawn on a color picture
-- [ ] ASSET-10 Trees, rocks and props for the landscape example (models from URage Now)
+- [~] ASSET-10 Trees, rocks and props for the landscape example (pine and barrel done, each with a low-poly version; boulder and leafy tree missing)
+- [ ] ASSET-14 2D sprites and sprite animations rendered from 3D models, optionally pixelized
 - [x] ASSET-11 Grass in the scene depth, so it gets corner shade and shore foam too
 - [x] ASSET-12 Water mirrors the scene and bends what lies below it
 - [ ] ASSET-13 Object replacer: swap a model for a variant such as its low-poly version
@@ -175,7 +176,7 @@ Task IDs are stable: use them in progress notes and session briefs.
 - [ ] SHIP-10 Android build
 - [ ] SHIP-11 Linux build
 - [ ] SHIP-12 macOS and iOS builds (need a Mac)
-- [ ] SHIP-13 Website online at arealengine.com
+- [~] SHIP-13 Website online at arealengine.com (DNS and deploy script done, not deployed)
 - [ ] SHIP-14 Code public, with the license texts of all libraries in finished games
 
 **Production ready means SHIP-5 and SHIP-9 are done, not just the code.**

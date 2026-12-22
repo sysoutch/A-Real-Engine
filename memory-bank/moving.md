@@ -37,6 +37,11 @@ Conversations with Claude do not come along. What it needs to know is in
   Nothing is set up on it yet.
 - Upload `website/` only, never `dist/`. About 40 MB; `website/tools/` is not
   needed there. All files are static.
+- `website\tools\deploy.ps1` does it: `-Check` shows what would be sent,
+  `-Setup` also installs `website/tools/nginx.conf` and asks certbot for a
+  certificate. The server's name comes from the `AREALENGINE_DEPLOY` variable of
+  your user, not from the repository. It refuses files that contain the
+  Windows user name.
 - The server must send `.wasm` as `application/wasm`, compress it, and use HTTPS
   (WebGPU does not work without it).
 - Point the domain's A record (and AAAA for IPv6) to the server, also for `www`.

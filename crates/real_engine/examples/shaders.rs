@@ -3,8 +3,10 @@
 //! foam along the shore, and the view from below the water.
 //!
 //! `cargo run --example shaders` opens a window: WASD, Q/E and right mouse
-//! button to fly, and the number keys jump to places worth seeing. `-- --shot <folder>` saves pictures instead.
+//! button to fly, and the number keys jump to places worth seeing. L swaps
+//! the trees, barrels and boulders for their low-poly versions. `-- --shot <folder>` saves pictures instead.
 
+use real_engine::model::Model;
 use real_engine::prelude::*;
 
 const LAKE: Vec2 = Vec2::new(0.0, 6.0);
@@ -123,6 +125,161 @@ const VIEWS: [(&str, Vec3, Vec3); 10] = [
         Vec3::new(-17.5, 1.0, 15.5),
     ),
 ];
+
+/// A model in two versions: as it was made, and with few triangles. The L key
+/// swaps all of them, which shows what an object replacer does.
+#[derive(Component)]
+struct Variants {
+    full: Shape,
+    low_poly: Shape,
+    /// How large and where, without the shape's own offset.
+    place: Transform,
+}
+
+/// What `F` and `L` show.
+#[derive(Resource, Default)]
+struct ShowLowPoly(bool);
+
+/// The mesh and material of a model, and what it takes to stand it on the
+/// ground with a height of one.
+#[derive(Clone, Copy)]
+struct Shape {
+    mesh: Handle<Mesh>,
+    material: Handle<Material>,
+    /// Lowest point and height of the mesh.
+    base: f32,
+    height: f32,
+}
+
+impl Shape {
+    /// Reads a model that is one piece, as generated models are.
+    fn read(
+        bytes: &[u8],
+        meshes: &mut Assets<Mesh>,
+        materials: &mut Assets<Material>,
+        images: &mut Assets<Image>,
+    ) -> Self {
+        let model = Model::from_bytes(bytes).expect("a model of the example is damaged");
+        let node = model.nodes.iter().find(|node| node.mesh.is_some());
+        let node = node.expect("a model of the example has no mesh");
+        let mesh = model.meshes[node.mesh.unwrap_or_default()].1.clone();
+        let heights = mesh.vertices.iter().map(|vertex| vertex.position[1]);
+        let (base, top) = heights.fold((f32::MAX, f32::MIN), |(low, high), y| {
+            (low.min(y), high.max(y))
+        });
+        let mut material = Material::lit(Vec4::ONE);
+        if let Some(found) = node.material.map(|index| &model.materials[index].1) {
+            material = found.material.clone();
+            material.texture = found
+                .texture
+                .map(|index| images.add(model.images[index].1.clone()));
+        }
+        // Painted wood and leaves are not shiny, whatever the file says.
+        material.params.x = 0.0;
+        material.params.y = material.params.y.max(0.75);
+        Self {
+            mesh: meshes.add(mesh),
+            material: materials.add(material),
+            base,
+            height: (top - base).max(0.001),
+        }
+    }
+
+    /// Where it has to be to stand at `place` with the height of its scale.
+    fn transform(&self, place: Transform) -> Transform {
+        let scale = place.scale / self.height;
+        Transform {
+            translation: place.translation - Vec3::Y * self.base * scale.y,
+            scale,
+            ..place
+        }
+    }
+}
+
+/// The models of the example. Browsers only get the low-poly ones, which are
+/// a fiftieth of the size.
+fn model_files() -> [(&'static [u8], &'static [u8]); 2] {
+    macro_rules! pair {
+        ($name:literal) => {{
+            let low: &[u8] = include_bytes!(concat!("landscape/", $name, "_low.glb"));
+            #[cfg(not(target_arch = "wasm32"))]
+            let full: &[u8] = include_bytes!(concat!("landscape/", $name, ".glb"));
+            #[cfg(target_arch = "wasm32")]
+            let full = low;
+            (full, low)
+        }};
+    }
+    [pair!("pine"), pair!("barrel")]
+}
+
+/// (model, x, z, height, turn)
+const PROPS: [(usize, f32, f32, f32, f32); 12] = [
+    (0, -21.0, 3.0, 5.2, 0.3),
+    (0, -17.5, -1.5, 4.4, 1.9),
+    (0, -24.0, 8.5, 6.0, 4.0),
+    (0, -13.0, -5.0, 4.8, 2.6),
+    (0, -6.5, -4.5, 5.5, 5.1),
+    (0, -25.0, -3.0, 5.0, 0.9),
+    (0, -3.5, 19.0, 4.6, 3.3),
+    (0, -9.0, 21.5, 5.4, 1.2),
+    (0, 4.0, 20.0, 4.2, 5.7),
+    (1, -9.0, 7.6, 1.1, 0.4),
+    (1, -8.7, 6.3, 1.1, 2.2),
+    (1, -12.3, 5.4, 1.1, 4.4),
+];
+
+fn place_props(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<Material>>,
+    mut images: ResMut<Assets<Image>>,
+) {
+    let shapes = model_files().map(|(full, low_poly)| {
+        let mut read = |bytes| Shape::read(bytes, &mut meshes, &mut materials, &mut images);
+        (read(full), read(low_poly))
+    });
+    for (model, x, z, height, turn) in PROPS {
+        let (full, low_poly) = shapes[model];
+        // A little into the ground, so nothing floats on a slope.
+        let place = Transform::from_xyz(x, ground(x, z) - height * 0.04, z)
+            .with_rotation(Quat::from_rotation_y(turn))
+            .with_scale(Vec3::splat(height));
+        commands.spawn((
+            MeshRenderer {
+                mesh: full.mesh,
+                material: full.material,
+            },
+            full.transform(place),
+            Variants {
+                full,
+                low_poly,
+                place,
+            },
+        ));
+    }
+}
+
+/// L swaps every model for its low-poly version, and back.
+fn swap_variants(
+    input: Res<Input>,
+    mut show: ResMut<ShowLowPoly>,
+    mut props: Query<(&Variants, &mut MeshRenderer, &mut Transform)>,
+) {
+    if !input.key_pressed(KeyCode::KeyL) {
+        return;
+    }
+    show.0 = !show.0;
+    for (variants, mut renderer, mut transform) in &mut props {
+        let shape = if show.0 {
+            variants.low_poly
+        } else {
+            variants.full
+        };
+        renderer.mesh = shape.mesh;
+        renderer.material = shape.material;
+        *transform = shape.transform(variants.place);
+    }
+}
 
 fn red_pillar(materials: &mut Assets<Material>) -> Handle<Material> {
     materials.add(Material::lit(srgb(0.8, 0.15, 0.12)).metallic_roughness(0.0, 0.35))
@@ -439,8 +596,9 @@ fn fly(
 
 fn main() {
     let mut app = App::new();
-    app.add_systems(Stage::Startup, setup);
-    app.add_systems(Stage::Update, follow_routes);
+    app.insert_resource(ShowLowPoly::default());
+    app.add_systems(Stage::Startup, (setup, place_props));
+    app.add_systems(Stage::Update, (follow_routes, swap_variants));
 
     #[cfg(not(target_arch = "wasm32"))]
     {
