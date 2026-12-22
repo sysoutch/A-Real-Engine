@@ -64,6 +64,11 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
     water. Colors are read finished (tone mapped), so images are mixed in after
     `finish`. Only what is on screen can be mirrored. One switch in the
     environment, **Mirror images**, turns all of it off.
+  - ASSET-10: a pine tree and a barrel, made with URage Now (picture, then
+    model, then low-poly version), in `crates/real_engine/examples/landscape/`.
+    The full models are 4 MB each and stay out of browser builds, which use the
+    low-poly ones (0.1 MB). L swaps them in the example. A boulder and a leafy
+    tree are missing: their jobs hung in ComfyUI.
   - ASSET-11: grass is in the scene depth, moved by the same wind as in the
     picture. Grass takes only strong corner shade, because blades always hide
     each other.
