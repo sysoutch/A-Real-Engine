@@ -102,11 +102,12 @@ jobs:
           $tag = "v$version"
           $files = Get-ChildItem dist\installer -File | ForEach-Object FullName
           $options = @('--title', "A Real Engine $version", '--notes-file', '.github\release-notes.md', '--generate-notes')
+          # A draft of this version, from a run started by hand, makes room.
+          gh release view $tag --json isDraft --jq .isDraft 2>$null | Set-Variable draft
+          if ($draft -eq 'true') { gh release delete $tag --yes }
+          if ($draft -eq 'false') { throw "$tag is released already. Raise the version in Cargo.toml first." }
           if ($env:GITHUB_REF_TYPE -ne 'tag') {
-            # Started by hand: a draft. An older draft of this version goes.
-            gh release view $tag --json isDraft --jq .isDraft 2>$null | Set-Variable draft
-            if ($draft -eq 'true') { gh release delete $tag --yes }
-            if ($draft -eq 'false') { throw "$tag is released already. Raise the version in Cargo.toml first." }
+            # Started by hand: a draft.
             $options += '--draft', '--target', $env:GITHUB_SHA
           } else {
             $options += '--verify-tag'
