@@ -10,7 +10,7 @@ use cosmic_text::{
 };
 use real_engine::prelude::*;
 
-use crate::components::UiText;
+use crate::components::{UiIcon, UiText};
 
 /// Every WebGL2 device can show pictures of this size.
 const ATLAS_SIZE: u32 = 2048;
@@ -33,8 +33,15 @@ impl Font {
     }
 }
 
-/// A font and its version, or the engine's own.
-type FontKey = Option<(Handle<Font>, u64)>;
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum FontKey {
+    /// The engine's own.
+    Usual,
+    Icons,
+    FilledIcons,
+    /// With its version.
+    Loaded(Handle<Font>, u64),
+}
 
 /// How to ask for a font that was loaded.
 #[derive(Clone)]
@@ -75,6 +82,36 @@ struct Glyph {
     at: Vec2,
     /// Emoji bring their own colors.
     colored: bool,
+}
+
+/// How letters are drawn, in units.
+pub(crate) struct Look {
+    pub color: Vec4,
+    pub align: Vec2,
+    pub outline: f32,
+    pub outline_color: Vec4,
+}
+
+impl From<&UiText> for Look {
+    fn from(text: &UiText) -> Self {
+        Self {
+            color: text.color,
+            align: text.align.fraction(),
+            outline: text.outline,
+            outline_color: text.outline_color,
+        }
+    }
+}
+
+impl From<&UiIcon> for Look {
+    fn from(icon: &UiIcon) -> Self {
+        Self {
+            color: icon.color,
+            align: Vec2::splat(0.5),
+            outline: icon.outline,
+            outline_color: icon.outline_color,
+        }
+    }
 }
 
 /// The box a text is drawn in, in pixels.
@@ -124,7 +161,7 @@ impl Text {
         let face = add_font(&mut fonts, bytes).expect("the built-in font works");
         let mut text = Self {
             fonts,
-            faces: HashMap::from([(None, face)]),
+            faces: HashMap::from([(FontKey::Usual, face)]),
             painter: SwashCache::new(),
             laid: HashMap::new(),
             frame: 0,
@@ -185,13 +222,37 @@ impl Text {
         scale: f32,
         width: Option<f32>,
     ) -> Arc<Laid> {
-        let size = (text.size * scale).clamp(1.0, 400.0);
-        let width = width.map(|width| width.max(1.0));
-        let font: FontKey = text
+        let font = text
             .font
-            .and_then(|font| Some((font, fonts.version(font)?)));
+            .and_then(|font| Some(FontKey::Loaded(font, fonts.version(font)?)));
+        let font = font.unwrap_or(FontKey::Usual);
+        self.lay_out_with(fonts, font, &text.text, text.size * scale, width)
+    }
+
+    /// Unknown icons are shown as a question mark.
+    pub fn lay_out_icon(&mut self, fonts: &Assets<Font>, icon: &UiIcon, scale: f32) -> Arc<Laid> {
+        let letter = crate::icon(&icon.name).or_else(|| crate::icon("question"));
+        let font = match icon.filled {
+            true => FontKey::FilledIcons,
+            false => FontKey::Icons,
+        };
+        let mut space = [0; 4];
+        let text = letter.unwrap_or(' ').encode_utf8(&mut space);
+        self.lay_out_with(fonts, font, text, icon.size * scale, None)
+    }
+
+    fn lay_out_with(
+        &mut self,
+        fonts: &Assets<Font>,
+        font: FontKey,
+        text: &str,
+        size: f32,
+        width: Option<f32>,
+    ) -> Arc<Laid> {
+        let size = size.clamp(1.0, 400.0);
+        let width = width.map(|width| width.max(1.0));
         let key = LaidKey {
-            text: text.text.clone(),
+            text: text.into(),
             font,
             size: size.to_bits(),
             width: width.map(f32::to_bits),
@@ -202,9 +263,17 @@ impl Text {
             return laid.clone();
         }
         if !self.faces.contains_key(&font) {
-            let bytes = font.and_then(|(font, _)| Some(fonts.get(font)?.0.clone()));
-            let face = bytes.and_then(|bytes| add_font(&mut self.fonts, bytes));
-            let face = face.unwrap_or_else(|| self.faces[&None].clone());
+            const ICONS: &[u8] = include_bytes!("../icons/Phosphor.ttf");
+            const FILLED: &[u8] = include_bytes!("../icons/Phosphor-Fill.ttf");
+            let face = match font {
+                FontKey::Usual => None,
+                FontKey::Icons => add_font(&mut self.fonts, Arc::new(ICONS)),
+                FontKey::FilledIcons => add_font(&mut self.fonts, Arc::new(FILLED)),
+                FontKey::Loaded(font, _) => fonts
+                    .get(font)
+                    .and_then(|font| add_font(&mut self.fonts, font.0.clone())),
+            };
+            let face = face.unwrap_or_else(|| self.faces[&FontKey::Usual].clone());
             self.faces.insert(font, face);
         }
         let face = &self.faces[&font];
@@ -215,7 +284,7 @@ impl Text {
             .stretch(face.stretch);
         let mut buffer = Buffer::new_empty(Metrics::new(size, size * LINE_HEIGHT));
         buffer.set_size(width, None);
-        buffer.set_text(&text.text, &style, Shaping::Advanced, Some(Align::Left));
+        buffer.set_text(text, &style, Shaping::Advanced, Some(Align::Left));
         buffer.shape_until_scroll(&mut self.fonts, false);
         let mut laid = Laid {
             size: Vec2::ZERO,
@@ -285,8 +354,8 @@ impl Text {
     }
 
     /// Adds the letters of a text.
-    pub fn draw(&mut self, quads: &mut Vec<OverlayQuad>, laid: &Laid, text: &UiText, at: &TextBox) {
-        let align = text.align.fraction();
+    pub fn draw(&mut self, quads: &mut Vec<OverlayQuad>, laid: &Laid, look: &Look, at: &TextBox) {
+        let align = look.align;
         let top = (at.min.y + (at.size.y - laid.size.y) * align.y).round();
         let mut letters: Vec<(Vec2, Glyph)> = Vec::new();
         for line in &laid.lines {
@@ -318,14 +387,14 @@ impl Text {
                 });
             }
         };
-        let outline = text.outline * at.scale;
+        let outline = look.outline * at.scale;
         if outline > 0.0 {
             let steps = if outline > 2.0 { 16 } else { 8 };
             for step in 0..steps {
                 let angle = step as f32 / steps as f32 * std::f32::consts::TAU;
-                add(Vec2::from_angle(angle) * outline, text.outline_color, false);
+                add(Vec2::from_angle(angle) * outline, look.outline_color, false);
             }
         }
-        add(Vec2::ZERO, text.color, true);
+        add(Vec2::ZERO, look.color, true);
     }
 }

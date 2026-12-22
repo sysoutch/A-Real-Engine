@@ -5,7 +5,7 @@ use real_engine::prelude::*;
 use real_scene::{find, name_of, Hint, Registry};
 use real_script::{Args, Data, RunScripts, ScriptApi, ScriptEvent, ScriptEvents};
 use real_ui::{
-    Anchor, Font, UiBar, UiButton, UiElement, UiEvent, UiList, UiPanel, UiState, UiText,
+    Anchor, Font, UiBar, UiButton, UiElement, UiEvent, UiIcon, UiList, UiPanel, UiState, UiText,
 };
 use serde::{Deserialize, Serialize};
 
@@ -73,6 +73,7 @@ fn register(registry: &mut Registry) {
         .register::<UiList>("UiList")
         .register::<UiButton>("UiButton")
         .register::<UiBar>("UiBar")
+        .register::<UiIcon>("UiIcon")
         .register_as::<UiPanel, PanelFile>(
             "UiPanel",
             |world, panel| {
@@ -133,6 +134,9 @@ fn register(registry: &mut Registry) {
         .hint("UiText.color", Hint::Color)
         .hint("UiText.outline_color", Hint::Color)
         .hint("UiText.font", Hint::Font)
+        .hint("UiIcon.name", Hint::Icon)
+        .hint("UiIcon.color", Hint::Color)
+        .hint("UiIcon.outline_color", Hint::Color)
         .hint("UiButton.hover_color", Hint::Color)
         .hint("UiButton.pressed_color", Hint::Color)
         .hint("UiBar.color", Hint::Color)
@@ -206,6 +210,16 @@ fn functions(api: &mut ScriptApi) {
         let text = as_text(args)?;
         change::<UiText>(world, entity, "UiText", |part| part.text = text)
     })
+    .get("icon", "The name of a UiIcon, such as `\"heart\"`, or `\"\"` for none", |world, entity| {
+        Ok(part::<UiIcon>(world, entity, "UiIcon")?.name.clone())
+    })
+    .set("icon", |world, entity, args| {
+        let name = args.text(0)?.to_string();
+        if !name.is_empty() && real_ui::icon(&name).is_none() {
+            return Err(format!("there is no icon named `{name}`. See https://phosphoricons.com"));
+        }
+        change::<UiIcon>(world, entity, "UiIcon", |part| part.name = name)
+    })
     .get("visible", "Whether an interface element and everything inside is shown", |world, entity| {
         Ok(part::<UiElement>(world, entity, "UiElement")?.visible)
     })
@@ -255,6 +269,8 @@ mod tests {
             end
             function Menu:on_click(button)
                 find("Label").text = 5
+                find("Label").icon = "heart"
+                assert(not pcall(function() find("Label").icon = "nonsense" end))
                 button.visible = false
                 self.entity.opacity = 0.5
             end
@@ -265,7 +281,12 @@ mod tests {
             .set("menu.lua", text);
         let scripts = Scripts(vec![Script::new("menu.lua")]);
         let menu = app.world.spawn((UiElement::default(), scripts)).id();
-        let label = (Name::new("Label"), UiText::default(), ChildOf(menu));
+        let label = (
+            Name::new("Label"),
+            UiText::default(),
+            UiIcon::default(),
+            ChildOf(menu),
+        );
         let label = app.world.spawn(label).id();
         let button = (Name::new("Go"), UiText::default(), UiButton::default());
         let button = app.world.spawn((button, ChildOf(menu))).id();
@@ -277,6 +298,7 @@ mod tests {
         input.set_key(KeyCode::Enter, true);
         app.tick(0.01);
         assert_eq!(app.world.get::<UiText>(label).unwrap().text, "5");
+        assert_eq!(app.world.get::<UiIcon>(label).unwrap().name, "heart");
         assert!(!app.world.get::<UiElement>(button).unwrap().visible);
         assert_eq!(app.world.get::<UiElement>(menu).unwrap().opacity, 0.5);
     }

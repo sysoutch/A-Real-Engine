@@ -201,8 +201,41 @@ impl UiText {
     }
 }
 
-/// Makes an element clickable. Its looks come from a [`UiPanel`] and a
-/// [`UiText`].
+/// An icon, alone or in front of the element's [`UiText`].
+#[derive(Component, Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[require(UiElement)]
+#[serde(default)]
+pub struct UiIcon {
+    /// Such as "heart". All are shown on <https://phosphoricons.com>. Nothing is
+    /// drawn if it is empty.
+    pub name: String,
+    pub filled: bool,
+    pub size: f32,
+    /// Linear color.
+    pub color: Vec4,
+    /// Between the icon and the text.
+    pub gap: f32,
+    /// Width of a line around the icon.
+    pub outline: f32,
+    pub outline_color: Vec4,
+}
+
+impl Default for UiIcon {
+    fn default() -> Self {
+        Self {
+            name: "star".into(),
+            filled: false,
+            size: 32.0,
+            color: Vec4::ONE,
+            gap: 8.0,
+            outline: 0.0,
+            outline_color: Vec4::new(0.0, 0.0, 0.0, 1.0),
+        }
+    }
+}
+
+/// Makes an element clickable. Its looks come from a [`UiPanel`], a
+/// [`UiText`] and a [`UiIcon`].
 #[derive(Component, Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[require(UiElement)]
 #[serde(default)]

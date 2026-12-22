@@ -44,7 +44,8 @@ can run inside of the other.
 
 Interface: elements are entities with `UiElement`. `arrange` measures and places
 them in `PostUpdate`, and `interact` uses those places in the next `PreUpdate`.
-Letters are drawn once into one shared image. The renderer draws `Overlay` after
+Letters and icons are drawn once into one shared image; icons are letters of two
+fonts in `real_ui/icons`, and `icon_names.rs` has their names. The renderer draws `Overlay` after
 all cameras, but not for the editor's scene view. The editor calls `arrange` for
 the scene being edited, which never runs.
 

@@ -112,8 +112,15 @@ impl<'a> Layout<'a> {
     fn content(&mut self, entity: Entity, element: &UiElement, width: Option<f32>) -> Vec2 {
         let inside = width.map(|width| (width - element.padding.x * 2.0).max(0.0));
         let mut size = Vec2::ZERO;
-        if let Some(text) = self.world.get::<UiText>(entity) {
+        let icon = self.icon(entity);
+        if let Some(text) = self.text(entity) {
+            let room = icon.map_or(0.0, |icon| icon.size + icon.gap);
+            let inside = inside.map(|width| (width - room).max(0.0));
             size = self.lay_out(text, inside).size.ceil() / self.scale;
+            size.x += room;
+        }
+        if let Some(icon) = icon {
+            size = size.max(Vec2::splat(icon.size));
         }
         let around = Vec2::new(inside.unwrap_or(0.0), 0.0);
         let children = self.children(entity);
@@ -147,6 +154,67 @@ impl<'a> Layout<'a> {
             }
         }
         size + element.padding * 2.0
+    }
+
+    fn icon(&self, entity: Entity) -> Option<&'a UiIcon> {
+        let icon = self.world.get::<UiIcon>(entity);
+        icon.filter(|icon| !icon.name.is_empty())
+    }
+
+    /// An empty text next to an icon takes no room.
+    fn text(&self, entity: Entity) -> Option<&'a UiText> {
+        let text = self.world.get::<UiText>(entity);
+        text.filter(|text| !text.text.is_empty() || self.icon(entity).is_none())
+    }
+
+    /// The icon and the text of an element, next to each other.
+    fn words(&mut self, entity: Entity, inside: Area, opacity: f32, wrapped: bool) {
+        let (icon, text) = (self.icon(entity), self.text(entity));
+        let scale = self.scale;
+        let boxed = |area: Area| TextBox {
+            min: area.min * scale,
+            size: area.size * scale,
+            scale,
+            opacity,
+        };
+        let Some(icon) = icon else {
+            if let Some(text) = text {
+                let laid = self.lay_out(text, wrapped.then_some(inside.size.x));
+                let look = text.into();
+                self.text
+                    .draw(&mut self.quads, &laid, &look, &boxed(inside));
+            }
+            return;
+        };
+        let square = Vec2::splat(icon.size);
+        let mut whole = square;
+        let mut words = None;
+        if let Some(text) = text {
+            let room = icon.size + icon.gap;
+            let width = (inside.size.x - room).max(0.0);
+            let laid = self.lay_out(text, wrapped.then_some(width));
+            let size = laid.size / scale;
+            whole = Vec2::new(room + size.x, size.y.max(icon.size));
+            words = Some((text, laid, size));
+        }
+        let align = text.map_or(Vec2::splat(0.5), |text| text.align.fraction());
+        let min = inside.min + (inside.size - whole) * align;
+        let fonts = self.world.resource::<Assets<Font>>();
+        let laid = self.text.lay_out_icon(fonts, icon, scale);
+        let area = Area {
+            min: min + Vec2::new(0.0, (whole.y - icon.size) * 0.5),
+            size: square,
+        };
+        self.text
+            .draw(&mut self.quads, &laid, &icon.into(), &boxed(area));
+        if let Some((text, laid, size)) = words {
+            let area = Area {
+                min: min + Vec2::new(whole.x - size.x, (whole.y - size.y) * 0.5),
+                size,
+            };
+            self.text
+                .draw(&mut self.quads, &laid, &text.into(), &boxed(area));
+        }
     }
 
     fn lay_out(&mut self, text: &UiText, width: Option<f32>) -> Arc<Laid> {
@@ -199,18 +267,8 @@ impl<'a> Layout<'a> {
                 });
             }
         }
-        let world = self.world;
-        if let Some(text) = world.get::<UiText>(entity) {
-            let wrapped = wrapped || element.size.x != 0.0 || element.fill.x != 0.0;
-            let laid = self.lay_out(text, wrapped.then_some(inside.size.x));
-            let at = TextBox {
-                min: inside.min * self.scale,
-                size: inside.size * self.scale,
-                scale: self.scale,
-                opacity,
-            };
-            self.text.draw(&mut self.quads, &laid, text, &at);
-        }
+        let wrapped = wrapped || element.size.x != 0.0 || element.fill.x != 0.0;
+        self.words(entity, inside, opacity, wrapped);
 
         let children = self.children(entity);
         if let Some(list) = self.world.get::<UiList>(entity).copied() {

@@ -129,6 +129,7 @@
             components: {
                 "UiElement": (anchor: TopLeft, position: (28, 20)),
                 "UiText": (text: "Coins left: 8", size: 36, color: (1, 0.72, 0.15, 1), outline: 2),
+                "UiIcon": (name: "coin", filled: true, size: 36, color: (1, 0.72, 0.15, 1), outline: 2),
             },
         ),
         (
@@ -138,6 +139,7 @@
                 "UiElement": (anchor: TopRight, position: (-24, 20), size: (120, 48)),
                 "UiPanel": (corner: 10),
                 "UiText": (text: "Pause", size: 24),
+                "UiIcon": (name: "pause", filled: true, size: 22),
                 "UiButton": (keyboard: false),
             },
         ),
@@ -179,6 +181,7 @@
                 "UiElement": (size: (0, 64)),
                 "UiPanel": (color: (0.03, 0.16, 0.5, 1), corner: 12),
                 "UiText": (text: "Play", size: 30),
+                "UiIcon": (name: "play", filled: true, size: 28),
                 "UiButton": (),
             },
         ),
@@ -187,6 +190,7 @@
             parent: Some(19),
             components: {
                 "UiText": (text: "Volume", size: 22),
+                "UiIcon": (name: "speaker-high", size: 24),
             },
         ),
         (
@@ -205,6 +209,7 @@
                 "UiElement": (size: (0, 52), position: (0, 6)),
                 "UiPanel": (color: (0.1, 0.11, 0.14, 1), corner: 12),
                 "UiText": (text: "Quit", size: 24),
+                "UiIcon": (name: "sign-out", size: 24),
                 "UiButton": (),
             },
         ),

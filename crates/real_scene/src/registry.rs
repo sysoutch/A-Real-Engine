@@ -40,6 +40,8 @@ pub enum Hint {
     Sound,
     Font,
     Animation,
+    /// The name of an icon.
+    Icon,
     /// Text with several lines.
     Paragraph,
 }

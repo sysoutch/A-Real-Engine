@@ -3,19 +3,32 @@
 //! Elements are objects like all others. Ones inside others are their children.
 
 mod components;
+mod icon_names;
 mod input;
 mod layout;
 mod text;
 
 pub use components::{
-    Align, Anchor, Created, Direction, UiBar, UiButton, UiElement, UiList, UiPanel, UiText,
+    Align, Anchor, Created, Direction, UiBar, UiButton, UiElement, UiIcon, UiList, UiPanel, UiText,
 };
+pub use icon_names::ICONS;
 pub use input::{UiEvent, UiState};
 pub use layout::{arrange, Area};
 pub use text::Font;
 
 /// How many units the shorter side of the screen has.
 pub const UNITS: f32 = 720.0;
+
+/// The letter of an icon in the Phosphor fonts. "arrow left" and "Arrow_Left"
+/// are the same as "arrow-left".
+pub fn icon(name: &str) -> Option<char> {
+    let find = |name: &str| {
+        let found = ICONS.binary_search_by(|(other, _)| (*other).cmp(name));
+        found.ok().map(|index| ICONS[index].1)
+    };
+    let tidy = || name.trim().to_lowercase().replace([' ', '_'], "-");
+    find(name).or_else(|| find(&tidy()))
+}
 
 pub mod prelude {
     pub use crate::*;
@@ -99,6 +112,49 @@ mod tests {
         let list = state.area(list).unwrap();
         assert_eq!(list.min + list.size, Vec2::new(1270.0, 710.0));
         assert!(!app.world.resource::<Overlay>().0.is_empty());
+    }
+
+    #[test]
+    fn icons_stand_alone_or_in_front_of_text() {
+        assert!(ICONS.is_sorted());
+        assert_eq!(icon("Arrow_Left"), icon("arrow-left"));
+        assert_eq!(
+            (icon("arrow-left").is_some(), icon("nonsense")),
+            (true, None)
+        );
+
+        let mut app = app();
+        let heart = |filled: bool| UiIcon {
+            name: "heart".into(),
+            filled,
+            size: 40.0,
+            gap: 10.0,
+            ..Default::default()
+        };
+        let alone = app.world.spawn(heart(false)).id();
+        let text = app.world.spawn(UiText::new("One", 20.0)).id();
+        app.tick(0.01);
+        let quads = |app: &App| app.world.resource::<Overlay>().0.clone();
+        let picture = &quads(&app)[0];
+        // It is in the middle of its square, which is in the middle of the screen.
+        let middle = picture.min + picture.size * 0.5;
+        assert!(
+            (middle - Vec2::new(640.0, 360.0)).length() < 3.0,
+            "{picture:?}"
+        );
+        let outlined = picture.region;
+
+        app.world.entity_mut(alone).insert(heart(true));
+        let both = app
+            .world
+            .spawn((heart(true), UiText::new("One", 20.0)))
+            .id();
+        app.tick(0.01);
+        assert_ne!(quads(&app)[0].region, outlined, "another font");
+        let state = app.world.resource::<UiState>();
+        let [alone, text, both] = [alone, text, both].map(|id| state.area(id).unwrap().size);
+        assert_eq!(alone, Vec2::splat(40.0));
+        assert_eq!(both, Vec2::new(text.x + 50.0, 40.0));
     }
 
     #[test]

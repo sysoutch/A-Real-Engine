@@ -61,6 +61,8 @@ function Interface:on_click(button)
 end
 
 function Interface:on_change(bar, value)
+	local icon = value == 0 and "speaker-x" or value < 0.5 and "speaker-low" or "speaker-high"
+	find("Volume label").icon = icon
 	Game.volume = value
 	audio.set_volume("effects", value)
 	audio.set_volume("interface", value)

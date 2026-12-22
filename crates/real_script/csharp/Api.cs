@@ -198,6 +198,8 @@ public sealed class Entity : IEquatable<Entity>
 
     /// <summary>What a UiText says.</summary>
     public string Text { get => Get("text").Text; set => Set("text", value ?? ""); }
+    /// <summary>The name of a UiIcon, such as "heart", or "" for none.</summary>
+    public string Icon { get => Get("icon").Text; set => Set("icon", value ?? ""); }
     /// <summary>Whether an interface element and everything inside is shown.</summary>
     public bool Visible { get => Get("visible").Bool; set => Set("visible", value); }
     /// <summary>0 to 1, for an interface element and everything inside.</summary>

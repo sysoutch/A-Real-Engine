@@ -94,6 +94,7 @@ pub const TEMPLATES: &[Template] = &[
     ]),
     template("Sound", "Sound", &[("AudioSource", "()")]),
     template("Interface", "Text", &[("UiElement", "()"), ("UiText", "()")]),
+    template("Interface", "Icon", &[("UiElement", "()"), ("UiIcon", "()")]),
     template("Interface", "Panel", &[
         ("UiElement", "(size: (400.0, 300.0))"),
         ("UiPanel", "()"),

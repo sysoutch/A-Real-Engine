@@ -21,7 +21,6 @@ pub struct Robot {
     context: egui::Context,
     screen: Option<(Renderer, Screen)>,
     time: f64,
-    #[cfg(test)]
     pointer: Pos2,
 }
 
@@ -37,7 +36,6 @@ impl Robot {
                 (renderer, screen)
             }),
             time: 0.0,
-            #[cfg(test)]
             pointer: Pos2::ZERO,
         }
     }
@@ -93,7 +91,6 @@ impl Robot {
     }
 }
 
-#[cfg(test)]
 impl Robot {
     pub fn point(&mut self, at: Pos2) {
         self.pointer = at;
@@ -117,6 +114,7 @@ impl Robot {
         self.wait(1);
     }
 
+    #[cfg(test)]
     pub fn drag(&mut self, from: Pos2, to: Pos2) {
         self.point(from);
         self.button(true);
@@ -210,13 +208,20 @@ pub fn save(folder: &Path, setup: fn(&mut App)) -> Result<(), String> {
     robot.wait(2);
     robot.workspace().run(Action::Create("List", None));
     let list = robot.workspace().selection[0];
-    for part in ["Text", "Button", "Slider", "Bar"] {
+    for part in ["Text", "Icon", "Button", "Slider", "Bar"] {
         robot.workspace().run(Action::Create(part, Some(list)));
     }
     let button = find_by_name(&robot.workspace().document, "Button").ok_or("no button")?;
     robot.workspace().select(button, false);
     robot.wait(5);
     robot.save_picture(&folder.join("8-interface.png"))?;
+    let icon = find_by_name(&robot.workspace().document, "Icon").ok_or("no icon")?;
+    robot.workspace().select(icon, false);
+    robot.wait(2);
+    // Where the inspector shows the icon's name.
+    robot.click(Pos2::new(1400.0, 387.0));
+    robot.wait(5);
+    robot.save_picture(&folder.join("9-icons.png"))?;
 
     let project = folder.join(format!("project-{number}-2d"));
     robot.editor.create(&project, "Flat", true);

@@ -12,6 +12,11 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
     compiled scripts and .NET along yet; that belongs to export.
 - EDIT-12 done: Phosphor icons instead of emojis in the editor, also in front of
   objects in the hierarchy.
+- GAME-16 done: `UiIcon` shows Phosphor icons in games, outlined or filled, alone or
+  in front of a text. Icon picker in the inspector, `icon` for scripts. Guide in
+  `docs/interface.md`. Both versions of Coin rush use it.
+  - The two fonts add 0.9 MB to every game before compression. Export should leave
+    out icons that a game does not use, and add the license text to the credits.
 - The website is made in its own session, in `website/`.
 - The engine is called "A Real Engine" now.
 - GAME-4 to 7 done: animation of models and sprites, in `real_animation`. Guide

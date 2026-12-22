@@ -33,6 +33,10 @@ hierarchy.
 - **UiText**: lines break where the element ends if it has a width. All
   languages work that the font has letters for. Import `.ttf` or `.otf` files to
   use other fonts.
+- **UiIcon**: one of 1500 icons, alone or in front of the element's UiText. Press
+  its name in the inspector to search for one, or look at
+  [phosphoricons.com](https://phosphoricons.com). **Filled** is easier to see on
+  top of a game, and so is an **Outline**.
 - **UiBar**: health, progress, or a slider that players can move.
 - **UiButton**: makes an element clickable. A normal button also has a UiPanel
   and a UiText.
@@ -52,6 +56,15 @@ Interfaces also work while the game is stopped with `time.set_speed(0)`.
 
 A script hears about its own element and everything inside, so one script can
 take care of a whole menu. See [scripting](scripting.md).
+
+`find("Heart").icon = "heart-break"` shows another icon, and `""` shows none. In C#,
+it is `Find("Heart").Icon`.
+
+## Icons in your own games
+
+The icons are from Phosphor and free to use, also in games that you sell. Their
+license (MIT) asks you to include its text, for example in the credits. It is in
+`crates/real_ui/icons/LICENSE.txt`.
 
 ## From Rust
 

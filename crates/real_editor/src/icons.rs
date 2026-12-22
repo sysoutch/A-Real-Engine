@@ -56,6 +56,7 @@ pub fn of_node(node: &Node) -> &'static str {
         ("UiBar", SLIDERS_HORIZONTAL),
         ("UiList", LIST),
         ("UiText", TEXT_T),
+        ("UiIcon", SHAPES),
         ("UiElement", FRAME_CORNERS),
         ("Sprite", IMAGE),
         ("MeshRenderer", CUBE),

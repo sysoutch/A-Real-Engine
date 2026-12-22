@@ -73,6 +73,7 @@ public class Interface : Script
 
     public override void OnChange(Entity bar, float value)
     {
+        Find("Volume label").Icon = value == 0 ? "speaker-x" : value < 0.5f ? "speaker-low" : "speaker-high";
         Game.Volume = value;
         Audio.SetVolume("effects", value);
         Audio.SetVolume("interface", value);

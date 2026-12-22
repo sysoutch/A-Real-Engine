@@ -234,6 +234,7 @@ impl Fields<'_> {
             Value::Number(number) => number_field(ui, number, hint),
             Value::Text(text) => match self.known_names(hint) {
                 Some(names) => pick_name(ui, path, names, text),
+                None if hint == Some(Hint::Icon) => pick_icon(ui, (self.owner, path), text),
                 None if hint == Some(Hint::Paragraph) => {
                     let field = egui::TextEdit::multiline(text)
                         .desired_rows(2)
@@ -441,6 +442,72 @@ fn pick_name(ui: &mut Ui, path: &str, names: &[String], name: &mut String) -> bo
             for option in names {
                 ui.selectable_value(name, option.clone(), label(option));
             }
+        });
+    *name != before
+}
+
+/// A button that opens all icons, with a search field.
+fn pick_icon(ui: &mut Ui, id: (u64, &str), name: &mut String) -> bool {
+    const COLUMNS: usize = 8;
+    const CELL: egui::Vec2 = egui::vec2(32.0, 32.0);
+    let shown = match (real_ui::icon(name), name.is_empty()) {
+        (Some(letter), _) => format!("{letter} {name}"),
+        (None, true) => "none".into(),
+        (None, false) => format!("{} {name}?", crate::icons::WARNING),
+    };
+    let button = ui.button(shown).on_hover_text("Choose an icon");
+    let id = egui::Id::unique(("icons", id));
+    let before = name.clone();
+    egui::Popup::from_toggle_button_response(&button)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .show(|ui| {
+            let width = COLUMNS as f32 * CELL.x + 16.0;
+            ui.set_width(width);
+            ui.spacing_mut().item_spacing = egui::Vec2::ZERO;
+            let mut search: String = ui.data(|data| data.get_temp(id)).unwrap_or_default();
+            ui.horizontal(|ui| {
+                let field = egui::TextEdit::singleline(&mut search)
+                    .hint_text("Search")
+                    .desired_width(width - 60.0);
+                let field = ui.add(field);
+                if button.clicked() {
+                    field.request_focus();
+                }
+                if ui.button("None").clicked() {
+                    name.clear();
+                    ui.close();
+                }
+            });
+            ui.data_mut(|data| data.insert_temp(id, search.clone()));
+            ui.add_space(6.0);
+            let search = search.to_lowercase();
+            let words: Vec<&str> = search.split_whitespace().collect();
+            let found: Vec<_> = real_ui::ICONS
+                .iter()
+                .filter(|(name, _)| words.iter().all(|word| name.contains(word)))
+                .collect();
+            if found.is_empty() {
+                ui.weak("There is no such icon.");
+            }
+            let rows = found.len().div_ceil(COLUMNS);
+            egui::ScrollArea::vertical()
+                .max_height(CELL.y * 7.0)
+                .auto_shrink([false, true])
+                .show_rows(ui, CELL.y, rows, |ui, range| {
+                    for row in range {
+                        ui.horizontal(|ui| {
+                            for (option, letter) in found[row * COLUMNS..].iter().take(COLUMNS) {
+                                let icon = RichText::new(letter.to_string()).size(20.0);
+                                let icon = egui::Button::selectable(name == option, icon);
+                                let icon = ui.add_sized(CELL, icon).on_hover_text(*option);
+                                if icon.clicked() {
+                                    *name = option.to_string();
+                                    ui.close();
+                                }
+                            }
+                        });
+                    }
+                });
         });
     *name != before
 }
