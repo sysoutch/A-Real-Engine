@@ -10,6 +10,7 @@ const repository = dirname(site);
 const read = (...path) => readFileSync(join(...path), "utf8").replaceAll("\r\n", "\n");
 
 const pages = [
+  ["projects", "Starting a project"],
   ["scripting", "Scripting in Lua"],
   ["csharp", "Scripting in C#"],
   ["script-api", "Script functions"],
@@ -154,7 +155,8 @@ writeFileSync(
   join(site, "docs", "index.html"),
   page("", "Docs", [
     "<h1>Docs</h1>",
-    guide("scripting", "Scripting in Lua", "How to write a first script, wait, react to touches and find mistakes. Start here."),
+    guide("projects", "Starting a project", "The hub, and the presets for game types, cameras and platforms. Start here."),
+    guide("scripting", "Scripting in Lua", "How to write a first script, wait, react to touches and find mistakes."),
     guide("csharp", "Scripting in C#", "What is different in C#, what you need for it, and the names of the functions."),
     guide("script-api", "Script functions", "Every function and property that scripts can use, in one list."),
     guide("models", "3D models", "How to bring in glTF models, make them solid and use them in scripts."),

@@ -53,6 +53,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object.enabled`: Whether a UiButton can be pressed
 - `object.forward (read only)`: Where it looks, with a length of 1
 - `object.grounded (read only)`: Whether an object with a CharacterController stands on something
+- `object.held (read only)`: Whether the mouse or a finger holds this button or slider down
 - `object.icon`: The name of a UiIcon, such as `"heart"`, or `""` for none
 - `object.mass (read only)`: The mass in kilograms, or nil without a RigidBody
 - `object.name`: The name from the editor

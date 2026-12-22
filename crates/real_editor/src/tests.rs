@@ -7,6 +7,7 @@ use real_engine::prelude::*;
 
 use crate::panels::find_by_name;
 use crate::pictures::Robot;
+use crate::templates::{Game, Kind, Recipe};
 use crate::workspace::{Action, Dialog, Next};
 
 /// A folder that is removed again at the end of the test.
@@ -25,6 +26,12 @@ impl Drop for Folder {
     }
 }
 
+/// The project that tests of the editor itself work in.
+fn empty(two_d: bool) -> Recipe {
+    let kind = if two_d { Kind::TwoD } else { Kind::ThreeD };
+    Recipe::new("Test", kind, Game::Empty)
+}
+
 fn height(robot: &mut Robot, name: &str) -> f32 {
     let id = find_by_name(&robot.workspace().document, name).unwrap();
     let live = robot.workspace().shown();
@@ -41,7 +48,7 @@ fn height(robot: &mut Robot, name: &str) -> f32 {
 fn objects_can_be_dragged_undone_and_saved() {
     let folder = Folder::new("edit");
     let mut robot = Robot::new(|_| {}, None);
-    robot.editor.create(&folder.0, "Test", true);
+    robot.editor.create(&folder.0, &empty(true));
     robot.wait(3);
     let workspace = robot.workspace();
     workspace.run(Action::Create("Sprite", None));
@@ -82,7 +89,7 @@ fn objects_can_be_dragged_undone_and_saved() {
 fn clicking_selects_what_is_under_the_mouse() {
     let folder = Folder::new("pick");
     let mut robot = Robot::new(|_| {}, None);
-    robot.editor.create(&folder.0, "Test", false);
+    robot.editor.create(&folder.0, &empty(false));
     robot.wait(3);
     let ball = find_by_name(&robot.workspace().document, "Ball").unwrap();
     robot.workspace().select(ball, false);
@@ -98,7 +105,7 @@ fn clicking_selects_what_is_under_the_mouse() {
 fn interfaces_are_arranged_in_the_game_view() {
     let folder = Folder::new("interface");
     let mut robot = Robot::new(|_| {}, None);
-    robot.editor.create(&folder.0, "Test", false);
+    robot.editor.create(&folder.0, &empty(false));
     robot.wait(1);
     robot.workspace().run(Action::Create("Button", None));
     let button = robot.workspace().selection[0];
@@ -134,7 +141,7 @@ fn interfaces_are_arranged_in_the_game_view() {
 fn playing_never_changes_the_scene() {
     let folder = Folder::new("play");
     let mut robot = Robot::new(|_| {}, None);
-    robot.editor.create(&folder.0, "Test", false);
+    robot.editor.create(&folder.0, &empty(false));
     robot.wait(2);
     let before = height(&mut robot, "Ball");
     robot.workspace().start();
@@ -150,7 +157,7 @@ fn playing_never_changes_the_scene() {
 fn scripts_can_be_changed_while_the_game_runs() {
     let folder = Folder::new("script");
     let mut robot = Robot::new(|_| {}, None);
-    robot.editor.create(&folder.0, "Test", false);
+    robot.editor.create(&folder.0, &empty(false));
     robot.wait(1);
     let ball = find_by_name(&robot.workspace().document, "Ball").unwrap();
     let file = robot
@@ -182,7 +189,7 @@ fn scripts_can_be_changed_while_the_game_runs() {
 fn new_csharp_scripts_have_a_class_of_their_own() {
     let folder = Folder::new("csharp");
     let mut robot = Robot::new(|_| {}, None);
-    robot.editor.create(&folder.0, "Test", false);
+    robot.editor.create(&folder.0, &empty(false));
     robot.wait(1);
     let mut create = |name: &str| robot.workspace().new_script(name, None, true).unwrap();
     let files = [create("big enemy"), create("big enemy"), create("camera")];
@@ -211,7 +218,7 @@ fn new_csharp_scripts_have_a_class_of_their_own() {
 fn models_can_be_imported_placed_and_unpacked() {
     let folder = Folder::new("model");
     let mut robot = Robot::new(|_| {}, None);
-    robot.editor.create(&folder.0, "Test", false);
+    robot.editor.create(&folder.0, &empty(false));
     robot.wait(1);
     // The files of a model as they come from another program.
     let source = folder.0.join(".source");
@@ -265,7 +272,7 @@ fn models_can_be_imported_placed_and_unpacked() {
 fn unsaved_work_can_be_recovered() {
     let folder = Folder::new("recover");
     let mut robot = Robot::new(|_| {}, None);
-    robot.editor.create(&folder.0, "Test", false);
+    robot.editor.create(&folder.0, &empty(false));
     robot.workspace().run(Action::Create("Sphere", None));
     robot.workspace().new_material(Some("water"));
     robot.wait(1);
@@ -295,7 +302,7 @@ fn unsaved_work_can_be_recovered() {
 fn prefabs_keep_what_they_were_made_from() {
     let folder = Folder::new("prefab");
     let mut robot = Robot::new(|_| {}, None);
-    robot.editor.create(&folder.0, "Test", false);
+    robot.editor.create(&folder.0, &empty(false));
     robot.wait(2);
     let ball = find_by_name(&robot.workspace().document, "Ball").unwrap();
     robot.workspace().run(Action::MakePrefab(ball));
@@ -315,7 +322,7 @@ fn prefabs_keep_what_they_were_made_from() {
 fn models_move_while_editing_and_playing() {
     let folder = Folder::new("animation");
     let mut robot = Robot::new(|_| {}, None);
-    robot.editor.create(&folder.0, "Test", false);
+    robot.editor.create(&folder.0, &empty(false));
     robot.wait(1);
     let source = folder.0.join(".source");
     std::fs::create_dir_all(&source).unwrap();
@@ -356,4 +363,99 @@ fn models_move_while_editing_and_playing() {
     robot.workspace().animate = false;
     robot.wait(2);
     assert_eq!(hand(&mut robot), place);
+}
+
+/// The path a new user takes: from the empty hub to a running project and
+/// back.
+#[test]
+fn the_hub_makes_opens_and_forgets_projects() {
+    use crate::hub::Page;
+    use crate::templates::{Angle, Camera, Platform};
+
+    let folder = Folder::new("hub");
+    let mut robot = Robot::new(|_| {}, None);
+    let click = |robot: &mut Robot, name: &str| {
+        robot.wait(2);
+        let spot = robot.editor.hub.spot(name);
+        let spot = spot.unwrap_or_else(|| panic!("the hub shows no {name}"));
+        robot.click(spot.center());
+    };
+    click(&mut robot, "new project");
+    assert_eq!(robot.editor.hub.page, Page::NewProject);
+
+    // Without a folder, nothing can be made.
+    click(&mut robot, "create");
+    assert!(robot.editor.workspace.is_none());
+    robot.editor.hub.place = folder.0.display().to_string();
+    robot.editor.hub.recipe.name = "Racer".into();
+
+    click(&mut robot, "game Kart");
+    click(&mut robot, "platform Mobile");
+    let recipe = robot.editor.hub.recipe.clone();
+    assert_eq!(recipe.game, Game::Kart);
+    assert_eq!(recipe.platforms, [Platform::Desktop, Platform::Mobile]);
+    assert_eq!(
+        (recipe.camera, recipe.angle),
+        (Some(Camera::ThirdPerson), Some(Angle::Free))
+    );
+    // A kart cannot be seen from the side: the click changes nothing.
+    click(&mut robot, "angle Sidescroller");
+    assert_eq!(robot.editor.hub.recipe, recipe);
+    click(&mut robot, "angle Isometric");
+    click(&mut robot, "camera Both");
+    assert_eq!(robot.editor.hub.recipe.angle, Some(Angle::Isometric));
+    // First person has no angle, and 2D has neither.
+    click(&mut robot, "camera First person");
+    assert_eq!(robot.editor.hub.recipe.angle, None);
+    click(&mut robot, "kind 2D");
+    let recipe = robot.editor.hub.recipe.clone();
+    assert_eq!((recipe.camera, recipe.angle), (None, Some(Angle::TopDown)));
+    // The last platform stays.
+    click(&mut robot, "platform Desktop");
+    click(&mut robot, "platform Mobile");
+    assert_eq!(robot.editor.hub.recipe.platforms, [Platform::Mobile]);
+
+    click(&mut robot, "create");
+    robot.wait(3);
+    let project = folder.0.join("Racer");
+    let settings = robot.workspace().project.settings.clone();
+    assert_eq!(settings.name, "Racer");
+    assert!(settings.two_d);
+    assert_eq!(settings.platforms, [Platform::Mobile]);
+    assert!(project.join("scripts/kart.lua").exists());
+    assert!(project.join("scripts/touch.lua").exists());
+    // It plays at once.
+    robot.workspace().start();
+    robot.wait(30);
+    robot.workspace().stop();
+
+    robot.workspace().go(Next::CloseProject);
+    robot.wait(3);
+    assert!(robot.editor.workspace.is_none());
+    assert_eq!(robot.editor.hub.page, Page::Projects);
+    assert_eq!(robot.editor.hub.recent.entries.len(), 1);
+    // The next project does not get the same name.
+    assert_eq!(robot.editor.hub.recipe.name, "My game");
+
+    click(&mut robot, "open Racer");
+    robot.wait(3);
+    assert_eq!(robot.workspace().project.folder, project);
+    robot.workspace().go(Next::CloseProject);
+    robot.wait(3);
+    click(&mut robot, "remove Racer");
+    assert!(robot.editor.hub.recent.entries.is_empty());
+    assert!(project.join("project.ron").exists(), "the folder stays");
+}
+
+/// A folder with something in it is never written into.
+#[test]
+fn projects_are_not_made_over_other_files() {
+    let folder = Folder::new("taken");
+    std::fs::create_dir_all(&folder.0).unwrap();
+    std::fs::write(folder.0.join("notes.txt"), "mine").unwrap();
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, &empty(false));
+    assert!(robot.editor.workspace.is_none());
+    assert!(robot.editor.hub.problem.is_some());
+    assert!(!folder.0.join("project.ron").exists());
 }

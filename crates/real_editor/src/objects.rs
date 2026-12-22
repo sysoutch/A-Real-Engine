@@ -1,9 +1,9 @@
-//! Ready-made objects for the Create menu, and the scenes of new projects.
+//! Ready-made objects for the Create menu.
 
 use real_engine::prelude::*;
 use real_scene::{RawValue, Registry, Value};
 
-use crate::document::{Document, Node};
+use crate::document::Node;
 use crate::interface::is_interface;
 
 pub struct Template {
@@ -185,36 +185,4 @@ pub fn effect(registry: &Registry, name: &str, two_d: bool) -> Option<Node> {
         registry.close("ParticleEmitter", &value).ok()?,
     );
     Some(node)
-}
-
-/// What a new project starts with.
-pub fn starter(registry: &Registry, two_d: bool) -> Document {
-    let mut document = Document::default();
-    let mut add = |template: &str, name: &str, position: [f32; 3], scale: [f32; 3]| {
-        let mut node = find(template).node(registry);
-        node.name = name.into();
-        let mut transform = node.transform().unwrap_or_default();
-        transform.translation = position.into();
-        transform.scale = scale.into();
-        if template == "3D camera" {
-            transform = transform.looking_at(Vec3::new(0.0, 1.0, 0.0), Vec3::Y);
-        }
-        node.set_transform(&transform);
-        document.add(node);
-    };
-    let one = [1.0; 3];
-    if two_d {
-        add("2D camera", "Camera", [0.0; 3], one);
-        add("Solid block", "Ground", [0.0, -3.0, 0.0], [14.0, 1.0, 1.0]);
-        add("Falling block (2D)", "Box", [0.0, 2.0, 0.0], one);
-        add("Falling block (2D)", "Box", [0.6, 3.5, 0.0], one);
-    } else {
-        add("3D camera", "Camera", [5.0, 4.0, 9.0], one);
-        add("Sun", "Sun", [0.0, 8.0, 0.0], one);
-        add("Cube", "Ground", [0.0, -0.5, 0.0], [20.0, 1.0, 20.0]);
-        add("Falling box", "Box", [0.0, 0.5, 0.0], one);
-        add("Falling box", "Box", [0.3, 2.5, 0.0], one);
-        add("Falling ball", "Ball", [-1.5, 4.0, 0.0], one);
-    }
-    document
 }

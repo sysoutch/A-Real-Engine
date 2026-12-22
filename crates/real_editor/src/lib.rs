@@ -16,6 +16,7 @@ mod console;
 mod document;
 mod editor;
 mod gizmo;
+mod hub;
 mod icons;
 mod inspector;
 mod interface;
@@ -27,6 +28,7 @@ mod pictures;
 mod screen;
 mod scripts;
 mod shell;
+mod templates;
 #[cfg(test)]
 mod tests;
 mod workspace;

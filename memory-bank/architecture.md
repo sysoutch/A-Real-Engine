@@ -25,6 +25,13 @@ Undo keeps whole documents, which share unchanged parts. Playing uses a second
 `Live` that is thrown away on stop. The inspector is built from the component
 registry, so a registered component needs no editor code.
 
+Hub: `real_editor/src/hub` is shown while no project is open. It only decides
+what to open or make; `Editor` does it. Its colors and widgets are in
+`theme.rs` and `widgets.rs`, and it remembers where it drew things (`spots`), so
+that tests and pictures can click them. Presets are in `real_editor/src/templates`
+and know nothing about the hub: `files(recipe)` gives all files of a project as
+text, which tests run without a disk.
+
 Scripts: `ScriptApi` lists every function scripts can call, with its help, and
 knows nothing about Lua, so other languages use the same list. `real_script` has
 the functions for the core; `real_runtime` adds physics, sound and particles in

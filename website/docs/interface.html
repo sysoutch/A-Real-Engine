@@ -22,6 +22,7 @@
 </header>
 <div class="wide docs">
 <aside aria-label="Guides">
+  <a href="projects.html">Starting a project</a>
   <a href="scripting.html">Scripting in Lua</a>
   <a href="csharp.html">Scripting in C#</a>
   <a href="script-api.html">Script functions</a>
@@ -46,6 +47,7 @@
 <h2 id="scripts">Scripts</h2>
 <p>A script hears about its own element and everything inside, so one script can take care of a whole menu. See <a href="scripting.html">scripting</a>.</p>
 <p><code>find(&quot;Heart&quot;).icon = &quot;heart-break&quot;</code> shows another icon, and <code>&quot;&quot;</code> shows none. In C#, it is <code>Find(&quot;Heart&quot;).Icon</code>.</p>
+<p><code>find(&quot;Jump&quot;).held</code> says whether the mouse or a finger holds a button or slider down right now, which is what buttons on a touch screen need. In C#, it is <code>Find(&quot;Jump&quot;).Held</code>.</p>
 <h2 id="icons-in-your-own-games">Icons in your own games</h2>
 <p>The icons are from Phosphor and free to use, also in games that you sell. Their license (MIT) asks you to include its text, for example in the credits. It is in <code>crates/real_ui/icons/LICENSE.txt</code>.</p>
 <h2 id="from-rust">From Rust</h2>

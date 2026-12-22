@@ -19,6 +19,7 @@ Task IDs are stable: use them in progress notes and session briefs.
 - [ ] CORE-9 Logging and readable error reports
 - [~] CORE-10 Touch input and on-screen controls (one finger acts as the mouse)
 - [ ] CORE-11 Suspend and resume, needed on mobile
+- [ ] CORE-12 Several fingers at once, so that buttons on the screen can be held together, and looking around with a finger
 
 ## 2. Renderer
 
@@ -136,7 +137,7 @@ Task IDs are stable: use them in progress notes and session briefs.
 - [x] EDIT-6 Undo and redo for every edit
 - [x] EDIT-7 Play, pause, step, and restore on stop
 - [x] EDIT-8 Asset browser with import and drag into scene
-- [ ] EDIT-13 Hub before the editor, with presets for kind, platform, game type, camera and angle
+- [x] EDIT-13 Hub before the editor, with presets for kind, platform, game type, camera and angle
 - [ ] EDIT-9 Console and profiler panels (console done, profiler missing)
 - [ ] EDIT-10 Tilemap, particle and animation editors
 - [x] EDIT-11 Autosave and crash recovery
@@ -169,7 +170,7 @@ Task IDs are stable: use them in progress notes and session briefs.
 - [ ] SHIP-4 Crash reports written to disk
 - [ ] SHIP-5 Checks on NVIDIA, AMD and Intel GPUs
 - [ ] SHIP-6 Getting-started guide, API docs, examples
-- [ ] SHIP-7 Project templates for 2D and 3D
+- [x] SHIP-7 Project templates for 2D and 3D (the presets of the hub)
 - [ ] SHIP-8 Automated builds and tests
 - [ ] SHIP-9 Ship one complete small game
 - [ ] SHIP-10 Android build

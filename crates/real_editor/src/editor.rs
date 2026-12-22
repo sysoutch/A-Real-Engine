@@ -1,15 +1,14 @@
-//! The whole window: the start screen, or an open project.
+//! The whole window: the hub, or an open project.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use egui::{Color32, CornerRadius, RichText, Stroke, Ui};
+use egui::{Color32, CornerRadius, Stroke, Ui};
 use egui_dock::{DockArea, DockState, NodeIndex, Style};
 use real_engine::app::App;
 
-use crate::icons;
+use crate::hub::{Hub, Outcome};
+use crate::templates::{self, Recipe};
 use crate::workspace::{Next, Tab, Workspace};
-
-const MAX_RECENT: usize = 8;
 
 pub struct Editor {
     setup: fn(&mut App),
@@ -17,10 +16,8 @@ pub struct Editor {
     quiet: bool,
     pub workspace: Option<Workspace>,
     dock: DockState<Tab>,
-    recent: Vec<PathBuf>,
-    new_name: String,
-    new_two_d: bool,
-    problem: Option<String>,
+    /// What is shown while no project is open.
+    pub hub: Hub,
     /// The window can close.
     pub quit: bool,
 }
@@ -72,40 +69,41 @@ impl Editor {
             quiet,
             workspace: None,
             dock: layout(),
-            recent: if quiet { Vec::new() } else { read_recent() },
-            new_name: "My game".into(),
-            new_two_d: false,
-            problem: None,
+            hub: Hub::new(quiet),
             quit: false,
         }
     }
 
     pub fn open(&mut self, folder: &Path) {
+        if !folder.join("project.ron").exists() {
+            let problem = format!(
+                "There is no project in {}. A project is a folder with a project.ron in it.",
+                folder.display()
+            );
+            self.hub.problem = Some(problem);
+            return;
+        }
         let result = Workspace::open(folder, self.setup, self.quiet);
-        self.opened(folder, result);
+        self.opened(folder, result, false);
     }
 
-    pub fn create(&mut self, folder: &Path, name: &str, two_d: bool) {
-        let result = Workspace::create(folder, name, two_d, self.setup, self.quiet);
-        self.opened(folder, result);
+    /// Makes a project from a preset and opens it.
+    pub fn create(&mut self, folder: &Path, recipe: &Recipe) {
+        let result = templates::create(folder, recipe)
+            .and_then(|()| Workspace::open(folder, self.setup, self.quiet));
+        self.opened(folder, result, true);
     }
 
-    fn opened(&mut self, folder: &Path, result: Result<Workspace, String>) {
+    fn opened(&mut self, folder: &Path, result: Result<Workspace, String>, made: bool) {
         match result {
             Ok(workspace) => {
                 self.workspace = Some(workspace);
-                self.problem = None;
                 self.dock = layout();
-                self.recent.retain(|recent| recent != folder);
-                self.recent.insert(0, folder.into());
-                self.recent.truncate(MAX_RECENT);
-                if !self.quiet {
-                    write_recent(&self.recent);
-                }
+                self.hub.opened(folder, made);
             }
             Err(problem) => {
                 log::error!("{problem}");
-                self.problem = Some(problem);
+                self.hub.problem = Some(problem);
             }
         }
     }
@@ -130,7 +128,11 @@ impl Editor {
 
     pub fn ui(&mut self, ui: &mut Ui, delta: f32) {
         let Some(workspace) = &mut self.workspace else {
-            self.start_screen(ui);
+            match self.hub.ui(ui) {
+                Some(Outcome::Open(folder)) => self.open(&folder),
+                Some(Outcome::Create(folder, recipe)) => self.create(&folder, &recipe),
+                None => {}
+            }
             return;
         };
         workspace.shortcuts(ui);
@@ -162,116 +164,11 @@ impl Editor {
         workspace.finish_frame(ui.ctx(), delta);
         match workspace.leave.take() {
             Some(Next::Quit) => self.quit = true,
-            Some(_) => self.workspace = None,
+            Some(_) => {
+                self.workspace = None;
+                self.hub.come_back();
+            }
             None => {}
         }
-    }
-
-    fn start_screen(&mut self, ui: &mut Ui) {
-        let mut open = None;
-        egui::CentralPanel::default_margins().show(ui, |ui| {
-            ui.vertical_centered(|ui| {
-                ui.add_space(ui.available_height() * 0.12);
-                ui.label(RichText::new("A Real Engine").size(38.0).strong());
-                ui.add_space(24.0);
-                ui.set_max_width(460.0);
-
-                card(ui, |ui| {
-                    ui.heading("New project");
-                    ui.horizontal(|ui| {
-                        ui.label("Name");
-                        ui.text_edit_singleline(&mut self.new_name);
-                    });
-                    ui.horizontal(|ui| {
-                        ui.label("Kind");
-                        ui.selectable_value(&mut self.new_two_d, false, "3D");
-                        ui.selectable_value(&mut self.new_two_d, true, "2D");
-                    });
-                    let forbidden = |c: char| c.is_control() || r#"\/:*?"<>|"#.contains(c);
-                    let name = self.new_name.trim().to_string();
-                    let usable = !name.is_empty() && !name.contains(forbidden);
-                    let button = ui.add_enabled(
-                        usable,
-                        egui::Button::new(icons::with(icons::FOLDER_PLUS, "Choose a place…")),
-                    );
-                    if button.clicked() {
-                        let place = rfd::FileDialog::new()
-                            .set_title("Where should the project's folder go?")
-                            .pick_folder();
-                        if let Some(place) = place {
-                            self.create(&place.join(&name), &name, self.new_two_d);
-                        }
-                    }
-                });
-                ui.add_space(12.0);
-                card(ui, |ui| {
-                    ui.heading("Open a project");
-                    if ui
-                        .button(icons::with(icons::FOLDER_OPEN, "Choose a folder…"))
-                        .clicked()
-                    {
-                        open = rfd::FileDialog::new().pick_folder();
-                    }
-                    for folder in &self.recent {
-                        let name = folder.file_name().unwrap_or_default().to_string_lossy();
-                        if ui
-                            .link(name)
-                            .on_hover_text(folder.display().to_string())
-                            .clicked()
-                        {
-                            open = Some(folder.clone());
-                        }
-                    }
-                });
-                if let Some(problem) = &self.problem {
-                    ui.add_space(12.0);
-                    ui.colored_label(ui.visuals().error_fg_color, problem);
-                }
-            });
-        });
-        if let Some(folder) = open {
-            self.open(&folder);
-        }
-    }
-}
-
-fn card(ui: &mut Ui, content: impl FnOnce(&mut Ui)) {
-    let layout = egui::Layout::top_down(egui::Align::Min);
-    ui.allocate_ui_with_layout(egui::vec2(454.0, 0.0), layout, |ui| {
-        ui.group(|ui| {
-            ui.set_width(440.0);
-            content(ui);
-        });
-    });
-}
-
-/// Where the list of recent projects is kept.
-fn recent_file() -> Option<PathBuf> {
-    let base = std::env::var_os("APPDATA")
-        .or_else(|| std::env::var_os("XDG_CONFIG_HOME"))
-        .map(PathBuf::from)
-        .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".config")))?;
-    Some(base.join("RealEngine").join("recent.ron"))
-}
-
-fn read_recent() -> Vec<PathBuf> {
-    let text = recent_file().and_then(|path| std::fs::read_to_string(path).ok());
-    let mut recent: Vec<PathBuf> = text
-        .and_then(|text| ron::from_str(&text).ok())
-        .unwrap_or_default();
-    recent.retain(|folder| folder.join("project.ron").exists());
-    recent
-}
-
-fn write_recent(recent: &[PathBuf]) {
-    let Some(path) = recent_file() else {
-        return;
-    };
-    let write = || {
-        std::fs::create_dir_all(path.parent().unwrap_or(&path))?;
-        std::fs::write(&path, ron::to_string(recent).unwrap_or_default())
-    };
-    if let Err(error) = write() {
-        log::warn!("could not remember the project: {error}");
     }
 }

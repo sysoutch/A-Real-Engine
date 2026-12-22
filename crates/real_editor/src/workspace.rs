@@ -26,6 +26,7 @@ use crate::interface::{is_interface, Drag};
 use crate::live::Live;
 use crate::objects;
 use crate::overlay::Picker;
+use crate::templates;
 
 const UNDO_STEPS: usize = 300;
 const AUTOSAVE_AFTER: Duration = Duration::from_secs(30);
@@ -237,27 +238,6 @@ impl Workspace {
     }
 
     /// Creates a project with a scene to start from.
-    pub fn create(
-        folder: &Path,
-        name: &str,
-        two_d: bool,
-        setup: fn(&mut App),
-        silent: bool,
-    ) -> Result<Self, String> {
-        let settings = real_runtime::ProjectSettings {
-            name: name.into(),
-            two_d,
-            ..Default::default()
-        };
-        let project = Project::create(folder, settings)?;
-        let live = Live::new(setup);
-        let document = objects::starter(live.app.world.resource(), two_d);
-        let scene = document.to_scene(None);
-        let text = scene.to_ron().map_err(|error| error.to_string())?;
-        project.write(&project.settings.main_scene, &text)?;
-        Self::open(folder, setup, silent)
-    }
-
     pub fn say(&mut self, text: impl Into<String>) {
         self.message = Some((text.into(), Instant::now()));
     }
@@ -843,9 +823,13 @@ impl Workspace {
             },
             Next::NewScene(name) => {
                 let name = self.free_name("scenes", name, SCENE_END);
-                let start = objects::starter(&self.registry(), self.project.settings.two_d);
-                self.replace_scene(name, &start.to_scene(None));
-                self.save();
+                match templates::starter_scene(self.project.settings.two_d) {
+                    Ok(start) => {
+                        self.replace_scene(name, &start);
+                        self.save();
+                    }
+                    Err(error) => log::error!("{name}: {error}"),
+                }
             }
             Next::Quit | Next::CloseProject => self.leave = Some(next),
         }

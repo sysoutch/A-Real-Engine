@@ -60,6 +60,10 @@ take care of a whole menu. See [scripting](scripting.md).
 `find("Heart").icon = "heart-break"` shows another icon, and `""` shows none. In C#,
 it is `Find("Heart").Icon`.
 
+`find("Jump").held` says whether the mouse or a finger holds a button or slider
+down right now, which is what buttons on a touch screen need. In C#, it is
+`Find("Jump").Held`.
+
 ## Icons in your own games
 
 The icons are from Phosphor and free to use, also in games that you sell. Their

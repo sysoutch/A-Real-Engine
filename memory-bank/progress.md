@@ -5,6 +5,42 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- EDIT-13 and SHIP-7 done: the hub, and projects made from presets. Guide in
+  `docs/projects.md`.
+  - The hub (`real_editor/src/hub`) replaces the old start screen: a list of
+    recent projects (open, take off the list, search from six on, folders that
+    are gone are marked), **Open folder…**, and the page for a new project.
+  - A new project is chosen as kind (2D, 3D), platforms (desktop, web, mobile,
+    several), game type (empty, jump and run, shooter, kart, blocks, adventure,
+    puzzle), camera (first person, third person, both with V) and angle (free,
+    sidescroller, top-down, isometric). 46 combinations can be made. What does
+    not fit is pale and says why below its row.
+  - Presets are in `real_editor/src/templates`: `options.rs` has the choices
+    and the rules, `build.rs` the pieces (level, player, camera, interface),
+    `games/` one file per game type. The 25 Lua scripts are real files in
+    `real_editor/templates/scripts`. A game says where things are on a plan,
+    and the builder turns that into a 2D or a 3D world.
+  - New for scripts: `object.held` (Lua) and `Held` (C#), whether the mouse or
+    a finger holds a button down. Buttons on the screen need it.
+  - `project.ron` has `platforms` now. Old files load as desktop. The editor
+    shows it under **Project**.
+  - A project is never made in a folder that has files in it. New scenes start
+    with the scene of the empty preset, so `objects::starter` is gone.
+  - `--shot` also saves every state of the hub in five window sizes (`hub/`)
+    and every preset while it is edited and played (`presets/`).
+  - Checked: tests make all 46 projects with and without touch buttons, run
+    them, move the player, jump, shoot, push crates and collect coins, and fail
+    on any message from a script. A test clicks through the hub from the empty
+    list to a running project and back. All workspace tests, clippy, fmt.
+    Pictures of all hub states and of all presets were looked at.
+  - Not checked: the real window with a real mouse and keyboard (pictures come
+    from a made-up one), the folder dialogs, a gamepad, real phones and
+    browsers, and how the presets feel to play for longer than a few seconds.
+  - Missing in the engine, see CORE-12: only one finger counts, so buttons on
+    the screen cannot be held together, and nothing turns a first person camera
+    on a phone. Exporting a project for web or phones does not exist yet, which
+    the hub says.
+
 - Checked on the new computer after the move. It needed `wasm-bindgen-cli`
   0.2.130 (0.2.100 was installed) and the .NET SDK 10 (only 8 and 9 were). Both
   are installed now. Rust 1.97.1 and Node 22 are older than on the old computer

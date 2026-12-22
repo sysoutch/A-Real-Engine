@@ -1,0 +1,388 @@
+//! The buttons, cards and texts that the hub is made of. One of each kind, so
+//! that every page looks the same.
+
+use egui::{
+    vec2, Align2, CursorIcon, Label, Pos2, Rect, Response, RichText, Sense, Stroke, StrokeKind, Ui,
+    Vec2,
+};
+
+use super::theme::*;
+
+pub const BUTTON_HEIGHT: f32 = 36.0;
+pub const CHIP_HEIGHT: f32 = 36.0;
+pub const CARD_HEIGHT: f32 = 84.0;
+const ICON: f32 = 20.0;
+const PADDING: f32 = 14.0;
+
+/// Text that is not a control: it cannot be marked with the mouse.
+pub fn text(ui: &mut Ui, text: &str, size: f32, color: egui::Color32) -> Response {
+    let text = RichText::new(text).size(size).color(color);
+    ui.add(Label::new(text).selectable(false))
+}
+
+/// The name of a group of choices.
+pub fn section(ui: &mut Ui, title: &str) {
+    text(ui, title, BODY, WEAK);
+    ui.add_space(8.0);
+}
+
+fn fade(color: egui::Color32, enabled: bool) -> egui::Color32 {
+    if enabled {
+        color
+    } else {
+        mix(BACKGROUND, color, DISABLED)
+    }
+}
+
+/// How far the mouse is over something, from 0 to 1, changing smoothly.
+fn hover(ui: &Ui, response: &Response) -> f32 {
+    ui.ctx().animate_bool(response.id, response.hovered())
+}
+
+fn focus_ring(ui: &Ui, response: &Response, radius: f32) {
+    if response.has_focus() {
+        let stroke = Stroke::new(1.5, ACCENT);
+        ui.painter().rect_stroke(
+            response.rect.expand(2.0),
+            radius + 2.0,
+            stroke,
+            StrokeKind::Outside,
+        );
+    }
+}
+
+fn hand(response: Response, enabled: bool) -> Response {
+    if enabled {
+        response.on_hover_cursor(CursorIcon::PointingHand)
+    } else {
+        response
+    }
+}
+
+/// Whether a card shows that several can be chosen.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Mark {
+    None,
+    Check,
+}
+
+/// A large choice with an icon, a name and a line about it.
+#[allow(clippy::too_many_arguments)]
+pub fn card(
+    ui: &mut Ui,
+    width: f32,
+    icon: &str,
+    title: &str,
+    about: &str,
+    chosen: bool,
+    enabled: bool,
+    mark: Mark,
+) -> Response {
+    let (rect, response) = ui.allocate_exact_size(vec2(width, CARD_HEIGHT), Sense::click());
+    if !ui.is_rect_visible(rect) {
+        return response;
+    }
+    let lift = if enabled { hover(ui, &response) } else { 0.0 };
+    let fill = if chosen {
+        CHOSEN
+    } else {
+        mix(CARD, CARD_HOVER, lift)
+    };
+    let line = if chosen {
+        ACCENT
+    } else {
+        mix(CARD, LINE, lift)
+    };
+    let painter = ui.painter();
+    painter.rect(
+        rect,
+        RADIUS,
+        fade(fill, enabled),
+        Stroke::new(if chosen { 1.5 } else { 1.0 }, fade(line, enabled)),
+        StrokeKind::Inside,
+    );
+    let inside = rect.shrink(PADDING);
+    let icon_color = if chosen { ACCENT } else { TEXT };
+    painter.text(
+        inside.left_top() + vec2(0.0, 1.0),
+        Align2::LEFT_TOP,
+        icon,
+        font(ICON),
+        fade(icon_color, enabled),
+    );
+    painter.text(
+        inside.left_top() + vec2(ICON + 9.0, 1.0),
+        Align2::LEFT_TOP,
+        title,
+        font(HEADING),
+        fade(TEXT, enabled),
+    );
+    if mark == Mark::Check {
+        let (sign, color) = match chosen {
+            true => (crate::icons::CHECK_CIRCLE, ACCENT),
+            false => (crate::icons::CIRCLE, FAINT),
+        };
+        painter.text(
+            inside.right_top(),
+            Align2::RIGHT_TOP,
+            sign,
+            font(18.0),
+            color,
+        );
+    }
+    let about = painter.layout(
+        about.into(),
+        font(SMALL),
+        fade(WEAK, enabled),
+        inside.width(),
+    );
+    painter.galley(inside.left_top() + vec2(0.0, 28.0), about, WEAK);
+    focus_ring(ui, &response, RADIUS);
+    hand(response, enabled)
+}
+
+/// A small choice in a row of them.
+pub fn chip(ui: &mut Ui, icon: &str, label: &str, chosen: bool, enabled: bool) -> Response {
+    let words = ui.painter().layout_no_wrap(label.into(), font(BODY), TEXT);
+    let width = PADDING + 18.0 + 7.0 + words.size().x + PADDING;
+    let (rect, response) = ui.allocate_exact_size(vec2(width, CHIP_HEIGHT), Sense::click());
+    if !ui.is_rect_visible(rect) {
+        return response;
+    }
+    let lift = if enabled { hover(ui, &response) } else { 0.0 };
+    let fill = if chosen {
+        CHOSEN
+    } else {
+        mix(CARD, CARD_HOVER, lift)
+    };
+    let line = if chosen {
+        ACCENT
+    } else {
+        mix(CARD, LINE, lift)
+    };
+    let painter = ui.painter();
+    painter.rect(
+        rect,
+        CHIP_HEIGHT * 0.5,
+        fade(fill, enabled),
+        Stroke::new(if chosen { 1.5 } else { 1.0 }, fade(line, enabled)),
+        StrokeKind::Inside,
+    );
+    let left = rect.left_center() + vec2(PADDING, 0.0);
+    let icon_color = if chosen { ACCENT } else { TEXT };
+    painter.text(
+        left,
+        Align2::LEFT_CENTER,
+        icon,
+        font(18.0),
+        fade(icon_color, enabled),
+    );
+    painter.text(
+        left + vec2(25.0, 0.0),
+        Align2::LEFT_CENTER,
+        label,
+        font(BODY),
+        fade(TEXT, enabled),
+    );
+    focus_ring(ui, &response, CHIP_HEIGHT * 0.5);
+    hand(response, enabled)
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Weight {
+    /// The one way forward on a page.
+    Primary,
+    Secondary,
+}
+
+/// `width` of `None` makes it as wide as its text.
+pub fn button(
+    ui: &mut Ui,
+    icon: &str,
+    label: &str,
+    weight: Weight,
+    enabled: bool,
+    width: Option<f32>,
+) -> Response {
+    let words = ui.painter().layout_no_wrap(label.into(), font(BODY), TEXT);
+    let content = 18.0 + 8.0 + words.size().x;
+    let width = width.unwrap_or(content + 32.0);
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let (rect, response) = ui.allocate_exact_size(vec2(width, BUTTON_HEIGHT), sense);
+    if !ui.is_rect_visible(rect) {
+        return response;
+    }
+    let lift = if enabled { hover(ui, &response) } else { 0.0 };
+    let pressed = enabled && response.is_pointer_button_down_on();
+    let fill = match weight {
+        Weight::Primary => mix(ACCENT_FILL, ACCENT_FILL_HOVER, lift),
+        Weight::Secondary => mix(CARD_HOVER, LINE, lift),
+    };
+    let fill = if pressed {
+        mix(fill, BACKGROUND, 0.25)
+    } else {
+        fill
+    };
+    let color = match weight {
+        Weight::Primary => egui::Color32::WHITE,
+        Weight::Secondary => TEXT,
+    };
+    let painter = ui.painter();
+    painter.rect_filled(rect, 6.0, fade(fill, enabled));
+    let left = rect.center() - vec2(content * 0.5, 0.0);
+    painter.text(
+        left,
+        Align2::LEFT_CENTER,
+        icon,
+        font(18.0),
+        fade(color, enabled),
+    );
+    painter.text(
+        left + vec2(26.0, 0.0),
+        Align2::LEFT_CENTER,
+        label,
+        font(BODY),
+        fade(color, enabled),
+    );
+    focus_ring(ui, &response, 6.0);
+    hand(response, enabled)
+}
+
+/// A button that is only an icon, at a given place. `hint` says what it does.
+pub fn icon_button(ui: &mut Ui, rect: Rect, id: egui::Id, icon: &str, hint: &str) -> Response {
+    let response = ui.interact(rect, id, Sense::click());
+    let lift = hover(ui, &response);
+    let painter = ui.painter();
+    painter.rect_filled(
+        rect,
+        6.0,
+        mix(CARD_HOVER, LINE, lift).gamma_multiply(lift.max(0.001)),
+    );
+    painter.text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        icon,
+        font(16.0),
+        mix(WEAK, TEXT, lift),
+    );
+    focus_ring(ui, &response, 6.0);
+    response
+        .on_hover_cursor(CursorIcon::PointingHand)
+        .on_hover_text(hint)
+}
+
+/// An entry of the menu on the left. Only the icon is shown if `narrow`.
+pub fn menu_entry(
+    ui: &mut Ui,
+    rect: Rect,
+    icon: &str,
+    label: &str,
+    here: bool,
+    narrow: bool,
+) -> Response {
+    let response = ui.interact(rect, ui.scope_id().with(label), Sense::click());
+    let lift = hover(ui, &response);
+    let painter = ui.painter();
+    if here {
+        painter.rect_filled(rect, 6.0, CARD);
+        let bar = Rect::from_min_size(
+            rect.left_top() + vec2(0.0, 9.0),
+            vec2(3.0, rect.height() - 18.0),
+        );
+        painter.rect_filled(bar, 1.5, ACCENT);
+    } else {
+        painter.rect_filled(rect, 6.0, CARD.gamma_multiply(lift.max(0.001)));
+    }
+    let color = if here { TEXT } else { mix(WEAK, TEXT, lift) };
+    if narrow {
+        painter.text(
+            rect.center(),
+            Align2::CENTER_CENTER,
+            icon,
+            font(20.0),
+            color,
+        );
+    } else {
+        let left = rect.left_center() + vec2(14.0, 0.0);
+        painter.text(left, Align2::LEFT_CENTER, icon, font(18.0), color);
+        painter.text(
+            left + vec2(28.0, 0.0),
+            Align2::LEFT_CENTER,
+            label,
+            font(BODY + 0.5),
+            color,
+        );
+    }
+    focus_ring(ui, &response, 6.0);
+    let response = response.on_hover_cursor(CursorIcon::PointingHand);
+    if narrow {
+        response.on_hover_text(label)
+    } else {
+        response
+    }
+}
+
+/// A short word on a colored ground, such as "3D".
+pub fn pill(ui: &Ui, right_center: Pos2, label: &str, color: egui::Color32) -> Rect {
+    let painter = ui.painter();
+    let words = painter.layout_no_wrap(label.into(), font(SMALL), color);
+    let size = words.size() + vec2(16.0, 6.0);
+    let rect = Rect::from_min_size(right_center - vec2(size.x, size.y * 0.5), size);
+    painter.rect_filled(rect, size.y * 0.5, mix(CARD, color, 0.16));
+    painter.galley(rect.min + vec2(8.0, 3.0), words, color);
+    rect
+}
+
+/// A line with an icon in front, for notes and reasons.
+pub fn note(ui: &mut Ui, icon: &str, words: &str, color: egui::Color32) {
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
+        text(ui, icon, BODY + 1.0, color);
+        ui.add(
+            Label::new(RichText::new(words).size(SMALL).color(color))
+                .selectable(false)
+                .wrap(),
+        );
+    });
+}
+
+/// Text in one line that ends in "…" if it is too long.
+pub fn one_line(ui: &Ui, at: Pos2, words: &str, size: f32, color: egui::Color32, width: f32) {
+    let mut job = egui::text::LayoutJob::simple_singleline(words.into(), font(size), color);
+    job.wrap.max_width = width.max(0.0);
+    job.wrap.max_rows = 1;
+    job.wrap.break_anywhere = true;
+    let painter = ui.painter();
+    let galley = painter.layout_job(job);
+    painter.galley(at, galley, color);
+}
+
+/// An icon and two lines in the middle of an empty page. Returns nothing: add
+/// buttons below it.
+pub fn empty(ui: &mut Ui, icon: &str, title: &str, words: &str) {
+    ui.vertical_centered(|ui| {
+        text(ui, icon, 52.0, FAINT);
+        ui.add_space(10.0);
+        text(ui, title, 18.0, TEXT);
+        ui.add_space(4.0);
+        ui.scope(|ui| {
+            ui.set_max_width(420.0);
+            let words = RichText::new(words).size(BODY).color(WEAK);
+            ui.add(
+                Label::new(words)
+                    .selectable(false)
+                    .wrap()
+                    .halign(egui::Align::Center),
+            );
+        });
+    });
+}
+
+pub fn size_of_button(ui: &Ui, label: &str) -> Vec2 {
+    let words = ui.painter().layout_no_wrap(label.into(), font(BODY), TEXT);
+    vec2(18.0 + 8.0 + words.size().x + 32.0, BUTTON_HEIGHT)
+}

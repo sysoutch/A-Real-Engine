@@ -1,0 +1,151 @@
+//! The projects that were opened lately, and where new ones go. Kept in the
+//! user's settings folder, not in any project.
+
+use std::path::{Path, PathBuf};
+
+use real_runtime::{Platform, Project};
+use serde::{Deserialize, Serialize};
+
+const MAX_RECENT: usize = 20;
+const FOLDER: &str = "RealEngine";
+const RECENT: &str = "recent.ron";
+const SETTINGS: &str = "hub.ron";
+
+/// What the list shows about a project.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Entry {
+    pub folder: PathBuf,
+    pub name: String,
+    pub two_d: bool,
+    pub platforms: Vec<Platform>,
+    /// The folder is gone or has no project in it any more.
+    pub missing: bool,
+}
+
+impl Entry {
+    fn read(folder: &Path) -> Self {
+        let folder_name = folder.file_name().unwrap_or_default().to_string_lossy();
+        match Project::load(folder) {
+            Ok(project) => Self {
+                folder: folder.into(),
+                name: project.settings.name,
+                two_d: project.settings.two_d,
+                platforms: project.settings.platforms,
+                missing: false,
+            },
+            Err(_) => Self {
+                folder: folder.into(),
+                name: folder_name.into(),
+                two_d: false,
+                platforms: Vec::new(),
+                missing: true,
+            },
+        }
+    }
+}
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Settings {
+    /// The folder that new projects are made in.
+    projects_folder: String,
+}
+
+fn settings_folder() -> Option<PathBuf> {
+    let base = std::env::var_os("APPDATA")
+        .or_else(|| std::env::var_os("XDG_CONFIG_HOME"))
+        .map(PathBuf::from)
+        .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".config")))?;
+    Some(base.join(FOLDER))
+}
+
+fn read<T: serde::de::DeserializeOwned + Default>(file: &str) -> T {
+    let text = settings_folder().and_then(|folder| std::fs::read_to_string(folder.join(file)).ok());
+    text.and_then(|text| ron::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+fn write<T: Serialize>(file: &str, value: &T) {
+    let Some(folder) = settings_folder() else {
+        return;
+    };
+    let write = || {
+        std::fs::create_dir_all(&folder)?;
+        std::fs::write(folder.join(file), ron::to_string(value).unwrap_or_default())
+    };
+    if let Err(error) = write() {
+        log::warn!("could not remember the project: {error}");
+    }
+}
+
+/// Where projects go if nothing else was chosen yet.
+fn usual_projects_folder() -> String {
+    let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"));
+    let folder = home.map(|home| PathBuf::from(home).join("Documents").join("A Real Engine"));
+    folder.map_or(String::new(), |folder| folder.display().to_string())
+}
+
+pub struct Recent {
+    pub entries: Vec<Entry>,
+    /// Nothing is read from or written to this computer's settings.
+    quiet: bool,
+}
+
+impl Recent {
+    pub fn load(quiet: bool) -> Self {
+        let folders: Vec<PathBuf> = if quiet { Vec::new() } else { read(RECENT) };
+        Self {
+            entries: folders.iter().map(|folder| Entry::read(folder)).collect(),
+            quiet,
+        }
+    }
+
+    fn save(&self) {
+        if !self.quiet {
+            let folders: Vec<&PathBuf> = self.entries.iter().map(|entry| &entry.folder).collect();
+            write(RECENT, &folders);
+        }
+    }
+
+    /// Puts a project first in the list.
+    pub fn add(&mut self, folder: &Path) {
+        self.entries.retain(|entry| entry.folder != folder);
+        self.entries.insert(0, Entry::read(folder));
+        self.entries.truncate(MAX_RECENT);
+        self.save();
+    }
+
+    /// Takes a project off the list. Its folder stays as it is.
+    pub fn remove(&mut self, folder: &Path) {
+        self.entries.retain(|entry| entry.folder != folder);
+        self.save();
+    }
+
+    /// Looks at all projects again, because names change and folders vanish.
+    pub fn refresh(&mut self) {
+        for entry in &mut self.entries {
+            *entry = Entry::read(&entry.folder);
+        }
+    }
+
+    pub fn projects_folder(&self) -> String {
+        if self.quiet {
+            return String::new();
+        }
+        let chosen = read::<Settings>(SETTINGS).projects_folder;
+        if chosen.is_empty() {
+            usual_projects_folder()
+        } else {
+            chosen
+        }
+    }
+
+    pub fn set_projects_folder(&self, folder: &str) {
+        if !self.quiet {
+            let settings = Settings {
+                projects_folder: folder.into(),
+            };
+            write(SETTINGS, &settings);
+        }
+    }
+}

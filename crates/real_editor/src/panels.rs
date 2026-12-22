@@ -19,6 +19,7 @@ use crate::inspector::{self, readable, Fields};
 use crate::objects::TEMPLATES;
 use crate::overlay;
 use crate::scripts::choose_language;
+use crate::templates;
 use crate::workspace::{file_label, Action, Dialog, Next, Tab, Workspace};
 
 const PLAYING: Color32 = Color32::from_rgb(90, 200, 120);
@@ -839,6 +840,27 @@ impl Workspace {
             ui.end_row();
             ui.label("2D game");
             ui.checkbox(&mut settings.two_d, "");
+            ui.end_row();
+            ui.label("Platforms");
+            ui.horizontal(|ui| {
+                for platform in templates::PLATFORMS {
+                    let mut wanted = settings.platforms.contains(&platform);
+                    let icon = icons::of_platform(platform);
+                    let label = icons::with(icon, templates::platform_label(platform));
+                    let only_one = wanted && settings.platforms.len() == 1;
+                    let toggle = ui.add_enabled(!only_one, egui::Button::selectable(wanted, label));
+                    if toggle
+                        .on_disabled_hover_text("A game needs at least one platform.")
+                        .clicked()
+                    {
+                        wanted = !wanted;
+                        settings.platforms.retain(|other| *other != platform);
+                        if wanted {
+                            settings.platforms.push(platform);
+                        }
+                    }
+                }
+            });
             ui.end_row();
             ui.label("Pixel art");
             ui.checkbox(&mut settings.pixel_art, "")

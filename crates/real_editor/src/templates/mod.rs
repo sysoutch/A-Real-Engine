@@ -1,0 +1,71 @@
+//! Projects to start from: a small scene, a player and a camera for every game
+//! type that the hub offers. The scripts are in `templates/scripts`.
+
+mod build;
+mod files;
+mod games;
+mod options;
+mod scene;
+#[cfg(test)]
+mod tests;
+
+use std::path::Path;
+
+use real_runtime::{Project, ProjectSettings};
+
+pub use options::{
+    platform_about, platform_label, Angle, Camera, Game, Kind, Platform, Recipe, PLATFORMS,
+};
+
+/// All files of a new project, by their name inside its folder.
+pub fn files(recipe: &Recipe) -> Result<Vec<(String, String)>, String> {
+    if let Some(problem) = recipe.problem() {
+        return Err(problem);
+    }
+    let mut build = build::Build::new(recipe);
+    match recipe.game {
+        Game::Empty => games::empty::build(&mut build),
+        Game::Platformer => games::platformer::build(&mut build),
+        Game::Shooter => games::shooter::build(&mut build),
+        Game::Kart => games::kart::build(&mut build),
+        Game::Blocks => games::blocks::build(&mut build),
+        Game::Adventure => games::adventure::build(&mut build),
+        Game::Puzzle => games::puzzle::build(&mut build),
+    }
+    Ok(build.finish().into_iter().collect())
+}
+
+pub fn settings(recipe: &Recipe) -> ProjectSettings {
+    ProjectSettings {
+        name: recipe.name.clone(),
+        two_d: recipe.two_d(),
+        platforms: recipe.platforms.clone(),
+        ..Default::default()
+    }
+}
+
+/// Makes the folder and writes the project into it. Never touches a folder
+/// that has something in it.
+pub fn create(folder: &Path, recipe: &Recipe) -> Result<(), String> {
+    let files = files(recipe)?;
+    let used = std::fs::read_dir(folder).is_ok_and(|mut entries| entries.next().is_some());
+    if used {
+        return Err(format!("{} is not empty", folder.display()));
+    }
+    let project = Project::create(folder, settings(recipe))?;
+    for (name, text) in files {
+        project.write(&name, &text)?;
+    }
+    Ok(())
+}
+
+/// What a new scene starts with: the scene of an empty project.
+pub fn starter_scene(two_d: bool) -> Result<real_scene::Scene, String> {
+    let kind = if two_d { Kind::TwoD } else { Kind::ThreeD };
+    let files = files(&Recipe::new("", kind, Game::Empty))?;
+    let scene = files
+        .iter()
+        .find(|(name, _)| name.ends_with(real_runtime::SCENE_END));
+    let (_, text) = scene.ok_or("the empty project has no scene")?;
+    real_scene::Scene::from_ron(text).map_err(|error| error.to_string())
+}

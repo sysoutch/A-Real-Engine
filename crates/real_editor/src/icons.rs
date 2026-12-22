@@ -65,3 +65,49 @@ pub fn of_node(node: &Node) -> &'static str {
     let found = icons.iter().find(|(name, _)| has(name));
     found.map_or(CIRCLE_DASHED, |(_, icon)| icon)
 }
+
+use crate::templates::{Angle, Camera, Game, Kind, Platform};
+
+pub fn of_kind(kind: Kind) -> &'static str {
+    match kind {
+        Kind::TwoD => STACK,
+        Kind::ThreeD => CUBE,
+    }
+}
+
+pub fn of_platform(platform: Platform) -> &'static str {
+    match platform {
+        Platform::Desktop => DESKTOP,
+        Platform::Web => GLOBE,
+        Platform::Mobile => DEVICE_MOBILE,
+    }
+}
+
+pub fn of_game(game: Game) -> &'static str {
+    match game {
+        Game::Empty => SELECTION,
+        Game::Platformer => PERSON_SIMPLE_RUN,
+        Game::Shooter => CROSSHAIR,
+        Game::Kart => STEERING_WHEEL,
+        Game::Blocks => WALL,
+        Game::Adventure => COMPASS,
+        Game::Puzzle => PUZZLE_PIECE,
+    }
+}
+
+pub fn of_camera(camera: Camera) -> &'static str {
+    match camera {
+        Camera::FirstPerson => EYE,
+        Camera::ThirdPerson => USER_FOCUS,
+        Camera::Both => SWAP,
+    }
+}
+
+pub fn of_angle(angle: Angle) -> &'static str {
+    match angle {
+        Angle::Free => ARROWS_CLOCKWISE,
+        Angle::Side => ARROWS_HORIZONTAL,
+        Angle::TopDown => ARROW_LINE_DOWN,
+        Angle::Isometric => PERSPECTIVE,
+    }
+}

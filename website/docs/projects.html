@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Starting a project – A Real Engine</title>
+<link rel="icon" href="../img/icon.png">
+<link rel="stylesheet" href="../css/site.css">
+</head>
+<body class="docs-page">
+<!-- Made by tools/update.mjs. Change the file in docs/ instead. -->
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <a class="name" href="../">A Real Engine</a>
+  <nav aria-label="Main">
+    <a href="../#scripts">Scripts</a>
+    <a href="../#editor">Editor</a>
+    <a href="../#platforms">Platforms</a>
+    <a href="../#start">Get started</a>
+    <a href="./">Docs</a>
+  </nav>
+</header>
+<div class="wide docs">
+<aside aria-label="Guides">
+  <a href="projects.html" aria-current="page">Starting a project</a>
+  <a href="scripting.html">Scripting in Lua</a>
+  <a href="csharp.html">Scripting in C#</a>
+  <a href="script-api.html">Script functions</a>
+  <a href="models.html">3D models</a>
+  <a href="animation.html">Animation</a>
+  <a href="landscape.html">Landscapes</a>
+  <a href="interface.html">User interfaces</a>
+</aside>
+<main id="main"><article>
+<h1 id="starting-a-project">Starting a project</h1>
+<p>The editor opens with the hub. It lists the projects you opened lately, and makes new ones from presets:</p>
+<pre tabindex="0"><code>cargo run -p real_editor</code></pre>
+<p>A project is a folder with a <code>project.ron</code> in it. <strong>Open folder…</strong> opens any such folder, and the cross at the end of a line takes a project off the list. The folder stays where it is.</p>
+<h2 id="a-new-project">A new project</h2>
+<p>Choose what to start from, give it a name and a folder, and press <strong>Create project</strong>. It opens in the editor, and <strong>Play</strong> runs it at once. What does not fit together cannot be chosen, and says why when the mouse is on it.</p>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Choice</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td>Kind</td><td>2D with flat pictures, or 3D with models, light and shadows</td></tr><tr><td>Platforms</td><td>Desktop, web and mobile, as many as you like. Mobile adds buttons on the screen</td></tr><tr><td>Game type</td><td>What the player does, see below</td></tr><tr><td>Camera</td><td>First person, third person, or both with <strong>V</strong> to change. Only in 3D</td></tr><tr><td>Angle</td><td>Where a camera outside of the player looks from: free, sidescroller, top-down or isometric</td></tr></tbody></table></div>
+<p>Exporting a finished game for these platforms is not part of the engine yet. The choice sets up the controls and is kept in <code>project.ron</code>. It can be changed in the editor under <strong>Project</strong>.</p>
+<h2 id="game-types">Game types</h2>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Game type</th><th scope="col">You get</th><th scope="col">Scripts to look at</th></tr></thead><tbody><tr><td>Empty</td><td>A camera, a light and boxes that fall</td><td>none</td></tr><tr><td>Jump and run</td><td>Platforms and coins</td><td><code>walk</code> or <code>run</code>, <code>pickup</code>, <code>counter</code></td></tr><tr><td>Shooter</td><td>An arena with targets</td><td><code>shoot</code>, <code>bullet</code>, <code>aim</code></td></tr><tr><td>Kart</td><td>A track around an island</td><td><code>kart</code>, <code>chase</code>, <code>seat</code></td></tr><tr><td>Blocks</td><td>A grid to build on</td><td><code>blocks</code>, <code>aim</code></td></tr><tr><td>Adventure</td><td>Two rooms, signs and gems</td><td><code>sign</code>, <code>pickup</code></td></tr><tr><td>Puzzle</td><td>Crates to push onto marks</td><td><code>step</code>, <code>puzzle</code></td></tr></tbody></table></div>
+<p>Every project is small on purpose: a scene, a player, a camera and a few short Lua scripts in its <code>scripts</code> folder. They are starting points, so change and delete what you like. <a href="scripting.html">Scripting</a> explains how they work.</p>
+<h2 id="cameras">Cameras</h2>
+<p>Each way of looking at the game is one script on the camera:</p>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Script</th><th scope="col">What it does</th></tr></thead><tbody><tr><td><code>first_person</code></td><td>Looks out of the player. The mouse or the right stick turns it</td></tr><tr><td><code>orbit</code></td><td>Stays behind the player and turns around them. Comes closer instead of going through walls</td></tr><tr><td><code>follow</code></td><td>Keeps a fixed angle. Its <strong>Offset</strong> decides whether that is from the side, from above or from a corner</td></tr><tr><td><code>chase</code>, <code>seat</code></td><td>Behind a kart, and on its driver's seat</td></tr><tr><td><code>switch_view</code></td><td>Changes between two of them with a key</td></tr><tr><td><code>camera_2d</code></td><td>Keeps the player in the picture of a 2D game</td></tr></tbody></table></div>
+<h2 id="controls">Controls</h2>
+<p>All scripts ask <code>controls.lua</code> what the player wants, so keys, gamepads and fingers are in one place:</p>
+<pre tabindex="0"><code><span class="k">local</span> Controls = require(<span class="s">&quot;controls&quot;</span>)
+
+<span class="k">function</span> Player:fixed_update()
+	<span class="k">local</span> want = Controls.move() <span class="c">-- x is right, y is up or forward</span>
+	self.entity.velocity = vec(want.x, 0, -want.y) * self.speed
+<span class="k">end</span></code></pre>
+<p>With <strong>Mobile</strong> chosen, the scene has an object named <strong>Touch</strong> with a button for every direction. <code>touch.lua</code> tells <code>controls.lua</code> which of them are held, using <code>held</code> of a button (see <a href="interface.html">user interfaces</a>). On a computer the buttons are hidden, unless the project is only for phones. For now one finger counts at a time, so running and jumping together needs a keyboard or a gamepad.</p>
+</article></main>
+</div>
+</body>
+</html>

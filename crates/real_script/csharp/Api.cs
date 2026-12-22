@@ -206,6 +206,8 @@ public sealed class Entity : IEquatable<Entity>
     public float Opacity { get => Get("opacity").Number; set => Set("opacity", value); }
     /// <summary>How full a UiBar is, from 0 to 1.</summary>
     public float Value { get => Get("value").Number; set => Set("value", value); }
+    /// <summary>Whether the mouse or a finger holds this button or slider down.</summary>
+    public bool Held => Get("held").Bool;
     /// <summary>Whether a UiButton can be pressed.</summary>
     public bool Enabled { get => Get("enabled").Bool; set => Set("enabled", value); }
 

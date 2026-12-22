@@ -23,6 +23,14 @@ const SETTINGS: &str = "project.ron";
 /// Longer files are decoded while they play instead of up front.
 const STREAMED_SIZE: usize = 1_000_000;
 
+/// Where a game is meant to run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Platform {
+    Desktop,
+    Web,
+    Mobile,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ProjectSettings {
@@ -33,6 +41,9 @@ pub struct ProjectSettings {
     pub pixel_art: bool,
     /// New objects are for a 2D game.
     pub two_d: bool,
+    /// What the game is made for. Projects from before this was asked are for
+    /// desktop.
+    pub platforms: Vec<Platform>,
 }
 
 impl Default for ProjectSettings {
@@ -42,6 +53,7 @@ impl Default for ProjectSettings {
             main_scene: "scenes/main.scene.ron".into(),
             pixel_art: false,
             two_d: false,
+            platforms: vec![Platform::Desktop],
         }
     }
 }
