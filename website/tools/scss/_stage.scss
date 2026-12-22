@@ -8,7 +8,7 @@
 .playbar button, .toggle {
   display: inline-flex; align-items: center; gap: 8px;
   min-height: 44px; padding: 8px 16px 8px 12px; border: 0; border-radius: var(--radius); pointer-events: auto;
-  background: var(--editor); color: var(--on-dark); font: 300 16px/1.2 var(--font); cursor: pointer;
+  background: var(--editor); color: var(--on-dark); font: 500 16px/1.2 var(--font); cursor: pointer;
 }
 @include mouse { .playbar button:hover, .toggle:hover { background: var(--ink); } }
 .playbar button:focus-visible { outline-color: var(--ink); box-shadow: 0 0 0 3px var(--on-dark); }

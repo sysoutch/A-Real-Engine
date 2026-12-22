@@ -24,7 +24,7 @@
 .tabs { display: flex; padding: 8px 8px 0; background: var(--code-back); border-bottom: 1px solid var(--code-line); border-radius: var(--radius) var(--radius) 0 0; }
 .tabs button {
   min-height: 44px; padding: 8px 16px; border: 0; border-bottom: 3px solid transparent; background: none;
-  color: var(--on-dark-soft); font: 300 18px/1.2 var(--font); cursor: pointer;
+  color: var(--on-dark-soft); font: 400 18px/1.2 var(--font); cursor: pointer;
 }
 .tabs button[aria-selected="true"] { color: var(--on-dark); border-bottom-color: var(--link-dark); }
 @include from(laptop) { .scripts { padding-block: 96px; } }

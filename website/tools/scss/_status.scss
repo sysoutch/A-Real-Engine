@@ -5,11 +5,11 @@
 .status h2 { margin-bottom: 24px; }
 .table { overflow-x: auto; margin-bottom: 96px; }
 table { width: 100%; border-collapse: collapse; }
-th, td { padding: 16px 24px 16px 0; text-align: left; vertical-align: top; font-weight: 300; border-bottom: 1px solid var(--line); }
+th, td { padding: 16px 24px 16px 0; text-align: left; vertical-align: top; font-weight: 400; border-bottom: 1px solid var(--line); }
 thead th { color: var(--ink-soft); font-size: 16px; padding-block: 8px; }
-.status tbody th { font-size: 20px; line-height: 1.45; white-space: nowrap; }
+.status tbody th { font-size: 20px; line-height: 1.45; font-weight: 500; white-space: nowrap; }
 .planned { display: grid; gap: 24px 48px; margin-top: 32px; }
-.planned dt { font-size: 20px; line-height: 1.45; }
+.planned dt { font-size: 20px; line-height: 1.45; font-weight: 500; }
 .planned dd { color: var(--ink-soft); }
 @include below(tablet) {
   .status table, .status tbody, .status tr, .status th, .status td { display: block; }
