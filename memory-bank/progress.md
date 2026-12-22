@@ -3,6 +3,38 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-23
+
+- The page that runs the games on the website shows what a game costs and
+  lets the visitor change how it is drawn.
+  - A panel at the bottom left: pictures per second, draw calls, triangles
+    in view of all in the scene. The game writes its numbers into the page's
+    `data-stats` twice a second (`share_stats` in `window.rs`); the page
+    rewrites a number only when it changed.
+  - Quality: Auto, Low, Medium, High, Ultra, remembered. The page sets
+    `data-quality`, the game follows. Phones start with Auto.
+  - View: Material, Solid, Wireframe. New `ViewMode` in the engine: solid is
+    one gray lit from the camera, wireframe draws the edges of every mesh as
+    lines in a color per object. Both have programs of their own, so the
+    usual look pays nothing. The edge list of a mesh is made when first
+    needed. Sprites do not change with the view.
+  - Phones: buttons for fingers that press the same keys as a keyboard (a
+    stick, left and right, jump, next place). On a phone a game opens on a
+    page of its own, with a link back.
+  - The loading screen stayed for ten seconds on every game, because the
+    picture of a game can only be read in the moment it was drawn. It now
+    goes when the first picture is there, after 0.2 to 3 seconds.
+  - Programs are built ahead one per frame instead of all at once, which had
+    kept a first visit with WebGL2 waiting about 20 seconds.
+  - Draw calls: things that are equally far away are grouped by image, which
+    takes the platformer from 55 to 37 calls with the same picture, pixel
+    for pixel. The 3D games already draw each kind of object once per pass:
+    Coin rush has 23 kinds in view, drawn for the picture, the scene depth
+    and the shadows, about 68 calls.
+  - `website/tools/games.py` copies the browser builds into the site,
+    `website/tools/icons.py` draws Phosphor icons from the engine's font,
+    and demo pictures take `solid` or `wire` as a last word.
+
 ## 2026-12-22 (more tools for assistants: AI-6, AI-9, AI-11)
 
 - Ten new tools, 43 in the editor now (and `editor_open` in `real_mcp`). Each

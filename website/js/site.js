@@ -88,6 +88,9 @@ for (const stage of document.querySelectorAll(".stage")) {
   }
   button.addEventListener("click", (event) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+    // A phone has no room for a game inside the page: there the link opens
+    // the game on a page of its own, with buttons for fingers.
+    if (matchMedia("(hover: none) and (pointer: coarse)").matches) return;
     event.preventDefault();
     if (stage.classList.contains("playing")) {
       stage.querySelector("iframe").focus();

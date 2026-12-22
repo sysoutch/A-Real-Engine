@@ -12,7 +12,8 @@ pub type Bot = fn(&mut World, f32);
 /// Opens the game in a window. With `--shot <folder>`, the bot plays instead,
 /// and pictures are saved at the given times. A size like `2000x1000` may
 /// follow the folder, after it `"low poly"` for that style, and after that
-/// `plain` to leave out the interface.
+/// `plain` to leave out the interface, and after that `solid` or `wire` for
+/// that view of things.
 pub fn launch(title: &str, game: fn(&mut App), bot: Bot, pictures: &[(f32, &str)]) {
     // Problems while loading should be visible too.
     real_engine::show_log();
@@ -30,6 +31,11 @@ pub fn launch(title: &str, game: fn(&mut App), bot: Bot, pictures: &[(f32, &str)
             }
             if arguments.get(5).is_some_and(|plain| plain == "plain") {
                 app.add_systems(Stage::Update, hide_interface);
+            }
+            // And last how things are drawn: `solid` or `wire`.
+            let view = arguments.get(6).and_then(|name| ViewMode::from_name(name));
+            if let Some(view) = view {
+                app.insert_resource(view);
             }
             let size = arguments
                 .get(3)

@@ -120,6 +120,12 @@ struct Runner {
     browser_lock: BrowserLock,
     #[cfg(target_arch = "wasm32")]
     page_style: Option<crate::render::ArtStyle>,
+    #[cfg(target_arch = "wasm32")]
+    page_quality: Option<String>,
+    #[cfg(target_arch = "wasm32")]
+    stats_shared: Instant,
+    #[cfg(target_arch = "wasm32")]
+    page_view: Option<String>,
 }
 
 /// Browsers grant the mouse lock late or never, and take it back on Escape.
@@ -159,6 +165,12 @@ pub(crate) fn run(app: App) -> Result<(), EventLoopError> {
         },
         #[cfg(target_arch = "wasm32")]
         page_style: None,
+        #[cfg(target_arch = "wasm32")]
+        page_quality: None,
+        #[cfg(target_arch = "wasm32")]
+        stats_shared: Instant::now(),
+        #[cfg(target_arch = "wasm32")]
+        page_view: None,
     };
     #[cfg(target_arch = "wasm32")]
     {
@@ -201,6 +213,87 @@ impl Runner {
         self.page_style = Some(*style);
     }
 
+    /// The page around the game chooses the quality through its attribute
+    /// `data-quality`: `low`, `medium`, `high`, `ultra`, or `auto`, which
+    /// starts high and steps down by itself on a slow computer.
+    #[cfg(target_arch = "wasm32")]
+    fn follow_page_quality(&mut self) {
+        use crate::render::{Quality, QualityLevel};
+        let page = web_sys::window()
+            .and_then(|window| window.document())
+            .and_then(|document| document.document_element());
+        let wanted = page.and_then(|page| page.get_attribute("data-quality"));
+        if wanted == self.page_quality {
+            return;
+        }
+        let quality = match wanted.as_deref() {
+            Some("auto") => Some(Quality {
+                level: QualityLevel::High,
+                auto_tune: true,
+            }),
+            Some(name) => QualityLevel::from_name(name).map(|level| Quality {
+                level,
+                auto_tune: false,
+            }),
+            None => None,
+        };
+        if let Some(quality) = quality {
+            self.app.world.insert_resource(quality);
+        }
+        self.page_quality = wanted;
+    }
+
+    /// The page around the game chooses how things are drawn through its
+    /// attribute `data-view`: `material`, `solid` or `wire`.
+    #[cfg(target_arch = "wasm32")]
+    fn follow_page_view(&mut self) {
+        use crate::render::ViewMode;
+        let page = web_sys::window()
+            .and_then(|window| window.document())
+            .and_then(|document| document.document_element());
+        let wanted = page.and_then(|page| page.get_attribute("data-view"));
+        if wanted == self.page_view {
+            return;
+        }
+        if let Some(mode) = wanted.as_deref().and_then(ViewMode::from_name) {
+            self.app.world.insert_resource(mode);
+        }
+        self.page_view = wanted;
+    }
+
+    /// Tells the page around the game what a picture takes to draw, in its
+    /// attribute `data-stats`: draw calls, triangles of what is in view, and
+    /// triangles of everything in the scene, in view or not. Twice a second, so that a page that shows it costs the game
+    /// nothing worth naming.
+    #[cfg(target_arch = "wasm32")]
+    fn share_stats(&mut self) {
+        use crate::assets::Assets;
+        use crate::render::{FrameStats, Mesh, MeshRenderer, Sprite};
+        if self.stats_shared.elapsed().as_secs_f32() < 0.5 {
+            return;
+        }
+        self.stats_shared = Instant::now();
+        let page = web_sys::window()
+            .and_then(|window| window.document())
+            .and_then(|document| document.document_element());
+        let Some(page) = page else {
+            return;
+        };
+        let world = &mut self.app.world;
+        let stats = *world.resource::<FrameStats>();
+        let mut objects = world.query::<&MeshRenderer>();
+        let meshes = world.resource::<Assets<Mesh>>();
+        let in_meshes: u64 = objects
+            .iter(world)
+            .filter_map(|object| meshes.get(object.mesh))
+            .map(|mesh| mesh.indices.len() as u64 / 3)
+            .sum();
+        // A sprite is two triangles.
+        let sprites = world.query::<&Sprite>().iter(world).count() as u64 * 2;
+        let text = format!("{} {} {}", stats.draws, stats.in_view, in_meshes + sprites);
+        let _ = page.set_attribute("data-stats", &text);
+    }
+
     /// Clears `cursor_locked` when the browser does not hold the mouse, so that
     /// the game can ask for it again.
     #[cfg(target_arch = "wasm32")]
@@ -221,6 +314,9 @@ impl Runner {
         {
             self.check_browser_lock();
             self.share_style();
+            self.follow_page_quality();
+            self.follow_page_view();
+            self.share_stats();
         }
         let Some(window) = &self.window else {
             return;

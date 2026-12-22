@@ -28,6 +28,37 @@
   #status { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 16px; background: var(--back); color: var(--ink); font: 400 20px/1.5 Ubuntu, "Segoe UI", system-ui, sans-serif; text-align: center; }
   #status p { margin: 0; max-width: 45ch; }
   progress { width: 240px; max-width: 100%; accent-color: var(--bar); }
+  /* What the game costs to draw and how fine it is drawn, in the corner that
+     the games leave free. It lets clicks through except on the choice. */
+  #panel { position: fixed; left: 12px; bottom: 12px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: calc(100% - 24px); font: 400 14px/1.5 Ubuntu, "Segoe UI", system-ui, sans-serif; color: #fff; pointer-events: none; user-select: none; -webkit-user-select: none; contain: layout style; }
+  #panel.inside { bottom: 72px; }
+  #panel > * { min-height: 28px; padding: 3px 10px; border-radius: 999px; background: rgb(20 32 42 / 0.78); box-sizing: border-box; }
+  #speed { display: flex; gap: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #speed span + span { color: #c9d6de; }
+  .choice { display: flex; align-items: center; gap: 6px; padding-right: 4px; pointer-events: auto; }
+  .choice select { appearance: none; border: 0; border-radius: 999px; padding: 0 22px 0 8px; background: rgb(255 255 255 / 0.14) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23fff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 7px center / 9px no-repeat; color: #fff; font: inherit; line-height: 22px; cursor: pointer; }
+  .choice select:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+  .choice option { color: #14202a; background: #fff; }
+  #back { display: flex; align-items: center; gap: 6px; color: #fff; text-decoration: none; pointer-events: auto; }
+  #back::before { content: ""; width: 14px; height: 14px; background: currentColor; mask: url("../icons/arrow-left.svg") center / contain no-repeat; }
+  #back:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+
+  /* Buttons for fingers, where a keyboard is missing. */
+  #touch { position: fixed; inset: 0; z-index: 1; pointer-events: none; user-select: none; -webkit-user-select: none; touch-action: none; }
+  #touch button, #stick { position: absolute; pointer-events: auto; touch-action: none; border: 2px solid rgb(255 255 255 / 0.55); background: rgb(20 32 42 / 0.5); color: #fff; -webkit-tap-highlight-color: transparent; }
+  #touch button { display: grid; place-content: center; width: 72px; height: 72px; border-radius: 50%; padding: 0; font: 500 14px/1.2 Ubuntu, "Segoe UI", system-ui, sans-serif; }
+  #touch button.down, #stick.down { background: rgb(47 111 191 / 0.8); border-color: #fff; }
+  #touch .icon { display: block; width: 30px; height: 30px; background: currentColor; mask: center / contain no-repeat; }
+  #touch .left { left: max(16px, env(safe-area-inset-left)); bottom: calc(var(--panel, 28px) + 28px); }
+  #touch .left .icon { mask-image: url("../icons/arrow-left.svg"); }
+  #touch .right { left: calc(max(16px, env(safe-area-inset-left)) + 84px); bottom: calc(var(--panel, 28px) + 28px); }
+  #touch .right .icon { mask-image: url("../icons/arrow-right.svg"); }
+  #touch .jump { right: max(16px, env(safe-area-inset-right)); bottom: calc(var(--panel, 28px) + 28px); width: 84px; height: 84px; }
+  #touch .jump .icon { mask-image: url("../icons/arrow-fat-up.svg"); }
+  #touch .place { right: max(16px, env(safe-area-inset-right)); bottom: calc(var(--panel, 28px) + 28px); width: 84px; height: 84px; }
+  #touch .place .icon { mask-image: url("../icons/map-pin.svg"); }
+  #stick { left: max(16px, env(safe-area-inset-left)); bottom: calc(var(--panel, 28px) + 28px); width: 128px; height: 128px; border-radius: 50%; }
+  #stick i { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px; border-radius: 50%; background: rgb(255 255 255 / 0.85); will-change: transform; }
 </style>
 </head>
 <body>

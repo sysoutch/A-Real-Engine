@@ -196,6 +196,9 @@ struct GpuMesh {
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,
     count: u32,
+    /// The edges of its triangles, for [`ViewMode::Wire`]. Made when first
+    /// needed: most games never show them.
+    edges: Option<(wgpu::Buffer, u32)>,
     center: Vec3,
     /// Opposite corners of the box around it.
     low: Vec3,
@@ -322,8 +325,10 @@ pub struct Renderer {
     scene_depth_layout: wgpu::BindGroupLayout,
     material_layout: wgpu::BindGroupLayout,
     pipelines: Pipelines,
-    /// How many materials have their programs built already.
+    /// How many materials were looked at for programs to build ahead.
     warmed: usize,
+    /// Programs that are built ahead, one per frame.
+    to_warm: Vec<Pipeline>,
     overlay: OverlayPass,
     shadow_view: wgpu::TextureView,
     shadow_size: u32,
@@ -587,6 +592,7 @@ impl Renderer {
             material_layout,
             pipelines,
             warmed: 0,
+            to_warm: Vec::new(),
             overlay,
             shadow_view,
             shadow_size,
@@ -652,7 +658,27 @@ impl Renderer {
         self.upload_trails(world);
         let mut instances = Vec::new();
         let mut bones = Vec::new();
-        let views = self.collect(world, size, eye, &mut instances, &mut bones);
+        let mut views = self.collect(world, size, eye, &mut instances, &mut bones);
+        let mode = world
+            .get_resource::<ViewMode>()
+            .copied()
+            .unwrap_or_default();
+        if mode != ViewMode::Material {
+            for view in &mut views {
+                for draw in view.opaque.iter_mut().chain(&mut view.blended) {
+                    if let Pipeline::Mesh(look) = &mut draw.pipeline {
+                        look.view = mode;
+                        if let (ViewMode::Wire, Some(mesh)) = (mode, draw.mesh) {
+                            self.prepare_edges(world, mesh);
+                        }
+                    }
+                }
+                // A calm background instead of the sky, as modelling programs
+                // have it.
+                view.sky = false;
+                view.clear = Some(Vec4::new(0.028, 0.03, 0.036, 1.0));
+            }
+        }
         self.upload_bones(bones);
         let lines: Vec<LineVertex> = world
             .resource::<Lines>()
@@ -691,8 +717,10 @@ impl Renderer {
         }
         // Building a program takes long enough to make a game stop for a
         // moment, most of all in a browser. So the programs of all materials
-        // are built when the materials arrive, which is while a scene loads,
-        // and not when something with a new look first comes into view.
+        // are built soon after the materials arrive, and not when something
+        // with a new look first comes into view. One per frame: all at once
+        // kept the first picture of a large scene away for many seconds
+        // where the browser has to translate every program first.
         let materials = world.resource::<Assets<Material>>();
         if materials.count() != self.warmed {
             self.warmed = materials.count();
@@ -700,9 +728,14 @@ impl Renderer {
                 let look = Look::new(material, false, false);
                 let all = [Some(Pipeline::Mesh(look)), look.shadow(), look.depth(false)];
                 for pipeline in all.into_iter().flatten() {
-                    self.pipelines.prepare(&self.device, pipeline);
+                    if !self.pipelines.is_made(pipeline) && !self.to_warm.contains(&pipeline) {
+                        self.to_warm.push(pipeline);
+                    }
                 }
             }
+        }
+        if let Some(pipeline) = self.to_warm.pop() {
+            self.pipelines.prepare(&self.device, pipeline);
         }
         for draw in views
             .iter()
@@ -973,6 +1006,11 @@ impl Renderer {
         }
         let mut stats = FrameStats::default();
         for view in &views {
+            for draw in view.opaque.iter().chain(&view.blended) {
+                let mesh = draw.mesh.and_then(|mesh| self.meshes.get(&mesh));
+                let triangles = mesh.map_or(2, |mesh| mesh.count / 3) as u64;
+                stats.in_view += triangles * draw.instances.len() as u64;
+            }
             // Solid things are drawn once for the picture and once more for
             // the scene depth. Shadows have a list of their own.
             let times = 1 + view.depth as u32;
@@ -1239,8 +1277,15 @@ impl Renderer {
                 if let Some(skin) = &mesh.skin {
                     pass.set_vertex_buffer(2, skin.slice(..));
                 }
-                pass.set_index_buffer(mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
-                pass.draw_indexed(0..mesh.count, 0, 0..count);
+                let wire =
+                    matches!(draw.pipeline, Pipeline::Mesh(look) if look.view == ViewMode::Wire);
+                let (indices, indexed) = match (wire, &mesh.edges) {
+                    (true, Some((edges, edge_count))) => (edges, *edge_count),
+                    (true, None) => return,
+                    (false, _) => (&mesh.indices, mesh.count),
+                };
+                pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
+                pass.draw_indexed(0..indexed, 0, 0..count);
             }
             None => {
                 pass.set_vertex_buffer(0, self.instances.slice(offset..));
@@ -1605,7 +1650,29 @@ impl Renderer {
                     });
                 }
 
-                blended.sort_by(|a, b| b.depth.total_cmp(&a.depth));
+                // Back to front. Things that are equally far away, such as all
+                // sprites of a flat game's layer, are put next to their like:
+                // one call draws all neighbours with the same image. In the
+                // order they happened to come in, every change of image
+                // between two of them cost a call of its own.
+                let alike = |item: &Blended| {
+                    let kind = match item.pipeline {
+                        Pipeline::Sprite => 0,
+                        Pipeline::Billboard { additive: false } => 1,
+                        Pipeline::Billboard { additive: true } => 2,
+                        _ => 3,
+                    };
+                    let image = match item.binding {
+                        Binding::Image(image) => image.map_or(0, |image| image as u64 + 1),
+                        Binding::Material(material) => material as u64 + (1 << 32),
+                    };
+                    (kind, image, item.mesh)
+                };
+                blended.sort_by(|a, b| {
+                    b.depth
+                        .total_cmp(&a.depth)
+                        .then_with(|| alike(a).cmp(&alike(b)))
+                });
                 let mut draws: Vec<Draw> = Vec::new();
                 for item in blended {
                     let index = instances.len() as u32;
@@ -1862,6 +1929,41 @@ impl Renderer {
         );
     }
 
+    /// Makes the list of edges of a mesh, each one once.
+    fn prepare_edges(&mut self, world: &World, index: u32) {
+        self.prepare_mesh(world, index);
+        if self
+            .meshes
+            .get(&index)
+            .is_none_or(|mesh| mesh.edges.is_some())
+        {
+            return;
+        }
+        let Some((mesh, _)) = world.resource::<Assets<Mesh>>().versioned(index) else {
+            return;
+        };
+        let mut seen = std::collections::HashSet::new();
+        let mut edges: Vec<u32> = Vec::new();
+        for triangle in mesh.indices.chunks_exact(3) {
+            for (from, to) in [(0, 1), (1, 2), (2, 0)] {
+                let (a, b) = (triangle[from], triangle[to]);
+                if seen.insert((a.min(b), a.max(b))) {
+                    edges.extend([a, b]);
+                }
+            }
+        }
+        let buffer = self
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("mesh edges"),
+                contents: bytemuck::cast_slice(&edges),
+                usage: wgpu::BufferUsages::INDEX,
+            });
+        if let Some(mesh) = self.meshes.get_mut(&index) {
+            mesh.edges = Some((buffer, edges.len() as u32));
+        }
+    }
+
     fn prepare_mesh(&mut self, world: &World, index: u32) {
         let Some((mesh, version)) = world.resource::<Assets<Mesh>>().versioned(index) else {
             return;
@@ -1899,6 +2001,7 @@ impl Renderer {
                 wgpu::BufferUsages::INDEX,
             ),
             count: mesh.indices.len() as u32,
+            edges: None,
             skin: mesh.skin.as_ref().map(|skin| {
                 buffer(
                     bytemuck::cast_slice(&skin.weights),

@@ -1032,6 +1032,30 @@ fn bump_from_height(uv: vec2<f32>, spot_meters: f32, pixel_x: vec2<f32>, pixel_y
     return normalize(vec3<f32>(-steep, 1.0));
 }
 
+// Everything in one plain gray, lit from where the camera is, a little from
+// above and from the left. It shows shapes without their materials.
+@fragment
+fn fs_solid(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    let n = normalize(in.normal) * select(-1.0, 1.0, front);
+    let to_eye = normalize(globals.camera.xyz - in.world);
+    let side = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), to_eye) + vec3<f32>(0.0001, 0.0, 0.0));
+    let lamp = normalize(to_eye + vec3<f32>(0.0, 0.55, 0.0) - side * 0.35);
+    // Leaves and blades are thin and seen from both sides, so the far side
+    // gets most of the light too instead of going black.
+    let facing = dot(n, lamp);
+    let shade = 0.28 + 0.72 * max(facing, -0.7 * facing);
+    return vec4<f32>(vec3<f32>(0.46) * shade, 1.0);
+}
+
+// The edges of the triangles. Every object has a color of its own, made
+// from where it stands, so that neighbours can be told apart.
+@fragment
+fn fs_wire(in: Varyings) -> @location(0) vec4<f32> {
+    let seed = fract(sin(dot(in.origin, vec3<f32>(12.9898, 78.233, 37.719))) * 43758.5453);
+    let hue = 0.5 + 0.5 * cos(6.28318 * (seed + vec3<f32>(0.0, 0.33, 0.67)));
+    return vec4<f32>(mix(hue, vec3<f32>(1.0), 0.2), 1.0);
+}
+
 @fragment
 fn fs_lit(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let smooth_n = normalize(in.normal) * select(-1.0, 1.0, front);

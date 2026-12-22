@@ -65,6 +65,11 @@ cargo fmt --check
 - Pictures of a demo: `cargo run -p real_demos --example coin_rush -- --shot <folder>`
 - Browser: `web\build.ps1 coin_rush -Package real_demos`, then the "web" server in
   `.claude/launch.json`. Add `?webgl` to the address to test WebGL2.
+  `python website/tools/games.py` copies the builds of the three games into
+  `website/play` without the Windows user name and updates their sizes.
+- Speed in a browser: never trust the app's built-in browser for it, which
+  slows hidden pages. Measure in a Chrome window of its own.
+- New Phosphor icons for the website: `python website/tools/icons.py <name>`.
 - Windows installer: `installer\build.ps1` builds the programs for release and
   packs them with Inno Setup into `dist\installer` (needs
   `winget install JRSoftware.InnoSetup`). It stops if a program contains the

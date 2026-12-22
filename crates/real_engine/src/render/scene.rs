@@ -792,11 +792,43 @@ pub struct FrameStats {
     pub objects: u32,
     /// Triangles sent, in all passes.
     pub triangles: u64,
+    /// Triangles of what the cameras see, each counted once however many
+    /// passes draw it.
+    pub in_view: u64,
     /// Passes over the scene or the screen.
     pub passes: u32,
     /// Milliseconds the processor spent preparing the picture. The time the
     /// graphics card needs is not in it.
     pub prepare_ms: f32,
+}
+
+/// How everything is drawn, to look at a scene the way a modelling program
+/// shows it. A resource: without it, things are drawn as they are.
+#[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub enum ViewMode {
+    /// With materials, light and all effects.
+    #[default]
+    Material,
+    /// In one plain gray, lit from the camera, to see the shapes.
+    Solid,
+    /// Only the edges of the triangles, each object in a color of its own.
+    Wire,
+}
+
+impl ViewMode {
+    pub const ALL: [Self; 3] = [Self::Material, Self::Solid, Self::Wire];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Material => "material",
+            Self::Solid => "solid",
+            Self::Wire => "wire",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|mode| mode.name() == name)
+    }
 }
 
 /// How much the picture may cost. A setting of the player's computer, not of
@@ -819,6 +851,20 @@ pub enum QualityLevel {
 
 impl QualityLevel {
     pub const ALL: [Self; 4] = [Self::Low, Self::Medium, Self::High, Self::Ultra];
+
+    /// As settings and pages write it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Low => "low",
+            Self::Medium => "medium",
+            Self::High => "high",
+            Self::Ultra => "ultra",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|level| level.name() == name)
+    }
 
     /// The next cheaper one, if there is one.
     pub fn lower(self) -> Option<Self> {

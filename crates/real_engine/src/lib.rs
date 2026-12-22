@@ -27,7 +27,7 @@ pub mod prelude {
         FrameStats, Image, Line, Lines, Look, LookPreset, LowPoly, Material, Mesh, MeshRenderer,
         Overlay, OverlayQuad, PathEdge, PathShape, PointLight, Presence, Projection, Quality,
         QualityLevel, Road, SimpleMeshes, SnowTrail, SnowTrails, Sprite, Surface, TrailKind,
-        Transparency,
+        Transparency, ViewMode,
     };
     pub use crate::time::Time;
     pub use crate::transform::{GlobalTransform, Transform};

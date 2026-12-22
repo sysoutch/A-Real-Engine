@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use super::gpu::{Instance, LineVertex, DEPTH, SAMPLES};
-use super::{BoneWeights, Material, Surface, Transparency, Vertex};
+use super::{BoneWeights, Material, Surface, Transparency, Vertex, ViewMode};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(super) enum Blend {
@@ -25,6 +25,9 @@ pub(super) struct Look {
     /// Ground whose bumps hide what is behind them. Its program is a lot
     /// larger, so ground without it has one of its own.
     pub relief: bool,
+    /// Plain gray or edges only have programs of their own, so that the
+    /// usual look pays nothing for them.
+    pub view: ViewMode,
 }
 
 impl Look {
@@ -46,6 +49,7 @@ impl Look {
             // Water and grass have movements of their own.
             skinned: skinned && matches!(material.surface, Surface::Lit | Surface::SnowIce),
             relief: material.surface == Surface::Ground,
+            view: ViewMode::Material,
         }
     }
 
@@ -213,6 +217,10 @@ impl Pipelines {
         &self.made[&pipeline]
     }
 
+    pub fn is_made(&self, pipeline: Pipeline) -> bool {
+        self.made.contains_key(&pipeline)
+    }
+
     pub fn prepare(&mut self, device: &wgpu::Device, pipeline: Pipeline) {
         if !self.made.contains_key(&pipeline) {
             let made = self.build(device, pipeline);
@@ -281,6 +289,11 @@ impl Pipelines {
                     Surface::SnowIce => (mesh, "fs_snow_ice"),
                     Surface::Grass => ("vs_grass", "fs_grass"),
                     Surface::Ground => (mesh, "fs_ground"),
+                };
+                let fragment = match look.view {
+                    ViewMode::Material => fragment,
+                    ViewMode::Solid => "fs_solid",
+                    ViewMode::Wire => "fs_wire",
                 };
                 (&self.main, buffers, vertex, Some(fragment))
             }
@@ -369,7 +382,11 @@ impl Pipelines {
             _ => None,
         };
         let (cull, mirrored) = match pipeline {
-            Pipeline::Mesh(look) => (!look.double_sided, look.mirrored),
+            // Edges show from both sides.
+            Pipeline::Mesh(look) => (
+                !look.double_sided && look.view != ViewMode::Wire,
+                look.mirrored,
+            ),
             _ => (false, false),
         };
         let targets = [Some(wgpu::ColorTargetState {
@@ -400,6 +417,9 @@ impl Pipelines {
             primitive: wgpu::PrimitiveState {
                 topology: match pipeline {
                     Pipeline::Lines => wgpu::PrimitiveTopology::LineList,
+                    Pipeline::Mesh(look) if look.view == ViewMode::Wire => {
+                        wgpu::PrimitiveTopology::LineList
+                    }
                     _ => wgpu::PrimitiveTopology::TriangleList,
                 },
                 front_face: if mirrored {
