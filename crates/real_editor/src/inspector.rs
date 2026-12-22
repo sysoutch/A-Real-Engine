@@ -446,6 +446,9 @@ fn pick_name(ui: &mut Ui, path: &str, names: &[String], name: &mut String) -> bo
     *name != before
 }
 
+/// Where the last button for an icon was drawn, for the pictures.
+pub const ICON_BUTTON: &str = "icon button";
+
 /// A button that opens all icons, with a search field.
 fn pick_icon(ui: &mut Ui, id: (u64, &str), name: &mut String) -> bool {
     const COLUMNS: usize = 8;
@@ -456,6 +459,7 @@ fn pick_icon(ui: &mut Ui, id: (u64, &str), name: &mut String) -> bool {
         (None, false) => format!("{} {name}?", crate::icons::WARNING),
     };
     let button = ui.button(shown).on_hover_text("Choose an icon");
+    ui.data_mut(|data| data.insert_temp(egui::Id::unique(ICON_BUTTON), button.rect));
     let id = egui::Id::unique(("icons", id));
     let before = name.clone();
     egui::Popup::from_toggle_button_response(&button)

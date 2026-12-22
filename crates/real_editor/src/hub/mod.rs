@@ -24,7 +24,17 @@ const MENU_NARROW: f32 = 60.0;
 /// Pages do not get wider than this. On a large monitor they stay in the
 /// middle instead.
 const PAGE_MOST: f32 = 1540.0;
-const LOGO: &[u8] = include_bytes!("../../../../website/img/icon.png");
+/// How large the logo is in the menu.
+const LOGO_SIZE: f32 = 28.0;
+/// The gem of the website, 180 pixels wide.
+const LOGO: &[u8] = include_bytes!("../../../../website/img/icon-180.png");
+
+/// The logo, `size` pixels wide.
+pub fn logo_picture(size: u32) -> image::RgbaImage {
+    let logo = image::load_from_memory(LOGO).expect("the logo is a picture");
+    let filter = image::imageops::FilterType::Lanczos3;
+    logo.resize_exact(size, size, filter).to_rgba8()
+}
 
 /// What the user decided to do.
 pub enum Outcome {
@@ -139,13 +149,13 @@ impl Hub {
 
     fn logo(&mut self, ui: &Ui) -> egui::TextureId {
         let logo = self.logo.get_or_insert_with(|| {
-            let image = image::load_from_memory(LOGO).expect("the logo is a picture");
-            let image = image.to_rgba8();
+            // As many pixels as it takes on this screen, so its edges stay sharp.
+            let size = LOGO_SIZE * ui.ctx().pixels_per_point();
+            let image = logo_picture((size.round() as u32).max(16));
             let size = [image.width() as usize, image.height() as usize];
             let image = egui::ColorImage::from_rgba_unmultiplied(size, &image);
-            // It is pixel art.
             ui.ctx()
-                .load_texture("logo", image, egui::TextureOptions::NEAREST)
+                .load_texture("logo", image, egui::TextureOptions::LINEAR)
         });
         logo.id()
     }
@@ -157,7 +167,10 @@ impl Hub {
         let edge = if narrow { 10.0 } else { 12.0 };
         let inside = rect.shrink2(vec2(edge, 0.0));
 
-        let picture = Rect::from_min_size(inside.left_top() + vec2(6.0, 26.0), vec2(28.0, 28.0));
+        let picture = Rect::from_min_size(
+            inside.left_top() + vec2(6.0, 26.0),
+            egui::Vec2::splat(LOGO_SIZE),
+        );
         let uv = Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
         painter.image(logo, picture, uv, egui::Color32::WHITE);
         if !narrow {

@@ -64,12 +64,24 @@ pub fn run(setup: fn(&mut App), project: Option<&Path>) -> Result<(), String> {
     shell.error.map_or(Ok(()), Err)
 }
 
+fn icon(size: u32) -> Option<winit::window::Icon> {
+    let picture = crate::hub::logo_picture(size);
+    winit::window::Icon::from_rgba(picture.into_raw(), size, size).ok()
+}
+
 impl Shell {
     fn open(&self, event_loop: &ActiveEventLoop) -> Result<Graphics, String> {
         let attributes = Window::default_attributes()
             .with_title("A Real Engine")
             .with_inner_size(winit::dpi::LogicalSize::new(1440.0, 860.0))
-            .with_maximized(true);
+            .with_maximized(true)
+            .with_window_icon(icon(32));
+        // The bar of Windows shows a larger one.
+        #[cfg(windows)]
+        let attributes = {
+            use winit::platform::windows::WindowAttributesExtWindows;
+            attributes.with_taskbar_icon(icon(64))
+        };
         let window = event_loop
             .create_window(attributes)
             .map_err(|error| format!("could not open the window: {error}"))?;

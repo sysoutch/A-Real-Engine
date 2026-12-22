@@ -5,15 +5,18 @@ use std::path::Path;
 
 use egui::{vec2, Event, Pos2, RawInput, Rect};
 use real_engine::app::App;
+use real_engine::prelude::Vec3;
 use real_engine::render::Renderer;
 
 use crate::editor::{style, Editor};
 use crate::gizmo::Tool;
 use crate::hub::Page;
+use crate::inspector::ICON_BUTTON;
 use crate::panels::find_by_name;
 use crate::screen::Screen;
 use crate::templates::{Angle, Camera, Game, Kind, Platform, Recipe};
 use crate::workspace::{Action, Tab, Workspace};
+use real_runtime::AssetKind;
 
 const SIZE: (u32, u32) = (1600, 900);
 const STEP: f32 = 1.0 / 60.0;
@@ -24,8 +27,10 @@ pub struct Robot {
     screen: Option<(Renderer, Screen)>,
     time: f64,
     pointer: Pos2,
-    /// Of the made-up window, in pixels.
+    /// Of the made-up window, in points.
     pub size: (u32, u32),
+    /// Pixels per point: above 1 the pictures get larger and sharper.
+    pub scale: f32,
 }
 
 impl Robot {
@@ -42,6 +47,7 @@ impl Robot {
             time: 0.0,
             pointer: Pos2::ZERO,
             size: SIZE,
+            scale: 1.0,
         }
     }
 
@@ -52,7 +58,14 @@ impl Robot {
     /// Runs one frame. Returns the picture if `target` is given.
     fn frame(&mut self, events: Vec<Event>, target: Option<&wgpu::TextureView>) {
         self.time += STEP as f64;
+        let mut viewports = egui::ViewportIdMap::default();
+        let viewport = egui::ViewportInfo {
+            native_pixels_per_point: Some(self.scale),
+            ..Default::default()
+        };
+        viewports.insert(egui::ViewportId::ROOT, viewport);
         let input = RawInput {
+            viewports,
             screen_rect: Some(Rect::from_min_size(
                 Pos2::ZERO,
                 vec2(self.size.0 as f32, self.size.1 as f32),
@@ -65,6 +78,7 @@ impl Robot {
         if let Some((_, screen)) = &self.screen {
             screen.connect(&mut self.editor);
         }
+        let pixels = self.pixels();
         let editor = &mut self.editor;
         let mut output = self.context.run_ui(input, |ui| editor.ui(ui, STEP));
         let Some((renderer, screen)) = &mut self.screen else {
@@ -83,10 +97,15 @@ impl Robot {
                 &shapes,
                 output.pixels_per_point,
                 target,
-                self.size,
+                pixels,
             );
         }
         screen.free(output.textures_delta);
+    }
+
+    fn pixels(&self) -> (u32, u32) {
+        let pixels = |points: u32| (points as f32 * self.scale).round() as u32;
+        (pixels(self.size.0), pixels(self.size.1))
     }
 
     pub fn wait(&mut self, frames: u32) {
@@ -171,12 +190,13 @@ impl Robot {
 
 impl Robot {
     fn save_picture(&mut self, path: &Path) -> Result<(), String> {
+        let (width, height) = self.pixels();
         let (renderer, _) = self.screen.as_ref().ok_or("no graphics")?;
         let texture = renderer.device().create_texture(&wgpu::TextureDescriptor {
             label: Some("picture"),
             size: wgpu::Extent3d {
-                width: self.size.0,
-                height: self.size.1,
+                width,
+                height,
                 depth_or_array_layers: 1,
             },
             mip_level_count: 1,
@@ -291,8 +311,96 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
     robot.wait(3);
     match part {
         "replacer" => replacer_tour(&mut robot, folder, folder),
-        _ => Err(format!("there is no part named `{part}`. Known: replacer")),
+        "website" => website_tour(&mut robot, folder),
+        _ => Err(format!(
+            "there is no part named `{part}`. Known: replacer, website"
+        )),
     }
+}
+
+/// The pictures of the editor on the website, with Coin rush in it.
+/// The page shows parts of them.
+fn website_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
+    robot.size = (1440, 860);
+    robot.scale = 1.5;
+    let new = robot.hub_spot("new project")?;
+    robot.click(new);
+    let mut recipe = Recipe::new("Space shooter", Kind::ThreeD, Game::Shooter);
+    recipe.platforms = vec![Platform::Desktop];
+    robot.editor.hub.choose(recipe);
+    // Not the folder of whoever takes the picture.
+    robot.editor.hub.place = r"C:\Games".into();
+    robot.point(Pos2::ZERO);
+    robot.wait(SETTLE);
+    robot.save_picture(&folder.join("hub.png"))?;
+
+    // A copy, so that nothing here can change the game.
+    let project = folder.join(format!("project-{}", std::process::id()));
+    copy_folder(Path::new("games/coin_rush"), &project).map_err(|error| error.to_string())?;
+    robot.editor.open(&project);
+    robot.wait(3);
+    let workspace = robot.workspace();
+    let camera = &mut workspace.camera;
+    camera.turn_to(0.5, -0.5);
+    camera.look_at(Vec3::new(1.0, 0.0, 1.5), 7.2);
+    let player = find_by_name(&workspace.document, "Player").ok_or("no player")?;
+    workspace.select(player, false);
+    robot.wait(120);
+    robot.save_picture(&folder.join("editor.png"))?;
+
+    let pause = find_by_name(&robot.workspace().document, "Pause").ok_or("no pause")?;
+    robot.workspace().select(pause, false);
+    robot.workspace().show = Some(Tab::Game);
+    robot.wait(5);
+    let icon = robot
+        .context
+        .data(|data| data.get_temp(egui::Id::unique(ICON_BUTTON)));
+    let icon: Rect = icon.ok_or("no icon button")?;
+    robot.click(icon.center());
+    robot.wait(5);
+    robot.save_picture(&folder.join("icon-picker.png"))?;
+
+    // Made by hand in the editor: a bush, and grass with other flowers.
+    robot.point(Pos2::ZERO);
+    let flat = folder.join(format!("project-{}-meadow", std::process::id()));
+    let recipe = Recipe::new("Meadow", Kind::ThreeD, Game::Empty);
+    robot.editor.create(&flat, &recipe);
+    robot.wait(3);
+    for name in ["Box", "Box", "Ball"] {
+        let found = find_by_name(&robot.workspace().document, name).ok_or("no box")?;
+        robot.workspace().select(found, false);
+        robot.workspace().run(Action::Delete);
+    }
+    robot.workspace().run(Action::Create("Bush", None));
+    robot.wait(30);
+    robot.save_picture(&folder.join("bush.png"))?;
+    robot.workspace().run(Action::Create("Grass", None));
+    let grass = robot.workspace().selection[0];
+    let material = robot.workspace().new_material(Some("grass"));
+    let workspace = robot.workspace();
+    workspace.drop_asset(AssetKind::Material, &material, Vec3::ZERO, Some(grass));
+    workspace.material = Some(material);
+    robot.wait(5);
+    // The right end of the slider "Flowers".
+    robot.click(Pos2::new(1321.0, 385.0));
+    let camera = &mut robot.workspace().camera;
+    camera.look_at(Vec3::new(0.0, 0.3, 0.0), 1.2);
+    robot.wait(30);
+    robot.save_picture(&folder.join("flowers.png"))
+}
+
+fn copy_folder(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_folder(&entry.path(), &target)?;
+        } else {
+            std::fs::copy(entry.path(), target)?;
+        }
+    }
+    Ok(())
 }
 
 /// A model with one part, as the text of a `.gltf` file: a flat square.

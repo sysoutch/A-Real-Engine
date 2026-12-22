@@ -17,6 +17,13 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 - Knockdown has a paved yard with walls, torches, hills and trees, and real
   crates, dominoes and drums. `games/tools/models.mjs` draws its models too.
 
+- Editor: the gem is the logo in the hub and the icon of the window. A new
+  Plane, Water, Grass or Bush lies on the ground instead of one meter above it.
+  `cargo run -p real_editor -- --shot <folder> website` takes the pictures of
+  the editor for the website, from a copy of Coin rush.
+  - Checked with made-up input: adding a bush and grass, a new grass material,
+    moving its **Flowers** slider. Not checked: the icon in the real taskbar.
+
 - Particles look like what they are now.
   - An emitter picks a `picture` drawn in code (dot, cloud, flame, star, paper;
     `real_particles/src/pictures.rs`), several `tints`, `flutter`, `mirror`,

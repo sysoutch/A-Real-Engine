@@ -355,7 +355,19 @@ impl Workspace {
         match action {
             Action::Create(name, parent) => {
                 let node = objects::find(name).node(&self.registry());
-                self.place(node, parent);
+                let id = self.place(node, parent);
+                // The camera looks at a point a little above the ground, and
+                // what grows there or covers it should not float.
+                let on_ground = ["Plane", "Water", "Grass", "Bush"].contains(&name);
+                if on_ground && parent.is_none() {
+                    self.document.edit(id, |node| {
+                        let mut transform = node.transform().unwrap_or_default();
+                        if transform.translation.y.abs() <= 2.0 {
+                            transform.translation.y = 0.0;
+                            node.set_transform(&transform);
+                        }
+                    });
+                }
             }
             Action::Effect(name, parent) => {
                 let two_d = self.camera.two_d;

@@ -54,6 +54,11 @@ impl EditorCamera {
         }
     }
 
+    /// Looks in this direction, in radians.
+    pub fn turn_to(&mut self, yaw: f32, pitch: f32) {
+        (self.yaw, self.pitch) = (yaw, pitch);
+    }
+
     /// Turns to an object of this size.
     pub fn look_at(&mut self, center: Vec3, radius: f32) {
         let radius = radius.max(0.5);
