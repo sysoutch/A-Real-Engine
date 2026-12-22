@@ -5,6 +5,18 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- The logo is a cut gem of nine flat faces now, drawn once in
+  `website/tools/update.mjs` (`gemFaces`). All its colors come from one hue,
+  `--gem-hue`. The foot's game has eight gems in eight colors; picking one up
+  gives the logo and the page icon that color, kept in the browser. The coin
+  logo files are gone. `img/icon.png` and `img/icon-180.png` were drawn from
+  the same points with a one-off Python script, so redraw them if the gem's
+  shape changes.
+  - Checked: first page and a guide at 1280 and 430, picking gems, the color
+    staying on the next page, all eight and "Drop them again". Not checked:
+    other browsers, the icon in a real browser tab, the hub and editor (they
+    have no logo yet).
+
 - The platformer has new art, all drawn in code in
   `crates/real_demos/src/platformer/art.rs`: ground tiles that know their open
   sides (16 shapes in 4 kinds), a hero with six poses, a turning coin, spikes,

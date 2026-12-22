@@ -125,48 +125,75 @@ for (const list of document.querySelectorAll("[data-clips]")) {
   list.before(toggle);
 }
 
-// A small game in the foot of the page: eight coins to collect, as in Coin
-// rush. Without this file there is only the sentence.
-const COINS = 8;
+// The logo is a gem whose colors all come from one hue. A visitor's choice is
+// kept on their computer.
+const setHue = (hue) => {
+  document.documentElement.style.setProperty("--gem-hue", hue);
+  // The page icon is a file of its own, so it gets the hue written in.
+  const drawn = document.querySelector(".name .gem");
+  const icon = document.querySelector('link[rel="icon"][type="image/svg+xml"]');
+  if (!drawn || !icon) return;
+  const copy = drawn.cloneNode(true);
+  copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  const text = copy.outerHTML.replace(/var\(--gem-hue, \d+\)/g, hue);
+  icon.href = `data:image/svg+xml,${encodeURIComponent(text)}`;
+};
+let kept = null;
+try { kept = localStorage.getItem("gem"); } catch { /* private windows may refuse */ }
+if (kept !== null && /^\d{1,3}$/.test(kept)) setHue(kept);
+
+// A small game in the foot of the page: eight gems to collect. Each has its
+// own color, and the logo takes the color of the one picked up last. Without
+// this file there is only the sentence.
+const GEMS = [
+  [44, "gold"], [355, "red"], [22, "orange"], [140, "green"],
+  [176, "teal"], [212, "blue"], [265, "purple"], [322, "pink"],
+];
 const said = [
-  "Eight coins are lying around down here. Somebody should pick them up.",
-  "Seven left. The red ball is not in this footer, so take your time.",
-  "Six left.",
-  "Five left. This is going well.",
-  "Four left. Halfway there.",
-  "Three left.",
+  "Eight gems are lying around down here. Pick one up and the logo takes its color.",
+  "Seven left. The logo is {color} now.",
+  "Six left. Now it is {color}.",
+  "Five left. {Color}. This is going well.",
+  "Four left. Halfway there, and {color}.",
+  "Three left. {Color} suits it.",
   "Two left. No pressure.",
   "One left. It knows.",
 ];
-for (const pocket of document.querySelectorAll("[data-coins]")) {
+for (const pocket of document.querySelectorAll("[data-gems]")) {
   const text = pocket.querySelector(".pocket-text");
-  const row = make("div", { className: "coins" });
+  const drawn = document.querySelector(".name .gem");
+  if (!drawn) continue;
+  const row = make("div", { className: "gems" });
   const again = iconButton("play", "Drop them again");
   again.className = "toggle";
-  let left = COINS;
+  let left = GEMS.length;
   const start = () => {
-    left = COINS;
+    left = GEMS.length;
     text.textContent = said[0];
     again.hidden = true;
-    row.replaceChildren(...Array.from({ length: COINS }, () => {
-      const coin = make("button", { type: "button", className: "coin" });
-      coin.setAttribute("aria-label", "Collect a coin");
-      coin.append(make("img", { src: pocket.dataset.coins, alt: "", width: 40, height: 40 }));
-      coin.addEventListener("click", () => {
-        coin.classList.add("taken");
-        coin.disabled = true;
+    row.replaceChildren(...GEMS.map(([hue, color]) => {
+      const gem = make("button", { type: "button" });
+      gem.setAttribute("aria-label", `Pick up the ${color} gem`);
+      gem.style.setProperty("--gem-hue", hue);
+      gem.append(drawn.cloneNode(true));
+      gem.addEventListener("click", () => {
+        gem.classList.add("taken");
+        gem.disabled = true;
         left -= 1;
+        setHue(hue);
+        try { localStorage.setItem("gem", hue); } catch { /* then it lasts until the page closes */ }
         if (left > 0) {
-          text.textContent = said[COINS - left];
-          // The next coin gets the focus, so the keyboard can go on.
-          row.querySelector(".coin:not(.taken)")?.focus({ preventScroll: true });
+          const line = said[GEMS.length - left];
+          text.textContent = line.replace("{color}", color).replace("{Color}", color[0].toUpperCase() + color.slice(1));
+          // The next gem gets the focus, so the keyboard can go on.
+          row.querySelector("button:not(.taken)")?.focus({ preventScroll: true });
           return;
         }
-        text.replaceChildren("All eight. That was the whole game. ", make("a", { href: pocket.dataset.coins.replace("img/logo-small.webp", "") + "play/?game=coin_rush", textContent: "The real one has a hero and a red ball." }));
+        text.replaceChildren(`All eight, and the logo stays ${color}. `, make("a", { href: `${pocket.dataset.gems}play/?game=coin_rush`, textContent: "The real game has a hero and a red ball." }));
         again.hidden = false;
         again.focus({ preventScroll: true });
       });
-      return coin;
+      return gem;
     }));
   };
   again.addEventListener("click", start);

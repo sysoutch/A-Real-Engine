@@ -112,15 +112,41 @@ function convert(markdown) {
   return out.join("\n");
 }
 
+// The logo: a cut gem of nine flat faces, lit from the top left. All its
+// colors come from one hue, `--gem-hue`, which the page can change. The file
+// img/gem.svg and the page icons show it in gold.
+const GEM_HUE = 44;
+const gemFaces = [
+  // points, saturation, lightness, how far the hue turns towards the shade
+  ["6,26 20,10 22,26", 92, 68, 0],
+  ["20,10 44,10 32,26", 95, 84, 0],
+  ["20,10 32,26 22,26", 88, 56, 0],
+  ["44,10 42,26 32,26", 88, 56, 0],
+  ["44,10 58,26 42,26", 82, 45, 6],
+  ["6,26 22,26 32,58", 88, 56, 0],
+  ["22,26 32,26 32,58", 92, 68, 0],
+  ["32,26 42,26 32,58", 82, 45, 6],
+  ["42,26 58,26 32,58", 78, 34, 12],
+];
+const gem = (size, attributes = 'class="gem" aria-hidden="true"') => {
+  const faces = gemFaces.map(([points, saturation, lightness, turn]) => {
+    const color = `hsl(calc(var(--gem-hue, ${GEM_HUE}) - ${turn}) ${saturation}% ${lightness}%)`;
+    // The thin line in the same color closes the hairlines between faces.
+    return `<polygon points="${points}" style="fill:${color};stroke:${color}"/>`;
+  }).join("");
+  return `<svg ${attributes} viewBox="0 0 64 64" width="${size}" height="${size}"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round">${faces}</g></svg>`;
+};
+const logo = () => `${gem(32)}A Real Engine`;
+
 // The same on every page. `root` leads from the page to the website's folder.
 const footer = (root) => `<footer>
   <div class="wide">
-    <div class="pocket" data-coins="${root}img/logo-small.webp">
+    <div class="pocket" data-gems="${root}">
       <p class="pocket-text" role="status">A Real Engine. As opposed to the other kind.</p>
     </div>
     <div class="end">
       <div class="about">
-        <p class="name"><img src="${root}img/logo-small.webp" width="32" height="32" alt="">A Real Engine</p>
+        <p class="name">${logo()}</p>
         <p>Open source under the <a href="${root}license.txt">MIT license</a>. Use it for anything, also for games you sell.</p>
       </div>
       <nav aria-label="Guides">
@@ -132,7 +158,7 @@ ${pages.map(([id, name]) => `        <a href="${root}docs/${id}.html">${name}</a
         <span><span class="label">Made by URage</span>We got angry at other engines, so we built one.</span>
       </a>
     </div>
-    <p class="small">All pictures and clips on this page come from the engine. The text is set in Ubuntu (<a href="${root}fonts/Ubuntu-license.txt">license</a>) and Hack (<a href="${root}fonts/Hack-Regular-license.txt">license</a>), the fonts of its editor, and the headings in Bricolage Grotesque (<a href="${root}fonts/BricolageGrotesque-license.txt">license</a>). The icons are from Phosphor (<a href="${root}icons/Phosphor-license.txt">license</a>). No coins were harmed in the making of this website.</p>
+    <p class="small">All pictures and clips on this page come from the engine. The text is set in Ubuntu (<a href="${root}fonts/Ubuntu-license.txt">license</a>) and Hack (<a href="${root}fonts/Hack-Regular-license.txt">license</a>), the fonts of its editor, and the headings in Bricolage Grotesque (<a href="${root}fonts/BricolageGrotesque-license.txt">license</a>). The icons are from Phosphor (<a href="${root}icons/Phosphor-license.txt">license</a>). No gems were harmed in the making of this website.</p>
   </div>
 </footer>`;
 
@@ -142,7 +168,8 @@ const page = (id, title, body) => `<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} – A Real Engine</title>
-<link rel="icon" href="../img/icon.png">
+<link rel="icon" href="../img/gem.svg" type="image/svg+xml">
+<link rel="icon" href="../img/icon.png" sizes="64x64">
 <link rel="apple-touch-icon" href="../img/icon-180.png">
 <link rel="stylesheet" href="../css/site.css">
 <script src="../js/site.js" defer></script>
@@ -151,7 +178,7 @@ const page = (id, title, body) => `<!DOCTYPE html>
 <!-- Made by tools/update.mjs. Change the file in docs/ instead. -->
 <a class="skip" href="#main">Skip to the content</a>
 <header class="top">
-  <a class="name" href="../"><img src="../img/logo-small.webp" width="32" height="32" alt="">A Real Engine</a>
+  <a class="name" href="../">${logo()}</a>
   <nav aria-label="Main">
     <a href="../#scripts">Scripts</a>
     <a href="../#editor">Editor</a>
@@ -203,10 +230,13 @@ try {
   console.error("The styles were not built, because Sass did not run. css/site.css stays as it was.");
 }
 
+writeFileSync(join(site, "img", "gem.svg"), gem(64, 'xmlns="http://www.w3.org/2000/svg"') + "\n");
+
 const first = join(site, "index.html");
 writeFileSync(
   first,
   read(first).replace(/(<!-- code (\S+) -->)[\s\S]*?(<!-- end code -->)/g, (_, start, path, end) =>
     `${start}\n${block(read(repository, path), extname(path).slice(1))}\n${end}`)
-    .replace(/<!-- footer -->[\s\S]*?<!-- end footer -->/, `<!-- footer -->\n${footer("")}\n<!-- end footer -->`),
+    .replace(/<!-- footer -->[\s\S]*?<!-- end footer -->/, `<!-- footer -->\n${footer("")}\n<!-- end footer -->`)
+    .replace(/<!-- logo -->[\s\S]*?<!-- end logo -->/, `<!-- logo -->${logo()}<!-- end logo -->`),
 );

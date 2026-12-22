@@ -8,12 +8,12 @@ footer .label { color: var(--on-dark); font-size: 18px; font-weight: 500; }
 .pocket { display: grid; gap: 16px; justify-items: start; padding-bottom: 48px; border-bottom: 1px solid var(--code-line); }
 .pocket-text { font: 600 26px/1.25 var(--display); letter-spacing: -0.01em; color: var(--on-dark); text-wrap: balance; }
 .pocket-text a { color: var(--link-dark); }
-.coins { display: flex; flex-wrap: wrap; gap: 8px; min-height: 48px; }
-.coin { width: 48px; height: 48px; padding: 4px; border: 0; border-radius: 50%; background: none; cursor: pointer; transition: transform 200ms var(--ease), opacity 200ms linear; }
-.coin img { display: block; width: 40px; height: 40px; }
-@include mouse { .coin:hover { transform: translateY(-4px) rotate(-12deg); } }
-.coin:active { transform: scale(0.9); }
-.coin.taken { transform: translateY(-24px) scale(0.4) rotate(180deg); opacity: 0; pointer-events: none; }
+.gems { display: flex; flex-wrap: wrap; gap: 8px; min-height: 48px; }
+.gems button { width: 48px; height: 48px; padding: 4px; border: 0; border-radius: var(--radius); background: none; cursor: pointer; transition: transform 200ms var(--ease), opacity 200ms linear; }
+.gems .gem { display: block; width: 40px; height: 40px; }
+@include mouse { .gems button:hover { transform: translateY(-4px) rotate(-10deg); } }
+.gems button:active { transform: scale(0.9); }
+.gems .taken { transform: translateY(-24px) scale(0.4) rotate(40deg); opacity: 0; pointer-events: none; }
 .pocket .toggle { background: var(--code-back); }
 .end { display: grid; gap: 40px; }
 .end .name { color: var(--on-dark); margin-bottom: 8px; }
