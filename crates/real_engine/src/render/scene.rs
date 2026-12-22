@@ -652,3 +652,20 @@ impl Default for Presence {
         Self { radius: 0.8 }
     }
 }
+
+/// What the last picture took to draw. The renderer writes it after every
+/// frame, for profilers and for deciding which quality a computer can keep up.
+#[derive(Resource, Debug, Clone, Copy, Default, PartialEq)]
+pub struct FrameStats {
+    /// Calls to the graphics card that draw something, in all passes.
+    pub draws: u32,
+    /// Objects drawn, counting one for every pass it is in.
+    pub objects: u32,
+    /// Triangles sent, in all passes.
+    pub triangles: u64,
+    /// Passes over the scene or the screen.
+    pub passes: u32,
+    /// Milliseconds the processor spent preparing the picture. The time the
+    /// graphics card needs is not in it.
+    pub prepare_ms: f32,
+}

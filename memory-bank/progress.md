@@ -5,6 +5,26 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- The plan was decided with the user: see the new rows in `decisions.md` and
+  "Order of work" in `tasks.md`. Block 1 is speed.
+- Block 1 started:
+  - `FrameStats` resource: draws, objects, triangles, passes and the
+    processor's time, written after every picture.
+  - `Renderer::time_frames` and the `stress` example print what a scene costs
+    with everything on and with one thing off at a time.
+  - REND-11: things outside the camera's view are left out, and shadows have
+    their own list of what the sun's box holds. All 19 pictures of the landscape
+    stayed the same to the pixel.
+  - Numbers on an RTX 3090 at 1080p, 1600 models, camera inside the field:
+    3.1 ms with everything on (6.9 ms before culling), 2.5 without corner shade,
+    2.8 without mirror images or with the plain look, 1.6 with low-poly models,
+    0.9 with all of that off. With 64 models: 1.8 ms, of which corner shade is
+    0.44, mirror images 0.37, the look 0.14 and shadows 0.2.
+  - So triangles decide in big scenes, which is what LODs are for, and the
+    screen effects decide in small ones. Nothing was measured on a weak
+    computer yet: the target of 60 pictures a second on integrated graphics is
+    untested.
+
 - EDIT-13 and SHIP-7 done: the hub, and projects made from presets. Guide in
   `docs/projects.md`.
   - The hub (`real_editor/src/hub`) replaces the old start screen: a list of

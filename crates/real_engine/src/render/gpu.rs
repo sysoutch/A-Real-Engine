@@ -26,6 +26,10 @@ pub(super) const SAMPLES: u32 = 4;
 const SMALLEST_SHADOWS: u32 = 256;
 const LARGEST_SHADOWS: u32 = 8192;
 const MAX_POINTS: usize = 8;
+/// How much larger than its mesh something is taken to be when bones, wind or
+/// waves move it, and how many meters are added on top.
+const MOVING_ROOM: f32 = 1.5;
+const MOVING_MARGIN: f32 = 2.0;
 /// Also in `shader.wgsl`.
 const MAX_PRESENCES: usize = 8;
 /// Also in `shader.wgsl`.
@@ -144,7 +148,37 @@ struct View {
     water: bool,
     under_water: bool,
     opaque: Vec<Draw>,
+    /// Solid things that throw a shadow into what the camera sees. Not the
+    /// same as `opaque`: a tree behind the camera can shade what is in front.
+    casters: Vec<Draw>,
     blended: Vec<Draw>,
+}
+
+/// The six sides of what a camera or the sun sees, each as a direction that
+/// points inwards and a distance.
+struct Frustum([Vec4; 6]);
+
+impl Frustum {
+    /// From a matrix that turns places into clip space with depth from 0 to 1.
+    fn new(clip: Mat4) -> Self {
+        let rows = clip.transpose();
+        let (x, y, z, w) = (rows.x_axis, rows.y_axis, rows.z_axis, rows.w_axis);
+        Self([w + x, w - x, w + y, w - y, z, w - z].map(|side| {
+            let length = side.truncate().length();
+            if length > 0.0 {
+                side / length
+            } else {
+                side
+            }
+        }))
+    }
+
+    /// Whether any part of a ball can be inside.
+    fn touches(&self, center: Vec3, radius: f32) -> bool {
+        self.0
+            .iter()
+            .all(|side| side.truncate().dot(center) + side.w >= -radius)
+    }
 }
 
 struct GpuMesh {
@@ -156,6 +190,8 @@ struct GpuMesh {
     /// Opposite corners of the box around it.
     low: Vec3,
     high: Vec3,
+    /// The distance from `center` to its farthest corner.
+    radius: f32,
     /// For each vertex, the bones that hold it.
     skin: Option<wgpu::Buffer>,
 }
@@ -564,6 +600,7 @@ impl Renderer {
         size: (u32, u32),
         eye: Option<&Eye>,
     ) {
+        let started = web_time::Instant::now();
         self.fit_shadows(world.resource::<Environment>().shadow_resolution);
         self.upload_trails(world);
         let mut instances = Vec::new();
@@ -603,7 +640,7 @@ impl Renderer {
 
         for draw in views
             .iter()
-            .flat_map(|view| view.opaque.iter().chain(&view.blended))
+            .flat_map(|view| view.opaque.iter().chain(&view.blended).chain(&view.casters))
         {
             self.pipelines.prepare(&self.device, draw.pipeline);
             if let Pipeline::Mesh(look) = draw.pipeline {
@@ -849,7 +886,37 @@ impl Renderer {
                 group.map(|material| &material.group)
             });
         }
+        let mut stats = FrameStats::default();
+        for view in &views {
+            // Solid things are drawn once for the picture and once more for
+            // the scene depth. Shadows have a list of their own.
+            let times = 1 + view.depth as u32;
+            for (draw, times) in view
+                .opaque
+                .iter()
+                .map(|draw| (draw, times))
+                .chain(view.blended.iter().map(|draw| (draw, 1)))
+                .chain(view.casters.iter().map(|draw| (draw, 1)))
+            {
+                let count = draw.instances.len() as u32;
+                let mesh = draw.mesh.and_then(|mesh| self.meshes.get(&mesh));
+                let triangles = mesh.map_or(2, |mesh| mesh.count / 3);
+                stats.draws += times;
+                stats.objects += count * times;
+                stats.triangles += (triangles * count * times) as u64;
+            }
+            let steps = match (view.split, view.water) {
+                (false, _) => 1,
+                (true, true) if view.opaque.iter().any(|draw| draw.late) => 3,
+                (true, _) => 2,
+            };
+            stats.passes += steps + view.shadows as u32 + view.depth as u32;
+            stats.passes += 2 * view.occlusion as u32;
+        }
+        stats.passes += finished.map_or(0, |_| 1 + 3 * glows as u32);
         self.queue.submit([encoder.finish()]);
+        stats.prepare_ms = started.elapsed().as_secs_f32() * 1000.0;
+        world.insert_resource(stats);
     }
 
     /// Draws solid things without color: into the shadow map as the sun sees
@@ -878,7 +945,11 @@ impl Renderer {
             ..Default::default()
         });
         pass.set_bind_group(0, &slot.shadow, &[]);
-        for draw in &view.opaque {
+        let draws = match scene_depth {
+            Some(_) => &view.opaque,
+            None => &view.casters,
+        };
+        for draw in draws {
             let Pipeline::Mesh(look) = draw.pipeline else {
                 continue;
             };
@@ -1215,7 +1286,11 @@ impl Renderer {
 
                 // Those that show mirror images come last.
                 let mut batches: BTreeMap<(bool, Look, u32, u32), Vec<Instance>> = BTreeMap::new();
+                let mut casting: BTreeMap<(Look, u32, u32), Vec<Instance>> = BTreeMap::new();
                 let mut blended = Vec::new();
+                // What neither the camera nor the sun can see is left out.
+                let seen = Frustum::new(globals.view_proj);
+                let lit = Frustum::new(globals.light_view_proj);
                 for model in &models {
                     let (renderer, matrix) = (&model.renderer, &model.matrix);
                     let Some(material) = materials.get(renderer.material) else {
@@ -1229,6 +1304,35 @@ impl Renderer {
                     let (material_index, mesh) = (renderer.material.index, renderer.mesh.index);
                     let look =
                         Look::new(material, matrix.determinant() < 0.0, model.bones.is_some());
+                    // A ball around the mesh, as large as its largest scale
+                    // makes it. Bones, wind and waves move things out of
+                    // their mesh, so those get room.
+                    let (in_view, in_light) = match self.meshes.get(&mesh) {
+                        Some(shape) => {
+                            let center = matrix.transform_point3(shape.center);
+                            let scale = [matrix.x_axis, matrix.y_axis, matrix.z_axis]
+                                .map(|axis| axis.truncate().length())
+                                .into_iter()
+                                .fold(0.0, f32::max);
+                            let room = match (model.bones.is_some(), material.surface) {
+                                (true, _) => MOVING_ROOM * 2.0,
+                                (_, Surface::Grass | Surface::Water) => MOVING_ROOM,
+                                _ => 1.0,
+                            };
+                            let radius = shape.radius * scale * room + MOVING_MARGIN * (room - 1.0);
+                            (seen.touches(center, radius), lit.touches(center, radius))
+                        }
+                        None => (true, true),
+                    };
+                    if shadows && in_light && look.shadow().is_some() {
+                        casting
+                            .entry((look, material_index, mesh))
+                            .or_default()
+                            .push(instance);
+                    }
+                    if !in_view {
+                        continue;
+                    }
                     if look.blend == Blend::Alpha {
                         let center = self.meshes.get(&mesh).map(|mesh| mesh.center);
                         let center = matrix.transform_point3(center.unwrap_or_default());
@@ -1258,6 +1362,20 @@ impl Renderer {
                             mesh: Some(mesh),
                             instances: start..instances.len() as u32,
                             late,
+                        }
+                    })
+                    .collect();
+                let casters = casting
+                    .into_iter()
+                    .map(|((look, material, mesh), batch)| {
+                        let start = instances.len() as u32;
+                        instances.extend(batch);
+                        Draw {
+                            pipeline: Pipeline::Mesh(look),
+                            binding: Binding::Material(material),
+                            mesh: Some(mesh),
+                            instances: start..instances.len() as u32,
+                            late: false,
                         }
                     })
                     .collect();
@@ -1356,6 +1474,7 @@ impl Renderer {
                     shadows,
                     depth,
                     opaque,
+                    casters,
                     blended: draws,
                 }
             })
@@ -1560,6 +1679,7 @@ impl Renderer {
             center: (low + high) * 0.5,
             low,
             high,
+            radius: (high - low).length() * 0.5,
             vertices: buffer(
                 bytemuck::cast_slice(&mesh.vertices),
                 wgpu::BufferUsages::VERTEX,
@@ -1836,6 +1956,38 @@ impl Renderer {
         }
     }
 
+    /// Draws the world `frames` times without showing it, and returns the
+    /// average time per picture in milliseconds, with the graphics card's work.
+    /// For measuring what something costs.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn time_frames(&mut self, world: &mut World, size: (u32, u32), frames: u32) -> f32 {
+        let texture = self.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("timing"),
+            size: extent(size),
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: self.format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&Default::default());
+        let finish = |renderer: &mut Self, world: &mut World| {
+            renderer.render(world, &view, size);
+            let _ = renderer.device.poll(wgpu::PollType::wait_indefinitely());
+        };
+        // The first pictures build programs and send meshes, which is not
+        // what a running game pays.
+        for _ in 0..3 {
+            finish(self, world);
+        }
+        let started = web_time::Instant::now();
+        for _ in 0..frames.max(1) {
+            finish(self, world);
+        }
+        started.elapsed().as_secs_f32() * 1000.0 / frames.max(1) as f32
+    }
+
     /// Draws the world to an image. Only for renderers made with [`Self::headless`].
     #[cfg(not(target_arch = "wasm32"))]
     pub fn capture(&mut self, world: &mut World, width: u32, height: u32) -> Result<Image, String> {
@@ -2052,5 +2204,26 @@ impl WindowSurface {
         if stale {
             self.surface.configure(&renderer.device, &self.config);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_what_a_camera_can_see_touches_its_frustum() {
+        let camera = Camera::perspective();
+        // At the origin, looking down -Z.
+        let seen = Frustum::new(camera.matrix(16.0 / 9.0));
+        assert!(seen.touches(Vec3::new(0.0, 0.0, -10.0), 1.0));
+        assert!(!seen.touches(Vec3::new(0.0, 0.0, 10.0), 1.0), "behind");
+        assert!(
+            !seen.touches(Vec3::new(40.0, 0.0, -10.0), 1.0),
+            "to the side"
+        );
+        assert!(!seen.touches(Vec3::new(0.0, 0.0, -600.0), 1.0), "too far");
+        // Its middle is outside, but it is large enough to reach in.
+        assert!(seen.touches(Vec3::new(40.0, 0.0, -10.0), 40.0));
     }
 }

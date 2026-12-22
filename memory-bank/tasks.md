@@ -51,7 +51,7 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
 - [x] REND-8 glTF import: meshes, materials, textures, node hierarchy
 - [~] REND-9 HDR, tone mapping, bloom, anti-aliasing (looks with bloom, grading, vignette and grain done on the finished picture; no HDR target yet)
 - [ ] REND-10 Skybox and image-based lighting
-- [~] REND-11 Frustum culling and transparent sorting
+- [x] REND-11 Frustum culling and transparent sorting
 - [ ] REND-12 Tilemaps
 - [ ] REND-13 2D lights
 - [ ] REND-14 Debug lines and shapes
@@ -143,7 +143,7 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
 
 - [x] DEMO-1 2D platformer: tiles, jumping, pickups, particles, sound
 - [x] DEMO-2 3D scene: walk around, knock over objects, shadows, particles
-- [ ] DEMO-3 Stress scene for sprites, bodies and particles
+- [~] DEMO-3 Stress scene for sprites, bodies and particles (models done: `cargo run --release -p real_engine --example stress`)
 - [ ] DEMO-4 Bottlefield slice: list what the engine lacks for it, then one map and one drink, single player. The game stays in JavaScript, so this needs GAME-13
 
 **Milestone 1 is done when DEMO-1 and DEMO-2 are playable.**
@@ -187,7 +187,7 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
 
 - [ ] SHIP-1 One-click Windows build with packed assets
 - [~] SHIP-2 Web build: WebGPU, with WebGL2 fallback
-- [ ] SHIP-3 Frame profiler and performance budgets
+- [~] SHIP-3 Frame profiler and performance budgets (`FrameStats` and `Renderer::time_frames` done; no panel in the editor, no time per pass on the graphics card)
 - [ ] SHIP-4 Crash reports written to disk
 - [ ] SHIP-5 Checks on NVIDIA, AMD and Intel GPUs
 - [ ] SHIP-6 Getting-started guide, API docs, examples
