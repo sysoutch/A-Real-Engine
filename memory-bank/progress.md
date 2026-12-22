@@ -28,6 +28,25 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- The engine has a Windows installer (SHIP-16): `installer\build.ps1` builds
+  the editor, the player and the MCP server for release in `target\installer`
+  and packs them with Inno Setup into `dist\installer` (18.5 MB).
+  - Installs for the current user without an administrator: the three
+    programs, the license, the guides, Coin rush as an example, a Start menu
+    entry, an optional desktop icon and an entry under Apps to uninstall.
+  - The programs carry the gem icon and their name (`build.rs` with
+    winresource, icon in `installer/icon.ico`), and release builds open no
+    console window.
+  - The build replaces the user's folder in remembered paths and stops if a
+    program still contains the user name.
+  - Checked: silent install into a test folder, files, Start menu and Apps
+    entries, icon; the installed editor started through the installed
+    `real_mcp`, made and played a 2D project, opened the Coin rush example;
+    silent uninstall left nothing. Not checked: the wizard clicked by hand,
+    another computer, a computer without the graphics drivers or .NET,
+    updating over an older version. Not signed, so Windows SmartScreen will
+    warn (SHIP-17). License texts of the libraries are not in it yet (SHIP-14).
+
 - Tried the assistant's tools on Coin rush, through `real_mcp` as an assistant
   uses it: read the scene, built a camp (fire, light, stones, a log with a new
   material), played and walked the hero to it. Nothing of it was saved.

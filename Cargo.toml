@@ -66,6 +66,8 @@ web-time = "1.1"
 # Must match the version egui-wgpu uses.
 wgpu = "30.0"
 winit = "0.30"
+# Puts the icon into the Windows program files.
+winresource = "0.1.34"
 
 # Dependencies are optimized even in dev builds: physics and image decoding are
 # unusably slow otherwise, and they are only compiled once.

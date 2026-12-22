@@ -19,6 +19,8 @@ Conversations with Claude do not come along. What it needs to know is in
 | .NET SDK 10 (10.0.405 was used) | C# scripts |
 | `rustup target add wasm32-unknown-unknown` | Browser builds |
 | `cargo install wasm-bindgen-cli --version 0.2.130` | Browser builds. The version must match `Cargo.lock` |
+| `winget install JRSoftware.InnoSetup` (6.7.3 was used) | The Windows installer, `installer\build.ps1` |
+| `npm install -g sass`, and Python with Pillow | The website's styles, and its picture for shared links |
 
 ## Check that it works
 

@@ -1,3 +1,6 @@
+// Started from the Start menu, a release build opens no console window.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 //! Plays a project: `cargo run -p real_runtime -- <project folder>`.
 
 #[cfg(target_arch = "wasm32")]

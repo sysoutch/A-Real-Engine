@@ -62,4 +62,8 @@ cargo fmt --check
 - Pictures of a demo: `cargo run -p real_demos --example coin_rush -- --shot <folder>`
 - Browser: `web\build.ps1 coin_rush -Package real_demos`, then the "web" server in
   `.claude/launch.json`. Add `?webgl` to the address to test WebGL2.
+- Windows installer: `installer\build.ps1` builds the programs for release and
+  packs them with Inno Setup into `dist\installer` (needs
+  `winget install JRSoftware.InnoSetup`). It stops if a program contains the
+  Windows user name.
 - Website: the "website" server in `.claude/launch.json`, port 8090.

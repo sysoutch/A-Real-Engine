@@ -212,6 +212,8 @@ tool.
 - [ ] SHIP-1 One-click Windows build with packed assets
 - [~] SHIP-2 Web build: WebGPU, with WebGL2 fallback
 - [~] SHIP-3 Frame profiler and performance budgets (`FrameStats` and `Renderer::time_frames` done; no panel in the editor, no time per pass on the graphics card)
+- [x] SHIP-16 Windows installer of the engine itself, built locally (`installer\build.ps1`, Inno Setup)
+- [ ] SHIP-17 Sign the installer and the programs, so Windows does not warn
 - [ ] SHIP-4 Crash reports written to disk
 - [ ] SHIP-5 Checks on NVIDIA, AMD and Intel GPUs
 - [ ] SHIP-6 Getting-started guide, API docs, examples

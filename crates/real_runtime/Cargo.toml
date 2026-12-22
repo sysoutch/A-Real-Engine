@@ -23,3 +23,6 @@ real_script.workspace = true
 real_ui.workspace = true
 ron.workspace = true
 serde.workspace = true
+
+[build-dependencies]
+winresource.workspace = true
