@@ -167,6 +167,15 @@ before writing a script. Do not invent functions.
 - `object_get` says where an object is in the running game.
 - `game_stop` when done. Test what you built before saying it works.
 
+## Giving the game away
+
+- `project_export` writes the game for Windows into a folder: a program named
+  after the game, its files in a pack, and the licenses. It runs without the
+  engine. Only when the user asks for it.
+- It takes the project as it is saved, so `scene_save` first.
+- Pass its notes on to the user: a game with C# scripts needs .NET on the
+  player's computer, and an editor built from source has no licenses file.
+
 ## Rules
 
 - Never edit `.scene.ron` or `.material.ron` files by hand while the editor

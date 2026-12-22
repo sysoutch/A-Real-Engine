@@ -105,8 +105,8 @@ pub fn choose_language(ui: &mut Ui, csharp: &mut bool) {
     }
 }
 
-/// Opens a file with the program that the computer uses for it.
-fn open_file(path: &Path) {
+/// Opens a file or a folder with the program that the computer uses for it.
+pub(crate) fn open_file(path: &Path) {
     let program = if cfg!(windows) {
         "explorer"
     } else if cfg!(target_os = "macos") {

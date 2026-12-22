@@ -102,6 +102,12 @@ const TOOLS: &[Tool] = &[
         run: project_files,
     },
     Tool {
+        name: "project_export",
+        about: "Exports the project as a game for Windows that runs without the engine: a program named after the game, its files in a pack, and the licenses. Uses the project as it is saved, so call scene_save first. Answers with the files it wrote and with what to know before giving the game away.",
+        input: r#""properties": {"folder": {"description": "The folder to write the game into. It is created if needed.", "type": "string"}}, "required": ["folder"]"#,
+        run: project_export,
+    },
+    Tool {
         name: "project_setup_assistant",
         about: "Writes the files an assistant needs into the open project: .mcp.json, the real-engine skill and AGENTS.md. Renews the skill if the engine brings a newer one. Never changes an AGENTS.md or CLAUDE.md that exists.",
         input: r#""properties": {}"#,
@@ -468,6 +474,7 @@ fn dialog_name(dialog: &Dialog) -> &'static str {
         Dialog::NewScene(_) => "the name of a new scene",
         Dialog::NewScript(..) => "the name of a new script",
         Dialog::Recover(_) => "whether to bring back unsaved work from the last time",
+        Dialog::Exported(_) => "what the export wrote",
     }
 }
 
@@ -817,6 +824,12 @@ fn project_files(context: &mut Context, arguments: &Value) -> Answer {
         text = "The project has no such files yet.".into();
     }
     done(text)
+}
+
+fn project_export(context: &mut Context, arguments: &Value) -> Answer {
+    let folder = Path::new(need(arguments, "folder")?);
+    let export = context.workspace()?.export_to(folder)?;
+    done(export.summary())
 }
 
 fn project_setup(context: &mut Context, _: &Value) -> Answer {

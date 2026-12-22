@@ -40,6 +40,12 @@ Lists the project's files that the engine uses: scenes, prefabs, materials, imag
 
 - `kind`: One of: scene, prefab, material, image, model, sound, script, font.
 
+## project_export
+
+Exports the project as a game for Windows that runs without the engine: a program named after the game, its files in a pack, and the licenses. Uses the project as it is saved, so call scene_save first. Answers with the files it wrote and with what to know before giving the game away.
+
+- `folder`, needed: The folder to write the game into. It is created if needed.
+
 ## project_setup_assistant
 
 Writes the files an assistant needs into the open project: .mcp.json, the real-engine skill and AGENTS.md. Renews the skill if the engine brings a newer one. Never changes an AGENTS.md or CLAUDE.md that exists.

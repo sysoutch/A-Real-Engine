@@ -18,6 +18,9 @@ use crate::csharp::Enter;
 const OLDEST: u32 = 10;
 const MISSING: &str = "C# scripts need the .NET SDK 10 or newer, from https://dotnet.microsoft.com/download. Install it and start again";
 
+/// For a game that brings its compiled scripts along.
+const MISSING_RUNTIME: &str = "This game needs .NET 10 or newer, which is free: https://dotnet.microsoft.com/download. Install the \".NET Runtime\" and start the game again";
+
 const ENGINE: [(&str, &str); 4] = [
     ("Values.cs", include_str!("../csharp/Values.cs")),
     ("Api.cs", include_str!("../csharp/Api.cs")),
@@ -289,8 +292,72 @@ fn problems(output: &std::process::Output, source: &Path) -> Vec<String> {
     problems
 }
 
+/// The folder of an exported game with what [`export`] wrote. Such a game
+/// never compiles anything.
+static COMPILED: OnceLock<PathBuf> = OnceLock::new();
+
+/// The files of a game whose scripts were compiled before.
+const ENGINE_LIBRARY: &str = "RealEngine.dll";
+const ENGINE_SETTINGS: &str = "RealEngine.runtimeconfig.json";
+const GAME_LIBRARY: &str = "Game.dll";
+
+/// Makes this program use scripts that were compiled when the game was
+/// exported, from the folder that [`export`] wrote. Then the computer needs
+/// .NET to run them, but not the SDK. Call it before the game starts.
+pub fn use_compiled(folder: &Path) -> Result<(), String> {
+    let missing = [ENGINE_LIBRARY, ENGINE_SETTINGS, GAME_LIBRARY]
+        .into_iter()
+        .find(|name| !folder.join(name).is_file());
+    if let Some(name) = missing {
+        return Err(format!(
+            "{} is missing. The game's folder is not complete",
+            folder.join(name).display()
+        ));
+    }
+    if DOTNET.is_none() {
+        return Err(MISSING_RUNTIME.into());
+    }
+    COMPILED.set(plain(folder)).ok();
+    // Now, so that a game that cannot run says so before it opens.
+    start().map(|_| ())
+}
+
+/// The version of .NET on this computer, which exported games ask for.
+pub fn version() -> Option<u32> {
+    DOTNET.as_ref().map(|dotnet| dotnet.version)
+}
+
+/// What to tell when .NET is not there.
+fn missing() -> &'static str {
+    if COMPILED.get().is_some() {
+        MISSING_RUNTIME
+    } else {
+        MISSING
+    }
+}
+
+/// Compiles the C# scripts of a game and writes what a computer without the
+/// SDK needs to run them into `folder`. `files` are the names and texts of
+/// the scripts.
+pub fn export(files: Vec<(String, Arc<str>)>, folder: &Path) -> Result<(), Vec<String>> {
+    let game = build(files).result(true).expect("it waited")?;
+    let engine = library().map_err(|problem| vec![problem])?;
+    let copy = || -> std::io::Result<()> {
+        std::fs::create_dir_all(folder)?;
+        std::fs::copy(&game, folder.join(GAME_LIBRARY))?;
+        for name in [ENGINE_LIBRARY, ENGINE_SETTINGS] {
+            std::fs::copy(engine.join(name), folder.join(name))?;
+        }
+        Ok(())
+    };
+    copy().map_err(|error| vec![format!("could not write {}: {error}", folder.display())])
+}
+
 /// The folder with the engine's own library, compiled if needed.
 fn library() -> Result<&'static Path, String> {
+    if let Some(folder) = COMPILED.get() {
+        return Ok(folder);
+    }
     static FOLDER: OnceLock<Result<PathBuf, String>> = OnceLock::new();
     let folder = FOLDER.get_or_init(|| {
         let version = DOTNET.as_ref().ok_or(MISSING)?.version;
@@ -363,6 +430,9 @@ pub(crate) fn build(files: Vec<(String, Arc<str>)>) -> Arc<Build> {
 }
 
 fn build_game(mut files: Vec<(String, Arc<str>)>, key: u64) -> BuildResult {
+    if let Some(folder) = COMPILED.get() {
+        return Ok(folder.join(GAME_LIBRARY));
+    }
     let engine = library().map_err(|problem| vec![problem])?;
     let output = engine.join(format!("game-{key:016x}.dll"));
     if output.exists() {
@@ -472,9 +542,9 @@ pub(crate) fn is_ready() -> bool {
 }
 
 fn load() -> Result<Enter, String> {
-    let dotnet = DOTNET.as_ref().ok_or(MISSING)?;
+    let dotnet = DOTNET.as_ref().ok_or_else(missing)?;
     let folder = library()?;
-    let (host, _) = newest(&dotnet.root.join("host/fxr")).ok_or(MISSING)?;
+    let (host, _) = newest(&dotnet.root.join("host/fxr")).ok_or_else(missing)?;
     let name = format!(
         "{}hostfxr{}",
         std::env::consts::DLL_PREFIX,

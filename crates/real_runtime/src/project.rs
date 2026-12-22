@@ -199,6 +199,21 @@ impl Project {
         load_bytes(world, &self.settings, kind, name, bytes)
     }
 
+    /// Everything a running game needs: the settings and all assets, by name.
+    /// Problems are logged and the file is skipped.
+    pub fn files(&self) -> Vec<(String, Vec<u8>)> {
+        let names = self.assets().into_iter().map(|(_, name)| name);
+        let names = std::iter::once(SETTINGS.to_string()).chain(names);
+        let read = |name: String| match self.read(&name) {
+            Ok(bytes) => Some((name, bytes)),
+            Err(error) => {
+                log::error!("{name}: {error}");
+                None
+            }
+        };
+        names.filter_map(read).collect()
+    }
+
     /// The content of a file. A model contains everything that it refers to.
     pub fn read(&self, name: &str) -> Result<Vec<u8>, String> {
         let path = self.path(name);
@@ -291,17 +306,8 @@ pub fn read_materials(project: &Project) -> BTreeMap<String, MaterialFile> {
 /// A game that is ready to run, showing the project's main scene.
 pub fn open(folder: &Path) -> Result<App, String> {
     let project = Project::load(folder)?;
-    let names = project.assets().into_iter().map(|(_, name)| name);
-    let names = std::iter::once(SETTINGS.to_string()).chain(names);
-    let read = |name: String| match project.read(&name) {
-        Ok(bytes) => Some((name, bytes)),
-        Err(error) => {
-            log::error!("{name}: {error}");
-            None
-        }
-    };
     let mut app = App::new();
-    add_files(&mut app, names.filter_map(read).collect())?;
+    add_files(&mut app, project.files())?;
     Ok(app)
 }
 

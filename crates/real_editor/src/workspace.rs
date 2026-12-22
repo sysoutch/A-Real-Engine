@@ -61,6 +61,8 @@ pub enum Dialog {
     /// whether it is written in C#.
     NewScript(String, Option<Id>, bool),
     Recover(Box<Recovery>),
+    /// Shows what an export wrote, or why it did not work.
+    Exported(Box<Result<crate::export::Export, String>>),
 }
 
 /// Where the hierarchy's list is.
