@@ -41,7 +41,7 @@
 | Custom shaders | A small piece of shader code that plugs into the built-in lighting, before the Bottlefield slice | Liquid level, glass and bullet holes need it |
 | Networking | WebRTC with one player as host, as Bottlefield does it, and nothing more general. After the single-player slice | Build what the game uses |
 | Export | Windows: one folder with the program, one packed file of assets, the license texts of all libraries. Web: a folder ready to upload, compressed, with the user name of the computer removed | Both were done by hand on 2026-12-22 |
-| Going public | On GitHub under `sysoutch`, at the moment Coin rush ships | One launch with a playable game, the website and the code |
+| Going public | On GitHub as `sysoutch/arealengine`. Made public on 2026-12-22, before Coin rush shipped, because the owner wanted releases built there | One launch with a playable game, the website and the code |
 
 ## Conventions
 

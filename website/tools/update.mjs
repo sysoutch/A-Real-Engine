@@ -171,7 +171,7 @@ const footer = (root) => `<footer>
     <div class="end">
       <div class="about">
         <p class="name">${logo()}</p>
-        <p>Open source under the <a href="${root}license.txt">MIT license</a>. Use it for anything, also for games you sell.</p>
+        <p>Open source under the <a href="${root}license.txt">MIT license</a>. Use it for anything, also for games you sell. The code is on <a href="https://github.com/sysoutch/arealengine">GitHub</a>.</p>
       </div>
       <nav aria-label="Guides">
         <p class="label">Guides</p>

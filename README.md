@@ -5,6 +5,9 @@ write the game in Lua or C#, and run it on Windows or in a browser.
 
 The engine is young. `memory-bank/tasks.md` shows what works and what is planned.
 
+Website, with games to play in the browser and the setup for Windows:
+[arealengine.com](https://arealengine.com)
+
 ## Start
 
 Install [Rust](https://rustup.rs), then run this in this folder:
