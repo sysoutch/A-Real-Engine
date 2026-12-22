@@ -805,6 +805,64 @@ pub fn environment(ui: &mut Ui, environment: &mut Environment) {
             );
             ui.checkbox(&mut environment.reflections, "");
             ui.end_row();
+            ui.label("Look").on_hover_text(
+                "The mood of the finished picture. Pick one, then adjust the numbers below it",
+            );
+            let chosen = environment.look.name();
+            ComboBox::from_id_salt("look")
+                .selected_text(chosen.map_or("Custom".to_string(), |preset| format!("{preset:?}")))
+                .show_ui(ui, |ui| {
+                    for preset in LookPreset::ALL {
+                        let picked = ui.selectable_label(chosen == Some(preset), format!("{preset:?}"));
+                        if picked.clicked() {
+                            environment.look = Look::preset(preset);
+                        }
+                    }
+                });
+            ui.end_row();
+            let look = &mut environment.look;
+            for (name, help, number, low, high) in [
+                ("Brightness", "", &mut look.exposure, 0.0, 2.0),
+                ("Contrast", "", &mut look.contrast, 0.5, 1.6),
+                ("Color", "0 is gray, 1 unchanged", &mut look.saturation, 0.0, 2.0),
+                (
+                    "Warmth",
+                    "Left is colder and bluer, right warmer",
+                    &mut look.temperature,
+                    -1.0,
+                    1.0,
+                ),
+                (
+                    "Glow",
+                    "How much bright places glow into their surroundings",
+                    &mut look.bloom,
+                    0.0,
+                    2.0,
+                ),
+                (
+                    "Glow from",
+                    "How bright a place must be to glow",
+                    &mut look.bloom_threshold,
+                    0.0,
+                    1.0,
+                ),
+                ("Dark corners", "", &mut look.vignette, 0.0, 1.0),
+                (
+                    "Fade",
+                    "Lifts the darkest parts to a soft gray, as on old film",
+                    &mut look.fade,
+                    0.0,
+                    1.0,
+                ),
+                ("Grain", "Fine noise over the picture", &mut look.grain, 0.0, 1.0),
+            ] {
+                let label = ui.label(name);
+                if !help.is_empty() {
+                    label.on_hover_text(help);
+                }
+                ui.add(egui::Slider::new(number, low..=high).max_decimals(2));
+                ui.end_row();
+            }
             ui.label("Snow trail middle")
                 .on_hover_text("The middle of the square that keeps trails, as X and Z");
             ui.horizontal(|ui| {

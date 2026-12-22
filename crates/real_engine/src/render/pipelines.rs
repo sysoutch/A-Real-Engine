@@ -105,8 +105,20 @@ pub(super) enum Pipeline {
     Occlusion,
     /// Evens out the grain of [`Pipeline::Occlusion`].
     OcclusionBlur,
-    /// Changes the finished picture while the camera is below water.
-    UnderWater,
+    /// One of the three steps that make bright places glow.
+    Bloom(BloomStep),
+    /// Changes the finished picture: the look of the environment, and what
+    /// being under water does.
+    Finish,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(super) enum BloomStep {
+    /// Keeps what is bright enough.
+    Bright,
+    /// Spreads it sideways, then up and down.
+    Across,
+    Down,
 }
 
 impl Pipeline {
@@ -114,7 +126,7 @@ impl Pipeline {
     fn is_screen_pass(self) -> bool {
         matches!(
             self,
-            Self::Occlusion | Self::OcclusionBlur | Self::UnderWater
+            Self::Occlusion | Self::OcclusionBlur | Self::Bloom(_) | Self::Finish
         )
     }
 }
@@ -260,7 +272,17 @@ impl Pipelines {
             ),
             Pipeline::Sky => (&self.plain, &[][..], "vs_sky", Some("fs_sky")),
             Pipeline::Lines => (&self.plain, &line_buffers[..], "vs_line", Some("fs_line")),
-            Pipeline::UnderWater => (&self.main, &[][..], "vs_sky", Some("fs_under_water")),
+            Pipeline::Finish => (&self.main, &[][..], "vs_sky", Some("fs_finish")),
+            Pipeline::Bloom(step) => (
+                &self.main,
+                &[][..],
+                "vs_sky",
+                Some(match step {
+                    BloomStep::Bright => "fs_bloom_bright",
+                    BloomStep::Across => "fs_bloom_across",
+                    BloomStep::Down => "fs_bloom_down",
+                }),
+            ),
             Pipeline::Occlusion => (&self.occlusion, &[][..], "vs_sky", Some("fs_occlusion")),
             Pipeline::OcclusionBlur => (
                 &self.occlusion_blur,

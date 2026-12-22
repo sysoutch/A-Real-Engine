@@ -4,7 +4,8 @@
 //!
 //! `cargo run --example shaders` opens a window: WASD, Q/E and right mouse
 //! button to fly, and the number keys jump to places worth seeing. L swaps
-//! the trees, barrels and boulders for their low-poly versions. `-- --shot <folder>` saves pictures instead.
+//! the trees and barrels for their low-poly versions, and P goes through the
+//! looks. `-- --shot <folder>` saves pictures instead.
 
 use real_engine::model::Model;
 use real_engine::prelude::*;
@@ -256,6 +257,17 @@ fn place_props(
                 place,
             },
         ));
+    }
+}
+
+/// P goes on to the next look.
+fn next_look(input: Res<Input>, mut environment: ResMut<Environment>) {
+    if input.key_pressed(KeyCode::KeyP) {
+        let looks = LookPreset::ALL;
+        let current = environment.look.name();
+        let index = looks.iter().position(|look| Some(*look) == current);
+        let next = looks[index.map_or(0, |index| (index + 1) % looks.len())];
+        environment.look = Look::preset(next);
     }
 }
 
@@ -598,7 +610,7 @@ fn main() {
     let mut app = App::new();
     app.insert_resource(ShowLowPoly::default());
     app.add_systems(Stage::Startup, (setup, place_props));
-    app.add_systems(Stage::Update, (follow_routes, swap_variants));
+    app.add_systems(Stage::Update, (follow_routes, swap_variants, next_look));
 
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -639,6 +651,30 @@ fn save_pictures(mut app: App, folder: &str) {
             .capture(&mut app.world, 1280, 720)
             .expect("could not read the picture back");
         let path = format!("{folder}/{name}.png");
+        image::save_buffer(
+            &path,
+            &picture.rgba,
+            picture.width,
+            picture.height,
+            image::ColorType::Rgba8,
+        )
+        .expect("could not save the picture");
+        println!("saved {path}");
+    }
+
+    // The same view in every look.
+    let (_, eye, target) = VIEWS[6];
+    let mut cameras = app.world.query_filtered::<&mut Transform, With<Camera>>();
+    for mut transform in cameras.iter_mut(&mut app.world) {
+        *transform = Transform::from_translation(eye).looking_at(target, Vec3::Y);
+    }
+    for preset in LookPreset::ALL {
+        app.world.resource_mut::<Environment>().look = Look::preset(preset);
+        app.tick(0.0);
+        let picture = renderer
+            .capture(&mut app.world, 1280, 720)
+            .expect("could not read the picture back");
+        let path = format!("{folder}/look_{preset:?}.png").to_lowercase();
         image::save_buffer(
             &path,
             &picture.rgba,

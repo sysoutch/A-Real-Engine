@@ -406,6 +406,183 @@ impl Default for PointLight {
     }
 }
 
+/// Changes to the finished picture that give a scene its mood. Start from
+/// [`Look::preset`] and adjust.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Look {
+    /// Brightness, 1 for unchanged.
+    pub exposure: f32,
+    /// 1 for unchanged, more makes darks darker and lights lighter.
+    pub contrast: f32,
+    /// 0 is gray, 1 unchanged, more is more colorful.
+    pub saturation: f32,
+    /// Below 0 is colder and bluer, above 0 warmer and more orange.
+    pub temperature: f32,
+    /// How much bright places glow into their surroundings.
+    pub bloom: f32,
+    /// How bright a place must be to glow, 0 to 1.
+    pub bloom_threshold: f32,
+    /// How dark the corners of the picture get.
+    pub vignette: f32,
+    /// Lifts the darkest parts to a soft gray, as on old film.
+    pub fade: f32,
+    /// Fine noise over the picture.
+    pub grain: f32,
+}
+
+/// Ready-made looks. See [`Look::preset`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LookPreset {
+    /// The picture as the lighting made it. Costs nothing.
+    Plain,
+    /// A little glow and contrast. Suits almost everything.
+    Natural,
+    /// Strong colors, for cheerful games.
+    Vivid,
+    /// Evening light and a soft glow.
+    Warm,
+    /// Bluish and clear, for snow, night and steel.
+    Cold,
+    /// Darker corners, deep contrast and calm colors.
+    Cinematic,
+    /// Bright, soft and glowing.
+    Dreamy,
+    /// Nearly black and white, with grain.
+    Noir,
+    /// Faded colors and grain, like an old photograph.
+    Retro,
+}
+
+impl LookPreset {
+    pub const ALL: [Self; 9] = [
+        Self::Plain,
+        Self::Natural,
+        Self::Vivid,
+        Self::Warm,
+        Self::Cold,
+        Self::Cinematic,
+        Self::Dreamy,
+        Self::Noir,
+        Self::Retro,
+    ];
+}
+
+impl Default for Look {
+    fn default() -> Self {
+        Self::preset(LookPreset::Plain)
+    }
+}
+
+impl Look {
+    pub fn preset(preset: LookPreset) -> Self {
+        let plain = Self {
+            exposure: 1.0,
+            contrast: 1.0,
+            saturation: 1.0,
+            temperature: 0.0,
+            bloom: 0.0,
+            bloom_threshold: 0.7,
+            vignette: 0.0,
+            fade: 0.0,
+            grain: 0.0,
+        };
+        match preset {
+            LookPreset::Plain => plain,
+            LookPreset::Natural => Self {
+                contrast: 1.08,
+                saturation: 1.08,
+                bloom: 0.2,
+                bloom_threshold: 0.8,
+                vignette: 0.18,
+                ..plain
+            },
+            LookPreset::Vivid => Self {
+                exposure: 1.05,
+                contrast: 1.15,
+                saturation: 1.35,
+                bloom: 0.25,
+                bloom_threshold: 0.8,
+                vignette: 0.12,
+                ..plain
+            },
+            LookPreset::Warm => Self {
+                exposure: 1.05,
+                contrast: 1.1,
+                saturation: 1.12,
+                temperature: 0.45,
+                bloom: 0.35,
+                bloom_threshold: 0.7,
+                vignette: 0.3,
+                ..plain
+            },
+            LookPreset::Cold => Self {
+                contrast: 1.12,
+                saturation: 0.9,
+                temperature: -0.45,
+                bloom: 0.25,
+                bloom_threshold: 0.8,
+                vignette: 0.25,
+                ..plain
+            },
+            LookPreset::Cinematic => Self {
+                exposure: 0.95,
+                contrast: 1.25,
+                saturation: 0.88,
+                temperature: 0.12,
+                bloom: 0.3,
+                bloom_threshold: 0.75,
+                vignette: 0.5,
+                fade: 0.25,
+                grain: 0.25,
+            },
+            LookPreset::Dreamy => Self {
+                exposure: 1.12,
+                contrast: 0.94,
+                saturation: 1.1,
+                temperature: 0.15,
+                bloom: 0.7,
+                bloom_threshold: 0.55,
+                vignette: 0.2,
+                fade: 0.35,
+                ..plain
+            },
+            LookPreset::Noir => Self {
+                contrast: 1.35,
+                saturation: 0.06,
+                bloom: 0.25,
+                bloom_threshold: 0.75,
+                vignette: 0.6,
+                grain: 0.6,
+                ..plain
+            },
+            LookPreset::Retro => Self {
+                contrast: 0.95,
+                saturation: 0.7,
+                temperature: 0.3,
+                bloom: 0.2,
+                bloom_threshold: 0.75,
+                vignette: 0.45,
+                fade: 0.7,
+                grain: 0.5,
+                ..plain
+            },
+        }
+    }
+
+    /// The preset with exactly these numbers, if there is one.
+    pub fn name(&self) -> Option<LookPreset> {
+        LookPreset::ALL
+            .into_iter()
+            .find(|preset| Self::preset(*preset) == *self)
+    }
+
+    /// Whether the picture stays as it is, so no work is needed.
+    pub fn is_plain(&self) -> bool {
+        *self == Self::preset(LookPreset::Plain)
+    }
+}
+
 #[derive(Resource, Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Environment {
@@ -429,6 +606,8 @@ pub struct Environment {
     /// Smooth surfaces and water mirror what is on the screen, and water bends
     /// the view of what lies below it.
     pub reflections: bool,
+    /// The mood of the finished picture.
+    pub look: Look,
     /// The middle of the square that keeps trails in snow, as X and Z.
     pub trail_center: Vec2,
     /// The width of that square. Smaller gives finer trails.
@@ -451,6 +630,7 @@ impl Default for Environment {
             ambient_occlusion: 0.6,
             ambient_occlusion_radius: 0.8,
             reflections: true,
+            look: Look::default(),
             trail_center: Vec2::ZERO,
             trail_size: 64.0,
             trail_refill: 0.0,

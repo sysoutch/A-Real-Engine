@@ -96,6 +96,19 @@ Only things that are on the screen can be mirrored. Where an image would show
 something else, the sky shows instead. **Mirror images** in the scene's
 environment turns all of this off, which helps on phones and old computers.
 
+## Looks
+
+A look changes the finished picture and gives a scene its mood. Pick one under
+**Look** in the scene's environment: Plain, Natural, Vivid, Warm, Cold,
+Cinematic, Dreamy, Noir or Retro. Then adjust it with the numbers below:
+brightness, contrast, color, warmth, glow, dark corners, fade and grain.
+
+**Glow** lets bright places shine into their surroundings, such as snow in the
+sun, fire and lamps. **Glow from** says how bright a place must be for that.
+
+Plain leaves the picture as the lighting made it and costs nothing. In code:
+`environment.look = Look::preset(LookPreset::Warm)`.
+
 ## Shadows and corner shade
 
 In the scene's environment:

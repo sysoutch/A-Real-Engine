@@ -31,7 +31,7 @@ Task IDs are stable: use them in progress notes and session briefs.
 - [~] REND-6 Directional, point and spot lights
 - [~] REND-7 Directional shadow maps, then cascades (settings for detail, softness and strength done)
 - [x] REND-8 glTF import: meshes, materials, textures, node hierarchy
-- [ ] REND-9 HDR, tone mapping, bloom, anti-aliasing, and post-processing presets that make a scene look nicer at once
+- [~] REND-9 HDR, tone mapping, bloom, anti-aliasing (looks with bloom, grading, vignette and grain done on the finished picture; no HDR target yet)
 - [ ] REND-10 Skybox and image-based lighting
 - [~] REND-11 Frustum culling and transparent sorting
 - [ ] REND-12 Tilemaps
@@ -45,6 +45,7 @@ Task IDs are stable: use them in progress notes and session briefs.
 - [x] REND-20 Ambient occlusion from scene depth, with strength and reach settings
 - [x] REND-21 Blur for ambient occlusion, so it can reach further without grain
 - [x] REND-22 Screen space reflections on smooth surfaces, puddles and water
+- [ ] REND-24 Speed for big scenes: frustum culling, LODs, static objects, impostors, baked light and shadow
 - [ ] REND-23 Mirror images of what is off screen (now the sky shows there instead)
 - [x] REND-19 Texture mipmaps
 
@@ -77,6 +78,7 @@ Task IDs are stable: use them in progress notes and session briefs.
 - [x] ASSET-8 Underwater look: haze, sway, light beams, surface seen from below
 - [x] ASSET-9 Ground: turf and earth detail drawn on a color picture
 - [~] ASSET-10 Trees, rocks and props for the landscape example (pine and barrel done, each with a low-poly version; boulder and leafy tree missing)
+- [ ] ASSET-15 URage Now inside the editor: pictures, models, low-poly versions and sprites, for users and LLMs
 - [ ] ASSET-14 2D sprites and sprite animations rendered from 3D models, optionally pixelized
 - [x] ASSET-11 Grass in the scene depth, so it gets corner shade and shore foam too
 - [x] ASSET-12 Water mirrors the scene and bends what lies below it

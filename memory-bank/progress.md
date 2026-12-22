@@ -64,6 +64,15 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
     water. Colors are read finished (tone mapped), so images are mixed in after
     `finish`. Only what is on screen can be mirrored. One switch in the
     environment, **Mirror images**, turns all of it off.
+  - REND-9: looks. `Environment::look` holds exposure, contrast, saturation,
+    warmth, glow (bloom), dark corners, fade and grain; `Look::preset` gives
+    nine ready ones (Plain, Natural, Vivid, Warm, Cold, Cinematic, Dreamy, Noir,
+    Retro). One pass over the finished picture, plus three small ones for the
+    glow at a quarter of the size. Plain costs nothing. The picture is already
+    tone mapped when it gets there, so the glow comes from what is bright on
+    screen, not from real brightness. The underwater pass is part of it now.
+  - Models are remeshed with QuadRemesher in URage Now after they are made
+    (pine 5,800 faces, barrel 3,600, about 2.5 MB each with their picture).
   - ASSET-10: a pine tree and a barrel, made with URage Now (picture, then
     model, then low-poly version), in `crates/real_engine/examples/landscape/`.
     The full models are 4 MB each and stay out of browser builds, which use the

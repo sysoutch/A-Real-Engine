@@ -12,7 +12,7 @@ use glam::{Mat4, Quat, Vec3, Vec4};
 use wgpu::util::DeviceExt;
 
 use super::overlay::OverlayPass;
-use super::pipelines::{Blend, Look, Pipeline, Pipelines, OCCLUSION};
+use super::pipelines::{Blend, BloomStep, Look, Pipeline, Pipelines, OCCLUSION};
 use super::skin::BoneEntities;
 use super::texture::{upload, Purpose};
 use super::*;
@@ -60,6 +60,9 @@ struct Globals {
     water_color: Vec4,
     water_deep: Vec4,
     trails: Vec4,
+    look: Vec4,
+    look_glow: Vec4,
+    look_grain: Vec4,
     presences: [Vec4; MAX_PRESENCES],
     points: [PointUniform; MAX_POINTS],
 }
@@ -226,8 +229,14 @@ struct Targets {
     scene_color_shiny: wgpu::TextureView,
     /// The finished picture, when something still has to change it.
     resolved: wgpu::TextureView,
-    /// Lets a shader read `resolved` as if it were a material's color image.
+    /// Lets a shader read `resolved` as if it were a material's color image,
+    /// and the finished glow as its glow image.
     resolved_group: wgpu::BindGroup,
+    /// The same without the glow, for the step that starts drawing it.
+    resolved_alone: wgpu::BindGroup,
+    /// Two pictures at a quarter of the size that the glow of bright places
+    /// goes back and forth between, each with what lets a shader read it.
+    bloom: [(wgpu::TextureView, wgpu::BindGroup); 2],
 }
 
 /// The sun with its place, and all point lights with theirs.
@@ -605,8 +614,20 @@ impl Renderer {
         }
         // The view whose camera is below water, if any.
         let dived = views.iter().position(|view| view.under_water);
-        if dived.is_some() {
-            self.pipelines.prepare(&self.device, Pipeline::UnderWater);
+        // The view whose look the finished picture gets: the one below water,
+        // or else the first that shows a world.
+        let look = world.resource::<Environment>().look;
+        let finished = dived.or_else(|| {
+            let wanted = !look.is_plain() && eye.is_none_or(|eye| eye.camera.sky);
+            views.iter().position(|view| view.sky && wanted)
+        });
+        let glows = finished.is_some() && !look.is_plain() && look.bloom > 0.0;
+        if finished.is_some() {
+            let steps =
+                [BloomStep::Bright, BloomStep::Across, BloomStep::Down].map(Pipeline::Bloom);
+            for pipeline in steps.into_iter().chain([Pipeline::Finish]) {
+                self.pipelines.prepare(&self.device, pipeline);
+            }
         }
         if views.iter().any(|view| view.occlusion) {
             self.pipelines.prepare(&self.device, Pipeline::Occlusion);
@@ -654,7 +675,7 @@ impl Renderer {
             &slot.main.as_ref().expect("made above").1
         }
         // The picture goes through one more step when a camera is under water.
-        let picture = match dived {
+        let picture = match finished {
             Some(_) => &targets.resolved,
             None => target,
         };
@@ -784,24 +805,43 @@ impl Renderer {
                 ..Default::default()
             });
         }
-        if let Some(index) = dived {
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("under water"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: target,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                ..Default::default()
-            });
-            pass.set_pipeline(self.pipelines.get(Pipeline::UnderWater));
-            pass.set_bind_group(0, &groups(&self.views[index]).early, &[]);
-            pass.set_bind_group(1, &targets.resolved_group, &[]);
-            pass.draw(0..3, 0..1);
+        if let Some(index) = finished {
+            let globals = &groups(&self.views[index]).early;
+            let [(first, first_group), (second, second_group)] = &targets.bloom;
+            // The glow: what is bright, spread sideways, then up and down. The
+            // last step always runs and adds the result to the picture.
+            let mut steps = vec![(Pipeline::Finish, target, &targets.resolved_group)];
+            if glows {
+                steps = vec![
+                    (
+                        Pipeline::Bloom(BloomStep::Bright),
+                        first,
+                        &targets.resolved_alone,
+                    ),
+                    (Pipeline::Bloom(BloomStep::Across), second, first_group),
+                    (Pipeline::Bloom(BloomStep::Down), first, second_group),
+                    (Pipeline::Finish, target, &targets.resolved_group),
+                ];
+            }
+            for (pipeline, into, image) in steps {
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("finish"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: into,
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    ..Default::default()
+                });
+                pass.set_pipeline(self.pipelines.get(pipeline));
+                pass.set_bind_group(0, globals, &[]);
+                pass.set_bind_group(1, image, &[]);
+                pass.draw(0..3, 0..1);
+            }
         }
         if !overlay.is_empty() {
             self.overlay.draw(&mut encoder, target, overlay, |image| {
@@ -963,6 +1003,8 @@ impl Renderer {
             })
             .create_view(&Default::default());
         let occlusion_raw = make_target(&self.device, "occlusion", size, 1, OCCLUSION);
+        let quarter = ((size.0 / 4).max(1), (size.1 / 4).max(1));
+        let bloom = [(); 2].map(|_| make_target(&self.device, "bloom", quarter, 1, self.format));
         Targets {
             number: self.targets_made,
             size,
@@ -980,9 +1022,19 @@ impl Renderer {
             scene_depth: make_target(&self.device, "scene depth", size, 1, DEPTH),
             resolved_group: self.make_group(
                 MaterialUniform::zeroed(),
+                [Some(&resolved), None, None, Some(&bloom[0])],
+                &self.smooth,
+            ),
+            resolved_alone: self.make_group(
+                MaterialUniform::zeroed(),
                 [Some(&resolved), None, None, None],
                 &self.smooth,
             ),
+            bloom: bloom.map(|view| {
+                let images = [Some(&view), None, None, None];
+                let group = self.make_group(MaterialUniform::zeroed(), images, &self.smooth);
+                (view, group)
+            }),
             resolved,
         }
     }
@@ -1431,6 +1483,24 @@ impl Renderer {
             }),
             water_color: water.map_or(Vec4::ZERO, |water| water.color),
             water_deep: water.map_or(Vec4::ZERO, |water| water.deep),
+            look: Vec4::new(
+                environment.look.exposure.max(0.0),
+                environment.look.contrast.max(0.0),
+                environment.look.saturation.max(0.0),
+                environment.look.temperature.clamp(-2.0, 2.0),
+            ),
+            look_glow: Vec4::new(
+                environment.look.bloom.max(0.0),
+                environment.look.bloom_threshold.clamp(0.0, 1.0),
+                environment.look.vignette.clamp(0.0, 1.0),
+                environment.look.fade.clamp(0.0, 1.0),
+            ),
+            look_grain: Vec4::new(
+                environment.look.grain.clamp(0.0, 1.0),
+                (!environment.look.is_plain()) as u32 as f32,
+                0.0,
+                0.0,
+            ),
             trails: world
                 .get_resource::<SnowTrails>()
                 .and_then(SnowTrails::area)

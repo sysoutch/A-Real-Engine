@@ -21,6 +21,9 @@ struct Globals {
     water_color: vec4<f32>,
     water_deep: vec4<f32>,
     trails: vec4<f32>,        // middle x and z, width, there are trails
+    look: vec4<f32>,          // exposure, contrast, saturation, temperature
+    look_glow: vec4<f32>,     // bloom, bloom threshold, vignette, fade
+    look_grain: vec4<f32>,    // grain, the look changes the picture
     presences: array<vec4<f32>, 8>, // position, radius
     points: array<PointLight, 8>,
 };
@@ -1337,20 +1340,122 @@ fn fs_sprite(in: Varyings) -> @location(0) vec4<f32> {
     return vec4<f32>(encode_target(clamp(color.rgb, vec3<f32>(0.0), vec3<f32>(1.0))), color.a);
 }
 
-// ------------------------------------------------------------- under water
+// ------------------------------------------------------- finished picture
 
-// Changes the finished picture while the camera is below the surface: it
-// sways, the colors part a little at the edges, and light falls in from above.
+// Passes over the whole picture after it is drawn: the glow of bright places,
+// the look that the environment asks for, and what being under water does.
+
+fn to_light(c: vec3<f32>) -> vec3<f32> {
+    return select(pow((c + 0.055) / 1.055, vec3<f32>(2.4)), c / 12.92, c <= vec3<f32>(0.04045));
+}
+
+fn to_screen(c: vec3<f32>) -> vec3<f32> {
+    return select(1.055 * pow(c, vec3<f32>(1.0 / 2.4)) - 0.055, c * 12.92, c <= vec3<f32>(0.0031308));
+}
+
+// A pixel of the picture as amounts of light. Targets that the graphics card
+// does not convert hold numbers for the screen instead.
+fn picture_light(uv: vec2<f32>) -> vec3<f32> {
+    let stored = textureSampleLevel(color_texture, color_sampler, uv, 0.0).rgb;
+    if globals.sky.a < 0.5 {
+        return stored;
+    }
+    return to_light(stored);
+}
+
+// Keeps what is bright enough to glow, at a quarter of the size.
+@fragment
+fn fs_bloom_bright(in: SkyVaryings) -> @location(0) vec4<f32> {
+    let uv = in.ndc * vec2<f32>(0.5, -0.5) + 0.5;
+    let texel = 1.0 / vec2<f32>(textureDimensions(color_texture));
+    var light = vec3<f32>(0.0);
+    for (var k = 0; k < 4; k++) {
+        let corner = vec2<f32>(f32(k % 2), f32(k / 2)) * 2.0 - 1.0;
+        light += picture_light(clamp(uv + corner * texel, texel, 1.0 - texel));
+    }
+    light *= 0.25;
+    let brightness = max(light.r, max(light.g, light.b));
+    let threshold = globals.look_glow.y;
+    let kept = smoothstep(threshold, threshold + 0.25, brightness);
+    return vec4<f32>(light * kept, 1.0);
+}
+
+// Spreads the glow along one direction. Two of these make it round.
+fn spread(uv: vec2<f32>, direction: vec2<f32>) -> vec3<f32> {
+    var weights = array<f32, 5>(0.227, 0.194, 0.122, 0.054, 0.016);
+    let texel = direction / vec2<f32>(textureDimensions(color_texture));
+    let low = vec2<f32>(0.002);
+    var sum = textureSampleLevel(color_texture, color_sampler, uv, 0.0).rgb * weights[0];
+    for (var k = 1; k < 5; k++) {
+        // Between two pixels, so every reading blends both.
+        let offset = texel * (f32(k) * 2.0 - 0.5);
+        sum += textureSampleLevel(color_texture, color_sampler, clamp(uv + offset, low, 1.0 - low), 0.0).rgb * weights[k];
+        sum += textureSampleLevel(color_texture, color_sampler, clamp(uv - offset, low, 1.0 - low), 0.0).rgb * weights[k];
+    }
+    return sum;
+}
 
 @fragment
-fn fs_under_water(in: SkyVaryings) -> @location(0) vec4<f32> {
-    let t = globals.camera.w;
+fn fs_bloom_across(in: SkyVaryings) -> @location(0) vec4<f32> {
+    return vec4<f32>(spread(in.ndc * vec2<f32>(0.5, -0.5) + 0.5, vec2<f32>(1.0, 0.0)), 1.0);
+}
+
+@fragment
+fn fs_bloom_down(in: SkyVaryings) -> @location(0) vec4<f32> {
+    return vec4<f32>(spread(in.ndc * vec2<f32>(0.5, -0.5) + 0.5, vec2<f32>(0.0, 1.0)), 1.0);
+}
+
+// The look: glow, brightness, warmth and color as light, then contrast, fade,
+// dark corners and grain as the eye sees them.
+fn apply_look(stored: vec3<f32>, uv: vec2<f32>, ndc: vec2<f32>, pixel: vec2<f32>) -> vec3<f32> {
+    let encoded = globals.sky.a > 0.5;
+    var light = stored;
+    if encoded {
+        light = to_light(stored);
+    }
+    light += textureSampleLevel(emissive_texture, color_sampler, uv, 0.0).rgb * globals.look_glow.x;
+    light *= globals.look.x;
+    let warmth = globals.look.w * 0.3;
+    light *= vec3<f32>(1.0 + warmth, 1.0, 1.0 - warmth);
+    let gray = dot(light, vec3<f32>(0.2126, 0.7152, 0.0722));
+    light = max(mix(vec3<f32>(gray), light, globals.look.z), vec3<f32>(0.0));
+
+    var seen = to_screen(clamp(light, vec3<f32>(0.0), vec3<f32>(1.0)));
+    seen = (seen - 0.5) * globals.look.y + 0.5;
+    let fade = globals.look_glow.w;
+    seen = seen * (1.0 - fade * 0.14) + fade * 0.07;
+    seen *= 1.0 - globals.look_glow.z * smoothstep(0.3, 1.7, dot(ndc, ndc));
+    let grain = fract(52.9829189 * fract(dot(pixel + fract(globals.camera.w) * 61.0, vec2<f32>(0.06711056, 0.00583715))));
+    seen += (grain - 0.5) * globals.look_grain.x * 0.07;
+    seen = clamp(seen, vec3<f32>(0.0), vec3<f32>(1.0));
+    if encoded {
+        return seen;
+    }
+    return to_light(seen);
+}
+
+@fragment
+fn fs_finish(in: SkyVaryings) -> @location(0) vec4<f32> {
     let uv = in.ndc * vec2<f32>(0.5, -0.5) + 0.5;
+    var color = textureSampleLevel(color_texture, color_sampler, uv, 0.0).rgb;
+    if globals.counts.w > 0.5 {
+        color = under_water_view(uv, in.ndc);
+    }
+    if globals.look_grain.y > 0.5 {
+        color = apply_look(color, uv, in.ndc, in.clip.xy);
+    }
+    return vec4<f32>(color, 1.0);
+}
+
+// What being below the surface does to the picture: it sways, the colors
+// part a little at the edges, and light falls in from above.
+fn under_water_view(uv: vec2<f32>, ndc: vec2<f32>) -> vec3<f32> {
+    let t = globals.camera.w;
     let sway = vec2<f32>(
         sin(uv.y * 17.0 + t * 1.7) + sin(uv.y * 41.0 - t * 2.3) * 0.4,
         cos(uv.x * 13.0 + t * 1.3) + cos(uv.x * 37.0 + t * 2.9) * 0.4) * 0.0032;
-    let rim = dot(in.ndc, in.ndc);
-    let split = in.ndc * rim * 0.004;
+    let rim = dot(ndc, ndc);
+    let split = ndc * rim * 0.004;
     let low = vec2<f32>(0.002);
     let high = vec2<f32>(0.998);
     var color = vec3<f32>(
@@ -1361,7 +1466,7 @@ fn fs_under_water(in: SkyVaryings) -> @location(0) vec4<f32> {
     // Beams that fan out from where the sun stands above the water.
     let sun = globals.view_proj * vec4<f32>(globals.camera.xyz + globals.sun_direction.xyz * 100.0, 1.0);
     let towards = sun.xy / max(abs(sun.w), 0.001) * sign(sun.w);
-    let offset = in.ndc - towards;
+    let offset = ndc - towards;
     let angle = atan2(offset.y, offset.x);
     let beams = smoothstep(0.52, 0.85,
         noise(vec2<f32>(angle * 7.0, t * 0.35)) * 0.6 + noise(vec2<f32>(angle * 19.0, -t * 0.5)) * 0.4);
@@ -1369,5 +1474,5 @@ fn fs_under_water(in: SkyVaryings) -> @location(0) vec4<f32> {
     color += vec3<f32>(0.55, 0.85, 0.80) * beams * reach * 0.3;
 
     color *= mix(1.0, 0.7, smoothstep(0.35, 1.9, rim));
-    return vec4<f32>(color, 1.0);
+    return color;
 }
