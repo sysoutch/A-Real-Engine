@@ -33,8 +33,9 @@ Website: https://arealengine.com. Code: https://github.com/sysoutch/arealengine.
   `crates/real_script/csharp/Api.cs` too (a test checks this), then run
   `cargo run -p real_runtime --example script_api` to renew `docs/script-api.md`.
 - New editor icons go through `crates/real_editor/src/icons.rs`.
-- The engine is made to be used with an assistant. Its tools are in
-  `crates/real_editor/src/assistant/tools.rs`: when the editor learns something
+- The engine is made to be used with an assistant. Its tools are listed in
+  `crates/real_editor/src/assistant/tools.rs` (larger groups have a file of
+  their own next to it): when the editor learns something
   new, add or extend a tool for it, then run
   `cargo run -p real_editor -- --tools docs/assistant-tools.md` (a test checks
   this). What an assistant has to know goes into

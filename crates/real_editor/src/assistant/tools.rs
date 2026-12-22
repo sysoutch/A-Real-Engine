@@ -19,6 +19,7 @@ use real_ui::{UiState, UiText};
 use serde_json::{json, Map, Value};
 
 use super::ron_text::{merge, unknown};
+use super::{animation, interface, particles, prefabs, sight};
 use super::{Outcome, State, View};
 use crate::console;
 use crate::document::{Id, Node};
@@ -27,7 +28,7 @@ use crate::objects::{self, TEMPLATES};
 use crate::templates::{platform_label, Angle, Camera, Game, Kind, Recipe, PLATFORMS};
 use crate::workspace::{file_label, Action, Dialog, Next, Tab, Workspace};
 
-type Answer = Result<Outcome, String>;
+pub(super) type Answer = Result<Outcome, String>;
 
 pub struct Context<'a> {
     pub editor: &'a mut Editor,
@@ -55,6 +56,8 @@ const SPEC: &str = r#"
     "components": {"description": "Components by name, each written as in a scene file, for example {\"MeshRenderer\": \"(mesh: \\\"sphere\\\", material: \\\"water\\\")\", \"RigidBody\": \"()\"}. Only the fields that are named change. null removes a component. component_describe shows the fields.", "type": "object"},
     "scripts": {"description": "Script files to add, such as scripts/player.lua.", "type": "array", "items": {"type": "string"}}
 "#;
+
+const SCREEN: &str = r#""screen": {"description": "The size of the screen that places are worked out for: [width, height] in pixels. 1280 x 720 if left out. Give the size of a picture of the game to get the places in that picture.", "type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2}"#;
 
 const UNSAVED: &str = r#""unsaved": {"description": "What to do with unsaved changes of the open scene. Needed only if there are some.", "enum": ["save", "discard"]}"#;
 
@@ -183,12 +186,105 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "objects_select",
-        about: "Selects objects in the editor and turns the scene view to them, so that the user sees what is being talked about.",
+        about: "Selects objects in the editor and turns the scene view to them, so that the user sees what is being talked about. Says when something stands between the camera and a single object.",
         input: r#""properties": {
             "objects": {"type": "array", "items": OBJECT},
             "look": {"type": "boolean", "description": "Turn the view to them. True if left out."}
         }, "required": ["objects"]"#,
         run: objects_select,
+    },
+    Tool {
+        name: "prefab_get",
+        about: "Without a name, lists the prefabs and models of the project, how many objects of the scene are made from each, and which model has a low-poly version. With a name, shows the parts that prefab or model is made of.",
+        input: r#""properties": {"prefab": {"type": "string", "description": "Such as prefabs/coin.prefab.ron or models/tree.glb, or just coin."}}"#,
+        run: prefabs::get,
+    },
+    Tool {
+        name: "prefab_make",
+        about: "Saves an object with everything inside it as a prefab file, and makes the object the first use of it. Use it for things that appear many times, such as a coin or an enemy: more are placed with objects_create and `prefab`. The file is written at once.",
+        input: r#""properties": {
+            "object": OBJECT,
+            "name": {"type": "string", "description": "The name of the file, without folder and ending. The object's name if left out."}
+        }, "required": ["object"]"#,
+        run: prefabs::make,
+    },
+    Tool {
+        name: "prefab_unpack",
+        about: "Makes the parts of an object that is made from a prefab or model ordinary objects of the scene, so that single parts can be changed, moved or removed. One level at a time: a prefab inside it stays a prefab.",
+        input: r#""properties": {"object": OBJECT}, "required": ["object"]"#,
+        run: prefabs::unpack,
+    },
+    Tool {
+        name: "prefab_replace",
+        about: "Makes objects use another prefab or model, such as the low-poly version of a tree. Each object keeps its place, its name if it was its own, the objects inside it and the components that were added to it.",
+        input: r#""properties": {
+            "objects": {"type": "array", "items": OBJECT, "minItems": 1},
+            "with": {"type": "string", "description": "The prefab or model to use instead, such as models/pine_low.glb. prefab_get lists them."},
+            "all_alike": {"type": "boolean", "description": "Also replace every other object of the scene that is made from the same prefab or model."}
+        }, "required": ["objects", "with"]"#,
+        run: prefabs::replace,
+    },
+    Tool {
+        name: "interface_get",
+        about: "Lists the game's interface as a tree: each part with its number, what it is, its anchor, position and size, and where it is on the screen in pixels. Parts that are hidden or outside the screen are marked. While the game runs, it shows where the parts are right now.",
+        input: r#""properties": {
+            SCREEN,
+            "under": OBJECT
+        }"#,
+        run: interface::get,
+    },
+    Tool {
+        name: "interface_set",
+        about: "Places one part of the interface: the corner or side it sticks to, how far from there, and how large it is, in pixels. Only what is given changes. Answers with where the part is on the screen afterwards.",
+        input: r#""properties": {
+            "object": OBJECT,
+            "anchor": {"enum": ["TopLeft", "Top", "TopRight", "Left", "Center", "Right", "BottomLeft", "Bottom", "BottomRight"], "description": "The place of the screen, or of the part it is inside of, that it sticks to. A score sticks to a corner, a menu to the center."},
+            "position": {"description": "How far from the anchor, to the right and down: [x, y]. Negative goes left and up.", "type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+            "at": {"description": "Instead of position: where its left top corner is on the screen, [x, y] from the screen's left top corner. The position is worked out from that.", "type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+            "size": {"description": "Width and height: [w, h]. 0 is as large as the content.", "type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+            "fill": {"description": "Adds a part of the surrounding width and height: [1, 0] is as wide as the screen or the part it is inside of.", "type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+            "padding": {"description": "Empty space inside its edges: [left and right, top and bottom].", "type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+            "visible": {"type": "boolean"},
+            "opacity": {"type": "number", "description": "From 0 to 1. Also applies to everything inside."},
+            "order": {"type": "integer", "description": "Higher ones are on top, and come later in lists."},
+            SCREEN
+        }, "required": ["object"]"#,
+        run: interface::set,
+    },
+    Tool {
+        name: "particles_get",
+        about: "Shows the settings of an object's particle effect, one per line with what it means, and how many particles are alive in the editor right now. The values are written as particles_set takes them.",
+        input: r#""properties": {"object": OBJECT}, "required": ["object"]"#,
+        run: particles::get,
+    },
+    Tool {
+        name: "particles_set",
+        about: "Changes single settings of an object's particle effect, and leaves the others alone. Can also start over from one of the ready-made effects, or give the particles an image of the project.",
+        input: r#""properties": {
+            "object": OBJECT,
+            "set": {"type": "object", "description": "Settings by name, as particles_get shows them, for example {\"rate\": 60, \"lifetime\": [0.5, 1.2], \"gravity\": [0, 2, 0], \"shape\": \"Cone(angle: 0.3, radius: 0.2)\", \"color\": [[0, [1, 0.6, 0.2, 1]], [1, [1, 0, 0, 0]]]}."},
+            "effect": {"type": "string", "description": "Replaces all settings with a ready-made effect first, such as fire or smoke. catalog lists them. Also gives an object without particles an effect."},
+            "image": {"type": "string", "description": "An image of the project for the particles, such as images/leaf.png, or \"none\" for the picture in the settings."}
+        }, "required": ["object"]"#,
+        run: particles::set,
+    },
+    Tool {
+        name: "animation_get",
+        about: "Without an object, lists the animations of the project's models and how long they are. With an object, says which animations it has, which one it starts with in the game, and which one the editor shows right now. Also for sprites with pictures in rows.",
+        input: r#""properties": {"object": OBJECT}"#,
+        run: animation::get,
+    },
+    Tool {
+        name: "animation_play",
+        about: "Plays one animation of an object in the scene view, to look at it with view_picture. This only shows it: the scene stays as it is, unless `keep` is true. Without `clip`, the object shows again what the scene says.",
+        input: r#""properties": {
+            "object": OBJECT,
+            "clip": {"type": "string", "description": "The name of the animation, such as Run. animation_get lists them."},
+            "speed": {"type": "number", "description": "1 is normal, 0.25 is slow enough to catch a moment in a picture."},
+            "looping": {"type": "boolean", "description": "Repeats. True if left out."},
+            "keep": {"type": "boolean", "description": "Also make it the animation the object starts with in the game. One step of undo."}
+        }, "required": ["object"]"#,
+        run: animation::play,
     },
     Tool {
         name: "material_get",
@@ -220,7 +316,7 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "view_look",
-        about: "Moves the camera of the scene view, which is the editor's own and not the game's. Looks at an object or a point, from a direction and a distance.",
+        about: "Moves the camera of the scene view, which is the editor's own and not the game's. Looks at an object or a point, from a direction and a distance. Says when something stands in between, such as a tree in front of the camera, and from where the view is free.",
         input: r#""properties": {
             "object": OBJECT,
             "target": {"description": "A point to look at: x, y, z.", "type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
@@ -315,7 +411,8 @@ pub fn list() -> Value {
             .input
             .replace("OBJECT", OBJECT)
             .replace("SPEC", SPEC)
-            .replace("UNSAVED", UNSAVED);
+            .replace("UNSAVED", UNSAVED)
+            .replace("SCREEN", SCREEN);
         let schema: Value = serde_json::from_str(&format!(r#"{{"type": "object", {input}}}"#))
             .unwrap_or_else(|error| panic!("the arguments of {}: {error}", tool.name));
         json!({ "name": tool.name, "description": tool.about, "inputSchema": schema })
@@ -337,12 +434,12 @@ pub fn call(editor: &mut Editor, state: &mut State, name: &str, arguments: &Valu
 
 // -------------------------------------------------------------------- helpers
 
-fn done(text: impl Into<String>) -> Answer {
+pub(super) fn done(text: impl Into<String>) -> Answer {
     Ok(Outcome::Done(text.into()))
 }
 
 impl Context<'_> {
-    fn workspace(&mut self) -> Result<&mut Workspace, String> {
+    pub(super) fn workspace(&mut self) -> Result<&mut Workspace, String> {
         self.editor.workspace.as_mut().ok_or_else(|| {
             "No project is open, the editor shows its hub. Call project_open or project_create."
                 .into()
@@ -350,7 +447,7 @@ impl Context<'_> {
     }
 
     /// The workspace, if the scene can be changed right now.
-    fn editing(&mut self) -> Result<&mut Workspace, String> {
+    pub(super) fn editing(&mut self) -> Result<&mut Workspace, String> {
         let workspace = self.workspace()?;
         if workspace.play.is_some() {
             return Err("The game is running. Call game_stop before changing the scene.".into());
@@ -374,29 +471,29 @@ fn dialog_name(dialog: &Dialog) -> &'static str {
     }
 }
 
-fn text<'a>(arguments: &'a Value, name: &str) -> Option<&'a str> {
+pub(super) fn text<'a>(arguments: &'a Value, name: &str) -> Option<&'a str> {
     arguments.get(name).and_then(Value::as_str)
 }
 
-fn need<'a>(arguments: &'a Value, name: &str) -> Result<&'a str, String> {
+pub(super) fn need<'a>(arguments: &'a Value, name: &str) -> Result<&'a str, String> {
     text(arguments, name).ok_or_else(|| format!("`{name}` is missing."))
 }
 
-fn number(arguments: &Value, name: &str) -> Option<f32> {
+pub(super) fn number(arguments: &Value, name: &str) -> Option<f32> {
     arguments
         .get(name)
         .and_then(Value::as_f64)
         .map(|n| n as f32)
 }
 
-fn whole(arguments: &Value, name: &str) -> Option<u32> {
+pub(super) fn whole(arguments: &Value, name: &str) -> Option<u32> {
     arguments
         .get(name)
         .and_then(Value::as_u64)
         .map(|n| n as u32)
 }
 
-fn vector(arguments: &Value, name: &str) -> Result<Option<Vec3>, String> {
+pub(super) fn vector(arguments: &Value, name: &str) -> Result<Option<Vec3>, String> {
     let Some(value) = arguments.get(name).filter(|value| !value.is_null()) else {
         return Ok(None);
     };
@@ -411,13 +508,13 @@ fn vector(arguments: &Value, name: &str) -> Result<Option<Vec3>, String> {
 }
 
 /// A number without needless digits.
-fn short(number: f32) -> String {
+pub(super) fn short(number: f32) -> String {
     let rounded = (number * 100.0).round() / 100.0;
     // Not "-0".
     format!("{}", if rounded == 0.0 { 0.0 } else { rounded })
 }
 
-fn place_text(place: Vec3) -> String {
+pub(super) fn place_text(place: Vec3) -> String {
     format!(
         "({}, {}, {})",
         short(place.x),
@@ -426,7 +523,7 @@ fn place_text(place: Vec3) -> String {
     )
 }
 
-fn label(workspace: &Workspace, id: Id) -> String {
+pub(super) fn label(workspace: &Workspace, id: Id) -> String {
     let name = workspace.document.get(id).map(|node| node.name.clone());
     match name.filter(|name| !name.is_empty()) {
         Some(name) => format!("{id} {name}"),
@@ -435,7 +532,7 @@ fn label(workspace: &Workspace, id: Id) -> String {
 }
 
 /// The object a tool was given, as a number or a name.
-fn find(workspace: &Workspace, value: &Value) -> Result<Id, String> {
+pub(super) fn find(workspace: &Workspace, value: &Value) -> Result<Id, String> {
     let document = &workspace.document;
     let as_number = value
         .as_u64()
@@ -510,7 +607,7 @@ fn leave(workspace: &mut Workspace, arguments: &Value) -> Result<(), String> {
 }
 
 /// A number with its word, in the singular where there is one.
-fn counted(number: usize, word: &str) -> String {
+pub(super) fn counted(number: usize, word: &str) -> String {
     let many = if number == 1 { "" } else { "s" };
     format!("{number} {word}{many}")
 }
@@ -577,6 +674,9 @@ fn status(context: &mut Context, _: &Value) -> Answer {
     }
     if let Some(dialog) = &workspace.dialog {
         let _ = writeln!(text, "The editor asks the user: {}", dialog_name(dialog));
+    }
+    if let Some(speed) = super::frames_per_second() {
+        let _ = writeln!(text, "Drawing: {} pictures a second", speed.round());
     }
     done(text)
 }
@@ -832,7 +932,7 @@ fn scene_save(context: &mut Context, _: &Value) -> Answer {
     }
 }
 
-fn line_of(workspace: &Workspace, id: Id, node: &Node) -> String {
+pub(super) fn line_of(workspace: &Workspace, id: Id, node: &Node) -> String {
     let mut line = label(workspace, id);
     if let Some(prefab) = &node.prefab {
         let _ = write!(line, "  from {prefab}");
@@ -977,7 +1077,7 @@ fn object_get(context: &mut Context, arguments: &Value) -> Answer {
 
 // -------------------------------------------------------------------- objects
 
-fn set_component(
+pub(super) fn set_component(
     workspace: &mut Workspace,
     id: Id,
     name: &str,
@@ -1025,8 +1125,8 @@ fn apply(workspace: &mut Workspace, id: Id, spec: &Value) -> Result<(), String> 
     if position.is_some() || rotation.is_some() || scale.is_some() {
         if workspace.is_interface(id) {
             return Err(format!(
-                "{} is part of the interface, which has no place in the world. Change its \
-                 UiElement component instead: position, size and anchor.",
+                "{} is part of the interface, which has no place in the world. Place it \
+                 on the screen with interface_set.",
                 label(workspace, id)
             ));
         }
@@ -1245,10 +1345,16 @@ fn objects_select(context: &mut Context, arguments: &Value) -> Answer {
         }
     }
     let names: Vec<String> = ids.iter().map(|&id| label(workspace, id)).collect();
-    done(match names.is_empty() {
+    let mut text = match names.is_empty() {
         true => "Nothing is selected now.".to_string(),
         false => format!("Selected {}", names.join(", ")),
-    })
+    };
+    if let (true, [id]) = (look, &ids[..]) {
+        if let Some(blocked) = sight::check(workspace, Some(*id)) {
+            let _ = write!(text, "\n{blocked}");
+        }
+    }
+    done(text)
 }
 
 // ------------------------------------------------- materials and environment
@@ -1461,9 +1567,11 @@ fn view_look(context: &mut Context, arguments: &Value) -> Answer {
         number(arguments, "pitch").map_or(pitch, |pitch| pitch.clamp(-89.0, 89.0).to_radians());
     workspace.camera.turn_to(yaw, pitch);
     let wanted = number(arguments, "distance");
+    let mut looked_at = None;
     match arguments.get("object").filter(|value| !value.is_null()) {
         Some(value) => {
             let id = find(workspace, value)?;
+            looked_at = Some(id);
             workspace.selection = vec![id];
             workspace.material = None;
             workspace.run(Action::Focus);
@@ -1480,14 +1588,18 @@ fn view_look(context: &mut Context, arguments: &Value) -> Answer {
         workspace.show = Some(Tab::Scene);
     }
     let (position, yaw, pitch, distance) = workspace.camera.view();
-    done(format!(
+    let mut text = format!(
         "The scene view looks at {} from {}, {} m away, yaw {} and pitch {} degrees.",
         place_text(workspace.camera.focus()),
         place_text(position),
         short(distance),
         short(yaw.to_degrees()),
         short(pitch.to_degrees()),
-    ))
+    );
+    if let Some(blocked) = sight::check(workspace, looked_at) {
+        let _ = write!(text, "\n{blocked}");
+    }
+    done(text)
 }
 
 fn view_picture(context: &mut Context, arguments: &Value) -> Answer {

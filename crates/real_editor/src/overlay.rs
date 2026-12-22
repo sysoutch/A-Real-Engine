@@ -36,7 +36,8 @@ impl Bounds {
         })
     }
 
-    fn corners(&self, matrix: Mat4) -> [Vec3; 8] {
+    /// Its corners, moved by `matrix`.
+    pub fn corners(&self, matrix: Mat4) -> [Vec3; 8] {
         std::array::from_fn(|index| {
             let pick = |bit: usize| {
                 if index >> bit & 1 == 0 {
@@ -131,13 +132,7 @@ impl Picker {
 
     /// The entity at a point on screen.
     pub fn pick(&mut self, live: &mut Live, screen: &Screen, pointer: Pos2) -> Option<Id> {
-        let entities: Vec<(Entity, Mat4)> = live
-            .app
-            .world
-            .query::<(Entity, &GlobalTransform)>()
-            .iter(&live.app.world)
-            .map(|(entity, transform)| (entity, transform.0))
-            .collect();
+        let entities = bodies(live);
         let world = &live.app.world;
         let ray = screen.ray(pointer);
 
@@ -153,28 +148,7 @@ impl Picker {
                     }
                 }
             }
-            let Some(bounds) = self.bounds(world, entity) else {
-                continue;
-            };
-            let inverse = matrix.inverse();
-            // Keeping the length makes distances comparable between objects.
-            let local = Ray {
-                origin: inverse.transform_point3(ray.origin),
-                direction: inverse.transform_vector3(ray.direction),
-            };
-            if !inverse.is_finite() || !bounds.hit(&local) {
-                continue;
-            }
-            let distance = match world.get::<MeshRenderer>(entity) {
-                Some(renderer) => world
-                    .resource::<Assets<Mesh>>()
-                    .get(renderer.mesh)
-                    .and_then(|mesh| hit_mesh(mesh, &local)),
-                None => local.plane(Vec3::ZERO, Vec3::Z).map(|point| {
-                    (point - local.origin).length() / local.direction.length().max(1e-9)
-                }),
-            };
-            if let Some(distance) = distance {
+            if let Some(distance) = self.distance(world, entity, matrix, &ray) {
                 if body_hit.is_none_or(|(best, _)| distance <= best) {
                     body_hit = Some((distance, entity));
                 }
@@ -183,6 +157,44 @@ impl Picker {
         let (_, entity) = icon_hit.or(body_hit)?;
         live.id_of(entity)
     }
+
+    /// How far along a ray the body of an entity is, in lengths of the ray's
+    /// direction. `None` if the ray misses it, or if it has no body.
+    pub fn distance(
+        &mut self,
+        world: &World,
+        entity: Entity,
+        matrix: Mat4,
+        ray: &Ray,
+    ) -> Option<f32> {
+        let bounds = self.bounds(world, entity)?;
+        let inverse = matrix.inverse();
+        // Keeping the length makes distances comparable between objects.
+        let local = Ray {
+            origin: inverse.transform_point3(ray.origin),
+            direction: inverse.transform_vector3(ray.direction),
+        };
+        if !inverse.is_finite() || !bounds.hit(&local) {
+            return None;
+        }
+        match world.get::<MeshRenderer>(entity) {
+            Some(renderer) => world
+                .resource::<Assets<Mesh>>()
+                .get(renderer.mesh)
+                .and_then(|mesh| hit_mesh(mesh, &local)),
+            None => local
+                .plane(Vec3::ZERO, Vec3::Z)
+                .map(|point| (point - local.origin).length() / local.direction.length().max(1e-9)),
+        }
+    }
+}
+
+/// Everything that has a place in the world, with that place.
+pub fn bodies(live: &mut Live) -> Vec<(Entity, Mat4)> {
+    let world = &mut live.app.world;
+    let mut placed = world.query::<(Entity, &GlobalTransform)>();
+    let placed = placed.iter(world);
+    placed.map(|(entity, place)| (entity, place.0)).collect()
 }
 
 /// Distance to the closest triangle, in lengths of the ray's direction.

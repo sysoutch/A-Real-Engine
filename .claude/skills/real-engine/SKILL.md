@@ -27,8 +27,9 @@ Change something, look at it, then go on.
 - `view_picture` with `scene` shows the scene view, with `game` what the
   game's camera sees, with `window` the whole editor. Look after every change
   that can be seen. Do not say something looks right without a picture.
-- If a tree or a wall fills the picture, the view is behind it: turn it with
-  another `yaw`, or go closer with a smaller `distance`.
+- `view_look` says when something stands between the camera and what it
+  looks at, such as a tree, and from which `yaw` the view is free. Use that
+  direction, or go closer with a smaller `distance`, before taking a picture.
 - `view_look` moves the scene view. Point it at what you are working on, so
   the user sees it too. `objects_select` does the same and selects.
 - `say` puts a short line into the editor's bar. Use it before a larger step,
@@ -59,10 +60,60 @@ written as in a scene file, which is RON:
 - `objects_create` takes many objects in one call. Build a level in a few
   calls, not one call per object. Give `parent` to keep things in groups:
   make an Empty named "Trees" first, then put the trees inside.
-- Interface parts (Text, Button, Panel, Bar, List) have no place in the
-  world. Their place is in the `UiElement` component.
 - Models and prefabs of the project are placed with `prefab`, such as
-  `models/tree.glb`. `project_files` lists them.
+  `models/tree.glb`. `prefab_get` lists them and shows what is in one.
+
+## Prefabs
+
+A prefab is something saved once and used many times, such as a coin.
+
+- `prefab_make` saves an object with everything inside it as a prefab, and
+  the object becomes its first use. Do this before placing the same thing
+  many times, not after.
+- `prefab_replace` makes objects use another prefab or model and keeps their
+  places. With `all_alike` it changes every object made from the same one,
+  for example all pines to their low-poly version.
+- `prefab_unpack` turns an object made from a prefab or model into ordinary
+  objects, when one part has to be changed, moved or removed.
+
+## The game's interface
+
+Interface parts (Text, Button, Panel, Bar, Slider, List) are on the screen,
+not in the world. They have no `position` of the world.
+
+- `interface_get` lists the interface as a tree and says where each part is
+  on the screen in pixels. Call it before moving something, and after, to see
+  what overlaps or is outside the screen.
+- `interface_set` places a part: `anchor` is the corner or side it sticks to,
+  `position` the distance from there, `size` its width and height. Or give
+  `at`, the place of its left top corner on the screen. A score sticks to a
+  corner, so that it stays there on every screen. Do not write position and
+  size into `UiElement` by hand.
+- Places are for a screen of 1280 x 720 pixels. To match a picture of another
+  size, give `screen` its width and height.
+- Parts inside a List are placed by the list, one after the other.
+- Texts, colors and what a button does stay in the components `UiText`,
+  `UiPanel`, `UiButton` and `UiBar`, changed with `object_change`.
+
+## Particle effects
+
+- `objects_create` with `effect` makes one of the ready-made effects (fire,
+  smoke, sparks, …; `catalog` lists them).
+- `particles_get` shows every setting of an effect with what it means.
+  `particles_set` changes single ones, such as
+  `{"rate": 60, "lifetime": [0.5, 1.2], "gravity": [0, 2, 0]}`. Start from the
+  effect that is closest, then change a few settings and look at a picture.
+- Do not write the `ParticleEmitter` component by hand.
+
+## Animations
+
+- `animation_get` says which animations a model has. Models that were made
+  with animations play one by themselves when they are placed.
+- `animation_play` plays one in the scene view, to look at it with a few
+  pictures. `speed` 0.25 makes a moment easier to catch. This does not change
+  the scene unless `keep` is true.
+- What plays in the game is the component `AnimationPlayer` (field `clip`), or
+  the rules in `AnimationStates`, or a script.
 
 ## Materials and the look
 

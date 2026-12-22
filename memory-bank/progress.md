@@ -3,6 +3,53 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-22 (more tools for assistants: AI-6, AI-9, AI-11)
+
+- Ten new tools, 43 in the editor now (and `editor_open` in `real_mcp`). Each
+  is tested on an editor without a window, and was tried through `real_mcp` on
+  a copy of `games/coin_rush`.
+  - Prefabs: `prefab_get` (list, uses in the scene, low-poly partner, parts of
+    one), `prefab_make`, `prefab_unpack`, `prefab_replace` (also all alike).
+  - Interface: `interface_get` lists the parts as a tree with where each is on
+    the screen in pixels, and marks hidden ones and those outside the screen.
+    `interface_set` places one by anchor, position and size in pixels, or by
+    `at`, the place of its left top corner. Places are for a screen of
+    1280 x 720 unless `screen` says another size.
+  - Particles: `particles_get` shows all 35 settings with what they mean,
+    `particles_set` changes single ones (`{"rate": 60, "lifetime": [0.5, 1.2]}`),
+    starts over from a ready-made effect, or sets an image.
+  - Animations: `animation_get` lists the clips of models and sprites,
+    `animation_play` plays one in the scene view. That only changes the world
+    on screen; `keep` writes it into the scene.
+- `view_look` and `objects_select` say when something is in the way
+  (`assistant/sight.rs`): nine lines of sight to the object, who blocks how
+  many, and a yaw (and pitch) from which none is blocked. `Picker::distance`
+  in `overlay.rs` is what picking with the mouse uses too.
+- The editor draws at full speed for 5 seconds after every tool call, also
+  behind other windows (`assistant::is_watched`, `shell.rs`). It now asks the
+  window whether it has the focus when it opens: an editor that an assistant
+  opened behind other windows never heard that it was not in front, and never
+  saved power. `editor_status` says how many pictures a second are drawn.
+- A picture of the game is always laid out for its own size, also when no size
+  was asked for and the game view is hidden.
+- `editor_close` did not close a minimized editor: only a drawn frame looked
+  whether to quit, and a minimized window draws none. The program stayed, and
+  kept `real_editor.exe` locked. Now checked in `Shell::about_to_wait`.
+- Small changes outside `assistant/`: `Workspace::make_prefab` takes a name and
+  returns the file, `replace` returns what it says, `arrange_game_for`,
+  `element`, `is_listed` are public, `areas_on` is new (`interface.rs`).
+- Checked: tests, clippy, format. In a real editor through `real_mcp`: a chest
+  behind a pine was reported as hidden, and the named direction showed it in a
+  picture; pines replaced by their low-poly version and undone; a coin and the
+  hero unpacked; a prefab made and placed; interface parts moved and compared
+  with a picture of the game; a fire changed and seen larger; the hero running
+  in two pictures. Speed: 16 pictures a second behind other windows, 144 one
+  and three seconds after a call.
+- Not checked: the return to saving power 5 seconds after the last call was
+  not measured cleanly, because the window was minimized during the trial (the
+  rule itself has a test). Sprite animations only by reading the code, no
+  project here has one. 2D projects. Other assistants. Linux and macOS.
+
 ## 2026-12-22 (assistant tried from Claude Code, explosion sound)
 
 - The MCP server was used from Claude Code itself (AI-10), on copies of both

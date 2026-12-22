@@ -182,11 +182,14 @@ tool.
 - [x] AI-3 The skill `real-engine`, and `.mcp.json`, `AGENTS.md` and `CLAUDE.md` in every new project
 - [x] AI-4 Guide `docs/assistant.md`, and the tool list written from the code
 - [x] AI-5 Clicks in the running game: on interface parts by their text, or at a point (`game_click`)
-- [ ] AI-6 Tools for prefabs, animations, particles and the interface layout
+- [x] AI-6 Tools for prefabs, animations, particles and the interface layout
 - [ ] AI-7 Build and export through tools (needs SHIP-1 and SHIP-2)
 - [ ] AI-8 URage Now through tools: pictures, models, low-poly versions (with ASSET-15)
-- [ ] AI-9 Draw at full speed while an assistant works and the window is behind others
+- [x] AI-9 Draw at full speed while an assistant works and the window is behind others
 - [ ] AI-10 Checked with assistants other than Claude Code
+- [x] AI-11 `view_look` says when something stands between the camera and what it looks at, and from where the view is free
+- [ ] AI-12 Change a prefab's own file through tools (now: unpack, change, save as a new one)
+- [ ] AI-13 Stop an animation at a chosen moment for a picture (now: slow it down and take several)
 
 ## 9. Gameplay
 

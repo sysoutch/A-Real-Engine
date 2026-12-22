@@ -119,10 +119,91 @@ Copies objects with everything inside them, and can move the copies.
 
 ## objects_select
 
-Selects objects in the editor and turns the scene view to them, so that the user sees what is being talked about.
+Selects objects in the editor and turns the scene view to them, so that the user sees what is being talked about. Says when something stands between the camera and a single object.
 
 - `look`: Turn the view to them. True if left out.
 - `objects`, needed
+
+## prefab_get
+
+Without a name, lists the prefabs and models of the project, how many objects of the scene are made from each, and which model has a low-poly version. With a name, shows the parts that prefab or model is made of.
+
+- `prefab`: Such as prefabs/coin.prefab.ron or models/tree.glb, or just coin.
+
+## prefab_make
+
+Saves an object with everything inside it as a prefab file, and makes the object the first use of it. Use it for things that appear many times, such as a coin or an enemy: more are placed with objects_create and `prefab`. The file is written at once.
+
+- `name`: The name of the file, without folder and ending. The object's name if left out.
+- `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
+
+## prefab_unpack
+
+Makes the parts of an object that is made from a prefab or model ordinary objects of the scene, so that single parts can be changed, moved or removed. One level at a time: a prefab inside it stays a prefab.
+
+- `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
+
+## prefab_replace
+
+Makes objects use another prefab or model, such as the low-poly version of a tree. Each object keeps its place, its name if it was its own, the objects inside it and the components that were added to it.
+
+- `all_alike`: Also replace every other object of the scene that is made from the same prefab or model.
+- `objects`, needed
+- `with`, needed: The prefab or model to use instead, such as models/pine_low.glb. prefab_get lists them.
+
+## interface_get
+
+Lists the game's interface as a tree: each part with its number, what it is, its anchor, position and size, and where it is on the screen in pixels. Parts that are hidden or outside the screen are marked. While the game runs, it shows where the parts are right now.
+
+- `screen`: The size of the screen that places are worked out for: [width, height] in pixels. 1280 x 720 if left out. Give the size of a picture of the game to get the places in that picture.
+- `under`: An object of the scene: its number from scene_objects, or its name if only one object has it.
+
+## interface_set
+
+Places one part of the interface: the corner or side it sticks to, how far from there, and how large it is, in pixels. Only what is given changes. Answers with where the part is on the screen afterwards.
+
+- `anchor`: The place of the screen, or of the part it is inside of, that it sticks to. A score sticks to a corner, a menu to the center. One of: TopLeft, Top, TopRight, Left, Center, Right, BottomLeft, Bottom, BottomRight.
+- `at`: Instead of position: where its left top corner is on the screen, [x, y] from the screen's left top corner. The position is worked out from that.
+- `fill`: Adds a part of the surrounding width and height: [1, 0] is as wide as the screen or the part it is inside of.
+- `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
+- `opacity`: From 0 to 1. Also applies to everything inside.
+- `order`: Higher ones are on top, and come later in lists.
+- `padding`: Empty space inside its edges: [left and right, top and bottom].
+- `position`: How far from the anchor, to the right and down: [x, y]. Negative goes left and up.
+- `screen`: The size of the screen that places are worked out for: [width, height] in pixels. 1280 x 720 if left out. Give the size of a picture of the game to get the places in that picture.
+- `size`: Width and height: [w, h]. 0 is as large as the content.
+- `visible`
+
+## particles_get
+
+Shows the settings of an object's particle effect, one per line with what it means, and how many particles are alive in the editor right now. The values are written as particles_set takes them.
+
+- `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
+
+## particles_set
+
+Changes single settings of an object's particle effect, and leaves the others alone. Can also start over from one of the ready-made effects, or give the particles an image of the project.
+
+- `effect`: Replaces all settings with a ready-made effect first, such as fire or smoke. catalog lists them. Also gives an object without particles an effect.
+- `image`: An image of the project for the particles, such as images/leaf.png, or "none" for the picture in the settings.
+- `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
+- `set`: Settings by name, as particles_get shows them, for example {"rate": 60, "lifetime": [0.5, 1.2], "gravity": [0, 2, 0], "shape": "Cone(angle: 0.3, radius: 0.2)", "color": [[0, [1, 0.6, 0.2, 1]], [1, [1, 0, 0, 0]]]}.
+
+## animation_get
+
+Without an object, lists the animations of the project's models and how long they are. With an object, says which animations it has, which one it starts with in the game, and which one the editor shows right now. Also for sprites with pictures in rows.
+
+- `object`: An object of the scene: its number from scene_objects, or its name if only one object has it.
+
+## animation_play
+
+Plays one animation of an object in the scene view, to look at it with view_picture. This only shows it: the scene stays as it is, unless `keep` is true. Without `clip`, the object shows again what the scene says.
+
+- `clip`: The name of the animation, such as Run. animation_get lists them.
+- `keep`: Also make it the animation the object starts with in the game. One step of undo.
+- `looping`: Repeats. True if left out.
+- `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
+- `speed`: 1 is normal, 0.25 is slow enough to catch a moment in a picture.
 
 ## material_get
 
@@ -150,7 +231,7 @@ Changes the scene's sky, fog, shadows and look. Only the fields that are given c
 
 ## view_look
 
-Moves the camera of the scene view, which is the editor's own and not the game's. Looks at an object or a point, from a direction and a distance.
+Moves the camera of the scene view, which is the editor's own and not the game's. Looks at an object or a point, from a direction and a distance. Says when something stands in between, such as a tree in front of the camera, and from where the view is free.
 
 - `distance`: How far away from the point, in meters.
 - `object`: An object of the scene: its number from scene_objects, or its name if only one object has it.

@@ -15,7 +15,7 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Window, WindowId};
 
-use crate::assistant::Assistant;
+use crate::assistant::{self, Assistant};
 use crate::editor::{style, Editor};
 use crate::screen::Screen;
 
@@ -122,7 +122,11 @@ impl Shell {
             .workspace
             .as_ref()
             .is_some_and(|workspace| workspace.play.is_some());
-        if size.width == 0 || size.height == 0 || (!self.focused && !playing) {
+        let hidden = size.width == 0 || size.height == 0;
+        // A window behind others is still looked at while an assistant works
+        // in it: the user types to the assistant and watches the editor.
+        let unwatched = !self.focused && !playing && !assistant::is_watched();
+        if hidden || unwatched {
             // Nobody is looking, so save power.
             std::thread::sleep(Duration::from_millis(60));
         }
@@ -162,6 +166,7 @@ impl Shell {
             assistant.take_pictures(renderer, screen, &mut self.editor, &shapes, pixels, size);
         }
         screen.free(output.textures_delta);
+        assistant::frame_drawn();
 
         let title = self.editor.title();
         if title != self.title {
@@ -190,7 +195,12 @@ impl ApplicationHandler for Shell {
             return;
         }
         match self.open(event_loop) {
-            Ok(graphics) => self.graphics = Some(graphics),
+            Ok(graphics) => {
+                // An editor that an assistant opened may start behind other
+                // windows, and then never hears that it lost the focus.
+                self.focused = graphics.window.has_focus();
+                self.graphics = Some(graphics);
+            }
             Err(error) => {
                 self.error = Some(error);
                 event_loop.exit();
@@ -254,11 +264,16 @@ impl ApplicationHandler for Shell {
         }
     }
 
-    fn about_to_wait(&mut self, _: &ActiveEventLoop) {
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         // Here and not in a frame, so that it also happens while the window
         // is minimized and nothing is drawn.
         if let Some(assistant) = &mut self.assistant {
             assistant.work(&mut self.editor);
+        }
+        // An assistant can close a minimized editor, which draws no frame
+        // that would notice.
+        if self.editor.quit {
+            event_loop.exit();
         }
         if let Some(graphics) = &self.graphics {
             graphics.window.request_redraw();

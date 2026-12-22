@@ -68,13 +68,14 @@
 <p><code>.mcp.json</code> names the server's program with its full path on your computer. Leave it out of a repository that others use, or let them set it up again.</p>
 <h2 id="what-you-see">What you see</h2>
 <ul><li>New and changed objects appear at once, and get selected.</li><li>The bar at the top shows what the assistant just did, in blue, next to a robot.</li><li>When it plays the game, the game view comes to the front. Your mouse stays yours: the game does not catch it while the assistant plays.</li><li><strong>Edit → Undo</strong> takes back the assistant's steps like your own. Each call that changed the scene is one step.</li></ul>
+<p>While the assistant works, the editor draws at full speed, also when its window is behind the one you type in. A few seconds after the last step it goes back to saving power.</p>
 <p>You can work in the editor at the same time. The assistant reads the scene anew before it changes something, so it sees what you did.</p>
 <h2 id="what-it-can-do">What it can do</h2>
-<ul><li>Make and open projects, scenes and saves.</li><li>Add, change, copy and remove objects, many at once, with any component.</li><li>Change materials and make new ones, and set the sky, fog, shadows and look.</li><li>Turn the scene view, and take pictures of the scene, the game and the whole editor to check its own work.</li><li>Start and stop the game, hold keys, click its buttons, read what the interface shows and where objects are, and read the console.</li></ul>
+<ul><li>Make and open projects, scenes and saves.</li><li>Add, change, copy and remove objects, many at once, with any component.</li><li>Save an object as a prefab, unpack one into its parts, and make objects use another prefab or model, also all alike at once.</li><li>Lay out the game's interface in pixels: where a part sticks to, how far from there and how large it is, and see where every part ends up on the screen.</li><li>Read and change the settings of a particle effect one by one.</li><li>See which animations a model has, and play one in the scene view.</li><li>Change materials and make new ones, and set the sky, fog, shadows and look.</li><li>Turn the scene view, and take pictures of the scene, the game and the whole editor to check its own work. If a tree stands in front of the camera, the editor says so and names a direction with a free view.</li><li>Start and stop the game, hold keys, click its buttons, read what the interface shows and where objects are, and read the console.</li></ul>
 <p><a href="assistant-tools.html">The assistant's tools</a> lists every tool.</p>
 <p>Scripts, models, images and sounds are ordinary files. The assistant writes them into the project's folder with its own means, and the editor notices.</p>
 <h2 id="what-it-cannot-do-yet">What it cannot do yet</h2>
-<ul><li>Use the right mouse button, the wheel or a gamepad in the game.</li><li>Edit prefabs other than by changing the scene they are used in.</li><li>Build the game for the web or as a program.</li></ul>
+<ul><li>Use the right mouse button, the wheel or a gamepad in the game.</li><li>Change a prefab's file after it was made. It can unpack a use of it, change the parts and save them as a new prefab instead.</li><li>Build the game for the web or as a program.</li></ul>
 <h2 id="safety">Safety</h2>
 <p>The editor listens on your own computer only, on a port that changes with every start. A program needs a key to use it, which is in a file in your temporary folder that only programs running as you can read. Nothing is sent anywhere.</p>
 <p>The assistant can change and save scenes and materials of the open project, and it can close the editor. It cannot leave a scene with unsaved changes without saying whether to save or discard them, and a dialog that the editor shows you stays yours to answer.</p>
@@ -83,7 +84,7 @@
 <pre tabindex="0"><code>real_mcp [--project &lt;folder&gt;] [--editor &lt;program&gt;]</code></pre>
 <p>Without <code>--project</code>, the folder it is started in is the project. Without <code>--editor</code>, it starts the <code>real_editor</code> next to itself, or the program named in the environment variable <code>REAL_EDITOR</code>. A game that opens the editor from its own program, to bring its own components, names that program there.</p>
 <h2 id="adding-tools">Adding tools</h2>
-<p>Tools are plain functions in <code>crates/real_editor/src/assistant/tools.rs</code>. Write the function, add it to <code>TOOLS</code>, and run</p>
+<p>Tools are plain functions. All are listed in <code>TOOLS</code> in <code>crates/real_editor/src/assistant/tools.rs</code>, where most of them are too. Those for prefabs, the interface, particles and animations have files of their own next to it. Write the function, add it to <code>TOOLS</code>, and run</p>
 <pre tabindex="0"><code>cargo run -p real_editor -- --tools docs/assistant-tools.md</code></pre>
 <p><code>real_mcp</code> asks the editor for its tools, so it needs no change, and an assistant that is connected hears about new tools when the editor is opened again.</p>
 </article></main>
