@@ -35,11 +35,15 @@ if ($Check) { return }
 
 # Sent to a folder next to the real one, which is swapped in at the end. A
 # visitor never sees a half-copied site, and the last version stays as .old.
-$excludes = $leftOut | ForEach-Object { "--exclude=./$_" }
+# Always a list: a single text would be handed to tar letter by letter.
+[string[]]$excludes = @($leftOut | ForEach-Object { "--exclude=./$_" })
 $unpack = "set -e; rm -rf '$Folder.new'; mkdir -p '$Folder.new'; tar -xzf - -C '$Folder.new'; " +
     "rm -rf '$Folder.old'; if [ -d '$Folder' ]; then mv '$Folder' '$Folder.old'; fi; mv '$Folder.new' '$Folder'"
 $archive = Join-Path ([IO.Path]::GetTempPath()) 'arealengine-site.tgz'
-tar -czf $archive -C $site @excludes .
+# Windows' own tar, by its full path: Git brings another one that reads the
+# "C:" of a path as the name of a computer.
+$tar = Join-Path $env:SystemRoot 'System32\tar.exe'
+& $tar -czf $archive -C $site $excludes .
 if ($LASTEXITCODE) { throw 'could not pack the website' }
 try {
     # cmd passes the bytes on unchanged, which PowerShell's own pipe may not.
