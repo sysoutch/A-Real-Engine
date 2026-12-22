@@ -12,7 +12,7 @@ use glam::{Mat4, Quat, Vec3, Vec4};
 use wgpu::util::DeviceExt;
 
 use super::overlay::OverlayPass;
-use super::pipelines::{Blend, BloomStep, Look, Pipeline, Pipelines, OCCLUSION};
+use super::pipelines::{Blend, BloomStep, Look, Pipeline, Pipelines, OBJECTS, OCCLUSION};
 use super::skin::BoneEntities;
 use super::texture::{upload, Purpose};
 use super::*;
@@ -61,6 +61,8 @@ struct Globals {
     counts: Vec4,
     shadows: Vec4,
     occlusion: Vec4,
+    relief: Vec4,
+    seams: Vec4,
     depth: Vec4,
     water: Vec4,
     water_area: Vec4,
@@ -92,7 +94,9 @@ struct MaterialUniform {
 pub(super) struct Instance {
     model: Mat4,
     color: Vec4,
-    /// For characters, X is where their bones start.
+    /// For characters, X is where their bones start. For all meshes, Y and Z
+    /// are the number of the thing they belong to, and W how much it blends
+    /// into others.
     region: Vec4,
 }
 
@@ -145,6 +149,8 @@ struct View {
     depth: bool,
     /// Find how open every pixel is, from the scene depth.
     occlusion: bool,
+    /// Let things melt into each other where they touch.
+    seams: bool,
     /// Draw in steps: first what mirrors nothing, then what reads that
     /// picture.
     split: bool,
@@ -208,6 +214,8 @@ struct Model {
     matrix: Mat4,
     /// Where its bones start.
     bones: Option<u32>,
+    /// The number of the thing it is a part of, and how much that blends.
+    object: Vec3,
 }
 
 struct GpuImage {
@@ -218,7 +226,7 @@ struct GpuImage {
 
 struct GpuMaterial {
     /// Of the material and its images.
-    versions: [u64; 5],
+    versions: [u64; 6],
     group: wgpu::BindGroup,
 }
 
@@ -261,6 +269,8 @@ struct Targets {
     depth: wgpu::TextureView,
     /// Solid things only, with one sample per pixel so that shaders can read it.
     scene_depth: wgpu::TextureView,
+    /// Which thing every pixel of `scene_depth` belongs to.
+    objects: wgpu::TextureView,
     /// How open the place behind every pixel is: first grainy, then blurred.
     occlusion_raw: wgpu::TextureView,
     occlusion_raw_group: wgpu::BindGroup,
@@ -318,6 +328,9 @@ pub struct Renderer {
     /// Marks in snow, see [`SnowTrails`].
     trails: wgpu::Texture,
     trail_sampler: wgpu::Sampler,
+    noise: wgpu::TextureView,
+    /// WebGL2 takes too long to get ready for the relief of the ground.
+    can_relief: bool,
     /// Reads single pixels of the scene depth.
     depth_sampler: wgpu::Sampler,
     targets_made: u64,
@@ -377,7 +390,7 @@ impl Renderer {
     /// [`WindowSurface::open`] for `srgb`.
     pub async fn headless(srgb: bool) -> Result<Self, String> {
         let instance = wgpu::util::new_instance_with_webgpu_detection(
-            wgpu::InstanceDescriptor::new_without_display_handle(),
+            wgpu::InstanceDescriptor::new_without_display_handle().with_env(),
         )
         .await;
         let (_, device, queue) = open_device(&instance, None).await?;
@@ -439,6 +452,11 @@ impl Renderer {
             visibility: wgpu::ShaderStages::VERTEX,
             ..texture(3, wgpu::TextureSampleType::Float { filterable: false })
         };
+        // Grass also reads it to move its blades.
+        let noise = wgpu::BindGroupLayoutEntry {
+            visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+            ..texture(11, wgpu::TextureSampleType::Float { filterable: false })
+        };
         let globals_layout = layout(
             "globals",
             &[
@@ -452,6 +470,8 @@ impl Renderer {
                 sampler(7, wgpu::SamplerBindingType::NonFiltering),
                 texture(8, wgpu::TextureSampleType::Float { filterable: true }),
                 texture(9, wgpu::TextureSampleType::Float { filterable: true }),
+                texture(10, wgpu::TextureSampleType::Float { filterable: false }),
+                noise,
             ],
         );
         // For passes that only read the scene depth.
@@ -461,9 +481,10 @@ impl Renderer {
                 uniform(0),
                 texture(4, wgpu::TextureSampleType::Float { filterable: false }),
                 sampler(7, wgpu::SamplerBindingType::NonFiltering),
+                noise,
             ],
         );
-        let shadow_layout = layout("shadow globals", &[uniform(0), bones]);
+        let shadow_layout = layout("shadow globals", &[uniform(0), bones, noise]);
         let screen_layout = layout("screen", &[uniform(0)]);
         let material_layout = layout(
             "material",
@@ -474,6 +495,7 @@ impl Renderer {
                 texture(3, wgpu::TextureSampleType::Float { filterable: true }),
                 texture(4, wgpu::TextureSampleType::Float { filterable: true }),
                 texture(5, wgpu::TextureSampleType::Float { filterable: true }),
+                texture(6, wgpu::TextureSampleType::Float { filterable: true }),
             ],
         );
 
@@ -499,6 +521,8 @@ impl Renderer {
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         });
+        let noise = make_noise(&device, &queue);
+        let can_relief = device.adapter_info().backend != wgpu::Backend::Gl;
         let trail_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
@@ -565,6 +589,8 @@ impl Renderer {
             shadow_size,
             trails,
             trail_sampler,
+            noise,
+            can_relief,
             depth_sampler,
             targets_made: 0,
             shadow_sampler,
@@ -656,13 +682,22 @@ impl Renderer {
                 .prepare(&self.device, &self.queue, window, encode, overlay);
         }
 
+        let seams = views.iter().any(|view| view.seams);
+        if seams {
+            self.pipelines.prepare(&self.device, Pipeline::Seams);
+        }
         for draw in views
             .iter()
             .flat_map(|view| view.opaque.iter().chain(&view.blended).chain(&view.casters))
         {
             self.pipelines.prepare(&self.device, draw.pipeline);
             if let Pipeline::Mesh(look) = draw.pipeline {
-                for other in [look.shadow(), look.depth()].into_iter().flatten() {
+                let others = [
+                    look.shadow(),
+                    look.depth(false),
+                    look.depth(true).filter(|_| seams),
+                ];
+                for other in others.into_iter().flatten() {
                     self.pipelines.prepare(&self.device, other);
                 }
             }
@@ -744,7 +779,7 @@ impl Renderer {
                 self.draw_depth(&mut encoder, view, slot, None);
             }
             if view.depth {
-                self.draw_depth(&mut encoder, view, slot, Some(&targets.scene_depth));
+                self.draw_depth(&mut encoder, view, slot, Some(targets));
             }
             if view.occlusion {
                 self.draw_occlusion(&mut encoder, slot, targets);
@@ -760,7 +795,14 @@ impl Renderer {
             // Each entry is where a step ends, and what it reads.
             let groups = groups(slot);
             let shiny = view.opaque.iter().any(|draw| draw.late);
-            let steps: &[(Stage, &wgpu::BindGroup)] = match (view.split, shiny, view.water) {
+            // Blending edges is a step too: it reads the picture of all solid
+            // things, and see-through ones come on top.
+            let after = view.water || view.seams;
+            let steps: &[(Stage, &wgpu::BindGroup)] = match (view.split, shiny, after) {
+                (false, ..) if view.seams => &[
+                    (Stage::Shiny, &groups.early),
+                    (Stage::Blended, &groups.main),
+                ],
                 (false, ..) => &[(Stage::Blended, &groups.main)],
                 (true, true, true) => &[
                     (Stage::Plain, &groups.early),
@@ -830,6 +872,10 @@ impl Renderer {
                             }
                         }
                         Stage::Blended => {
+                            if view.seams {
+                                pass.set_pipeline(self.pipelines.get(Pipeline::Seams));
+                                pass.draw(0..3, 0..1);
+                            }
                             for draw in &view.blended {
                                 self.draw(&mut pass, draw);
                             }
@@ -926,8 +972,8 @@ impl Renderer {
                 stats.objects += count * times;
                 stats.triangles += (triangles * count * times) as u64;
             }
-            let steps = match (view.split, view.water) {
-                (false, _) => 1,
+            let steps = match (view.split, view.water || view.seams) {
+                (false, _) => 1 + view.seams as u32,
                 (true, true) if view.opaque.iter().any(|draw| draw.late) => 3,
                 (true, _) => 2,
             };
@@ -941,20 +987,33 @@ impl Renderer {
     }
 
     /// Draws solid things without color: into the shadow map as the sun sees
-    /// them, or into `scene_depth` as the camera does.
+    /// them, or into the scene depth of `targets` as the camera does.
     fn draw_depth(
         &self,
         encoder: &mut wgpu::CommandEncoder,
         view: &View,
         slot: &ViewSlot,
-        scene_depth: Option<&wgpu::TextureView>,
+        targets: Option<&Targets>,
     ) {
+        let scene_depth = targets.map(|targets| &targets.scene_depth);
+        let objects = targets.filter(|_| view.seams).map(|targets| {
+            Some(wgpu::RenderPassColorAttachment {
+                view: &targets.objects,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                    store: wgpu::StoreOp::Store,
+                },
+            })
+        });
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some(if scene_depth.is_some() {
                 "scene depth"
             } else {
                 "shadow"
             }),
+            color_attachments: objects.as_slice(),
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                 view: scene_depth.unwrap_or(&self.shadow_view),
                 depth_ops: Some(wgpu::Operations {
@@ -975,7 +1034,7 @@ impl Renderer {
                 continue;
             };
             let pipeline = match scene_depth {
-                Some(_) => look.depth(),
+                Some(_) => look.depth(view.seams),
                 None => look.shadow(),
             };
             let (Some(material), Some(pipeline)) = (self.group(draw), pipeline) else {
@@ -1102,7 +1161,7 @@ impl Renderer {
             size,
             occlusion_raw_group: self.make_group(
                 MaterialUniform::zeroed(),
-                [Some(&occlusion_raw), None, None, None],
+                [Some(&occlusion_raw), None, None, None, None],
                 &self.smooth,
             ),
             occlusion_raw,
@@ -1112,18 +1171,19 @@ impl Renderer {
             color: make_target(&self.device, "color", size, SAMPLES, self.format),
             depth: make_target(&self.device, "depth", size, SAMPLES, DEPTH),
             scene_depth: make_target(&self.device, "scene depth", size, 1, DEPTH),
+            objects: make_target(&self.device, "objects", size, 1, OBJECTS),
             resolved_group: self.make_group(
                 MaterialUniform::zeroed(),
-                [Some(&resolved), None, None, Some(&bloom[0])],
+                [Some(&resolved), None, None, Some(&bloom[0]), None],
                 &self.smooth,
             ),
             resolved_alone: self.make_group(
                 MaterialUniform::zeroed(),
-                [Some(&resolved), None, None, None],
+                [Some(&resolved), None, None, None, None],
                 &self.smooth,
             ),
             bloom: bloom.map(|view| {
-                let images = [Some(&view), None, None, None];
+                let images = [Some(&view), None, None, None, None];
                 let group = self.make_group(MaterialUniform::zeroed(), images, &self.smooth);
                 (view, group)
             }),
@@ -1220,12 +1280,13 @@ impl Renderer {
         let mut skinned = Vec::new();
         let mut models: Vec<Model> = Vec::new();
         type Shown<'a> = (
+            Entity,
             &'a MeshRenderer,
             Option<&'a LowPoly>,
             &'a GlobalTransform,
             Option<&'a BoneEntities>,
         );
-        for (renderer, low_poly, transform, bones) in world.query::<Shown>().iter(world) {
+        for (entity, renderer, low_poly, transform, bones) in world.query::<Shown>().iter(world) {
             if let Some(bones) = bones {
                 skinned.push((models.len(), bones.entities.clone()));
             }
@@ -1234,6 +1295,7 @@ impl Renderer {
                 low_poly: low_poly.copied(),
                 matrix: transform.0,
                 bones: None,
+                object: object_of(world, entity, bones.is_some()),
             });
         }
         let presences: Vec<Vec4> = world
@@ -1314,6 +1376,12 @@ impl Renderer {
         let allowed = allowed(world);
         let occlusion = allowed.ambient_occlusion > 0.0;
         let reflections = allowed.reflections;
+        // Flat facets are meant to have hard edges.
+        let blending = allowed.edge_blend > 0.0 && !low_poly_style;
+        let has_relief = self.can_relief
+            && allowed.relief > 0.0
+            && !low_poly_style
+            && matches!(quality.level, QualityLevel::High | QualityLevel::Ultra);
 
         cameras
             .iter()
@@ -1365,11 +1433,19 @@ impl Renderer {
                     let instance = Instance {
                         model: *matrix,
                         color: Vec4::ONE,
-                        region: Vec4::X * model.bones.unwrap_or(0) as f32,
+                        region: Vec4::new(
+                            model.bones.unwrap_or(0) as f32,
+                            model.object.x,
+                            model.object.y,
+                            // What shines on its own or is a flat picture
+                            // has no light to share.
+                            if material.unlit { 0.0 } else { model.object.z },
+                        ),
                     };
                     let (material_index, mesh) = (renderer.material.index, renderer.mesh.index);
-                    let look =
+                    let mut look =
                         Look::new(material, matrix.determinant() < 0.0, model.bones.is_some());
+                    look.relief &= has_relief;
                     // A ball around the mesh, as large as its largest scale
                     // makes it. Bones, wind and waves move things out of
                     // their mesh, so those get room.
@@ -1542,6 +1618,7 @@ impl Renderer {
                     && !opaque.is_empty()
                     && (occlusion
                         || mirrors
+                        || blending
                         || !surroundings.waters.is_empty()
                         || (soft && quality.level > QualityLevel::Low));
                 let split = depth && mirrors;
@@ -1550,6 +1627,7 @@ impl Renderer {
                 globals.occlusion.w = (depth && occlusion) as u32 as f32;
                 View {
                     split,
+                    seams: depth && blending,
                     water: !surroundings.waters.is_empty(),
                     occlusion: depth && occlusion,
                     under_water: camera.sky && globals.counts.w > 0.5,
@@ -1682,6 +1760,29 @@ impl Renderer {
                 environment.ambient_occlusion_radius.max(0.01),
                 0.0,
                 0.0,
+            ),
+            relief: {
+                let (steps, sun_steps, far) = match quality_of(world).level {
+                    QualityLevel::Ultra => (18.0, 7.0, 30.0),
+                    _ => (6.0, 3.0, 14.0),
+                };
+                Vec4::new(steps, sun_steps, far, environment.relief.max(0.0))
+            },
+            seams: Vec4::new(
+                environment.edge_blend.max(0.0),
+                // Directions to look into, and steps along each.
+                match quality_of(world).level {
+                    QualityLevel::Low | QualityLevel::Medium => 6.0,
+                    QualityLevel::High => 8.0,
+                    QualityLevel::Ultra => 16.0,
+                },
+                match quality_of(world).level {
+                    QualityLevel::Low | QualityLevel::Medium => 5.0,
+                    QualityLevel::High => 7.0,
+                    QualityLevel::Ultra => 14.0,
+                },
+                // Pixels that a meter takes up at a distance of one.
+                camera.matrix(size.0 as f32 / size.1 as f32).y_axis.y * size.1 as f32 * 0.5,
             ),
             depth,
             water: water.map_or(Vec4::ZERO, |water| {
@@ -1823,10 +1924,12 @@ impl Renderer {
             (material.normal_texture, Purpose::Data),
             (material.surface_texture, Purpose::Data),
             (material.emissive_texture, Purpose::Color),
+            (material.height_texture, Purpose::Data),
         ]
         .map(|(image, purpose)| (image.map(|image| image.index), purpose));
-        let [a, b, c, d] = images.map(|(image, purpose)| self.prepare_image(world, image, purpose));
-        let versions = [version, a, b, c, d];
+        let [a, b, c, d, e] =
+            images.map(|(image, purpose)| self.prepare_image(world, image, purpose));
+        let versions = [version, a, b, c, d, e];
         if self.materials.get(&index).map(|m| m.versions) == Some(versions) {
             return;
         }
@@ -1841,12 +1944,17 @@ impl Renderer {
             // Without a picture of the ground there is no color to take from it.
             params.w = 0.0;
         }
+        let mut extra = material.extra;
+        if material.surface == Surface::Lit {
+            extra.z = material.height_texture.is_some() as u32 as f32;
+            extra.w = material.normal_texture.is_some() as u32 as f32;
+        }
         let uniform = MaterialUniform {
             color: material.color,
             color2: material.color2,
             emissive: material.emissive.extend(0.0),
             params,
-            extra: material.extra,
+            extra,
             options: Vec4::new(
                 cutout,
                 material.unlit as u32 as f32,
@@ -1861,11 +1969,11 @@ impl Renderer {
 
     fn prepare_sprite(&mut self, world: &World, image: Option<u32>) {
         let version = self.prepare_image(world, image, Purpose::Picture);
-        let versions = [version, 0, 0, 0, 0];
+        let versions = [version, 0, 0, 0, 0, 0];
         if self.sprites.get(&image).map(|m| m.versions) == Some(versions) {
             return;
         }
-        let mut images = [(None, Purpose::Data); 4];
+        let mut images = [(None, Purpose::Data); 5];
         images[0] = (image, Purpose::Picture);
         let group = self.make_material_group(MaterialUniform::zeroed(), images);
         self.sprites.insert(image, GpuMaterial { versions, group });
@@ -1875,7 +1983,7 @@ impl Renderer {
     fn make_material_group(
         &self,
         uniform: MaterialUniform,
-        images: [(Option<u32>, Purpose); 4],
+        images: [(Option<u32>, Purpose); 5],
     ) -> wgpu::BindGroup {
         let images = images.map(|(index, purpose)| self.images.get(&(index?, purpose)));
         let sampler = match images[0] {
@@ -1893,7 +2001,7 @@ impl Renderer {
     fn make_group(
         &self,
         uniform: MaterialUniform,
-        images: [Option<&wgpu::TextureView>; 4],
+        images: [Option<&wgpu::TextureView>; 5],
         sampler: &wgpu::Sampler,
     ) -> wgpu::BindGroup {
         let buffer = self
@@ -1933,6 +2041,10 @@ impl Renderer {
                 wgpu::BindGroupEntry {
                     binding: 5,
                     resource: view(3, &self.white),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 6,
+                    resource: view(4, &self.white),
                 },
             ],
         })
@@ -1992,6 +2104,14 @@ impl Renderer {
                     binding: 9,
                     resource: wgpu::BindingResource::TextureView(scene_color),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 10,
+                    resource: wgpu::BindingResource::TextureView(&targets.objects),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 11,
+                    resource: wgpu::BindingResource::TextureView(&self.noise),
+                },
             ],
         })
     }
@@ -2013,6 +2133,10 @@ impl Renderer {
                 wgpu::BindGroupEntry {
                     binding: 7,
                     resource: wgpu::BindingResource::Sampler(&self.depth_sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 11,
+                    resource: wgpu::BindingResource::TextureView(&self.noise),
                 },
             ],
         })
@@ -2037,6 +2161,10 @@ impl Renderer {
                 wgpu::BindGroupEntry {
                     binding: 3,
                     resource: wgpu::BindingResource::TextureView(&bones),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 11,
+                    resource: wgpu::BindingResource::TextureView(&self.noise),
                 },
             ],
         });
@@ -2155,6 +2283,25 @@ fn allowed(world: &World) -> Environment {
     quality_of(world).limit(world.resource::<Environment>())
 }
 
+/// The number of the thing that `entity` is a part of, as two bytes from 0 to
+/// 1, and how much it blends into others.
+fn object_of(world: &World, entity: Entity, has_bones: bool) -> Vec3 {
+    let mut next = Some(entity);
+    let (mut root, mut amount) = (entity, if has_bones { 0.0 } else { 1.0 });
+    while let Some(above) = next {
+        if let Some(blend) = world.get::<EdgeBlend>(above) {
+            (root, amount) = (above, blend.amount.clamp(0.0, 1.0));
+            break;
+        }
+        next = world.get::<ChildOf>(above).map(ChildOf::parent);
+    }
+    // Zero means nothing is there. Two things would need to be 65535 apart to
+    // be taken for one.
+    let number = root.index_u32() % 0xFFFF + 1;
+    let byte = |value: u32| (value & 0xFF) as f32 / 255.0;
+    Vec3::new(byte(number >> 8), byte(number), amount)
+}
+
 /// How much the largest of a matrix's three scales stretches things.
 fn largest_scale(matrix: &Mat4) -> f32 {
     [matrix.x_axis, matrix.y_axis, matrix.z_axis]
@@ -2202,6 +2349,50 @@ fn make_bone_texture(device: &wgpu::Device, height: u32) -> wgpu::Texture {
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
     })
+}
+
+/// Random numbers for the shaders, in whole cells. Each texel also has those of
+/// the cells right of it and below, so a smooth noise takes one look at it.
+/// Working them out in the shader takes some compilers minutes.
+fn make_noise(device: &wgpu::Device, queue: &wgpu::Queue) -> wgpu::TextureView {
+    // `shader.wgsl` counts on this size.
+    const SIZE: usize = 256;
+    // "SplitMix64" by Sebastiano Vigna.
+    let random = |x: usize, y: usize| {
+        let cell = (y % SIZE) * SIZE + x % SIZE + 1;
+        let mut state = (cell as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+        state = (state ^ (state >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        state = (state ^ (state >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        (state >> 56) as u8
+    };
+    let mut texels = Vec::with_capacity(SIZE * SIZE * 4);
+    for y in 0..SIZE {
+        for x in 0..SIZE {
+            texels.extend([
+                random(x, y),
+                random(x + 1, y),
+                random(x, y + 1),
+                random(x + 1, y + 1),
+            ]);
+        }
+    }
+    device
+        .create_texture_with_data(
+            queue,
+            &wgpu::TextureDescriptor {
+                label: Some("noise"),
+                size: extent((SIZE as u32, SIZE as u32)),
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba8Unorm,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[],
+            },
+            wgpu::util::TextureDataOrder::LayerMajor,
+            &texels,
+        )
+        .create_view(&Default::default())
 }
 
 fn extent((width, height): (u32, u32)) -> wgpu::Extent3d {
@@ -2261,7 +2452,7 @@ impl WindowSurface {
     ) -> Result<(Renderer, Self), String> {
         let size = window.inner_size();
         let instance = wgpu::util::new_instance_with_webgpu_detection(
-            wgpu::InstanceDescriptor::new_without_display_handle(),
+            wgpu::InstanceDescriptor::new_without_display_handle().with_env(),
         )
         .await;
         let surface = instance

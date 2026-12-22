@@ -19,6 +19,8 @@ pub struct MaterialFile {
     pub surface_texture: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub emissive_texture: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub height_texture: Option<String>,
     pub transparency: Transparency,
     pub double_sided: bool,
     pub unlit: bool,
@@ -56,6 +58,7 @@ impl MaterialFile {
             normal_texture: name(material.normal_texture),
             surface_texture: name(material.surface_texture),
             emissive_texture: name(material.emissive_texture),
+            height_texture: name(material.height_texture),
             transparency: material.transparency,
             double_sided: material.double_sided,
             unlit: material.unlit,
@@ -82,6 +85,7 @@ impl MaterialFile {
             normal_texture: image(&self.normal_texture),
             surface_texture: image(&self.surface_texture),
             emissive_texture: image(&self.emissive_texture),
+            height_texture: image(&self.height_texture),
             transparency: self.transparency,
             double_sided: self.double_sided,
             unlit: self.unlit,
@@ -109,7 +113,8 @@ impl MaterialFile {
     pub fn extra_names(surface: Surface) -> [(&'static str, f32); 4] {
         match surface {
             Surface::Lit => [("Mirror", 1.0), ("", 0.0), ("", 0.0), ("", 0.0)],
-            Surface::Ground => [("Puddles", 1.0), ("", 0.0), ("", 0.0), ("", 0.0)],
+            // The other two are the kinds of path edge and road, not amounts.
+            Surface::Ground => [("Puddles", 1.0), ("", 0.0), ("Edge width", 1.0), ("", 0.0)],
             Surface::Water => [
                 ("Shore foam", 3.0),
                 ("Clearness", 20.0),

@@ -170,7 +170,11 @@ pub enum Surface {
     /// yellowish, and bare earth with pebbles and cracks where it is brown or
     /// gray. `params` is the size of the detail, how bumpy it is, the amount
     /// of pebbles, and the amount of bare patches when there is no `texture`
-    /// to say where they are. `extra` starts with the amount of puddles.
+    /// to say where they are. `extra` is the amount of puddles, what is
+    /// painted along the border of turf and earth, how wide that is, and what
+    /// the road is made of, see [`Material::with_road`] and
+    /// [`Material::with_path_edge`]. For `emissive` see
+    /// [`Material::with_path`].
     Ground,
 }
 
@@ -184,6 +188,43 @@ pub enum Transparency {
     Cutout(f32),
     /// See-through, for glass. Casts no shadow.
     Blend,
+}
+
+/// What a path on a [`Surface::Ground`] is made of, see
+/// [`Material::with_road`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Road {
+    #[default]
+    Earth,
+    Concrete,
+    Asphalt,
+    Cobblestones,
+    Gravel,
+    Sand,
+    Snow,
+    Ice,
+}
+
+impl Road {
+    pub const ALL: [Self; 8] = [
+        Self::Earth,
+        Self::Concrete,
+        Self::Asphalt,
+        Self::Cobblestones,
+        Self::Gravel,
+        Self::Sand,
+        Self::Snow,
+        Self::Ice,
+    ];
+
+    /// What stands for it in the numbers of a material. Also in `shader.wgsl`.
+    pub fn number(self) -> f32 {
+        self as u32 as f32
+    }
+
+    pub fn from_number(number: f32) -> Option<Self> {
+        Self::ALL.into_iter().find(|road| road.number() == number)
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -205,6 +246,10 @@ pub struct Material {
     pub surface_texture: Option<Handle<Image>>,
     /// Multiplied with `emissive`.
     pub emissive_texture: Option<Handle<Image>>,
+    /// Heights, where white is high, for [`Surface::Lit`]. `extra.y` is how
+    /// deep black lies below the surface, in meters. Bumps come from it too
+    /// when there is no `normal_texture`.
+    pub height_texture: Option<Handle<Image>>,
     pub transparency: Transparency,
     /// Also show the back of triangles.
     pub double_sided: bool,
@@ -239,6 +284,7 @@ impl Material {
             normal_texture: None,
             surface_texture: None,
             emissive_texture: None,
+            height_texture: None,
             transparency: Transparency::None,
             double_sided: false,
             unlit: false,
@@ -282,8 +328,39 @@ impl Material {
             color: srgb(0.30, 0.46, 0.16),
             color2: srgb(0.42, 0.30, 0.17),
             params: Vec4::new(1.0, 1.0, 1.0, 0.5),
+            extra: Vec4::new(0.0, 0.0, 0.35, 0.0),
             ..Self::lit(Vec4::ONE)
         }
+    }
+
+    /// Use with [`Mesh::railway`].
+    pub fn railway() -> Self {
+        Self::lit(Vec4::ONE).metallic_roughness(0.0, 0.5)
+    }
+
+    /// Leads a path through a [`Surface::Ground`] without a `texture`. The mesh
+    /// is a square such as [`Mesh::plane`], and `width` is how much of it the
+    /// path takes up. Squares with the same width fit together. The numbers
+    /// are in `emissive`, as ground does not glow.
+    pub fn with_path(mut self, shape: super::PathShape, width: f32) -> Self {
+        self.emissive = Vec3::new(shape.number(), width, 0.0);
+        self
+    }
+
+    /// Lays a road on the bare earth of a [`Surface::Ground`]. With a
+    /// `texture`, its alpha says where the road is.
+    pub fn with_road(mut self, road: Road) -> Self {
+        self.extra.w = road.number();
+        self
+    }
+
+    /// Paints an edge along every path of a [`Surface::Ground`]: wherever
+    /// turf meets bare earth, `width` meters wide. With a `texture`, its alpha
+    /// says where the edge shows.
+    pub fn with_path_edge(mut self, edge: super::PathEdge, width: f32) -> Self {
+        self.extra.y = edge.number();
+        self.extra.z = width;
+        self
     }
 
     /// Use with [`Mesh::grass`] and [`Mesh::bushes`]. `emissive` is the color
@@ -626,6 +703,13 @@ pub struct Environment {
     pub ambient_occlusion: f32,
     /// How far away something can be and still darken a place.
     pub ambient_occlusion_radius: f32,
+    /// How far things melt into what they touch, in meters: a rock into the
+    /// sand around it, a wall into the floor. Zero keeps every edge hard. See
+    /// [`EdgeBlend`] for single things.
+    pub edge_blend: f32,
+    /// How deep the bumps of the ground and of height maps look from close by,
+    /// 0 for flat. They are painted, so the outline of things stays the same.
+    pub relief: f32,
     /// Smooth surfaces and water mirror what is on the screen, and water bends
     /// the view of what lies below it.
     pub reflections: bool,
@@ -652,6 +736,8 @@ impl Default for Environment {
             shadow_strength: 1.0,
             ambient_occlusion: 0.6,
             ambient_occlusion_radius: 0.8,
+            edge_blend: 0.15,
+            relief: 1.0,
             reflections: true,
             look: Look::default(),
             trail_center: Vec2::ZERO,
@@ -673,6 +759,26 @@ pub struct Presence {
 impl Default for Presence {
     fn default() -> Self {
         Self { radius: 0.8 }
+    }
+}
+
+/// How much something melts into what it touches, see
+/// [`Environment::edge_blend`]. It counts for everything below it too, and
+/// all of that is one thing: its parts keep hard edges between each other.
+///
+/// Things without it blend fully, apart from characters with bones, which
+/// keep their edges.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[require(Transform)]
+#[serde(default)]
+pub struct EdgeBlend {
+    /// 0 keeps its edges hard, 1 blends them fully.
+    pub amount: f32,
+}
+
+impl Default for EdgeBlend {
+    fn default() -> Self {
+        Self { amount: 1.0 }
     }
 }
 
@@ -825,6 +931,8 @@ impl Quality {
         }
         if self.level == QualityLevel::Low {
             allowed.ambient_occlusion = 0.0;
+            allowed.edge_blend = 0.0;
+            allowed.relief = 0.0;
             // The colors of a look cost next to nothing, its glow does.
             allowed.look.bloom = 0.0;
         }
@@ -942,7 +1050,7 @@ mod tests {
         assert_eq!(at(QualityLevel::High), scene);
         let low = at(QualityLevel::Low);
         assert_eq!((low.shadow_resolution, low.ambient_occlusion), (1024, 0.0));
-        assert!(!low.reflections && low.look.bloom == 0.0);
+        assert!(!low.reflections && low.look.bloom == 0.0 && low.edge_blend == 0.0);
         // The colors of the look stay.
         assert_eq!(low.look.temperature, scene.look.temperature);
         assert!(!at(QualityLevel::Medium).reflections);

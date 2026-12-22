@@ -386,7 +386,82 @@ fn website_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     let camera = &mut robot.workspace().camera;
     camera.look_at(Vec3::new(0.0, 0.3, 0.0), 1.2);
     robot.wait(30);
-    robot.save_picture(&folder.join("flowers.png"))
+    robot.save_picture(&folder.join("flowers.png"))?;
+
+    // Every kind of path edge, with grass in tufts next to them.
+    let workspace = robot.workspace();
+    workspace.select(grass, false);
+    workspace.run(Action::Delete);
+    let bush = find_by_name(&workspace.document, "Bush").ok_or("no bush")?;
+    workspace.select(bush, false);
+    workspace.run(Action::Delete);
+    let edges = crate::objects::TEMPLATES
+        .iter()
+        .filter(|template| template.group == crate::objects::PATH_EDGES);
+    for (index, edge) in edges.enumerate() {
+        workspace.run(Action::Create(edge.name, None));
+        let id = workspace.selection[0];
+        let (row, column) = ((index / 3) as f32, (index % 3) as f32);
+        workspace.document.edit(id, |node| {
+            let mut transform = node.transform().unwrap_or_default();
+            transform.translation = Vec3::new(column * 4.0 - 4.0, 0.0, row * 2.2 - 1.1);
+            // The path lies between the two rows.
+            transform.rotation =
+                real_engine::prelude::Quat::from_rotation_y(row * std::f32::consts::PI);
+            node.set_transform(&transform);
+        });
+    }
+    workspace.run(Action::Create("Grass tufts", None));
+    let id = workspace.selection[0];
+    workspace.document.edit(id, |node| {
+        let mut transform = node.transform().unwrap_or_default();
+        transform.translation.z = -4.4;
+        node.set_transform(&transform);
+    });
+    workspace.camera.look_at(Vec3::new(0.0, 0.2, -0.4), 5.5);
+    robot.wait(30);
+    robot.save_picture(&folder.join("path-edges.png"))?;
+
+    // A path from three pieces with a railway on it, and what its material
+    // offers.
+    let workspace = robot.workspace();
+    workspace.run(Action::SelectAll);
+    for id in workspace.selection.clone() {
+        let keep = workspace.document.get(id).is_none_or(|node| {
+            node.components.contains_key("Camera")
+                || node.components.contains_key("DirectionalLight")
+        });
+        if !keep {
+            workspace.select(id, false);
+            workspace.run(Action::Delete);
+        }
+    }
+    let mut tile = None;
+    for (name, x, z) in [
+        ("Straight path", -8.0, 0.0),
+        ("Path crossing", 0.0, 0.0),
+        ("Path bend", 8.0, 0.0),
+        ("Railway track", -8.0, 0.0),
+        ("Railway bend", 8.0, 0.0),
+    ] {
+        workspace.run(Action::Create(name, None));
+        let id = workspace.selection[0];
+        workspace.document.edit(id, |node| {
+            let mut transform = node.transform().unwrap_or_default();
+            transform.translation = Vec3::new(x, 0.0, z);
+            node.set_transform(&transform);
+        });
+        if name == "Path crossing" {
+            tile = Some(id);
+        }
+    }
+    let material = robot.workspace().new_material(Some("path crossing"));
+    let workspace = robot.workspace();
+    workspace.drop_asset(AssetKind::Material, &material, Vec3::ZERO, tile);
+    workspace.material = Some(material);
+    workspace.camera.look_at(Vec3::new(0.0, 0.0, 0.5), 7.5);
+    robot.wait(30);
+    robot.save_picture(&folder.join("paths.png"))
 }
 
 fn copy_folder(from: &Path, to: &Path) -> std::io::Result<()> {

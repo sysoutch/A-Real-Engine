@@ -301,8 +301,6 @@ impl Mesh {
         blade_height: f32,
         ground: impl Fn(f32, f32) -> Option<f32>,
     ) -> Self {
-        // (height along the blade, width at that height)
-        const PROFILE: [(f32, f32); 3] = [(0.0, 1.0), (0.4, 0.85), (0.75, 0.5)];
         let mut mesh = Self::default();
         let mut random = Random(0x9E37_79B9);
         for _ in 0..blades {
@@ -317,25 +315,7 @@ impl Mesh {
             };
             let side = Vec3::new(angle.cos(), 0.0, angle.sin()) * blade_height * 0.055;
             let forward = Vec3::new(-angle.sin(), 0.0, angle.cos());
-            let root = Vec3::new(x, y, z);
-            let base = mesh.vertices.len() as u32;
-            for (t, width) in PROFILE {
-                let center = root + Vec3::Y * height * t + forward * lean * t * t;
-                for sign in [-1.0, 1.0] {
-                    // Normals fan out so that a flat blade looks rounded.
-                    let normal = (forward + side.normalize() * sign * 0.6).normalize();
-                    mesh.vertices.push(Vertex::new(
-                        center + side * sign * width,
-                        normal,
-                        Vec2::new(shade, t),
-                    ));
-                }
-            }
-            let tip = root + Vec3::Y * height + forward * lean;
-            mesh.vertices
-                .push(Vertex::new(tip, forward, Vec2::new(shade, 1.0)));
-            mesh.indices
-                .extend([0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4, 4, 5, 6].map(|index| base + index));
+            mesh.push_blade(Vec3::new(x, y, z), side, forward, height, lean, shade);
         }
         // Their own random numbers, so that the blades stay where they were.
         let mut random = Random(0x51ED_270B);
@@ -352,6 +332,70 @@ impl Mesh {
             mesh.push_flower(root, height, facing, blade_height * 0.17, &mut random);
         }
         mesh
+    }
+
+    /// One blade of grass, `side` wide to each side, that bends `lean` over
+    /// towards `forward`.
+    pub(super) fn push_blade(
+        &mut self,
+        root: Vec3,
+        side: Vec3,
+        forward: Vec3,
+        height: f32,
+        lean: f32,
+        shade: f32,
+    ) {
+        // (height along the blade, width at that height)
+        const PROFILE: [(f32, f32); 3] = [(0.0, 1.0), (0.4, 0.85), (0.75, 0.5)];
+        let base = self.vertices.len() as u32;
+        for (t, width) in PROFILE {
+            let center = root + Vec3::Y * height * t + forward * lean * t * t;
+            for sign in [-1.0, 1.0] {
+                // Normals fan out so that a flat blade looks rounded.
+                let normal = (forward + side.normalize() * sign * 0.6).normalize();
+                self.vertices.push(Vertex::new(
+                    center + side * sign * width,
+                    normal,
+                    Vec2::new(shade, t),
+                ));
+            }
+        }
+        let tip = root + Vec3::Y * height + forward * lean;
+        self.vertices
+            .push(Vertex::new(tip, forward, Vec2::new(shade, 1.0)));
+        self.indices
+            .extend([0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4, 4, 5, 6].map(|index| base + index));
+    }
+
+    /// Where grass grows when it stands in tufts with bare ground between
+    /// them, for the `ground` of [`Mesh::grass`] and [`Mesh::tufts`]. `count`
+    /// tufts of different sizes and shapes lie in a square. Towards the rim of
+    /// a tuft its blades sink into the ground, up to `sink` deep, so they
+    /// look shorter there.
+    pub fn grass_spots(size: f32, count: u32, sink: f32) -> impl Fn(f32, f32) -> Option<f32> {
+        let mut random = Random(0x3C6E_F372);
+        let spots: Vec<_> = (0..count)
+            .map(|index| {
+                // A few large ones, and many small ones around them.
+                let large = index % 3 == 0;
+                let radius = size * if large { 0.13 } else { 0.05 } * (0.7 + 0.6 * random.next());
+                let room = size * 0.5 - radius * 1.3;
+                let x = (random.next() * 2.0 - 1.0) * room;
+                let z = (random.next() * 2.0 - 1.0) * room;
+                (Vec2::new(x, z), radius, random.next() * TAU)
+            })
+            .collect();
+        move |x, z| {
+            let place = Vec2::new(x, z);
+            let nearest = spots.iter().map(|&(middle, radius, turn)| {
+                let way = place - middle;
+                let angle = way.y.atan2(way.x);
+                let uneven = (angle * 2.0 + turn).sin() * 0.2 + (angle * 5.0 - turn).sin() * 0.1;
+                way.length() / (radius * (1.0 + uneven))
+            });
+            let share = nearest.fold(f32::MAX, f32::min);
+            (share < 1.0).then_some(-sink * share * share)
+        }
     }
 
     /// Tufts of a few broad blades, and flowers between them: what
@@ -648,11 +692,15 @@ const GRASS_PETAL: f32 = 2.0;
 const GRASS_HEART: f32 = 3.0;
 const GRASS_LEAF: f32 = 4.0;
 
-struct Random(u32);
+pub(super) struct Random(u32);
 
 impl Random {
+    pub(super) fn new(seed: u32) -> Self {
+        Self(seed)
+    }
+
     /// The next value in 0..1 (xorshift).
-    fn next(&mut self) -> f32 {
+    pub(super) fn next(&mut self) -> f32 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 17;
         self.0 ^= self.0 << 5;

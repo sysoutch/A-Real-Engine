@@ -15,6 +15,8 @@ struct Globals {
     counts: vec4<f32>,        // point lights, ambient, presences, the camera may be under water
     shadows: vec4<f32>,       // size of a shadow pixel, softness, strength, scene color can be read
     occlusion: vec4<f32>,     // strength, radius, scene depth can be read, openness can be read
+    relief: vec4<f32>,        // steps into height maps, steps to the sun, how far away, how deep
+    seams: vec4<f32>,         // how far edges blend, directions, steps, pixels per meter at distance 1
     depth: vec4<f32>,         // turns a stored depth into a distance, see view_depth
     water: vec4<f32>,         // height of the surface, how far one sees, light pattern, there is water
     water_area: vec4<f32>,    // lowest x and z, highest x and z
@@ -50,8 +52,12 @@ struct Material {
 // The picture of everything solid that does not mirror, finished and ready to
 // show. Water and shiny surfaces are drawn after it and read it.
 @group(0) @binding(9) var scene_color: texture_2d<f32>;
+// Which thing every pixel of the scene depth belongs to, as two bytes, and how
+// much it blends into others. All zero where nothing blends.
+@group(0) @binding(10) var object_map: texture_2d<f32>;
 @group(0) @binding(5) var trail_map: texture_2d<f32>;     // pressed snow in red, piled snow in green
 @group(0) @binding(6) var trail_sampler: sampler;
+@group(0) @binding(11) var noise_map: texture_2d<f32>;    // random numbers, 256 by 256
 
 @group(1) @binding(0) var<uniform> material: Material;
 @group(1) @binding(1) var color_texture: texture_2d<f32>;
@@ -59,6 +65,7 @@ struct Material {
 @group(1) @binding(3) var normal_texture: texture_2d<f32>;
 @group(1) @binding(4) var surface_texture: texture_2d<f32>; // shading, roughness, metal
 @group(1) @binding(5) var emissive_texture: texture_2d<f32>;
+@group(1) @binding(6) var height_texture: texture_2d<f32>; // white is high
 
 struct VertexIn {
     @location(0) position: vec3<f32>,
@@ -73,6 +80,8 @@ struct InstanceIn {
     @location(5) m2: vec4<f32>,
     @location(6) m3: vec4<f32>,
     @location(7) color: vec4<f32>,
+    // Part of the picture for sprites. For meshes: first bone, number of the
+    // thing in two bytes, how much it blends.
     @location(8) region: vec4<f32>,
 };
 
@@ -90,6 +99,8 @@ struct Varyings {
     @location(3) color: vec4<f32>,
     // Where the object is.
     @location(4) origin: vec3<f32>,
+    // The same place on the image as `uv`, but where `world` is.
+    @location(5) spot: vec2<f32>,
 };
 
 // ---------------------------------------------------------------- helpers
@@ -131,20 +142,18 @@ fn world_normal(m: mat4x4<f32>, n: vec3<f32>) -> vec3<f32> {
         * normalize(cross(y, z) * n.x + cross(z, x) * n.y + cross(x, y) * n.z);
 }
 
+// A random number for every whole cell, also with an offset that is not whole.
 fn hash2(p: vec2<f32>) -> f32 {
-    var q = fract(vec3<f32>(p.x, p.y, p.x) * 0.1031);
-    q = q + dot(q, q.yzx + 33.33);
-    return fract((q.x + q.y) * q.z);
+    return textureLoad(noise_map, vec2<i32>(floor(p + 0.05)) & vec2<i32>(255), 0).x;
 }
 
 fn noise(p: vec2<f32>) -> f32 {
     let i = floor(p);
-    let f = fract(p);
+    let f = p - i;
     let u = f * f * (3.0 - 2.0 * f);
-    return mix(
-        mix(hash2(i), hash2(i + vec2<f32>(1.0, 0.0)), u.x),
-        mix(hash2(i + vec2<f32>(0.0, 1.0)), hash2(i + vec2<f32>(1.0, 1.0)), u.x),
-        u.y);
+    // The cell itself, the one right of it, and the two below.
+    let c = textureLoad(noise_map, vec2<i32>(i) & vec2<i32>(255), 0);
+    return mix(mix(c.x, c.y, u.x), mix(c.z, c.w, u.x), u.y);
 }
 
 fn fbm(p: vec2<f32>) -> f32 {
@@ -410,6 +419,9 @@ fn light_term(
 // How much of the corner shade also dims lamps and the sun.
 const DIRECT_SHADE: f32 = 0.45;
 
+// How much sun a place gets that lies between bumps of its own surface.
+var<private> bump_sun: f32 = 1.0;
+
 fn shade(
     world: vec3<f32>, n: vec3<f32>, geometric: vec3<f32>,
     base: vec3<f32>, metallic: f32, roughness_in: f32, openness: f32,
@@ -417,7 +429,7 @@ fn shade(
     let roughness = clamp(roughness_in, 0.045, 1.0);
     let v = normalize(globals.camera.xyz - world);
     var color = light_term(n, v, globals.sun_direction.xyz, base, metallic, roughness)
-        * globals.sun_color.rgb * shadow(world, geometric) * (1.0 + light_pattern(world));
+        * globals.sun_color.rgb * shadow(world, geometric) * bump_sun * (1.0 + light_pattern(world));
 
     for (var i = 0; i < i32(globals.counts.x); i++) {
         let light = globals.points[i];
@@ -460,6 +472,7 @@ struct CutoutVaryings {
     @builtin(position) clip: vec4<f32>,
     @location(0) uv: vec2<f32>,
     @location(1) alpha: f32,
+    @location(2) @interpolate(flat) object: vec3<f32>,
 };
 
 fn cutout_shadow(v: VertexIn, i: InstanceIn, m: mat4x4<f32>) -> CutoutVaryings {
@@ -467,6 +480,7 @@ fn cutout_shadow(v: VertexIn, i: InstanceIn, m: mat4x4<f32>) -> CutoutVaryings {
     out.clip = globals.light_view_proj * m * vec4<f32>(v.position, 1.0);
     out.uv = v.uv;
     out.alpha = v.color.a * i.color.a * material.color.a;
+    out.object = i.region.yzw;
     return out;
 }
 
@@ -516,6 +530,48 @@ fn vs_depth_cutout(v: VertexIn, i: InstanceIn) -> CutoutVaryings {
 @vertex
 fn vs_depth_cutout_skinned(v: VertexIn, i: InstanceIn, b: BonesIn) -> CutoutVaryings {
     return cutout_depth(v, i, skin_matrix(i, b));
+}
+
+// The same, and which thing is there.
+
+struct ObjectVaryings {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) @interpolate(flat) object: vec3<f32>,
+};
+
+@vertex
+fn vs_object(v: VertexIn, i: InstanceIn) -> ObjectVaryings {
+    var out: ObjectVaryings;
+    out.clip = globals.view_proj * model_matrix(i) * vec4<f32>(v.position, 1.0);
+    out.object = i.region.yzw;
+    return out;
+}
+
+@vertex
+fn vs_object_skinned(v: VertexIn, i: InstanceIn, b: BonesIn) -> ObjectVaryings {
+    var out: ObjectVaryings;
+    out.clip = globals.view_proj * skin_matrix(i, b) * vec4<f32>(v.position, 1.0);
+    out.object = i.region.yzw;
+    return out;
+}
+
+@fragment
+fn fs_object(in: ObjectVaryings) -> @location(0) vec4<f32> {
+    return vec4<f32>(in.object, 1.0);
+}
+
+@fragment
+fn fs_object_cutout(in: CutoutVaryings) -> @location(0) vec4<f32> {
+    if textureSample(color_texture, color_sampler, in.uv).a * in.alpha < material.options.x {
+        discard;
+    }
+    return vec4<f32>(in.object, 1.0);
+}
+
+// Blades have no edge to blend.
+@fragment
+fn fs_no_object() -> @location(0) vec4<f32> {
+    return vec4<f32>(0.0);
 }
 
 // ----------------------------------------------------------- corner shade
@@ -623,6 +679,184 @@ fn fs_occlusion_blur(in: SkyVaryings) -> @location(0) vec4<f32> {
     return vec4<f32>(vec3<f32>(sum / weight), 1.0);
 }
 
+// ------------------------------------------------------------- soft edges
+
+// Where two things touch, their colors run into each other: at the seam both
+// sides are an even mix, and further away each side is itself again. The color
+// that comes over is the one as far on the other side of the seam, like a
+// mirror image, so that its pattern goes on instead of being smeared. It is
+// the finished color with its light and shadow, so those run over too.
+//
+// What stands takes on more of what lies flat than the other way round: sand
+// climbs up a rock, and the rock leaves only a little color in the sand. Both
+// sides work out the same share, so they still meet in one color.
+
+fn object_at(pixel: vec2<f32>) -> vec3<f32> {
+    let size = vec2<i32>(textureDimensions(object_map));
+    let at = clamp(vec2<i32>(floor(pixel)), vec2<i32>(0), size - 1);
+    return textureLoad(object_map, at, 0).rgb;
+}
+
+fn is_other(here: vec2<f32>, there: vec2<f32>) -> bool {
+    let apart = abs(here - there);
+    return max(there.x, there.y) > 0.001 && max(apart.x, apart.y) > 0.001;
+}
+
+// How many pixels a meter takes up this far away.
+fn pixels_per_meter(distance: f32) -> f32 {
+    return select(globals.seams.w / max(distance, 0.01), globals.seams.w, globals.depth.w == 0.0);
+}
+
+// How steeply a thing leaves a seam: 0 for level ground, 1 for a wall.
+fn steepness(seam: vec3<f32>, place: vec3<f32>) -> f32 {
+    return abs(place.y - seam.y) / max(distance(place, seam), 0.0001);
+}
+
+// How many pixels away from a seam steepness is measured at least.
+const SEAM_PROBE: f32 = 5.0;
+
+@fragment
+fn fs_seams(in: SkyVaryings) -> @location(0) vec4<f32> {
+    let pixel = in.clip.xy;
+    let own = object_at(pixel);
+    if own.z <= 0.0 {
+        discard;
+    }
+    let size = vec2<f32>(textureDimensions(object_map));
+    let here = scene_place(pixel / size);
+    let scale = pixels_per_meter(here.distance);
+    // Right in front of the camera a seam would fill the screen.
+    let reach = min(globals.seams.x * scale, size.y * 0.07);
+    if reach < 1.5 {
+        discard;
+    }
+    let meters = reach / scale;
+    // An uneven rim, fixed in the world, hides that there is a line at all.
+    let place = here.world / globals.seams.x;
+    let rough = noise(place.xz * 0.9 + place.y * vec2<f32>(0.7, 0.5)) * 0.6
+        + noise(place.xz * 2.7 - place.y * vec2<f32>(1.9, 2.3)) * 0.4;
+    let limit = meters * mix(0.55, 1.0, rough);
+
+    let directions = i32(globals.seams.y);
+    // Steps shorter than two pixels find nothing new.
+    let steps = i32(clamp(ceil(reach * 0.5), 1.0, globals.seams.z));
+    var color = vec3<f32>(0.0);
+    var weight = 0.0;
+    var shares = 0.0;
+    var lean = 0.0;
+    var measured = 0.0;
+    var closest = 100.0;
+    var closest_way = vec2<f32>(0.0);
+    for (var k = 0; k < directions; k++) {
+        let angle = (f32(k) + 0.5) / f32(directions) * 6.2832;
+        let way = vec2<f32>(cos(angle), sin(angle));
+        var near = 0.0;
+        var far = -1.0;
+        for (var s = 1; s <= steps; s++) {
+            // Short steps first: what is near counts most, and must not be
+            // stepped over.
+            let along = reach * pow(f32(s) / f32(steps), 1.6);
+            let at = pixel + way * along;
+            if any(at < vec2<f32>(0.0)) || any(at >= size) {
+                break;
+            }
+            let there = object_at(at).xy;
+            if is_other(own.xy, there) {
+                far = along;
+                break;
+            }
+            // Blades in front of either side are looked past.
+            if all(there == own.xy) {
+                near = along;
+            }
+        }
+        if far < 0.0 {
+            continue;
+        }
+        // Halve the last step until the seam is known to a pixel.
+        for (var s = 0; s < 5; s++) {
+            if far - near < 0.4 {
+                break;
+            }
+            let middle = (near + far) * 0.5;
+            let there = object_at(pixel + way * middle).xy;
+            if all(there == own.xy) {
+                near = middle;
+            } else if is_other(own.xy, there) {
+                far = middle;
+            } else {
+                break;
+            }
+        }
+        let other = object_at(pixel + way * far);
+        let inside = scene_place((pixel + way * near) / size);
+        let outside = scene_place((pixel + way * far) / size);
+        // Only where they touch. Something far behind has no seam with this.
+        let slack = meters * 0.4 + 5.0 / scale;
+        let touching = 1.0 - smoothstep(slack, slack * 2.0, distance(inside.world, outside.world));
+        let apart = distance(here.world, outside.world);
+        let share = (1.0 - smoothstep(0.0, limit, apart)) * touching * other.z;
+        if share <= 0.0 {
+            continue;
+        }
+        // The mirror image, or something nearer to the seam where a blade or
+        // another thing is in the way.
+        var source = vec2<f32>(-1.0);
+        for (var s = 0; s < 4; s++) {
+            let at = pixel + way * mix(max(far * 2.0, far + 1.5), far + 0.5, f32(s) / 3.0);
+            if all(object_at(at).xy == other.xy) {
+                source = at;
+                break;
+            }
+        }
+        if source.x < 0.0 {
+            continue;
+        }
+        let w = share * share * share;
+        // How the two sides leave the seam, measured equally far from it.
+        // Narrow things only have room for the shorter try.
+        for (var s = 0; s < 2; s++) {
+            let probe = max(far, SEAM_PROBE) / f32(1 + s);
+            let mine = pixel + way * (far - probe);
+            let theirs = pixel + way * (far + probe);
+            if all(object_at(mine).xy == own.xy) && all(object_at(theirs).xy == other.xy) {
+                let seam = (inside.world + outside.world) * 0.5;
+                measured += w;
+                lean += w * (steepness(seam, scene_place(mine / size).world)
+                    - steepness(seam, scene_place(theirs / size).world));
+                break;
+            }
+        }
+        color += textureSampleLevel(scene_color, depth_sampler, source / size, 0.0).rgb * w;
+        weight += w;
+        shares += share * w;
+        if far < closest {
+            closest = far;
+            closest_way = way;
+        }
+    }
+    if weight <= 0.0 {
+        discard;
+    }
+    // Far away it would only flicker.
+    let visible = smoothstep(1.5, 4.0, reach);
+    let most = 0.5 + 0.4 * clamp(lean / max(measured, 0.0001), -1.0, 1.0);
+    // An average is calmer than the strongest share, which can change from
+    // one pixel to the next.
+    let shown = shares / weight * own.z * visible;
+    let there = color / weight;
+    if closest < 1.5 {
+        // Right at the seam a pixel shows a bit of both already, which would
+        // stay behind as a thin line. It gets its own color from further in.
+        let further = pixel - closest_way * 1.5;
+        if all(object_at(further).xy == own.xy) {
+            let clean = textureSampleLevel(scene_color, depth_sampler, further / size, 0.0).rgb;
+            return vec4<f32>(mix(clean, there, most), shown);
+        }
+    }
+    return vec4<f32>(there, most * shown);
+}
+
 // -------------------------------------------------------------------- sky
 
 struct SkyVaryings {
@@ -695,6 +929,7 @@ fn mesh_varyings(v: VertexIn, i: InstanceIn, m: mat4x4<f32>) -> Varyings {
     out.world = world.xyz;
     out.normal = world_normal(m, v.normal);
     out.uv = v.uv;
+    out.spot = out.uv;
     out.color = i.color * v.color;
     out.origin = i.m3.xyz;
     return out;
@@ -731,18 +966,99 @@ fn bend_normal(n: vec3<f32>, world: vec3<f32>, uv: vec2<f32>, bump: vec3<f32>) -
     return normalize((right * bump.x - down * bump.y) * inverseSqrt(size) + n * bump.z);
 }
 
+// Goes along the view into the height map of a material: how far the image
+// moves, and how much sun gets there.
+fn height_map_hit(uv: vec2<f32>, spot: vec2<f32>, world: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
+    let world_x = dpdx(world);
+    let world_y = dpdy(world);
+    let spot_x = dpdx(spot);
+    let spot_y = dpdy(spot);
+    let pixel_x = dpdx(uv);
+    let pixel_y = dpdy(uv);
+    let a = cross(world_y, n);
+    let b = cross(n, world_x);
+    let area = dot(world_x, a);
+    let away = distance(globals.camera.xyz, world);
+    let depth = material.extra.y * globals.relief.w
+        * (1.0 - smoothstep(globals.relief.z * 0.5, globals.relief.z, away));
+    let steps = i32(globals.relief.x);
+    if steps == 0 || depth <= 0.0001 || abs(area) < 1e-12 {
+        return vec3<f32>(0.0, 0.0, 1.0);
+    }
+    // How the image moves on the way through the whole depth.
+    let view = view_direction(world);
+    let down = max(-dot(view, n), 0.2);
+    let way = (spot_x * dot(view, a) + spot_y * dot(view, b)) / area * depth / down;
+    var before = 0.0;
+    var above = 1.0 - textureSampleGrad(height_texture, color_sampler, uv, pixel_x, pixel_y).r;
+    var hit = 0.0;
+    for (var i = 1; i <= steps && above > 0.0; i++) {
+        let t = f32(i) / f32(steps);
+        let left = 1.0 - t - textureSampleGrad(height_texture, color_sampler, uv + way * t, pixel_x, pixel_y).r;
+        hit = t;
+        if left <= 0.0 {
+            hit = mix(before, t, above / max(above - left, 0.0001));
+            break;
+        }
+        above = left;
+        before = t;
+    }
+    let moved = way * hit;
+    // And from there towards the sun.
+    let up = dot(globals.sun_direction.xyz, n);
+    let sun_steps = i32(globals.relief.y);
+    var covered = 0.0;
+    if sun_steps > 0 && up > 0.05 {
+        let sun = globals.sun_direction.xyz;
+        let sun_way = (spot_x * dot(sun, a) + spot_y * dot(sun, b)) / area * depth / max(up, 0.25);
+        let height = 1.0 - hit;
+        for (var i = 1; i <= sun_steps; i++) {
+            let level = hit * f32(i) / f32(sun_steps);
+            let there = textureSampleGrad(height_texture, color_sampler, uv + moved + sun_way * level, pixel_x, pixel_y).r;
+            covered = max(covered, (there - height - level) * 5.0);
+        }
+    }
+    return vec3<f32>(moved, 1.0 - clamp(covered, 0.0, 1.0) * 0.85);
+}
+
+// The direction of a normal map, from a height map for materials without one.
+fn bump_from_height(uv: vec2<f32>, spot_meters: f32, pixel_x: vec2<f32>, pixel_y: vec2<f32>) -> vec3<f32> {
+    let e = max(1.0 / vec2<f32>(textureDimensions(height_texture)), vec2<f32>(max(length(pixel_x), length(pixel_y))));
+    let right = textureSampleGrad(height_texture, color_sampler, uv + vec2<f32>(e.x, 0.0), pixel_x, pixel_y).r
+        - textureSampleGrad(height_texture, color_sampler, uv - vec2<f32>(e.x, 0.0), pixel_x, pixel_y).r;
+    let down = textureSampleGrad(height_texture, color_sampler, uv + vec2<f32>(0.0, e.y), pixel_x, pixel_y).r
+        - textureSampleGrad(height_texture, color_sampler, uv - vec2<f32>(0.0, e.y), pixel_x, pixel_y).r;
+    let steep = vec2<f32>(right, -down) / (2.0 * e) * material.extra.y / max(spot_meters, 0.0001);
+    return normalize(vec3<f32>(-steep, 1.0));
+}
+
 @fragment
 fn fs_lit(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
-    let base = textureSample(color_texture, color_sampler, in.uv) * material.color * in.color;
-    let bump = textureSample(normal_texture, color_sampler, in.uv).xyz * 2.0 - 1.0;
-    let surface = textureSample(surface_texture, color_sampler, in.uv).rgb;
-    let glow = textureSample(emissive_texture, color_sampler, in.uv).rgb * material.emissive.rgb;
-
     let smooth_n = normalize(in.normal) * select(-1.0, 1.0, front);
     let flat_n = facet(in.world, smooth_n);
     let geometric = select(smooth_n, flat_n, low_poly());
+    // How the images move from pixel to pixel, before anything jumps.
+    let pixel_x = dpdx(in.uv);
+    let pixel_y = dpdy(in.uv);
+    let meters = max(length(dpdx(in.world)), length(dpdy(in.world)))
+        / max(max(length(dpdx(in.spot)), length(dpdy(in.spot))), 1e-9);
+    var uv = in.uv;
+    let has_height = material.extra.z > 0.5 && !low_poly();
+    if has_height {
+        let hit = height_map_hit(in.uv, in.spot, in.world, geometric);
+        uv += hit.xy;
+        bump_sun = hit.z;
+    }
+    let base = textureSampleGrad(color_texture, color_sampler, uv, pixel_x, pixel_y) * material.color * in.color;
+    var bump = textureSampleGrad(normal_texture, color_sampler, uv, pixel_x, pixel_y).xyz * 2.0 - 1.0;
+    let surface = textureSampleGrad(surface_texture, color_sampler, uv, pixel_x, pixel_y).rgb;
+    let glow = textureSampleGrad(emissive_texture, color_sampler, uv, pixel_x, pixel_y).rgb * material.emissive.rgb;
+    if has_height && material.extra.w < 0.5 {
+        bump = bump_from_height(uv, meters, pixel_x, pixel_y);
+    }
+    let bumpiness = select(material.params.z, 1.0, has_height && material.extra.w < 0.5);
     let bent = bend_normal(
-        geometric, in.world, in.uv, vec3<f32>(bump.xy * material.params.z, max(bump.z, 0.01)));
+        geometric, in.world, in.uv, vec3<f32>(bump.xy * bumpiness, max(bump.z, 0.01)));
     let n = select(bent, geometric, low_poly());
     let edge = max(fwidth(base.a), 0.0001);
 
@@ -840,6 +1156,33 @@ fn rings(world: vec3<f32>, t: f32) -> vec3<f32> {
     return sum;
 }
 
+// What lies behind the water at a pixel: its place in the picture, and its
+// distance. Where a blade of grass in front covers part of the pixel, the
+// stored depth is that of the blade. The water next to it knows better, so the
+// nearest places around are asked. `z` is negative when none of them does.
+fn behind_water(pixel: vec2<f32>, surface: f32) -> vec3<f32> {
+    let here = scene_distance(pixel);
+    // Waves reach a little below the ground at the shore, which is no blade.
+    if here > surface - 0.05 {
+        return vec3<f32>(pixel, here);
+    }
+    for (var ring = 1; ring <= 3; ring++) {
+        var best = vec3<f32>(pixel, -1.0);
+        for (var side = 0; side < 8; side++) {
+            let angle = f32(side) * 0.785398;
+            let at = pixel + round(vec2<f32>(cos(angle), sin(angle)) * f32(ring));
+            let distance = scene_distance(at);
+            if distance > surface - 0.05 && distance > best.z {
+                best = vec3<f32>(at, distance);
+            }
+        }
+        if best.z > 0.0 {
+            return best;
+        }
+    }
+    return vec3<f32>(pixel, -1.0);
+}
+
 @fragment
 fn fs_water(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let t = globals.camera.w * material.params.y;
@@ -890,16 +1233,20 @@ fn fs_water(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) ve
 
     // How much water lies between the surface and the ground behind it.
     let surface = view_depth(in.clip.z);
-    let thickness = max(scene_distance(in.clip.xy) - surface, 0.0);
+    let behind = behind_water(in.clip.xy, surface);
+    // Between two blades there may be no water around to ask. It is deep then,
+    // which draws no foam.
+    let thickness = select(max(behind.z - surface, 0.0), max(material.extra.x, 0.0) * 4.0 + 1.0,
+        behind.z < 0.0);
     // Waves bend the view of what lies below, more where the water is deeper.
     let size_px = vec2<f32>(textureDimensions(scene_color));
-    var below_px = in.clip.xy + n.xz * vec2<f32>(1.0, -1.0) * size_px.y * 0.06
+    var below_px = behind.xy + n.xz * vec2<f32>(1.0, -1.0) * size_px.y * 0.06
         * clamp(thickness, 0.0, 1.5) / (1.0 + surface * 0.15);
     below_px = clamp(below_px, vec2<f32>(0.5), size_px - 0.5);
     // Not when that would show something in front of the water.
     var seen_through = scene_distance(below_px) - surface;
     if seen_through <= 0.0 {
-        below_px = in.clip.xy;
+        below_px = behind.xy;
         seen_through = thickness;
     }
     let reach = max(material.extra.y, 0.05);
@@ -1155,18 +1502,990 @@ fn fs_snow_ice(in: Varyings) -> @location(0) vec4<f32> {
 // The nearest of the random points in cells: x is the distance to it, y a
 // number that differs for every point.
 fn nearest_point(p: vec2<f32>) -> vec2<f32> {
+    return nearest_two(p).xz;
+}
+
+// Both of the above from one search: how far the nearest point is and the one
+// after it, and a number for the nearest.
+fn nearest_two(p: vec2<f32>) -> vec3<f32> {
     let cell = floor(p);
-    var best = vec2<f32>(8.0, 0.0);
-    for (var y = -1; y <= 1; y++) {
-        for (var x = -1; x <= 1; x++) {
+    var found = vec2<f32>(64.0);
+    var best = cell;
+    for (var i = 0; i < 9; i++) {
+        let c = cell + vec2<f32>(f32(i % 3 - 1), f32(i / 3 - 1));
+        let offset = c + cell_point(c) - p;
+        let d = dot(offset, offset);
+        if d < found.x {
+            found = vec2<f32>(d, found.x);
+            best = c;
+        } else {
+            found.y = min(found.y, d);
+        }
+    }
+    return vec3<f32>(sqrt(found), hash2(best + 91.7));
+}
+
+// Whether a pebble may lie on the earth there: not where a crack passes, which
+// would seem to go through it. `gap` is how far the next crack is.
+fn pebble_fits(p: vec2<f32>, number: f32, gap: f32) -> bool {
+    return number >= 1.0 - 0.3 * clamp(material.params.z, 0.0, 3.0)
+        && (gap > 0.36 || fbm(p * 0.7 + 9.0) < 0.35);
+}
+
+const PEBBLE_CELLS: f32 = 3.4;
+
+// `nearest_point` for pebbles, with the number 0 where none lies.
+fn nearest_pebble(p: vec2<f32>) -> vec2<f32> {
+    let cell = floor(p);
+    var best = vec3<f32>(cell, 64.0);
+    for (var i = 0; i < 9; i++) {
+        let c = cell + vec2<f32>(f32(i % 3 - 1), f32(i / 3 - 1));
+        let offset = c + cell_point(c) - p;
+        best = select(best, vec3<f32>(c, dot(offset, offset)), dot(offset, offset) < best.z);
+    }
+    let number = hash2(best.xy + 91.7);
+    let there = (best.xy + cell_point(best.xy)) / PEBBLE_CELLS;
+    let gap = cracks(there * 1.3 + fbm(there * 2.6) * 0.5);
+    // The largest is 0.3 wide, with a dark rim.
+    let far = sqrt(best.z);
+    return vec2<f32>(far, select(0.0, number, far < 0.5 && pebble_fits(there, number, gap)));
+}
+
+// Edges of paths, painted into the ground. The numbers are those of
+// `PathEdge::number`.
+const EDGE_STONES: f32 = 1.0;
+const EDGE_COBBLES: f32 = 2.0;
+const EDGE_GRASS: f32 = 3.0;
+const EDGE_DIRT: f32 = 4.0;
+const EDGE_SNOW: f32 = 5.0;
+
+// What roads are made of. The numbers are those of `Road::number`.
+const ROAD_EARTH: f32 = 0.0;
+const ROAD_CONCRETE: f32 = 1.0;
+const ROAD_ASPHALT: f32 = 2.0;
+const ROAD_COBBLES: f32 = 3.0;
+const ROAD_GRAVEL: f32 = 4.0;
+const ROAD_SAND: f32 = 5.0;
+const ROAD_SNOW: f32 = 6.0;
+const ROAD_ICE: f32 = 7.0;
+
+// One color for each, for the low-poly style.
+fn road_plain(kind: f32) -> vec3<f32> {
+    if kind < ROAD_CONCRETE + 0.5 { return vec3<f32>(0.36, 0.355, 0.335); }
+    if kind < ROAD_ASPHALT + 0.5 { return vec3<f32>(0.055, 0.057, 0.063); }
+    if kind < ROAD_COBBLES + 0.5 { return vec3<f32>(0.19, 0.185, 0.18); }
+    if kind < ROAD_GRAVEL + 0.5 { return vec3<f32>(0.27, 0.25, 0.22); }
+    if kind < ROAD_SAND + 0.5 { return vec3<f32>(0.62, 0.45, 0.25); }
+    if kind < ROAD_SNOW + 0.5 { return vec3<f32>(0.82, 0.88, 0.97); }
+    return vec3<f32>(0.25, 0.55, 0.75);
+}
+
+struct RoadLook {
+    color: vec3<f32>,
+    height: f32,
+    gloss: f32,
+};
+
+// How much ground a pixel covers, in meters.
+var<private> pixel_wide: f32 = 0.0;
+
+// A line around the places where `far` is 0. One that is thinner than a pixel
+// gets as wide as that and fainter, or it would break into dots.
+fn thin_line(far: f32, wide: f32, scale: f32) -> f32 {
+    let shown = max(wide, pixel_wide * scale * 2.5);
+    return (1.0 - smoothstep(0.0, shown, far)) * wide / shown;
+}
+
+fn snow_look(at: vec2<f32>, speck: f32) -> RoadLook {
+    var look: RoadLook;
+    let drift = fbm(at * 3.0);
+    look.color = mix(vec3<f32>(0.64, 0.74, 0.92), vec3<f32>(0.9, 0.94, 1.0), smoothstep(0.25, 0.65, drift));
+    look.height = drift * 1.4 + speck * 0.12;
+    return look;
+}
+
+fn ice_place(at: vec2<f32>) -> vec2<f32> {
+    return at * 1.9 + fbm(at * 2.2) * 0.5;
+}
+
+fn ice_look(at: vec2<f32>, gap: f32, broad: f32) -> RoadLook {
+    var look: RoadLook;
+    let line = 1.0 - smoothstep(0.0, 0.035, gap);
+    look.color = mix(vec3<f32>(0.12, 0.38, 0.60), vec3<f32>(0.38, 0.70, 0.88), fbm(at * 1.4 + 2.0));
+    look.color = mix(look.color, vec3<f32>(0.85, 0.95, 1.0), line * 0.7);
+    look.height = line * 0.12 + broad * 0.2;
+    look.gloss = 1.0;
+    return look;
+}
+
+fn road_look(kind: f32, at: vec2<f32>) -> RoadLook {
+    var look: RoadLook;
+    look.color = road_plain(kind);
+    look.height = 0.0;
+    look.gloss = 0.0;
+    let speck = noise(at * 55.0) * 0.55 + noise(at * 21.0) * 0.45;
+    let broad = fbm(at * 0.8 + 11.0);
+    // Stones, or what lies between cracks. All roads share one search, or
+    // browsers would take many seconds longer to start.
+    var q = at * 4.2;
+    if kind < ROAD_CONCRETE + 0.5 {
+        q = at * 0.9 + fbm(at * 2.4) * 0.6;
+    } else if kind < ROAD_ASPHALT + 0.5 {
+        q = at * 1.2 + fbm(at * 3.0) * 0.5;
+    } else if kind > ROAD_SNOW + 0.5 {
+        q = ice_place(at);
+    } else if kind > ROAD_COBBLES + 0.5 {
+        q = at * 13.0;
+    }
+    let stone = nearest_two(q);
+    let gap = stone.y - stone.x;
+    // Smaller ones between them.
+    let small = nearest_point(select(at * 27.0 + 7.0, at * 34.0, kind < ROAD_ASPHALT + 0.5));
+    if kind < ROAD_EARTH + 0.5 {
+        look.color = material.color2.rgb * mix(0.7, 1.1, speck);
+        look.height = speck * 0.15;
+    } else if kind < ROAD_CONCRETE + 0.5 {
+        // Poured in slabs, with worn joints, stains and a crack here and there.
+        let slab = abs(fract(at / 2.2) - 0.5) * 2.2;
+        let joint = 1.1 - max(slab.x, slab.y) + (noise(at * 14.0) - 0.5) * 0.02;
+        let open = 1.0 - smoothstep(0.012, 0.035, joint);
+        let tone = hash2(floor(at / 2.2) + 3.0);
+        let split = thin_line(gap, 0.022, 0.9)
+            * smoothstep(0.5, 0.62, fbm(at * 0.45 + 30.0));
+        look.color *= mix(0.86, 1.1, speck) * mix(0.78, 1.12, broad) * mix(0.92, 1.06, tone);
+        look.color *= 1.0 - 0.65 * max(open, split);
+        look.height = speck * 0.12 - max(open, split) * 0.8;
+    } else if kind < ROAD_ASPHALT + 0.5 {
+        let chip = 1.0 - smoothstep(0.2, 0.45, small.x);
+        let split = thin_line(gap, 0.03, 1.2)
+            * smoothstep(0.48, 0.6, fbm(at * 0.5 + 17.0));
+        look.color *= mix(0.75, 1.3, broad) * mix(0.85, 1.9, chip * small.y) * (1.0 - split * 0.6);
+        look.height = chip * 0.28 - split * 0.7;
+    } else if kind < ROAD_COBBLES + 0.5 {
+        let face = smoothstep(0.05, 0.16, gap);
+        let bulge = smoothstep(0.0, 0.34, gap);
+        look.color *= mix(0.7, 1.4, stone.z) * mix(0.85, 1.12, speck) * mix(0.8, 1.1, bulge);
+        look.color = mix(material.color2.rgb * mix(0.4, 0.7, speck), look.color, face);
+        look.height = face * 0.35 + bulge * 1.1 + speck * 0.08;
+    } else if kind < ROAD_GRAVEL + 0.5 {
+        let big_dome = 1.0 - smoothstep(0.1, 0.55, stone.x);
+        let small_dome = 1.0 - smoothstep(0.1, 0.55, small.x);
+        let is_big = step(small_dome * 0.7, big_dome) ;
+        let tone = select(small.y, stone.z, is_big > 0.5);
+        let dome = max(big_dome, small_dome * 0.7);
+        look.color *= mix(0.6, 1.5, tone) * mix(0.45, 1.12, dome) * mix(0.9, 1.1, speck);
+        look.height = dome * 0.95;
+    } else if kind < ROAD_SAND + 0.5 {
+        let drift = sin((at.x * 0.8 + at.y * 0.6) * 24.0 + fbm(at * 1.6) * 14.0) * 0.5 + 0.5;
+        look.color *= mix(0.86, 1.08, speck) * mix(0.9, 1.06, drift) * mix(0.88, 1.08, broad);
+        look.height = drift * 0.35 + speck * 0.12;
+    } else if kind < ROAD_SNOW + 0.5 {
+        look = snow_look(at, speck);
+    } else {
+        look = ice_look(at, gap, broad);
+    }
+    return look;
+}
+
+// Grows from bare earth to turf, with the border where it is zero.
+fn ground_kind(uv: vec2<f32>, p: vec2<f32>) -> f32 {
+    if material.options.w > 0.5 {
+        let seen = textureSampleLevel(color_texture, color_sampler, uv, 0.0).rgb * material.color.rgb;
+        // Limits keep strong greens from pushing the border around.
+        return clamp(seen.g / max(seen.r, 0.001) - 0.62, -0.12, 0.12);
+    }
+    return 0.92 - material.params.w * 2.0 - (fbm(p * 0.33 + 3.0) - 0.5) * 2.0;
+}
+
+// Moves on the color image, but not out at its side, where another piece of
+// ground may go on.
+fn ground_uv(uv: vec2<f32>, move_by: vec2<f32>) -> vec2<f32> {
+    let half_texel = 0.5 / vec2<f32>(textureDimensions(color_texture));
+    let first = floor(uv);
+    return clamp(uv + move_by, first + half_texel, first + 1.0 - half_texel);
+}
+
+fn ground_slope(uv: vec2<f32>, by: vec2<f32>, world: vec2<f32>, step: vec2<f32>) -> f32 {
+    let size = max(material.params.x, 0.05);
+    let ahead = ground_uv(uv, by);
+    let back = ground_uv(uv, -by);
+    // How much of the way was left at the side of the image.
+    let whole = max(length(by) * 2.0, 1e-9);
+    let part = select(1.0, max(distance(ahead, back) / whole, 0.25), material.options.w > 0.5);
+    return (ground_kind(ahead, (world + step) / size) - ground_kind(back, (world - step) / size))
+        / (2.0 * length(step) * part);
+}
+
+// Whether the material itself says where the path is.
+fn has_path() -> bool {
+    return material.emissive.x > 0.5 && material.options.w < 0.5;
+}
+
+// How far a place on the square is from the border of the path that the
+// material leads through it, in parts of the square. More than zero is turf.
+fn path_border(uv: vec2<f32>) -> f32 {
+    let at = uv - 0.5;
+    var far = abs(at.y);
+    if material.emissive.x > 2.5 {
+        far = min(abs(at.x), abs(at.y));
+    } else if material.emissive.x > 1.5 {
+        far = abs(distance(at, vec2<f32>(-0.5, 0.5)) - 0.5);
+    }
+    return far - material.emissive.y * 0.5;
+}
+
+struct GroundEdge {
+    // The direction from the path into the turf, and how far this place is
+    // on that side of the border, in meters.
+    out: vec2<f32>,
+    far: f32,
+    // An image has no direction far from the border, so what is painted there
+    // fades out before. From 0 to 1.
+    sure: f32,
+};
+
+fn ground_edge(uv: vec2<f32>, world: vec2<f32>, uv_x: vec2<f32>, uv_z: vec2<f32>, reach: f32) -> GroundEdge {
+    var edge: GroundEdge;
+    edge.sure = 1.0;
+    if has_path() {
+        let small = 0.01;
+        let slope = vec2<f32>(
+            path_border(uv + uv_x * small) - path_border(uv - uv_x * small),
+            path_border(uv + uv_z * small) - path_border(uv - uv_z * small)) / (2.0 * small);
+        edge.out = slope / max(length(slope), 0.00001);
+        edge.far = path_border(uv) * meters_per_square(uv_x, uv_z);
+        return edge;
+    }
+    let size = max(material.params.x, 0.05);
+    let slope = vec2<f32>(
+        ground_slope(uv, uv_x * reach, world, vec2<f32>(reach, 0.0)),
+        ground_slope(uv, uv_z * reach, world, vec2<f32>(0.0, reach)));
+    let steep = length(slope);
+    edge.out = slope / max(steep, 0.00001);
+    if material.options.w < 0.5 {
+        edge.far = clamp(ground_kind(uv, world / size) / max(steep, 0.00001), -100.0, 100.0);
+        return edge;
+    }
+    // Images are too coarse for that, so look for the border on both sides.
+    let here = ground_kind(uv, world / size);
+    let to_turf = uv_x * edge.out.x + uv_z * edge.out.y;
+    let way = select(1.0, -1.0, here > 0.0);
+    edge.far = -way * 100.0;
+    edge.sure = smoothstep(0.004, 0.04, steep * reach);
+    if steep < 0.00001 {
+        return edge;
+    }
+    let step = reach * 0.6;
+    var before = here;
+    for (var i = 1; i <= 5; i++) {
+        let far = f32(i) * step;
+        let there = ground_kind(ground_uv(uv, to_turf * far * way), world / size);
+        if (there > 0.0) != (here > 0.0) {
+            edge.far = -way * (far - step + step * before / (before - there));
+            break;
+        }
+        before = there;
+    }
+    return edge;
+}
+
+fn meters_per_square(uv_x: vec2<f32>, uv_z: vec2<f32>) -> f32 {
+    return 1.0 / max(length(vec2<f32>(uv_x.x, uv_z.x)), 0.00001);
+}
+
+// From the camera to a place.
+fn view_direction(world: vec3<f32>) -> vec3<f32> {
+    return normalize(world - globals.camera.xyz);
+}
+
+// What stays the same for all places that one pixel looks at.
+struct GroundView {
+    world: vec2<f32>,
+    spot: vec2<f32>,
+    uv: vec2<f32>,
+    // How the image moves for each meter along X and Z, and for each pixel.
+    uv_x: vec2<f32>,
+    uv_z: vec2<f32>,
+    pixel_x: vec2<f32>,
+    pixel_y: vec2<f32>,
+    // How much ground a pixel covers.
+    footprint: f32,
+    // The nearest border from `world`. The view only gets a few centimeters
+    // away from there, so nothing has to look for it again.
+    border: GroundEdge,
+};
+
+// The border from another place close by.
+fn border_from(g: GroundView, at: vec2<f32>) -> GroundEdge {
+    var border = g.border;
+    border.far += dot(at - g.world, border.out);
+    return border;
+}
+
+struct GroundLook {
+    color: vec3<f32>,
+    height: f32,
+    gloss: f32,
+    // How much of it is turf, and how high its blades are here.
+    turf: f32,
+    tuft: f32,
+};
+
+// Blades that hang over a border, from 0 to 1. The direction of a border is a
+// little different at every pixel, and far from the middle of the world that
+// would shake them to pieces. So they only lie in four directions, and blend
+// from one to the next. Y is only the broad tufts: the height is made of them,
+// because the view would miss single blades, which looks like dots.
+fn edge_blade(at: vec2<f32>, out: vec2<f32>, far: f32) -> vec2<f32> {
+    let sway = noise(at * 2.0) * 0.1;
+    var sum = vec3<f32>(0.0, 0.0, 0.0001);
+    for (var i = 0; i < 4; i++) {
+        let slanted = select(0.0, select(0.70710678, -0.70710678, i == 3), i > 1);
+        let way = vec2<f32>(select(select(1.0, 0.0, i == 1), 0.70710678, i > 1), select(slanted, 1.0, i == 1));
+        let share = smoothstep(0.84, 0.98, abs(dot(out, way)));
+        if share > 0.0 {
+            let t = dot(at, vec2<f32>(-way.y, way.x)) + sway;
+            let fine = noise(vec2<f32>(t * 38.0, far * 5.0));
+            let broad = noise(vec2<f32>(t * 13.0 + 9.0, far * 3.0));
+            sum += vec3<f32>(fine * 0.6 + broad * 0.4, broad, 1.0) * share;
+        }
+    }
+    return sum.xy / sum.z;
+}
+
+// How high that grass is: as high as the turf it comes from, and on the path it
+// lies on whatever is there.
+fn grass_lies(road: f32, tuft: f32, far: f32) -> f32 {
+    return max(0.2 + tuft * TURF_HIGH, (road + 0.05 + tuft * 0.3) * (1.0 - smoothstep(0.0, 0.15, far)));
+}
+
+// How far the edge of a path reaches, where 1 is half its width, and how high
+// turf stands.
+const BAND_END: f32 = 2.4;
+const TURF_HIGH: f32 = 0.9;
+
+fn ground_look(g: GroundView, at: vec2<f32>) -> GroundLook {
+    let p = at / max(material.params.x, 0.05);
+    let aside = g.uv_x * (at.x - g.world.x) + g.uv_z * (at.y - g.world.y);
+    let spot = g.spot + aside;
+    let uv = g.uv + aside;
+    let has_image = material.options.w > 0.5;
+    let broad = fbm(p * 0.33 + 3.0);
+
+    // Where plants grow: taken from the color image, or spread in patches.
+    var sampled = vec4<f32>(1.0);
+    if has_image {
+        sampled = textureSampleGrad(color_texture, color_sampler, uv, g.pixel_x, g.pixel_y);
+    }
+    let image_alpha = sampled.a;
+    let seen = sampled.rgb * material.color.rgb;
+    let turf = turf_at(seen, broad, spot, at, meters_per_square(g.uv_x, g.uv_z));
+    let turf_color = select(material.color.rgb, seen, has_image);
+    let earth_color = select(material.color2.rgb, seen, has_image);
+
+    // Its ends run out in patches, like anything laid on earth.
+    let laid = select(1.0, smoothstep(0.0, 1.0, (image_alpha - 0.5) * 3.0 + fbm(p * 2.0)), has_image);
+    let kind = material.extra.y;
+    let width = max(material.extra.z, 0.02);
+    let border = border_from(g, at);
+    // From -1 at the path to 1 at the turf.
+    let across = border.far * 2.0 / width;
+    let in_band = abs(across) < BAND_END;
+    // Only what shows is worth working out.
+    let needs_turf = turf > 0.0 || (in_band && border.far > -0.3);
+    let needs_earth = turf < 1.0 || in_band;
+    let is_road = material.extra.w > 0.5 && laid > 0.0;
+
+    // Turf: short strokes in two directions that read as blades lying over
+    // each other, with lighter and darker clumps.
+    let q = p * 3.0;
+    var tuft_height = 0.0;
+    var grown = turf_color;
+    if needs_turf {
+        let stroke_a = noise(vec2<f32>(dot(q, vec2<f32>(0.8, 0.6)) * 2.2, dot(q, vec2<f32>(-0.6, 0.8)) * 9.0));
+        let stroke_b = noise(vec2<f32>(dot(q, vec2<f32>(-0.5, 0.87)) * 2.2, dot(q, vec2<f32>(-0.87, -0.5)) * 11.0) + 13.0);
+        tuft_height = clamp(stroke_a * 0.5 + stroke_b * 0.4 + noise(p * 33.0) * 0.25 - 0.08, 0.0, 1.0);
+        grown = turf_color * mix(0.66, 1.2, tuft_height) * mix(0.84, 1.14, fbm(p * 2.3 + 5.0));
+        grown = mix(grown, grown * vec3<f32>(1.25, 1.08, 0.55), smoothstep(0.55, 0.8, broad) * 0.5);
+    }
+
+    // Earth: darker damp places, fine grains, thin cracks and round pebbles.
+    var grain = 0.5;
+    var bare = earth_color;
+    var road_height = 0.0;
+    var road_gloss = 0.0;
+    if needs_earth {
+        grain = noise(p * 46.0) * 0.6 + noise(p * 19.0) * 0.4;
+    }
+    if needs_earth && !(is_road && laid >= 1.0) {
+        let crack_far = cracks(p * 1.3 + fbm(p * 2.6) * 0.5);
+        let crack_here = smoothstep(0.35, 0.6, fbm(p * 0.7 + 9.0));
+        let stone = nearest_pebble(p * PEBBLE_CELLS);
+        // Neither goes on under a road.
+        let is_open = 1.0 - select(0.0, smoothstep(0.1, 0.45, laid), is_road);
+        let is_stone = step(0.0001, stone.y) * is_open;
+        let size = mix(0.12, 0.30, fract(stone.y * 7.31));
+        let crack_open = crack_here * is_open;
+        let crack = thin_line(crack_far, 0.05, 1.3 / max(material.params.x, 0.05)) * crack_open;
+        let pebble = is_stone * (1.0 - smoothstep(size * 0.82, size, stone.x));
+        let dome = sqrt(max(1.0 - (stone.x / size) * (stone.x / size), 0.0));
+        bare = earth_color * mix(0.74, 1.12, grain) * mix(0.78, 1.0, smoothstep(0.3, 0.7, broad));
+        bare *= 1.0 - crack * 0.5;
+        let stone_color = mix(earth_color * 1.2, vec3<f32>(0.06, 0.055, 0.05), 0.6)
+            * mix(0.7, 1.25, fract(stone.y * 3.77));
+        // Round: bright on top and dark where it sinks into the earth.
+        bare = mix(bare * mix(1.0, 0.7, is_stone * (1.0 - smoothstep(size, size * 1.35, stone.x))),
+            stone_color * mix(0.45, 1.25, dome), pebble);
+        // The same shape as in `near_height`.
+        road_height = max(0.3 - (1.0 - smoothstep(0.0, 0.11, crack_far)) * crack_open * 0.5 + pebble * dome * 0.65, 0.0)
+            + grain * 0.12;
+    }
+
+    // What the road is made of, laid over the earth.
+    if is_road && needs_earth {
+        let road = road_look(material.extra.w, at);
+        bare = mix(bare, road.color, laid);
+        road_height = mix(road_height, road.height, smoothstep(0.5, 1.0, laid));
+        road_gloss = road.gloss * laid;
+    }
+
+    // The edge between the two is frayed, like turf that thins out.
+    let edge = clamp(turf + (tuft_height - 0.5) * 0.5 * turf * (1.0 - turf) * 4.0, 0.0, 1.0);
+    var base = mix(bare, grown, edge);
+    var height = mix(road_height, tuft_height * TURF_HIGH, edge);
+
+    // The edge of the path, painted over the place where the two meet.
+    var painted = 0.0;
+    var gloss = road_gloss * (1.0 - edge);
+    // How much ground a pixel covers, which is as sharp as a line can be.
+    let footprint = g.footprint;
+    if in_band {
+        let soft = max(footprint, 0.012);
+        let wobble = (noise(at * 3.1) - 0.5) * width * 0.4;
+        {
+            // Without a blur between them.
+            let blades = (tuft_height - 0.4) * 0.09 + wobble * 0.3;
+            let turf_far = border.far + blades;
+            let cut = smoothstep(-soft, soft, turf_far);
+            // The picture is a mix of both colors here, so look further away
+            // for how each of them is alone.
+            let to_turf = g.uv_x * border.out.x + g.uv_z * border.out.y;
+            let clean = max(0.45, width * 0.75);
+            var green = turf_color;
+            var brown = bare;
+            if has_image {
+                green = textureSampleLevel(color_texture, color_sampler,
+                    ground_uv(uv, to_turf * (clean - border.far)), 0.0).rgb * material.color.rgb;
+                let far_earth = textureSampleLevel(color_texture, color_sampler,
+                    ground_uv(uv, to_turf * (-clean - border.far)), 0.0).rgb * material.color.rgb;
+                brown = bare * mix(far_earth / max(earth_color, vec3<f32>(0.001)), vec3<f32>(1.0),
+                    select(0.0, laid, material.extra.w > 0.5));
+            }
+            let shaded = 1.0 - 0.55 * smoothstep(-0.09, 0.0, turf_far) * (1.0 - cut);
+            var under = mix(brown * shaded, grown * green / max(turf_color, vec3<f32>(0.001)), cut);
+            var under_height = mix(road_height, 0.2 + tuft_height * TURF_HIGH, cut);
+            var top = vec3<f32>(0.0);
+            var top_height = 0.0;
+            var cover = 0.0;
+            // How much of the edge counts for the height, if not the same.
+            var raised = -1.0;
+            if kind < EDGE_COBBLES + 0.5 {
+                let cobbles = kind > EDGE_COBBLES - 0.5;
+                let rows = select(1.0, 2.0, cobbles);
+                let place = (across * 0.5 + 0.5) * rows;
+                let row = clamp(floor(place), 0.0, rows - 1.0);
+                let spacing = select(width * 1.05, width * 0.8, cobbles);
+                let around_here = row_around(at, border, row, spacing);
+                let found = stone_near(around_here.places, around_here.numbers, 0.0);
+                // Field stones differ in size and do not lie in one line.
+                let loose = select(1.0, 0.0, cobbles);
+                let sway = (fract(found.y * 7.7) - 0.5) * 0.35 * loose;
+                let thick = mix(1.0, mix(0.65, 1.0, fract(found.y * 5.3)), loose);
+                let v = abs((place - row) * 2.0 - 1.0 + sway) / thick;
+                let u = found.x;
+                let power = mix(7.0, 2.4, loose);
+                let round = pow(pow(u, power) + pow(v, power), 1.0 / power);
+                let gap = select(0.88, 0.92, cobbles);
+                let rim = soft / (width * 0.5 / rows);
+                let inside = step(0.0, place) * step(place, rows);
+                cover = (1.0 - smoothstep(gap - rim, gap + rim, round)) * inside;
+                // Dark and damp where the stones sink in.
+                let around = (1.0 - smoothstep(gap, gap + 0.45, round))
+                    * smoothstep(-0.3, 0.0, place) * (1.0 - smoothstep(rows, rows + 0.3, place));
+                under *= 1.0 - 0.5 * around;
+                let bulge = sqrt(max(1.0 - round * round * 0.95, 0.0));
+                let speck = noise(at * 60.0) * 0.6 + noise(at * 23.0) * 0.4;
+                let gray = mix(0.13, 0.32, found.y);
+                top = vec3<f32>(gray * mix(1.0, 1.1, fract(found.y * 3.1)), gray, gray * mix(0.86, 1.02, fract(found.y * 9.7)))
+                    * mix(0.8, 1.15, speck) * mix(0.55, 1.12, bulge);
+                top_height = 0.5 + bulge * 1.5 + speck * 0.12;
+            } else if kind < EDGE_GRASS + 0.5 {
+                // Long blades hang over the border.
+                let blades = edge_blade(at, border.out, border.far);
+                let blade = blades.x;
+                let tip = width * (blade * 1.5 - 0.95);
+                cover = smoothstep(-soft, soft, border.far + tip) * (1.0 - smoothstep(width * 0.5, width * 1.2, border.far));
+                under *= 1.0 - 0.5 * smoothstep(-0.14, 0.0, border.far + tip) * (1.0 - smoothstep(0.0, width, border.far));
+                top = green * mix(0.6, 1.5, blade) * mix(0.85, 1.15, noise(at * 31.0));
+                // The same shape as in `near_height`.
+                raised = smoothstep(-0.04, 0.12, border.far + width * (blades.y * 1.3 - 0.85)) * (1.0 - smoothstep(width * 0.5, width * 1.2, border.far));
+                top_height = grass_lies(road_height, tuft_height, border.far);
+                // Further out it is the turf that grows there.
+                top = mix(top, grown * green / max(turf_color, vec3<f32>(0.001)), smoothstep(0.0, width * 0.7, border.far));
+            } else {
+                // Loose earth, snow or ice that lies over the border. Blades
+                // stick out of it, and it runs out in patches on the road.
+                let patches = fbm(at * 2.6 + 4.0) * 0.55 + noise(at * 11.0) * 0.25 + noise(at * 37.0) * 0.2;
+                let inside = 1.0 - abs(border.far + wobble) * 2.0 / width;
+                let through = select(patches, tuft_height * 0.75 + patches * 0.25, border.far > 0.0);
+                let grip = max(0.1, soft * 3.0 / width);
+                cover = smoothstep(-grip, grip, inside + (patches - 0.5) * 1.1 - (through - 0.45) * 0.9);
+                // Lumps of earth, or the cracks of ice.
+                let is_dirt = kind < EDGE_DIRT + 0.5;
+                let crumb = nearest_two(select(ice_place(at), at * 11.0, is_dirt));
+                var look: RoadLook;
+                if kind < EDGE_SNOW + 0.5 {
+                    look = snow_look(at, noise(at * 55.0) * 0.55 + noise(at * 21.0) * 0.45);
+                } else {
+                    look = ice_look(at, crumb.y - crumb.x, fbm(at * 0.8 + 11.0));
+                }
+                top = look.color;
+                top_height = look.height + 0.25 * cover;
+                gloss = look.gloss;
+                if is_dirt {
+                    let round = 1.0 - smoothstep(0.10, 0.34 * crumb.z + 0.1, crumb.x);
+                    top = material.color2.rgb * mix(0.62, 1.05, grain) * mix(1.0, 1.35, round * crumb.z);
+                    top_height = 0.25 * cover + grain * 0.2 + round * 0.4;
+                }
+            }
+            painted = laid * border.sure * (1.0 - smoothstep(BAND_END - 0.4, BAND_END, abs(across)));
+            base = mix(base, mix(under, top, cover), painted);
+            height = mix(height, mix(under_height, top_height, select(cover, raised, raised >= 0.0)), painted);
+            gloss = mix(road_gloss * (1.0 - edge), mix(road_gloss * (1.0 - cut), gloss, cover), painted);
+        }
+    }
+
+    var look: GroundLook;
+    look.color = base;
+    look.height = height;
+    look.gloss = gloss;
+    look.turf = edge;
+    look.tuft = tuft_height;
+    return look;
+}
+
+fn turf_at(seen: vec3<f32>, broad: f32, spot: vec2<f32>, at: vec2<f32>, meters: f32) -> f32 {
+    if material.options.w > 0.5 {
+        return smoothstep(0.52, 0.66, seen.g / max(seen.r, 0.001))
+            * smoothstep(1.0, 1.5, seen.g / max(seen.b, 0.001));
+    }
+    if has_path() {
+        let far = path_border(spot) * meters;
+        return smoothstep(-0.12, 0.12, far + (noise(at * 3.0) - 0.5) * 0.16);
+    }
+    return 1.0 - smoothstep(0.0, 0.16, (broad - 0.5) * 2.0 + material.params.w * 2.0 - 1.0);
+}
+
+// The highest that anything around a place gets, so that no step is wasted.
+fn relief_top(g: GroundView, look: GroundLook) -> f32 {
+    var top = select(0.0, TURF_HIGH, look.turf > 0.0);
+    if look.turf < 1.0 {
+        let kind = material.extra.w;
+        var road = 0.95;
+        if kind > ROAD_SNOW + 0.5 { road = 0.35; }
+        else if kind > ROAD_SAND + 0.5 { road = 1.4; }
+        else if kind > ROAD_GRAVEL + 0.5 { road = 0.5; }
+        else if kind > ROAD_COBBLES + 0.5 { road = 0.95; }
+        else if kind > ROAD_ASPHALT + 0.5 { road = 1.5; }
+        else if kind > ROAD_CONCRETE + 0.5 { road = 0.3; }
+        else if kind > ROAD_EARTH + 0.5 { road = 0.15; }
+        top = max(top, road);
+    }
+    let kind = material.extra.y;
+    if kind > 0.5 {
+        let width = max(material.extra.z, 0.02);
+        if abs(g.border.far) < width * 0.5 * BAND_END + 0.15 {
+            var edge = 2.15;
+            if kind > EDGE_SNOW + 0.5 { edge = 0.7; }
+            else if kind > EDGE_DIRT + 0.5 { edge = 1.8; }
+            else if kind > EDGE_GRASS + 0.5 { edge = 0.95; }
+            else if kind > EDGE_COBBLES + 0.5 { edge = 1.4; }
+            top = max(top, edge);
+        }
+    }
+    return top;
+}
+
+// The height that lies where the mesh is.
+const RELIEF_EVEN: f32 = 0.35;
+
+// Everything around one pixel that takes long to find, so that the many looks
+// at the height there only have to measure how far it is.
+struct GroundNear {
+    middle: vec2<f32>,
+    turf: f32,
+    laid: f32,
+    border: GroundEdge,
+    // Cracks and pebbles, or the stones of a paved road: places and a number.
+    cracks: array<vec3<f32>, 9>,
+    pebbles: array<vec3<f32>, 9>,
+    crack_shift: f32,
+    crack_deep: f32,
+    // How much of the bare earth is not covered by a road.
+    open: f32,
+    // Where the stones along the border are, two before and two after, for both
+    // rows, and their numbers.
+    first_row: vec4<f32>,
+    first_number: vec4<f32>,
+    second_row: vec4<f32>,
+    second_number: vec4<f32>,
+};
+
+var<private> near: GroundNear;
+
+fn cells_around(p: vec2<f32>) -> array<vec3<f32>, 9> {
+    var found: array<vec3<f32>, 9>;
+    let cell = floor(p);
+    for (var i = 0; i < 9; i++) {
+        let c = cell + vec2<f32>(f32(i % 3 - 1), f32(i / 3 - 1));
+        found[i] = vec3<f32>(c + cell_point(c), hash2(c + 91.7));
+    }
+    return found;
+}
+
+struct RowNear {
+    places: vec4<f32>,
+    numbers: vec4<f32>,
+};
+
+// The stones along a border that lie around a place, two before and two after.
+fn row_around(world: vec2<f32>, edge: GroundEdge, row: f32, spacing: f32) -> RowNear {
+    let along = vec2<f32>(-edge.out.y, edge.out.x);
+    let shift = row * 17.31;
+    let cell = floor(world / spacing);
+    var found: RowNear;
+    found.places = vec4<f32>(-spacing * 3.0, -spacing * 1.5, spacing * 1.5, spacing * 3.0);
+    found.numbers = vec4<f32>(0.5);
+    for (var y = -2; y <= 2; y++) {
+        for (var x = -2; x <= 2; x++) {
             let c = cell + vec2<f32>(f32(x), f32(y));
-            let d = distance(p, c + cell_point(c));
-            if d < best.x {
-                best = vec2<f32>(d, hash2(c + 91.7));
+            let offset = (c + 0.5 + (cell_point(c + shift) - 0.5) * 0.7) * spacing - world;
+            if abs(dot(offset, edge.out) + edge.far) > spacing * 0.5 {
+                continue;
+            }
+            let t = dot(offset, along);
+            let number = hash2(c + shift + 5.1);
+            if t <= 0.0 {
+                if t > found.places.y {
+                    found.places = vec4<f32>(found.places.y, t, found.places.zw);
+                    found.numbers = vec4<f32>(found.numbers.y, number, found.numbers.zw);
+                } else if t > found.places.x {
+                    found.places.x = t;
+                    found.numbers.x = number;
+                }
+            } else if t < found.places.z {
+                found.places = vec4<f32>(found.places.xy, t, found.places.z);
+                found.numbers = vec4<f32>(found.numbers.xy, number, found.numbers.z);
+            } else if t < found.places.w {
+                found.places.w = t;
+                found.numbers.w = number;
             }
         }
     }
-    return best;
+    return found;
+}
+
+// Stones in a row along a border, some way from where they were looked for: X is
+// how far this place is from the middle of its stone towards the next one, 0 to
+// 1, Y a number for the stone, and Z its length in meters.
+fn stone_near(places: vec4<f32>, numbers: vec4<f32>, moved: f32) -> vec3<f32> {
+    let t = places - moved;
+    var before = vec2<f32>(t.y, numbers.y);
+    var after = vec2<f32>(t.z, numbers.z);
+    if t.y > 0.0 {
+        before = vec2<f32>(t.x, numbers.x);
+        after = vec2<f32>(t.y, numbers.y);
+    } else if t.z <= 0.0 {
+        before = vec2<f32>(t.z, numbers.z);
+        after = vec2<f32>(t.w, numbers.w);
+    }
+    let span = max(after.x - before.x, 0.001);
+    if -before.x < after.x {
+        return vec3<f32>(abs(before.x) * 2.0 / span, before.y, span);
+    }
+    return vec3<f32>(abs(after.x) * 2.0 / span, after.y, span);
+}
+
+// Fills in `near`.
+fn find_near(g: GroundView, middle: vec2<f32>, turf: f32, laid: f32) {
+    near.middle = middle;
+    near.turf = turf;
+    near.laid = laid;
+    let kind = material.extra.y;
+    let width = max(material.extra.z, 0.02);
+    near.border = border_from(g, middle);
+    if kind > 0.5 && laid > 0.01 {
+        if kind < EDGE_COBBLES + 0.5 && abs(near.border.far) < width * 1.5 {
+            let cobbles = kind > EDGE_COBBLES - 0.5;
+            let spacing = select(width * 1.05, width * 0.8, cobbles);
+            let first = row_around(middle, near.border, 0.0, spacing);
+            near.first_row = first.places;
+            near.first_number = first.numbers;
+            if cobbles {
+                let second = row_around(middle, near.border, 1.0, spacing);
+                near.second_row = second.places;
+                near.second_number = second.numbers;
+            }
+        }
+    }
+    let road = material.extra.w;
+    if turf < 1.0 || near.border.far < width * 1.3 {
+        let p = middle / max(material.params.x, 0.05);
+        if road > 0.5 && laid >= 0.5 {
+            if abs(road - ROAD_COBBLES) < 0.5 {
+                near.cracks = cells_around(middle * 4.2);
+            } else if abs(road - ROAD_GRAVEL) < 0.5 {
+                near.cracks = cells_around(middle * 13.0);
+            }
+        } else {
+            near.crack_shift = fbm(p * 2.6) * 0.5;
+            near.open = 1.0 - select(0.0, smoothstep(0.1, 0.45, laid), road > 0.5);
+            near.crack_deep = 0.5 * smoothstep(0.35, 0.6, fbm(p * 0.7 + 9.0)) * near.open;
+            near.cracks = cells_around(p * 1.3 + near.crack_shift);
+            near.pebbles = cells_around(p * PEBBLE_CELLS);
+            for (var i = 0; i < 9; i++) {
+                let pebble = near.pebbles[i];
+                // The view does not get to those further away.
+                let there = pebble.xy / PEBBLE_CELLS;
+                let cracks_there = stones_near(there * 1.3 + fbm(there * 2.6) * 0.5);
+                if distance(pebble.xy, p * PEBBLE_CELLS) > 0.8
+                    || !pebble_fits(there, pebble.z, cracks_there.y - cracks_there.x) {
+                    near.pebbles[i].z = 0.0;
+                }
+            }
+        }
+    }
+}
+
+// The height of `ground_look`, without grains too small to hide anything.
+fn near_height(at: vec2<f32>) -> f32 {
+    let p = at / max(material.params.x, 0.05);
+    let moved = at - near.middle;
+    let far = near.border.far + dot(moved, near.border.out);
+    let width = max(material.extra.z, 0.02);
+    let across = far * 2.0 / width;
+    let in_band = abs(across) < BAND_END;
+    let turf = near.turf;
+    var tuft = 0.0;
+    if turf > 0.0 || (in_band && far > -0.3) {
+        let q = p * 3.0;
+        let stroke_a = noise(vec2<f32>(dot(q, vec2<f32>(0.8, 0.6)) * 2.2, dot(q, vec2<f32>(-0.6, 0.8)) * 9.0));
+        let stroke_b = noise(vec2<f32>(dot(q, vec2<f32>(-0.5, 0.87)) * 2.2, dot(q, vec2<f32>(-0.87, -0.5)) * 11.0) + 13.0);
+        tuft = clamp(stroke_a * 0.5 + stroke_b * 0.4 + noise(p * 33.0) * 0.25 - 0.08, 0.0, 1.0);
+    }
+    var ground = 0.06;
+    if turf < 1.0 || in_band {
+        let road = material.extra.w;
+        let is_road = road > 0.5 && near.laid >= 0.5;
+        // The points that `find_near` looked for.
+        var q = p * 1.3 + near.crack_shift;
+        if is_road {
+            q = at * select(4.2, 13.0, abs(road - ROAD_GRAVEL) < 0.5);
+        }
+        let stones = stones_near(q);
+        let gap = stones.y - stones.x;
+        if is_road {
+            if abs(road - ROAD_COBBLES) < 0.5 {
+                ground = smoothstep(0.05, 0.16, gap) * 0.35 + smoothstep(0.0, 0.34, gap) * 1.1 + 0.04;
+            } else if abs(road - ROAD_GRAVEL) < 0.5 {
+                ground = (1.0 - smoothstep(0.1, 0.55, stones.x)) * 0.95;
+            } else if abs(road - ROAD_SAND) < 0.5 {
+                ground = (sin((at.x * 0.8 + at.y * 0.6) * 24.0 + fbm(at * 1.6) * 14.0) * 0.5 + 0.5) * 0.35 + 0.06;
+            } else if abs(road - ROAD_SNOW) < 0.5 {
+                ground = fbm(at * 3.0) * 1.4 + 0.06;
+            }
+            // It sinks into the earth where it ends, or there would be a wall.
+            ground = mix(0.3, ground, smoothstep(0.5, 1.0, near.laid));
+        } else {
+            // Wider than it is painted, or the view would step over it.
+            let crack = 1.0 - smoothstep(0.0, 0.11, gap);
+            let stone = pebble_near(p * PEBBLE_CELLS);
+            let is_stone = step(0.0001, stone.y) * near.open;
+            let size = mix(0.12, 0.30, fract(stone.y * 7.31));
+            let inside = stone.x / size;
+            ground = 0.3 + is_stone * (1.0 - smoothstep(0.82, 1.0, inside)) * sqrt(max(1.0 - inside * inside, 0.0)) * 0.65
+                - crack * near.crack_deep;
+            // Nothing is looked for below zero.
+            ground = max(ground, 0.0);
+        }
+    }
+    let height = mix(ground, tuft * TURF_HIGH, turf);
+    if !in_band {
+        return height;
+    }
+    let kind = material.extra.y;
+    let wobble = (noise(at * 3.1) - 0.5) * width * 0.4;
+    let cut = smoothstep(-0.012, 0.012, far + (tuft - 0.4) * 0.09 + wobble * 0.3);
+    var top = 0.0;
+    var cover = 0.0;
+    if kind < EDGE_COBBLES + 0.5 {
+        let cobbles = kind > EDGE_COBBLES - 0.5;
+        let rows = select(1.0, 2.0, cobbles);
+        let place = (across * 0.5 + 0.5) * rows;
+        let row = clamp(floor(place), 0.0, rows - 1.0);
+        let along = dot(moved, vec2<f32>(-near.border.out.y, near.border.out.x));
+        let second = row > 0.5;
+        let found = stone_near(
+            select(near.first_row, near.second_row, second),
+            select(near.first_number, near.second_number, second), along);
+        let loose = select(1.0, 0.0, cobbles);
+        let sway = (fract(found.y * 7.7) - 0.5) * 0.35 * loose;
+        let thick = mix(1.0, mix(0.65, 1.0, fract(found.y * 5.3)), loose);
+        let v = abs((place - row) * 2.0 - 1.0 + sway) / thick;
+        let power = mix(7.0, 2.4, loose);
+        let round = pow(pow(found.x, power) + pow(v, power), 1.0 / power);
+        let gap = select(0.88, 0.92, cobbles);
+        cover = (1.0 - smoothstep(gap - 0.04, gap + 0.04, round)) * step(0.0, place) * step(place, rows);
+        top = 0.56 + sqrt(max(1.0 - round * round * 0.95, 0.0)) * 1.5;
+    } else if kind < EDGE_GRASS + 0.5 {
+        let blade = edge_blade(at, near.border.out, far).y;
+        // Tips lie on the path and rise from there. Upright ones are so thin
+        // that the view would miss some of them, which looks like dots.
+        cover = smoothstep(-0.04, 0.12, far + width * (blade * 1.3 - 0.85)) * (1.0 - smoothstep(width * 0.5, width * 1.2, far));
+        top = grass_lies(ground, tuft, far);
+    } else {
+        let patches = fbm(at * 2.6 + 4.0) * 0.55 + noise(at * 11.0) * 0.25 + noise(at * 37.0) * 0.2;
+        let inside = 1.0 - abs(far + wobble) * 2.0 / width;
+        let through = select(patches, tuft * 0.75 + patches * 0.25, far > 0.0);
+        cover = smoothstep(-0.1, 0.1, inside + (patches - 0.5) * 1.1 - (through - 0.45) * 0.9);
+        top = 0.25 * cover + 0.15;
+        if abs(kind - EDGE_SNOW) < 0.5 {
+            top += fbm(at * 3.0) * 1.4;
+        }
+    }
+    let painted = near.laid * near.border.sure * (1.0 - smoothstep(BAND_END - 0.4, BAND_END, abs(across)));
+    return mix(height, mix(mix(ground, 0.2 + tuft * TURF_HIGH, cut), top, cover), painted);
+}
+
+// How far the nearest two points of `near.cracks` are.
+fn stones_near(p: vec2<f32>) -> vec2<f32> {
+    var found = vec2<f32>(64.0);
+    for (var i = 0; i < 9; i++) {
+        let offset = near.cracks[i].xy - p;
+        let d = dot(offset, offset);
+        found = vec2<f32>(min(found.x, d), min(found.y, max(found.x, d)));
+    }
+    return sqrt(found);
+}
+
+// How far the nearest pebble is, and its number.
+fn pebble_near(p: vec2<f32>) -> vec2<f32> {
+    var best = vec2<f32>(64.0, 0.0);
+    for (var i = 0; i < 9; i++) {
+        let offset = near.pebbles[i].xy - p;
+        let d = dot(offset, offset);
+        best = select(best, vec2<f32>(d, near.pebbles[i].z), d < best.x);
+    }
+    return vec2<f32>(sqrt(best.x), best.y);
+}
+
+// How the view goes over the ground on the way down, for each unit of height.
+// `rise` is how many meters that unit is.
+fn view_slide(view: vec3<f32>, n: vec3<f32>, rise: f32) -> vec2<f32> {
+    // At a low angle it would jump too far.
+    return view.xz * rise / max(-dot(view, n), 0.16);
+}
+
+// Set for each program. Without it, everything about bumps is left out.
+override SHOWS_RELIEF: bool = false;
+
+// What the bumps of the ground do to one pixel.
+struct GroundHit {
+    // Where the view really meets the ground, and the height there.
+    at: vec2<f32>,
+    height: f32,
+    // How much higher it is a little along X and along Z.
+    rises: vec2<f32>,
+    // How much sun gets there past the bumps around it.
+    sun: f32,
+};
+
+// Goes down along the view until it is below the height there, then looks to
+// the sides, and up to the sun. All of it is one loop that asks for the height
+// in one place: every place more where a shader does that makes it many seconds
+// slower to start in browsers.
+fn ground_hit(start: vec2<f32>, slide: vec2<f32>, top: f32, n: vec3<f32>, rise: f32, aside: f32) -> GroundHit {
+    let steps = i32(globals.relief.x);
+    let first = start - slide * (top - RELIEF_EVEN);
+    let up = dot(globals.sun_direction.xyz, n);
+    let sun_way = globals.sun_direction.xz * rise / max(up, 0.25);
+    let sun_steps = select(0, i32(globals.relief.y), up > 0.05);
+    var hit: GroundHit;
+    hit.at = first + slide * top;
+    hit.sun = 1.0;
+    var covered = 0.0;
+    // The last place above the ground: how far down the view, and how high above.
+    var above = vec2<f32>(0.0, top);
+    var below = above;
+    // 0: down the view, 1: closer between two steps, 2 to 4: the height where it
+    // ends and beside it, 5 and more: to the sun.
+    var part = 0;
+    var step = 1;
+    var t = 1.0 / f32(steps);
+    var level = 0.0;
+    for (var i = 0; i < 48; i++) {
+        var place = first + slide * top * t;
+        if part == 2 {
+            place = hit.at;
+        } else if part == 3 {
+            place = hit.at + vec2<f32>(aside, 0.0);
+        } else if part == 4 {
+            place = hit.at + vec2<f32>(0.0, aside);
+        } else if part > 4 {
+            let far = f32(part - 4) / f32(sun_steps);
+            // Short steps first.
+            level = max(top - hit.height, 0.0) * far * far + 0.06;
+            place = hit.at + sun_way * level;
+        }
+        let height = near_height(place);
+        if part < 2 {
+            let left = top * (1.0 - t) - height;
+            if left > 0.0 && part == 0 {
+                above = vec2<f32>(t, left);
+                step++;
+                t = f32(step) / f32(steps);
+                part = select(0, 2, step > steps);
+            } else {
+                // Between the last two steps, and closer with one more look.
+                if left > 0.0 {
+                    above = vec2<f32>(t, left);
+                } else {
+                    below = vec2<f32>(t, left);
+                }
+                let guess = mix(above.x, below.x, above.y / max(above.y - below.y, 0.0001));
+                hit.at = first + slide * top * guess;
+                t = guess;
+                part++;
+            }
+            continue;
+        }
+        if part == 2 {
+            hit.height = height;
+        } else if part == 3 {
+            hit.rises.x = height - hit.height;
+        } else if part == 4 {
+            hit.rises.y = height - hit.height;
+        } else {
+            covered = max(covered, (height - hit.height - level) * 2.5);
+        }
+        part++;
+        if part > 4 + sun_steps {
+            break;
+        }
+    }
+    // Blades let some light through, and only stones make a dark shadow.
+    hit.sun = 1.0 - smoothstep(0.0, mix(1.0, 1.6, near.turf), covered) * mix(0.85, 0.35, near.turf);
+    return hit;
 }
 
 @fragment
@@ -1180,63 +2499,128 @@ fn fs_ground(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) v
     let broad = fbm(p * 0.33 + 3.0);
 
     // Where plants grow: taken from the color image, or spread in patches.
-    let image = textureSample(color_texture, color_sampler, in.uv).rgb;
+    let sampled = textureSample(color_texture, color_sampler, in.uv);
+    let image = sampled.rgb;
+    let image_alpha = sampled.a;
+    let world_x = dpdx(in.world);
+    let world_y = dpdy(in.world);
+    // How the color image moves for each meter along X and Z.
+    let flat_area = world_x.x * world_y.z - world_y.x * world_x.z;
+    let turned = select(1.0 / flat_area, 0.0, abs(flat_area) < 1e-12);
+    let across_x = dpdx(in.spot);
+    let across_y = dpdy(in.spot);
+    let uv_x = (across_x * world_y.z - across_y * world_x.z) * turned;
+    let uv_z = (across_y * world_x.x - across_x * world_y.x) * turned;
     let seen = image * material.color.rgb;
-    let from_image = smoothstep(0.52, 0.66, seen.g / max(seen.r, 0.001))
-        * smoothstep(1.0, 1.5, seen.g / max(seen.b, 0.001));
-    let patchy = 1.0 - smoothstep(0.0, 0.16, (broad - 0.5) * 2.0 + material.params.w * 2.0 - 1.0);
     let has_image = material.options.w > 0.5;
-    let turf = select(patchy, from_image, has_image);
+    let turf = turf_at(seen, broad, in.spot, in.world.xz, meters_per_square(uv_x, uv_z));
     let turf_color = select(material.color.rgb, seen, has_image);
     let earth_color = select(material.color2.rgb, seen, has_image);
+    let laid = select(1.0, smoothstep(0.0, 1.0, (image_alpha - 0.5) * 3.0 + fbm(p * 2.0)), has_image);
+    var border: GroundEdge;
+    border.far = 100.0;
+    if material.extra.y > 0.5 && laid > 0.01 {
+        border = ground_edge(in.spot, in.world.xz, uv_x, uv_z, max(material.extra.z * 0.5, 0.06));
+    }
     if low_poly() {
-        let base = mix(earth_color, turf_color * 1.15, step(0.5, turf)) * in.color.rgb;
+        let has_road = material.extra.w > 0.5 && image_alpha > 0.5;
+        let road = select(earth_color, road_plain(material.extra.w), has_road);
+        // An image fades from one to the other. What is halfway goes to the
+        // road, or triangles there would have a color of neither.
+        let limit = select(0.5, 0.95, has_road && has_image);
+        var base = mix(road, turf_color * 1.15, step(limit, turf));
+        let kind = material.extra.y;
+        if kind > 0.5 && image_alpha > 0.5 {
+            let width = max(material.extra.z, 0.02);
+            var band = road_plain(ROAD_COBBLES) * 1.3;
+            if kind > EDGE_SNOW + 0.5 {
+                band = road_plain(ROAD_ICE);
+            } else if kind > EDGE_DIRT + 0.5 {
+                band = road_plain(ROAD_SNOW);
+            } else if kind > EDGE_GRASS + 0.5 {
+                band = material.color2.rgb;
+            } else if kind > EDGE_COBBLES + 0.5 {
+                // An image has a mix of both colors there.
+                band = select(turf_color * 0.8, base, has_image);
+            }
+            base = select(base, band, abs(border.far) < width * 0.5);
+        }
+        base *= in.color.rgb;
         let color = shade(in.world, geometric, geometric, base, 0.0, 0.95, openness_at(in.clip.xy));
         return vec4<f32>(finish(color, in.world), 1.0);
     }
 
-    // Turf: short strokes in two directions that read as blades lying over
-    // each other, with lighter and darker clumps.
-    let q = p * 3.0;
-    let stroke_a = noise(vec2<f32>(dot(q, vec2<f32>(0.8, 0.6)) * 2.2, dot(q, vec2<f32>(-0.6, 0.8)) * 9.0));
-    let stroke_b = noise(vec2<f32>(dot(q, vec2<f32>(-0.5, 0.87)) * 2.2, dot(q, vec2<f32>(-0.87, -0.5)) * 11.0) + 13.0);
-    let clump = fbm(p * 2.3 + 5.0);
-    let tuft_height = clamp(stroke_a * 0.5 + stroke_b * 0.4 + noise(p * 33.0) * 0.25 - 0.08, 0.0, 1.0);
-    var grown = turf_color * mix(0.66, 1.2, tuft_height) * mix(0.84, 1.14, clump);
-    grown = mix(grown, grown * vec3<f32>(1.25, 1.08, 0.55), smoothstep(0.55, 0.8, broad) * 0.5);
+    var g: GroundView;
+    g.world = in.world.xz;
+    g.spot = in.spot;
+    g.uv = in.uv;
+    g.uv_x = uv_x;
+    g.uv_z = uv_z;
+    g.pixel_x = dpdx(in.uv);
+    g.pixel_y = dpdy(in.uv);
+    // As sharp as a line can be.
+    g.footprint = max(length(world_x.xz), length(world_y.xz));
+    g.border = border;
+    pixel_wide = g.footprint;
 
-    // Earth: darker damp places, fine grains, thin cracks and round pebbles.
-    let grain = noise(p * 46.0) * 0.6 + noise(p * 19.0) * 0.4;
-    let crack = (1.0 - smoothstep(0.0, 0.05, cracks(p * 1.3 + fbm(p * 2.6) * 0.5)))
-        * smoothstep(0.35, 0.6, fbm(p * 0.7 + 9.0));
-    let stone = nearest_point(p * 3.4);
-    let is_stone = step(1.0 - 0.3 * clamp(material.params.z, 0.0, 3.0), stone.y);
-    let size = mix(0.12, 0.30, fract(stone.y * 7.31));
-    let pebble = is_stone * (1.0 - smoothstep(size * 0.82, size, stone.x));
-    let dome = sqrt(max(1.0 - (stone.x / size) * (stone.x / size), 0.0));
-    var bare = earth_color * mix(0.74, 1.12, grain) * mix(0.78, 1.0, smoothstep(0.3, 0.7, broad));
-    bare *= 1.0 - crack * 0.5;
-    let stone_color = mix(earth_color * 1.2, vec3<f32>(0.06, 0.055, 0.05), 0.6)
-        * mix(0.7, 1.25, fract(stone.y * 3.77));
-    // Round: bright on top and dark where it sinks into the earth.
-    bare = mix(bare * mix(1.0, 0.7, is_stone * (1.0 - smoothstep(size, size * 1.35, stone.x))),
-        stone_color * mix(0.45, 1.25, dome), pebble);
+    // Close by, bumps hide what is behind them and throw shadows.
+    let rise = material.params.y * 0.035 * max(material.params.x, 0.05);
+    let away = distance(globals.camera.xyz, in.world);
+    let deep = (1.0 - smoothstep(globals.relief.z * 0.5, globals.relief.z, away))
+        * smoothstep(0.5, 0.8, geometric.y) * globals.relief.w;
+    // What lies here decides how deep to look, and flat roads need none of it.
+    var here: GroundLook;
+    here.turf = turf;
+    var top = 0.0;
+    if SHOWS_RELIEF && deep * rise > 0.0001 {
+        top = relief_top(g, here);
+    }
+    let has_relief = SHOWS_RELIEF && top > 0.4;
+    var hit: GroundHit;
+    hit.at = in.world.xz;
+    let e = max(g.footprint, 0.006);
+    if has_relief {
+        let slide = view_slide(view_direction(in.world), geometric, rise * deep);
+        let middle = in.world.xz - slide * (top * 0.5 - RELIEF_EVEN);
+        find_near(g, middle, turf, laid);
+        hit = ground_hit(in.world.xz, slide, top, geometric, rise * deep, e);
+    }
+    let look = ground_look(g, hit.at);
+    let base = look.color * in.color.rgb;
+    let height = look.height;
+    let edge = look.turf;
+    let tuft_height = look.tuft;
+    let gloss = look.gloss;
 
-    // The edge between the two is frayed, like turf that thins out.
-    let edge = clamp(turf + (tuft_height - 0.5) * 0.5 * turf * (1.0 - turf) * 4.0, 0.0, 1.0);
-    let base = mix(bare, grown, edge) * in.color.rgb;
-    let height = mix(grain * 0.12 - crack * 0.5 + pebble * dome * 0.9, tuft_height * 0.55, edge);
+    var even = height;
+    if has_relief {
+        even = hit.height;
+    }
+    // Grains that are too small to look around.
+    let grain_x = clamp(dpdx(height - even), -0.1, 0.1);
+    let grain_y = clamp(dpdy(height - even), -0.1, 0.1);
 
     // Bumps from the slope of the height, without needing it at more places.
     // After "Bump Mapping Unparametrized Surfaces on the GPU" by Morten Mikkelsen.
-    let world_x = dpdx(in.world);
-    let world_y = dpdy(in.world);
     let a = cross(world_y, geometric);
     let b = cross(geometric, world_x);
     let area = dot(world_x, a);
     let slope = (dpdx(height) * a + dpdy(height) * b) * sign(area);
     let strength = material.params.y * 0.035 * near * max(material.params.x, 0.05);
-    let n = normalize(abs(area) * geometric - slope * strength);
+    var grains = (grain_x * a + grain_y * b) * sign(area) / max(abs(area), 1e-9);
+    // Where the next pixel sees another bump, that is a jump and no grain.
+    grains *= 1.0 - smoothstep(6.0, 14.0, length(grains));
+    var n = normalize(abs(area) * geometric - slope * strength);
+    if has_relief {
+        // The neighbors of this pixel may see something else.
+        var tilt = (vec3<f32>(hit.rises.x, 0.0, hit.rises.y) / e + grains) * rise * near;
+        // The sides of stones are steeper than this pixel can show, and would
+        // shine at their rim.
+        tilt *= 1.0 / max(length(tilt) / 1.5, 1.0);
+        let tilted = normalize(geometric - tilt);
+        n = normalize(mix(n, tilted, min(deep * 2.0, 1.0)));
+        bump_sun = mix(1.0, hit.sun, min(deep * 2.0, 1.0));
+    }
 
     let open = openness_at(in.clip.xy)
         * mix(1.0, mix(0.8, 1.0, tuft_height), edge * near);
@@ -1257,7 +2641,7 @@ fn fs_ground(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) v
         noise(p * 9.0 + vec2<f32>(7.0, t * 0.5)) - 0.5) * 0.012;
     let wet_n = normalize(mix(n, geometric + ripple, puddle));
     let color = shade(in.world, wet_n, geometric, wet_base, 0.0,
-        mix(mix(0.9, 0.5, damp), 0.04, puddle), open);
+        mix(mix(mix(0.9, 0.12, gloss), 0.5, damp * (1.0 - gloss)), 0.04, puddle), open);
     var shown = finish(color, in.world);
     if mirrors() && puddle > 0.0 {
         let v = normalize(globals.camera.xyz - in.world);

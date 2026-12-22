@@ -23,10 +23,11 @@ pub mod prelude {
     pub use crate::assets::{Assets, Handle};
     pub use crate::input::{GamepadAxis, GamepadButton, Input, KeyCode, MouseButton};
     pub use crate::render::{
-        srgb, ArtStyle, Billboard, Billboards, Camera, DirectionalLight, Environment, FrameStats,
-        Image, Line, Lines, Look, LookPreset, LowPoly, Material, Mesh, MeshRenderer, Overlay,
-        OverlayQuad, PointLight, Presence, Projection, Quality, QualityLevel, SimpleMeshes,
-        SnowTrail, SnowTrails, Sprite, Surface, TrailKind, Transparency,
+        srgb, ArtStyle, Billboard, Billboards, Camera, DirectionalLight, EdgeBlend, Environment,
+        FrameStats, Image, Line, Lines, Look, LookPreset, LowPoly, Material, Mesh, MeshRenderer,
+        Overlay, OverlayQuad, PathEdge, PathShape, PointLight, Presence, Projection, Quality,
+        QualityLevel, Road, SimpleMeshes, SnowTrail, SnowTrails, Sprite, Surface, TrailKind,
+        Transparency,
     };
     pub use crate::time::Time;
     pub use crate::transform::{GlobalTransform, Transform};

@@ -10,7 +10,7 @@ macro_rules! project {
     };
 }
 
-const FILES: [(&str, &[u8]); 28] = project![
+const FILES: [(&str, &[u8]); 32] = project![
     "project.ron",
     "scenes/main.scene.ron",
     "prefabs/coin.prefab.ron",
@@ -20,6 +20,8 @@ const FILES: [(&str, &[u8]); 28] = project![
     "materials/water.material.ron",
     "materials/hill.material.ron",
     "materials/bush.material.ron",
+    "materials/shore.material.ron",
+    "images/island.png",
     "models/hero.glb",
     "models/coin.glb",
     "models/chaser.glb",
@@ -29,8 +31,10 @@ const FILES: [(&str, &[u8]); 28] = project![
     "models/tree.glb",
     "models/tree_gold.glb",
     "models/pine.glb",
+    "models/pine_low.glb",
     "models/rock.glb",
     "models/beach.glb",
+    "models/shore.glb",
     "models/jetty.glb",
     "fonts/title.ttf",
     "scripts/game.lua",

@@ -26,6 +26,12 @@ const BODY: (&str, &str) = ("RigidBody", "()");
 const FLAT: (&str, &str) = ("Dimension", "D2");
 const SPRITE: (&str, &str) = ("Sprite", "()");
 
+/// The group of what lies along paths.
+pub const PATH_EDGES: &str = "Path edges";
+
+/// The group of paths themselves.
+pub const PATHS: &str = "Paths";
+
 pub const TEMPLATES: &[Template] = &[
     template("", "Empty", &[]),
     template(
@@ -60,8 +66,68 @@ pub const TEMPLATES: &[Template] = &[
     ),
     template(
         "3D",
+        "Grass tufts",
+        &[("MeshRenderer", r#"(mesh: "grass tufts", material: "grass")"#)],
+    ),
+    template(
+        "3D",
         "Bush",
         &[("MeshRenderer", r#"(mesh: "bush", material: "bush")"#)],
+    ),
+    template(
+        PATHS,
+        "Straight path",
+        &[("MeshRenderer", r#"(mesh: "ground tile", material: "path")"#)],
+    ),
+    template(
+        PATHS,
+        "Path bend",
+        &[("MeshRenderer", r#"(mesh: "ground tile", material: "path bend")"#)],
+    ),
+    template(
+        PATHS,
+        "Path crossing",
+        &[("MeshRenderer", r#"(mesh: "ground tile", material: "path crossing")"#)],
+    ),
+    template(
+        PATHS,
+        "Railway track",
+        &[("MeshRenderer", r#"(mesh: "railway", material: "railway")"#)],
+    ),
+    template(
+        PATHS,
+        "Railway bend",
+        &[("MeshRenderer", r#"(mesh: "railway bend", material: "railway")"#)],
+    ),
+    template(
+        PATH_EDGES,
+        "Stones",
+        &[("MeshRenderer", r#"(mesh: "path stones", material: "stone and dirt")"#)],
+    ),
+    template(
+        PATH_EDGES,
+        "Cobblestones",
+        &[("MeshRenderer", r#"(mesh: "path cobblestones", material: "stone and dirt")"#)],
+    ),
+    template(
+        PATH_EDGES,
+        "Long grass",
+        &[("MeshRenderer", r#"(mesh: "path grass", material: "grass")"#)],
+    ),
+    template(
+        PATH_EDGES,
+        "Dirt bank",
+        &[("MeshRenderer", r#"(mesh: "path dirt", material: "stone and dirt")"#)],
+    ),
+    template(
+        PATH_EDGES,
+        "Snow bank",
+        &[("MeshRenderer", r#"(mesh: "path snow", material: "snow")"#)],
+    ),
+    template(
+        PATH_EDGES,
+        "Ice",
+        &[("MeshRenderer", r#"(mesh: "path ice", material: "ice")"#)],
     ),
     template("2D", "Sprite", &[SPRITE]),
     template("2D", "Solid block", &[SPRITE, FLAT, ("Collider", "()")]),

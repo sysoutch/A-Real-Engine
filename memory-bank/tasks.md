@@ -101,6 +101,11 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
 - [x] ASSET-11 Grass in the scene depth, so it gets corner shade and shore foam too
 - [x] ASSET-12 Water mirrors the scene and bends what lies below it
 - [x] ASSET-15 Two styles for whole games, stylized and low poly, changed while playing
+- [x] ASSET-16 Edges of paths, solid and painted: stones, cobblestones, grass, dirt, snow, ice
+- [x] ASSET-17 Roads of any material with any edge, path tiles, railway tracks
+- [x] ASSET-18 Soft edges: things blend into each other where they touch
+- [x] ASSET-19 Relief: ground and height textures look deep close up
+- [ ] ASSET-20 No dots in the shade between blades of grass (corner shade)
 - [x] ASSET-13 Model variants: low-poly versions by distance and quality, and the object replacer in the editor
 
 ## 3. Physics

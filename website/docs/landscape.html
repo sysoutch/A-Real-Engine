@@ -45,9 +45,29 @@
 <h2 id="ground">Ground</h2>
 <p>Fine detail on the floor of a landscape: turf with short strokes, and bare earth with grains, cracks and pebbles.</p>
 <ul><li>With a <strong>Texture</strong>, the picture says what grows where. Greenish and yellowish places get turf, brownish and gray ones bare earth. The picture can be small and blurred, because the detail is drawn on top of it.</li><li>Without one, <strong>Color</strong> is the turf, <strong>Earth color</strong> the earth, and <strong>Bare patches</strong> says how much of the ground is earth.</li><li><strong>Detail size</strong> makes everything larger or smaller. <strong>Bumps</strong> and <strong>Pebbles</strong> set how rough it looks.</li></ul>
+<h2 id="paths-and-roads">Paths and roads</h2>
+<p>Pick a <strong>Path</strong> on a ground material: straight, a bend or a crossing. It goes through the whole square, and <strong>Path width</strong> says how much of it the path takes up. Squares with the same width fit together. <strong>Create &gt; Paths</strong> has ready pieces of 8 by 8 meters. With a <strong>Texture</strong> instead, every brown or gray place in the picture is a path, and the picture's alpha says where the road is laid.</p>
+<p>Then choose two things. Every road goes with every edge:</p>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Road</th><th scope="col">Path edge</th></tr></thead><tbody><tr><td>Earth, concrete, asphalt, cobblestones, gravel, sand, snow, ice</td><td>Soft, stones, cobblestones, grass, dirt, snow, ice</td></tr></tbody></table></div>
+<ul><li>Concrete with an edge of dirt is a road in a field: grass, then loose soil, then concrete.</li><li>Earth with an edge of snow is a track in spring.</li><li>For a railway, take gravel and put <strong>Railway track</strong> or <strong>Railway bend</strong> from the same menu on top.</li></ul>
+<p><strong>Edge width</strong> is in meters. In code:</p>
+<pre tabindex="0"><code>Material::ground()
+    .with_path(PathShape::Straight, 0.32)
+    .with_road(Road::Concrete)
+    .with_path_edge(PathEdge::Dirt, 0.6)</code></pre>
+<p><code>Mesh::railway</code> lays rails along any line. To see many roads at once: <code>cargo run --release -p real_engine --example roads</code>.</p>
+<p><strong>Create &gt; Path edges</strong> has the same six edges as solid things, 4 meters long and with the path at their positive Z side. Use them where stones or a bank of snow should stand out. In code, <code>Mesh::path_edge</code> lays them along any line.</p>
+<h2 id="relief">Relief</h2>
+<p>Close to the camera the ground looks deep, although it is flat: stones hide what is behind them and throw small shadows, and blades of turf stand up. <strong>Bumps</strong> on the material says how much, and <strong>Relief</strong> in the scene's environment does it for everything.</p>
+<p>Normal materials can do the same with a <strong>Height texture</strong>, where white is high. <strong>Depth</strong> says how far black lies below the surface, in meters. Bumps come from it too, unless the material has a <strong>Bump texture</strong> of its own.</p>
+<p>Relief shows on High and Ultra quality, and not in the low-poly style. Browsers without WebGPU show the ground without it. It is painted, so the outline of things stays straight and nothing collides with it.</p>
+<h2 id="soft-edges">Soft edges</h2>
+<p>Where two things touch, their colors run into each other a little: a rock into the sand, a step into the street. <strong>Soft edges</strong> in the scene's environment is how far, in meters, and zero turns it off. It is also off on Low quality and in the low-poly style.</p>
+<p>To keep one thing hard, give it an <strong>Edge blend</strong> component with the amount 0. It also counts for everything inside the object. Characters that move are hard on their own.</p>
 <h2 id="grass">Grass</h2>
 <p>Use it with a mesh of blades from <code>Mesh::grass</code>.</p>
 <ul><li><strong>Color from ground</strong> takes the color of each blade from a picture of the ground seen from above, set as <strong>Texture</strong>. Use the same picture as the ground below, and the meadow turns yellow where the ground is dry and stops looking like one green carpet. <strong>Ground image width</strong> is the width of the square that the picture covers, around the place of the grass object.</li><li><strong>Hue variation</strong> gives every clump and every blade a slightly different hue, more towards yellow than towards blue.</li><li><strong>Bending</strong> makes blades lie down around anything that has a <code>Presence</code> component. Add one to the player, with a radius a little wider than the player. The eight nearest to the camera count.</li><li><strong>Wind strength</strong>, <strong>Wind speed</strong> and <strong>Color variation</strong> are as before.</li></ul>
+<p>For grass in some places only, use <strong>Create &gt; 3D &gt; Grass tufts</strong>, or <code>Mesh::grass_spots</code> in code.</p>
 <h3 id="flowers-and-bushes">Flowers and bushes</h3>
 <p>Every grass mesh has flowers among its blades. <strong>Flowers</strong> on the material says which share of them shows, from none to all, and <strong>Flower color</strong> sets their color. A third of them are nearly white, a third have that color and a third a neighbor of it, so a meadow never looks sown in rows.</p>
 <p>A <strong>Bush</strong> from the Add menu is a round bush of single leaves. In code, <code>Mesh::bushes</code> scatters many of them over an area. Bushes use a grass material too, so they sway in the wind, give way to anything with a <code>Presence</code>, and carry blossoms when <strong>Flowers</strong> is above zero. The material <code>bush</code> that comes with the engine is darker and calmer than <code>grass</code>.</p>

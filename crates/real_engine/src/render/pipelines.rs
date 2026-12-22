@@ -22,6 +22,9 @@ pub(super) struct Look {
     pub mirrored: bool,
     /// Follows bones.
     pub skinned: bool,
+    /// Ground whose bumps hide what is behind them. Its program is a lot
+    /// larger, so ground without it has one of its own.
+    pub relief: bool,
 }
 
 impl Look {
@@ -42,6 +45,7 @@ impl Look {
             mirrored,
             // Water and grass have movements of their own.
             skinned: skinned && matches!(material.surface, Surface::Lit | Surface::SnowIce),
+            relief: material.surface == Surface::Ground,
         }
     }
 
@@ -58,12 +62,14 @@ impl Look {
     }
 
     /// The program that draws it into the scene depth, if it is solid.
-    pub fn depth(&self) -> Option<Pipeline> {
+    /// `objects` also writes down which thing every pixel belongs to.
+    pub fn depth(&self, objects: bool) -> Option<Pipeline> {
         if self.surface == Surface::Grass {
             return Some(Pipeline::Depth {
                 cutout: false,
                 skinned: false,
                 grass: true,
+                objects,
             });
         }
         self.shadow().map(|shadow| match shadow {
@@ -71,6 +77,7 @@ impl Look {
                 cutout,
                 skinned,
                 grass: false,
+                objects,
             },
             other => other,
         })
@@ -101,7 +108,11 @@ pub(super) enum Pipeline {
         skinned: bool,
         /// Blades that the wind moves.
         grass: bool,
+        /// Also writes down which thing every pixel belongs to.
+        objects: bool,
     },
+    /// Lets things melt into each other where they touch.
+    Seams,
     /// Finds how open the place behind every pixel is.
     Occlusion,
     /// Evens out the grain of [`Pipeline::Occlusion`].
@@ -134,6 +145,10 @@ impl Pipeline {
 
 /// What the openness of every pixel is stored as.
 pub(super) const OCCLUSION: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
+
+/// What the number of the thing at every pixel is stored as, and how much it
+/// blends.
+pub(super) const OBJECTS: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
 pub(super) struct Pipelines {
     shader: wgpu::ShaderModule,
@@ -249,6 +264,7 @@ impl Pipelines {
         let shadow = matches!(pipeline, Pipeline::Shadow { .. });
         // These draw no color.
         let depth_only = matches!(pipeline, Pipeline::Shadow { .. } | Pipeline::Depth { .. });
+        let objects = matches!(pipeline, Pipeline::Depth { objects: true, .. });
         let cutout = matches!(pipeline, Pipeline::Mesh(look) if look.blend == Blend::Cutout);
         let (layout, buffers, vertex, fragment) = match pipeline {
             Pipeline::Mesh(look) => {
@@ -278,6 +294,7 @@ impl Pipelines {
                 Some("fs_billboard"),
             ),
             Pipeline::Sky => (&self.plain, &[][..], "vs_sky", Some("fs_sky")),
+            Pipeline::Seams => (&self.plain, &[][..], "vs_sky", Some("fs_seams")),
             Pipeline::Lines => (&self.plain, &line_buffers[..], "vs_line", Some("fs_line")),
             Pipeline::Finish => (&self.main, &[][..], "vs_sky", Some("fs_finish")),
             Pipeline::Bloom(step) => (
@@ -301,7 +318,7 @@ impl Pipelines {
                 &self.shadow_cutout,
                 &mesh_buffers[..],
                 "vs_depth_grass",
-                None,
+                objects.then_some("fs_no_object"),
             ),
             Pipeline::Shadow { cutout, skinned }
             | Pipeline::Depth {
@@ -312,6 +329,8 @@ impl Pipelines {
                     false => &mesh_buffers[..],
                 };
                 let vertex = match (shadow, cutout, skinned) {
+                    (false, false, false) if objects => "vs_object",
+                    (false, false, true) if objects => "vs_object_skinned",
                     (true, false, false) => "vs_shadow",
                     (true, false, true) => "vs_shadow_skinned",
                     (true, true, false) => "vs_shadow_cutout",
@@ -326,16 +345,24 @@ impl Pipelines {
                         &self.shadow_cutout,
                         buffers,
                         vertex,
-                        Some("fs_shadow_cutout"),
+                        Some(match objects {
+                            true => "fs_object_cutout",
+                            false => "fs_shadow_cutout",
+                        }),
                     ),
-                    false => (&self.shadow, buffers, vertex, None),
+                    false => {
+                        let fragment = objects.then_some("fs_object");
+                        (&self.shadow, buffers, vertex, fragment)
+                    }
                 }
             }
         };
         let blend = match pipeline {
             Pipeline::Mesh(look) if look.blend == Blend::Alpha => Some(alpha),
             Pipeline::Billboard { additive: true } => Some(additive),
-            Pipeline::Sprite | Pipeline::Billboard { .. } | Pipeline::Lines => Some(alpha),
+            Pipeline::Sprite | Pipeline::Billboard { .. } | Pipeline::Lines | Pipeline::Seams => {
+                Some(alpha)
+            }
             _ => None,
         };
         let (cull, mirrored) = match pipeline {
@@ -345,6 +372,7 @@ impl Pipelines {
         let targets = [Some(wgpu::ColorTargetState {
             format: match pipeline {
                 Pipeline::Occlusion | Pipeline::OcclusionBlur => OCCLUSION,
+                Pipeline::Depth { .. } => OBJECTS,
                 _ => self.format,
             },
             blend,
@@ -355,6 +383,8 @@ impl Pipelines {
                 wgpu::ColorWrites::ALL
             },
         })];
+        let relief = matches!(pipeline, Pipeline::Mesh(look) if look.relief);
+        let constants = [("SHOWS_RELIEF", relief as u32 as f64)];
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(&format!("{pipeline:?}")),
             layout: Some(layout),
@@ -413,8 +443,15 @@ impl Pipelines {
             fragment: fragment.map(|entry| wgpu::FragmentState {
                 module: &self.shader,
                 entry_point: Some(entry),
-                compilation_options: Default::default(),
-                targets: if depth_only { &[] } else { &targets },
+                compilation_options: wgpu::PipelineCompilationOptions {
+                    constants: &constants,
+                    ..Default::default()
+                },
+                targets: if depth_only && !objects {
+                    &[]
+                } else {
+                    &targets
+                },
             }),
             multiview_mask: None,
             cache: None,

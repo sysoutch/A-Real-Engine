@@ -27,6 +27,67 @@ with grains, cracks and pebbles.
 - **Detail size** makes everything larger or smaller. **Bumps** and **Pebbles**
   set how rough it looks.
 
+## Paths and roads
+
+Pick a **Path** on a ground material: straight, a bend or a crossing. It goes
+through the whole square, and **Path width** says how much of it the path takes
+up. Squares with the same width fit together. **Create > Paths** has ready
+pieces of 8 by 8 meters. With a **Texture** instead, every brown or gray place in
+the picture is a path, and the picture's alpha says where the road is laid.
+
+Then choose two things. Every road goes with every edge:
+
+| Road | Path edge |
+| --- | --- |
+| Earth, concrete, asphalt, cobblestones, gravel, sand, snow, ice | Soft, stones, cobblestones, grass, dirt, snow, ice |
+
+- Concrete with an edge of dirt is a road in a field: grass, then loose soil,
+  then concrete.
+- Earth with an edge of snow is a track in spring.
+- For a railway, take gravel and put **Railway track** or **Railway bend** from
+  the same menu on top.
+
+**Edge width** is in meters. In code:
+
+```rust
+Material::ground()
+    .with_path(PathShape::Straight, 0.32)
+    .with_road(Road::Concrete)
+    .with_path_edge(PathEdge::Dirt, 0.6)
+```
+
+`Mesh::railway` lays rails along any line. To see many roads at once:
+`cargo run --release -p real_engine --example roads`.
+
+**Create > Path edges** has the same six edges as solid things, 4 meters long and
+with the path at their positive Z side. Use them where stones or a bank of snow
+should stand out. In code, `Mesh::path_edge` lays them along any line.
+
+## Relief
+
+Close to the camera the ground looks deep, although it is flat: stones hide what
+is behind them and throw small shadows, and blades of turf stand up. **Bumps** on
+the material says how much, and **Relief** in the scene's environment does it for
+everything.
+
+Normal materials can do the same with a **Height texture**, where white is high.
+**Depth** says how far black lies below the surface, in meters. Bumps come from
+it too, unless the material has a **Bump texture** of its own.
+
+Relief shows on High and Ultra quality, and not in the low-poly style. Browsers
+without WebGPU show the ground without it. It is painted, so the outline of things stays straight and nothing collides with it.
+
+## Soft edges
+
+Where two things touch, their colors run into each other a little: a rock into
+the sand, a step into the street. **Soft edges** in the scene's environment is how
+far, in meters, and zero turns it off. It is also off on Low quality and in the
+low-poly style.
+
+To keep one thing hard, give it an **Edge blend** component with the amount 0. It
+also counts for everything inside the object. Characters that move are hard on
+their own.
+
 ## Grass
 
 Use it with a mesh of blades from `Mesh::grass`.
@@ -42,6 +103,9 @@ Use it with a mesh of blades from `Mesh::grass`.
   component. Add one to the player, with a radius a little wider than the
   player. The eight nearest to the camera count.
 - **Wind strength**, **Wind speed** and **Color variation** are as before.
+
+For grass in some places only, use **Create > 3D > Grass tufts**, or
+`Mesh::grass_spots` in code.
 
 ### Flowers and bushes
 

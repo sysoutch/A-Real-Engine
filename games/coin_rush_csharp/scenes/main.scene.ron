@@ -377,10 +377,17 @@
         ),
         (
             name: Some("Shore"),
+            components: {
+                "Transform": (translation: (0, 0, 0)),
+                "MeshRenderer": (mesh: "models/shore.glb#shore", material: "materials/shore.material.ron"),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Shore tufts"),
             prefab: Some("models/beach.glb"),
             components: {
                 "Transform": (translation: (0, 0, 0)),
-                "MeshCollider": (),
             },
         ),
         (
@@ -394,29 +401,71 @@
         (
             name: Some("Grass"),
             components: {
-                "Transform": (translation: (-5, 0, -5), scale: (1, 0.42, 1)),
-                "MeshRenderer": (mesh: "grass patch", material: "materials/grass.material.ron"),
+                "Transform": (translation: (-7.3, 0, -7.4), rotation: (0, 0, 0, 1), scale: (1, 1.15, 1)),
+                "MeshRenderer": (mesh: "grass tufts", material: "materials/grass.material.ron"),
             },
         ),
         (
             name: Some("Grass"),
             components: {
-                "Transform": (translation: (5, 0, -5), scale: (1, 0.42, 1)),
-                "MeshRenderer": (mesh: "grass patch", material: "materials/grass.material.ron"),
+                "Transform": (translation: (0.1, 0, -7.7), rotation: (0, 0.7071, 0, 0.7071), scale: (1, 1.15, 1)),
+                "MeshRenderer": (mesh: "grass tufts", material: "materials/grass.material.ron"),
             },
         ),
         (
             name: Some("Grass"),
             components: {
-                "Transform": (translation: (-5, 0, 5), scale: (1, 0.42, 1)),
-                "MeshRenderer": (mesh: "grass patch", material: "materials/grass.material.ron"),
+                "Transform": (translation: (7.4, 0, -7.3), rotation: (0, 1, 0, 0), scale: (1, 1.15, 1)),
+                "MeshRenderer": (mesh: "grass tufts", material: "materials/grass.material.ron"),
             },
         ),
         (
             name: Some("Grass"),
             components: {
-                "Transform": (translation: (5, 0, 5), scale: (1, 0.42, 1)),
-                "MeshRenderer": (mesh: "grass patch", material: "materials/grass.material.ron"),
+                "Transform": (translation: (-7.6, 0, 0), rotation: (0, 0.7071, 0, -0.7071), scale: (1, 1.15, 1)),
+                "MeshRenderer": (mesh: "grass tufts", material: "materials/grass.material.ron"),
+            },
+        ),
+        (
+            name: Some("Grass"),
+            components: {
+                "Transform": (translation: (7.6, 0, -0.6), rotation: (0, 0.7071, 0, 0.7071), scale: (1, 1.15, 1)),
+                "MeshRenderer": (mesh: "grass tufts", material: "materials/grass.material.ron"),
+            },
+        ),
+        (
+            name: Some("Grass"),
+            components: {
+                "Transform": (translation: (-7.4, 0, 7.5), rotation: (0, 1, 0, 0), scale: (1, 1.15, 1)),
+                "MeshRenderer": (mesh: "grass tufts", material: "materials/grass.material.ron"),
+            },
+        ),
+        (
+            name: Some("Grass"),
+            components: {
+                "Transform": (translation: (0, 0, 7.6), rotation: (0, 0, 0, 1), scale: (1, 1.15, 1)),
+                "MeshRenderer": (mesh: "grass tufts", material: "materials/grass.material.ron"),
+            },
+        ),
+        (
+            name: Some("Grass"),
+            components: {
+                "Transform": (translation: (7.3, 0, 7.4), rotation: (0, 0.7071, 0, -0.7071), scale: (1, 1.15, 1)),
+                "MeshRenderer": (mesh: "grass tufts", material: "materials/grass.material.ron"),
+            },
+        ),
+        (
+            name: Some("Grass"),
+            components: {
+                "Transform": (translation: (-2.2, 0, -1.4), rotation: (0, 1, 0, 0), scale: (0.6, 0.65, 0.6)),
+                "MeshRenderer": (mesh: "grass tufts", material: "materials/grass.material.ron"),
+            },
+        ),
+        (
+            name: Some("Grass"),
+            components: {
+                "Transform": (translation: (2.4, 0, 2.6), rotation: (0, 0.7071, 0, 0.7071), scale: (0.6, 0.65, 0.6)),
+                "MeshRenderer": (mesh: "grass tufts", material: "materials/grass.material.ron"),
             },
         ),
         (

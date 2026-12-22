@@ -4,7 +4,8 @@
 // picture. Sizes are meters, Y is up. Models that look somewhere look along -Z,
 // which is where `look_at` points them.
 
-import { writeFileSync } from "node:fs";
+import { writeFileSync, mkdirSync } from "node:fs";
+import { crc32, deflateSync } from "node:zlib";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -139,9 +140,16 @@ class Part {
 
   // A ball of even triangles. `shape` moves its corners, `paint` colors them.
   ball(middle, radius, detail, { shape = (way) => way, paint, round = false }) {
+    // Which way the shape faces, from two places right next to each one.
+    const normal = (way) => {
+      const across = unit(cross(way, Math.abs(way[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
+      const step = (side) => sub(shape(unit(add(way, scale(side, 0.05)))), shape(unit(add(way, scale(side, -0.05)))));
+      const found = unit(cross(step(across), step(cross(way, across))));
+      return dot(found, way) < 0 ? scale(found, -1) : found;
+    };
     for (const triangle of icosphere(detail)) {
       const places = triangle.map((way) => add(middle, scale(shape(way), radius)));
-      this.triangle(places, triangle.map((way, index) => paint(way, places[index])), round ? triangle : undefined);
+      this.triangle(places, triangle.map((way, index) => paint(way, places[index])), round ? triangle.map(normal) : undefined);
     }
   }
 
@@ -216,6 +224,10 @@ function write(name, parts, places = folders) {
         }),
         NORMAL: store(new Float32Array(unique.flatMap((corner) => corner.normal)), count, "VEC3", 5126),
         COLOR_0: store(new Uint16Array(bytes), count, "VEC4", 5123, { normalized: true }),
+        // Only for ground: its picture is seen from above and this many meters wide.
+        ...(part.wide && {
+          TEXCOORD_0: store(new Float32Array(unique.flatMap(({ place }) => [place[0] / part.wide + 0.5, place[2] / part.wide + 0.5])), count, "VEC2", 5126),
+        }),
       },
       indices: count > 65535 ? store(new Uint32Array(indices), indices.length, "SCALAR", 5125) : store(new Uint16Array(indices), indices.length, "SCALAR", 5123),
     };
@@ -247,6 +259,33 @@ function write(name, parts, places = folders) {
   for (const folder of places) writeFileSync(join(folder, `${name}.glb`), file);
   const triangles = parts.reduce((sum, part) => sum + part.corners.length / 3, 0);
   console.log(`${name}.glb: ${triangles} triangles, ${Math.ceil(file.length / 1024)} KB`);
+}
+
+// A square PNG. `pick(x, y)` gives red, green and blue from 0 to 255.
+function writePicture(name, size, pick) {
+  const rows = Buffer.alloc((size * 3 + 1) * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) rows.set(pick(x, y).map(Math.round), y * (size * 3 + 1) + 1 + x * 3);
+  }
+  const chunk = (kind, data) => {
+    const [head, tail, body] = [Buffer.alloc(4), Buffer.alloc(4), Buffer.concat([Buffer.from(kind), data])];
+    head.writeUInt32BE(data.length);
+    tail.writeUInt32BE(crc32(body) >>> 0);
+    return Buffer.concat([head, body, tail]);
+  };
+  const about = Buffer.alloc(13);
+  about.writeUInt32BE(size, 0);
+  about.writeUInt32BE(size, 4);
+  about.set([8, 2], 8);
+  const file = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", about), chunk("IDAT", deflateSync(rows, { level: 9 })), chunk("IEND", Buffer.alloc(0)),
+  ]);
+  for (const folder of folders) {
+    mkdirSync(join(folder, "../images"), { recursive: true });
+    writeFileSync(join(folder, "../images", `${name}.png`), file);
+  }
+  console.log(`${name}.png: ${Math.ceil(file.length / 1024)} KB`);
 }
 
 // ------------------------------------------------------------------- models
@@ -413,8 +452,10 @@ function tree(name, seed, leaves) {
   for (const [x, y, z, size] of lumps) {
     const bumps = Array.from({ length: 9 }, () => ({ way: unit([random(-1, 1), random(-1, 1), random(-1, 1)]), high: random(0.05, 0.2) }));
     const shape = (way) => scale(way, 0.88 + bumps.reduce((sum, bump) => sum + bump.high * smooth(0.55, 1, dot(way, bump.way)), 0));
+    // Soft when stylized. The low-poly style makes flat sides of it.
     crown.ball([x, y, z], size, 2, {
       shape,
+      round: true,
       paint: (way, place) => {
         // Darker underneath and inside, bright on top.
         const up = clamp((place[1] - 1.1) / 1.7) * 0.6 + clamp(way[1] * 0.5 + 0.5) * 0.4;
@@ -441,12 +482,13 @@ function rock() {
 
 // The shore around the square meadow: turf, dry sand, wet sand, lake bed.
 function beach() {
-  const [part, half] = [new Part("Beach", { rough: 0.95 }), 10];
-  const tints = [["#3f7d2c", 0], ["#8f9a4a", 0.35], ["#e9cf92", 0.8], ["#e2c384", 1.9], ["#b08f5c", 2.7], ["#7d7350", 4.4], ["#5d6a58", 9]];
+  const [part, ground, half] = [new Part("Beach", { rough: 0.95 }), new Part("Shore", { rough: 0.95 }), 10];
+  // The picture brings the colors. This darkens the sand where it is wet.
+  const tints = [["#ffffff", 0], ["#ffffff", 1.6], ["#d9cbb4", 2.4], ["#a69f86", 4.4], ["#7f8f86", 9]];
+  const turn = (step) => (step / 160) * TAU;
   // The turf reaches further out in some places than in others.
-  const uneven = (step) => 0.5 + 0.28 * Math.sin(step * 0.55) + 0.2 * Math.sin(step * 1.31 + 1) + 0.18 * Math.sin(step * 0.21 + 2);
-  const tinted = (reach, step) => {
-    const out = reach < 2 ? Math.max(reach - uneven(step) * 1.1, reach && 0.01) : reach;
+  const uneven = (step) => 0.5 + 0.28 * Math.sin(turn(step) * 14) + 0.2 * Math.sin(turn(step) * 33 + 1) + 0.18 * Math.sin(turn(step) * 5 + 2);
+  const tinted = (out) => {
     const next = tints.findIndex(([, at]) => at > out);
     if (next < 1) return color(tints[next < 0 ? tints.length - 1 : 0][0]);
     const [[from, start], [to, end]] = [tints[next - 1], tints[next]];
@@ -478,11 +520,11 @@ function beach() {
     for (let step = 0; step < steps; step++) {
       const corners = [[row, step], [row + 1, step], [row + 1, step + 1], [row, step + 1]];
       const places = corners.map((corner) => place(...corner));
-      const colors = corners.map(([at, step]) => tinted(rows[at][0], step % steps));
+      const colors = corners.map(([at]) => tinted(rows[at][0]));
       const normals = corners.map((corner) => normal(...corner));
       const up = cross(sub(places[1], places[0]), sub(places[2], places[0]))[1] > 0;
       const order = (list) => (up ? list : [...list].reverse());
-      part.quad(order(places), order(colors), order(normals));
+      ground.quad(order(places), order(colors), order(normals));
     }
   }
   // Loose tufts where the turf ends.
@@ -496,7 +538,42 @@ function beach() {
       part.spike(add(root, [random(-0.09, 0.09), -0.03, random(-0.09, 0.09)]), unit([random(-0.6, 0.6), 1, random(-0.6, 0.6)]), 0.022, random(0.14, 0.34), dark, light, 3);
     }
   }
+  // And larger ones along the edge of the meadow, which would show as a line.
+  for (let index = 0; index < 230; index++) {
+    const at = (index + random(-0.4, 0.4)) * (steps / 230) + steps;
+    const [step, share] = [Math.floor(at) % steps, at % 1];
+    const edge = mix(place(0, step), place(0, step + 1), share);
+    const root = add(edge, scale(sub(place(3, step), place(0, step)), random(-0.3, 0.35)));
+    for (let blade = 0; blade < 4; blade++) {
+      part.spike(add(root, [random(-0.16, 0.16), -0.05, random(-0.16, 0.16)]), unit([random(-0.7, 0.7), 1, random(-0.7, 0.7)]), 0.034, random(0.2, 0.44), dark, light, 3);
+    }
+  }
   write("beach", [part]);
+  ground.wide = 32;
+  write("shore", [ground]);
+
+  // Where the turf ends, as a picture from above.
+  const size = 320;
+  const line = Array.from({ length: steps }, (_, step) => {
+    const [from, to] = [place(0, step), place(3, step)];
+    const share = (0.3 + uneven(step) * 1.1) / rows[3][0];
+    return [from[0] + (to[0] - from[0]) * share, from[2] + (to[2] - from[2]) * share];
+  });
+  // Brown stands for a road, and the material says that it is one of sand.
+  const [turf, sand] = [[73, 138, 51], [140, 96, 62]];
+  writePicture("island", size, (x, y) => {
+    const at = [x, y].map((value) => ((value + 0.5) / size - 0.5) * ground.wide);
+    let [inside, near] = [false, Infinity];
+    line.forEach((a, index) => {
+      const b = line[(index + 1) % steps];
+      if (a[1] > at[1] !== b[1] > at[1] && at[0] < a[0] + ((at[1] - a[1]) / (b[1] - a[1])) * (b[0] - a[0])) inside = !inside;
+      const way = [b[0] - a[0], b[1] - a[1]];
+      const along = clamp(((at[0] - a[0]) * way[0] + (at[1] - a[1]) * way[1]) / (way[0] ** 2 + way[1] ** 2 || 1));
+      near = Math.min(near, Math.hypot(at[0] - a[0] - way[0] * along, at[1] - a[1] - way[1] * along));
+    });
+    const share = clamp(((inside ? near : -near) / 0.14) * 0.5 + 0.5);
+    return sand.map((value, index) => value + (turf[index] - value) * share);
+  });
 }
 
 // Planks on posts, from the shore out over the water along +X.

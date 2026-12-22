@@ -89,11 +89,15 @@ fn save_pictures(
         let mut window = app.world.resource_mut::<WindowState>();
         (window.width, window.height) = (width, height);
     }
+    // Everything at its best.
+    app.world.resource_mut::<Quality>().level = QualityLevel::Ultra;
     let mut next = 0;
     let mut time = 0.0;
     play(&mut app, bot, end, |app| {
         time += STEP;
         while let Some((_, name)) = pictures.get(next).filter(|picture| picture.0 <= time) {
+            // The scene brings its own surroundings, so this waits until it is there.
+            app.world.resource_mut::<Environment>().shadow_resolution = 8192;
             let picture = renderer
                 .capture(&mut app.world, width, height)
                 .expect("could not read the picture back");

@@ -69,6 +69,12 @@ pub fn add_model(world: &mut World, name: &str, bytes: &[u8]) -> Result<(), Stri
     // Without a place of its own, the parts would not be placed either.
     let root = RawValue::from_rust(&Transform::default()).map_err(|error| error.to_string())?;
     let mut components = BTreeMap::from([("Transform".to_string(), root)]);
+    // All parts are one thing. What moves its own parts keeps its edges.
+    let blend = EdgeBlend {
+        amount: if clip_names.is_empty() { 1.0 } else { 0.0 },
+    };
+    let blend = RawValue::from_rust(&blend).map_err(|error| error.to_string())?;
+    components.insert("EdgeBlend".into(), blend);
     if !clip_names.is_empty() {
         let standing = |name: &&String| name.to_lowercase().contains("idle");
         let first = clip_names.iter().find(standing);

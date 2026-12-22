@@ -607,7 +607,11 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
                     3 => file.surface_texture.is_some(),
                     _ => true,
                 };
-            if name.is_empty() || !used {
+            // Something else already says where the bare places are.
+            let told = file.surface == Surface::Ground
+                && index == 3
+                && (file.texture.is_some() || file.emissive.x > 0.0);
+            if name.is_empty() || !used || told {
                 continue;
             }
             ui.label(*name);
@@ -619,9 +623,72 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
             ui.add(egui::Slider::new(&mut file.params[index], 0.0..=high).max_decimals(2));
             ui.end_row();
         }
+        if file.surface == Surface::Ground {
+            let own = file.texture.is_none();
+            if own {
+                ui.label("Path").on_hover_text(
+                    "How a path goes through the ground. A texture can say it more freely",
+                );
+                let name = |shape: Option<PathShape>| match shape {
+                    Some(shape) => readable(&format!("{shape:?}")),
+                    None => "In patches".into(),
+                };
+                ComboBox::from_id_salt("path")
+                    .selected_text(name(PathShape::from_number(file.emissive.x)))
+                    .show_ui(ui, |ui| {
+                        for option in std::iter::once(None).chain(PathShape::ALL.map(Some)) {
+                            let number = option.map_or(0.0, PathShape::number);
+                            if ui
+                                .selectable_value(&mut file.emissive.x, number, name(option))
+                                .changed()
+                                && file.emissive.y <= 0.0
+                            {
+                                file.emissive.y = 0.32;
+                            }
+                        }
+                    });
+                ui.end_row();
+            }
+            if own && file.emissive.x > 0.0 {
+                ui.label("Path width")
+                    .on_hover_text("How much of the ground the path takes up");
+                ui.add(egui::Slider::new(&mut file.emissive.y, 0.05..=1.0).max_decimals(2));
+                ui.end_row();
+            }
+            ui.label("Road")
+                .on_hover_text("What the paths are made of: every place without turf");
+            let current = Road::from_number(file.extra.w).unwrap_or_default();
+            ComboBox::from_id_salt("road")
+                .selected_text(readable(&format!("{current:?}")))
+                .show_ui(ui, |ui| {
+                    for option in Road::ALL {
+                        let name = readable(&format!("{option:?}"));
+                        ui.selectable_value(&mut file.extra.w, option.number(), name);
+                    }
+                });
+            ui.end_row();
+            ui.label("Path edge")
+                .on_hover_text("What is painted along the border of turf and bare earth");
+            let name = |edge: Option<PathEdge>| match edge {
+                Some(edge) => readable(&format!("{edge:?}")),
+                None => "Soft".into(),
+            };
+            let current = PathEdge::from_number(file.extra.y);
+            ComboBox::from_id_salt("path edge")
+                .selected_text(name(current))
+                .show_ui(ui, |ui| {
+                    for option in std::iter::once(None).chain(PathEdge::ALL.map(Some)) {
+                        let number = option.map_or(0.0, PathEdge::number);
+                        ui.selectable_value(&mut file.extra.y, number, name(option));
+                    }
+                });
+            ui.end_row();
+        }
         let extra = MaterialFile::extra_names(file.surface);
         for (index, (name, high)) in extra.into_iter().enumerate() {
-            if name.is_empty() {
+            // Without an edge there is nothing to be wide.
+            let no_edge = file.surface == Surface::Ground && index == 2 && file.extra.y == 0.0;
+            if name.is_empty() || no_edge {
                 continue;
             }
             ui.label(name);
@@ -640,6 +707,7 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
                 file.normal_texture.is_some(),
                 file.surface_texture.is_some(),
                 file.emissive_texture.is_some(),
+                file.height_texture.is_some(),
             );
             for (name, help, texture) in [
                 (
@@ -658,6 +726,11 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
                     &mut file.surface_texture,
                 ),
                 (
+                    "Height texture",
+                    "White is high. Close up it looks deep, and it makes the bumps too when there is no bump texture",
+                    &mut file.height_texture,
+                ),
+                (
                     "Glow texture",
                     "Multiplied with the glow",
                     &mut file.emissive_texture,
@@ -667,7 +740,16 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
                 texture_field(ui, name, images, texture);
                 ui.end_row();
             }
+            if file.height_texture.is_some() {
+                ui.label("Depth")
+                    .on_hover_text("How far black lies below the surface, in meters");
+                ui.add(egui::Slider::new(&mut file.extra.y, 0.0..=0.3).max_decimals(3));
+                ui.end_row();
+            }
             // Something that was just added should be visible.
+            if file.height_texture.is_some() && !before.3 && file.extra.y == 0.0 {
+                file.extra.y = 0.04;
+            }
             if file.normal_texture.is_some() && !before.0 && file.params.z == 0.0 {
                 file.params.z = 1.0;
             }
@@ -776,6 +858,18 @@ pub fn environment(ui: &mut Ui, environment: &mut Environment) {
                     "How far away something can be and still darken a place",
                     &mut environment.ambient_occlusion_radius,
                     3.0,
+                ),
+                (
+                    "Soft edges",
+                    "How far things melt into what they touch, in meters: a rock into the sand, a wall into the floor. Zero keeps every edge hard",
+                    &mut environment.edge_blend,
+                    1.0,
+                ),
+                (
+                    "Relief",
+                    "How deep painted bumps look close up: stones, grass and snow on the ground, and height textures. On High and Ultra quality",
+                    &mut environment.relief,
+                    2.0,
                 ),
                 (
                     "Snow trail area",

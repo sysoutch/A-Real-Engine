@@ -4,9 +4,9 @@
 // `size` is that of game_bg.wasm in bytes. It only moves the loading bar. `back`
 // is the color behind the picture that the visitor clicked.
 const games = {
-  coin_rush: { name: "Coin rush", size: 24746057, back: "#c3d4dd", escape: true },
-  platformer: { name: "Platformer", size: 12380772, back: "#63abee" },
-  landscape: { name: "Landscape", size: 9578308, back: "#9abbdb" },
+  coin_rush: { name: "Coin rush", size: 25727796, back: "#c3d4dd", escape: true },
+  platformer: { name: "Platformer", size: 12466221, back: "#63abee" },
+  landscape: { name: "Landscape", size: 9679120, back: "#9abbdb" },
 };
 
 const parameters = new URLSearchParams(location.search);

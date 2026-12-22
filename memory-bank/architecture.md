@@ -68,6 +68,12 @@ model's space, so picking, bounds and colliders work without knowing bones. All 
 matrices of a frame are in one texture, because WebGL2 has no storage buffers.
 
 Pipelines are built when a material first needs them (`render/pipelines.rs`).
+Browsers on Windows may use the old shader compiler FXC, which copies every
+function to every place that calls it and gets slow very fast. After larger
+changes to `shader.wgsl`, run a demo with `WGPU_BACKEND=dx12` and
+`WGPU_DX12_COMPILER=fxc`: it should start within a few seconds. `noise` and
+`hash2` read a small picture, and what only some need goes behind an `override`
+like `SHOWS_RELIEF`.
 
 Assistants: `real_editor::assistant` opens a "door", a TCP port on this computer
 only, and writes where it is and its key to `<temp>/a-real-engine/editors`.

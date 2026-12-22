@@ -95,6 +95,7 @@ pub(crate) fn register(registry: &mut Registry) {
         .hint("DirectionalLight.color", Hint::Color)
         .hint("PointLight.color", Hint::Color)
         .hint("SnowTrail.depth", Hint::Range(0.0, 1.0))
+        .hint("EdgeBlend.amount", Hint::Range(0.0, 1.0))
         .hint("MeshRenderer.mesh", Hint::Mesh)
         .hint("MeshRenderer.material", Hint::Material)
         .hint("LowPoly.mesh", Hint::Mesh)
@@ -107,6 +108,7 @@ pub(crate) fn register(registry: &mut Registry) {
         .register::<PointLight>("PointLight")
         .register::<Presence>("Presence")
         .register::<SnowTrail>("SnowTrail")
+        .register::<EdgeBlend>("EdgeBlend")
         .register_as::<MeshRenderer, MeshRendererFile>(
             "MeshRenderer",
             |world, renderer| {

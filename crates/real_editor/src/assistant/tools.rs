@@ -1250,6 +1250,28 @@ fn material_like(workspace: &Workspace, name: &str) -> Option<MaterialFile> {
     Some(MaterialFile::describe(material, world.resource()))
 }
 
+/// The numbers that stand for the paths, roads and edges of ground.
+fn ground_kinds() -> String {
+    let listed = |kinds: Vec<(f32, String)>| {
+        let kinds: Vec<String> = kinds
+            .into_iter()
+            .map(|(number, name)| format!("{} {name}", short(number)))
+            .collect();
+        kinds.join(", ")
+    };
+    let shapes = PathShape::ALL.map(|kind| (kind.number(), format!("{kind:?}")));
+    let roads = Road::ALL.map(|kind| (kind.number(), format!("{kind:?}")));
+    let edges = PathEdge::ALL.map(|kind| (kind.number(), format!("{kind:?}")));
+    format!(
+        "A path through the square: the 1st number of emissive is its shape (0 none, {}), the 2nd \
+         its width as a part of the square.\nThe 4th number of extra is the road ({}), the 2nd \
+         its edge (0 soft, {}). Every road goes with every edge.\n",
+        listed(shapes.to_vec()),
+        listed(roads.to_vec()),
+        listed(edges.to_vec()),
+    )
+}
+
 fn settings_of(file: &MaterialFile) -> String {
     let mut text = String::new();
     let params = MaterialFile::param_names(file.surface);
@@ -1271,6 +1293,9 @@ fn settings_of(file: &MaterialFile) -> String {
         .collect();
     if !named.is_empty() {
         let _ = writeln!(text, "The numbers of extra mean: {}", named.join(", "));
+    }
+    if file.surface == Surface::Ground {
+        text += &ground_kinds();
     }
     if let Some(what) = MaterialFile::texture_use(file.surface) {
         let _ = writeln!(text, "Its texture is used as: {what}");

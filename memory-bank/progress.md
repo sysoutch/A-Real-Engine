@@ -5,6 +5,30 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- Paths, roads, soft edges and relief (ASSET-16 to ASSET-19), and a better opening
+  and Coin rush part on the website.
+  - Ground materials have a path (straight, bend, crossing), a road (earth,
+    concrete, asphalt, cobblestones, gravel, sand, snow, ice) and an edge
+    (stones, cobblestones, grass, dirt, snow, ice), in any combination. Create
+    in the editor also has solid edges, railway tracks and ready path tiles.
+  - Soft edges: colors run into each other where two things touch
+    (`Environment.edge_blend`, `EdgeBlend`).
+  - Relief: ground and height textures look deep close up
+    (`Environment.relief`, High and Ultra).
+  - Coin rush: new trees, a sand shore, grass in a few tufts instead of
+    everywhere. Clean blades in front of water.
+  - The ground shader took browsers minutes to get ready, and the tab went
+    white. Random numbers now come from a small picture (`make_noise`), every
+    search is written once, and ground without relief has its own program. With
+    the old Windows shader compiler (FXC) it went from 219 to 9 seconds with
+    relief and 3 without. WebGL2 never shows relief for that reason.
+  - Checked: tests, clippy, every demo picture on the desktop, the page at 430,
+    768, 1024, 1280, 1440, 1920 and 2560, the landscape on WebGPU and WebGL2.
+    Not checked: what relief costs since the last changes, a phone, other
+    browsers and graphics cards, the live site.
+  - Known: faint dots in shade between blades of grass, from corner shade. Older
+    than this work.
+
 - LLM first: an assistant such as Claude works in the open editor while the
   user watches (AI-1 to AI-4).
   - `real_mcp` is the MCP server. The editor has 32 tools: make and open

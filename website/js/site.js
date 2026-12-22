@@ -78,6 +78,8 @@ let stop = () => {};
 
 for (const stage of document.querySelectorAll(".stage")) {
   const button = stage.querySelector("[data-start]");
+  // Where the game goes: a box of its own, or the whole part of the page.
+  const screen = stage.querySelector("[data-screen]") ?? stage;
   const styles = stage.querySelector("[data-low-poly]") ? styleSwitch(stage) : null;
   const place = make("div", { className: "styles-place" });
   if (styles) {
@@ -87,6 +89,10 @@ for (const stage of document.querySelectorAll(".stage")) {
   button.addEventListener("click", (event) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
+    if (stage.classList.contains("playing")) {
+      stage.querySelector("iframe").focus();
+      return;
+    }
     stop();
 
     const { game, title } = stage.dataset;
@@ -122,10 +128,10 @@ for (const stage of document.querySelectorAll(".stage")) {
     });
 
     stage.classList.add("playing");
-    stage.append(frame, bar);
+    screen.append(frame, bar);
     frame.focus({ preventScroll: true });
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    stage.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
+    screen.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
   });
 }
 

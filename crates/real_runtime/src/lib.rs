@@ -37,7 +37,65 @@ pub fn plugin(app: &mut App) {
 }
 
 /// Names of the materials that come with the engine.
-pub const BUILTIN_MATERIALS: [&str; 5] = ["default", "water", "snow and ice", "grass", "bush"];
+pub const BUILTIN_MATERIALS: [&str; 12] = [
+    "default",
+    "water",
+    "snow and ice",
+    "grass",
+    "bush",
+    "stone and dirt",
+    "snow",
+    "ice",
+    "path",
+    "path bend",
+    "path crossing",
+    "railway",
+];
+
+/// The size of a piece of ground with a path on it.
+const PATH_TILE: f32 = 8.0;
+
+/// The rails for those pieces.
+fn railway_lines() -> [(&'static str, Vec<Vec2>); 2] {
+    let half = PATH_TILE * 0.5;
+    let bend = (0..=24).map(|step| {
+        let angle = step as f32 / 24.0 * std::f32::consts::FRAC_PI_2;
+        Vec2::new(-half, half) + Vec2::new(angle.sin(), -angle.cos()) * half
+    });
+    [
+        ("railway", vec![Vec2::new(-half, 0.0), Vec2::new(half, 0.0)]),
+        ("railway bend", bend.collect()),
+    ]
+}
+
+/// The edges of paths that come with the engine: the name of the mesh, its
+/// kind, and the material it is made for. Each lies along X, with the path at
+/// its positive Z.
+pub const PATH_EDGES: [(&str, PathEdge, &str); 6] = [
+    ("path stones", PathEdge::Stones, "stone and dirt"),
+    (
+        "path cobblestones",
+        PathEdge::Cobblestones,
+        "stone and dirt",
+    ),
+    ("path grass", PathEdge::Grass, "grass"),
+    ("path dirt", PathEdge::Dirt, "stone and dirt"),
+    ("path snow", PathEdge::Snow, "snow"),
+    ("path ice", PathEdge::Ice, "ice"),
+];
+/// How long a piece is when several stand in a row.
+const PATH_PIECE: f32 = 4.0;
+
+/// The line that a piece of path edge follows. Banks run out at both ends, so
+/// theirs reach over into the next piece.
+fn path_line(kind: PathEdge) -> [Vec2; 2] {
+    let more = match kind {
+        PathEdge::Dirt | PathEdge::Snow => 0.4,
+        _ => 0.0,
+    };
+    let half = PATH_PIECE * 0.5 + more;
+    [Vec2::new(-half, 0.0), Vec2::new(half, 0.0)]
+}
 
 fn add_builtin_assets(world: &mut World) {
     let mut meshes = world.resource_mut::<Assets<Mesh>>();
@@ -51,7 +109,18 @@ fn add_builtin_assets(world: &mut World) {
         "grass patch",
         Mesh::grass(10.0, 9000, 0.45, |_, _| Some(0.0)),
     );
+    let spots = Mesh::grass_spots(6.0, 13, 0.22);
+    meshes.add_named("grass tufts", Mesh::grass(6.0, 6500, 0.45, &spots));
     meshes.add_named("bush", Mesh::bushes(0.0, 1, 1.0, |_, _| Some(0.0)));
+
+    meshes.add_named("ground tile", Mesh::plane(PATH_TILE, 16));
+    for (name, line) in railway_lines() {
+        meshes.add_named(name, Mesh::railway(&line, |_, _| Some(0.0)));
+    }
+    for (name, kind, _) in PATH_EDGES {
+        let mesh = Mesh::path_edge(kind, &path_line(kind), |_, _| Some(0.0));
+        meshes.add_named(name, mesh);
+    }
 
     // What they turn into when the game is shown in the low-poly style.
     let simple = [
@@ -62,12 +131,26 @@ fn add_builtin_assets(world: &mut World) {
             "grass patch",
             Mesh::tufts(10.0, 380, 0.75, |_, _| Some(0.0)),
         ),
+        ("grass tufts", Mesh::tufts(6.0, 320, 0.75, &spots)),
         ("bush", Mesh::simple_bushes(0.0, 1, 1.0, |_, _| Some(0.0))),
     ];
-    let pairs = simple.map(|(name, mesh)| {
-        let full = meshes.find(name).expect("added above");
-        (full, meshes.add(mesh))
+    let edges = PATH_EDGES.map(|(name, kind, _)| {
+        let mesh = Mesh::simple_path_edge(kind, &path_line(kind), |_, _| Some(0.0));
+        (name, mesh.faceted())
     });
+    let rails = railway_lines().map(|(name, line)| {
+        let mesh = Mesh::simple_railway(&line, |_, _| Some(0.0));
+        (name, mesh.faceted())
+    });
+    let pairs: Vec<_> = simple
+        .into_iter()
+        .chain(edges)
+        .chain(rails)
+        .map(|(name, mesh)| {
+            let full = meshes.find(name).expect("added above");
+            (full, meshes.add(mesh))
+        })
+        .collect();
     let mut known = world.resource_mut::<SimpleMeshes>();
     for (full, simple) in pairs {
         known.insert(full, simple);
@@ -91,11 +174,23 @@ fn add_builtin_assets(world: &mut World) {
 }
 
 fn builtin_material(name: &str) -> Material {
+    let path = |shape| {
+        Material::ground()
+            .with_path(shape, 0.32)
+            .with_path_edge(PathEdge::Dirt, 0.5)
+    };
     match name {
         "water" => Material::water(),
         "snow and ice" => Material::snow_ice(),
         "grass" => Material::grass(),
         "bush" => Material::bush(),
+        "stone and dirt" => PathEdge::Stones.material(),
+        "snow" => PathEdge::Snow.material(),
+        "ice" => PathEdge::Ice.material(),
+        "railway" => Material::railway(),
+        "path" => path(PathShape::Straight),
+        "path bend" => path(PathShape::Bend),
+        "path crossing" => path(PathShape::Crossing),
         _ => Material::lit(srgb(0.8, 0.8, 0.8)),
     }
 }

@@ -94,10 +94,13 @@ type Change = (&'static str, QualityLevel, fn(&mut Environment, &mut bool));
 /// The first row shows every model in full, which is what a scene without
 /// low-poly versions costs. The last four are the quality levels as players
 /// get them.
-const CHANGES: [Change; 10] = [
+const CHANGES: [Change; 11] = [
     ("no low-poly", QualityLevel::High, |_, _| {}),
     ("no corner shade", QualityLevel::High, |environment, _| {
         environment.ambient_occlusion = 0.0
+    }),
+    ("no soft edges", QualityLevel::High, |environment, _| {
+        environment.edge_blend = 0.0
     }),
     ("no mirror images", QualityLevel::High, |environment, _| {
         environment.reflections = false
@@ -119,7 +122,7 @@ const CHANGES: [Change; 10] = [
 
 /// Rows before this one keep every model in full, to measure one thing at a
 /// time.
-const FIRST_LEVEL: usize = 6;
+const FIRST_LEVEL: usize = 7;
 
 fn main() {
     let side = std::env::args()

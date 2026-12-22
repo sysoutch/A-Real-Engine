@@ -50,7 +50,7 @@
   </div>
   <picture class="poster">
     <source media="(max-width: 767px)" srcset="img/landscape-small.webp">
-    <img class="view" src="img/landscape.webp" width="2400" height="1200" fetchpriority="high" alt="A pond in a meadow with two pine trees, barrels and a path of bare earth. Behind it are snowy hills with trails in the snow and blocks of cracked ice.">
+    <img class="view" src="img/landscape.webp" width="2400" height="1200" fetchpriority="high" alt="A pond in a meadow with two pine trees, barrels and a cobbled path. Behind it are snowy hills with trails in the snow and blocks of cracked ice.">
   </picture>
   <picture class="poster" data-low-poly>
     <source media="(max-width: 767px)" data-srcset="img/landscape-low-poly-small.webp">
@@ -79,6 +79,11 @@
         <h3>Snow keeps trails</h3>
         <p>Footprints, a ploughed path, ski lines or tire treads. Fresh snow can fill them again.</p>
       </li>
+      <li class="roads">
+        <img src="img/roads.webp" width="1280" height="720" loading="lazy" alt="Pieces of road next to each other: concrete with edges of dirt, earth between banks of snow, cobblestones in grass, and sand between stones.">
+        <h3>Any road, any edge</h3>
+        <p>Concrete between dirt, cobblestones in grass, a track through snow, or rails on gravel. The ground looks deep up close.</p>
+      </li>
       <li>
         <video muted loop playsinline controls preload="none" width="960" height="540" poster="clips/under_water.webp" aria-label="The camera sinks from the shore of a pond below the surface, where stones lie on the ground in rippling light.">
           <source src="clips/under_water.mp4" type="video/mp4">
@@ -105,23 +110,27 @@
 </section>
 
 <section class="rush stage" data-game="coin_rush" data-title="Coin rush" aria-labelledby="rush-title">
-  <div class="rush-text poster">
+  <div class="wide split">
+  <div class="rush-text">
     <h2 id="rush-title">Coin rush is a whole small game</h2>
     <p class="lead">Eight coins, a hero, and a spiky ball that is after you. It was built in the editor with Lua scripts, and the next two parts show how.</p>
     <p class="actions">
       <a class="button" href="play/?game=coin_rush" data-start><span class="icon play" aria-hidden="true"></span>Play Coin rush</a>
     </p>
-    <p class="note">Loads 25 MB. Walk with WASD or the arrow keys, jump with Space.</p>
+    <p class="note">Loads 26 MB. Walk with WASD or the arrow keys, jump with Space.</p>
     <p class="note touch-note">You need a keyboard or a gamepad to walk.</p>
   </div>
+  <div class="screen" data-screen>
   <picture class="poster">
     <source media="(max-width: 767px)" srcset="img/coin-rush-small.webp">
-    <img class="level" src="img/coin-rush.webp" width="2400" height="1200" loading="lazy" alt="The level of Coin rush: a small island with trees, bushes, two stone blocks with grass on top, a jetty and gold coins. The hero stands in the middle, and a red ball with spikes waits at the back.">
+    <img src="img/coin-rush.webp" width="1920" height="1200" loading="lazy" alt="The level of Coin rush: a small island with trees, bushes, two stone blocks with grass on top, a jetty and gold coins. The hero stands in the middle, and a red ball with spikes waits at the back.">
   </picture>
   <picture class="poster" data-low-poly>
     <source media="(max-width: 767px)" data-srcset="img/coin-rush-low-poly-small.webp">
-    <img class="level" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-src="img/coin-rush-low-poly.webp" width="2400" height="1200" alt="">
+    <img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-src="img/coin-rush-low-poly.webp" width="1920" height="1200" alt="">
   </picture>
+  </div>
+  </div>
 </section>
 
 <section class="scripts" id="scripts" aria-labelledby="scripts-title">
@@ -362,6 +371,8 @@
       <nav aria-label="Guides">
         <p class="label">Guides</p>
         <a href="docs/projects.html">Starting a project</a>
+        <a href="docs/assistant.html">Working with an assistant</a>
+        <a href="docs/assistant-tools.html">The assistant's tools</a>
         <a href="docs/scripting.html">Scripting in Lua</a>
         <a href="docs/csharp.html">Scripting in C#</a>
         <a href="docs/script-api.html">Script functions</a>

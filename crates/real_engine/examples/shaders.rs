@@ -45,11 +45,41 @@ const FLOOR_WIDTH: f32 = 7.0;
 /// Where the snow keeps trails.
 const SNOW_FIELD: Vec2 = Vec2::new(14.0, 5.0);
 
-/// How much a place belongs to the trodden path through the meadow, 0 to 1.
-fn path(x: f32, z: f32) -> f32 {
-    let middle = 12.0 + (x * 0.22).sin() * 2.2 + (x * 0.07).cos() * 1.5;
-    (1.0 - ((z - middle).abs() - 0.5) / 0.9).clamp(0.0, 1.0)
+/// The Z of the middle of the trodden path through the meadow.
+fn path_middle(x: f32) -> f32 {
+    12.0 + (x * 0.22).sin() * 2.2 + (x * 0.07).cos() * 1.5
 }
+
+/// How much a place belongs to that path, 0 to 1.
+fn path(x: f32, z: f32) -> f32 {
+    (1.0 - ((z - path_middle(x)).abs() - 0.75) / 0.4).clamp(0.0, 1.0)
+}
+
+/// From the middle of the path to the line along its edge.
+const PATH_SIDE: f32 = 0.95;
+/// What lies along the path, from one X to another. The first list is for the
+/// side towards the lake.
+const PATH_EDGES: [&[(PathEdge, f32, f32)]; 2] = [
+    &[
+        (PathEdge::Dirt, -30.0, -21.0),
+        (PathEdge::Grass, -21.0, -17.0),
+        (PathEdge::Stones, -17.0, -12.0),
+        (PathEdge::Dirt, 1.0, 4.6),
+        (PathEdge::Snow, 4.6, 12.0),
+        (PathEdge::Ice, 12.0, 17.0),
+        (PathEdge::Snow, 17.0, 30.0),
+    ],
+    &[
+        (PathEdge::Grass, -30.0, -18.0),
+        (PathEdge::Stones, -18.0, -12.0),
+        (PathEdge::Stones, 1.0, 4.8),
+        (PathEdge::Ice, 4.8, 9.0),
+        (PathEdge::Snow, 9.0, 30.0),
+    ],
+];
+/// Between these two X there is nothing solid along the path. The edge is
+/// painted into the ground there.
+const PAINTED_EDGE: (f32, f32) = (-12.0, 1.0);
 
 /// How much a place belongs to a patch of dry, yellow meadow, 0 to 1.
 fn dry(x: f32, z: f32) -> f32 {
@@ -61,7 +91,7 @@ fn dry(x: f32, z: f32) -> f32 {
 /// The ground seen from above: soil, dry patches and a path. The terrain shows
 /// it, and the grass takes its colors from it.
 fn ground_picture() -> Image {
-    const SIZE: u32 = 256;
+    const SIZE: u32 = 512;
     let byte = |c: f32| (c.clamp(0.0, 1.0) * 255.0) as u8;
     let mut rgba = Vec::with_capacity((SIZE * SIZE * 4) as usize);
     for row in 0..SIZE {
@@ -72,7 +102,10 @@ fn ground_picture() -> Image {
             let straw = Vec3::new(0.62, 0.52, 0.12);
             let earth = Vec3::new(0.42, 0.30, 0.17);
             let color = soil.lerp(straw, dry(x, z)).lerp(earth, path(x, z));
-            rgba.extend([byte(color.x), byte(color.y), byte(color.z), 255]);
+            // Alpha says where the edge of the path is painted.
+            let inside = (x - PAINTED_EDGE.0).min(PAINTED_EDGE.1 - x);
+            let painted = (inside / 1.6 + 0.35).clamp(0.0, 1.0);
+            rgba.extend([byte(color.x), byte(color.y), byte(color.z), byte(painted)]);
         }
     }
     Image {
@@ -85,7 +118,7 @@ fn ground_picture() -> Image {
 
 /// Places worth looking from: a name, where the camera is and what it looks at.
 /// The number keys jump to them, and `--shot` takes a picture from each.
-const VIEWS: [(&str, Vec3, Vec3); 10] = [
+const VIEWS: [(&str, Vec3, Vec3); 13] = [
     (
         "bending",
         Vec3::new(-13.5, 3.4, 14.4),
@@ -135,6 +168,23 @@ const VIEWS: [(&str, Vec3, Vec3); 10] = [
         "mirror",
         Vec3::new(FLOOR.x + 6.0, 2.6, FLOOR.y + 5.5),
         Vec3::new(FLOOR.x, 1.0, FLOOR.y),
+    ),
+    // Blades and flowers in front of water, whose edges have to stay clean.
+    (
+        "edges",
+        Vec3::new(-5.6, 1.9, 13.4),
+        Vec3::new(-2.0, 0.1, 8.0),
+    ),
+    // The path and what lies along it, first in the meadow, then in the snow.
+    (
+        "path",
+        Vec3::new(-13.0, 2.6, 13.6),
+        Vec3::new(-6.0, 0.3, 11.2),
+    ),
+    (
+        "snowy_path",
+        Vec3::new(1.4, 3.2, 14.6),
+        Vec3::new(9.0, 1.2, 13.2),
     ),
 ];
 
@@ -306,6 +356,8 @@ fn setup(
         texture: Some(picture),
         color: Vec4::ONE,
         ..Material::ground()
+            .with_road(Road::Cobblestones)
+            .with_path_edge(PathEdge::Grass, 0.4)
     };
     // Some puddles, which mirror what stands around them.
     soil.extra.x = 0.55;
@@ -344,6 +396,41 @@ fn setup(
         },
         Transform::from_xyz(LAKE.x, 0.0, LAKE.y),
     ));
+    for (side, pieces) in PATH_EDGES.into_iter().enumerate() {
+        for &(kind, from, to) in pieces {
+            let count = ((to - from) * 2.0) as u32;
+            let mut line: Vec<Vec2> = (0..=count)
+                .map(|step| {
+                    let x = from + (to - from) * step as f32 / count as f32;
+                    let far = if side == 0 { -PATH_SIDE } else { PATH_SIDE };
+                    Vec2::new(x, path_middle(x) + far)
+                })
+                .collect();
+            if side == 1 {
+                // The path has to lie at the right hand.
+                line.reverse();
+            }
+            let floor = |x: f32, z: f32| {
+                let y = ground(x, z);
+                let paved = (x - FLOOR.x).abs().max((z - FLOOR.y).abs()) < FLOOR_WIDTH * 0.5 + 0.3;
+                let snow = snowy(x, z).clamp(-0.3, 0.18).max(0.0);
+                (y > 0.0 && !paved).then_some(y + snow)
+            };
+            let material = match kind {
+                PathEdge::Grass => grass,
+                _ => materials.add(kind.material()),
+            };
+            commands.spawn(MeshRenderer {
+                mesh: both(
+                    &mut meshes,
+                    Mesh::path_edge(kind, &line, floor),
+                    Mesh::simple_path_edge(kind, &line, floor).faceted(),
+                ),
+                material,
+            });
+        }
+    }
+
     // Bushes first: grass and flowers must not grow through them.
     let middles = RefCell::new(Vec::new());
     let thicket = |x: f32, z: f32| {
@@ -369,10 +456,12 @@ fn setup(
     let meadow = |x: f32, z: f32| {
         let y = ground(x, z);
         let paved = (x - FLOOR.x).abs().max((z - FLOOR.y).abs()) < FLOOR_WIDTH * 0.5 + 0.3;
+        // The edge of the path needs its place too.
+        let off_path = (z - path_middle(x)).abs() > PATH_SIDE + 0.2;
         let bush = middles
             .iter()
             .any(|middle| middle.distance(Vec2::new(x, z)) < 0.55);
-        (y > 0.35 && snowy(x, z) < -0.1 && path(x, z) < 0.6 && !paved && !bush).then_some(y)
+        (y > 0.35 && snowy(x, z) < -0.1 && off_path && !paved && !bush).then_some(y)
     };
     commands.spawn(MeshRenderer {
         mesh: both(
@@ -654,7 +743,7 @@ fn main() {
 #[cfg(not(target_arch = "wasm32"))]
 const CLIP_RATE: u32 = 30;
 #[cfg(not(target_arch = "wasm32"))]
-const CLIP_SIZE: (u32, u32) = (1280, 720);
+const CLIP_SIZE: (u32, u32) = (1920, 1080);
 
 /// A short film: its name, its length in seconds, and where the camera is and
 /// what it looks at for a time from 0 to 1.
@@ -715,12 +804,23 @@ const CLIPS: [Clip; 6] = [
     }),
 ];
 
+/// Everything at its best, for pictures and clips.
+#[cfg(not(target_arch = "wasm32"))]
+fn best_quality(app: &mut App) {
+    app.world.resource_mut::<Quality>().level = QualityLevel::Ultra;
+    let mut environment = app.world.resource_mut::<Environment>();
+    environment.shadow_resolution = 8192;
+    environment.look.bloom = environment.look.bloom.max(0.3);
+}
+
 /// Saves every picture of every clip as `<folder>/<clip>/0001.png` and so on.
 /// A tool such as ffmpeg turns them into films.
 #[cfg(not(target_arch = "wasm32"))]
 fn save_clips(mut app: App, folder: &str, only: &[String]) {
     let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
         .expect("no graphics card available");
+    app.tick(0.0);
+    best_quality(&mut app);
     app.world.resource_mut::<Environment>().look = Look::preset(LookPreset::Natural);
     let step = 1.0 / CLIP_RATE as f32;
     // Long enough for the trails to show what they are.
@@ -761,6 +861,7 @@ fn save_clips(mut app: App, folder: &str, only: &[String]) {
         }
         println!("saved {count} pictures to {into}");
         app.world.resource_mut::<Environment>().look = Look::preset(LookPreset::Natural);
+        best_quality(&mut app);
     }
 }
 
@@ -769,18 +870,31 @@ fn save_pictures(mut app: App, folder: &str, (width, height): (u32, u32), only: 
     let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
         .expect("no graphics card available");
     // Long enough for the trails to show what they are.
+    app.tick(0.0);
+    best_quality(&mut app);
     for _ in 0..360 {
         app.tick(0.05);
     }
     std::fs::create_dir_all(folder).expect("could not make the folder for the pictures");
-    // The picture at the top of the website, with room for text at its left.
+    // The picture at the top of the website, with nothing but trees and
+    // meadow at its left, where the text stands.
     let website = (
         "website",
-        Vec3::new(-8.8, 3.9, 16.4),
-        Vec3::new(-7.4, 0.8, 0.0),
+        Vec3::new(-14.0, 3.9, 14.6),
+        Vec3::new(-10.8, 0.8, 0.0),
     );
     let views = VIEWS.into_iter().chain([website]);
     for (name, eye, target) in views.filter(|view| only.is_none_or(|only| only == view.0)) {
+        if name == website.0 {
+            // Nobody walks through this picture.
+            let mut walkers = app.world.query::<(&mut Route, &Presence)>();
+            for (mut route, _) in walkers.iter_mut(&mut app.world) {
+                if !route.swims {
+                    route.center = Vec2::new(-8.0, 24.0);
+                    route.reach = Vec2::ZERO;
+                }
+            }
+        }
         for _ in 0..20 {
             app.tick(0.05);
         }
@@ -868,7 +982,7 @@ fn save_pictures(mut app: App, folder: &str, (width, height): (u32, u32), only: 
         .expect("could not save the picture");
         println!("saved {path}");
     }
-    app.world.resource_mut::<Quality>().level = QualityLevel::High;
+    best_quality(&mut app);
 
     // The same view in every look.
     let (_, eye, target) = VIEWS[6];
