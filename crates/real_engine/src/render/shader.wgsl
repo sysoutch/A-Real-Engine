@@ -27,6 +27,7 @@ struct Material {
 @group(0) @binding(0) var<uniform> globals: Globals;
 @group(0) @binding(1) var shadow_map: texture_depth_2d;
 @group(0) @binding(2) var shadow_sampler: sampler_comparison;
+@group(0) @binding(3) var bone_texture: texture_2d<f32>; // three texels per bone
 
 @group(1) @binding(0) var<uniform> material: Material;
 @group(1) @binding(1) var color_texture: texture_2d<f32>;
@@ -51,6 +52,11 @@ struct InstanceIn {
     @location(8) region: vec4<f32>,
 };
 
+struct BonesIn {
+    @location(10) bones: vec4<u32>,
+    @location(11) weights: vec4<f32>,
+};
+
 struct Varyings {
     @builtin(position) clip: vec4<f32>,
     @location(0) world: vec3<f32>,
@@ -66,13 +72,37 @@ fn model_matrix(i: InstanceIn) -> mat4x4<f32> {
     return mat4x4<f32>(i.m0, i.m1, i.m2, i.m3);
 }
 
+fn bone_row(index: u32) -> vec4<f32> {
+    return textureLoad(bone_texture, vec2<i32>(i32(index % 1024u), i32(index / 1024u)), 0);
+}
+
+// Where the bones put a vertex. The instance tells where its bones start.
+fn skin_matrix(i: InstanceIn, b: BonesIn) -> mat4x4<f32> {
+    let first = u32(i.region.x);
+    let weights = b.weights / max(dot(b.weights, vec4<f32>(1.0)), 0.0001);
+    var x = vec4<f32>(0.0);
+    var y = vec4<f32>(0.0);
+    var z = vec4<f32>(0.0);
+    for (var k = 0; k < 4; k++) {
+        let weight = weights[k];
+        if weight > 0.0 {
+            let start = first + b.bones[k] * 3u;
+            x += bone_row(start) * weight;
+            y += bone_row(start + 1u) * weight;
+            z += bone_row(start + 2u) * weight;
+        }
+    }
+    return transpose(mat4x4<f32>(x, y, z, vec4<f32>(0.0, 0.0, 0.0, 1.0)));
+}
+
 // Correct for uneven and negative scale without needing an inverse matrix.
-fn world_normal(i: InstanceIn, n: vec3<f32>) -> vec3<f32> {
-    let mirrored = dot(i.m0.xyz, cross(i.m1.xyz, i.m2.xyz)) < 0.0;
-    return select(1.0, -1.0, mirrored) * normalize(
-        cross(i.m1.xyz, i.m2.xyz) * n.x
-        + cross(i.m2.xyz, i.m0.xyz) * n.y
-        + cross(i.m0.xyz, i.m1.xyz) * n.z);
+fn world_normal(m: mat4x4<f32>, n: vec3<f32>) -> vec3<f32> {
+    let x = m[0].xyz;
+    let y = m[1].xyz;
+    let z = m[2].xyz;
+    let mirrored = dot(x, cross(y, z)) < 0.0;
+    return select(1.0, -1.0, mirrored)
+        * normalize(cross(y, z) * n.x + cross(z, x) * n.y + cross(x, y) * n.z);
 }
 
 fn hash2(p: vec2<f32>) -> f32 {
@@ -197,19 +227,33 @@ fn vs_shadow(v: VertexIn, i: InstanceIn) -> @builtin(position) vec4<f32> {
     return globals.light_view_proj * model_matrix(i) * vec4<f32>(v.position, 1.0);
 }
 
+@vertex
+fn vs_shadow_skinned(v: VertexIn, i: InstanceIn, b: BonesIn) -> @builtin(position) vec4<f32> {
+    return globals.light_view_proj * skin_matrix(i, b) * vec4<f32>(v.position, 1.0);
+}
+
 struct CutoutVaryings {
     @builtin(position) clip: vec4<f32>,
     @location(0) uv: vec2<f32>,
     @location(1) alpha: f32,
 };
 
-@vertex
-fn vs_shadow_cutout(v: VertexIn, i: InstanceIn) -> CutoutVaryings {
+fn cutout_shadow(v: VertexIn, i: InstanceIn, m: mat4x4<f32>) -> CutoutVaryings {
     var out: CutoutVaryings;
-    out.clip = globals.light_view_proj * model_matrix(i) * vec4<f32>(v.position, 1.0);
+    out.clip = globals.light_view_proj * m * vec4<f32>(v.position, 1.0);
     out.uv = v.uv;
     out.alpha = v.color.a * i.color.a * material.color.a;
     return out;
+}
+
+@vertex
+fn vs_shadow_cutout(v: VertexIn, i: InstanceIn) -> CutoutVaryings {
+    return cutout_shadow(v, i, model_matrix(i));
+}
+
+@vertex
+fn vs_shadow_cutout_skinned(v: VertexIn, i: InstanceIn, b: BonesIn) -> CutoutVaryings {
+    return cutout_shadow(v, i, skin_matrix(i, b));
 }
 
 @fragment
@@ -265,16 +309,25 @@ fn fs_line(in: LineVaryings) -> @location(0) vec4<f32> {
 
 // -------------------------------------------------------------------- lit
 
-@vertex
-fn vs_mesh(v: VertexIn, i: InstanceIn) -> Varyings {
+fn mesh_varyings(v: VertexIn, i: InstanceIn, m: mat4x4<f32>) -> Varyings {
     var out: Varyings;
-    let world = model_matrix(i) * vec4<f32>(v.position, 1.0);
+    let world = m * vec4<f32>(v.position, 1.0);
     out.clip = globals.view_proj * world;
     out.world = world.xyz;
-    out.normal = world_normal(i, v.normal);
+    out.normal = world_normal(m, v.normal);
     out.uv = v.uv;
     out.color = i.color * v.color;
     return out;
+}
+
+@vertex
+fn vs_mesh(v: VertexIn, i: InstanceIn) -> Varyings {
+    return mesh_varyings(v, i, model_matrix(i));
+}
+
+@vertex
+fn vs_mesh_skinned(v: VertexIn, i: InstanceIn, b: BonesIn) -> Varyings {
+    return mesh_varyings(v, i, skin_matrix(i, b));
 }
 
 // Turns a normal by a direction from a normal map. How the image lies on the
@@ -567,7 +620,7 @@ fn vs_grass(v: VertexIn, i: InstanceIn) -> Varyings {
     world += vec3<f32>(bend * 0.85, -abs(bend) * 0.25, bend * 0.5);
     out.clip = globals.view_proj * vec4<f32>(world, 1.0);
     out.world = world;
-    out.normal = world_normal(i, v.normal);
+    out.normal = world_normal(model_matrix(i), v.normal);
     out.uv = v.uv;
     out.color = vec4<f32>(i.color.rgb, gust);
     return out;

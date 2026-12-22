@@ -20,6 +20,7 @@ function Coin:on_touch(other)
 	self.taken = true
 	Game.coins_left = Game.coins_left - 1
 	audio.play("coin", { variation = 0.05 })
+	other:play_over("Cheer")
 	particles.play("sparks", self.entity.position)
 	self.entity:destroy()
 	if Game.coins_left == 0 then

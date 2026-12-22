@@ -5,6 +5,15 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- GAME-4 to 7 done: animation of models and sprites, in `real_animation`. Guide
+  in `docs/animation.md`. Coin rush has a hero who stands, runs, jumps and cheers.
+  - Smooth changes, mixing by a value (walk to run), rules that switch
+    animations, one animation over another, tweens in Lua.
+  - Models move while editing. **Animate** in the scene's toolbar turns it off.
+  - Checked with one character made by a script (11 bones), on desktop, WebGPU
+    and WebGL2. Not checked: characters from Blender or Mixamo, crowds and speed.
+    Sprite animation was only checked by a test, not on screen.
+  - Characters are drawn one by one, not many at once.
 - REND-8, REND-5 and REND-19 done: glTF models, imported in the editor and used
   like prefabs. Guide in `docs/models.md`. Coin rush has trees.
   - `cargo run -p real_demos --example show_model -- <file>` shows any model.
@@ -13,7 +22,7 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   - `MeshCollider` makes what an object shows solid.
   - Checked with models made by a script, on desktop, WebGPU and WebGL2. Not
     checked: models from Blender or a shop, and very large ones.
-  - Not read: animations, shape keys, lights, cameras, compressed files.
+  - Not read: shape keys, lights, cameras, compressed files.
   - Parents in scene files are positions in the list. When editing one by hand,
     add objects at the end.
 - GAME-8 done: game UI in `real_ui`, arranged in the editor's Game tab. Guide in

@@ -225,3 +225,35 @@ fn spawned_objects_can_be_used_at_once_and_scenes_can_change() {
     assert_eq!(names, ["second"]);
     assert_eq!(notes(&mut app), ["size 7"]);
 }
+
+#[test]
+fn tweens_go_from_0_to_1_and_end() {
+    let mut app = app(&[(
+        "scripts/tween.lua",
+        r#"
+        local Tween = {}
+        function Tween:start()
+            self:tween(0.5, function(part)
+                self.entity.position = vec(part * 10, 0, 0)
+            end, { ease = "linear", done = function() note("done") end })
+            for _, ease in ipairs({ "smooth", "in", "out", "back", "bounce" }) do
+                local last
+                self:tween(0.5, function(part) last = part end, {
+                    ease = ease,
+                    done = function() assert(last == 1) end,
+                })
+            end
+            assert(not pcall(function() self:tween(1, print, { ease = "wrong" }) end))
+        end
+        return Tween
+        "#,
+    )]);
+    let entity = add(&mut app, "Tween", "scripts/tween.lua");
+    let places = [0; 6].map(|_| {
+        app.tick(0.125);
+        x(&app, entity)
+    });
+    assert!(places.is_sorted() && places.contains(&5.0), "{places:?}");
+    assert_eq!(places[5], 10.0);
+    assert_eq!(notes(&mut app), ["done"]);
+}

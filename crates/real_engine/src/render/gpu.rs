@@ -13,6 +13,7 @@ use wgpu::util::DeviceExt;
 
 use super::overlay::OverlayPass;
 use super::pipelines::{Blend, Look, Pipeline, Pipelines};
+use super::skin::BoneEntities;
 use super::texture::{upload, Purpose};
 use super::*;
 use crate::assets::Assets;
@@ -23,6 +24,10 @@ pub(super) const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 pub(super) const SAMPLES: u32 = 4;
 const SHADOW_SIZE: u32 = 2048;
 const MAX_POINTS: usize = 8;
+/// Also in `shader.wgsl`.
+const BONES_WIDTH: u32 = 1024;
+/// What every graphics card can do.
+const BONES_HEIGHT: u32 = 2048;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -62,6 +67,7 @@ struct MaterialUniform {
 pub(super) struct Instance {
     model: Mat4,
     color: Vec4,
+    /// For characters, X is where their bones start.
     region: Vec4,
 }
 
@@ -118,6 +124,16 @@ struct GpuMesh {
     indices: wgpu::Buffer,
     count: u32,
     center: Vec3,
+    /// For each vertex, the bones that hold it.
+    skin: Option<wgpu::Buffer>,
+}
+
+/// A mesh to draw, and where.
+struct Model {
+    renderer: MeshRenderer,
+    matrix: Mat4,
+    /// Where its bones start.
+    bones: Option<u32>,
 }
 
 struct GpuImage {
@@ -166,6 +182,9 @@ pub struct Renderer {
     sprites: HashMap<Option<u32>, GpuMaterial>,
     views: Vec<ViewSlot>,
     instances: wgpu::Buffer,
+    /// Matrices of all bones, three texels each. A texture, because WebGL2 has
+    /// no other place for that many numbers.
+    bones: wgpu::Texture,
     lines: wgpu::Buffer,
     /// One per picture size in use, most recent last.
     targets: Vec<Targets>,
@@ -265,15 +284,21 @@ impl Renderer {
                 entries,
             })
         };
+        let bones = wgpu::BindGroupLayoutEntry {
+            visibility: wgpu::ShaderStages::VERTEX,
+            ..texture(3, wgpu::TextureSampleType::Float { filterable: false })
+        };
         let globals_layout = layout(
             "globals",
             &[
                 uniform(0),
                 texture(1, wgpu::TextureSampleType::Depth),
                 sampler(2, wgpu::SamplerBindingType::Comparison),
+                bones,
             ],
         );
-        let shadow_layout = layout("shadow globals", &[uniform(0)]);
+        let shadow_layout = layout("shadow globals", &[uniform(0), bones]);
+        let screen_layout = layout("screen", &[uniform(0)]);
         let material_layout = layout(
             "material",
             &[
@@ -337,7 +362,8 @@ impl Renderer {
         let white = single([255; 4], Purpose::Picture);
         let even = single([128, 128, 255, 255], Purpose::Data);
         let instances = make_vertex_buffer::<Instance>(&device, 1024);
-        let overlay = OverlayPass::new(&device, format, &shadow_layout, &material_layout);
+        let bones = make_bone_texture(&device, 1);
+        let overlay = OverlayPass::new(&device, format, &screen_layout, &material_layout);
         let lines = make_vertex_buffer::<LineVertex>(&device, 256);
 
         Self {
@@ -361,6 +387,7 @@ impl Renderer {
             sprites: HashMap::new(),
             views: Vec::new(),
             instances,
+            bones,
             lines,
             targets: Vec::new(),
         }
@@ -391,7 +418,9 @@ impl Renderer {
         eye: Option<&Eye>,
     ) {
         let mut instances = Vec::new();
-        let views = self.collect(world, size, eye, &mut instances);
+        let mut bones = Vec::new();
+        let views = self.collect(world, size, eye, &mut instances, &mut bones);
+        self.upload_bones(bones);
         let lines: Vec<LineVertex> = world
             .resource::<Lines>()
             .0
@@ -428,9 +457,10 @@ impl Renderer {
             .flat_map(|view| view.opaque.iter().chain(&view.blended))
         {
             self.pipelines.prepare(&self.device, draw.pipeline);
-            if matches!(draw.pipeline, Pipeline::Mesh(look) if look.blend == Blend::Cutout) {
-                let shadow = Pipeline::Shadow { cutout: true };
-                self.pipelines.prepare(&self.device, shadow);
+            if let Pipeline::Mesh(look) = draw.pipeline {
+                if let Some(shadow) = look.shadow() {
+                    self.pipelines.prepare(&self.device, shadow);
+                }
             }
         }
 
@@ -550,12 +580,11 @@ impl Renderer {
             let Pipeline::Mesh(look) = draw.pipeline else {
                 continue;
             };
-            let Some(material) = self.group(draw).filter(|_| look.casts_shadow()) else {
+            let (Some(material), Some(shadow)) = (self.group(draw), look.shadow()) else {
                 continue;
             };
-            let cutout = look.blend == Blend::Cutout;
-            pass.set_pipeline(self.pipelines.get(Pipeline::Shadow { cutout }));
-            if cutout {
+            pass.set_pipeline(self.pipelines.get(shadow));
+            if look.blend == Blend::Cutout {
                 pass.set_bind_group(1, &material.group, &[]);
             }
             self.draw_geometry(&mut pass, draw);
@@ -589,6 +618,9 @@ impl Renderer {
                 };
                 pass.set_vertex_buffer(0, mesh.vertices.slice(..));
                 pass.set_vertex_buffer(1, self.instances.slice(offset..));
+                if let Some(skin) = &mesh.skin {
+                    pass.set_vertex_buffer(2, skin.slice(..));
+                }
                 pass.set_index_buffer(mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
                 pass.draw_indexed(0..mesh.count, 0, 0..count);
             }
@@ -624,6 +656,7 @@ impl Renderer {
         size: (u32, u32),
         eye: Option<&Eye>,
         instances: &mut Vec<Instance>,
+        bones: &mut Vec<Vec4>,
     ) -> Vec<View> {
         let mut cameras: Vec<(Camera, Mat4)> = match eye {
             Some(eye) => vec![(eye.camera, eye.transform)],
@@ -644,11 +677,21 @@ impl Renderer {
             .iter(world)
             .map(|(light, transform)| (*light, transform.translation()))
             .collect();
-        let models: Vec<(MeshRenderer, Mat4)> = world
-            .query::<(&MeshRenderer, &GlobalTransform)>()
+        let mut skinned = Vec::new();
+        let mut models: Vec<Model> = Vec::new();
+        for (renderer, transform, bones) in world
+            .query::<(&MeshRenderer, &GlobalTransform, Option<&BoneEntities>)>()
             .iter(world)
-            .map(|(renderer, transform)| (*renderer, transform.0))
-            .collect();
+        {
+            if let Some(bones) = bones {
+                skinned.push((models.len(), bones.entities.clone()));
+            }
+            models.push(Model {
+                renderer: *renderer,
+                matrix: transform.0,
+                bones: None,
+            });
+        }
         let sprites: Vec<(Sprite, Mat4)> = world
             .query::<(&Sprite, &GlobalTransform)>()
             .iter(world)
@@ -656,9 +699,12 @@ impl Renderer {
             .collect();
 
         let world = &*world;
+        for (index, entities) in skinned {
+            place_bones(world, &mut models[index], &entities, bones);
+        }
         let materials = world.resource::<Assets<Material>>();
         let billboards = &world.resource::<Billboards>().0;
-        for (renderer, _) in &models {
+        for Model { renderer, .. } in &models {
             self.prepare_mesh(world, renderer.mesh.index);
             self.prepare_material(world, renderer.material.index);
         }
@@ -680,20 +726,22 @@ impl Renderer {
 
                 let mut batches: BTreeMap<(Look, u32, u32), Vec<Instance>> = BTreeMap::new();
                 let mut blended = Vec::new();
-                for (renderer, model) in &models {
+                for model in &models {
+                    let (renderer, matrix) = (&model.renderer, &model.matrix);
                     let Some(material) = materials.get(renderer.material) else {
                         continue;
                     };
                     let instance = Instance {
-                        model: *model,
+                        model: *matrix,
                         color: Vec4::ONE,
-                        region: Vec4::ZERO,
+                        region: Vec4::X * model.bones.unwrap_or(0) as f32,
                     };
                     let (material_index, mesh) = (renderer.material.index, renderer.mesh.index);
-                    let look = Look::new(material, model.determinant() < 0.0);
+                    let look =
+                        Look::new(material, matrix.determinant() < 0.0, model.bones.is_some());
                     if look.blend == Blend::Alpha {
                         let center = self.meshes.get(&mesh).map(|mesh| mesh.center);
-                        let center = model.transform_point3(center.unwrap_or_default());
+                        let center = matrix.transform_point3(center.unwrap_or_default());
                         blended.push(Blended {
                             depth: (center - position).dot(forward),
                             pipeline: Pipeline::Mesh(look),
@@ -873,6 +921,29 @@ impl Renderer {
         }
     }
 
+    fn upload_bones(&mut self, mut bones: Vec<Vec4>) {
+        if bones.is_empty() {
+            return;
+        }
+        let height = (bones.len() as u32).div_ceil(BONES_WIDTH);
+        bones.resize((height * BONES_WIDTH) as usize, Vec4::ZERO);
+        if height > self.bones.height() {
+            self.bones = make_bone_texture(&self.device, height.next_power_of_two());
+            // They refer to the old texture.
+            self.views.clear();
+        }
+        self.queue.write_texture(
+            self.bones.as_image_copy(),
+            bytemuck::cast_slice(&bones),
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(BONES_WIDTH * size_of::<Vec4>() as u32),
+                rows_per_image: None,
+            },
+            extent((BONES_WIDTH, height)),
+        );
+    }
+
     fn prepare_mesh(&mut self, world: &World, index: u32) {
         let Some((mesh, version)) = world.resource::<Assets<Mesh>>().versioned(index) else {
             return;
@@ -907,6 +978,12 @@ impl Renderer {
                 wgpu::BufferUsages::INDEX,
             ),
             count: mesh.indices.len() as u32,
+            skin: mesh.skin.as_ref().map(|skin| {
+                buffer(
+                    bytemuck::cast_slice(&skin.weights),
+                    wgpu::BufferUsages::VERTEX,
+                )
+            }),
         };
         self.meshes.insert(index, mesh);
     }
@@ -1042,6 +1119,7 @@ impl Renderer {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        let bones = self.bones.create_view(&Default::default());
         let main = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("globals"),
             layout: &self.globals_layout,
@@ -1058,15 +1136,25 @@ impl Renderer {
                     binding: 2,
                     resource: wgpu::BindingResource::Sampler(&self.shadow_sampler),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::TextureView(&bones),
+                },
             ],
         });
         let shadow = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("shadow globals"),
             layout: &self.shadow_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: buffer.as_entire_binding(),
-            }],
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: buffer.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::TextureView(&bones),
+                },
+            ],
         });
         ViewSlot {
             buffer,
@@ -1138,6 +1226,47 @@ impl Renderer {
             nearest: false,
         })
     }
+}
+
+/// Adds the matrices of a character's bones. They replace its own place.
+fn place_bones(
+    world: &World,
+    model: &mut Model,
+    entities: &[Option<Entity>],
+    bones: &mut Vec<Vec4>,
+) {
+    let mesh = world.resource::<Assets<Mesh>>().get(model.renderer.mesh);
+    let Some(skin) = mesh.and_then(|mesh| mesh.skin.as_ref()) else {
+        return;
+    };
+    let fits = bones.len() + skin.bones.len() * 3 <= (BONES_WIDTH * BONES_HEIGHT) as usize;
+    if entities.len() != skin.bones.len() || !fits {
+        return;
+    }
+    let own = model.matrix;
+    model.bones = Some(bones.len() as u32);
+    for (index, (bone, entity)) in skin.bones.iter().zip(entities).enumerate() {
+        let place = entity.and_then(|entity| world.get::<GlobalTransform>(entity));
+        let matrix = place.map_or(own, |place| place.0 * bone.bind);
+        if index == 0 {
+            model.matrix = matrix;
+        }
+        let rows = matrix.transpose();
+        bones.extend([rows.x_axis, rows.y_axis, rows.z_axis]);
+    }
+}
+
+fn make_bone_texture(device: &wgpu::Device, height: u32) -> wgpu::Texture {
+    device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("bones"),
+        size: extent((BONES_WIDTH, height)),
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba32Float,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    })
 }
 
 fn extent((width, height): (u32, u32)) -> wgpu::Extent3d {

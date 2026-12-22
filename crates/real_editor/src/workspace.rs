@@ -134,6 +134,9 @@ pub struct Workspace {
     pub local: bool,
     pub snap: Snap,
     pub grid: bool,
+    /// Whether models move while editing.
+    pub animate: bool,
+    was_animated: bool,
     pub gizmo: Gizmo,
     pub element_drag: Option<Drag>,
     pub picker: Picker,
@@ -202,6 +205,8 @@ impl Workspace {
             local: false,
             snap: Snap::default(),
             grid: true,
+            animate: true,
+            was_animated: false,
             gizmo: Gizmo::default(),
             element_drag: None,
             picker: Picker::default(),
@@ -710,6 +715,9 @@ impl Workspace {
             images: names::<Image>(world),
             sounds: names::<Sound>(world),
             fonts: names::<Font>(world),
+            animations: std::iter::once(String::new())
+                .chain(names::<AnimationClip>(world))
+                .collect(),
             materials: BUILTIN_MATERIALS
                 .map(String::from)
                 .into_iter()
@@ -1001,6 +1009,14 @@ impl Workspace {
             }
         }
         self.live.follow(document);
+        if self.play.is_none() {
+            let world = &mut self.live.app.world;
+            if self.was_animated && !self.animate {
+                real_animation::reset(world);
+            }
+            self.was_animated = self.animate;
+            real_animation::preview(world, self.animate.then_some(delta));
+        }
         self.live.app.update_transforms();
 
         let pixels = context.pixels_per_point();

@@ -131,10 +131,11 @@ Task IDs are stable: use them in progress notes and session briefs.
 - [x] GAME-1 Lua scripts attached to entities
 - [x] GAME-2 Script hot reload, with errors shown instead of crashing
 - [x] GAME-3 Script API: input, transforms, physics, audio, spawning
-- [ ] GAME-4 Sprite animation
-- [ ] GAME-5 Skeletal animation with blending
-- [ ] GAME-6 Animation state machines
-- [ ] GAME-7 Tweens and timers
+- [x] GAME-4 Sprite animation
+- [x] GAME-5 Skeletal animation with blending
+- [x] GAME-6 Animation state machines
+- [x] GAME-7 Tweens and timers
+- [ ] GAME-15 More animation: shape keys, movement taken from the animation, feet that reach the ground
 - [x] GAME-8 Game UI: text, images, buttons, anchors, gamepad focus
 - [ ] GAME-14 More game UI: text input, scrolling, fades
 - [ ] GAME-9 Navigation and pathfinding

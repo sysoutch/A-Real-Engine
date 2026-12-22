@@ -147,6 +147,14 @@ impl<'a> Options<'a> {
         }
     }
 
+    pub fn text(&self, name: &str) -> Result<Option<&'a str>, String> {
+        match self.get(name) {
+            Data::Nil => Ok(None),
+            Data::Text(value) => Ok(Some(value)),
+            other => Err(format!("`{name}` should be text, not {}", other.kind())),
+        }
+    }
+
     pub fn vector(&self, name: &str) -> Result<Option<Vec3>, String> {
         match self.get(name) {
             Data::Nil => Ok(None),

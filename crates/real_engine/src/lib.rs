@@ -1,5 +1,6 @@
 //! Real Engine: a 2D and 3D game engine.
 
+pub mod animation;
 pub mod app;
 pub mod assets;
 pub mod input;
@@ -17,6 +18,7 @@ pub use logging::show_log;
 pub use window::{set_cursor_lock, Gamepads};
 
 pub mod prelude {
+    pub use crate::animation::AnimationClip;
     pub use crate::app::{App, AppExit, EngineSet, Stage};
     pub use crate::assets::{Assets, Handle};
     pub use crate::input::{GamepadAxis, GamepadButton, Input, KeyCode, MouseButton};

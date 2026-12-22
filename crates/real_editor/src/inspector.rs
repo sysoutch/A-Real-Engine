@@ -13,6 +13,8 @@ pub struct Names {
     pub images: Vec<String>,
     pub sounds: Vec<String>,
     pub fonts: Vec<String>,
+    /// The first one is empty, for none.
+    pub animations: Vec<String>,
 }
 
 /// Rotations are shown as angles. The same rotation has many angles, so the
@@ -315,6 +317,7 @@ impl Fields<'_> {
             Hint::Image => Some(&self.names.images),
             Hint::Sound => Some(&self.names.sounds),
             Hint::Font => Some(&self.names.fonts),
+            Hint::Animation => Some(&self.names.animations),
             _ => None,
         }
     }
@@ -423,13 +426,14 @@ fn color_field(ui: &mut Ui, parts: &mut [Value]) -> bool {
 
 fn pick_name(ui: &mut Ui, path: &str, names: &[String], name: &mut String) -> bool {
     let before = name.clone();
+    let label = |name: &str| if name.is_empty() { "none" } else { name }.to_string();
     ComboBox::from_id_salt((path, "name"))
-        .selected_text(name.as_str())
+        .selected_text(label(name))
         .truncate()
         .width(ui.available_width().min(220.0))
         .show_ui(ui, |ui| {
             for option in names {
-                ui.selectable_value(name, option.clone(), option);
+                ui.selectable_value(name, option.clone(), label(option));
             }
         });
     *name != before

@@ -57,6 +57,15 @@ impl Transform {
         self
     }
 
+    /// The place that is `part` (0 to 1) of the way to `other`.
+    pub fn lerp(&self, other: &Self, part: f32) -> Self {
+        Self {
+            translation: self.translation.lerp(other.translation, part),
+            rotation: self.rotation.slerp(other.rotation, part),
+            scale: self.scale.lerp(other.scale, part),
+        }
+    }
+
     pub fn forward(&self) -> Vec3 {
         self.rotation * Vec3::NEG_Z
     }

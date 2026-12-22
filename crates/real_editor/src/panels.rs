@@ -354,6 +354,8 @@ impl Workspace {
             ui.separator();
             ui.toggle_value(&mut self.camera.two_d, "2D");
             ui.toggle_value(&mut self.grid, "Grid");
+            ui.toggle_value(&mut self.animate, "Animate")
+                .on_hover_text("Show how models move while editing");
         });
     }
 

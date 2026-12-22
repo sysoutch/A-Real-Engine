@@ -2,9 +2,10 @@ use bevy_ecs::prelude::*;
 use bevy_ecs::schedule::{ScheduleLabel, Schedules};
 use bevy_ecs::system::ScheduleSystem;
 
+use crate::animation::AnimationClip;
 use crate::assets::Assets;
 use crate::input::Input;
-use crate::render::{Billboards, Environment, Image, Lines, Material, Mesh, Overlay};
+use crate::render::{find_bones, Billboards, Environment, Image, Lines, Material, Mesh, Overlay};
 use crate::time::Time;
 use crate::transform::propagate_transforms;
 use crate::window::{self, WindowConfig, WindowState};
@@ -67,6 +68,7 @@ impl App {
         world.init_resource::<Assets<Mesh>>();
         world.init_resource::<Assets<Image>>();
         world.init_resource::<Assets<Material>>();
+        world.init_resource::<Assets<AnimationClip>>();
 
         let mut app = Self {
             world,
@@ -86,7 +88,9 @@ impl App {
         }
         app.add_systems(
             Stage::PostUpdate,
-            propagate_transforms.in_set(EngineSet::Transforms),
+            (find_bones, propagate_transforms)
+                .chain()
+                .in_set(EngineSet::Transforms),
         );
         app
     }
@@ -139,6 +143,9 @@ impl App {
 
     /// Brings `GlobalTransform` up to date without running the game, for tools.
     pub fn update_transforms(&mut self) {
+        self.world
+            .run_system_cached(find_bones)
+            .expect("only needs assets that always exist");
         self.world
             .run_system_cached(propagate_transforms)
             .expect("only needs components that always exist");

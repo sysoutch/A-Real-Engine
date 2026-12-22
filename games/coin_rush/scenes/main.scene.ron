@@ -45,7 +45,6 @@
             name: Some("Player"),
             components: {
                 "Transform": (translation: (0, 1.1, 3)),
-                "MeshRenderer": (mesh: "capsule", material: "materials/hero.material.ron"),
                 "Collider": (shape: Capsule(radius: 0.5, height: 2.0)),
                 "CharacterController": (),
                 "Scripts": [(file: "scripts/player.lua")],
@@ -239,6 +238,28 @@
             components: {
                 "Transform": (translation: (8.8, 0, -3.5), rotation: (0, 0.2955, 0, 0.9553), scale: (1.35, 1.35, 1.35)),
                 "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Hero"),
+            parent: Some(5),
+            prefab: Some("models/hero.glb"),
+            components: {
+                "Transform": (translation: (0, -1, 0)),
+                "AnimationStates": (
+                    states: [
+                        (name: "Idle"),
+                        (name: "Move", clips: [(clip: "Walk", at: 1.5), (clip: "Run", at: 6)], speed: 1.3),
+                        (name: "Jump", looping: false),
+                    ],
+                    transitions: [
+                        (from: "", to: "Jump", when: [(value: "grounded", is: Below(0.5))], fade: 0.1),
+                        (from: "Jump", to: "Move", when: [(value: "grounded", is: Above(0.5)), (value: "speed", is: Above(0.3))], fade: 0.1),
+                        (from: "Jump", to: "Idle", when: [(value: "grounded", is: Above(0.5))], fade: 0.15),
+                        (from: "Idle", to: "Move", when: [(value: "speed", is: Above(0.3))], fade: 0.15),
+                        (from: "Move", to: "Idle", when: [(value: "speed", is: Below(0.3))], fade: 0.2),
+                    ],
+                ),
             },
         ),
     ],

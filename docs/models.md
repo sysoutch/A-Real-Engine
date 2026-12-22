@@ -48,10 +48,10 @@ local tree = spawn("tree", vec(3, 0, 5))
 
 ## What is read
 
-Meshes, names, the hierarchy, vertex colors and materials: color, metal and
+Meshes, names, the hierarchy, bones, [animations](animation.md), vertex colors
+and materials: color, metal and
 roughness, bumps, shading, glow, cut-out and see-through materials. Only PNG and
 JPEG images work.
 
-Not yet: animations, shape keys, lights and cameras. Characters appear in the
-pose they were saved in. Files that were compressed with Draco or meshopt are
+Not yet: shape keys, lights and cameras. Files that were compressed with Draco or meshopt are
 refused, so export them without compression.

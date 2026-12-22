@@ -15,10 +15,10 @@ const FILES: [(&str, &[u8]); 15] = project![
     "scenes/main.scene.ron",
     "prefabs/coin.prefab.ron",
     "materials/gold.material.ron",
-    "materials/hero.material.ron",
     "materials/chaser.material.ron",
     "materials/floor.material.ron",
     "materials/stone.material.ron",
+    "models/hero.glb",
     "models/tree.glb",
     "scripts/game.lua",
     "scripts/player.lua",
@@ -89,13 +89,18 @@ mod tests {
         game(&mut app);
         let mut fewest = usize::MAX;
         let mut lost_track = 0;
+        let mut shown = std::collections::BTreeSet::new();
         let again = crate::play(&mut app, bot, 60.0, |app| {
             let left = places(&mut app.world, "Coin").len();
             lost_track += places(&mut app.world, "Player").is_empty() as u32;
             fewest = fewest.min(left);
+            let mut heroes = app.world.query::<&real_animation::Playback>();
+            let states = heroes.iter(&app.world).filter_map(|hero| hero.current());
+            shown.extend(states.map(String::from));
             fewest == 0 && left == 8
         });
         assert!(again, "{fewest} coins could not be reached");
         assert_eq!(lost_track, 0);
+        assert!(shown.iter().eq(["Idle", "Jump", "Move"]), "{shown:?}");
     }
 }

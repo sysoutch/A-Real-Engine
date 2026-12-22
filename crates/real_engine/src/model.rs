@@ -9,7 +9,8 @@ use gltf::image::Source;
 use gltf::mesh::Mode;
 use serde_json::{json, Value};
 
-use crate::render::{Image, Material, Mesh, Transparency, Vertex};
+use crate::animation::{AnimationClip, Interpolation, Keys, Track};
+use crate::render::{Bone, BoneWeights, Image, Material, Mesh, Skin, Transparency, Vertex};
 use crate::transform::Transform;
 
 /// Everything in a model file. Names are unique within their list.
@@ -20,6 +21,7 @@ pub struct Model {
     pub meshes: Vec<(String, Mesh)>,
     /// Parents come before their children.
     pub nodes: Vec<ModelNode>,
+    pub animations: Vec<(String, AnimationClip)>,
 }
 
 /// The numbers are positions in [`Model::images`].
@@ -35,6 +37,7 @@ pub struct ModelMaterial {
 
 #[derive(Debug, Clone)]
 pub struct ModelNode {
+    /// Animations and skins find it by this name, so it is unique.
     pub name: String,
     pub parent: Option<usize>,
     pub transform: Transform,
@@ -48,8 +51,7 @@ impl Model {
     /// Reads a file that needs no others. Use [`pack`] first for a `.gltf`
     /// with separate files.
     ///
-    /// Characters appear in the pose they were saved in. Animations, shape
-    /// keys, lights and cameras are left out.
+    /// Shape keys, lights and cameras are left out.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, String> {
         let bytes = pack(bytes, &|_| None)?;
         // The library trusts some numbers that a damaged file can have wrong.
@@ -201,25 +203,25 @@ fn read(bytes: &[u8]) -> Result<Model, String> {
         materials: HashMap::new(),
         meshes: HashMap::new(),
         places: HashMap::new(),
-        bones: HashSet::new(),
+        names: HashMap::new(),
+        taken: HashSet::new(),
     };
     let scene = file.default_scene().or_else(|| file.scenes().next());
     let roots: Vec<_> = match scene {
         Some(scene) => scene.nodes().collect(),
         None => return Err("the model contains no scene".into()),
     };
-    for skin in file.skins() {
-        reader
-            .bones
-            .extend(skin.joints().map(|joint| joint.index()));
-    }
     for root in &roots {
         reader.measure(root, Mat4::IDENTITY, 0)?;
     }
     for root in &roots {
         reader.node(root, None);
     }
-    if reader.model.meshes.is_empty() {
+    for animation in file.animations() {
+        reader.animation(&animation);
+    }
+    // Some files only have a movement, for characters in other files.
+    if reader.model.meshes.is_empty() && reader.model.animations.is_empty() {
         return Err("the model contains nothing to show".into());
     }
     Ok(reader.model)
@@ -237,11 +239,16 @@ struct Reader<'a> {
     meshes: HashMap<(usize, usize, Option<usize>), Option<usize>>,
     /// Where each node is in the scene.
     places: HashMap<usize, Mat4>,
-    bones: HashSet<usize>,
+    /// What each node is called.
+    names: HashMap<usize, String>,
+    taken: HashSet<String>,
 }
 
 fn unique<T>(list: &[(String, T)], name: &str) -> String {
-    let taken = |name: &str| list.iter().any(|(other, _)| other == name);
+    not_taken(name, |name| list.iter().any(|(other, _)| other == name))
+}
+
+fn not_taken(name: &str, taken: impl Fn(&str) -> bool) -> String {
     (1..)
         .map(|number| match number {
             1 => name.to_string(),
@@ -259,21 +266,21 @@ impl<'a> Reader<'a> {
         }
         let place = parent * Mat4::from_cols_array_2d(&node.transform().matrix());
         self.places.insert(node.index(), place);
+        let mesh_name = node.mesh().and_then(|mesh| mesh.name());
+        let name = self.node_name(node.name().or(mesh_name).unwrap_or("Part"));
+        self.names.insert(node.index(), name);
         node.children()
             .try_for_each(|child| self.measure(&child, place, depth + 1))
     }
 
-    /// Bones are only kept where something hangs on them.
-    fn is_needed(&self, node: &gltf::Node) -> bool {
-        !self.bones.contains(&node.index()) || node.children().any(|child| self.is_needed(&child))
+    fn node_name(&mut self, name: &str) -> String {
+        let name = not_taken(name, |name| self.taken.contains(name));
+        self.taken.insert(name.clone());
+        name
     }
 
     fn node(&mut self, node: &gltf::Node, parent: Option<usize>) {
-        if !self.is_needed(node) {
-            return;
-        }
-        let mesh_name = node.mesh().and_then(|mesh| mesh.name());
-        let name = node.name().or(mesh_name).unwrap_or("Part").to_string();
+        let name = self.names[&node.index()].clone();
         let mut parts = Vec::new();
         if let Some(mesh) = node.mesh() {
             for part in mesh.primitives() {
@@ -301,13 +308,12 @@ impl<'a> Reader<'a> {
             parts.clear();
         }
         let index = self.model.nodes.len();
-        if !skinned || node.children().len() > 0 {
-            self.model.nodes.push(own);
-        }
+        self.model.nodes.push(own);
         for (mesh, material) in parts {
             let several = material.map(|index| self.model.materials[index].0.clone());
+            let name = self.node_name(several.as_ref().unwrap_or(&name));
             self.model.nodes.push(ModelNode {
-                name: several.filter(|_| !skinned).unwrap_or(name.clone()),
+                name,
                 parent: (!skinned).then_some(index),
                 transform: Transform::default(),
                 mesh: Some(mesh),
@@ -415,12 +421,14 @@ impl<'a> Reader<'a> {
             .flatten()
             .collect();
 
-        if let Some(skin) = skin {
-            self.pose(&mut vertices, part, skin);
-        }
+        let mut skin = skin.and_then(|skin| self.skin(&mut vertices, part, skin));
         if !has_normals {
             // Then every triangle is meant to be flat.
             vertices = indices.iter().map(|&i| vertices[i as usize]).collect();
+            if let Some(skin) = &mut skin {
+                let weights = indices.iter().map(|&i| skin.weights[i as usize]);
+                skin.weights = weights.collect();
+            }
             indices = (0..vertices.len() as u32).collect();
             for triangle in vertices.as_chunks_mut::<3>().0 {
                 let [a, b, c] = [0, 1, 2].map(|corner| Vec3::from(triangle[corner].position));
@@ -428,15 +436,23 @@ impl<'a> Reader<'a> {
                 triangle.iter_mut().for_each(|v| v.normal = normal.into());
             }
         }
-        (!indices.is_empty()).then_some(Mesh { vertices, indices })
+        (!indices.is_empty()).then_some(Mesh {
+            vertices,
+            indices,
+            skin,
+        })
     }
 
-    /// Moves the vertices to where the bones hold them.
-    fn pose(&self, vertices: &mut [Vertex], part: &gltf::Primitive, skin: &gltf::Skin) {
+    /// Which bones hold the vertices. Also moves the mesh to where the model
+    /// has it: files often store it in other units or lying down.
+    fn skin(
+        &self,
+        vertices: &mut [Vertex],
+        part: &gltf::Primitive,
+        skin: &gltf::Skin,
+    ) -> Option<Skin> {
         let reader = part.reader(|_| Some(self.data));
-        let (Some(joints), Some(weights)) = (reader.read_joints(0), reader.read_weights(0)) else {
-            return;
-        };
+        let (joints, weights) = (reader.read_joints(0)?, reader.read_weights(0)?);
         let bind = skin
             .reader(|_| Some(self.data))
             .read_inverse_bind_matrices();
@@ -445,31 +461,116 @@ impl<'a> Reader<'a> {
             .flatten()
             .map(|matrix| Mat4::from_cols_array_2d(&matrix))
             .collect();
-        let bones: Vec<Mat4> = skin
+        let mut bones: Vec<Bone> = skin
             .joints()
             .enumerate()
-            .map(|(index, joint)| {
-                let place = self.places.get(&joint.index()).copied().unwrap_or_default();
-                place * bind.get(index).copied().unwrap_or_default()
+            .map(|(index, joint)| Bone {
+                name: self.names.get(&joint.index()).cloned().unwrap_or_default(),
+                bind: bind.get(index).copied().unwrap_or_default(),
             })
             .collect();
-        for (vertex, (joints, weights)) in vertices
-            .iter_mut()
-            .zip(joints.into_u16().zip(weights.into_f32()))
-        {
-            let mut matrix = Mat4::ZERO;
-            for (joint, weight) in joints.into_iter().zip(weights) {
-                matrix += bones.get(joint as usize).copied().unwrap_or_default() * weight;
-            }
-            let total = matrix.w_axis.w;
-            if total > 0.0 {
-                let matrix = matrix * (1.0 / total);
-                let position = matrix.transform_point3(vertex.position.into());
-                let normal = matrix.transform_vector3(vertex.normal.into());
+        let first = skin.joints().next()?;
+        let place = self.places.get(&first.index()).copied();
+        let place = place.unwrap_or_default() * bones[0].bind;
+        let back = place.inverse();
+        if back.is_finite() {
+            let turn = back.transpose();
+            for vertex in vertices.iter_mut() {
+                let position = place.transform_point3(vertex.position.into());
+                let normal = turn.transform_vector3(vertex.normal.into());
                 vertex.position = position.into();
                 vertex.normal = normal.normalize_or_zero().into();
             }
+            bones.iter_mut().for_each(|bone| bone.bind *= back);
         }
+
+        let mut held: Vec<BoneWeights> = joints
+            .into_u16()
+            .zip(weights.into_f32())
+            .map(|(joints, weights)| {
+                let known = |index: usize| (joints[index] as usize) < bones.len();
+                let weights = [0, 1, 2, 3].map(|index| match known(index) {
+                    true => (weights[index].clamp(0.0, 1.0) * 65535.0).round() as u16,
+                    false => 0,
+                });
+                BoneWeights {
+                    bones: [0, 1, 2, 3].map(|index| if known(index) { joints[index] } else { 0 }),
+                    weights,
+                }
+            })
+            .collect();
+        let first_only = BoneWeights {
+            bones: [0; 4],
+            weights: [u16::MAX, 0, 0, 0],
+        };
+        held.resize(vertices.len(), first_only);
+        for weights in &mut held {
+            if weights.weights == [0; 4] {
+                *weights = first_only;
+            }
+        }
+        Some(Skin {
+            weights: held,
+            bones,
+        })
+    }
+
+    fn animation(&mut self, animation: &gltf::Animation) {
+        use gltf::animation::util::ReadOutputs;
+        let name = animation.name().map(String::from);
+        let name = name.unwrap_or_else(|| format!("animation {}", animation.index() + 1));
+        let mut tracks: Vec<Track> = Vec::new();
+        let mut places: HashMap<usize, usize> = HashMap::new();
+        for channel in animation.channels() {
+            // Parts outside of the scene do not exist here.
+            let node = channel.target().node().index();
+            let Some(node_name) = self.names.get(&node) else {
+                continue;
+            };
+            let reader = channel.reader(|_| Some(self.data));
+            let (Some(times), Some(values)) = (reader.read_inputs(), reader.read_outputs()) else {
+                continue;
+            };
+            let interpolation = match channel.sampler().interpolation() {
+                gltf::animation::Interpolation::Linear => Interpolation::Linear,
+                gltf::animation::Interpolation::Step => Interpolation::Step,
+                gltf::animation::Interpolation::CubicSpline => Interpolation::Smooth,
+            };
+            let straight = |value: [f32; 3]| Vec3::from(value).extend(0.0);
+            let index = *places.entry(node).or_insert_with(|| {
+                tracks.push(Track {
+                    node: node_name.clone(),
+                    ..Default::default()
+                });
+                tracks.len() - 1
+            });
+            let track = &mut tracks[index];
+            let (keys, values): (_, Vec<Vec4>) = match values {
+                ReadOutputs::Translations(values) => {
+                    (&mut track.translation, values.map(straight).collect())
+                }
+                ReadOutputs::Rotations(values) => {
+                    let values = values.into_f32().map(Vec4::from);
+                    (&mut track.rotation, values.collect())
+                }
+                ReadOutputs::Scales(values) => (&mut track.scale, values.map(straight).collect()),
+                ReadOutputs::MorphTargetWeights(_) => continue,
+            };
+            *keys = Keys::new(times.collect(), values, interpolation);
+            if keys.is_none() {
+                log::warn!("`{name}` in the model moves `{node_name}` in an unusable way");
+            }
+        }
+        tracks.retain(|track| {
+            track.translation.is_some() || track.rotation.is_some() || track.scale.is_some()
+        });
+        if tracks.is_empty() {
+            log::warn!("the animation `{name}` in the model moves nothing and is left out");
+            return;
+        }
+        let name = unique(&self.model.animations, &name);
+        let clip = AnimationClip::new(tracks);
+        self.model.animations.push((name, clip));
     }
 
     fn material(&mut self, material: &gltf::Material) -> Option<usize> {

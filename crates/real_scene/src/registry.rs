@@ -39,6 +39,7 @@ pub enum Hint {
     Image,
     Sound,
     Font,
+    Animation,
     /// Text with several lines.
     Paragraph,
 }

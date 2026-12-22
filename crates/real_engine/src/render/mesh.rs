@@ -3,6 +3,8 @@ use std::f32::consts::{PI, TAU};
 use bytemuck::{Pod, Zeroable};
 use glam::{Vec2, Vec3};
 
+use super::Skin;
+
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
 pub struct Vertex {
@@ -29,6 +31,8 @@ impl Vertex {
 pub struct Mesh {
     pub vertices: Vec<Vertex>,
     pub indices: Vec<u32>,
+    /// For characters that move.
+    pub skin: Option<Skin>,
 }
 
 impl Mesh {

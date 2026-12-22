@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use real_animation::AnimationPlayer;
 use real_engine::model::Model;
 use real_engine::prelude::*;
 use real_physics::{Collider, ColliderShape, PhysicsSet};
@@ -40,12 +41,32 @@ pub fn add_model(world: &mut World, name: &str, bytes: &[u8]) -> Result<(), Stri
         mesh_names.push(full(&part));
     }
 
+    let mut clips = world.resource_mut::<Assets<AnimationClip>>();
+    let mut clip_names = Vec::new();
+    for (part, clip) in model.animations {
+        clips.add_named(full(&part), clip);
+        clip_names.push(part);
+    }
+
     let file = name.rsplit('/').next().unwrap_or(name);
     // Without a place of its own, the parts would not be placed either.
     let root = RawValue::from_rust(&Transform::default()).map_err(|error| error.to_string())?;
+    let mut components = BTreeMap::from([("Transform".to_string(), root)]);
+    if !clip_names.is_empty() {
+        let standing = |name: &&String| name.to_lowercase().contains("idle");
+        let first = clip_names.iter().find(standing);
+        let first = first.or(clip_names.first().filter(|_| clip_names.len() == 1));
+        let player = AnimationPlayer {
+            clip: first.cloned().unwrap_or_default(),
+            model: name.into(),
+            ..Default::default()
+        };
+        let player = RawValue::from_rust(&player).map_err(|error| error.to_string())?;
+        components.insert("AnimationPlayer".into(), player);
+    }
     let mut entities = vec![SceneEntity {
         name: Some(file.split('.').next().unwrap_or(file).into()),
-        components: BTreeMap::from([("Transform".into(), root)]),
+        components,
         ..Default::default()
     }];
     for node in model.nodes {

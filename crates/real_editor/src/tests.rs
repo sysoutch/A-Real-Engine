@@ -281,3 +281,50 @@ fn prefabs_keep_what_they_were_made_from() {
         assert!(live.app.world.get::<MeshRenderer>(entity).is_some());
     }
 }
+
+#[test]
+fn models_move_while_editing_and_playing() {
+    let folder = Folder::new("animation");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, "Test", false);
+    robot.wait(1);
+    let source = folder.0.join(".source");
+    std::fs::create_dir_all(&source).unwrap();
+    let hero = include_bytes!("../../../games/coin_rush/models/hero.glb");
+    std::fs::write(source.join("hero.glb"), hero).unwrap();
+    let workspace = robot.workspace();
+    workspace.import(vec![source.join("hero.glb")]);
+    let kind = real_runtime::AssetKind::Model;
+    workspace.drop_asset(kind, "models/hero.glb", Vec3::ZERO, None);
+    let hero = workspace.selection[0];
+    robot.wait(2);
+    let hand = |robot: &mut Robot| {
+        let world = &mut robot.workspace().shown().app.world;
+        let mut parts = world.query::<(&Name, &Transform)>();
+        let hand = parts
+            .iter(world)
+            .find(|part| part.0.as_str() == "Hand left");
+        *hand.unwrap().1
+    };
+    // It stands with bent arms.
+    assert_ne!(hand(&mut robot).rotation, Quat::IDENTITY);
+    robot.workspace().start();
+    robot.wait(5);
+    assert_ne!(hand(&mut robot).rotation, Quat::IDENTITY);
+    robot.workspace().stop();
+
+    // Parts that are moved by hand stay there.
+    robot.workspace().run(Action::Unpack(hero));
+    robot.wait(2);
+    let workspace = robot.workspace();
+    let part = find_by_name(&workspace.document, "Hand left").unwrap();
+    let place = Transform::from_xyz(0.0, 1.0, 0.0);
+    workspace
+        .document
+        .edit(part, |node| node.set_transform(&place));
+    robot.wait(2);
+    assert_eq!(hand(&mut robot).translation, Vec3::Y);
+    robot.workspace().animate = false;
+    robot.wait(2);
+    assert_eq!(hand(&mut robot), place);
+}

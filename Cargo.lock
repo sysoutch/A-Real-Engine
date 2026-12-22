@@ -3282,6 +3282,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "real_animation"
+version = "0.1.0"
+dependencies = [
+ "bevy_ecs",
+ "log",
+ "real_engine",
+ "serde",
+]
+
+[[package]]
 name = "real_audio"
 version = "0.1.0"
 dependencies = [
@@ -3300,6 +3310,7 @@ dependencies = [
  "bevy_ecs",
  "image",
  "pollster",
+ "real_animation",
  "real_audio",
  "real_engine",
  "real_particles",
@@ -3320,6 +3331,7 @@ dependencies = [
  "image",
  "log",
  "pollster",
+ "real_animation",
  "real_audio",
  "real_engine",
  "real_particles",
@@ -3391,6 +3403,7 @@ version = "0.1.0"
 dependencies = [
  "bevy_ecs",
  "log",
+ "real_animation",
  "real_audio",
  "real_engine",
  "real_particles",

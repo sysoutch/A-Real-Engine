@@ -44,6 +44,7 @@ return Player
 | `on_touch(other)` | Something started touching this object, or entered its sensor |
 | `on_leave(other)` | It stopped touching |
 | `on_click(button)` | A button of the interface was pressed: this object, or one inside of it |
+| `on_animation_end(name)` | An animation that does not repeat is over, here or on something that belongs to this object |
 | `on_change(bar, value)` | The player moved a slider, in the same way |
 
 ## Vectors
@@ -76,6 +77,23 @@ self:task(function()
 	print("two")
 end)
 ```
+
+To change something smoothly, use `tween`. It calls the function every frame with
+a number that goes from 0 to 1:
+
+```lua
+local from, to = self.entity.position, vec(0, 5, 0)
+self:tween(0.5, function(part)
+	self.entity.position = from:lerp(to, part)
+end, { ease = "bounce", done = function() print("there") end })
+```
+
+`ease` can be `"smooth"` (the usual one), `"linear"`, `"in"`, `"out"`, `"back"`
+(goes a little too far) or `"bounce"`.
+
+## Animations
+
+[Animation](animation.md) explains how characters and sprites move.
 
 ## Several scripts
 

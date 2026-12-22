@@ -1,6 +1,7 @@
 //! Everything a game made in the editor needs: all engine features, their
 //! components in scene files, built-in assets, and projects.
 
+mod animation;
 mod components;
 mod interface;
 mod material;
@@ -23,12 +24,14 @@ pub fn plugin(app: &mut App) {
     app.add_plugin(real_physics::plugin)
         .add_plugin(real_particles::plugin)
         .add_plugin(real_audio::plugin)
+        .add_plugin(real_animation::plugin)
         .add_plugin(real_scene::plugin)
         .add_plugin(real_script::plugin)
         .add_plugin(real_ui::plugin)
         .add_plugin(model::plugin)
         .add_plugin(script::plugin)
-        .add_plugin(interface::plugin);
+        .add_plugin(interface::plugin)
+        .add_plugin(animation::plugin);
     components::register(&mut app.world.resource_mut());
     add_builtin_assets(&mut app.world);
 }

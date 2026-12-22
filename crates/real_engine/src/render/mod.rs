@@ -5,9 +5,12 @@ mod mesh;
 mod overlay;
 mod pipelines;
 mod scene;
+mod skin;
 mod texture;
 
 pub use gpu::{Eye, Renderer, WindowSurface};
 pub use mesh::{Mesh, Vertex};
 pub use overlay::{Overlay, OverlayQuad};
 pub use scene::*;
+pub(crate) use skin::find_bones;
+pub use skin::{Bone, BoneWeights, Skin};

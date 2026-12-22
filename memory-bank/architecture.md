@@ -5,6 +5,7 @@
 | `real_engine` | App loop, time, input, transforms, assets, renderer |
 | `real_physics` | Rapier 2D and 3D behind shared components |
 | `real_particles` | Emitters; writes `Billboards` every frame |
+| `real_animation` | Plays, blends and switches animations by moving entities; sprite animation |
 | `real_audio` | Sound effects, music, positional audio |
 | `real_scene` | Component registry, RON scenes, prefabs |
 | `real_script` | Script API, Lua, the `Scripts` component |
@@ -40,8 +41,13 @@ the scene being edited, which never runs.
 Models: `real_engine::model` reads a glTF file without knowing scenes.
 `real_runtime::add_model` turns it into the prefab "models/x.glb" and assets named
 "models/x.glb#part", so scenes, scripts and the editor need no code of their own
-for models. Characters are moved into their saved pose while reading; skeletal
-animation (GAME-5) has to replace that.
+for models.
+
+Animation: a clip moves nodes by name, so it fits every model with the same names.
+Bones are ordinary entities. `Rest` keeps where a part was before it was moved.
+A mesh with a `Skin` finds its bones by name (`render/skin.rs`), and stays in the
+model's space, so picking, bounds and colliders work without knowing bones. All bone
+matrices of a frame are in one texture, because WebGL2 has no storage buffers.
 
 Pipelines are built when a material first needs them (`render/pipelines.rs`).
 

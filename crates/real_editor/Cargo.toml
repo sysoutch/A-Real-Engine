@@ -14,6 +14,7 @@ egui_dock.workspace = true
 image.workspace = true
 log.workspace = true
 pollster.workspace = true
+real_animation.workspace = true
 real_audio.workspace = true
 real_engine.workspace = true
 real_particles.workspace = true

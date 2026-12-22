@@ -5,6 +5,23 @@ local Player = {
 
 function Player:start()
 	self.home = self.entity.position
+	self.hero = self.entity.children[1]
+	self.facing = vec(0, 0, 1)
+end
+
+-- The hero turns to where the player runs. Which animation it shows is decided
+-- by its AnimationStates.
+function Player:update(dt)
+	local move = self.entity.velocity
+	local way = vec(move.x, 0, move.z)
+	if way:length() > 0.3 then
+		self.facing = self.facing:lerp(way:normalized(), math.min(dt * 12, 1))
+	end
+	if self.facing:length() > 0.05 then
+		local feet = self.entity.position - vec(0, 1, 0)
+		-- Models look towards us, but look_at turns the back side to us.
+		self.hero:look_at(feet - self.facing)
+	end
 end
 
 -- Movement belongs here, because it runs in step with the physics.

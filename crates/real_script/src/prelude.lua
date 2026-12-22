@@ -270,6 +270,46 @@ end
 function Script:task(run)
 	return add_task(self, { left = 0, thread = create_thread(run) })
 end
+
+-- How far a change is, from the part of the time that has passed.
+local eases = {
+	linear = function(t)
+		return t
+	end,
+	smooth = function(t)
+		return t * t * (3 - 2 * t)
+	end,
+	["in"] = function(t)
+		return t * t * t
+	end,
+	out = function(t)
+		return 1 - (1 - t) ^ 3
+	end,
+	-- Goes a little too far and comes back.
+	back = function(t)
+		return 1 + 2.7 * (t - 1) ^ 3 + 1.7 * (t - 1) ^ 2
+	end,
+	bounce = function(t)
+		for _, step in ipairs({ { 1, 0, 0 }, { 2, 1.5, 0.75 }, { 2.5, 2.25, 0.9375 }, { 2.75, 2.625, 0.984375 } }) do
+			if t <= step[1] / 2.75 then
+				local rest = t - step[2] / 2.75
+				return 7.5625 * rest * rest + step[3]
+			end
+		end
+		return 1
+	end,
+}
+
+-- Calls `run` every frame with a number that goes from 0 to 1.
+function Script:tween(seconds, run, options)
+	options = options or {}
+	local ease = eases[options.ease or "smooth"]
+	if not ease then
+		error("there is no ease named `" .. tostring(options.ease) .. "`", 2)
+	end
+	return add_task(self, { left = 0, seconds = seconds, passed = 0, ease = ease, run = run, done = options.done })
+end
+
 function Script:cancel(task)
 	task.cancelled = true
 end
@@ -285,6 +325,15 @@ end
 local function step(state, task, delta)
 	if task.cancelled then
 		return false
+	end
+	if task.ease then
+		task.passed = task.passed + delta
+		local over = task.passed >= task.seconds
+		guarded(state, task.run, over and 1 or task.ease(task.passed / task.seconds))
+		if over and task.done and not task.cancelled then
+			guarded(state, task.done, state.self)
+		end
+		return not over
 	end
 	task.left = task.left - delta
 	if task.left > 0 then

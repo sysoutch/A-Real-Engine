@@ -1,0 +1,163 @@
+//! Animations made of pictures side by side in one image.
+
+use real_engine::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::FinishedAnimations;
+
+/// Shows one picture after another from the image of the [`Sprite`], which has
+/// them in rows of the same size.
+#[derive(Component, Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[require(Transform, SpritePlayback)]
+#[serde(default)]
+pub struct SpriteAnimation {
+    /// How many pictures are beside each other in the image.
+    pub columns: u32,
+    pub rows: u32,
+    /// The name of what is played. Empty for the first one.
+    pub clip: String,
+    pub speed: f32,
+    pub paused: bool,
+    pub clips: Vec<SpriteClip>,
+}
+
+impl Default for SpriteAnimation {
+    fn default() -> Self {
+        Self {
+            columns: 4,
+            rows: 1,
+            clip: String::new(),
+            speed: 1.0,
+            paused: false,
+            clips: vec![SpriteClip::default()],
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SpriteClip {
+    pub name: String,
+    /// Counted from 0, row by row.
+    pub first: u32,
+    pub count: u32,
+    pub pictures_per_second: f32,
+    pub looping: bool,
+}
+
+impl Default for SpriteClip {
+    fn default() -> Self {
+        Self {
+            name: "idle".into(),
+            first: 0,
+            count: 4,
+            pictures_per_second: 10.0,
+            looping: true,
+        }
+    }
+}
+
+impl SpriteAnimation {
+    pub fn current(&self) -> Option<&SpriteClip> {
+        match self.clip.as_str() {
+            "" => self.clips.first(),
+            name => self.clips.iter().find(|clip| clip.name == name),
+        }
+    }
+
+    /// The part of the image with this picture.
+    fn region(&self, picture: u32) -> Vec4 {
+        let (columns, rows) = (self.columns.max(1), self.rows.max(1));
+        let corner = Vec2::new(
+            (picture % columns) as f32,
+            (picture / columns % rows) as f32,
+        );
+        let size = 1.0 / Vec2::new(columns as f32, rows as f32);
+        let low = corner * size;
+        let high = low + size;
+        Vec4::new(low.x, low.y, high.x, high.y)
+    }
+}
+
+/// What a [`SpriteAnimation`] is doing.
+#[derive(Component, Debug, Default)]
+pub struct SpritePlayback {
+    chosen: String,
+    /// In pictures since it began.
+    passed: f32,
+    finished: bool,
+}
+
+impl SpritePlayback {
+    pub fn is_finished(&self) -> bool {
+        self.finished
+    }
+
+    /// Begins again.
+    pub fn restart(&mut self) {
+        self.passed = 0.0;
+        self.finished = false;
+    }
+}
+
+pub(crate) fn advance(
+    In(delta): In<f32>,
+    mut finished: ResMut<FinishedAnimations>,
+    mut sprites: Query<(Entity, &SpriteAnimation, &mut SpritePlayback, &mut Sprite)>,
+) {
+    for (entity, animation, mut playback, mut sprite) in &mut sprites {
+        let Some(clip) = animation.current() else {
+            continue;
+        };
+        if playback.chosen != clip.name {
+            playback.chosen = clip.name.clone();
+            playback.restart();
+        } else if !animation.paused {
+            playback.passed += delta * clip.pictures_per_second * animation.speed;
+        }
+        let count = clip.count.max(1);
+        let mut picture = playback.passed;
+        if clip.looping {
+            picture = picture.rem_euclid(count as f32);
+        } else if picture >= count as f32 && !playback.finished {
+            playback.finished = true;
+            finished.0.push((entity, clip.name.clone()));
+        }
+        let picture = (picture.max(0.0) as u32).min(count - 1);
+        let region = animation.region(clip.first + picture);
+        if sprite.region != region {
+            sprite.region = region;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sprites_show_one_picture_after_another() {
+        let mut app = App::new();
+        app.add_plugin(crate::plugin);
+        let animation = SpriteAnimation {
+            columns: 2,
+            rows: 2,
+            clips: vec![SpriteClip {
+                first: 1,
+                count: 2,
+                looping: false,
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let entity = app.world.spawn((Sprite::default(), animation)).id();
+        let region = |app: &App| app.world.get::<Sprite>(entity).unwrap().region;
+        app.tick(0.05);
+        assert_eq!(region(&app), Vec4::new(0.5, 0.0, 1.0, 0.5));
+        app.tick(0.11);
+        assert_eq!(region(&app), Vec4::new(0.0, 0.5, 0.5, 1.0));
+        app.tick(0.11);
+        assert_eq!(app.world.resource::<FinishedAnimations>().0.len(), 1);
+        assert_eq!(region(&app), Vec4::new(0.0, 0.5, 0.5, 1.0));
+    }
+}

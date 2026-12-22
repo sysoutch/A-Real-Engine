@@ -1,0 +1,301 @@
+//! Connects animations to scene files, scripts and physics.
+
+use std::collections::VecDeque;
+
+use real_animation::{
+    find_clip, Animate, AnimationPlayer, AnimationStates, FinishedAnimations, Over, Playback,
+    SpriteAnimation, SpritePlayback,
+};
+use real_engine::prelude::*;
+use real_physics::{CharacterState, Velocity};
+use real_scene::{Hint, Registry};
+use real_script::{Data, RunScripts, ScriptApi, ScriptEvent, ScriptEvents};
+
+pub(crate) fn plugin(app: &mut App) {
+    app.world
+        .resource_mut::<Registry>()
+        .register::<AnimationPlayer>("AnimationPlayer")
+        .register::<AnimationStates>("AnimationStates")
+        .register::<SpriteAnimation>("SpriteAnimation")
+        .hint("AnimationPlayer.clip", Hint::Animation)
+        .hint("AnimationPlayer.speed", Hint::Range(-10.0, 10.0))
+        .hint("AnimationPlayer.fade", Hint::Range(0.0, 10.0))
+        .hint("AnimationStates.states.*.clips.*.clip", Hint::Animation)
+        .hint("AnimationStates.transitions.*.fade", Hint::Range(0.0, 10.0));
+    functions(&mut app.world.resource_mut());
+    app.add_systems(Stage::Update, report.before(RunScripts))
+        .add_systems(Stage::PostUpdate, know_movement.before(Animate));
+}
+
+/// Tells the rules of a character how it moves, so that most need no script.
+fn know_movement(
+    mut characters: Query<(Entity, &mut Playback), With<AnimationStates>>,
+    parents: Query<&ChildOf>,
+    bodies: Query<(&Velocity, Option<&CharacterState>)>,
+) {
+    for (entity, mut playback) in &mut characters {
+        let above = std::iter::once(entity).chain(parents.iter_ancestors(entity));
+        let mut bodies = above.filter_map(|entity| bodies.get(entity).ok());
+        let Some((velocity, character)) = bodies.next() else {
+            continue;
+        };
+        // What is left after running into a wall.
+        let moved = character.map_or(velocity.linear, |state| state.velocity);
+        playback.set("speed", moved.x.hypot(moved.z));
+        playback.set("rise", moved.y);
+        if let Some(character) = character {
+            playback.set("grounded", character.grounded as u32 as f32);
+        }
+    }
+}
+
+/// Tells the object and all it belongs to.
+fn report(
+    finished: Res<FinishedAnimations>,
+    parents: Query<&ChildOf>,
+    mut events: ResMut<ScriptEvents>,
+) {
+    for (entity, name) in &finished.0 {
+        for target in std::iter::once(*entity).chain(parents.iter_ancestors(*entity)) {
+            events.0.push(ScriptEvent {
+                target,
+                name: "on_animation_end",
+                arguments: vec![Data::Text(name.clone())],
+            });
+        }
+    }
+}
+
+enum Animated {
+    Model(Entity),
+    Sprite(Entity),
+}
+
+/// The object itself, or the closest one below it that has animations.
+fn animated(world: &World, entity: Entity) -> Option<Animated> {
+    let mut open = VecDeque::from([entity]);
+    while let Some(entity) = open.pop_front() {
+        if world.get::<AnimationPlayer>(entity).is_some() {
+            return Some(Animated::Model(entity));
+        }
+        if world.get::<SpriteAnimation>(entity).is_some() {
+            return Some(Animated::Sprite(entity));
+        }
+        open.extend(world.get::<Children>(entity).into_iter().flatten());
+    }
+    None
+}
+
+const NOTHING: &str = "this object has no AnimationPlayer or SpriteAnimation";
+const NO_MODEL: &str = "this object has no AnimationPlayer";
+
+fn model(world: &World, entity: Entity) -> Result<Entity, String> {
+    match animated(world, entity) {
+        Some(Animated::Model(entity)) => Ok(entity),
+        _ => Err(NO_MODEL.into()),
+    }
+}
+
+fn playback(world: &mut World, entity: Entity) -> Result<Mut<'_, Playback>, String> {
+    let entity = model(world, entity)?;
+    world.get_mut(entity).ok_or_else(|| NO_MODEL.into())
+}
+
+fn check_clip(world: &World, entity: Entity, name: &str) -> Result<(), String> {
+    let model = &world.get::<AnimationPlayer>(entity).ok_or(NO_MODEL)?.model;
+    match find_clip(world.resource(), model, name) {
+        Some(_) => Ok(()),
+        None => Err(format!("there is no animation named `{name}`")),
+    }
+}
+
+fn names(world: &World, entity: Entity) -> Vec<String> {
+    match animated(world, entity) {
+        Some(Animated::Model(entity)) => {
+            let model = world.get::<AnimationPlayer>(entity);
+            let start = format!("{}#", model.map_or("", |player| &player.model));
+            let clips = world.resource::<Assets<AnimationClip>>();
+            let names = clips.names().into_iter();
+            let own = names.filter_map(|name| name.strip_prefix(&start));
+            own.map(String::from).collect()
+        }
+        Some(Animated::Sprite(entity)) => {
+            let sprite = world.get::<SpriteAnimation>(entity);
+            let clips = sprite.into_iter().flat_map(|sprite| &sprite.clips);
+            clips.map(|clip| clip.name.clone()).collect()
+        }
+        None => Vec::new(),
+    }
+}
+
+fn functions(api: &mut ScriptApi) {
+    api.method(
+        "play",
+        "animation, [options]",
+        "Changes to an animation of the object or of what belongs to it. Does nothing if it is playing already. Options: `fade` in seconds, `speed`, `loop` and `restart`",
+        |world, entity, args| {
+            let name = args.text(0)?;
+            let options = args.options(1)?;
+            let restart = options.flag("restart", false)?;
+            match animated(world, entity).ok_or(NOTHING)? {
+                Animated::Model(entity) => {
+                    let states = world.get::<AnimationStates>(entity);
+                    if states.is_some_and(|states| !states.states.is_empty()) {
+                        if states.and_then(|states| states.find(name)).is_none() {
+                            return Err(format!("AnimationStates has no state named `{name}`"));
+                        }
+                        let mut playback = world.get_mut::<Playback>(entity).ok_or(NO_MODEL)?;
+                        if restart || playback.current() != Some(name) {
+                            playback.go_to(name);
+                        }
+                        return Ok(());
+                    }
+                    check_clip(world, entity, name)?;
+                    let mut player = world.get_mut::<AnimationPlayer>(entity).ok_or(NO_MODEL)?;
+                    player.fade = options.number("fade", player.fade)?;
+                    player.speed = options.number("speed", 1.0)?;
+                    player.looping = options.flag("loop", true)?;
+                    // Once an animation is over, playing it again starts it again.
+                    let ended = !player.looping && player.clip == name;
+                    player.clip = name.into();
+                    let mut playback = world.get_mut::<Playback>(entity).ok_or(NO_MODEL)?;
+                    if restart || (ended && playback.is_finished()) {
+                        playback.restart();
+                    }
+                }
+                Animated::Sprite(entity) => {
+                    let mut sprite = world.get_mut::<SpriteAnimation>(entity).ok_or(NOTHING)?;
+                    let again = sprite.current().is_some_and(|clip| clip.name == name);
+                    if !sprite.clips.iter().any(|clip| clip.name == name) {
+                        return Err(format!("SpriteAnimation has nothing named `{name}`"));
+                    }
+                    sprite.clip = name.into();
+                    sprite.speed = options.number("speed", sprite.speed)?;
+                    let mut playback = world.get_mut::<SpritePlayback>(entity).ok_or(NOTHING)?;
+                    if restart || (again && playback.is_finished()) {
+                        playback.restart();
+                    }
+                }
+            }
+            Ok(())
+        },
+    )
+    .method(
+        "play_over",
+        "animation, [options]",
+        "Plays an animation on top of the current one, such as waving while walking. Options: `part` (only move this part of the model and what hangs on it), `fade`, `speed` and `loop`",
+        |world, entity, args| {
+            let name = args.text(0)?;
+            let options = args.options(1)?;
+            let usual = Over::new(name);
+            let over = Over {
+                part: options.text("part")?.map(String::from),
+                fade: options.number("fade", usual.fade)?,
+                speed: options.number("speed", usual.speed)?,
+                looping: options.flag("loop", usual.looping)?,
+                ..usual
+            };
+            let entity = model(world, entity)?;
+            check_clip(world, entity, name)?;
+            playback(world, entity)?.play_over(over);
+            Ok(())
+        },
+    )
+    .method("stop_over", "", "Ends what `play_over` started", |world, entity, _| {
+        playback(world, entity)?.stop_over();
+        Ok(())
+    })
+    .method(
+        "animate",
+        "value, number",
+        "Sets a value that the rules in AnimationStates ask about. `speed`, `rise` and `grounded` are set by the engine if the object moves with physics",
+        |world, entity, args| {
+            let name = args.text(0)?;
+            let value = match args.get(1) {
+                Data::Bool(on) => *on as u32 as f32,
+                _ => args.number(1)?,
+            };
+            playback(world, entity)?.set(name, value);
+            Ok(())
+        },
+    )
+    .method(
+        "trigger",
+        "value",
+        "Sets off the rules in AnimationStates that wait for this trigger, for one frame",
+        |world, entity, args| {
+            let name = args.text(0)?;
+            playback(world, entity)?.trigger(name);
+            Ok(())
+        },
+    )
+    .get("animation", "The name of the animation or state that is shown, or nil", |world, entity| {
+        Ok(match animated(world, entity) {
+            Some(Animated::Model(entity)) => world
+                .get::<Playback>(entity)
+                .and_then(|playback| playback.current().map(String::from)),
+            Some(Animated::Sprite(entity)) => world
+                .get::<SpriteAnimation>(entity)
+                .and_then(|sprite| sprite.current().map(|clip| clip.name.clone())),
+            None => None,
+        })
+    })
+    .get("animations", "A list of the names that `play` knows", |world, entity| {
+        Ok(names(world, entity))
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const HERO: &[u8] = include_bytes!("../../../games/coin_rush/models/hero.glb");
+
+    #[test]
+    fn scripts_play_the_animations_of_models() {
+        real_engine::show_log();
+        let mut app = App::new();
+        app.insert_resource(real_audio::Audio::silent());
+        let script = r#"local Test = {}
+            function Test:start()
+                assert(#self.entity.animations == 5)
+                assert(not pcall(function() self.entity:play("Fly") end))
+                self.entity:play("Jump", { loop = false, fade = 0 })
+            end
+            function Test:on_animation_end(name)
+                self.entity.name = name .. " " .. self.entity.animation
+                self.entity:play("Walk")
+            end
+            return Test"#;
+        let scene = r#"(version: 1, entities: [(
+            name: Some("Hero"), prefab: Some("models/hero.glb"),
+            components: {"Scripts": [(file: "test.lua")]},
+        )])"#;
+        let files = [
+            ("project.ron", b"(main_scene: \"a.scene.ron\")".as_slice()),
+            ("models/hero.glb", HERO),
+            ("a.scene.ron", scene.as_bytes()),
+            ("test.lua", script.as_bytes()),
+        ];
+        let files = files.map(|(name, bytes)| (name.to_string(), bytes.to_vec()));
+        crate::add_files(&mut app, files.into()).unwrap();
+        let hero = |app: &mut App| {
+            let mut heroes = app.world.query::<(&Name, &Playback)>();
+            let (name, playback) = heroes.single(&app.world).unwrap();
+            (name.to_string(), playback.current().map(String::from))
+        };
+        app.tick(0.1);
+        app.tick(0.1);
+        assert_eq!(hero(&mut app), ("Hero".into(), Some("Jump".into())));
+        let mut knees = app.world.query::<(&Name, &Transform)>();
+        let mut knees = knees.iter(&app.world);
+        let knee = knees
+            .find(|(name, _)| name.as_str() == "Foot left")
+            .unwrap();
+        assert!(knee.1.rotation.x > 0.3, "{:?}", knee.1);
+        for _ in 0..5 {
+            app.tick(0.1);
+        }
+        assert_eq!(hero(&mut app), ("Jump Jump".into(), Some("Walk".into())));
+    }
+}

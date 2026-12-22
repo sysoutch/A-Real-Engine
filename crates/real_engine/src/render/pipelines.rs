@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use super::gpu::{Instance, LineVertex, DEPTH, SAMPLES};
-use super::{Material, Surface, Transparency, Vertex};
+use super::{BoneWeights, Material, Surface, Transparency, Vertex};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(super) enum Blend {
@@ -20,10 +20,12 @@ pub(super) struct Look {
     pub double_sided: bool,
     /// A negative scale turns triangles around.
     pub mirrored: bool,
+    /// Follows bones.
+    pub skinned: bool,
 }
 
 impl Look {
-    pub fn new(material: &Material, mirrored: bool) -> Self {
+    pub fn new(material: &Material, mirrored: bool, skinned: bool) -> Self {
         let blend = match (material.surface, material.transparency) {
             (Surface::Water, _) | (Surface::Lit, Transparency::Blend) => Blend::Alpha,
             (Surface::Lit, Transparency::Cutout(_)) => Blend::Cutout,
@@ -38,11 +40,18 @@ impl Look {
             blend,
             double_sided,
             mirrored,
+            // Water and grass have movements of their own.
+            skinned: skinned && matches!(material.surface, Surface::Lit | Surface::SnowIce),
         }
     }
 
-    pub fn casts_shadow(&self) -> bool {
-        matches!(self.surface, Surface::Lit | Surface::SnowIce) && self.blend != Blend::Alpha
+    /// The program for its shadow, if it has one.
+    pub fn shadow(&self) -> Option<Pipeline> {
+        let solid = matches!(self.surface, Surface::Lit | Surface::SnowIce);
+        (solid && self.blend != Blend::Alpha).then_some(Pipeline::Shadow {
+            cutout: self.blend == Blend::Cutout,
+            skinned: self.skinned,
+        })
     }
 }
 
@@ -52,7 +61,7 @@ pub(super) enum Pipeline {
     Sprite { additive: bool },
     Sky,
     Lines,
-    Shadow { cutout: bool },
+    Shadow { cutout: bool, skinned: bool },
 }
 
 pub(super) struct Pipelines {
@@ -93,9 +102,12 @@ impl Pipelines {
         for pipeline in [
             Pipeline::Sky,
             Pipeline::Lines,
-            Pipeline::Shadow { cutout: false },
+            Pipeline::Shadow {
+                cutout: false,
+                skinned: false,
+            },
             Pipeline::Sprite { additive: false },
-            Pipeline::Mesh(Look::new(&Material::lit(glam::Vec4::ONE), false)),
+            Pipeline::Mesh(Look::new(&Material::lit(glam::Vec4::ONE), false, false)),
         ] {
             pipelines.prepare(device, pipeline);
         }
@@ -138,7 +150,14 @@ impl Pipelines {
             step_mode: wgpu::VertexStepMode::Vertex,
             attributes: &line_attributes,
         });
-        let mesh_buffers = [vertices, instances.clone()];
+        let bone_attributes = wgpu::vertex_attr_array![10 => Uint16x4, 11 => Unorm16x4];
+        let bones = Some(wgpu::VertexBufferLayout {
+            array_stride: size_of::<BoneWeights>() as u64,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: &bone_attributes,
+        });
+        let mesh_buffers = [vertices.clone(), instances.clone()];
+        let skinned_buffers = [vertices, instances.clone(), bones];
         let sprite_buffers = [instances];
         let line_buffers = [lines];
 
@@ -155,13 +174,17 @@ impl Pipelines {
         let cutout = matches!(pipeline, Pipeline::Mesh(look) if look.blend == Blend::Cutout);
         let (layout, buffers, vertex, fragment) = match pipeline {
             Pipeline::Mesh(look) => {
+                let (buffers, mesh) = match look.skinned {
+                    true => (&skinned_buffers[..], "vs_mesh_skinned"),
+                    false => (&mesh_buffers[..], "vs_mesh"),
+                };
                 let (vertex, fragment) = match look.surface {
-                    Surface::Lit => ("vs_mesh", "fs_lit"),
+                    Surface::Lit => (mesh, "fs_lit"),
                     Surface::Water => ("vs_water", "fs_water"),
-                    Surface::SnowIce => ("vs_mesh", "fs_snow_ice"),
+                    Surface::SnowIce => (mesh, "fs_snow_ice"),
                     Surface::Grass => ("vs_grass", "fs_grass"),
                 };
-                (&self.main, &mesh_buffers[..], vertex, Some(fragment))
+                (&self.main, buffers, vertex, Some(fragment))
             }
             Pipeline::Sprite { .. } => (
                 &self.main,
@@ -171,15 +194,27 @@ impl Pipelines {
             ),
             Pipeline::Sky => (&self.plain, &[][..], "vs_sky", Some("fs_sky")),
             Pipeline::Lines => (&self.plain, &line_buffers[..], "vs_line", Some("fs_line")),
-            Pipeline::Shadow { cutout: false } => {
-                (&self.shadow, &mesh_buffers[..], "vs_shadow", None)
+            Pipeline::Shadow { cutout, skinned } => {
+                let buffers = match skinned {
+                    true => &skinned_buffers[..],
+                    false => &mesh_buffers[..],
+                };
+                let vertex = match (cutout, skinned) {
+                    (false, false) => "vs_shadow",
+                    (false, true) => "vs_shadow_skinned",
+                    (true, false) => "vs_shadow_cutout",
+                    (true, true) => "vs_shadow_cutout_skinned",
+                };
+                match cutout {
+                    true => (
+                        &self.shadow_cutout,
+                        buffers,
+                        vertex,
+                        Some("fs_shadow_cutout"),
+                    ),
+                    false => (&self.shadow, buffers, vertex, None),
+                }
             }
-            Pipeline::Shadow { cutout: true } => (
-                &self.shadow_cutout,
-                &mesh_buffers[..],
-                "vs_shadow_cutout",
-                Some("fs_shadow_cutout"),
-            ),
         };
         let blend = match pipeline {
             Pipeline::Mesh(look) if look.blend == Blend::Alpha => Some(alpha),

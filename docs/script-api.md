@@ -47,6 +47,8 @@ for how to write scripts. Arguments in brackets can be left out.
 
 ## Properties of objects
 
+- `object.animation (read only)`: The name of the animation or state that is shown, or nil
+- `object.animations (read only)`: A list of the names that `play` knows
 - `object.children (read only)`: A list of the objects that belong to it
 - `object.enabled`: Whether a UiButton can be pressed
 - `object.forward (read only)`: Where it looks, with a length of 1
@@ -69,14 +71,19 @@ for how to write scripts. Arguments in brackets can be left out.
 
 ## Functions of objects
 
+- `object:animate(value, number)`: Sets a value that the rules in AnimationStates ask about. `speed`, `rise` and `grounded` are set by the engine if the object moves with physics
 - `object:destroy()`: Removes the object and everything that belongs to it, after all scripts have run
 - `object:emit(on)`: Starts or stops the object's ParticleEmitter
 - `object:get(component)`: A copy of a component's settings as a table, or nil if it has no such component
 - `object:keep()`: Keeps the object when another scene is loaded
 - `object:look_at(place)`: Turns towards a place in the world
+- `object:play(animation, [options])`: Changes to an animation of the object or of what belongs to it. Does nothing if it is playing already. Options: `fade` in seconds, `speed`, `loop` and `restart`
+- `object:play_over(animation, [options])`: Plays an animation on top of the current one, such as waving while walking. Options: `part` (only move this part of the model and what hangs on it), `fade`, `speed` and `loop`
 - `object:push(impulse)`: Gives a body a single push. Heavier ones move less
 - `object:remove(component)`: Takes a component away
 - `object:set(component, [changes])`: Changes some settings of a component, and adds it if it is missing: `object:set("PointLight", { intensity = 5 })`
 - `object:set_force(force)`: Pushes a body all the time, until it is changed
+- `object:stop_over()`: Ends what `play_over` started
 - `object:teleport(place)`: Moves a body somewhere else without touching what is in between, and stops it
+- `object:trigger(value)`: Sets off the rules in AnimationStates that wait for this trigger, for one frame
 - `object:turn(degrees)`: Turns by an angle around its own X, Y and Z

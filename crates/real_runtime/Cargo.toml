@@ -12,6 +12,7 @@ path = "src/main.rs"
 [dependencies]
 bevy_ecs.workspace = true
 log.workspace = true
+real_animation.workspace = true
 real_audio.workspace = true
 real_engine.workspace = true
 real_particles.workspace = true

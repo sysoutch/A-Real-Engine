@@ -1,0 +1,11 @@
+[package]
+name = "real_animation"
+version.workspace = true
+edition.workspace = true
+description = "Skeletal and sprite animation for Real Engine"
+
+[dependencies]
+bevy_ecs.workspace = true
+log.workspace = true
+real_engine.workspace = true
+serde.workspace = true

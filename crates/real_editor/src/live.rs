@@ -51,6 +51,7 @@ impl Live {
         to.insert_resource(from.resource::<Assets<Image>>().clone());
         to.insert_resource(from.resource::<Assets<Material>>().clone());
         to.insert_resource(from.resource::<Assets<Sound>>().clone());
+        to.insert_resource(from.resource::<Assets<AnimationClip>>().clone());
         to.insert_resource(from.resource::<Assets<Font>>().clone());
         to.insert_resource(Prefabs(from.resource::<Prefabs>().0.clone()));
         to.insert_resource(from.resource::<ScriptFiles>().clone());
@@ -297,5 +298,8 @@ fn insert(
     if let Err(problem) = registry.insert(world, entity, name, text) {
         log::error!("`{name}` on `{}`: {problem}", node.name);
         registry.remove(world, entity, name);
+    }
+    if name == "Transform" {
+        real_animation::placed(world, entity);
     }
 }

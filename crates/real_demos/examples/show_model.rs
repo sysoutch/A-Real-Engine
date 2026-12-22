@@ -1,8 +1,10 @@
 //! Shows a 3D model: `cargo run -p real_demos --example show_model -- fox.glb`.
-//! Drag to look around it, and use the wheel to get closer.
+//! Drag to look around it, and use the wheel to get closer. The left and right
+//! keys change its animation.
 
 use std::path::PathBuf;
 
+use real_animation::AnimationPlayer;
 use real_demos::launch;
 use real_engine::prelude::*;
 use real_runtime::pack_file;
@@ -89,7 +91,31 @@ fn game(app: &mut App) {
         DirectionalLight::default(),
         Transform::from_xyz(1.0, 2.0, 1.5).looking_at(Vec3::ZERO, Vec3::Y),
     ));
-    app.add_systems(Stage::Update, look_around);
+    app.add_systems(Stage::Update, (look_around, change_animation));
+}
+
+fn change_animation(
+    input: Res<Input>,
+    clips: Res<Assets<AnimationClip>>,
+    mut players: Query<&mut AnimationPlayer>,
+) {
+    let next = input.key_pressed(KeyCode::ArrowRight);
+    let last = input.key_pressed(KeyCode::ArrowLeft);
+    let names = clips.names();
+    for mut player in &mut players {
+        let known = names.iter().position(|name| {
+            let part = name.split_once('#').map(|(_, part)| part);
+            part == Some(&player.clip) || *name == player.clip
+        });
+        let index = match known {
+            Some(index) if next => (index + 1) % names.len(),
+            Some(index) if last => (index + names.len() - 1) % names.len(),
+            None => 0,
+            Some(_) => continue,
+        };
+        player.clip = names[index].into();
+        println!("{}", names[index]);
+    }
 }
 
 fn look_around(input: Res<Input>, mut cameras: Query<(&mut Orbit, &mut Transform)>) {
