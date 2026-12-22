@@ -28,6 +28,20 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- The editor tells when a newer version is out. At most once a day the hub
+  reads `download/latest.json` from the website, in the background and with
+  `curl`, so no network library came in. A newer version shows as "Get
+  version …" at the foot of the hub's menu and opens the download page.
+  "Look for new versions" turns it off. Pictures and tests never ask.
+  - What is read must be a plain version, and the page that opens is fixed,
+    so the website cannot put other text or another address into the editor.
+  - `--shot <folder> hub` takes the hub's pictures alone.
+  - Checked: comparing versions (test), pictures of the entry and the switch
+    in wide and narrow windows, and the real editor asking the live site once
+    and remembering it. Not checked: a really newer version online, the
+    button opening the browser by hand, a computer without `curl` or without
+    a connection (then nothing shows).
+
 - The website offers the installer: a "Download for Windows" button in Get
   started, with version and size, new steps that begin with the setup, and a
   plain note that it is not signed yet. The opening links there.

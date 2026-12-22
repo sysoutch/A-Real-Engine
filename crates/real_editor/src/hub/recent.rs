@@ -44,11 +44,28 @@ impl Entry {
     }
 }
 
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
-struct Settings {
+pub struct Settings {
     /// The folder that new projects are made in.
     projects_folder: String,
+    /// Ask the website now and then whether there is a newer version.
+    pub look_for_updates: bool,
+    /// The newest version the website named, and when it was asked, in
+    /// seconds since 1970.
+    pub newest_version: String,
+    pub looked: u64,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            projects_folder: String::new(),
+            look_for_updates: true,
+            newest_version: String::new(),
+            looked: 0,
+        }
+    }
 }
 
 fn settings_folder() -> Option<PathBuf> {
@@ -141,10 +158,18 @@ impl Recent {
     }
 
     pub fn set_projects_folder(&self, folder: &str) {
+        self.change(|settings| settings.projects_folder = folder.into());
+    }
+
+    /// What is remembered besides the projects. `None` where nothing is.
+    pub fn settings(&self) -> Option<Settings> {
+        (!self.quiet).then(|| read(SETTINGS))
+    }
+
+    pub fn change(&self, change: impl FnOnce(&mut Settings)) {
         if !self.quiet {
-            let settings = Settings {
-                projects_folder: folder.into(),
-            };
+            let mut settings: Settings = read(SETTINGS);
+            change(&mut settings);
             write(SETTINGS, &settings);
         }
     }

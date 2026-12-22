@@ -525,6 +525,12 @@ fn status(context: &mut Context, _: &Value) -> Answer {
         if let Some(problem) = &context.editor.hub.problem {
             let _ = write!(text, "\nThe hub says: {problem}");
         }
+        if let Some(newer) = &context.editor.hub.newer {
+            let _ = write!(
+                text,
+                "\nVersion {newer} of the engine is out. The user can get it in the hub."
+            );
+        }
         text += "\nCall project_open with a folder, or project_create to make a new project.";
         return done(text);
     };

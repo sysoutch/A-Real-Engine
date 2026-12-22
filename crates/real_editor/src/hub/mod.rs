@@ -5,6 +5,7 @@ mod new_project;
 mod projects;
 mod recent;
 mod theme;
+mod update;
 mod widgets;
 
 use std::path::{Path, PathBuf};
@@ -62,6 +63,11 @@ pub struct Hub {
     refused: Option<(&'static str, &'static str)>,
     summary: Option<Summary>,
     logo: Option<egui::TextureHandle>,
+    /// A version after this one that can be downloaded.
+    pub newer: Option<String>,
+    /// Whether the website is asked for newer versions.
+    pub looks_for_updates: bool,
+    look: Option<update::Look>,
     /// Where things were drawn in the last frame, by name. For tests and
     /// pictures, which have to know where to click.
     pub spots: Vec<(String, Rect)>,
@@ -72,7 +78,15 @@ impl Hub {
         let recent = Recent::load(quiet);
         let place = recent.projects_folder();
         let name = new_project::free_name(&place);
+        // Pictures and tests remember nothing and never use the network.
+        let settings = recent.settings();
+        let looks_for_updates = settings.as_ref().is_some_and(|s| s.look_for_updates);
+        let known = settings.as_ref().map(|s| s.newest_version.clone());
+        let due = settings.is_some_and(|s| s.look_for_updates && update::is_due(s.looked));
         Self {
+            newer: known.filter(|version| update::is_newer(version, update::own_version())),
+            looks_for_updates,
+            look: due.then(update::Look::start),
             page: Page::Projects,
             place,
             recent,
@@ -122,8 +136,35 @@ impl Hub {
         self.refused = None;
     }
 
+    /// Takes over what a look for a newer version found.
+    fn hear_about_updates(&mut self) {
+        let Some(version) = self.look.as_ref().and_then(update::Look::result) else {
+            return;
+        };
+        self.look = None;
+        self.recent.change(|settings| {
+            settings.newest_version = version.clone();
+            settings.looked = update::now();
+        });
+        self.newer =
+            Some(version).filter(|version| update::is_newer(version, update::own_version()));
+    }
+
+    fn set_looking(&mut self, on: bool) {
+        self.looks_for_updates = on;
+        self.recent
+            .change(|settings| settings.look_for_updates = on);
+        if on {
+            self.look = Some(update::Look::start());
+        } else {
+            self.look = None;
+            self.newer = None;
+        }
+    }
+
     pub fn ui(&mut self, ui: &mut Ui) -> Option<Outcome> {
         let mut outcome = None;
+        self.hear_about_updates();
         self.spots.clear();
         egui::CentralPanel::no_frame().show(ui, |ui| {
             let screen = ui.max_rect();
@@ -198,14 +239,49 @@ impl Hub {
             self.spots.push((format!("menu {label}"), entry));
             top += 42.0;
         }
+        // From the bottom up: this version, the switch for looking for newer
+        // ones, and the newer one if there is one.
+        let mut bottom = inside.bottom() - 14.0;
         if !narrow {
             painter.text(
-                inside.left_bottom() + vec2(14.0, -18.0),
+                egui::pos2(inside.left() + 14.0, bottom),
                 Align2::LEFT_BOTTOM,
                 concat!("Version ", env!("CARGO_PKG_VERSION")),
                 font(SMALL),
                 FAINT,
             );
+            bottom -= 22.0;
+        }
+        let size = vec2(inside.width(), 30.0);
+        let row = Rect::from_min_size(egui::pos2(inside.left(), bottom - size.y), size);
+        let on = self.looks_for_updates;
+        let about = "Once a day the editor reads one small file from arealengine.com, which \
+                     names the newest version. It sends nothing about you or your projects.";
+        let label = "Look for new versions";
+        // Without room for its name, the switch says it when pointed at.
+        let hint = if narrow {
+            format!("{label}. {about}")
+        } else {
+            about.to_string()
+        };
+        let switch = widgets::menu_switch(ui, row, label, on, narrow).on_hover_text(hint);
+        if switch.clicked() {
+            self.set_looking(!on);
+        }
+        self.spots.push(("look for updates".into(), row));
+        bottom = row.top() - 6.0;
+        if let Some(version) = self.newer.clone() {
+            let size = vec2(inside.width(), 38.0);
+            let row = Rect::from_min_size(egui::pos2(inside.left(), bottom - size.y), size);
+            let label = format!("Get version {version}");
+            let entry = widgets::menu_news(ui, row, icons::DOWNLOAD_SIMPLE, &label, narrow);
+            let hint = format!(
+                "Version {version} of A Real Engine is out. Opens the download on arealengine.com."
+            );
+            if entry.on_hover_text(hint).clicked() {
+                update::open_page();
+            }
+            self.spots.push(("newer version".into(), row));
         }
     }
 }

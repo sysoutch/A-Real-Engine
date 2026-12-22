@@ -16,6 +16,17 @@ The folder stays where it is.
 An assistant such as Claude can do all of this too, and then go on working in
 the editor while you watch: see [Working with an assistant](assistant.md).
 
+## New versions
+
+At the foot of the hub's menu is the version you have. When a newer one is
+out, **Get version …** appears above it and opens the download on
+arealengine.com. Run the new setup over the old one: your projects stay as
+they are.
+
+To know this, the editor reads one small file from arealengine.com, at most
+once a day. It sends nothing about you or your projects. **Look for new
+versions** turns it off.
+
 ## A new project
 
 Choose what to start from, give it a name and a folder, and press **Create

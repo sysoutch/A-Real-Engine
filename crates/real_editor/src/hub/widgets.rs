@@ -386,3 +386,69 @@ pub fn size_of_button(ui: &Ui, label: &str) -> Vec2 {
     let words = ui.painter().layout_no_wrap(label.into(), font(BODY), TEXT);
     vec2(18.0 + 8.0 + words.size().x + 32.0, BUTTON_HEIGHT)
 }
+
+/// A small switch at the foot of the menu: a box with or without a check,
+/// and what it switches.
+pub fn menu_switch(ui: &mut Ui, rect: Rect, label: &str, on: bool, narrow: bool) -> Response {
+    let response = ui.interact(rect, ui.scope_id().with(label), Sense::click());
+    let lift = hover(ui, &response);
+    let painter = ui.painter();
+    painter.rect_filled(rect, 6.0, CARD.gamma_multiply(lift.max(0.001)));
+    let icon = if on {
+        crate::icons::CHECK_SQUARE
+    } else {
+        crate::icons::SQUARE
+    };
+    let color = mix(FAINT, TEXT, lift);
+    let box_color = if on { mix(WEAK, ACCENT, 0.6) } else { color };
+    if narrow {
+        painter.text(
+            rect.center(),
+            Align2::CENTER_CENTER,
+            icon,
+            font(18.0),
+            box_color,
+        );
+    } else {
+        let left = rect.left_center() + vec2(14.0, 0.0);
+        painter.text(left, Align2::LEFT_CENTER, icon, font(16.0), box_color);
+        painter.text(
+            left + vec2(24.0, 0.0),
+            Align2::LEFT_CENTER,
+            label,
+            font(SMALL),
+            mix(WEAK, TEXT, lift),
+        );
+    }
+    focus_ring(ui, &response, 6.0);
+    response.on_hover_cursor(CursorIcon::PointingHand)
+}
+
+/// An entry of the menu that tells something new, in the accent color.
+pub fn menu_news(ui: &mut Ui, rect: Rect, icon: &str, label: &str, narrow: bool) -> Response {
+    let response = ui.interact(rect, ui.scope_id().with("news"), Sense::click());
+    let lift = hover(ui, &response);
+    let painter = ui.painter();
+    painter.rect_filled(rect, 6.0, mix(CHOSEN, ACCENT_FILL, lift));
+    painter.rect_stroke(
+        rect,
+        6.0,
+        Stroke::new(1.0, mix(ACCENT_FILL, ACCENT, lift)),
+        StrokeKind::Inside,
+    );
+    if narrow {
+        painter.text(rect.center(), Align2::CENTER_CENTER, icon, font(20.0), TEXT);
+    } else {
+        let left = rect.left_center() + vec2(14.0, 0.0);
+        painter.text(left, Align2::LEFT_CENTER, icon, font(18.0), TEXT);
+        painter.text(
+            left + vec2(28.0, 0.0),
+            Align2::LEFT_CENTER,
+            label,
+            font(BODY + 0.5),
+            TEXT,
+        );
+    }
+    focus_ring(ui, &response, 6.0);
+    response.on_hover_cursor(CursorIcon::PointingHand)
+}

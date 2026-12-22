@@ -312,8 +312,9 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
     match part {
         "replacer" => replacer_tour(&mut robot, folder, folder),
         "website" => website_tour(&mut robot, folder),
+        "hub" => hub_tour(&mut robot, folder),
         _ => Err(format!(
-            "there is no part named `{part}`. Known: replacer, website"
+            "there is no part named `{part}`. Known: replacer, website, hub"
         )),
     }
 }
@@ -621,6 +622,16 @@ fn hub_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     let place = folder.join(format!("projects-{}", std::process::id()));
     robot.wait(3);
     robot.hub_picture(folder, "01-no-projects")?;
+    // A newer version is out, and the switch for looking is on.
+    robot.editor.hub.newer = Some("0.2.0".into());
+    robot.editor.hub.looks_for_updates = true;
+    robot.hub_picture(folder, "01-newer-version")?;
+    let entry = robot.hub_spot("newer version")?;
+    robot.point(entry);
+    robot.wait(SETTLE);
+    robot.hub_picture(folder, "01-newer-version-hover")?;
+    robot.editor.hub.newer = None;
+    robot.editor.hub.looks_for_updates = false;
 
     let new = robot.hub_spot("new project")?;
     robot.click(new);
