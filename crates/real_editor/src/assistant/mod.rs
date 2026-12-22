@@ -2,8 +2,13 @@
 //! watches. The tools it can use are in `tools.rs`. The program `real_mcp`
 //! passes its calls on to the door that is opened here.
 
+mod animation;
 mod files;
+mod interface;
+mod particles;
+mod prefabs;
 mod ron_text;
+mod sight;
 mod tools;
 
 #[cfg(test)]
@@ -36,6 +41,13 @@ const SHOWN: Duration = Duration::from_secs(8);
 /// How long after its last call the assistant counts as being at work.
 const AT_WORK: Duration = Duration::from_secs(90);
 
+/// How long after a call the editor keeps drawing at full speed while its
+/// window is behind others. Long enough to span the pause between two calls
+/// of an assistant that is at work, short enough to save power soon after.
+const WATCHED: Duration = Duration::from_secs(5);
+/// Over how long drawn frames are counted to say how fast the editor draws.
+const COUNTED: Duration = Duration::from_millis(500);
+
 /// How long a picture may wait for the next frame.
 const PICTURE_WAIT: Duration = Duration::from_secs(5);
 
@@ -66,6 +78,61 @@ pub fn activity() -> Option<(bool, Option<String>)> {
     let (text, when) = activity.as_ref()?;
     let age = when.elapsed();
     Some((age < AT_WORK, (age < SHOWN).then(|| text.clone())))
+}
+
+/// When the assistant last asked for something, or was still waited on.
+static LAST_CALL: Mutex<Option<Instant>> = Mutex::new(None);
+
+fn called() {
+    let mut last = LAST_CALL.lock().unwrap_or_else(|error| error.into_inner());
+    *last = Some(Instant::now());
+}
+
+fn is_recent(last: Option<Instant>, now: Instant) -> bool {
+    last.is_some_and(|last| now.saturating_duration_since(last) < WATCHED)
+}
+
+/// Whether an assistant used a tool a moment ago. Then somebody is probably
+/// watching the editor next to the window they type in, so it should not save
+/// power by drawing slowly.
+pub fn is_watched() -> bool {
+    let last = LAST_CALL.lock().unwrap_or_else(|error| error.into_inner());
+    is_recent(*last, Instant::now())
+}
+
+/// Frames since a moment, and the speed that was measured before that with
+/// the moment it was measured at.
+struct Frames {
+    since: Instant,
+    count: u32,
+    speed: Option<(f32, Instant)>,
+}
+
+static FRAMES: Mutex<Option<Frames>> = Mutex::new(None);
+
+/// Call this once for every frame that was drawn.
+pub fn frame_drawn() {
+    let now = Instant::now();
+    let mut frames = FRAMES.lock().unwrap_or_else(|error| error.into_inner());
+    let frames = frames.get_or_insert(Frames {
+        since: now,
+        count: 0,
+        speed: None,
+    });
+    frames.count += 1;
+    let time = now.duration_since(frames.since);
+    if time >= COUNTED {
+        frames.speed = Some((frames.count as f32 / time.as_secs_f32(), now));
+        (frames.since, frames.count) = (now, 0);
+    }
+}
+
+/// How many frames a second the editor drew lately. `None` if it draws
+/// nothing, as while its window is minimized.
+pub fn frames_per_second() -> Option<f32> {
+    let frames = FRAMES.lock().unwrap_or_else(|error| error.into_inner());
+    let (speed, when) = frames.as_ref()?.speed?;
+    (when.elapsed() < COUNTED * 4).then_some(speed)
 }
 
 /// Which picture a tool asked for.
@@ -189,7 +256,12 @@ impl Assistant {
                            ask the user to bring it back.";
             answer.send(text_result(problem, true)).ok();
         }
+        // An answer that is still owed counts as work too.
+        if !self.later.is_empty() || !self.pictures.is_empty() {
+            called();
+        }
         while let Ok(request) = self.requests.try_recv() {
+            called();
             let outcome = call(editor, &mut self.state, &request.tool, &request.arguments);
             match outcome {
                 Ok(Outcome::Done(text)) => {
@@ -329,7 +401,6 @@ fn take_picture(
     size: Option<(u32, u32)>,
 ) -> Result<(Vec<u8>, u32, u32), String> {
     let index = usize::from(view == View::Game);
-    let asked = size.is_some();
     let size = match (view, &editor.workspace) {
         (View::Window, _) => window,
         (_, None) => return Err("No project is open, so there is no such view.".into()),
@@ -355,9 +426,9 @@ fn take_picture(
     let target = texture.create_view(&Default::default());
     match (view, &mut editor.workspace) {
         (View::Window, _) => screen.draw(renderer, editor, shapes, pixels_per_point, &target, size),
-        (View::Game, Some(workspace)) if asked => {
-            workspace.render_game_as(renderer, &target, size);
-        }
+        // Always laid out for the picture's own size: the game view may be
+        // hidden, and then has the size it had when it was last in front.
+        (View::Game, Some(workspace)) => workspace.render_game_as(renderer, &target, size),
         (_, Some(workspace)) => workspace.render(index, renderer, &target, size),
         (_, None) => {}
     }

@@ -79,7 +79,9 @@ Assistants: `real_editor::assistant` opens a "door", a TCP port on this computer
 only, and writes where it is and its key to `<temp>/a-real-engine/editors`.
 `real_mcp` is the MCP server an assistant starts. It finds the door of the
 editor that has its project open and passes every tool call through. The tools
-(`assistant/tools.rs`) run in the editor's own thread between frames
+(all listed in `assistant/tools.rs`; those for prefabs, the interface, particles,
+animations and blocked views in files next to it) run in the editor's own thread
+between frames
 (`Shell::about_to_wait`), and change the `Document` like the panels do, so undo,
 autosave and the live view need nothing extra. Pictures are taken after a frame
 was drawn. `real_mcp` is its own small crate because an open editor locks its

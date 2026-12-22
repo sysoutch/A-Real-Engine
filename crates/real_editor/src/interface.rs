@@ -1,5 +1,7 @@
 //! Arranging user interfaces with the mouse in the game view.
 
+use std::collections::HashMap;
+
 use egui::{pos2, vec2, Color32, PointerButton, Pos2, Rect, Response, Stroke, StrokeKind, Ui};
 use real_engine::prelude::*;
 use real_scene::RawValue;
@@ -28,7 +30,8 @@ impl Workspace {
         self.document.get(id).is_some_and(|node| is_interface(node))
     }
 
-    fn element(&self, id: Id) -> Option<UiElement> {
+    /// How an interface part is placed. `None` if that is damaged.
+    pub fn element(&self, id: Id) -> Option<UiElement> {
         let text = self.document.get(id)?.components.get("UiElement");
         match text {
             Some(text) => text.into_rust().ok(),
@@ -41,13 +44,30 @@ impl Workspace {
         self.live.app.world.resource::<UiState>().area(entity)
     }
 
+    /// Where every part of the interface is on a screen of this size, in
+    /// pixels. Parts that are not shown are left out.
+    pub fn areas_on(&mut self, screen: (u32, u32)) -> HashMap<Id, Area> {
+        if self.play.is_none() {
+            self.live.follow(&self.document);
+        }
+        let before = self.arrange_game_for(screen, 1.0);
+        let ids = self.document.ids().to_vec();
+        let live = self.shown();
+        let state = live.app.world.resource::<UiState>();
+        let area = |id: Id| Some((id, state.area(live.entity(id)?)?));
+        let areas = ids.into_iter().filter_map(area).collect();
+        self.arrange_game_for((before.0, before.1), before.2);
+        areas
+    }
+
     /// The element at a place in the game view, in pixels.
     pub fn element_at(&self, place: Vec2) -> Option<Id> {
         let state = self.live.app.world.resource::<UiState>();
         self.live.id_of(state.element_at(place)?)
     }
 
-    fn is_listed(&self, id: Id) -> bool {
+    /// Whether a list decides where it is.
+    pub fn is_listed(&self, id: Id) -> bool {
         let parent = self.document.get(id).and_then(|node| node.parent);
         let parent = parent.and_then(|parent| self.document.get(parent));
         parent.is_some_and(|parent| parent.components.contains_key("UiList"))

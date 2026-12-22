@@ -402,7 +402,7 @@ impl Workspace {
             }
             Action::Focus => self.focus(),
             Action::MakePrefab(id) => {
-                if let Err(error) = self.make_prefab(id) {
+                if let Err(error) = self.make_prefab(id, None) {
                     log::error!("could not save the prefab: {error}");
                 }
             }
@@ -477,11 +477,13 @@ impl Workspace {
     /// the components that were added to it. Components that changed one of
     /// the old prefab's own are left out, so that the new prefab shows as it
     /// was made.
-    pub fn replace(&mut self, ids: &[Id], with: &str) {
+    ///
+    /// Returns what it says in the bar, or `None` if nothing changed.
+    pub fn replace(&mut self, ids: &[Id], with: &str) -> Option<String> {
         let prefabs = &self.live.app.world.resource::<Prefabs>().0;
         if !prefabs.contains_key(with) {
             self.say(format!("{with} could not be read, see the console"));
-            return;
+            return None;
         }
         let mut replaced = 0;
         let mut left_out = BTreeSet::new();
@@ -518,7 +520,7 @@ impl Workspace {
             replaced += 1;
         }
         if replaced == 0 {
-            return;
+            return None;
         }
         let objects = match replaced {
             1 => "1 object".to_string(),
@@ -529,7 +531,8 @@ impl Workspace {
             let names: Vec<&str> = left_out.iter().map(String::as_str).collect();
             text += &format!(", without the changed {}", names.join(", "));
         }
-        self.say(text);
+        self.say(text.clone());
+        Some(text)
     }
 
     /// Adds an object where the camera looks, or at its parent.
@@ -764,16 +767,18 @@ impl Workspace {
             .expect("numbers never run out")
     }
 
-    fn make_prefab(&mut self, id: Id) -> Result<(), String> {
-        let Some(node) = self.document.get(id).cloned() else {
-            return Ok(());
-        };
+    /// Saves an object with everything inside it as a prefab, and makes the
+    /// object its first use. The file is named after the object, or `named`.
+    /// Returns the file's name.
+    pub fn make_prefab(&mut self, id: Id, named: Option<&str>) -> Result<String, String> {
+        let node = self.document.get(id).cloned();
+        let node = node.ok_or("the object is gone")?;
         let mut scene = self.document.to_scene(Some(&[id]));
         // Every use has its own place, so the original starts at the center.
         if let Some(root) = scene.entities.first_mut() {
             root.components.remove("Transform");
         }
-        let base = safe_name(&node.name, "prefab");
+        let base = safe_name(named.unwrap_or(&node.name), "prefab");
         let name = self.free_name("prefabs", &base, PREFAB_END);
         let text = scene.to_ron().map_err(|error| error.to_string())?;
         self.project.write(&name, &text)?;
@@ -792,7 +797,7 @@ impl Workspace {
         });
         self.refresh();
         self.say(format!("Saved {name}"));
-        Ok(())
+        Ok(name)
     }
 
     // -------------------------------------------------------------------- files
@@ -1217,7 +1222,7 @@ impl Workspace {
     }
 
     /// Lays the interface out for a window, and says what the window was.
-    fn arrange_game_for(&mut self, size: (u32, u32), scale: f32) -> (u32, u32, f32) {
+    pub fn arrange_game_for(&mut self, size: (u32, u32), scale: f32) -> (u32, u32, f32) {
         let world = &mut self.shown().app.world;
         let mut state = world.resource_mut::<WindowState>();
         let before = (state.width, state.height, state.scale_factor);

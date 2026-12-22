@@ -378,3 +378,493 @@ fn hidden_texts_are_not_reported_and_the_list_follows_the_selection() {
     assert!(!status.contains("away"), "{status}");
     hands.ok("game_stop", json!({}));
 }
+
+/// A new 3D project with little in it.
+fn empty_project(name: &str) -> (Folder, Hands) {
+    let folder = Folder::new(name);
+    let mut hands = Hands::new();
+    hands.ok(
+        "project_create",
+        json!({ "folder": folder.0, "kind": "3D", "game": "Empty" }),
+    );
+    (folder, hands)
+}
+
+#[test]
+fn a_view_that_is_blocked_says_so() {
+    let (_folder, mut hands) = empty_project("sight");
+    hands.ok(
+        "objects_create",
+        json!({ "objects": [
+            { "kind": "Sphere", "name": "Pearl", "position": [40, 1, 40], "scale": 0.5 },
+            { "kind": "Cube", "name": "Wall", "position": [40, 1, 43], "scale": [6, 6, 0.5] },
+            { "kind": "Cube", "name": "Far", "position": [40, 1, 30], "scale": 8 },
+        ]}),
+    );
+    // Yaw 0 looks along -Z, so the camera stands behind the wall.
+    let look = json!({ "object": "Pearl", "yaw": 0, "pitch": 0, "distance": 8 });
+    let blocked = hands.ok("view_look", look);
+    assert!(blocked.contains("Wall stands in between"), "{blocked}");
+    assert!(blocked.contains("Pearl is hidden"), "{blocked}");
+    // Selecting goes so close that the wall is behind the camera.
+    let selected = hands.ok("objects_select", json!({ "objects": ["Pearl"] }));
+    assert!(!selected.contains("in between"), "{selected}");
+    let selected = hands.ok("objects_select", json!({ "objects": ["Far"] }));
+    assert!(selected.contains("Wall stands in between"), "{selected}");
+    // The direction it names is free.
+    let (_, free) = blocked.split_once("free with yaw ").expect(&blocked);
+    let yaw: f32 = free
+        .split([' ', '.'])
+        .next()
+        .and_then(|yaw| yaw.parse().ok())
+        .expect(&blocked);
+    let free = hands.ok(
+        "view_look",
+        json!({ "object": "Pearl", "yaw": yaw, "pitch": 0, "distance": 8 }),
+    );
+    assert!(!free.contains("in between"), "{free}");
+    // A point is checked as well, and what is looked at never blocks itself.
+    let point = hands.ok(
+        "view_look",
+        json!({ "target": [40, 1, 40], "yaw": 0, "pitch": 0, "distance": 8 }),
+    );
+    assert!(
+        point.contains("between the camera and that point"),
+        "{point}"
+    );
+    let wall = hands.ok(
+        "view_look",
+        json!({ "object": "Wall", "yaw": 0, "pitch": 0, "distance": 8 }),
+    );
+    assert!(!wall.contains("in between"), "{wall}");
+}
+
+#[test]
+fn prefabs_are_made_unpacked_and_replaced() {
+    let (folder, mut hands) = empty_project("prefabs");
+    hands.ok(
+        "objects_create",
+        json!({ "objects": [
+            { "name": "Lamp", "position": [2, 0, 0] },
+            { "kind": "Sphere", "name": "Bulb", "parent": "Lamp", "position": [0, 3, 0] },
+            { "kind": "Cube", "name": "Post" },
+            { "name": "Plain" },
+        ]}),
+    );
+    let made = hands.ok(
+        "prefab_make",
+        json!({ "object": "Lamp", "name": "street lamp" }),
+    );
+    let file = "prefabs/street lamp.prefab.ron";
+    assert!(made.contains(file) && made.contains("2 objects"), "{made}");
+    assert!(folder.0.join(file).exists());
+    // The object is the first use, and its parts are in the file now.
+    let lamp = hands.ok("scene_objects", json!({ "under": "Lamp" }));
+    assert!(lamp.contains("1 objects") && lamp.contains(file), "{lamp}");
+    let problem = hands
+        .run("prefab_make", json!({ "object": "Lamp" }))
+        .unwrap_err();
+    assert!(problem.contains("already"), "{problem}");
+    let problem = hands
+        .run("prefab_make", json!({ "object": "Post", "name": "a/b" }))
+        .unwrap_err();
+    assert!(problem.contains("letters"), "{problem}");
+    hands.ok("prefab_make", json!({ "object": "Post" }));
+
+    hands.ok(
+        "objects_create",
+        json!({ "objects": [{ "prefab": file, "name": "Lamp 2", "position": [5, 0, 0] }] }),
+    );
+    let all = hands.ok("prefab_get", json!({}));
+    assert!(
+        all.contains("street lamp.prefab.ron  made into 2 objects"),
+        "{all}"
+    );
+    let parts = hands.ok("prefab_get", json!({ "prefab": "street lamp" }));
+    assert!(
+        parts.contains("2 parts") && parts.contains("  Bulb  [Collider, MeshRenderer]"),
+        "{parts}"
+    );
+    let problem = hands
+        .run("prefab_get", json!({ "prefab": "banana" }))
+        .unwrap_err();
+    assert!(problem.contains("prefabs/Post.prefab.ron"), "{problem}");
+
+    // Replacing: a wrong name changes nothing, all alike go together, and it
+    // is one step of undo.
+    let problem = hands
+        .run(
+            "prefab_replace",
+            json!({ "objects": ["Lamp 2"], "with": "banana" }),
+        )
+        .unwrap_err();
+    assert!(problem.contains("street lamp"), "{problem}");
+    let problem = hands
+        .run(
+            "prefab_replace",
+            json!({ "objects": ["Lamp 2", "Plain"], "with": "Post" }),
+        )
+        .unwrap_err();
+    assert!(problem.contains("not made from"), "{problem}");
+    let replaced = hands.ok(
+        "prefab_replace",
+        json!({ "objects": ["Lamp 2"], "with": "Post", "all_alike": true }),
+    );
+    assert!(
+        replaced.contains("2 objects now made from Post"),
+        "{replaced}"
+    );
+    let lamp = hands.ok("object_get", json!({ "object": "Lamp 2" }));
+    assert!(
+        lamp.contains("Made from: prefabs/Post.prefab.ron"),
+        "{lamp}"
+    );
+    assert!(lamp.contains("Position (5, 0, 0)"), "{lamp}");
+    hands.ok("edit_undo", json!({}));
+    let lamp = hands.ok("object_get", json!({ "object": "Lamp 2" }));
+    assert!(lamp.contains(file), "{lamp}");
+
+    // Unpacking brings the parts back as objects.
+    let unpacked = hands.ok("prefab_unpack", json!({ "object": "Lamp 2" }));
+    assert!(
+        unpacked.contains("1 part") && unpacked.contains("Bulb"),
+        "{unpacked}"
+    );
+    let lamp = hands.ok("object_get", json!({ "object": "Lamp 2" }));
+    assert!(
+        !lamp.contains("Made from") && lamp.contains("Inside it"),
+        "{lamp}"
+    );
+    let problem = hands
+        .run("prefab_unpack", json!({ "object": "Lamp 2" }))
+        .unwrap_err();
+    assert!(problem.contains("nothing to unpack"), "{problem}");
+    hands.ok("edit_undo", json!({}));
+    let lamp = hands.ok("object_get", json!({ "object": "Lamp 2" }));
+    assert!(lamp.contains(file), "{lamp}");
+}
+
+#[test]
+fn the_interface_is_listed_and_placed_in_pixels() {
+    let (_folder, mut hands) = empty_project("interface");
+    hands.ok(
+        "objects_create",
+        json!({ "objects": [
+            { "kind": "Panel", "name": "Frame",
+              "components": { "UiElement": "(anchor: TopLeft, size: (300.0, 200.0))" } },
+            { "kind": "Text", "name": "Score", "parent": "Frame",
+              "components": { "UiText": "(text: \"Score: 0\")" } },
+            { "kind": "Button", "name": "Play" },
+            { "kind": "Cube", "name": "Crate" },
+        ]}),
+    );
+    // A corner and a distance from it.
+    let placed = hands.ok(
+        "interface_set",
+        json!({ "object": "Frame", "anchor": "TopRight", "position": [-20, 30] }),
+    );
+    assert!(placed.contains("1280 x 720"), "{placed}");
+    assert!(
+        placed.contains("anchor TopRight, position (-20, 30), size (300, 200)  ->"),
+        "{placed}"
+    );
+    assert!(
+        placed.contains("on screen at (960, 30), 300 x 200"),
+        "{placed}"
+    );
+    // A place on the screen, whatever the anchor is.
+    let placed = hands.ok(
+        "interface_set",
+        json!({ "object": "Play", "anchor": "BottomRight", "at": [100, 50], "size": [200, 60] }),
+    );
+    assert!(
+        placed.contains("on screen at (100, 50), 200 x 60"),
+        "{placed}"
+    );
+    // On another screen a pixel is not a unit, and the answer still is right.
+    let placed = hands.ok(
+        "interface_set",
+        json!({ "object": "Play", "at": [300, 150], "screen": [1920, 1080] }),
+    );
+    assert!(placed.contains("1.5 pixels"), "{placed}");
+    assert!(
+        placed.contains("on screen at (300, 150), 300 x 90"),
+        "{placed}"
+    );
+    let play = hands.ok("object_get", json!({ "object": "Play" }));
+    assert!(play.contains("size:(200.0,60.0)"), "{play}");
+
+    let tree = hands.ok("interface_get", json!({}));
+    assert!(tree.contains("Frame  Panel  anchor TopRight"), "{tree}");
+    assert!(
+        tree.contains("\n  ")
+            && tree.contains("Score  Text \"Score: 0\"  anchor Center, position (0, 0)  ->"),
+        "{tree}"
+    );
+    assert!(tree.contains("Play  Button, Text \"Button\""), "{tree}");
+    assert!(!tree.contains("Crate"), "{tree}");
+    // The text is inside the box, which is 300 wide and 200 high.
+    let score = tree.lines().find(|line| line.contains("Score")).unwrap();
+    let (_, on_screen) = score.split_once("on screen at (").expect(score);
+    let x: f32 = on_screen.split(',').next().unwrap().parse().unwrap();
+    assert!((960.0..1260.0).contains(&x), "{score}");
+
+    // What cannot be seen is marked.
+    hands.ok(
+        "interface_set",
+        json!({ "object": "Frame", "visible": false }),
+    );
+    let tree = hands.ok("interface_get", json!({}));
+    assert!(tree.contains("->  hidden"), "{tree}");
+    assert!(tree.contains("inside a hidden part"), "{tree}");
+    let away = hands.ok(
+        "interface_set",
+        json!({ "object": "Play", "at": [1270, 700] }),
+    );
+    assert!(away.contains("partly outside the screen"), "{away}");
+
+    // Wrong input changes nothing.
+    let before = hands.ok("object_get", json!({ "object": "Play" }));
+    for (wrong, says) in [
+        (json!({ "object": "Play", "anchor": "Middle" }), "TopLeft"),
+        (json!({ "object": "Play", "size": [10] }), "two numbers"),
+        (
+            json!({ "object": "Play", "size": [50, 50], "position": [1, 1], "at": [1, 1] }),
+            "not both",
+        ),
+        (json!({ "object": "Score", "at": [5, 5] }), "not shown"),
+        (
+            json!({ "object": "Crate", "position": [1, 1] }),
+            "object_change",
+        ),
+    ] {
+        let problem = hands.run("interface_set", wrong).unwrap_err();
+        assert!(problem.contains(says), "{problem}");
+    }
+    assert_eq!(hands.ok("object_get", json!({ "object": "Play" })), before);
+    // One call is one step of undo.
+    hands.ok("edit_undo", json!({}));
+    let play = hands.ok("interface_get", json!({ "under": "Play" }));
+    assert!(play.contains("on screen at (200, 100)"), "{play}");
+}
+
+#[test]
+fn particle_settings_are_shown_and_changed_one_by_one() {
+    let (_folder, mut hands) = empty_project("particles");
+    hands.ok(
+        "objects_create",
+        json!({ "objects": [
+            { "effect": "fire", "name": "Fire" },
+            { "kind": "Cube", "name": "Crate" },
+        ]}),
+    );
+    let fire = hands.ok("particles_get", json!({ "object": "Fire" }));
+    for line in [
+        "rate: 46  (particles per second)",
+        "lifetime: [0.45, 1.05]",
+        "gravity: [0, 1.5, 0]",
+        "shape: Cone(angle: 0.12, radius: 0.2)",
+        "picture: Flame",
+        "image: none",
+        "particles are alive",
+    ] {
+        assert!(fire.contains(line), "{line} is missing in:\n{fire}");
+    }
+    let changed = hands.ok(
+        "particles_set",
+        json!({ "object": "Fire", "set": {
+            "rate": 10, "lifetime": [1, 2], "gravity": [0, 3, 0], "max_particles": 50,
+            "shape": "Sphere(radius: 2.0)", "blend": "Alpha", "looping": false,
+            "size_curve": [[0, 1], [1, 0]],
+            "color": [[0, [1, 0.5, 0.2, 1]], [1, [1, 0, 0, 0]]],
+        }}),
+    );
+    for line in [
+        "rate: 10 ",
+        "lifetime: [1, 2]",
+        "gravity: [0, 3, 0]",
+        "max_particles: 50",
+        "shape: Sphere(radius: 2.0)",
+        "blend: Alpha",
+        "looping: false",
+        "size_curve: [[0, 1], [1, 0]]",
+        "color: [[0, [1, 0.5, 0.2, 1]], [1, [1, 0, 0, 0]]]",
+    ] {
+        assert!(changed.contains(line), "{line} is missing in:\n{changed}");
+    }
+    // The others stay.
+    assert!(!changed.contains("prewarm"), "{changed}");
+    let fire = hands.ok("particles_get", json!({ "object": "Fire" }));
+    assert!(
+        fire.contains("prewarm: 1.5") && fire.contains("drag: 0.8"),
+        "{fire}"
+    );
+
+    // Wrong names and values are refused with the right ones, and nothing
+    // of the call stays.
+    for (wrong, says) in [
+        (json!({ "rate": 5, "colour": 1 }), "The settings are: rate"),
+        (json!({ "rate": 5, "lifetime": [1, 2, 3] }), "[least, most]"),
+        (
+            json!({ "rate": 5, "shape": "Banana" }),
+            "particles_get shows",
+        ),
+    ] {
+        let problem = hands
+            .run("particles_set", json!({ "object": "Fire", "set": wrong }))
+            .unwrap_err();
+        assert!(problem.contains(says), "{problem}");
+        assert!(problem.contains("Nothing was changed"), "{problem}");
+    }
+    let fire = hands.ok("particles_get", json!({ "object": "Fire" }));
+    assert!(fire.contains("rate: 10 "), "{fire}");
+    hands.ok("edit_undo", json!({}));
+    let fire = hands.ok("particles_get", json!({ "object": "Fire" }));
+    assert!(
+        fire.contains("rate: 46 ") && fire.contains("picture: Flame"),
+        "{fire}"
+    );
+
+    // An object without particles says so, and can get an effect.
+    let problem = hands
+        .run("particles_get", json!({ "object": "Crate" }))
+        .unwrap_err();
+    assert!(problem.contains("no particle effect"), "{problem}");
+    let problem = hands
+        .run(
+            "particles_set",
+            json!({ "object": "Crate", "effect": "bananas" }),
+        )
+        .unwrap_err();
+    assert!(problem.contains("smoke"), "{problem}");
+    let smoke = hands.ok(
+        "particles_set",
+        json!({ "object": "Crate", "effect": "smoke", "set": { "rate": 3 } }),
+    );
+    assert!(
+        smoke.contains("is now smoke") && smoke.contains("rate: 3 "),
+        "{smoke}"
+    );
+    let crate_ = hands.ok("particles_get", json!({ "object": "Crate" }));
+    assert!(crate_.contains("picture: Cloud"), "{crate_}");
+    let problem = hands
+        .run(
+            "particles_set",
+            json!({ "object": "Crate", "image": "images/none.png" }),
+        )
+        .unwrap_err();
+    assert!(problem.contains("no image"), "{problem}");
+}
+
+#[test]
+fn animations_are_listed_and_played_without_changing_the_scene() {
+    use real_animation::Playback;
+
+    let (folder, mut hands) = empty_project("animation");
+    let none = hands.ok("animation_get", json!({}));
+    assert!(none.contains("No model"), "{none}");
+    let hero = include_bytes!("../../../../games/coin_rush/models/hero.glb");
+    std::fs::create_dir_all(folder.0.join("models")).unwrap();
+    std::fs::write(folder.0.join("models/hero.glb"), hero).unwrap();
+    hands.ok("project_files", json!({}));
+    hands.ok(
+        "objects_create",
+        json!({ "objects": [
+            { "prefab": "models/hero.glb", "name": "Hero" },
+            { "kind": "Cube", "name": "Crate" },
+        ]}),
+    );
+    let all = hands.ok("animation_get", json!({}));
+    assert!(all.contains("models/hero.glb: "), "{all}");
+    let about = hands.ok("animation_get", json!({ "object": "Hero" }));
+    assert!(about.contains("Animations of models/hero.glb:"), "{about}");
+    assert!(about.contains("Starts in the game with"), "{about}");
+    let rules = about.contains("rules");
+    let clips: Vec<String> = about
+        .lines()
+        .filter(|line| line.starts_with("  "))
+        .filter_map(|line| line.split_whitespace().next())
+        .map(String::from)
+        .collect();
+    assert!(clips.len() >= 2, "{about}");
+    let parts = hands.ok("prefab_get", json!({ "prefab": "hero" }));
+    assert!(parts.contains("Animations: "), "{parts}");
+
+    let shown = |hands: &mut Hands| {
+        let workspace = hands.robot.workspace();
+        let id = crate::panels::find_by_name(&workspace.document, "Hero").unwrap();
+        let entity = workspace.live.entity(id).unwrap();
+        let playback = workspace.live.app.world.get::<Playback>(entity);
+        playback.and_then(Playback::current).map(String::from)
+    };
+    let starts_with = shown(&mut hands);
+    let other = clips
+        .iter()
+        .find(|clip| Some(*clip) != starts_with.as_ref())
+        .unwrap();
+    hands.ok("scene_save", json!({}));
+    let playing = hands.ok(
+        "animation_play",
+        json!({ "object": "Hero", "clip": other.to_lowercase(), "speed": 0.5 }),
+    );
+    assert!(playing.contains(&format!("plays {other} (")), "{playing}");
+    assert!(playing.contains("at speed 0.5"), "{playing}");
+    hands.robot.wait(3);
+    assert_eq!(shown(&mut hands).as_ref(), Some(other));
+    // Only shown: the scene has nothing to save.
+    assert!(!hands.robot.workspace().is_changed());
+    let about = hands.ok("animation_get", json!({ "object": "Hero" }));
+    assert!(
+        about.contains(&format!("Shown in the editor now: {other}")),
+        "{about}"
+    );
+    assert_eq!(about.contains("rules"), rules, "{about}");
+
+    let problem = hands
+        .run(
+            "animation_play",
+            json!({ "object": "Hero", "clip": "Moonwalk" }),
+        )
+        .unwrap_err();
+    assert!(problem.contains(other.as_str()), "{problem}");
+    let problem = hands
+        .run(
+            "animation_play",
+            json!({ "object": "Crate", "clip": "Run" }),
+        )
+        .unwrap_err();
+    assert!(problem.contains("no animations"), "{problem}");
+
+    // Ending it shows what the scene says.
+    let ended = hands.ok("animation_play", json!({ "object": "Hero" }));
+    assert!(ended.contains("what the scene says"), "{ended}");
+    hands.robot.wait(3);
+    assert_eq!(shown(&mut hands), starts_with);
+
+    // Keeping it changes the scene, as one step of undo.
+    let kept = hands.ok(
+        "animation_play",
+        json!({ "object": "Hero", "clip": other, "keep": true }),
+    );
+    assert!(kept.contains("The scene now starts with it"), "{kept}");
+    assert!(hands.robot.workspace().is_changed());
+    let about = hands.ok("animation_get", json!({ "object": "Hero" }));
+    assert!(
+        about.contains(&format!("Starts in the game with: {other}")),
+        "{about}"
+    );
+    hands.ok("edit_undo", json!({}));
+    assert!(!hands.robot.workspace().is_changed());
+}
+
+#[test]
+fn the_editor_draws_fast_for_a_while_after_a_call() {
+    use std::time::{Duration, Instant};
+
+    let now = Instant::now();
+    assert!(!super::is_recent(None, now));
+    assert!(super::is_recent(Some(now), now + Duration::from_secs(1)));
+    assert!(!super::is_recent(Some(now), now + super::WATCHED));
+    // A clock that went backwards does not put it to sleep.
+    assert!(super::is_recent(Some(now + Duration::from_secs(1)), now));
+}

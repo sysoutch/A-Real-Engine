@@ -55,6 +55,10 @@ Leave it out of a repository that others use, or let them set it up again.
 - **Edit → Undo** takes back the assistant's steps like your own. Each call
   that changed the scene is one step.
 
+While the assistant works, the editor draws at full speed, also when its
+window is behind the one you type in. A few seconds after the last step it
+goes back to saving power.
+
 You can work in the editor at the same time. The assistant reads the scene
 anew before it changes something, so it sees what you did.
 
@@ -62,9 +66,16 @@ anew before it changes something, so it sees what you did.
 
 - Make and open projects, scenes and saves.
 - Add, change, copy and remove objects, many at once, with any component.
+- Save an object as a prefab, unpack one into its parts, and make objects use
+  another prefab or model, also all alike at once.
+- Lay out the game's interface in pixels: where a part sticks to, how far from
+  there and how large it is, and see where every part ends up on the screen.
+- Read and change the settings of a particle effect one by one.
+- See which animations a model has, and play one in the scene view.
 - Change materials and make new ones, and set the sky, fog, shadows and look.
 - Turn the scene view, and take pictures of the scene, the game and the whole
-  editor to check its own work.
+  editor to check its own work. If a tree stands in front of the camera, the
+  editor says so and names a direction with a free view.
 - Start and stop the game, hold keys, click its buttons, read what the
   interface shows and where objects are, and read the console.
 
@@ -76,7 +87,8 @@ them into the project's folder with its own means, and the editor notices.
 ## What it cannot do yet
 
 - Use the right mouse button, the wheel or a gamepad in the game.
-- Edit prefabs other than by changing the scene they are used in.
+- Change a prefab's file after it was made. It can unpack a use of it,
+  change the parts and save them as a new prefab instead.
 - Build the game for the web or as a program.
 
 ## Safety
@@ -107,8 +119,10 @@ its own program, to bring its own components, names that program there.
 
 ## Adding tools
 
-Tools are plain functions in `crates/real_editor/src/assistant/tools.rs`.
-Write the function, add it to `TOOLS`, and run
+Tools are plain functions. All are listed in `TOOLS` in
+`crates/real_editor/src/assistant/tools.rs`, where most of them are too. Those
+for prefabs, the interface, particles and animations have files of their own
+next to it. Write the function, add it to `TOOLS`, and run
 
 ```
 cargo run -p real_editor -- --tools docs/assistant-tools.md
