@@ -23,8 +23,8 @@ Task IDs are stable: use them in progress notes and session briefs.
 ## 2. Renderer
 
 - [~] REND-1 Device setup, surface handling, lost-device recovery
-- [~] REND-2 Perspective and orthographic cameras, draw order
-- [~] REND-3 Batched sprites: atlas regions, tint, flip, layers
+- [x] REND-2 Perspective and orthographic cameras, draw order
+- [x] REND-3 Batched sprites: atlas regions, tint, flip, layers
 - [x] REND-4 Meshes: built-in shapes, instancing, depth
 - [~] REND-5 PBR materials: base color, metallic, roughness, normal, emissive
 - [~] REND-6 Directional, point and spot lights
@@ -69,31 +69,31 @@ Task IDs are stable: use them in progress notes and session briefs.
 
 ## 3. Physics
 
-- [ ] PHYS-1 Shared body and collider components for 2D and 3D
-- [ ] PHYS-2 Fixed stepping with render interpolation
-- [ ] PHYS-3 Collision and trigger events, collision layers
-- [ ] PHYS-4 Raycasts, shape casts, overlap queries
-- [ ] PHYS-5 Joints
-- [ ] PHYS-6 Character controllers
-- [ ] PHYS-7 Mesh and convex colliders
+- [x] PHYS-1 Shared body and collider components for 2D and 3D
+- [x] PHYS-2 Fixed stepping with render interpolation
+- [x] PHYS-3 Collision and trigger events, collision layers
+- [x] PHYS-4 Raycasts, shape casts, overlap queries
+- [x] PHYS-5 Joints
+- [x] PHYS-6 Character controllers
+- [x] PHYS-7 Mesh and convex colliders
 - [ ] PHYS-8 Collider debug drawing
 
 ## 4. Particles
 
-- [ ] PART-1 One emitter component for 2D and 3D: rate, bursts, lifetime
-- [ ] PART-2 Shapes: point, circle, sphere, box, cone
-- [ ] PART-3 Color, size, velocity and rotation over lifetime
-- [ ] PART-4 Gravity, drag, local or world space
-- [ ] PART-5 Batched billboards, alpha and additive blending
-- [ ] PART-6 Textures and flipbook animation
+- [x] PART-1 One emitter component for 2D and 3D: rate, bursts, lifetime
+- [x] PART-2 Shapes: point, circle, sphere, box, cone
+- [x] PART-3 Color, size, velocity and rotation over lifetime
+- [x] PART-4 Gravity, drag, local or world space
+- [x] PART-5 Batched billboards, alpha and additive blending
+- [x] PART-6 Textures and flipbook animation
 - [ ] PART-7 GPU simulation for very large counts, CPU fallback on WebGL2
 
 ## 5. Audio
 
-- [ ] AUD-1 Sound effects and streamed music
-- [ ] AUD-2 Volume groups, pitch, looping, fades
-- [ ] AUD-3 Positional audio for 2D and 3D
-- [ ] AUD-4 Keep running when there is no audio device
+- [x] AUD-1 Sound effects and streamed music
+- [x] AUD-2 Volume groups, pitch, looping, fades
+- [x] AUD-3 Positional audio for 2D and 3D
+- [x] AUD-4 Keep running when there is no audio device
 
 ## 6. Scenes
 
@@ -106,8 +106,8 @@ Task IDs are stable: use them in progress notes and session briefs.
 
 ## 7. Demos
 
-- [ ] DEMO-1 2D platformer: tiles, jumping, pickups, particles, sound
-- [ ] DEMO-2 3D scene: walk around, knock over objects, shadows, particles
+- [x] DEMO-1 2D platformer: tiles, jumping, pickups, particles, sound
+- [x] DEMO-2 3D scene: walk around, knock over objects, shadows, particles
 - [ ] DEMO-3 Stress scene for sprites, bodies and particles
 
 **Milestone 1 is done when DEMO-1 and DEMO-2 are playable.**

@@ -134,17 +134,31 @@ fn save_pictures(mut app: App, folder: &str) {
     let mut renderer = pollster::block_on(real_engine::render::Renderer::headless())
         .expect("no graphics card available");
     for (name, eye, target) in [
-        ("overview", Vec3::new(-7.0, 4.2, 17.0), Vec3::new(1.5, 0.6, 0.0)),
-        ("water", Vec3::new(-2.5, 1.5, 12.5), Vec3::new(1.0, 0.0, 4.0)),
-        ("snow_ice", Vec3::new(5.0, 3.6, 4.6), Vec3::new(8.6, 1.9, -1.0)),
-        ("grass", Vec3::new(-8.0, 2.3, 9.5), Vec3::new(-13.0, 0.8, 3.0)),
+        (
+            "overview",
+            Vec3::new(-7.0, 4.2, 17.0),
+            Vec3::new(1.5, 0.6, 0.0),
+        ),
+        (
+            "water",
+            Vec3::new(-2.5, 1.5, 12.5),
+            Vec3::new(1.0, 0.0, 4.0),
+        ),
+        (
+            "snow_ice",
+            Vec3::new(5.0, 3.6, 4.6),
+            Vec3::new(8.6, 1.9, -1.0),
+        ),
+        (
+            "grass",
+            Vec3::new(-8.0, 2.3, 9.5),
+            Vec3::new(-13.0, 0.8, 3.0),
+        ),
     ] {
         for _ in 0..20 {
             app.tick(0.05);
         }
-        let mut cameras = app
-            .world
-            .query_filtered::<&mut Transform, With<Camera>>();
+        let mut cameras = app.world.query_filtered::<&mut Transform, With<Camera>>();
         for mut transform in cameras.iter_mut(&mut app.world) {
             *transform = Transform::from_translation(eye).looking_at(target, Vec3::Y);
         }

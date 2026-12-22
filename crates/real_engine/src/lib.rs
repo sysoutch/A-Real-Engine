@@ -12,7 +12,7 @@ pub use bevy_ecs;
 pub use glam;
 
 pub mod prelude {
-    pub use crate::app::{App, AppExit, Stage};
+    pub use crate::app::{App, AppExit, EngineSet, Stage};
     pub use crate::assets::{Assets, Handle};
     pub use crate::input::{GamepadAxis, GamepadButton, Input, KeyCode, MouseButton};
     pub use crate::render::{

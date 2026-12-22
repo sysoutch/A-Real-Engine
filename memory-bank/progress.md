@@ -5,6 +5,14 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- DEMO-1 and DEMO-2 done: `cargo run -p real_demos --example platformer` and
+  `--example knockdown`. A bot plays both in the tests. In the browser, keyboard
+  and mouse clicks work and both draw correctly.
+  - Not checked: frame rate on any platform, sound by ear, mouse look in a
+    browser (the built-in browser refuses the mouse lock), gamepads, phones.
+- PHYS-1 to 7, PART-1 to 6 and AUD-1 to 4 done. `EngineSet::Transforms`,
+  `Stage::PreUpdate` and stretched billboards added to the core for them.
+
 - SCEN-1 to SCEN-6 done in `real_scene`: registry, RON scenes, prefabs,
   loading and unloading, file versions, player saves.
   - Meshes, materials and images are saved by name (`Assets::add_named`).

@@ -189,11 +189,10 @@ async fn open_device(
 impl Renderer {
     /// A renderer without a window, for tools and tests.
     pub async fn headless() -> Result<Self, String> {
-        let instance =
-            wgpu::util::new_instance_with_webgpu_detection(
-                wgpu::InstanceDescriptor::new_without_display_handle(),
-            )
-            .await;
+        let instance = wgpu::util::new_instance_with_webgpu_detection(
+            wgpu::InstanceDescriptor::new_without_display_handle(),
+        )
+        .await;
         let (_, device, queue) = open_device(&instance, None).await?;
         Ok(Self::new(
             device,
@@ -770,6 +769,13 @@ impl Renderer {
                 }
                 let facing = Quat::from_mat4(transform);
                 for billboard in billboards {
+                    let mut scale = Vec3::splat(billboard.size);
+                    let mut angle = billboard.rotation;
+                    if billboard.stretch != Vec3::ZERO {
+                        let seen = facing.inverse() * billboard.stretch;
+                        scale.x += seen.x.hypot(seen.y);
+                        angle = seen.y.atan2(seen.x);
+                    }
                     blended.push(Blended {
                         depth: (billboard.position - position).dot(forward),
                         pipeline: Pipeline::Sprite {
@@ -779,9 +785,9 @@ impl Renderer {
                         mesh: None,
                         instance: Instance {
                             model: Mat4::from_scale_rotation_translation(
-                                Vec3::splat(billboard.size),
-                                facing * Quat::from_rotation_z(billboard.rotation),
-                                billboard.position,
+                                scale,
+                                facing * Quat::from_rotation_z(angle),
+                                billboard.position - billboard.stretch * 0.5,
                             ),
                             color: billboard.color,
                             region: billboard.region,
@@ -856,10 +862,9 @@ impl Renderer {
         let texel = 2.0 * extent / SHADOW_SIZE as f32;
         center.x = (center.x / texel).round() * texel;
         center.y = (center.y / texel).round() * texel;
-        let light_view_proj =
-            orthographic(-extent, extent, -extent, extent, -150.0, 150.0)
-                * Mat4::from_translation(-center)
-                * turn;
+        let light_view_proj = orthographic(-extent, extent, -extent, extent, -150.0, 150.0)
+            * Mat4::from_translation(-center)
+            * turn;
 
         let mut nearest = points.to_vec();
         nearest.sort_by(|a, b| {
@@ -1182,11 +1187,10 @@ impl WindowSurface {
         window: Arc<winit::window::Window>,
     ) -> Result<(Renderer, Self), String> {
         let size = window.inner_size();
-        let instance =
-            wgpu::util::new_instance_with_webgpu_detection(
-                wgpu::InstanceDescriptor::new_without_display_handle(),
-            )
-            .await;
+        let instance = wgpu::util::new_instance_with_webgpu_detection(
+            wgpu::InstanceDescriptor::new_without_display_handle(),
+        )
+        .await;
         let surface = instance
             .create_surface(window)
             .map_err(|error| error.to_string())?;

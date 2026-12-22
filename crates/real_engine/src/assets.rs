@@ -4,7 +4,6 @@ use std::marker::PhantomData;
 use bevy_ecs::prelude::Resource;
 
 /// A cheap reference to an asset stored in [`Assets`].
-#[derive(Debug)]
 pub struct Handle<T> {
     pub(crate) index: u32,
     marker: PhantomData<fn() -> T>,
@@ -22,6 +21,16 @@ impl<T> PartialEq for Handle<T> {
     }
 }
 impl<T> Eq for Handle<T> {}
+impl<T> std::hash::Hash for Handle<T> {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.index.hash(state);
+    }
+}
+impl<T> std::fmt::Debug for Handle<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(f, "Handle({})", self.index)
+    }
+}
 
 struct Slot<T> {
     value: T,
@@ -82,7 +91,9 @@ impl<T: Send + Sync + 'static> Assets<T> {
     }
 
     pub fn get(&self, handle: Handle<T>) -> Option<&T> {
-        self.slots.get(handle.index as usize).map(|slot| &slot.value)
+        self.slots
+            .get(handle.index as usize)
+            .map(|slot| &slot.value)
     }
 
     /// Also marks the asset as changed, so it is uploaded to the GPU again.

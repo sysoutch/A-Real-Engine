@@ -251,9 +251,14 @@ impl ParticleEmitter {
             if settings.flat {
                 position.z = placement.matrix.w_axis.z;
             }
+            let mut stretch = particle.velocity * settings.stretch;
+            if local {
+                stretch = placement.matrix.transform_vector3(stretch);
+            }
             Some(Billboard {
                 position,
                 size,
+                stretch,
                 rotation: particle.rotation + particle.spin * particle.age + turn,
                 color: (color.truncate() * particle.brightness).extend(color.w),
                 region: settings

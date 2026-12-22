@@ -25,7 +25,6 @@ pub use settings::{
     Blend, Burst, Curve, EmitterSettings, Flipbook, FlipbookPlay, Shape, Space, Span,
 };
 
-use bevy_ecs::schedule::{InternedSystemSet, Schedules};
 use emitter::Placement;
 use real_engine::prelude::*;
 
@@ -41,27 +40,12 @@ pub struct ParticleSet;
 pub fn plugin(app: &mut App) {
     let dot = app.world.resource_mut::<Assets<Image>>().add(soft_dot(64));
     app.insert_resource(DefaultParticleImage(dot));
-    let mut update = update_particles.in_set(ParticleSet);
-    for set in transform_propagation(app) {
-        update = update.after(set);
-    }
-    app.add_systems(Stage::PostUpdate, update);
-}
-
-/// The engine's transform propagation is private, so find it by name. `App`
-/// adds it before any plugin can run.
-fn transform_propagation(app: &App) -> Vec<InternedSystemSet> {
-    let schedules = app.world.resource::<Schedules>();
-    let Some(schedule) = schedules.get(Stage::PostUpdate) else {
-        return Vec::new();
-    };
-    schedule
-        .graph()
-        .systems
-        .iter()
-        .filter(|(_, system, _)| system.name().to_string().contains("propagate_transforms"))
-        .flat_map(|(_, system, _)| system.default_system_sets())
-        .collect()
+    app.add_systems(
+        Stage::PostUpdate,
+        update_particles
+            .in_set(ParticleSet)
+            .after(EngineSet::Transforms),
+    );
 }
 
 fn soft_dot(size: u32) -> Image {

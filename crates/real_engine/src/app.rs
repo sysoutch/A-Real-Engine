@@ -19,10 +19,21 @@ pub enum Stage {
     FixedUpdate,
     /// Engine simulation, right after each `FixedUpdate`.
     FixedPost,
+    /// Once per frame, before `Update`. The engine prepares what gameplay reads
+    /// here, such as the smooth positions of physics objects.
+    PreUpdate,
     /// Once per frame.
     Update,
     /// Engine work that depends on the final game state, such as transforms.
     PostUpdate,
+}
+
+/// Engine steps that other systems can be ordered around.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum EngineSet {
+    /// In `PostUpdate`: writes `GlobalTransform`. Run after it to see where
+    /// things really are this frame.
+    Transforms,
 }
 
 /// Set to true to close the game after the current frame.
@@ -63,6 +74,7 @@ impl App {
             Stage::Startup,
             Stage::FixedUpdate,
             Stage::FixedPost,
+            Stage::PreUpdate,
             Stage::Update,
             Stage::PostUpdate,
         ] {
@@ -70,7 +82,10 @@ impl App {
                 .resource_mut::<Schedules>()
                 .insert(Schedule::new(stage));
         }
-        app.add_systems(Stage::PostUpdate, propagate_transforms);
+        app.add_systems(
+            Stage::PostUpdate,
+            propagate_transforms.in_set(EngineSet::Transforms),
+        );
         app
     }
 
@@ -111,6 +126,7 @@ impl App {
             self.world.run_schedule(Stage::FixedPost);
             self.world.resource_mut::<Input>().end_fixed();
         }
+        self.world.run_schedule(Stage::PreUpdate);
         self.world.run_schedule(Stage::Update);
         self.world.run_schedule(Stage::PostUpdate);
 
@@ -153,7 +169,9 @@ mod tests {
         app.world.resource_mut::<Time>().fixed_delta = 0.1;
         app.add_systems(Stage::FixedUpdate, count);
 
-        app.world.resource_mut::<Input>().set_key(KeyCode::Space, true);
+        app.world
+            .resource_mut::<Input>()
+            .set_key(KeyCode::Space, true);
         app.tick(0.05); // too short for a fixed step
         assert_eq!(app.world.resource::<Count>().steps, 0);
         app.tick(0.2); // two steps

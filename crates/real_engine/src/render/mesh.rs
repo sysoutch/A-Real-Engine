@@ -147,9 +147,8 @@ impl Mesh {
             let tip = root + Vec3::Y * height + forward * lean;
             mesh.vertices
                 .push(Vertex::new(tip, forward, Vec2::new(shade, 1.0)));
-            mesh.indices.extend(
-                [0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4, 4, 5, 6].map(|index| base + index),
-            );
+            mesh.indices
+                .extend([0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4, 4, 5, 6].map(|index| base + index));
         }
         mesh
     }

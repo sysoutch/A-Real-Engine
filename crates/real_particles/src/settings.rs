@@ -159,6 +159,9 @@ pub struct EmitterSettings {
     pub turbulence: f32,
     /// Size of the swirls.
     pub turbulence_size: f32,
+    /// Draws streaks along the movement, as long as the way covered in this many
+    /// seconds. Zero draws squares.
+    pub stretch: f32,
 
     pub size: Span,
     /// Multiplies the size.
@@ -198,6 +201,7 @@ impl Default for EmitterSettings {
             wind: Vec3::ZERO,
             turbulence: 0.0,
             turbulence_size: 1.0,
+            stretch: 0.0,
             size: 0.2.into(),
             size_curve: Curve::constant(1.0),
             color: Curve::constant(Vec4::ONE),

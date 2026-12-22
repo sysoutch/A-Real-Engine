@@ -2517,6 +2517,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "real_demos"
+version = "0.1.0"
+dependencies = [
+ "bevy_ecs",
+ "image",
+ "pollster",
+ "real_audio",
+ "real_engine",
+ "real_particles",
+ "real_physics",
+]
+
+[[package]]
 name = "real_engine"
 version = "0.1.0"
 dependencies = [
@@ -2532,6 +2545,7 @@ dependencies = [
  "pollster",
  "serde",
  "wasm-bindgen-futures",
+ "web-sys",
  "web-time",
  "wgpu",
  "winit",

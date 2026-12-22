@@ -219,7 +219,15 @@ fn spawn_entities(
                 .get(name)
                 .cloned()
                 .ok_or_else(|| SceneError::MissingPrefab(name.clone()))?;
-            spawn_entities(world, registry, &prefab, id, depth + 1, Some(entity), spawned)?;
+            spawn_entities(
+                world,
+                registry,
+                &prefab,
+                id,
+                depth + 1,
+                Some(entity),
+                spawned,
+            )?;
             world.entity_mut(entity).insert(Prefab(name.clone()));
         }
 
@@ -290,12 +298,11 @@ pub fn capture(world: &mut World, id: Option<SceneId>) -> Result<Scene, SceneErr
             .map(|unknown| unknown.0.clone())
             .unwrap_or_default();
         for (component, entry) in &registry.entries {
-            let value =
-                (entry.save)(world, entity).map_err(|problem| SceneError::Component {
-                    entity: name.clone().unwrap_or_else(|| entity.to_string()),
-                    component: component.clone(),
-                    problem,
-                })?;
+            let value = (entry.save)(world, entity).map_err(|problem| SceneError::Component {
+                entity: name.clone().unwrap_or_else(|| entity.to_string()),
+                component: component.clone(),
+                problem,
+            })?;
             if let Some(value) = value {
                 components.insert(component.clone(), value);
             }
@@ -382,10 +389,18 @@ mod tests {
         let mut second = app();
         let scene = Scene::from_ron(&text).unwrap();
         // The assets are missing, so nothing at all may be left behind.
-        let before = second.world.query::<&Transform>().iter(&second.world).count();
+        let before = second
+            .world
+            .query::<&Transform>()
+            .iter(&second.world)
+            .count();
         assert!(spawn(&mut second.world, &scene).is_err());
         assert_eq!(
-            second.world.query::<&Transform>().iter(&second.world).count(),
+            second
+                .world
+                .query::<&Transform>()
+                .iter(&second.world)
+                .count(),
             before
         );
 
@@ -441,10 +456,9 @@ mod tests {
     #[test]
     fn broken_files_are_reported() {
         let mut app = app();
-        let looped = Scene::from_ron(
-            "(version: 1, entities: [(parent: Some(1)), (parent: Some(0))])",
-        )
-        .unwrap();
+        let looped =
+            Scene::from_ron("(version: 1, entities: [(parent: Some(1)), (parent: Some(0))])")
+                .unwrap();
         assert_eq!(
             spawn(&mut app.world, &looped).unwrap_err(),
             SceneError::Parent(0)

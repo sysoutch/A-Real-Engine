@@ -94,7 +94,8 @@ pub fn sparks() -> EmitterSettings {
         speed: (2.5, 6.5).into(),
         gravity: Vec3::new(0.0, -7.5, 0.0),
         drag: 0.5,
-        size: (0.04, 0.1).into(),
+        size: (0.03, 0.07).into(),
+        stretch: 0.045,
         size_curve: Curve::new([(0.0, 1.0), (0.6, 0.75), (1.0, 0.2)]),
         color: Curve::new([
             (0.0, color(1.0, 0.97, 0.80, 1.0)),

@@ -28,9 +28,8 @@
 //!
 //! # When to read and write `Transform`
 //!
-//! In `FixedUpdate` it is the simulated pose. In `Update`, systems ordered
-//! `.after(PhysicsSet::Interpolate)` see the smooth pose that is drawn, which
-//! is what a following camera needs. Move kinematic bodies in `FixedUpdate`.
+//! In `FixedUpdate` it is the simulated pose. In `Update` it is the smooth pose
+//! that is drawn, which is what a following camera needs. Move kinematic bodies in `FixedUpdate`.
 
 mod character;
 mod components;
@@ -57,14 +56,13 @@ pub mod prelude {
 }
 
 use bevy_ecs::prelude::*;
-use bevy_ecs::schedule::{InternedSystemSet, Schedules};
-use real_engine::app::{App, Stage};
+use real_engine::app::{App, EngineSet, Stage};
 
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PhysicsSet {
     /// In `FixedPost`: runs the simulation and sends collision messages.
     Step,
-    /// In `Update`: moves `Transform` to the pose that is drawn.
+    /// In `PreUpdate`: moves `Transform` to the pose that is drawn.
     Interpolate,
 }
 
@@ -78,32 +76,11 @@ pub fn plugin(app: &mut App) {
 
     app.add_systems(Stage::FixedPost, systems::step.in_set(PhysicsSet::Step));
     app.add_systems(
-        Stage::Update,
+        Stage::PreUpdate,
         systems::interpolate.in_set(PhysicsSet::Interpolate),
     );
-    let mut restore = systems::restore.into_configs();
-    let propagation = transform_propagation(app);
-    if propagation.is_empty() {
-        log::warn!("transform propagation not found; physics objects may not move smoothly");
-    }
-    for set in propagation {
-        restore = restore.after(set);
-    }
-    app.add_systems(Stage::PostUpdate, restore);
-}
-
-/// The engine's transform propagation is private, so find it by looking: `App`
-/// adds it before any plugin can run.
-fn transform_propagation(app: &App) -> Vec<InternedSystemSet> {
-    let schedules = app.world.resource::<Schedules>();
-    let Some(schedule) = schedules.get(Stage::PostUpdate) else {
-        return Vec::new();
-    };
-    schedule
-        .graph()
-        .systems
-        .iter()
-        .filter(|(_, system, _)| system.name().to_string().contains("propagate_transforms"))
-        .flat_map(|(_, system, _)| system.default_system_sets())
-        .collect()
+    app.add_systems(
+        Stage::PostUpdate,
+        systems::restore.after(EngineSet::Transforms),
+    );
 }

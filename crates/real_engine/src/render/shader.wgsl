@@ -50,7 +50,8 @@ struct Varyings {
     @builtin(position) clip: vec4<f32>,
     @location(0) world: vec3<f32>,
     @location(1) normal: vec3<f32>,
-    @location(2) uv: vec2<f32>,
+    // Centroid keeps edge pixels from reading past the image and wrapping around.
+    @location(2) @interpolate(perspective, centroid) uv: vec2<f32>,
     @location(3) color: vec4<f32>,
 };
 

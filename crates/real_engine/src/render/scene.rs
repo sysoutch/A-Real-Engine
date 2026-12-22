@@ -101,9 +101,7 @@ impl Camera {
 
     pub fn matrix(&self, aspect: f32) -> Mat4 {
         match self.projection {
-            Projection::Perspective { fov_y, near, far } => {
-                perspective(fov_y, aspect, near, far)
-            }
+            Projection::Perspective { fov_y, near, far } => perspective(fov_y, aspect, near, far),
             Projection::Orthographic { height, near, far } => {
                 let y = height * 0.5;
                 let x = y * aspect;
@@ -228,6 +226,9 @@ pub struct Billboard {
     pub position: Vec3,
     pub size: f32,
     pub rotation: f32,
+    /// Draws a streak this long, ending at `position`, instead of a square.
+    /// Replaces `rotation`. Zero turns it off.
+    pub stretch: Vec3,
     pub color: Vec4,
     pub region: Vec4,
     pub image: Option<Handle<Image>>,

@@ -1,0 +1,16 @@
+[package]
+name = "real_demos"
+version.workspace = true
+edition.workspace = true
+description = "Small games that show and test Real Engine"
+
+[dependencies]
+bevy_ecs.workspace = true
+real_audio.workspace = true
+real_engine.workspace = true
+real_particles.workspace = true
+real_physics.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+image.workspace = true
+pollster.workspace = true

@@ -150,11 +150,14 @@ fn main() {
     app.add_plugin(real_particles::plugin);
     app.add_systems(Stage::Startup, setup);
 
-    let arguments: Vec<String> = std::env::args().collect();
-    if arguments.get(1).map(String::as_str) == Some("--shot") {
-        let folder = arguments.get(2).expect("--shot needs a folder");
-        save_pictures(app, folder);
-        return;
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let arguments: Vec<String> = std::env::args().collect();
+        if arguments.get(1).map(String::as_str) == Some("--shot") {
+            let folder = arguments.get(2).expect("--shot needs a folder");
+            save_pictures(app, folder);
+            return;
+        }
     }
     app.insert_resource(WindowConfig {
         title: "Real Engine: particles".into(),
@@ -164,6 +167,7 @@ fn main() {
     app.run().expect("the window closed with an error");
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn save_pictures(mut app: App, folder: &str) {
     let mut renderer = pollster::block_on(real_engine::render::Renderer::headless())
         .expect("no graphics card available");

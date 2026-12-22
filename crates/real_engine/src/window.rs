@@ -36,6 +36,8 @@ impl Default for WindowConfig {
 }
 
 /// Live window state. Systems may change `fullscreen` and `cursor_locked`.
+/// In a browser, lock the cursor right after a click; `cursor_locked` turns
+/// false again when the browser refuses or the player presses Escape.
 #[derive(Resource, Debug, Clone)]
 pub struct WindowState {
     /// Drawable size in physical pixels. Zero while minimized.
@@ -72,6 +74,15 @@ struct Runner {
     last_frame: Instant,
     applied_fullscreen: bool,
     applied_lock: bool,
+    #[cfg(target_arch = "wasm32")]
+    browser_lock: BrowserLock,
+}
+
+/// Browsers grant the mouse lock late or never, and take it back on Escape.
+#[cfg(target_arch = "wasm32")]
+struct BrowserLock {
+    held: bool,
+    requested: Instant,
 }
 
 pub(crate) fn run(app: App) -> Result<(), EventLoopError> {
@@ -94,6 +105,11 @@ pub(crate) fn run(app: App) -> Result<(), EventLoopError> {
         last_frame: Instant::now(),
         applied_fullscreen: false,
         applied_lock: false,
+        #[cfg(target_arch = "wasm32")]
+        browser_lock: BrowserLock {
+            held: false,
+            requested: Instant::now(),
+        },
     };
     #[cfg(target_arch = "wasm32")]
     {
@@ -124,7 +140,24 @@ impl Runner {
         }
     }
 
+    /// Clears `cursor_locked` when the browser does not hold the mouse, so that
+    /// the game can ask for it again.
+    #[cfg(target_arch = "wasm32")]
+    fn check_browser_lock(&mut self) {
+        let held = web_sys::window()
+            .and_then(|window| window.document())
+            .is_some_and(|document| document.pointer_lock_element().is_some());
+        let lock = &mut self.browser_lock;
+        let refused = lock.requested.elapsed().as_secs_f32() > 1.0;
+        if self.applied_lock && !held && (lock.held || refused) {
+            self.app.world.resource_mut::<WindowState>().cursor_locked = false;
+        }
+        lock.held = held;
+    }
+
     fn apply_window_state(&mut self) {
+        #[cfg(target_arch = "wasm32")]
+        self.check_browser_lock();
         let Some(window) = &self.window else {
             return;
         };
@@ -136,6 +169,10 @@ impl Runner {
         let lock = state.cursor_locked && state.focused;
         if lock != self.applied_lock {
             self.applied_lock = lock;
+            #[cfg(target_arch = "wasm32")]
+            if lock {
+                self.browser_lock.requested = Instant::now();
+            }
             let result = if lock {
                 // Windows supports confining the cursor, macOS locking it.
                 window
@@ -199,8 +236,7 @@ impl ApplicationHandler for Runner {
             return;
         }
         let config = self.app.world.resource::<WindowConfig>();
-        let attributes = Window::default_attributes()
-            .with_title(config.title.clone());
+        let attributes = Window::default_attributes().with_title(config.title.clone());
         // In a browser, the page decides the size.
         #[cfg(target_arch = "wasm32")]
         let attributes = {
