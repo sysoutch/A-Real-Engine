@@ -185,6 +185,14 @@ Holds keys down in the running game for a while and answers when they are releas
 - `keys`, needed
 - `seconds`: 0.25 if left out, 10 at most.
 
+## game_click
+
+Clicks in the running game with the left mouse button: on a part of its interface, such as a button, or at a point. game_status lists the texts that are on screen.
+
+- `at`: Instead: a point of the game's picture in pixels, x from the left and y from the top.
+- `button`: The text on a part of the interface, such as Play, or its name or number in the scene.
+- `seconds`: How long the button stays down. 0.1 if left out. Longer drags a slider.
+
 ## console_read
 
 Shows the newest messages of the editor's console: problems in scenes and scripts, and what scripts print.
@@ -192,6 +200,7 @@ Shows the newest messages of the editor's console: problems in scenes and script
 - `clear`: Empty the console afterwards.
 - `count`: 40 if left out.
 - `level`: One of: all, warnings, errors.
+- `libraries`: Also show warnings of graphics and sound libraries. They are left out otherwise, because drivers write many that say nothing about the game.
 
 ## edit_undo
 

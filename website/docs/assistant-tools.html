@@ -132,9 +132,12 @@
 <h2 id="game-input">game_input</h2>
 <p>Holds keys down in the running game for a while and answers when they are released. Use it to try the game: walk, jump, shoot. Keys have the names scripts use: letters, digits, left, right, up, down, space, enter, escape, shift, ctrl. Menus work with keys too: the first arrow or enter only chooses a button, the next enter presses it.</p>
 <ul><li><code>keys</code>, needed</li><li><code>seconds</code>: 0.25 if left out, 10 at most.</li></ul>
+<h2 id="game-click">game_click</h2>
+<p>Clicks in the running game with the left mouse button: on a part of its interface, such as a button, or at a point. game_status lists the texts that are on screen.</p>
+<ul><li><code>at</code>: Instead: a point of the game's picture in pixels, x from the left and y from the top.</li><li><code>button</code>: The text on a part of the interface, such as Play, or its name or number in the scene.</li><li><code>seconds</code>: How long the button stays down. 0.1 if left out. Longer drags a slider.</li></ul>
 <h2 id="console-read">console_read</h2>
 <p>Shows the newest messages of the editor's console: problems in scenes and scripts, and what scripts print.</p>
-<ul><li><code>clear</code>: Empty the console afterwards.</li><li><code>count</code>: 40 if left out.</li><li><code>level</code>: One of: all, warnings, errors.</li></ul>
+<ul><li><code>clear</code>: Empty the console afterwards.</li><li><code>count</code>: 40 if left out.</li><li><code>level</code>: One of: all, warnings, errors.</li><li><code>libraries</code>: Also show warnings of graphics and sound libraries. They are left out otherwise, because drivers write many that say nothing about the game.</li></ul>
 <h2 id="edit-undo">edit_undo</h2>
 <p>Takes back the last changes of the scene. Each tool call that changed it is one step.</p>
 <ul><li><code>steps</code></li></ul>

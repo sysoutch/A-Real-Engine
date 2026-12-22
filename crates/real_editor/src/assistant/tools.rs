@@ -11,7 +11,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use real_engine::input::Input;
+use real_engine::input::{Input, MouseButton};
 use real_engine::prelude::*;
 use real_runtime::{AssetKind, MaterialFile, BUILTIN_MATERIALS, MATERIAL_END};
 use real_scene::{RawValue, Value as Tree};
@@ -268,12 +268,23 @@ const TOOLS: &[Tool] = &[
         run: game_input,
     },
     Tool {
+        name: "game_click",
+        about: "Clicks in the running game with the left mouse button: on a part of its interface, such as a button, or at a point. game_status lists the texts that are on screen.",
+        input: r#""properties": {
+            "button": {"description": "The text on a part of the interface, such as Play, or its name or number in the scene.", "type": ["string", "integer"]},
+            "at": {"description": "Instead: a point of the game's picture in pixels, x from the left and y from the top.", "type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+            "seconds": {"type": "number", "description": "How long the button stays down. 0.1 if left out. Longer drags a slider."}
+        }"#,
+        run: game_click,
+    },
+    Tool {
         name: "console_read",
         about: "Shows the newest messages of the editor's console: problems in scenes and scripts, and what scripts print.",
         input: r#""properties": {
             "count": {"type": "integer", "description": "40 if left out."},
             "level": {"enum": ["all", "warnings", "errors"]},
-            "clear": {"type": "boolean", "description": "Empty the console afterwards."}
+            "clear": {"type": "boolean", "description": "Empty the console afterwards."},
+            "libraries": {"type": "boolean", "description": "Also show warnings of graphics and sound libraries. They are left out otherwise, because drivers write many that say nothing about the game."}
         }"#,
         run: console_read,
     },
@@ -1513,6 +1524,7 @@ fn game_stop(context: &mut Context, _: &Value) -> Answer {
     }
     workspace.stop();
     context.state.held.clear();
+    context.state.mouse = None;
     done("The game is stopped. The scene is as it was before.")
 }
 
@@ -1579,6 +1591,74 @@ fn game_input(context: &mut Context, arguments: &Value) -> Answer {
     ))
 }
 
+fn game_click(context: &mut Context, arguments: &Value) -> Answer {
+    let seconds = number(arguments, "seconds")
+        .unwrap_or(0.1)
+        .clamp(0.02, 10.0);
+    // Not through `workspace()`, which would borrow what is held so far too.
+    let workspace = context.editor.workspace.as_mut();
+    let workspace = workspace.ok_or("No project is open.")?;
+    let wanted = arguments.get("button").filter(|value| !value.is_null());
+    let named = wanted.and_then(|value| find(workspace, value).ok());
+    let Some(play) = &mut workspace.play else {
+        return Err("The game is not running. Call game_start first.".into());
+    };
+    let by_name = named.and_then(|id| play.live.entity(id));
+    let world = &mut play.live.app.world;
+    let mut texts = world.query::<(Entity, &UiText)>();
+    let interface = world.resource::<UiState>();
+    let (place, what) = match (arguments.get("at"), wanted) {
+        (Some(Value::Array(point)), _) => {
+            let numbers: Vec<f32> = point
+                .iter()
+                .filter_map(Value::as_f64)
+                .map(|n| n as f32)
+                .collect();
+            let [x, y] = numbers[..] else {
+                return Err("`at` must be two numbers: [x, y].".into());
+            };
+            (Vec2::new(x, y), "there".to_string())
+        }
+        (_, Some(value)) => {
+            let text = value.as_str().unwrap_or_default();
+            let shown: Vec<(Entity, &str)> = texts
+                .iter(world)
+                .filter(|(entity, _)| interface.area(*entity).is_some())
+                .map(|(entity, text)| (entity, text.text.as_str()))
+                .collect();
+            let by_text = shown
+                .iter()
+                .find(|(_, shown)| shown.trim().eq_ignore_ascii_case(text.trim()));
+            let entity = by_text.map(|(entity, _)| *entity).or(by_name);
+            let Some(area) = entity.and_then(|entity| interface.area(entity)) else {
+                let texts: Vec<&str> = shown
+                    .iter()
+                    .map(|(_, text)| *text)
+                    .filter(|text| !text.trim().is_empty())
+                    .collect();
+                return Err(format!(
+                    "Nothing on screen is called {value}. The interface shows these texts: {}.",
+                    texts.join(", ")
+                ));
+            };
+            (area.center(), value.to_string())
+        }
+        _ => return Err("Say what to click: `button`, or a point with `at`.".into()),
+    };
+    let mut input = world.resource_mut::<Input>();
+    input.cursor = place;
+    input.set_mouse(MouseButton::Left, true);
+    context.state.mouse = Some(Instant::now() + Duration::from_secs_f32(seconds));
+    Ok(Outcome::After(
+        Duration::from_secs_f32(seconds + 0.15),
+        format!(
+            "Clicked {what} at ({}, {}).",
+            short(place.x),
+            short(place.y)
+        ),
+    ))
+}
+
 // ----------------------------------------------------------------------- rest
 
 fn console_read(_: &mut Context, arguments: &Value) -> Answer {
@@ -1589,7 +1669,8 @@ fn console_read(_: &mut Context, arguments: &Value) -> Answer {
         _ => log::Level::Trace,
     };
     // Everything is read, so that the wanted kind is not pushed out by others.
-    let all = console::recent(usize::MAX);
+    let libraries = arguments.get("libraries").and_then(Value::as_bool) == Some(true);
+    let all = console::recent(usize::MAX, libraries);
     let fitting: Vec<_> = all.iter().filter(|(level, ..)| *level <= least).collect();
     let from = fitting.len().saturating_sub(count);
     let mut text = String::new();

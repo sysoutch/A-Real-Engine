@@ -65,8 +65,8 @@ anew before it changes something, so it sees what you did.
 - Change materials and make new ones, and set the sky, fog, shadows and look.
 - Turn the scene view, and take pictures of the scene, the game and the whole
   editor to check its own work.
-- Start and stop the game, hold keys, read what the interface shows and where
-  objects are, and read the console.
+- Start and stop the game, hold keys, click its buttons, read what the
+  interface shows and where objects are, and read the console.
 
 [The assistant's tools](assistant-tools.md) lists every tool.
 
@@ -75,7 +75,7 @@ them into the project's folder with its own means, and the editor notices.
 
 ## What it cannot do yet
 
-- Press buttons of the game's interface or use the mouse in the game.
+- Use the right mouse button, the wheel or a gamepad in the game.
 - Edit prefabs other than by changing the scene they are used in.
 - Build the game for the web or as a program.
 

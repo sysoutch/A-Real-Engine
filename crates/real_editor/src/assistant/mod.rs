@@ -18,7 +18,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use egui::ClippedPrimitive;
-use real_engine::input::{Input, KeyCode};
+use real_engine::input::{Input, KeyCode, MouseButton};
 use real_engine::render::Renderer;
 use real_mcp::{text_result, tools_file, Door};
 use serde_json::{json, Value};
@@ -49,7 +49,12 @@ fn note(text: &str) {
         .next()
         .unwrap_or_default()
         .trim_end_matches(':');
-    let short: String = line.chars().take(90).collect();
+    // The bar has little room next to the project's name.
+    const LONGEST: usize = 56;
+    let mut short: String = line.chars().take(LONGEST).collect();
+    if line.chars().count() > LONGEST {
+        short = short.trim_end().to_string() + "…";
+    }
     let mut activity = ACTIVITY.lock().unwrap_or_else(|error| error.into_inner());
     *activity = Some((short, Instant::now()));
 }
@@ -85,6 +90,8 @@ pub enum Outcome {
 pub struct State {
     /// Keys the assistant holds down in the running game, and until when.
     pub held: Vec<(KeyCode, Instant)>,
+    /// Until when the assistant holds the left mouse button down there.
+    pub mouse: Option<Instant>,
 }
 
 struct Request {
@@ -210,9 +217,14 @@ impl Assistant {
         let play = editor.workspace.as_mut().and_then(|w| w.play.as_mut());
         let Some(play) = play else {
             self.state.held.clear();
+            self.state.mouse = None;
             return;
         };
         let mut input = play.live.app.world.resource_mut::<Input>();
+        if self.state.mouse.is_some_and(|until| until <= now) {
+            input.set_mouse(MouseButton::Left, false);
+            self.state.mouse = None;
+        }
         self.state.held.retain(|(key, until)| {
             if *until <= now {
                 input.set_key(*key, false);

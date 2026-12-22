@@ -28,6 +28,18 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-22
 
+- Tried the assistant's tools on Coin rush, through `real_mcp` as an assistant
+  uses it: read the scene, built a camp (fire, light, stones, a log with a new
+  material), played and walked the hero to it. Nothing of it was saved.
+  - New tool `game_click` clicks a part of the game's interface by its text
+    or name, or a point (AI-5). Coin rush's menu, styles and pause work with it.
+  - `console_read` leaves out warnings of graphics and sound libraries, which
+    hid everything else. `libraries: true` shows them.
+  - The note in the editor's bar is cut to fit.
+  - Checked: tests, and by hand on Coin rush in a real editor. Not checked:
+    as native tools inside Claude Code in this session (it started before
+    `.mcp.json` existed), other assistants.
+
 - Coin rush has only pines now: the six round trees are pines too, in both
   copies of the game, and the browser build no longer carries the round ones.
   New pictures in both styles, new browser builds of Coin rush and the

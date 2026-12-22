@@ -13,6 +13,8 @@ struct Message {
     text: String,
     /// How many times in a row it was logged.
     count: u32,
+    /// From the engine or the game, not from a library below them.
+    own: bool,
 }
 
 static MESSAGES: Mutex<Vec<Message>> = Mutex::new(Vec::new());
@@ -39,6 +41,7 @@ impl log::Log for Logger {
                 level: record.level(),
                 text,
                 count: 1,
+                own: record.target().starts_with("real_"),
             }),
         }
         if messages.len() > MAX_MESSAGES {
@@ -57,11 +60,17 @@ pub fn install() {
 }
 
 /// The newest messages, oldest first: level, text, and how often in a row.
-pub fn recent(count: usize) -> Vec<(Level, String, u32)> {
+/// Without `libraries`, warnings of graphics and sound libraries are left
+/// out: drivers write many that say nothing about the game.
+pub fn recent(count: usize, libraries: bool) -> Vec<(Level, String, u32)> {
     let messages = MESSAGES.lock().unwrap_or_else(|error| error.into_inner());
-    let from = messages.len().saturating_sub(count);
-    let recent = messages[from..].iter();
-    recent
+    let wanted: Vec<&Message> = messages
+        .iter()
+        .filter(|message| libraries || message.own || message.level == Level::Error)
+        .collect();
+    let from = wanted.len().saturating_sub(count);
+    wanted[from..]
+        .iter()
         .map(|message| (message.level, message.text.clone(), message.count))
         .collect()
 }

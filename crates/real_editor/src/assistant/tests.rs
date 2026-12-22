@@ -251,6 +251,12 @@ fn a_project_is_made_built_and_played() {
     assert!(saved.contains("Big pearl"));
 
     // Playing: the scene is locked, keys are held and released.
+    hands.ok(
+        "objects_create",
+        json!({ "objects": [{ "kind": "Button", "name": "Go button",
+                "components": { "UiText": "(text: \"Go\")" } }] }),
+    );
+    hands.ok("scene_save", json!({}));
     hands.ok("game_start", json!({}));
     let problem = hands
         .run("objects_create", json!({ "objects": [{}] }))
@@ -266,7 +272,18 @@ fn a_project_is_made_built_and_played() {
     assert!(hands
         .run("game_input", json!({ "keys": ["banana"] }))
         .is_err());
+    // Clicking: by the text on a button, by its name, and at a point.
+    let clicked = hands.ok("game_click", json!({ "button": "go" }));
+    assert!(clicked.contains("Clicked \"go\" at ("), "{clicked}");
+    assert!(hands.state.mouse.is_some());
+    hands.ok("game_click", json!({ "button": "Go button" }));
+    hands.ok("game_click", json!({ "at": [10, 20] }));
+    let problem = hands
+        .run("game_click", json!({ "button": "Nope" }))
+        .unwrap_err();
+    assert!(problem.contains("Go"), "{problem}");
     hands.ok("game_stop", json!({}));
+    assert!(hands.state.mouse.is_none());
     assert!(hands.state.held.is_empty());
 
     hands.ok("scene_new", json!({ "name": "second" }));

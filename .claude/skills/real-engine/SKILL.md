@@ -27,6 +27,8 @@ Change something, look at it, then go on.
 - `view_picture` with `scene` shows the scene view, with `game` what the
   game's camera sees, with `window` the whole editor. Look after every change
   that can be seen. Do not say something looks right without a picture.
+- If a tree or a wall fills the picture, the view is behind it: turn it with
+  another `yaw`, or go closer with a smaller `distance`.
 - `view_look` moves the scene view. Point it at what you are working on, so
   the user sees it too. `objects_select` does the same and selects.
 - `say` puts a short line into the editor's bar. Use it before a larger step,
@@ -104,6 +106,8 @@ before writing a script. Do not invent functions.
 - `game_start` runs the game inside the editor. The scene cannot be changed
   while it runs.
 - `console_read` right after starting: script errors show there.
+- `game_click` clicks a button of the game's interface by its text, such as
+  `Play`, or a point of the picture. Many games start with a menu.
 - `game_input` holds keys for a while (`w`, `a`, `s`, `d`, `space`, `left`,
   …). `game_status` shows the texts of the interface, such as a score.
   `view_picture` with `game` shows what the player sees.
