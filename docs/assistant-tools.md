@@ -42,9 +42,9 @@ Shows the project's settings: name, the icon of the exported game (an image of t
 
 ## project_files
 
-Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts and fonts. Also looks for files that were just written, so call it after adding files to the project folder.
+Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts, shaders and fonts. Also looks for files that were just written, so call it after adding files to the project folder.
 
-- `kind`: One of: scene, prefab, material, image, model, sound, script, font, sprite.
+- `kind`: One of: scene, prefab, material, image, model, sound, script, shader, font, sprite.
 
 ## project_export
 
@@ -269,13 +269,13 @@ Plays one animation of an object in the scene view, to look at it with view_pict
 
 ## material_get
 
-Without a name, lists the materials of the project and the built-in ones. With a name, shows that material as it is written in its file, and what its numbered settings mean.
+Without a name, lists the materials of the project and the built-in ones. With a name, shows that material as it is written in its file, what its numbered settings mean, and for one with a shader file the values and images that the file offers, and what is wrong with the file.
 
 - `material`
 
 ## material_set
 
-Changes a material, or makes a new one. Only the fields that are given change. Colors are linear, not sRGB. Built-in materials cannot be changed: make a copy with `from`. Give a material to an object with object_change and the component MeshRenderer, field material.
+Changes a material, or makes a new one. Only the fields that are given change. Colors are linear, not sRGB. Built-in materials cannot be changed: make a copy with `from`. For a surface with code of its own, write a file such as shaders/glass.wgsl into the project (see the real-engine skill) and name it: (shader: Some("shaders/glass.wgsl"), values: {"fill": 0.5, "tint": (0.8, 0.1, 0.1, 1.0)}, images: {"dirt": "images/dirt.png"}). Values and images that are not named stay as they are, and the answer tells mistakes in the file. Give a material to an object with object_change and the component MeshRenderer, field material.
 
 - `change`: As in a material file, for example (color: (0.8, 0.2, 0.1, 1.0), params: (0.4, 1.0, 0.0, 0.0)).
 - `from`: For a new material: the material to copy, such as water, grass, "snow and ice" or one of the project's.

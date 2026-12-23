@@ -19,6 +19,7 @@ pub fn of_asset(kind: AssetKind) -> &'static str {
         AssetKind::Image => IMAGE,
         AssetKind::Sound => SPEAKER_HIGH,
         AssetKind::Script => CODE,
+        AssetKind::Shader => SPHERE,
         AssetKind::Font => TEXT_AA,
         AssetKind::Sprite => CAMERA,
     }
@@ -42,6 +43,7 @@ pub fn asset_color(kind: AssetKind) -> Color32 {
         AssetKind::Image => GREEN,
         AssetKind::Sound => PURPLE,
         AssetKind::Script => YELLOW,
+        AssetKind::Shader => CYAN,
         AssetKind::Font => GRAY,
         AssetKind::Sprite => LIME,
     }
@@ -67,6 +69,7 @@ pub fn of_component(name: &str) -> (&'static str, Color32) {
         "PointLight" | "Light2d" => (LIGHTBULB, YELLOW),
         "Shadow2d" => (MOON, GRAY),
         "MeshRenderer" => (CUBE, CYAN),
+        "ShaderValues" => (SPHERE, CYAN),
         "Sprite" => (IMAGE, GREEN),
         "SpriteAnimation" => (FILM_STRIP, GREEN),
         "AnimationPlayer" | "AnimationStates" => (PERSON_SIMPLE_RUN, PINK),

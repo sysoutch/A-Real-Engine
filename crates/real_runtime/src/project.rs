@@ -18,6 +18,7 @@ pub const SCENE_END: &str = ".scene.ron";
 pub const MATERIAL_END: &str = ".material.ron";
 pub const PREFAB_END: &str = ".prefab.ron";
 pub const SPRITE_END: &str = ".sprite.ron";
+pub const SHADER_END: &str = ".wgsl";
 pub const SCRIPT_END: &str = ".lua";
 pub const CSHARP_END: &str = ".cs";
 const SETTINGS: &str = "project.ron";
@@ -85,6 +86,8 @@ pub enum AssetKind {
     Model,
     Sound,
     Script,
+    /// How the materials that name it look, see [`Shader`].
+    Shader,
     Font,
     /// How to make the pictures of a sprite from a model. Only the editor
     /// reads it.
@@ -111,6 +114,8 @@ impl AssetKind {
             Some(Self::Sound)
         } else if ends(&[SCRIPT_END, CSHARP_END]) {
             Some(Self::Script)
+        } else if ends(&[SHADER_END]) {
+            Some(Self::Shader)
         } else if ends(&[".ttf", ".otf"]) {
             Some(Self::Font)
         } else {
@@ -342,6 +347,15 @@ fn load_bytes(
             let text = text(bytes)?;
             world.resource_mut::<ScriptFiles>().set(name, text);
         }
+        AssetKind::Shader => {
+            let shader = Shader::new(&text(bytes)?);
+            let problem = shader.problem.clone();
+            let mut shaders = world.resource_mut::<Assets<Shader>>();
+            shaders.add_named(name, shader);
+            if let Some(problem) = problem {
+                return Err(problem.to_string());
+            }
+        }
         AssetKind::Font => {
             let font = Font::from_bytes(bytes)?;
             world.resource_mut::<Assets<Font>>().add_named(name, font);
@@ -448,7 +462,7 @@ pub fn add_files(app: &mut App, mut files: Vec<(String, Vec<u8>)>) -> Result<(),
     }
     // Only now, because they can use any image.
     for (name, file) in materials {
-        let material = file.to_material(app.world.resource());
+        let material = file.to_material(&mut app.world);
         app.world
             .resource_mut::<Assets<Material>>()
             .add_named(name, material);
@@ -479,6 +493,56 @@ mod tests {
         let waits = |name| spare.contains(&materials.find(name).unwrap());
         assert!(!waits("water"));
         assert!(waits("snow") && waits("grass"));
+    }
+
+    #[test]
+    fn materials_find_their_shader_files_and_say_what_is_wrong() {
+        let text = |name: &str, text: &str| (name.to_string(), text.as_bytes().to_vec());
+        let mut app = App::new();
+        let glass = "(shader: Some(\"shaders/glass.wgsl\"), \
+             values: {\"fill\": 0.5, \"way\": (1, 2.5)}, images: {\"dirt\": \"none.png\"})";
+        let files = vec![
+            text(SETTINGS, "(main_scene: \"a.scene.ron\")"),
+            text("a.scene.ron", "(version: 1, entities: [])"),
+            text("glass.material.ron", glass),
+            text("gone.material.ron", "(shader: Some(\"shaders/gone.wgsl\"))"),
+            text(
+                "shaders/glass.wgsl",
+                "value fill: f32;\nfn surface(at: Place, look: Look) -> Look { return look; }",
+            ),
+        ];
+        add_files(&mut app, files).unwrap();
+        let world = &mut app.world;
+        let shader_of = |world: &World, name: &str| {
+            let materials = world.resource::<Assets<Material>>();
+            let material = materials.get(materials.find(name).unwrap()).unwrap();
+            let shaders = world.resource::<Assets<Shader>>();
+            shaders.get(material.shader.unwrap()).unwrap().clone()
+        };
+        assert_eq!(shader_of(world, "glass.material.ron").problem, None);
+        let gone = shader_of(world, "gone.material.ron").problem.unwrap();
+        assert!(gone.to_string().contains("shaders/gone.wgsl"));
+
+        // What is written is what was read, with the image that is not there
+        // left out.
+        let materials = world.resource::<Assets<Material>>();
+        let material = materials.get(materials.find("glass.material.ron").unwrap());
+        let file = MaterialFile::describe(material.unwrap(), world.resource(), world.resource());
+        assert_eq!(file.shader.as_deref(), Some("shaders/glass.wgsl"));
+        assert_eq!(file.values["way"].numbers(), [1.0, 2.5]);
+        let written = ron::to_string(&file).unwrap();
+        assert_eq!(ron::from_str::<MaterialFile>(&written).unwrap(), file);
+
+        // A mistake replaces it, for every material that uses it.
+        let settings = ProjectSettings::default();
+        let name = "shaders/glass.wgsl";
+        let broken = b"\nfn surface(at: Place, look: Look) -> Look { return lok; }".to_vec();
+        let error = load_bytes(world, &settings, AssetKind::Shader, name, broken).unwrap_err();
+        assert!(
+            error.starts_with("line 2: ") && error.contains("lok"),
+            "{error}"
+        );
+        assert!(shader_of(world, "glass.material.ron").problem.is_some());
     }
 
     #[test]

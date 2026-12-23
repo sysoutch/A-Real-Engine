@@ -278,3 +278,164 @@ fn mirror_images_of_thin_things_have_no_dots() {
     }
     assert!(dots < 40, "{dots} pixels stick out");
 }
+
+/// Adds a material with a shader file of its own.
+fn own(app: &mut App, source: &str) -> Material {
+    let shader = Shader::new(source);
+    let mut shaders = app.world.resource_mut::<Assets<Shader>>();
+    Material {
+        shader: Some(shaders.add_named("test", shader)),
+        ..Material::lit(Vec4::ONE)
+    }
+}
+
+const PAINT: &str = "\
+value paint: color = #ff0000;
+fn surface(at: Place, look: Look) -> Look {
+    var out = look;
+    out.color = vec3(0.0);
+    out.glow = paint.rgb;
+    return out;
+}
+";
+
+fn is_magenta(color: [i32; 3]) -> bool {
+    color[0] > 200 && color[1] < 60 && color[2] > 200
+}
+
+/// How many pixels are as wanted.
+fn count(image: &Image, wanted: impl Fn([i32; 3]) -> bool) -> usize {
+    let all = (0..SIZE * SIZE).map(|at| pixel(image, at % SIZE, at / SIZE));
+    all.filter(|color| wanted(*color)).count()
+}
+
+#[test]
+fn shader_files_read_values_of_the_file_the_material_and_the_object() {
+    let Some(mut renderer) = renderer(false) else {
+        return;
+    };
+    let mut app = world(Look::default());
+    let mut material = own(&mut app, PAINT);
+    square(&mut app, 2.0, material.clone());
+    let middle = SIZE / 2;
+    let of_file = pixel(&picture(&mut renderer, &mut app), middle, middle);
+    assert!(of_file[0] > 200 && of_file[1] < 60, "{of_file:?}");
+
+    let mut app = world(Look::default());
+    own(&mut app, PAINT);
+    let green = Vec4::new(0.0, 1.0, 0.0, 1.0);
+    material.values.insert("paint".into(), green.into());
+    square(&mut app, 2.0, material);
+    let of_material = pixel(&picture(&mut renderer, &mut app), middle, middle);
+    assert!(
+        of_material[1] > 200 && of_material[0] < 60,
+        "{of_material:?}"
+    );
+
+    // A second one with the same material, and another value.
+    let mut all = app.world.query::<(Entity, &MeshRenderer)>();
+    let first = all.single(&app.world).map(|(_, r)| *r).unwrap();
+    let mut values = ShaderValues::default();
+    let blue = Vec4::new(0.0, 0.0, 1.0, 1.0);
+    values.0.insert("paint".into(), blue.into());
+    let place = Transform::from_xyz(2.5, 0.0, 0.0);
+    app.world.spawn((first, place, values));
+    let image = picture(&mut renderer, &mut app);
+    let beside = pixel(&image, middle + 28, middle);
+    assert!(beside[2] > 200 && beside[1] < 60, "{beside:?}");
+    let still = pixel(&image, middle, middle);
+    assert!(still[1] > 200, "{still:?}");
+}
+
+#[test]
+fn broken_shader_files_get_a_stand_in_until_they_are_mended() {
+    let Some(mut renderer) = renderer(false) else {
+        return;
+    };
+    let mut app = world(Look::default());
+    let material = own(
+        &mut app,
+        "fn surface(at: Place, look: Look) -> Look { return 1; }",
+    );
+    square(&mut app, 4.0, material);
+    let broken = picture(&mut renderer, &mut app);
+    assert!(count(&broken, is_magenta) > 100);
+    own(&mut app, PAINT);
+    let mended = picture(&mut renderer, &mut app);
+    assert_eq!(count(&mended, is_magenta), 0);
+    assert!(count(&mended, |c| c[0] > 200) > 100);
+}
+
+#[test]
+fn shader_files_cut_holes_and_move_corners_in_the_scene_depth_and_shadows_too() {
+    let Some(mut renderer) = renderer(false) else {
+        return;
+    };
+    let source = "\
+fn surface(at: Place, look: Look) -> Look {
+    var out = look;
+    out.glow = vec3(1.0);
+    out.alpha = select(1.0, 0.0, length(at.local.xy) < 0.6);
+    return out;
+}
+fn vertex(point: Point) -> Point {
+    var out = point;
+    out.position.x += 2.0;
+    return out;
+}
+";
+    let mut app = world(Look::default());
+    app.world.spawn((
+        DirectionalLight::default(),
+        Transform::from_xyz(3.0, 5.0, 8.0).looking_at(Vec3::ZERO, Vec3::Y),
+    ));
+    let material = Material {
+        transparency: Transparency::Cutout(0.5),
+        ..own(&mut app, source)
+    };
+    square(&mut app, 2.0, material);
+    let image = picture(&mut renderer, &mut app);
+    let middle = SIZE / 2;
+    let Projection::Perspective { fov_y, .. } = Camera::perspective().projection else {
+        return;
+    };
+    let meters = SIZE as f32 / 2.0 / (10.0 * (fov_y / 2.0).tan());
+    let at = |x: f32| pixel(&image, (middle as f32 + x * meters) as u32, middle)[1];
+    // It is two meters further to the right, with a hole in the middle.
+    assert!(at(0.0) < 100, "{}", at(0.0));
+    assert!(at(2.0) < 100, "{}", at(2.0));
+    assert!(at(2.8) > 200, "{}", at(2.8));
+}
+
+#[test]
+fn glass_shows_what_is_behind_it() {
+    let Some(mut renderer) = renderer(false) else {
+        return;
+    };
+    let source = "\
+fn surface(at: Place, look: Look) -> Look {
+    var out = look;
+    out.alpha = 0.0;
+    out.behind = behind(at, vec2(0.0)) * vec4(1.0, 0.0, 0.0, 1.0);
+    return out;
+}
+";
+    for look in [Look::default(), glowing(0.001)] {
+        let mut app = world(look);
+        let glass = Material {
+            transparency: Transparency::Blend,
+            ..own(&mut app, source)
+        };
+        square(&mut app, 4.0, plain(Vec3::ONE));
+        square(&mut app, 2.0, glass);
+        let mut all = app.world.query::<&mut Transform>();
+        // The last one is the glass.
+        all.iter_mut(&mut app.world).last().unwrap().translation.z = 2.0;
+        let image = picture(&mut renderer, &mut app);
+        let seen = pixel(&image, SIZE / 2, SIZE / 2);
+        // White, of which the glass lets only red through.
+        assert!(seen[0] > 240 && seen[1] < 20 && seen[2] < 20, "{seen:?}");
+        let beside = pixel(&image, SIZE / 2 + 20, SIZE / 2);
+        assert!(beside[1] > 240, "{beside:?}");
+    }
+}

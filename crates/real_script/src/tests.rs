@@ -568,3 +568,68 @@ fn values_are_kept_for_the_next_time() {
     assert_eq!(play("note(tostring(save.read('best')))"), ["nil"]);
     std::fs::remove_dir_all(folder).unwrap();
 }
+
+#[test]
+fn scripts_change_the_values_of_shader_files() {
+    let mut app = app(&[(
+        "scripts/glass.lua",
+        r##"
+        local Glass = {}
+        function Glass:start()
+            self.entity:set_shader("fill", 0.25)
+            self.entity:set_shader("tint", "#ff0000")
+            self.entity:set_shader("way", {1, 2})
+            note("fill " .. self.entity:get_shader("fill"))
+            note("tint " .. #self.entity:get_shader("tint"))
+            material.set("glass", "fill", 0.75)
+            note("material " .. material.get("glass", "fill"))
+            self.entity:set_shader("fill")
+            note("again " .. self.entity:get_shader("fill"))
+            for _, wrong in ipairs({
+                function() self.entity:set_shader("full", 1) end,
+                function() self.entity:set_shader("fill", "red") end,
+                function() material.set("stone", "fill", 1) end,
+            }) do
+                local _, problem = pcall(wrong)
+                note(tostring(problem))
+            end
+        end
+        return Glass
+        "##,
+    )]);
+    let world = &mut app.world;
+    let shader = Shader::new(
+        "value fill: f32 = 0.5;\nvalue tint: color;\nvalue way: vec2;\n\
+         fn surface(at: Place, look: Look) -> Look { return look; }",
+    );
+    assert_eq!(shader.problem, None);
+    let shader = world.resource_mut::<Assets<Shader>>().add(shader);
+    let material = Material {
+        shader: Some(shader),
+        ..Material::lit(Vec4::ONE)
+    };
+    let mut materials = world.resource_mut::<Assets<Material>>();
+    let material = materials.add_named("materials/glass.material.ron", material);
+    let mesh = world
+        .resource_mut::<Assets<Mesh>>()
+        .add(Mesh::cuboid(Vec3::ONE));
+    let glass = add(&mut app, "Glass", "scripts/glass.lua");
+    // The mesh is inside, as in a model.
+    let part = app
+        .world
+        .spawn((MeshRenderer { mesh, material }, ChildOf(glass)))
+        .id();
+    app.tick(0.1);
+    let notes = notes(&mut app);
+    assert_eq!(
+        notes[..4],
+        ["fill 0.25", "tint 4", "material 0.75", "again 0.75"]
+    );
+    assert!(notes[4].contains("only `fill`, `tint`, `way`"), "{notes:?}");
+    assert!(notes[5].contains("a number, not text"), "{notes:?}");
+    assert!(notes[6].contains("no material named `stone`"), "{notes:?}");
+    let values = &app.world.get::<ShaderValues>(part).unwrap().0;
+    assert_eq!(values["way"].numbers(), [1.0, 2.0]);
+    assert_eq!(values["tint"].numbers(), [1.0, 0.0, 0.0, 1.0]);
+    assert!(!values.contains_key("fill"));
+}

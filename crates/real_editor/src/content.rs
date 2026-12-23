@@ -12,7 +12,7 @@ use crate::theme::*;
 use crate::widgets::{self, Tool};
 use crate::workspace::{file_label, Dialog, Next, Workspace};
 
-const FOLDERS: [(AssetKind, &str); 9] = [
+const FOLDERS: [(AssetKind, &str); 10] = [
     (AssetKind::Scene, "Scenes"),
     (AssetKind::Prefab, "Prefabs"),
     (AssetKind::Model, "Models"),
@@ -21,6 +21,7 @@ const FOLDERS: [(AssetKind, &str); 9] = [
     (AssetKind::Sprite, "Sprites"),
     (AssetKind::Sound, "Sounds"),
     (AssetKind::Script, "Scripts"),
+    (AssetKind::Shader, "Shaders"),
     (AssetKind::Font, "Fonts"),
 ];
 const TREE: f32 = 172.0;
@@ -68,6 +69,7 @@ fn kind_name(kind: AssetKind) -> &'static str {
         AssetKind::Image => "Image",
         AssetKind::Sound => "Sound",
         AssetKind::Script => "Script",
+        AssetKind::Shader => "Shader",
         AssetKind::Font => "Font",
         AssetKind::Sprite => "Sprite from a model",
     }
@@ -137,11 +139,16 @@ impl Workspace {
                 let csharp = self.uses_csharp();
                 self.dialog = Some(Dialog::NewScript("new script".into(), None, csharp));
             }
+            let shader = icons::of_asset(AssetKind::Shader);
+            if widgets::entry(ui, shader, CYAN, "New shader…") {
+                self.dialog = Some(Dialog::NewShader("new shader".into(), None));
+            }
             if widgets::entry(ui, icons::FILM_SLATE, APRICOT, "New scene…") {
                 self.dialog = Some(Dialog::NewScene("scene".into()));
             }
         });
-        let hint = "Take in models, images, sounds, fonts and scripts. Dropping files from \
+        let hint =
+            "Take in models, images, sounds, fonts, scripts and shaders. Dropping files from \
                     your computer into the window does the same.";
         let import = Tool::new(icons::DOWNLOAD_SIMPLE, hint).text(match roomy {
             true => "Import",
@@ -150,10 +157,10 @@ impl Workspace {
         if import.raised().show(ui).clicked() {
             let picked = rfd::FileDialog::new()
                 .add_filter(
-                    "Models, images, sounds, fonts and scripts",
+                    "Models, images, sounds, fonts, scripts and shaders",
                     &[
                         "glb", "gltf", "png", "jpg", "jpeg", "wav", "ogg", "mp3", "flac", "ttf",
-                        "otf", "lua", "cs",
+                        "otf", "lua", "cs", "wgsl",
                     ],
                 )
                 .pick_files();
@@ -245,10 +252,12 @@ impl Workspace {
                 (true, Some(AssetKind::Sprite)) => {
                     "No sprites from models yet. Make one with Add, or right-click a model.".into()
                 }
-                (true, Some(AssetKind::Material | AssetKind::Script)) => format!(
-                    "No {} yet. Make one with Add.",
-                    folder_name(folder).to_lowercase()
-                ),
+                (true, Some(AssetKind::Material | AssetKind::Script | AssetKind::Shader)) => {
+                    format!(
+                        "No {} yet. Make one with Add.",
+                        folder_name(folder).to_lowercase()
+                    )
+                }
                 _ => format!(
                     "No {} yet. Import files, or drop them here.",
                     folder_name(folder).to_lowercase()
@@ -321,6 +330,9 @@ impl Workspace {
                 Some(state @ State::Broken(_)) => pill(ui, picture, state.label(), ERROR, INPUT),
                 Some(state) => pill(ui, picture, state.label(), WARN, INPUT),
             }
+            if kind == AssetKind::Shader && self.shader(name).is_some_and(|s| s.problem.is_some()) {
+                pill(ui, picture, "Mistake", ERROR, INPUT);
+            }
             names(ui, rect, picture, &file_label(name), kind_name(kind));
         }
         if response.drag_started() {
@@ -333,6 +345,7 @@ impl Workspace {
             AssetKind::Scene | AssetKind::Script => "\nDouble-click opens it",
             AssetKind::Sprite => "\nDouble-click changes it. Drag it into the scene",
             AssetKind::Model | AssetKind::Prefab => "\nDrag it into the scene",
+            AssetKind::Shader => "\nDrag it onto an object. Double-click opens it",
             AssetKind::Material => "\nDrag it onto an object, or click to change it",
             _ => "\nDrag it onto an object or into the scene",
         };
@@ -352,7 +365,7 @@ impl Workspace {
     fn open_asset(&mut self, kind: AssetKind, name: &str) {
         match kind {
             AssetKind::Scene => self.go(Next::Scene(name.into())),
-            AssetKind::Script => self.open_script(name),
+            AssetKind::Script | AssetKind::Shader => self.open_script(name),
             AssetKind::Sprite => self.open_sprite(Some(name)),
             _ => {}
         }
@@ -360,7 +373,10 @@ impl Workspace {
 
     fn asset_menu(&mut self, ui: &mut Ui, kind: AssetKind, name: &str) {
         ui.set_min_width(180.0);
-        let opens = matches!(kind, AssetKind::Scene | AssetKind::Script);
+        let opens = matches!(
+            kind,
+            AssetKind::Scene | AssetKind::Script | AssetKind::Shader
+        );
         if opens && widgets::entry(ui, icons::ARROW_SQUARE_OUT, GRAY, "Open") {
             self.open_asset(kind, name);
         }

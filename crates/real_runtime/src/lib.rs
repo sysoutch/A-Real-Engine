@@ -17,7 +17,7 @@ pub use pack::{
 };
 pub use project::{
     add_files, open, pack_file, read_materials, AssetKind, Platform, Project, ProjectSettings,
-    CSHARP_END, MATERIAL_END, PREFAB_END, SCENE_END, SCRIPT_END, SPRITE_END,
+    CSHARP_END, MATERIAL_END, PREFAB_END, SCENE_END, SCRIPT_END, SHADER_END, SPRITE_END,
 };
 
 use real_audio::{Sound, Synth};

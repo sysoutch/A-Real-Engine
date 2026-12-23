@@ -27,8 +27,9 @@ pub mod prelude {
         EdgeBlend, Environment, FrameStats, Image, Light2d, Light2dKind, Line, Lines, Look,
         LookPreset, LowPoly, Material, Mesh, MeshRenderer, NormalImages, Overlay, OverlayQuad,
         PathEdge, PathShape, PixelImages, PointLight, Presence, Projection, Quality, QualityLevel,
-        QualityPart, Road, Shadow2d, SimpleMeshes, SkyPreset, Skybox, SnowTrail, SnowTrails,
-        SpareMaterials, Sprite, Surface, TextureSize, TrailKind, Transparency, ViewMode,
+        QualityPart, Road, Shader, ShaderField, ShaderKind, ShaderValue, ShaderValues, Shadow2d,
+        SimpleMeshes, SkyPreset, Skybox, SnowTrail, SnowTrails, SpareMaterials, Sprite, Surface,
+        TextureSize, TrailKind, Transparency, ViewMode,
     };
     pub use crate::time::Time;
     pub use crate::transform::{Generated, GlobalTransform, Transform};

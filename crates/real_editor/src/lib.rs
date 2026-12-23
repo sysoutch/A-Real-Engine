@@ -34,6 +34,7 @@ mod pictures;
 mod screen;
 mod scripts;
 mod serve;
+mod shaders;
 mod shell;
 mod sprites;
 mod templates;

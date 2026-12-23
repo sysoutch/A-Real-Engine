@@ -7,7 +7,7 @@ use crate::assets::Assets;
 use crate::input::Input;
 use crate::render::{
     find_bones, leave_trails, tune_quality, ArtStyle, Billboards, Environment, Image, Lines,
-    Material, Mesh, NormalImages, Overlay, PixelImages, Quality, SimpleMeshes, SnowTrails,
+    Material, Mesh, NormalImages, Overlay, PixelImages, Quality, Shader, SimpleMeshes, SnowTrails,
 };
 use crate::time::Time;
 use crate::transform::propagate_transforms;
@@ -77,6 +77,7 @@ impl App {
         world.init_resource::<Assets<Mesh>>();
         world.init_resource::<Assets<Image>>();
         world.init_resource::<Assets<Material>>();
+        world.init_resource::<Assets<Shader>>();
         world.init_resource::<Assets<AnimationClip>>();
 
         let mut app = Self {

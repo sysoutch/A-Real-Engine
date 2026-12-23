@@ -1,6 +1,7 @@
 //! Small games that show and test Real Engine.
 
 pub mod coin_rush;
+pub mod custom_shaders;
 pub mod glyph_mine;
 pub mod guide;
 pub mod knockdown;

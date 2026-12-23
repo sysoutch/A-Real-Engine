@@ -1,12 +1,14 @@
 //! Components and assets that describe what to draw.
 
+use std::collections::BTreeMap;
+
 use bevy_ecs::prelude::*;
 use glam::camera::rh::proj::directx::{orthographic, perspective};
 use glam::{Mat4, Vec2, Vec3, Vec4};
 
 use serde::{Deserialize, Serialize};
 
-use super::Mesh;
+use super::{Mesh, Shader, ShaderValue};
 use crate::assets::{Assets, Handle};
 use crate::transform::Transform;
 
@@ -255,6 +257,13 @@ pub struct Material {
     pub double_sided: bool,
     /// Show the plain color, without light, shadow or fog.
     pub unlit: bool,
+    /// A piece of the project's own shader code. Only for [`Surface::Lit`],
+    /// and without `height_texture`.
+    pub shader: Option<Handle<Shader>>,
+    /// Values and images of that shader, by the names in its file. What is not
+    /// here is as the file says.
+    pub values: BTreeMap<String, ShaderValue>,
+    pub images: BTreeMap<String, Handle<Image>>,
 }
 
 /// Surfaces rougher than this mirror nothing. Also in `shader.wgsl`.
@@ -288,6 +297,9 @@ impl Material {
             transparency: Transparency::None,
             double_sided: false,
             unlit: false,
+            shader: None,
+            values: BTreeMap::new(),
+            images: BTreeMap::new(),
         }
     }
 

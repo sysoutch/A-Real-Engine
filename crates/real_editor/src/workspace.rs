@@ -64,6 +64,9 @@ pub enum Dialog {
     /// Asks for the name of a new script, for this object if there is one, and
     /// whether it is written in C#.
     NewScript(String, Option<Id>, bool),
+    /// Asks for the name of a new shader file, for this material if there is
+    /// one.
+    NewShader(String, Option<String>),
     Recover(Box<Recovery>),
     /// Asks what to export the game for.
     Export,
@@ -711,6 +714,10 @@ impl Workspace {
                 }
                 return;
             }
+            AssetKind::Shader => {
+                self.drop_shader(name, onto);
+                return;
+            }
         };
         let mut node = Node {
             name: label,
@@ -722,7 +729,7 @@ impl Workspace {
     }
 
     /// Makes a component use another asset.
-    fn set_name(&mut self, id: Id, component: &str, field: &str, name: &str) {
+    pub fn set_name(&mut self, id: Id, component: &str, field: &str, name: &str) {
         let registry = self.registry();
         let Some(node) = self.document.get(id) else {
             return;
@@ -787,7 +794,11 @@ impl Workspace {
                     let world = &self.live.app.world;
                     let materials = world.resource::<Assets<Material>>();
                     let material = materials.get(materials.find(from)?)?;
-                    Some(MaterialFile::describe(material, world.resource()))
+                    Some(MaterialFile::describe(
+                        material,
+                        world.resource(),
+                        world.resource(),
+                    ))
                 }
             })
             .unwrap_or_default();
@@ -866,12 +877,16 @@ impl Workspace {
             {
                 log::error!("{name}: {error}");
             }
-            // Changed scripts take effect in the running game.
-            if let (AssetKind::Script, Some(play)) = (kind, &mut self.play) {
+            // Changed scripts and shaders take effect in the running game.
+            let runs = matches!(kind, AssetKind::Script | AssetKind::Shader);
+            if let (true, Some(play)) = (runs, &mut self.play) {
                 let world = &mut play.live.app.world;
                 self.project.load_asset(world, kind, &name).ok();
             }
             self.renew_thumbs();
+            if kind == AssetKind::Shader {
+                self.forget_thumbs();
+            }
             if matches!(kind, AssetKind::Prefab | AssetKind::Model) {
                 self.live.forget_prefab(&name);
             }
@@ -943,9 +958,10 @@ impl Workspace {
                 Some(AssetKind::Sound) => "sounds",
                 Some(AssetKind::Script) => "scripts",
                 Some(AssetKind::Font) => "fonts",
+                Some(AssetKind::Shader) => "shaders",
                 _ => {
                     log::warn!(
-                        "{full}: only models, images, sounds, fonts and scripts can be imported so far"
+                        "{full}: only models, images, sounds, fonts, scripts and shaders can be imported so far"
                     );
                     continue;
                 }

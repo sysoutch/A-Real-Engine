@@ -178,6 +178,40 @@ not in the world. They have no `position` of the world.
 - `environment_get` and `environment_set` are for the sky, fog, shadows,
   ambient occlusion, reflections and the look of the finished picture.
 
+## Shader files
+
+For a surface that the settings of a material cannot make (a liquid in a glass, glass
+that bends what is behind it, bullet holes, cloth, force fields), write a `.wgsl` file
+into the project's `shaders` folder. Light, shadows and fog are added by the engine.
+`docs/shaders.md` has all of it. In short:
+
+```wgsl
+value fill: f32 = 0.7 in 0.0..1.0;   // Help for the inspector
+value tint: color = #c0182a;         // also vec2, vec3, vec4: = (0, 1)
+image scratches;                     // scratches(at.uv); `: data` for normal maps
+
+fn surface(at: Place, look: Look) -> Look {
+    var out = look;                  // color, alpha, normal, metal, roughness, shade, glow, behind
+    out.color = mix(look.color, tint.rgb, step(at.world.y, fill));
+    return out;
+}
+
+fn vertex(point: Point) -> Point {   // optional: position, normal, local, uv, color, origin, time
+    return point;
+}
+```
+
+- `at` has world, local, normal, uv, view, distance, origin, color, pixel, front and
+  time. There are `noise(vec2)`, `fbm(vec2)`, `hash2(vec2)`, `bumped(at, direction)`,
+  `behind(at, bend)` and `on_screen(direction)`. No `@group`, no entry points.
+- Give it to a material with `material_set`: `shader: Some("shaders/x.wgsl")`, `values`
+  and `images`. The answer lists what the file offers, and mistakes with their line. An
+  object with a mistake is pink and black.
+- Holes need `transparency: Cutout(0.5)`, glass needs `transparency: Blend`.
+- One object gets values of its own with the component `ShaderValues`:
+  `{"fill": 0.4}`. Scripts use `self.entity:set_shader("fill", 0.4)` for an object and
+  `material.set(material, "fill", 0.4)` for everything with that material.
+
 ## Paths, roads and grass
 
 - Kinds for paths: "Straight path", "Path bend", "Path crossing", "Railway

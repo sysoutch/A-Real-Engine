@@ -1,9 +1,29 @@
 //! The graphics card's programs. Each one is built when it is first needed.
 
 use std::collections::HashMap;
+use std::future::Future;
+use std::sync::{Arc, Mutex};
 
 use super::gpu::{Instance, LineVertex, DEPTH};
-use super::{BoneWeights, Material, Surface, Transparency, Vertex, ViewMode};
+use super::own_shader::Part;
+use super::{
+    BoneWeights, Material, Shader, ShaderProblem, Surface, Transparency, Vertex, ViewMode,
+};
+
+/// A shader file that a material brings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(super) enum Own {
+    /// The engine's own.
+    None,
+    /// It has a mistake, so something else is shown that nobody overlooks.
+    Broken,
+    Shader {
+        /// Of the asset.
+        version: u64,
+        /// Moves corners, so shadows and the scene depth need it too.
+        bends: bool,
+    },
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(super) enum Blend {
@@ -28,14 +48,16 @@ pub(super) struct Look {
     /// See-through or with holes, and shows its color without light. Pictures
     /// that keep true light mark those pixels, see [`LIGHT`].
     pub picture: bool,
+    pub own: Own,
     /// Plain gray or edges only have programs of their own, so that the
     /// usual look pays nothing for them.
     pub view: ViewMode,
 }
 
 impl Look {
-    pub fn new(material: &Material, mirrored: bool, skinned: bool) -> Self {
+    pub fn new(material: &Material, own: Own, mirrored: bool, skinned: bool) -> Self {
         let blend = match (material.surface, material.transparency) {
+            _ if own == Own::Broken => Blend::None,
             (Surface::Water, _) | (Surface::Lit, Transparency::Blend) => Blend::Alpha,
             (Surface::Lit, Transparency::Cutout(_)) => Blend::Cutout,
             _ => Blend::None,
@@ -53,8 +75,14 @@ impl Look {
             skinned: skinned && matches!(material.surface, Surface::Lit | Surface::SnowIce),
             relief: material.surface == Surface::Ground,
             picture: material.surface == Surface::Lit && material.unlit && blend != Blend::None,
+            own,
             view: ViewMode::Material,
         }
+    }
+
+    /// Whether its shader file moves the corners of the mesh.
+    pub fn bends(&self) -> bool {
+        matches!(self.own, Own::Shader { bends: true, .. })
     }
 
     /// The program for its shadow, if it has one.
@@ -63,9 +91,19 @@ impl Look {
             self.surface,
             Surface::Lit | Surface::SnowIce | Surface::Ground
         );
-        (solid && self.blend != Blend::Alpha).then_some(Pipeline::Shadow {
-            cutout: self.blend == Blend::Cutout,
-            skinned: self.skinned,
+        let cutout = self.blend == Blend::Cutout;
+        (solid && self.blend != Blend::Alpha).then_some(match self.own {
+            Own::Shader { version, bends } if bends || cutout => Pipeline::OwnDepth {
+                shader: version,
+                cutout,
+                skinned: self.skinned,
+                shadow: true,
+                objects: false,
+            },
+            _ => Pipeline::Shadow {
+                cutout,
+                skinned: self.skinned,
+            },
         })
     }
 
@@ -87,13 +125,25 @@ impl Look {
                 grass: false,
                 objects,
             },
+            Pipeline::OwnDepth {
+                shader,
+                cutout,
+                skinned,
+                ..
+            } => Pipeline::OwnDepth {
+                shader,
+                cutout,
+                skinned,
+                shadow: false,
+                objects,
+            },
             other => other,
         })
     }
 
     /// Whether drawing only its depth needs its material.
     pub fn depth_reads_material(&self) -> bool {
-        self.blend == Blend::Cutout || self.surface == Surface::Grass
+        self.blend == Blend::Cutout || self.surface == Surface::Grass || self.bends()
     }
 }
 
@@ -117,6 +167,16 @@ pub(super) enum Pipeline {
         /// Blades that the wind moves.
         grass: bool,
         /// Also writes down which thing every pixel belongs to.
+        objects: bool,
+    },
+    /// The shadow or the scene depth of something whose shader file cuts holes
+    /// or moves corners.
+    OwnDepth {
+        /// The version of the file.
+        shader: u64,
+        cutout: bool,
+        skinned: bool,
+        shadow: bool,
         objects: bool,
     },
     /// Starts a shadow map with the kept shadows of still things.
@@ -144,6 +204,20 @@ pub(super) enum BloomStep {
 }
 
 impl Pipeline {
+    /// The shader file it is made from. Then it reads the values and images of
+    /// that file too.
+    pub fn own(self) -> Option<u64> {
+        match self {
+            Self::Mesh(Look {
+                own: Own::Shader { version, .. },
+                view: ViewMode::Material,
+                ..
+            }) => Some(version),
+            Self::OwnDepth { shader, .. } => Some(shader),
+            _ => None,
+        }
+    }
+
     /// Draws into a picture of the scene, which may keep true light.
     fn is_in_scene(self) -> bool {
         match self {
@@ -181,6 +255,32 @@ pub(super) const OBJECTS: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 /// pixel is light: 0 for sprites and others that only show their own colors.
 pub(super) const LIGHT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 
+/// What came of something that browsers check on the side.
+#[derive(Debug, Clone, Default)]
+enum Check {
+    #[default]
+    Waiting,
+    Good,
+    Bad(ShaderProblem),
+}
+
+type Checked = Arc<Mutex<Check>>;
+
+/// The programs of a shader file, before they are made for a material.
+struct OwnModules {
+    /// Which asset it is a version of.
+    index: u32,
+    /// Its problem was told.
+    told: bool,
+    picture: wgpu::ShaderModule,
+    depth: wgpu::ShaderModule,
+    checked: Checked,
+}
+
+/// How many versions of a shader file stay ready. The editor shows two worlds,
+/// which may have different ones.
+const KEPT_VERSIONS: usize = 3;
+
 pub(super) struct Pipelines {
     shader: wgpu::ShaderModule,
     format: wgpu::TextureFormat,
@@ -188,12 +288,18 @@ pub(super) struct Pipelines {
     plain: wgpu::PipelineLayout,
     shadow: wgpu::PipelineLayout,
     shadow_cutout: wgpu::PipelineLayout,
+    own: wgpu::PipelineLayout,
+    own_depth: wgpu::PipelineLayout,
     still_shadows: wgpu::PipelineLayout,
     occlusion: wgpu::PipelineLayout,
     occlusion_blur: wgpu::PipelineLayout,
     /// Those that draw into the scene exist once for each kind of picture: true
     /// for one that keeps true light.
     made: HashMap<(Pipeline, bool), wgpu::RenderPipeline>,
+    /// By the version of the asset, which only grows.
+    modules: HashMap<u64, OwnModules>,
+    /// Programs of shader files that may still turn out to be wrong.
+    unsure: HashMap<(Pipeline, bool), Checked>,
     /// The kind of picture that is drawn now.
     light: bool,
     /// How many samples a pixel gets in the main picture.
@@ -207,7 +313,7 @@ impl Pipelines {
         globals: &wgpu::BindGroupLayout,
         [shadow, still_shadows]: [&wgpu::BindGroupLayout; 2],
         scene_depth: &wgpu::BindGroupLayout,
-        material: &wgpu::BindGroupLayout,
+        [material, own]: [&wgpu::BindGroupLayout; 2],
         samples: u32,
     ) -> Self {
         let layout = |groups: &[Option<&wgpu::BindGroupLayout>]| {
@@ -224,10 +330,14 @@ impl Pipelines {
             plain: layout(&[Some(globals)]),
             shadow: layout(&[Some(shadow)]),
             shadow_cutout: layout(&[Some(shadow), Some(material)]),
+            own: layout(&[Some(globals), Some(own)]),
+            own_depth: layout(&[Some(shadow), Some(own)]),
             still_shadows: layout(&[Some(still_shadows)]),
             occlusion: layout(&[Some(scene_depth)]),
             occlusion_blur: layout(&[Some(scene_depth), Some(material)]),
             made: HashMap::new(),
+            modules: HashMap::new(),
+            unsure: HashMap::new(),
             light: false,
             samples,
         }
@@ -272,9 +382,13 @@ impl Pipelines {
             pipeline.is_screen_pass()
                 || matches!(
                     pipeline,
-                    Pipeline::Shadow { .. } | Pipeline::Depth { .. } | Pipeline::StillShadows
+                    Pipeline::Shadow { .. }
+                        | Pipeline::Depth { .. }
+                        | Pipeline::OwnDepth { .. }
+                        | Pipeline::StillShadows
                 )
         });
+        self.unsure.retain(|key, _| self.made.contains_key(key));
     }
 
     /// Only works after [`Self::prepare`].
@@ -282,14 +396,124 @@ impl Pipelines {
         &self.made[&self.key(pipeline)]
     }
 
+    /// Whether it can be drawn with. Never before [`Self::prepare`], and those
+    /// of shader files not before a browser has looked at them.
     pub fn is_made(&self, pipeline: Pipeline) -> bool {
-        self.made.contains_key(&self.key(pipeline))
+        let key = self.key(pipeline);
+        let good = |checked: &Checked| matches!(*lock(checked), Check::Good);
+        self.made.contains_key(&key) && self.unsure.get(&key).is_none_or(good)
     }
 
     pub fn prepare(&mut self, device: &wgpu::Device, pipeline: Pipeline) {
-        if !self.is_made(pipeline) {
+        let key = self.key(pipeline);
+        if self.made.contains_key(&key) {
+            return;
+        }
+        let Some(version) = pipeline.own() else {
             let made = self.build(device, pipeline);
-            self.made.insert(self.key(pipeline), made);
+            self.made.insert(key, made);
+            return;
+        };
+        let Some(modules) = self.modules.get(&version) else {
+            return;
+        };
+        // An invalid program would make the whole picture black.
+        if !matches!(*lock(&modules.checked), Check::Good) {
+            return;
+        }
+        let all = modules.checked.clone();
+        let checked = Checked::default();
+        let guards = [wgpu::ErrorFilter::Validation, wgpu::ErrorFilter::Internal]
+            .map(|filter| device.push_error_scope(filter));
+        let made = self.build(device, pipeline);
+        let [outer, inner] = guards;
+        // The last one that was pushed has to go first.
+        let (inner, outer) = (inner.pop(), outer.pop());
+        self.made.insert(key, made);
+        self.unsure.insert(key, checked.clone());
+        soon(async move {
+            let problem = match inner.await {
+                Some(error) => Some(error),
+                None => outer.await,
+            };
+            *lock(&checked) = Check::Good;
+            if let Some(error) = problem {
+                let bad = Check::Bad(ShaderProblem {
+                    line: None,
+                    message: format!("the graphics card does not take it. {error}"),
+                });
+                *lock(&checked) = bad.clone();
+                *lock(&all) = bad;
+            }
+        });
+    }
+
+    /// Whether a browser still looks at the shader file that this is made from,
+    /// so that it cannot be made yet.
+    pub fn has_to_wait(&self, pipeline: Pipeline) -> bool {
+        let modules = pipeline.own().and_then(|own| self.modules.get(&own));
+        modules.is_some_and(|modules| matches!(*lock(&modules.checked), Check::Waiting))
+    }
+
+    /// Gets the programs of a shader file ready, and tells what to draw with.
+    pub fn learn(
+        &mut self,
+        device: &wgpu::Device,
+        (index, version): (u32, u64),
+        shader: &Shader,
+    ) -> Own {
+        if shader.problem.is_some() {
+            return Own::Broken;
+        }
+        if !self.modules.contains_key(&version) {
+            let mut others: Vec<u64> = self
+                .modules
+                .iter()
+                .filter(|(_, modules)| modules.index == index)
+                .map(|(version, _)| *version)
+                .collect();
+            others.sort_unstable();
+            others.truncate((others.len() + 1).saturating_sub(KEPT_VERSIONS));
+            let is_old = |pipeline: &Pipeline| {
+                let own = pipeline.own();
+                own.is_some_and(|version| others.contains(&version))
+            };
+            self.made.retain(|(pipeline, _), _| !is_old(pipeline));
+            self.unsure.retain(|(pipeline, _), _| !is_old(pipeline));
+            self.modules.retain(|version, _| !others.contains(version));
+            self.modules
+                .insert(version, OwnModules::new(device, index, shader));
+        }
+        match &*lock(&self.modules[&version].checked) {
+            Check::Bad(_) => Own::Broken,
+            _ => Own::Shader {
+                version,
+                bends: shader.has_vertex(),
+            },
+        }
+    }
+
+    /// What the graphics card or the browser said against a shader file. Only
+    /// the first time that one asks.
+    pub fn new_problem(&mut self, version: u64) -> Option<ShaderProblem> {
+        let modules = self.modules.get_mut(&version).filter(|own| !own.told)?;
+        let problem = match &*lock(&modules.checked) {
+            Check::Bad(problem) => problem.clone(),
+            _ => return None,
+        };
+        modules.told = true;
+        Some(problem)
+    }
+
+    /// The program that the parts of a pipeline are in.
+    fn module(&self, pipeline: Pipeline) -> &wgpu::ShaderModule {
+        let own = pipeline
+            .own()
+            .and_then(|version| self.modules.get(&version));
+        match (own, pipeline) {
+            (Some(own), Pipeline::OwnDepth { .. }) => &own.depth,
+            (Some(own), _) => &own.picture,
+            (None, _) => &self.shader,
         }
     }
 
@@ -337,20 +561,49 @@ impl Pipelines {
             },
             alpha: wgpu::BlendComponent::OVER,
         };
-        let shadow = matches!(pipeline, Pipeline::Shadow { .. });
+        let shadow = matches!(
+            pipeline,
+            Pipeline::Shadow { .. } | Pipeline::OwnDepth { shadow: true, .. }
+        );
         let still = pipeline == Pipeline::StillShadows;
         // These draw no color.
-        let depth_only =
-            still || matches!(pipeline, Pipeline::Shadow { .. } | Pipeline::Depth { .. });
-        let objects = matches!(pipeline, Pipeline::Depth { objects: true, .. });
+        let depth_only = still
+            || shadow
+            || matches!(pipeline, Pipeline::Depth { .. } | Pipeline::OwnDepth { .. });
+        let objects = matches!(
+            pipeline,
+            Pipeline::Depth { objects: true, .. } | Pipeline::OwnDepth { objects: true, .. }
+        );
         let cutout = matches!(pipeline, Pipeline::Mesh(look) if look.blend == Blend::Cutout);
         let (layout, buffers, vertex, fragment) = match pipeline {
+            Pipeline::Mesh(look) if pipeline.own().is_some() => {
+                let (buffers, vertex) = match look.skinned {
+                    true => (&skinned_buffers[..], "vs_own_skinned"),
+                    false => (&mesh_buffers[..], "vs_own"),
+                };
+                (&self.own, buffers, vertex, Some("fs_own"))
+            }
+            Pipeline::OwnDepth {
+                cutout, skinned, ..
+            } => {
+                let (buffers, vertex) = match skinned {
+                    true => (&skinned_buffers[..], "vs_own_skinned"),
+                    false => (&mesh_buffers[..], "vs_own"),
+                };
+                let fragment = match (objects, cutout) {
+                    (true, _) => Some("fs_own_object"),
+                    (false, true) => Some("fs_own_depth"),
+                    (false, false) => None,
+                };
+                (&self.own_depth, buffers, vertex, fragment)
+            }
             Pipeline::Mesh(look) => {
                 let (buffers, mesh) = match look.skinned {
                     true => (&skinned_buffers[..], "vs_mesh_skinned"),
                     false => (&mesh_buffers[..], "vs_mesh"),
                 };
                 let (vertex, fragment) = match look.surface {
+                    _ if look.own == Own::Broken => (mesh, "fs_broken"),
                     Surface::Lit => (mesh, "fs_lit"),
                     Surface::Water => ("vs_water", "fs_water"),
                     Surface::SnowIce => (mesh, "fs_snow_ice"),
@@ -484,7 +737,7 @@ impl Pipelines {
         let targets = [Some(wgpu::ColorTargetState {
             format: match pipeline {
                 Pipeline::Occlusion | Pipeline::OcclusionBlur => OCCLUSION,
-                Pipeline::Depth { .. } => OBJECTS,
+                Pipeline::Depth { .. } | Pipeline::OwnDepth { .. } => OBJECTS,
                 _ if light => LIGHT,
                 _ => self.format,
             },
@@ -498,11 +751,12 @@ impl Pipelines {
         })];
         let relief = matches!(pipeline, Pipeline::Mesh(look) if look.relief);
         let constants = [("SHOWS_RELIEF", relief as u32 as f64)];
+        let module = self.module(pipeline);
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(&format!("{pipeline:?}")),
             layout: Some(layout),
             vertex: wgpu::VertexState {
-                module: &self.shader,
+                module,
                 entry_point: Some(vertex),
                 compilation_options: Default::default(),
                 buffers,
@@ -527,9 +781,10 @@ impl Pipelines {
                 format: if shadow || still { SHADOW } else { DEPTH },
                 depth_write_enabled: Some(solid && pipeline != Pipeline::Sky),
                 depth_compare: Some(match pipeline {
-                    Pipeline::Mesh(_) | Pipeline::Shadow { .. } | Pipeline::Depth { .. } => {
-                        wgpu::CompareFunction::Less
-                    }
+                    Pipeline::Mesh(_)
+                    | Pipeline::Shadow { .. }
+                    | Pipeline::Depth { .. }
+                    | Pipeline::OwnDepth { .. } => wgpu::CompareFunction::Less,
                     Pipeline::Sprite | Pipeline::Billboard { .. } | Pipeline::Lines => {
                         wgpu::CompareFunction::LessEqual
                     }
@@ -557,7 +812,7 @@ impl Pipelines {
                 ..Default::default()
             },
             fragment: fragment.map(|entry| wgpu::FragmentState {
-                module: &self.shader,
+                module,
                 entry_point: Some(entry),
                 compilation_options: wgpu::PipelineCompilationOptions {
                     constants: &constants,
@@ -573,4 +828,64 @@ impl Pipelines {
             cache: None,
         })
     }
+}
+
+impl OwnModules {
+    fn new(device: &wgpu::Device, index: u32, shader: &Shader) -> Self {
+        let make = |part| {
+            let (text, before) = shader.program(part);
+            let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
+            let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("own shader"),
+                source: wgpu::ShaderSource::Wgsl(text.into()),
+            });
+            let info = module.get_compilation_info();
+            (module, before, info, scope.pop())
+        };
+        let picture = make(Part::Picture);
+        let depth = make(Part::Depth);
+        let checked = Checked::default();
+        let (result, shader) = (checked.clone(), shader.clone());
+        let (picture, before, info, failed) = picture;
+        let (depth, depth_before, depth_info, depth_failed) = depth;
+        soon(async move {
+            let mut problem = None;
+            for (before, info, failed) in [
+                (before, info.await, failed.await),
+                (depth_before, depth_info.await, depth_failed.await),
+            ] {
+                let mut messages = info.messages.into_iter();
+                let is_error = |m: &wgpu::CompilationMessage| {
+                    m.message_type == wgpu::CompilationMessageType::Error
+                };
+                let found = messages.find(is_error).map(|message| {
+                    let line = message.location.map(|place| place.line_number as usize);
+                    shader.problem_at(line, before, &message.message)
+                });
+                let failed =
+                    failed.map(|error| shader.problem_at(None, before, &error.to_string()));
+                problem = problem.or(found).or(failed);
+            }
+            *lock(&result) = problem.map_or(Check::Good, Check::Bad);
+        });
+        Self {
+            index,
+            told: false,
+            picture,
+            depth,
+            checked,
+        }
+    }
+}
+
+fn lock(checked: &Checked) -> std::sync::MutexGuard<'_, Check> {
+    checked.lock().unwrap_or_else(|broken| broken.into_inner())
+}
+
+/// Browsers answer questions about programs later. Everything else does at once.
+fn soon(work: impl Future<Output = ()> + 'static) {
+    #[cfg(target_arch = "wasm32")]
+    wasm_bindgen_futures::spawn_local(work);
+    #[cfg(not(target_arch = "wasm32"))]
+    pollster::block_on(work);
 }

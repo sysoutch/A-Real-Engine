@@ -639,7 +639,7 @@ fn vec4_color(ui: &mut Ui, label: &str, color: &mut Vec4) {
     ui.end_row();
 }
 
-fn texture_field(ui: &mut Ui, id: &str, images: &[String], texture: &mut Option<String>) {
+pub fn texture_field(ui: &mut Ui, id: &str, images: &[String], texture: &mut Option<String>) {
     ui.horizontal(|ui| {
         let mut on = texture.is_some();
         let usable = on || !images.is_empty();
@@ -849,11 +849,15 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
                     &mut file.emissive_texture,
                 ),
             ] {
+                // A shader file has its own images in that place.
+                if name == "Height texture" && file.shader.is_some() {
+                    continue;
+                }
                 self::name(ui, name).on_hover_text(help);
                 texture_field(ui, name, images, texture);
                 ui.end_row();
             }
-            if file.height_texture.is_some() {
+            if file.height_texture.is_some() && file.shader.is_none() {
                 name(ui, "Depth").on_hover_text("How far black lies below the surface, in meters");
                 ui.add(egui::Slider::new(&mut file.extra.y, 0.0..=0.3).max_decimals(3));
                 ui.end_row();
@@ -894,11 +898,14 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
                         file.transparency = option;
                     }
                 }
-                if let Transparency::Cutout(limit) = &mut file.transparency {
-                    ui.add(DragValue::new(limit).range(0.0..=1.0).speed(0.01));
-                }
             });
             ui.end_row();
+            if let Transparency::Cutout(limit) = &mut file.transparency {
+                name(ui, "Holes below")
+                    .on_hover_text("Where alpha is lower than this, there is a hole");
+                number(ui, DragValue::new(limit).range(0.0..=1.0).speed(0.01));
+                ui.end_row();
+            }
             name(ui, "Ignore light");
             widgets::check(ui, &mut file.unlit);
             ui.end_row();

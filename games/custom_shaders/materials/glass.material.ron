@@ -1,0 +1,1 @@
+(surface: Lit, color: (1, 1, 1, 1), params: (0, 0.05, 0, 0), shader: Some("shaders/glass.wgsl"), values: {"bend": 0.012}, transparency: Blend)
