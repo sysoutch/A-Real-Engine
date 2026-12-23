@@ -172,6 +172,8 @@ impl Work {
                 *sides.entry(side).or_default() += 1;
             }
         }
+        // Where the open rim points at each place, and how long it is there.
+        let mut corners: HashMap<u32, (DVec3, f64)> = HashMap::new();
         for triangle in &self.triangles {
             let at = self.at(triangle);
             let [a, b, c] = at.map(|place| self.places[place as usize]);
@@ -193,7 +195,24 @@ impl Work {
                 let plane = Planes::plane(upright, start, side.length_squared() * 4.0);
                 self.planes[from as usize].add(&plane);
                 self.planes[to as usize].add(&plane);
+                let along = side.normalize_or_zero();
+                for (place, out) in [(from, -along), (to, along)] {
+                    let corner = corners.entry(place).or_default();
+                    corner.0 += out;
+                    corner.1 += side.length_squared();
+                }
             }
+        }
+        // The tip of a leaf could still slide back between its two rims, until
+        // the leaf is gone. A plane across the tip holds it, the more the
+        // sharper it is.
+        for (place, (out, length)) in corners {
+            let plane = Planes::plane(
+                out.normalize_or_zero(),
+                self.places[place as usize],
+                length * out.length() * 8.0,
+            );
+            self.planes[place as usize].add(&plane);
         }
     }
 
@@ -225,7 +244,7 @@ impl Work {
             if touched[pull.from as usize] || touched[pull.to as usize] {
                 continue;
             }
-            let Some(moves) = self.moves(&pull, of(pull.from)) else {
+            let Some(moves) = self.moves(&pull, of(pull.from), of(pull.to)) else {
                 continue;
             };
             for (from, to) in moves {
@@ -301,8 +320,8 @@ impl Work {
 
     /// Which point takes the place of each point that is pulled, or nothing if
     /// the edge has to stay: at the end of a seam, or when a triangle would
-    /// turn over.
-    fn moves(&self, pull: &Pull, around: &[u32]) -> Option<Vec<(u32, u32)>> {
+    /// turn over, or nothing would be left of a loose sheet such as a leaf.
+    fn moves(&self, pull: &Pull, around: &[u32], beyond: &[u32]) -> Option<Vec<(u32, u32)>> {
         let mut moves: Vec<(u32, u32)> = Vec::new();
         // First the triangles that vanish: they say where each point goes.
         for &triangle in around {
@@ -318,6 +337,13 @@ impl Work {
                 Some(_) => {}
                 None => moves.push((from, to)),
             }
+        }
+        let vanishes = |triangle: &u32| {
+            let at = self.at(&self.triangles[*triangle as usize]);
+            at.contains(&pull.from) && at.contains(&pull.to)
+        };
+        if around.iter().all(vanishes) && beyond.iter().all(vanishes) {
+            return None;
         }
         let target = self.places[pull.to as usize];
         for &triangle in around {
@@ -474,6 +500,54 @@ mod tests {
         for corner in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
             let corner = Vec3::new(corner.0, 0.0, corner.1);
             assert!(last.indices.iter().any(|index| place(index) == corner));
+        }
+    }
+
+    /// Long thin sheets that stand around a middle, like the needles of a tree.
+    fn needles() -> Mesh {
+        let mut mesh = Mesh::plane(1.0, 1);
+        (mesh.vertices, mesh.indices) = (Vec::new(), Vec::new());
+        let point = |place: Vec3| super::super::Vertex {
+            position: place.into(),
+            normal: [0.0, 1.0, 0.0],
+            ..Mesh::plane(1.0, 1).vertices[0]
+        };
+        for index in 0..60 {
+            let (sin, cos) = (index as f32 * 2.4).sin_cos();
+            let out = Vec3::new(cos, 0.0, sin);
+            let side = Vec3::new(-sin, 0.0, cos) * 0.05;
+            let first = mesh.vertices.len() as u32;
+            for step in 0..5 {
+                let along = step as f32 / 4.0;
+                let place = out * (0.05 + along) + Vec3::Y * index as f32 * 0.05;
+                let wide = side * (1.0 - along * 0.95);
+                mesh.vertices
+                    .extend([point(place - wide), point(place + wide)]);
+            }
+            for step in 0..4 {
+                let row = first + step * 2;
+                mesh.indices
+                    .extend([row, row + 1, row + 3, row, row + 3, row + 2]);
+            }
+        }
+        mesh
+    }
+
+    #[test]
+    fn leaves_do_not_shrink_more_than_a_step_says() {
+        let mesh = needles();
+        let reach = |indices: &[u32], needle: u32| {
+            let own = indices.iter().filter(|index| **index / 10 == needle);
+            let place = own.map(|index| Vec3::from(mesh.vertices[*index as usize].position));
+            place.map(|at| at.with_y(0.0).length()).fold(0.0, f32::max)
+        };
+        let steps = steps(&mesh);
+        assert!(!steps.is_empty(), "flat needles need fewer triangles");
+        for step in &steps {
+            for needle in 0..60 {
+                let lost = 1.05 - reach(&step.indices, needle);
+                assert!(lost <= step.error * 2.0 + 1e-3, "{lost} {}", step.error);
+            }
         }
     }
 

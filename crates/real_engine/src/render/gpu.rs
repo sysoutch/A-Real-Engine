@@ -2073,9 +2073,13 @@ impl Renderer {
                         match &shape.steps {
                             Some(errors) => {
                                 // The crisp edge of a cartoon's shade shows
-                                // every triangle.
-                                let pixels = match material.surface {
-                                    Surface::Toon => pixels * 8.0,
+                                // every triangle. And of leaves there are
+                                // many: a little less of each leaves a tree
+                                // bare.
+                                let pixels = match (material.surface, material.transparency) {
+                                    (Surface::Toon, _) | (_, Transparency::Cutout(_)) => {
+                                        pixels * 8.0
+                                    }
                                     _ => pixels,
                                 };
                                 let step = fitting(errors, pixels, quality.detail_reach());
@@ -2300,7 +2304,10 @@ impl Renderer {
                         let steps = self.meshes.get(&caster.mesh).map(|mesh| &mesh.steps);
                         let step = match (steps, caster.look.surface) {
                             (Some(Some(errors)), Surface::Lit | Surface::Toon) if culling.steps => {
-                                let pixels = caster.scale * maps.pixels(map);
+                                let mut pixels = caster.scale * maps.pixels(map);
+                                if caster.look.blend == Blend::Cutout {
+                                    pixels *= 8.0;
+                                }
                                 fitting(errors, pixels, quality.detail_reach())
                             }
                             _ => None,
