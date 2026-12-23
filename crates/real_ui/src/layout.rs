@@ -278,7 +278,10 @@ impl<'a> Layout<'a> {
                 self.anchored(child, inside, opacity);
             }
         }
-        if self.state.focused == Some(entity) {
+        let chosen = button.map(|button| button.focus_color);
+        let chosen = chosen.or(bar.map(|bar| bar.focus_color));
+        let chosen = chosen.unwrap_or(Vec4::ONE);
+        if self.state.focused == Some(entity) && chosen.w > 0.0 {
             let line = (3.0 * self.scale).round().max(1.0);
             self.quads.push(OverlayQuad {
                 min: pixels.min - line * 2.0,
@@ -286,7 +289,7 @@ impl<'a> Layout<'a> {
                 color: Vec4::ZERO,
                 corner: corner * self.scale + line * 2.0,
                 border: line,
-                border_color: faded(Vec4::ONE, opacity),
+                border_color: faded(chosen, opacity),
                 ..Default::default()
             });
         }
@@ -387,14 +390,14 @@ impl<'a> Layout<'a> {
                 ..Default::default()
             });
         }
-        if bar.slider {
+        if bar.slider && bar.knob_color.w > 0.0 {
             let size = Vec2::splat(inside.size.y * 1.5);
             let min = inside.min + inside.size * Vec2::new(value, 0.5) - size * 0.5;
             let knob = Area { min, size }.scaled(self.scale);
             self.quads.push(OverlayQuad {
                 min: knob.min,
                 size: knob.size,
-                color: faded(Vec4::ONE, opacity),
+                color: faded(bar.knob_color, opacity),
                 corner: knob.size.x,
                 ..Default::default()
             });

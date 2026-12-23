@@ -5,6 +5,16 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- Glyph Mine is text everywhere now (Taskitty 141): hearts, menus, buttons, sliders, the
+  stick, the red of a hit and the dark between levels are letters on one grid, drawn by
+  `ascii.lua`. Flames and sparks are letters on a grid too (`spray.lua`, no particles and
+  no image any more). A letter that is found appears large, made of itself, with the
+  count. The page around the game (loading, buttons, settings) is text as well.
+  For the engine: `object.hovered`, `UiButton.focus_color`, `UiBar.knob_color` and
+  `UiBar.focus_color`, so games can draw their own controls.
+  Checked: pictures of all menus and moments at five sizes, bots finish all levels, in
+  Chrome as a computer and as three phones (125 to 144 pictures a second), a test that
+  no icon, bar or border comes back. Not checked: a real phone, Safari and Firefox.
 - Pictures for shared links (Taskitty 140): each game and each guide has its own, made by
   `website/tools/share.py`. Services that show previews run no scripts and saw one page
   for all games, so each game has a page of its own now, such as `/play/glyph_mine/`,

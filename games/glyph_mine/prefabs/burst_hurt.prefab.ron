@@ -4,7 +4,8 @@
         (
             name: Some("Burst"),
             components: {
-                "ParticleEmitter": (image: Some("images/letters.png"), settings: (flat: true, flipbook: Some((columns: 8, rows: 3, play: RandomFrame)), rate: 0, bursts: [(time: 0, count: 22)], duration: 0.2, looping: false, despawn_when_finished: true, shape: Circle(radius: 0.15), lifetime: (min: 0.35, max: 0.9), speed: (min: 1.375, max: 5.5), drag: 3, gravity: (0, 0, 0), size: (min: 0.2, max: 0.36), size_curve: [(0, 1), (1, 0.3)], spin: (min: -3, max: 3), color: [(0, (1, 1, 1, 1)), (0.6, (1, 1, 1, 0.9)), (1, (1, 1, 1, 0))], tints: [(1, 0.0423, 0.0685, 1), (1, 0.2542, 0.1022, 1), (1, 0.6308, 0.5271, 1)])),
+                "Text2d": (text: "", size: 0.25, column: 0.5, anchor: Center, font: Some("monospace"), unlit: true),
+                "Scripts": [(file: "scripts/spray.lua", values: {"kind": Text("hurt")})],
             },
         ),
     ],

@@ -93,10 +93,17 @@ pub fn pictures(folder: &str, size: (u32, u32), fingers: bool) {
     };
     tour.enter(0, fingers);
     tour.save("home-new");
+    if !fingers {
+        tour.hover("Play");
+        tour.save("hover-play");
+        tour.hover("Options");
+        tour.save("hover-settings");
+    }
     tour.press("Choose level");
     tour.save("levels-new");
     tour.press("Back");
     tour.press("Options");
+    tour.hover("Music");
     tour.save("settings");
     tour.press("Back");
     tour.press("Play");
@@ -124,16 +131,49 @@ pub fn pictures(folder: &str, size: (u32, u32), fingers: bool) {
         tour.collect(level);
         tour.save(&format!("done-{}", level + 1));
     }
+    // What is only seen for a moment.
+    tour.enter(1, fingers);
+    tour.press("Choose level");
+    if !fingers {
+        tour.hover("Level 2");
+        tour.save("hover-level");
+    }
+    tour.press("Level 2");
+    for step in 1..=7 {
+        tour.save(&format!("falls-{step}"));
+        tour.wait(0.1);
+    }
+    tour.enter(1, fingers);
+    tour.mine(0);
+    let gem = places(&mut tour.app.world, "Gem")[0];
+    let (x, high) = (
+        gem.x - 0.5,
+        LEVELS[0]
+            .1
+            .lines()
+            .filter(|line| line.starts_with('#'))
+            .count(),
+    );
+    tour.put(0, x, high as f32 - gem.y - 0.5);
+    for step in 1..=6 {
+        tour.wait(0.12);
+        tour.save(&format!("found-{step}"));
+    }
     // Standing in front of a crab until it is over.
     tour.enter(0, fingers);
     tour.press("Play");
     tour.wait(1.0);
-    for _ in 0..40 {
+    let mut hits = 0;
+    for _ in 0..200 {
         if shows(&mut tour.app.world, "Lost") {
             break;
         }
         tour.put(0, 20.0, 18.0);
-        tour.wait(0.5);
+        tour.wait(0.1);
+        if hits < 2 && shows(&mut tour.app.world, "Hurt") {
+            hits += 1;
+            tour.save(&format!("hurt-{hits}"));
+        }
     }
     tour.save("lost");
     tour.enter(3, fingers);

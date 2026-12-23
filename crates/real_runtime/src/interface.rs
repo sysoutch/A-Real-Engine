@@ -231,6 +231,9 @@ fn register(registry: &mut Registry) {
         .hint("UiIcon.outline_color", Hint::Color)
         .hint("UiButton.hover_color", Hint::Color)
         .hint("UiButton.pressed_color", Hint::Color)
+        .hint("UiButton.focus_color", Hint::Color)
+        .hint("UiBar.knob_color", Hint::Color)
+        .hint("UiBar.focus_color", Hint::Color)
         .hint("UiBar.color", Hint::Color)
         .hint("UiBar.value", Hint::Range(0.0, 1.0));
 }
@@ -359,6 +362,10 @@ fn functions(api: &mut ScriptApi) {
     .set("value", |world, entity, args| {
         let value = args.number(0)?.clamp(0.0, 1.0);
         change::<UiBar>(world, entity, "UiBar", |part| part.value = value)
+    })
+    .get("hovered", "Whether the mouse is over this button or slider, or keys or a gamepad chose it. For buttons that show it in their own way", |world, entity| {
+        let state = world.resource::<UiState>();
+        Ok(state.hovered == Some(entity) || state.focused == Some(entity))
     })
     .get("held", "Whether the mouse or a finger holds this button or slider down", |world, entity| {
         Ok(world.resource::<UiState>().is_held(entity))

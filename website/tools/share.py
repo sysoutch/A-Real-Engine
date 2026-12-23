@@ -85,7 +85,7 @@ INK, SOFT, PAPER = (20, 32, 42), (52, 70, 84), (232, 240, 244, 255)
 GAMES = {
     # The picture, how far right and down its cut lies, and how large it is.
     "coin_rush": ("Coin rush", "img/coin-rush", (0.0, 0.0), 1.15),
-    "glyph_mine": ("Glyph Mine", "img/glyph-mine", (0.0, 0.25), 1.25),
+    "glyph_mine": ("Glyph Mine", "img/glyph-mine", (0.0, 0.7), 1.25),
     "platformer": ("Platformer", "img/platformer", (0.1, 1.0), 1.12),
     "landscape": ("Landscape", "img/docs/shore", (0.5, 0.2), 1.0),
 }

@@ -2121,6 +2121,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object.grounded (read only)`: Whether an object with a CharacterController stands on something
 - `object.held (read only)`: Whether the mouse or a finger holds this button or slider down
 - `object.held_at (read only)`: Where the finger or the mouse is that holds this button, seen from its middle: X to the right and Y up, with 1 at its edges and more outside, or nil when nothing holds it. For a stick on a touch screen
+- `object.hovered (read only)`: Whether the mouse is over this button or slider, or keys or a gamepad chose it. For buttons that show it in their own way
 - `object.icon`: The name of a UiIcon, such as `"heart"`, or `""` for none
 - `object.mass (read only)`: The mass in kilograms, or nil without a RigidBody
 - `object.name`: The name from the editor
@@ -2561,7 +2562,8 @@ An assistant does the same with `sprite_set`, `sprite_make` and `sprite_get`.
 ## Worlds made of letters
 
 `games/glyph_mine` is a small game in which everything is made of letters: the
-rock, the hero and the enemies, the sparks and the door. Open it in the editor, or
+rock, the hero and the enemies, the flames and the sparks, and also the hearts, the
+menus and the sliders. Open it in the editor, or
 play it with `cargo run -p real_runtime -- games/glyph_mine`.
 
 ![A mine made of letters, with torches, a hero, a gem and a crab](https://arealengine.com/img/docs/letters.webp "Glyph Mine. Lamps shine on letters as they do on images.")
@@ -2596,6 +2598,19 @@ the camera sees are drawn.
 Particles can be letters too: draw some in a grid on one image, and give the effect a
 **flipbook** that plays a random frame. In the interface, **UiText** has the same
 `colors` and `palette`, and the font `monospace`.
+
+Buttons and sliders can be text as well. Give **UiButton** colors with an alpha of 0,
+also its **focus color**, and let a script write how the button looks. `object.hovered`
+is true while the mouse is over it, or while keys or a gamepad chose it:
+
+```lua
+local play = find("Play")
+play.text = play.held and ". Play ." or play.hovered and "> Play <" or "[ Play ]"
+```
+
+A **UiBar** hides its own look the same way, with **color**, **knob color** and
+**focus color**. `games/glyph_mine/scripts/ascii.lua` draws the frames, buttons,
+sliders and large words of the game, and `spray.lua` its fire and sparks.
 
 To turn an image into letters, use the tool Image To Ascii of URage Now, or any other
 that gives plain text. `games/glyph_mine/art/README.md` tells how the art of the game

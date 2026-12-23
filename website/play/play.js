@@ -7,12 +7,13 @@
 // settings that change nothing in this game.
 // Coin rush and Glyph Mine draw their own stick for fingers. `parts` belong to
 // the game, whatever the visitor chose: letters cannot be read in a smaller
-// picture. `dark` is for a dark `back`.
+// picture. `dark` is for a dark `back`, and `ascii` makes everything around
+// the game of letters too.
 const FLAT = ["shadows", "water", "snow", "plants", "ground", "soft edges", "corner shade", "reflections", "clouds", "models", "textures"];
 const games = {
   coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 35342706, back: "#c3d4dd", escape: true },
   platformer: { name: "Platformer", sky: true, style: "pixel art", size: 17867274, back: "#63abee", without: FLAT, touch: { sides: true, jump: true } },
-  glyph_mine: { name: "Glyph Mine", size: 25965437, back: "#050406", dark: true, escape: true, without: [...FLAT, "resolution"], parts: { resolution: "high" } },
+  glyph_mine: { name: "Glyph Mine", size: 25977140, back: "#050406", dark: true, ascii: true, escape: true, without: [...FLAT, "resolution"], parts: { resolution: "high" } },
   landscape: { name: "Landscape", style: "low poly", size: 13983559, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
 };
 
@@ -35,6 +36,19 @@ document.title = `${game.name} – A Real Engine`;
 message.textContent = `Loading ${game.name}`;
 document.documentElement.style.setProperty("--back", game.back);
 if (game.dark) document.documentElement.style.setProperty("--ink", "#f3f6f8");
+// A bar of letters: [#########---------------] 38%
+const letters = Object.assign(document.createElement("p"), { id: "letters" });
+letters.setAttribute("aria-hidden", "true");
+function progress(part) {
+  bar.value = part;
+  const full = Math.round(part * 24);
+  letters.textContent = `[${"#".repeat(full)}${"-".repeat(24 - full)}] ${String(Math.round(part * 100)).padStart(3)}%`;
+}
+if (game.ascii) {
+  document.documentElement.classList.add("ascii");
+  bar.after(letters);
+}
+progress(0);
 
 // The engine reads the style from here, and writes it when the game changes it.
 document.documentElement.dataset.style = parameters.get("style") ?? "stylized";
@@ -165,6 +179,9 @@ const icon = (name) => {
   return element;
 };
 
+// Where a game made of letters has a word instead of an icon.
+const inLetters = (word) => game.ascii ? [word] : [];
+
 // Everything silent and back, next to the settings.
 const silence = Object.assign(document.createElement("button"), { id: "mute", type: "button" });
 silence.setAttribute("aria-label", "Mute");
@@ -172,7 +189,7 @@ function mute(yes) {
   muted = yes;
   remember("muted", yes ? "yes" : "no");
   shareVolumes();
-  silence.replaceChildren(icon(yes ? "speaker-x" : "speaker-high"));
+  silence.replaceChildren(icon(yes ? "speaker-x" : "speaker-high"), ...inLetters(yes ? "Sound off" : "Sound on"));
   silence.setAttribute("aria-pressed", String(yes));
   silence.title = yes ? "Turn the sound on" : "Turn the sound off";
 }
@@ -229,7 +246,7 @@ function showSettings(canvas) {
   });
   const close = Object.assign(document.createElement("button"), { type: "button", className: "close" });
   close.setAttribute("aria-label", "Close the settings");
-  close.append(icon("x"));
+  close.append(icon("x"), ...inLetters("x"));
   const head = document.createElement("header");
   const title = Object.assign(document.createElement("h2"), { textContent: "Quality" });
   title.prepend(icon("gauge"));
@@ -479,7 +496,7 @@ function counted(response) {
   const counter = new TransformStream({
     transform(chunk, controller) {
       loaded += chunk.byteLength;
-      bar.value = Math.min(loaded / game.size, 1);
+      progress(Math.min(loaded / game.size, 1));
       if (loaded >= game.size) message.textContent = `Starting ${game.name}`;
       controller.enqueue(chunk);
     },
@@ -569,6 +586,7 @@ try {
   console.error(error);
   started();
   bar.remove();
+  letters.remove();
   message.textContent = location.protocol === "file:"
     ? "The game only starts from a web server, not from a file on disk."
     : `${game.name} could not start in this browser. It needs WebGPU or WebGL2.`;

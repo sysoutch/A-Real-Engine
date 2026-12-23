@@ -255,6 +255,9 @@ pub struct UiButton {
     pub hover_color: Vec4,
     /// Drawn over the button while it is held down.
     pub pressed_color: Vec4,
+    /// The line around the button that was chosen with keys or a gamepad. Turn
+    /// it off with an alpha of 0 if the game shows that in its own way.
+    pub focus_color: Vec4,
 }
 
 impl Default for UiButton {
@@ -264,6 +267,7 @@ impl Default for UiButton {
             keyboard: true,
             hover_color: Vec4::new(1.0, 1.0, 1.0, 0.12),
             pressed_color: Vec4::new(0.0, 0.0, 0.0, 0.3),
+            focus_color: Vec4::ONE,
         }
     }
 }
@@ -279,6 +283,10 @@ pub struct UiBar {
     pub color: Vec4,
     /// Players can change the value.
     pub slider: bool,
+    /// The knob of a slider.
+    pub knob_color: Vec4,
+    /// The line around a slider that was chosen with keys or a gamepad.
+    pub focus_color: Vec4,
 }
 
 impl Default for UiBar {
@@ -287,6 +295,8 @@ impl Default for UiBar {
             value: 0.5,
             color: Vec4::new(0.1, 0.6, 0.2, 1.0),
             slider: false,
+            knob_color: Vec4::ONE,
+            focus_color: Vec4::ONE,
         }
     }
 }

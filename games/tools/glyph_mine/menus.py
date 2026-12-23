@@ -1,5 +1,8 @@
 """Everything on the screen: the menus, and what is shown while playing.
 
+All of it is text. Frames and buttons are drawn by ascii.lua, which knows
+whether the mouse is over them.
+
 The shorter side of the screen is 720 units. What depends on its shape is
 placed by interface.lua.
 """
@@ -9,10 +12,13 @@ import re
 from art import Picture, look, read
 from ron import GAME, File, linear, number, text, vector
 
-BONE, GRAY, DIM = "#efe6d2", "#a39a88", "#6d6658"
+BONE, GRAY = "#efe6d2", "#a39a88"
 AMBER, RED, GREEN = "#ffb43c", "#ff4a55", "#5dffb0"
-INK, LINE = "#0b0a0c", "#4a3f30"
+BLACK, LINE = "#040305", "#7a6448"
 FONT = 'font: Some("monospace")'
+#: Everything stands on a grid. The size of its letters and the place of one,
+#: as in ascii.lua.
+SIZE, WIDE, HIGH = 20, 12.05, 25
 
 
 def levels():
@@ -52,53 +58,47 @@ def letters(pictures, size, align="Center"):
     return f"(text: {text(content)}, colors: {text(colors)}, palette: [{palette}], size: {number(size)}, {FONT}, align: {align})"
 
 
-def icon(name, size=24, color=BONE, gap=14, filled=True):
-    filled = ", filled: true" if filled else ""
-    return f"(name: {text(name)}{filled}, size: {number(size)}, gap: {number(gap)}, color: {linear(color)})"
+def panel(alpha=0.94):
+    """The dark behind letters, so that they can be read. It has no edge."""
+    return f"(color: {linear(BLACK, alpha)}, corner: 0)"
 
 
-def panel(color=INK, alpha=0.94, border=0, edge=LINE, edge_alpha=1.0):
-    return f"(color: {linear(color, alpha)}, corner: 0, border: {number(border)}, border_color: {linear(edge, edge_alpha)})"
+def cells(x, y, wide=None, high=1):
+    """A place on the grid of a window, counted from 0. Without a width, it is
+    as large as its text."""
+    size = (wide * WIDE, high * HIGH) if wide else None
+    return dict(anchor="TopLeft", position=(x * WIDE, y * HIGH), size=size)
 
 
-def column(gap=14, align="Stretch"):
-    return f"(gap: {number(gap)}, align: {align})"
-
-
-def row(gap=12):
-    return f"(direction: Right, gap: {number(gap)})"
-
-
-BUTTON = f"(hover_color: {linear(AMBER, 0.16)}, pressed_color: (0, 0, 0, 0.4))"
-BRIGHT = "(hover_color: (1, 1, 1, 0.28), pressed_color: (0, 0, 0, 0.25))"
-HIGH = 58
+NOTHING = "(0, 0, 0, 0)"
+BUTTON = f"(hover_color: {NOTHING}, pressed_color: {NOTHING}, focus_color: {NOTHING})"
+QUIET = f"(keyboard: false, {BUTTON[1:]}"
 
 
 class Menus(File):
-    def button(self, name, parent, label, sign, size=(0, HIGH), main=False, visible=True, letters_high=23):
-        color = INK if main else BONE
+    def button(self, name, parent, label, x, y, wide, high=3, **more):
         return self.add(
-            name, parent,
-            UiElement=element(size=size, visible=visible),
-            UiPanel=panel(AMBER, 1) if main else panel("#17130f", 0.95, border=1.5),
-            UiText=words(label, letters_high, color),
-            UiIcon=icon(sign, 25, color if main else AMBER),
-            UiButton=BRIGHT if main else BUTTON,
+            name, parent, UiElement=element(**cells(x, y, wide, high), **more), UiPanel=panel(), UiText=words(label, SIZE),
+            UiButton=BUTTON,
         )
 
-    def window(self, name, parent, wide):
-        """A menu in the middle, with its parts below each other."""
-        return self.add(
-            name, parent, UiElement=element(size=(wide, 0), padding=(34, 30), visible=False),
-            UiPanel=panel(border=2), UiList=column(),
-        )
+    def window(self, name, parent, wide, high, lines=()):
+        """A menu in the middle, with a frame of letters. `lines` are the rows
+        with a line from side to side."""
+        rows = [
+            "+" + "-" * (wide - 2) + "+" if y in (0, high - 1, *lines) else "|" + " " * (wide - 2) + "|"
+            for y in range(high)
+        ]
+        window = self.add(name, parent, UiElement=element(size=(wide * WIDE, high * HIGH), visible=False), UiPanel=panel())
+        self.add("Frame", window, UiElement=element(**cells(0, 0)), UiText=words("\n".join(rows), SIZE, LINE, "TopLeft"))
+        return window
 
-    def label(self, name, parent, content, size=22, color=BONE, **more):
-        return self.add(name, parent, UiElement=element(size=more.pop("box", None), visible=more.pop("visible", True)),
-                        UiText=words(content, size, color, **more))
+    def label(self, name, parent, content, x, y, wide, size=SIZE, color=BONE, high=1, visible=True, **more):
+        return self.add(name, parent, UiElement=element(**cells(x, y, wide, high), visible=visible), UiText=words(content, size, color, **more))
 
-    def line(self, parent):
-        self.add("Line", parent, UiElement=element(size=(0, 2)), UiPanel=panel(LINE, 1))
+    def title(self, name, parent, content, y, wide, color=AMBER):
+        """A large word. ascii.lua makes it of small letters."""
+        return self.label(name, parent, content, 0, y, wide, 9, color, high=3)
 
 
 # --------------------------------------------------------------------- screens
@@ -122,21 +122,20 @@ def titles(menus, home):
     glyph, mine = middle(glyph, wide), middle(mine, wide)
     gap = Picture([" " * wide], [[None] * wide])
     both = Picture(glyph.letters + gap.letters + mine.letters, glyph.colors + gap.colors + mine.colors)
-    menus.add("Title wide", home, UiElement=element("Top", (0, 52)), UiText=letters([whole], 15.5))
-    menus.add("Title high", home, UiElement=element("Top", (0, 120), visible=False), UiText=letters([both], 19.5))
+    menus.add("Title wide", home, UiElement=element("Top", (0, 52)), UiPanel=panel(0.75), UiText=letters([whole], 15.5))
+    menus.add("Title high", home, UiElement=element("Top", (0, 120), visible=False), UiPanel=panel(0.75), UiText=letters([both], 19.5))
 
 
 def home(menus, menu):
     screen = menus.add("Home", menu, UiElement=element(fill=(1, 1)))
     titles(menus, screen)
-    menus.add("Tagline", screen, UiElement=element("Top", (0, 262)),
-              UiText=words("A dark mine, and a word that opens the door.", 21, BONE))
-    choices = menus.add("Choices", screen, UiElement=element("Bottom", (0, -44), (380, 0), (0, 0)), UiList=column(12))
-    menus.button("Play", choices, "Play", "play", (0, 66), main=True, letters_high=27)
-    pair = menus.add("Home row", choices, UiElement=element(size=(0, HIGH)), UiList=row())
-    menus.button("Choose level", pair, "Levels", "map-trifold", (184, HIGH))
-    menus.button("Options", pair, "Settings", "gear-six", (184, HIGH))
-    menus.button("Quit", choices, "Quit", "sign-out")
+    menus.add("Tagline", screen, UiElement=element("Top", (0, 262), padding=(WIDE, 0)), UiPanel=panel(0.88),
+              UiText=words("A dark mine, and a word that opens the door.", SIZE, BONE))
+    choices = menus.add("Choices", screen, UiElement=element("Bottom", (0, -44), (38 * WIDE, 9 * HIGH)))
+    menus.button("Play", choices, "Play", 0, 0, 38)
+    menus.button("Choose level", choices, "Levels", 0, 3, 19)
+    menus.button("Options", choices, "Settings", 19, 3, 19)
+    menus.button("Quit", choices, "Quit", 0, 6, 38)
 
 
 #: What a letter on a map becomes on the small one, and its color.
@@ -179,121 +178,125 @@ def small_map(name):
 
 def choice(menus, menu):
     screen = menus.add("Levels", menu, UiElement=element(fill=(1, 1), visible=False))
-    menus.add("Levels title", screen, UiElement=element("Top", (0, 40)), UiText=words("Levels", 44, AMBER))
-    cards = menus.add("Cards", screen, UiElement=element(position=(0, 34)), UiList=row(20))
+    menus.add("Levels title", screen, UiElement=element("Top", (0, 34)), UiText=words("LEVELS", 14, AMBER))
+    cards = menus.add("Cards", screen, UiElement=element(position=(0, 34), size=(97 * WIDE, 17 * HIGH)))
     for number_, level in enumerate(levels(), 1):
-        card = menus.add(f"Level {number_}", cards, UiElement=element(size=(376, 412)), UiPanel=panel("#100d0b", 0.97, border=1.5),
-                         UiButton=BUTTON)
-        menus.add("Map", card, UiElement=element("TopLeft", (14, 14)), UiText=letters([small_map(level["scene"])], 12.8, "TopLeft"))
-        menus.add("Lock", card, UiElement=element("TopLeft", (14, 14), (348, 226), visible=False), UiPanel=panel("#100d0b", 0.72),
-                  UiIcon=icon("lock-key", 54, GRAY))
-        menus.add("Name", card, UiElement=element("TopLeft", (22, 256)), UiText=words(f"{number_}  {level['name']}", 25))
-        menus.add("Word", card, UiElement=element("TopLeft", (22, 304)), UiText=words("_ _ _", 23, GRAY, "TopLeft"))
-        menus.add("Best", card, UiElement=element("TopLeft", (22, 356)), UiText=words("No time yet", 20, GRAY),
-                  UiIcon=icon("timer", 23, GRAY, 10))
+        # Moved by the script on high screens.
+        card = menus.button(f"Level {number_}", cards, "", (number_ - 1) * 33, 0, 31, 17)
+        menus.add("Map", card, UiElement=element(**cells(1, 1)), UiText=letters([small_map(level["scene"])], 12.8, "TopLeft"))
+        menus.add("Lock", card, UiElement=element(**cells(1, 1, 29, 9), visible=False), UiPanel=panel(0.72), UiText=words(LOCK, 16, GRAY))
+        menus.label("Name", card, f"{number_}  {level['name']}", 2, 11, None)
+        menus.label("Word", card, "_ _ _", 2, 13, None, align="TopLeft")
+        menus.label("Best", card, "No time yet", 2, 15, None, color=GRAY)
 
 
+LOCK = r"""   .---.   
+  /     \  
+  |     |  
+###########
+####   ####
+##### #####
+###########"""
 CHOICES = ("Auto", "Low", "Medium", "High")
 
 
 def settings(menus, menu):
-    screen = menus.window("Settings", menu, 620)
-    menus.label("Settings title", screen, "Settings", 40, AMBER)
-    menus.line(screen)
-    for name, sign in (("Sounds", "speaker-high"), ("Music", "music-notes")):
-        line = menus.add(f"{name} row", screen, UiElement=element(size=(0, 56)), UiList=row(16))
-        menus.add(f"{name} icon", line, UiElement=element(size=(30, 34)), UiIcon=icon(sign, 28, AMBER))
-        menus.label(f"{name} label", line, name, 23, align="Left", box=(130, 40))
-        menus.add(name, line, UiElement=element(size=(360, 34), padding=(0, 9)), UiPanel=panel("#2a231b", 0),
-                  UiBar=f"(value: 1, color: {linear(AMBER)}, slider: true)")
-    line = menus.add("Quality label row", screen, UiElement=element(size=(0, 40)), UiList=row(16))
-    menus.add("Quality icon", line, UiElement=element(size=(30, 34)), UiIcon=icon("monitor", 28, AMBER))
-    menus.label("Quality label", line, "Picture quality", 23, align="Left", box=(506, 40))
-    line = menus.add("Quality row", screen, UiElement=element(size=(0, HIGH)), UiList=row(12))
-    for name in CHOICES:
-        menus.add(name, line, UiElement=element(size=(129, HIGH)), UiPanel=panel("#17130f", 0.95, border=1.5), UiText=words(name, 21),
-                  UiButton=BUTTON)
+    screen = menus.window("Settings", menu, 52, 17, [5])
+    menus.title("Settings title", screen, "SETTINGS", 1.5, 52)
+    for name, y in (("Sounds", 6), ("Music", 9)):
+        menus.label(f"{name} label", screen, name, 3, y, 8, high=3, align="Left")
+        bar = menus.add(
+            name, screen, UiElement=element(**cells(11, y, 32, 3), padding=(1.5 * WIDE, 0)),
+            UiBar=f"(value: 1, color: {NOTHING}, slider: true, knob_color: {NOTHING}, focus_color: {NOTHING})",
+        )
+        menus.add(f"{name} bar", bar, UiElement=element(), UiText=words("[" + "=" * 30 + "]", SIZE, AMBER))
+        menus.label(f"{name} value", screen, "100%", 44, y, 5, high=3, align="Right")
+    menus.label("Quality label", screen, "Picture quality", 3, 12, 46, align="Left")
+    for index, name in enumerate(CHOICES):
+        menus.button(name, screen, name, 2 + index * 12, 13, 12)
 
 
 def paused(menus, menu):
-    screen = menus.window("Paused", menu, 470)
-    menus.label("Paused title", screen, "Paused", 40, AMBER)
-    menus.label("Paused level", screen, "1  First shaft", 22, GRAY)
-    menus.line(screen)
-    menus.button("Go on", screen, "Go on", "play", (0, 66), main=True, letters_high=26)
-    menus.button("Start again", screen, "Start again", "arrow-clockwise")
-    menus.button("Other level", screen, "Levels", "map-trifold")
-    menus.button("Pause settings", screen, "Settings", "gear-six")
-    menus.button("Main menu", screen, "Main menu", "house")
+    screen = menus.window("Paused", menu, 38, 23, [6])
+    menus.title("Paused title", screen, "PAUSED", 1.5, 38)
+    menus.label("Paused level", screen, "1  First shaft", 0, 5, 38, color=GRAY)
+    buttons = [("Go on", "Go on"), ("Start again", "Start again"), ("Other level", "Levels"), ("Pause settings", "Settings"),
+               ("Main menu", "Main menu")]
+    for index, (name, label) in enumerate(buttons):
+        menus.button(name, screen, label, 2, 7 + index * 3, 34)
 
 
 def over(menus, menu):
     """What comes after a level: lost or won."""
-    screen = menus.window("Lost", menu, 540)
-    menus.label("Lost title", screen, "The dark got you", 38, RED)
-    menus.label("Lost word", screen, "_ _ _", 34, GRAY)
-    menus.label("Lost help", screen, "", 21, GRAY)
-    menus.line(screen)
-    menus.button("Try again", screen, "Try again", "arrow-clockwise", (0, 66), main=True, letters_high=26)
-    menus.button("Lost levels", screen, "Levels", "map-trifold")
-    menus.button("Lost home", screen, "Main menu", "house")
+    screen = menus.window("Lost", menu, 42, 20, [9])
+    menus.title("Lost title", screen, "LOST", 1.5, 42, RED)
+    menus.label("Lost says", screen, "The dark got you.", 0, 5, 42)
+    menus.label("Lost word", screen, "_ _ _", 0, 6.5, 42, 26, GRAY)
+    menus.label("Lost help", screen, "", 0, 8, 42, color=GRAY)
+    for index, (name, label) in enumerate([("Try again", "Try again"), ("Lost levels", "Levels"), ("Lost home", "Main menu")]):
+        menus.button(name, screen, label, 2, 10 + index * 3, 38)
 
-    screen = menus.window("Done", menu, 600)
-    menus.label("Done title", screen, "The door is open", 38, GREEN)
-    menus.label("Done word", screen, "_ _ _", 40, GRAY)
-    menus.line(screen)
-    line = menus.add("Times", screen, UiElement=element(size=(0, 76)), UiList=row(0))
-    for name, title in (("Done time", "Your time"), ("Done best", "Best time")):
-        box = menus.add(f"{name} box", line, UiElement=element(size=(266, 76)), UiList=column(4, "Center"))
-        menus.label(f"{name} title", box, title, 19, GRAY)
-        menus.label(name, box, "0:00", 34)
-    menus.label("Done help", screen, "", 21, GRAY)
+    screen = menus.window("Done", menu, 42, 23, [8])
+    menus.title("Done title", screen, "OPEN!", 1.5, 42, GREEN)
+    menus.label("Done says", screen, "The word opened the door.", 0, 5, 42)
+    menus.label("Done word", screen, "_ _ _", 0, 6.5, 42, 26, GRAY)
+    for name, title, x in (("Done time", "Your time", 2), ("Done best", "Best time", 21)):
+        menus.label(f"{name} title", screen, title, x, 9, 19, color=GRAY)
+        menus.label(name, screen, "0:00", x, 10, 19)
+    menus.label("Done help", screen, "", 0, 11.5, 42, color=GRAY)
+    menus.button("Next", screen, "Next level", 2, 13, 38)
+    menus.button("Again", screen, "Again", 2, 16, 19)
+    menus.button("Done levels", screen, "Levels", 21, 16, 19)
+    menus.button("Done home", screen, "Main menu", 2, 19, 38)
     # After the last level, all of them are shown instead.
-    table = menus.add("All times", screen, UiElement=element(visible=False), UiList=column(6))
-    for number_, level in enumerate(levels(), 1):
-        line = menus.add(f"All row {number_}", table, UiElement=element(size=(0, 34)), UiList=row(0))
-        menus.label(f"All name {number_}", line, f"{number_}  {level['name']}", 22, align="Left", box=(420, 34))
-        menus.label(f"All time {number_}", line, "0:00", 22, AMBER, align="Right", box=(112, 34))
-    menus.button("Next", screen, "Next level", "arrow-right", (0, 66), main=True, letters_high=26)
-    pair = menus.add("Done row", screen, UiElement=element(size=(0, HIGH)), UiList=row(14))
-    menus.button("Again", pair, "Again", "arrow-clockwise", (259, HIGH))
-    menus.button("Done levels", pair, "Levels", "map-trifold", (259, HIGH))
-    menus.button("Done home", screen, "Main menu", "house")
+    menus.label("All times", screen, "1  First shaft   0:00", 2, 12, 38, high=3, color=GRAY, visible=False)
 
 
 def playing(menus, root):
     status = menus.add("Status", root, UiElement=element(fill=(1, 1), visible=False))
-    hearts = menus.add("Hearts", status, UiElement=element("TopLeft", (22, 18), (144, 48), padding=(12, 4)), UiPanel=panel(alpha=0.7), UiList=row(6))
-    for index in range(1, 4):
-        menus.add(f"Heart {index}", hearts, UiElement=element(size=(36, 40)), UiIcon=icon("heart", 32, RED))
-    menus.add("Spelled", status, UiElement=element("Top", (0, 18), (330, 48)), UiPanel=panel(alpha=0.7), UiText=words("_ _ _", 30))
-    menus.add("Time", status, UiElement=element("TopRight", (-84, 18), (124, 48)), UiPanel=panel(alpha=0.7),
-              UiText=words("0:00", 23), UiIcon=icon("timer", 23, GRAY, 8))
-    menus.add("Pause", root, UiElement=element("TopRight", (-22, 18), (52, 48), visible=False), UiPanel=panel(alpha=0.7, border=1.5),
-              UiIcon=icon("pause", 25), UiButton=f"(keyboard: false, {BUTTON[1:]}")
-    banner = menus.add("Banner", root, UiElement=element("Bottom", (0, -40), padding=(26, 18), visible=False), UiPanel=panel(alpha=0.88, border=1.5),
-                       UiList=column(8, "Center"))
-    menus.add("Banner level", banner, UiText=words("1  First shaft", 26, AMBER), UiIcon=icon("lamp", 28, AMBER, 12))
-    menus.label("Banner hint", banner, "", 20)
-    menus.add("Hurt", root, UiElement=element(fill=(1, 1), visible=False), UiPanel=panel(RED, 0.35))
+    dark = panel(0.88)
+    menus.add("Hearts", status, UiElement=element("TopLeft", (20, 16), padding=(8, 4)), UiPanel=dark, UiText=words("<3 <3 <3", 12, RED))
+    menus.add("Spelled", status, UiElement=element("Top", (0, 18)), UiPanel=dark, UiText=words("[ _ _ _ ]", 28))
+    menus.add("Time", status, UiElement=element("TopRight", (-130, 22)), UiPanel=dark, UiText=words("[ 0:00 ]", 22))
+    menus.add("Pause", root, UiElement=element("TopRight", (-20, 12), (100, 48), visible=False), UiPanel=dark,
+              UiText=words("[ || ]", 22), UiButton=QUIET)
+    menus.add("Banner", root, UiElement=element("Bottom", (0, -40), visible=False), UiPanel=dark, UiText=words("1  First shaft", SIZE, AMBER))
+    menus.add("Hurt", root, UiElement=element(visible=False, order=-1), UiText=words("#", SIZE, RED))
 
-    stick = menus.add("Stick", root, UiElement=element("BottomLeft", (36, -120), (210, 210), visible=False),
-                      UiPanel=f"(color: {linear(INK, 0.45)}, corner: 105, border: 2, border_color: {linear(BONE, 0.4)})",
-                      UiButton="(keyboard: false, hover_color: (0, 0, 0, 0), pressed_color: (0, 0, 0, 0))")
-    menus.add("Knob", stick, UiElement=element(size=(92, 92)), UiPanel=f"(color: {linear(AMBER, 0.85)}, corner: 46)",
-              UiIcon=icon("arrows-out-cardinal", 44, INK))
+    stick = menus.add("Stick", root, UiElement=element("BottomLeft", (36, -120), (216, 216), visible=False), UiText=words(ring(), 14, BONE),
+                      UiPanel=f"(color: {linear(BLACK, 0.7)}, corner: 108)",
+                      UiButton=QUIET)
+    menus.add("Knob", stick, UiElement=element(), UiText=words(KNOB, 16, AMBER))
+
+
+KNOB = """  @@@@@  
+ @@ ^ @@ 
+@@ < > @@
+ @@ v @@ 
+  @@@@@  """
+
+
+def ring(wide=25, high=12):
+    """A circle of letters, which are twice as high as wide."""
+    def sign(x, y):
+        far = (((x + 0.5) / wide * 2 - 1) ** 2 + ((y + 0.5) / high * 2 - 1) ** 2) ** 0.5
+        return "o" if 0.86 < far <= 1.03 else "." if far <= 0.86 and (x + y) % 2 == 0 else " "
+
+    return "\n".join("".join(sign(x, y) for x in range(wide)) for y in range(high))
 
 
 def build():
     menus = Menus()
     root = menus.add("Interface", UiElement=element(fill=(1, 1), order=1), Scripts='[(file: "scripts/interface.lua")]')
     playing(menus, root)
-    menu = menus.add("Menu", root, UiElement=element(fill=(1, 1), visible=False), UiPanel=panel("#020203", 0.5))
+    menu = menus.add("Menu", root, UiElement=element(fill=(1, 1), visible=False), UiPanel=panel(0.5))
     for part in (home, choice, settings, paused, over):
         part(menus, menu)
-    menus.add("Back", menu, UiElement=element("TopLeft", (24, 24), (140, HIGH), visible=False), UiPanel=panel("#17130f", 0.95, border=1.5),
-              UiText=words("Back", 23), UiIcon=icon("arrow-left", 25, AMBER), UiButton=BUTTON)
+    back = dict(anchor="TopLeft", position=(24, 20), size=(12 * WIDE, 3 * HIGH), visible=False)
+    menus.add("Back", menu, UiElement=element(**back), UiPanel=panel(), UiText=words("Back", SIZE), UiButton=BUTTON)
     menus.add("Keys", menu, UiElement=element("BottomRight", (-24, -20), visible=False),
-              UiText=words("WASD or arrows", 19, GRAY), UiIcon=icon("keyboard", 25, GRAY, 10))
-    menus.add("Fade", root, UiElement=element(fill=(1, 1), visible=False, order=5), UiPanel=panel("#000000", 1))
+              UiText=words("[W][A][S][D] or arrows", 18, GRAY))
+    # The dark that falls over the screen, and its torn edge.
+    fade = menus.add("Fade", root, UiElement=element("Top", fill=(1, 0), size=(0, HIGH), visible=False, order=5), UiPanel=panel(1))
+    menus.add("Fade edge", fade, UiElement=element("Bottom", (0, 4 * HIGH)), UiText=words("#", SIZE, GRAY))
     menus.save("prefabs/interface.prefab.ron")

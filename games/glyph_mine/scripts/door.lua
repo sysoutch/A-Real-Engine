@@ -50,7 +50,7 @@ function Door:swing()
 		self.open = true
 		self.entity.picture = 1
 		audio.play("door")
-		spawn("burst_gem", place + vec(0, 1, 1))
+		spawn("burst_door", place + vec(0, 1, 1))
 	end)
 end
 

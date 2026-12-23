@@ -99,6 +99,46 @@
     .looks select { width: 150px; }
   }
 
+  /* Around a game made of letters, everything is made of letters too. */
+  #letters { white-space: pre; }
+  .ascii { --amber: #ffb43c; --bone: #efe6d2; --dim: #8d8069; --mono: "Cascadia Mono", Consolas, Menlo, "DejaVu Sans Mono", monospace; }
+  .ascii #bar { position: absolute; opacity: 0; }
+  .ascii #letters { color: var(--amber); }
+  .ascii :is(#status, #stopped, #panel) { font-family: var(--mono); color: var(--bone); }
+  .ascii :is(#status, #stopped) { font-size: 16px; }
+  .ascii #stopped { background: rgb(4 3 5 / 0.92); }
+  .ascii #stopped button { background: none; color: var(--amber); }
+  .ascii #panel { --glass: rgb(4 3 5 / 0.88); --soft: var(--dim); font-size: 13px; }
+  .ascii #panel .icon { display: none; }
+  .ascii #panel :is(#row > *, #settings, button, select) { border-radius: 0; box-shadow: none; }
+  .ascii #row > * { gap: 0; padding: 0 6px; }
+  .ascii #speed { gap: 10px; }
+  .ascii #panel :is(#toggle, #mute, #back, .changed, .close, .levels button, #speed)::before, .ascii #stopped button::before { content: "["; margin-right: 1ch; color: var(--dim); }
+  .ascii #panel :is(#toggle, #mute, #back, .changed, .close, .levels button, #speed)::after, .ascii #stopped button::after { content: "]"; margin-left: 1ch; color: var(--dim); }
+  .ascii #speed::before, .ascii #speed::after { margin: 0 !important; }
+  .ascii #panel #mute { padding: 0 6px; }
+  .ascii #panel .close { display: flex; align-items: center; width: auto; padding: 0 4px; }
+  .ascii #panel :is(#toggle, #mute, #back, .changed, .close, .levels button):is(:hover, :focus-visible), .ascii #panel #toggle[aria-expanded="true"], .ascii #panel .levels button:is([aria-pressed="true"], .now) { background: var(--glass); color: var(--amber); }
+  .ascii #panel :is(#toggle, #mute, #back, .changed, .close, .levels button):is(:hover, :focus-visible, [aria-expanded="true"])::before, .ascii #panel :is(#toggle, #mute, #back, .changed, .close, .levels button):is(:hover, :focus-visible, [aria-expanded="true"])::after, .ascii #panel :is(#row, .levels) button[aria-pressed="true"]::before, .ascii #panel :is(#row, .levels) button[aria-pressed="true"]::after { color: var(--amber); }
+  .ascii #panel :is(button, a, select):focus-visible, .ascii #stopped button:focus-visible { outline: 0; text-decoration: underline; }
+  .ascii #settings { background: rgb(4 3 5 / 0.96); padding: 4px 10px; }
+  .ascii #settings::before, .ascii #settings::after, .ascii .looks::before { content: "+----------------------------------------------------------------------------------------------------------------"; display: block; overflow: hidden; height: 16px; line-height: 16px; color: var(--dim); white-space: nowrap; }
+  .ascii .looks { margin: 0; padding: 0; border: 0; }
+  .ascii .looks::before { grid-column: 1 / -1; }
+  .ascii .levels { flex-wrap: wrap; padding: 0; background: none; }
+  .ascii #panel .levels button { padding: 0 5px; }
+  .ascii #panel .levels button.now { box-shadow: none; }
+  .ascii .choice select { width: auto; max-width: 15ch; padding: 0 2px; background: none; color: var(--amber); text-align: right; }
+  .ascii .choice > span:nth-child(2)::after { content: " ......................................"; color: var(--dim); opacity: 0.55; }
+  .ascii .choice > span:nth-child(2) { text-overflow: clip; }
+  .ascii .choice select:hover { background: none; color: #fff; }
+  .ascii .choice.own select { color: #fff; }
+  @media (max-width: 480px) {
+    .ascii #speed { font-size: 11px; gap: 1ch; }
+    .ascii #panel#panel .levels button::before, .ascii #panel#panel .levels button::after { content: none; }
+    .ascii .levels { flex-wrap: nowrap; }
+  }
+
   /* Buttons for fingers, where a keyboard is missing. */
   #touch { position: fixed; inset: 0; z-index: 1; pointer-events: none; user-select: none; -webkit-user-select: none; touch-action: none; }
   #touch button, #stick { position: absolute; pointer-events: auto; touch-action: none; border: 2px solid rgb(255 255 255 / 0.55); background: rgb(20 32 42 / 0.5); color: #fff; -webkit-tap-highlight-color: transparent; }

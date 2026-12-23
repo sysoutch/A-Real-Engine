@@ -73,6 +73,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object.grounded (read only)`: Whether an object with a CharacterController stands on something
 - `object.held (read only)`: Whether the mouse or a finger holds this button or slider down
 - `object.held_at (read only)`: Where the finger or the mouse is that holds this button, seen from its middle: X to the right and Y up, with 1 at its edges and more outside, or nil when nothing holds it. For a stick on a touch screen
+- `object.hovered (read only)`: Whether the mouse is over this button or slider, or keys or a gamepad chose it. For buttons that show it in their own way
 - `object.icon`: The name of a UiIcon, such as `"heart"`, or `""` for none
 - `object.mass (read only)`: The mass in kilograms, or nil without a RigidBody
 - `object.name`: The name from the editor

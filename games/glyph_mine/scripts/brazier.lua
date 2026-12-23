@@ -21,7 +21,7 @@ end
 
 function Brazier:burn()
 	self.lit = true
-	self.flame:emit(true)
+	self.flame:script("spray").burning = true
 	local place = self.entity.position
 	table.insert(Game.fires, { place = vec(place.x, place.y), radius = Game.firelight })
 end

@@ -2,7 +2,7 @@
 
     python games/tools/glyph_mine/build.py
 
-writes the prefabs, scenes, sounds and the picture of flying letters in
+writes the prefabs, scenes and sounds in
 games/glyph_mine. The scripts there are written by hand. After a change to a map
 in games/glyph_mine/levels, or to a picture in games/glyph_mine/art, run it again.
 Needs Python with Pillow and NumPy.

@@ -15,9 +15,10 @@ function Chest:update()
 		self.open = true
 		self.entity.picture = 1
 		audio.play("chest")
+		local heart = Game.hearts < Game.most_hearts
 		Game.hearts = math.min(Game.hearts + 1, Game.most_hearts)
 		self:after(0.25, function()
-			Game.collect(self.letter, place + vec(0, 0.9, 1))
+			Game.collect(self.letter, place + vec(0, 0.9, 1), heart)
 		end)
 	end
 end

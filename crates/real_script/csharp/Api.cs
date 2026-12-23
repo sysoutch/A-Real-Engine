@@ -269,6 +269,8 @@ public sealed class Entity : IEquatable<Entity>
     public float Opacity { get => Get("opacity").Number; set => Set("opacity", value); }
     /// <summary>How full a UiBar is, from 0 to 1.</summary>
     public float Value { get => Get("value").Number; set => Set("value", value); }
+    /// <summary>Whether the mouse is over this button or slider, or keys or a gamepad chose it. For buttons that show it in their own way.</summary>
+    public bool Hovered => Get("hovered").Bool;
     /// <summary>Whether the mouse or a finger holds this button or slider down.</summary>
     public bool Held => Get("held").Bool;
     /// <summary>Where the finger or the mouse is that holds this button, seen from its middle: X to the right and Y up, with 1 at its edges and more outside, or null when nothing holds it. For a stick on a touch screen.</summary>

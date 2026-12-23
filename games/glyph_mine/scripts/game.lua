@@ -23,21 +23,18 @@ Game.levels = {
 	{
 		scene = "first_shaft",
 		name = "First shaft",
-		icon = "lamp",
 		word = "TUNNEL",
 		hint = "Every gem holds a letter. The whole word opens the door.",
 	},
 	{
 		scene = "lights_out",
 		name = "Lights out",
-		icon = "fire",
 		word = "LANTERN",
 		hint = "Shades fear fire. Touch a bowl to light it.",
 	},
 	{
 		scene = "rolling_stones",
 		name = "Rolling stones",
-		icon = "warning",
 		word = "BOULDER",
 		hint = "The ball rolls when it sees you. Step aside, and let it break the crates.",
 	},
@@ -119,13 +116,19 @@ function Game.palette()
 	return palette
 end
 
--- The hero has a letter now. It flies up from where it was.
-function Game.collect(index, place)
+-- The hero has a letter now. It flies up from where it was, and `heart` says
+-- that there was one too.
+function Game.collect(index, place, heart)
 	Game.found[index] = true
+	-- Both read this when they start.
+	Game.picked = {
+		letter = Game.letter(index),
+		color = Game.colors[index],
+		says = Game.count() .. " / " .. #Game.word(),
+		heart = heart,
+	}
 	spawn("burst_gem", place)
-	local letter = spawn("letter", place + vec(0, 1.4, 1))
-	letter.text = Game.letter(index)
-	letter:set("Text2d", { color = Game.colors[index] })
+	spawn("letter", place + vec(0, 1.6, 1))
 	audio.play("gem", { pitch = 0.85 + Game.count() * 0.06 })
 end
 

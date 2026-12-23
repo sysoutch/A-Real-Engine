@@ -23,8 +23,8 @@ impl Tour {
         self.camera.save(&mut self.app, name);
     }
 
-    /// Clicks a button with the mouse, or taps on it.
-    pub fn press(&mut self, wanted: &str) {
+    /// Where a button is, in pixels.
+    fn find(&mut self, wanted: &str) -> Vec2 {
         let world = &mut self.app.world;
         let mut names = world.query::<(Entity, &Name)>();
         let state = world.resource::<UiState>();
@@ -32,7 +32,19 @@ impl Tour {
             .iter(world)
             .filter(|(_, name)| name.as_str() == wanted)
             .filter_map(|(entity, _)| state.area(entity));
-        let at = areas.next().expect(wanted).center();
+        areas.next().expect(wanted).center()
+    }
+
+    /// Moves the mouse over a button.
+    pub fn hover(&mut self, wanted: &str) {
+        let at = self.find(wanted);
+        self.app.world.resource_mut::<Input>().cursor = at;
+        self.wait(0.1);
+    }
+
+    /// Clicks a button with the mouse, or taps on it.
+    pub fn press(&mut self, wanted: &str) {
+        let at = self.find(wanted);
         for down in [true, false] {
             let mut input = self.app.world.resource_mut::<Input>();
             input.cursor = at;

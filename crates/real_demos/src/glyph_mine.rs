@@ -22,6 +22,7 @@ const FILES: &[(&str, &[u8])] = project![
     "scenes/rolling_stones.scene.ron",
     "prefabs/ball.prefab.ron",
     "prefabs/brazier.prefab.ron",
+    "prefabs/burst_door.prefab.ron",
     "prefabs/burst_dust.prefab.ron",
     "prefabs/burst_fire.prefab.ron",
     "prefabs/burst_gem.prefab.ron",
@@ -41,7 +42,6 @@ const FILES: &[(&str, &[u8])] = project![
     "prefabs/shade.prefab.ron",
     "prefabs/spikes.prefab.ron",
     "prefabs/torch.prefab.ron",
-    "images/letters.png",
     "sounds/chest.wav",
     "sounds/crash.wav",
     "sounds/door.wav",
@@ -58,6 +58,7 @@ const FILES: &[(&str, &[u8])] = project![
     "sounds/wake.wav",
     "sounds/win.wav",
     "sounds/wood.wav",
+    "scripts/ascii.lua",
     "scripts/ball.lua",
     "scripts/brazier.lua",
     "scripts/camera.lua",
@@ -71,6 +72,7 @@ const FILES: &[(&str, &[u8])] = project![
     "scripts/letter.lua",
     "scripts/shade.lua",
     "scripts/spikes.lua",
+    "scripts/spray.lua",
     "scripts/torch.lua",
 ];
 
@@ -218,5 +220,30 @@ mod tests {
                 .query_filtered::<(), (With<Sprite>, Without<Generated>)>();
             assert_eq!(others.iter(&app.world).count(), 0);
         }
+    }
+
+    /// So is everything on the screen: no icons, bars, borders or images.
+    #[test]
+    fn the_interface_is_made_of_letters() {
+        use real_ui::{UiBar, UiButton, UiIcon, UiPanel, UiText};
+        let mut app = started(1);
+        wait(&mut app, 0.5);
+        let world = &mut app.world;
+        assert!(world.query::<&UiText>().iter(world).count() > 60);
+        assert_eq!(world.query::<&UiIcon>().iter(world).count(), 0);
+        for panel in world.query::<&UiPanel>().iter(world) {
+            let dark = panel.color.truncate().max_element() < 0.01;
+            assert!(dark && panel.border == 0.0 && panel.image.is_none());
+        }
+        for button in world.query::<&UiButton>().iter(world) {
+            let colors = [button.hover_color, button.pressed_color, button.focus_color];
+            assert!(colors.iter().all(|color| color.w == 0.0));
+        }
+        for bar in world.query::<&UiBar>().iter(world) {
+            let colors = [bar.color, bar.knob_color, bar.focus_color];
+            assert!(colors.iter().all(|color| color.w == 0.0));
+        }
+        let mut texts = world.query::<&UiText>();
+        assert!(texts.iter(world).all(|text| text.text.is_ascii()));
     }
 }

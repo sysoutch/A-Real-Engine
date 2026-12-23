@@ -1,9 +1,10 @@
 local Game = require("game")
+local Ascii = require("ascii")
 
 -- Belongs to the object that everything on the screen is inside of, so it hears
 -- about all buttons. Every level brings one, and the first of them stays.
 local Interface = {
-	fade_time = 0.3, -- seconds to go dark between levels
+	fade_time = 0.45, -- seconds until the dark has fallen between levels
 }
 
 local QUALITY = { "Auto", "Low", "Medium", "High" }
@@ -11,18 +12,19 @@ local SCREENS = { "Home", "Levels", "Settings", "Paused", "Lost", "Done" }
 -- The button that is chosen first when playing without a mouse.
 local FIRST = { Home = "Play", Settings = "Sounds", Paused = "Go on", Lost = "Try again", Done = "Next" }
 -- How wide the title and the levels next to each other are.
-local WIDEST = 1168
+local WIDEST = 1170
 
--- What gets higher for fingers. Rows are as high as their buttons.
-local BUTTONS = {
-	"Home row", "Choose level", "Options", "Quit", "Back", "Start again", "Other level", "Pause settings", "Main menu",
-	"Lost levels", "Lost home", "Done row", "Again", "Done levels", "Done home", "Quality row", "Auto", "Low",
-	"Medium", "High",
+-- What stands on the buttons, unless it was changed.
+local LABELS = {
+	Play = "Play", ["Choose level"] = "Levels", Options = "Settings", Quit = "Quit", Back = "Back",
+	["Go on"] = "Go on", ["Start again"] = "Start again", ["Other level"] = "Levels", ["Pause settings"] = "Settings",
+	["Main menu"] = "Main menu", ["Try again"] = "Try again", ["Lost levels"] = "Levels", ["Lost home"] = "Main menu",
+	Next = "Next level", Again = "Again", ["Done levels"] = "Levels", ["Done home"] = "Main menu",
+	Auto = "Auto", Low = "Low", Medium = "Medium", High = "High",
 }
--- These stand out, and are a little higher.
-local MAIN = { "Play", "Go on", "Try again", "Next" }
-local AMBER, BONE, GRAY = { 1, 0.456, 0.045, 1 }, { 0.863, 0.791, 0.645, 1 }, { 0.366, 0.323, 0.246, 1 }
-local EDGE = { 0.069, 0.050, 0.030, 1 }
+-- These stand out.
+local MAIN = { Play = true, ["Go on"] = true, ["Try again"] = true, Next = true }
+local BONE, GRAY = { 0.863, 0.791, 0.645, 1 }, { 0.366, 0.323, 0.246, 1 }
 local HINT_TIME = 6 -- seconds for which a level says what it is about
 
 function Interface:start()
@@ -36,6 +38,19 @@ function Interface:start()
 	self.entity:set("UiElement", { order = 1 })
 	self.parts = {}
 	self:collect(self.entity)
+	self.drawn = {} -- how each button looks now
+	self.labels = {}
+	for name, label in pairs(LABELS) do
+		self.labels[name] = label
+	end
+	self.base = {}
+	for _, name in ipairs({ "Choices", "Cards", "Settings", "Paused", "Lost", "Done", "Back" }) do
+		self:measure(self.parts[name])
+	end
+	Ascii.title(self.parts["Levels title"], "LEVELS", Ascii.AMBER)
+	Ascii.title(self.parts["Settings title"], "SETTINGS", Ascii.AMBER)
+	Ascii.title(self.parts["Paused title"], "PAUSED", Ascii.AMBER)
+	Ascii.title(self.parts["Lost title"], "LOST", Ascii.RED)
 	self.cards = {}
 	for number = 1, #Game.levels do
 		self.cards[number] = self:card(number)
@@ -68,6 +83,117 @@ function Interface:card(number)
 	return card
 end
 
+------------------------------------------------------------ the grid of letters
+
+-- Keeps how large everything in a window is, to make it larger for fingers.
+function Interface:measure(part)
+	local element, text = part:get("UiElement"), part:get("UiText")
+	self.base[part] = {
+		position = element.position, size = element.size, padding = element.padding, text = text and text.size,
+		inside = part.children,
+	}
+	for _, child in ipairs(part.children) do
+		self:measure(child)
+	end
+end
+
+-- Makes a window and all inside `zoom` times as large as it was made. The
+-- window itself stays where it is.
+function Interface:zoom(part, zoom, inside)
+	local base = self.base[part]
+	local changes = {
+		size = { base.size.x * zoom, base.size.y * zoom },
+		padding = { base.padding.x * zoom, base.padding.y * zoom },
+	}
+	if inside then
+		changes.position = { base.position.x * zoom, base.position.y * zoom }
+	end
+	part:set("UiElement", changes)
+	if base.text then
+		part:set("UiText", { size = base.text * zoom })
+	end
+	for _, child in ipairs(base.inside) do
+		self:zoom(child, zoom, true)
+	end
+end
+
+-- Moves something on the grid of its window, counted from 0.
+function Interface:put(part, x, y, wide, high)
+	local base = self.base[part]
+	base.position = vec(x * Ascii.wide, y * Ascii.high)
+	if wide then
+		base.size = vec(wide * Ascii.wide, high * Ascii.high)
+	end
+end
+
+-- How often one letter fits into something.
+function Interface:cells(part)
+	local size = self.base[part].size
+	return math.floor(size.x / Ascii.wide + 0.5), math.floor(size.y / Ascii.high + 0.5)
+end
+
+local function state_of(part)
+	return part.held and "held" or part.hovered and "hover" or nil
+end
+
+-- Draws what looks different now.
+function Interface:draw(name, look, draw)
+	if self.drawn[name] ~= look then
+		self.drawn[name] = look
+		draw()
+	end
+end
+
+function Interface:draw_controls()
+	for name, label in pairs(self.labels) do
+		local part = self.parts[name]
+		local state, chosen = state_of(part), name:lower() == self.quality
+		self:draw(name, label .. tostring(state) .. tostring(chosen), function()
+			local wide, high = self:cells(part)
+			Ascii.button(part, wide, high, label, state, MAIN[name], chosen)
+		end)
+	end
+	for name, value in pairs({ Sounds = Game.sound, Music = Game.music }) do
+		local state = state_of(self.parts[name])
+		self:draw(name, value .. tostring(state), function()
+			Ascii.slider(self.parts[name .. " bar"], 32, value, state)
+			self.parts[name .. " value"].text = value < 0.005 and "off" or math.floor(value * 100 + 0.5) .. "%"
+		end)
+	end
+	local pause = state_of(self.parts["Pause"])
+	self:draw("Pause", tostring(pause), function()
+		Ascii.bracket(self.parts["Pause"], "||", pause)
+	end)
+	if self.screen == "Levels" then
+		for number, card in ipairs(self.cards) do
+			local state, done = state_of(card.entity), Game.progress[number].best
+			self:draw("card" .. number, tostring(state) .. tostring(done) .. self.arranged, function()
+				self:draw_card(card, state, done)
+			end)
+		end
+	end
+end
+
+-- The frame of a level, with a line next to its map.
+function Interface:draw_card(card, state, done)
+	local wide, high = self:cells(card.entity)
+	local sheet = Ascii.sheet(wide, high)
+	local key = state and Ascii.BRIGHT or done and Ascii.AMBER or Ascii.DIM
+	local line, corner, side = "-", "+", "|"
+	if state then
+		line, corner, side = "=", "#", "#"
+	end
+	sheet:frame(line, corner, side, key)
+	if wide > high * 3 then
+		for y = 2, high - 1 do
+			sheet:dot(31, y, side, key)
+		end
+	else
+		sheet:write(1, 11, corner .. line:rep(wide - 2) .. corner, key)
+	end
+	sheet:show(card.entity)
+end
+
 ------------------------------------------------------------------- settings
 
 local function set_volume(name, value)
@@ -89,7 +215,6 @@ function Interface:read_settings()
 	set_volume("Music", save.read("music") or Game.music)
 	self.parts["Sounds"].value = Game.sound
 	self.parts["Music"].value = Game.music
-	self:show_volume()
 	local wanted = save.read("quality")
 	if wanted then
 		self:set_quality(wanted)
@@ -101,33 +226,17 @@ function Interface:save_volume()
 	save.write("music", Game.music)
 end
 
-function Interface:show_volume()
-	local value = Game.sound
-	self.parts["Sounds icon"].icon = value == 0 and "speaker-x" or value < 0.5 and "speaker-low" or "speaker-high"
-end
-
 -- "Auto" starts high and steps down by itself on a slow computer.
 function Interface:set_quality(name)
 	quality.auto(name == "Auto")
 	quality.set(name == "Auto" and "high" or name:lower())
 end
 
-local function mark(button, chosen)
-	button:set("UiPanel", { border = chosen and 3 or 1.5, border_color = chosen and AMBER or EDGE })
-	button:set("UiText", { color = chosen and AMBER or BONE })
-end
-
 function Interface:show_quality()
 	local now = quality.is_auto() and "auto" or quality.get()
 	-- The game offers no more than that.
 	now = now == "ultra" and "high" or now
-	if self.quality == now then
-		return
-	end
 	self.quality = now
-	for _, name in ipairs(QUALITY) do
-		mark(self.parts[name], name:lower() == now)
-	end
 end
 
 -------------------------------------------------------------------- screens
@@ -208,7 +317,7 @@ function Interface:fill_home()
 		line = count .. " of " .. #Game.levels .. " words found."
 	end
 	self.parts["Tagline"].text = line
-	self.parts["Play"].text = count > 0 and count < #Game.levels and "Play level " .. Game.next_level() or "Play"
+	self.labels["Play"] = count > 0 and count < #Game.levels and "Play level " .. Game.next_level() or "Play"
 end
 
 function Interface:fill_levels()
@@ -216,7 +325,6 @@ function Interface:fill_levels()
 		local level, kept = Game.levels[number], Game.progress[number]
 		local open = Game.is_open(number)
 		card.entity.enabled = open
-		card.entity:set("UiPanel", { border_color = kept.best and AMBER or EDGE })
 		card.Lock.visible = not open
 		card.Name:set("UiText", { color = open and BONE or GRAY })
 		-- The word is only told to those who found it.
@@ -227,7 +335,6 @@ function Interface:fill_levels()
 		end
 		self:spell(card.Word, table.concat(text, " "), table.concat(colors, " "))
 		card.Best.text = kept.best and Game.clock(kept.best) or open and "No time yet" or "Finish level " .. number - 1
-		card.Best.icon = open and "timer" or "lock-key"
 		card.Best:set("UiText", { color = kept.best and BONE or GRAY })
 	end
 end
@@ -240,42 +347,47 @@ function Interface:arrange()
 		return
 	end
 	self.arranged = now
-	local high = size.x < size.y
+	local high, touch = size.x < size.y, input.touch()
+	-- Tablets that stand upright are high, but without room for everything
+	-- that phones have below each other.
+	local tower = size.y > 1.45 * size.x
 	-- The title and the three levels next to each other need this much. On a
 	-- tablet they are smaller.
 	local fit = math.min((size.x - 48) / WIDEST, 1)
 	local parts = self.parts
-
-	local tall = not input.touch() and 58 or high and 84 or 70
-	for _, name in ipairs(BUTTONS) do
-		local part = parts[name]
-		part:set("UiElement", { size = { part:get("UiElement").size.x, tall } })
-	end
-	for _, name in ipairs(MAIN) do
-		parts[name]:set("UiElement", { size = { 0, tall + 8 } })
-	end
-	parts["Pause"]:set("UiElement", { size = { high and 72 or 52, high and 72 or 48 } })
-	-- On high screens the word has a row of its own.
-	parts["Spelled"]:set("UiElement", { position = { 0, high and 104 or 18 } })
-	parts["Time"]:set("UiElement", { position = { high and -108 or -84, 18 } })
-
-	parts["Title wide"].visible = not high
-	parts["Title high"].visible = high
-	parts["Title wide"]:set("UiText", { size = 15.5 * fit })
-	parts["Tagline"]:set("UiElement", { position = { 0, high and 620 or 236 } })
-	-- On short phones it would stand on the letters of the wall.
-	parts["Tagline"].visible = not high or size.y > 1.95 * size.x
 	-- A web page around the game shows a bar at the bottom, in two rows when it
 	-- is narrow. Everything down there stands above it.
 	local web = platform() == "web"
+
+	-- Menus are as large as there is room, but never larger than fingers need.
+	local wanted = high and 1.36 or touch and 1.15 or 1
+	for _, name in ipairs({ "Settings", "Paused", "Lost", "Done" }) do
+		local base = self.base[parts[name]].size
+		self:zoom(parts[name], math.min(wanted, (size.x - 24) / base.x, (size.y - (web and 124 or 24)) / base.y))
+		parts[name]:set("UiElement", { position = { 0, web and -50 or 0 } })
+	end
+	self:zoom(parts["Back"], wanted)
+	self:zoom(parts["Choices"], high and 1.36 or 1)
+	parts["Levels title"]:set("UiText", { size = tower and 13 or high and 8 or 11 })
+	-- Next to the way back there is no room for it on high screens.
+	parts["Levels title"]:set("UiElement", { position = { high and not tower and 90 or 0, tower and 160 or high and 48 or 34 } })
+
+	-- On high screens the word has a row of its own.
+	parts["Pause"]:set("UiElement", { size = { 100, high and 72 or 48 }, position = { -20, high and 8 or 12 } })
+	parts["Spelled"]:set("UiElement", { position = { 0, high and 100 or 18 } })
+	parts["Spelled"]:set("UiText", { size = high and 34 or 28 })
+	parts["Time"]:set("UiElement", { position = { -130, high and 30 or 22 } })
+	Ascii.edges(parts["Hurt"], size)
+
+	parts["Title wide"].visible = not tower
+	parts["Title high"].visible = tower
+	parts["Title wide"]:set("UiText", { size = 15.5 * fit })
+	parts["Tagline"]:set("UiElement", { position = { 0, tower and 620 or high and 180 or 236 } })
+	-- On short phones it would stand on the letters of the wall.
+	parts["Tagline"].visible = not tower or size.y > 1.95 * size.x
 	parts["Choices"]:set("UiElement", {
-		size = { high and 560 or 420, 0 },
 		position = { 0, high and (web and -190 or -110) or (web and -112 or -44) },
 	})
-	local half = high and 274 or 204
-	for _, name in ipairs({ "Choose level", "Options" }) do
-		parts[name]:set("UiElement", { size = { half, tall } })
-	end
 	if self.screen == "Home" then
 		-- The hero is on the left and the door on the right, or only the hero.
 		-- 5.5 meters are above and below the middle.
@@ -283,24 +395,32 @@ function Interface:arrange()
 	end
 
 	local cards = parts["Cards"]
-	cards:set("UiList", { direction = high and "Down" or "Right", gap = high and 26 or 20 })
-	cards:set("UiElement", { position = { 0, high and (web and -20 or 50) or 34 } })
-	for _, card in ipairs(self.cards) do
+	for number, card in ipairs(self.cards) do
 		if high then
-			self:arrange_card(card, vec(672, 300), 15, vec(408, 264), vec(436, 56), 72, vec(21, 26))
+			-- Below each other, with the texts next to the map.
+			self:put(card.entity, 0, (number - 1) * 12, 55, 11)
+			self:put(card.Name, 33, 2)
+			self:put(card.Word, 33, 5)
+			self:put(card.Best, 33, 8)
 		else
-			self:arrange_card(card, vec(376, 184 + 228 * fit), 12.8, vec(348, 226), vec(22, 28 + 228 * fit), 50, vec(25, 24), fit)
+			self:put(card.entity, (number - 1) * 33, 0, 31, 17)
+			self:put(card.Name, 2, 11)
+			self:put(card.Word, 2, 13)
+			self:put(card.Best, 2, 15)
 		end
 	end
-	for _, name in ipairs({ "Paused", "Lost", "Done" }) do
-		parts[name]:set("UiElement", { position = { 0, web and -46 or 0 } })
-	end
+	self.base[cards].size = high and vec(55 * Ascii.wide, 35 * Ascii.high) or vec(97 * Ascii.wide, 17 * Ascii.high)
+	self:zoom(cards, high and math.min((size.x - 24) / (55 * Ascii.wide), (size.y - (web and 400 or 260)) / (35 * Ascii.high)) or fit)
+	cards:set("UiElement", { position = { 0, high and (web and -20 or 50) or 34 } })
 	parts["Stick"]:set("UiElement", { position = { high and 255 or 40, high and (web and -190 or -150) or (web and -112 or -70) } })
 	local banner = vec(0, web and -112 or -40)
 	if high then
 		banner = vec(0, web and -440 or -400) -- above the stick
 	elseif input.touch() then
 		banner = vec(self:is_narrow() and 125 or 0, web and -112 or -24) -- next to it
+	end
+	if high and not tower then
+		banner = vec(0, 270 - size.y) -- below the word
 	end
 	parts["Banner"]:set("UiElement", { position = { banner.x, banner.y } })
 end
@@ -311,22 +431,26 @@ function Interface:is_narrow()
 	return size.x < (input.touch() and 1380 or 900)
 end
 
--- `name` is where its texts begin, `row` how far they are apart, and `sizes`
--- those of its name and its word. `fit` makes what goes from side to side
--- smaller.
-function Interface:arrange_card(card, size, map, lock, name, row, sizes, fit)
-	fit = fit or 1
-	card.entity:set("UiElement", { size = { size.x * fit, size.y } })
-	card.Map:set("UiText", { size = map * fit })
-	card.Lock:set("UiElement", { size = { lock.x * fit, lock.y * fit } })
-	card.Name:set("UiElement", { position = { name.x, name.y } })
-	card.Name:set("UiText", { size = sizes.x * math.max(fit, 0.8) })
-	card.Word:set("UiElement", { position = { name.x, name.y + row } })
-	card.Word:set("UiText", { size = sizes.y * fit })
-	card.Best:set("UiElement", { position = { name.x, name.y + row * 2 } })
-end
-
 --------------------------------------------------------------------- levels
+
+-- The dark falls over the screen row by row, and out of it again. `part` is how
+-- much of the screen it covers.
+function Interface:fall(part, down)
+	local size = ui.size()
+	local rows = math.ceil(size.y / Ascii.high) + 4
+	local row = math.floor(part * rows + 0.5)
+	local fade, edge = self.parts["Fade"], self.parts["Fade edge"]
+	fade.visible = row > 0
+	local look = row .. tostring(down)
+	if row == 0 or self.fallen == look then
+		return
+	end
+	self.fallen = look
+	-- What is still dark hangs from the top, and later stands on the ground.
+	fade:set("UiElement", { anchor = down and "Top" or "Bottom", size = { 0, row * Ascii.high } })
+	edge:set("UiElement", { anchor = down and "Bottom" or "Top", position = { 0, (down and 4 or -4) * Ascii.high } })
+	Ascii.torn(edge, size, down)
+end
 
 -- Darkens the screen, shows a level anew and starts it, or opens the first menu
 -- in front of it.
@@ -338,10 +462,8 @@ function Interface:go(number, home)
 	Game.playing = false
 	ui.focus()
 	time.set_speed(1)
-	local fade = self.parts["Fade"]
-	fade.visible = true
 	self:tween(self.fade_time, function(part)
-		fade.opacity = part
+		self:fall(part, true)
 	end, {
 		done = function()
 			for _, name in ipairs({ "Menu", "Status", "Pause", "Banner" }) do
@@ -359,12 +481,8 @@ function Interface:go(number, home)
 					self:begin()
 				end
 				self:tween(self.fade_time, function(part)
-					fade.opacity = 1 - part
-				end, {
-					done = function()
-						fade.visible = false
-					end,
-				})
+					self:fall(1 - part, false)
+				end)
 			end)
 		end,
 	})
@@ -376,22 +494,37 @@ function Interface:begin()
 	Game.hearts = Game.most_hearts
 	self:close()
 	local level = Game.levels[Game.level]
-	self.parts["Banner level"].text = self:level_name()
-	self.parts["Banner level"].icon = level.icon
-	self.parts["Banner hint"].text = self:wrapped(level.hint)
+	self:write_banner(self:level_name(), level.hint)
 	self.banner = HINT_TIME
 end
 
--- Breaks a line in two on screens that are too narrow for it.
-function Interface:wrapped(text)
-	if not self:is_narrow() or #text < 46 then
-		return text
+-- What a level is about, in a frame with its name in the upper line.
+function Interface:write_banner(name, hint)
+	local size = ui.size()
+	local zoom = input.touch() and 1.15 or 1
+	local room = (size.x - (self:is_narrow() and size.x > size.y and 330 or 24)) / zoom
+	local most = math.floor(room / Ascii.wide) - 4
+	local lines, line = {}, ""
+	for word in hint:gmatch("%S+") do
+		if #line + #word + 1 > most then
+			lines[#lines + 1], line = line, word
+		else
+			line = line == "" and word or line .. " " .. word
+		end
 	end
-	local at = #text // 2
-	while text:sub(at, at) ~= " " do
-		at = at + 1
+	lines[#lines + 1] = line
+	local wide = #name + 6
+	for _, text in ipairs(lines) do
+		wide = math.max(wide, #text)
 	end
-	return text:sub(1, at - 1) .. "\n" .. text:sub(at + 1)
+	local sheet = Ascii.sheet(wide + 4, #lines + 2)
+	sheet:frame("-", "+", "|", Ascii.GRAY)
+	sheet:write(4, 1, "[ " .. name .. " ]", Ascii.AMBER)
+	for index, text in ipairs(lines) do
+		sheet:write(3, index + 1, text, Ascii.BONE)
+	end
+	sheet:show(self.parts["Banner"])
+	self.parts["Banner"]:set("UiText", { size = Ascii.size * zoom })
 end
 
 function Interface:play(number)
@@ -433,7 +566,8 @@ end
 function Interface:show_won(record, before)
 	local parts = self.parts
 	local last = Game.level == #Game.levels
-	parts["Done title"].text = last and "Out of the mine!" or "The door is open"
+	Ascii.title(parts["Done title"], last and "FREE!" or "OPEN!", Ascii.GREEN)
+	parts["Done says"].text = last and "You got out of the mine." or "The word opened the door."
 	self:spell(parts["Done word"], Game.spelled())
 	parts["Done time"].text = Game.clock(Game.seconds)
 	parts["Done best"].text = Game.clock(Game.progress[Game.level].best)
@@ -447,13 +581,18 @@ function Interface:show_won(record, before)
 	parts["Done help"].visible = not last
 	parts["All times"].visible = last
 	if last then
+		local lines = {}
 		for number, level in ipairs(Game.progress) do
-			parts["All time " .. number].text = level.best and Game.clock(level.best) or "-"
+			local time = level.best and Game.clock(level.best) or "-"
+			lines[number] = string.format("%-28s%6s", number .. "  " .. Game.levels[number].name, time)
 		end
+		parts["All times"].text = table.concat(lines, "\n")
 	end
-	parts["Next"].text = last and "Main menu" or "Next level"
-	parts["Next"].icon = last and "house" or "arrow-right"
-	parts["Done home"].visible = not last
+	-- There is no next level after the last one.
+	parts["Next"].visible = not last
+	MAIN["Done home"] = last
+	self.drawn["Done home"] = nil
+	FIRST.Done = last and "Done home" or "Next"
 	self:open("Done")
 end
 
@@ -505,18 +644,25 @@ function Interface:show_status(dt)
 			self.red = 1
 		end
 		self.shown_hearts = Game.hearts
-		for index = 1, Game.most_hearts do
-			local full = index <= Game.hearts
-			self.parts["Heart " .. index]:set("UiIcon", { filled = full })
-			self.parts["Heart " .. index].opacity = full and 1 or 0.4
-		end
+		Ascii.hearts(self.parts["Hearts"], Game.hearts, Game.most_hearts)
 	end
-	local spelled = Game.level .. Game.count()
+	-- The brackets jump at a new letter.
+	self.jump = math.max((self.jump or 0) - dt, 0)
+	local loud = math.floor(self.jump * 10) % 2 == 1
+	local spelled = Game.level .. Game.count() .. tostring(loud)
 	if self.shown_word ~= spelled then
-		self.shown_word = spelled
-		self:spell(self.parts["Spelled"], Game.spelled())
+		if self.shown_count and Game.count() > self.shown_count then
+			self.jump = 0.8
+		end
+		self.shown_count, self.shown_word = Game.count(), spelled
+		local text, colors = Game.spelled()
+		text = (loud and "> " or "[ ") .. text .. (loud and " <" or " ]")
+		self:spell(self.parts["Spelled"], text, "0 " .. colors .. " 0")
 	end
-	self.parts["Time"].text = Game.clock(Game.seconds)
+	local clock = Game.clock(Game.seconds)
+	self:draw("Time", clock, function()
+		Ascii.bracket(self.parts["Time"], clock)
+	end)
 	self.red = math.max(self.red - dt * 2.6, 0)
 	self.parts["Hurt"].visible = self.red > 0
 	self.parts["Hurt"].opacity = self.red
@@ -548,6 +694,7 @@ function Interface:update(dt)
 	self:show_status(dt)
 	self:show_banner(dt)
 	self:arrange()
+	self:draw_controls()
 	if Game.runs() then
 		Game.seconds = Game.seconds + dt
 	end
@@ -574,10 +721,7 @@ local GOES = {
 	Options = function(self) self:open("Settings", self.screen) end,
 	Back = function(self) self:back() end,
 	Pause = function(self) self:open("Paused") end,
-	Next = function(self)
-		local last = Game.level == #Game.levels
-		self:go(last and 1 or Game.level + 1, last)
-	end,
+	Next = function(self) self:go(Game.level + 1) end,
 	Quit = function(self)
 		self:save_volume()
 		quit()
@@ -586,7 +730,10 @@ local GOES = {
 GOES["Again"] = GOES["Try again"]
 GOES["Start again"] = GOES["Try again"]
 GOES["Lost home"] = GOES["Main menu"]
-GOES["Done home"] = GOES["Main menu"]
+GOES["Done home"] = function(self)
+	-- After the last level, the first one is behind the menu again.
+	self:go(Game.level == #Game.levels and 1 or Game.level, true)
+end
 GOES["Other level"] = GOES["Choose level"]
 GOES["Lost levels"] = GOES["Choose level"]
 GOES["Done levels"] = GOES["Choose level"]
@@ -620,7 +767,6 @@ end
 
 function Interface:on_change(bar, value)
 	set_volume(bar.name, value)
-	self:show_volume()
 end
 
 return Interface
