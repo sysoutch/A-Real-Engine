@@ -29,18 +29,19 @@ PROGRAMS = ROOT / "target/release/examples"
 FINE, COARSE = 96, 16
 
 # Things that stand still: the model, how it is turned, and its height in meters.
-# Some are painted in another color, or cut off at the bottom.
+# Some are painted in another color, or cut off at the bottom. Things without a
+# model are put together by bake_scenery.
 THINGS = {
-    "hut": (MODELS / "hut.glb", 0, 4.6),
-    "palm": (MODELS / "palm.glb", 0, 5.4),
-    "palm_back": (MODELS / "palm.glb", 150, 4.6),
-    "tree": (MODELS / "jungle_tree.glb", 0, 6.4),
+    "hut": (None, 0, 5.0),
+    "palm": (None, 0, 5.4),
+    "palm_back": (None, 0, 4.6),
+    "tree": (None, 0, 6.6, (1, 1, 1), 0.022),
     "ruin": (MODELS / "ruin.glb", 0, 3.9),
     "ruin_back": (MODELS / "ruin.glb", 90, 3.0),
-    "leafy": (RUSH / "tree.glb", 20, 4.4),
-    "pine": (RUSH / "pine.glb", 0, 5.0),
+    "leafy": (None, 0, 4.8, (1, 1, 1), 0.022),
+    "pine": (None, 0, 5.3),
     "rock": (RUSH / "rock.glb", 0, 0.9),
-    "bush": (ROOT / "crates/real_engine/examples/landscape/bush.glb", 0, 1.25, (0.62, 0.86, 0.36), 0.36),
+    "bush": (None, 0, 1.15),
     "barrel": (ROOT / "crates/real_engine/examples/landscape/barrel.glb", 0, 0.95),
     "chest": (MODELS / "chest.glb", 20, 0.75),
     "brazier": (MODELS / "brazier.glb", 0, 1.0),
@@ -130,7 +131,10 @@ def save(name, picture, normals=None, small=None, quality=88):
 def thing(name, folder):
     model, turn, height, paint, cut = (*THINGS[name], (1, 1, 1), 0)[:5]
     file = Path(folder) / f"{name}.png"
-    run("sprite_sheet", model, file, 1024, turn, "still")
+    if model:
+        run("sprite_sheet", model, file, 1024, turn, "still")
+    else:
+        run("bake_scenery", folder, name)
     big, bumps = Image.open(file).convert("RGBA"), Image.open(file.with_name(f"{name}_normal.png"))
     solid = big.getchannel("A").point(lambda a: 255 * (a > 24))
     if paint != (1, 1, 1):
@@ -227,7 +231,7 @@ def main():
         for ending in (".jpg", "_alpha.png", "_pixel.png", "_normal.jpg"):
             (OUT / (name + ending)).touch()
     subprocess.run(["cargo", "build", "-q", "--release", "-p", "real_demos", "--example", "sprite_sheet",
-                    "--example", "bake_level", "--example", "bake_backdrop"], cwd=ROOT, check=True)
+                    "--example", "bake_level", "--example", "bake_backdrop", "--example", "bake_scenery"], cwd=ROOT, check=True)
     with tempfile.TemporaryDirectory() as folder:
         for name in THINGS:
             if not names or name in names:

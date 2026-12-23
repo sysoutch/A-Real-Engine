@@ -5,9 +5,9 @@
 // is the color behind the picture that the visitor clicked. `without` names
 // settings that change nothing in this game.
 const games = {
-  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 25664439, back: "#c3d4dd", escape: true, without: ["snow"], touch: { stick: true, jump: true } },
-  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 12649690, back: "#63abee", without: ["shadows", "water", "snow", "plants", "ground", "corner shade", "reflections", "clouds", "models", "textures"], touch: { sides: true, jump: true } },
-  landscape: { name: "Landscape", style: "low poly", size: 12036492, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
+  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 30419873, back: "#c3d4dd", escape: true, without: ["snow"], touch: { stick: true, jump: true } },
+  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 16298616, back: "#63abee", without: ["shadows", "water", "snow", "plants", "ground", "corner shade", "reflections", "clouds", "models", "textures"], touch: { sides: true, jump: true } },
+  landscape: { name: "Landscape", style: "low poly", size: 12092039, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
 };
 
 const parameters = new URLSearchParams(location.search);

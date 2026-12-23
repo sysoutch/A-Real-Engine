@@ -20,6 +20,7 @@ for built, name in [("coin_rush", "coin_rush"), ("platformer", "platformer"), ("
             assert user.lower() not in data.lower(), f"{file} of {name} still holds the user name"
         (root / "website/play" / name / file).write_bytes(data)
         if file.endswith(".wasm"):
-            text = re.sub(rf'({name}: \{{ name: "[^"]+", size: )\d+', rf"\g<1>{len(data)}", text)
+            text, found = re.subn(rf"(\n  {name}: \{{.*?\bsize: )\d+", rf"\g<1>{len(data)}", text)
+            assert found == 1, f"play.js has no size for {name}"
             print(f"{name}: {len(data) / 1e6:.1f} MB")
 script.write_text(text, encoding="utf-8", newline="\n")

@@ -5,6 +5,16 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- The platformer has a new house, new trees and new bushes. `bake_scenery` puts them
+  together from single planks, stones, straws and leaves, and from three models that
+  were each made on their own: door, window and trunk (each with a low-poly version).
+  One model per part keeps its whole texture. The old hut, palm and jungle tree are
+  gone. The website shows the 2D game in the place of its picture, with a switch for
+  both looks; `games.py` writes the sizes for the loading bar again, which it had
+  silently stopped doing. QuadRemesher hung on the trunk; a voxel remesh before it
+  helped. Checked: tests, day and night on Windows, both looks, the page at three
+  widths, all three games in Chrome with WebGPU and WebGL. Not checked: a real phone,
+  Firefox, Safari.
 - 2D lights and shadows (REND-13): `Light2d` (lamp, sun, surroundings) and
   `Shadow2d`, with soft shadows, normal maps found by name (`x_normal.png`) and
   light that follows the pixels in pixel art. In the editor under Create → Light,

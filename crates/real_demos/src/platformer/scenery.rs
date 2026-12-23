@@ -174,7 +174,7 @@ fn palette(time: Daytime) -> Palette {
 /// the viewer, and whether it is mirrored.
 const THINGS: [(&str, f32, f32, f32, bool); 32] = [
     ("tree", 1.2, 1.5, -12.0, false),
-    ("hut", 7.4, 1.5, -10.0, false),
+    ("hut", 6.9, 1.5, -10.0, false),
     ("barrel", 3.7, 1.5, 0.6, false),
     ("chest", 11.7, 1.5, 0.6, false),
     ("bush", 10.4, 1.5, -6.5, false),

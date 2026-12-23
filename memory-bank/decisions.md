@@ -37,6 +37,7 @@
 | Quality presets | Low, Medium, High, Ultra, with an auto-tune that steps down when frames drop. Low has no mirror images, corner shade or glow, 1024 pixel shadows, a lower render resolution and low-poly variants. It keeps fog, plain shadows and the color part of looks | The same kinds of switches as Bottlefield's. The profiler decides the rest |
 | Model variants | `name.glb` and `name_low.glb` are variants of each other. One component shows the right one by distance and by quality preset; the editor's replacer swaps by hand | LODs and the object replacer are the same thing |
 | Generated models | One shared `assets/` library. At most 3 MB for the full version, 150 KB for the low-poly one, pictures at most 1024 pixels wide. Remeshed with QuadRemesher | Examples, hub presets and the replacer draw from one place, and the repository stays small |
+| Larger things | Put together from models of single parts (door, window, trunk), never made as one | Every part gets its own texture and triangles, so it stays sharp |
 | URage Now | Optional add-on. The editor's panel only shows when a server answers | The engine must be complete without it |
 | HTML interfaces | The engine's own interface is the standard. On web a game may also lay an HTML page over the game and talk to scripts | Bottlefield's interface is 49,000 lines of HTML and CSS |
 | Custom shaders | A small piece of shader code that plugs into the built-in lighting, before the Bottlefield slice | Liquid level, glass and bullet holes need it |
