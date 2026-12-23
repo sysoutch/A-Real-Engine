@@ -14,7 +14,7 @@ use wgpu::util::DeviceExt;
 use super::culling::{box_around, cut, join, Frustum, Hidden, Occluder, Piece};
 use super::light_2d::{LightUniform, Lights2d, MAX_LIGHTS, RAYS};
 use super::overlay::OverlayPass;
-use super::pipelines::{Blend, BloomStep, Look, Pipeline, Pipelines, OBJECTS, OCCLUSION};
+use super::pipelines::{Blend, BloomStep, Look, Pipeline, Pipelines, LIGHT, OBJECTS, OCCLUSION};
 use super::skin::BoneEntities;
 use super::steps::{fitting, Simplifier};
 use super::texture::{upload, Purpose};
@@ -326,6 +326,8 @@ struct Targets {
     /// Different for all that were ever made.
     number: u64,
     size: (u32, u32),
+    /// Whether the pictures keep true light, see [`LIGHT`].
+    light: bool,
     /// None with one sample per pixel: then `resolved` is drawn into.
     color: Option<wgpu::TextureView>,
     depth: wgpu::TextureView,
@@ -387,6 +389,11 @@ pub struct Renderer {
     hidden: Hidden,
     /// The mesh that gets simpler versions now, and its version.
     simplifying: Option<(u32, u64, Simplifier)>,
+    /// The graphics card can draw, blend and smooth pictures of [`LIGHT`].
+    /// Some with WebGL2 cannot.
+    can_light: bool,
+    /// Whether pictures of the world keep true light now.
+    light: bool,
     /// How many materials were looked at for programs to build ahead.
     warmed: usize,
     samples: u32,
@@ -469,13 +476,13 @@ impl Renderer {
             wgpu::InstanceDescriptor::new_without_display_handle().with_env(),
         )
         .await;
-        let (_, device, queue) = open_device(&instance, None).await?;
+        let (adapter, device, queue) = open_device(&instance, None).await?;
         let format = if srgb {
             wgpu::TextureFormat::Rgba8UnormSrgb
         } else {
             wgpu::TextureFormat::Rgba8Unorm
         };
-        Ok(Self::new(device, queue, format))
+        Ok(Self::new(&adapter, device, queue, format))
     }
 
     pub fn device(&self) -> &wgpu::Device {
@@ -491,7 +498,12 @@ impl Renderer {
         self.format
     }
 
-    fn new(device: wgpu::Device, queue: wgpu::Queue, format: wgpu::TextureFormat) -> Self {
+    fn new(
+        adapter: &wgpu::Adapter,
+        device: wgpu::Device,
+        queue: wgpu::Queue,
+        format: wgpu::TextureFormat,
+    ) -> Self {
         let uniform = |binding| wgpu::BindGroupLayoutEntry {
             binding,
             visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
@@ -588,6 +600,16 @@ impl Renderer {
             SAMPLES,
         );
 
+        let features = adapter.get_texture_format_features(LIGHT);
+        let needed = wgpu::TextureFormatFeatureFlags::FILTERABLE
+            | wgpu::TextureFormatFeatureFlags::BLENDABLE
+            | wgpu::TextureFormatFeatureFlags::MULTISAMPLE_X4
+            | wgpu::TextureFormatFeatureFlags::MULTISAMPLE_RESOLVE;
+        let can_light = features.flags.contains(needed)
+            && features
+                .allowed_usages
+                .contains(wgpu::TextureUsages::RENDER_ATTACHMENT);
+
         let shadow_size = Environment::default().shadow_resolution;
         let shadow_view = make_target(&device, "shadow map", (shadow_size, shadow_size), 1, DEPTH);
         let trail_size = SnowTrails::resolution();
@@ -675,6 +697,8 @@ impl Renderer {
             pipelines,
             hidden: Hidden::default(),
             simplifying: None,
+            can_light,
+            light: false,
             warmed: 0,
             samples: SAMPLES,
             to_warm: Vec::new(),
@@ -744,9 +768,6 @@ impl Renderer {
             self.samples = quality.samples();
             self.pipelines.set_samples(self.samples);
             self.targets.clear();
-            for pipeline in [Pipeline::Sky, Pipeline::Lines] {
-                self.pipelines.prepare(&self.device, pipeline);
-            }
             // The programs of all materials follow, one per frame.
             self.warmed = 0;
         }
@@ -821,6 +842,15 @@ impl Renderer {
                 .prepare(&self.device, &self.queue, window, encode, overlay);
         }
 
+        let look = allowed(world).look;
+        let light = mode == ViewMode::Material
+            && views.iter().any(|view| view.sky)
+            && self.keeps_light(&views, &look, &quality);
+        self.pipelines.set_light(&self.device, light);
+        for view in &mut views {
+            view.globals.detail.w = light as u32 as f32;
+        }
+
         let seams = views.iter().any(|view| view.seams);
         if seams {
             self.pipelines.prepare(&self.device, Pipeline::Seams);
@@ -876,7 +906,6 @@ impl Renderer {
         let dived = views.iter().position(|view| view.under_water);
         // The view whose look the finished picture gets: the one below water,
         // or else the first that shows a world.
-        let look = allowed(world).look;
         // Bumps that are painted into a flat surface have edges in its middle,
         // where the usual smoothing of outlines does not look.
         let painted_edges = views.iter().position(|view| {
@@ -904,7 +933,11 @@ impl Renderer {
             .or(painted_edges.filter(|_| eye.is_none_or(|eye| eye.camera.sky)))
             // The last step is also the one that stretches a smaller picture,
             // and the one that smooths edges when nothing else does.
-            .or(((size != window || self.samples == 1) && !views.is_empty()).then_some(0));
+            .or(((size != window || self.samples == 1) && !views.is_empty()).then_some(0))
+            // And the one that turns true light into a picture for the screen.
+            .or(light
+                .then(|| views.iter().position(|view| view.sky))
+                .flatten());
         if let Some(index) = finished {
             let smooth = &mut views[index].globals.look_grain.w;
             match quality.part(QualityPart::Antialiasing) {
@@ -941,9 +974,13 @@ impl Renderer {
             self.queue
                 .write_buffer(&slot.buffer, 0, bytemuck::bytes_of(&view.globals));
         }
-        let targets = match self.targets.iter().position(|t| t.size == size) {
+        let targets = match self
+            .targets
+            .iter()
+            .position(|t| t.size == size && t.light == light)
+        {
             Some(index) => self.targets.remove(index),
-            None => self.make_targets(size),
+            None => self.make_targets(size, light),
         };
         if self.targets.len() == MAX_TARGETS {
             self.targets.remove(0);
@@ -984,6 +1021,10 @@ impl Renderer {
                 self.draw_occlusion(&mut encoder, slot, targets);
             }
             let load = match view.clear {
+                // A plain color is no light.
+                Some(color) if light => {
+                    wgpu::LoadOp::Clear(self.clear_color(color.truncate().extend(0.0)))
+                }
                 Some(color) => wgpu::LoadOp::Clear(self.clear_color(color)),
                 None if index == 0 => wgpu::LoadOp::Clear(wgpu::Color::BLACK),
                 None => wgpu::LoadOp::Load,
@@ -1374,15 +1415,56 @@ impl Renderer {
         );
     }
 
-    fn make_targets(&mut self, size: (u32, u32)) -> Targets {
+    /// Whether this picture of a world keeps true light. Only glow and exposure
+    /// need it. It does not go back and forth: building the programs for the
+    /// other kind takes a browser seconds, so a scene keeps what it has when
+    /// the look turns plain or a slow computer steps down by itself.
+    fn keeps_light(&mut self, views: &[View], look: &super::Look, quality: &Quality) -> bool {
+        let glow = quality.part(QualityPart::Glow) != Detail::Off;
+        let needed = !look.is_plain() && (look.bloom > 0.0 || look.exposure != 1.0);
+        let stays = self.light && (glow || quality.auto_tune);
+        let wanted = self.can_light && (stays || (glow && needed));
+        if wanted == self.light {
+            return wanted;
+        }
+        let slow = matches!(
+            self.device.adapter_info().backend,
+            wgpu::Backend::Gl | wgpu::Backend::BrowserWebGpu
+        );
+        if slow && self.pipelines.knows(self.light) {
+            // In a browser one program per picture, and the change once all of
+            // them are there.
+            self.pipelines.set_light(&self.device, wanted);
+            let draws = views
+                .iter()
+                .flat_map(|view| view.opaque.iter().chain(&view.blended))
+                .map(|draw| draw.pipeline);
+            let needed: Vec<Pipeline> = draws.chain([Pipeline::Seams]).collect();
+            let mut missing = needed
+                .into_iter()
+                .filter(|pipeline| !self.pipelines.is_made(*pipeline));
+            if let Some(pipeline) = missing.next() {
+                self.pipelines.prepare(&self.device, pipeline);
+                return self.light;
+            }
+        }
+        self.light = wanted;
+        // The other materials follow.
+        self.warmed = 0;
+        wanted
+    }
+
+    fn make_targets(&mut self, size: (u32, u32), light: bool) -> Targets {
         self.targets_made += 1;
-        let resolved = make_target(&self.device, "resolved", size, 1, self.format);
+        let format = if light { LIGHT } else { self.format };
+        let resolved = make_target(&self.device, "resolved", size, 1, format);
         let occlusion_raw = make_target(&self.device, "occlusion", size, 1, OCCLUSION);
         let quarter = ((size.0 / 4).max(1), (size.1 / 4).max(1));
-        let bloom = [(); 2].map(|_| make_target(&self.device, "bloom", quarter, 1, self.format));
+        let bloom = [(); 2].map(|_| make_target(&self.device, "bloom", quarter, 1, format));
         Targets {
             number: self.targets_made,
             size,
+            light,
             occlusion_raw_group: self.make_group(
                 MaterialUniform::zeroed(),
                 [Some(&occlusion_raw), None, None, None, None],
@@ -1390,10 +1472,10 @@ impl Renderer {
             ),
             occlusion_raw,
             occlusion: make_target(&self.device, "blurred occlusion", size, 1, OCCLUSION),
-            scene_color: make_target(&self.device, "scene color", size, 1, self.format),
-            scene_color_shiny: make_target(&self.device, "scene color", size, 1, self.format),
+            scene_color: make_target(&self.device, "scene color", size, 1, format),
+            scene_color_shiny: make_target(&self.device, "scene color", size, 1, format),
             color: (self.samples > 1)
-                .then(|| make_target(&self.device, "color", size, self.samples, self.format)),
+                .then(|| make_target(&self.device, "color", size, self.samples, format)),
             depth: make_target(&self.device, "depth", size, self.samples, DEPTH),
             scene_depth: make_target(&self.device, "scene depth", size, 1, DEPTH),
             objects: make_target(&self.device, "objects", size, 1, OBJECTS),
@@ -3219,7 +3301,7 @@ impl WindowSurface {
         }
         config.present_mode = wgpu::PresentMode::AutoVsync;
         surface.configure(&device, &config);
-        let renderer = Renderer::new(device, queue, config.format);
+        let renderer = Renderer::new(&adapter, device, queue, config.format);
         Ok((renderer, Self { surface, config }))
     }
 

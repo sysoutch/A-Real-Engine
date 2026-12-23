@@ -25,6 +25,9 @@ pub(super) struct Look {
     /// Ground whose bumps hide what is behind them. Its program is a lot
     /// larger, so ground without it has one of its own.
     pub relief: bool,
+    /// See-through or with holes, and shows its color without light. Pictures
+    /// that keep true light mark those pixels, see [`LIGHT`].
+    pub picture: bool,
     /// Plain gray or edges only have programs of their own, so that the
     /// usual look pays nothing for them.
     pub view: ViewMode,
@@ -49,6 +52,7 @@ impl Look {
             // Water and grass have movements of their own.
             skinned: skinned && matches!(material.surface, Surface::Lit | Surface::SnowIce),
             relief: material.surface == Surface::Ground,
+            picture: material.surface == Surface::Lit && material.unlit && blend != Blend::None,
             view: ViewMode::Material,
         }
     }
@@ -138,6 +142,20 @@ pub(super) enum BloomStep {
 }
 
 impl Pipeline {
+    /// Draws into a picture of the scene, which may keep true light.
+    fn is_in_scene(self) -> bool {
+        match self {
+            Self::Mesh(look) => look.view == ViewMode::Material,
+            Self::Sprite
+            | Self::Billboard { .. }
+            | Self::Sky
+            | Self::Lines
+            | Self::Seams
+            | Self::Bloom(_) => true,
+            _ => false,
+        }
+    }
+
     /// Fills the whole picture and needs no depth.
     fn is_screen_pass(self) -> bool {
         matches!(
@@ -154,6 +172,10 @@ pub(super) const OCCLUSION: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
 /// blends.
 pub(super) const OBJECTS: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
+/// Pictures that keep how bright things really are. Their alpha is how much of a
+/// pixel is light: 0 for sprites and others that only show their own colors.
+pub(super) const LIGHT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
+
 pub(super) struct Pipelines {
     shader: wgpu::ShaderModule,
     format: wgpu::TextureFormat,
@@ -163,7 +185,11 @@ pub(super) struct Pipelines {
     shadow_cutout: wgpu::PipelineLayout,
     occlusion: wgpu::PipelineLayout,
     occlusion_blur: wgpu::PipelineLayout,
-    made: HashMap<Pipeline, wgpu::RenderPipeline>,
+    /// Those that draw into the scene exist once for each kind of picture: true
+    /// for one that keeps true light.
+    made: HashMap<(Pipeline, bool), wgpu::RenderPipeline>,
+    /// The kind of picture that is drawn now.
+    light: bool,
     /// How many samples a pixel gets in the main picture.
     samples: u32,
 }
@@ -185,7 +211,7 @@ impl Pipelines {
                 immediate_size: 0,
             })
         };
-        let mut pipelines = Self {
+        Self {
             shader: device.create_shader_module(wgpu::include_wgsl!("shader.wgsl")),
             format,
             main: layout(&[Some(globals), Some(material)]),
@@ -195,8 +221,14 @@ impl Pipelines {
             occlusion: layout(&[Some(scene_depth)]),
             occlusion_blur: layout(&[Some(scene_depth), Some(material)]),
             made: HashMap::new(),
+            light: false,
             samples,
-        };
+        }
+    }
+
+    /// Chooses the kind of picture that the following programs are for.
+    pub fn set_light(&mut self, device: &wgpu::Device, light: bool) {
+        self.light = light;
         // Nearly every game needs these, so they are not left for later.
         for pipeline in [
             Pipeline::Sky,
@@ -210,16 +242,26 @@ impl Pipelines {
             Pipeline::Billboard { additive: false },
             Pipeline::Billboard { additive: true },
         ] {
-            pipelines.prepare(device, pipeline);
+            self.prepare(device, pipeline);
         }
-        pipelines
+    }
+
+    fn key(&self, pipeline: Pipeline) -> (Pipeline, bool) {
+        (pipeline, self.light && pipeline.is_in_scene())
+    }
+
+    /// Whether anything of a scene can be drawn into this kind of picture yet.
+    pub fn knows(&self, light: bool) -> bool {
+        self.made
+            .keys()
+            .any(|(pipeline, kind)| *kind == light && matches!(pipeline, Pipeline::Mesh(_)))
     }
 
     /// Programs are made for one number of samples, so all of the main picture
     /// have to be made anew.
     pub fn set_samples(&mut self, samples: u32) {
         self.samples = samples;
-        self.made.retain(|pipeline, _| {
+        self.made.retain(|(pipeline, _), _| {
             pipeline.is_screen_pass()
                 || matches!(pipeline, Pipeline::Shadow { .. } | Pipeline::Depth { .. })
         });
@@ -227,17 +269,17 @@ impl Pipelines {
 
     /// Only works after [`Self::prepare`].
     pub fn get(&self, pipeline: Pipeline) -> &wgpu::RenderPipeline {
-        &self.made[&pipeline]
+        &self.made[&self.key(pipeline)]
     }
 
     pub fn is_made(&self, pipeline: Pipeline) -> bool {
-        self.made.contains_key(&pipeline)
+        self.made.contains_key(&self.key(pipeline))
     }
 
     pub fn prepare(&mut self, device: &wgpu::Device, pipeline: Pipeline) {
-        if !self.made.contains_key(&pipeline) {
+        if !self.is_made(pipeline) {
             let made = self.build(device, pipeline);
-            self.made.insert(pipeline, made);
+            self.made.insert(self.key(pipeline), made);
         }
     }
 
@@ -394,6 +436,29 @@ impl Pipelines {
             }
             _ => None,
         };
+        let light = self.light && pipeline.is_in_scene();
+        // What only shows its own colors takes the place of light.
+        let hides_light = |blend: Option<wgpu::BlendState>| wgpu::BlendState {
+            color: blend.map_or(wgpu::BlendComponent::REPLACE, |blend| blend.color),
+            alpha: wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::Zero,
+                dst_factor: match blend {
+                    Some(_) => wgpu::BlendFactor::OneMinusSrcAlpha,
+                    None => wgpu::BlendFactor::Zero,
+                },
+                operation: wgpu::BlendOperation::Add,
+            },
+        };
+        let is_picture = match pipeline {
+            Pipeline::Mesh(look) => look.picture,
+            Pipeline::Sprite | Pipeline::Billboard { additive: false } | Pipeline::Lines => true,
+            _ => false,
+        };
+        let solid = blend.is_none();
+        let blend = match light && is_picture {
+            true => Some(hides_light(blend)),
+            false => blend,
+        };
         let (cull, mirrored) = match pipeline {
             // Edges show from both sides.
             Pipeline::Mesh(look) => (
@@ -406,11 +471,12 @@ impl Pipelines {
             format: match pipeline {
                 Pipeline::Occlusion | Pipeline::OcclusionBlur => OCCLUSION,
                 Pipeline::Depth { .. } => OBJECTS,
+                _ if light => LIGHT,
                 _ => self.format,
             },
             blend,
             // A cutout's alpha only decides how much of a pixel it covers.
-            write_mask: if cutout {
+            write_mask: if cutout && !(light && is_picture) {
                 wgpu::ColorWrites::COLOR
             } else {
                 wgpu::ColorWrites::ALL
@@ -445,7 +511,7 @@ impl Pipelines {
             },
             depth_stencil: (!pipeline.is_screen_pass()).then(|| wgpu::DepthStencilState {
                 format: DEPTH,
-                depth_write_enabled: Some(blend.is_none() && pipeline != Pipeline::Sky),
+                depth_write_enabled: Some(solid && pipeline != Pipeline::Sky),
                 depth_compare: Some(match pipeline {
                     Pipeline::Mesh(_) | Pipeline::Shadow { .. } | Pipeline::Depth { .. } => {
                         wgpu::CompareFunction::Less

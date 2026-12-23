@@ -5,6 +5,16 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- Picture quality. Real HDR (REND-9): the picture of a 3D scene keeps true light in
+  16-bit floats, so glow comes from how bright things are, and exposure and tone
+  mapping happen once at the end. Low quality, glow off, flat games and graphics
+  cards without such pictures keep the cheap way. Checked on Windows: pictures of all
+  looks and skies, Coin rush, Knockdown and the platformer in both looks, before and
+  after. The platformer and Low are the same to the last pixel; Vivid, Warm,
+  Cinematic and Dreamy change by 1.3 to 1.7 of 255 on average, and torches glow
+  more. In Chrome with WebGPU and WebGL the three games run without messages.
+  It costs 0.1 to 0.4 ms per frame in `stress` (RTX 3090, other programs running).
+  Not checked: a device without float pictures.
 - 2D lights and shadows (REND-13): `Light2d` (lamp, sun, surroundings) and
   `Shadow2d`, with soft shadows, normal maps found by name (`x_normal.png`) and
   light that follows the pixels in pixel art. In the editor under Create → Light,

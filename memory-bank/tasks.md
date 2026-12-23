@@ -49,7 +49,7 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
 - [~] REND-6 Directional, point and spot lights
 - [~] REND-7 Directional shadow maps, then cascades (settings for detail, softness and strength done)
 - [x] REND-8 glTF import: meshes, materials, textures, node hierarchy
-- [~] REND-9 HDR, tone mapping, bloom, anti-aliasing (looks with bloom, grading, vignette and grain done on the finished picture; no HDR target yet)
+- [x] REND-9 HDR, tone mapping, bloom, anti-aliasing
 - [~] REND-10 Skybox and image-based lighting (skies, clouds, panorama pictures with light from them; HDR pictures and blurred mirror images are missing)
 - [x] REND-11 Frustum culling and transparent sorting
 - [ ] REND-12 Tilemaps

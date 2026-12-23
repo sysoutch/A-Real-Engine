@@ -12,6 +12,8 @@ mod scene;
 mod skin;
 mod sky;
 mod steps;
+#[cfg(test)]
+mod tests;
 mod texture;
 mod trail;
 mod water;

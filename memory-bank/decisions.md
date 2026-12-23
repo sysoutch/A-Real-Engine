@@ -24,7 +24,9 @@
 | Scenes | RON text files | Readable and easy to diff |
 | Platforms | Windows, web, Android, then Linux, macOS, iOS | Consoles need licensed SDKs |
 | Web graphics | WebGPU, with WebGL2 fallback | No compute or storage buffers in core rendering, so both work |
-| Blending | In sRGB on every platform | Browsers with WebGPU offer nothing else, and a game should look the same everywhere. To revisit with HDR (REND-9) |
+| Blending | In sRGB on every platform | Browsers with WebGPU offer nothing else, and a game should look the same everywhere. Looked at again with HDR (REND-9) and kept, so that see-through things and sprites look as before |
+| HDR picture | 16-bit floats that hold light as film would show it, going on above 1 for what is brighter than white. The last step takes that back, applies exposure to the light, and film once | Blending and smooth edges stay the same with and without HDR, and every look and sky keeps its character. The alpha of the picture says how much of a pixel is light, so sprites and plain colors do not glow like lamps |
+| When HDR is used | Only in 3D, with glow or exposure in the look, glow not off, and a graphics card that can blend and smooth such pictures. It does not go back and forth | Low quality, flat games and weak WebGL2 devices keep the cheap way. Building the shader programs for the other kind takes a browser seconds |
 | Volumetrics | Ray marching in fragment shaders, on every platform | No compute shaders, so WebGL2 works with fewer steps |
 | Ray tracing | Optional extra after volumetrics, never required | Experimental in `wgpu`, and not available on web or most phones |
 | Tests | Short, on behavior that breaks silently | Effort goes into implementation |

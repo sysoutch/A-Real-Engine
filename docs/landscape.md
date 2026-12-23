@@ -245,7 +245,16 @@ brightness, contrast, color, warmth, glow, dark corners, fade and grain.
 ![The same scene in nine looks](../website/img/docs/looks.webp "The nine looks.")
 
 **Glow** lets bright places shine into their surroundings, such as snow in the
-sun, fire and lamps. **Glow from** says how bright a place must be for that.
+sun, fire and lamps. **Glow from** says how bright a place must be for that. The
+engine keeps how bright things really are, even when the screen shows them all
+as white: a lamp with a strong glow color shines much further than a white wall.
+Sprites, plain colors and the interface are pictures, not light, so white text
+glows no more than paper does. Brightness works on the light too, so a darker
+picture brings back what was too bright to see.
+
+On Low quality, with glow off, and on the few devices that cannot draw such
+pictures, glow and brightness work on the finished picture. That is faster, and
+strong lamps glow less.
 
 Plain leaves the picture as the lighting made it and costs nothing. In code:
 `environment.look = Look::preset(LookPreset::Warm)`.

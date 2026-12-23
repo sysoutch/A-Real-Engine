@@ -71,7 +71,7 @@ medium, high and ultra, and `"auto"` lets the part go with the quality again.
 | `plants` | How much grass is drawn |
 | `ground` | Soft edges, and stones that stand out |
 | `corner shade` | Darker corners, off or high |
-| `glow` | Bright things shine over their edges, off or high |
+| `glow` | Bright things shine over their edges, off or high. Off also skips the picture that keeps true light |
 | `reflections` | Mirror images on water and polished things, off or high |
 | `clouds` | How fine clouds are |
 | `models` | How far away models keep all their triangles |

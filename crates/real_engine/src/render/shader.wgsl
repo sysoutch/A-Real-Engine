@@ -41,7 +41,7 @@ struct Globals {
     sky_glow: vec4<f32>,      // color around a low sun, strength
     sky_more: vec4<f32>,      // size of the sun, it is a moon, looks into clouds, brightness of the picture
     sky_image: vec4<f32>,     // how far the picture is turned, 0 to 1
-    detail: vec4<f32>,        // water and snow: 0 low, 1 medium, 2 high; share of the blades of grass
+    detail: vec4<f32>,        // water and snow: 0 low, 1 medium, 2 high; share of the blades of grass, the picture keeps true light
     presences: array<vec4<f32>, 8>, // position, radius
     points: array<PointLight, 8>,
     flat_light: vec4<f32>,    // light on sprites from everywhere, there is light for sprites
@@ -184,15 +184,58 @@ fn fbm(p: vec2<f32>) -> f32 {
     return noise(p) * 0.55 + noise(p * 2.1 + 17.0) * 0.3 + noise(p * 4.3 + 41.0) * 0.15;
 }
 
-// The picture of the sky. `finish` makes bright things paler, as film does. A
-// picture had that done to it already, so it is taken back here.
+// How film shows light: bright things get paler, and nothing gets brighter than
+// white. "ACES curve fit" by Krzysztof Narkowicz.
+fn film(light: vec3<f32>) -> vec3<f32> {
+    let x = light * 0.8;
+    return (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14);
+}
+
+// The light that `film` shows as white.
+const WHITE: f32 = 9.052;
+// The most that a picture with true light holds, as `store_light` writes it.
+const BRIGHTEST: f32 = 4.0;
+
+// The light that `film` makes this of.
+fn light_behind(shown: vec3<f32>) -> vec3<f32> {
+    let y = min(shown, vec3<f32>(1.0));
+    let a = 2.51 - 2.43 * y;
+    let b = 0.03 - 0.59 * y;
+    return (sqrt(b * b + 0.56 * a * y) - b) / (1.6 * a);
+}
+
+// Whether the picture that is being drawn keeps how bright things really are.
+// `fs_finish` turns it into one for the screen. Without that, shaders write what
+// the screen shows, and everything above white is white.
+fn keeps_light() -> bool {
+    return globals.detail.w > 0.5;
+}
+
+// Light the way pictures keep it: as film would show it, so that see-through
+// things and smooth edges look the same whether or not a picture keeps true
+// light. What is brighter than white goes on above 1, where film would stop.
+// `stored_light` gives the light back.
+fn store_light(light: vec3<f32>) -> vec3<f32> {
+    let shown = film(light);
+    if !keeps_light() {
+        return clamp(shown, vec3<f32>(0.0), vec3<f32>(1.0));
+    }
+    let above = sqrt(max(light, vec3<f32>(0.0)) / WHITE);
+    return clamp(select(shown, above, light > vec3<f32>(WHITE)), vec3<f32>(0.0), vec3<f32>(BRIGHTEST));
+}
+
+fn stored_light(stored: vec3<f32>) -> vec3<f32> {
+    let kept = clamp(stored, vec3<f32>(0.0), vec3<f32>(BRIGHTEST));
+    return select(light_behind(kept), kept * kept * WHITE, kept > vec3<f32>(1.0));
+}
+
+// The picture of the sky. It was made for the screen, so what film does to it
+// at the end is taken back here.
 fn sky_picture(direction: vec3<f32>) -> vec3<f32> {
     let around = atan2(direction.x, -direction.z) / 6.2831853 + 0.5 + globals.sky_image.x;
     let down = acos(clamp(direction.y, -1.0, 1.0)) / 3.1415927;
     let y = textureSampleLevel(sky_map, sky_sampler, vec2<f32>(around, down), 0.0).rgb;
-    let a = 2.51 - 2.43 * y;
-    let b = 0.03 - 0.59 * y;
-    return (sqrt(b * b + 0.56 * a * y) - b) / (1.6 * a) * globals.sky_more.w;
+    return light_behind(y) * globals.sky_more.w;
 }
 
 // The sky without clouds.
@@ -413,7 +456,8 @@ fn lens_depth(direction: vec3<f32>) -> f32 {
     return globals.water.x + wave * globals.water_waves.x - place.y;
 }
 
-// ACES curve fit by Krzysztof Narkowicz.
+// Adds what lies between the camera and a place, and makes the light ready for
+// the picture.
 fn finish(color: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
     let offset = world - globals.camera.xyz;
     let fog = 1.0 - exp(-length(offset) * globals.horizon.a);
@@ -421,9 +465,7 @@ fn finish(color: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
     if lens_depth(offset / max(length(offset), 0.0001)) > 0.0 {
         fogged = under_water(color, offset);
     }
-    let x = fogged * 0.8;
-    let mapped = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14);
-    return encode_target(clamp(mapped, vec3<f32>(0.0), vec3<f32>(1.0)));
+    return encode_target(store_light(fogged));
 }
 
 fn shadow(world: vec3<f32>, normal: vec3<f32>) -> f32 {
@@ -1290,7 +1332,10 @@ fn fs_lit(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4
     }
     if material.options.y > 0.5 {
         let plain = clamp(base.rgb + glow, vec3<f32>(0.0), vec3<f32>(1.0));
-        return vec4<f32>(encode_target(plain), alpha);
+        // It shines as bright as white paper, whatever its color would mean as
+        // light, see fs_bloom_bright.
+        let solid = material.options.x <= 0.0 && material.options.z < 0.5;
+        return vec4<f32>(encode_target(plain), select(alpha, 0.0, solid && keeps_light()));
     }
     let openness = mix(1.0, surface.r, material.params.w)
         * openness_at(in.clip.xy);
@@ -3467,21 +3512,68 @@ fn picture_light(uv: vec2<f32>) -> vec3<f32> {
     return to_light(stored);
 }
 
+// Things up to this bright glow as they look. Beyond it, twice the light is
+// twice the glow, so a flame shines far more than a white wall in the sun, which
+// looks nearly as bright.
+const LAMP: f32 = 3.0;
+// The most that a single place can glow.
+const MOST_GLOW: f32 = 12.0;
+
+// How much a pixel glows in a picture that keeps true light. Its alpha says how
+// much of it is light. The rest are sprites and other things that only show
+// their own colors: white text is not a lamp.
+fn true_glow(uv: vec2<f32>) -> vec3<f32> {
+    let kept = textureSampleLevel(color_texture, color_sampler, uv, 0.0);
+    var stored = max(kept.rgb, vec3<f32>(0.0));
+    if globals.sky.a > 0.5 {
+        stored = to_light(stored);
+    }
+    let light = stored_light(stored);
+    let brightest = max(light.r, max(light.g, light.b));
+    let lamp = min(max(brightest / LAMP, 1.0), MOST_GLOW);
+    return screen_glow(min(stored, vec3<f32>(1.0))) * mix(1.0, lamp, clamp(kept.a, 0.0, 1.0));
+}
+
+// What is bright enough to glow, as the screen shows it.
+fn screen_glow(light: vec3<f32>) -> vec3<f32> {
+    let brightness = max(light.r, max(light.g, light.b));
+    let threshold = globals.look_glow.y;
+    return light * smoothstep(threshold, threshold + 0.25, brightness);
+}
+
+// Strong glow gets no stronger than this lets it, and keeps its color.
+const GLOW_KNEE: f32 = 0.7;
+
+fn soft_glow(glow: vec3<f32>) -> vec3<f32> {
+    let brightest = max(glow.r, max(glow.g, glow.b));
+    let over = max(brightest - GLOW_KNEE, 0.0);
+    return glow * (min(brightest, GLOW_KNEE) + over / (1.0 + over)) / max(brightest, 0.0001);
+}
+
 // Keeps what is bright enough to glow, at a quarter of the size.
 @fragment
 fn fs_bloom_bright(in: SkyVaryings) -> @location(0) vec4<f32> {
     let uv = in.ndc * vec2<f32>(0.5, -0.5) + 0.5;
     let texel = 1.0 / vec2<f32>(textureDimensions(color_texture));
     var light = vec3<f32>(0.0);
+    var weight = 0.0;
     for (var k = 0; k < 4; k++) {
         let corner = vec2<f32>(f32(k % 2), f32(k / 2)) * 2.0 - 1.0;
-        light += picture_light(clamp(uv + corner * texel, texel, 1.0 - texel));
+        let at = clamp(uv + corner * texel, texel, 1.0 - texel);
+        if keeps_light() {
+            let glow = true_glow(at);
+            // A single bright pixel counts less, or glitter on water would blink.
+            let share = 1.0 / (1.0 + max(glow.r, max(glow.g, glow.b)));
+            light += glow * share;
+            weight += share;
+        } else {
+            light += picture_light(at);
+        }
     }
-    light *= 0.25;
-    let brightness = max(light.r, max(light.g, light.b));
-    let threshold = globals.look_glow.y;
-    let kept = smoothstep(threshold, threshold + 0.25, brightness);
-    return vec4<f32>(light * kept, 1.0);
+    if keeps_light() {
+        return vec4<f32>(light / weight, 1.0);
+    }
+    return vec4<f32>(screen_glow(light * 0.25), 1.0);
 }
 
 // Spreads the glow along one direction. Two of these make it round.
@@ -3517,8 +3609,14 @@ fn apply_look(stored: vec3<f32>, uv: vec2<f32>, ndc: vec2<f32>, pixel: vec2<f32>
     if encoded {
         light = to_light(stored);
     }
-    light += textureSampleLevel(emissive_texture, color_sampler, uv, 0.0).rgb * globals.look_glow.x;
-    light *= globals.look.x;
+    let glow = textureSampleLevel(emissive_texture, color_sampler, uv, 0.0).rgb * globals.look_glow.x;
+    if keeps_light() {
+        // Exposure works on light, before film turns it into a picture.
+        light = clamp(film(stored_light(light) * globals.look.x), vec3<f32>(0.0), vec3<f32>(1.0))
+            + soft_glow(glow) * globals.look.x;
+    } else {
+        light = (light + glow) * globals.look.x;
+    }
     let warmth = globals.look.w * 0.3;
     light *= vec3<f32>(1.0 + warmth, 1.0, 1.0 - warmth);
     let gray = dot(light, vec3<f32>(0.2126, 0.7152, 0.0722));

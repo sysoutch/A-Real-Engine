@@ -3,10 +3,10 @@
 // compiler for shaders in browsers is stricter than the one on Windows, so run
 // this after every change to a shader.
 //   node website/tools/serve.mjs, then
-//   node web/check.mjs [address] [folder for pictures]
+//   node web/check.mjs [address] [folder for pictures] [first of six free ports]
 import { inChrome, wait } from "./chrome.mjs";
 
-const [address = "http://localhost:8090", pictures] = process.argv.slice(2);
+const [address = "http://localhost:8090", pictures, port = "9451"] = process.argv.slice(2);
 
 const play = (query, port) => {
   const phone = { port, name: query.replace(/\W+/g, "-"), size: [812, 375], phone: true, pictures };
@@ -37,5 +37,5 @@ const play = (query, port) => {
 };
 
 const games = ["landscape", "coin_rush", "platformer"];
-const found = await Promise.all(games.flatMap((game) => [game, `${game}&webgl`]).map((query, index) => play(query, 9451 + index)));
+const found = await Promise.all(games.flatMap((game) => [game, `${game}&webgl`]).map((query, index) => play(query, Number(port) + index)));
 process.exit(found.some(Boolean) ? 1 : 0);
