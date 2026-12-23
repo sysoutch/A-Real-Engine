@@ -5,6 +5,8 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- Version 0.3.0: skies, looks and moods, worlds from text, export for Windows,
+  more tools for assistants, generated models, less drawn that is hidden.
 - ASSET-21 Generated models everywhere: Coin rush, the knockdown demo, the
   landscape and the 3D presets. `python games/tools/fit.py <folder>` turns and
   scales each one, makes its pictures small, and writes it with its low-poly
