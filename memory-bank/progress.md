@@ -5,6 +5,11 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- The website's clips are new. The dive into the pond takes 14 seconds instead
+  of 7 and nearly stops at the water line, which used to pass in half a second.
+  For that, `Material::wave_height` tells how high the water is at a place, so
+  things can ride the waves (only in Rust so far). `python website/tools/clips.py`
+  films, compresses and stores the clips.
 - Version 0.3.1: the new look of the editor and the hub.
 - EDIT-14 The editor has a new look with the same layout as before. `theme.rs`
   has the colors and fonts, `widgets.rs` the buttons, `icons.rs` which icon and

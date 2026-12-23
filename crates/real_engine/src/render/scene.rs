@@ -309,6 +309,32 @@ impl Material {
         }
     }
 
+    /// How far the waves of this water lift its surface at a place seen from
+    /// above, `elapsed` seconds after the start ([`Time::elapsed`]). Add it to
+    /// the height of the water, so that boats and swimmers ride the waves.
+    ///
+    /// [`Time::elapsed`]: crate::time::Time::elapsed
+    pub fn wave_height(&self, place: Vec2, elapsed: f32) -> f32 {
+        // The same sum as `waves` in shader.wgsl.
+        const DIRECTIONS: [Vec2; 5] = [
+            Vec2::new(0.80, 0.60),
+            Vec2::new(-0.45, 0.89),
+            Vec2::new(0.98, -0.20),
+            Vec2::new(0.24, -0.97),
+            Vec2::new(-0.83, -0.56),
+        ];
+        let place = place / self.params.z.max(0.01);
+        let time = elapsed * self.params.y;
+        let (mut height, mut frequency, mut amplitude) = (0.0, 0.55f32, 0.5);
+        for direction in DIRECTIONS {
+            let phase = direction.dot(place) * frequency + time * (9.8 * frequency).sqrt() * 0.5;
+            height += phase.sin() * amplitude;
+            frequency *= 1.83;
+            amplitude *= 0.52;
+        }
+        height * self.params.x
+    }
+
     /// Snow settles on surfaces facing up, and ice shows on steep ones.
     pub fn snow_ice() -> Self {
         Self {

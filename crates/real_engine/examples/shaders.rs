@@ -412,7 +412,7 @@ struct Route {
     /// Height above the ground.
     lift: f32,
     on_snow: bool,
-    /// Stays at this height instead of following the ground.
+    /// Rides the waves instead of following the ground.
     swims: bool,
 }
 
@@ -490,7 +490,7 @@ fn follow_routes(time: Res<Time>, mut movers: Query<(&Route, &mut Transform)>) {
             y += snowy(place.x, place.y).clamp(-0.3, 0.18);
         }
         if route.swims {
-            y = 0.0;
+            y = Material::water().wave_height(place, time.elapsed as f32);
         }
         transform.translation = Vec3::new(place.x, y + route.lift, place.y);
     }
@@ -680,9 +680,10 @@ fn setup(
             mesh: block,
             material: polished,
         },
-        Transform::from_xyz(floor_x, floor_y, floor_z).with_scale(Vec3::new(
+        // Deep enough to reach the ground where that lies lower.
+        Transform::from_xyz(floor_x, floor_y - 0.8, floor_z).with_scale(Vec3::new(
             FLOOR_WIDTH,
-            0.6,
+            2.2,
             FLOOR_WIDTH,
         )),
     ));
@@ -924,11 +925,16 @@ const CLIPS: [Clip; 7] = [
             Vec3::new(14.0, 1.6, 5.0),
         )
     }),
-    // From the shore down below the surface.
-    ("under_water", 7.0, |t| {
-        let down = ease((t * 1.6).min(1.0));
-        let eye = Vec3::new(2.4 - t * 0.8, 1.5 - down * 2.4, 10.4 - t * 1.0);
-        (eye, Vec3::new(-0.8, -0.3 + down * 0.1, 5.2))
+    // From the shore down below the surface. It nearly stops while the water
+    // line goes up the picture, so there is time to see both sides of it.
+    // Below, `save_clips` turns the camera to the ball that swims above.
+    ("under_water", 14.0, |t| {
+        let part = |from: f32, to: f32| ease(((t - from) / (to - from)).clamp(0.0, 1.0));
+        let slowly = ((t - 0.28) / 0.34).clamp(0.0, 1.0);
+        let height = 1.5 - 1.42 * part(0.0, 0.34) - 0.16 * slowly - 0.8 * part(0.56, 0.9);
+        let eye = Vec3::new(2.4 - t * 0.9, height, 10.4 - t);
+        let look = -0.4 + 0.4 * part(0.05, 0.34);
+        (eye, Vec3::new(-0.8, look, 5.2))
     }),
     // Around the polished floor.
     ("mirror", 7.0, |t| {
@@ -996,7 +1002,17 @@ fn save_clips(mut app: App, folder: &str, only: &[String]) {
                 "skies" => WIDE_CLIP_SIZE,
                 _ => CLIP_SIZE,
             };
-            let (eye, target) = path(t);
+            let (mut eye, mut target) = path(t);
+            if name == "under_water" {
+                // The camera rides the waves, so that they do not slap over it.
+                let time = app.world.resource::<Time>().elapsed as f32 + step;
+                let near = 1.0 - ease(((eye.y.abs() - 0.1) / 0.5).clamp(0.0, 1.0));
+                eye.y += Material::water().wave_height(Vec2::new(eye.x, eye.z), time) * near;
+                let mut balls = app.world.query::<(&Route, &Transform)>();
+                let ball = balls.iter(&app.world).find(|(route, _)| route.swims);
+                let turn = ease(((t - 0.1) / 0.75).clamp(0.0, 1.0));
+                target = target.lerp(ball.expect("a ball swims").1.translation, turn);
+            }
             let mut cameras = app.world.query_filtered::<&mut Transform, With<Camera>>();
             for mut transform in cameras.iter_mut(&mut app.world) {
                 *transform = Transform::from_translation(eye).looking_at(target, Vec3::Y);

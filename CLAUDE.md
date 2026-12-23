@@ -69,6 +69,7 @@ cargo fmt --check
   `website/play` without the Windows user name and updates their sizes.
 - Speed in a browser: never trust the app's built-in browser for it, which
   slows hidden pages. Measure in a Chrome window of its own.
+- Clips on the website: `python website/tools/clips.py [name]` films them anew.
 - New Phosphor icons for the website: `python website/tools/icons.py <name>`.
 - Windows installer: `installer\build.ps1` builds the programs for release and
   packs them with Inno Setup into `dist\installer` (needs
