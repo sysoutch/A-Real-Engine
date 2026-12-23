@@ -13,8 +13,7 @@ use real_engine::prelude::*;
 use crate::api::{Item, Kind, ScriptApi};
 use crate::data::{map, Data};
 use crate::{
-    describe, is_csharp, settings_from, Language, Letter, Letters, ScriptEvent, ScriptFiles,
-    Scripts, Settings,
+    describe, post, settings_from, Language, Letters, ScriptEvent, ScriptFiles, Scripts, Settings,
 };
 
 /// How much all scripts together may do in one go. Only endless loops get here,
@@ -256,13 +255,7 @@ impl Runtime {
             }
             SEND => {
                 if let [Data::Entity(target), Data::Text(name), arguments @ ..] = &*data {
-                    Letter {
-                        to: Language::CSharp,
-                        target: *target,
-                        name: name.clone(),
-                        arguments: arguments.to_vec(),
-                    }
-                    .post(world);
+                    post(world, Language::Lua, *target, name, arguments);
                 }
                 Data::Nil
             }
@@ -359,7 +352,9 @@ impl Runtime {
         let changed: Vec<Data> = files
             .files
             .iter()
-            .filter(|(name, file)| file.version > self.version && !is_csharp(name))
+            .filter(|(name, file)| {
+                file.version > self.version && Language::of(name) == Language::Lua
+            })
             .map(|(name, _)| name.as_str().into())
             .collect();
         self.version = files.version;
@@ -508,7 +503,7 @@ fn with_runtime<R>(
 pub(crate) fn run(world: &mut World, method: &str, delta: f32, events: &[ScriptEvent]) {
     // Games without Lua do not pay for it.
     if !world.contains_non_send::<Runtime>() {
-        let used = |scripts: &Scripts| scripts.0.iter().any(|script| !is_csharp(&script.file));
+        let used = |scripts: &Scripts| scripts.use_language(Language::Lua);
         let mut scripted = world.query::<&Scripts>();
         if !scripted.iter(world).any(used) {
             return;

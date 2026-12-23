@@ -722,10 +722,10 @@ impl Mesh {
 // What a vertex of a grass mesh belongs to. The whole part of its first
 // texture coordinate says so, and the rest is a random number of its plant.
 // Blades have 0. The grass shader knows the same numbers.
-const GRASS_STEM: f32 = 1.0;
-const GRASS_PETAL: f32 = 2.0;
-const GRASS_HEART: f32 = 3.0;
-const GRASS_LEAF: f32 = 4.0;
+pub(super) const GRASS_STEM: f32 = 1.0;
+pub(super) const GRASS_PETAL: f32 = 2.0;
+pub(super) const GRASS_HEART: f32 = 3.0;
+pub(super) const GRASS_LEAF: f32 = 4.0;
 
 pub(super) struct Random(u32);
 

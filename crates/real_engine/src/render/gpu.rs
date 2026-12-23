@@ -9,18 +9,20 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Quat, Vec3, Vec4};
 use wgpu::util::DeviceExt;
 
-use super::culling::{box_around, cut, join, Frustum, Hidden, Occluder, Piece};
+use super::arrive::{bytes_of, Arrived, Arriving, Key, Sorted, Work};
+use super::culling::{box_around, join, Frustum, Hidden, Occluder, Piece, MOST_RANGES};
 use super::light_2d::{LightUniform, Lights2d, MAX_LIGHTS, RAYS};
 use super::overlay::OverlayPass;
 use super::pipelines::{
     Blend, BloomStep, Look, Pipeline, Pipelines, LIGHT, OBJECTS, OCCLUSION, SHADOW,
 };
+use super::plants::{layers_at, Plants};
 use super::shadow::{self, mix, number_of, Kept, Redraw, SunMaps, MAX_CASCADES};
 use super::skin::BoneEntities;
 use super::steps::{fitting, Simplifier};
-use super::texture::{upload, Purpose};
+use super::texture::{upload, Levels, Purpose};
 use super::*;
-use crate::assets::Assets;
+use crate::assets::{Assets, Handle};
 use crate::time::Time;
 use crate::transform::GlobalTransform;
 
@@ -93,6 +95,7 @@ struct Globals {
     sky_glow: Vec4,
     sky_more: Vec4,
     sky_image: Vec4,
+    plants: Vec4,
     detail: Vec4,
     presences: [Vec4; MAX_PRESENCES],
     points: [PointUniform; MAX_POINTS],
@@ -218,6 +221,8 @@ struct GpuMesh {
     radius: f32,
     /// The parts of a large mesh, in the order of its indices.
     pieces: Vec<Piece>,
+    /// How its plants thin out. Only for the copies of [`plants_of`].
+    plants: Option<Plants>,
     /// For each vertex, the bones that hold it.
     skin: Option<wgpu::Buffer>,
     /// In how many pictures simpler versions were missed.
@@ -290,6 +295,15 @@ struct Caster {
 
 /// Copies of a mesh, each with its [`Candidate::room`].
 type Batch = Vec<(Instance, f32)>;
+
+/// The reach of plants counts for a camera with this tangent of half its
+/// field of view, which is the usual 60 degrees.
+const PLANTS_VIEW: f32 = 0.577;
+
+/// The number of the copy of a mesh whose plants thin out with the distance.
+fn plants_of(mesh: u32) -> u32 {
+    mesh | 0xF << 28
+}
 
 /// How many of the same large mesh are drawn in pieces. More of them see
 /// nearly every piece anyway.
@@ -515,6 +529,9 @@ pub struct Renderer {
     images: HashMap<(u32, Purpose), GpuImage>,
     materials: HashMap<u32, GpuMaterial>,
     sprites: HashMap<Option<u32>, GpuMaterial>,
+    /// For games with a window, after their first picture. Without it,
+    /// everything is sent as soon as something shows it.
+    arriving: Option<Arriving>,
     views: Vec<ViewSlot>,
     instances: wgpu::Buffer,
     /// Matrices of all bones, three texels each. A texture, because WebGL2 has
@@ -784,7 +801,7 @@ impl Renderer {
                 rgba: rgba.to_vec(),
                 nearest: false,
             };
-            upload(&device, &queue, &image, purpose, 0)
+            upload(&device, &queue, Arc::new(image), purpose, 0)
         };
         let white = single([255; 4], Purpose::Picture);
         let even = single([128, 128, 255, 255], Purpose::Data);
@@ -841,6 +858,7 @@ impl Renderer {
             images: HashMap::new(),
             materials: HashMap::new(),
             sprites: HashMap::new(),
+            arriving: None,
             views: Vec::new(),
             instances,
             bones,
@@ -901,6 +919,7 @@ impl Renderer {
         };
         self.upload_trails(world);
         self.resized = 0;
+        self.go_on_loading(world);
         self.prepare_sky(world);
         let mut instances = Vec::new();
         let mut bones = Vec::new();
@@ -979,7 +998,7 @@ impl Renderer {
         let has_relief = self.has_relief(world);
         let materials = world.resource::<Assets<Material>>();
         if materials.count() != self.warmed {
-            self.warmed = materials.count();
+            let is_first = std::mem::replace(&mut self.warmed, materials.count()) == 0;
             let spare = world.get_resource::<SpareMaterials>();
             let spare = spare.map_or(&[][..], |spare| &spare.0);
             for (handle, material) in materials.iter() {
@@ -997,6 +1016,14 @@ impl Renderer {
                     }
                 }
             }
+            if is_first {
+                // With the first picture, or the game stops for a moment when
+                // its objects stand still for the first time.
+                self.to_warm.push(Pipeline::StillShadows);
+            }
+        }
+        if self.arriving.is_none() && world.contains_resource::<Uploads>() {
+            self.arriving = Some(Arriving::default());
         }
         if let Some(pipeline) = self.to_warm.pop() {
             self.pipelines.prepare(&self.device, pipeline);
@@ -1851,11 +1878,27 @@ impl Renderer {
             let simple = world.get_resource::<SimpleMeshes>()?;
             simple.get(mesh)
         };
+        // One looks through the wireframe.
+        let see_through = world.get_resource::<ViewMode>() == Some(&ViewMode::Wire);
+        // Plants have a copy of their mesh that thins out with the distance.
+        // The low-poly style has few of them, and draws them as they are.
+        let mesh_of = |renderer: &MeshRenderer| {
+            let material = materials.get(renderer.material);
+            let grass = material.is_some_and(|material| material.surface == Surface::Grass);
+            match grass && !low_poly_style && !see_through {
+                true => plants_of(renderer.mesh.index),
+                false => renderer.mesh.index,
+            }
+        };
         for model in &models {
-            self.prepare_mesh(world, model.renderer.mesh.index);
+            self.prepare_mesh(world, mesh_of(&model.renderer));
             self.prepare_material(world, model.renderer.material.index);
             if let Some(low_poly) = model.low_poly {
-                self.prepare_mesh(world, low_poly.mesh.index);
+                let low_poly = MeshRenderer {
+                    mesh: low_poly.mesh,
+                    material: low_poly.material,
+                };
+                self.prepare_mesh(world, mesh_of(&low_poly));
                 self.prepare_material(world, low_poly.material.index);
             }
             if low_poly_style {
@@ -1917,8 +1960,6 @@ impl Renderer {
         hidden.begin();
         let mut kept = std::mem::take(&mut self.kept);
         kept.begin();
-        // One looks through the wireframe.
-        let see_through = world.get_resource::<ViewMode>() == Some(&ViewMode::Wire);
         let hiding = culling.hidden && !see_through && hidden.is_worth_it();
         let mut missing: BTreeSet<u32> = BTreeSet::new();
         let views = cameras
@@ -1957,8 +1998,21 @@ impl Renderer {
                     Projection::Orthographic { height, .. } => (size.1 as f32 / height, false),
                 };
 
-                // Those that show mirror images come last.
-                let mut batches: BTreeMap<(bool, Look, u32, u32), Batch> = BTreeMap::new();
+                let (reach, blades) = (globals.plants.x, globals.detail.z);
+                // How many layers of the plants in a box can show.
+                let layers = |matrix: &Mat4, low: Vec3, high: Vec3| {
+                    let (low, high) = box_around(matrix, low, high);
+                    let away = position.distance(position.clamp(low, high));
+                    let reach = match culling.steps {
+                        true => reach * largest_scale(matrix),
+                        false => 0.0,
+                    };
+                    layers_at(away, reach, blades)
+                };
+
+                // Those that show mirror images come last. The last number is
+                // for plants, how many layers show.
+                let mut batches: BTreeMap<(bool, Look, u32, u32, u8), Batch> = BTreeMap::new();
                 let mut casters: Vec<Caster> = Vec::new();
                 let mut candidates: Vec<Candidate> = Vec::with_capacity(models.len());
                 let mut occluders: Vec<Occluder> = Vec::new();
@@ -1970,21 +2024,35 @@ impl Renderer {
                     // In the low-poly style, and from where it is asked for,
                     // the lighter version takes the place of the full one.
                     let mut renderer = model.renderer;
+                    let is_there = |renderer: &MeshRenderer| {
+                        self.meshes.contains_key(&mesh_of(renderer))
+                            && self.materials.contains_key(&renderer.material.index)
+                    };
                     if let Some(low_poly) = model.low_poly {
-                        let full = self.meshes.get(&renderer.mesh.index);
+                        let full = self.meshes.get(&mesh_of(&renderer));
                         let center = full.map_or(Vec3::ZERO, |shape| shape.center);
                         let distance = matrix.transform_point3(center).distance(position);
+                        let mut other = MeshRenderer {
+                            mesh: low_poly.mesh,
+                            material: low_poly.material,
+                        };
                         if low_poly_style || low_poly.shown(distance, &quality) {
-                            renderer = MeshRenderer {
-                                mesh: low_poly.mesh,
-                                material: low_poly.material,
-                            };
+                            std::mem::swap(&mut renderer, &mut other);
+                        }
+                        // One stands in for the other while that is loaded.
+                        if !is_there(&renderer) && is_there(&other) {
+                            renderer = other;
                         }
                     }
                     if low_poly_style {
-                        renderer.mesh = simple_mesh(renderer.mesh).unwrap_or(renderer.mesh);
+                        let simple = simple_mesh(renderer.mesh);
+                        let simple = simple.map(|mesh| MeshRenderer { mesh, ..renderer });
+                        renderer = simple.filter(is_there).unwrap_or(renderer);
                     }
                     let renderer = &renderer;
+                    if !is_there(renderer) {
+                        continue;
+                    }
                     let Some(material) = materials.get(renderer.material) else {
                         continue;
                     };
@@ -2000,7 +2068,7 @@ impl Renderer {
                             if material.unlit { 0.0 } else { model.object.z },
                         ),
                     };
-                    let (material_index, full) = (renderer.material.index, renderer.mesh.index);
+                    let (material_index, full) = (renderer.material.index, mesh_of(renderer));
                     let full_count = self.meshes.get(&full).map_or(0, |mesh| mesh.count);
                     let mut mesh = full;
                     // Small on the screen, fewer triangles look the same. What
@@ -2151,8 +2219,11 @@ impl Renderer {
                             instance,
                         });
                     } else {
+                        let plants = shape.filter(|shape| shape.plants.is_some());
+                        let layers =
+                            plants.map_or(0, |shape| layers(matrix, shape.low, shape.high));
                         batches
-                            .entry((late, look, material_index, mesh))
+                            .entry((late, look, material_index, mesh, layers))
                             .or_default()
                             .push((instance, room));
                     }
@@ -2162,8 +2233,31 @@ impl Renderer {
                 let mut parts = |mesh: u32,
                                  batch: &[(Instance, f32)],
                                  within: &Frustum,
-                                 also_hidden: bool|
+                                 also_hidden: bool,
+                                 most: u8|
                  -> Option<Vec<Range<u32>>> {
+                    let plants = self.meshes.get(&mesh).and_then(|mesh| mesh.plants.as_ref());
+                    if let Some(plants) = plants {
+                        if !culling.pieces || batch.len() > FEW {
+                            return Some(vec![plants.whole(most)]);
+                        }
+                        let ranges = plants.parts(|low, high, triangles| {
+                            let shown = batch.iter().map(|(instance, room)| {
+                                let matrix = &instance.model;
+                                let (from, to) = box_around(matrix, low, high);
+                                let radius =
+                                    (to - from).length() * 0.5 + MOVING_MARGIN * (room - 1.0);
+                                match within.touches((from + to) * 0.5, radius)
+                                    && !is_hidden(matrix, low, high, *room, triangles)
+                                {
+                                    true => layers(matrix, low, high),
+                                    false => 0,
+                                }
+                            });
+                            shown.max().unwrap_or(0)
+                        });
+                        return (!ranges.is_empty()).then_some(ranges);
+                    }
                     let pieces = match self.meshes.get(&mesh) {
                         Some(mesh) if culling.pieces && batch.len() <= FEW => &mesh.pieces,
                         _ => return Some(Vec::new()),
@@ -2186,13 +2280,13 @@ impl Renderer {
                                     ))
                         })
                     });
-                    let ranges = join(visible.map(|piece| piece.indices.clone()));
+                    let ranges = join(visible.map(|piece| piece.indices.clone()), MOST_RANGES);
                     (!ranges.is_empty()).then_some(ranges)
                 };
                 let opaque = batches
                     .into_iter()
-                    .filter_map(|((late, look, material, mesh), batch)| {
-                        let ranges = parts(mesh, &batch, &seen, true)?;
+                    .filter_map(|((late, look, material, mesh, layers), batch)| {
+                        let ranges = parts(mesh, &batch, &seen, true, layers)?;
                         let start = instances.len() as u32;
                         instances.extend(batch.into_iter().map(|(instance, _)| instance));
                         Some(Draw {
@@ -2261,7 +2355,7 @@ impl Renderer {
                         let casters = casting
                             .into_iter()
                             .filter_map(|((look, material, mesh), batch)| {
-                                let ranges = parts(mesh, &batch, &lit, false)?;
+                                let ranges = parts(mesh, &batch, &lit, false, u8::MAX)?;
                                 let start = instances.len() as u32;
                                 instances.extend(batch.into_iter().map(|(instance, _)| instance));
                                 Some(Draw {
@@ -2629,6 +2723,15 @@ impl Renderer {
                 },
             ),
             sky_image: Vec4::new(skybox.image_turn / 360.0, 0.0, 0.0, 0.0),
+            plants: {
+                // Zoomed in, far plants look as large as near ones. Without
+                // perspective there is no far and near.
+                let zoom = match camera.projection {
+                    Projection::Perspective { fov_y, .. } => PLANTS_VIEW / (fov_y * 0.5).tan(),
+                    Projection::Orthographic { .. } => 0.0,
+                };
+                Vec4::new(quality.plants_reach() * zoom, 0.0, 0.0, 0.0)
+            },
             detail: {
                 let step = |part| match quality.part(part) {
                     Detail::Off | Detail::Low => 0.0,
@@ -2815,6 +2918,7 @@ impl Renderer {
                     high: full.high,
                     radius: full.radius,
                     pieces: Vec::new(),
+                    plants: None,
                     skin: full.skin.clone(),
                     missed: 0,
                     steps: Some(Vec::new()),
@@ -2829,14 +2933,34 @@ impl Renderer {
         }
     }
 
-    fn prepare_mesh(&mut self, world: &World, index: u32) {
-        let Some((mesh, version)) = world.resource::<Assets<Mesh>>().versioned(index) else {
+    /// Sends a mesh to the graphics card if it is new, also by the number of
+    /// [`plants_of`].
+    fn prepare_mesh(&mut self, world: &World, number: u32) {
+        let index = number & !plants_of(0);
+        let Some((mesh, version)) = world.resource::<Assets<Mesh>>().shared(index) else {
             return;
         };
-        let current = self.meshes.get(&index).map(|mesh| mesh.version);
+        let current = self.meshes.get(&number).map(|mesh| mesh.version);
         if current == Some(version) || mesh.indices.is_empty() {
             return;
         }
+        let thins = number != index;
+        if let (None, Some(arriving)) = (current, &mut self.arriving) {
+            let key = Key::Mesh(number);
+            if !arriving.is_small(key, bytes_of(&mesh)) {
+                let sorted = None;
+                arriving.add(key, version, || Work::Mesh {
+                    mesh,
+                    thins,
+                    sorted,
+                });
+                return;
+            }
+        }
+        self.send_mesh(number, version, Sorted::new(mesh, thins));
+    }
+
+    fn send_mesh(&mut self, number: u32, version: u64, sorted: Sorted) {
         let buffer = |contents, usage| {
             self.device
                 .create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -2845,44 +2969,115 @@ impl Renderer {
                     usage,
                 })
         };
-        let corners = mesh
-            .vertices
-            .iter()
-            .map(|vertex| Vec3::from(vertex.position));
-        let low = corners.clone().reduce(Vec3::min).unwrap_or_default();
-        let high = corners.reduce(Vec3::max).unwrap_or_default();
-        let (sorted, pieces) = match cut(mesh) {
-            Some((indices, pieces)) => (Some(indices), pieces),
-            None => (None, Vec::new()),
-        };
-        let indices = sorted.as_ref().unwrap_or(&mesh.indices);
+        let vertices = bytemuck::cast_slice(sorted.vertices());
+        let indices = bytemuck::cast_slice(sorted.indices());
         let mesh = GpuMesh {
             version,
-            pieces,
-            center: (low + high) * 0.5,
-            low,
-            high,
-            radius: (high - low).length() * 0.5,
-            vertices: buffer(
-                bytemuck::cast_slice(&mesh.vertices),
-                wgpu::BufferUsages::VERTEX,
-            ),
-            indices: buffer(bytemuck::cast_slice(indices), wgpu::BufferUsages::INDEX),
-            count: mesh.indices.len() as u32,
+            center: (sorted.low + sorted.high) * 0.5,
+            low: sorted.low,
+            high: sorted.high,
+            radius: (sorted.high - sorted.low).length() * 0.5,
+            vertices: buffer(vertices, wgpu::BufferUsages::VERTEX),
+            indices: buffer(indices, wgpu::BufferUsages::INDEX),
+            count: sorted.mesh.indices.len() as u32,
             edges: None,
             missed: 0,
             steps: None,
-            skin: mesh.skin.as_ref().map(|skin| {
+            skin: sorted.mesh.skin.as_ref().map(|skin| {
                 buffer(
                     bytemuck::cast_slice(&skin.weights),
                     wgpu::BufferUsages::VERTEX,
                 )
             }),
+            pieces: sorted.pieces,
+            plants: sorted.plants,
         };
-        self.meshes.insert(index, mesh);
+        self.meshes.insert(number, mesh);
     }
 
-    /// Uploads an image if needed and returns its version.
+    /// Goes on with what is on its way to the graphics card, and with what the
+    /// game wants to have there before it shows it.
+    fn go_on_loading(&mut self, world: &mut World) {
+        let Some(arriving) = &mut self.arriving else {
+            return;
+        };
+        for arrived in arriving.go_on(&self.device, &self.queue) {
+            match arrived {
+                Arrived::Mesh {
+                    number,
+                    version,
+                    sorted,
+                } => self.send_mesh(number, version, sorted),
+                Arrived::Image {
+                    key,
+                    version,
+                    steps,
+                    nearest,
+                    view,
+                } => {
+                    let image = GpuImage {
+                        version,
+                        steps,
+                        view,
+                        nearest,
+                    };
+                    self.images.insert(key, image);
+                }
+            }
+        }
+        let Some(mut uploads) = world.get_resource_mut::<Uploads>() else {
+            return;
+        };
+        let wanted = std::mem::take(&mut uploads.wanted);
+        let there: Vec<Upload> = wanted
+            .iter()
+            .copied()
+            .filter(|upload| self.bring(world, *upload))
+            .collect();
+        let mut uploads = world.resource_mut::<Uploads>();
+        uploads.there.extend(there);
+    }
+
+    /// Gives whether it is there, or never will be.
+    fn bring(&mut self, world: &World, upload: Upload) -> bool {
+        let is_broken = |renderer: &Self, key| {
+            let arriving = renderer.arriving.as_ref();
+            arriving.is_some_and(|arriving| arriving.is_broken(key))
+        };
+        let images = world.resource::<Assets<Image>>();
+        let is_empty = |image: Handle<Image>| images.get(image).is_none_or(Image::is_empty);
+        match upload {
+            Upload::Mesh(mesh) => {
+                self.prepare_mesh(world, mesh.index);
+                let mesh_is_empty = world
+                    .resource::<Assets<Mesh>>()
+                    .get(mesh)
+                    .is_none_or(|mesh| mesh.indices.is_empty());
+                mesh_is_empty
+                    || self.meshes.contains_key(&mesh.index)
+                    || is_broken(self, Key::Mesh(mesh.index))
+            }
+            Upload::Material(material) => {
+                self.prepare_material(world, material.index);
+                let known = world.resource::<Assets<Material>>().get(material);
+                self.materials.contains_key(&material.index)
+                    || known.is_none_or(|known| {
+                        images_of(known).into_iter().any(|(image, purpose)| {
+                            image.is_some_and(|image| {
+                                is_empty(image) || is_broken(self, Key::Image(image.index, purpose))
+                            })
+                        })
+                    })
+            }
+            Upload::Picture(image) => {
+                let there = self.prepare_image(world, Some(image.index), Purpose::Picture);
+                there.is_some()
+                    || is_empty(image)
+                    || is_broken(self, Key::Image(image.index, Purpose::Picture))
+            }
+        }
+    }
+
     /// Sends the picture of the sky, if there is one and it is new.
     fn prepare_sky(&mut self, world: &World) {
         let name = &world.resource::<Environment>().skybox.image;
@@ -2898,10 +3093,17 @@ impl Renderer {
         if source == self.sky.source {
             return;
         }
+        // The old sky stays until the new one is there.
+        let index = source.map(|(index, _)| index);
+        if self.prepare_image(world, index, Purpose::Picture).is_none() {
+            return;
+        }
         self.sky.source = source;
         self.sky.view = self.white.clone();
-        if let Some((_, _, image)) = wanted {
-            self.sky.view = upload(&self.device, &self.queue, image, Purpose::Picture, 0);
+        if let Some((index, _, image)) = wanted {
+            if let Some(sent) = self.images.get(&(index, Purpose::Picture)) {
+                self.sky.view = sent.view.clone();
+            }
             self.sky.above = average(image, 0.0, 0.4);
             self.sky.around = average(image, 0.42, 0.5);
         }
@@ -2910,13 +3112,23 @@ impl Renderer {
         }
     }
 
-    fn prepare_image(&mut self, world: &World, index: Option<u32>, purpose: Purpose) -> u64 {
+    /// Sends an image if it is new and gives its version, or nothing while it
+    /// is on its way.
+    fn prepare_image(
+        &mut self,
+        world: &World,
+        index: Option<u32>,
+        purpose: Purpose,
+    ) -> Option<u64> {
         let Some(index) = index else {
-            return 0;
+            return Some(0);
         };
-        let Some((image, version)) = world.resource::<Assets<Image>>().versioned(index) else {
-            return 0;
+        let Some((image, version)) = world.resource::<Assets<Image>>().shared(index) else {
+            return Some(0);
         };
+        if image.is_empty() {
+            return None;
+        }
         let key = (index, purpose);
         let mut steps = quality_of(world).texture_steps();
         if purpose == Purpose::Picture
@@ -2934,12 +3146,25 @@ impl Renderer {
                 // Another size of the same image can wait, so that a change of
                 // quality does not stop the game: one large image per picture.
                 if self.resized >= RESIZED_PER_FRAME {
-                    return version * 8 + held as u64;
+                    return Some(version * 8 + held as u64);
                 }
                 self.resized += image.width * image.height;
             }
         }
+        if let (None, Some(arriving)) = (known, &mut self.arriving) {
+            let key = Key::Image(index, purpose);
+            if !arriving.is_small(key, image.rgba.len()) {
+                let limit = self.device.limits().max_texture_dimension_2d;
+                arriving.add(key, version, || Work::Image {
+                    nearest: image.nearest,
+                    levels: Box::new(Levels::new(image, purpose, steps, limit)),
+                    steps,
+                });
+                return None;
+            }
+        }
         if known != Some((version, steps)) {
+            let nearest = image.nearest;
             let view = upload(&self.device, &self.queue, image, purpose, steps);
             self.images.insert(
                 key,
@@ -2947,12 +3172,12 @@ impl Renderer {
                     version,
                     steps,
                     view,
-                    nearest: image.nearest,
+                    nearest,
                 },
             );
         }
         // Another size is something new for the materials that use it.
-        version * 8 + steps as u64
+        Some(version * 8 + steps as u64)
     }
 
     fn prepare_material(&mut self, world: &World, index: u32) {
@@ -2960,16 +3185,13 @@ impl Renderer {
         else {
             return;
         };
-        let images = [
-            (material.texture, Purpose::Color),
-            (material.normal_texture, Purpose::Data),
-            (material.surface_texture, Purpose::Data),
-            (material.emissive_texture, Purpose::Color),
-            (material.height_texture, Purpose::Data),
-        ]
-        .map(|(image, purpose)| (image.map(|image| image.index), purpose));
-        let [a, b, c, d, e] =
-            images.map(|(image, purpose)| self.prepare_image(world, image, purpose));
+        let images = images_of(material);
+        let images = images.map(|(image, purpose)| (image.map(|image| image.index), purpose));
+        // All of them at once, so that they arrive together.
+        let known = images.map(|(image, purpose)| self.prepare_image(world, image, purpose));
+        let [Some(a), Some(b), Some(c), Some(d), Some(e)] = known else {
+            return;
+        };
         let versions = [version, a, b, c, d, e];
         if self.materials.get(&index).map(|m| m.versions) == Some(versions) {
             return;
@@ -3013,8 +3235,13 @@ impl Renderer {
 
     fn prepare_sprite(&mut self, world: &World, image: Option<u32>) {
         let normals = image.and_then(|image| world.get_resource::<NormalImages>()?.of(image));
-        let version = self.prepare_image(world, image, Purpose::Picture);
+        let Some(version) = self.prepare_image(world, image, Purpose::Picture) else {
+            return;
+        };
+        // Until they are there, it is lit as if it was flat.
         let bumps = self.prepare_image(world, normals, Purpose::Data);
+        let normals = normals.filter(|_| bumps.is_some());
+        let bumps = bumps.unwrap_or(0);
         let versions = [
             version,
             bumps,
@@ -3055,7 +3282,7 @@ impl Renderer {
     ) -> wgpu::BindGroup {
         let maps = self.terrain.take().unwrap_or_else(|| {
             super::terrain::images()
-                .map(|image| upload(&self.device, &self.queue, &image, Purpose::Data, 0))
+                .map(|image| upload(&self.device, &self.queue, Arc::new(image), Purpose::Data, 0))
         });
         let own = |index: usize| {
             let (image, purpose) = images[index];
@@ -3392,6 +3619,18 @@ impl Renderer {
 
 /// The quality in use. Worlds made without an app have none, and get the
 /// usual one.
+/// The images of a material and what they are for: color, normals, surface,
+/// glow and height.
+fn images_of(material: &Material) -> [(Option<Handle<Image>>, Purpose); 5] {
+    [
+        (material.texture, Purpose::Color),
+        (material.normal_texture, Purpose::Data),
+        (material.surface_texture, Purpose::Data),
+        (material.emissive_texture, Purpose::Color),
+        (material.height_texture, Purpose::Data),
+    ]
+}
+
 fn quality_of(world: &World) -> Quality {
     world.get_resource::<Quality>().copied().unwrap_or_default()
 }

@@ -16,7 +16,7 @@ Decided on 2026-12-22, see `decisions.md`. Each block is needed by the next.
 2. **Export**: one click for web and Windows (SHIP-1, SHIP-2).
 3. **Coin rush shipped** as a complete game (SHIP-9), website online (SHIP-13),
    code public (SHIP-14).
-4. **JavaScript and TypeScript scripts** (GAME-13).
+4. **JavaScript and TypeScript scripts** (GAME-13), done.
 5. **Custom shaders** (REND-15).
 6. **Bottlefield slice** (DEMO-4).
 7. **Networking** in Bottlefield's shape.
@@ -65,7 +65,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [~] REND-24 Speed for big scenes. Done: many copies in one draw, frustum culling, pieces of large meshes, occlusion culling, one low-poly step by distance, quality levels with auto-tune, mipmaps, programs built ahead. Simpler versions by distance, made by the engine. Missing, most useful first:
   - [x] REND-25 Shadows: near and far maps (cascades), and keep the shadows of things that stand still instead of drawing them every frame
   - [x] REND-26 Lower resolution of the 3D picture by itself when a frame takes too long, before other things get worse
-  - [ ] REND-27 Grass and bushes thin out with distance instead of ending
+  - [x] REND-27 Grass and bushes thin out with distance instead of ending
   - [x] REND-28 Simpler versions of every model from afar, made by the engine while the game runs (`steps.rs`). Impostors are not needed for now: the coarsest step is about as cheap
   - [x] REND-29 Texture sizes by quality, changed while the game runs
   - [x] REND-31 Settings for each part of the picture, antialiasing among them
@@ -75,7 +75,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
   - [ ] REND-33 Baked light and shadow for things that stand still
   - [ ] REND-34 Many lamps: sort them into blocks of the view (clusters)
   - [ ] REND-35 Culling on the graphics card with indirect draws (not in WebGL2)
-  - [ ] REND-36 Load models and images in the background while the game runs
+  - [x] REND-36 Load models and images in the background while the game runs
 - [ ] REND-23 Mirror images of what is off screen (now the sky shows there instead)
 - [x] REND-19 Texture mipmaps
 
@@ -206,7 +206,7 @@ tool.
 - [x] AI-9 Draw at full speed while an assistant works and the window is behind others
 - [ ] AI-10 Checked with assistants other than Claude Code
 - [x] AI-11 `view_look` says when something stands between the camera and what it looks at, and from where the view is free
-- [ ] AI-12 Change a prefab's own file through tools (now: unpack, change, save as a new one)
+- [x] AI-12 Change a prefab's own file, by hand and through tools (`prefab_open`, `prefab_close`); every copy follows
 - [x] AI-13 Stop an animation at a chosen moment for a picture (`at` of `animation_play`)
 
 ## 9. Gameplay
@@ -222,16 +222,17 @@ tool.
 - [x] GAME-8 Game UI: text, images, buttons, anchors, gamepad focus
 - [x] GAME-16 The same icon set for the interfaces of games
 - [x] GAME-17 Letters in the world: `Text2d`, with a color for each letter, pictures made of letters, light and shadows. `UiText` has the colors too, and the engine brings a monospace font
-- [ ] GAME-14 More game UI: text input, scrolling, fades
+- [x] GAME-14 Ready-made interface parts (29) with six themes, text fields, scrolling and fades
 - [ ] GAME-9 Navigation and pathfinding
 - [x] GAME-10 C# scripts on desktop, same script API as Lua
 - [x] GAME-11 C# hot reload
 - [ ] GAME-12 C# on web and mobile
-- [ ] GAME-13 JavaScript and TypeScript scripts, same script API
+- [x] GAME-13 JavaScript and TypeScript scripts, same script API, on computers (QuickJS) and in browsers
+- [ ] GAME-18 Vehicles made from code: cars first, then a pirate ship, with settings and a seed, without ComfyUI
 
 ## 10. Shipping
 
-- [x] SHIP-1 One-click Windows build with packed assets (File → "Export…", tool `project_export`; open: the game's own icon, compressing the pack)
+- [x] SHIP-1 One-click Windows build with packed assets (File → "Export…", tool `project_export`; the pack is compressed; open: the game's own icon)
 - [x] SHIP-2 Web build with one click: a page, the engine and the pack (File → "Export…", For browsers). WebGPU, with WebGL2 fallback. Open: C# scripts, a faster first start of 3D games with WebGL2
 - [~] SHIP-3 Frame profiler and performance budgets (`FrameStats` and `Renderer::time_frames` done; no panel in the editor, no time per pass on the graphics card)
 - [x] SHIP-16 Windows installer of the engine itself, built locally (`installer\build.ps1`, Inno Setup)
@@ -254,8 +255,9 @@ tool.
 - [x] SHIP-20 Website games: counters, quality and view choices, touch controls for phones
 - [x] SHIP-19 GitHub Action that builds the installer and makes a release
 - [ ] SHIP-21 3D games start on phones whose driver refuses a large shader: smaller stand-ins
-  (built and tested in Firefox and Chrome; open: a real phone)
+  (built and tested in Firefox and Chrome; the landscape runs on a real phone, open: Coin rush there)
 - [x] SHIP-22 2D games are sharp on phones
+- [x] SHIP-23 Full screen on phones, without the address bar: website games and exported games (`full_screen_on_phones`)
 
 **Production ready means SHIP-5 and SHIP-9 are done, not just the code.**
 

@@ -64,18 +64,18 @@
 <p>What an assistant can do in the open editor, through the <code>real-engine</code> MCP server. <a href="assistant.html">Working with an assistant</a> says how to set it up.</p>
 <p>This page is written by <code>cargo run -p real_editor -- --tools docs/assistant-tools.md</code>.</p>
 <h2 id="editor-status">editor_status</h2>
-<p>Says which project and scene the editor shows, whether the scene has unsaved changes, whether the game is running, and what is selected. Call it first.</p>
+<p>Says which project and scene the editor shows, whether a prefab is being edited instead of the scene, whether there are unsaved changes, whether the game is running, and what is selected. Call it first.</p>
 <h2 id="editor-close">editor_close</h2>
 <p>Closes the editor. Only when the user asks for it, or when the editor itself has to be built again.</p>
-<ul><li><code>unsaved</code>: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.</li></ul>
+<ul><li><code>unsaved</code>: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.</li></ul>
 <h2 id="project-open">project_open</h2>
 <p>Opens a project in the editor: a folder with a project.ron in it.</p>
-<ul><li><code>folder</code>, needed</li><li><code>unsaved</code>: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.</li></ul>
+<ul><li><code>folder</code>, needed</li><li><code>unsaved</code>: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.</li></ul>
 <h2 id="project-create">project_create</h2>
 <p>Makes a new project from one of the editor's presets and opens it. The folder must be empty or not exist yet. The preset brings a scene, a player, a camera and scripts that can be played at once. It also writes the files an assistant needs: .mcp.json, the real-engine skill and AGENTS.md.</p>
-<ul><li><code>angle</code>: Where a camera that is not in the player's head looks from. The usual one if left out. One of: Free, Side, Top down, Isometric.</li><li><code>camera</code>: 3D only. The usual one of the game if left out. One of: First person, Third person, Both.</li><li><code>folder</code>, needed: The full path of the new project's folder.</li><li><code>game</code>, needed: Empty has a camera, a light and falling boxes, and no scripts. One of: Empty, Jump and run, Shooter, Kart, Blocks, Adventure, Puzzle.</li><li><code>kind</code>, needed: One of: 2D, 3D.</li><li><code>name</code>: The name of the game. The folder's name if left out.</li><li><code>platforms</code>: Desktop if left out. Mobile adds buttons on the screen.</li><li><code>unsaved</code>: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.</li></ul>
+<ul><li><code>angle</code>: Where a camera that is not in the player's head looks from. The usual one if left out. One of: Free, Side, Top down, Isometric.</li><li><code>camera</code>: 3D only. The usual one of the game if left out. One of: First person, Third person, Both.</li><li><code>folder</code>, needed: The full path of the new project's folder.</li><li><code>game</code>, needed: Empty has a camera, a light and falling boxes, and no scripts. One of: Empty, Jump and run, Shooter, Kart, Blocks, Adventure, Puzzle.</li><li><code>kind</code>, needed: One of: 2D, 3D.</li><li><code>name</code>: The name of the game. The folder's name if left out.</li><li><code>platforms</code>: Desktop if left out. Mobile adds buttons on the screen.</li><li><code>unsaved</code>: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.</li></ul>
 <h2 id="project-settings">project_settings</h2>
-<p>Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether it is 2D, the fix for mouse jumps in browsers, and the platforms. Changes them if <code>change</code> is given, and saves them. Pixel art applies when the project is opened again.</p>
+<p>Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether it is 2D, the fix for mouse jumps in browsers, whether a game in a phone's browser fills the screen from the first touch on (<code>full_screen_on_phones</code>), and the platforms. Changes them if <code>change</code> is given, and saves them. Pixel art applies when the project is opened again.</p>
 <ul><li><code>change</code>: Only the fields to change, for example (name: &quot;Racer&quot;, platforms: [Desktop, Web]).</li></ul>
 <h2 id="project-files">project_files</h2>
 <p>Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts and fonts. Also looks for files that were just written, so call it after adding files to the project folder.</p>
@@ -95,14 +95,14 @@
 <ul><li><code>name</code>, needed: Such as MeshRenderer, Collider, RigidBody, Camera, UiText.</li></ul>
 <h2 id="scene-open">scene_open</h2>
 <p>Opens another scene of the project.</p>
-<ul><li><code>scene</code>, needed: Such as scenes/level2.scene.ron, or just level2.</li><li><code>unsaved</code>: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.</li></ul>
+<ul><li><code>scene</code>, needed: Such as scenes/level2.scene.ron, or just level2.</li><li><code>unsaved</code>: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.</li></ul>
 <h2 id="scene-new">scene_new</h2>
 <p>Makes a new scene with a camera and a light, saves it and opens it.</p>
-<ul><li><code>name</code>, needed</li><li><code>unsaved</code>: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.</li></ul>
+<ul><li><code>name</code>, needed</li><li><code>unsaved</code>: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.</li></ul>
 <h2 id="scene-save">scene_save</h2>
-<p>Saves the scene and the materials. Changes are only in the editor until then.</p>
+<p>Saves the scene and the materials. Changes are only in the editor until then. While a prefab is open for editing, saves that prefab instead, and it stays open.</p>
 <h2 id="scene-objects">scene_objects</h2>
-<p>Lists the objects of the open scene as a tree: number, name, components and position. Use the numbers in other tools.</p>
+<p>Lists the objects of the open scene as a tree: number, name, components and position. Use the numbers in other tools. While a prefab is open for editing, lists the prefab's own objects.</p>
 <ul><li><code>filter</code>: Only objects whose name contains this.</li><li><code>under</code>: An object of the scene: its number from scene_objects, or its name if only one object has it.</li></ul>
 <h2 id="object-get">object_get</h2>
 <p>Shows one object in full: every component as it is written in the scene file, its place in the world, and the objects inside it. While the game runs, also where it is in the game.</p>
@@ -128,6 +128,12 @@
 <h2 id="prefab-make">prefab_make</h2>
 <p>Saves an object with everything inside it as a prefab file, and makes the object the first use of it. Use it for things that appear many times, such as a coin or an enemy: more are placed with objects_create and <code>prefab</code>. The file is written at once.</p>
 <ul><li><code>name</code>: The name of the file, without folder and ending. The object's name if left out.</li><li><code>object</code>, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.</li></ul>
+<h2 id="prefab-open">prefab_open</h2>
+<p>Opens a prefab to change its own file, and with it every object made from it, in all scenes. The editor shows the prefab's objects instead of the scene, and the tools for objects, materials, the interface, particles and undo work on them as in a scene. The scene waits as it is, unsaved changes included, until prefab_close. To change a single copy, use object_change or prefab_unpack in the scene instead. Can be called again for a prefab inside the open one.</p>
+<ul><li><code>prefab</code>, needed: Such as prefabs/coin.prefab.ron, or just coin. Models cannot be opened.</li></ul>
+<h2 id="prefab-close">prefab_close</h2>
+<p>Ends editing a prefab: saves it or drops the changes since it was last saved, and goes back to the scene as it was, or to the prefab around it. After saving, says which objects of the scene show the change and which have components of their own that replace the prefab's.</p>
+<ul><li><code>unsaved</code>: Whether to save or drop the changes of the prefab. Needed only if there are some. One of: save, discard.</li></ul>
 <h2 id="prefab-unpack">prefab_unpack</h2>
 <p>Makes the parts of an object that is made from a prefab or model ordinary objects of the scene, so that single parts can be changed, moved or removed. One level at a time: a prefab inside it stays a prefab.</p>
 <ul><li><code>object</code>, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.</li></ul>

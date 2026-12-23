@@ -31,8 +31,9 @@ Website: https://arealengine.com. Code: https://github.com/sysoutch/arealengine.
   `real_scene`). `real_runtime` joins them, and `real_editor` builds on that.
 - `real_sprites` makes pictures from 3D models for the editor and the demos
   (desktop only). Games never contain it.
-- New script functions work in Lua and C#: add them to
-  `crates/real_script/csharp/Api.cs` too (a test checks this), then run
+- New script functions work in all languages: add them to
+  `crates/real_script/csharp/Api.cs`, and their types for TypeScript to
+  `crates/real_script/src/js/types.rs` (tests check both). Then run
   `cargo run -p real_runtime --example script_api` to renew `docs/script-api.md`.
 - New editor icons go through `crates/real_editor/src/icons.rs`.
 - The engine is made to be used with an assistant. Its tools are listed in
@@ -69,6 +70,10 @@ cargo fmt --check
   `cargo run -p real_demos --example coin_rush -- --tour <folder> 390x844 "low poly" fingers`.
   `--cards <folder>` makes the pictures of its choice of levels, which go smaller
   into `games/coin_rush/images/level_N.jpg`.
+- Every ready-made interface part in every state and theme:
+  `cargo run -p real_demos --example interface_parts -- --tour <folder> 390x844
+  fingers`. Its scene is written by `python games/tools/interface_parts/build.py`.
+  The editor's Interface tab: `cargo run -p real_editor -- --shot <folder> parts`.
 - The same for Glyph Mine: `cargo run -p real_demos --example glyph_mine -- --tour
   <folder> 390x844 fingers`. Its scenes, prefabs, sounds and images are written by
   `python games/tools/glyph_mine/build.py` from the letters in `games/glyph_mine/art`

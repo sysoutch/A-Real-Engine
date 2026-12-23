@@ -29,6 +29,7 @@ use crate::interface::{is_interface, Drag};
 use crate::live::Live;
 use crate::objects;
 use crate::overlay::Picker;
+use crate::scripts::ScriptLanguage;
 use crate::templates;
 
 mod prefab;
@@ -51,6 +52,8 @@ pub enum Tab {
     Hierarchy,
     Inspector,
     Assets,
+    /// Ready-made parts of interfaces, and their theme.
+    Interface,
     Console,
 }
 
@@ -70,8 +73,8 @@ pub enum Dialog {
     /// Asks for the name of a new scene.
     NewScene(String),
     /// Asks for the name of a new script, for this object if there is one, and
-    /// whether it is written in C#.
-    NewScript(String, Option<Id>, bool),
+    /// in which language it is written.
+    NewScript(String, Option<Id>, ScriptLanguage),
     Recover(Box<Recovery>),
     /// Asks what to export the game for.
     Export,
@@ -112,6 +115,8 @@ pub struct Recovery {
 pub enum Action {
     Create(&'static str, Option<Id>),
     Effect(&'static str, Option<Id>),
+    /// A ready-made part of an interface.
+    Part(&'static str, Option<Id>),
     Rename(Id),
     Duplicate,
     Delete,
@@ -212,6 +217,8 @@ pub struct Workspace {
     /// What the assets show, and their small pictures.
     pub content: crate::content::Content,
     pub thumbs: crate::thumbs::Thumbs,
+    /// What the ready-made interface parts show.
+    pub parts: crate::parts::PartsPanel,
 
     pub dialog: Option<Dialog>,
     pub message: Option<(String, Instant)>,
@@ -303,6 +310,7 @@ impl Workspace {
             spots: Vec::new(),
             content: Default::default(),
             thumbs: Default::default(),
+            parts: Default::default(),
             dialog: None,
             message: None,
             show: None,
@@ -317,7 +325,7 @@ impl Workspace {
                 workspace.stamps.insert(name.clone(), stamp);
             }
         }
-        workspace.prepare_csharp();
+        workspace.prepare_scripts();
         workspace.look_at_sprites();
         workspace.collect_names();
         workspace.look_for_recovery();
@@ -472,6 +480,9 @@ impl Workspace {
             Action::Delete => {
                 self.document.remove(&self.selection);
                 self.selection.clear();
+            }
+            Action::Part(name, parent) => {
+                self.place_part(name, parent, None);
             }
             Action::Focus => self.focus(),
             Action::MakePrefab(id) => {
@@ -1387,6 +1398,7 @@ impl Workspace {
         let busy = context.egui_is_using_pointer() || context.text_edit_focused();
         if !busy {
             self.commit();
+            self.save_theme();
         }
         self.settle();
         let document = &self.document;

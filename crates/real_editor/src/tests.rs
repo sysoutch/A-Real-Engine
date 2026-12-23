@@ -7,6 +7,7 @@ use real_engine::prelude::*;
 
 use crate::panels::find_by_name;
 use crate::pictures::Robot;
+use crate::scripts::ScriptLanguage;
 use crate::templates::{Game, Kind, Recipe};
 use crate::workspace::{Action, Dialog, Next};
 
@@ -183,7 +184,7 @@ fn scripts_can_be_changed_while_the_game_runs() {
     let ball = find_by_name(&robot.workspace().document, "Ball").unwrap();
     let file = robot
         .workspace()
-        .new_script("big lift", Some(ball), false)
+        .new_script("big lift", Some(ball), ScriptLanguage::Lua)
         .unwrap();
     assert_eq!(file, "scripts/big lift.lua");
     let text = std::fs::read_to_string(folder.0.join(&file)).unwrap();
@@ -212,7 +213,12 @@ fn new_csharp_scripts_have_a_class_of_their_own() {
     let mut robot = Robot::new(|_| {}, None);
     robot.editor.create(&folder.0, &empty(false));
     robot.wait(1);
-    let mut create = |name: &str| robot.workspace().new_script(name, None, true).unwrap();
+    let mut create = |name: &str| {
+        robot
+            .workspace()
+            .new_script(name, None, ScriptLanguage::CSharp)
+            .unwrap()
+    };
     let files = [create("big enemy"), create("big enemy"), create("camera")];
     let classes = ["BigEnemy", "BigEnemy2", "MyCamera"];
     for (file, class) in files.iter().zip(classes) {
@@ -232,6 +238,49 @@ fn new_csharp_scripts_have_a_class_of_their_own() {
             Err(problem) if started.elapsed().as_secs() > 60 => panic!("{problem}"),
             Err(_) => std::thread::sleep(std::time::Duration::from_millis(20)),
         }
+    }
+}
+
+#[test]
+fn javascript_and_typescript_come_with_help_for_code_editors() {
+    let folder = Folder::new("javascript");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, &empty(false));
+    robot.wait(1);
+    let read = |file: &str| std::fs::read_to_string(folder.0.join(file)).ok();
+    let workspace = robot.workspace();
+    assert_eq!(workspace.usual_language(), ScriptLanguage::Lua);
+    assert_eq!(read("tsconfig.json"), None);
+    let mut create = |name: &str, language| workspace.new_script(name, None, language).unwrap();
+    let files = [
+        create("big enemy", ScriptLanguage::JavaScript),
+        create("big enemy", ScriptLanguage::TypeScript),
+        create("camera", ScriptLanguage::TypeScript),
+    ];
+    let names = [
+        "scripts/big enemy.js",
+        "scripts/big enemy.ts",
+        "scripts/camera.ts",
+    ];
+    assert_eq!(files, names);
+    for (file, class) in files.iter().zip(["BigEnemy", "BigEnemy", "MyCamera"]) {
+        let text = read(file).unwrap();
+        let start = format!("export default class {class} extends Script {{\n");
+        assert!(text.starts_with(&start), "{file}: {text}");
+    }
+    assert_eq!(workspace.usual_language(), ScriptLanguage::TypeScript);
+    assert!(read(".editor/real-engine.d.ts")
+        .unwrap()
+        .contains("class Script"));
+    // What the user changed in it stays.
+    workspace.project.write("tsconfig.json", "{}").unwrap();
+    workspace.refresh();
+    workspace.prepare_scripts();
+    assert_eq!(read("tsconfig.json").unwrap(), "{}");
+    // The inspector shows the settings of all of them.
+    for file in &files {
+        let world = &mut workspace.live.app.world;
+        assert_eq!(real_script::properties(world, file).unwrap().len(), 1);
     }
 }
 
@@ -928,4 +977,54 @@ fn ground_is_shaped_with_a_brush_and_saved() {
     workspace.set_name(id, "Terrain", "ground", real_runtime::BUILTIN_TERRAIN);
     let own = workspace.own_ground(id).unwrap();
     assert_eq!(own, "terrain/Hills 2.terrain");
+}
+
+#[test]
+fn parts_of_the_interface_are_placed_undone_and_put_into_lists() {
+    let folder = Folder::new("parts");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, &empty(false));
+    robot.wait(1);
+    let count = |robot: &mut Robot| robot.workspace().document.ids().len();
+    let before = count(&mut robot);
+    // Every one of them opens, and is on the screen.
+    for part in real_runtime::parts() {
+        let id = robot.workspace().place_part(part.name, None, None);
+        let id = id.unwrap_or_else(|| panic!("{} is not there", part.name));
+        robot.wait(2);
+        let area = robot.workspace().element_area(id);
+        assert!(
+            area.is_some_and(|area| area.size.min_element() > 0.0),
+            "{}",
+            part.name
+        );
+        assert_eq!(
+            count(&mut robot),
+            before + part.objects.len(),
+            "{}",
+            part.name
+        );
+        robot.workspace().undo();
+        robot.wait(1);
+        assert_eq!(count(&mut robot), before, "{} is undone", part.name);
+    }
+
+    // Dropped onto something in a list, it belongs to the list.
+    let list = robot.workspace().place_part("Panel", None, None);
+    let workspace = robot.workspace();
+    assert_eq!(workspace.list_around(list), list, "a panel is a list");
+    workspace.drop_part("Slider", Vec2::ZERO, list);
+    let slider = workspace.selection[0];
+    assert_eq!(workspace.document.get(slider).unwrap().parent, list);
+    // A window is in front of everything, whatever it was dropped onto.
+    workspace.drop_part("Dialog", Vec2::ZERO, Some(slider));
+    let dialog = workspace.selection[0];
+    assert_eq!(workspace.document.get(dialog).unwrap().parent, None);
+
+    // The theme changes everything at once and is kept.
+    let candy = real_runtime::ThemeFile::ready_made("Candy").unwrap();
+    robot.workspace().set_theme(candy.clone());
+    robot.wait(2);
+    let project = real_runtime::Project::load(&folder.0).unwrap();
+    assert!(project.settings.theme == candy);
 }

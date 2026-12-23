@@ -28,6 +28,7 @@ const pages = [
   ["assistant", "Working with an assistant"],
   ["assistant-tools", "The assistant's tools"],
   ["scripting", "Scripting in Lua"],
+  ["javascript", "Scripting in JavaScript and TypeScript"],
   ["csharp", "Scripting in C#"],
   ["rust", "Games in Rust"],
   ["script-api", "Script functions"],
@@ -46,9 +47,10 @@ const titles = {
   assistant: "Make games with an AI assistant over MCP",
   "assistant-tools": "All MCP tools of the game editor",
   scripting: "Game scripting in Lua",
+  javascript: "Game scripting in JavaScript and TypeScript",
   csharp: "Game scripting in C#",
   rust: "Write a game in Rust, step by step",
-  "script-api": "Lua and C# script functions",
+  "script-api": "Lua, JavaScript and C# script functions",
   models: "3D models: glTF, low-poly versions and quality",
   "2d": "2D games with lights, shadows and pixel art",
   animation: "Character and sprite animation",
@@ -64,8 +66,9 @@ const abouts = {
   assistant: "Let an assistant such as Claude build and play your game in the open editor while you watch.",
   "assistant-tools": "Everything an assistant can do in the editor, tool by tool.",
   scripting: "How to write a first script, wait, react to touches and find mistakes.",
+  javascript: "How a script looks in JavaScript, what TypeScript adds, vectors, waiting and several files.",
   csharp: "What is different in C#, what you need for it, and the names of the functions.",
-  rust: "A small game from an empty folder, and Rust together with the editor, Lua and C#.",
+  rust: "A small game from an empty folder, and Rust together with the editor and scripts.",
   "script-api": "Every function and property that scripts can use, in one list.",
   models: "How to bring in glTF models, make them solid and use them in scripts.",
   "2d": "Depth, lights and shadows for flat pictures, and one game in two looks.",
@@ -94,6 +97,8 @@ const unescape = (text) =>
 const words = {
   lua: "and break do else elseif end false for function if in local nil not or repeat return then true until while",
   cs: "base bool class double else false float for foreach if in int is new null override public return static string this true var void while yield",
+  js: "as async await break case catch class const continue default delete do else export extends false finally for from function if import in instanceof let new null of return static super switch this throw true try typeof undefined var void while yield",
+  ts: "any as async await boolean break case catch class const continue default delete do else export extends false finally for from function if implements import in instanceof interface let new null number of private public readonly return static string super switch this throw true try type typeof undefined var void while yield",
   rust: "as const continue else enum false fn for if impl in let match mod move mut pub return self struct true use while",
 };
 
@@ -634,12 +639,15 @@ for (const [id, [name, about, alt]] of Object.entries(games)) {
 <title>${title}</title>
 <meta name="description" content="${escape(about)}">
 <link rel="canonical" href="${home}${path}">
+<link rel="manifest" href="${id}/manifest.json">
 ${share(`${name} – play it in the browser`, about, path, "website", picture)}
 ${data({ "@type": "VideoGame", name, description: about, url: `${home}${path}`, image: shared(picture), gamePlatform: "Web browser", applicationCategory: "Game", operatingSystem: "Any", isAccessibleForFree: true, offers: { "@type": "Offer", price: 0, priceCurrency: "EUR" }, author: maker })}
 `;
   const made = template.replace('<html lang="en">', `<html lang="en" data-game="${id}">`).replace(/<title>[\s\S]*?(?=<link rel="icon")/, () => head);
   if (!made.includes(`data-game="${id}"`) || !made.includes(head)) throw new Error("play/index.html has another head now");
   writeFileSync(join(site, path, "index.html"), made);
+  // On a phone's home screen the game opens without the browser around it.
+  writeFileSync(join(site, path, "manifest.json"), `${JSON.stringify({ name, start_url: "./", scope: "./", display: "fullscreen", background_color: "#14161c", theme_color: "#14161c", icons: [{ src: "../../img/icon-192.png", sizes: "192x192", type: "image/png" }] }, null, 2)}\n`);
 }
 
 // What there is to find, for search engines.

@@ -148,6 +148,60 @@ fn every_project_runs_and_its_player_can_be_moved() {
     }
 }
 
+/// `kart.lua` finds what turns by its name, so both have to fit together.
+#[test]
+fn karts_roll_and_steer() {
+    watch_problems();
+    let turned = |app: &mut App, wanted: &str| {
+        let world = &mut app.world;
+        let mut named = world.query::<(&Name, &Transform)>();
+        let (_, part) = named
+            .iter(world)
+            .find(|(name, _)| name.as_str() == wanted)
+            .unwrap_or_else(|| panic!("no {wanted}"));
+        part.rotation
+    };
+    let parts = [
+        "Front wheel left",
+        "Front wheel right",
+        "Back wheel left",
+        "Back wheel right",
+        "Steering wheel",
+    ];
+    for recipe in Recipe::all(Platform::Desktop) {
+        if recipe.game != Game::Kart {
+            continue;
+        }
+        let slug = recipe.slug();
+        let mut app = game(&recipe);
+        run(&mut app, 60);
+        let still = parts.map(|part| turned(&mut app, part));
+        app.world
+            .resource_mut::<Input>()
+            .set_key(KeyCode::KeyW, true);
+        run(&mut app, 7);
+        for (part, still) in parts.into_iter().zip(still).take(4) {
+            let by = turned(&mut app, part).angle_between(still);
+            // From above, wheels do not show that they roll.
+            assert_eq!(by > 0.05, !recipe.two_d(), "{slug}: {part} rolled {by}");
+        }
+        app.world
+            .resource_mut::<Input>()
+            .set_key(KeyCode::KeyA, true);
+        run(&mut app, 40);
+        // Both keys at once count 0.7 each, like every slanted direction.
+        let hands = turned(&mut app, "Steering wheel").angle_between(still[4]);
+        assert!(hands > 0.4, "{slug}: the steering wheel turned {hands}");
+        // Where the axles look, seen from above: only those in front turn left.
+        for (part, still) in parts.into_iter().zip(still).take(4) {
+            let axle = (turned(&mut app, part) * Vec3::X).angle_between(still * Vec3::X);
+            let front = part.starts_with("Front");
+            assert_eq!(axle > 0.2, front, "{slug}: {part} steers {axle}");
+        }
+        no_problems(&recipe, "while steering");
+    }
+}
+
 /// Steers with one finger on a button while others look, shoot and jump.
 #[test]
 fn phones_are_played_with_several_fingers() {

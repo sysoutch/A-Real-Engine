@@ -97,6 +97,7 @@ GUIDES = {
     "assistant": ("Working with an assistant", "img/assistant", (0.35, 0.13, 0.67)),
     "assistant-tools": ("The tools of the assistant", "clips/docs/camp", (0.38, 0.13, 0.7)),
     "scripting": ("Writing scripts", "img/docs/script", (0.42, 0.13, 0.98)),
+    "javascript": ("Scripts in JavaScript", "img/docs/new-javascript", (0.06, 0.0, 0.72)),
     "csharp": ("Scripts in C#", "img/docs/new-csharp", (0.06, 0.0, 0.72)),
     "rust": ("Games in Rust", "img/docs/marble", (0.18, 0.0, 0.8)),
     "script-api": ("All script functions", "clips/docs/easing", (0.12, 0.0, 0.745)),

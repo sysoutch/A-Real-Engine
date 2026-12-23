@@ -1,0 +1,10 @@
+(
+    surface: Ground,
+    color: (1, 1, 1, 1.0),
+    color2: (0.214, 0.107, 0.040, 1.0),
+    emissive: (0, 0, 0),
+    params: (1.0, 1.0, 0.8, 0.5),
+    // Sand, with long grass where the turf ends.
+    extra: (0, 3, 0.4, 5),
+    texture: Some("images/island.png"),
+)

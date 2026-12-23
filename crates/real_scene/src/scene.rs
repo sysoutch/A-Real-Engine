@@ -8,6 +8,7 @@ use ron::value::RawValue;
 use serde::{Deserialize, Serialize};
 
 use crate::registry::Registry;
+use crate::Loading;
 
 /// The file format this engine writes. Raise it when the format changes, and
 /// convert older files in [`migrate`].
@@ -187,6 +188,12 @@ fn migrate(mut scene: Scene) -> Scene {
 pub fn spawn(world: &mut World, scene: &Scene) -> Result<SceneId, SceneError> {
     static NEXT: AtomicU64 = AtomicU64::new(1);
     let id = SceneId(NEXT.fetch_add(1, Ordering::Relaxed));
+    if let Some(mut loading) = world.get_resource_mut::<Loading>() {
+        let prefabs = scene.entities.iter();
+        for name in prefabs.filter_map(|entity| entity.prefab.as_ref()) {
+            loading.hurry(name);
+        }
+    }
     let registry = world.resource::<Registry>().clone();
     let mut spawned = Vec::new();
     let result = spawn_entities(world, &registry, scene, id, 0, None, &mut spawned);
@@ -231,6 +238,7 @@ pub fn change(world: &mut World, name: &str) -> Result<SceneId, SceneError> {
         return Err(SceneError::MissingScene(name.into()));
     };
     scenes.current = name.into();
+    crate::loading::finish(world, name);
     type Object = Or<(With<Transform>, With<Name>, With<SceneId>)>;
     let old: Vec<Entity> = world
         .query_filtered::<Entity, (Object, Without<Generated>)>()

@@ -16,6 +16,8 @@
 | Worlds from text | Via, installed by the user with one click, not packed with the engine | It is an alpha version, needs Python and NumPy (about 35 MB), and finished games do not need it |
 | Icons | Phosphor, regular style, through `egui-phosphor` (MIT) | Chosen by the user. No emojis in the editor; new icons go through `real_editor/src/icons.rs` |
 | Lua runtime | `omnilua` 0.7.6, standard Lua 5.4 in Rust | Works in the browser. `mlua` needs a C compiler for that, and any script error in `luaur` stopped the whole web page. Young, and slow at vector math, so scripts only see our own API and it can be replaced |
+| JavaScript runtime | The browser itself on the web, QuickJS-NG through `rquickjs` 0.15 on computers | Small (2.3 MB of source, three crates), MIT, needs only the C compiler that Rust on Windows already links with. Boa is about 60 crates and slower, V8 far too large. Without its `std` feature, which needs one more crate. For SHIP-10: it brings no bindings for Android and iOS, so those builds need its `bindgen` feature (more crates and libclang) or bindings made once and kept |
+| TypeScript | An own reader in `real_script/src/js/parse.rs` takes the types out | The ready-made ones (swc, oxc) are dozens of crates. The result was equal to that of Node for all 3,500 files it accepted. Types are checked by code editors, not by the engine |
 | Game UI | Own crate `real_ui`, not `egui` | Players need a look of its own, gamepads and scene files; `egui` is for tools |
 | Text | `cosmic-text` 0.19, with the font from `epaint_default_fonts` | Plain Rust, so it works in the browser; handles all scripts and right-to-left text |
 | Models | glTF only, a file acts as a prefab | Open format that all tools export; FBX has no good reader in plain Rust |
@@ -50,6 +52,7 @@
 | Export | Windows: one folder with the program, one packed file of assets, the license texts of all libraries. Web: a folder ready to upload, compressed, with the user name of the computer removed | Both were done by hand on 2026-12-22 |
 | Packing | Deflate through `flate2`, each file on its own, and not for images, ogg, mp3 and flac | It was in the engine already, is plain Rust and works in browsers. Saves about a quarter in Coin rush, half in a 3D preset. Sorting the bytes of models first made them larger, and the strongest level saves almost nothing over the usual one, but costs only export time |
 | Going public | On GitHub as `sysoutch/arealengine`. Made public on 2026-12-22, before Coin rush shipped, because the owner wanted releases built there | One launch with a playable game, the website and the code |
+| Ground to dig in | Our own volume of densities with surface nets, in blocks | Heights alone cannot have caves or arches. Surface nets give smooth ground with few triangles and need no tables. No new library was needed |
 
 ## Conventions
 

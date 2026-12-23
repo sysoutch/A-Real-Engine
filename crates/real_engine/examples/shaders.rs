@@ -9,7 +9,8 @@
 //! button to fly, and the number keys jump to places worth seeing. L goes
 //! through the quality levels, P through the looks and U through the skies, and
 //! K switches between the stylized and the low-poly style. M is for the music.
-//! `-- --shot <folder>` saves pictures instead.
+//! `-- --shot <folder>` saves pictures instead, and `-- --time` prints what
+//! each quality level costs.
 
 use real_animation::AnimationPlayer;
 use real_audio::{Audio, AudioSettings, Sound};
@@ -870,6 +871,10 @@ fn main() {
             save_pictures(app, folder, size.unwrap_or((1280, 720)), only);
             return;
         }
+        if arguments.get(1).map(String::as_str) == Some("--time") {
+            time_views(app);
+            return;
+        }
         if arguments.get(1).map(String::as_str) == Some("--clip") {
             let folder = arguments.get(2).expect("--clip needs a folder");
             // Names after the folder pick single clips.
@@ -1109,6 +1114,42 @@ fn save_skies(
                 image::ColorType::Rgba8,
             )
             .expect("could not save a picture");
+        }
+    }
+}
+
+/// What a few views cost on every quality level.
+#[cfg(not(target_arch = "wasm32"))]
+fn time_views(mut app: App) {
+    const SIZE: (u32, u32) = (1920, 1080);
+    let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
+        .expect("no graphics card available");
+    app.tick(0.0);
+    println!(
+        "{:<8} {:<10} {:>8} {:>12} {:>7}",
+        "", "", "ms", "triangles", "draws"
+    );
+    for level in QualityLevel::ALL {
+        app.world.resource_mut::<Quality>().level = level;
+        for (name, eye, target) in ["bending", "overview", "edges", "path"]
+            .into_iter()
+            .filter_map(|wanted| VIEWS.into_iter().find(|view| view.0 == wanted))
+        {
+            let mut cameras = app.world.query_filtered::<&mut Transform, With<Camera>>();
+            for mut transform in cameras.iter_mut(&mut app.world) {
+                *transform = Transform::from_translation(eye).looking_at(target, Vec3::Y);
+            }
+            app.tick(0.0);
+            // The best of a few rounds, because other programs run too.
+            let times = (0..4).map(|_| renderer.time_frames(&mut app.world, SIZE, 30));
+            let time = times.fold(f32::MAX, f32::min);
+            let stats = *app.world.resource::<FrameStats>();
+            println!(
+                "{:<8} {name:<10} {time:>8.2} {:>12} {:>7}",
+                level.name(),
+                stats.triangles,
+                stats.draws
+            );
         }
     }
 }

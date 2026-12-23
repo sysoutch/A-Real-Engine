@@ -1319,3 +1319,76 @@ fn ground_is_made_and_shaped() {
         .unwrap_err();
     assert!(problem.contains("terrain_make"), "{problem}");
 }
+
+#[test]
+fn interface_parts_are_made_changed_and_themed() {
+    let (_folder, mut hands) = empty_project("parts");
+    let all = hands.ok("catalog", json!({}));
+    assert!(all.contains("Settings window"), "{all}");
+    hands.ok(
+        "objects_create",
+        json!({ "objects": [
+            { "part": "Main button", "name": "Go" },
+            { "part": "Switch", "name": "Sound" },
+            { "part": "Text field", "name": "Player name" },
+        ]}),
+    );
+    let go = hands.ok(
+        "interface_set",
+        json!({ "object": "Go", "text": "Jump \"in\"", "look": "Danger", "enabled": false }),
+    );
+    assert!(go.contains("Jump"), "{go}");
+    let go = hands.ok("object_get", json!({ "object": "Go" }));
+    assert!(
+        go.contains("look:Danger") && go.contains("enabled:false"),
+        "{go}"
+    );
+    hands.ok("interface_set", json!({ "object": "Sound", "on": false }));
+    let sound = hands.ok("object_get", json!({ "object": "Sound" }));
+    assert!(sound.contains("on:false"), "{sound}");
+
+    let theme = hands.ok(
+        "interface_theme",
+        json!({ "theme": "Candy", "change": "(corner: 3.0)" }),
+    );
+    assert!(
+        theme.contains("game's own") && theme.contains("corner: 3.0"),
+        "{theme}"
+    );
+    for (tool, wrong, says) in [
+        ("interface_theme", json!({ "theme": "Rainbow" }), "Midnight"),
+        (
+            "interface_theme",
+            json!({ "change": "(colour: 1.0)" }),
+            "colour",
+        ),
+        (
+            "interface_theme",
+            json!({ "change": "(font: Some(\"no.ttf\"))" }),
+            "no.ttf",
+        ),
+        (
+            "interface_set",
+            json!({ "object": "Go", "on": true }),
+            "UiToggle",
+        ),
+        (
+            "interface_set",
+            json!({ "object": "Go", "look": "Shiny" }),
+            "Shiny",
+        ),
+        (
+            "objects_create",
+            json!({ "objects": [{ "part": "Wheel" }] }),
+            "Wheel",
+        ),
+    ] {
+        let problem = hands.run(tool, wrong).unwrap_err();
+        assert!(problem.contains(says), "{problem}");
+    }
+    assert_eq!(
+        hands.ok("interface_theme", json!({})),
+        theme,
+        "nothing changed"
+    );
+}

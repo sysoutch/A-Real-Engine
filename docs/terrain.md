@@ -84,7 +84,8 @@ carries. `terrain.tunnel` digs from one place to another, and `terrain.add`,
 
 Ask what is there with `terrain.is_solid(place)`, `terrain.kind(place)`,
 `terrain.depth(place)` and `terrain.floor(place)`. In C# the same functions are in
-`Terrain`, such as `Terrain.Dig(place, 1.2f, 0.5f)`. All of them are in the
+`Terrain`, such as `Terrain.Dig(place, 1.2f, 0.5f)`. In JavaScript two words are
+written together, as in `terrain.isSolid(place)`. All of them are in the
 [script functions](script-api.md).
 
 What is solid changes with the ground, so characters fall into holes and walk

@@ -712,6 +712,7 @@ cargo build --release --example editor
 copy target\release\lighthouse.exe target\release\examples\real_player.exe
 cargo run --release --example editor -- --export project dist\windows</code></pre>
 <p><code>dist\windows</code> then has your program, named after the project, and the project in one <code>.pack</code> file. <strong>Export</strong> in the window of your own editor does the same. <a href="projects.html#exporting-a-game">Starting a project</a> says more about exports.</p>
+<p>Your own editor packs every image, also those that only a model seems to use, because your Rust could ask for them by name.</p>
 <p>The libraries inside of your program have licenses that ask for their texts to come along. The installed editor has them for the engine in <code>licenses.txt</code>. Add those of the libraries that you use yourself.</p>
 <h2 id="for-browsers">For browsers</h2>
 <p>A browser needs another build, and a small program that connects it with the page:</p>

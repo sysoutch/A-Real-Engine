@@ -42,7 +42,7 @@ const PIECE: usize = 2_500;
 const MOST_PIECES: usize = 64;
 /// Neighbouring pieces share a call. If the visible ones lie apart, this many
 /// calls are allowed, and the smallest gaps are drawn too.
-const MOST_RANGES: usize = 4;
+pub(super) const MOST_RANGES: usize = 4;
 
 /// A part of a large mesh that is left out on its own.
 #[derive(Debug, Clone)]
@@ -53,23 +53,17 @@ pub(super) struct Piece {
     pub indices: Range<u32>,
 }
 
-/// Cuts a large mesh into blocks by sorting its triangles. Gives the sorted
-/// indices and the pieces, or nothing if the mesh is small.
-pub(super) fn cut(mesh: &Mesh) -> Option<(Vec<u32>, Vec<Piece>)> {
-    let count = mesh.indices.len() / 3;
-    if count < WORTH_PIECES || mesh.skin.is_some() {
-        return None;
-    }
+/// The block each triangle lies in, for about `wanted` blocks with equal
+/// sides. Blocks that are close to each other get close numbers.
+pub(super) fn blocks_of(mesh: &Mesh, wanted: usize) -> Vec<u32> {
     let place = |index: u32| Vec3::from(mesh.vertices[index as usize].position);
     let corners = || mesh.indices.iter().map(|&index| place(index));
-    let low = corners().reduce(Vec3::min)?;
-    let size = corners().reduce(Vec3::max)? - low;
+    let low = corners().fold(Vec3::MAX, Vec3::min);
+    let size = corners().fold(Vec3::MIN, Vec3::max) - low;
     let longest = size.max_element();
-    if longest <= 0.0 || !longest.is_finite() {
-        return None;
+    if wanted < 2 || longest <= 0.0 || !longest.is_finite() {
+        return vec![0; mesh.indices.len() / 3];
     }
-    // Blocks with equal sides, as many as it takes.
-    let wanted = (count / PIECE).clamp(2, MOST_PIECES);
     let mut along = 1;
     let blocks = |along: usize| {
         let side = longest / along as f32;
@@ -79,7 +73,6 @@ pub(super) fn cut(mesh: &Mesh) -> Option<(Vec<u32>, Vec<Piece>)> {
         along += 1;
     }
     let side = longest / along as f32;
-    // Blocks that are close to each other get close numbers.
     let number = |triangle: &[u32]| {
         let middle = (place(triangle[0]) + place(triangle[1]) + place(triangle[2])) / 3.0;
         let block = ((middle - low) / side).as_uvec3();
@@ -88,11 +81,20 @@ pub(super) fn cut(mesh: &Mesh) -> Option<(Vec<u32>, Vec<Piece>)> {
             number | pick(block.x, 0) | pick(block.z, 1) | pick(block.y, 2)
         })
     };
-    let mut triangles: Vec<(u32, &[u32])> = mesh
-        .indices
-        .chunks_exact(3)
-        .map(|triangle| (number(triangle), triangle))
-        .collect();
+    mesh.indices.chunks_exact(3).map(number).collect()
+}
+
+/// Cuts a large mesh into blocks by sorting its triangles. Gives the sorted
+/// indices and the pieces, or nothing if the mesh is small.
+pub(super) fn cut(mesh: &Mesh) -> Option<(Vec<u32>, Vec<Piece>)> {
+    let count = mesh.indices.len() / 3;
+    if count < WORTH_PIECES || mesh.skin.is_some() {
+        return None;
+    }
+    let place = |index: u32| Vec3::from(mesh.vertices[index as usize].position);
+    let wanted = (count / PIECE).clamp(2, MOST_PIECES);
+    let numbers = blocks_of(mesh, wanted).into_iter();
+    let mut triangles: Vec<(u32, &[u32])> = numbers.zip(mesh.indices.chunks_exact(3)).collect();
     triangles.sort_by_key(|(number, _)| *number);
 
     let mut indices = Vec::with_capacity(count * 3);
@@ -120,8 +122,9 @@ pub(super) fn cut(mesh: &Mesh) -> Option<(Vec<u32>, Vec<Piece>)> {
     Some((indices, pieces))
 }
 
-/// Joins the ranges of visible pieces, which come in order, into a few.
-pub(super) fn join(visible: impl Iterator<Item = Range<u32>>) -> Vec<Range<u32>> {
+/// Joins the ranges of visible pieces, which come in order, into `most` at the
+/// most.
+pub(super) fn join(visible: impl Iterator<Item = Range<u32>>, most: usize) -> Vec<Range<u32>> {
     let mut ranges: Vec<Range<u32>> = Vec::new();
     for range in visible {
         match ranges.last_mut() {
@@ -129,7 +132,7 @@ pub(super) fn join(visible: impl Iterator<Item = Range<u32>>) -> Vec<Range<u32>>
             _ => ranges.push(range),
         }
     }
-    while ranges.len() > MOST_RANGES {
+    while ranges.len() > most {
         let gap = |index: &usize| ranges[index + 1].start - ranges[*index].end;
         let Some(smallest) = (0..ranges.len() - 1).min_by_key(gap) else {
             break;
@@ -674,7 +677,7 @@ mod tests {
         assert!(pieces.iter().all(|piece| piece.high.x - piece.low.x < 20.0));
 
         let parts = [0..3, 3..6, 9..12, 30..33, 60..63, 90..93];
-        let joined = join(parts.into_iter());
+        let joined = join(parts.into_iter(), MOST_RANGES);
         assert_eq!(joined, [0..12, 30..33, 60..63, 90..93]);
     }
 }

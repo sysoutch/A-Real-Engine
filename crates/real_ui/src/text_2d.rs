@@ -455,7 +455,13 @@ fn write_one(
     if grid.is_some() && line < FEWEST_PIXELS {
         return;
     }
-    let line = line.min(MOST_PIXELS);
+    let mut line = line.min(MOST_PIXELS);
+    // Every size of a letter is drawn once and kept. Something that grows or
+    // shrinks would need a new one in every frame, so it only gets whole sizes
+    // and is scaled the rest of the way.
+    if (up.length() - 1.0).abs() > 0.001 {
+        line = line.round().max(1.0);
+    }
     // Meters in a pixel, before the object's scale.
     let pixel = text.size / line;
     let anchor = text.anchor.fraction();

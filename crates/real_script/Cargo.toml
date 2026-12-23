@@ -17,3 +17,11 @@ web-time.workspace = true
 # C# only runs on computers so far.
 [target.'cfg(any(windows, target_os = "linux", target_os = "macos"))'.dependencies]
 libloading.workspace = true
+
+# In browsers, the browser runs JavaScript.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys.workspace = true
+wasm-bindgen.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rquickjs.workspace = true

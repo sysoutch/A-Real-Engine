@@ -43,7 +43,14 @@ PLACES = [
     ("torch", (-0.35, 0, -0.45), (0.35, 0.95, 0.45), 0, 512, 0, 0.8, DEMOS),
     ("bush", (-0.8, -0.2, -0.8), (0.8, 0.9, 0.8), 0, 512, 0, 0.8, LANDSCAPE),
     ("ice_block", (-0.5,) * 3, (0.5,) * 3, 0, 512, 0, 0.15, LANDSCAPE),
-    ("kart", (-0.75, 0, -1.1), (0.75, 1.1, 1.1), 180, 512, 0, 0.5, PRESETS),
+    # A kart from its parts, in meters from the road below its middle. Wheels and
+    # the steering wheel are around the point that they turn around.
+    ("kart_body", (-1.0, 0.049, -1.1), (1.0, 1.0, 1.1), 180, 1024, 0, 0.35, PRESETS),
+    ("kart_wheel", (-0.2, -0.27, -0.27), (0.2, 0.27, 0.27), 90, 512, 0, 0.7, PRESETS),
+    ("kart_steering_wheel", (-0.2, -0.2, -0.326), (0.2, 0.2, 0.029), 0, 256, 0, 0.5, PRESETS),
+    ("kart_spoiler", (-0.5, 0, -0.5), (0.5, 1.0, 0.5), 180, 256, 0, 0.35, PRESETS),
+    ("kart_seat", (-0.29, 0, -0.5), (0.29, 1.0, 0.5), 180, 512, 0, 0.75, PRESETS),
+    ("kart_engine", (-0.21, 0, -0.5), (0.21, 1.0, 0.5), -90, 512, 0.35, 0.4, PRESETS),
     ("hero", (-1.0, 0, -1.0), (1.0, 1.97, 1.0), 180, 1024, 0, 0.75, COIN_RUSH),
     ("figure", (-1.0, -1.0, -1.0), (1.0, 1.0, 1.0), 180, 512, 0, 0.75, PRESETS),
 ]
@@ -147,6 +154,18 @@ def rig(rules, points, normals):
     for own in (1, -1):
         joints += [(rules["leg"] * own, rules["hips"]), (knee[0] * own, knee[1])]
     return points, normals, weights, numpy.array([(a, b, middle) for a, b in joints], float)
+
+
+def joined(first, second):
+    """Two turns as quaternions: the second, and then the first."""
+    (a, b, c, d), (x, y, z, w) = first, second
+    return numpy.array([d * x + a * w + b * z - c * y, d * y - a * z + b * w + c * x, d * z + a * y - b * x + c * w, d * w - a * x - b * y - c * z])
+
+
+def turned_by(up, aside=0):
+    """A turn around X, and then one around Y, in degrees."""
+    (up, tall), (aside, wide) = ((numpy.sin(half), numpy.cos(half)) for half in numpy.radians([up / 2, aside / 2]))
+    return joined([0, aside, 0, wide], [up, 0, 0, tall])
 
 
 def clean_cap(data, uvs, triangles, heights):
@@ -312,11 +331,15 @@ def fit(source, name, place, box=None):
             done["animations"].append({"name": animation["name"], "samplers": samplers, "channels": channels})
         if name == "figure":
             # At the wheel of a kart: legs and arms to the front, in degrees.
-            sitting = {7: 86, 9: 86, 8: -30, 10: -30, 3: 66, 5: 66, 4: 24, 6: 24}
+            # The hands come together at the steering wheel.
+            sitting = {7: turned_by(86), 9: turned_by(86), 8: turned_by(-30), 10: turned_by(-30)}
+            for arm, hand, inward in ((3, 4, -1), (5, 6, 1)):
+                sitting[arm] = turned_by(62, 8 * inward)
+                back = sitting[arm] * [-1, -1, -1, 1]
+                sitting[hand] = joined(back, turned_by(86, 32 * inward))
             samplers, channels = [], []
-            for bone, degrees in sitting.items():
-                half = numpy.radians(degrees) / 2
-                turned = numpy.tile([numpy.sin(half), 0, 0, numpy.cos(half)], (2, 1))
+            for bone, turn in sitting.items():
+                turned = numpy.tile(turn, (2, 1))
                 times = put(numpy.array([[0.0], [1.0]]), "f4", "SCALAR", min=[0.0], max=[1.0])
                 samplers.append({"input": times, "output": put(turned, "f4", "VEC4"), "interpolation": "LINEAR"})
                 channels.append({"sampler": len(samplers) - 1, "target": {"node": bone, "path": "rotation"}})

@@ -69,10 +69,8 @@ const LEVELS: usize = 3;
 const STEP: [i32; LEVELS] = [1, 2, 4];
 /// From how many blocks away the next one is shown.
 const LEVEL_FROM: [f32; LEVELS] = [0.0, 3.0, 7.0];
-/// The same for grass: all of it, a part of it, nothing.
-const GRASS_FROM: [f32; 2] = [2.0, 5.5];
-/// In the distance, one of so many blades is left, and wider.
-const GRASS_LEFT: usize = 4;
+/// From here on no grass is shown. Until then the renderer thins it out.
+const GRASS_FROM: [f32; 1] = [9.0];
 /// It has to get so much closer or further before anything is exchanged, so
 /// that nothing goes back and forth.
 const STAY: f32 = 0.15;
@@ -83,9 +81,8 @@ const LIGHT_WAITS: u32 = 8;
 
 #[derive(Default)]
 struct Patch {
-    shown: Option<(Entity, usize)>,
-    /// With all blades, and with few.
-    meshes: [Option<Handle<Mesh>>; 2],
+    shown: Option<Entity>,
+    mesh: Option<Handle<Mesh>>,
     fingerprint: u64,
     is_empty: bool,
 }
@@ -476,24 +473,14 @@ impl Shown {
             }
             patch.fingerprint = fingerprint;
             if patch.is_empty {
-                for mesh in &mut patch.meshes {
-                    give_back(world, owner, mesh);
-                }
+                give_back(world, owner, &mut patch.mesh);
                 continue;
             }
             put(
                 world,
                 owner,
-                &mut patch.meshes[0],
+                &mut patch.mesh,
                 grass::mesh(&roots, grass_height),
-            );
-            let few = roots.iter().step_by(GRASS_LEFT);
-            let few = few.map(|(place, size)| (*place, size * 1.35)).collect();
-            put(
-                world,
-                owner,
-                &mut patch.meshes[1],
-                grass::mesh(&few, grass_height),
             );
         }
     }
@@ -582,36 +569,31 @@ impl Shown {
                     (index / grass::PATCHES) as f32 * side,
                 );
                 let away = far(low + corner, Vec3::new(side, wide, side));
-                let now = patch.shown.map_or(GRASS_FROM.len(), |(_, level)| level);
-                let level = level_for(away, &GRASS_FROM, now);
-                let wanted = match (patch.is_empty, self.settings.grass) {
-                    (false, Some(material)) => patch
-                        .meshes
-                        .get(level)
-                        .copied()
-                        .flatten()
-                        .map(|mesh| MeshRenderer { mesh, material }),
+                let near = level_for(away, &GRASS_FROM, patch.shown.is_none() as usize) == 0;
+                let wanted = match (near && !patch.is_empty, self.settings.grass) {
+                    (true, Some(material)) => {
+                        patch.mesh.map(|mesh| MeshRenderer { mesh, material })
+                    }
                     _ => None,
                 };
                 match (wanted, patch.shown) {
                     (None, None) => {}
-                    (None, Some((entity, _))) => {
+                    (None, Some(entity)) => {
                         world.try_despawn(entity).ok();
                         patch.shown = None;
                     }
-                    (Some(renderer), Some((entity, shown))) => {
+                    (Some(renderer), Some(entity)) => {
                         let old = world.get::<MeshRenderer>(entity).copied();
                         let same = old.is_some_and(|old| {
                             (old.mesh, old.material) == (renderer.mesh, renderer.material)
                         });
-                        if shown != level || !same {
+                        if !same {
                             world.entity_mut(entity).insert(renderer);
-                            patch.shown = Some((entity, level));
                         }
                     }
                     (Some(renderer), None) => {
                         let blades = (Generated, renderer, ChildOf(part.entity));
-                        patch.shown = Some((world.spawn(blades).id(), level));
+                        patch.shown = Some(world.spawn(blades).id());
                     }
                 }
             }
@@ -624,7 +606,7 @@ fn drop_part(world: &mut World, owner: Entity, mut part: Part) {
     for level in &mut part.levels {
         give_back(world, owner, level);
     }
-    for mesh in part.patches.iter_mut().flat_map(|patch| &mut patch.meshes) {
+    for mesh in part.patches.iter_mut().map(|patch| &mut patch.mesh) {
         give_back(world, owner, mesh);
     }
 }

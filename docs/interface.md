@@ -10,6 +10,45 @@ fingers to look at.
 
 ![The Create menu of the editor with the parts of an interface](../website/img/docs/create.webp "The parts in the Create menu.")
 
+## Ready-made parts
+
+The **Interface** tab next to the assets has finished buttons, switches, text
+fields, windows and whole menus. Click one to add it, or drag it to its place in the
+Game tab. They are also in **Create > Interface**. If a list is selected, a new part
+goes into it.
+
+| Group | Parts |
+| --- | --- |
+| Buttons | Main, normal, outlined, plain, danger, big, small and icon button |
+| Settings | Switch, checkbox, options, slider, choice list, stepper, text field, search field, tabs |
+| Show | Title, label, progress bar, health bar, hint |
+| Boxes | Panel, scroll list, window, dialog |
+| Screens | Main menu, pause menu, settings window |
+
+Each part is made of normal objects. Open it in the hierarchy, and change, move or
+delete whatever is inside. Nothing links it to the original. To use your own version
+again, make a prefab of it.
+
+All of them work with the mouse, fingers, the keyboard and a gamepad, and look
+different when they are hovered, pressed, chosen with keys or disabled.
+`games/interface_parts` shows every part in every state and theme.
+
+## Themes
+
+A theme has the colors, corners, lines and fonts of all parts. Press **Theme** in the
+Interface tab to choose one of six: Midnight, Daylight, Candy, Terminal, Parchment
+or Contrast. The colors, corners, fonts and the speed of movements below them can be
+changed, and the whole game follows at once.
+
+- **UiStyle** makes any element follow the theme. **Look** says as what: `Primary`
+  is the button most players want, `Panel` a box, `Note` a text that matters less.
+  Turn off **Colors**, **Corners** or **Font** to use those of the element's
+  UiPanel and UiText instead.
+- **UiTheme** on an object gives it and everything inside a theme of its own.
+- Interfaces without a UiStyle never change with the theme.
+- A script changes it while the game runs: `ui.theme("Candy")`, or only a part
+  with `ui.theme(nil, { corner = 20 })`.
+
 ## Sizes
 
 Lengths are in units. The shorter side of the screen always has 720 of them, so
@@ -53,7 +92,34 @@ hierarchy.
 - **UiButton**: makes an element clickable. A normal button also has a UiPanel
   and a UiText.
 - **UiList**: puts what is inside below or beside each other, in the order of
-  the hierarchy.
+  the hierarchy. **Wrap** starts a new row where there is no more room to the
+  right, so that the same list fits a wide screen and a phone.
+
+## What it does
+
+The ready-made parts use these. They can be added to any element.
+
+- **UiToggle**: is on or off, and changes when it is pressed. With **One of many**,
+  it turns off the others next to it, as tabs do. **Shows** is the name of an
+  object that is only there while it is on, such as the page of a tab.
+- **UiChoice**: one of several texts, in a list that opens or with an arrow on each
+  side.
+- **UiField**: players write in it. **Kind** is `Text`, `Number` or `Secret`, which
+  shows dots, and **Longest** is the most letters it takes. It has one line.
+- **UiScroll**: shows a part of what is inside, and moves it with the wheel, a
+  finger, the bar, Page up and Page down, or the right stick. Give it a size, and a
+  UiList for its rows.
+- **UiWindow**: opens on top of the rest. **Blocks** keeps players from using what is
+  behind it, **Escape** lets Escape and B close it, and **Moves** lets the mouse drag
+  it.
+- **UiOpen**: a button with it shows or hides the object with the name in **Opens**,
+  and **Closes** closes the window it is in. Menus work without a script that way.
+- **UiFade**: fades an element in and out when **Visible** changes, and lets it come
+  from a little away.
+- **UiHint**: explains the element in a small bubble, when the mouse rests on it, keys
+  chose it or a finger stays on it.
+
+A button that is not **Enabled** is pale and cannot be pressed.
 
 ## Control
 
@@ -62,12 +128,39 @@ left stick, players choose a button or slider, and Enter, Space or the lower
 gamepad button (A) presses it. Turn off **Keyboard** for buttons that are on
 screen while the game goes on, so that these keys only control the game.
 
+Tab goes to the next one and Shift+Tab back, the shoulder buttons (LB and RB) change
+tabs, and Escape or B closes the window in front. While a window blocks what is behind
+it, keys stay inside of it.
+
+In a text field, arrows, Home and End, Shift to select, Ctrl+A, C, X and V and double
+clicks work as in other programs. Enter ends writing. In a browser on a phone, the
+phone's keyboard opens. With a gamepad, up and down change the letter and right goes
+on to the next.
+
 Interfaces also work while the game is stopped with `time.set_speed(0)`.
 
 ## Scripts
 
 A script hears about its own element and everything inside, so one script can
 take care of a whole menu. See [scripting](scripting.md).
+
+```lua
+function Settings:on_toggle(part, on)
+    if part.name == "Mute" then audio.set_volume("music", on and 0 or 1) end
+end
+
+function Settings:on_choose(part, index, text)
+    print(part.name .. " is now " .. text)
+end
+
+function Settings:on_submit(field, text)
+    self.player = text
+end
+```
+
+`part.on`, `part.choice` (counted from 0), `part.scroll`, `field.text` and
+`field.writing` can be read and set, and `part:fade(0)` lets something disappear.
+`spawn("ui dialog")` makes a ready-made part: `ui ` and its name in small letters.
 
 `find("Heart").icon = "heart-break"` shows another icon, and `""` shows none. In C#,
 it is `Find("Heart").Icon`.

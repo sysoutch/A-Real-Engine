@@ -3,6 +3,7 @@
 pub mod animation;
 pub mod app;
 pub mod assets;
+pub mod background;
 pub mod input;
 mod logging;
 pub mod model;
@@ -10,6 +11,7 @@ pub mod render;
 pub mod time;
 pub mod transform;
 mod window;
+pub mod writing;
 
 pub use bevy_ecs;
 pub use glam;
@@ -28,7 +30,7 @@ pub mod prelude {
         LookPreset, LowPoly, Material, Mesh, MeshRenderer, NormalImages, Overlay, OverlayQuad,
         PathEdge, PathShape, PixelImages, PointLight, Presence, Projection, Quality, QualityLevel,
         QualityPart, Road, Shadow2d, SimpleMeshes, SkyPreset, Skybox, SnowTrail, SnowTrails,
-        SpareMaterials, Sprite, Surface, TextureSize, TrailKind, Transparency, ViewMode,
+        SpareMaterials, Sprite, Surface, TextureSize, TrailKind, Transparency, Uploads, ViewMode,
     };
     pub use crate::time::Time;
     pub use crate::transform::{Generated, GlobalTransform, Transform};

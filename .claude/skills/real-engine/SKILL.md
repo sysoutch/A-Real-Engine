@@ -62,7 +62,11 @@ written as in a scene file, which is RON:
   make an Empty named "Trees" first, then put the trees inside.
 - Models and prefabs of the project are placed with `prefab`, such as
   `models/tree.glb`. 3D presets bring `models/figure.glb` (clips Idle, Walk, Run,
-  Jump, Cheer, Sit), `kart.glb` and `crate.glb`. `prefab_get` lists them and shows what is in one.
+  Jump, Cheer, Sit), `crate.glb`, and the parts of a kart: `kart_body.glb`, `kart_wheel.glb`,
+  `kart_steering_wheel.glb`, `kart_seat.glb`, `kart_engine.glb` and `kart_spoiler.glb`. `prefab_get`
+  lists them and shows what is in one.
+- `kart.lua` turns the parts by their names: `Front wheel ...` and `Back wheel ...` roll, front wheels
+  steer, and so does `Steering wheel`.
 
 ## Prefabs
 
@@ -154,6 +158,20 @@ overhangs. Use it when players shall dig, or a flat floor is not enough.
 Interface parts (Text, Button, Panel, Bar, Slider, List) are on the screen,
 not in the world. They have no `position` of the world.
 
+- Start from ready-made parts: `objects_create` with `part`, such as `Main
+  button`, `Switch`, `Text field`, `Scroll list`, `Dialog`, `Pause menu` or
+  `Settings window`. `catalog` lists all. They work with mouse, fingers, keys and a
+  gamepad, and consist of normal objects that you can change.
+- `interface_theme` shows and changes the colors, corners and fonts of all parts
+  at once. Choose a theme that fits the game first. Do not color single parts:
+  give them another `look` with `interface_set`. `Primary` is for the one button
+  that most players want.
+- `interface_set` also changes `text`, `look`, `on` and `enabled`.
+- Menus need no script to open and close: `UiOpen` on a button names the object
+  to show, and `closes: true` closes its window. Scripts hear `on_click`,
+  `on_change`, `on_toggle`, `on_choose`, `on_type`, `on_submit` and `on_close`.
+- `UiList` with `wrap: true` and a width starts new rows, for phones. What does
+  not fit goes into a `UiScroll` with a size.
 - `interface_get` lists the interface as a tree and says where each part is
   on the screen in pixels. Call it before moving something, and after, to see
   what overlaps or is outside the screen.
@@ -250,16 +268,27 @@ not in the world. They have no `position` of the world.
 
 ## Scripts
 
-Scripts are files in the project's `scripts` folder, in Lua (`.lua`) or C#
-(`.cs`). Write them with your normal file tools. The editor notices new and
+Scripts are files in the project's `scripts` folder, in Lua (`.lua`),
+JavaScript (`.js`), TypeScript (`.ts`) or C# (`.cs`). Use the language that the
+project already uses. C# does not run in browsers. Write them with your normal file tools. The editor notices new and
 changed files by itself, also while the game runs. Then give a script to an
 object with `scripts` in `objects_create` or `object_change`.
 
-The project's `docs` or the engine's `docs/scripting.md`, `docs/csharp.md`
-and `docs/script-api.md` say what scripts can call. Read the script API
-before writing a script. Do not invent functions. Two that are easy to miss:
-`save.write` and `save.read` keep progress and settings from one game to the
-next, and `water.height` tells where the water's surface is, for boats.
+The project's `docs` or the engine's `docs/scripting.md`, `docs/javascript.md`,
+`docs/csharp.md` and `docs/script-api.md` say what scripts can call. Read the
+script API before writing a script. Do not invent functions. Three that are easy to
+miss: `save.write` and `save.read` keep progress and settings from one game to
+the next, `water.height` tells where the water's surface is, for boats, and
+`loading.start("level_2")` loads a scene, prefab, model or image early. Only what
+the first scene shows is loaded before the game starts. `scene.load` goes on with
+the old scene until the new one is loaded, so nothing after it may expect the new
+scene at once.
+
+In JavaScript, names are written `input.keyPressed` and `entity.lookAt`, vectors
+are added with `a.plus(b)` and `a.times(2)`, and `this.task(function* () { yield
+1; })` waits, not `await`. TypeScript only has its types taken out, so no `enum`,
+`namespace` or decorators. `.editor/real-engine.d.ts` in the project lists
+everything with its types.
 
 ## Playing
 
@@ -283,6 +312,8 @@ next, and `water.height` tells where the water's surface is, for boats.
   engine. With `target` `web` it writes a page for browsers instead, to upload to a
   website. C# scripts do not run there, so write Lua for a game that is meant for
   the web. Only when the user asks for it.
+- In a phone's browser the game fills the screen from the first touch on, without the
+  address bar. `full_screen_on_phones: false` in `project_settings` turns that off.
 - It takes the project as it is saved, so `scene_save` first. The game's icon is
   `icon` in `project_settings`, a square image of the project.
 - Pass its notes on to the user: a game with C# scripts needs .NET on the
