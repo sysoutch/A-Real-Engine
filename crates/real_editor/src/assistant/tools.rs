@@ -176,10 +176,10 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "objects_create",
-        about: "Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Bush, Sun, Point light, 3D camera, Sprite, \"Lamp (2D)\", Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.",
+        about: "Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Fir, Tree, Bush, Sun, Point light, 3D camera, Sprite, \"Lamp (2D)\", Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.",
         input: r#""properties": {"objects": {"type": "array", "minItems": 1, "items": {"type": "object", "properties": {
             "kind": {"type": "string", "description": "A kind from catalog. Empty if left out."},
-            "prefab": {"type": "string", "description": "A prefab or model of the project, such as models/tree.glb."},
+            "prefab": {"type": "string", "description": "A prefab or model of the project, such as models/chest.glb. Trees and bushes need no model: use the kinds Fir, Tree and Bush, and change their component Plant."},
             "effect": {"type": "string", "description": "A particle effect from catalog, such as fire."},
             SPEC
         }}}}, "required": ["objects"]"#,
@@ -218,7 +218,7 @@ const TOOLS: &[Tool] = &[
     Tool {
         name: "prefab_get",
         about: "Without a name, lists the prefabs and models of the project, how many objects of the scene are made from each, and which model has a low-poly version. With a name, shows the parts that prefab or model is made of.",
-        input: r#""properties": {"prefab": {"type": "string", "description": "Such as prefabs/coin.prefab.ron or models/tree.glb, or just coin."}}"#,
+        input: r#""properties": {"prefab": {"type": "string", "description": "Such as prefabs/coin.prefab.ron or models/chest.glb, or just coin."}}"#,
         run: prefabs::get,
     },
     Tool {
@@ -238,10 +238,10 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "prefab_replace",
-        about: "Makes objects use another prefab or model, such as the low-poly version of a tree. Each object keeps its place, its name if it was its own, the objects inside it and the components that were added to it.",
+        about: "Makes objects use another prefab or model, such as the low-poly version of a chest. Each object keeps its place, its name if it was its own, the objects inside it and the components that were added to it.",
         input: r#""properties": {
             "objects": {"type": "array", "items": OBJECT, "minItems": 1},
-            "with": {"type": "string", "description": "The prefab or model to use instead, such as models/pine_low.glb. prefab_get lists them."},
+            "with": {"type": "string", "description": "The prefab or model to use instead, such as models/chest_low.glb. prefab_get lists them."},
             "all_alike": {"type": "boolean", "description": "Also replace every other object of the scene that is made from the same prefab or model."}
         }, "required": ["objects", "with"]"#,
         run: prefabs::replace,

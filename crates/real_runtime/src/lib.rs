@@ -7,6 +7,7 @@ mod interface;
 mod material;
 mod model;
 mod pack;
+mod plants;
 mod project;
 mod script;
 
@@ -33,6 +34,7 @@ pub fn plugin(app: &mut App) {
         .add_plugin(real_script::plugin)
         .add_plugin(real_ui::plugin)
         .add_plugin(model::plugin)
+        .add_plugin(plants::plugin)
         .add_plugin(script::plugin)
         .add_plugin(interface::plugin)
         .add_plugin(animation::plugin);

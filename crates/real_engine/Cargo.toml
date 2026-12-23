@@ -25,6 +25,8 @@ winit.workspace = true
 [dev-dependencies]
 # For the walker in the example `shaders`.
 real_animation.workspace = true
+# Trees and bushes.
+real_plants.workspace = true
 # For its music.
 real_audio.workspace = true
 

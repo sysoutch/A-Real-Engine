@@ -1472,169 +1472,157 @@
             },
         ),
         (
-            name: Some("Pine"),
-            prefab: Some("models/pine.glb"),
+            name: Some("Fir"),
             components: {
-                "Transform": (translation: (-8.6, 2.162, -8.4), rotation: (0, 0.1987, 0, 0.9801), scale: (2.3, 2.3, 2.3)),
-                "MeshCollider": (),
+                "Transform": (translation: (-8.6, 0, -8.4), rotation: (0, 0.1987, 0, 0.9801), scale: (1.171, 1.171, 1.171)),
+                "Plant": (kind: Fir, seed: 1),
             },
         ),
         (
             name: Some("Golden tree"),
-            prefab: Some("models/tree_gold.glb"),
             components: {
-                "Transform": (translation: (8.5, -0.06, -8.7), rotation: (0, 0.5646, 0, 0.8253), scale: (1.3, 1.3, 1.3)),
-                "MeshCollider": (),
+                "Transform": (translation: (8.5, 0, -8.7), rotation: (0, 0.5646, 0, 0.8253), scale: (0.934, 0.934, 0.934)),
+                "Plant": (kind: Leafy, seed: 4, leaf_color: (0.85, 0.27, 0.02)),
             },
         ),
         (
             name: Some("Tree"),
-            prefab: Some("models/tree.glb"),
             components: {
-                "Transform": (translation: (-8.9, -0.06, 3), rotation: (0, 0.7833, 0, 0.6216), scale: (1.15, 1.15, 1.15)),
-                "MeshCollider": (),
+                "Transform": (translation: (-8.9, 0, 3), rotation: (0, 0.7833, 0, 0.6216), scale: (0.826, 0.826, 0.826)),
+                "Plant": (kind: Leafy, seed: 1),
             },
         ),
         (
-            name: Some("Pine"),
-            prefab: Some("models/pine.glb"),
+            name: Some("Fir"),
             components: {
-                "Transform": (translation: (8.8, 1.786, -3.5), rotation: (0, 0.2955, 0, 0.9553), scale: (1.9, 1.9, 1.9)),
-                "MeshCollider": (),
-            },
-        ),
-        (
-            name: Some("Tree"),
-            prefab: Some("models/tree.glb"),
-            components: {
-                "Transform": (translation: (-3.2, -0.06, -9), rotation: (0, 0.3894, 0, 0.9211), scale: (1.3, 1.3, 1.3)),
-                "MeshCollider": (),
-            },
-        ),
-        (
-            name: Some("Pine"),
-            prefab: Some("models/pine.glb"),
-            components: {
-                "Transform": (translation: (3.4, 1.927, -9.2), rotation: (0, 0.8912, 0, 0.4536), scale: (2.05, 2.05, 2.05)),
-                "MeshCollider": (),
+                "Transform": (translation: (8.8, 0, -3.5), rotation: (0, 0.2955, 0, 0.9553), scale: (0.967, 0.967, 0.967)),
+                "Plant": (kind: Fir, seed: 2),
             },
         ),
         (
             name: Some("Tree"),
-            prefab: Some("models/tree.glb"),
             components: {
-                "Transform": (translation: (9, -0.06, 5.2), rotation: (0, 0.0998, 0, 0.9950), scale: (1.25, 1.25, 1.25)),
-                "MeshCollider": (),
+                "Transform": (translation: (-3.2, 0, -9), rotation: (0, 0.3894, 0, 0.9211), scale: (0.934, 0.934, 0.934)),
+                "Plant": (kind: Leafy, seed: 2),
             },
         ),
         (
-            name: Some("Pine"),
-            prefab: Some("models/pine.glb"),
+            name: Some("Fir"),
             components: {
-                "Transform": (translation: (-9.1, 1.598, -2.8), rotation: (0, 0.6816, 0, 0.7317), scale: (1.7, 1.7, 1.7)),
-                "MeshCollider": (),
+                "Transform": (translation: (3.4, 0, -9.2), rotation: (0, 0.8912, 0, 0.4536), scale: (1.044, 1.044, 1.044)),
+                "Plant": (kind: Fir, seed: 3, height: 5.2, width: 2.6),
             },
         ),
         (
-            name: Some("Pine"),
-            prefab: Some("models/pine.glb"),
+            name: Some("Tree"),
             components: {
-                "Transform": (translation: (8.9, 1.41, 8.7), rotation: (0, 0.4794, 0, 0.8776), scale: (1.5, 1.5, 1.5)),
-                "MeshCollider": (),
+                "Transform": (translation: (9, 0, 5.2), rotation: (0, 0.0998, 0, 0.9950), scale: (0.898, 0.898, 0.898)),
+                "Plant": (kind: Leafy, seed: 1),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            components: {
+                "Transform": (translation: (-9.1, 0, -2.8), rotation: (0, 0.6816, 0, 0.7317), scale: (0.865, 0.865, 0.865)),
+                "Plant": (kind: Fir, seed: 1),
+            },
+        ),
+        (
+            name: Some("Fir"),
+            components: {
+                "Transform": (translation: (8.9, 0, 8.7), rotation: (0, 0.4794, 0, 0.8776), scale: (0.764, 0.764, 0.764)),
+                "Plant": (kind: Fir, seed: 2),
             },
         ),
         (
             name: Some("Golden tree"),
-            prefab: Some("models/tree_gold.glb"),
             components: {
-                "Transform": (translation: (-8.8, -0.06, 8.8), rotation: (0, 0.1987, 0, 0.9801), scale: (1.2, 1.2, 1.2)),
-                "MeshCollider": (),
+                "Transform": (translation: (-8.8, 0, 8.8), rotation: (0, 0.1987, 0, 0.9801), scale: (0.862, 0.862, 0.862)),
+                "Plant": (kind: Leafy, seed: 4, leaf_color: (0.85, 0.27, 0.02)),
             },
         ),
         (
-            name: Some("Pine"),
-            prefab: Some("models/pine.glb"),
+            name: Some("Fir"),
             components: {
-                "Transform": (translation: (-6.2, 1.504, -9.4), rotation: (0, 0.9927, 0, 0.1205), scale: (1.6, 1.6, 1.6)),
-                "MeshCollider": (),
+                "Transform": (translation: (-6.2, 0, -9.4), rotation: (0, 0.9927, 0, 0.1205), scale: (0.815, 0.815, 0.815)),
+                "Plant": (kind: Fir, seed: 3, height: 5.2, width: 2.6),
             },
         ),
         (
-            name: Some("Pine"),
-            prefab: Some("models/pine.glb"),
+            name: Some("Fir"),
             components: {
-                "Transform": (translation: (9.3, 1.457, -6.2), rotation: (0, 0.8134, 0, 0.5817), scale: (1.55, 1.55, 1.55)),
-                "MeshCollider": (),
-            },
-        ),
-        (
-            name: Some("Bush"),
-            components: {
-                "Transform": (translation: (-9, 0, -6), scale: (1.1, 1.1, 1.1)),
-                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
+                "Transform": (translation: (9.3, 0, -6.2), rotation: (0, 0.8134, 0, 0.5817), scale: (0.789, 0.789, 0.789)),
+                "Plant": (kind: Fir, seed: 1),
             },
         ),
         (
             name: Some("Bush"),
             components: {
-                "Transform": (translation: (-4.7, 0, -9.4), scale: (0.8, 0.8, 0.8)),
-                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
+                "Transform": (translation: (-9, 0, -6), scale: (1.045, 1.045, 1.045)),
+                "Plant": (kind: Bush, seed: 1),
             },
         ),
         (
             name: Some("Bush"),
             components: {
-                "Transform": (translation: (6.4, 0, -9.2), scale: (1.2, 1.2, 1.2)),
-                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
+                "Transform": (translation: (-4.7, 0, -9.4), scale: (0.76, 0.76, 0.76)),
+                "Plant": (kind: Bush, seed: 2, blossoms: 0.6),
             },
         ),
         (
             name: Some("Bush"),
             components: {
-                "Transform": (translation: (9.2, 0, -0.9), scale: (1, 1, 1)),
-                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
+                "Transform": (translation: (6.4, 0, -9.2), scale: (1.14, 1.14, 1.14)),
+                "Plant": (kind: Bush, seed: 3, blossoms: 0),
             },
         ),
         (
             name: Some("Bush"),
             components: {
-                "Transform": (translation: (9.2, 0, 3.4), scale: (0.8, 0.8, 0.8)),
-                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
+                "Transform": (translation: (9.2, 0, -0.9), scale: (0.95, 0.95, 0.95)),
+                "Plant": (kind: Bush, seed: 1),
             },
         ),
         (
             name: Some("Bush"),
             components: {
-                "Transform": (translation: (5.6, 0, 9.2), scale: (0.9, 0.9, 0.9)),
-                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
+                "Transform": (translation: (9.2, 0, 3.4), scale: (0.76, 0.76, 0.76)),
+                "Plant": (kind: Bush, seed: 2, blossoms: 0.6),
             },
         ),
         (
             name: Some("Bush"),
             components: {
-                "Transform": (translation: (-5.4, 0, 9.1), scale: (1.2, 1.2, 1.2)),
-                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
+                "Transform": (translation: (5.6, 0, 9.2), scale: (0.855, 0.855, 0.855)),
+                "Plant": (kind: Bush, seed: 3, blossoms: 0),
             },
         ),
         (
             name: Some("Bush"),
             components: {
-                "Transform": (translation: (-9.2, 0, 6), scale: (0.95, 0.95, 0.95)),
-                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
+                "Transform": (translation: (-5.4, 0, 9.1), scale: (1.14, 1.14, 1.14)),
+                "Plant": (kind: Bush, seed: 1),
             },
         ),
         (
             name: Some("Bush"),
             components: {
-                "Transform": (translation: (1.2, 0, -9.3), scale: (0.8, 0.8, 0.8)),
-                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
+                "Transform": (translation: (-9.2, 0, 6), scale: (0.902, 0.902, 0.902)),
+                "Plant": (kind: Bush, seed: 2, blossoms: 0.6),
             },
         ),
         (
             name: Some("Bush"),
             components: {
-                "Transform": (translation: (-9.3, 0, -0.2), scale: (0.85, 0.85, 0.85)),
-                "MeshRenderer": (mesh: "bush", material: "materials/bush.material.ron"),
+                "Transform": (translation: (1.2, 0, -9.3), scale: (0.76, 0.76, 0.76)),
+                "Plant": (kind: Bush, seed: 3, blossoms: 0),
+            },
+        ),
+        (
+            name: Some("Bush"),
+            components: {
+                "Transform": (translation: (-9.3, 0, -0.2), scale: (0.807, 0.807, 0.807)),
+                "Plant": (kind: Bush, seed: 1),
             },
         ),
         (

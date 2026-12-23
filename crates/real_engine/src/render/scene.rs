@@ -297,6 +297,15 @@ impl Material {
         self
     }
 
+    /// Lets a [`Surface::Lit`] material with [`Transparency::Cutout`] sway in
+    /// the wind, such as the crown of a tree: `meters` is how far it goes four
+    /// meters above its object. The object itself stays where it is.
+    pub fn with_sway(mut self, meters: f32) -> Self {
+        // The other surfaces have their second color there.
+        self.color2.x = meters;
+        self
+    }
+
     /// Use with a finely divided [`Mesh::plane`], which the waves bend.
     pub fn water() -> Self {
         Self {

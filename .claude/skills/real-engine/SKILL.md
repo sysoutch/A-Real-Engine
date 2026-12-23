@@ -60,8 +60,13 @@ written as in a scene file, which is RON:
 - `objects_create` takes many objects in one call. Build a level in a few
   calls, not one call per object. Give `parent` to keep things in groups:
   make an Empty named "Trees" first, then put the trees inside.
+- Trees and bushes are built in, so never generate or import models for them.
+  Use the kinds Fir, "Snowy fir", Tree, "Autumn tree", "Blossoming tree" and
+  Bush, and change the component `Plant` (kind, seed, height, width, leaf_color,
+  snow, blossoms and more). For rows and forests use three or four different
+  `seed`s, and turn and scale each object a little.
 - Models and prefabs of the project are placed with `prefab`, such as
-  `models/tree.glb`. 3D presets bring `models/figure.glb` (clips Idle, Walk, Run,
+  `models/chest.glb`. 3D presets bring `models/figure.glb` (clips Idle, Walk, Run,
   Jump, Cheer, Sit), `kart.glb` and `crate.glb`. `prefab_get` lists them and shows what is in one.
 
 ## Prefabs
@@ -73,7 +78,7 @@ A prefab is something saved once and used many times, such as a coin.
   many times, not after.
 - `prefab_replace` makes objects use another prefab or model and keeps their
   places. With `all_alike` it changes every object made from the same one,
-  for example all pines to their low-poly version.
+  for example all crates to their low-poly version.
 - `prefab_unpack` turns an object made from a prefab or model into ordinary
   objects, when one part has to be changed, moved or removed.
 

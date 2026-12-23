@@ -2987,10 +2987,14 @@ impl Renderer {
             extra.z = material.height_texture.is_some() as u32 as f32;
             extra.w = material.normal_texture.is_some() as u32 as f32;
         }
+        let sway = match material.surface {
+            Surface::Lit => material.color2.x,
+            _ => 0.0,
+        };
         let uniform = MaterialUniform {
             color: material.color,
             color2: material.color2,
-            emissive: material.emissive.extend(0.0),
+            emissive: material.emissive.extend(sway),
             params,
             extra,
             options: Vec4::new(

@@ -123,18 +123,58 @@ Use it with a mesh of blades from `Mesh::grass`.
 For grass in some places only, use **Create > 3D > Grass tufts**, or
 `Mesh::grass_spots` in code.
 
-### Flowers and bushes
+### Flowers
 
 Every grass mesh has flowers among its blades. **Flowers** on the material says
 which share of them shows, from none to all, and **Flower color** sets their
 color. A third of them are nearly white, a third have that color and a third a
 neighbor of it, so a meadow never looks sown in rows.
 
-A **Bush** from the Add menu is a round bush of single leaves. In code,
-`Mesh::bushes` scatters many of them over an area. Bushes use a grass material
-too, so they sway in the wind, give way to anything with a `Presence`, and carry
-blossoms when **Flowers** is above zero. The material `bush` that comes with the
-engine is darker and calmer than `grass`.
+In code, `Mesh::bushes` scatters low, round bushes of single leaves over a large
+area as one mesh. They use a grass material, such as `bush`, which is darker and
+calmer than `grass`.
+
+## Trees and bushes
+
+Firs, leafy trees and bushes are built in. They need no model files: each grows
+from a few numbers, the trunk and the crown as two separate parts. Add one with
+**Create > Plants**, which has a **Fir**, a **Snowy fir**, a **Tree**, an
+**Autumn tree**, a **Blossoming tree** and a **Bush**. All of them are an object
+with the component `Plant`, and every number can be changed afterwards:
+
+| Field | What it does |
+| --- | --- |
+| `kind` | `Fir`, `Leafy` or `Bush` |
+| `seed` | Another number gives another plant of the same kind |
+| `height`, `width` | The size of the whole plant, in meters |
+| `trunk` | The radius of the trunk, in meters |
+| `bare` | The part of the height below the crown, from 0 to 1 |
+| `lean` | How far the top leans to the side |
+| `fullness` | How many boughs or leaves. Usual is 1 |
+| `leaf_color`, `wood_color` | Their colors. Shade and sunlit tips are mixed from them |
+| `snow` | How much snow lies on it, from 0 to 1 |
+| `blossoms`, `blossom_color` | Flowers between the leaves. Firs have none |
+| `wind` | How far the crown sways. Usual is 1, and 0 stands still |
+| `solid` | The trunk stops what runs into it. Bushes never do |
+
+- What a scene file leaves out gets the usual value of that kind, so
+  `"Plant": (kind: Leafy, seed: 3)` is a whole tree.
+- Plants with the same numbers share everything. For a forest, use three or four
+  seeds, and turn and scale the objects, instead of giving each its own seed.
+- Each plant has a version with flat facets, which the low-poly style shows.
+- Bushes give way to anything with a `Presence`, like grass does.
+
+In code, spawn a `Plant` from the crate `real_plants`:
+
+```rust
+commands.spawn((
+    Plant { seed: 2, snow: 0.7, ..Plant::fir() },
+    Transform::from_xyz(4.0, 0.0, -2.0),
+));
+```
+
+It grows when the component is inserted, so insert it again to change it. The
+example `cargo run -p real_demos --example plants` shows many of them.
 
 ## Snow and trails
 

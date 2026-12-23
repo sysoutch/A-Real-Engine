@@ -4,7 +4,6 @@
 use super::scene::{color, light, number};
 
 /// Materials that come with the engine, see `docs/landscape.md`.
-pub const BUSH: &str = "bush";
 pub const WATER: &str = "water";
 /// Water and grass get materials of their own, in colors that suit the rest.
 /// Their names are not those of the engine's, so that both can be told apart.

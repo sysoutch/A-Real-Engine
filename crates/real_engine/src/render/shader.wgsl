@@ -770,9 +770,40 @@ fn vs_depth_skinned(v: VertexIn, i: InstanceIn, b: BonesIn) -> @builtin(position
     return globals.view_proj * skin_matrix(i, b) * vec4<f32>(v.position, 1.0);
 }
 
+// Lets leaves with holes between them sway in the wind, see
+// Material::with_sway. Higher and further out they move more.
+fn swayed(world: vec3<f32>, foot: vec3<f32>) -> vec3<f32> {
+    let sway = material.emissive.w;
+    if material.options.x <= 0.0 || sway <= 0.0 {
+        return world;
+    }
+    let t = globals.camera.w;
+    let height = max(world.y - foot.y, 0.0) * 0.25;
+    let phase = dot(foot.xz, vec2<f32>(0.37, 0.61));
+    // The whole crown leans in slow gusts, and its ends flutter.
+    let gust = sin(t * 0.9 + phase) * 0.6 + sin(t * 1.7 + phase * 2.3) * 0.4;
+    let ends = dot(world, vec3<f32>(1.9, 2.7, 2.3));
+    let flutter = sin(t * 2.6 + ends) * min(length(world.xz - foot.xz), 2.0) * 0.35;
+    let bend = sway * (gust + 0.35) * height * height;
+    var place = world + vec3<f32>(bend * 0.85, sway * flutter, bend * 0.5);
+    // Low leaves give way to whoever walks through them.
+    let near_ground = 1.0 - smoothstep(0.8, 1.8, world.y - foot.y);
+    if near_ground > 0.0 {
+        for (var k = 0u; k < u32(globals.counts.z); k++) {
+            let presence = globals.presences[k];
+            let offset = world - presence.xyz;
+            let push = 1.0 - smoothstep(0.0, presence.w + 0.35, length(offset));
+            let away = offset.xz / max(length(offset.xz), 0.01);
+            place += vec3<f32>(away.x, -0.35, away.y) * push * near_ground * 0.4;
+        }
+    }
+    return place;
+}
+
 fn cutout_depth(v: VertexIn, i: InstanceIn, m: mat4x4<f32>) -> CutoutVaryings {
     var out: CutoutVaryings;
-    out.clip = globals.view_proj * m * vec4<f32>(v.position, 1.0);
+    let world = swayed((m * vec4<f32>(v.position, 1.0)).xyz, i.m3.xyz);
+    out.clip = globals.view_proj * vec4<f32>(world, 1.0);
     out.uv = v.uv;
     out.alpha = v.color.a * i.color.a * material.color.a;
     out.object = i.region.yzw;
@@ -1184,9 +1215,9 @@ fn facet(world: vec3<f32>, smooth_n: vec3<f32>) -> vec3<f32> {
 
 fn mesh_varyings(v: VertexIn, i: InstanceIn, m: mat4x4<f32>) -> Varyings {
     var out: Varyings;
-    let world = m * vec4<f32>(v.position, 1.0);
-    out.clip = globals.view_proj * world;
-    out.world = world.xyz;
+    let world = swayed((m * vec4<f32>(v.position, 1.0)).xyz, i.m3.xyz);
+    out.clip = globals.view_proj * vec4<f32>(world, 1.0);
+    out.world = world;
     out.normal = world_normal(m, v.normal);
     out.uv = v.uv;
     out.spot = out.uv;

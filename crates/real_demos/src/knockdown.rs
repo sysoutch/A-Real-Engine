@@ -9,6 +9,7 @@ use real_engine::prelude::*;
 use real_engine::render::{Look as PictureLook, LookPreset};
 use real_particles::{presets, ParticleEmitter};
 use real_physics::prelude::*;
+use real_plants::Plant;
 
 const WALK_SPEED: f32 = 5.0;
 const JUMP_SPEED: f32 = 4.6;
@@ -129,11 +130,6 @@ fn setup(
     // So few triangles that it needs no lighter version.
     let domino = read(include_bytes!("../models/domino.glb"))[0];
     let torch = model!("../models/torch");
-    let trees = [
-        model!("../../../games/coin_rush/models/pine"),
-        model!("../../../games/coin_rush/models/tree"),
-        model!("../../../games/coin_rush/models/tree_gold"),
-    ];
     let rock = model!("../../../games/coin_rush/models/rock");
     let wall = read(include_bytes!("../models/wall.glb"));
     commands.insert_resource(low_poly);
@@ -255,7 +251,7 @@ fn setup(
         random = random.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         low + (random >> 8) as f32 / (1 << 24) as f32 * (high - low)
     };
-    for index in 0..150 {
+    for index in 0..150u32 {
         let angle = chance(0.0, std::f32::consts::TAU);
         let far = 19.0 + 50.0 * chance(0.0, 1.0).powf(0.8);
         let (x, z) = (angle.cos() * far, angle.sin() * far);
@@ -275,16 +271,29 @@ fn setup(
         } else {
             1 + (index % 7 == 0) as usize
         };
-        let size = if kind == 0 {
-            chance(3.2, 5.4)
-        } else {
-            chance(1.5, 2.2)
+        // A few that differ are enough: no two neighbours are the same.
+        let fir = Plant {
+            seed: 1 + index % 3,
+            height: [4.4, 5.4, 4.9][(index % 3) as usize],
+            ..Plant::fir()
         };
-        stand(
-            &mut commands,
-            &[trees[kind]],
-            place.with_scale(Vec3::splat(size)),
-        );
+        let leafy = Plant {
+            seed: 1 + index % 4,
+            ..Plant::leafy()
+        };
+        let (plant, size) = match kind {
+            0 => (fir, chance(1.5, 2.6)),
+            1 => (leafy, chance(1.1, 1.6)),
+            _ => {
+                let gold = Plant {
+                    seed: 4,
+                    leaf_color: Vec3::new(0.85, 0.27, 0.02),
+                    ..Plant::leafy()
+                };
+                (gold, chance(1.1, 1.6))
+            }
+        };
+        commands.spawn((plant, place.with_scale(Vec3::splat(size))));
     }
 
     // Torches, each on a post.

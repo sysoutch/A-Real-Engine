@@ -3340,6 +3340,7 @@ dependencies = [
  "real_engine",
  "real_particles",
  "real_physics",
+ "real_plants",
  "real_runtime",
  "real_scene",
  "real_script",
@@ -3367,6 +3368,7 @@ dependencies = [
  "real_mcp",
  "real_particles",
  "real_physics",
+ "real_plants",
  "real_runtime",
  "real_scene",
  "real_script",
@@ -3398,6 +3400,7 @@ dependencies = [
  "pollster",
  "real_animation",
  "real_audio",
+ "real_plants",
  "serde",
  "serde_json",
  "urlencoding",
@@ -3442,6 +3445,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "real_plants"
+version = "0.3.1"
+dependencies = [
+ "bevy_ecs",
+ "real_engine",
+ "serde",
+]
+
+[[package]]
 name = "real_runtime"
 version = "0.3.1"
 dependencies = [
@@ -3454,6 +3466,7 @@ dependencies = [
  "real_engine",
  "real_particles",
  "real_physics",
+ "real_plants",
  "real_scene",
  "real_script",
  "real_ui",

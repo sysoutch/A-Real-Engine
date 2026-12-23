@@ -15,7 +15,8 @@ use real_engine::prelude::*;
 
 #[path = "common/props.rs"]
 mod props;
-use props::{model_files, Shape};
+use props::{barrel_files, Shape};
+use real_plants::Plant;
 
 /// Meters between two objects.
 const SPACING: f32 = 4.0;
@@ -88,21 +89,29 @@ fn setup(
         }
     }
 
-    let shapes = model_files().map(|(full, low_poly)| {
-        let mut read = |bytes| Shape::read(bytes, &mut meshes, &mut materials, &mut images);
-        (read(full), read(low_poly))
-    });
+    let mut read = |bytes| Shape::read(bytes, &mut meshes, &mut materials, &mut images);
+    let (full, low_poly) = barrel_files();
+    let (full, low_poly) = (read(full), read(low_poly));
     for row in 0..side.0 {
         for column in 0..side.0 {
-            let (full, low_poly) = shapes[((row + column) % 2) as usize];
-            let height = if (row + column) % 2 == 0 { 4.5 } else { 1.1 };
             let place = Transform::from_xyz(
                 (column as f32 + 0.5) * SPACING - width * 0.5,
                 0.0,
                 (row as f32 + 0.5) * SPACING - width * 0.5,
             )
-            .with_rotation(Quat::from_rotation_y((row * 7 + column * 3) as f32))
-            .with_scale(Vec3::splat(height));
+            .with_rotation(Quat::from_rotation_y((row * 7 + column * 3) as f32));
+            if (row + column) % 2 == 0 {
+                let seed = 1 + row % 3;
+                commands.spawn((
+                    Plant {
+                        seed,
+                        ..Plant::fir()
+                    },
+                    place,
+                ));
+                continue;
+            }
+            let place = place.with_scale(Vec3::splat(1.1));
             commands.spawn((
                 MeshRenderer {
                     mesh: full.mesh,

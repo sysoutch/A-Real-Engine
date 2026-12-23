@@ -410,8 +410,9 @@ impl Workspace {
                 let id = self.place(node, parent);
                 // The camera looks at a point a little above the ground, and
                 // what grows there or covers it should not float.
-                let on_ground = ["Plane", "Water", "Grass", "Grass tufts", "Bush"].contains(&name)
-                    || [objects::PATHS, objects::PATH_EDGES].contains(&objects::find(name).group);
+                let on_ground = ["Plane", "Water", "Grass", "Grass tufts"].contains(&name)
+                    || [objects::PLANTS, objects::PATHS, objects::PATH_EDGES]
+                        .contains(&objects::find(name).group);
                 if on_ground && parent.is_none() {
                     self.document.edit(id, |node| {
                         let mut transform = node.transform().unwrap_or_default();

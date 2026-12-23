@@ -169,59 +169,52 @@
             },
         ),
         (
-            name: Some("Pine"),
-            prefab: Some("models/pine.glb"),
+            name: Some("Fir"),
             components: {
-                "Transform": (translation: (-7.6, 1.56, 13.4), rotation: (0, 0.1736, 0, 0.9848), scale: (1.7, 1.7, 1.7)),
-                "MeshCollider": (),
+                "Transform": (translation: (-7.6, 0, 13.4), rotation: (0, 0.1736, 0, 0.9848), scale: (0.865, 0.865, 0.865)),
+                "Plant": (kind: Fir, seed: 1, snow: 0.75),
             },
         ),
         (
-            name: Some("Pine"),
-            prefab: Some("models/pine.glb"),
+            name: Some("Fir"),
             components: {
-                "Transform": (translation: (7.6, 1.76, 13.8), rotation: (0, 0.6428, 0, 0.766), scale: (1.9, 1.9, 1.9)),
-                "MeshCollider": (),
+                "Transform": (translation: (7.6, 0, 13.8), rotation: (0, 0.6428, 0, 0.766), scale: (0.967, 0.967, 0.967)),
+                "Plant": (kind: Fir, seed: 2, snow: 0.75),
             },
         ),
         (
-            name: Some("Pine"),
-            prefab: Some("models/pine.glb"),
+            name: Some("Fir"),
             components: {
-                "Transform": (translation: (8.4, 1.06, 11.2), rotation: (0, 0.9848, 0, -0.1736), scale: (1.2, 1.2, 1.2)),
-                "MeshCollider": (),
+                "Transform": (translation: (8.4, 0, 11.2), rotation: (0, 0.9848, 0, -0.1736), scale: (0.611, 0.611, 0.611)),
+                "Plant": (kind: Fir, seed: 3, height: 5.2, width: 2.6, snow: 0.75),
             },
         ),
         (
-            name: Some("Pine"),
-            prefab: Some("models/pine.glb"),
+            name: Some("Fir"),
             components: {
-                "Transform": (translation: (-7.4, 1.76, -22.4), rotation: (0, 0.0872, 0, 0.9962), scale: (1.9, 1.9, 1.9)),
-                "MeshCollider": (),
+                "Transform": (translation: (-7.4, 0, -22.4), rotation: (0, 0.0872, 0, 0.9962), scale: (0.967, 0.967, 0.967)),
+                "Plant": (kind: Fir, seed: 1, snow: 0.75),
             },
         ),
         (
-            name: Some("Pine"),
-            prefab: Some("models/pine.glb"),
+            name: Some("Fir"),
             components: {
-                "Transform": (translation: (7.6, 1.66, -23), rotation: (0, 0.9659, 0, 0.2588), scale: (1.8, 1.8, 1.8)),
-                "MeshCollider": (),
+                "Transform": (translation: (7.6, 0, -23), rotation: (0, 0.9659, 0, 0.2588), scale: (0.916, 0.916, 0.916)),
+                "Plant": (kind: Fir, seed: 2, snow: 0.75),
             },
         ),
         (
-            name: Some("Pine"),
-            prefab: Some("models/pine.glb"),
+            name: Some("Fir"),
             components: {
-                "Transform": (translation: (-2.4, 1.36, -24), rotation: (0, 0.5, 0, 0.866), scale: (1.5, 1.5, 1.5)),
-                "MeshCollider": (),
+                "Transform": (translation: (-2.4, 0, -24), rotation: (0, 0.5, 0, 0.866), scale: (0.764, 0.764, 0.764)),
+                "Plant": (kind: Fir, seed: 3, height: 5.2, width: 2.6, snow: 0.75),
             },
         ),
         (
-            name: Some("Pine"),
-            prefab: Some("models/pine.glb"),
+            name: Some("Fir"),
             components: {
-                "Transform": (translation: (1.9, 1.76, -24.2), rotation: (0, 0.866, 0, -0.5), scale: (1.9, 1.9, 1.9)),
-                "MeshCollider": (),
+                "Transform": (translation: (1.9, 0, -24.2), rotation: (0, 0.866, 0, -0.5), scale: (0.967, 0.967, 0.967)),
+                "Plant": (kind: Fir, seed: 1, snow: 0.75),
             },
         ),
         (

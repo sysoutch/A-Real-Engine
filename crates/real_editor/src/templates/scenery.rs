@@ -6,7 +6,7 @@ use std::f32::consts::FRAC_PI_4;
 use real_engine::prelude::*;
 
 use super::build::{sprite, Build, Plan};
-use super::looks::{self, flat, Look, BUSH, LAKE, MEADOW, WATER};
+use super::looks::{self, flat, Look, LAKE, MEADOW, WATER};
 use super::scene::{color, Object};
 
 /// How far the ground of a 3D world goes on behind its walls, so that grass
@@ -138,10 +138,12 @@ impl Build<'_> {
         if self.flat() {
             return;
         }
-        let bush = Object::new("Bush").at(at).scale(size, size, size).part(
-            "MeshRenderer",
-            format!("(mesh: \"bush\", material: {BUSH:?})"),
-        );
+        // A few that differ, so that no row of them looks copied.
+        let seed = (at.x * 7.0 + at.z * 13.0).abs() as u32 % 3 + 1;
+        let bush = Object::new("Bush")
+            .at(at)
+            .scale(size, size, size)
+            .part("Plant", format!("(kind: Bush, seed: {seed})"));
         self.decorate(bush);
     }
 
