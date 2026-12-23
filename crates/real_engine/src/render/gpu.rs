@@ -777,11 +777,15 @@ impl Renderer {
         // with a new look first comes into view. One per frame: all at once
         // kept the first picture of a large scene away for many seconds
         // where the browser has to translate every program first.
+        let has_relief = self.has_relief(world);
         let materials = world.resource::<Assets<Material>>();
         if materials.count() != self.warmed {
             self.warmed = materials.count();
             for material in materials.all() {
-                let look = Look::new(material, false, false);
+                let mut look = Look::new(material, false, false);
+                // Without this, WebGL2 spent 20 seconds on a program that it
+                // never uses.
+                look.relief &= has_relief;
                 let all = [Some(Pipeline::Mesh(look)), look.shadow(), look.depth(false)];
                 for pipeline in all.into_iter().flatten() {
                     if !self.pipelines.is_made(pipeline) && !self.to_warm.contains(&pipeline) {
@@ -1539,10 +1543,7 @@ impl Renderer {
         let reflections = allowed.reflections;
         // Flat facets are meant to have hard edges.
         let blending = allowed.edge_blend > 0.0 && !low_poly_style;
-        let has_relief = self.can_relief
-            && allowed.relief > 0.0
-            && !low_poly_style
-            && matches!(quality.level, QualityLevel::High | QualityLevel::Ultra);
+        let has_relief = self.has_relief(world);
 
         let culling = world.get_resource::<Culling>().copied().unwrap_or_default();
         // Taken out, because the rest of the renderer is only read below.
@@ -1933,6 +1934,15 @@ impl Renderer {
         hidden.finish();
         self.hidden = hidden;
         views
+    }
+
+    /// Whether the ground looks deep now: programs with relief take the longest
+    /// to build, so they are only made where they are used.
+    fn has_relief(&self, world: &World) -> bool {
+        self.can_relief
+            && allowed(world).relief > 0.0
+            && world.get_resource::<ArtStyle>() != Some(&ArtStyle::LowPoly)
+            && quality_of(world).level >= QualityLevel::High
     }
 
     fn globals(
