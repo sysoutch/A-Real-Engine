@@ -1,0 +1,2420 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Camera"),
+            components: {
+                "Camera": (projection: Orthographic(height: 10.0), sky: false, clear: Some((0.0, 0.0, 0.0, 1.0))),
+            },
+        ),
+        (
+            name: Some("Gallery"),
+            components: {
+                "UiElement": (fill: (1.0, 1.0)),
+                "Scripts": [(file: "scripts/gallery.lua")],
+            },
+        ),
+        (
+            name: Some("Ground"),
+            parent: Some(1),
+            components: {
+                "UiElement": (size: (60.0, 60.0), fill: (1.0, 1.0)),
+                "UiStyle": (look: Panel),
+            },
+        ),
+        (
+            name: Some("Head"),
+            parent: Some(1),
+            components: {
+                "UiElement": (anchor: Top, position: (0.0, 20.0), size: (-56.0, 60.0), fill: (1.0, 0.0)),
+            },
+        ),
+        (
+            name: Some("Title"),
+            parent: Some(3),
+            components: {
+                "UiElement": (anchor: Left),
+                "UiStyle": (look: Title),
+                "UiText": (text: "Interface parts", size: 40, align: Left),
+            },
+        ),
+        (
+            name: Some("Theme"),
+            parent: Some(3),
+            prefab: Some("ui choice list"),
+            components: {
+                "UiElement": (anchor: Right, size: (250.0, 58.0), padding: (18.0, 0.0)),
+                "UiChoice": (options: ["Midnight", "Daylight", "Candy", "Terminal", "Parchment", "Contrast"], chosen: 0, list: true),
+                "UiHint": (text: "The theme of all parts"),
+            },
+        ),
+        (
+            name: Some("Tab row"),
+            parent: Some(1),
+            components: {
+                "UiElement": (anchor: Top, position: (0.0, 92.0), size: (-56.0, 60.0), fill: (1.0, 0.0)),
+                "UiList": (direction: Right, gap: 0.0),
+            },
+        ),
+        (
+            name: Some("Buttons"),
+            parent: Some(6),
+            components: {
+                "UiElement": (size: (0.0, 60.0), fill: (0.2, 0.0)),
+                "UiStyle": (look: Tab),
+                "UiText": (text: "Buttons", size: 24, align: Center),
+                "UiButton": (),
+                "UiToggle": (on: true, one_of_many: true, shows: "Buttons page"),
+            },
+        ),
+        (
+            name: Some("Settings"),
+            parent: Some(6),
+            components: {
+                "UiElement": (size: (0.0, 60.0), fill: (0.2, 0.0)),
+                "UiStyle": (look: Tab),
+                "UiText": (text: "Settings", size: 24, align: Center),
+                "UiButton": (),
+                "UiToggle": (on: false, one_of_many: true, shows: "Settings page"),
+            },
+        ),
+        (
+            name: Some("Show"),
+            parent: Some(6),
+            components: {
+                "UiElement": (size: (0.0, 60.0), fill: (0.2, 0.0)),
+                "UiStyle": (look: Tab),
+                "UiText": (text: "Show", size: 24, align: Center),
+                "UiButton": (),
+                "UiToggle": (on: false, one_of_many: true, shows: "Show page"),
+            },
+        ),
+        (
+            name: Some("Boxes"),
+            parent: Some(6),
+            components: {
+                "UiElement": (size: (0.0, 60.0), fill: (0.2, 0.0)),
+                "UiStyle": (look: Tab),
+                "UiText": (text: "Boxes", size: 24, align: Center),
+                "UiButton": (),
+                "UiToggle": (on: false, one_of_many: true, shows: "Boxes page"),
+            },
+        ),
+        (
+            name: Some("States"),
+            parent: Some(6),
+            components: {
+                "UiElement": (size: (0.0, 60.0), fill: (0.2, 0.0)),
+                "UiStyle": (look: Tab),
+                "UiText": (text: "States", size: 24, align: Center),
+                "UiButton": (),
+                "UiToggle": (on: false, one_of_many: true, shows: "States page"),
+            },
+        ),
+        (
+            name: Some("Buttons page"),
+            parent: Some(1),
+            components: {
+                "UiElement": (anchor: Bottom, position: (0.0, -52.0), size: (-32.0, -204.0), fill: (1.0, 1.0), padding: (12.0, 20.0)),
+                "UiScroll": (),
+                "UiList": (direction: Right, gap: 28.0, align: Start, wrap: true),
+            },
+        ),
+        (
+            name: Some("Settings page"),
+            parent: Some(1),
+            components: {
+                "UiElement": (anchor: Bottom, position: (0.0, -52.0), size: (-32.0, -204.0), fill: (1.0, 1.0), padding: (12.0, 20.0)),
+                "UiScroll": (),
+                "UiList": (direction: Right, gap: 28.0, align: Start, wrap: true),
+            },
+        ),
+        (
+            name: Some("Show page"),
+            parent: Some(1),
+            components: {
+                "UiElement": (anchor: Bottom, position: (0.0, -52.0), size: (-32.0, -204.0), fill: (1.0, 1.0), padding: (12.0, 20.0)),
+                "UiScroll": (),
+                "UiList": (direction: Right, gap: 28.0, align: Start, wrap: true),
+            },
+        ),
+        (
+            name: Some("Boxes page"),
+            parent: Some(1),
+            components: {
+                "UiElement": (anchor: Bottom, position: (0.0, -52.0), size: (-32.0, -204.0), fill: (1.0, 1.0), padding: (12.0, 20.0)),
+                "UiScroll": (),
+                "UiList": (direction: Right, gap: 28.0, align: Start, wrap: true),
+            },
+        ),
+        (
+            name: Some("States page"),
+            parent: Some(1),
+            components: {
+                "UiElement": (anchor: Bottom, position: (0.0, -52.0), size: (-32.0, -204.0), fill: (1.0, 1.0), padding: (12.0, 20.0)),
+                "UiScroll": (),
+                "UiList": (direction: Right, gap: 28.0, align: Start, wrap: true),
+            },
+        ),
+        (
+            name: Some("Foot"),
+            parent: Some(1),
+            components: {
+                "UiElement": (anchor: Bottom, size: (-56.0, 52.0), fill: (1.0, 0.0)),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Nothing was pressed yet", size: 22, align: Left),
+            },
+        ),
+        (
+            name: Some("Main button card"),
+            parent: Some(12),
+            components: {
+                "UiElement": (size: (280.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(18),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Main button", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Main button"),
+            parent: Some(18),
+            prefab: Some("ui main button"),
+            components: {
+            },
+        ),
+        (
+            name: Some("Button card"),
+            parent: Some(12),
+            components: {
+                "UiElement": (size: (280.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(21),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Button", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Button"),
+            parent: Some(21),
+            prefab: Some("ui button"),
+            components: {
+            },
+        ),
+        (
+            name: Some("Outlined button card"),
+            parent: Some(12),
+            components: {
+                "UiElement": (size: (280.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(24),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Outlined button", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Outlined button"),
+            parent: Some(24),
+            prefab: Some("ui outlined button"),
+            components: {
+            },
+        ),
+        (
+            name: Some("Plain button card"),
+            parent: Some(12),
+            components: {
+                "UiElement": (size: (280.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(27),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Plain button", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Plain button"),
+            parent: Some(27),
+            prefab: Some("ui plain button"),
+            components: {
+            },
+        ),
+        (
+            name: Some("Danger button card"),
+            parent: Some(12),
+            components: {
+                "UiElement": (size: (280.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(30),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Danger button", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Danger button"),
+            parent: Some(30),
+            prefab: Some("ui danger button"),
+            components: {
+            },
+        ),
+        (
+            name: Some("Big button card"),
+            parent: Some(12),
+            components: {
+                "UiElement": (size: (340.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(33),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Big button", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Big button"),
+            parent: Some(33),
+            prefab: Some("ui big button"),
+            components: {
+            },
+        ),
+        (
+            name: Some("Small button card"),
+            parent: Some(12),
+            components: {
+                "UiElement": (size: (280.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(36),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Small button", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Small button"),
+            parent: Some(36),
+            prefab: Some("ui small button"),
+            components: {
+            },
+        ),
+        (
+            name: Some("Icon button card"),
+            parent: Some(12),
+            components: {
+                "UiElement": (size: (280.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(39),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Icon button", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Icons"),
+            parent: Some(39),
+            components: {
+                "UiElement": (),
+                "UiList": (direction: Right, gap: 12.0),
+            },
+        ),
+        (
+            name: Some("Icon play"),
+            parent: Some(41),
+            prefab: Some("ui icon button"),
+            components: {
+                "UiStyle": (look: Primary),
+                "UiIcon": (name: "play", size: 32.0),
+                "UiHint": (text: "Go on"),
+            },
+        ),
+        (
+            name: Some("Icon gear"),
+            parent: Some(41),
+            prefab: Some("ui icon button"),
+            components: {
+                "UiStyle": (look: Secondary),
+                "UiIcon": (name: "gear", size: 32.0),
+                "UiHint": (text: "Settings"),
+            },
+        ),
+        (
+            name: Some("Icon question"),
+            parent: Some(41),
+            prefab: Some("ui icon button"),
+            components: {
+                "UiStyle": (look: Outlined),
+                "UiIcon": (name: "question", size: 32.0),
+                "UiHint": (text: "What is this?"),
+            },
+        ),
+        (
+            name: Some("Icon x"),
+            parent: Some(41),
+            prefab: Some("ui icon button"),
+            components: {
+                "UiStyle": (look: Plain),
+                "UiIcon": (name: "x", size: 32.0),
+                "UiHint": (text: "Close"),
+            },
+        ),
+        (
+            name: Some("Switch card"),
+            parent: Some(13),
+            components: {
+                "UiElement": (size: (280.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(46),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Switch", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Switch"),
+            parent: Some(46),
+            prefab: Some("ui switch"),
+            components: {
+                "UiElement": (size: (280.0, 56.0)),
+            },
+        ),
+        (
+            name: Some("Checkbox card"),
+            parent: Some(13),
+            components: {
+                "UiElement": (size: (280.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(49),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Checkbox", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Checkbox"),
+            parent: Some(49),
+            prefab: Some("ui checkbox"),
+            components: {
+            },
+        ),
+        (
+            name: Some("Options card"),
+            parent: Some(13),
+            components: {
+                "UiElement": (size: (280.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(52),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Options", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Options"),
+            parent: Some(52),
+            prefab: Some("ui options"),
+            components: {
+            },
+        ),
+        (
+            name: Some("Slider card"),
+            parent: Some(13),
+            components: {
+                "UiElement": (size: (280.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(55),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Slider", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Slider"),
+            parent: Some(55),
+            prefab: Some("ui slider"),
+            components: {
+                "UiElement": (size: (280.0, 50.0), padding: (18.0, 19.0)),
+            },
+        ),
+        (
+            name: Some("Choice list card"),
+            parent: Some(13),
+            components: {
+                "UiElement": (size: (280.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(58),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Choice list", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Choice list"),
+            parent: Some(58),
+            prefab: Some("ui choice list"),
+            components: {
+                "UiElement": (size: (280.0, 60.0), padding: (18.0, 0.0)),
+            },
+        ),
+        (
+            name: Some("Stepper card"),
+            parent: Some(13),
+            components: {
+                "UiElement": (size: (280.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(61),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Stepper", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Stepper"),
+            parent: Some(61),
+            prefab: Some("ui stepper"),
+            components: {
+                "UiElement": (size: (280.0, 60.0), padding: (18.0, 0.0)),
+            },
+        ),
+        (
+            name: Some("Text field card"),
+            parent: Some(13),
+            components: {
+                "UiElement": (size: (280.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(64),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Text field", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Text field"),
+            parent: Some(64),
+            prefab: Some("ui text field"),
+            components: {
+                "UiElement": (size: (280.0, 60.0), padding: (18.0, 0.0)),
+            },
+        ),
+        (
+            name: Some("Search field card"),
+            parent: Some(13),
+            components: {
+                "UiElement": (size: (280.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(67),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Search field", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Search field"),
+            parent: Some(67),
+            prefab: Some("ui search field"),
+            components: {
+                "UiElement": (size: (280.0, 60.0), padding: (18.0, 0.0)),
+            },
+        ),
+        (
+            name: Some("Number field card"),
+            parent: Some(13),
+            components: {
+                "UiElement": (size: (280.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(70),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Number field", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Number field"),
+            parent: Some(70),
+            prefab: Some("ui text field"),
+            components: {
+                "UiElement": (size: (280.0, 60.0), padding: (18.0, 0.0)),
+                "UiField": (hint: "0", kind: Number, longest: 16),
+            },
+        ),
+        (
+            name: Some("Password field card"),
+            parent: Some(13),
+            components: {
+                "UiElement": (size: (280.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(73),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Password field", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Password field"),
+            parent: Some(73),
+            prefab: Some("ui text field"),
+            components: {
+                "UiElement": (size: (280.0, 60.0), padding: (18.0, 0.0)),
+                "UiField": (hint: "Password", kind: Secret, longest: 16),
+            },
+        ),
+        (
+            name: Some("Title card"),
+            parent: Some(14),
+            components: {
+                "UiElement": (size: (280.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(76),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Title", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Title"),
+            parent: Some(76),
+            prefab: Some("ui title"),
+            components: {
+            },
+        ),
+        (
+            name: Some("Label card"),
+            parent: Some(14),
+            components: {
+                "UiElement": (size: (280.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(79),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Label", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Label"),
+            parent: Some(79),
+            prefab: Some("ui label"),
+            components: {
+            },
+        ),
+        (
+            name: Some("Progress bar card"),
+            parent: Some(14),
+            components: {
+                "UiElement": (size: (280.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(82),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Progress bar", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Progress bar"),
+            parent: Some(82),
+            prefab: Some("ui progress bar"),
+            components: {
+                "UiElement": (size: (280.0, 20.0), padding: (3.0, 3.0)),
+            },
+        ),
+        (
+            name: Some("Health bar card"),
+            parent: Some(14),
+            components: {
+                "UiElement": (size: (360.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(85),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Health bar", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Health bar"),
+            parent: Some(85),
+            prefab: Some("ui health bar"),
+            components: {
+            },
+        ),
+        (
+            name: Some("Hint card"),
+            parent: Some(14),
+            components: {
+                "UiElement": (size: (280.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(88),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Hint", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Hint"),
+            parent: Some(88),
+            prefab: Some("ui hint"),
+            components: {
+            },
+        ),
+        (
+            name: Some("Fades in and out card"),
+            parent: Some(14),
+            components: {
+                "UiElement": (size: (280.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(91),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Fades in and out", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Fade"),
+            parent: Some(91),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (230.0, 60.0)),
+                "UiText": (text: "Show and hide", size: 24, align: Center),
+                "UiToggle": (on: true, shows: "Faded"),
+            },
+        ),
+        (
+            name: Some("Faded"),
+            parent: Some(91),
+            components: {
+                "UiElement": (size: (230.0, 60.0)),
+                "UiStyle": (look: Inset),
+                "UiText": (text: "Here I am", size: 24, align: Center),
+                "UiFade": (seconds: 0.4),
+            },
+        ),
+        (
+            name: Some("Windows card"),
+            parent: Some(15),
+            components: {
+                "UiElement": (size: (280.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(95),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Windows", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Open dialog"),
+            parent: Some(95),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (280.0, 60.0)),
+                "UiText": (text: "Dialog", size: 24, align: Center),
+                "UiOpen": (opens: "Dialog"),
+            },
+        ),
+        (
+            name: Some("Open window"),
+            parent: Some(95),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (280.0, 60.0)),
+                "UiText": (text: "Window", size: 24, align: Center),
+                "UiOpen": (opens: "Window"),
+            },
+        ),
+        (
+            name: Some("Open main menu"),
+            parent: Some(95),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (280.0, 60.0)),
+                "UiText": (text: "Main menu", size: 24, align: Center),
+                "UiOpen": (opens: "Main menu"),
+            },
+        ),
+        (
+            name: Some("Open pause menu"),
+            parent: Some(95),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (280.0, 60.0)),
+                "UiText": (text: "Pause menu", size: 24, align: Center),
+                "UiOpen": (opens: "Pause menu"),
+            },
+        ),
+        (
+            name: Some("Open settings window"),
+            parent: Some(95),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (280.0, 60.0)),
+                "UiText": (text: "Settings window", size: 24, align: Center),
+                "UiOpen": (opens: "Settings window"),
+            },
+        ),
+        (
+            name: Some("Panel card"),
+            parent: Some(15),
+            components: {
+                "UiElement": (size: (420.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(102),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Panel", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Panel"),
+            parent: Some(102),
+            prefab: Some("ui panel"),
+            components: {
+            },
+        ),
+        (
+            name: Some("Scroll list card"),
+            parent: Some(15),
+            components: {
+                "UiElement": (size: (420.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(105),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Scroll list", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Scroll list"),
+            parent: Some(105),
+            prefab: Some("ui scroll list"),
+            components: {
+            },
+        ),
+        (
+            name: Some("Tabs card"),
+            parent: Some(15),
+            components: {
+                "UiElement": (size: (560.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(108),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Tabs", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Tabs"),
+            parent: Some(108),
+            prefab: Some("ui tabs"),
+            components: {
+            },
+        ),
+        (
+            name: Some("Main button card"),
+            parent: Some(16),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(111),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Main button", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Row"),
+            parent: Some(111),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (direction: Right, gap: 16.0, wrap: true, align: Center),
+            },
+        ),
+        (
+            name: Some("Main button, normal"),
+            parent: Some(113),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Primary, showing: Own),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Normal", size: 24, align: Center),
+            },
+        ),
+        (
+            name: Some("Main button, hovered"),
+            parent: Some(113),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Primary, showing: Hovered),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Hovered", size: 24, align: Center),
+            },
+        ),
+        (
+            name: Some("Main button, pressed"),
+            parent: Some(113),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Primary, showing: Pressed),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Pressed", size: 24, align: Center),
+            },
+        ),
+        (
+            name: Some("Main button, chosen"),
+            parent: Some(113),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Primary, showing: Chosen),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Chosen", size: 24, align: Center),
+            },
+        ),
+        (
+            name: Some("Main button, disabled"),
+            parent: Some(113),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Primary, showing: Own),
+                "UiButton": (enabled: false),
+                "UiText": (text: "Disabled", size: 24, align: Center),
+            },
+        ),
+        (
+            name: Some("Button card"),
+            parent: Some(16),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(119),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Button", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Row"),
+            parent: Some(119),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (direction: Right, gap: 16.0, wrap: true, align: Center),
+            },
+        ),
+        (
+            name: Some("Button, normal"),
+            parent: Some(121),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Secondary, showing: Own),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Normal", size: 24, align: Center),
+            },
+        ),
+        (
+            name: Some("Button, hovered"),
+            parent: Some(121),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Secondary, showing: Hovered),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Hovered", size: 24, align: Center),
+            },
+        ),
+        (
+            name: Some("Button, pressed"),
+            parent: Some(121),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Secondary, showing: Pressed),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Pressed", size: 24, align: Center),
+            },
+        ),
+        (
+            name: Some("Button, chosen"),
+            parent: Some(121),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Secondary, showing: Chosen),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Chosen", size: 24, align: Center),
+            },
+        ),
+        (
+            name: Some("Button, disabled"),
+            parent: Some(121),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Secondary, showing: Own),
+                "UiButton": (enabled: false),
+                "UiText": (text: "Disabled", size: 24, align: Center),
+            },
+        ),
+        (
+            name: Some("Outlined button card"),
+            parent: Some(16),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(127),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Outlined button", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Row"),
+            parent: Some(127),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (direction: Right, gap: 16.0, wrap: true, align: Center),
+            },
+        ),
+        (
+            name: Some("Outlined button, normal"),
+            parent: Some(129),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Outlined, showing: Own),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Normal", size: 24, align: Center),
+            },
+        ),
+        (
+            name: Some("Outlined button, hovered"),
+            parent: Some(129),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Outlined, showing: Hovered),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Hovered", size: 24, align: Center),
+            },
+        ),
+        (
+            name: Some("Outlined button, pressed"),
+            parent: Some(129),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Outlined, showing: Pressed),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Pressed", size: 24, align: Center),
+            },
+        ),
+        (
+            name: Some("Outlined button, chosen"),
+            parent: Some(129),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Outlined, showing: Chosen),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Chosen", size: 24, align: Center),
+            },
+        ),
+        (
+            name: Some("Outlined button, disabled"),
+            parent: Some(129),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Outlined, showing: Own),
+                "UiButton": (enabled: false),
+                "UiText": (text: "Disabled", size: 24, align: Center),
+            },
+        ),
+        (
+            name: Some("Plain button card"),
+            parent: Some(16),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(135),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Plain button", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Row"),
+            parent: Some(135),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (direction: Right, gap: 16.0, wrap: true, align: Center),
+            },
+        ),
+        (
+            name: Some("Plain button, normal"),
+            parent: Some(137),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Plain, showing: Own),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Normal", size: 24, align: Center),
+            },
+        ),
+        (
+            name: Some("Plain button, hovered"),
+            parent: Some(137),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Plain, showing: Hovered),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Hovered", size: 24, align: Center),
+            },
+        ),
+        (
+            name: Some("Plain button, pressed"),
+            parent: Some(137),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Plain, showing: Pressed),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Pressed", size: 24, align: Center),
+            },
+        ),
+        (
+            name: Some("Plain button, chosen"),
+            parent: Some(137),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Plain, showing: Chosen),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Chosen", size: 24, align: Center),
+            },
+        ),
+        (
+            name: Some("Plain button, disabled"),
+            parent: Some(137),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Plain, showing: Own),
+                "UiButton": (enabled: false),
+                "UiText": (text: "Disabled", size: 24, align: Center),
+            },
+        ),
+        (
+            name: Some("Danger button card"),
+            parent: Some(16),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(143),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Danger button", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Row"),
+            parent: Some(143),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (direction: Right, gap: 16.0, wrap: true, align: Center),
+            },
+        ),
+        (
+            name: Some("Danger button, normal"),
+            parent: Some(145),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Danger, showing: Own),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Normal", size: 24, align: Center),
+            },
+        ),
+        (
+            name: Some("Danger button, hovered"),
+            parent: Some(145),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Danger, showing: Hovered),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Hovered", size: 24, align: Center),
+            },
+        ),
+        (
+            name: Some("Danger button, pressed"),
+            parent: Some(145),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Danger, showing: Pressed),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Pressed", size: 24, align: Center),
+            },
+        ),
+        (
+            name: Some("Danger button, chosen"),
+            parent: Some(145),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Danger, showing: Chosen),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Chosen", size: 24, align: Center),
+            },
+        ),
+        (
+            name: Some("Danger button, disabled"),
+            parent: Some(145),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Danger, showing: Own),
+                "UiButton": (enabled: false),
+                "UiText": (text: "Disabled", size: 24, align: Center),
+            },
+        ),
+        (
+            name: Some("Tab, off card"),
+            parent: Some(16),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(151),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Tab, off", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Row"),
+            parent: Some(151),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (direction: Right, gap: 16.0, wrap: true, align: Center),
+            },
+        ),
+        (
+            name: Some("Tab, off, normal"),
+            parent: Some(153),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Tab, showing: Own),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Normal", size: 24, align: Center),
+                "UiToggle": (on: false),
+            },
+        ),
+        (
+            name: Some("Tab, off, hovered"),
+            parent: Some(153),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Tab, showing: Hovered),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Hovered", size: 24, align: Center),
+                "UiToggle": (on: false),
+            },
+        ),
+        (
+            name: Some("Tab, off, pressed"),
+            parent: Some(153),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Tab, showing: Pressed),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Pressed", size: 24, align: Center),
+                "UiToggle": (on: false),
+            },
+        ),
+        (
+            name: Some("Tab, off, chosen"),
+            parent: Some(153),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Tab, showing: Chosen),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Chosen", size: 24, align: Center),
+                "UiToggle": (on: false),
+            },
+        ),
+        (
+            name: Some("Tab, off, disabled"),
+            parent: Some(153),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Tab, showing: Own),
+                "UiButton": (enabled: false),
+                "UiText": (text: "Disabled", size: 24, align: Center),
+                "UiToggle": (on: false),
+            },
+        ),
+        (
+            name: Some("Tab, on card"),
+            parent: Some(16),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(159),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Tab, on", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Row"),
+            parent: Some(159),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (direction: Right, gap: 16.0, wrap: true, align: Center),
+            },
+        ),
+        (
+            name: Some("Tab, on, normal"),
+            parent: Some(161),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Tab, showing: Own),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Normal", size: 24, align: Center),
+                "UiToggle": (on: true),
+            },
+        ),
+        (
+            name: Some("Tab, on, hovered"),
+            parent: Some(161),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Tab, showing: Hovered),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Hovered", size: 24, align: Center),
+                "UiToggle": (on: true),
+            },
+        ),
+        (
+            name: Some("Tab, on, pressed"),
+            parent: Some(161),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Tab, showing: Pressed),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Pressed", size: 24, align: Center),
+                "UiToggle": (on: true),
+            },
+        ),
+        (
+            name: Some("Tab, on, chosen"),
+            parent: Some(161),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Tab, showing: Chosen),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Chosen", size: 24, align: Center),
+                "UiToggle": (on: true),
+            },
+        ),
+        (
+            name: Some("Tab, on, disabled"),
+            parent: Some(161),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Tab, showing: Own),
+                "UiButton": (enabled: false),
+                "UiText": (text: "Disabled", size: 24, align: Center),
+                "UiToggle": (on: true),
+            },
+        ),
+        (
+            name: Some("Row of a list, off card"),
+            parent: Some(16),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(167),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Row of a list, off", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Row"),
+            parent: Some(167),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (direction: Right, gap: 16.0, wrap: true, align: Center),
+            },
+        ),
+        (
+            name: Some("Row of a list, off, normal"),
+            parent: Some(169),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Item, showing: Own),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Normal", size: 24, align: Left),
+                "UiToggle": (on: false),
+            },
+        ),
+        (
+            name: Some("Row of a list, off, hovered"),
+            parent: Some(169),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Item, showing: Hovered),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Hovered", size: 24, align: Left),
+                "UiToggle": (on: false),
+            },
+        ),
+        (
+            name: Some("Row of a list, off, pressed"),
+            parent: Some(169),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Item, showing: Pressed),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Pressed", size: 24, align: Left),
+                "UiToggle": (on: false),
+            },
+        ),
+        (
+            name: Some("Row of a list, off, chosen"),
+            parent: Some(169),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Item, showing: Chosen),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Chosen", size: 24, align: Left),
+                "UiToggle": (on: false),
+            },
+        ),
+        (
+            name: Some("Row of a list, off, disabled"),
+            parent: Some(169),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Item, showing: Own),
+                "UiButton": (enabled: false),
+                "UiText": (text: "Disabled", size: 24, align: Left),
+                "UiToggle": (on: false),
+            },
+        ),
+        (
+            name: Some("Row of a list, on card"),
+            parent: Some(16),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(175),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Row of a list, on", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Row"),
+            parent: Some(175),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (direction: Right, gap: 16.0, wrap: true, align: Center),
+            },
+        ),
+        (
+            name: Some("Row of a list, on, normal"),
+            parent: Some(177),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Item, showing: Own),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Normal", size: 24, align: Left),
+                "UiToggle": (on: true),
+            },
+        ),
+        (
+            name: Some("Row of a list, on, hovered"),
+            parent: Some(177),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Item, showing: Hovered),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Hovered", size: 24, align: Left),
+                "UiToggle": (on: true),
+            },
+        ),
+        (
+            name: Some("Row of a list, on, pressed"),
+            parent: Some(177),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Item, showing: Pressed),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Pressed", size: 24, align: Left),
+                "UiToggle": (on: true),
+            },
+        ),
+        (
+            name: Some("Row of a list, on, chosen"),
+            parent: Some(177),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Item, showing: Chosen),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Chosen", size: 24, align: Left),
+                "UiToggle": (on: true),
+            },
+        ),
+        (
+            name: Some("Row of a list, on, disabled"),
+            parent: Some(177),
+            prefab: Some("ui button"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Item, showing: Own),
+                "UiButton": (enabled: false),
+                "UiText": (text: "Disabled", size: 24, align: Left),
+                "UiToggle": (on: true),
+            },
+        ),
+        (
+            name: Some("Switch, on card"),
+            parent: Some(16),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(183),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Switch, on", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Row"),
+            parent: Some(183),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (direction: Right, gap: 16.0, wrap: true, align: Center),
+            },
+        ),
+        (
+            name: Some("Switch, on, normal"),
+            parent: Some(185),
+            prefab: Some("ui switch"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Text, showing: Own),
+                "UiButton": (enabled: true),
+            },
+        ),
+        (
+            name: Some("Switch, on, hovered"),
+            parent: Some(185),
+            prefab: Some("ui switch"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Text, showing: Hovered),
+                "UiButton": (enabled: true),
+            },
+        ),
+        (
+            name: Some("Switch, on, pressed"),
+            parent: Some(185),
+            prefab: Some("ui switch"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Text, showing: Pressed),
+                "UiButton": (enabled: true),
+            },
+        ),
+        (
+            name: Some("Switch, on, chosen"),
+            parent: Some(185),
+            prefab: Some("ui switch"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Text, showing: Chosen),
+                "UiButton": (enabled: true),
+            },
+        ),
+        (
+            name: Some("Switch, on, disabled"),
+            parent: Some(185),
+            prefab: Some("ui switch"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Text, showing: Own),
+                "UiButton": (enabled: false),
+            },
+        ),
+        (
+            name: Some("Switch, off card"),
+            parent: Some(16),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(191),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Switch, off", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Row"),
+            parent: Some(191),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (direction: Right, gap: 16.0, wrap: true, align: Center),
+            },
+        ),
+        (
+            name: Some("Switch, off, normal"),
+            parent: Some(193),
+            prefab: Some("ui switch"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Text, showing: Own),
+                "UiButton": (enabled: true),
+                "UiToggle": (on: false),
+            },
+        ),
+        (
+            name: Some("Switch, off, hovered"),
+            parent: Some(193),
+            prefab: Some("ui switch"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Text, showing: Hovered),
+                "UiButton": (enabled: true),
+                "UiToggle": (on: false),
+            },
+        ),
+        (
+            name: Some("Switch, off, pressed"),
+            parent: Some(193),
+            prefab: Some("ui switch"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Text, showing: Pressed),
+                "UiButton": (enabled: true),
+                "UiToggle": (on: false),
+            },
+        ),
+        (
+            name: Some("Switch, off, chosen"),
+            parent: Some(193),
+            prefab: Some("ui switch"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Text, showing: Chosen),
+                "UiButton": (enabled: true),
+                "UiToggle": (on: false),
+            },
+        ),
+        (
+            name: Some("Switch, off, disabled"),
+            parent: Some(193),
+            prefab: Some("ui switch"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Text, showing: Own),
+                "UiButton": (enabled: false),
+                "UiToggle": (on: false),
+            },
+        ),
+        (
+            name: Some("Checkbox, on card"),
+            parent: Some(16),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(199),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Checkbox, on", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Row"),
+            parent: Some(199),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (direction: Right, gap: 16.0, wrap: true, align: Center),
+            },
+        ),
+        (
+            name: Some("Checkbox, on, normal"),
+            parent: Some(201),
+            prefab: Some("ui checkbox"),
+            components: {
+                "UiElement": (size: (0.0, 52.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Text, showing: Own),
+                "UiButton": (enabled: true),
+            },
+        ),
+        (
+            name: Some("Checkbox, on, hovered"),
+            parent: Some(201),
+            prefab: Some("ui checkbox"),
+            components: {
+                "UiElement": (size: (0.0, 52.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Text, showing: Hovered),
+                "UiButton": (enabled: true),
+            },
+        ),
+        (
+            name: Some("Checkbox, on, pressed"),
+            parent: Some(201),
+            prefab: Some("ui checkbox"),
+            components: {
+                "UiElement": (size: (0.0, 52.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Text, showing: Pressed),
+                "UiButton": (enabled: true),
+            },
+        ),
+        (
+            name: Some("Checkbox, on, chosen"),
+            parent: Some(201),
+            prefab: Some("ui checkbox"),
+            components: {
+                "UiElement": (size: (0.0, 52.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Text, showing: Chosen),
+                "UiButton": (enabled: true),
+            },
+        ),
+        (
+            name: Some("Checkbox, on, disabled"),
+            parent: Some(201),
+            prefab: Some("ui checkbox"),
+            components: {
+                "UiElement": (size: (0.0, 52.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Text, showing: Own),
+                "UiButton": (enabled: false),
+            },
+        ),
+        (
+            name: Some("Checkbox, off card"),
+            parent: Some(16),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(207),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Checkbox, off", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Row"),
+            parent: Some(207),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (direction: Right, gap: 16.0, wrap: true, align: Center),
+            },
+        ),
+        (
+            name: Some("Checkbox, off, normal"),
+            parent: Some(209),
+            prefab: Some("ui checkbox"),
+            components: {
+                "UiElement": (size: (0.0, 52.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Text, showing: Own),
+                "UiButton": (enabled: true),
+                "UiToggle": (on: false),
+            },
+        ),
+        (
+            name: Some("Checkbox, off, hovered"),
+            parent: Some(209),
+            prefab: Some("ui checkbox"),
+            components: {
+                "UiElement": (size: (0.0, 52.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Text, showing: Hovered),
+                "UiButton": (enabled: true),
+                "UiToggle": (on: false),
+            },
+        ),
+        (
+            name: Some("Checkbox, off, pressed"),
+            parent: Some(209),
+            prefab: Some("ui checkbox"),
+            components: {
+                "UiElement": (size: (0.0, 52.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Text, showing: Pressed),
+                "UiButton": (enabled: true),
+                "UiToggle": (on: false),
+            },
+        ),
+        (
+            name: Some("Checkbox, off, chosen"),
+            parent: Some(209),
+            prefab: Some("ui checkbox"),
+            components: {
+                "UiElement": (size: (0.0, 52.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Text, showing: Chosen),
+                "UiButton": (enabled: true),
+                "UiToggle": (on: false),
+            },
+        ),
+        (
+            name: Some("Checkbox, off, disabled"),
+            parent: Some(209),
+            prefab: Some("ui checkbox"),
+            components: {
+                "UiElement": (size: (0.0, 52.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Text, showing: Own),
+                "UiButton": (enabled: false),
+                "UiToggle": (on: false),
+            },
+        ),
+        (
+            name: Some("Slider card"),
+            parent: Some(16),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(215),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Slider", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Row"),
+            parent: Some(215),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (direction: Right, gap: 16.0, wrap: true, align: Center),
+            },
+        ),
+        (
+            name: Some("Slider, normal"),
+            parent: Some(217),
+            prefab: Some("ui slider"),
+            components: {
+                "UiElement": (size: (196.0, 50.0), padding: (16.0, 19.0)),
+                "UiStyle": (look: Slider, showing: Own),
+                "UiButton": (enabled: true),
+            },
+        ),
+        (
+            name: Some("Slider, hovered"),
+            parent: Some(217),
+            prefab: Some("ui slider"),
+            components: {
+                "UiElement": (size: (196.0, 50.0), padding: (16.0, 19.0)),
+                "UiStyle": (look: Slider, showing: Hovered),
+                "UiButton": (enabled: true),
+            },
+        ),
+        (
+            name: Some("Slider, pressed"),
+            parent: Some(217),
+            prefab: Some("ui slider"),
+            components: {
+                "UiElement": (size: (196.0, 50.0), padding: (16.0, 19.0)),
+                "UiStyle": (look: Slider, showing: Pressed),
+                "UiButton": (enabled: true),
+            },
+        ),
+        (
+            name: Some("Slider, chosen"),
+            parent: Some(217),
+            prefab: Some("ui slider"),
+            components: {
+                "UiElement": (size: (196.0, 50.0), padding: (16.0, 19.0)),
+                "UiStyle": (look: Slider, showing: Chosen),
+                "UiButton": (enabled: true),
+            },
+        ),
+        (
+            name: Some("Slider, disabled"),
+            parent: Some(217),
+            prefab: Some("ui slider"),
+            components: {
+                "UiElement": (size: (196.0, 50.0), padding: (16.0, 19.0)),
+                "UiStyle": (look: Slider, showing: Own),
+                "UiButton": (enabled: false),
+            },
+        ),
+        (
+            name: Some("Choice list card"),
+            parent: Some(16),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(223),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Choice list", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Row"),
+            parent: Some(223),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (direction: Right, gap: 16.0, wrap: true, align: Center),
+            },
+        ),
+        (
+            name: Some("Choice list, normal"),
+            parent: Some(225),
+            prefab: Some("ui choice list"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Field, showing: Own),
+                "UiButton": (enabled: true),
+            },
+        ),
+        (
+            name: Some("Choice list, hovered"),
+            parent: Some(225),
+            prefab: Some("ui choice list"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Field, showing: Hovered),
+                "UiButton": (enabled: true),
+            },
+        ),
+        (
+            name: Some("Choice list, pressed"),
+            parent: Some(225),
+            prefab: Some("ui choice list"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Field, showing: Pressed),
+                "UiButton": (enabled: true),
+            },
+        ),
+        (
+            name: Some("Choice list, chosen"),
+            parent: Some(225),
+            prefab: Some("ui choice list"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Field, showing: Chosen),
+                "UiButton": (enabled: true),
+            },
+        ),
+        (
+            name: Some("Choice list, disabled"),
+            parent: Some(225),
+            prefab: Some("ui choice list"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Field, showing: Own),
+                "UiButton": (enabled: false),
+            },
+        ),
+        (
+            name: Some("Stepper card"),
+            parent: Some(16),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(231),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Stepper", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Row"),
+            parent: Some(231),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (direction: Right, gap: 16.0, wrap: true, align: Center),
+            },
+        ),
+        (
+            name: Some("Stepper, normal"),
+            parent: Some(233),
+            prefab: Some("ui stepper"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Secondary, showing: Own),
+                "UiButton": (enabled: true),
+            },
+        ),
+        (
+            name: Some("Stepper, hovered"),
+            parent: Some(233),
+            prefab: Some("ui stepper"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Secondary, showing: Hovered),
+                "UiButton": (enabled: true),
+            },
+        ),
+        (
+            name: Some("Stepper, pressed"),
+            parent: Some(233),
+            prefab: Some("ui stepper"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Secondary, showing: Pressed),
+                "UiButton": (enabled: true),
+            },
+        ),
+        (
+            name: Some("Stepper, chosen"),
+            parent: Some(233),
+            prefab: Some("ui stepper"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Secondary, showing: Chosen),
+                "UiButton": (enabled: true),
+            },
+        ),
+        (
+            name: Some("Stepper, disabled"),
+            parent: Some(233),
+            prefab: Some("ui stepper"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Secondary, showing: Own),
+                "UiButton": (enabled: false),
+            },
+        ),
+        (
+            name: Some("Text field card"),
+            parent: Some(16),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(239),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Text field", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Row"),
+            parent: Some(239),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (direction: Right, gap: 16.0, wrap: true, align: Center),
+            },
+        ),
+        (
+            name: Some("Text field, normal"),
+            parent: Some(241),
+            prefab: Some("ui text field"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Field, showing: Own),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Normal", size: 24, align: Left),
+            },
+        ),
+        (
+            name: Some("Text field, hovered"),
+            parent: Some(241),
+            prefab: Some("ui text field"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Field, showing: Hovered),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Hovered", size: 24, align: Left),
+            },
+        ),
+        (
+            name: Some("Text field, pressed"),
+            parent: Some(241),
+            prefab: Some("ui text field"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Field, showing: Pressed),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Pressed", size: 24, align: Left),
+            },
+        ),
+        (
+            name: Some("Text field, chosen"),
+            parent: Some(241),
+            prefab: Some("ui text field"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Field, showing: Chosen),
+                "UiButton": (enabled: true),
+                "UiText": (text: "Chosen", size: 24, align: Left),
+            },
+        ),
+        (
+            name: Some("Text field, disabled"),
+            parent: Some(241),
+            prefab: Some("ui text field"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Field, showing: Own),
+                "UiButton": (enabled: false),
+                "UiText": (text: "Disabled", size: 24, align: Left),
+            },
+        ),
+        (
+            name: Some("Empty text field card"),
+            parent: Some(16),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (gap: 10.0, align: Start),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(247),
+            components: {
+                "UiElement": (),
+                "UiStyle": (look: Note),
+                "UiText": (text: "Empty text field", size: 21, align: Left),
+            },
+        ),
+        (
+            name: Some("Row"),
+            parent: Some(247),
+            components: {
+                "UiElement": (fill: (1.0, 0.0)),
+                "UiList": (direction: Right, gap: 16.0, wrap: true, align: Center),
+            },
+        ),
+        (
+            name: Some("Empty text field, normal"),
+            parent: Some(249),
+            prefab: Some("ui text field"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Field, showing: Own),
+                "UiButton": (enabled: true),
+            },
+        ),
+        (
+            name: Some("Empty text field, hovered"),
+            parent: Some(249),
+            prefab: Some("ui text field"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Field, showing: Hovered),
+                "UiButton": (enabled: true),
+            },
+        ),
+        (
+            name: Some("Empty text field, pressed"),
+            parent: Some(249),
+            prefab: Some("ui text field"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Field, showing: Pressed),
+                "UiButton": (enabled: true),
+            },
+        ),
+        (
+            name: Some("Empty text field, chosen"),
+            parent: Some(249),
+            prefab: Some("ui text field"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Field, showing: Chosen),
+                "UiButton": (enabled: true),
+            },
+        ),
+        (
+            name: Some("Empty text field, disabled"),
+            parent: Some(249),
+            prefab: Some("ui text field"),
+            components: {
+                "UiElement": (size: (196.0, 60.0), padding: (16.0, 0.0)),
+                "UiStyle": (look: Field, showing: Own),
+                "UiButton": (enabled: false),
+            },
+        ),
+        (
+            name: Some("Dialog"),
+            parent: Some(1),
+            prefab: Some("ui dialog"),
+            components: {
+                "UiElement": (size: (560.0, 0.0), padding: (36.0, 32.0), order: 10, visible: false),
+            },
+        ),
+        (
+            name: Some("Window"),
+            parent: Some(1),
+            prefab: Some("ui window"),
+            components: {
+                "UiElement": (size: (560.0, 380.0), padding: (28.0, 24.0), order: 9, visible: false),
+            },
+        ),
+        (
+            name: Some("Main menu"),
+            parent: Some(1),
+            prefab: Some("ui main menu"),
+            components: {
+                "UiElement": (size: (440.0, 0.0), padding: (40.0, 36.0), order: 10, visible: false),
+                "UiWindow": (shade: (0.0, 0.0, 0.0, 0.9)),
+            },
+        ),
+        (
+            name: Some("Pause menu"),
+            parent: Some(1),
+            prefab: Some("ui pause menu"),
+            components: {
+                "UiElement": (fill: (1.0, 1.0), order: 10, visible: false),
+            },
+        ),
+        (
+            name: Some("Settings window"),
+            parent: Some(1),
+            prefab: Some("ui settings window"),
+            components: {
+                "UiElement": (size: (640.0, 620.0), padding: (36.0, 30.0), order: 11, visible: false),
+            },
+        ),
+    ],
+)

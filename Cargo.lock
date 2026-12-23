@@ -3387,6 +3387,7 @@ dependencies = [
 name = "real_engine"
 version = "0.3.1"
 dependencies = [
+ "arboard",
  "base64",
  "bevy_ecs",
  "bytemuck",
@@ -3404,6 +3405,7 @@ dependencies = [
  "serde",
  "serde_json",
  "urlencoding",
+ "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
  "web-time",

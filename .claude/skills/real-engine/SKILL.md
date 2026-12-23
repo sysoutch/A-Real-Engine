@@ -139,6 +139,20 @@ fords, lanes, houses along them and woods. It uses the program Via.
 Interface parts (Text, Button, Panel, Bar, Slider, List) are on the screen,
 not in the world. They have no `position` of the world.
 
+- Start from ready-made parts: `objects_create` with `part`, such as `Main
+  button`, `Switch`, `Text field`, `Scroll list`, `Dialog`, `Pause menu` or
+  `Settings window`. `catalog` lists all. They work with mouse, fingers, keys and a
+  gamepad, and consist of normal objects that you can change.
+- `interface_theme` shows and changes the colors, corners and fonts of all parts
+  at once. Choose a theme that fits the game first. Do not color single parts:
+  give them another `look` with `interface_set`. `Primary` is for the one button
+  that most players want.
+- `interface_set` also changes `text`, `look`, `on` and `enabled`.
+- Menus need no script to open and close: `UiOpen` on a button names the object
+  to show, and `closes: true` closes its window. Scripts hear `on_click`,
+  `on_change`, `on_toggle`, `on_choose`, `on_type`, `on_submit` and `on_close`.
+- `UiList` with `wrap: true` and a width starts new rows, for phones. What does
+  not fit goes into a `UiScroll` with a size.
 - `interface_get` lists the interface as a tree and says where each part is
   on the screen in pixels. Call it before moving something, and after, to see
   what overlaps or is outside the screen.

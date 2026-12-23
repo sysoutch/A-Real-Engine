@@ -919,3 +919,53 @@ fn projects_are_not_made_over_other_files() {
     assert!(robot.editor.hub.problem.is_some());
     assert!(!folder.0.join("project.ron").exists());
 }
+
+#[test]
+fn parts_of_the_interface_are_placed_undone_and_put_into_lists() {
+    let folder = Folder::new("parts");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, &empty(false));
+    robot.wait(1);
+    let count = |robot: &mut Robot| robot.workspace().document.ids().len();
+    let before = count(&mut robot);
+    // Every one of them opens, and is on the screen.
+    for part in real_runtime::parts() {
+        let id = robot.workspace().place_part(part.name, None, None);
+        let id = id.unwrap_or_else(|| panic!("{} is not there", part.name));
+        robot.wait(2);
+        let area = robot.workspace().element_area(id);
+        assert!(
+            area.is_some_and(|area| area.size.min_element() > 0.0),
+            "{}",
+            part.name
+        );
+        assert_eq!(
+            count(&mut robot),
+            before + part.objects.len(),
+            "{}",
+            part.name
+        );
+        robot.workspace().undo();
+        robot.wait(1);
+        assert_eq!(count(&mut robot), before, "{} is undone", part.name);
+    }
+
+    // Dropped onto something in a list, it belongs to the list.
+    let list = robot.workspace().place_part("Panel", None, None);
+    let workspace = robot.workspace();
+    assert_eq!(workspace.list_around(list), list, "a panel is a list");
+    workspace.drop_part("Slider", Vec2::ZERO, list);
+    let slider = workspace.selection[0];
+    assert_eq!(workspace.document.get(slider).unwrap().parent, list);
+    // A window is in front of everything, whatever it was dropped onto.
+    workspace.drop_part("Dialog", Vec2::ZERO, Some(slider));
+    let dialog = workspace.selection[0];
+    assert_eq!(workspace.document.get(dialog).unwrap().parent, None);
+
+    // The theme changes everything at once and is kept.
+    let candy = real_runtime::ThemeFile::ready_made("Candy").unwrap();
+    robot.workspace().set_theme(candy.clone());
+    robot.wait(2);
+    let project = real_runtime::Project::load(&folder.0).unwrap();
+    assert!(project.settings.theme == candy);
+}

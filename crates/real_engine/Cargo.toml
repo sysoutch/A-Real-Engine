@@ -30,9 +30,13 @@ real_animation.workspace = true
 # For its music.
 real_audio.workspace = true
 
+[target.'cfg(any(windows, target_os = "macos", target_os = "linux"))'.dependencies]
+arboard.workspace = true
+
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 console_error_panic_hook.workspace = true
 console_log.workspace = true
+wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
 web-sys.workspace = true
 wgpu = { workspace = true, features = ["webgl"] }

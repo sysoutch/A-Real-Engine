@@ -50,6 +50,11 @@ return Player
 | `on_click(button)` | A button of the interface was pressed: this object, or one inside of it |
 | `on_animation_end(name)` | An animation that does not repeat is over, here or on something that belongs to this object |
 | `on_change(bar, value)` | The player moved a slider, in the same way |
+| `on_toggle(part, on)` | The player turned a switch, a checkbox or a tab on or off |
+| `on_choose(part, index, text)` | The player chose another option of a choice, counted from 0 |
+| `on_type(field, text)` | The player changed what is written in a text field |
+| `on_submit(field, text)` | The player ended writing with Enter |
+| `on_close(window)` | A window of the interface was closed |
 
 ## Vectors
 

@@ -28,6 +28,7 @@ use real_scene::Registry;
 use serde::{Deserialize, Serialize};
 
 pub use crate::api::{Item, Kind, ScriptApi};
+pub use crate::component::merge;
 pub use crate::core::{is_two_d, key_named, world_matrix};
 pub use crate::data::{map, Args, Data, Options};
 pub use crate::js::{signatures, type_definitions, without_types};

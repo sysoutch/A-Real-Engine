@@ -68,6 +68,16 @@ declare class Script {
   onClick?(button: Entity): void;
   /** The player moved a slider: this object, or one inside of it. */
   onChange?(bar: Entity, value: number): void;
+  /** The player turned a switch, a checkbox or a tab on or off. */
+  onToggle?(part: Entity, on: boolean): void;
+  /** The player chose another option, counted from 0. */
+  onChoose?(part: Entity, index: number, text: string): void;
+  /** The player changed the text of a field. */
+  onType?(field: Entity, text: string): void;
+  /** The player ended writing with Enter. */
+  onSubmit?(field: Entity, text: string): void;
+  /** The player closed a window. */
+  onClose?(window: Entity): void;
   /** An animation that does not repeat is over. */
   onAnimationEnd?(name: string): void;
 

@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::loading::Later;
 use crate::pack::Files;
+use crate::theme::{use_theme, ThemeFile};
 use crate::MaterialFile;
 
 pub const SCENE_END: &str = ".scene.ron";
@@ -71,6 +72,8 @@ pub struct ProjectSettings {
     /// What the game is made for. Projects from before this was asked are for
     /// desktop.
     pub platforms: Vec<Platform>,
+    /// The colors, corners and fonts of all ready-made parts of the interface.
+    pub theme: ThemeFile,
 }
 
 impl Default for ProjectSettings {
@@ -84,6 +87,7 @@ impl Default for ProjectSettings {
             fix_mouse_jumps: true,
             full_screen_on_phones: true,
             platforms: vec![Platform::Desktop],
+            theme: ThemeFile::default(),
         }
     }
 }
@@ -230,6 +234,8 @@ impl Project {
                 log::error!("{name}: {error}");
             }
         }
+        // Only now, because it can use any font.
+        use_theme(world, &self.settings.theme);
     }
 
     pub fn load_asset(&self, world: &mut World, kind: AssetKind, name: &str) -> Result<(), String> {
@@ -524,6 +530,7 @@ pub fn add_files(app: &mut App, mut files: Files) -> Result<(), String> {
             log::error!("{name}: {error}");
         }
     }
+    use_theme(&mut app.world, &settings.theme);
     // Only now, because they can use any image.
     for (name, file) in materials {
         let material = file.to_material(app.world.resource());

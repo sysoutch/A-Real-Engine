@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use real_engine::prelude::*;
-use real_scene::{Choices, Registry, Value};
+use real_scene::{Choices, RawValue, Registry, Value};
 
 use crate::data::Data;
 
@@ -19,10 +19,21 @@ pub fn get(world: &World, entity: Entity, name: &str) -> Result<Option<Data>, St
 /// Changes the given fields. Adds the component if it is missing.
 pub fn set(world: &mut World, entity: Entity, name: &str, changes: &Data) -> Result<(), String> {
     let registry = world.resource::<Registry>().clone();
-    let mut text = match registry.read(world, entity, name)? {
+    let text = match registry.read(world, entity, name)? {
         Some(text) => text,
         None => registry.close(name, &Value::Default)?,
     };
+    let text = merge(&registry, name, text, changes)?;
+    registry.insert(world, entity, name, &text)
+}
+
+/// A component as in a scene file, with the given fields changed.
+pub fn merge(
+    registry: &Registry,
+    name: &str,
+    mut text: Box<RawValue>,
+    changes: &Data,
+) -> Result<Box<RawValue>, String> {
     // A new list item or enum choice has to be filled in with its usual values
     // before its own fields can be changed, so it takes one more round.
     for _ in 0..8 {
@@ -34,7 +45,7 @@ pub fn set(world: &mut World, entity: Entity, name: &str, changes: &Data) -> Res
             break;
         }
     }
-    registry.insert(world, entity, name, &text)
+    Ok(text)
 }
 
 fn numbers(values: &[Value]) -> Option<Vec<f32>> {

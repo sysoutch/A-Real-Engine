@@ -16,6 +16,7 @@ use crate::gizmo::Tool;
 use crate::hub::Page;
 use crate::inspector::ICON_BUTTON;
 use crate::panels::find_by_name;
+use crate::parts::Shown;
 use crate::screen::Screen;
 use crate::scripts::ScriptLanguage;
 use crate::templates::{Angle, Camera, Game, Kind, Platform, Recipe};
@@ -391,12 +392,13 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "prefab" => prefab_tour(&mut robot, folder, &PANEL_SIZES),
         "prefab small" => prefab_tour(&mut robot, folder, &PANEL_SIZES[..2]),
         "prefab large" => prefab_tour(&mut robot, folder, &PANEL_SIZES[2..]),
+        "parts" => parts_tour(&mut robot, folder),
         "panels" => panels_tour(&mut robot, folder, &PANEL_SIZES),
         "panels small" => panels_tour(&mut robot, folder, &PANEL_SIZES[..2]),
         "panels large" => panels_tour(&mut robot, folder, &PANEL_SIZES[2..]),
         _ if part.starts_with("docs") => docs::tour(&mut robot, folder, part[4..].trim()),
         _ => Err(format!(
-            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, previews, phones, export, worlds, prefab, sprites, urage, panels, letters"
+            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, previews, phones, export, worlds, prefab, sprites, urage, panels, parts, letters"
         )),
     }
 }
@@ -1791,4 +1793,58 @@ fn presets_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
         robot.wait(1);
     }
     Ok(())
+}
+
+/// The tab with ready-made parts of an interface, its themes and a part that
+/// was placed, at several sizes of the window.
+fn parts_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
+    let made = folder.join(format!("projects-{}", std::process::id()));
+    let recipe = Recipe::new("Parts", Kind::ThreeD, Game::Empty);
+    robot.editor.create(&made.join("Parts"), &recipe);
+    robot.wait(3);
+    let unused = folder.join("unused.png");
+    for size in [(1600, 900), (1280, 720)] {
+        robot.size = size;
+        let name = |what: &str| folder.join(format!("{what}-{}.png", size.0));
+        robot.workspace().show = Some(Tab::Interface);
+        for (what, shown) in [
+            ("all", Shown::All),
+            ("group", Shown::Group("Settings")),
+            ("theme", Shown::Theme),
+        ] {
+            robot.workspace().parts.shown = shown;
+            // Pictures of parts are made one after the other.
+            for _ in 0..45 {
+                robot.save_picture(&unused)?;
+            }
+            robot.save_picture(&name(what))?;
+        }
+        robot.scroll(Pos2::new(size.0 as f32 * 0.45, size.1 as f32 - 90.0), 30.0);
+        robot.save_picture(&name("theme-end"))?;
+        robot.workspace().parts.shown = Shown::All;
+        robot.workspace().parts.search = "zebra".into();
+        robot.wait(SETTLE);
+        robot.save_picture(&name("nothing-found"))?;
+        robot.workspace().parts.search.clear();
+        let menu = robot.spot("menu Create")?;
+        robot.click(menu);
+        robot.wait(8);
+        robot.point(Pos2::new(220.0, 345.0));
+        robot.wait(SETTLE);
+        robot.save_picture(&name("create"))?;
+        robot.click(menu);
+        robot.wait(3);
+    }
+    robot.size = SIZE;
+    for part in ["Settings window", "Main button"] {
+        robot.workspace().place_part(part, None, None);
+        robot.wait(SETTLE);
+        robot.save_picture(&folder.join(format!("placed-{part}.png")))?;
+    }
+    robot.click(Pos2::new(SIZE.0 as f32 - 46.0, 53.0));
+    robot.wait(SETTLE);
+    robot.scroll(Pos2::new(SIZE.0 as f32 - 180.0, 600.0), 100.0);
+    robot.save_picture(&folder.join("settings.png"))?;
+    std::fs::remove_file(unused).map_err(|error| error.to_string())?;
+    std::fs::remove_dir_all(&made).map_err(|error| error.to_string())
 }

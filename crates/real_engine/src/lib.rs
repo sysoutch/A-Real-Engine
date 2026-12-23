@@ -11,6 +11,7 @@ pub mod render;
 pub mod time;
 pub mod transform;
 mod window;
+pub mod writing;
 
 pub use bevy_ecs;
 pub use glam;

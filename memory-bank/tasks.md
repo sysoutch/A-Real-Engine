@@ -16,7 +16,7 @@ Decided on 2026-12-22, see `decisions.md`. Each block is needed by the next.
 2. **Export**: one click for web and Windows (SHIP-1, SHIP-2).
 3. **Coin rush shipped** as a complete game (SHIP-9), website online (SHIP-13),
    code public (SHIP-14).
-4. **JavaScript and TypeScript scripts** (GAME-13).
+4. **JavaScript and TypeScript scripts** (GAME-13), done.
 5. **Custom shaders** (REND-15).
 6. **Bottlefield slice** (DEMO-4).
 7. **Networking** in Bottlefield's shape.
@@ -65,7 +65,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [~] REND-24 Speed for big scenes. Done: many copies in one draw, frustum culling, pieces of large meshes, occlusion culling, one low-poly step by distance, quality levels with auto-tune, mipmaps, programs built ahead. Simpler versions by distance, made by the engine. Missing, most useful first:
   - [x] REND-25 Shadows: near and far maps (cascades), and keep the shadows of things that stand still instead of drawing them every frame
   - [x] REND-26 Lower resolution of the 3D picture by itself when a frame takes too long, before other things get worse
-  - [ ] REND-27 Grass and bushes thin out with distance instead of ending
+  - [x] REND-27 Grass and bushes thin out with distance instead of ending
   - [x] REND-28 Simpler versions of every model from afar, made by the engine while the game runs (`steps.rs`). Impostors are not needed for now: the coarsest step is about as cheap
   - [x] REND-29 Texture sizes by quality, changed while the game runs
   - [x] REND-31 Settings for each part of the picture, antialiasing among them
@@ -75,7 +75,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
   - [ ] REND-33 Baked light and shadow for things that stand still
   - [ ] REND-34 Many lamps: sort them into blocks of the view (clusters)
   - [ ] REND-35 Culling on the graphics card with indirect draws (not in WebGL2)
-  - [ ] REND-36 Load models and images in the background while the game runs
+  - [x] REND-36 Load models and images in the background while the game runs
 - [ ] REND-23 Mirror images of what is off screen (now the sky shows there instead)
 - [x] REND-19 Texture mipmaps
 
@@ -222,12 +222,13 @@ tool.
 - [x] GAME-8 Game UI: text, images, buttons, anchors, gamepad focus
 - [x] GAME-16 The same icon set for the interfaces of games
 - [x] GAME-17 Letters in the world: `Text2d`, with a color for each letter, pictures made of letters, light and shadows. `UiText` has the colors too, and the engine brings a monospace font
-- [ ] GAME-14 More game UI: text input, scrolling, fades
+- [x] GAME-14 Ready-made interface parts (29) with six themes, text fields, scrolling and fades
 - [ ] GAME-9 Navigation and pathfinding
 - [x] GAME-10 C# scripts on desktop, same script API as Lua
 - [x] GAME-11 C# hot reload
 - [ ] GAME-12 C# on web and mobile
-- [ ] GAME-13 JavaScript and TypeScript scripts, same script API
+- [x] GAME-13 JavaScript and TypeScript scripts, same script API, on computers (QuickJS) and in browsers
+- [ ] GAME-18 Vehicles made from code: cars first, then a pirate ship, with settings and a seed, without ComfyUI
 
 ## 10. Shipping
 

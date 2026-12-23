@@ -181,6 +181,7 @@ const TOOLS: &[Tool] = &[
             "kind": {"type": "string", "description": "A kind from catalog. Empty if left out."},
             "prefab": {"type": "string", "description": "A prefab or model of the project, such as models/tree.glb."},
             "effect": {"type": "string", "description": "A particle effect from catalog, such as fire."},
+            "part": {"type": "string", "description": "A ready-made interface part from catalog, such as Main button, Switch, Text field, Dialog or Settings window. It is made of several objects, takes its looks from the theme (see interface_theme) and works with mouse, fingers, keys and a gamepad. Prefer these to a plain Button or Panel."},
             SPEC
         }}}}, "required": ["objects"]"#,
         run: objects_create,
@@ -269,7 +270,7 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "interface_set",
-        about: "Places one part of the interface: the corner or side it sticks to, how far from there, and how large it is, in pixels. Only what is given changes. Answers with where the part is on the screen afterwards.",
+        about: "Changes one part of the interface: the corner or side it sticks to, how far from there, and how large it is, in pixels, and also its words, its look and whether it is on. Only what is given changes. Answers with where the part is on the screen afterwards.",
         input: r#""properties": {
             "object": OBJECT,
             "anchor": {"enum": ["TopLeft", "Top", "TopRight", "Left", "Center", "Right", "BottomLeft", "Bottom", "BottomRight"], "description": "The place of the screen, or of the part it is inside of, that it sticks to. A score sticks to a corner, a menu to the center."},
@@ -278,12 +279,25 @@ const TOOLS: &[Tool] = &[
             "size": {"description": "Width and height: [w, h]. 0 is as large as the content.", "type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
             "fill": {"description": "Adds a part of the surrounding width and height: [1, 0] is as wide as the screen or the part it is inside of.", "type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
             "padding": {"description": "Empty space inside its edges: [left and right, top and bottom].", "type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+            "text": {"description": "Its words. For a part whose words are in a label inside it, such as a switch, that label is changed.", "type": "string"},
+            "look": {"enum": ["Text", "Title", "Note", "Panel", "Window", "Inset", "Primary", "Secondary", "Outlined", "Plain", "Danger", "Tab", "Item", "Field", "Box", "Switch", "Knob", "Mark", "Bar", "Health", "Slider"], "description": "What it is for, which decides its colors in the theme. Gives it a UiStyle."},
+            "on": {"type": "boolean", "description": "Whether a switch, a checkbox, a tab or a row is on."},
+            "enabled": {"type": "boolean", "description": "Whether it can be used. If not, it is pale."},
             "visible": {"type": "boolean"},
             "opacity": {"type": "number", "description": "From 0 to 1. Also applies to everything inside."},
             "order": {"type": "integer", "description": "Higher ones are on top, and come later in lists."},
             SCREEN
         }, "required": ["object"]"#,
         run: interface::set,
+    },
+    Tool {
+        name: "interface_theme",
+        about: "Shows the theme of the game's interface: the colors, corners and fonts of all ready-made parts and of everything with a UiStyle. Changes the whole game's at once if `theme` or `change` is given, and saves it with the project. For another look of one window and what is inside it, give that object a UiTheme component instead.",
+        input: r#""properties": {
+            "theme": {"enum": THEMES, "description": "Starts from one of the ready-made themes."},
+            "change": {"type": "string", "description": "Only what is different, for example (accent: (1.0, 0.4, 0.05, 1.0), corner: 20.0, font: Some(\"fonts/title.ttf\")). Colors are linear, not sRGB."}
+        }"#,
+        run: interface::theme,
     },
     Tool {
         name: "particles_get",
@@ -502,6 +516,7 @@ pub fn list() -> Value {
             .replace("OBJECT", OBJECT)
             .replace("SPEC", SPEC)
             .replace("UNSAVED", UNSAVED)
+            .replace("THEMES", &json!(real_ui::THEMES).to_string())
             .replace("SCREEN", SCREEN);
         let schema: Value = serde_json::from_str(&format!(r#"{{"type": "object", {input}}}"#))
             .unwrap_or_else(|error| panic!("the arguments of {}: {error}", tool.name));
@@ -1028,6 +1043,15 @@ fn catalog(context: &mut Context, _: &Value) -> Answer {
         let group = if group.is_empty() { "Other" } else { group };
         let _ = writeln!(text, "  {group}: {}", names.join(", "));
     }
+    text += "Interface parts, for objects_create as `part`:\n";
+    for group in crate::parts::groups() {
+        let own = real_runtime::parts().iter();
+        let names = own.filter(|part| part.group == group);
+        let names: Vec<String> = names
+            .map(|part| format!("{} ({})", part.name, part.about))
+            .collect();
+        let _ = writeln!(text, "  {group}: {}", names.join("; "));
+    }
     let effects: Vec<&str> = real_particles::presets::ALL
         .iter()
         .map(|(name, _)| *name)
@@ -1370,6 +1394,13 @@ fn make(workspace: &mut Workspace, spec: &Value) -> Result<Id, String> {
         Some(value) => Some(find(workspace, value)?),
         None => None,
     };
+    if let Some(part) = text(spec, "part") {
+        let id = workspace
+            .place_part(part, parent, None)
+            .ok_or_else(|| format!("There is no interface part `{part}`. catalog lists them."))?;
+        apply(workspace, id, spec)?;
+        return Ok(id);
+    }
     let node = if let Some(prefab) = text(spec, "prefab") {
         let fits = |asset: &(AssetKind, String)| {
             matches!(asset.0, AssetKind::Prefab | AssetKind::Model) && asset.1 == prefab
@@ -1637,7 +1668,7 @@ fn settings_of(file: &MaterialFile) -> String {
     text
 }
 
-fn written<T: serde::Serialize>(value: &T) -> Result<String, String> {
+pub(super) fn written<T: serde::Serialize>(value: &T) -> Result<String, String> {
     ron::ser::to_string_pretty(value, Default::default()).map_err(|error| error.to_string())
 }
 
@@ -1784,6 +1815,7 @@ fn project_settings(context: &mut Context, arguments: &Value) -> Answer {
         workspace.project.settings = before;
         return Err(error);
     }
+    workspace.show_theme();
     done(format!("The settings are now:\n{text}"))
 }
 

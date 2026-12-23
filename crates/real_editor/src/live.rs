@@ -57,6 +57,7 @@ impl Live {
         to.insert_resource(from.resource::<Assets<Sound>>().clone());
         to.insert_resource(from.resource::<Assets<AnimationClip>>().clone());
         to.insert_resource(from.resource::<Assets<Font>>().clone());
+        to.insert_resource(from.resource::<real_ui::GameTheme>().clone());
         to.insert_resource(Prefabs(from.resource::<Prefabs>().0.clone()));
         to.insert_resource(from.resource::<ScriptFiles>().clone());
         let mut scenes = from.resource::<Scenes>().clone();

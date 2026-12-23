@@ -3,6 +3,19 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-24
+
+- Merged four branches: the new kart from single parts (Taskitty 144), JavaScript and
+  TypeScript scripts (GAME-13, Taskitty 29), thinner far grass and loading in the
+  background (REND-27, REND-36), and the ready-made interface parts (GAME-14, Taskitty 38).
+  What no branch could know of the others was added: JavaScript and TypeScript have the
+  functions for loading, themes and interface parts with their types, and the game finds
+  models, images and materials that only a `.js` or `.ts` file names (backticks too).
+- Glyph Mine burns with loose letters again that rise, sway and cool down, all of them
+  text (Taskitty 151). The first version took 17 ms of every frame: each new size of a
+  letter was drawn anew. A `Text2d` that is scaled now only gets letters of whole pixel
+  sizes, for every game. Now the fire takes less than 1 ms in a build for tests.
+
 ## 2026-12-23
 
 - Full screen on phones (Taskitty 147): the games of the website and exported games hide

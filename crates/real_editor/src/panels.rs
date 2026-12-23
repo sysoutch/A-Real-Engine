@@ -20,6 +20,7 @@ use crate::icons;
 use crate::inspector::{self, readable, Fields};
 use crate::objects::TEMPLATES;
 use crate::overlay;
+use crate::parts::{DraggedPart, Shown};
 use crate::scripts::choose_language;
 use crate::templates;
 use crate::theme::*;
@@ -50,6 +51,7 @@ impl egui_dock::TabViewer for Workspace {
             Tab::Hierarchy => self.hierarchy_tab(ui),
             Tab::Inspector => self.inspector_tab(ui),
             Tab::Assets => self.assets_tab(ui),
+            Tab::Interface => self.parts_tab(ui),
             Tab::Console => console::ui(ui),
         }
     }
@@ -67,6 +69,22 @@ fn command(key: Key) -> KeyboardShortcut {
     KeyboardShortcut::new(Modifiers::COMMAND, key)
 }
 
+/// The ready-made parts of interfaces, one menu for each group.
+fn part_menus(ui: &mut Ui, parent: Option<Id>, actions: &mut Vec<Action>) {
+    for group in crate::parts::groups() {
+        let icon = icons::of_part_group(group);
+        widgets::submenu(ui, icon, PINK, group, |ui| {
+            let parts = real_runtime::parts().iter();
+            for part in parts.filter(|part| part.group == group) {
+                let icon = crate::parts::icon_of(part);
+                if widgets::entry(ui, &icon, PINK, part.name) {
+                    actions.push(Action::Part(part.name, parent));
+                }
+            }
+        });
+    }
+}
+
 pub fn create_menu(ui: &mut Ui, parent: Option<Id>, actions: &mut Vec<Action>) {
     ui.set_min_width(170.0);
     let mut groups: Vec<&str> = TEMPLATES.iter().map(|template| template.group).collect();
@@ -74,6 +92,12 @@ pub fn create_menu(ui: &mut Ui, parent: Option<Id>, actions: &mut Vec<Action>) {
     for group in groups {
         let mut items = |ui: &mut Ui| {
             ui.set_min_width(170.0);
+            if group == "Interface" {
+                part_menus(ui, parent, actions);
+                ui.separator();
+                let words = egui::RichText::new("Without a theme").size(12.0);
+                ui.label(words.color(WEAK));
+            }
             for template in TEMPLATES.iter().filter(|template| template.group == group) {
                 let (icon, color) = icons::of_template(template.name);
                 if widgets::entry(ui, icon, color, template.name) {
@@ -525,6 +549,13 @@ impl Workspace {
                 let onto = self.element_at(Vec2::new(place.x, place.y));
                 let at = self.dropped_at(rect, at);
                 self.drop_on_interface(asset.0, &asset.1, at, onto);
+            }
+            let dropped = response.dnd_release_payload::<DraggedPart>();
+            if let (Some(part), Some(at)) = (dropped, response.hover_pos().or(pointer)) {
+                let place = (at - rect.min) * ui.pixels_per_point();
+                let onto = self.element_at(Vec2::new(place.x, place.y));
+                let at = self.dropped_at(rect, at);
+                self.drop_part(part.0, at, onto);
             }
             self.edit_interface(ui, &response, rect);
         }
@@ -1102,6 +1133,15 @@ impl Workspace {
                         ui.selectable_value(&mut settings.main_scene, name.clone(), label);
                     }
                 });
+            ui.end_row();
+            inspector::name(ui, "Interface theme");
+            let theme = settings.theme.name().unwrap_or("Your own");
+            let hint = "Colors, corners and fonts of all ready-made interface parts";
+            let button = Button::new(icons::PALETTE, hint).text(theme).color(PINK);
+            if button.raised().show(ui).clicked() {
+                self.parts.shown = Shown::Theme;
+                self.show = Some(Tab::Interface);
+            }
             ui.end_row();
             inspector::name(ui, "2D game");
             widgets::check(ui, &mut settings.two_d);

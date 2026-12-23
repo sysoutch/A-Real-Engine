@@ -38,6 +38,9 @@ const FUNCTIONS: &[(&str, &str)] = &[
     ("input.pad_pressed", "(button: PadButton): boolean"),
     ("input.scroll", "(): number"),
     ("input.touch", "(): boolean"),
+    ("loading.is_ready", "(name: string): boolean"),
+    ("loading.progress", "(name?: string): number"),
+    ("loading.start", "(name: string): void"),
     ("particles.play", "(effect: string, place: Vector, options?: { scale?: number }): void"),
     ("physics.at", "(place: Vector): Entity[]"),
     ("physics.near", "(place: Vector, radius: number, ignore?: Entity | null): Entity[]"),
@@ -68,6 +71,7 @@ const FUNCTIONS: &[(&str, &str)] = &[
     ("ui.focus", "(object?: Entity | null): void"),
     ("ui.hovered", "(): boolean"),
     ("ui.size", "(): Vector"),
+    ("ui.theme", "(name?: string | null, changes?: Record<string, unknown>): void"),
     ("water.height", "(place: Vector): number | null"),
 ];
 
@@ -75,6 +79,7 @@ const PROPERTIES: &[(&str, &str)] = &[
     ("animation", "string | null"),
     ("animations", "string[]"),
     ("children", "Entity[]"),
+    ("choice", "number"),
     ("enabled", "boolean"),
     ("forward", "Vector"),
     ("grounded", "boolean"),
@@ -84,6 +89,7 @@ const PROPERTIES: &[(&str, &str)] = &[
     ("icon", "string"),
     ("mass", "number | null"),
     ("name", "string"),
+    ("on", "boolean"),
     ("opacity", "number"),
     ("parent", "Entity | null"),
     ("picture", "number"),
@@ -91,6 +97,7 @@ const PROPERTIES: &[(&str, &str)] = &[
     ("right", "Vector"),
     ("rotation", "Vector"),
     ("scale", "Vector"),
+    ("scroll", "number"),
     ("spin", "Vector"),
     ("text", "string"),
     ("up", "Vector"),
@@ -98,12 +105,14 @@ const PROPERTIES: &[(&str, &str)] = &[
     ("velocity", "Vector"),
     ("visible", "boolean"),
     ("world_position", "Vector"),
+    ("writing", "boolean"),
 ];
 
 const METHODS: &[(&str, &str)] = &[
     ("animate", "(value: string, number: number | boolean): void"),
     ("destroy", "(): void"),
     ("emit", "(on: boolean): void"),
+    ("fade", "(opacity: number, seconds?: number): void"),
     ("keep", "(): void"),
     ("look_at", "(place: Vector): void"),
     ("play", "(animation: string, options?: { fade?: number; speed?: number; loop?: boolean; restart?: boolean }): void"),

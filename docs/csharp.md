@@ -17,7 +17,7 @@ editor again after installing it. Nothing else is downloaded.
 Select an object in the editor, press **Add script**, then **New script…**, and
 choose **C#**.
 
-![The window for a new script, with a name and the choice between Lua and C#](../website/img/docs/new-csharp.webp "A new script in C#.")
+![The window for a new script, with a name and the choice between Lua, JavaScript, TypeScript and C#](../website/img/docs/new-csharp.webp "A new script in C#.")
 
 ```csharp
 public class Player : Script
@@ -63,7 +63,8 @@ All [script functions](script-api.md) exist with C# names:
 | `print(…)` | `Print(…)` or `Console.WriteLine(…)` |
 
 Functions that a script can have: `Start`, `Update`, `FixedUpdate`, `OnTouch`,
-`OnLeave`, `OnClick`, `OnChange`, `OnAnimationEnd` and `Reloaded`.
+`OnLeave`, `OnClick`, `OnChange`, `OnToggle`, `OnChoose`, `OnType`, `OnSubmit`,
+`OnClose`, `OnAnimationEnd` and `Reloaded`.
 
 `Send` also reaches scripts in other languages, and the other way round. In Lua
 `OnHit` is called `on_hit`, and in JavaScript `onHit`. They are told a moment

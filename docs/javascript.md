@@ -12,6 +12,8 @@ a small JavaScript engine inside the program does. There is nothing to install.
 Select an object in the editor, press **Add script**, then **New script…**, and
 choose **JavaScript** or **TypeScript**.
 
+![The window for a new script, with a name and the choice between Lua, JavaScript, TypeScript and C#](../website/img/docs/new-javascript.webp "A new script in JavaScript.")
+
 ```js
 export default class Player extends Script {
 	speed = 5; // can be changed in the inspector
@@ -55,7 +57,8 @@ Settings of a function keep the names that the list shows, such as
 `{ volume: 0.5 }`. So do the fields of components.
 
 Functions that a script can have: `start`, `update`, `fixedUpdate`, `onTouch`,
-`onLeave`, `onClick`, `onChange` and `onAnimationEnd`. They are called
+`onLeave`, `onClick`, `onChange`, `onToggle`, `onChoose`, `onType`, `onSubmit`,
+`onClose` and `onAnimationEnd`. They are called
 [when the ones in Lua are](scripting.md#when-functions-are-called).
 
 `send` also reaches scripts in other languages, and the other way round. They

@@ -455,13 +455,14 @@ fn scripting(robot: &mut Robot, folder: &Path) -> Done {
     robot.wait(5);
     robot.save_picture(&folder.join("script.png"))?;
 
-    robot.workspace().dialog = Some(Dialog::NewScript(
-        "door".into(),
-        None,
-        ScriptLanguage::CSharp,
-    ));
-    robot.wait(SETTLE);
-    robot.save_picture(&folder.join("new-csharp.png"))?;
+    for (language, picture) in [
+        (ScriptLanguage::CSharp, "new-csharp.png"),
+        (ScriptLanguage::JavaScript, "new-javascript.png"),
+    ] {
+        robot.workspace().dialog = Some(Dialog::NewScript("door".into(), None, language));
+        robot.wait(SETTLE);
+        robot.save_picture(&folder.join(picture))?;
+    }
     robot.workspace().dialog = None;
 
     let door = find_by_name(&robot.workspace().document, "Box").ok_or("no box")?;

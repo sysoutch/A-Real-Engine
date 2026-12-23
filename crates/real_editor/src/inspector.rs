@@ -630,6 +630,26 @@ fn pick_icon(ui: &mut Ui, id: (u64, &str), name: &mut String) -> bool {
     *name != before
 }
 
+/// Which font to use, or none, which is called `none`.
+pub fn pick_font(ui: &mut Ui, id: &str, none: &str, names: &[String], name: &mut String) -> bool {
+    let before = name.clone();
+    let label = |name: &str| match name {
+        "" => none.to_string(),
+        name => crate::workspace::file_label(name),
+    };
+    widgets::combo(id)
+        .selected_text(label(name))
+        .truncate()
+        .width(ui.available_width().min(120.0))
+        .show_ui(ui, |ui| {
+            ui.selectable_value(name, String::new(), label(""));
+            for option in names.iter().filter(|option| !option.is_empty()) {
+                ui.selectable_value(name, option.clone(), label(option));
+            }
+        });
+    *name != before
+}
+
 fn vec4_color(ui: &mut Ui, label: &str, color: &mut Vec4) {
     name(ui, label);
     let mut shown = color.to_array();
