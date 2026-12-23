@@ -21,7 +21,14 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   play builds that are not on the website. Not checked: a person playing it, how it
   sounds, a real phone, Firefox, Safari. One test run ended with "illegal
   instruction" while a level was loaded again. It never came back, and the cause is
-  not known.
+  not known. Merged with the new light and the lighter start on phones, where the game
+  asks for the full resolution: with less, its letters were not readable.
+- A clip of a 2D lamp that circles a crate, in the guide `docs/2d.md`: shadows and lit
+  sides turn all the way round. The floor and its normal map are made in code
+  (`stone_floor` in `crates/real_editor/src/pictures/docs.rs`), one round is six
+  seconds, so it has no visible end. The same as a GIF to share, 8 MB, is made by hand
+  with ffmpeg into `dist/gif`. Checked: frames of the clip and of the GIF, the tests of
+  the editor.
 - The games on the website are much lighter on phones. They started on High there, with
   325 MB of graphics memory for the landscape, and the page then read the whole picture
   back to see whether it was drawn, which froze a phone for 4.9 seconds. Touch devices

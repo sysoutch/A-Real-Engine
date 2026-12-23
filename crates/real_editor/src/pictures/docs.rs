@@ -732,7 +732,6 @@ fn animation(robot: &mut Robot, folder: &Path) -> Done {
     robot.film_editor(&folder.join("sprite"), 0..80, |_, _| Ok(()))
 }
 
-/// Things from the platformer in the light of a lamp that moves.
 /// The window that makes sprites from models.
 fn sprite_recipe(robot: &mut Robot, folder: &Path) -> Done {
     robot.make(folder, &Recipe::new("Sprites", Kind::TwoD, Game::Empty))?;
@@ -755,6 +754,126 @@ fn sprite_recipe(robot: &mut Robot, folder: &Path) -> Done {
     Ok(())
 }
 
+/// A floor of stones from above, `size` in pixels: its colors and where each
+/// spot of it faces.
+fn stone_floor(size: [u32; 2]) -> [image::DynamicImage; 2] {
+    let random = |x: i32, y: i32| {
+        let mixed = (x.wrapping_mul(374_761_393) ^ y.wrapping_mul(668_265_263)) as u32;
+        let mixed = (mixed ^ (mixed >> 13)).wrapping_mul(1_274_126_177);
+        ((mixed ^ (mixed >> 16)) % 1024) as f32 / 1023.0
+    };
+    let noise = |x: f32, y: f32| {
+        let (left, top) = (x.floor(), y.floor());
+        let ease = |t: f32| t * t * (3.0 - 2.0 * t);
+        let (across, down) = (ease(x - left), ease(y - top));
+        let at = |dx: i32, dy: i32| random(left as i32 + dx, top as i32 + dy);
+        let above = at(0, 0) + (at(1, 0) - at(0, 0)) * across;
+        let below = at(0, 1) + (at(1, 1) - at(0, 1)) * across;
+        above + (below - above) * down
+    };
+    // The height of a spot, and which stone it is on.
+    let stone = |x: f32, y: f32| {
+        let (x, y) = (
+            x + noise(x / 23.0, y / 23.0) * 7.0,
+            y + noise(x / 19.0 + 40.0, y / 19.0) * 7.0,
+        );
+        let row = (y / 68.0).floor();
+        let wide = 84.0 + 50.0 * random(row as i32, 77);
+        let along = x / wide + random(row as i32, 5);
+        let edge = |part: f32, length: f32| (0.5 - (part.fract() - 0.5).abs()) * length;
+        let (a, b) = (edge(along, wide), edge(y / 68.0, 68.0));
+        // Round corners and a soft rim.
+        let corner = ((14.0 - a).max(0.0).powi(2) + (14.0 - b).max(0.0).powi(2)).sqrt();
+        let rim = ((14.0 - corner) / 11.0).clamp(0.0, 1.0);
+        let rough = noise(x / 11.0, y / 11.0) * 1.3 + noise(x / 4.0, y / 4.0) * 0.4;
+        let height = (1.0 - (1.0 - rim).powi(2)) * 5.0 + rough;
+        (
+            height,
+            rim,
+            random(along.floor() as i32 * 7 + 3, row as i32),
+        )
+    };
+    let mut colors = image::RgbImage::new(size[0], size[1]);
+    let mut normals = image::RgbImage::new(size[0], size[1]);
+    for (x, y, color) in colors.enumerate_pixels_mut() {
+        let (x_at, y_at) = (x as f32 + 1000.0, y as f32 + 1000.0);
+        let (height, rim, which) = stone(x_at, y_at);
+        let shade = (0.62 + 0.38 * rim) * (0.86 + 0.20 * which) * (0.94 + 0.03 * (height - 5.0));
+        let moss = (noise(x_at / 60.0, y_at / 60.0) - 0.45).max(0.0) * (1.3 - rim) * 1.6;
+        let mixed = |stone: f32, moss_color: f32| {
+            ((stone + (moss_color - stone) * moss.min(0.8)) * shade).clamp(0.0, 255.0) as u8
+        };
+        color.0 = [mixed(158.0, 84.0), mixed(150.0, 122.0), mixed(146.0, 62.0)];
+        let across = height - stone(x_at + 1.0, y_at).0;
+        let up = stone(x_at, y_at + 1.0).0 - height;
+        let long = (across * across + up * up + 1.0).sqrt();
+        normals.get_pixel_mut(x, y).0 =
+            [across, up, 1.0].map(|part| ((part / long * 0.5 + 0.5) * 255.0) as u8);
+    }
+    [colors.into(), normals.into()]
+}
+
+/// A lamp goes all the way around a crate, seen from above. The shadows and
+/// the lit sides turn with it.
+fn lamp_circle(robot: &mut Robot, folder: &Path, images: &Path) -> Done {
+    let [colors, normals] = stone_floor([1280, 720]);
+    // The lamp: a bright middle and a glow around it.
+    let glow = image::RgbaImage::from_fn(128, 128, |x, y| {
+        let far = ((x as f32 - 63.5).powi(2) + (y as f32 - 63.5).powi(2)).sqrt() / 64.0;
+        let middle = ((0.24 - far) * 20.0).clamp(0.0, 1.0);
+        let around = (1.0 - far).max(0.0).powi(2) * 0.75;
+        let mixed = |low: f32, high: f32| (low + (high - low) * middle) as u8;
+        let alpha = middle.max(around) * 255.0;
+        image::Rgba([255, mixed(176.0, 246.0), mixed(84.0, 214.0), alpha as u8])
+    });
+    for (picture, name) in [
+        (colors, "floor.png"),
+        (normals, "floor_normal.png"),
+        (glow.into(), "glow.png"),
+    ] {
+        picture
+            .save(images.join(name))
+            .map_err(|error| error.to_string())?;
+    }
+    robot.workspace().refresh();
+    robot.empty_scene("circle")?;
+    // One round in six seconds, so that a clip of 180 pictures has no end.
+    robot.write(
+        "scripts/circle.lua",
+        "local Circle = { time = 0 }\n\nfunction Circle:update(dt)\n    self.time = self.time + dt\n    local turn = -self.time * math.pi / 3\n    self.entity.position = vec(math.cos(turn) * 3.4, math.sin(turn) * 2.6, 1)\nend\n\nreturn Circle\n",
+    )?;
+    let mut objects = vec![
+        json!({ "kind": "Sprite", "name": "Floor", "position": [0.0, 0.0, -2.0], "components": {
+            "Sprite": "(image: Some(\"images/floor.png\"), size: (21.4, 12.0))" }}),
+        json!({ "kind": "Surroundings (2D)", "name": "Night", "components": {
+            "Light2d": "(kind: Surroundings, color: (0.06, 0.09, 0.20))" }}),
+        json!({ "kind": "Lamp (2D)", "name": "Lamp", "position": [3.4, 0.0, 1.0], "components": {
+            "Light2d": "(color: (1.0, 0.70, 0.38), intensity: 2.1, range: 15.0, height: 1.5, softness: 0.2, shadows: 1.0, shadow_length: 18.0)",
+            "Scripts": "[(file: \"scripts/circle.lua\")]" }}),
+        json!({ "kind": "Sprite", "name": "Glow", "parent": "Lamp", "components": {
+            "Sprite": "(image: Some(\"images/glow.png\"), size: (1.5, 1.5), unlit: true)" }}),
+    ];
+    for (name, picture, [x, y], [width, height], share) in [
+        ("Crate", "crate", [0.0, 0.0], [2.3, 2.3], 0.92),
+        ("Barrel", "barrel", [-6.1, 2.5], [1.8, 1.8], 0.86),
+        ("Chest", "chest", [6.2, 2.4], [2.0, 1.42], 0.88),
+        ("Small crate", "crate", [-5.8, -2.8], [1.6, 1.6], 0.92),
+        ("Crab", "crab", [6.0, -2.7], [1.8, 1.48], 0.62),
+    ] {
+        objects.push(json!({ "kind": "Sprite", "name": name, "position": [x, y, 0.0], "components": {
+            "Sprite": format!("(image: Some(\"images/{picture}.png\"), size: ({width:?}, {height:?}))"),
+            "Shadow2d": format!("(size: Some(({:?}, {:?})))", width * share, height * share) }}));
+    }
+    robot.tool("objects_create", json!({ "objects": objects }))?;
+    robot.workspace().start();
+    robot.wait(20);
+    robot.film_game(&folder.join("lamp-circle"), 180, false, |_, _| {})?;
+    robot.workspace().stop();
+    robot.wait(2);
+    Ok(())
+}
+
+/// Things from the platformer in the light of a lamp that moves.
 fn two_d(robot: &mut Robot, folder: &Path) -> Done {
     sprite_recipe(robot, folder)?;
     robot.make(folder, &Recipe::new("Lamps", Kind::TwoD, Game::Empty))?;
@@ -768,7 +887,9 @@ fn two_d(robot: &mut Robot, folder: &Path) -> Done {
             .map_err(|error| error.to_string())
     };
     let mut sizes = std::collections::HashMap::new();
-    for name in ["hut", "palm", "barrel", "crate", "rock", "ground_5"] {
+    for name in [
+        "hut", "palm", "barrel", "crate", "rock", "ground_5", "chest", "crab",
+    ] {
         let mut colors = read(format!("{name}.jpg"))?.into_rgba8();
         let alpha = read(format!("{name}_alpha.png"))?.into_luma8();
         for (pixel, alpha) in colors.pixels_mut().zip(alpha.pixels()) {
@@ -863,7 +984,7 @@ fn two_d(robot: &mut Robot, folder: &Path) -> Done {
     robot.film_game(&folder.join("lamp"), 180, false, |_, _| {})?;
     robot.workspace().stop();
     robot.wait(2);
-    Ok(())
+    lamp_circle(robot, folder, &project)
 }
 
 fn landscape(robot: &mut Robot, folder: &Path) -> Done {

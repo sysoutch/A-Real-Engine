@@ -47,7 +47,7 @@ CLIPS = {
     "projects": {"kart": ("kart", (960, 540), 28, 0.42)},
     "assistant": {"camp": ("camp", (1440, 864), 25, 0.99)},
     "scripting": {"easing": ("easing", (960, 540), 25, 0.17)},
-    "2d": {"lamp": ("lamp", (960, 540), 25, 0.2)},
+    "2d": {"lamp": ("lamp", (960, 540), 25, 0.2), "lamp-circle": ("lamp-circle", (960, 540), 25, 0.75)},
     "animation": {
         "movements": ("movements", (960, 540), 23, 0.3, (960, 540, 150, 150)),
         "rules": ("rules", (960, 540), 28, 0.5),
