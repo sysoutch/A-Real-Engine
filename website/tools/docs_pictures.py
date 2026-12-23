@@ -1,0 +1,176 @@
+"""Takes the pictures and clips of the guides anew and writes them into
+website/img/docs and website/clips/docs.
+    python website/tools/docs_pictures.py [guide ...]
+Needs ffmpeg and Pillow. What is in them is set up in
+crates/real_editor/src/pictures/docs.rs. Afterwards, run
+node website/tools/update.mjs."""
+import shutil
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+root = Path(__file__).resolve().parent.parent.parent
+images = root / "website/img/docs"
+clips = root / "website/clips/docs"
+previews = root / "crates/real_editor/previews"
+font = root / "website/tools/fonts/Ubuntu-Medium.ttf"
+
+# Picture: (where it is taken, the part of it to show or None for all). Several
+# parts stand next to each other, for long lists.
+PICTURES = {
+    "projects": {
+        "hub": ("hub", None),
+        "phone": ("phone", None),
+        "export": ("export", (548, 270, 1372, 890)),
+    },
+    "assistant": {"menu": ("menu", (0, 0, 1200, 720))},
+    "scripting": {
+        "script": ("script", None),
+        "new-csharp": ("new-csharp", (560, 380, 1360, 860)),
+        "mistake": ("mistake", (330, 620, 1440, 1152)),
+        "mistake-csharp": ("mistake-csharp", (330, 620, 1440, 1152)),
+    },
+    "models": {"models": ("models", None), "replace": ("replace", (0, 0, 1440, 900))},
+    "animation": {"states": ("states", [(1443, 538, 1917, 1345), (1443, 1345, 1917, 2084)]), "sheet": ("sheet", None)},
+    "landscape": {"environment": ("environment", [(1443, 285, 1917, 1230), (1443, 1230, 1917, 2338)])},
+    "interface": {"editor": ("editor", None), "create": ("create", (0, 0, 1000, 800))},
+}
+# Clip: (its folder, size, strength of compression, moment of its picture, and
+# the part of it to show if not all: width, height, left, top)
+CLIPS = {
+    "projects": {"kart": ("kart", (960, 540), 28, 0.42)},
+    "assistant": {"camp": ("camp", (1440, 864), 25, 0.99)},
+    "scripting": {"easing": ("easing", (960, 540), 25, 0.17)},
+    "animation": {
+        "movements": ("movements", (960, 540), 23, 0.3, (960, 540, 150, 150)),
+        "rules": ("rules", (960, 540), 28, 0.5),
+        "sprite": ("sprite", (1440, 864), 25, 0.0),
+    },
+    "interface": {"menu": ("menu", (960, 540), 26, 0.48)},
+}
+GAMES = [
+    ("Jump and run", "3d-jump-and-run-third-person-free"), ("Shooter", "3d-shooter-first-person"),
+    ("Kart", "3d-kart-third-person-free"), ("Blocks", "3d-blocks-third-person-free"),
+    ("Adventure", "3d-adventure-third-person-free"), ("Puzzle", "3d-puzzle-top-down"),
+]
+CAMERAS = [
+    ("First person", "3d-jump-and-run-first-person"), ("Third person, free", "3d-jump-and-run-third-person-free"),
+    ("Third person, sidescroller", "3d-jump-and-run-third-person-sidescroller"),
+    ("Third person, isometric", "3d-jump-and-run-third-person-isometric"),
+    ("Third person, top down", "3d-adventure-third-person-top-down"), ("On the driver's seat", "3d-kart-first-person"),
+]
+LOOKS = ["Plain", "Natural", "Vivid", "Warm", "Cold", "Cinematic", "Dreamy", "Noir", "Retro"]
+SKIES = ["Clear", "Fair", "Overcast", "Storm", "Golden hour", "Sunset", "Night", "Aurora", "Candy"]
+
+
+def save(picture, name):
+    picture.convert("RGB").save(images / f"{name}.webp", quality=84, method=6)
+
+
+def side_by_side(picture, parts, gap=16):
+    parts = [picture.convert("RGB").crop(part) for part in parts]
+    high = max(part.height for part in parts) + 2 * gap
+    whole = Image.new("RGB", (sum(part.width + gap for part in parts) + gap, high), "#1e2026")
+    x = gap
+    for part in parts:
+        whole.paste(part, (x, gap))
+        x += part.width + gap
+    return whole
+
+
+def grid(name, columns, parts, size=(640, 360), gap=8):
+    """Pictures side by side, each with its name on it."""
+    rows = -(-len(parts) // columns)
+    whole = Image.new("RGB", (columns * (size[0] + gap) - gap, rows * (size[1] + gap) - gap), "white")
+    draw = ImageDraw.Draw(whole, "RGBA")
+    face = ImageFont.truetype(str(font), 24)
+    for index, (label, path) in enumerate(parts):
+        x, y = index % columns * (size[0] + gap), index // columns * (size[1] + gap)
+        whole.paste(Image.open(path).convert("RGB").resize(size, Image.LANCZOS), (x, y))
+        wide = draw.textlength(label, font=face)
+        draw.rounded_rectangle((x + 12, y + size[1] - 52, x + 36 + wide, y + size[1] - 12), 8, fill=(20, 28, 38, 215))
+        draw.text((x + 24, y + size[1] - 47), label, font=face, fill="white")
+    save(whole, name)
+
+
+def film(guide, name, taken):
+    folder, (width, height), strength, moment, *part = CLIPS[guide][name]
+    cut = "crop={}:{}:{}:{},".format(*part[0]) if part else ""
+    frames = sorted((taken / folder).iterdir())
+    subprocess.run([
+        "ffmpeg", "-y", "-v", "error", "-framerate", "30", "-i", str(taken / folder / f"%04d{frames[0].suffix}"),
+        "-vf", f"{cut}scale={width}:{height}:flags=lanczos", "-c:v", "libx264", "-profile:v", "high",
+        "-pix_fmt", "yuv420p", "-crf", str(strength), "-preset", "slow", "-movflags", "+faststart",
+        str(clips / f"{name}.mp4"),
+    ], check=True)
+    picture = Image.open(frames[int(moment * (len(frames) - 1))]).convert("RGB")
+    if part:
+        wide, high, left, top = part[0]
+        picture = picture.crop((left, top, left + wide, top + high))
+    picture.resize((width, height), Image.LANCZOS).save(clips / f"{name}.webp", quality=84, method=6)
+
+
+def take(guide):
+    with tempfile.TemporaryDirectory() as folder:
+        run = [root / "target/release/real_editor", "--shot", folder, f"docs {guide}"]
+        subprocess.run(run, cwd=root, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        taken = Path(folder) / guide
+        for name, (file, part) in PICTURES[guide].items():
+            picture = Image.open(taken / f"{file}.png")
+            if name == "sheet":
+                # On a dark ground, as the editor shows it.
+                ground = Image.new("RGBA", picture.size, "#22252c")
+                picture = Image.alpha_composite(ground, picture)
+            if isinstance(part, list):
+                picture = side_by_side(picture, part)
+            elif part:
+                picture = picture.crop(part)
+            save(picture, name)
+        for name in CLIPS.get(guide, {}):
+            film(guide, name, taken)
+        if guide == "projects":
+            grid("games", 3, [(label, previews / f"{file}.jpg") for label, file in GAMES])
+            grid("cameras", 3, [(label, previews / f"{file}.jpg") for label, file in CAMERAS])
+        if guide == "models":
+            grid("quality", 2, [(name.title(), taken / f"quality-{name}.png") for name in ["low", "medium", "high", "ultra"]], (800, 450))
+            small = root / "website/img"
+            grid("styles", 2, [("Stylized", small / "coin-rush.webp"), ("Low poly", small / "coin-rush-low-poly.webp")], (800, 500))
+        if guide == "landscape":
+            grid("looks", 3, [(name, taken / f"look-{name}.png") for name in LOOKS])
+            grid("skies", 3, [(name, taken / f"sky-{name}.png") for name in SKIES])
+            grid("shade", 2, [("Without shadows and corner shade", taken / "shade-without.png"), ("With both", taken / "shade-with.png")], (800, 450))
+    return guide
+
+
+def views():
+    """Places in the engine's examples that show one thing each."""
+    # Example: {name of its view: name of the picture}
+    wanted = {
+        "shaders": {"stones": "stones", "shore": "shore", "snowy_path": "snow"},
+        "roads": {"slopes": "ground", "wall": "wall"},
+    }
+    names = [part for example in wanted for part in ("--example", example)]
+    subprocess.run(["cargo", "build", "--release", "-q", "-p", "real_engine", *names], cwd=root, check=True)
+    for example, pictures in wanted.items():
+        for view, name in pictures.items():
+            with tempfile.TemporaryDirectory() as folder:
+                run = [root / "target/release/examples" / example, "--shot", folder, "1600x900", view]
+                subprocess.run(run, cwd=root, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                save(Image.open(Path(folder) / f"{view}.png"), name)
+    return "views"
+
+
+images.mkdir(parents=True, exist_ok=True)
+clips.mkdir(parents=True, exist_ok=True)
+if not shutil.which("ffmpeg"):
+    sys.exit("ffmpeg is missing")
+wanted = sys.argv[1:] or [*PICTURES, "views"]
+subprocess.run(["cargo", "build", "--release", "-q", "-p", "real_editor"], cwd=root, check=True)
+# Three at a time: more would only wait for the graphics card.
+with ThreadPoolExecutor(3) as pool:
+    for name in pool.map(lambda name: views() if name == "views" else take(name), wanted):
+        print("done:", name, flush=True)

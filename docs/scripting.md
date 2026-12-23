@@ -9,6 +9,8 @@ Scripts are files in the project that end in `.lua`. All functions are listed in
 Select an object in the editor, press **Add script**, then **New script…**.
 The file opens in the program your computer uses for `.lua` files.
 
+![The editor with a selected object whose script shows its values in the inspector](../website/img/docs/script.webp "A script on an object. The values at its top are fields in the inspector.")
+
 ```lua
 local Player = {
 	speed = 5, -- can be changed in the inspector
@@ -91,6 +93,8 @@ end, { ease = "bounce", done = function() print("there") end })
 `ease` can be `"smooth"` (the usual one), `"linear"`, `"in"`, `"out"`, `"back"`
 (goes a little too far) or `"bounce"`.
 
+[![Six balls move from side to side at the same time, each with another easing, with the name of it next to the ball](../website/clips/docs/easing.webp "The six kinds of `ease`, started at the same moment.")](../website/clips/docs/easing.mp4)
+
 ## Animations
 
 [Animation](animation.md) explains how characters and sprites move.
@@ -136,6 +140,8 @@ spawn({ name = "Box", MeshRenderer = {}, Collider = {}, RigidBody = {} }, vec(0,
 A mistake is shown in the console with the file and line. That script then rests
 on that object until the file is fixed, and everything else goes on. Endless
 loops are stopped. Scripts cannot reach files or programs on the computer.
+
+![The console names the script, the line and what went wrong](../website/img/docs/mistake.webp "A mistake in the console, with its file and line.")
 
 ## Adding functions from Rust
 

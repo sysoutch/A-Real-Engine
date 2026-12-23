@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>3D models – A Real Engine</title>
-<meta name="description" content="How to bring in glTF models, make them solid and use them in scripts.">
+<title>3D models: glTF, low-poly versions and quality – A Real Engine</title>
+<meta name="description" content="How to bring in glTF models, make them solid and use them in scripts. A guide to A Real Engine, the free game engine for 2D and 3D.">
 <link rel="canonical" href="https://arealengine.com/docs/models.html">
-<meta property="og:type" content="website">
+<meta property="og:type" content="article">
 <meta property="og:site_name" content="A Real Engine">
-<meta property="og:title" content="3D models – A Real Engine">
+<meta property="og:title" content="3D models: glTF, low-poly versions and quality – A Real Engine">
 <meta property="og:description" content="How to bring in glTF models, make them solid and use them in scripts.">
 <meta property="og:url" content="https://arealengine.com/docs/models.html">
 <meta property="og:image" content="https://arealengine.com/img/share.jpg">
@@ -17,9 +17,11 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A meadow with a pond, pines and snowy hills, drawn by the engine. On it: A Real Engine, a game engine for 2D and 3D.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="3D models – A Real Engine">
+<meta name="twitter:title" content="3D models: glTF, low-poly versions and quality – A Real Engine">
 <meta name="twitter:description" content="How to bring in glTF models, make them solid and use them in scripts.">
 <meta name="twitter:image" content="https://arealengine.com/img/share.jpg">
+<link rel="alternate" type="text/markdown" href="models.md">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"3D models","item":"https://arealengine.com/docs/models.html"}]},{"@type":"TechArticle","headline":"3D models: glTF, low-poly versions and quality","description":"How to bring in glTF models, make them solid and use them in scripts.","url":"https://arealengine.com/docs/models.html","inLanguage":"en","dateModified":"2026-12-23","image":["https://arealengine.com/img/docs/models.webp","https://arealengine.com/img/docs/quality.webp","https://arealengine.com/img/docs/styles.webp","https://arealengine.com/img/docs/replace.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
 <link rel="icon" href="../img/gem.svg" type="image/svg+xml">
 <link rel="icon" href="../img/icon.png" sizes="64x64">
 <link rel="apple-touch-icon" href="../img/icon-180.png">
@@ -52,6 +54,7 @@
   <a href="landscape.html">Landscapes</a>
   <a href="worlds.html">Worlds from text</a>
   <a href="interface.html">User interfaces</a>
+  <a href="questions.html">Common questions</a>
 </aside>
 <main id="main"><article>
 <h1 id="3d-models">3D models</h1>
@@ -60,22 +63,26 @@
 <pre tabindex="0"><code>cargo run -p real_demos --example show_model -- path/to/model.glb</code></pre>
 <h2 id="in-the-editor">In the editor</h2>
 <ol><li>Drop the file onto the <strong>Assets</strong> tab, or use <strong>Import</strong>. A <code>.gltf</code> and the files it refers to become one <code>.glb</code> in the <code>models</code> folder.</li><li>Drag the model from there into the scene.</li></ol>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/models.webp"><img src="../img/docs/models.webp" srcset="../img/docs/models-small.webp 1000w, ../img/docs/models.webp 1920w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1920" height="1152" loading="lazy" alt="The editor with the models of a project below and one of them in the scene"></a><figcaption>Models in the Assets tab, with a picture of each.</figcaption></figure>
 <p>When you export the model again over the file in <code>models</code>, the editor shows the new version.</p>
 <p>A model is one object in the hierarchy. Right-click it and choose <strong>Unpack into parts</strong> to change, move or remove its parts. It then no longer follows the file.</p>
 <p>The materials of a model belong to its file. To change one, unpack the model, choose <strong>Edit material</strong> on a part, make a copy, and pick the copy as the part's material.</p>
 <h2 id="low-poly-versions-and-quality">Low-poly versions and quality</h2>
 <p>A model named <code>tree_low.glb</code> next to <code>tree.glb</code> is the lighter version of the tree. It is shown from far away, and everywhere on low quality. Both files need the same number of parts.</p>
 <p>The <strong>Game</strong> tab has a quality picker: Low, Medium, High and Ultra show the scene as a weaker or stronger computer would. <strong>Auto</strong> steps down one level while the game plays and stays below 50 pictures a second. It never steps up by itself. Quality is a setting of the player's computer, so it is not saved with the scene. Scripts read and change it with <code>quality.get()</code>, <code>quality.set(name)</code>, <code>quality.auto(on)</code> and <code>quality.is_auto()</code>.</p>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/quality.webp"><img src="../img/docs/quality.webp" srcset="../img/docs/quality-small.webp 1000w, ../img/docs/quality.webp 1608w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1608" height="908" loading="lazy" alt="The same scene on Low, Medium, High and Ultra quality"></a><figcaption>The same place on all four levels.</figcaption></figure>
 <p><strong>Images</strong> next to it sets how large the images on models are: full, half or a quarter of the width and height. A quarter needs a sixteenth of the memory. Auto goes with the quality: a quarter on Low, half on Medium. It can change while the game runs, with <code>quality.textures(&quot;half&quot;)</code> in a script, and the images follow one after the other. Small images, pixel art and images for sprites and interfaces keep their size.</p>
 <h2 id="stylized-or-low-poly">Stylized or low poly</h2>
 <p>A game can be drawn in two styles, and change between them while it runs:</p>
 <ul><li><strong>Stylized</strong>: soft shading, fine grass, rippling water. Every game starts with it.</li><li><strong>Low poly</strong>: flat facets, one color each. Models show their <code>_low</code> version from everywhere, blades of grass become tufts, and water gets large facets. Patterns of stylized materials and moving leaves are left out.</li></ul>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/styles.webp"><img src="../img/docs/styles.webp" srcset="../img/docs/styles-small.webp 1000w, ../img/docs/styles.webp 1608w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1608" height="500" loading="lazy" alt="Coin rush in the stylized and in the low poly style"></a><figcaption>The same game in both styles.</figcaption></figure>
 <p>Scripts change it with <code>style.set(&quot;low poly&quot;)</code> and <code>style.set(&quot;stylized&quot;)</code>, and <code>style.get()</code> says which one is on. The menu of Coin rush does it with two buttons. In Rust it is the resource <code>ArtStyle</code>, and <code>SimpleMeshes</code> says which mesh takes the place of another one.</p>
 <p>On a web page the style is also the attribute <code>data-style</code> of the <code>&lt;html&gt;</code> element around the game. Change it and the game follows, and the other way round.</p>
 <p>Pictures on materials stay as they are, so a model with a detailed picture still shows it.</p>
 <h2 id="replacing-objects">Replacing objects</h2>
 <p>Right-click an object that was made from a model or prefab:</p>
 <ul><li><strong>Replace with low-poly version</strong> or <strong>Replace with full version</strong> swaps a model for its partner.</li><li><strong>Replace with…</strong> lists every other prefab and model of the project.</li><li><strong>Replace all like this…</strong> does the same for every object in the scene that was made from the same one. Undo takes it back in one step.</li></ul>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/replace.webp"><img src="../img/docs/replace.webp" srcset="../img/docs/replace-small.webp 1000w, ../img/docs/replace.webp 1440w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1440" height="900" loading="lazy" alt="A list of models with pictures, to choose what takes the place of an object"></a><figcaption>Replacing every tree of one kind.</figcaption></figure>
 <p>The object stays where it is, with its place in the hierarchy and the objects inside it. It keeps its name, unless that was the name of the old model, then it gets the new one. Components you added stay. Components that changed one of the old prefab's own are left out, so the new one shows as it was made.</p>
 <h2 id="solid-models">Solid models</h2>
 <p>Add a <strong>Mesh Collider</strong> to the model, and everything it shows becomes solid.</p>
@@ -113,6 +120,7 @@
         <a href="../docs/landscape.html">Landscapes</a>
         <a href="../docs/worlds.html">Worlds from text</a>
         <a href="../docs/interface.html">User interfaces</a>
+        <a href="../docs/questions.html">Common questions</a>
       </nav>
       <a class="maker" href="https://urage.net/">
         <img src="../img/urage.webp" width="72" height="72" alt="">

@@ -3355,7 +3355,7 @@ fn apply_look(stored: vec3<f32>, uv: vec2<f32>, ndc: vec2<f32>, pixel: vec2<f32>
     let strength = globals.look.y;
     let straight = (seen - 0.5) * strength + 0.5;
     let bent = 0.5 * pow(max(seen * 2.0, vec3<f32>(0.0)), vec3<f32>(strength));
-    seen = select(straight, bent, seen < vec3<f32>(0.5) & vec3<bool>(strength > 1.0));
+    seen = select(straight, bent, (seen < vec3<f32>(0.5)) & vec3<bool>(strength > 1.0));
     let fade = globals.look_glow.w;
     seen = seen * (1.0 - fade * 0.14) + fade * 0.07;
     seen *= 1.0 - globals.look_glow.z * smoothstep(0.3, 1.7, dot(ndc, ndc));

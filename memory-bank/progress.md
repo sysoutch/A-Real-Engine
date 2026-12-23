@@ -5,6 +5,42 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- Fixed before it went online: the games were black in browsers with WebGPU,
+  because Chrome refuses `a < b & c` in a shader without brackets, which Windows
+  accepts. New: `node web/check.mjs` plays the three games as a phone with two
+  fingers, with WebGPU and WebGL, and fails on black pictures and complaints.
+- SHIP-15 The website lets search engines and assistants in: `robots.txt`
+  allows everything, `nginx.conf` sends no `X-Robots-Tag` any more, sends `www`
+  to the address without it, and shows `404.html`. `update.mjs` writes the
+  sitemap with pictures, facts in JSON-LD, `llms.txt`, `llms-full.txt` and every
+  guide as Markdown. New guide: common questions. Not checked: the new
+  `nginx.conf` on a server (nginx tests it before it is used).
+- The website loads faster. Fonts are small WOFF2 files (`fonts.py`, 86 KB instead
+  of 1.4 MB; the full ones are in `website/tools/fonts`, and the editor uses
+  those too), pictures come in several sizes (`small.py`), and pictures of clips
+  wait until they are near. On a slowed down phone in a Chrome of its own, the
+  largest picture shows after 2.1 s from this computer; the live page took 7.2 s.
+- The guides have 33 pictures and 12 clips. `docs_pictures.py` takes most of them
+  anew: `--shot <folder> "docs <guide>"` sets up each scene
+  (`pictures/docs.rs`). They are plain Markdown, so GitHub shows them too.
+- Fixed: something large, such as a wall as a backdrop, could hide itself for
+  single pictures, because its own depth was rounded (`ROUNDING` in
+  `culling.rs`, with a test).
+- Nights are readable: Night, Aurora and Storm have more light from the sky, and
+  contrast bends the dark end instead of cutting it off.
+- Fixed: the fourth number of a row in the inspector was cut off.
+- The hub shows a picture of the scene that was open last in each project
+  (`hub/portraits.rs`).
+- Fixed: the hero and the figure had arms and legs of the wrong side, because
+  the model looked the other way than the bones (`fit.py`). Models, previews and
+  clips are new. A test checks which way a step goes.
+- Exported games have an icon of their own: **Icon** under **Project**.
+- AI-13 `animation_play` has `at`, which stops at a moment in seconds.
+- CORE-10, CORE-12 Several fingers at once, looking around by dragging
+  (`input.dragged`), and buttons that hide until a finger is used. Tests and
+  pictures only: no real phone was tried.
+- Ground on steep slopes keeps its detail instead of stretching it. Not checked:
+  what it costs, and WebGL.
 - The website's clips are new. The dive into the pond takes 14 seconds instead
   of 7 and nearly stops at the water line, which used to pass in half a second.
   For that, `Material::wave_height` tells how high the water is at a place, so

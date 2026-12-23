@@ -7,13 +7,13 @@ site = Path(__file__).resolve().parent.parent
 SIZE = (1200, 630)
 
 def font(size, weight):
-    face = ImageFont.truetype(str(site / "fonts" / "BricolageGrotesque.ttf"), size)
+    face = ImageFont.truetype(str(site / "tools" / "fonts" / "BricolageGrotesque.ttf"), size)
     # Optical size, weight, width.
     face.set_variation_by_axes([96, weight, 100])
     return face
 
 def text(size, name="Ubuntu-Medium.ttf"):
-    return ImageFont.truetype(str(site / "fonts" / name), size)
+    return ImageFont.truetype(str(site / "tools" / "fonts" / name), size)
 
 def gem(size):
     """The logo, drawn from img/gem.svg, which update.mjs writes."""

@@ -1,0 +1,328 @@
+# The assistant's tools
+
+What an assistant can do in the open editor, through the `real-engine` MCP server. [Working with an assistant](assistant.md) says how to set it up.
+
+This page is written by `cargo run -p real_editor -- --tools docs/assistant-tools.md`.
+
+## editor_status
+
+Says which project and scene the editor shows, whether the scene has unsaved changes, whether the game is running, and what is selected. Call it first.
+
+## editor_close
+
+Closes the editor. Only when the user asks for it, or when the editor itself has to be built again.
+
+- `unsaved`: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.
+
+## project_open
+
+Opens a project in the editor: a folder with a project.ron in it.
+
+- `folder`, needed
+- `unsaved`: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.
+
+## project_create
+
+Makes a new project from one of the editor's presets and opens it. The folder must be empty or not exist yet. The preset brings a scene, a player, a camera and scripts that can be played at once. It also writes the files an assistant needs: .mcp.json, the real-engine skill and AGENTS.md.
+
+- `angle`: Where a camera that is not in the player's head looks from. The usual one if left out. One of: Free, Side, Top down, Isometric.
+- `camera`: 3D only. The usual one of the game if left out. One of: First person, Third person, Both.
+- `folder`, needed: The full path of the new project's folder.
+- `game`, needed: Empty has a camera, a light and falling boxes, and no scripts. One of: Empty, Jump and run, Shooter, Kart, Blocks, Adventure, Puzzle.
+- `kind`, needed: One of: 2D, 3D.
+- `name`: The name of the game. The folder's name if left out.
+- `platforms`: Desktop if left out. Mobile adds buttons on the screen.
+- `unsaved`: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.
+
+## project_settings
+
+Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether it is 2D, the fix for mouse jumps in browsers, and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.
+
+- `change`: Only the fields to change, for example (name: "Racer", platforms: [Desktop, Web]).
+
+## project_files
+
+Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts and fonts. Also looks for files that were just written, so call it after adding files to the project folder.
+
+- `kind`: One of: scene, prefab, material, image, model, sound, script, font.
+
+## project_export
+
+Exports the project as a game for Windows that runs without the engine: a program named after the game, its files in a pack, and the licenses. Uses the project as it is saved, so call scene_save first. Answers with the files it wrote and with what to know before giving the game away.
+
+- `folder`, needed: The folder to write the game into. It is created if needed.
+
+## world_build
+
+Builds a world from text with the program Via and puts it into the open scene as one prefab: ground with collisions and a painted picture, water, roads, houses, trees and named places. The text is TOML and lies in worlds/<name>.toml. Give `text` to write it, or leave it out to build the file as it is, which for a new name starts from an example. Building again renews the ground and where things stand, but keeps the materials and the prefabs of the kinds of things in worlds/<name>/, so put a better model into such a prefab once. If Via is not installed, ask the user to install it under File, Worlds: it is a download that only the user can start.
+
+- `name`, needed: Letters, digits, _ and -.
+- `text`: The whole world as TOML. See the worlds page of the documentation for its parts.
+
+## project_setup_assistant
+
+Writes the files an assistant needs into the open project: .mcp.json, the real-engine skill and AGENTS.md. Renews the skill if the engine brings a newer one. Never changes an AGENTS.md or CLAUDE.md that exists.
+
+## catalog
+
+Lists what the engine brings: the kinds of objects for objects_create, the particle effects, the built-in meshes and materials, and the names of all components.
+
+## component_describe
+
+Shows a component with all its fields and their usual values, as it is written in a scene file, and the choices of fields that have a fixed set of them.
+
+- `name`, needed: Such as MeshRenderer, Collider, RigidBody, Camera, UiText.
+
+## scene_open
+
+Opens another scene of the project.
+
+- `scene`, needed: Such as scenes/level2.scene.ron, or just level2.
+- `unsaved`: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.
+
+## scene_new
+
+Makes a new scene with a camera and a light, saves it and opens it.
+
+- `name`, needed
+- `unsaved`: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.
+
+## scene_save
+
+Saves the scene and the materials. Changes are only in the editor until then.
+
+## scene_objects
+
+Lists the objects of the open scene as a tree: number, name, components and position. Use the numbers in other tools.
+
+- `filter`: Only objects whose name contains this.
+- `under`: An object of the scene: its number from scene_objects, or its name if only one object has it.
+
+## object_get
+
+Shows one object in full: every component as it is written in the scene file, its place in the world, and the objects inside it. While the game runs, also where it is in the game.
+
+- `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
+
+## objects_create
+
+Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Bush, Sun, Point light, 3D camera, Sprite, Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.
+
+- `objects`, needed
+
+## object_change
+
+Changes one object: its name, its parent, where it is, its components and scripts. Only what is given changes.
+
+- `components`: Components by name, each written as in a scene file, for example {"MeshRenderer": "(mesh: \"sphere\", material: \"water\")", "RigidBody": "()"}. Only the fields that are named change. null removes a component. component_describe shows the fields.
+- `name`
+- `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
+- `parent`: The object it is inside of: a number or a name. In object_change, "none" moves it to the top level.
+- `position`: x, y, z in meters, relative to its parent. Y is up.
+- `rotation`: Degrees around x, y and z.
+- `scale`: One number for all directions, or x, y, z.
+- `scripts`: Script files to add, such as scripts/player.lua.
+
+## objects_delete
+
+Removes objects, and everything inside them.
+
+- `objects`, needed
+
+## objects_duplicate
+
+Copies objects with everything inside them, and can move the copies.
+
+- `objects`, needed
+- `offset`: How far to move the copies: x, y, z.
+
+## objects_select
+
+Selects objects in the editor and turns the scene view to them, so that the user sees what is being talked about. Says when something stands between the camera and a single object.
+
+- `look`: Turn the view to them. True if left out.
+- `objects`, needed
+
+## prefab_get
+
+Without a name, lists the prefabs and models of the project, how many objects of the scene are made from each, and which model has a low-poly version. With a name, shows the parts that prefab or model is made of.
+
+- `prefab`: Such as prefabs/coin.prefab.ron or models/tree.glb, or just coin.
+
+## prefab_make
+
+Saves an object with everything inside it as a prefab file, and makes the object the first use of it. Use it for things that appear many times, such as a coin or an enemy: more are placed with objects_create and `prefab`. The file is written at once.
+
+- `name`: The name of the file, without folder and ending. The object's name if left out.
+- `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
+
+## prefab_unpack
+
+Makes the parts of an object that is made from a prefab or model ordinary objects of the scene, so that single parts can be changed, moved or removed. One level at a time: a prefab inside it stays a prefab.
+
+- `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
+
+## prefab_replace
+
+Makes objects use another prefab or model, such as the low-poly version of a tree. Each object keeps its place, its name if it was its own, the objects inside it and the components that were added to it.
+
+- `all_alike`: Also replace every other object of the scene that is made from the same prefab or model.
+- `objects`, needed
+- `with`, needed: The prefab or model to use instead, such as models/pine_low.glb. prefab_get lists them.
+
+## interface_get
+
+Lists the game's interface as a tree: each part with its number, what it is, its anchor, position and size, and where it is on the screen in pixels. Parts that are hidden or outside the screen are marked. While the game runs, it shows where the parts are right now.
+
+- `screen`: The size of the screen that places are worked out for: [width, height] in pixels. 1280 x 720 if left out. Give the size of a picture of the game to get the places in that picture.
+- `under`: An object of the scene: its number from scene_objects, or its name if only one object has it.
+
+## interface_set
+
+Places one part of the interface: the corner or side it sticks to, how far from there, and how large it is, in pixels. Only what is given changes. Answers with where the part is on the screen afterwards.
+
+- `anchor`: The place of the screen, or of the part it is inside of, that it sticks to. A score sticks to a corner, a menu to the center. One of: TopLeft, Top, TopRight, Left, Center, Right, BottomLeft, Bottom, BottomRight.
+- `at`: Instead of position: where its left top corner is on the screen, [x, y] from the screen's left top corner. The position is worked out from that.
+- `fill`: Adds a part of the surrounding width and height: [1, 0] is as wide as the screen or the part it is inside of.
+- `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
+- `opacity`: From 0 to 1. Also applies to everything inside.
+- `order`: Higher ones are on top, and come later in lists.
+- `padding`: Empty space inside its edges: [left and right, top and bottom].
+- `position`: How far from the anchor, to the right and down: [x, y]. Negative goes left and up.
+- `screen`: The size of the screen that places are worked out for: [width, height] in pixels. 1280 x 720 if left out. Give the size of a picture of the game to get the places in that picture.
+- `size`: Width and height: [w, h]. 0 is as large as the content.
+- `visible`
+
+## particles_get
+
+Shows the settings of an object's particle effect, one per line with what it means, and how many particles are alive in the editor right now. The values are written as particles_set takes them.
+
+- `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
+
+## particles_set
+
+Changes single settings of an object's particle effect, and leaves the others alone. Can also start over from one of the ready-made effects, or give the particles an image of the project.
+
+- `effect`: Replaces all settings with a ready-made effect first, such as fire or smoke. catalog lists them. Also gives an object without particles an effect.
+- `image`: An image of the project for the particles, such as images/leaf.png, or "none" for the picture in the settings.
+- `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
+- `set`: Settings by name, as particles_get shows them, for example {"rate": 60, "lifetime": [0.5, 1.2], "gravity": [0, 2, 0], "shape": "Cone(angle: 0.3, radius: 0.2)", "color": [[0, [1, 0.6, 0.2, 1]], [1, [1, 0, 0, 0]]]}.
+
+## animation_get
+
+Without an object, lists the animations of the project's models and how long they are. With an object, says which animations it has, which one it starts with in the game, and which one the editor shows right now. Also for sprites with pictures in rows.
+
+- `object`: An object of the scene: its number from scene_objects, or its name if only one object has it.
+
+## animation_play
+
+Plays one animation of an object in the scene view, to look at it with view_picture. This only shows it: the scene stays as it is, unless `keep` is true. Without `clip`, the object shows again what the scene says.
+
+- `at`: Stops at this moment, in seconds from the start of the animation, so a picture shows exactly this pose. animation_get lists the lengths. Not together with `speed`, `looping` or `keep`.
+- `clip`: The name of the animation, such as Run. animation_get lists them.
+- `keep`: Also make it the animation the object starts with in the game. One step of undo.
+- `looping`: Repeats. True if left out.
+- `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
+- `speed`: 1 is normal, 0.25 is slow enough to catch a moment in a picture.
+
+## material_get
+
+Without a name, lists the materials of the project and the built-in ones. With a name, shows that material as it is written in its file, and what its numbered settings mean.
+
+- `material`
+
+## material_set
+
+Changes a material, or makes a new one. Only the fields that are given change. Colors are linear, not sRGB. Built-in materials cannot be changed: make a copy with `from`. Give a material to an object with object_change and the component MeshRenderer, field material.
+
+- `change`: As in a material file, for example (color: (0.8, 0.2, 0.1, 1.0), params: (0.4, 1.0, 0.0, 0.0)).
+- `from`: For a new material: the material to copy, such as water, grass, "snow and ice" or one of the project's.
+- `material`, needed: Such as materials/rock.material.ron, or just rock.
+
+## environment_get
+
+Shows the scene's sky, clouds and stars, light from the sky, fog, shadows, ambient occlusion, reflections and the look of the finished picture.
+
+## environment_set
+
+Changes the scene's sky, fog, shadows and look. Only the fields that are given change, also inside `look` and `skybox`. For a whole sky with its light, use sky_set.
+
+- `change`, needed: As shown by environment_get, for example (fog_density: 0.01, look: (bloom: 0.4, saturation: 1.2)).
+
+## sky_set
+
+Gives the scene a ready-made sky with clouds, stars or northern lights, and the scene's sun the color, strength and height that belong to it. Adjust it with environment_set, field `skybox`, where a panorama image of the project can be set too.
+
+- `sky`, needed: One of: Clear, Fair, Overcast, Storm, Golden hour, Sunset, Night, Aurora, Candy.
+
+## view_look
+
+Moves the camera of the scene view, which is the editor's own and not the game's. Looks at an object or a point, from a direction and a distance. Says when something stands in between, such as a tree in front of the camera, and from where the view is free.
+
+- `distance`: How far away from the point, in meters.
+- `object`: An object of the scene: its number from scene_objects, or its name if only one object has it.
+- `pitch`: Degrees. -90 looks straight down, 0 level.
+- `target`: A point to look at: x, y, z.
+- `yaw`: Degrees. 0 looks along -Z, 90 along -X, 180 along +Z.
+
+## view_picture
+
+Takes a picture and returns it. `scene` is the scene view with the editor's camera, `game` is what the game's camera shows with the interface, and `window` is the whole editor as the user sees it. Look at the result after every change that can be seen.
+
+- `height`
+- `view`, needed: One of: scene, game, window.
+- `width`
+
+## game_start
+
+Starts the game inside the editor, from the open scene. The scene cannot be changed while it runs.
+
+## game_stop
+
+Stops the game. The scene is as it was before.
+
+## game_status
+
+Says whether the game runs, for how long, and which texts its interface shows right now, such as a score.
+
+## game_input
+
+Holds keys down in the running game for a while and answers when they are released. Use it to try the game: walk, jump, shoot. Keys have the names scripts use: letters, digits, left, right, up, down, space, enter, escape, shift, ctrl. Menus work with keys too: the first arrow or enter only chooses a button, the next enter presses it.
+
+- `keys`, needed
+- `seconds`: 0.25 if left out, 10 at most.
+
+## game_click
+
+Clicks in the running game with the left mouse button: on a part of its interface, such as a button, or at a point. game_status lists the texts that are on screen.
+
+- `at`: Instead: a point of the game's picture in pixels, x from the left and y from the top.
+- `button`: The text on a part of the interface, such as Play, or its name or number in the scene.
+- `seconds`: How long the button stays down. 0.1 if left out. Longer drags a slider.
+
+## console_read
+
+Shows the newest messages of the editor's console: problems in scenes and scripts, and what scripts print.
+
+- `clear`: Empty the console afterwards.
+- `count`: 40 if left out.
+- `level`: One of: all, warnings, errors.
+- `libraries`: Also show warnings of graphics and sound libraries. They are left out otherwise, because drivers write many that say nothing about the game.
+
+## edit_undo
+
+Takes back the last changes of the scene. Each tool call that changed it is one step.
+
+- `steps`
+
+## edit_redo
+
+Does again what was taken back.
+
+- `steps`
+
+## say
+
+Shows a short line in the editor's bar, to tell the user what is being done.
+
+- `text`, needed

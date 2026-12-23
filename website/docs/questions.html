@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Common questions about the free game engine – A Real Engine</title>
+<meta name="description" content="What it costs, where games run, what an AI assistant can do, and what is missing. A guide to A Real Engine, the free game engine for 2D and 3D.">
+<link rel="canonical" href="https://arealengine.com/docs/questions.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="A Real Engine">
+<meta property="og:title" content="Common questions about the free game engine – A Real Engine">
+<meta property="og:description" content="What it costs, where games run, what an AI assistant can do, and what is missing.">
+<meta property="og:url" content="https://arealengine.com/docs/questions.html">
+<meta property="og:image" content="https://arealengine.com/img/share.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A meadow with a pond, pines and snowy hills, drawn by the engine. On it: A Real Engine, a game engine for 2D and 3D.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Common questions about the free game engine – A Real Engine">
+<meta name="twitter:description" content="What it costs, where games run, what an AI assistant can do, and what is missing.">
+<meta name="twitter:image" content="https://arealengine.com/img/share.jpg">
+<link rel="alternate" type="text/markdown" href="questions.md">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Common questions","item":"https://arealengine.com/docs/questions.html"}]},{"@type":"FAQPage","url":"https://arealengine.com/docs/questions.html","mainEntity":[{"@type":"Question","name":"What is A Real Engine?","acceptedAnswer":{"@type":"Answer","text":"A game engine for 2D and 3D games, with an editor for Windows. You build scenes in the editor and write the game in Lua or C#. The engine itself is written in Rust, and its source code is open."}},{"@type":"Question","name":"What does it cost?","acceptedAnswer":{"@type":"Answer","text":"Nothing. It has the MIT license: no fees, no share of your sales, no account and no logo before your game. That also holds for games you sell. The libraries inside have licenses of their own, and an exported game comes with their texts in licenses.txt."}},{"@type":"Question","name":"Do I need to know Rust?","acceptedAnswer":{"@type":"Answer","text":"No. Games are written in Lua or C#, and both have the same functions. Rust is only for those who want to add something to the engine."}},{"@type":"Question","name":"Where do games run?","acceptedAnswer":{"@type":"Answer","text":"On Windows, and in browsers with WebGPU or WebGL2. Android is next. Linux, macOS and iOS are planned, and nobody has built or tested them yet. The editor exports a finished game for Windows with one click. For browsers, there is a build script in the engine's repository, and no button in the editor yet. C# scripts do not run in browsers yet, so use Lua there."}},{"@type":"Question","name":"Can an AI assistant make games with it?","acceptedAnswer":{"@type":"Answer","text":"Yes, that is one of its main ideas. The editor comes with a server for the Model Context Protocol (MCP). An assistant such as Claude Code can make a project, build scenes, write scripts, take pictures of its work and play the game, all in your open editor while you watch. Its steps can be undone like your own. Working with an assistant explains how, and the list of tools says what it can do. You do not need an assistant. Everything works by hand too."}},{"@type":"Question","name":"What is different from other engines?","acceptedAnswer":{"@type":"Answer","text":"Many good engines exist, and most are older and larger. This one puts a few things together: an editor, games that run in a browser tab, scripts in Lua or C#, tools for an assistant as a part of every feature, and water, snow, grass and roads that are ready to use. It is small enough to read."}},{"@type":"Question","name":"What is missing?","acceptedAnswer":{"@type":"Answer","text":"The engine is young. There is no export button for browsers and phones, no JavaScript, no tilemap editor, no 2D lights and no way for characters to find a path around obstacles. Saved games do not work in browsers yet."}},{"@type":"Question","name":"What does the editor need?","acceptedAnswer":{"@type":"Answer","text":"Windows 10 or 11 and a graphics card with DirectX 12 or Vulkan. C# scripts also need the .NET SDK 10."}},{"@type":"Question","name":"How do I start?","acceptedAnswer":{"@type":"Answer","text":"Download the setup, open A Real Engine, and make a project from a preset. It can be played at once. Starting a project shows each step. To see what the engine can do first, play a game in the browser."}},{"@type":"Question","name":"Where is the source code?","acceptedAnswer":{"@type":"Answer","text":"On GitHub. Mistakes and wishes are welcome there too."}}]}]}</script>
+<link rel="icon" href="../img/gem.svg" type="image/svg+xml">
+<link rel="icon" href="../img/icon.png" sizes="64x64">
+<link rel="apple-touch-icon" href="../img/icon-180.png">
+<link rel="stylesheet" href="../css/site.css">
+<script src="../js/site.js" defer></script>
+</head>
+<body class="docs-page">
+<!-- Made by tools/update.mjs. Change the file in docs/ instead. -->
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <a class="name" href="../"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round"><polygon points="6,26 20,10 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="20,10 44,10 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%)"/><polygon points="20,10 32,26 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 42,26 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 58,26 42,26" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="6,26 22,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="22,26 32,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="32,26 42,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="42,26 58,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%);stroke:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%)"/></g></svg>A Real Engine</a>
+  <nav aria-label="Main">
+    <a href="../#scripts">Scripts</a>
+    <a href="../#editor">Editor</a>
+    <a href="../#platforms">Platforms</a>
+    <a href="../#start">Get started</a>
+    <a href="./">Docs</a>
+  </nav>
+</header>
+<div class="wide docs">
+<aside aria-label="Guides">
+  <a href="projects.html">Starting a project</a>
+  <a href="assistant.html">Working with an assistant</a>
+  <a href="assistant-tools.html">The assistant's tools</a>
+  <a href="scripting.html">Scripting in Lua</a>
+  <a href="csharp.html">Scripting in C#</a>
+  <a href="script-api.html">Script functions</a>
+  <a href="models.html">3D models</a>
+  <a href="animation.html">Animation</a>
+  <a href="landscape.html">Landscapes</a>
+  <a href="worlds.html">Worlds from text</a>
+  <a href="interface.html">User interfaces</a>
+  <a href="questions.html" aria-current="page">Common questions</a>
+</aside>
+<main id="main"><article>
+<h1 id="common-questions">Common questions</h1>
+<p>Short answers about A Real Engine: what it costs, where games run, and what is missing.</p>
+<h2 id="what-is-a-real-engine">What is A Real Engine?</h2>
+<p>A game engine for 2D and 3D games, with an editor for Windows. You build scenes in the editor and write the game in Lua or C#. The engine itself is written in Rust, and its source code is open.</p>
+<h2 id="what-does-it-cost">What does it cost?</h2>
+<p>Nothing. It has the MIT license: no fees, no share of your sales, no account and no logo before your game. That also holds for games you sell. The libraries inside have licenses of their own, and an exported game comes with their texts in <code>licenses.txt</code>.</p>
+<h2 id="do-i-need-to-know-rust">Do I need to know Rust?</h2>
+<p>No. Games are written in <a href="scripting.html">Lua</a> or <a href="csharp.html">C#</a>, and both have the same functions. Rust is only for those who want to add something to the engine.</p>
+<h2 id="where-do-games-run">Where do games run?</h2>
+<p>On Windows, and in browsers with WebGPU or WebGL2. Android is next. Linux, macOS and iOS are planned, and nobody has built or tested them yet.</p>
+<p>The editor exports a finished game for Windows with one click. For browsers, there is a build script in the engine's repository, and no button in the editor yet. C# scripts do not run in browsers yet, so use Lua there.</p>
+<h2 id="can-an-ai-assistant-make-games-with-it">Can an AI assistant make games with it?</h2>
+<p>Yes, that is one of its main ideas. The editor comes with a server for the Model Context Protocol (MCP). An assistant such as Claude Code can make a project, build scenes, write scripts, take pictures of its work and play the game, all in your open editor while you watch. Its steps can be undone like your own. <a href="assistant.html">Working with an assistant</a> explains how, and <a href="assistant-tools.html">the list of tools</a> says what it can do.</p>
+<p>You do not need an assistant. Everything works by hand too.</p>
+<h2 id="what-is-different-from-other-engines">What is different from other engines?</h2>
+<p>Many good engines exist, and most are older and larger. This one puts a few things together: an editor, games that run in a browser tab, scripts in Lua or C#, tools for an assistant as a part of every feature, and water, snow, grass and roads that are ready to use. It is small enough to read.</p>
+<h2 id="what-is-missing">What is missing?</h2>
+<p>The engine is young. There is no export button for browsers and phones, no JavaScript, no tilemap editor, no 2D lights and no way for characters to find a path around obstacles. Saved games do not work in browsers yet.</p>
+<h2 id="what-does-the-editor-need">What does the editor need?</h2>
+<p>Windows 10 or 11 and a graphics card with DirectX 12 or Vulkan. C# scripts also need the .NET SDK 10.</p>
+<h2 id="how-do-i-start">How do I start?</h2>
+<p><a href="https://arealengine.com/#start">Download the setup</a>, open A Real Engine, and make a project from a preset. It can be played at once. <a href="projects.html">Starting a project</a> shows each step. To see what the engine can do first, <a href="https://arealengine.com/play/?game=coin_rush">play a game in the browser</a>.</p>
+<h2 id="where-is-the-source-code">Where is the source code?</h2>
+<p>On <a href="https://github.com/sysoutch/arealengine">GitHub</a>. Mistakes and wishes are welcome there too.</p>
+</article></main>
+</div>
+<footer>
+  <div class="wide">
+    <div class="pocket" data-gems="../">
+      <p class="pocket-text" role="status">A Real Engine. As opposed to the other kind.</p>
+    </div>
+    <div class="end">
+      <div class="about">
+        <p class="name"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round"><polygon points="6,26 20,10 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="20,10 44,10 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%)"/><polygon points="20,10 32,26 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 42,26 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 58,26 42,26" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="6,26 22,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="22,26 32,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="32,26 42,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="42,26 58,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%);stroke:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%)"/></g></svg>A Real Engine</p>
+        <p>Open source under the <a href="../license.txt">MIT license</a>. Use it for anything, also for games you sell. The code is on <a href="https://github.com/sysoutch/arealengine">GitHub</a>.</p>
+      </div>
+      <nav aria-label="Guides">
+        <p class="label">Guides</p>
+        <a href="../docs/projects.html">Starting a project</a>
+        <a href="../docs/assistant.html">Working with an assistant</a>
+        <a href="../docs/assistant-tools.html">The assistant's tools</a>
+        <a href="../docs/scripting.html">Scripting in Lua</a>
+        <a href="../docs/csharp.html">Scripting in C#</a>
+        <a href="../docs/script-api.html">Script functions</a>
+        <a href="../docs/models.html">3D models</a>
+        <a href="../docs/animation.html">Animation</a>
+        <a href="../docs/landscape.html">Landscapes</a>
+        <a href="../docs/worlds.html">Worlds from text</a>
+        <a href="../docs/interface.html">User interfaces</a>
+        <a href="../docs/questions.html">Common questions</a>
+      </nav>
+      <a class="maker" href="https://urage.net/">
+        <img src="../img/urage.webp" width="72" height="72" alt="">
+        <span><span class="label">Made by URage</span>We got angry at other engines, so we built one.</span>
+      </a>
+    </div>
+    <p class="small">All pictures and clips on this page come from the engine. The text is set in Ubuntu (<a href="../fonts/Ubuntu-license.txt">license</a>) and Hack (<a href="../fonts/Hack-Regular-license.txt">license</a>), the fonts of its editor, and the headings in Bricolage Grotesque (<a href="../fonts/BricolageGrotesque-license.txt">license</a>). The icons are from Phosphor (<a href="../icons/Phosphor-license.txt">license</a>). No gems were harmed in the making of this website.</p>
+  </div>
+</footer>
+</body>
+</html>

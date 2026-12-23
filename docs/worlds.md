@@ -5,6 +5,8 @@ and a wood, and get ground, water and things in the right places. The work is
 done by [Via](https://github.com/softmarshmallow/via), a free program by other
 people. The editor starts it and makes a prefab of the result.
 
+![A world in the editor with a stream between green hills, a lane that crosses it, a cottage and round trees](../website/img/worlds.webp "A world that was built from text.")
+
 Via is still new, and its files may change. This editor uses version `1.0.0a2`.
 
 ## Install Via

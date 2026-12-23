@@ -5,6 +5,11 @@
 .moving .toggle { margin-top: 24px; }
 .clips { list-style: none; margin: 32px 0 0; padding: 0; display: grid; gap: 48px 32px; }
 .clips :is(video, img) { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: var(--radius); background: var(--sky); object-fit: cover; }
+// The picture of a clip lies below the film, which is clear until it starts.
+// So it loads only when it comes near the screen.
+.clip { position: relative; }
+.clip video { position: absolute; inset: 0; height: 100%; }
+.clips .clip video { background: none; }
 .clips h3 { margin: 16px 0 4px; }
 .clips p { color: var(--ink-soft); max-width: 34em; }
 @include from(tablet) {
@@ -13,7 +18,7 @@
   .clips :is(.first, .roads) { grid-column: span 2; }
   .clips .roads img { aspect-ratio: 32 / 9; }
   .clips .skies { grid-column: 1 / -1; }
-  .clips .skies video { aspect-ratio: 8 / 3; }
+  .clips .skies :is(video, img) { aspect-ratio: 8 / 3; }
 }
 @include from(desktop) {
   .clips { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 64px 48px; }

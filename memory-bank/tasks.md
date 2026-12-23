@@ -35,9 +35,9 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
 - [ ] CORE-7 Asset store: typed handles, loading, missing-asset fallback
 - [ ] CORE-8 Asset hot reload
 - [ ] CORE-9 Logging and readable error reports
-- [~] CORE-10 Touch input and on-screen controls (one finger acts as the mouse)
+- [x] CORE-10 Touch input and on-screen controls
 - [ ] CORE-11 Suspend and resume, needed on mobile
-- [ ] CORE-12 Several fingers at once, so that buttons on the screen can be held together, and looking around with a finger
+- [x] CORE-12 Several fingers at once, so that buttons on the screen can be held together, and looking around with a finger
 
 ## 2. Renderer
 
@@ -205,7 +205,7 @@ tool.
 - [ ] AI-10 Checked with assistants other than Claude Code
 - [x] AI-11 `view_look` says when something stands between the camera and what it looks at, and from where the view is free
 - [ ] AI-12 Change a prefab's own file through tools (now: unpack, change, save as a new one)
-- [ ] AI-13 Stop an animation at a chosen moment for a picture (now: slow it down and take several)
+- [x] AI-13 Stop an animation at a chosen moment for a picture (`at` of `animation_play`)
 
 ## 9. Gameplay
 
@@ -244,9 +244,9 @@ tool.
 - [ ] SHIP-10 Android build
 - [ ] SHIP-11 Linux build
 - [ ] SHIP-12 macOS and iOS builds (need a Mac)
-- [x] SHIP-13 Website online at arealengine.com (hidden from search engines until launch)
+- [x] SHIP-13 Website online at arealengine.com
 - [x] SHIP-13b The first page shows working with an assistant: a request, the steps, a real picture of the editor
-- [ ] SHIP-15 At launch: let search engines in (robots.txt and the X-Robots-Tag line in nginx.conf)
+- [x] SHIP-15 At launch: let search engines and assistants in (takes effect with the next `deploy.ps1 -Setup`)
 - [x] SHIP-14 Code public (done: github.com/sysoutch/arealengine), with the license texts of all libraries in finished games (the installer, and exported games get the installer's `licenses.txt`)
 - [x] SHIP-20 Website games: counters, quality and view choices, touch controls for phones
 - [x] SHIP-19 GitHub Action that builds the installer and makes a release

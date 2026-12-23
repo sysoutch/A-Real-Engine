@@ -14,6 +14,8 @@ In the editor, make a material with **New material** and pick its **Surface**.
 In code, start from `Material::water()`, `Material::snow_ice()`,
 `Material::grass()` or `Material::ground()`.
 
+![A meadow with tall grass, bushes and pines next to a pond, with snowy hills behind](../website/img/landscape.webp "All of these surfaces in one place. You can fly through it in the browser.")
+
 ## Ground
 
 Fine detail on the floor of a landscape: turf with short strokes, and bare earth
@@ -26,6 +28,8 @@ with grains, cracks and pebbles.
   patches** says how much of the ground is earth.
 - **Detail size** makes everything larger or smaller. **Bumps** and **Pebbles**
   set how rough it looks.
+
+![A hill with turf on it and patches of bare earth with cracks and pebbles](../website/img/docs/ground.webp "Turf and bare earth on a hill.")
 
 ## Paths and roads
 
@@ -46,6 +50,8 @@ Then choose two things. Every road goes with every edge:
 - Earth with an edge of snow is a track in spring.
 - For a railway, take gravel and put **Railway track** or **Railway bend** from
   the same menu on top.
+
+![Pieces of road: concrete with dirt, earth between snow, cobblestones in grass, sand between stones](../website/img/roads.webp "Some of the roads and edges.")
 
 **Edge width** is in meters. In code:
 
@@ -70,9 +76,13 @@ is behind them and throw small shadows, and blades of turf stand up. **Bumps** o
 the material says how much, and **Relief** in the scene's environment does it for
 everything.
 
+![Cobblestones from close up that hide and shade each other](../website/img/docs/stones.webp "Cobblestones from close up. The ground is flat.")
+
 Normal materials can do the same with a **Height texture**, where white is high.
 **Depth** says how far black lies below the surface, in meters. Bumps come from
 it too, unless the material has a **Bump texture** of its own.
+
+![A brick wall whose bricks stand out from the mortar and shade it](../website/img/docs/wall.webp "A flat cube with a height texture of bricks.")
 
 Relief shows on High and Ultra quality, and not in the low-poly style. Browsers
 without WebGPU show the ground without it. It is painted, so the outline of things stays straight and nothing collides with it.
@@ -104,6 +114,8 @@ Use it with a mesh of blades from `Mesh::grass`.
   player. The eight nearest to the camera count.
 - **Wind strength**, **Wind speed** and **Color variation** are as before.
 
+[![A figure walks through tall grass, which lies down and stands up again](../website/clips/grass.webp "Grass bends around a `Presence`.")](../website/clips/grass.mp4)
+
 For grass in some places only, use **Create > 3D > Grass tufts**, or
 `Mesh::grass_spots` in code.
 
@@ -122,6 +134,8 @@ engine is darker and calmer than `grass`.
 
 ## Snow and trails
 
+![A path of earth leads up a snowy hill between banks of snow and ice](../website/img/docs/snow.webp "Snow and ice on hills, with an edge of each along a path.")
+
 Add a `SnowTrail` component to a thing that moves over snow, at the height where
 it touches the ground. It leaves marks on every snowy surface below it:
 
@@ -131,6 +145,8 @@ it touches the ground. It leaves marks on every snowy surface below it:
 | `Path` | One wide groove with snow piled up along its sides |
 | `Skis` | Two thin lines |
 | `Treads` | Two bands with cross bars, as wheels and tank tracks leave them |
+
+[![Four balls leave footprints, a groove, ski lines and tire treads in snow](../website/clips/trails.webp "The four kinds of trails.")](../website/clips/trails.mp4)
 
 `width` is the width of the whole trail and `depth` how deep it presses. Turn
 `active` off while the thing is in the air.
@@ -151,10 +167,14 @@ many seconds. **Trail depth** on the material sets how strong they look.
   the surface.
 - **Rings** spread from every `Presence` that touches the surface.
 
+![Clear water at a shore with foam along its edge](../website/img/docs/shore.webp "Foam, clear shallows and light on the ground.")
+
 When the camera dives below the surface, the picture changes on its own: things
 fade into the color of the water, red first, the picture sways, and beams of
 light fall in from where the sun stands. The surface seen from below shows the
 sky straight above and mirrors the water further out.
+
+[![The camera sinks slowly into a pond, and the water line rises through the picture](../website/clips/under_water.webp "Diving into the pond.")](../website/clips/under_water.mp4)
 
 This works for water that lies flat. The nearest body of water to the camera is
 the one that counts.
@@ -168,6 +188,8 @@ Smooth things mirror what is on the screen:
   clear images even when seen from above.
 - **Puddles** on a ground material fills hollows on level ground with water.
 - Water mirrors what stands around it, and bends the view of what lies below.
+
+[![The camera moves around a polished floor that mirrors pillars and a golden ball](../website/clips/mirror.webp "A polished floor.")](../website/clips/mirror.mp4)
 
 Only things that are on the screen can be mirrored. Where an image would show
 something else, the sky shows instead. **Mirror images** in the scene's
@@ -190,8 +212,12 @@ the same side. Then adjust it under **Clouds, stars and picture**:
   the scene gets its light and fog from the picture. Clouds can still move over
   it.
 
+![The same scene under nine skies](../website/img/docs/skies.webp "The nine ready-made skies.")
+
 Water and smooth things mirror the sky, clouds included. A script changes the sky
 while the game runs with `sky.set("Sunset")`, or `Sky.Set("Sunset")` in C#.
+
+[![The same landscape under one sky after another](../website/clips/skies.webp "Skies change the light of the whole scene.")](../website/clips/skies.mp4)
 
 ## Looks
 
@@ -199,6 +225,8 @@ A look changes the finished picture and gives a scene its mood. Pick one under
 **Look** in the scene's environment: Plain, Natural, Vivid, Warm, Cold,
 Cinematic, Dreamy, Noir or Retro. Then adjust it with the numbers below:
 brightness, contrast, color, warmth, glow, dark corners, fade and grain.
+
+![The same scene in nine looks](../website/img/docs/looks.webp "The nine looks.")
 
 **Glow** lets bright places shine into their surroundings, such as snow in the
 sun, fire and lamps. **Glow from** says how bright a place must be for that.
@@ -220,4 +248,8 @@ In the scene's environment:
   still darken a place. Zero strength turns it off and saves the work. Grass
   takes part: it gets darker next to a wall or a crate.
 
+![The same scene without and with shadows and corner shade](../website/img/docs/shade.webp "Shadows and corner shade hold things to the ground.")
+
 On phones and old computers, use low shadow detail and turn corner shade off.
+
+![All settings of a scene's environment: sky, shadows, surfaces and look](../website/img/docs/environment.webp "Everything on this page that belongs to the scene, in the inspector. It shows when nothing is selected.")

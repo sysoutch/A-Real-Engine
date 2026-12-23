@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Worlds from text – A Real Engine</title>
-<meta name="description" content="Describe streams, roads, houses and woods in a text file and build the landscape with Via.">
+<title>Build game worlds from text – A Real Engine</title>
+<meta name="description" content="Describe streams, roads, houses and woods in a text file and build the landscape with Via. A guide to A Real Engine, the free game engine for 2D and 3D.">
 <link rel="canonical" href="https://arealengine.com/docs/worlds.html">
-<meta property="og:type" content="website">
+<meta property="og:type" content="article">
 <meta property="og:site_name" content="A Real Engine">
-<meta property="og:title" content="Worlds from text – A Real Engine">
+<meta property="og:title" content="Build game worlds from text – A Real Engine">
 <meta property="og:description" content="Describe streams, roads, houses and woods in a text file and build the landscape with Via.">
 <meta property="og:url" content="https://arealengine.com/docs/worlds.html">
 <meta property="og:image" content="https://arealengine.com/img/share.jpg">
@@ -17,9 +17,11 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A meadow with a pond, pines and snowy hills, drawn by the engine. On it: A Real Engine, a game engine for 2D and 3D.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Worlds from text – A Real Engine">
+<meta name="twitter:title" content="Build game worlds from text – A Real Engine">
 <meta name="twitter:description" content="Describe streams, roads, houses and woods in a text file and build the landscape with Via.">
 <meta name="twitter:image" content="https://arealengine.com/img/share.jpg">
+<link rel="alternate" type="text/markdown" href="worlds.md">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Worlds from text","item":"https://arealengine.com/docs/worlds.html"}]},{"@type":"TechArticle","headline":"Build game worlds from text","description":"Describe streams, roads, houses and woods in a text file and build the landscape with Via.","url":"https://arealengine.com/docs/worlds.html","inLanguage":"en","dateModified":"2026-12-23","image":["https://arealengine.com/img/worlds.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
 <link rel="icon" href="../img/gem.svg" type="image/svg+xml">
 <link rel="icon" href="../img/icon.png" sizes="64x64">
 <link rel="apple-touch-icon" href="../img/icon-180.png">
@@ -52,10 +54,12 @@
   <a href="landscape.html">Landscapes</a>
   <a href="worlds.html" aria-current="page">Worlds from text</a>
   <a href="interface.html">User interfaces</a>
+  <a href="questions.html">Common questions</a>
 </aside>
 <main id="main"><article>
 <h1 id="worlds-from-text">Worlds from text</h1>
 <p>Write what a landscape is made of, such as a stream, a lane, a house next to it and a wood, and get ground, water and things in the right places. The work is done by <a href="https://github.com/softmarshmallow/via">Via</a>, a free program by other people. The editor starts it and makes a prefab of the result.</p>
+<figure style="max-width:960px"><a class="zoom" href="../img/worlds.webp"><img src="../img/worlds.webp" srcset="../img/worlds-small.webp 1000w, ../img/worlds.webp 2160w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="2160" height="1290" loading="lazy" alt="A world in the editor with a stream between green hills, a lane that crosses it, a cottage and round trees"></a><figcaption>A world that was built from text.</figcaption></figure>
 <p>Via is still new, and its files may change. This editor uses version <code>1.0.0a2</code>.</p>
 <h2 id="install-via">Install Via</h2>
 <p>Via does not come with the engine. Open <strong>File &gt; Worlds…</strong> and press <strong>Download and install</strong>. It is loaded from PyPI together with NumPy, about 35 MB, into a folder of its own. You need Python 3.11 or newer.</p>
@@ -110,6 +114,7 @@ face = &quot;toward&quot;</code></pre>
         <a href="../docs/landscape.html">Landscapes</a>
         <a href="../docs/worlds.html">Worlds from text</a>
         <a href="../docs/interface.html">User interfaces</a>
+        <a href="../docs/questions.html">Common questions</a>
       </nav>
       <a class="maker" href="https://urage.net/">
         <img src="../img/urage.webp" width="72" height="72" alt="">

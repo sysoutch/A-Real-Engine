@@ -199,14 +199,18 @@ for (const list of document.querySelectorAll("[data-clips]")) {
     clip.controls = false;
     watcher.observe(clip);
   }
-  const toggle = iconButton("pause", "Pause the clips");
+  // A clip in a guide has the button in the line below it.
+  const line = list.querySelector(":scope > figcaption");
+  const what = line ? "the clip" : "the clips";
+  const toggle = iconButton("pause", `Pause ${what}`);
   toggle.className = "toggle";
   toggle.addEventListener("click", () => {
     paused = !paused;
-    toggle.replaceChildren(...iconButton(paused ? "play" : "pause", paused ? "Play the clips" : "Pause the clips").childNodes);
+    toggle.replaceChildren(...iconButton(paused ? "play" : "pause", `${paused ? "Play" : "Pause"} ${what}`).childNodes);
     update();
   });
-  list.before(toggle);
+  if (line) line.append(toggle);
+  else list.before(toggle);
 }
 
 // The logo is a gem whose colors all come from one hue. A visitor's choice is

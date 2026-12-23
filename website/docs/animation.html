@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Animation – A Real Engine</title>
-<meta name="description" content="How characters and sprites move, and how rules switch between animations.">
+<title>Character and sprite animation – A Real Engine</title>
+<meta name="description" content="How characters and sprites move, and how rules switch between animations. A guide to A Real Engine, the free game engine for 2D and 3D.">
 <link rel="canonical" href="https://arealengine.com/docs/animation.html">
-<meta property="og:type" content="website">
+<meta property="og:type" content="article">
 <meta property="og:site_name" content="A Real Engine">
-<meta property="og:title" content="Animation – A Real Engine">
+<meta property="og:title" content="Character and sprite animation – A Real Engine">
 <meta property="og:description" content="How characters and sprites move, and how rules switch between animations.">
 <meta property="og:url" content="https://arealengine.com/docs/animation.html">
 <meta property="og:image" content="https://arealengine.com/img/share.jpg">
@@ -17,9 +17,11 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A meadow with a pond, pines and snowy hills, drawn by the engine. On it: A Real Engine, a game engine for 2D and 3D.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Animation – A Real Engine">
+<meta name="twitter:title" content="Character and sprite animation – A Real Engine">
 <meta name="twitter:description" content="How characters and sprites move, and how rules switch between animations.">
 <meta name="twitter:image" content="https://arealengine.com/img/share.jpg">
+<link rel="alternate" type="text/markdown" href="animation.md">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Animation","item":"https://arealengine.com/docs/animation.html"}]},{"@type":"TechArticle","headline":"Character and sprite animation","description":"How characters and sprites move, and how rules switch between animations.","url":"https://arealengine.com/docs/animation.html","inLanguage":"en","dateModified":"2026-12-23","image":["https://arealengine.com/clips/docs/movements.webp","https://arealengine.com/img/docs/states.webp","https://arealengine.com/clips/docs/rules.webp","https://arealengine.com/img/docs/sheet.webp","https://arealengine.com/clips/docs/sprite.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
 <link rel="icon" href="../img/gem.svg" type="image/svg+xml">
 <link rel="icon" href="../img/icon.png" sizes="64x64">
 <link rel="apple-touch-icon" href="../img/icon-180.png">
@@ -52,6 +54,7 @@
   <a href="landscape.html">Landscapes</a>
   <a href="worlds.html">Worlds from text</a>
   <a href="interface.html">User interfaces</a>
+  <a href="questions.html">Common questions</a>
 </aside>
 <main id="main"><article>
 <h1 id="animation">Animation</h1>
@@ -59,6 +62,7 @@
 <p><a href="models.html">Import the model</a> and drag it into the scene. If its file has animations, the model gets an <strong>Animation Player</strong>. It starts with the animation that has &quot;idle&quot; in its name, or with the only one there is.</p>
 <div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Field</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td>Clip</td><td>The animation to play, such as <code>Run</code></td></tr><tr><td>Model</td><td>The file whose animations can be named without it</td></tr><tr><td>Speed</td><td>1 is normal, 2 is twice as fast, -1 is backwards</td></tr><tr><td>Looping</td><td>Start again at the end</td></tr><tr><td>Fade</td><td>Seconds to change from one animation to the next</td></tr><tr><td>Paused</td><td>Stand still</td></tr></tbody></table></div>
 <p>Models move while you edit. The button with the running person, at the upper right of the scene, turns that off.</p>
+<figure data-clips style="max-width:768px"><div class="clip"><img src="../clips/docs/movements.webp" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="960" height="540" aria-label="Six figures side by side: standing, walking, running, jumping, cheering and sitting"><source src="../clips/docs/movements.mp4" type="video/mp4"></video></div><figcaption>The animations of the figure that 3D projects come with.</figcaption></figure>
 <p>Animations fit every model whose parts have the same names. So a file can hold only animations, and be used by many characters. Choose such a clip with the name of its file, such as <code>models/dance.glb#Dance</code>.</p>
 <h2 id="in-scripts">In scripts</h2>
 <pre tabindex="0"><code>self.entity:play(<span class="s">&quot;Run&quot;</span>)
@@ -76,15 +80,19 @@ print(self.entity.animation, #self.entity.animations)
 <h2 id="rules-instead-of-scripts">Rules instead of scripts</h2>
 <p><strong>Animation States</strong> next to the Animation Player switches animations by rules.</p>
 <ul><li><strong>States</strong>: each shows the clip with its own name, or those in its list. With several clips, the value called <strong>Blend by</strong> mixes them: <code>Walk</code> at 1.5 and <code>Run</code> at 6 show something in between at 3. The first state is the start.</li><li><strong>Transitions</strong>: from one state to another, or from any state if <strong>From</strong> is empty. All conditions must be true. <strong>At end</strong> also waits for the end of the animation. The first transition that fits is used.</li></ul>
+<figure style="max-width:600px"><a class="zoom" href="../img/docs/states.webp"><img src="../img/docs/states.webp" width="996" height="839" loading="lazy" alt="The Animation States of a hero in the inspector, with states and transitions"></a><figcaption>States and transitions in the inspector.</figcaption></figure>
 <p>A condition compares a value (<strong>Above</strong>, <strong>Below</strong>) or waits for a trigger (<strong>Triggered</strong>). If the object, or one it belongs to, moves with physics, these are known already:</p>
 <div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Value</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td><code>speed</code></td><td>Meters per second along the ground</td></tr><tr><td><code>rise</code></td><td>Meters per second upwards</td></tr><tr><td><code>grounded</code></td><td>1 on the ground, 0 in the air. Only with a Character Controller</td></tr></tbody></table></div>
 <p>Scripts can add their own. A value that was never set fits no condition.</p>
 <pre tabindex="0"><code>self.entity:animate(<span class="s">&quot;tired&quot;</span>, 0.7)
 self.entity:trigger(<span class="s">&quot;attack&quot;</span>)</code></pre>
 <p>With Animation States, <code>play</code> goes to the state with that name.</p>
+<figure data-clips style="max-width:768px"><div class="clip"><img src="../clips/docs/rules.webp" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="960" height="540" aria-label="A figure goes from standing to walking, running and jumping, while a label shows its speed and state"><source src="../clips/docs/rules.mp4" type="video/mp4"></video></div><figcaption>The rules at work: only the speed of the figure changes.</figcaption></figure>
 <p><code>games/coin_rush</code> shows all of this: open it in the editor and select <code>Hero</code>.</p>
 <h2 id="sprites">Sprites</h2>
 <p>Put the pictures side by side into one image, in rows of the same size. Add a <strong>Sprite Animation</strong> to an object with a Sprite, and set how many columns and rows the image has. Each clip has a name, the number of its first picture (counted from 0, row by row), how many pictures it has, and how many are shown per second.</p>
+<figure style="max-width:614px"><a class="zoom" href="../img/docs/sheet.webp"><img src="../img/docs/sheet.webp" width="768" height="96" loading="lazy" alt="Eight pictures of a turning coin in one row"></a><figcaption>One image with eight pictures: 8 columns, 1 row.</figcaption></figure>
+<figure data-clips style="max-width:960px"><div class="clip"><img src="../clips/docs/sprite.webp" width="1440" height="864" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="1440" height="864" aria-label="The editor with a coin that turns in the scene, and its Sprite Animation in the inspector"><source src="../clips/docs/sprite.mp4" type="video/mp4"></video></div><figcaption>The same image as a Sprite Animation.</figcaption></figure>
 <p><code>play</code>, <code>animation</code>, <code>animations</code> and <code>on_animation_end</code> work the same way. <code>fade</code> and <code>loop</code> do not apply, because each clip has its own setting for looping.</p>
 <h2 id="not-yet">Not yet</h2>
 <p>Shape keys (often used for faces), and moving a character by the movement inside its animation. Export animations &quot;in place&quot;.</p>
@@ -113,6 +121,7 @@ self.entity:trigger(<span class="s">&quot;attack&quot;</span>)</code></pre>
         <a href="../docs/landscape.html">Landscapes</a>
         <a href="../docs/worlds.html">Worlds from text</a>
         <a href="../docs/interface.html">User interfaces</a>
+        <a href="../docs/questions.html">Common questions</a>
       </nav>
       <a class="maker" href="https://urage.net/">
         <img src="../img/urage.webp" width="72" height="72" alt="">

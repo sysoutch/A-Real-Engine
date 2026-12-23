@@ -67,9 +67,20 @@ cargo fmt --check
   `.claude/launch.json`. Add `?webgl` to the address to test WebGL2.
   `python website/tools/games.py` copies the builds of the three games into
   `website/play` without the Windows user name and updates their sizes.
+- After every change to a shader: rebuild the games, start the "website" server
+  and run `node web/check.mjs [address] [folder]`. It plays them in a Chrome of
+  its own as a phone, with WebGPU and WebGL. Browsers refuse shaders that Windows
+  accepts, and the game is then black.
 - Speed in a browser: never trust the app's built-in browser for it, which
   slows hidden pages. Measure in a Chrome window of its own.
 - Clips on the website: `python website/tools/clips.py [name]` films them anew.
+  Pictures and clips of the guides: `python website/tools/docs_pictures.py [guide]`.
+  After either, or after changing a picture in `website/img`, run
+  `python website/tools/small.py` for the smaller sizes, then `update.mjs`.
+- A guide's pictures are plain Markdown with a caption:
+  `![what it shows](../website/img/docs/x.webp "caption")`. For a clip, link its
+  picture to the `.mp4`. New guides need a title, a line about them and a
+  thumbnail (`update.mjs`, `small.py`).
 - New Phosphor icons for the website: `python website/tools/icons.py <name>`.
 - Windows installer: `installer\build.ps1` builds the programs for release and
   packs them with Inno Setup into `dist\installer` (needs

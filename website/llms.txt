@@ -1,0 +1,28 @@
+# A Real Engine
+
+> A free, open source game engine for 2D and 3D games. It has an editor for Windows, scripts in Lua and C#, and games that run on Windows and in browsers (WebGPU or WebGL2). It is written in Rust under the MIT license. An AI assistant can build and play games in the open editor through its MCP server.
+
+- Website: https://arealengine.com/
+- Source code: https://github.com/sysoutch/arealengine
+- Games to try in a browser: https://arealengine.com/play/?game=coin_rush, https://arealengine.com/play/?game=landscape, https://arealengine.com/play/?game=platformer
+- The engine is young. Android, Linux, macOS and iOS are planned and do not work yet. C# scripts do not run in browsers yet; Lua does.
+
+## Guides
+
+- [Starting a project](https://arealengine.com/docs/projects.md): The hub, and the presets for game types, cameras and platforms. Start here.
+- [Working with an assistant](https://arealengine.com/docs/assistant.md): Let an assistant such as Claude build and play your game in the open editor while you watch.
+- [The assistant's tools](https://arealengine.com/docs/assistant-tools.md): Everything an assistant can do in the editor, tool by tool.
+- [Scripting in Lua](https://arealengine.com/docs/scripting.md): How to write a first script, wait, react to touches and find mistakes.
+- [Scripting in C#](https://arealengine.com/docs/csharp.md): What is different in C#, what you need for it, and the names of the functions.
+- [Script functions](https://arealengine.com/docs/script-api.md): Every function and property that scripts can use, in one list.
+- [3D models](https://arealengine.com/docs/models.md): How to bring in glTF models, make them solid and use them in scripts.
+- [Animation](https://arealengine.com/docs/animation.md): How characters and sprites move, and how rules switch between animations.
+- [Landscapes](https://arealengine.com/docs/landscape.md): Water, snow, grass and ground, mirror images, looks, shadows and quality.
+- [Worlds from text](https://arealengine.com/docs/worlds.md): Describe streams, roads, houses and woods in a text file and build the landscape with Via.
+- [User interfaces](https://arealengine.com/docs/interface.md): How to make menus, scores, health bars and sliders.
+- [Common questions](https://arealengine.com/docs/questions.md): What it costs, where games run, what an AI assistant can do, and what is missing.
+
+## Optional
+
+- [All guides in one file](https://arealengine.com/llms-full.txt)
+- [License](https://arealengine.com/license.txt)
