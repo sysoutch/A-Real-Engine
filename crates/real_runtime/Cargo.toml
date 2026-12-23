@@ -23,6 +23,7 @@ real_script.workspace = true
 real_ui.workspace = true
 ron.workspace = true
 serde.workspace = true
+web-time.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 js-sys.workspace = true

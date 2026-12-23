@@ -74,8 +74,8 @@ the game runs, and shows one as soon as its surface differs by less than about a
 pixel. There is nothing to set up. In a test with 1600 trees and barrels, this
 left out seven of ten triangles, and the picture stayed the same to the eye.
 
-Water, snow, grass and ground keep all their points, because waves and trails
-move them. A low-poly version made by hand still helps: it can be much simpler,
+Water, snow and ground keep all their points, because waves and trails move them.
+Grass [thins out](landscape.md#large-meadows) instead. A low-poly version made by hand still helps: it can be much simpler,
 and it gives a game its low-poly style.
 
 ## Low-poly versions and quality
@@ -114,7 +114,7 @@ medium, high and ultra, and `"auto"` lets the part go with the quality again.
 | `shadows` | How sharp shadows are and how far they reach, or none |
 | `water` | Ripples, foam, and the light that waves throw on the ground |
 | `snow` | Bumps, cracks deep in the ice, and glitter |
-| `plants` | How much grass is drawn |
+| `plants` | How much grass is drawn, and how far away it [thins out](landscape.md#large-meadows) |
 | `ground` | Stones that stand out, from high on, and from farther away with ultra |
 | `soft edges` | Colors run into each other where things touch. Off with every quality, because it costs a lot |
 | `corner shade` | Darker corners, off or high |

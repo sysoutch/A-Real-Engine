@@ -202,9 +202,13 @@ object with `scripts` in `objects_create` or `object_change`.
 
 The project's `docs` or the engine's `docs/scripting.md`, `docs/csharp.md`
 and `docs/script-api.md` say what scripts can call. Read the script API
-before writing a script. Do not invent functions. Two that are easy to miss:
+before writing a script. Do not invent functions. Three that are easy to miss:
 `save.write` and `save.read` keep progress and settings from one game to the
-next, and `water.height` tells where the water's surface is, for boats.
+next, `water.height` tells where the water's surface is, for boats, and
+`loading.start("level_2")` loads a scene, prefab, model or image early. Only what
+the first scene shows is loaded before the game starts. `scene.load` goes on with
+the old scene until the new one is loaded, so nothing after it may expect the new
+scene at once.
 
 ## Playing
 

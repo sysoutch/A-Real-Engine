@@ -34,6 +34,20 @@ pub struct Image {
 }
 
 impl Image {
+    /// Stands for an image that is not loaded yet. What uses it is not shown.
+    pub fn empty(nearest: bool) -> Self {
+        Self {
+            width: 0,
+            height: 0,
+            rgba: Vec::new(),
+            nearest,
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.width == 0 || self.height == 0
+    }
+
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, image::ImageError> {
         let decoded = image::load_from_memory(bytes)?.into_rgba8();
         Ok(Self {

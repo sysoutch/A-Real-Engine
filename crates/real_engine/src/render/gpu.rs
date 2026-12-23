@@ -9,7 +9,8 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Quat, Vec3, Vec4};
 use wgpu::util::DeviceExt;
 
-use super::culling::{box_around, cut, join, Frustum, Hidden, Occluder, Piece, MOST_RANGES};
+use super::arrive::{bytes_of, Arrived, Arriving, Key, Sorted, Work};
+use super::culling::{box_around, join, Frustum, Hidden, Occluder, Piece, MOST_RANGES};
 use super::light_2d::{LightUniform, Lights2d, MAX_LIGHTS, RAYS};
 use super::overlay::OverlayPass;
 use super::pipelines::{
@@ -19,9 +20,9 @@ use super::plants::{layers_at, Plants};
 use super::shadow::{self, mix, number_of, Kept, Redraw, SunMaps, MAX_CASCADES};
 use super::skin::BoneEntities;
 use super::steps::{fitting, Simplifier};
-use super::texture::{upload, Purpose};
+use super::texture::{upload, Levels, Purpose};
 use super::*;
-use crate::assets::Assets;
+use crate::assets::{Assets, Handle};
 use crate::time::Time;
 use crate::transform::GlobalTransform;
 
@@ -526,6 +527,9 @@ pub struct Renderer {
     images: HashMap<(u32, Purpose), GpuImage>,
     materials: HashMap<u32, GpuMaterial>,
     sprites: HashMap<Option<u32>, GpuMaterial>,
+    /// For games with a window, after their first picture. Without it,
+    /// everything is sent as soon as something shows it.
+    arriving: Option<Arriving>,
     views: Vec<ViewSlot>,
     instances: wgpu::Buffer,
     /// Matrices of all bones, three texels each. A texture, because WebGL2 has
@@ -790,7 +794,7 @@ impl Renderer {
                 rgba: rgba.to_vec(),
                 nearest: false,
             };
-            upload(&device, &queue, &image, purpose, 0)
+            upload(&device, &queue, Arc::new(image), purpose, 0)
         };
         let white = single([255; 4], Purpose::Picture);
         let even = single([128, 128, 255, 255], Purpose::Data);
@@ -846,6 +850,7 @@ impl Renderer {
             images: HashMap::new(),
             materials: HashMap::new(),
             sprites: HashMap::new(),
+            arriving: None,
             views: Vec::new(),
             instances,
             bones,
@@ -906,6 +911,7 @@ impl Renderer {
         };
         self.upload_trails(world);
         self.resized = 0;
+        self.go_on_loading(world);
         self.prepare_sky(world);
         let mut instances = Vec::new();
         let mut bones = Vec::new();
@@ -984,7 +990,7 @@ impl Renderer {
         let has_relief = self.has_relief(world);
         let materials = world.resource::<Assets<Material>>();
         if materials.count() != self.warmed {
-            self.warmed = materials.count();
+            let is_first = std::mem::replace(&mut self.warmed, materials.count()) == 0;
             let spare = world.get_resource::<SpareMaterials>();
             let spare = spare.map_or(&[][..], |spare| &spare.0);
             for (handle, material) in materials.iter() {
@@ -1002,6 +1008,14 @@ impl Renderer {
                     }
                 }
             }
+            if is_first {
+                // With the first picture, or the game stops for a moment when
+                // its objects stand still for the first time.
+                self.to_warm.push(Pipeline::StillShadows);
+            }
+        }
+        if self.arriving.is_none() && world.contains_resource::<Uploads>() {
+            self.arriving = Some(Arriving::default());
         }
         if let Some(pipeline) = self.to_warm.pop() {
             self.pipelines.prepare(&self.device, pipeline);
@@ -2002,21 +2016,35 @@ impl Renderer {
                     // In the low-poly style, and from where it is asked for,
                     // the lighter version takes the place of the full one.
                     let mut renderer = model.renderer;
+                    let is_there = |renderer: &MeshRenderer| {
+                        self.meshes.contains_key(&mesh_of(renderer))
+                            && self.materials.contains_key(&renderer.material.index)
+                    };
                     if let Some(low_poly) = model.low_poly {
                         let full = self.meshes.get(&mesh_of(&renderer));
                         let center = full.map_or(Vec3::ZERO, |shape| shape.center);
                         let distance = matrix.transform_point3(center).distance(position);
+                        let mut other = MeshRenderer {
+                            mesh: low_poly.mesh,
+                            material: low_poly.material,
+                        };
                         if low_poly_style || low_poly.shown(distance, &quality) {
-                            renderer = MeshRenderer {
-                                mesh: low_poly.mesh,
-                                material: low_poly.material,
-                            };
+                            std::mem::swap(&mut renderer, &mut other);
+                        }
+                        // One stands in for the other while that is loaded.
+                        if !is_there(&renderer) && is_there(&other) {
+                            renderer = other;
                         }
                     }
                     if low_poly_style {
-                        renderer.mesh = simple_mesh(renderer.mesh).unwrap_or(renderer.mesh);
+                        let simple = simple_mesh(renderer.mesh);
+                        let simple = simple.map(|mesh| MeshRenderer { mesh, ..renderer });
+                        renderer = simple.filter(is_there).unwrap_or(renderer);
                     }
                     let renderer = &renderer;
+                    if !is_there(renderer) {
+                        continue;
+                    }
                     let Some(material) = materials.get(renderer.material) else {
                         continue;
                     };
@@ -2901,13 +2929,30 @@ impl Renderer {
     /// [`plants_of`].
     fn prepare_mesh(&mut self, world: &World, number: u32) {
         let index = number & !plants_of(0);
-        let Some((mesh, version)) = world.resource::<Assets<Mesh>>().versioned(index) else {
+        let Some((mesh, version)) = world.resource::<Assets<Mesh>>().shared(index) else {
             return;
         };
         let current = self.meshes.get(&number).map(|mesh| mesh.version);
         if current == Some(version) || mesh.indices.is_empty() {
             return;
         }
+        let thins = number != index;
+        if let (None, Some(arriving)) = (current, &mut self.arriving) {
+            let key = Key::Mesh(number);
+            if !arriving.is_small(key, bytes_of(&mesh)) {
+                let sorted = None;
+                arriving.add(key, version, || Work::Mesh {
+                    mesh,
+                    thins,
+                    sorted,
+                });
+                return;
+            }
+        }
+        self.send_mesh(number, version, Sorted::new(mesh, thins));
+    }
+
+    fn send_mesh(&mut self, number: u32, version: u64, sorted: Sorted) {
         let buffer = |contents, usage| {
             self.device
                 .create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -2916,47 +2961,115 @@ impl Renderer {
                     usage,
                 })
         };
-        let corners = mesh
-            .vertices
-            .iter()
-            .map(|vertex| Vec3::from(vertex.position));
-        let low = corners.clone().reduce(Vec3::min).unwrap_or_default();
-        let high = corners.reduce(Vec3::max).unwrap_or_default();
-        let (mut sorted, mut pieces) = (None, Vec::new());
-        let (mut plants, mut described) = (None, None);
-        if number != index {
-            let (made, vertices, indices) = Plants::new(mesh);
-            (plants, described, sorted) = (Some(made), Some(vertices), Some(indices));
-        } else if let Some((indices, made)) = cut(mesh) {
-            (sorted, pieces) = (Some(indices), made);
-        }
-        let vertices = described.as_ref().unwrap_or(&mesh.vertices);
-        let indices = sorted.as_ref().unwrap_or(&mesh.indices);
+        let vertices = bytemuck::cast_slice(sorted.vertices());
+        let indices = bytemuck::cast_slice(sorted.indices());
         let mesh = GpuMesh {
             version,
-            pieces,
-            plants,
-            center: (low + high) * 0.5,
-            low,
-            high,
-            radius: (high - low).length() * 0.5,
-            vertices: buffer(bytemuck::cast_slice(vertices), wgpu::BufferUsages::VERTEX),
-            indices: buffer(bytemuck::cast_slice(indices), wgpu::BufferUsages::INDEX),
-            count: mesh.indices.len() as u32,
+            center: (sorted.low + sorted.high) * 0.5,
+            low: sorted.low,
+            high: sorted.high,
+            radius: (sorted.high - sorted.low).length() * 0.5,
+            vertices: buffer(vertices, wgpu::BufferUsages::VERTEX),
+            indices: buffer(indices, wgpu::BufferUsages::INDEX),
+            count: sorted.mesh.indices.len() as u32,
             edges: None,
             missed: 0,
             steps: None,
-            skin: mesh.skin.as_ref().map(|skin| {
+            skin: sorted.mesh.skin.as_ref().map(|skin| {
                 buffer(
                     bytemuck::cast_slice(&skin.weights),
                     wgpu::BufferUsages::VERTEX,
                 )
             }),
+            pieces: sorted.pieces,
+            plants: sorted.plants,
         };
         self.meshes.insert(number, mesh);
     }
 
-    /// Uploads an image if needed and returns its version.
+    /// Goes on with what is on its way to the graphics card, and with what the
+    /// game wants to have there before it shows it.
+    fn go_on_loading(&mut self, world: &mut World) {
+        let Some(arriving) = &mut self.arriving else {
+            return;
+        };
+        for arrived in arriving.go_on(&self.device, &self.queue) {
+            match arrived {
+                Arrived::Mesh {
+                    number,
+                    version,
+                    sorted,
+                } => self.send_mesh(number, version, sorted),
+                Arrived::Image {
+                    key,
+                    version,
+                    steps,
+                    nearest,
+                    view,
+                } => {
+                    let image = GpuImage {
+                        version,
+                        steps,
+                        view,
+                        nearest,
+                    };
+                    self.images.insert(key, image);
+                }
+            }
+        }
+        let Some(mut uploads) = world.get_resource_mut::<Uploads>() else {
+            return;
+        };
+        let wanted = std::mem::take(&mut uploads.wanted);
+        let there: Vec<Upload> = wanted
+            .iter()
+            .copied()
+            .filter(|upload| self.bring(world, *upload))
+            .collect();
+        let mut uploads = world.resource_mut::<Uploads>();
+        uploads.there.extend(there);
+    }
+
+    /// Gives whether it is there, or never will be.
+    fn bring(&mut self, world: &World, upload: Upload) -> bool {
+        let is_broken = |renderer: &Self, key| {
+            let arriving = renderer.arriving.as_ref();
+            arriving.is_some_and(|arriving| arriving.is_broken(key))
+        };
+        let images = world.resource::<Assets<Image>>();
+        let is_empty = |image: Handle<Image>| images.get(image).is_none_or(Image::is_empty);
+        match upload {
+            Upload::Mesh(mesh) => {
+                self.prepare_mesh(world, mesh.index);
+                let mesh_is_empty = world
+                    .resource::<Assets<Mesh>>()
+                    .get(mesh)
+                    .is_none_or(|mesh| mesh.indices.is_empty());
+                mesh_is_empty
+                    || self.meshes.contains_key(&mesh.index)
+                    || is_broken(self, Key::Mesh(mesh.index))
+            }
+            Upload::Material(material) => {
+                self.prepare_material(world, material.index);
+                let known = world.resource::<Assets<Material>>().get(material);
+                self.materials.contains_key(&material.index)
+                    || known.is_none_or(|known| {
+                        images_of(known).into_iter().any(|(image, purpose)| {
+                            image.is_some_and(|image| {
+                                is_empty(image) || is_broken(self, Key::Image(image.index, purpose))
+                            })
+                        })
+                    })
+            }
+            Upload::Picture(image) => {
+                let there = self.prepare_image(world, Some(image.index), Purpose::Picture);
+                there.is_some()
+                    || is_empty(image)
+                    || is_broken(self, Key::Image(image.index, Purpose::Picture))
+            }
+        }
+    }
+
     /// Sends the picture of the sky, if there is one and it is new.
     fn prepare_sky(&mut self, world: &World) {
         let name = &world.resource::<Environment>().skybox.image;
@@ -2972,10 +3085,17 @@ impl Renderer {
         if source == self.sky.source {
             return;
         }
+        // The old sky stays until the new one is there.
+        let index = source.map(|(index, _)| index);
+        if self.prepare_image(world, index, Purpose::Picture).is_none() {
+            return;
+        }
         self.sky.source = source;
         self.sky.view = self.white.clone();
-        if let Some((_, _, image)) = wanted {
-            self.sky.view = upload(&self.device, &self.queue, image, Purpose::Picture, 0);
+        if let Some((index, _, image)) = wanted {
+            if let Some(sent) = self.images.get(&(index, Purpose::Picture)) {
+                self.sky.view = sent.view.clone();
+            }
             self.sky.above = average(image, 0.0, 0.4);
             self.sky.around = average(image, 0.42, 0.5);
         }
@@ -2984,13 +3104,23 @@ impl Renderer {
         }
     }
 
-    fn prepare_image(&mut self, world: &World, index: Option<u32>, purpose: Purpose) -> u64 {
+    /// Sends an image if it is new and gives its version, or nothing while it
+    /// is on its way.
+    fn prepare_image(
+        &mut self,
+        world: &World,
+        index: Option<u32>,
+        purpose: Purpose,
+    ) -> Option<u64> {
         let Some(index) = index else {
-            return 0;
+            return Some(0);
         };
-        let Some((image, version)) = world.resource::<Assets<Image>>().versioned(index) else {
-            return 0;
+        let Some((image, version)) = world.resource::<Assets<Image>>().shared(index) else {
+            return Some(0);
         };
+        if image.is_empty() {
+            return None;
+        }
         let key = (index, purpose);
         let mut steps = quality_of(world).texture_steps();
         if purpose == Purpose::Picture
@@ -3008,12 +3138,25 @@ impl Renderer {
                 // Another size of the same image can wait, so that a change of
                 // quality does not stop the game: one large image per picture.
                 if self.resized >= RESIZED_PER_FRAME {
-                    return version * 8 + held as u64;
+                    return Some(version * 8 + held as u64);
                 }
                 self.resized += image.width * image.height;
             }
         }
+        if let (None, Some(arriving)) = (known, &mut self.arriving) {
+            let key = Key::Image(index, purpose);
+            if !arriving.is_small(key, image.rgba.len()) {
+                let limit = self.device.limits().max_texture_dimension_2d;
+                arriving.add(key, version, || Work::Image {
+                    nearest: image.nearest,
+                    levels: Box::new(Levels::new(image, purpose, steps, limit)),
+                    steps,
+                });
+                return None;
+            }
+        }
         if known != Some((version, steps)) {
+            let nearest = image.nearest;
             let view = upload(&self.device, &self.queue, image, purpose, steps);
             self.images.insert(
                 key,
@@ -3021,12 +3164,12 @@ impl Renderer {
                     version,
                     steps,
                     view,
-                    nearest: image.nearest,
+                    nearest,
                 },
             );
         }
         // Another size is something new for the materials that use it.
-        version * 8 + steps as u64
+        Some(version * 8 + steps as u64)
     }
 
     fn prepare_material(&mut self, world: &World, index: u32) {
@@ -3034,16 +3177,13 @@ impl Renderer {
         else {
             return;
         };
-        let images = [
-            (material.texture, Purpose::Color),
-            (material.normal_texture, Purpose::Data),
-            (material.surface_texture, Purpose::Data),
-            (material.emissive_texture, Purpose::Color),
-            (material.height_texture, Purpose::Data),
-        ]
-        .map(|(image, purpose)| (image.map(|image| image.index), purpose));
-        let [a, b, c, d, e] =
-            images.map(|(image, purpose)| self.prepare_image(world, image, purpose));
+        let images = images_of(material);
+        let images = images.map(|(image, purpose)| (image.map(|image| image.index), purpose));
+        // All of them at once, so that they arrive together.
+        let known = images.map(|(image, purpose)| self.prepare_image(world, image, purpose));
+        let [Some(a), Some(b), Some(c), Some(d), Some(e)] = known else {
+            return;
+        };
         let versions = [version, a, b, c, d, e];
         if self.materials.get(&index).map(|m| m.versions) == Some(versions) {
             return;
@@ -3084,8 +3224,13 @@ impl Renderer {
 
     fn prepare_sprite(&mut self, world: &World, image: Option<u32>) {
         let normals = image.and_then(|image| world.get_resource::<NormalImages>()?.of(image));
-        let version = self.prepare_image(world, image, Purpose::Picture);
+        let Some(version) = self.prepare_image(world, image, Purpose::Picture) else {
+            return;
+        };
+        // Until they are there, it is lit as if it was flat.
         let bumps = self.prepare_image(world, normals, Purpose::Data);
+        let normals = normals.filter(|_| bumps.is_some());
+        let bumps = bumps.unwrap_or(0);
         let versions = [
             version,
             bumps,
@@ -3435,6 +3580,18 @@ impl Renderer {
 
 /// The quality in use. Worlds made without an app have none, and get the
 /// usual one.
+/// The images of a material and what they are for: color, normals, surface,
+/// glow and height.
+fn images_of(material: &Material) -> [(Option<Handle<Image>>, Purpose); 5] {
+    [
+        (material.texture, Purpose::Color),
+        (material.normal_texture, Purpose::Data),
+        (material.surface_texture, Purpose::Data),
+        (material.emissive_texture, Purpose::Color),
+        (material.height_texture, Purpose::Data),
+    ]
+}
+
 fn quality_of(world: &World) -> Quality {
     world.get_resource::<Quality>().copied().unwrap_or_default()
 }

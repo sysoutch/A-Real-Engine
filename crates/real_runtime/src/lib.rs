@@ -4,6 +4,7 @@
 mod animation;
 mod components;
 mod interface;
+mod loading;
 mod material;
 mod model;
 mod pack;
@@ -33,6 +34,7 @@ pub fn plugin(app: &mut App) {
         .add_plugin(real_script::plugin)
         .add_plugin(real_ui::plugin)
         .add_plugin(model::plugin)
+        .add_plugin(loading::plugin)
         .add_plugin(script::plugin)
         .add_plugin(interface::plugin)
         .add_plugin(animation::plugin);

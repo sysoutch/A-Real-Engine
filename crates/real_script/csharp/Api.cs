@@ -171,9 +171,21 @@ public static class Scene
 {
     /// <summary>The name of the scene that is shown.</summary>
     public static string Name() => Host.Function("scene.name").Text;
-    /// <summary>Leaves this scene and shows another one.</summary>
+    /// <summary>Leaves this scene and shows another one. If that is not loaded yet, this scene goes on until it is.</summary>
     public static void Load(string name) => Host.Function("scene.load", name);
     public static void Restart() => Host.Function("scene.restart");
+}
+
+public static class Loading
+{
+    /// <summary>Whether a scene, a prefab, a model or an image is loaded with everything in it. Until then it can be used already, but it is not shown, or only parts of it.</summary>
+    public static bool IsReady(string name) => Host.Function("loading.is_ready", name).Bool;
+    /// <summary>Loads a scene, a prefab, a model or an image before all others, because the game needs it soon.</summary>
+    public static void Start(string name) => Host.Function("loading.start", name);
+    /// <summary>How much of a scene, a prefab, a model or an image is loaded, from 0 to 1.</summary>
+    public static float Progress(string name) => Host.Function("loading.progress", name).Number;
+    /// <summary>How much of the whole game is loaded, from 0 to 1.</summary>
+    public static float Progress() => Host.Function("loading.progress").Number;
 }
 
 public static class Sky

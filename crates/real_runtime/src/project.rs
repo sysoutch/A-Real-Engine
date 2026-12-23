@@ -12,6 +12,7 @@ use real_script::{Saves, ScriptFiles};
 use real_ui::Font;
 use serde::{Deserialize, Serialize};
 
+use crate::loading::Later;
 use crate::MaterialFile;
 
 pub const SCENE_END: &str = ".scene.ron";
@@ -267,12 +268,12 @@ pub fn pack_file(path: &Path, bytes: &[u8]) -> Result<Vec<u8>, String> {
 
 /// What marks the pixel-art version of an image: "hero_pixel.png" belongs to
 /// "hero.png".
-const PIXEL_ENDING: &str = "_pixel";
+pub(crate) const PIXEL_ENDING: &str = "_pixel";
 
 /// `hero_normal.png` says where the parts of `hero.png` face, for 2D lights.
-const NORMAL_ENDING: &str = "_normal";
+pub(crate) const NORMAL_ENDING: &str = "_normal";
 
-fn is_pixel_version(name: &str) -> bool {
+pub(crate) fn is_pixel_version(name: &str) -> bool {
     let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
     let stem = stem.strip_suffix(NORMAL_ENDING).unwrap_or(stem);
     stem.ends_with(PIXEL_ENDING)
@@ -280,7 +281,7 @@ fn is_pixel_version(name: &str) -> bool {
 
 /// Lets an image know its pixel-art version and its normal map, whichever of
 /// them is loaded last.
-fn pair_images(world: &mut World, name: &str) {
+pub(crate) fn pair_images(world: &mut World, name: &str) {
     let Some((stem, ending)) = name.rsplit_once('.') else {
         return;
     };
@@ -434,8 +435,22 @@ pub fn add_files(app: &mut App, mut files: Vec<(String, Vec<u8>)>) -> Result<(),
     };
     app.insert_resource(SpareMaterials(spare));
     let mut materials = Vec::new();
+    let mut later = Later {
+        nearest: settings.pixel_art,
+        files: Vec::new(),
+        texts: Vec::new(),
+    };
     for (name, bytes) in files {
-        let result = match AssetKind::of(&name) {
+        let kind = AssetKind::of(&name);
+        if let Some(kind @ (AssetKind::Image | AssetKind::Model)) = kind {
+            later.files.push((kind, name, bytes));
+            continue;
+        }
+        if name.ends_with(".ron") || name.ends_with(SCRIPT_END) || name.ends_with(CSHARP_END) {
+            let text = String::from_utf8_lossy(&bytes).into_owned();
+            later.texts.push((name.clone(), text));
+        }
+        let result = match kind {
             Some(AssetKind::Material) => ron::de::from_bytes::<MaterialFile>(&bytes)
                 .map(|file| materials.push((name.clone(), file)))
                 .map_err(|error| error.to_string()),
@@ -443,6 +458,13 @@ pub fn add_files(app: &mut App, mut files: Vec<(String, Vec<u8>)>) -> Result<(),
             None => Ok(()),
         };
         if let Err(error) = result {
+            log::error!("{name}: {error}");
+        }
+    }
+    // What the first scene shows has to be there. The rest follows while the
+    // game runs.
+    for (kind, name, bytes) in later.start(&mut app.world, &settings.main_scene) {
+        if let Err(error) = load_bytes(&mut app.world, &settings, kind, &name, bytes) {
             log::error!("{name}: {error}");
         }
     }

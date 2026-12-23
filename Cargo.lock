@@ -3395,6 +3395,7 @@ dependencies = [
  "gltf",
  "image",
  "log",
+ "png",
  "pollster",
  "real_animation",
  "real_audio",
@@ -3406,6 +3407,7 @@ dependencies = [
  "web-time",
  "wgpu",
  "winit",
+ "zune-jpeg",
 ]
 
 [[package]]
@@ -3460,6 +3462,7 @@ dependencies = [
  "ron",
  "serde",
  "wasm-bindgen",
+ "web-time",
  "winresource",
 ]
 

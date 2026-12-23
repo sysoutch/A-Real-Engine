@@ -123,6 +123,18 @@ Use it with a mesh of blades from `Mesh::grass`.
 For grass in some places only, use **Create > 3D > Grass tufts**, or
 `Mesh::grass_spots` in code.
 
+### Large meadows
+
+Far away, fewer plants stand, and each of them is wider. The meadow looks as full
+as before, it does not end at a line, and it costs a fraction of the triangles.
+Plants sink into the ground on the way, so none of them jumps up when you walk
+towards it. There is nothing to set up. The distance goes with the quality: on
+Low it starts nearer than on Ultra. In a menu, `quality.set_part("plants", "low")`
+sets it on its own.
+
+This is done for the camera's picture in the stylized look. The blades have to be
+in one mesh, as `Mesh::grass`, `Mesh::grass_spots` and `Mesh::bushes` make them.
+
 ### Flowers and bushes
 
 Every grass mesh has flowers among its blades. **Flowers** on the material says

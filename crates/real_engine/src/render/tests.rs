@@ -278,3 +278,64 @@ fn mirror_images_of_thin_things_have_no_dots() {
     }
     assert!(dots < 40, "{dots} pixels stick out");
 }
+
+#[test]
+fn large_things_come_little_by_little_and_then_look_the_same() {
+    let Some(mut quick) = renderer(false) else {
+        return;
+    };
+    let mut slow = renderer(false).unwrap();
+    let texture = |app: &mut App, size: u32| {
+        let rgba = |at: u32| [(at % 251) as u8, 200, (at / size % 253) as u8, 255];
+        let image = Image {
+            width: size,
+            height: size,
+            rgba: (0..size * size).flat_map(rgba).collect(),
+            nearest: false,
+        };
+        app.world.resource_mut::<Assets<Image>>().add(image)
+    };
+    let mut pictures = Vec::new();
+    for (renderer, is_slow) in [(&mut quick, false), (&mut slow, true)] {
+        let mut app = world(Look::default());
+        if is_slow {
+            app.world.init_resource::<Uploads>();
+        }
+        let empty = picture(renderer, &mut app);
+        // More than one picture sends.
+        let texture = texture(&mut app, 1500);
+        let mut material = plain(Vec3::ONE);
+        material.texture = Some(texture);
+        square(&mut app, 5.0, material);
+        let mut now = picture(renderer, &mut app);
+        assert_eq!(now.rgba == empty.rgba, is_slow, "it waits only if it may");
+        for _ in 0..500 {
+            if now.rgba != empty.rgba {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            now = picture(renderer, &mut app);
+        }
+        pictures.push(now);
+    }
+    assert!(pictures[0].rgba == pictures[1].rgba, "it looks different");
+}
+
+#[test]
+fn nobody_waits_for_images_that_could_not_be_loaded() {
+    let Some(mut renderer) = renderer(false) else {
+        return;
+    };
+    let mut app = world(Look::default());
+    app.world.init_resource::<Uploads>();
+    let mut images = app.world.resource_mut::<Assets<Image>>();
+    let image = images.add(Image::empty(false));
+    let mut material = plain(Vec3::ONE);
+    material.texture = Some(image);
+    let material = app.world.resource_mut::<Assets<Material>>().add(material);
+    let all = [Upload::Picture(image), Upload::Material(material)];
+    picture(&mut renderer, &mut app);
+    assert!(!app.world.resource_mut::<Uploads>().bring(all));
+    picture(&mut renderer, &mut app);
+    assert!(app.world.resource_mut::<Uploads>().bring(all));
+}

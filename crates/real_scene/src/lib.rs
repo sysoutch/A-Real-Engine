@@ -4,12 +4,14 @@
 //! Components take part once they are registered in [`Registry`].
 
 mod builtin;
+mod loading;
 mod registry;
 mod save;
 mod scene;
 mod value;
 
 pub use builtin::{find, name_of};
+pub use loading::{change_when_ready, show_next_scene, Loading, LoadingHooks};
 pub use registry::{Hint, LoadError, Registry};
 pub use save::{SaveError, SaveStore};
 pub use scene::{
