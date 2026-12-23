@@ -385,22 +385,26 @@ fn characters_handle_slopes_and_moving_platforms() {
             }
         }
 
-        let mut app = app();
-        let platform = app
-            .world
-            .spawn((
-                RigidBody::kinematic(),
-                Velocity::linear(Vec3::new(2.0 * side, 0.5, 0.0)),
-                Collider::cuboid(Vec3::new(4.0, 1.0, 4.0)),
-                dimension,
-            ))
-            .id();
-        let player = character(&mut app, dimension, Vec3::Y * 1.42);
-        let (_, state) = walk(&mut app, player, 0.0, 60);
-        assert_eq!(state.ground, Some(platform), "{case}");
-        let offset = position(&app, player) - position(&app, platform);
-        assert!(offset.x.abs() < 0.2, "{case} left behind by {offset}");
-        assert!((offset.y - 1.42).abs() < 0.05, "{case} {offset}");
+        // Rising, level and sinking ones.
+        for rise in [0.5, 0.0, -1.0] {
+            let case = format!("{case} rise {rise}");
+            let mut app = app();
+            let platform = app
+                .world
+                .spawn((
+                    RigidBody::kinematic(),
+                    Velocity::linear(Vec3::new(2.0 * side, rise, 0.0)),
+                    Collider::cuboid(Vec3::new(4.0, 1.0, 4.0)),
+                    dimension,
+                ))
+                .id();
+            let player = character(&mut app, dimension, Vec3::Y * 1.42);
+            let (_, state) = walk(&mut app, player, 0.0, 60);
+            assert_eq!(state.ground, Some(platform), "{case}");
+            let offset = position(&app, player) - position(&app, platform);
+            assert!(offset.x.abs() < 0.2, "{case} left behind by {offset}");
+            assert!((offset.y - 1.42).abs() < 0.05, "{case} {offset}");
+        }
     }
 }
 

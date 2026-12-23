@@ -898,20 +898,19 @@ fn interface(robot: &mut Robot, folder: &Path) -> Done {
     robot.click(menu);
     robot.wait(3);
 
-    // The arrow keys walk through the menu, change the volume and start.
+    // The arrow keys walk to the settings, change the volume, go back and start.
     robot.workspace().start();
     robot.wait(30);
     let press = [
         (15, KeyCode::ArrowDown),
-        (35, KeyCode::ArrowDown),
-        (55, KeyCode::ArrowLeft),
-        (65, KeyCode::ArrowLeft),
-        (75, KeyCode::ArrowRight),
-        (95, KeyCode::ArrowUp),
-        (110, KeyCode::ArrowRight),
-        (125, KeyCode::Enter),
-        (160, KeyCode::ArrowUp),
-        (180, KeyCode::Enter),
+        (30, KeyCode::ArrowDown),
+        (45, KeyCode::ArrowDown),
+        (62, KeyCode::Enter),
+        (85, KeyCode::ArrowLeft),
+        (95, KeyCode::ArrowLeft),
+        (105, KeyCode::ArrowRight),
+        (125, KeyCode::Escape),
+        (150, KeyCode::Enter),
     ];
     robot.film_game(&folder.join("menu"), 240, true, |robot, frame| {
         for (at, key) in press {

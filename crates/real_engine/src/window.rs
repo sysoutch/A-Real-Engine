@@ -245,7 +245,8 @@ impl Runner {
 
     /// The page around the game chooses the quality through its attribute
     /// `data-quality`: `low`, `medium`, `high`, `ultra`, or `auto`, which
-    /// starts high and steps down by itself on a slow computer. Its attribute
+    /// starts high and steps down by itself on a slow computer. A game that
+    /// changes it writes its choice there. The page's attribute
     /// `data-quality-parts` sets parts of the picture on their own, such as
     /// `shadows=low;glow=off;textures=half`. What is in use is written to
     /// `data-quality-now` in the same way, with the level first.
@@ -284,6 +285,15 @@ impl Runner {
             let textures = find("textures").and_then(|(_, value)| TextureSize::from_name(value));
             quality.textures = textures.unwrap_or_default();
             self.page_parts = parts;
+        }
+        // A choice in the game's own menu shows on the page, too.
+        let chosen = match quality.auto_tune {
+            true => "auto",
+            false => quality.level.name(),
+        };
+        if self.page_quality.as_deref() != Some(chosen) {
+            let _ = page.set_attribute("data-quality", chosen);
+            self.page_quality = Some(chosen.into());
         }
         if self.page_shown != Some(*quality) {
             self.page_shown = Some(*quality);
@@ -373,8 +383,6 @@ impl Runner {
         #[cfg(target_arch = "wasm32")]
         {
             self.check_browser_lock();
-            self.share_style();
-            self.follow_page_quality();
             self.follow_page_view();
             self.share_stats();
         }
@@ -434,6 +442,13 @@ impl Runner {
         let now = Instant::now();
         let delta = now.duration_since(self.last_frame).as_secs_f32();
         self.last_frame = now;
+        // Before the game runs, so that what it reads from a saved game when it
+        // starts comes after what the page starts with.
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.share_style();
+            self.follow_page_quality();
+        }
         self.app.tick(delta);
         self.draw();
         self.apply_window_state();

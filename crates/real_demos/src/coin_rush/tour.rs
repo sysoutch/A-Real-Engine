@@ -1,0 +1,174 @@
+//! Pictures of every menu and every level, to look at after a change.
+
+use real_engine::prelude::*;
+use real_ui::UiState;
+
+use super::{bot, game, places, LEVELS};
+use crate::{Camera, STEP};
+
+struct Tour {
+    app: App,
+    camera: Camera,
+}
+
+impl Tour {
+    /// A new game. `finished` is how many levels were finished before.
+    fn start(&mut self, finished: usize, style: ArtStyle, fingers: bool) {
+        self.app = App::new();
+        let app = &mut self.app;
+        app.insert_resource(real_audio::Audio::silent());
+        game(app);
+        self.camera.prepare(app);
+        *app.world.resource_mut::<ArtStyle>() = style;
+        app.world.resource_mut::<Input>().touch_device = fingers;
+        let mut saves = real_script::Saves::default();
+        let level = |number: usize| {
+            real_script::map([
+                ("best", (21.4 + number as f64 * 17.0).into()),
+                ("coins", ([8, 10, 10, 12, 14][number] as f64).into()),
+            ])
+        };
+        let levels: Vec<real_script::Data> = (0..finished).map(level).collect();
+        if !levels.is_empty() {
+            saves.write("levels", &levels.into()).unwrap();
+        }
+        app.insert_resource(saves);
+        self.wait(1.0);
+    }
+
+    fn wait(&mut self, seconds: f32) {
+        for _ in 0..(seconds / STEP) as u32 {
+            self.app.tick(STEP);
+        }
+    }
+
+    /// Lets the bot play.
+    fn play(&mut self, seconds: f32) {
+        for _ in 0..(seconds / STEP) as u32 {
+            bot(&mut self.app.world, 0.0);
+            self.app.tick(STEP);
+        }
+        super::steer(&mut self.app.world, Vec2::ZERO, false);
+    }
+
+    fn save(&mut self, name: &str) {
+        // Once more, so that everything is in its place.
+        self.wait(0.05);
+        self.camera.save(&mut self.app, name);
+    }
+
+    /// Clicks a button with the mouse, or taps on it.
+    fn press(&mut self, wanted: &str) {
+        let world = &mut self.app.world;
+        let mut names = world.query::<(Entity, &Name)>();
+        let state = world.resource::<UiState>();
+        let mut areas = names
+            .iter(world)
+            .filter(|(_, name)| name.as_str() == wanted)
+            .filter_map(|(entity, _)| state.area(entity));
+        let at = areas.next().expect(wanted).center();
+        for down in [true, false] {
+            let mut input = self.app.world.resource_mut::<Input>();
+            input.cursor = at;
+            input.set_mouse(MouseButton::Left, down);
+            self.wait(0.05);
+        }
+        self.app.world.resource_mut::<Input>().cursor = Vec2::ZERO;
+        self.wait(0.1);
+    }
+
+    /// Brings all coins to the player.
+    fn finish(&mut self) {
+        let world = &mut self.app.world;
+        let player = places(world, "Player")[0];
+        let mut coins = world.query::<(&Name, &mut Transform)>();
+        for (name, mut place) in coins.iter_mut(world) {
+            if name.as_str() == "Coin" {
+                place.translation = player;
+            }
+        }
+        self.wait(1.0);
+        self.save("party");
+        self.wait(2.5);
+    }
+
+    fn level(&mut self, number: usize) {
+        self.press("Choose level");
+        self.press(&format!("Level {}", number + 1));
+        self.wait(2.0);
+    }
+}
+
+pub fn pictures(folder: &str, size: (u32, u32), style: ArtStyle, fingers: bool) {
+    let camera = Camera::new(folder, size);
+    let mut tour = Tour {
+        app: App::new(),
+        camera,
+    };
+    tour.start(0, style, fingers);
+    tour.save("home-new");
+    tour.press("Choose level");
+    tour.save("levels-new");
+    tour.press("Back");
+    tour.press("Play");
+    tour.wait(1.0);
+    tour.save("level-1-start");
+    tour.press("Pause");
+    tour.save("pause");
+    tour.press("Pause settings");
+    tour.save("settings");
+    tour.press("Back");
+    tour.press("Go on");
+    tour.play(5.0);
+    tour.save("level-1-later");
+    tour.finish();
+    tour.save("done-first");
+    for number in 1..LEVELS.len() {
+        tour.start(number + 1, style, fingers);
+        if number == 2 {
+            tour.save("home-later");
+            tour.press("Choose level");
+            tour.save("levels-later");
+            tour.press("Back");
+        }
+        tour.level(number);
+        tour.save(&format!("level-{}-start", number + 1));
+        for (index, seconds) in [7.0, 7.0, 8.0].into_iter().enumerate() {
+            tour.play(seconds);
+            tour.save(&format!("level-{}-{}", number + 1, index + 1));
+        }
+        if number == 1 {
+            tour.finish();
+            tour.save("done-again");
+        }
+    }
+    tour.start(5, style, fingers);
+    tour.press("Choose level");
+    tour.save("levels-all");
+    tour.press("Back");
+    tour.level(4);
+    tour.finish();
+    tour.save("won");
+}
+
+/// Every level from above without the interface, for the choice of levels.
+pub fn cards(folder: &str) {
+    let camera = Camera::new(folder, (1280, 720));
+    let mut tour = Tour {
+        app: App::new(),
+        camera,
+    };
+    for number in 0..LEVELS.len() {
+        tour.start(5, ArtStyle::default(), false);
+        tour.level(number);
+        tour.press("Pause");
+        tour.press("Main menu");
+        tour.wait(4.0);
+        let world = &mut tour.app.world;
+        let mut elements = world.query::<(&Name, &mut real_ui::UiElement)>();
+        for (name, mut element) in elements.iter_mut(world) {
+            element.visible &= name.as_str() != "Interface";
+        }
+        tour.save(&format!("level_{}", number + 1));
+    }
+}

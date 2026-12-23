@@ -1,7 +1,8 @@
 # Scripting in C#
 
 C# scripts do what [Lua scripts](scripting.md) do, and both can be used in one
-game. `games/coin_rush_csharp` is a complete small game.
+game. `games/coin_rush_csharp` is a small game to look at: the first level of Coin
+rush, with a simple menu.
 
 C# runs on Windows. Linux and macOS are not tested yet. It does not run in browsers and on phones
 yet, so use Lua for games that go there.

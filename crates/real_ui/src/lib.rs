@@ -19,6 +19,12 @@ pub use text::Font;
 /// How many units the shorter side of the screen has.
 pub const UNITS: f32 = 720.0;
 
+/// How many units wide and high the screen is.
+pub fn screen_size(window: &WindowState) -> Vec2 {
+    let pixels = Vec2::new(window.width as f32, window.height as f32).max(Vec2::ONE);
+    pixels / pixels.min_element() * UNITS
+}
+
 /// The letter of an icon in the Phosphor fonts. "arrow left" and "Arrow_Left"
 /// are the same as "arrow-left".
 pub fn icon(name: &str) -> Option<char> {
@@ -247,6 +253,8 @@ mod tests {
         assert!(input.mouse(MouseButton::Left));
         assert_eq!(input.cursor.x, 25.0);
         app.tick(0.01);
+        let at = app.world.resource::<UiState>().held_at(left);
+        assert_eq!(at, Some(Vec2::new(0.1, 0.0)));
         assert!(app.world.resource::<Input>().mouse(MouseButton::Left));
         touch(&mut app, 7, TouchPhase::Moved, 35.0);
         assert_eq!(app.world.resource::<Input>().dragged().x, 10.0);
