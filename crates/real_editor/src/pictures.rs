@@ -968,6 +968,15 @@ fn replacer_tour(robot: &mut Robot, place: &Path, folder: &Path) -> Result<(), S
     // Long enough for the hover text.
     robot.wait(60);
     robot.save_picture(&folder.join("2-quality-low-auto.png"))?;
+    let details = robot.spot("quality details")?;
+    robot.click(details);
+    robot.wait(3);
+    let shadows = robot.spot("shadows High")?;
+    robot.click(shadows);
+    robot.wait(60);
+    robot.save_picture(&folder.join("2b-quality-details.png"))?;
+    robot.click(details);
+    robot.wait(3);
     let medium = robot.spot("quality Medium")?;
     robot.point(medium);
     robot.wait(60);

@@ -123,6 +123,10 @@ struct Runner {
     #[cfg(target_arch = "wasm32")]
     page_quality: Option<String>,
     #[cfg(target_arch = "wasm32")]
+    page_parts: Option<String>,
+    #[cfg(target_arch = "wasm32")]
+    page_shown: Option<crate::render::Quality>,
+    #[cfg(target_arch = "wasm32")]
     stats_shared: Instant,
     #[cfg(target_arch = "wasm32")]
     page_view: Option<String>,
@@ -188,6 +192,10 @@ pub(crate) fn run(#[allow(unused_mut)] mut app: App) -> Result<(), EventLoopErro
         #[cfg(target_arch = "wasm32")]
         page_quality: None,
         #[cfg(target_arch = "wasm32")]
+        page_parts: None,
+        #[cfg(target_arch = "wasm32")]
+        page_shown: None,
+        #[cfg(target_arch = "wasm32")]
         stats_shared: Instant::now(),
         #[cfg(target_arch = "wasm32")]
         page_view: None,
@@ -237,34 +245,56 @@ impl Runner {
 
     /// The page around the game chooses the quality through its attribute
     /// `data-quality`: `low`, `medium`, `high`, `ultra`, or `auto`, which
-    /// starts high and steps down by itself on a slow computer.
+    /// starts high and steps down by itself on a slow computer. Its attribute
+    /// `data-quality-parts` sets parts of the picture on their own, such as
+    /// `shadows=low;glow=off;textures=half`. What is in use is written to
+    /// `data-quality-now` in the same way, with the level first.
     #[cfg(target_arch = "wasm32")]
     fn follow_page_quality(&mut self) {
-        use crate::render::{Quality, QualityLevel};
+        use crate::render::{Detail, Quality, QualityLevel, QualityPart, TextureSize};
         let page = web_sys::window()
             .and_then(|window| window.document())
             .and_then(|document| document.document_element());
-        let wanted = page.and_then(|page| page.get_attribute("data-quality"));
-        if wanted == self.page_quality {
+        let Some(page) = page else {
             return;
-        }
-        let quality = match wanted.as_deref() {
-            Some("auto") => Some(Quality {
-                level: QualityLevel::High,
-                auto_tune: true,
-                ..Default::default()
-            }),
-            Some(name) => QualityLevel::from_name(name).map(|level| Quality {
-                level,
-                auto_tune: false,
-                ..Default::default()
-            }),
-            None => None,
         };
-        if let Some(quality) = quality {
-            self.app.world.insert_resource(quality);
+        let mut quality = self.app.world.resource_mut::<Quality>();
+        let wanted = page.get_attribute("data-quality");
+        if wanted != self.page_quality {
+            let level = match wanted.as_deref() {
+                Some("auto") => Some((QualityLevel::High, true)),
+                Some(name) => QualityLevel::from_name(name).map(|level| (level, false)),
+                None => None,
+            };
+            if let Some((level, auto_tune)) = level {
+                (quality.level, quality.auto_tune) = (level, auto_tune);
+            }
+            self.page_quality = wanted;
         }
-        self.page_quality = wanted;
+        let parts = page.get_attribute("data-quality-parts");
+        if parts != self.page_parts {
+            let find = |name: &str| {
+                let mut parts = parts.as_deref().unwrap_or_default().split(';');
+                parts.find_map(|part| part.split_once('=').filter(|(part, _)| *part == name))
+            };
+            for part in QualityPart::ALL {
+                let detail = find(part.name()).and_then(|(_, value)| Detail::from_name(value));
+                quality.set_part(part, detail);
+            }
+            let textures = find("textures").and_then(|(_, value)| TextureSize::from_name(value));
+            quality.textures = textures.unwrap_or_default();
+            self.page_parts = parts;
+        }
+        if self.page_shown != Some(*quality) {
+            self.page_shown = Some(*quality);
+            let mut now = format!("level={}", quality.level.name());
+            for part in QualityPart::ALL {
+                now += &format!(";{}={}", part.name(), quality.part(part).name());
+            }
+            let textures = ["full", "half", "quarter"][quality.texture_steps() as usize];
+            now += &format!(";textures={textures}");
+            let _ = page.set_attribute("data-quality-now", &now);
+        }
     }
 
     /// The page around the game chooses how things are drawn through its
@@ -304,8 +334,7 @@ impl Runner {
     /// nothing worth naming.
     #[cfg(target_arch = "wasm32")]
     fn share_stats(&mut self) {
-        use crate::assets::Assets;
-        use crate::render::{FrameStats, Mesh, MeshRenderer, Sprite};
+        use crate::render::{all_triangles, FrameStats};
         if self.stats_shared.elapsed().as_secs_f32() < 0.5 {
             return;
         }
@@ -321,16 +350,7 @@ impl Runner {
         let Some(stats) = world.get_resource::<FrameStats>().copied() else {
             return;
         };
-        let mut objects = world.query::<&MeshRenderer>();
-        let meshes = world.resource::<Assets<Mesh>>();
-        let in_meshes: u64 = objects
-            .iter(world)
-            .filter_map(|object| meshes.get(object.mesh))
-            .map(|mesh| mesh.indices.len() as u64 / 3)
-            .sum();
-        // A sprite is two triangles.
-        let sprites = world.query::<&Sprite>().iter(world).count() as u64 * 2;
-        let text = format!("{} {} {}", stats.draws, stats.in_view, in_meshes + sprites);
+        let text = format!("{} {} {}", stats.draws, stats.in_view, all_triangles(world));
         let _ = page.set_attribute("data-stats", &text);
     }
 

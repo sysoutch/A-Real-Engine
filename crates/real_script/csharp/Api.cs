@@ -149,6 +149,10 @@ public static class Quality
     public static void Auto(bool on) => Host.Function("quality.auto", on);
     /// <summary>How large the images on models are: "full", "half", "quarter", or "auto" to go with the quality.</summary>
     public static void Textures(string size) => Host.Function("quality.textures", size);
+    /// <summary>How fine one part of the picture is, such as "shadows": "off", "low", "medium", "high" or "ultra".</summary>
+    public static string Part(string part) => Host.Function("quality.part", part).Text;
+    /// <summary>Sets one part of the picture on its own, such as "shadows" to "low". With "auto" it goes with the quality again.</summary>
+    public static void SetPart(string part, string name) => Host.Function("quality.set_part", part, name);
     /// <summary>Whether the quality steps down by itself.</summary>
     public static bool IsAuto() => Host.Function("quality.is_auto").Bool;
 }

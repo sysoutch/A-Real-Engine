@@ -33,6 +33,7 @@ struct Globals {
     sky_glow: vec4<f32>,      // color around a low sun, strength
     sky_more: vec4<f32>,      // size of the sun, it is a moon, looks into clouds, brightness of the picture
     sky_image: vec4<f32>,     // how far the picture is turned, 0 to 1
+    detail: vec4<f32>,        // water and snow: 0 low, 1 medium, 2 high; share of the blades of grass
     presences: array<vec4<f32>, 8>, // position, radius
     points: array<PointLight, 8>,
 };
@@ -558,7 +559,7 @@ fn light_pattern(world: vec3<f32>) -> f32 {
     let below = globals.water.x - world.y;
     let area = globals.water_area;
     let inside = world.x > area.x && world.z > area.y && world.x < area.z && world.z < area.w;
-    if globals.water.w < 0.5 || below <= 0.0 || !inside || low_poly() {
+    if globals.water.w < 0.5 || below <= 0.0 || !inside || low_poly() || globals.detail.x < 1.5 {
         return 0.0;
     }
     let t = globals.camera.w;
@@ -1423,10 +1424,14 @@ fn fs_water(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) ve
     let flat_n = facet(in.world, vec3<f32>(0.0, 1.0, 0.0));
     let e = 0.08;
     let ripple_p = p * 2.6 + vec2<f32>(t * 0.45, t * 0.3);
-    let r0 = fbm(ripple_p);
-    let ripple = vec2<f32>(
-        fbm(ripple_p + vec2<f32>(e, 0.0)) - r0,
-        fbm(ripple_p + vec2<f32>(0.0, e)) - r0) / e;
+    let detailed = globals.detail.x > 0.5;
+    var ripple = vec2<f32>(0.0);
+    if detailed && detail > 0.0 {
+        let r0 = fbm(ripple_p);
+        ripple = vec2<f32>(
+            fbm(ripple_p + vec2<f32>(e, 0.0)) - r0,
+            fbm(ripple_p + vec2<f32>(0.0, e)) - r0) / e;
+    }
     let ring = rings(in.world, t) * material.extra.w;
     let slope = wave.yz * material.params.x / size + ripple * 0.10 * detail + ring.xy;
     // Low waves would hardly show their facets, so those lean more than they do.
@@ -1496,10 +1501,15 @@ fn fs_water(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) ve
     // Foam is a thin lace that only gathers on the highest crests.
     let foam_p = p * 1.9 - vec2<f32>(t * 0.12, t * 0.08);
     let foam_noise = fbm(foam_p * 1.6);
-    let lace = 1.0 - smoothstep(0.03, 0.22, cracks(foam_p * 1.7 + foam_noise * 1.3));
+    var lace = 0.0;
+    if detailed {
+        lace = 1.0 - smoothstep(0.03, 0.22, cracks(foam_p * 1.7 + foam_noise * 1.3));
+    }
     let gather = smoothstep(0.72, 1.15, crest * 0.8 + foam_noise * 0.5);
     let fine = drawable(pixel * 3.2);
-    var foam = gather * mix(lace, 1.0, gather * 0.35) * material.params.w * fine;
+    // Without the lace it would be a white smear.
+    var foam = gather * mix(lace, 1.0, gather * 0.35) * material.params.w * fine
+        * select(0.4, 1.0, detailed);
 
     // Along the shore: a solid edge, and lines that wander towards the land.
     let shore = max(material.extra.x, 0.0001);
@@ -1584,12 +1594,17 @@ fn ice_pattern(p: vec2<f32>, view: vec2<f32>, facing: f32) -> IcePattern {
     // Looking at an angle shifts the deeper layer, which gives it depth.
     let deep = p - view / max(abs(facing), 0.35) * 0.10;
     out.drift = fbm(p * 1.3);
-    out.clouds = fbm(deep * 1.7 + 5.0);
+    out.clouds = 0.5;
     out.surface_crack = 1.0 - smoothstep(0.0, 0.035, cracks(p * 1.1 + fbm(p * 3.0) * 0.35));
-    out.deep_crack = 1.0 - smoothstep(0.0, 0.10, cracks(deep * 2.1 + 9.0));
-    out.bump = vec2<f32>(
-        fbm((p + vec2<f32>(e, 0.0)) * 2.4) - center,
-        fbm((p + vec2<f32>(0.0, e)) * 2.4) - center) / e;
+    if globals.detail.y > 0.5 {
+        out.clouds = fbm(deep * 1.7 + 5.0);
+        out.bump = vec2<f32>(
+            fbm((p + vec2<f32>(e, 0.0)) * 2.4) - center,
+            fbm((p + vec2<f32>(0.0, e)) * 2.4) - center) / e;
+    }
+    if globals.detail.y > 1.5 {
+        out.deep_crack = 1.0 - smoothstep(0.0, 0.10, cracks(deep * 2.1 + 9.0));
+    }
     return out;
 }
 
@@ -1729,7 +1744,8 @@ fn fs_snow_ice(in: Varyings) -> @location(0) vec4<f32> {
     let glint = pow(max(dot(grain_n, normalize(v + globals.sun_direction.xyz)), 0.0), 180.0);
     let near = 1.0 - smoothstep(6.0, 28.0, distance(globals.camera.xyz, in.world));
     snow_color += globals.sun_color.rgb * glint * step(0.82, grain) * 1.6
-        * near * material.params.y * shadow(in.world, geometric) * (1.0 - clamp(pressed, 0.0, 1.0));
+        * near * material.params.y * shadow(in.world, geometric) * (1.0 - clamp(pressed, 0.0, 1.0))
+        * step(1.5, globals.detail.y);
 
     // Ice: glossy, with cracks at two depths and a pale rim.
 
@@ -3062,8 +3078,12 @@ const GRASS_HEART: f32 = 3.0;
 const GRASS_LEAF: f32 = 4.0;
 
 // Flowers that the material does not want. "Flowers" says which share shows.
-fn flower_hidden(uv_x: f32) -> bool {
+// And blades that the quality leaves out.
+fn plant_hidden(uv_x: f32) -> bool {
     let kind = floor(uv_x);
+    if kind < GRASS_STEM {
+        return fract(uv_x) >= globals.detail.z && !low_poly();
+    }
     return kind >= GRASS_STEM && kind < GRASS_LEAF && fract(uv_x) >= material.extra.w;
 }
 
@@ -3117,7 +3137,7 @@ fn vs_grass(v: VertexIn, i: InstanceIn) -> Varyings {
     out.uv = v.uv;
     out.color = vec4<f32>(i.color.rgb, place.w);
     out.origin = i.m3.xyz;
-    if flower_hidden(v.uv.x) {
+    if plant_hidden(v.uv.x) {
         out.clip = NOWHERE;
     }
     return out;
@@ -3126,7 +3146,7 @@ fn vs_grass(v: VertexIn, i: InstanceIn) -> Varyings {
 // For the scene depth, so that water and corners know where grass stands.
 @vertex
 fn vs_depth_grass(v: VertexIn, i: InstanceIn) -> @builtin(position) vec4<f32> {
-    if flower_hidden(v.uv.x) {
+    if plant_hidden(v.uv.x) {
         return NOWHERE;
     }
     return globals.view_proj * vec4<f32>(grass_place(v, i).xyz, 1.0);

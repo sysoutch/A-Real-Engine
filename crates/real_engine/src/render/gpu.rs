@@ -23,7 +23,7 @@ use crate::time::Time;
 use crate::transform::GlobalTransform;
 
 pub(super) const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
-pub(super) const SAMPLES: u32 = 4;
+const SAMPLES: u32 = 4;
 /// Smaller shadow pictures are too blurred to be of use.
 const SMALLEST_SHADOWS: u32 = 256;
 const LARGEST_SHADOWS: u32 = 8192;
@@ -87,6 +87,7 @@ struct Globals {
     sky_glow: Vec4,
     sky_more: Vec4,
     sky_image: Vec4,
+    detail: Vec4,
     presences: [Vec4; MAX_PRESENCES],
     points: [PointUniform; MAX_POINTS],
 }
@@ -319,7 +320,8 @@ struct Targets {
     /// Different for all that were ever made.
     number: u64,
     size: (u32, u32),
-    color: wgpu::TextureView,
+    /// None with one sample per pixel: then `resolved` is drawn into.
+    color: Option<wgpu::TextureView>,
     depth: wgpu::TextureView,
     /// Solid things only, with one sample per pixel so that shaders can read it.
     scene_depth: wgpu::TextureView,
@@ -381,6 +383,7 @@ pub struct Renderer {
     simplifying: Option<(u32, u64, Simplifier)>,
     /// How many materials were looked at for programs to build ahead.
     warmed: usize,
+    samples: u32,
     /// Programs that are built ahead, one per frame.
     to_warm: Vec<Pipeline>,
     overlay: OverlayPass,
@@ -573,6 +576,7 @@ impl Renderer {
             &shadow_layout,
             &scene_depth_layout,
             &material_layout,
+            SAMPLES,
         );
 
         let shadow_size = Environment::default().shadow_resolution;
@@ -661,6 +665,7 @@ impl Renderer {
             hidden: Hidden::default(),
             simplifying: None,
             warmed: 0,
+            samples: SAMPLES,
             to_warm: Vec::new(),
             overlay,
             shadow_view,
@@ -722,15 +727,29 @@ impl Renderer {
     ) {
         let started = web_time::Instant::now();
         self.fit_shadows(allowed(world).shadow_resolution);
-        // On low quality a smaller picture is drawn and stretched at the end.
+        let quality = quality_of(world);
+        if quality.samples() != self.samples {
+            self.samples = quality.samples();
+            self.pipelines.set_samples(self.samples);
+            self.targets.clear();
+            for pipeline in [Pipeline::Sky, Pipeline::Lines] {
+                self.pipelines.prepare(&self.device, pipeline);
+            }
+            // The programs of all materials follow, one per frame.
+            self.warmed = 0;
+        }
+        // A smaller or larger picture is made to fit at the end.
         let window = size;
-        let scale = quality_of(world).render_scale();
-        let size = match scale < 1.0 {
-            true => (
+        let largest = self.device.limits().max_texture_dimension_2d as f32;
+        let scale = quality
+            .render_scale()
+            .min(largest / size.0.max(size.1).max(1) as f32);
+        let size = match scale == 1.0 {
+            true => size,
+            false => (
                 ((size.0 as f32 * scale) as u32).max(1),
                 ((size.1 as f32 * scale) as u32).max(1),
             ),
-            false => size,
         };
         self.upload_trails(world);
         self.resized = 0;
@@ -871,8 +890,17 @@ impl Renderer {
                 with_sky.or((!views.is_empty()).then_some(0))
             })
             .or(painted_edges.filter(|_| eye.is_none_or(|eye| eye.camera.sky)))
-            // The last step is also the one that stretches a smaller picture.
-            .or((size != window && !views.is_empty()).then_some(0));
+            // The last step is also the one that stretches a smaller picture,
+            // and the one that smooths edges when nothing else does.
+            .or(((size != window || self.samples == 1) && !views.is_empty()).then_some(0));
+        if let Some(index) = finished {
+            let smooth = &mut views[index].globals.look_grain.w;
+            match quality.part(QualityPart::Antialiasing) {
+                Detail::Off => *smooth = 0.0,
+                Detail::Low | Detail::Ultra => *smooth = 1.0,
+                _ => {}
+            }
+        }
         let glows = finished.is_some() && !look.is_plain() && look.bloom > 0.0;
         if finished.is_some() {
             let steps =
@@ -980,12 +1008,29 @@ impl Renderer {
                     0 => &targets.scene_color,
                     _ => &targets.scene_color_shiny,
                 };
+                // With one sample there is nothing to resolve. The picture is
+                // drawn in its place, and copied for the steps that read it.
+                let (view_of_color, resolve_target) = match &targets.color {
+                    Some(color) => (color, Some(if last { picture } else { kept })),
+                    None => (&targets.resolved, None),
+                };
+                if targets.color.is_none() && index > 0 {
+                    let before = match index {
+                        1 => &targets.scene_color,
+                        _ => &targets.scene_color_shiny,
+                    };
+                    encoder.copy_texture_to_texture(
+                        targets.resolved.texture().as_image_copy(),
+                        before.texture().as_image_copy(),
+                        extent(size),
+                    );
+                }
                 let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some("main"),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                        view: &targets.color,
+                        view: view_of_color,
                         depth_slice: None,
-                        resolve_target: Some(if last { picture } else { kept }),
+                        resolve_target,
                         ops: wgpu::Operations {
                             load: if first { load } else { wgpu::LoadOp::Load },
                             store: wgpu::StoreOp::Store,
@@ -1319,20 +1364,7 @@ impl Renderer {
 
     fn make_targets(&mut self, size: (u32, u32)) -> Targets {
         self.targets_made += 1;
-        let resolved = self
-            .device
-            .create_texture(&wgpu::TextureDescriptor {
-                label: Some("resolved"),
-                size: extent(size),
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: self.format,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                    | wgpu::TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-            })
-            .create_view(&Default::default());
+        let resolved = make_target(&self.device, "resolved", size, 1, self.format);
         let occlusion_raw = make_target(&self.device, "occlusion", size, 1, OCCLUSION);
         let quarter = ((size.0 / 4).max(1), (size.1 / 4).max(1));
         let bloom = [(); 2].map(|_| make_target(&self.device, "bloom", quarter, 1, self.format));
@@ -1348,8 +1380,9 @@ impl Renderer {
             occlusion: make_target(&self.device, "blurred occlusion", size, 1, OCCLUSION),
             scene_color: make_target(&self.device, "scene color", size, 1, self.format),
             scene_color_shiny: make_target(&self.device, "scene color", size, 1, self.format),
-            color: make_target(&self.device, "color", size, SAMPLES, self.format),
-            depth: make_target(&self.device, "depth", size, SAMPLES, DEPTH),
+            color: (self.samples > 1)
+                .then(|| make_target(&self.device, "color", size, self.samples, self.format)),
+            depth: make_target(&self.device, "depth", size, self.samples, DEPTH),
             scene_depth: make_target(&self.device, "scene depth", size, 1, DEPTH),
             objects: make_target(&self.device, "objects", size, 1, OBJECTS),
             resolved_group: self.make_group(
@@ -1584,7 +1617,9 @@ impl Renderer {
         let views = cameras
             .iter()
             .map(|(camera, transform)| {
-                let shadows = camera.sky && sun.is_some_and(|(light, _)| light.shadows);
+                let shadows = camera.sky
+                    && sun.is_some_and(|(light, _)| light.shadows)
+                    && quality.part(QualityPart::Shadows) != Detail::Off;
                 let mut globals = self.globals(
                     world,
                     size,
@@ -1615,16 +1650,14 @@ impl Renderer {
                 let lit = Frustum::new(globals.light_view_proj);
                 for model in &models {
                     let matrix = &model.matrix;
-                    // From far away, and everywhere on low quality, the
-                    // lighter version takes the place of the full one.
+                    // In the low-poly style, and from where it is asked for,
+                    // the lighter version takes the place of the full one.
                     let mut renderer = model.renderer;
                     if let Some(low_poly) = model.low_poly {
                         let full = self.meshes.get(&renderer.mesh.index);
-                        let (center, radius) = full.map_or((Vec3::ZERO, 1.0), |shape| {
-                            (shape.center, shape.radius * largest_scale(matrix))
-                        });
+                        let center = full.map_or(Vec3::ZERO, |shape| shape.center);
                         let distance = matrix.transform_point3(center).distance(position);
-                        if low_poly_style || low_poly.shown(radius, distance, &quality) {
+                        if low_poly_style || low_poly.shown(distance, &quality) {
                             renderer = MeshRenderer {
                                 mesh: low_poly.mesh,
                                 material: low_poly.material,
@@ -2006,7 +2039,6 @@ impl Renderer {
         self.can_relief
             && allowed(world).relief > 0.0
             && world.get_resource::<ArtStyle>() != Some(&ArtStyle::LowPoly)
-            && quality_of(world).level >= QualityLevel::High
     }
 
     fn globals(
@@ -2019,6 +2051,7 @@ impl Renderer {
         surroundings: &Surroundings,
     ) -> Globals {
         let environment = &allowed(world);
+        let quality = quality_of(world);
         let skybox = &environment.skybox;
         let position = transform.w_axis.truncate();
         let forward = -transform.z_axis.truncate().normalize_or(Vec3::Z);
@@ -2133,8 +2166,8 @@ impl Renderer {
                 0.0,
             ),
             relief: {
-                let (steps, sun_steps, far) = match quality_of(world).level {
-                    QualityLevel::Ultra => (18.0, 7.0, 30.0),
+                let (steps, sun_steps, far) = match quality.part(QualityPart::Ground) {
+                    Detail::Ultra => (18.0, 7.0, 30.0),
                     _ => (14.0, 3.0, 14.0),
                 };
                 Vec4::new(steps, sun_steps, far, environment.relief.max(0.0))
@@ -2142,15 +2175,15 @@ impl Renderer {
             seams: Vec4::new(
                 environment.edge_blend.max(0.0),
                 // Directions to look into, and steps along each.
-                match quality_of(world).level {
-                    QualityLevel::Low | QualityLevel::Medium => 6.0,
-                    QualityLevel::High => 8.0,
-                    QualityLevel::Ultra => 16.0,
+                match quality.part(QualityPart::Ground) {
+                    Detail::Ultra => 16.0,
+                    Detail::High => 8.0,
+                    _ => 6.0,
                 },
-                match quality_of(world).level {
-                    QualityLevel::Low | QualityLevel::Medium => 5.0,
-                    QualityLevel::High => 7.0,
-                    QualityLevel::Ultra => 14.0,
+                match quality.part(QualityPart::Ground) {
+                    Detail::Ultra => 14.0,
+                    Detail::High => 7.0,
+                    _ => 5.0,
                 },
                 // Pixels that a meter takes up at a distance of one.
                 camera.matrix(size.0 as f32 / size.1 as f32).y_axis.y * size.1 as f32 * 0.5,
@@ -2196,11 +2229,11 @@ impl Renderer {
                 skybox.sun_size.max(0.0),
                 skybox.moon as u32 as f32,
                 // Looks into the clouds.
-                match quality_of(world).level {
-                    QualityLevel::Low => 3.0,
-                    QualityLevel::Medium => 5.0,
-                    QualityLevel::High => 8.0,
-                    QualityLevel::Ultra => 14.0,
+                match quality.part(QualityPart::Clouds) {
+                    Detail::Off | Detail::Low => 3.0,
+                    Detail::Medium => 5.0,
+                    Detail::High => 8.0,
+                    Detail::Ultra => 14.0,
                 },
                 match self.sky.source {
                     Some(_) => skybox.image_brightness.max(0.0),
@@ -2208,6 +2241,19 @@ impl Renderer {
                 },
             ),
             sky_image: Vec4::new(skybox.image_turn / 360.0, 0.0, 0.0, 0.0),
+            detail: {
+                let step = |part| match quality.part(part) {
+                    Detail::Off | Detail::Low => 0.0,
+                    Detail::Medium => 1.0,
+                    Detail::High | Detail::Ultra => 2.0,
+                };
+                Vec4::new(
+                    step(QualityPart::Water),
+                    step(QualityPart::Snow),
+                    quality.blades(),
+                    0.0,
+                )
+            },
             trails: world
                 .get_resource::<SnowTrails>()
                 .and_then(SnowTrails::area)
@@ -3008,6 +3054,9 @@ fn make_target(
     let mut usage = wgpu::TextureUsages::RENDER_ATTACHMENT;
     if samples == 1 {
         usage |= wgpu::TextureUsages::TEXTURE_BINDING;
+        if !format.is_depth_stencil_format() {
+            usage |= wgpu::TextureUsages::COPY_SRC | wgpu::TextureUsages::COPY_DST;
+        }
     }
     device
         .create_texture(&wgpu::TextureDescriptor {

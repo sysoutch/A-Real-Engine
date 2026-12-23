@@ -241,6 +241,13 @@ fn scripts_read_and_change_the_quality() {
             note(tostring(text))
             local _, text = pcall(function() quality.auto("yes") end)
             note(tostring(text))
+            note(quality.part("shadows"))
+            quality.set_part("shadows", "ultra")
+            note(quality.part("shadows"))
+            quality.set_part("shadows", "auto")
+            note(quality.part("shadows"))
+            local _, text = pcall(quality.set_part, "glow", "medium")
+            note(tostring(text))
         end
         return Q
         "#,
@@ -254,6 +261,10 @@ fn scripts_read_and_change_the_quality() {
             "low true",
             "q.lua:8: there is no quality named `best`. Use low, medium, high or ultra",
             "q.lua:10: argument 1 should be true or false, not text",
+            "low",
+            "ultra",
+            "low",
+            "glow cannot be `medium`. Use auto, off, high",
         ]
     );
     let quality = *app.world.resource::<Quality>();

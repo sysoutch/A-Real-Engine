@@ -84,7 +84,7 @@ it too, unless the material has a **Bump texture** of its own.
 
 ![A brick wall whose bricks stand out from the mortar and shade it](../website/img/docs/wall.webp "A flat cube with a height texture of bricks.")
 
-Relief shows on High and Ultra quality, and not in the low-poly style. Browsers
+Relief shows with **ground** on High or Ultra quality, and not in the low-poly style. Browsers
 without WebGPU show the ground without it. It is painted, so the outline of things stays straight and nothing collides with it.
 
 ## Soft edges

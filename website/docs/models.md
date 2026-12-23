@@ -42,8 +42,10 @@ and it gives a game its low-poly style.
 ## Low-poly versions and quality
 
 A model named `tree_low.glb` next to `tree.glb` is the lighter version of the
-tree. It is shown from far away, and everywhere on low quality. Both files need
-the same number of parts.
+tree. It is shown in the low-poly style. In the stylized look it shows only from
+the **distance** set in its **LowPoly** component, and never at zero, because it
+looks different: from afar, models get simpler versions of themselves instead.
+Both files need the same number of parts.
 
 The **Game** tab has a quality picker: Low, Medium, High and Ultra show the
 scene as a weaker or stronger computer would. **Auto** steps down one level
@@ -51,6 +53,28 @@ while the game plays and stays below 50 pictures a second. It never steps up by
 itself. Quality is a setting of the player's computer, so it is not saved with
 the scene. Scripts read and change it with `quality.get()`, `quality.set(name)`,
 `quality.auto(on)` and `quality.is_auto()`.
+
+**Details** next to it sets each part of the picture on its own: resolution,
+antialiasing, shadows, water, snow, plants, ground, corner shade, glow,
+reflections, clouds and models. A part that was not set goes with the quality.
+For a settings menu, scripts have `quality.part("shadows")` and
+`quality.set_part("shadows", "low")`. The names of the settings are off, low,
+medium, high and ultra, and `"auto"` lets the part go with the quality again.
+
+| Part | What it changes |
+| --- | --- |
+| `resolution` | How much of the width and height is drawn: 50, 75 or 100 percent |
+| `antialiasing` | Edges without stairs: off, a fast filter (low), four samples per pixel (high), or both and drawn larger (ultra) |
+| `shadows` | How sharp shadows are, or none |
+| `water` | Ripples, foam, and the light that waves throw on the ground |
+| `snow` | Bumps, cracks deep in the ice, and glitter |
+| `plants` | How much grass is drawn |
+| `ground` | Soft edges, and stones that stand out |
+| `corner shade` | Darker corners, off or high |
+| `glow` | Bright things shine over their edges, off or high |
+| `reflections` | Mirror images on water and polished things, off or high |
+| `clouds` | How fine clouds are |
+| `models` | How far away models keep all their triangles |
 
 ![The same scene on Low, Medium, High and Ultra quality](../img/docs/quality.webp "The same place on all four levels.")
 

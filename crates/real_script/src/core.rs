@@ -338,6 +338,13 @@ fn quality_name(level: QualityLevel) -> &'static str {
     }
 }
 
+fn quality_part(name: &str) -> Result<QualityPart, String> {
+    QualityPart::from_name(&name.trim().to_lowercase()).ok_or_else(|| {
+        let names = QualityPart::ALL.map(QualityPart::name).join(", ");
+        format!("the picture has no part `{name}`, only {names}")
+    })
+}
+
 fn game(api: &mut ScriptApi) {
     api.function("sky.set", "name", "Gives the game a ready-made sky and turns its sun to suit: Clear, Fair, Overcast, Storm, Golden hour, Sunset, Night, Aurora or Candy", |world, args| {
         let name = args.text(0)?;
@@ -412,6 +419,21 @@ fn game(api: &mut ScriptApi) {
         let size = TextureSize::from_name(&name)
             .ok_or_else(|| format!("there is no size `{name}` for images. Use auto, full, half or quarter"))?;
         world.resource_mut::<Quality>().textures = size;
+        Ok(())
+    })
+    .function("quality.part", "part", "How fine one part of the picture is: `\"off\"`, `\"low\"`, `\"medium\"`, `\"high\"` or `\"ultra\"`. The parts are resolution, antialiasing, shadows, water, snow, plants, ground, corner shade, glow, reflections, clouds and models", |world, args| {
+        let part = quality_part(args.text(0)?)?;
+        Ok(world.resource::<Quality>().part(part).name())
+    })
+    .function("quality.set_part", "part, name", "Sets one part of the picture on its own, such as `\"shadows\"` to `\"low\"`. With `\"auto\"` it goes with the quality again", |world, args| {
+        let part = quality_part(args.text(0)?)?;
+        let name = args.text(1)?.trim().to_lowercase();
+        let detail = part.choices().iter().copied().find(|choice| choice.name() == name);
+        if detail.is_none() && name != "auto" {
+            let choices: Vec<_> = part.choices().iter().map(|choice| choice.name()).collect();
+            return Err(format!("{} cannot be `{name}`. Use auto, {}", part.name(), choices.join(", ")));
+        }
+        world.resource_mut::<Quality>().set_part(part, detail);
         Ok(())
     })
     .function("quality.is_auto", "", "Whether the quality steps down by itself", |world, _| {

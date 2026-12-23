@@ -151,8 +151,8 @@ delete what you like. [Scripting](https://arealengine.com/docs/scripting.md) exp
 ![Six small games: a jump and run, a shooter, a kart race, blocks, an adventure and a puzzle](https://arealengine.com/img/docs/games.webp "What the game types make in 3D.")
 
 3D projects also get a `models` folder with what they use: a figure, a kart and
-a crate, each with a low-poly version (`figure_low.glb`) that is shown from far
-away and in the low-poly style. The figure has the animations Idle, Walk, Run,
+a crate, each with a low-poly version (`figure_low.glb`) for the low-poly
+style. The figure has the animations Idle, Walk, Run,
 Jump, Cheer and Sit. Its **AnimationStates** pick one by how fast the player
 moves, so no script has to. To use another figure, put its model into the folder
 and choose it with **Replace with…** (see [Models](https://arealengine.com/docs/models.md)).
@@ -1042,7 +1042,9 @@ for how to write scripts. Arguments in brackets can be left out.
 - `quality.auto(on)`: With `true` the quality steps down by itself when the game stays below 50 pictures a second. It never steps up by itself
 - `quality.get()`: How much the picture may cost on this computer: `"low"`, `"medium"`, `"high"` or `"ultra"`
 - `quality.is_auto()`: Whether the quality steps down by itself
+- `quality.part(part)`: How fine one part of the picture is: `"off"`, `"low"`, `"medium"`, `"high"` or `"ultra"`. The parts are resolution, antialiasing, shadows, water, snow, plants, ground, corner shade, glow, reflections, clouds and models
 - `quality.set(name)`: Changes the quality to `"low"`, `"medium"`, `"high"` or `"ultra"`, for example from a settings menu
+- `quality.set_part(part, name)`: Sets one part of the picture on its own, such as `"shadows"` to `"low"`. With `"auto"` it goes with the quality again
 - `quality.textures(size)`: How large the images on models are: `"full"`, `"half"`, `"quarter"`, or `"auto"` to go with the quality. Smaller ones need less memory. Can change while the game runs
 - `save.read(name)`: What save.write kept under this name, or nil
 - `save.write(name, value)`: Keeps a value for the next time the game is played: a number, text, true or false, a vector or a table of them. nil forgets it. The name is made of letters, digits, - and _
@@ -1150,8 +1152,10 @@ and it gives a game its low-poly style.
 ## Low-poly versions and quality
 
 A model named `tree_low.glb` next to `tree.glb` is the lighter version of the
-tree. It is shown from far away, and everywhere on low quality. Both files need
-the same number of parts.
+tree. It is shown in the low-poly style. In the stylized look it shows only from
+the **distance** set in its **LowPoly** component, and never at zero, because it
+looks different: from afar, models get simpler versions of themselves instead.
+Both files need the same number of parts.
 
 The **Game** tab has a quality picker: Low, Medium, High and Ultra show the
 scene as a weaker or stronger computer would. **Auto** steps down one level
@@ -1159,6 +1163,28 @@ while the game plays and stays below 50 pictures a second. It never steps up by
 itself. Quality is a setting of the player's computer, so it is not saved with
 the scene. Scripts read and change it with `quality.get()`, `quality.set(name)`,
 `quality.auto(on)` and `quality.is_auto()`.
+
+**Details** next to it sets each part of the picture on its own: resolution,
+antialiasing, shadows, water, snow, plants, ground, corner shade, glow,
+reflections, clouds and models. A part that was not set goes with the quality.
+For a settings menu, scripts have `quality.part("shadows")` and
+`quality.set_part("shadows", "low")`. The names of the settings are off, low,
+medium, high and ultra, and `"auto"` lets the part go with the quality again.
+
+| Part | What it changes |
+| --- | --- |
+| `resolution` | How much of the width and height is drawn: 50, 75 or 100 percent |
+| `antialiasing` | Edges without stairs: off, a fast filter (low), four samples per pixel (high), or both and drawn larger (ultra) |
+| `shadows` | How sharp shadows are, or none |
+| `water` | Ripples, foam, and the light that waves throw on the ground |
+| `snow` | Bumps, cracks deep in the ice, and glitter |
+| `plants` | How much grass is drawn |
+| `ground` | Soft edges, and stones that stand out |
+| `corner shade` | Darker corners, off or high |
+| `glow` | Bright things shine over their edges, off or high |
+| `reflections` | Mirror images on water and polished things, off or high |
+| `clouds` | How fine clouds are |
+| `models` | How far away models keep all their triangles |
 
 ![The same scene on Low, Medium, High and Ultra quality](https://arealengine.com/img/docs/quality.webp "The same place on all four levels.")
 
@@ -1432,7 +1458,7 @@ it too, unless the material has a **Bump texture** of its own.
 
 ![A brick wall whose bricks stand out from the mortar and shade it](https://arealengine.com/img/docs/wall.webp "A flat cube with a height texture of bricks.")
 
-Relief shows on High and Ultra quality, and not in the low-poly style. Browsers
+Relief shows with **ground** on High or Ultra quality, and not in the low-poly style. Browsers
 without WebGPU show the ground without it. It is painted, so the outline of things stays straight and nothing collides with it.
 
 ## Soft edges

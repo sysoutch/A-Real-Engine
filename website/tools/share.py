@@ -1,5 +1,5 @@
 """Makes img/share.jpg, the picture that shows where a link to the site is
-shared. Needs Pillow: python website/tools/share.py"""
+shared, and the icons of the pages. Needs Pillow: python website/tools/share.py"""
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
@@ -36,6 +36,23 @@ def gem(size):
         draw.polygon(corners, fill=color, outline=color)
     return image.resize((size, size), Image.LANCZOS)
 
+
+def icon(size, room=0, back=(0, 0, 0, 0)):
+    """The gem without the space around it, or with `room` on every side."""
+    big = gem(1024)
+    big = big.crop(big.getbbox())
+    width = size - 2 * room
+    big.thumbnail((width, width), Image.LANCZOS)
+    image = Image.new("RGBA", (size, size), back)
+    image.alpha_composite(big, ((size - big.width) // 2, (size - big.height) // 2))
+    return image
+
+
+# Browsers and search engines look for favicon.ico first, whatever a page says.
+icon(48).save(site / "favicon.ico", append_images=[icon(32), icon(16)], sizes=[(48, 48), (32, 32), (16, 16)])
+icon(192).save(site / "img" / "icon-192.png", optimize=True)
+# iPhones put black behind see-through icons.
+icon(180, 26, (232, 240, 244, 255)).convert("RGB").save(site / "img" / "icon-180.png", optimize=True)
 
 picture = Image.open(site / "img" / "landscape.webp").convert("RGB")
 # The middle of the landscape, where the crates and the pond are.

@@ -475,6 +475,14 @@ fn the_game_view_shows_other_qualities() {
         ..Default::default()
     };
     assert_eq!(robot.workspace().quality_shown(), wanted);
+    let details = robot.spot("quality details").unwrap();
+    robot.click(details);
+    robot.wait(2);
+    let sharp = robot.spot("shadows Ultra").unwrap();
+    robot.click(sharp);
+    let mut wanted = wanted;
+    wanted.set_part(QualityPart::Shadows, Some(Detail::Ultra));
+    assert_eq!(robot.workspace().quality_shown(), wanted);
     // It is not part of the scene.
     assert!(robot.workspace().document.is_same(&before));
     assert!(!robot.workspace().is_changed());

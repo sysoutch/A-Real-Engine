@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use super::gpu::{Instance, LineVertex, DEPTH, SAMPLES};
+use super::gpu::{Instance, LineVertex, DEPTH};
 use super::{BoneWeights, Material, Surface, Transparency, Vertex, ViewMode};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -164,6 +164,8 @@ pub(super) struct Pipelines {
     occlusion: wgpu::PipelineLayout,
     occlusion_blur: wgpu::PipelineLayout,
     made: HashMap<Pipeline, wgpu::RenderPipeline>,
+    /// How many samples a pixel gets in the main picture.
+    samples: u32,
 }
 
 impl Pipelines {
@@ -174,6 +176,7 @@ impl Pipelines {
         shadow: &wgpu::BindGroupLayout,
         scene_depth: &wgpu::BindGroupLayout,
         material: &wgpu::BindGroupLayout,
+        samples: u32,
     ) -> Self {
         let layout = |groups: &[Option<&wgpu::BindGroupLayout>]| {
             device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -192,6 +195,7 @@ impl Pipelines {
             occlusion: layout(&[Some(scene_depth)]),
             occlusion_blur: layout(&[Some(scene_depth), Some(material)]),
             made: HashMap::new(),
+            samples,
         };
         // Nearly every game needs these, so they are not left for later.
         for pipeline in [
@@ -209,6 +213,16 @@ impl Pipelines {
             pipelines.prepare(device, pipeline);
         }
         pipelines
+    }
+
+    /// Programs are made for one number of samples, so all of the main picture
+    /// have to be made anew.
+    pub fn set_samples(&mut self, samples: u32) {
+        self.samples = samples;
+        self.made.retain(|pipeline, _| {
+            pipeline.is_screen_pass()
+                || matches!(pipeline, Pipeline::Shadow { .. } | Pipeline::Depth { .. })
+        });
     }
 
     /// Only works after [`Self::prepare`].
@@ -456,10 +470,10 @@ impl Pipelines {
                 count: if depth_only || pipeline.is_screen_pass() {
                     1
                 } else {
-                    SAMPLES
+                    self.samples
                 },
                 // Gives cutouts smooth edges.
-                alpha_to_coverage_enabled: cutout,
+                alpha_to_coverage_enabled: cutout && self.samples > 1,
                 ..Default::default()
             },
             fragment: fragment.map(|entry| wgpu::FragmentState {

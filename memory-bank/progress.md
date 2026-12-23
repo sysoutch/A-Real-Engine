@@ -5,6 +5,18 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- Each part of the picture has a setting of its own now (REND-31): resolution,
+  antialiasing, shadows, water, snow, plants, ground, corner shade, glow,
+  reflections, clouds and models. What is not set goes with the quality level. In
+  the editor under Game → **Details**, in scripts `quality.part` and
+  `quality.set_part`, and in the website's games in one compact window with an icon
+  for each. Low quality keeps the stylized models and gives them fewer triangles
+  sooner; low-poly models show only in the low-poly style, or from a distance that
+  was set. The total of triangles goes with the style. The website has a
+  `favicon.ico` and page icons with the gem in plain colors. Checked in Chrome: the
+  window at eight sizes and inside the page, the lowest, a middle and the best
+  setting of everything in three places, with WebGPU and WebGL. Not checked: each
+  single choice on its own, a real phone, Firefox, Safari, weak computers.
 - The website's games are built anew with everything since 0.3.1. Their build got
   stuck for minutes: with level 3, the compiler does not come to an end on
   `real_demos` for browsers, so that crate uses level 2 (7 seconds). In the

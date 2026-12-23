@@ -40,8 +40,8 @@ pub(super) struct Step {
 /// Which of the steps fits, by their errors: the last one that moves the
 /// surface by less than a pixel or so. `pixels` is how large one unit of the
 /// mesh is on the screen, and `reach` how much the quality asks for.
-pub(super) fn fitting(errors: &[f32], pixels: f32, reach: Option<f32>) -> Option<usize> {
-    let allowed = PIXELS / reach.unwrap_or(0.3);
+pub(super) fn fitting(errors: &[f32], pixels: f32, reach: f32) -> Option<usize> {
+    let allowed = PIXELS / reach;
     errors.iter().rposition(|error| error * pixels <= allowed)
 }
 
@@ -485,13 +485,13 @@ mod tests {
     #[test]
     fn a_step_fits_when_its_error_is_small_on_the_screen() {
         let errors = [0.001, 0.01, 0.1];
-        let high = Some(1.0);
+        let high = 1.0;
         assert_eq!(fitting(&errors, 1000.0, high), None);
         assert_eq!(fitting(&errors, 500.0, high), Some(0));
         assert_eq!(fitting(&errors, 50.0, high), Some(1));
         assert_eq!(fitting(&errors, 5.0, high), Some(2));
         // Ultra waits longer, low takes them sooner.
-        assert_eq!(fitting(&errors, 500.0, Some(2.0)), None);
-        assert_eq!(fitting(&errors, 100.0, None), Some(1));
+        assert_eq!(fitting(&errors, 500.0, 2.0), None);
+        assert_eq!(fitting(&errors, 100.0, 0.3), Some(1));
     }
 }

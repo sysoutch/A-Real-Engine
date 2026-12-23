@@ -235,6 +235,16 @@ const gem = (size, attributes = 'class="gem" aria-hidden="true"') => {
   }).join("");
   return `<svg ${attributes} viewBox="0 0 64 64" width="${size}" height="${size}"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round">${faces}</g></svg>`;
 };
+// The icon in the tab: the gem up close, in plain colors, because not everything
+// that draws page icons knows variables. python website/tools/share.py draws
+// the other files from it. The same lines are in index.html and play/index.html.
+const pageIcon = () => gem(64, 'xmlns="http://www.w3.org/2000/svg"')
+  .replaceAll(/hsl\(calc\(var\(--gem-hue, (\d+)\) - (\d+)\) /g, (_, hue, less) => `hsl(${hue - less} `)
+  .replace('viewBox="0 0 64 64"', 'viewBox="4 5 56 56"');
+const pageIcons = (root) => `<link rel="icon" href="${root}favicon.ico" sizes="48x48">
+<link rel="icon" href="${root}img/favicon.svg" sizes="any" type="image/svg+xml">
+<link rel="icon" href="${root}img/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="${root}img/icon-180.png">`;
 const logo = () => `${gem(32)}A Real Engine`;
 
 // The same on every page. `root` leads from the page to the website's folder.
@@ -347,9 +357,7 @@ const page = (id, title, body) => `<!DOCTYPE html>
 <link rel="canonical" href="${home}docs/${id ? `${id}.html` : ""}">
 ${share(`${id ? titles[id] : "Docs"} – A Real Engine`, about(id), `docs/${id ? `${id}.html` : ""}`, id ? "article" : "website")}${id ? `\n<link rel="alternate" type="text/markdown" href="${id}.md">` : ""}
 ${guideData(id, title)}
-<link rel="icon" href="../img/gem.svg" type="image/svg+xml">
-<link rel="icon" href="../img/icon.png" sizes="64x64">
-<link rel="apple-touch-icon" href="../img/icon-180.png">
+${pageIcons("../")}
 <link rel="stylesheet" href="../css/site.css">
 <script src="../js/site.js" defer></script>
 </head>
@@ -457,6 +465,7 @@ if (release) {
 }
 
 writeFileSync(join(site, "img", "gem.svg"), gem(64, 'xmlns="http://www.w3.org/2000/svg"') + "\n");
+writeFileSync(join(site, "img", "favicon.svg"), pageIcon() + "\n");
 
 // The films on the first page, with what they show.
 const films = (html) =>
@@ -549,7 +558,7 @@ writeFileSync(join(site, "404.html"), `<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nothing here – A Real Engine</title>
 <meta name="robots" content="noindex">
-<link rel="icon" href="/img/gem.svg" type="image/svg+xml">
+${pageIcons("/")}
 <link rel="stylesheet" href="/css/site.css">
 <script src="/js/site.js" defer></script>
 </head>
