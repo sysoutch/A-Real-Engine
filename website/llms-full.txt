@@ -977,6 +977,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `time.set_speed(speed)`: 1 is normal, 0.5 is slow motion, 0 stops everything
 - `ui.focus([object])`: Chooses a button or slider for the arrow keys and gamepads, or none
 - `ui.hovered()`: Whether the mouse is over a part of the interface, so that a click is not meant for the world behind it
+- `water.height(place)`: How high the surface of the water at a place is right now, with its waves, or nil where there is no water. For boats and swimmers
 
 ## Properties of objects
 
@@ -1053,6 +1054,18 @@ parts** to change, move or remove its parts. It then no longer follows the file.
 The materials of a model belong to its file. To change one, unpack the model,
 choose **Edit material** on a part, make a copy, and pick the copy as the
 part's material.
+
+## Fewer triangles from afar
+
+A model far away covers a few pixels, and most of its triangles are too small to
+see. The engine makes up to three simpler versions of every model by itself while
+the game runs, and shows one as soon as its surface differs by less than about a
+pixel. There is nothing to set up. In a test with 1600 trees and barrels, this
+left out seven of ten triangles, and the picture stayed the same to the eye.
+
+Water, snow, grass and ground keep all their points, because waves and trails
+move them. A low-poly version made by hand still helps: it can be much simpler,
+and it gives a game its low-poly style.
 
 ## Low-poly versions and quality
 
@@ -1431,8 +1444,24 @@ sky straight above and mirrors the water further out.
 
 [![The camera sinks slowly into a pond, and the water line rises through the picture](https://arealengine.com/clips/under_water.webp "Diving into the pond.")](https://arealengine.com/clips/under_water.mp4)
 
-This works for water that lies flat. The nearest body of water to the camera is
+The view under water works for water that lies flat. The nearest body of water to the camera is
 the one that counts.
+
+A script asks for the surface with `water.height(place)`, or
+`Water.Height(place)` in C#. It says how high the water is there at this moment,
+waves included, and `nil` (`null`) where there is no water. This makes a boat ride
+the waves:
+
+```lua
+function Boat:update()
+    local place = self.entity.position
+    local height = water.height(place)
+    if height then
+        place.y = height
+        self.entity.position = place
+    end
+end
+```
 
 ## Mirror images
 

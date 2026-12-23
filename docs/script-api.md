@@ -55,6 +55,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `time.set_speed(speed)`: 1 is normal, 0.5 is slow motion, 0 stops everything
 - `ui.focus([object])`: Chooses a button or slider for the arrow keys and gamepads, or none
 - `ui.hovered()`: Whether the mouse is over a part of the interface, so that a click is not meant for the world behind it
+- `water.height(place)`: How high the surface of the water at a place is right now, with its waves, or nil where there is no water. For boats and swimmers
 
 ## Properties of objects
 

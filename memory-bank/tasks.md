@@ -63,11 +63,11 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
 - [x] REND-20 Ambient occlusion from scene depth, with strength and reach settings
 - [x] REND-21 Blur for ambient occlusion, so it can reach further without grain
 - [x] REND-22 Screen space reflections on smooth surfaces, puddles and water
-- [~] REND-24 Speed for big scenes. Done: many copies in one draw, frustum culling, pieces of large meshes, occlusion culling, one low-poly step by distance, quality levels with auto-tune, mipmaps, programs built ahead. Missing, most useful first:
+- [~] REND-24 Speed for big scenes. Done: many copies in one draw, frustum culling, pieces of large meshes, occlusion culling, one low-poly step by distance, quality levels with auto-tune, mipmaps, programs built ahead. Simpler versions by distance, made by the engine. Missing, most useful first:
   - [ ] REND-25 Shadows: near and far maps (cascades), and keep the shadows of things that stand still instead of drawing them every frame
   - [ ] REND-26 Lower resolution of the 3D picture by itself when a frame takes too long, before other things get worse
   - [ ] REND-27 Grass and bushes thin out with distance instead of ending
-  - [ ] REND-28 More than one low-poly step per model, and impostors (a flat picture of a model) far away
+  - [x] REND-28 Simpler versions of every model from afar, made by the engine while the game runs (`steps.rs`). Impostors are not needed for now: the coarsest step is about as cheap
   - [x] REND-29 Texture sizes by quality, changed while the game runs
   - [ ] REND-30 Compressed textures (BC on desktop, ASTC and ETC on phones): a quarter of the memory
   - [ ] REND-31 Smaller meshes: 16 bit indices, packed normals, order that suits the graphics card's cache

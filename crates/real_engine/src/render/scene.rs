@@ -846,14 +846,17 @@ pub struct FrameStats {
 }
 
 /// What the renderer leaves out on top of what is outside of the picture. A
-/// resource: without it, everything is on. The picture is the same either way,
-/// so turning it off is only good for measuring.
+/// resource: without it, everything is on. The picture looks the same either
+/// way, so turning it off is only good for measuring.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Culling {
     /// Things that are behind other things.
     pub hidden: bool,
     /// Parts of large meshes, such as a field of grass.
     pub pieces: bool,
+    /// Triangles too small to see: models have simpler versions of themselves
+    /// for when they are far away, which the engine makes while the game runs.
+    pub steps: bool,
 }
 
 impl Default for Culling {
@@ -861,6 +864,7 @@ impl Default for Culling {
         Self {
             hidden: true,
             pieces: true,
+            steps: true,
         }
     }
 }

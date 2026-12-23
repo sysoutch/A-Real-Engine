@@ -5,6 +5,15 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- REND-28 Every model gets up to three simpler versions of itself, made while
+  the game runs, about a millisecond of work per picture (`render/steps.rs`).
+  Edges are pulled together, those first that change the shape least, and a
+  version shows when its surface moves by less than a pixel. The `stress` example
+  (1600 models without low-poly versions, 1080p, RTX 3090): 3.4 instead of 11.9
+  million triangles, 2.8 instead of 4.0 ms. 0.4% of the pixels change slightly
+  (`stress -- 40 save <folder>` saves both pictures). Not checked: weak computers.
+- `water.height(place)` in Lua and C#: the surface of the water with its waves,
+  for boats and swimmers.
 - Fixed before it went online: the games were black in browsers with WebGPU,
   because Chrome refuses `a < b & c` in a shader without brackets, which Windows
   accepts. New: `node web/check.mjs` plays the three games as a phone with two

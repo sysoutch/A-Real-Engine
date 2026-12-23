@@ -290,6 +290,35 @@ fn scripts_read_and_change_the_style() {
     assert_eq!(*app.world.resource::<ArtStyle>(), ArtStyle::LowPoly);
 }
 
+#[test]
+fn scripts_find_the_surface_of_water() {
+    let mut app = app(&[(
+        "w.lua",
+        r#"
+        local W = {}
+        function W:start()
+            local height = water.height(vec(1, 5, 1))
+            note(tostring(height > 1.8 and height < 2.2))
+            note(tostring(water.height(vec(50, 0, 0))))
+        end
+        return W
+        "#,
+    )]);
+    let mesh = Mesh::plane(10.0, 2);
+    let mesh = app.world.resource_mut::<Assets<Mesh>>().add(mesh);
+    let water = Material::water();
+    let material = app.world.resource_mut::<Assets<Material>>().add(water);
+    let place = Transform::from_xyz(0.0, 2.0, 0.0);
+    app.world.spawn((
+        MeshRenderer { mesh, material },
+        GlobalTransform(Mat4::from_translation(place.translation)),
+        place,
+    ));
+    add(&mut app, "w", "w.lua");
+    app.tick(0.01);
+    assert_eq!(notes(&mut app), ["true", "nil"]);
+}
+
 /// Computers without .NET skip the tests of C#.
 #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 fn has_dotnet() -> bool {

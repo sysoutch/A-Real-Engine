@@ -27,6 +27,18 @@ The materials of a model belong to its file. To change one, unpack the model,
 choose **Edit material** on a part, make a copy, and pick the copy as the
 part's material.
 
+## Fewer triangles from afar
+
+A model far away covers a few pixels, and most of its triangles are too small to
+see. The engine makes up to three simpler versions of every model by itself while
+the game runs, and shows one as soon as its surface differs by less than about a
+pixel. There is nothing to set up. In a test with 1600 trees and barrels, this
+left out seven of ten triangles, and the picture stayed the same to the eye.
+
+Water, snow, grass and ground keep all their points, because waves and trails
+move them. A low-poly version made by hand still helps: it can be much simpler,
+and it gives a game its low-poly style.
+
 ## Low-poly versions and quality
 
 A model named `tree_low.glb` next to `tree.glb` is the lighter version of the

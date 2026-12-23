@@ -1,6 +1,6 @@
 //! Turns the scene into GPU work.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -15,6 +15,7 @@ use super::culling::{box_around, cut, join, Frustum, Hidden, Occluder, Piece};
 use super::overlay::OverlayPass;
 use super::pipelines::{Blend, BloomStep, Look, Pipeline, Pipelines, OBJECTS, OCCLUSION};
 use super::skin::BoneEntities;
+use super::steps::{fitting, Simplifier};
 use super::texture::{upload, Purpose};
 use super::*;
 use crate::assets::Assets;
@@ -197,7 +198,26 @@ struct GpuMesh {
     pieces: Vec<Piece>,
     /// For each vertex, the bones that hold it.
     skin: Option<wgpu::Buffer>,
+    /// In how many pictures simpler versions were missed.
+    missed: u32,
+    /// How far the surface moves in each simpler version, once they are made.
+    /// The versions are meshes of their own, see [`step_of`].
+    steps: Option<Vec<f32>>,
 }
+
+/// The number of a simpler version of a mesh.
+fn step_of(mesh: u32, step: usize) -> u32 {
+    mesh | (step as u32 + 1) << 28
+}
+
+/// A mesh gets simpler versions once it stayed the same for so many pictures
+/// in which they would help.
+const STAYS: u32 = 10;
+/// How long making simpler versions may take in each picture, in milliseconds.
+/// One more round can follow, which takes about as long for a common model.
+const SIMPLIFY_FOR: f32 = 1.0;
+/// Things larger than this on the screen, in pixels, are shown in full anyway.
+const LARGE: f32 = 700.0;
 
 impl GpuMesh {
     /// How many triangles the parts have. No parts mean all of it.
@@ -357,6 +377,8 @@ pub struct Renderer {
     material_layout: wgpu::BindGroupLayout,
     pipelines: Pipelines,
     hidden: Hidden,
+    /// The mesh that gets simpler versions now, and its version.
+    simplifying: Option<(u32, u64, Simplifier)>,
     /// How many materials were looked at for programs to build ahead.
     warmed: usize,
     /// Programs that are built ahead, one per frame.
@@ -637,6 +659,7 @@ impl Renderer {
             material_layout,
             pipelines,
             hidden: Hidden::default(),
+            simplifying: None,
             warmed: 0,
             to_warm: Vec::new(),
             overlay,
@@ -1552,6 +1575,7 @@ impl Renderer {
         // One looks through the wireframe.
         let see_through = world.get_resource::<ViewMode>() == Some(&ViewMode::Wire);
         let hiding = culling.hidden && !see_through && hidden.is_worth_it();
+        let mut missing: BTreeSet<u32> = BTreeSet::new();
         let views = cameras
             .iter()
             .map(|(camera, transform)| {
@@ -1565,6 +1589,14 @@ impl Renderer {
                     &surroundings,
                 );
                 let position = transform.w_axis.truncate();
+                // How many pixels one unit covers, one unit away. Without
+                // perspective, it is the same everywhere.
+                let (unit, far_is_small) = match camera.projection {
+                    Projection::Perspective { fov_y, .. } => {
+                        (size.1 as f32 * 0.5 / (fov_y * 0.5).tan(), true)
+                    }
+                    Projection::Orthographic { height, .. } => (size.1 as f32 / height, false),
+                };
                 let forward = -transform.z_axis.truncate().normalize_or(Vec3::Z);
 
                 // Those that show mirror images come last.
@@ -1613,7 +1645,33 @@ impl Renderer {
                             if material.unlit { 0.0 } else { model.object.z },
                         ),
                     };
-                    let (material_index, mesh) = (renderer.material.index, renderer.mesh.index);
+                    let (material_index, full) = (renderer.material.index, renderer.mesh.index);
+                    let full_count = self.meshes.get(&full).map_or(0, |mesh| mesh.count);
+                    let mut mesh = full;
+                    // Small on the screen, fewer triangles look the same. What
+                    // waves or sinks in needs all its points.
+                    let shape = self.meshes.get(&full);
+                    if let (true, Surface::Lit, Some(shape)) =
+                        (culling.steps, material.surface, shape)
+                    {
+                        let scale = largest_scale(matrix);
+                        let center = matrix.transform_point3(shape.center);
+                        let away = center.distance(position) - shape.radius * scale;
+                        let pixels = match far_is_small {
+                            true => scale * unit / away.max(1e-3),
+                            false => scale * unit,
+                        };
+                        match &shape.steps {
+                            Some(errors) => {
+                                let step = fitting(errors, pixels, quality.detail_reach());
+                                mesh = step.map_or(full, |step| step_of(full, step));
+                            }
+                            None if pixels * shape.radius * 2.0 < LARGE => {
+                                missing.insert(full);
+                            }
+                            None => {}
+                        }
+                    }
                     let mut look =
                         Look::new(material, matrix.determinant() < 0.0, model.bones.is_some());
                     look.relief &= has_relief;
@@ -1637,11 +1695,11 @@ impl Renderer {
                                 && look.surface != Surface::Grass
                                 && !look.skinned;
                             let occluder = Occluder {
-                                mesh,
+                                mesh: full,
                                 matrix: *matrix,
                                 double_sided: look.double_sided,
                                 apparent: radius / center.distance(position).max(0.01),
-                                triangles: shape.count as usize / 3,
+                                triangles: full_count as usize / 3,
                             };
                             if hiding && camera.sky && in_view && solid && occluder.is_useful() {
                                 occluders.push(occluder);
@@ -1933,6 +1991,7 @@ impl Renderer {
             .collect();
         hidden.finish();
         self.hidden = hidden;
+        self.make_steps(world, &missing);
         views
     }
 
@@ -2189,9 +2248,16 @@ impl Renderer {
         let Some((mesh, _)) = world.resource::<Assets<Mesh>>().versioned(index) else {
             return;
         };
+        let edges = self.edges(&mesh.indices);
+        if let Some(mesh) = self.meshes.get_mut(&index) {
+            mesh.edges = Some(edges);
+        }
+    }
+
+    fn edges(&self, indices: &[u32]) -> (wgpu::Buffer, u32) {
         let mut seen = std::collections::HashSet::new();
         let mut edges: Vec<u32> = Vec::new();
-        for triangle in mesh.indices.chunks_exact(3) {
+        for triangle in indices.chunks_exact(3) {
             for (from, to) in [(0, 1), (1, 2), (2, 0)] {
                 let (a, b) = (triangle[from], triangle[to]);
                 if seen.insert((a.min(b), a.max(b))) {
@@ -2206,8 +2272,77 @@ impl Renderer {
                 contents: bytemuck::cast_slice(&edges),
                 usage: wgpu::BufferUsages::INDEX,
             });
-        if let Some(mesh) = self.meshes.get_mut(&index) {
-            mesh.edges = Some((buffer, edges.len() as u32));
+        (buffer, edges.len() as u32)
+    }
+
+    /// Makes simpler versions of the meshes that were missing them, one mesh
+    /// after the other and a little in each picture.
+    fn make_steps(&mut self, world: &World, missing: &BTreeSet<u32>) {
+        for mesh in missing {
+            if let Some(mesh) = self.meshes.get_mut(mesh) {
+                mesh.missed += 1;
+            }
+        }
+        let meshes = world.resource::<Assets<Mesh>>();
+        let started = web_time::Instant::now();
+        while started.elapsed().as_secs_f32() * 1000.0 < SIMPLIFY_FOR {
+            let Some((index, version, mut simplifier)) = self.simplifying.take() else {
+                let next = missing.iter().find(|index| {
+                    let mesh = self.meshes.get(index);
+                    mesh.is_some_and(|mesh| mesh.steps.is_none() && mesh.missed > STAYS)
+                });
+                let Some(&index) = next else { return };
+                let found = meshes.versioned(index);
+                self.simplifying = found.and_then(|(mesh, version)| {
+                    Simplifier::new(mesh).map(|simplifier| (index, version, simplifier))
+                });
+                if self.simplifying.is_none() {
+                    if let Some(mesh) = self.meshes.get_mut(&index) {
+                        mesh.steps = Some(Vec::new());
+                    }
+                }
+                continue;
+            };
+            // The mesh changed or is gone.
+            let full = self.meshes.get(&index);
+            let Some(full) = full.filter(|mesh| mesh.version == version) else {
+                continue;
+            };
+            let Some(steps) = simplifier.go_on() else {
+                self.simplifying = Some((index, version, simplifier));
+                continue;
+            };
+            let made: Vec<GpuMesh> = steps
+                .iter()
+                .map(|step| GpuMesh {
+                    version,
+                    // The points are the same.
+                    vertices: full.vertices.clone(),
+                    indices: self
+                        .device
+                        .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                            label: Some("mesh step"),
+                            contents: bytemuck::cast_slice(&step.indices),
+                            usage: wgpu::BufferUsages::INDEX,
+                        }),
+                    count: step.indices.len() as u32,
+                    edges: Some(self.edges(&step.indices)),
+                    center: full.center,
+                    low: full.low,
+                    high: full.high,
+                    radius: full.radius,
+                    pieces: Vec::new(),
+                    skin: full.skin.clone(),
+                    missed: 0,
+                    steps: Some(Vec::new()),
+                })
+                .collect();
+            for (step, mesh) in made.into_iter().enumerate() {
+                self.meshes.insert(step_of(index, step), mesh);
+            }
+            if let Some(full) = self.meshes.get_mut(&index) {
+                full.steps = Some(steps.iter().map(|step| step.error).collect());
+            }
         }
     }
 
@@ -2252,6 +2387,8 @@ impl Renderer {
             indices: buffer(bytemuck::cast_slice(indices), wgpu::BufferUsages::INDEX),
             count: mesh.indices.len() as u32,
             edges: None,
+            missed: 0,
+            steps: None,
             skin: mesh.skin.as_ref().map(|skin| {
                 buffer(
                     bytemuck::cast_slice(&skin.weights),

@@ -67,6 +67,9 @@
 <p>When you export the model again over the file in <code>models</code>, the editor shows the new version.</p>
 <p>A model is one object in the hierarchy. Right-click it and choose <strong>Unpack into parts</strong> to change, move or remove its parts. It then no longer follows the file.</p>
 <p>The materials of a model belong to its file. To change one, unpack the model, choose <strong>Edit material</strong> on a part, make a copy, and pick the copy as the part's material.</p>
+<h2 id="fewer-triangles-from-afar">Fewer triangles from afar</h2>
+<p>A model far away covers a few pixels, and most of its triangles are too small to see. The engine makes up to three simpler versions of every model by itself while the game runs, and shows one as soon as its surface differs by less than about a pixel. There is nothing to set up. In a test with 1600 trees and barrels, this left out seven of ten triangles, and the picture stayed the same to the eye.</p>
+<p>Water, snow, grass and ground keep all their points, because waves and trails move them. A low-poly version made by hand still helps: it can be much simpler, and it gives a game its low-poly style.</p>
 <h2 id="low-poly-versions-and-quality">Low-poly versions and quality</h2>
 <p>A model named <code>tree_low.glb</code> next to <code>tree.glb</code> is the lighter version of the tree. It is shown from far away, and everywhere on low quality. Both files need the same number of parts.</p>
 <p>The <strong>Game</strong> tab has a quality picker: Low, Medium, High and Ultra show the scene as a weaker or stronger computer would. <strong>Auto</strong> steps down one level while the game plays and stays below 50 pictures a second. It never steps up by itself. Quality is a setting of the player's computer, so it is not saved with the scene. Scripts read and change it with <code>quality.get()</code>, <code>quality.set(name)</code>, <code>quality.auto(on)</code> and <code>quality.is_auto()</code>.</p>

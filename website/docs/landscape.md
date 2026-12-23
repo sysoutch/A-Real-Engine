@@ -176,8 +176,24 @@ sky straight above and mirrors the water further out.
 
 [![The camera sinks slowly into a pond, and the water line rises through the picture](../clips/under_water.webp "Diving into the pond.")](../clips/under_water.mp4)
 
-This works for water that lies flat. The nearest body of water to the camera is
+The view under water works for water that lies flat. The nearest body of water to the camera is
 the one that counts.
+
+A script asks for the surface with `water.height(place)`, or
+`Water.Height(place)` in C#. It says how high the water is there at this moment,
+waves included, and `nil` (`null`) where there is no water. This makes a boat ride
+the waves:
+
+```lua
+function Boat:update()
+    local place = self.entity.position
+    local height = water.height(place)
+    if height then
+        place.y = height
+        self.entity.position = place
+    end
+end
+```
 
 ## Mirror images
 

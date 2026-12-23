@@ -347,6 +347,10 @@ fn game(api: &mut ScriptApi) {
         sky.apply(world);
         Ok(())
     })
+    .function("water.height", "place", "How high the surface of the water at a place is right now, with its waves, or nil where there is no water. For boats and swimmers", |world, args| {
+        let place = args.vector(0)?;
+        Ok(real_engine::render::water_height(world, place))
+    })
     .function("time.delta", "", "Seconds since the last frame", |world, _| {
         Ok(world.resource::<Time>().delta)
     })

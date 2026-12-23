@@ -10,8 +10,10 @@ mod pipelines;
 mod scene;
 mod skin;
 mod sky;
+mod steps;
 mod texture;
 mod trail;
+mod water;
 
 pub use gpu::{Eye, Renderer, WindowSurface};
 pub use mesh::{Mesh, Vertex};
@@ -25,3 +27,4 @@ pub use skin::{Bone, BoneWeights, Skin};
 pub use sky::{SkyPreset, Skybox};
 pub(crate) use trail::leave_trails;
 pub use trail::{SnowTrail, SnowTrails, TrailKind};
+pub use water::water_height;

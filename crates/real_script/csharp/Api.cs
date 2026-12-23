@@ -176,6 +176,16 @@ public static class Sky
     public static void Set(string name) => Host.Function("sky.set", name);
 }
 
+public static class Water
+{
+    /// <summary>How high the surface of the water at a place is right now, with its waves, or null where there is no water. For boats and swimmers.</summary>
+    public static float? Height(Vector place)
+    {
+        var height = Host.Function("water.height", place);
+        return height.IsNil ? null : height.Number;
+    }
+}
+
 public static class Time
 {
     /// <summary>Seconds since the last frame.</summary>
