@@ -5,6 +5,20 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- 3D games on phones (Taskitty 133): Coin rush and the landscape stopped with "unreachable
+  executed" on a phone. With WebGL a graphics driver may refuse a program, and wgpu then
+  ends the game. Most likely that was the program of the ground, with 116,000 characters.
+  Now `Pipelines::build_or_simpler` takes a small stand-in (`fs_*_simple`) for whatever is
+  refused, the relief of the ground is left out for WebGL (`relief{` in `shader.wgsl`,
+  92,000 characters), and the page shows the engine's own error, the graphics chip and
+  the browser (`data-failed`, `data-graphics`, `data-refused`).
+  Checked in desktop Firefox set up as a phone: the same message with that program
+  refused, and with the fix both games run, also with nearly all large ones refused.
+  All four games pass `web/check.mjs` in Chrome with WebGPU and WebGL.
+  Not checked: the phone itself, so the reason there is not proven.
+- 2D games on phones are sharp (Taskitty 135): they started at half the size and never
+  grew. Flat games (`Quality::flat`, found out from the cameras) start with the full
+  picture and only get smaller when the phone is too slow.
 - Glyph Mine is text everywhere now (Taskitty 141): hearts, menus, buttons, sliders, the
   stick, the red of a hit and the dark between levels are letters on one grid, drawn by
   `ascii.lua`. Flames and sparks are letters on a grid too (`spray.lua`, no particles and

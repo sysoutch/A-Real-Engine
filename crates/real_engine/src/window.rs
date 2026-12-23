@@ -146,7 +146,7 @@ struct BrowserLock {
 
 /// Writes an attribute of the page around the game.
 #[cfg(target_arch = "wasm32")]
-fn tell_page(name: &str, value: &str) {
+pub(crate) fn tell_page(name: &str, value: &str) {
     let page = web_sys::window()
         .and_then(|window| window.document())
         .and_then(|document| document.document_element());
@@ -182,7 +182,19 @@ pub(crate) fn run(#[allow(unused_mut)] mut app: App) -> Result<(), EventLoopErro
         quality.starts_low = true;
     }
     #[cfg(target_arch = "wasm32")]
-    console_error_panic_hook::set_once();
+    std::panic::set_hook(Box::new(|panic| {
+        // The browser itself only knows that something "unreachable" ran.
+        let text = panic.payload_as_str().unwrap_or("no reason given");
+        let place = panic.location().map(|place| {
+            let file = place.file().rsplit(['/', '\\']).next().unwrap_or_default();
+            format!(" ({file}:{})", place.line())
+        });
+        tell_page(
+            "data-failed",
+            &format!("{text}{}", place.unwrap_or_default()),
+        );
+        console_error_panic_hook::hook(panic);
+    }));
     crate::show_log();
     let event_loop = EventLoop::new()?;
     // A program of its own asks again right away, and the display holds each
@@ -472,6 +484,8 @@ impl Runner {
                 // Phones take the graphics card away from pages that ask too
                 // much of it.
                 #[cfg(target_arch = "wasm32")]
+                tell_page("data-graphics", &graphics.0.device().adapter_info().name);
+                #[cfg(target_arch = "wasm32")]
                 graphics
                     .0
                     .device()
@@ -484,6 +498,8 @@ impl Runner {
             }
             Some(Err(error)) => {
                 log::error!("could not start graphics: {error}");
+                #[cfg(target_arch = "wasm32")]
+                tell_page("data-failed", &format!("no graphics: {error}"));
                 event_loop.exit();
             }
             None => {}

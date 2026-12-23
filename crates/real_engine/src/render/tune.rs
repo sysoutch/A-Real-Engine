@@ -5,7 +5,7 @@
 
 use bevy_ecs::prelude::*;
 
-use super::{Camera, Quality, QualityPart};
+use super::{Camera, Projection, Quality, QualityPart};
 use crate::time::Time;
 
 /// The shares of the usual width and height that the picture gets smaller to.
@@ -230,8 +230,16 @@ pub(crate) fn tune_quality(
     mut watched: Local<Option<Watched>>,
 ) {
     let chosen = quality.own_part(QualityPart::Resolution).is_some();
+    let deep =
+        |camera: &Camera| camera.sky || matches!(camera.projection, Projection::Perspective { .. });
+    let flat = !cameras.is_empty() && !cameras.iter().any(deep);
+    if quality.flat != flat {
+        // From a flat menu into a 3D level, for example.
+        quality.flat = flat;
+        *watched = None;
+    }
     let starts_anew = !quality.auto_tune || chosen || watched.is_none();
-    let first = match quality.starts_low && quality.auto_tune && !chosen {
+    let first = match quality.starts_low && quality.auto_tune && !chosen && !flat {
         true => PHONE_SHARE,
         false => 1.0,
     };
@@ -242,9 +250,9 @@ pub(crate) fn tune_quality(
         *watched = None;
         return;
     }
-    // A flat game is not faster with fewer pixels, and would lose its sharp
-    // pictures.
-    let scales = !chosen && cameras.iter().any(|camera| camera.sky);
+    // A flat game is hardly faster with fewer pixels, and would lose its sharp
+    // pictures. Only a phone that is too slow may try it.
+    let scales = !chosen && (quality.starts_low || !cameras.is_empty() && !flat);
     let usual = scales.then(|| quality.resolution());
     let usual = usual.map(|now| now / quality.auto_resolution);
     let climbs = quality.starts_low;
@@ -405,5 +413,27 @@ mod tests {
             let decision = watched.see(0.03, 1.0, None);
             assert!(matches!(decision, None | Some(Decision::Lower(1.0))));
         }
+    }
+
+    /// 2D games are sharp on phones.
+    #[test]
+    fn flat_games_start_with_the_full_picture_on_phones() {
+        let mut app = crate::app::App::new();
+        app.world.insert_resource(Quality {
+            level: crate::render::QualityLevel::Low,
+            auto_tune: true,
+            starts_low: true,
+            ..Default::default()
+        });
+        let mut tune = bevy_ecs::schedule::Schedule::default();
+        tune.add_systems(tune_quality);
+        let camera = app.world.spawn(Camera::orthographic(10.0)).id();
+        tune.run(&mut app.world);
+        assert_eq!(app.world.resource::<Quality>().resolution(), 1.0);
+        // From a flat menu into a 3D level.
+        let deep = Camera::perspective();
+        app.world.entity_mut(camera).insert(deep);
+        tune.run(&mut app.world);
+        assert!(app.world.resource::<Quality>().resolution() < 0.6);
     }
 }

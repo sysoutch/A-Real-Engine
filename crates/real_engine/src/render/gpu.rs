@@ -571,6 +571,11 @@ impl Renderer {
         Ok(Self::new(&adapter, device, queue, format))
     }
 
+    #[cfg(test)]
+    pub(super) fn pipelines(&self) -> &Pipelines {
+        &self.pipelines
+    }
+
     pub fn device(&self) -> &wgpu::Device {
         &self.device
     }

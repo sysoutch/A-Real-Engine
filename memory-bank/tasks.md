@@ -253,6 +253,9 @@ tool.
 - [x] SHIP-14 Code public (done: github.com/sysoutch/arealengine), with the license texts of all libraries in finished games (the installer, and exported games get the installer's `licenses.txt`)
 - [x] SHIP-20 Website games: counters, quality and view choices, touch controls for phones
 - [x] SHIP-19 GitHub Action that builds the installer and makes a release
+- [ ] SHIP-21 3D games start on phones whose driver refuses a large shader: smaller stand-ins
+  (built and tested in Firefox and Chrome; open: a real phone)
+- [x] SHIP-22 2D games are sharp on phones
 
 **Production ready means SHIP-5 and SHIP-9 are done, not just the code.**
 

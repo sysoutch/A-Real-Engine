@@ -1273,6 +1273,11 @@ pub struct Quality {
     /// way round, a weak phone would stand still before anything steps down.
     #[serde(skip)]
     pub starts_low: bool,
+    /// Only flat pictures are on the screen, as in a 2D game. They cost little
+    /// and show every lost pixel, so they are drawn in full on every level. The
+    /// engine finds this out from the cameras.
+    #[serde(skip)]
+    pub flat: bool,
     /// Can be changed at any time. The images follow over the next pictures.
     pub textures: TextureSize,
 }
@@ -1285,6 +1290,7 @@ impl Default for Quality {
             auto_tune: false,
             auto_resolution: 1.0,
             starts_low: false,
+            flat: false,
             textures: TextureSize::Auto,
         }
     }
@@ -1337,6 +1343,7 @@ impl Quality {
                 true => Detail::Low,
                 false => Detail::High,
             },
+            QualityPart::Resolution if self.flat => Detail::High,
             _ => part.at(self.level),
         })
     }
@@ -1551,6 +1558,10 @@ mod tests {
         assert_eq!(quality.render_scale(), 0.75);
         quality.auto_tune = true;
         assert!((quality.render_scale() - 0.6).abs() < 0.001);
+        // Flat games are drawn in full, but still get smaller if they must.
+        quality.flat = true;
+        assert!((quality.render_scale() - 0.8).abs() < 0.001);
+        quality.flat = false;
         quality.set_part(QualityPart::Resolution, Some(Detail::High));
         assert_eq!(quality.render_scale(), 1.0);
         // Stepping down keeps the antialiasing. On a phone it is the cheap one.

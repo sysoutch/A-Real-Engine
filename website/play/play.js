@@ -11,10 +11,10 @@
 // the game of letters too.
 const FLAT = ["shadows", "water", "snow", "plants", "ground", "soft edges", "corner shade", "reflections", "clouds", "models", "textures"];
 const games = {
-  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 35342706, back: "#c3d4dd", escape: true },
-  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 17867274, back: "#63abee", without: FLAT, touch: { sides: true, jump: true } },
-  glyph_mine: { name: "Glyph Mine", size: 25977140, back: "#050406", dark: true, ascii: true, escape: true, without: [...FLAT, "resolution"], parts: { resolution: "high" } },
-  landscape: { name: "Landscape", style: "low poly", size: 13983559, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
+  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 35386018, back: "#c3d4dd", escape: true },
+  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 17904622, back: "#63abee", without: FLAT, touch: { sides: true, jump: true } },
+  glyph_mine: { name: "Glyph Mine", size: 26013256, back: "#050406", dark: true, ascii: true, escape: true, without: [...FLAT, "resolution"], parts: { resolution: "high" } },
+  landscape: { name: "Landscape", style: "low poly", size: 14007231, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
 };
 
 const parameters = new URLSearchParams(location.search);
@@ -317,7 +317,16 @@ function showSettings(canvas) {
   };
   show();
   new MutationObserver(show).observe(document.documentElement, { attributeFilter: ["data-quality-now"] });
-  settings.append(head, parts, looks);
+  // The engine notes when the graphics driver refused one of its programs.
+  const plainer = Object.assign(document.createElement("p"), { className: "plainer", hidden: true });
+  const refused = () => {
+    plainer.hidden = !page.refused;
+    plainer.textContent = "This device refused a part of the graphics, so the game uses a plainer one.";
+    plainer.title = page.refused ?? "";
+  };
+  refused();
+  new MutationObserver(refused).observe(document.documentElement, { attributeFilter: ["data-refused"] });
+  settings.append(head, parts, looks, plainer);
   return settings;
 }
 
@@ -525,11 +534,22 @@ function firstPicture() {
   });
 }
 
+// How much memory the game holds, once it runs.
+let memoryUsed;
+
 // A phone can take the graphics away from a game that asks too much, or the
 // game can break. Then the picture stands still for good, so this says why and
 // offers to start again with less.
 function whenStopped(canvas) {
   const graphics = "The browser took the graphics away, most likely because the game asked for too much.";
+  // What the engine said last, and what it ran on, for whoever reports it.
+  const details = () => {
+    const failed = document.documentElement.dataset.failed?.replace(/\s+/g, " ").trim();
+    const memory = Math.round((memoryUsed?.() ?? 0) / 1048576);
+    const browser = navigator.userAgent.match(/(Firefox|SamsungBrowser|EdgA?|CriOS|FxiOS|Chrome|Version)\/\d+/)?.[0].replace("/", " ");
+    // The device first: a small screen may not show all of it.
+    return [browser, document.documentElement.dataset.graphics, failed?.slice(0, 420) ?? (memory && `It used ${memory} MB of memory`)].filter(Boolean).join(" | ");
+  };
   const stopped = (reason) => {
     const shown = document.querySelector("#stopped small");
     // A game breaks off when the graphics are gone, and says so first. The
@@ -553,15 +573,22 @@ function whenStopped(canvas) {
       Object.assign(document.createElement("p"), { textContent: `${game.name} stopped` }),
       Object.assign(document.createElement("small"), { textContent: reason }),
       again,
+      Object.assign(document.createElement("code"), { textContent: details() }),
     );
     document.body.append(box);
     again.focus();
   };
   canvas?.addEventListener("webglcontextlost", () => stopped(graphics));
   new MutationObserver(() => stopped(graphics)).observe(document.documentElement, { attributeFilter: ["data-lost"] });
+  // No graphics at all: nothing breaks then, and nothing is ever drawn.
+  const failed = () => { if (document.documentElement.dataset.failed?.startsWith("no graphics")) stopped("The game got no graphics from this browser. It needs WebGPU or WebGL2."); };
+  new MutationObserver(failed).observe(document.documentElement, { attributeFilter: ["data-failed"] });
+  failed();
   // Only errors of the game itself, not of an extension of the browser.
   window.addEventListener("error", ({ error, message }) => {
-    if (error instanceof WebAssembly.RuntimeError) stopped(`Something in the game went wrong: ${message.replace(/^Uncaught (\w*Error: )?/, "")}.`);
+    if (error instanceof WebAssembly.RuntimeError) stopped(document.documentElement.dataset.failed
+      ? "Something in the game went wrong."
+      : `Something in the game went wrong: ${message.replace(/^(Uncaught )?(\w*Error: )?/, "")}.`);
   });
 }
 
@@ -571,7 +598,8 @@ try {
     fetch(`${id}/game_bg.wasm`),
   ]);
   if (!response.ok) throw new Error(`game_bg.wasm: ${response.status}`);
-  await start({ module_or_path: counted(response) });
+  const { memory } = await start({ module_or_path: counted(response) });
+  memoryUsed = () => memory?.buffer.byteLength ?? 0;
   const canvas = document.querySelector("canvas");
   canvas?.focus();
   whenStopped(canvas);

@@ -3004,13 +3004,16 @@ fn ground_surface(in: Varyings, front: bool) -> GroundSurface {
     var here: GroundLook;
     here.turf = turf;
     var top = 0.0;
+    // relief{ Left out for WebGL, see `without_relief` in pipelines.rs.
     if SHOWS_RELIEF && !plain && deep * rise > 0.0001 {
         top = relief_top(g, here);
     }
+    // }relief
     let has_relief = SHOWS_RELIEF && top > 0.4;
     var hit: GroundHit;
     hit.at = in.world.xz;
     let e = max(g.footprint, 0.006);
+    // relief{
     if has_relief {
         // At a flat angle the bumps get lower instead of the view going too
         // far, where it would meet stones that are somewhere else.
@@ -3021,6 +3024,7 @@ fn ground_surface(in: Varyings, front: bool) -> GroundSurface {
         find_near(g, middle, turf, laid);
         hit = ground_hit(in.world.xz, slide, top, geometric, rise * deep * lower, e);
     }
+    // }relief
 
     // On steep slopes the pattern from above would be drawn out into long
     // streaks. There it is laid on from the sides, too. Most of the ground is
@@ -3138,6 +3142,93 @@ fn fs_ground(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) v
         shown = mix(shown, image.rgb, clamp(fresnel + 0.3, 0.0, 1.0) * it.puddle * image.a);
     }
     return vec4<f32>(shown, 1.0);
+}
+
+// ----------------------------------------------------------- simple stand-ins
+
+// For graphics drivers, mostly of phones, that refuse the large programs above.
+// See `simpler` in pipelines.rs. They have to stay small.
+
+@fragment
+fn fs_ground_simple(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    let geometric = normalize(in.normal) * select(-1.0, 1.0, front);
+    let p = in.world.xz / max(material.params.x, 0.05);
+    let sampled = textureSample(color_texture, color_sampler, in.uv);
+    let seen = sampled.rgb * material.color.rgb;
+    let has_image = material.options.w > 0.5;
+    let turf = turf_at(seen, fbm(p * 0.33 + 3.0), in.spot, in.world.xz, 1.0);
+    let base = select(mix(material.color2.rgb, material.color.rgb, turf), seen, has_image);
+    // Blades on turf and grains on earth, until they would flicker.
+    let near = 1.0 - smoothstep(8.0, 40.0, distance(globals.camera.xyz, in.world));
+    let grain = noise(p * mix(19.0, 33.0, turf)) * 0.6 + noise(p * 9.0) * 0.4;
+    let color = base * in.color.rgb * mix(1.0, mix(0.68, 1.22, grain), near);
+    let lit = max(dot(geometric, globals.sun_direction.xyz), 0.0) * shadow(in.world, geometric);
+    return vec4<f32>(finish(simple_light(color, geometric, lit), in.world), 1.0);
+}
+
+fn simple_light(base: vec3<f32>, n: vec3<f32>, lit: f32) -> vec3<f32> {
+    let around = mix(globals.horizon.rgb * 0.32,
+        globals.sky.rgb * 0.5 + globals.horizon.rgb * 0.5, n.y * 0.5 + 0.5);
+    return base * (globals.sun_color.rgb * lit * 0.318 + around * globals.counts.y);
+}
+
+fn simple_fog(color: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
+    let fog = 1.0 - exp(-distance(world, globals.camera.xyz) * globals.horizon.a);
+    return encode_target(store_light(mix(color, globals.horizon.rgb, fog)));
+}
+
+fn simple(in: Varyings, front: bool, base: vec3<f32>) -> vec3<f32> {
+    let n = normalize(in.normal) * select(-1.0, 1.0, front);
+    return simple_fog(simple_light(base, n, max(dot(n, globals.sun_direction.xyz), 0.0)), in.world);
+}
+
+@fragment
+fn fs_lit_simple(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    let base = textureSample(color_texture, color_sampler, in.uv) * material.color * in.color;
+    if material.options.x > 0.0 && base.a < material.options.x {
+        discard;
+    }
+    let alpha = select(1.0, base.a, material.options.z > 0.5);
+    if material.options.y > 0.5 {
+        return vec4<f32>(encode_target(clamp(base.rgb, vec3<f32>(0.0), vec3<f32>(1.0))), alpha);
+    }
+    return vec4<f32>(simple(in, front, base.rgb), alpha);
+}
+
+@fragment
+fn fs_snow_ice_simple(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    let limit = 1.0 - material.params.x;
+    let snow = smoothstep(limit - 0.07, limit + 0.07, normalize(in.normal).y);
+    let base = mix(material.color2.rgb, material.color.rgb, snow) * in.color.rgb;
+    return vec4<f32>(simple(in, front, base), 1.0);
+}
+
+@fragment
+fn fs_grass_simple(in: Varyings) -> @location(0) vec4<f32> {
+    let tip = mix(material.color2.rgb, material.color.rgb, smoothstep(0.0, 0.95, in.uv.y));
+    let flower = floor(in.uv.x + 0.0005);
+    let bloom = flower == GRASS_PETAL || flower == GRASS_HEART;
+    let base = select(tip, max(material.emissive.rgb, vec3<f32>(0.2)), bloom) * in.color.rgb;
+    let up = vec3<f32>(0.0, 1.0, 0.0);
+    let lit = max(globals.sun_direction.y, 0.0);
+    return vec4<f32>(simple_fog(simple_light(base, up, lit), in.world), 1.0);
+}
+
+@fragment
+fn fs_water_simple(in: Varyings) -> @location(0) vec4<f32> {
+    let v = normalize(globals.camera.xyz - in.world);
+    let flat_view = pow(1.0 - abs(v.y), 3.0);
+    let base = mix(mix(material.color2.rgb, material.color.rgb, 0.4),
+        globals.sky.rgb * 0.5 + globals.horizon.rgb * 0.5, flat_view * 0.7);
+    return vec4<f32>(simple_fog(base, in.world), 0.9);
+}
+
+@fragment
+fn fs_sky_simple(in: SkyVaryings) -> @location(0) vec4<f32> {
+    let far = globals.inv_view_proj * vec4<f32>(in.ndc, 1.0, 1.0);
+    let direction = normalize(far.xyz / far.w - globals.camera.xyz);
+    let color = mix(globals.horizon.rgb, globals.sky.rgb, clamp(direction.y * 2.0, 0.0, 1.0));
+    return vec4<f32>(encode_target(store_light(color)), 1.0);
 }
 
 // ------------------------------------------------------------------ grass

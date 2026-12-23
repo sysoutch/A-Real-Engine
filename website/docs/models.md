@@ -94,7 +94,8 @@ and flat games stay sharp. After ten fast seconds it tries a larger picture
 again, and waits longer each time that was too much. If a smaller picture is not
 enough, or does not help, the quality steps down one level. It never steps up by
 itself, except in browsers on phones and tablets: there a game starts on Low with a
-small picture, and goes up to Medium and High while it stays fast. **Details** shows how much is drawn now, and a resolution that you chose
+small picture, and goes up to Medium and High while it stays fast. 2D games start with
+the full picture there too, and only get smaller if the phone is too slow. **Details** shows how much is drawn now, and a resolution that you chose
 there stays. Quality is a setting of the player's computer, so it is not saved with
 the scene. Scripts read and change it with `quality.get()`, `quality.set(name)`,
 `quality.auto(on)` and `quality.is_auto()`, and `quality.resolution()` tells how
