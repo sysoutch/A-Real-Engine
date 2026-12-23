@@ -76,7 +76,7 @@ cargo fmt --check
   Windows user name, or if a library has a license that is not on the list in
   `installer/licenses.mjs`. Look at the terms before adding one there.
 - A release on GitHub: raise the version in `Cargo.toml`, commit and push,
-  then push a tag that names it (`git tag v0.3.0`, `git push origin v0.3.0`).
+  then push a tag that names it (`git tag v0.3.1`, `git push origin v0.3.1`).
   `.github/workflows/release.yml` tests, builds the installer and makes the
   release. Started by hand under Actions, it makes a draft instead. Only when
   the owner asks. After a release, `node website/tools/update.mjs` points the

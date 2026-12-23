@@ -1,8 +1,8 @@
 # Builds the Windows installer and puts it on GitHub as a release.
 #
 # A release is made by pushing a tag that names the version in Cargo.toml:
-#   git tag v0.3.0
-#   git push origin v0.3.0
+#   git tag v0.3.1
+#   git push origin v0.3.1
 # Started by hand instead (Actions, Release, Run workflow), it makes a draft
 # that only the owner sees, to look at before anything is public.
 name: Release

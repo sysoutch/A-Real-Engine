@@ -5,6 +5,7 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- Version 0.3.1: the new look of the editor and the hub.
 - EDIT-14 The editor has a new look with the same layout as before. `theme.rs`
   has the colors and fonts, `widgets.rs` the buttons, `icons.rs` which icon and
   color stands for what. New: a tool bar with large buttons (`bars.rs`), a status
