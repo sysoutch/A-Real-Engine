@@ -65,7 +65,7 @@ medium, high and ultra, and `"auto"` lets the part go with the quality again.
 | --- | --- |
 | `resolution` | How much of the width and height is drawn: 50, 75 or 100 percent |
 | `antialiasing` | Edges without stairs: off, a fast filter (low), four samples per pixel (high), or both and drawn larger (ultra) |
-| `shadows` | How sharp shadows are, or none |
+| `shadows` | How sharp shadows are and how far they reach, or none |
 | `water` | Ripples, foam, and the light that waves throw on the ground |
 | `snow` | Bumps, cracks deep in the ice, and glitter |
 | `plants` | How much grass is drawn |

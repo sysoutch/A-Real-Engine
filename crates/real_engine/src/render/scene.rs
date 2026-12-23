@@ -731,9 +731,11 @@ pub struct Environment {
     /// Strength of light coming from the sky.
     pub ambient: f32,
     pub fog_density: f32,
-    /// Half the width of the area around the camera that has shadows.
+    /// How far sharp shadows reach around the camera, in meters. With high
+    /// quality, softer ones go on to three times as far.
     pub shadow_distance: f32,
-    /// Width of the shadow picture in pixels. More is sharper and costs more.
+    /// Width of a shadow map in pixels. More is sharper and costs more. There
+    /// are several, for near and far. Only ultra quality goes above 2048.
     pub shadow_resolution: u32,
     /// How blurred the edges of shadows are, 0 to 3.
     pub shadow_softness: f32,
@@ -861,6 +863,9 @@ pub struct Culling {
     /// Triangles too small to see: models have simpler versions of themselves
     /// for when they are far away, which the engine makes while the game runs.
     pub steps: bool,
+    /// Shadows of things that stand still, which are kept from picture to
+    /// picture.
+    pub shadows: bool,
 }
 
 impl Default for Culling {
@@ -869,6 +874,7 @@ impl Default for Culling {
             hidden: true,
             pieces: true,
             steps: true,
+            shadows: true,
         }
     }
 }
@@ -1246,8 +1252,8 @@ impl Quality {
         let largest_shadows = match shadows {
             Detail::Off | Detail::Low => 1024,
             Detail::Medium => 2048,
-            Detail::High => 4096,
-            Detail::Ultra => 8192,
+            Detail::High => 2048,
+            Detail::Ultra => 4096,
         };
         allowed.shadow_resolution = allowed.shadow_resolution.min(largest_shadows);
         if shadows == Detail::Ultra {

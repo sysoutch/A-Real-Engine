@@ -6,15 +6,16 @@ use std::sync::Arc;
 
 use bevy_ecs::prelude::*;
 use bytemuck::{Pod, Zeroable};
-use glam::camera::rh::proj::directx::orthographic;
-use glam::camera::rh::view::look_at_mat4;
 use glam::{Mat4, Quat, Vec3, Vec4};
 use wgpu::util::DeviceExt;
 
 use super::culling::{box_around, cut, join, Frustum, Hidden, Occluder, Piece};
 use super::light_2d::{LightUniform, Lights2d, MAX_LIGHTS, RAYS};
 use super::overlay::OverlayPass;
-use super::pipelines::{Blend, BloomStep, Look, Pipeline, Pipelines, LIGHT, OBJECTS, OCCLUSION};
+use super::pipelines::{
+    Blend, BloomStep, Look, Pipeline, Pipelines, LIGHT, OBJECTS, OCCLUSION, SHADOW,
+};
+use super::shadow::{self, mix, number_of, Kept, Redraw, SunMaps, MAX_CASCADES};
 use super::skin::BoneEntities;
 use super::steps::{fitting, Simplifier};
 use super::texture::{upload, Purpose};
@@ -27,7 +28,8 @@ pub(super) const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const SAMPLES: u32 = 4;
 /// Smaller shadow pictures are too blurred to be of use.
 const SMALLEST_SHADOWS: u32 = 256;
-const LARGEST_SHADOWS: u32 = 8192;
+/// There are up to eight pictures of this size.
+const LARGEST_SHADOWS: u32 = 4096;
 const MAX_POINTS: usize = 8;
 /// So many cameras in one picture can show the lights of a flat game.
 const LIT_VIEWS: usize = 4;
@@ -64,6 +66,7 @@ struct Globals {
     view_proj: Mat4,
     inv_view_proj: Mat4,
     light_view_proj: Mat4,
+    shadow_maps: [Vec4; MAX_CASCADES],
     camera: Vec4,
     sun_direction: Vec4,
     sun_color: Vec4,
@@ -167,7 +170,8 @@ struct View {
     globals: Globals,
     clear: Option<Vec4>,
     sky: bool,
-    shadows: bool,
+    /// What has to be drawn into the shadow maps, in this order.
+    shadow_passes: Vec<ShadowPass>,
     /// Draw solid things into the scene depth first.
     depth: bool,
     /// Find how open every pixel is, from the scene depth.
@@ -181,10 +185,21 @@ struct View {
     water: bool,
     under_water: bool,
     opaque: Vec<Draw>,
-    /// Solid things that throw a shadow into what the camera sees. Not the
-    /// same as `opaque`: a tree behind the camera can shade what is in front.
-    casters: Vec<Draw>,
     blended: Vec<Draw>,
+}
+
+/// Draws solid things that throw a shadow into what the camera sees. Not the
+/// same as [`View::opaque`]: a tree behind the camera can shade what is in
+/// front.
+struct ShadowPass {
+    map: usize,
+    /// What the map sees.
+    matrix: Mat4,
+    /// Draw the kept picture of still things, not the map that is read.
+    keep: bool,
+    /// Start with the kept picture of still things.
+    from_kept: bool,
+    casters: Vec<Draw>,
 }
 
 struct GpuMesh {
@@ -246,7 +261,31 @@ struct Candidate {
     /// How much larger than its mesh it can get, see [`MOVING_ROOM`].
     room: f32,
     in_view: bool,
-    in_light: bool,
+    /// The mesh in full, and the ball around it.
+    full: u32,
+    center: Vec3,
+    radius: f32,
+    /// How far anything of it is from the middle, without the room to move.
+    scale: f32,
+}
+
+/// What to draw into a shadow map, each with the version of its mesh.
+type Casting<'a> = Vec<(u32, &'a Caster)>;
+
+/// Something that throws a shadow.
+struct Caster {
+    look: Look,
+    material: u32,
+    mesh: u32,
+    instance: Instance,
+    room: f32,
+    /// In the shadow maps.
+    place: Vec3,
+    radius: f32,
+    scale: f32,
+    /// Different for everything that looks different.
+    number: u64,
+    still: bool,
 }
 
 /// Copies of a mesh, each with its [`Candidate::room`].
@@ -296,6 +335,8 @@ struct ViewSlot {
     /// Made for the [`Targets`] with this number, whose pictures they read.
     main: Option<(u64, Groups)>,
     shadow: wgpu::BindGroup,
+    /// What each shadow map sees, and the same with the kept shadows.
+    maps: Vec<(wgpu::Buffer, wgpu::BindGroup, Option<wgpu::BindGroup>)>,
 }
 
 /// The parts of a picture, in the order they are drawn.
@@ -355,6 +396,47 @@ struct Targets {
     bloom: [(wgpu::TextureView, wgpu::BindGroup); 2],
 }
 
+struct ShadowMaps {
+    size: u32,
+    all: wgpu::TextureView,
+    each: Vec<wgpu::TextureView>,
+}
+
+impl ShadowMaps {
+    fn new(device: &wgpu::Device, label: &str, size: u32, count: usize) -> Self {
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some(label),
+            size: wgpu::Extent3d {
+                width: size,
+                height: size,
+                depth_or_array_layers: count as u32,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: SHADOW,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
+        let view = |dimension, first, count| {
+            texture.create_view(&wgpu::TextureViewDescriptor {
+                dimension: Some(dimension),
+                base_array_layer: first,
+                array_layer_count: Some(count),
+                ..Default::default()
+            })
+        };
+        let count = count as u32;
+        Self {
+            size,
+            all: view(wgpu::TextureViewDimension::D2Array, 0, count),
+            each: (0..count)
+                .map(|layer| view(wgpu::TextureViewDimension::D2, layer, 1))
+                .collect(),
+        }
+    }
+}
+
 /// The sun with its place, and all point lights with theirs.
 type Lights<'a> = (Option<(DirectionalLight, Mat4)>, &'a [(PointLight, Vec3)]);
 
@@ -400,8 +482,12 @@ pub struct Renderer {
     /// Programs that are built ahead, one per frame.
     to_warm: Vec<Pipeline>,
     overlay: OverlayPass,
-    shadow_view: wgpu::TextureView,
-    shadow_size: u32,
+    /// The shadow maps, sharp ones first, as layers.
+    shadow_maps: ShadowMaps,
+    /// The still things in them, once that is worth it.
+    still_shadows: Option<ShadowMaps>,
+    kept: Kept,
+    still_layout: wgpu::BindGroupLayout,
     /// Marks in snow, see [`SnowTrails`].
     trails: wgpu::Texture,
     trail_sampler: wgpu::Sampler,
@@ -524,6 +610,14 @@ impl Renderer {
             },
             count: None,
         };
+        let layers = |binding, sample_type| wgpu::BindGroupLayoutEntry {
+            ty: wgpu::BindingType::Texture {
+                sample_type,
+                view_dimension: wgpu::TextureViewDimension::D2Array,
+                multisampled: false,
+            },
+            ..texture(binding, sample_type)
+        };
         let sampler = |binding, kind| wgpu::BindGroupLayoutEntry {
             binding,
             visibility: wgpu::ShaderStages::FRAGMENT,
@@ -549,7 +643,7 @@ impl Renderer {
             "globals",
             &[
                 uniform(0),
-                texture(1, wgpu::TextureSampleType::Depth),
+                layers(1, wgpu::TextureSampleType::Depth),
                 sampler(2, wgpu::SamplerBindingType::Comparison),
                 bones,
                 texture(4, wgpu::TextureSampleType::Float { filterable: false }),
@@ -576,6 +670,14 @@ impl Renderer {
             ],
         );
         let shadow_layout = layout("shadow globals", &[uniform(0), bones, noise]);
+        let still_layout = layout(
+            "still shadows",
+            &[
+                uniform(0),
+                sampler(7, wgpu::SamplerBindingType::NonFiltering),
+                layers(15, wgpu::TextureSampleType::Float { filterable: false }),
+            ],
+        );
         let screen_layout = layout("screen", &[uniform(0)]);
         let material_layout = layout(
             "material",
@@ -594,7 +696,7 @@ impl Renderer {
             &device,
             format,
             &globals_layout,
-            &shadow_layout,
+            [&shadow_layout, &still_layout],
             &scene_depth_layout,
             &material_layout,
             SAMPLES,
@@ -611,7 +713,7 @@ impl Renderer {
                 .contains(wgpu::TextureUsages::RENDER_ATTACHMENT);
 
         let shadow_size = Environment::default().shadow_resolution;
-        let shadow_view = make_target(&device, "shadow map", (shadow_size, shadow_size), 1, DEPTH);
+        let shadow_maps = ShadowMaps::new(&device, "shadow maps", shadow_size, MAX_CASCADES);
         let trail_size = SnowTrails::resolution();
         let trails = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("snow trails"),
@@ -703,8 +805,10 @@ impl Renderer {
             samples: SAMPLES,
             to_warm: Vec::new(),
             overlay,
-            shadow_view,
-            shadow_size,
+            shadow_maps,
+            still_shadows: None,
+            kept: Kept::default(),
+            still_layout,
             trails,
             trail_sampler,
             noise,
@@ -762,8 +866,11 @@ impl Renderer {
         eye: Option<&Eye>,
     ) {
         let started = web_time::Instant::now();
-        self.fit_shadows(allowed(world).shadow_resolution);
         let quality = quality_of(world);
+        self.fit_shadows(
+            allowed(world).shadow_resolution,
+            shadow::count(quality.part(QualityPart::Shadows)),
+        );
         if quality.samples() != self.samples {
             self.samples = quality.samples();
             self.pipelines.set_samples(self.samples);
@@ -886,10 +993,10 @@ impl Renderer {
         if let Some(pipeline) = self.to_warm.pop() {
             self.pipelines.prepare(&self.device, pipeline);
         }
-        for draw in views
-            .iter()
-            .flat_map(|view| view.opaque.iter().chain(&view.blended).chain(&view.casters))
-        {
+        for draw in views.iter().flat_map(|view| {
+            let casters = view.shadow_passes.iter().flat_map(|pass| &pass.casters);
+            view.opaque.iter().chain(&view.blended).chain(casters)
+        }) {
             self.pipelines.prepare(&self.device, draw.pipeline);
             if let Pipeline::Mesh(look) = draw.pipeline {
                 let others = [
@@ -900,6 +1007,18 @@ impl Renderer {
                 for other in others.into_iter().flatten() {
                     self.pipelines.prepare(&self.device, other);
                 }
+            }
+        }
+        if views
+            .iter()
+            .flat_map(|view| &view.shadow_passes)
+            .any(|pass| pass.keep)
+        {
+            self.pipelines.prepare(&self.device, Pipeline::StillShadows);
+            if self.still_shadows.is_none() {
+                let ShadowMaps { size, each, .. } = &self.shadow_maps;
+                let maps = ShadowMaps::new(&self.device, "still shadows", *size, each.len());
+                self.still_shadows = Some(maps);
             }
         }
         // The view whose camera is below water, if any.
@@ -973,6 +1092,40 @@ impl Renderer {
         for (view, slot) in views.iter().zip(&self.views) {
             self.queue
                 .write_buffer(&slot.buffer, 0, bytemuck::bytes_of(&view.globals));
+            for pass in &view.shadow_passes {
+                let mut globals = view.globals;
+                globals.view_proj = pass.matrix;
+                globals.shadows.w = pass.map as f32;
+                self.queue
+                    .write_buffer(&slot.maps[pass.map].0, 0, bytemuck::bytes_of(&globals));
+            }
+        }
+        if let Some(still) = &self.still_shadows {
+            for (view, slot) in views.iter().zip(&mut self.views) {
+                for pass in view.shadow_passes.iter().filter(|pass| pass.from_kept) {
+                    let (buffer, _, group) = &mut slot.maps[pass.map];
+                    group.get_or_insert_with(|| {
+                        self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                            label: Some("still shadows"),
+                            layout: &self.still_layout,
+                            entries: &[
+                                wgpu::BindGroupEntry {
+                                    binding: 0,
+                                    resource: buffer.as_entire_binding(),
+                                },
+                                wgpu::BindGroupEntry {
+                                    binding: 7,
+                                    resource: wgpu::BindingResource::Sampler(&self.depth_sampler),
+                                },
+                                wgpu::BindGroupEntry {
+                                    binding: 15,
+                                    resource: wgpu::BindingResource::TextureView(&still.all),
+                                },
+                            ],
+                        })
+                    });
+                }
+            }
         }
         let targets = match self
             .targets
@@ -1011,11 +1164,11 @@ impl Renderer {
 
         let mut encoder = self.device.create_command_encoder(&Default::default());
         for (index, (view, slot)) in views.iter().zip(&self.views).enumerate() {
-            if view.shadows {
-                self.draw_depth(&mut encoder, view, slot, None);
+            for pass in &view.shadow_passes {
+                self.draw_shadows(&mut encoder, pass, slot);
             }
             if view.depth {
-                self.draw_depth(&mut encoder, view, slot, Some(targets));
+                self.draw_scene_depth(&mut encoder, view, slot, targets);
             }
             if view.occlusion {
                 self.draw_occlusion(&mut encoder, slot, targets);
@@ -1228,7 +1381,12 @@ impl Renderer {
                 .iter()
                 .map(|draw| (draw, times))
                 .chain(view.blended.iter().map(|draw| (draw, 1)))
-                .chain(view.casters.iter().map(|draw| (draw, 1)))
+                .chain(
+                    view.shadow_passes
+                        .iter()
+                        .flat_map(|pass| &pass.casters)
+                        .map(|draw| (draw, 1)),
+                )
             {
                 let count = draw.instances.len() as u32;
                 let mesh = draw.mesh.and_then(|mesh| self.meshes.get(&mesh));
@@ -1242,7 +1400,12 @@ impl Renderer {
                 (true, true) if view.opaque.iter().any(|draw| draw.late) => 3,
                 (true, _) => 2,
             };
-            stats.passes += steps + view.shadows as u32 + view.depth as u32;
+            stats.passes += steps + view.shadow_passes.len() as u32 + view.depth as u32;
+            stats.draws += view
+                .shadow_passes
+                .iter()
+                .filter(|pass| pass.from_kept)
+                .count() as u32;
             stats.passes += 2 * view.occlusion as u32;
         }
         stats.image_memory = self
@@ -1264,17 +1427,62 @@ impl Renderer {
         world.insert_resource(stats);
     }
 
-    /// Draws solid things without color: into the shadow map as the sun sees
-    /// them, or into the scene depth of `targets` as the camera does.
-    fn draw_depth(
+    /// Draws what throws shadows into a shadow map, as the sun sees it.
+    fn draw_shadows(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        shadows: &ShadowPass,
+        slot: &ViewSlot,
+    ) {
+        let maps = match (shadows.keep, &self.still_shadows) {
+            (true, Some(still)) => still,
+            _ => &self.shadow_maps,
+        };
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("shadow"),
+            color_attachments: &[],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: &maps.each[shadows.map],
+                depth_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(1.0),
+                    store: wgpu::StoreOp::Store,
+                }),
+                stencil_ops: None,
+            }),
+            ..Default::default()
+        });
+        let (_, group, still) = &slot.maps[shadows.map];
+        if let (true, Some(still)) = (shadows.from_kept, still) {
+            pass.set_pipeline(self.pipelines.get(Pipeline::StillShadows));
+            pass.set_bind_group(0, still, &[]);
+            pass.draw(0..3, 0..1);
+        }
+        pass.set_bind_group(0, group, &[]);
+        for draw in &shadows.casters {
+            let Pipeline::Mesh(look) = draw.pipeline else {
+                continue;
+            };
+            let (Some(material), Some(pipeline)) = (self.group(draw), look.shadow()) else {
+                continue;
+            };
+            pass.set_pipeline(self.pipelines.get(pipeline));
+            if look.blend == Blend::Cutout {
+                pass.set_bind_group(1, &material.group, &[]);
+            }
+            self.draw_geometry(&mut pass, draw);
+        }
+    }
+
+    /// Draws solid things without color into the scene depth, as the camera
+    /// sees them.
+    fn draw_scene_depth(
         &self,
         encoder: &mut wgpu::CommandEncoder,
         view: &View,
         slot: &ViewSlot,
-        targets: Option<&Targets>,
+        targets: &Targets,
     ) {
-        let scene_depth = targets.map(|targets| &targets.scene_depth);
-        let objects = targets.filter(|_| view.seams).map(|targets| {
+        let objects = view.seams.then_some({
             Some(wgpu::RenderPassColorAttachment {
                 view: &targets.objects,
                 depth_slice: None,
@@ -1286,14 +1494,10 @@ impl Renderer {
             })
         });
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some(if scene_depth.is_some() {
-                "scene depth"
-            } else {
-                "shadow"
-            }),
+            label: Some("scene depth"),
             color_attachments: objects.as_slice(),
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: scene_depth.unwrap_or(&self.shadow_view),
+                view: &targets.scene_depth,
                 depth_ops: Some(wgpu::Operations {
                     load: wgpu::LoadOp::Clear(1.0),
                     store: wgpu::StoreOp::Store,
@@ -1303,27 +1507,16 @@ impl Renderer {
             ..Default::default()
         });
         pass.set_bind_group(0, &slot.shadow, &[]);
-        let draws = match scene_depth {
-            Some(_) => &view.opaque,
-            None => &view.casters,
-        };
-        for draw in draws {
+        for draw in &view.opaque {
             let Pipeline::Mesh(look) = draw.pipeline else {
                 continue;
             };
-            let pipeline = match scene_depth {
-                Some(_) => look.depth(view.seams),
-                None => look.shadow(),
-            };
-            let (Some(material), Some(pipeline)) = (self.group(draw), pipeline) else {
+            let (Some(material), Some(pipeline)) = (self.group(draw), look.depth(view.seams))
+            else {
                 continue;
             };
             pass.set_pipeline(self.pipelines.get(pipeline));
-            let reads_material = match scene_depth {
-                Some(_) => look.depth_reads_material(),
-                None => look.blend == Blend::Cutout,
-            };
-            if reads_material {
+            if look.depth_reads_material() {
                 pass.set_bind_group(1, &material.group, &[]);
             }
             self.draw_geometry(&mut pass, draw);
@@ -1372,15 +1565,16 @@ impl Renderer {
         }
     }
 
-    /// Makes the shadow picture as large as asked for, or as the graphics card
-    /// allows.
-    fn fit_shadows(&mut self, wanted: u32) {
+    /// Makes the shadow maps as many and as large as asked for, or as the
+    /// graphics card allows.
+    fn fit_shadows(&mut self, wanted: u32, count: usize) {
         let largest = LARGEST_SHADOWS.min(self.device.limits().max_texture_dimension_2d);
         let size = wanted.clamp(SMALLEST_SHADOWS, largest);
-        if size != self.shadow_size {
-            self.shadow_size = size;
-            self.shadow_view = make_target(&self.device, "shadow map", (size, size), 1, DEPTH);
-            // They refer to the old picture.
+        if size != self.shadow_maps.size || count != self.shadow_maps.each.len() {
+            self.shadow_maps = ShadowMaps::new(&self.device, "shadow maps", size, count);
+            self.still_shadows = None;
+            self.kept.forget();
+            // They refer to the old maps.
             self.views.clear();
         }
     }
@@ -1713,6 +1907,8 @@ impl Renderer {
         // Taken out, because the rest of the renderer is only read below.
         let mut hidden = std::mem::take(&mut self.hidden);
         hidden.begin();
+        let mut kept = std::mem::take(&mut self.kept);
+        kept.begin();
         // One looks through the wireframe.
         let see_through = world.get_resource::<ViewMode>() == Some(&ViewMode::Wire);
         let hiding = culling.hidden && !see_through && hidden.is_worth_it();
@@ -1724,18 +1920,26 @@ impl Renderer {
                 let shadows = camera.sky
                     && sun.is_some_and(|(light, _)| light.shadows)
                     && quality.part(QualityPart::Shadows) != Detail::Off;
+                let position = transform.w_axis.truncate();
+                let forward = -transform.z_axis.truncate().normalize_or(Vec3::Z);
+                let maps = kept.maps(
+                    (position, forward),
+                    to_sun(sun),
+                    (allowed.shadow_distance, allowed.shadow_softness),
+                    quality.part(QualityPart::Shadows),
+                    self.shadow_maps.size,
+                );
                 let mut globals = self.globals(
                     world,
                     size,
                     (camera, *transform),
                     (sun, &points),
-                    shadows,
+                    shadows.then_some(&maps),
                     &surroundings,
                 );
                 if index < LIT_VIEWS {
                     self.light_sprites(&mut globals, &flat, (camera, *transform), size, index);
                 }
-                let position = transform.w_axis.truncate();
                 // How many pixels one unit covers, one unit away. Without
                 // perspective, it is the same everywhere.
                 let (unit, far_is_small) = match camera.projection {
@@ -1744,17 +1948,15 @@ impl Renderer {
                     }
                     Projection::Orthographic { height, .. } => (size.1 as f32 / height, false),
                 };
-                let forward = -transform.z_axis.truncate().normalize_or(Vec3::Z);
 
                 // Those that show mirror images come last.
                 let mut batches: BTreeMap<(bool, Look, u32, u32), Batch> = BTreeMap::new();
-                let mut casting: BTreeMap<(Look, u32, u32), Batch> = BTreeMap::new();
+                let mut casters: Vec<Caster> = Vec::new();
                 let mut candidates: Vec<Candidate> = Vec::with_capacity(models.len());
                 let mut occluders: Vec<Occluder> = Vec::new();
                 let mut blended = Vec::new();
-                // What neither the camera nor the sun can see is left out.
+                // What the camera cannot see is left out.
                 let seen = Frustum::new(globals.view_proj);
-                let lit = Frustum::new(globals.light_view_proj);
                 for model in &models {
                     let matrix = &model.matrix;
                     // In the low-poly style, and from where it is asked for,
@@ -1823,7 +2025,7 @@ impl Renderer {
                     // A ball around the mesh, as large as its largest scale
                     // makes it. Bones, wind and waves move things out of
                     // their mesh, so those get room.
-                    let (in_view, in_light, room) = match self.meshes.get(&mesh) {
+                    let (in_view, room, center, radius, scale) = match self.meshes.get(&mesh) {
                         Some(shape) => {
                             let center = matrix.transform_point3(shape.center);
                             let scale = largest_scale(matrix);
@@ -1849,9 +2051,9 @@ impl Renderer {
                             if hiding && camera.sky && in_view && solid && occluder.is_useful() {
                                 occluders.push(occluder);
                             }
-                            (in_view, lit.touches(center, radius), room)
+                            (in_view, room, center, radius, scale)
                         }
-                        None => (true, true, 1.0),
+                        None => (true, 1.0, Vec3::ZERO, 0.0, 1.0),
                     };
                     candidates.push(Candidate {
                         look,
@@ -1861,7 +2063,10 @@ impl Renderer {
                         late: reflections && material.mirrors(),
                         room,
                         in_view,
-                        in_light,
+                        full,
+                        center,
+                        radius,
+                        scale,
                     });
                 }
 
@@ -1890,18 +2095,39 @@ impl Renderer {
                         late,
                         room,
                         mut in_view,
-                        in_light,
+                        full,
+                        center,
+                        radius,
+                        scale,
                     } = candidate;
                     let matrix = &instance.model;
                     let shape = self.meshes.get(&mesh);
                     if let (true, Some(shape), false) = (in_view, shape, look.skinned) {
                         in_view = !is_hidden(matrix, shape.low, shape.high, room, shape.count / 3);
                     }
-                    if shadows && in_light && look.shadow().is_some() {
-                        casting
-                            .entry((look, material_index, mesh))
-                            .or_default()
-                            .push((instance, room));
+                    if shadows && look.shadow().is_some() {
+                        let place = maps.place(center);
+                        if (0..maps.len()).any(|map| maps.holds(map, place, radius)) {
+                            let version = self.meshes.get(&full).map_or(0, |mesh| mesh.version);
+                            let group = self.materials.get(&material_index);
+                            let versions = group.map_or([0; 6], |group| group.versions);
+                            let number = [full as u64, version, material_index as u64]
+                                .into_iter()
+                                .chain(versions)
+                                .fold(number_of(matrix), mix);
+                            casters.push(Caster {
+                                look,
+                                material: material_index,
+                                mesh: full,
+                                instance,
+                                room,
+                                place,
+                                radius,
+                                scale,
+                                number,
+                                still: culling.shadows && !look.skinned && kept.is_still(number),
+                            });
+                        }
                     }
                     if !in_view {
                         continue;
@@ -1971,22 +2197,84 @@ impl Renderer {
                         })
                     })
                     .collect();
-                let casters = casting
-                    .into_iter()
-                    .filter_map(|((look, material, mesh), batch)| {
-                        let ranges = parts(mesh, &batch, &lit, false)?;
-                        let start = instances.len() as u32;
-                        instances.extend(batch.into_iter().map(|(instance, _)| instance));
-                        Some(Draw {
-                            ranges,
-                            pipeline: Pipeline::Mesh(look),
-                            binding: Binding::Material(material),
-                            mesh: Some(mesh),
-                            instances: start..instances.len() as u32,
-                            late: false,
-                        })
-                    })
-                    .collect();
+                let mut shadow_passes = Vec::new();
+                for map in (0..maps.len()).filter(|_| shadows) {
+                    let matrix = maps.matrix_of(map);
+                    let mut still_number = number_of(&matrix);
+                    let (mut still, mut moving) = (Vec::new(), Vec::new());
+                    for caster in &casters {
+                        if !maps.holds(map, caster.place, caster.radius) {
+                            continue;
+                        }
+                        // As simple as the pixels of the map allow, wherever
+                        // the camera is: a kept shadow stays right.
+                        let steps = self.meshes.get(&caster.mesh).map(|mesh| &mesh.steps);
+                        let step = match (steps, caster.look.surface) {
+                            (Some(Some(errors)), Surface::Lit) if culling.steps => {
+                                let pixels = caster.scale * maps.pixels(map);
+                                fitting(errors, pixels, quality.detail_reach())
+                            }
+                            _ => None,
+                        };
+                        let mesh = step.map_or(caster.mesh, |step| step_of(caster.mesh, step));
+                        if caster.still {
+                            // In whatever order they come.
+                            let number = mix(caster.number, mesh as u64);
+                            still_number = still_number.wrapping_add(number);
+                            still.push((mesh, caster));
+                        } else if !maps.is_covered(map, caster.place, caster.radius) {
+                            moving.push((mesh, caster));
+                        }
+                    }
+                    let still_number = (!still.is_empty()).then_some(still_number);
+                    let mut passes: Vec<(bool, bool, Casting)> = Vec::new();
+                    match kept.redraw(map, still_number, !moving.is_empty()) {
+                        Redraw::Nothing => {}
+                        Redraw::All => {
+                            still.append(&mut moving);
+                            passes.push((false, false, still));
+                        }
+                        Redraw::Moving { keep } => {
+                            if keep {
+                                passes.push((true, false, still));
+                            }
+                            passes.push((false, true, moving));
+                        }
+                    }
+                    let lit = Frustum::new(matrix);
+                    for (keep, from_kept, casters) in passes {
+                        let mut casting: BTreeMap<(Look, u32, u32), Batch> = BTreeMap::new();
+                        for (mesh, caster) in casters {
+                            casting
+                                .entry((caster.look, caster.material, mesh))
+                                .or_default()
+                                .push((caster.instance, caster.room));
+                        }
+                        let casters = casting
+                            .into_iter()
+                            .filter_map(|((look, material, mesh), batch)| {
+                                let ranges = parts(mesh, &batch, &lit, false)?;
+                                let start = instances.len() as u32;
+                                instances.extend(batch.into_iter().map(|(instance, _)| instance));
+                                Some(Draw {
+                                    ranges,
+                                    pipeline: Pipeline::Mesh(look),
+                                    binding: Binding::Material(material),
+                                    mesh: Some(mesh),
+                                    instances: start..instances.len() as u32,
+                                    late: false,
+                                })
+                            })
+                            .collect();
+                        shadow_passes.push(ShadowPass {
+                            map,
+                            matrix,
+                            keep,
+                            from_kept,
+                            casters,
+                        });
+                    }
+                }
 
                 for (sprite, model) in &sprites {
                     let mut region = sprite.region;
@@ -2132,16 +2420,16 @@ impl Renderer {
                     globals,
                     clear: camera.clear,
                     sky: camera.sky,
-                    shadows,
+                    shadow_passes,
                     depth,
                     opaque,
-                    casters,
                     blended: draws,
                 }
             })
             .collect();
         hidden.finish();
         self.hidden = hidden;
+        self.kept = kept;
         self.make_steps(world, &missing);
         views
     }
@@ -2160,38 +2448,16 @@ impl Renderer {
         size: (u32, u32),
         (camera, transform): (&Camera, Mat4),
         (sun, points): Lights,
-        shadows: bool,
+        shadows: Option<&SunMaps>,
         surroundings: &Surroundings,
     ) -> Globals {
         let environment = &allowed(world);
         let quality = quality_of(world);
         let skybox = &environment.skybox;
         let position = transform.w_axis.truncate();
-        let forward = -transform.z_axis.truncate().normalize_or(Vec3::Z);
         let view_proj = camera.matrix(size.0 as f32 / size.1 as f32) * transform.inverse();
 
-        let (to_sun, sun_color) = match sun {
-            Some((light, transform)) => (
-                transform.z_axis.truncate().normalize_or(Vec3::Y),
-                light.color * light.intensity,
-            ),
-            None => (Vec3::Y, Vec3::ZERO),
-        };
-        let extent = environment.shadow_distance;
-        let up = if to_sun.y.abs() > 0.99 {
-            Vec3::Z
-        } else {
-            Vec3::Y
-        };
-        let turn = look_at_mat4(Vec3::ZERO, -to_sun, up);
-        let mut center = turn.transform_point3(position + forward * extent * 0.7);
-        // Moving in whole shadow pixels keeps shadow edges from crawling.
-        let texel = 2.0 * extent / self.shadow_size as f32;
-        center.x = (center.x / texel).round() * texel;
-        center.y = (center.y / texel).round() * texel;
-        let light_view_proj = orthographic(-extent, extent, -extent, extent, -150.0, 150.0)
-            * Mat4::from_translation(-center)
-            * turn;
+        let sun_color = sun.map_or(Vec3::ZERO, |(light, _)| light.color * light.intensity);
 
         let mut nearest = points.to_vec();
         nearest.sort_by(|a, b| {
@@ -2243,9 +2509,10 @@ impl Renderer {
         Globals {
             view_proj,
             inv_view_proj: view_proj.inverse(),
-            light_view_proj,
+            light_view_proj: shadows.map_or(Mat4::IDENTITY, SunMaps::matrix),
+            shadow_maps: shadows.map_or([Vec4::ZERO; MAX_CASCADES], SunMaps::uniforms),
             camera: position.extend(world.resource::<Time>().elapsed as f32),
-            sun_direction: to_sun.extend(shadows as u32 as f32),
+            sun_direction: to_sun(sun).extend(shadows.is_some() as u32 as f32),
             sun_color: sun_color.extend(0.0),
             sky: match &self.sky.source {
                 Some(_) => (self.sky.above * skybox.image_brightness).extend(0.0),
@@ -2266,7 +2533,7 @@ impl Renderer {
                 dived as u32 as f32,
             ),
             shadows: Vec4::new(
-                1.0 / self.shadow_size as f32,
+                1.0 / self.shadow_maps.size as f32,
                 environment.shadow_softness.clamp(0.0, 3.0),
                 environment.shadow_strength.clamp(0.0, 1.0),
                 0.0,
@@ -2860,7 +3127,7 @@ impl Renderer {
                 },
                 wgpu::BindGroupEntry {
                     binding: 1,
-                    resource: wgpu::BindingResource::TextureView(&self.shadow_view),
+                    resource: wgpu::BindingResource::TextureView(&self.shadow_maps.all),
                 },
                 wgpu::BindGroupEntry {
                     binding: 2,
@@ -2945,35 +3212,45 @@ impl Renderer {
     }
 
     fn make_view_slot(&self) -> ViewSlot {
-        let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("globals"),
-            size: size_of::<Globals>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
         let bones = self.bones.create_view(&Default::default());
-        let shadow = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("shadow globals"),
-            layout: &self.shadow_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: buffer.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: wgpu::BindingResource::TextureView(&bones),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 11,
-                    resource: wgpu::BindingResource::TextureView(&self.noise),
-                },
-            ],
-        });
+        let make = || {
+            let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("globals"),
+                size: size_of::<Globals>() as u64,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("shadow globals"),
+                layout: &self.shadow_layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: buffer.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 3,
+                        resource: wgpu::BindingResource::TextureView(&bones),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 11,
+                        resource: wgpu::BindingResource::TextureView(&self.noise),
+                    },
+                ],
+            });
+            (buffer, group)
+        };
+        let (buffer, shadow) = make();
         ViewSlot {
             buffer,
             main: None,
             shadow,
+            maps: (0..self.shadow_maps.each.len())
+                .map(|_| {
+                    let (buffer, group) = make();
+                    (buffer, group, None)
+                })
+                .collect(),
         }
     }
 
@@ -3231,6 +3508,13 @@ fn extent((width, height): (u32, u32)) -> wgpu::Extent3d {
         height,
         depth_or_array_layers: 1,
     }
+}
+
+/// The way to the sun. Straight up without one.
+fn to_sun(sun: Option<(DirectionalLight, Mat4)>) -> Vec3 {
+    sun.map_or(Vec3::Y, |(_, transform)| {
+        transform.z_axis.truncate().normalize_or(Vec3::Y)
+    })
 }
 
 fn make_target(

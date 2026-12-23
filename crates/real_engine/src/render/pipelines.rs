@@ -119,6 +119,8 @@ pub(super) enum Pipeline {
         /// Also writes down which thing every pixel belongs to.
         objects: bool,
     },
+    /// Starts a shadow map with the kept shadows of still things.
+    StillShadows,
     /// Lets things melt into each other where they touch.
     Seams,
     /// Finds how open the place behind every pixel is.
@@ -165,6 +167,9 @@ impl Pipeline {
     }
 }
 
+/// Shadow maps. Half the memory of what the picture's own depth needs.
+pub(super) const SHADOW: wgpu::TextureFormat = wgpu::TextureFormat::Depth16Unorm;
+
 /// What the openness of every pixel is stored as.
 pub(super) const OCCLUSION: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
 
@@ -183,6 +188,7 @@ pub(super) struct Pipelines {
     plain: wgpu::PipelineLayout,
     shadow: wgpu::PipelineLayout,
     shadow_cutout: wgpu::PipelineLayout,
+    still_shadows: wgpu::PipelineLayout,
     occlusion: wgpu::PipelineLayout,
     occlusion_blur: wgpu::PipelineLayout,
     /// Those that draw into the scene exist once for each kind of picture: true
@@ -199,7 +205,7 @@ impl Pipelines {
         device: &wgpu::Device,
         format: wgpu::TextureFormat,
         globals: &wgpu::BindGroupLayout,
-        shadow: &wgpu::BindGroupLayout,
+        [shadow, still_shadows]: [&wgpu::BindGroupLayout; 2],
         scene_depth: &wgpu::BindGroupLayout,
         material: &wgpu::BindGroupLayout,
         samples: u32,
@@ -218,6 +224,7 @@ impl Pipelines {
             plain: layout(&[Some(globals)]),
             shadow: layout(&[Some(shadow)]),
             shadow_cutout: layout(&[Some(shadow), Some(material)]),
+            still_shadows: layout(&[Some(still_shadows)]),
             occlusion: layout(&[Some(scene_depth)]),
             occlusion_blur: layout(&[Some(scene_depth), Some(material)]),
             made: HashMap::new(),
@@ -263,7 +270,10 @@ impl Pipelines {
         self.samples = samples;
         self.made.retain(|(pipeline, _), _| {
             pipeline.is_screen_pass()
-                || matches!(pipeline, Pipeline::Shadow { .. } | Pipeline::Depth { .. })
+                || matches!(
+                    pipeline,
+                    Pipeline::Shadow { .. } | Pipeline::Depth { .. } | Pipeline::StillShadows
+                )
         });
     }
 
@@ -328,8 +338,10 @@ impl Pipelines {
             alpha: wgpu::BlendComponent::OVER,
         };
         let shadow = matches!(pipeline, Pipeline::Shadow { .. });
+        let still = pipeline == Pipeline::StillShadows;
         // These draw no color.
-        let depth_only = matches!(pipeline, Pipeline::Shadow { .. } | Pipeline::Depth { .. });
+        let depth_only =
+            still || matches!(pipeline, Pipeline::Shadow { .. } | Pipeline::Depth { .. });
         let objects = matches!(pipeline, Pipeline::Depth { objects: true, .. });
         let cutout = matches!(pipeline, Pipeline::Mesh(look) if look.blend == Blend::Cutout);
         let (layout, buffers, vertex, fragment) = match pipeline {
@@ -378,6 +390,12 @@ impl Pipelines {
                     BloomStep::Down => "fs_bloom_down",
                 }),
             ),
+            Pipeline::StillShadows => (
+                &self.still_shadows,
+                &[][..],
+                "vs_sky",
+                Some("fs_still_shadows"),
+            ),
             Pipeline::Occlusion => (&self.occlusion, &[][..], "vs_sky", Some("fs_occlusion")),
             Pipeline::OcclusionBlur => (
                 &self.occlusion_blur,
@@ -399,17 +417,13 @@ impl Pipelines {
                     true => &skinned_buffers[..],
                     false => &mesh_buffers[..],
                 };
-                let vertex = match (shadow, cutout, skinned) {
-                    (false, false, false) if objects => "vs_object",
-                    (false, false, true) if objects => "vs_object_skinned",
-                    (true, false, false) => "vs_shadow",
-                    (true, false, true) => "vs_shadow_skinned",
-                    (true, true, false) => "vs_shadow_cutout",
-                    (true, true, true) => "vs_shadow_cutout_skinned",
-                    (false, false, false) => "vs_depth",
-                    (false, false, true) => "vs_depth_skinned",
-                    (false, true, false) => "vs_depth_cutout",
-                    (false, true, true) => "vs_depth_cutout_skinned",
+                let vertex = match (cutout, skinned) {
+                    (false, false) if objects => "vs_object",
+                    (false, true) if objects => "vs_object_skinned",
+                    (false, false) => "vs_depth",
+                    (false, true) => "vs_depth_skinned",
+                    (true, false) => "vs_depth_cutout",
+                    (true, true) => "vs_depth_cutout_skinned",
                 };
                 match cutout {
                     true => (
@@ -418,7 +432,7 @@ impl Pipelines {
                         vertex,
                         Some(match objects {
                             true => "fs_object_cutout",
-                            false => "fs_shadow_cutout",
+                            false => "fs_depth_cutout",
                         }),
                     ),
                     false => {
@@ -510,7 +524,7 @@ impl Pipelines {
                 ..Default::default()
             },
             depth_stencil: (!pipeline.is_screen_pass()).then(|| wgpu::DepthStencilState {
-                format: DEPTH,
+                format: if shadow || still { SHADOW } else { DEPTH },
                 depth_write_enabled: Some(solid && pipeline != Pipeline::Sky),
                 depth_compare: Some(match pipeline {
                     Pipeline::Mesh(_) | Pipeline::Shadow { .. } | Pipeline::Depth { .. } => {

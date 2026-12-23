@@ -129,3 +129,100 @@ fn both_kinds_of_screens_show_the_same() {
         }
     }
 }
+
+#[test]
+fn kept_shadows_look_like_new_ones() {
+    let (Some(mut one), Some(mut other)) = (renderer(false), renderer(false)) else {
+        return;
+    };
+    let mut app = world(Look::default());
+    app.world.spawn((
+        DirectionalLight::default(),
+        Transform::default().looking_at(Vec3::new(-0.5, -0.7, -0.4), Vec3::Y),
+    ));
+    let mut place = |size: Vec3, at: Vec3| {
+        let world = &mut app.world;
+        let mesh = world.resource_mut::<Assets<Mesh>>().add(Mesh::cuboid(size));
+        let material = world
+            .resource_mut::<Assets<Material>>()
+            .add(Material::lit(Vec4::ONE));
+        let place = Transform::from_translation(at);
+        world.spawn((MeshRenderer { mesh, material }, place)).id()
+    };
+    place(Vec3::new(60.0, 0.2, 60.0), Vec3::new(0.0, -2.0, 0.0));
+    place(Vec3::ONE, Vec3::new(1.0, -1.0, 2.0));
+    let moving = place(Vec3::ONE, Vec3::new(-2.0, 0.0, 3.0));
+    let mut draws = 0;
+    for step in 0..60 {
+        // It moves, stands for a while, goes on, and is gone.
+        if step < 20 || (40..50).contains(&step) {
+            let mut place = app.world.get_mut::<Transform>(moving).unwrap();
+            place.translation.x += 0.1;
+        }
+        if step == 50 {
+            app.world.despawn(moving);
+        }
+        app.world.insert_resource(Culling::default());
+        let kept = picture(&mut one, &mut app);
+        draws = app.world.resource::<FrameStats>().draws;
+        app.world.insert_resource(Culling {
+            shadows: false,
+            ..Default::default()
+        });
+        let anew = picture(&mut other, &mut app);
+        assert!(kept.rgba == anew.rgba, "different at step {step}");
+    }
+    let without = app.world.resource::<FrameStats>().draws;
+    assert!(
+        draws < without,
+        "{draws} calls with kept shadows, {without} without"
+    );
+}
+
+#[test]
+fn shadows_do_not_crawl_when_the_camera_moves() {
+    let (Some(mut one), Some(mut other)) = (renderer(false), renderer(false)) else {
+        return;
+    };
+    let mut app = world(Look::default());
+    app.world.spawn((
+        DirectionalLight::default(),
+        Transform::default().looking_at(Vec3::new(-0.5, -0.7, -0.4), Vec3::Y),
+    ));
+    let mut place = |size: Vec3, at: Vec3| {
+        let world = &mut app.world;
+        let mesh = world.resource_mut::<Assets<Mesh>>().add(Mesh::cuboid(size));
+        let material = world
+            .resource_mut::<Assets<Material>>()
+            .add(Material::lit(Vec4::ONE));
+        world.spawn((
+            MeshRenderer { mesh, material },
+            Transform::from_translation(at),
+        ));
+    };
+    place(Vec3::new(300.0, 0.2, 300.0), Vec3::new(0.0, -2.0, 0.0));
+    for index in 0..60 {
+        let at = Vec3::new((index % 6) as f32 * 4.0 - 10.0, -1.0, 8.0 - index as f32);
+        place(Vec3::new(0.5, 2.0, 0.5), at);
+    }
+    // Both cameras get to the same place, from two sides. Their shadow maps lie
+    // elsewhere then, and the picture must not show it.
+    let mut cameras = app.world.query::<(&Camera, &mut Transform)>();
+    let mut arrive = |renderer: &mut Renderer, from: f32| {
+        for step in (0..20).rev() {
+            let (_, mut place) = cameras.single_mut(&mut app.world).unwrap();
+            place.translation = Vec3::new(from * step as f32, 1.0, 10.0);
+            if step == 0 {
+                return picture(renderer, &mut app);
+            }
+            picture(renderer, &mut app);
+        }
+        unreachable!()
+    };
+    let (left, right) = (arrive(&mut one, -0.13), arrive(&mut other, 0.17));
+    let apart = |x: u32, y: u32| (pixel(&left, x, y)[0] - pixel(&right, x, y)[0]).abs();
+    let all = (0..SIZE).flat_map(|y| (0..SIZE).map(move |x| (x, y)));
+    let changed = all.filter(|&(x, y)| apart(x, y) > 12).count();
+    println!("{changed} of {} pixels", SIZE * SIZE);
+    assert!(changed < 80, "{changed} pixels changed");
+}

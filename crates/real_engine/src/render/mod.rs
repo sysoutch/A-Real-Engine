@@ -9,6 +9,7 @@ mod overlay;
 mod path_edge;
 mod pipelines;
 mod scene;
+mod shadow;
 mod skin;
 mod sky;
 mod steps;

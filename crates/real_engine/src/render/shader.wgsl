@@ -14,7 +14,8 @@ struct FlatLight {
 struct Globals {
     view_proj: mat4x4<f32>,
     inv_view_proj: mat4x4<f32>,
-    light_view_proj: mat4x4<f32>,
+    light_view_proj: mat4x4<f32>, // into the shadow maps, in meters
+    shadow_maps: array<vec4<f32>, 4>, // middle, one by the reach (0 for none), bias
     camera: vec4<f32>,        // position, time
     sun_direction: vec4<f32>, // towards the sun, shadows on
     sun_color: vec4<f32>,
@@ -59,7 +60,7 @@ struct Material {
 };
 
 @group(0) @binding(0) var<uniform> globals: Globals;
-@group(0) @binding(1) var shadow_map: texture_depth_2d;
+@group(0) @binding(1) var shadow_map: texture_depth_2d_array;
 @group(0) @binding(2) var shadow_sampler: sampler_comparison;
 @group(0) @binding(3) var bone_texture: texture_2d<f32>; // three texels per bone
 // Solid things, drawn before the picture. Read as plain numbers through a
@@ -468,23 +469,64 @@ fn finish(color: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
     return encode_target(store_light(fogged));
 }
 
-fn shadow(world: vec3<f32>, normal: vec3<f32>) -> f32 {
-    let clip = globals.light_view_proj * vec4<f32>(world + normal * 0.04, 1.0);
-    let uv = clip.xy * vec2<f32>(0.5, -0.5) + 0.5;
-    // The sampler already blends four pixels, so a spread of zero is still smooth.
-    let texel = globals.shadows.x * globals.shadows.y;
-    var lit = 0.0;
-    for (var y = -1; y <= 1; y++) {
-        for (var x = -1; x <= 1; x++) {
-            lit += textureSampleCompareLevel(
-                shadow_map, shadow_sampler,
-                uv + vec2<f32>(f32(x), f32(y)) * texel, clip.z - 0.0004);
+// From here to there, the next wider shadow map takes over, as a share of the
+// way from the middle of a map to its edge.
+const MAP_BLEND: vec2<f32> = vec2<f32>(0.8, 0.95);
+
+// Where something is in a shadow map: from -1 to 1, and its depth.
+fn in_shadow_map(world: vec3<f32>, map: i32) -> vec3<f32> {
+    let place = (globals.light_view_proj * vec4<f32>(world, 1.0)).xyz;
+    let area = globals.shadow_maps[map];
+    return vec3<f32>((place.xy - area.xy) * area.z, place.z - area.w);
+}
+
+// The sharpest shadow map that shows a place.
+fn shadow_map_at(world: vec3<f32>) -> i32 {
+    var map = 0;
+    for (; map < 3; map++) {
+        let place = in_shadow_map(world, map);
+        if max(abs(place.x), abs(place.y)) < MAP_BLEND.y || globals.shadow_maps[map + 1].z == 0.0 {
+            break;
         }
     }
-    let edge = max(abs(clip.x), abs(clip.y));
-    let outside = smoothstep(0.85, 1.0, edge);
-    let strength = globals.sun_direction.w * globals.shadows.z;
-    return mix(1.0, mix(lit / 9.0, 1.0, outside), strength);
+    return map;
+}
+
+fn shadow(world: vec3<f32>, normal: vec3<f32>) -> f32 {
+    // The sampler already blends four pixels, so a spread of zero is still smooth.
+    let texel = globals.shadows.x * globals.shadows.y;
+    var map = shadow_map_at(world);
+    var lit = 0.0;
+    // How much is still to be found out: all of it, or what the next map adds.
+    var share = 1.0;
+    for (var turn = 0; turn < 2; turn++) {
+        // A little out of the surface, or it would shade itself.
+        let size = 2.0 * globals.shadows.x / globals.shadow_maps[map].z;
+        let clip = in_shadow_map(world + normal * (0.01 + size * max(globals.shadows.y, 1.0)), map);
+        let uv = clip.xy * vec2<f32>(0.5, -0.5) + 0.5;
+        var open = 0.0;
+        for (var k = 0; k < 9; k++) {
+            open += textureSampleCompareLevel(
+                shadow_map, shadow_sampler,
+                uv + vec2<f32>(f32(k % 3 - 1), f32(k / 3 - 1)) * texel, map, clip.z);
+        }
+        open /= 9.0;
+        let edge = max(abs(clip.x), abs(clip.y));
+        if map == 3 || globals.shadow_maps[min(map + 1, 3)].z == 0.0 {
+            // Behind the last map, everything is lit.
+            lit += share * mix(open, 1.0, smoothstep(0.85, 1.0, edge));
+            break;
+        }
+        let next = smoothstep(MAP_BLEND.x, MAP_BLEND.y, edge) * share;
+        lit += (share - next) * open;
+        share = next;
+        if share <= 0.0 || turn == 1 {
+            lit += share * open;
+            break;
+        }
+        map += 1;
+    }
+    return mix(1.0, lit, globals.sun_direction.w * globals.shadows.z);
 }
 
 // The distance from the camera that a stored depth stands for.
@@ -692,14 +734,16 @@ fn shade(
 
 // ---------------------------------------------------------------- shadows
 
-@vertex
-fn vs_shadow(v: VertexIn, i: InstanceIn) -> @builtin(position) vec4<f32> {
-    return globals.light_view_proj * model_matrix(i) * vec4<f32>(v.position, 1.0);
-}
+// The shadow maps are drawn with the programs for the scene depth below, as
+// the sun sees things.
 
-@vertex
-fn vs_shadow_skinned(v: VertexIn, i: InstanceIn, b: BonesIn) -> @builtin(position) vec4<f32> {
-    return globals.light_view_proj * skin_matrix(i, b) * vec4<f32>(v.position, 1.0);
+// Starts a shadow map with the kept shadows of still things.
+@group(0) @binding(15) var still_shadows: texture_2d_array<f32>;
+
+@fragment
+fn fs_still_shadows(in: SkyVaryings) -> @builtin(frag_depth) f32 {
+    let uv = in.ndc * vec2<f32>(0.5, -0.5) + 0.5;
+    return textureSampleLevel(still_shadows, depth_sampler, uv, i32(globals.shadows.w), 0.0).r;
 }
 
 struct CutoutVaryings {
@@ -709,27 +753,8 @@ struct CutoutVaryings {
     @location(2) @interpolate(flat) object: vec3<f32>,
 };
 
-fn cutout_shadow(v: VertexIn, i: InstanceIn, m: mat4x4<f32>) -> CutoutVaryings {
-    var out: CutoutVaryings;
-    out.clip = globals.light_view_proj * m * vec4<f32>(v.position, 1.0);
-    out.uv = v.uv;
-    out.alpha = v.color.a * i.color.a * material.color.a;
-    out.object = i.region.yzw;
-    return out;
-}
-
-@vertex
-fn vs_shadow_cutout(v: VertexIn, i: InstanceIn) -> CutoutVaryings {
-    return cutout_shadow(v, i, model_matrix(i));
-}
-
-@vertex
-fn vs_shadow_cutout_skinned(v: VertexIn, i: InstanceIn, b: BonesIn) -> CutoutVaryings {
-    return cutout_shadow(v, i, skin_matrix(i, b));
-}
-
 @fragment
-fn fs_shadow_cutout(in: CutoutVaryings) {
+fn fs_depth_cutout(in: CutoutVaryings) {
     if textureSample(color_texture, color_sampler, in.uv).a * in.alpha < material.options.x {
         discard;
     }
@@ -751,8 +776,11 @@ fn vs_depth_skinned(v: VertexIn, i: InstanceIn, b: BonesIn) -> @builtin(position
 }
 
 fn cutout_depth(v: VertexIn, i: InstanceIn, m: mat4x4<f32>) -> CutoutVaryings {
-    var out = cutout_shadow(v, i, m);
+    var out: CutoutVaryings;
     out.clip = globals.view_proj * m * vec4<f32>(v.position, 1.0);
+    out.uv = v.uv;
+    out.alpha = v.color.a * i.color.a * material.color.a;
+    out.object = i.region.yzw;
     return out;
 }
 
@@ -3446,12 +3474,13 @@ fn vs_billboard(@builtin(vertex_index) index: u32, i: InstanceIn) -> Varyings {
 
 // One look at the shadow map, for things that are soft anyway.
 fn soft_shadow(world: vec3<f32>) -> f32 {
-    let clip = globals.light_view_proj * vec4<f32>(world, 1.0);
-    if max(abs(clip.x), abs(clip.y)) > 0.95 {
+    let map = shadow_map_at(world);
+    let clip = in_shadow_map(world, map);
+    if max(abs(clip.x), abs(clip.y)) > MAP_BLEND.y {
         return 1.0;
     }
     let lit = textureSampleCompareLevel(
-        shadow_map, shadow_sampler, clip.xy * vec2<f32>(0.5, -0.5) + 0.5, clip.z - 0.0004);
+        shadow_map, shadow_sampler, clip.xy * vec2<f32>(0.5, -0.5) + 0.5, map, clip.z);
     return mix(1.0, lit, globals.sun_direction.w * globals.shadows.z);
 }
 

@@ -15,6 +15,17 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   more. In Chrome with WebGPU and WebGL the three games run without messages.
   It costs 0.1 to 0.4 ms per frame in `stress` (RTX 3090, other programs running).
   Not checked: a device without float pictures.
+  Shadows (REND-25): up to four maps from near to far instead of one, and shadows of
+  things that stand still are kept from picture to picture. `stress` at High: 25 draw
+  calls become 17 and 3.4 million triangles 1.9 million, as many as without shadows.
+  The time stays the same within what other programs change (3.3 to 3.6 ms before,
+  3.2 to 3.5 after, with HDR in it). When everything moves, four maps cost more than
+  one did: 29 calls and 0.7 to 1 ms more. Checked: kept shadows are the same to the
+  last pixel as new ones while things start, stop and vanish; a camera that comes
+  from two sides sees the same shadows (7 of 16,384 pixels differ); pictures of the
+  landscape, Coin rush and Knockdown before and after; Chrome with WebGPU and WebGL.
+  At High the outer map is at most 2048 pixels wide, so 10 to 30 meters away shadows
+  are half as sharp as before in scenes that ask for 4096.
 - 2D lights and shadows (REND-13): `Light2d` (lamp, sun, surroundings) and
   `Shadow2d`, with soft shadows, normal maps found by name (`x_normal.png`) and
   light that follows the pixels in pixel art. In the editor under Create → Light,

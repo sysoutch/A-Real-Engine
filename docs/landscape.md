@@ -263,17 +263,26 @@ Plain leaves the picture as the lighting made it and costs nothing. In code:
 
 In the scene's environment:
 
-- **Shadow detail** is the size of the shadow picture: low, medium, high or very
-  high. **Shadow distance** is how far from the camera shadows reach. A short
-  distance with high detail gives the sharpest shadows.
+- **Shadow distance** is how far from the camera sharp shadows reach. The engine
+  draws several shadow pictures: small, sharp ones close to the camera, and
+  wider ones around them. On High and Ultra, one more goes three times as far
+  with softer shadows. Low has two of them, Medium three.
+- **Shadow detail** is the size of each of these pictures: low, medium or high. A
+  short distance with high detail gives the sharpest shadows. High shows on
+  Ultra quality only.
 - **Shadow softness** blurs their edges, and **Shadow strength** makes them
-  lighter.
+  lighter. Softness above 1 uses wider pictures close by, so shadows stay soft
+  there too.
 - **Corner shade** darkens corners and gaps between things, which is called
   ambient occlusion. **Corner shade reach** is how far away something can be and
   still darken a place. Zero strength turns it off and saves the work. Grass
   takes part: it gets darker next to a wall or a crate.
 
 ![The same scene without and with shadows and corner shade](../website/img/docs/shade.webp "Shadows and corner shade hold things to the ground.")
+
+Shadows of things that stand still are kept and not drawn anew for every
+picture. They cost next to nothing until the camera has walked on a bit. What
+costs is a sun that moves all the time, and many things that do.
 
 On phones and old computers, use low shadow detail and turn corner shade off.
 
