@@ -17,6 +17,7 @@ const types = {
   ".jpg": "image/jpeg",
   ".woff2": "font/woff2",
   ".mp4": "video/mp4",
+  ".mp3": "audio/mpeg",
   ".xml": "application/xml; charset=utf-8",
   ".md": "text/markdown; charset=utf-8",
   ".json": "application/json",

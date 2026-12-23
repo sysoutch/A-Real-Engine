@@ -6,9 +6,9 @@
 // settings that change nothing in this game.
 // Coin rush draws its own stick and button for fingers.
 const games = {
-  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 34264494, back: "#c3d4dd", escape: true },
-  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 16353588, back: "#63abee", without: ["shadows", "water", "snow", "plants", "ground", "soft edges", "corner shade", "reflections", "clouds", "models", "textures"], touch: { sides: true, jump: true } },
-  landscape: { name: "Landscape", style: "low poly", size: 12144805, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
+  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 35342706, back: "#c3d4dd", escape: true },
+  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 17867274, back: "#63abee", without: ["shadows", "water", "snow", "plants", "ground", "soft edges", "corner shade", "reflections", "clouds", "models", "textures"], touch: { sides: true, jump: true } },
+  landscape: { name: "Landscape", style: "low poly", size: 13983559, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
 };
 
 const parameters = new URLSearchParams(location.search);
@@ -85,6 +85,7 @@ const OWN = ["own", "Game's own"];
 const MOODS = [OWN, ...["Natural", "Vivid", "Warm", "Cold", "Cinematic", "Dreamy", "Noir", "Retro"].map((name) => [name, name])];
 const SKIES = [OWN, ...["Clear", "Fair", "Overcast", "Storm", "Golden hour", "Sunset", "Night", "Aurora", "Candy"].map((name) => [name, name])];
 const FIXES = [["on", "On"], ["off", "Off"]];
+const VOLUMES = [["0", "Off"], ["0.25", "25%"], ["0.5", "50%"], ["0.75", "75%"], ["1", "100%"]];
 const fingers = matchMedia("(hover: none) and (pointer: coarse)").matches;
 
 const recall = (name) => {
@@ -130,12 +131,37 @@ if (game.mouse) {
   document.documentElement.dataset.mouseFix = recall("mouseFix") === "off" ? "off" : "on";
 }
 
+// How loud the music and the sounds are, on top of what the game itself has.
+// The game reads both from the page, see `page_volumes` in the engine.
+const volumes = Object.fromEntries(["music", "sounds"].map((name) => {
+  const saved = recall(name);
+  return [name, VOLUMES.some(([volume]) => volume === saved) ? saved : "1"];
+}));
+let muted = recall("muted") === "yes";
+const shareVolumes = () => {
+  for (const [name, volume] of Object.entries(volumes)) document.documentElement.dataset[name] = muted ? "0" : volume;
+};
+shareVolumes();
+
 const icon = (name) => {
   const element = Object.assign(document.createElement("span"), { className: "icon" });
   element.style.maskImage = `url("../icons/${name}.svg")`;
   element.setAttribute("aria-hidden", "true");
   return element;
 };
+
+// Everything silent and back, next to the settings.
+const silence = Object.assign(document.createElement("button"), { id: "mute", type: "button" });
+silence.setAttribute("aria-label", "Mute");
+function mute(yes) {
+  muted = yes;
+  remember("muted", yes ? "yes" : "no");
+  shareVolumes();
+  silence.replaceChildren(icon(yes ? "speaker-x" : "speaker-high"));
+  silence.setAttribute("aria-pressed", String(yes));
+  silence.title = yes ? "Turn the sound on" : "Turn the sound off";
+}
+mute(muted);
 
 // The window with all settings, folded away behind a button.
 function showSettings(canvas) {
@@ -227,6 +253,20 @@ function showSettings(canvas) {
   // For games where the mouse turns the view.
   if (game.mouse && !fingers) look("Mouse fix", "mouse", "Leaves out false jumps of the mouse, which browsers report now and then", "mouseFix", FIXES, true);
 
+  const volume = (label, picture, about, name) => {
+    const { choice, select } = chooser(label, picture, about, VOLUMES, (value) => {
+      volumes[name] = value;
+      remember(name, value);
+      // Whoever turns it up wants to hear it.
+      if (value !== "0") mute(false);
+      shareVolumes();
+    });
+    select.value = volumes[name];
+    looks.append(choice);
+  };
+  volume("Music", "music-notes", "How loud the music is", "music");
+  volume("Sounds", "speaker-high", "How loud everything else is", "sounds");
+
   // The engine says what every part is at, also when it steps down by itself.
   const show = () => {
     const now = readParts(page.qualityNow);
@@ -293,11 +333,15 @@ function showPanel(canvas) {
   });
   // The engine listens to every key on the page. What is chosen here with the
   // keyboard must not also steer the game.
-  for (const part of [settings, toggle]) {
+  silence.addEventListener("click", (event) => {
+    mute(!muted);
+    if (event.detail > 0) canvas?.focus();
+  });
+  for (const part of [settings, toggle, silence]) {
     for (const type of ["keydown", "keyup"]) part.addEventListener(type, (event) => event.stopPropagation());
   }
   const row = Object.assign(document.createElement("div"), { id: "row" });
-  row.append(speed, toggle);
+  row.append(speed, toggle, silence);
   // On a page of its own, a way back to the website.
   if (window.top === window) {
     const back = Object.assign(document.createElement("a"), { id: "back", href: "../" });

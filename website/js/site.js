@@ -221,6 +221,45 @@ for (const list of document.querySelectorAll("[data-clips]")) {
   else list.before(toggle);
 }
 
+// The songs of the games. One plays at a time, and it stops when a game starts,
+// which brings music of its own.
+for (const list of document.querySelectorAll("[data-songs]")) {
+  const sound = new Audio();
+  sound.preload = "none";
+  sound.loop = true;
+  let current = null;
+  const time = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+  const rows = [...list.children].map((row) => {
+    const name = row.querySelector(".song").textContent;
+    const button = iconButton("play", "");
+    const length = row.querySelector(".length");
+    const usual = length.textContent;
+    row.prepend(button);
+    const show = () => {
+      const plays = current === row && !sound.paused;
+      button.firstChild.className = `icon ${plays ? "pause" : "play"}`;
+      button.setAttribute("aria-label", `${plays ? "Pause" : "Play"} the song of ${name}`);
+      const heard = current === row && sound.duration ? sound.currentTime / sound.duration : 0;
+      row.style.setProperty("--heard", heard);
+      length.textContent = heard ? `${time(sound.currentTime)} of ${usual}` : usual;
+    };
+    button.addEventListener("click", () => {
+      if (current === row && !sound.paused) return sound.pause();
+      if (current !== row) {
+        current = row;
+        sound.src = `${list.dataset.songs}${row.dataset.song}.mp3`;
+      }
+      sound.play().catch(() => {
+        if (current === row && sound.error) length.textContent = "Could not load";
+      });
+    });
+    show();
+    return show;
+  });
+  for (const type of ["play", "pause", "timeupdate", "emptied"]) sound.addEventListener(type, () => rows.forEach((show) => show()));
+  for (const start of document.querySelectorAll("[data-start]")) start.addEventListener("click", () => sound.pause());
+}
+
 // The logo is a gem whose colors all come from one hue. A click on it opens a
 // small menu: another color, and the gem as a picture or in letters. The choice
 // is kept on the visitor's computer.

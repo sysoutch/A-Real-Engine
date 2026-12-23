@@ -8,10 +8,11 @@
 //! `cargo run --example shaders` opens a window: WASD, Q/E and right mouse
 //! button to fly, and the number keys jump to places worth seeing. L goes
 //! through the quality levels, P through the looks and U through the skies, and
-//! K switches between the stylized and the low-poly style. `-- --shot <folder>` saves pictures
-//! instead.
+//! K switches between the stylized and the low-poly style. M is for the music.
+//! `-- --shot <folder>` saves pictures instead.
 
 use real_animation::AnimationPlayer;
+use real_audio::{Audio, AudioSettings, Sound};
 use real_engine::model::Model;
 use real_engine::prelude::*;
 
@@ -880,8 +881,29 @@ fn main() {
         title: "A Real Engine: water, snow and ice, grass".into(),
         ..Default::default()
     });
-    app.add_systems(Stage::Update, fly);
+    real_audio::plugin(&mut app);
+    app.add_systems(Stage::Startup, play_music);
+    app.add_systems(Stage::Update, (fly, switch_music));
     app.run().expect("the window closed with an error");
+}
+
+/// How loud the music is.
+const MUSIC: f32 = 0.6;
+
+fn play_music(
+    mut sounds: ResMut<Assets<Sound>>,
+    mut audio: ResMut<Audio>,
+    mut settings: ResMut<AudioSettings>,
+) {
+    let music = Sound::streamed(&include_bytes!("landscape/music.ogg")[..]);
+    audio.play_music(sounds.add(music.expect("the music is complete")), 3.0);
+    settings.music = MUSIC;
+}
+
+fn switch_music(input: Res<Input>, mut settings: ResMut<AudioSettings>) {
+    if input.key_pressed(KeyCode::KeyM) {
+        settings.music = MUSIC - settings.music;
+    }
 }
 
 /// Pictures a second in a clip, and the size of each.

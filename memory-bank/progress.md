@@ -5,6 +5,18 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- Music (AUD-5, Taskitty 138): Coin rush, the platformer, the landscape and Glyph Mine
+  have a song each, made with the Beat Maker of URage (`games/tools/music.mjs`, songs in
+  `games/tools/music`). Browsers have no threads for Kira's streaming, so `stream.rs`
+  unpacks songs there in small steps. Compressed files are streamed from 150 KB on.
+  Coin rush has a slider for music, M turns it off in the platformer and the landscape,
+  and the website's games have Music, Sounds and a button for silence. The page hands
+  its volumes to the game as `data-music` and `data-sounds`. The front page has a section
+  on the tools of URage with the songs to listen to.
+  Checked: in Chrome all three games are silent before the first click, play after it,
+  go silent with the button and with Music off, and the platformer's song starts over
+  without a hole; 144 pictures a second with music. The section from 390 to 2560 pixels.
+  Not checked: how the songs sound (measured only), real phones, Safari and Firefox.
 - Platformer, after players told us (Taskitty 136): the hero cheers five times and then
   stands still, and a fall after the flag ends the cheering, so that the flag can be
   reached again (it went on forever). Trees no longer stand on a light plate that showed

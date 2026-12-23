@@ -150,6 +150,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] AUD-2 Volume groups, pitch, looping, fades
 - [x] AUD-3 Positional audio for 2D and 3D
 - [x] AUD-4 Keep running when there is no audio device
+- [x] AUD-5 Streamed music in browsers, and volumes that the page around a game can set
 
 ## 6. Scenes
 

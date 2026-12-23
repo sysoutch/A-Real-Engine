@@ -844,6 +844,34 @@ browser, the browser keeps them for the website. A game that is tried out in the
 editor has its own in `.editor/saves` of the project. Delete that folder to start
 fresh.
 
+## Sounds and music
+
+Sound files lie in the folder `sounds` of the project, as wav, ogg, mp3 or flac.
+`audio.play("coin")` plays one once. Music runs in a loop until other music takes
+its place:
+
+```lua
+function Game:start()
+	audio.music("music", { fade = 2 })
+end
+```
+
+Long files are unpacked bit by bit while they play, in browsers too, so a song
+takes little memory. Ogg is the best choice for music: a minute has about half a
+megabyte. A browser stays silent until the player clicks or presses a key, and the
+engine pauses the music while its tab is hidden.
+
+Give players a slider for each kind of sound, and keep what they chose:
+
+```lua
+audio.set_volume("music", 0.5)
+save.write("music", 0.5)
+```
+
+No song yet? The [Beat Maker](https://urage.net/tools/audio/beat-maker/) by URage
+makes one in the browser. Save it as a wav file and put it into `sounds`. The songs
+of our own games come from it, too.
+
 ## Several scripts
 
 ```lua

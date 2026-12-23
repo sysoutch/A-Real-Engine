@@ -3324,6 +3324,7 @@ dependencies = [
  "log",
  "real_engine",
  "serde",
+ "symphonia",
 ]
 
 [[package]]
@@ -3396,6 +3397,7 @@ dependencies = [
  "log",
  "pollster",
  "real_animation",
+ "real_audio",
  "serde",
  "serde_json",
  "urlencoding",

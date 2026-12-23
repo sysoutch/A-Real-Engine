@@ -73,6 +73,9 @@ cargo fmt --check
   <folder> 390x844 fingers`. Its scenes, prefabs, sounds and images are written by
   `python games/tools/glyph_mine/build.py` from the letters in `games/glyph_mine/art`
   and the maps in `levels`: change those and the builder, never the files it writes.
+- The music of the games comes from the Beat Maker of URage. `node games/tools/music.mjs
+  [--new] [names]` renders the songs in `games/tools/music` (the Beat Maker opens them)
+  for the games and the website, and `--new` composes others. Rebuild the games after it.
 - Browser: `web\build.ps1 coin_rush -Package real_demos`, then the "web" server in
   `.claude/launch.json`. Add `?webgl` to the address to test WebGL2.
   `python website/tools/games.py` copies the builds of the three games into

@@ -291,6 +291,30 @@ fn device_allowed() -> bool {
     true
 }
 
+/// A page around the game can have volumes of its own, on top of the game's:
+/// `data-music` and `data-sounds` of the page, from 0 to 1.
+#[cfg(target_arch = "wasm32")]
+fn page_volumes(settings: &AudioSettings) -> AudioSettings {
+    use js_sys::Reflect;
+    let get = |object: &_, key: &str| Reflect::get(object, &key.into()).ok();
+    let page = get(&js_sys::global(), "document")
+        .and_then(|document| get(&document, "documentElement"))
+        .and_then(|page| get(&page, "dataset"));
+    let share = |name| {
+        let value = page.as_ref().and_then(|page| get(page, name));
+        let value = value.and_then(|value| value.as_string()?.parse::<f32>().ok());
+        value.map_or(1.0, |value| value.clamp(0.0, 1.0))
+    };
+    let sounds = share("sounds");
+    AudioSettings {
+        music: settings.music * share("music"),
+        effects: settings.effects * sounds,
+        voice: settings.voice * sounds,
+        interface: settings.interface * sounds,
+        ..settings.clone()
+    }
+}
+
 /// One sound the game wants to hear, whether or not a device plays it.
 struct Voice {
     id: SoundId,
@@ -489,6 +513,8 @@ pub(crate) fn sync_audio(
     mut commands: Commands,
 ) {
     let audio = &mut *audio;
+    #[cfg(target_arch = "wasm32")]
+    let settings = page_volumes(&settings);
     audio.open_device(&settings);
     if let Output::Open(device) = &mut audio.output {
         device.update(&settings, audio.paused, audio.all_paused);
@@ -744,6 +770,47 @@ mod tests {
         let audio = app.world.resource::<Audio>();
         assert!(!audio.is_playing(effect) && audio.music().is_none());
     }
+
+    /// How browsers play music.
+    #[test]
+    fn streams_without_a_thread() {
+        use kira::info::MockInfoBuilder;
+        use kira::sound::{PlaybackState, SoundData};
+        use kira::{Decibels, Frame, Panning, PlaybackRate, Tween};
+        let stream = |looping| crate::stream::Stream {
+            bytes: wav(800).into(),
+            volume: Decibels::IDENTITY,
+            rate: PlaybackRate(1.0),
+            pan: Panning::CENTER,
+            looping,
+            fade_in: None,
+        };
+        assert_eq!(crate::stream::seconds(&wav(800).into()), Ok(0.1));
+        let info = MockInfoBuilder::new().build();
+        let mut out = vec![Frame::ZERO; 2000];
+
+        let (mut once, handle) = stream(false).into_sound().unwrap();
+        once.process(&mut out, 1.0 / 8000.0, &info);
+        let heard = out.iter().filter(|frame| frame.left > 0.02).count();
+        assert!((795..=805).contains(&heard), "{heard}");
+        assert_eq!(handle.state(), PlaybackState::Stopped);
+
+        // No gap where it starts again, and twice as many frames at half the rate.
+        let (mut round, mut handle) = stream(true).into_sound().unwrap();
+        round.process(&mut out, 1.0 / 16000.0, &info);
+        let quiet = out[10..].iter().filter(|frame| frame.left < 0.02).count();
+        assert_eq!(quiet, 0);
+        handle.pause(Tween::default());
+        round.process(&mut out, 1.0 / 8000.0, &info);
+        assert!(out[1999] == Frame::ZERO && !round.finished());
+        handle.resume(Tween::default());
+        round.process(&mut out, 1.0 / 8000.0, &info);
+        assert!(out[1999].right > 0.02);
+        handle.stop(Tween::default());
+        round.process(&mut out, 1.0 / 8000.0, &info);
+        assert!(round.finished());
+    }
+
     #[test]
     fn loads_files_and_reports_bad_ones() {
         assert_eq!(Sound::from_bytes(&wav(4000)).unwrap().seconds(), 0.5);

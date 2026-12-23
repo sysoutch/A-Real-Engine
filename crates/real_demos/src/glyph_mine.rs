@@ -50,7 +50,7 @@ const FILES: &[(&str, &[u8])] = project![
     "sounds/hurt.wav",
     "sounds/light.wav",
     "sounds/lose.wav",
-    "sounds/music.wav",
+    "sounds/music.ogg",
     "sounds/shade.wav",
     "sounds/spikes.wav",
     "sounds/step.wav",

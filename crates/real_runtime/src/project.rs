@@ -23,6 +23,15 @@ pub const CSHARP_END: &str = ".cs";
 const SETTINGS: &str = "project.ron";
 /// Longer files are decoded while they play instead of up front.
 const STREAMED_SIZE: usize = 1_000_000;
+/// The same for ogg, mp3 and flac, which are about ten times as long.
+const STREAMED_COMPRESSED: usize = 150_000;
+
+fn streamed_size(bytes: &[u8]) -> usize {
+    match bytes.starts_with(b"RIFF") {
+        true => STREAMED_SIZE,
+        false => STREAMED_COMPRESSED,
+    }
+}
 
 /// Where a game is meant to run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -313,7 +322,7 @@ fn load_bytes(
         }
         AssetKind::Model => crate::add_model(world, name, &bytes)?,
         AssetKind::Sound => {
-            let sound = if bytes.len() > STREAMED_SIZE {
+            let sound = if bytes.len() > streamed_size(&bytes) {
                 Sound::streamed(bytes)
             } else {
                 Sound::from_bytes(&bytes)

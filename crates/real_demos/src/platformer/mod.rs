@@ -7,7 +7,7 @@ mod pictures;
 mod scenery;
 
 use bevy_ecs::prelude::*;
-use real_audio::{Audio, Play, Sound, Synth};
+use real_audio::{Audio, AudioSettings, Play, Sound, Synth};
 use real_engine::prelude::*;
 use real_particles::{presets, Blend, Burst, Curve, EmitterSettings, ParticleEmitter, Shape};
 use real_physics::prelude::*;
@@ -159,7 +159,7 @@ pub fn game(app: &mut App) {
                 show_coins,
                 spin_coins,
                 put_blots,
-                quit,
+                (quit, switch_music),
             )
                 .chain(),
         )
@@ -202,6 +202,8 @@ const CHEER_SECONDS: f32 = 5.0 / 1.4;
 const GRASS_RAISED: f32 = 4.0 / art::PIXELS as f32;
 const COIN_FRAMES: u32 = 8;
 const FLAG_FRAMES: u32 = 8;
+/// How loud the music is.
+const MUSIC: f32 = 0.6;
 /// Where torches stand, and on what height.
 const TORCHES: [(f32, f32); 4] = [(9.0, 1.5), (24.0, 2.5), (33.0, 1.5), (39.8, 1.5)];
 /// Where crabs walk.
@@ -233,6 +235,10 @@ fn setup(world: &mut World) {
         ),
     };
     world.insert_resource(sounds);
+    let music = Sound::streamed(&include_bytes!("music.ogg")[..]).expect("the music is complete");
+    let music = world.resource_mut::<Assets<Sound>>().add(music);
+    world.resource_mut::<Audio>().play_music(music, 2.0);
+    world.resource_mut::<AudioSettings>().music = MUSIC;
 
     for (name, [left, bottom, right, top]) in pictures::pieces() {
         // The grass at the edge is in front of whoever walks there.
@@ -898,6 +904,12 @@ fn put_blots(
         sprite.size.x = blot.width * (0.5 + 0.5 * near);
         transform.translation.x = place.x;
         transform.translation.y = ground.unwrap_or(-50.0);
+    }
+}
+
+fn switch_music(input: Res<Input>, mut settings: ResMut<AudioSettings>) {
+    if input.key_pressed(KeyCode::KeyM) {
+        settings.music = MUSIC - settings.music;
     }
 }
 

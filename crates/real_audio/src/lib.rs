@@ -25,6 +25,10 @@ mod device;
 mod settings;
 mod sound;
 mod spatial;
+#[cfg(any(test, target_arch = "wasm32"))]
+// The tests use a few of its functions.
+#[cfg_attr(test, allow(dead_code))]
+mod stream;
 mod synth;
 
 pub use audio::{Audio, Music, Play, SoundId};

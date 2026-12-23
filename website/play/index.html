@@ -51,8 +51,9 @@
   #row > * { display: flex; align-items: center; gap: 6px; box-sizing: border-box; height: 32px; padding: 0 12px; border-radius: 8px; background: var(--glass); }
   #speed { gap: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; contain: layout style; }
   #speed span + span { color: var(--soft); }
-  #panel :is(#toggle, #back) { background: var(--glass); color: #fff; text-decoration: none; pointer-events: auto; }
-  #panel :is(#toggle, #back):hover { background: #33454f; }
+  #panel :is(#toggle, #mute, #back) { background: var(--glass); color: #fff; text-decoration: none; pointer-events: auto; }
+  #panel :is(#toggle, #mute, #back):hover { background: #33454f; }
+  #panel #mute { padding: 0 9px; }
   #panel #toggle[aria-expanded="true"] { background: #2f6fbf; }
 
   #settings { box-sizing: border-box; width: min(660px, 100%); min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.3) transparent; padding: 10px 12px 12px; border-radius: 12px; background: rgb(20 32 42 / 0.94); box-shadow: 0 0 0 1px var(--edge), 0 12px 32px rgb(0 0 0 / 0.35); pointer-events: auto; }

@@ -123,6 +123,16 @@ self:tween(0.5, <span class="k">function</span>(part)
 <span class="k">end</span></code></pre>
 <p>A value is a number, text, true or false, a vector, or a table of those, so one table can hold a whole saved game. Objects cannot be saved: keep their names or positions. <code>save.write(&quot;best&quot;, nil)</code> forgets a value.</p>
 <p>On Windows, the values are files in <code>%APPDATA%\&lt;name of the game&gt;\saves</code>. In a browser, the browser keeps them for the website. A game that is tried out in the editor has its own in <code>.editor/saves</code> of the project. Delete that folder to start fresh.</p>
+<h2 id="sounds-and-music">Sounds and music</h2>
+<p>Sound files lie in the folder <code>sounds</code> of the project, as wav, ogg, mp3 or flac. <code>audio.play(&quot;coin&quot;)</code> plays one once. Music runs in a loop until other music takes its place:</p>
+<pre tabindex="0"><code><span class="k">function</span> Game:start()
+	audio.music(<span class="s">&quot;music&quot;</span>, { fade = 2 })
+<span class="k">end</span></code></pre>
+<p>Long files are unpacked bit by bit while they play, in browsers too, so a song takes little memory. Ogg is the best choice for music: a minute has about half a megabyte. A browser stays silent until the player clicks or presses a key, and the engine pauses the music while its tab is hidden.</p>
+<p>Give players a slider for each kind of sound, and keep what they chose:</p>
+<pre tabindex="0"><code>audio.set_volume(<span class="s">&quot;music&quot;</span>, 0.5)
+save.write(<span class="s">&quot;music&quot;</span>, 0.5)</code></pre>
+<p>No song yet? The <a href="https://urage.net/tools/audio/beat-maker/">Beat Maker</a> by URage makes one in the browser. Save it as a wav file and put it into <code>sounds</code>. The songs of our own games come from it, too.</p>
 <h2 id="several-scripts">Several scripts</h2>
 <pre tabindex="0"><code>other:script(<span class="s">&quot;health&quot;</span>).points       <span class="c">-- a value of another object's script</span>
 other:script(<span class="s">&quot;health&quot;</span>):hurt(5)      <span class="c">-- calls one of its functions</span>

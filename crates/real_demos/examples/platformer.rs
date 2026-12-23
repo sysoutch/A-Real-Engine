@@ -1,5 +1,5 @@
-//! A 2D platformer. A/D or arrow keys to walk, Space to jump, R to restart.
-//! A gamepad works too.
+//! A 2D platformer. A/D or arrow keys to walk, Space to jump, R to restart,
+//! M for the music. A gamepad works too.
 
 use real_demos::{launch, platformer};
 

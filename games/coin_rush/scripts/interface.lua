@@ -42,6 +42,7 @@ function Interface:start()
 	-- A page in a browser cannot end itself.
 	self.parts["Quit"].visible = platform() ~= "web"
 	Game.level = Game.find_level()
+	audio.music("music", { fade = 2 })
 	if Game.wanted then
 		self.parts["Menu"].visible = false
 		self:go(Game.wanted)
@@ -70,15 +71,22 @@ end
 
 ------------------------------------------------------------------- settings
 
-local function set_volume(value)
-	Game.volume = value
-	audio.set_volume("effects", value)
-	audio.set_volume("interface", value)
+local function set_volume(name, value)
+	if name == "Music" then
+		Game.music = value
+		audio.set_volume("music", value)
+	else
+		Game.volume = value
+		audio.set_volume("effects", value)
+		audio.set_volume("interface", value)
+	end
 end
 
 function Interface:read_settings()
-	set_volume(save.read("volume") or 1)
+	set_volume("Volume", save.read("volume") or Game.volume)
+	set_volume("Music", save.read("music") or Game.music)
 	self.parts["Volume"].value = Game.volume
+	self.parts["Music"].value = Game.music
 	self:show_volume()
 	local wanted = save.read("quality")
 	if wanted then
@@ -87,6 +95,11 @@ function Interface:read_settings()
 	if save.read("style") then
 		style.set(save.read("style"))
 	end
+end
+
+function Interface:save_volume()
+	save.write("volume", Game.volume)
+	save.write("music", Game.music)
 end
 
 function Interface:show_volume()
@@ -175,7 +188,7 @@ end
 
 function Interface:close()
 	-- Here and not while the slider moves.
-	save.write("volume", Game.volume)
+	self:save_volume()
 	self.screen = nil
 	self.parts["Menu"].visible = false
 	self.parts["Status"].visible = true
@@ -187,7 +200,7 @@ function Interface:close()
 end
 
 function Interface:back()
-	save.write("volume", Game.volume)
+	self:save_volume()
 	if self.from then
 		self:open(self.from)
 	elseif self.screen == "Paused" then
@@ -507,7 +520,7 @@ function Interface:on_click(button)
 	elseif name == "Back" then
 		self:back()
 	elseif name == "Quit" then
-		save.write("volume", Game.volume)
+		self:save_volume()
 		quit()
 	elseif name == "Stylized" or name == "Low poly" then
 		self:choose_style(name)
@@ -523,7 +536,7 @@ function Interface:on_click(button)
 end
 
 function Interface:on_change(bar, value)
-	set_volume(value)
+	set_volume(bar.name, value)
 	self:show_volume()
 end
 

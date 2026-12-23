@@ -178,6 +178,18 @@ impl Device {
                 )
                 .map(Playing::Decoded)
                 .map_err(|error| error.to_string()),
+            #[cfg(target_arch = "wasm32")]
+            SoundData::Streamed(bytes) => track
+                .play(crate::stream::Stream {
+                    bytes: bytes.clone(),
+                    volume: decibels(mix.volume),
+                    rate: mix.rate(),
+                    pan: mix.pan(),
+                    looping,
+                    fade_in: fade,
+                })
+                .map(Playing::Streamed)
+                .map_err(|error| error.to_string()),
             #[cfg(not(target_arch = "wasm32"))]
             SoundData::Streamed(bytes) => {
                 let data = StreamingSoundData::from_cursor(std::io::Cursor::new(bytes.clone()))
@@ -202,6 +214,8 @@ pub(crate) enum Playing {
     Decoded(StaticSoundHandle),
     #[cfg(not(target_arch = "wasm32"))]
     Streamed(StreamingSoundHandle<FromFileError>),
+    #[cfg(target_arch = "wasm32")]
+    Streamed(crate::stream::StreamHandle),
     /// No device. Counts down, so that games waiting for a sound to end
     /// behave the same.
     Silent {
@@ -214,7 +228,6 @@ macro_rules! with_handle {
     ($playing:expr, $handle:ident => $body:expr) => {
         match $playing {
             Playing::Decoded($handle) => $body,
-            #[cfg(not(target_arch = "wasm32"))]
             Playing::Streamed($handle) => $body,
             Playing::Silent { .. } => {}
         }
@@ -257,7 +270,6 @@ impl Playing {
     pub fn finished(&mut self, elapsed: f32) -> bool {
         match self {
             Playing::Decoded(handle) => handle.state() == PlaybackState::Stopped,
-            #[cfg(not(target_arch = "wasm32"))]
             Playing::Streamed(handle) => {
                 if let Some(error) = handle.pop_error() {
                     log::error!("a streamed sound stopped early: {error}");

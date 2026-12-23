@@ -1,4 +1,5 @@
-"""All sounds of the game, made of waves and noise."""
+"""All sounds of the game, made of waves and noise. Its music comes from
+games/tools/music.mjs."""
 
 import wave
 
@@ -48,8 +49,7 @@ def together(*parts):
 def save(name, sound, loudest, rate=RATE):
     sound = sound / np.abs(sound).max() * loudest
     # The very end is faded, so that it does not click.
-    if name != "music":
-        sound[-200:] *= np.linspace(1, 0, 200)
+    sound[-200:] *= np.linspace(1, 0, 200)
     path = GAME / "sounds" / f"{name}.wav"
     path.parent.mkdir(exist_ok=True)
     with wave.open(str(path), "wb") as file:
@@ -62,32 +62,6 @@ def save(name, sound, loudest, rate=RATE):
 def bell(pitch, seconds=0.9):
     parts = [(1, 1, 5), (2.01, 0.45, 8), (3.9, 0.25, 12), (5.4, 0.12, 18)]
     return sum(fall(tone(pitch * by, seconds), speed) * volume for by, volume, speed in parts)
-
-
-def music():
-    """A low hum with drops of water and far bells, which starts over without a seam."""
-    length = 20.0
-    t = time(length)
-    whole = lambda pitch: round(pitch * length) / length
-    out = np.zeros(len(t))
-    for pitch, volume, slow in ((55, 1, 0.1), (82.4, 0.55, 0.15), (110, 0.35, 0.05), (130.8, 0.2, 0.2), (164.8, 0.12, 0.1)):
-        swell = 0.65 + 0.35 * np.sin(2 * np.pi * whole(slow) * t + pitch)
-        out += np.sin(2 * np.pi * whole(pitch) * t) * swell * volume
-        out += np.sin(2 * np.pi * whole(pitch * 1.004) * t + 1) * swell * volume * 0.6
-    air = noise(length, 90, 420)
-    out += air * (0.35 + 0.2 * np.sin(2 * np.pi * whole(0.1) * t))
-
-    def put(start, sound, volume):
-        # What rings over the end goes on at the start.
-        for echo in range(5):
-            where = (int((start + echo * 0.41) * RATE) + np.arange(len(sound))) % len(out)
-            out[where] += sound * volume * 0.5**echo
-
-    for start, pitch in ((1.2, 659.3), (4.8, 523.3), (8.1, 784.0), (11.7, 440.0), (12.6, 659.3), (16.4, 587.3)):
-        put(start, bell(pitch, 1.6), 0.13)
-    for start in (2.9, 6.6, 10.2, 14.1, 18.3):
-        put(start, fall(tone(1100, 0.12, 1.9), 40), 0.16)
-    return out
 
 
 def build():
@@ -113,5 +87,3 @@ def build():
     lose = [(at * 0.24, fall(tone(pitch, 0.9, 0.97, 0.3), 4), 1) for at, pitch in enumerate((311, 262, 208, 156))]
     save("lose", together(*lose), 0.55)
     save("tick", fall(tone(620, 0.06, 1.25, 0.3), 60), 0.35)
-    # Nothing in it is high enough to need more.
-    save("music", music()[::2], 0.5, RATE // 2)

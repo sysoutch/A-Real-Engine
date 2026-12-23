@@ -116,6 +116,7 @@ const FILES: &[(&str, &[u8])] = project![
     "scripts/roller.lua",
     "scripts/sinking.lua",
     "scripts/vent.lua",
+    "sounds/music.ogg",
 ];
 
 pub fn game(app: &mut App) {
@@ -512,8 +513,13 @@ mod tests {
         app.tick(crate::STEP);
         app.tick(crate::STEP);
         assert_eq!(text(&mut app, "Play"), "Play level 2");
-        let mut bars = app.world.query::<&real_ui::UiBar>();
-        assert_eq!(bars.single(&app.world).unwrap().value, 0.25);
+        let mut bars = app.world.query::<(&Name, &real_ui::UiBar)>();
+        let mut volume = |app: &mut App, name: &str| {
+            let bar = bars.iter(&app.world).find(|(bar, _)| bar.as_str() == name);
+            bar.unwrap().1.value
+        };
+        assert_eq!(volume(&mut app, "Volume"), 0.25);
+        assert_eq!(volume(&mut app, "Music"), 0.6);
     }
 
     /// The list at the top names every file of the project.
