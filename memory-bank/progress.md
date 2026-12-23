@@ -5,6 +5,14 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- The website shows Coin rush with its five levels: new pictures in both styles, a strip
+  with all levels, new text. All three games and the player for exports are built from
+  the merged state, all pictures and clips of the guides are taken anew (first run of
+  `docs_pictures.py` from start to end: 3 minutes), and "Games in Rust" is among the
+  guides. Coin rush draws its own stick and button, so the page adds none. Checked in
+  Chrome: games with WebGPU and WebGL as a phone, 120 to 144 pictures a second, the
+  settings in all games, 16 pages at two widths without a broken link or picture. Not
+  checked: a real phone, Firefox, Safari, a person playing all five levels.
 - Soft edges are a quality part of their own (`soft edges`: off, low, high, ultra), and
   no level turns them on, not even Ultra. They were hidden in "ground" before. Measured
   in a Chrome window at 2560x1440 with WebGPU and no frame limit, landscape on Ultra,

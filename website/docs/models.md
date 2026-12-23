@@ -27,6 +27,45 @@ The materials of a model belong to its file. To change one, unpack the model,
 choose **Edit material** on a part, make a copy, and pick the copy as the
 part's material.
 
+## Models from words or a picture
+
+URage Now is a program of its own that makes pictures and 3D models on your
+computer with ComfyUI. The engine works without it. When it runs, the editor
+finds it and shows **New model** at the top right, also under **File** and
+**Add**.
+
+![The window for a new model, with the painted picture and the steps next to it](../img/docs/new-model.webp "The picture comes first, so you can take another one before the model is made.")
+
+1. Describe one thing, or choose a picture of it on a plain background. An image
+   of the project works too: right-click it and choose **Make a model of it…**.
+2. Give it a name and choose how much detail it needs.
+3. Choose **Paint the picture**, look at it, then **Make the model**, or
+   **Another picture** if it is not right.
+
+URage Now paints the picture, builds the model and takes the light out of its
+colors, makes a clean mesh with fewer faces, and a low-poly version. This takes
+several minutes. You can close the window and go on working. In the end,
+`models/name.glb` and `models/name_low.glb` are in the project, and **Make a
+sprite** or **Put into the scene** goes on from there.
+
+- Only one thing is made at a time. If URage Now works on something else, the
+  editor waits.
+- **Cancel** stops the picture and the model at once. The two short steps after
+  them come to their end first.
+- If a step fails, the window says why. **Try again** goes on from there and
+  keeps what is finished.
+- The clean mesh needs QuadRemesher, set up in URage Now.
+- The editor looks for URage Now at `http://127.0.0.1:4782`. The window shows the
+  address when nothing answers, and only takes addresses of this computer. The
+  environment variables `URAGE_API_BASE_URL` and `URAGE_API_TOKEN` work too.
+
+This is for single things: a chest, a lamp, a tree, a figure. Put larger things
+together from parts. Ground, hills, beaches and water are never made this way:
+they need collisions and textures that repeat, so use [worlds](worlds.md) or
+planes with a material.
+
+An assistant does the same with `model_generate` and `model_generate_status`.
+
 ## Fewer triangles from afar
 
 A model far away covers a few pixels, and most of its triangles are too small to
@@ -55,7 +94,7 @@ the scene. Scripts read and change it with `quality.get()`, `quality.set(name)`,
 `quality.auto(on)` and `quality.is_auto()`.
 
 **Details** next to it sets each part of the picture on its own: resolution,
-antialiasing, shadows, water, snow, plants, ground, corner shade, glow,
+antialiasing, shadows, water, snow, plants, ground, soft edges, corner shade, glow,
 reflections, clouds and models. A part that was not set goes with the quality.
 For a settings menu, scripts have `quality.part("shadows")` and
 `quality.set_part("shadows", "low")`. The names of the settings are off, low,
@@ -69,7 +108,8 @@ medium, high and ultra, and `"auto"` lets the part go with the quality again.
 | `water` | Ripples, foam, and the light that waves throw on the ground |
 | `snow` | Bumps, cracks deep in the ice, and glitter |
 | `plants` | How much grass is drawn |
-| `ground` | Soft edges, and stones that stand out |
+| `ground` | Stones that stand out, from high on, and from farther away with ultra |
+| `soft edges` | Colors run into each other where things touch. Off with every quality, because it costs a lot |
 | `corner shade` | Darker corners, off or high |
 | `glow` | Bright things shine over their edges, off or high |
 | `reflections` | Mirror images on water and polished things, off or high |
@@ -98,7 +138,7 @@ A game can be drawn in two styles, and change between them while it runs:
 ![Coin rush in the stylized and in the low poly style](../img/docs/styles.webp "The same game in both styles.")
 
 Scripts change it with `style.set("low poly")` and `style.set("stylized")`, and
-`style.get()` says which one is on. The menu of Coin rush does it with two
+`style.get()` says which one is on. The settings of Coin rush do it with two
 buttons. In Rust it is the resource `ArtStyle`, and `SimpleMeshes` says which
 mesh takes the place of another one.
 

@@ -49,6 +49,7 @@
   <a href="assistant-tools.html" aria-current="page">The assistant's tools</a>
   <a href="scripting.html">Scripting in Lua</a>
   <a href="csharp.html">Scripting in C#</a>
+  <a href="rust.html">Games in Rust</a>
   <a href="script-api.html">Script functions</a>
   <a href="models.html">3D models</a>
   <a href="2d.html">2D games</a>
@@ -78,7 +79,7 @@
 <ul><li><code>change</code>: Only the fields to change, for example (name: &quot;Racer&quot;, platforms: [Desktop, Web]).</li></ul>
 <h2 id="project-files">project_files</h2>
 <p>Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts and fonts. Also looks for files that were just written, so call it after adding files to the project folder.</p>
-<ul><li><code>kind</code>: One of: scene, prefab, material, image, model, sound, script, font.</li></ul>
+<ul><li><code>kind</code>: One of: scene, prefab, material, image, model, sound, script, font, sprite.</li></ul>
 <h2 id="project-export">project_export</h2>
 <p>Exports the project as a game that runs without the engine. For Windows: a program named after the game, its files in a pack, and the licenses. For the web: a page with everything it loads, to upload to a website; only games with Lua scripts, not with C#. Uses the project as it is saved, so call scene_save first. Answers with the files it wrote and with what to know before giving the game away.</p>
 <ul><li><code>folder</code>, needed: The folder to write the game into. It is created if needed.</li><li><code>target</code>: windows if left out. One of: windows, web.</li></ul>
@@ -145,6 +146,21 @@
 <h2 id="particles-set">particles_set</h2>
 <p>Changes single settings of an object's particle effect, and leaves the others alone. Can also start over from one of the ready-made effects, or give the particles an image of the project.</p>
 <ul><li><code>effect</code>: Replaces all settings with a ready-made effect first, such as fire or smoke. catalog lists them. Also gives an object without particles an effect.</li><li><code>image</code>: An image of the project for the particles, such as images/leaf.png, or &quot;none&quot; for the picture in the settings.</li><li><code>object</code>, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.</li><li><code>set</code>: Settings by name, as particles_get shows them, for example {&quot;rate&quot;: 60, &quot;lifetime&quot;: [0.5, 1.2], &quot;gravity&quot;: [0, 2, 0], &quot;shape&quot;: &quot;Cone(angle: 0.3, radius: 0.2)&quot;, &quot;color&quot;: [[0, [1, 0.6, 0.2, 1]], [1, [1, 0, 0, 0]]]}.</li></ul>
+<h2 id="model-generate">model_generate</h2>
+<p>Makes a 3D model of one single thing from words or from a picture with URage Now, a program of its own that has to run on the user's computer: a picture, a model from it, a clean mesh, and a low-poly version. Writes models/&lt;name&gt;.glb and models/&lt;name&gt;_low.glb into the project. This keeps the user's graphics card busy for several minutes, so only do it when the user asked for a model or agreed. Answers at once; follow the work with model_generate_status. Only one is made at a time. Never use it for ground, hills, beaches or water: use world_build, or planes with a material.</p>
+<ul><li><code>about</code>: What it is, how it looks and what it is made of, such as: a wooden treasure chest with iron bands, painted by hand. One thing, seen as a whole. Larger things are put together from several models.</li><li><code>faces</code>: 3000 for something simple, 6000 if left out, 12000 for something with many parts.</li><li><code>low_faces</code>: Of the low-poly version. A tenth of <code>faces</code> if left out.</li><li><code>name</code>, needed: The name of the model.</li><li><code>picture</code>: An image of the project to make it from, instead of words.</li><li><code>replace</code>: Replace the model of this name that is there.</li></ul>
+<h2 id="model-generate-status">model_generate_status</h2>
+<p>Says how the model that model_generate makes is coming along, and shows the picture it is made from. Look about every 30 seconds. If a step failed, says why; <code>again</code> goes on where it stopped.</p>
+<ul><li><code>again</code>: Go on after something failed, without repeating what is finished.</li><li><code>cancel</code>: Give it up.</li></ul>
+<h2 id="sprite-get">sprite_get</h2>
+<p>Sprites that are made from 3D models. Each is a recipe, sprites/&lt;name&gt;.sprite.ron, that says how a model is photographed; the images and a prefab are made from it, again after every change. Without a name, lists the recipes and whether their images are up to date. With a name, shows the recipe with all its values, its files, and the animations of its model.</p>
+<ul><li><code>sprite</code>: Such as hero, or sprites/hero.sprite.ron.</li></ul>
+<h2 id="sprite-set">sprite_set</h2>
+<p>Makes a sprite from a 3D model of the project for a 2D game, or changes how one is made, then takes the pictures and answers with them: the smooth ones above, pixel art below. Writes images/&lt;name&gt;.png and &lt;name&gt;_normal.png for 2D lights, &lt;name&gt;_pixel.png and &lt;name&gt;_pixel_normal.png for pixel art, and sprites/&lt;name&gt;.prefab.ron with the animations set up. Put it into the scene with objects_create and that prefab. A new sprite starts with the first animations of its model, seen from the front as the model was made: look at the pictures, then set <code>turn</code> so that it looks to the right.</p>
+<ul><li><code>change</code>: Only the fields to change. All of them: (turn: 90.0 degrees, tilt: 0.0 for how far from above, height: 1.8 meters or 0 for its own, cut: 0.0 to 0.95 missing at the bottom, tint: (1.0, 1.0, 1.0), shade: 0.0 to 1.0 of painted light, show: Still | Turn(pictures: 8, pictures_per_second: 10.0) | Animations([(animation: &quot;Run&quot;, name: &quot;run&quot;, pictures: 8, from: 0.0, to: 1.0, speed: 1.0, looping: true)]), looks: Both | Smooth | PixelArt, pixels_per_meter: 96, pixel_art: (pixels_per_meter: 16, colors: 28, outline: true, brightness: 0.0), by_itself: true to make the images again whenever the model changes).</li><li><code>make</code>: Take the pictures now. True if left out.</li><li><code>model</code>: A model of the project, such as models/hero.glb. Needed for a new sprite.</li><li><code>replace</code>: Also replace images of the same name that the recipe did not make, or that somebody painted on. Only if the user agrees.</li><li><code>sprite</code>, needed: The name of the sprite. A new one is made if there is none.</li></ul>
+<h2 id="sprite-make">sprite_make</h2>
+<p>Takes the pictures of a sprite again, for example after its model changed. Without a name, does it for all sprites whose images are not up to date.</p>
+<ul><li><code>replace</code>: Also replace images that somebody painted on. Only if the user agrees.</li><li><code>sprite</code></li></ul>
 <h2 id="animation-get">animation_get</h2>
 <p>Without an object, lists the animations of the project's models and how long they are. With an object, says which animations it has, which one it starts with in the game, and which one the editor shows right now. Also for sprites with pictures in rows.</p>
 <ul><li><code>object</code>: An object of the scene: its number from scene_objects, or its name if only one object has it.</li></ul>
@@ -214,6 +230,7 @@
         <a href="../docs/assistant-tools.html">The assistant's tools</a>
         <a href="../docs/scripting.html">Scripting in Lua</a>
         <a href="../docs/csharp.html">Scripting in C#</a>
+        <a href="../docs/rust.html">Games in Rust</a>
         <a href="../docs/script-api.html">Script functions</a>
         <a href="../docs/models.html">3D models</a>
         <a href="../docs/2d.html">2D games</a>

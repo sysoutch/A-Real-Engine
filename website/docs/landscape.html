@@ -49,6 +49,7 @@
   <a href="assistant-tools.html">The assistant's tools</a>
   <a href="scripting.html">Scripting in Lua</a>
   <a href="csharp.html">Scripting in C#</a>
+  <a href="rust.html">Games in Rust</a>
   <a href="script-api.html">Script functions</a>
   <a href="models.html">3D models</a>
   <a href="2d.html">2D games</a>
@@ -89,7 +90,8 @@
 <figure style="max-width:960px"><a class="zoom" href="../img/docs/wall.webp"><img src="../img/docs/wall.webp" srcset="../img/docs/wall-small.webp 1000w, ../img/docs/wall.webp 1600w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1600" height="900" loading="lazy" alt="A brick wall whose bricks stand out from the mortar and shade it"></a><figcaption>A flat cube with a height texture of bricks.</figcaption></figure>
 <p>Relief shows with <strong>ground</strong> on High or Ultra quality, and not in the low-poly style. Browsers without WebGPU show the ground without it. It is painted, so the outline of things stays straight and nothing collides with it.</p>
 <h2 id="soft-edges">Soft edges</h2>
-<p>Where two things touch, their colors run into each other a little: a rock into the sand, a step into the street. <strong>Soft edges</strong> in the scene's environment is how far, in meters, and zero turns it off. It is also off on Low quality and in the low-poly style.</p>
+<p>Where two things touch, their colors run into each other a little: a rock into the sand, a step into the street. <strong>Soft edges</strong> in the scene's environment is how far, in meters, and zero turns it off.</p>
+<p>They cost more than most other parts of the picture, so no quality level shows them by itself. Turn them on in the <strong>Game</strong> tab under <strong>Details</strong>, or in a script with <code>quality.set_part(&quot;soft edges&quot;, &quot;high&quot;)</code>. The choices are off, low, high and ultra. The low-poly style never has them.</p>
 <p>To keep one thing hard, give it an <strong>Edge blend</strong> component with the amount 0. It also counts for everything inside the object. Characters that move are hard on their own.</p>
 <h2 id="grass">Grass</h2>
 <p>Use it with a mesh of blades from <code>Mesh::grass</code>.</p>
@@ -162,6 +164,7 @@
         <a href="../docs/assistant-tools.html">The assistant's tools</a>
         <a href="../docs/scripting.html">Scripting in Lua</a>
         <a href="../docs/csharp.html">Scripting in C#</a>
+        <a href="../docs/rust.html">Games in Rust</a>
         <a href="../docs/script-api.html">Script functions</a>
         <a href="../docs/models.html">3D models</a>
         <a href="../docs/2d.html">2D games</a>

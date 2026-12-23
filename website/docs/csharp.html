@@ -49,6 +49,7 @@
   <a href="assistant-tools.html">The assistant's tools</a>
   <a href="scripting.html">Scripting in Lua</a>
   <a href="csharp.html" aria-current="page">Scripting in C#</a>
+  <a href="rust.html">Games in Rust</a>
   <a href="script-api.html">Script functions</a>
   <a href="models.html">3D models</a>
   <a href="2d.html">2D games</a>
@@ -60,7 +61,7 @@
 </aside>
 <main id="main"><article>
 <h1 id="scripting-in-c">Scripting in C#</h1>
-<p>C# scripts do what <a href="scripting.html">Lua scripts</a> do, and both can be used in one game. <code>games/coin_rush_csharp</code> is a complete small game.</p>
+<p>C# scripts do what <a href="scripting.html">Lua scripts</a> do, and both can be used in one game. <code>games/coin_rush_csharp</code> is a small game to look at: the first level of Coin rush, with a simple menu.</p>
 <p>C# runs on Windows. Linux and macOS are not tested yet. It does not run in browsers and on phones yet, so use Lua for games that go there.</p>
 <h2 id="what-you-need">What you need</h2>
 <p>The .NET SDK 10 or newer from <a href="https://dotnet.microsoft.com/download">https://dotnet.microsoft.com/download</a>. Start the editor again after installing it. Nothing else is downloaded.</p>
@@ -87,7 +88,7 @@
 <div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Lua</th><th scope="col">C#</th></tr></thead><tbody><tr><td><code>input.key_pressed(&quot;space&quot;)</code></td><td><code>Input.KeyPressed(&quot;space&quot;)</code></td></tr><tr><td><code>audio.play(&quot;coin&quot;, { volume = 0.5 })</code></td><td><code>Audio.Play(&quot;coin&quot;, volume: 0.5f)</code></td></tr><tr><td><code>find(&quot;Player&quot;)</code>, <code>spawn(…)</code>, <code>quit()</code></td><td><code>Find(&quot;Player&quot;)</code>, <code>Spawn(…)</code>, <code>Quit()</code></td></tr><tr><td><code>entity:look_at(place)</code></td><td><code>Entity.LookAt(place)</code></td></tr><tr><td><code>entity:script(&quot;health&quot;)</code></td><td><code>other.Script&lt;Health&gt;()</code></td></tr><tr><td><code>entity:send(&quot;hurt&quot;, 5)</code></td><td><code>other.Send(&quot;Hurt&quot;, 5)</code></td></tr><tr><td><code>entity:get(&quot;PointLight&quot;).intensity</code></td><td><code>Entity.GetComponent(&quot;PointLight&quot;)[&quot;intensity&quot;].Number</code></td></tr><tr><td><code>entity:set(&quot;PointLight&quot;, { intensity = 5 })</code></td><td><code>Entity.SetComponent(&quot;PointLight&quot;, new { intensity = 5 })</code></td></tr><tr><td><code>print(…)</code></td><td><code>Print(…)</code> or <code>Console.WriteLine(…)</code></td></tr></tbody></table></div>
 <p>Functions that a script can have: <code>Start</code>, <code>Update</code>, <code>FixedUpdate</code>, <code>OnTouch</code>, <code>OnLeave</code>, <code>OnClick</code>, <code>OnChange</code>, <code>OnAnimationEnd</code> and <code>Reloaded</code>.</p>
 <p><code>Send</code> also reaches Lua scripts, where <code>OnHit</code> is called <code>on_hit</code>, and the other way round. They are told a moment later, at the latest in the next frame. <code>Script&lt;T&gt;()</code> only finds C# scripts.</p>
-<p>Functions that a game adds in Rust are called by name: <code>Call(&quot;game.add_score&quot;, 5)</code>.</p>
+<p>Functions that a game adds <a href="rust.html">in Rust</a> are called by name: <code>Call(&quot;game.add_score&quot;, 5)</code>.</p>
 <h2 id="waiting">Waiting</h2>
 <pre tabindex="0"><code>After(2, () =&gt; Entity.Destroy());
 <span class="k">var</span> blinking = Every(0.5f, () =&gt; Print(<span class="s">&quot;blink&quot;</span>));
@@ -107,7 +108,7 @@ Tween(0.5f, part =&gt; Entity.Position = from.Lerp(to, part), ease: <span class=
 <p><code>Save.Write(&quot;best&quot;, points)</code> keeps a value for the next time the game is played. <code>Save.Read(&quot;best&quot;)</code> gives it back, and its <code>IsNil</code> says that there is none:</p>
 <pre tabindex="0"><code><span class="k">var</span> best = Save.Read(<span class="s">&quot;best&quot;</span>);
 <span class="k">float</span> most = best.IsNil ? 0 : best.Number;</code></pre>
-<p>[Scripting](scripting.md#saving) says what can be saved, and where it goes.</p>
+<p><a href="scripting.html#saving">Scripting</a> says what can be saved, and where it goes.</p>
 <h2 id="changing-scripts-while-the-game-runs">Changing scripts while the game runs</h2>
 <p>Save the file. The scripts are compiled in the background, and the game goes on with the new version a moment later. Objects and <code>static</code> fields keep their values.</p>
 <ul><li>Fields that nobody changed get the value of the new version.</li><li><code>After</code>, <code>Every</code>, <code>Run</code> and <code>Tween</code> end, because they belong to the old version. Start them again in <code>Reloaded()</code>.</li><li>If there is a mistake, the old version goes on.</li></ul>
@@ -136,6 +137,7 @@ Tween(0.5f, part =&gt; Entity.Position = from.Lerp(to, part), ease: <span class=
         <a href="../docs/assistant-tools.html">The assistant's tools</a>
         <a href="../docs/scripting.html">Scripting in Lua</a>
         <a href="../docs/csharp.html">Scripting in C#</a>
+        <a href="../docs/rust.html">Games in Rust</a>
         <a href="../docs/script-api.html">Script functions</a>
         <a href="../docs/models.html">3D models</a>
         <a href="../docs/2d.html">2D games</a>

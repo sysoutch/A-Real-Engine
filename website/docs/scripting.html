@@ -49,6 +49,7 @@
   <a href="assistant-tools.html">The assistant's tools</a>
   <a href="scripting.html" aria-current="page">Scripting in Lua</a>
   <a href="csharp.html">Scripting in C#</a>
+  <a href="rust.html">Games in Rust</a>
   <a href="script-api.html">Script functions</a>
   <a href="models.html">3D models</a>
   <a href="2d.html">2D games</a>
@@ -60,7 +61,7 @@
 </aside>
 <main id="main"><article>
 <h1 id="scripting">Scripting</h1>
-<p>Scripts are written in Lua 5.4, or in <a href="csharp.html">C#</a>. This page is about Lua. Scripts are files in the project that end in <code>.lua</code>. All functions are listed in <a href="script-api.html">script functions</a>, and <code>games/coin_rush</code> is a complete small game.</p>
+<p>Scripts are written in Lua 5.4, or in <a href="csharp.html">C#</a>. This page is about Lua. Scripts are files in the project that end in <code>.lua</code>. All functions are listed in <a href="script-api.html">script functions</a>, and <code>games/coin_rush</code> is a complete small game with five levels, menus and saved progress.</p>
 <h2 id="a-first-script">A first script</h2>
 <p>Select an object in the editor, press <strong>Add script</strong>, then <strong>New script…</strong>. The file opens in the program your computer uses for <code>.lua</code> files.</p>
 <figure style="max-width:960px"><a class="zoom" href="../img/docs/script.webp"><img src="../img/docs/script.webp" srcset="../img/docs/script-small.webp 1000w, ../img/docs/script.webp 1920w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1920" height="1152" loading="lazy" alt="The editor with a selected object whose script shows its values in the inspector"></a><figcaption>A script on an object. The values at its top are fields in the inspector.</figcaption></figure>
@@ -156,6 +157,7 @@ spawn({ name = <span class="s">&quot;Box&quot;</span>, MeshRenderer = {}, Collid
         Ok(())
     },
 );</code></pre>
+<p><a href="rust.html#functions-for-lua-and-c">Games in Rust</a> shows where this code goes.</p>
 </article></main>
 </div>
 <footer>
@@ -175,6 +177,7 @@ spawn({ name = <span class="s">&quot;Box&quot;</span>, MeshRenderer = {}, Collid
         <a href="../docs/assistant-tools.html">The assistant's tools</a>
         <a href="../docs/scripting.html">Scripting in Lua</a>
         <a href="../docs/csharp.html">Scripting in C#</a>
+        <a href="../docs/rust.html">Games in Rust</a>
         <a href="../docs/script-api.html">Script functions</a>
         <a href="../docs/models.html">3D models</a>
         <a href="../docs/2d.html">2D games</a>

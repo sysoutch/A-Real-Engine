@@ -49,6 +49,7 @@
   <a href="assistant-tools.html">The assistant's tools</a>
   <a href="scripting.html">Scripting in Lua</a>
   <a href="csharp.html">Scripting in C#</a>
+  <a href="rust.html">Games in Rust</a>
   <a href="script-api.html">Script functions</a>
   <a href="models.html">3D models</a>
   <a href="2d.html">2D games</a>
@@ -86,7 +87,7 @@
 <p>This comes with the version after 0.3.1.</p>
 <div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">File</th><th scope="col">What it is</th></tr></thead><tbody><tr><td><code>index.html</code></td><td>The page that shows the game, with a bar while it loads. Start here if you want to change how it looks</td></tr><tr><td><code>game.pack</code></td><td>The project's files in one</td></tr><tr><td><code>game.js</code>, <code>game_bg.wasm</code></td><td>The engine</td></tr><tr><td><code>icon.png</code></td><td>The project's icon, for the tab and for phones</td></tr><tr><td><code>licenses.txt</code></td><td>The license texts of the libraries</td></tr></tbody></table></div>
 <p>Browsers do not start a game from a file. <strong>Start the game</strong> in the message after the export shows it on your own computer. For others, upload the whole folder to a website. Any host for plain files works, and pages like itch.io take it as a zip.</p>
-<ul><li>Scripts have to be written in Lua. C# scripts do not run in browsers yet, and the export says so.</li><li>It plays with WebGPU, and with WebGL 2 where that is missing. Add <code>?webgl</code> to the address to see how it looks there.</li><li>What scripts [save](scripting.md#saving) stays in the browser of each player.</li><li>On phones, the game shows <a href="interface.html">buttons for fingers</a> if it has some.</li><li>The engine is about 17 MB, and about 6 MB when the website compresses it (gzip or Brotli). Most hosts do.</li><li>With WebGPU, the game is ready about a second after it is loaded. With WebGL 2 on Windows, a 3D game takes about ten seconds the first time, and a 2D game two.</li><li>Each material that comes with the engine takes some of that time, so a game only gets those ready that its scenes, prefabs or scripts name.</li><li>Export into an empty folder, or into the one of the last export. An <code>index.html</code> that is not from an export is never replaced.</li><li>An editor that was built from source needs the player for browsers once: <code>web\build.ps1 -Player</code>.</li></ul>
+<ul><li>Scripts have to be written in Lua. C# scripts do not run in browsers yet, and the export says so.</li><li>It plays with WebGPU, and with WebGL 2 where that is missing. Add <code>?webgl</code> to the address to see how it looks there.</li><li>What scripts <a href="scripting.html#saving">save</a> stays in the browser of each player.</li><li>On phones, the game shows <a href="interface.html">buttons for fingers</a> if it has some.</li><li>The engine is about 17 MB, and about 6 MB when the website compresses it (gzip or Brotli). Most hosts do.</li><li>With WebGPU, the game is ready about a second after it is loaded. With WebGL 2 on Windows, a 3D game takes about ten seconds the first time, and a 2D game two.</li><li>Each material that comes with the engine takes some of that time, so a game only gets those ready that its scenes, prefabs or scripts name.</li><li>Export into an empty folder, or into the one of the last export. An <code>index.html</code> that is not from an export is never replaced.</li><li>An editor that was built from source needs the player for browsers once: <code>web\build.ps1 -Player</code>.</li></ul>
 <h3 id="without-the-window">Without the window</h3>
 <p>An assistant does the same with the tool <code>project_export</code>, and a script with <code>real_editor --export &lt;project folder&gt; &lt;folder&gt;</code>, which opens no window. Add <code>web</code> at the end for browsers.</p>
 <h2 id="game-types">Game types</h2>
@@ -128,6 +129,7 @@
         <a href="../docs/assistant-tools.html">The assistant's tools</a>
         <a href="../docs/scripting.html">Scripting in Lua</a>
         <a href="../docs/csharp.html">Scripting in C#</a>
+        <a href="../docs/rust.html">Games in Rust</a>
         <a href="../docs/script-api.html">Script functions</a>
         <a href="../docs/models.html">3D models</a>
         <a href="../docs/2d.html">2D games</a>

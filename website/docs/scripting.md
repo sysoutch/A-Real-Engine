@@ -2,7 +2,8 @@
 
 Scripts are written in Lua 5.4, or in [C#](csharp.md). This page is about Lua.
 Scripts are files in the project that end in `.lua`. All functions are listed in [script functions](script-api.md), and
-`games/coin_rush` is a complete small game.
+`games/coin_rush` is a complete small game with five levels, menus and saved
+progress.
 
 ## A first script
 
@@ -182,3 +183,5 @@ app.world.resource_mut::<ScriptApi>().function(
     },
 );
 ```
+
+[Games in Rust](rust.md#functions-for-lua-and-c) shows where this code goes.

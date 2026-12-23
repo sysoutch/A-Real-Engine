@@ -14,6 +14,7 @@
 - [The assistant's tools](https://arealengine.com/docs/assistant-tools.md): Everything an assistant can do in the editor, tool by tool.
 - [Scripting in Lua](https://arealengine.com/docs/scripting.md): How to write a first script, wait, react to touches and find mistakes.
 - [Scripting in C#](https://arealengine.com/docs/csharp.md): What is different in C#, what you need for it, and the names of the functions.
+- [Games in Rust](https://arealengine.com/docs/rust.md): A small game from an empty folder, and Rust together with the editor, Lua and C#.
 - [Script functions](https://arealengine.com/docs/script-api.md): Every function and property that scripts can use, in one list.
 - [3D models](https://arealengine.com/docs/models.md): How to bring in glTF models, make them solid and use them in scripts.
 - [2D games](https://arealengine.com/docs/2d.md): Depth, lights and shadows for flat pictures, and one game in two looks.

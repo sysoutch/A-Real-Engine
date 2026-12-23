@@ -21,7 +21,7 @@
 <meta name="twitter:description" content="Depth, lights and shadows for flat pictures, and one game in two looks.">
 <meta name="twitter:image" content="https://arealengine.com/img/share.jpg">
 <link rel="alternate" type="text/markdown" href="2d.md">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"2D games","item":"https://arealengine.com/docs/2d.html"}]},{"@type":"TechArticle","headline":"2D games with lights, shadows and pixel art","description":"Depth, lights and shadows for flat pictures, and one game in two looks.","url":"https://arealengine.com/docs/2d.html","inLanguage":"en","dateModified":"2026-12-23","image":["https://arealengine.com/clips/docs/lamp.webp","https://arealengine.com/img/docs/lights-2d.webp","https://arealengine.com/img/docs/maps-2d.webp","https://arealengine.com/img/docs/looks-2d.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"2D games","item":"https://arealengine.com/docs/2d.html"}]},{"@type":"TechArticle","headline":"2D games with lights, shadows and pixel art","description":"Depth, lights and shadows for flat pictures, and one game in two looks.","url":"https://arealengine.com/docs/2d.html","inLanguage":"en","dateModified":"2026-12-23","image":["https://arealengine.com/clips/docs/lamp.webp","https://arealengine.com/img/docs/lights-2d.webp","https://arealengine.com/img/docs/maps-2d.webp","https://arealengine.com/img/docs/looks-2d.webp","https://arealengine.com/img/docs/sprite-recipe.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
 <link rel="icon" href="../favicon.ico" sizes="48x48">
 <link rel="icon" href="../img/favicon.svg" sizes="any" type="image/svg+xml">
 <link rel="icon" href="../img/icon-192.png" sizes="192x192" type="image/png">
@@ -49,6 +49,7 @@
   <a href="assistant-tools.html">The assistant's tools</a>
   <a href="scripting.html">Scripting in Lua</a>
   <a href="csharp.html">Scripting in C#</a>
+  <a href="rust.html">Games in Rust</a>
   <a href="script-api.html">Script functions</a>
   <a href="models.html">3D models</a>
   <a href="2d.html" aria-current="page">2D games</a>
@@ -105,11 +106,17 @@ style.set(<span class="s">&quot;stylized&quot;</span>)</code></pre>
 <figure style="max-width:960px"><a class="zoom" href="../img/docs/looks-2d.webp"><img src="../img/docs/looks-2d.webp" srcset="../img/docs/looks-2d-small.webp 1000w, ../img/docs/looks-2d.webp 1928w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1928" height="540" loading="lazy" alt="The same scene in both looks"></a><figcaption>Stylized and pixel art. Lights and shadows follow the size of the pixels.</figcaption></figure>
 <p>Images without a <code>_pixel</code> version stay as they are. On a web page the look is also the attribute <code>data-style</code> of the <code>&lt;html&gt;</code> element.</p>
 <h2 id="pictures-from-3d-models">Pictures from 3D models</h2>
-<p>The pictures of the platformer are photos of 3D models. That way they all have the same light, any angle can be taken again, and normal maps come for free. In the engine's source code is a program for it, which needs no other tools:</p>
-<pre tabindex="0"><code>cargo run --release -p real_demos --example sprite_sheet -- hero.glb hero.png 256 90 Idle:4 Run:8</code></pre>
-<p>It writes <code>hero.png</code> with twelve pictures side by side, 256 pixels each, seen from the side, and <code>hero_normal.png</code>. <code>still</code> takes one picture of a model without animations, and <code>turn:8</code> turns it around once.</p>
+<p>The pictures of the platformer are photos of 3D models. That way they all have the same light, any angle can be taken again, and normal maps come for free. The editor does the same for your game, without any other program.</p>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/sprite-recipe.webp"><img src="../img/docs/sprite-recipe.webp" srcset="../img/docs/sprite-recipe-small.webp 1000w, ../img/docs/sprite-recipe.webp 1920w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1920" height="1152" loading="lazy" alt="The window for a sprite, with the smooth picture, the normal map and the pixel art"></a><figcaption>A model of a character with its animations, as a smooth picture, a normal map and pixel art.</figcaption></figure>
+<p>Right-click a model in the assets and choose Make a sprite…, or choose Add, New sprite from a model…. The left side shows the result while you change it:</p>
+<ul><li><strong>Model</strong>: which side is seen (drag the picture to turn it), how far from above, how tall it is in the game, and how much is cut off at the bottom, such as the trunk of a bush.</li><li><strong>Movement</strong>: one picture, a full turn such as for a coin, or animations of the model, each with its own number of pictures. Scripts start them by name.</li><li><strong>Look</strong>: the smooth picture, pixel art or both, how many pixels a meter has, a tint, and how much light and shadow is painted into the picture. With 0, only the 2D lights of the game give it shape.</li><li><strong>Pixel art</strong>: pixels per meter, the number of colors, brightness, and the dark line around it. Use the same pixels per meter for the whole game.</li></ul>
+<p>Make images writes <code>images/hero.png</code>, <code>hero_normal.png</code>, <code>hero_pixel.png</code> and <code>hero_pixel_normal.png</code>, and the prefab <code>sprites/hero.prefab.ron</code> with its size and animations set up. Put into the scene adds that prefab.</p>
+<p>The settings are kept in <code>sprites/hero.sprite.ron</code>. When the model or a setting changes, the assets show the sprite as outdated until its images are made again. With Automatic switched on, that happens on its own. Scenes follow, because they use the prefab, and what you added to the prefab stays. An image that you painted on is never replaced without asking.</p>
+<p>No model yet? With URage Now on your computer, the editor makes one from words or a picture, and <strong>Make a sprite</strong> goes on from there. See <a href="models.html#models-from-words-or-a-picture">3D models</a>.</p>
+<p>An exported game contains only the images. The model stays out if nothing else uses it.</p>
+<p>An assistant does the same with <code>sprite_set</code>, <code>sprite_make</code> and <code>sprite_get</code>.</p>
 <h2 id="not-yet">Not yet</h2>
-<p>A tilemap editor, and making pictures from 3D models inside the editor.</p>
+<p>A tilemap editor.</p>
 </article></main>
 </div>
 <footer>
@@ -129,6 +136,7 @@ style.set(<span class="s">&quot;stylized&quot;</span>)</code></pre>
         <a href="../docs/assistant-tools.html">The assistant's tools</a>
         <a href="../docs/scripting.html">Scripting in Lua</a>
         <a href="../docs/csharp.html">Scripting in C#</a>
+        <a href="../docs/rust.html">Games in Rust</a>
         <a href="../docs/script-api.html">Script functions</a>
         <a href="../docs/models.html">3D models</a>
         <a href="../docs/2d.html">2D games</a>

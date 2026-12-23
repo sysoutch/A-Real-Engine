@@ -138,16 +138,16 @@
   <div class="wide split">
   <div class="rush-text">
     <h2 id="rush-title">Coin rush is a whole small game</h2>
-    <p class="lead">Eight coins, a hero, and a spiky ball that is after you. It was built in the editor with Lua scripts, and the next two parts show how.</p>
+    <p class="lead">Five levels with their own dangers, a menu, settings, and best times that it remembers. It was built in the editor with Lua scripts, and the next two parts show how.</p>
     <p class="actions">
       <a class="button" href="play/?game=coin_rush" data-start><span class="icon play" aria-hidden="true"></span>Play Coin rush</a>
     </p>
-    <p class="note">Loads 30 MB. Walk with WASD or the arrow keys, jump with Space.</p>
+    <p class="note">Loads 34 MB. Walk with WASD or the arrow keys, jump with Space. Phones get a stick and a button.</p>
   </div>
   <div class="screen" data-screen>
   <picture class="poster">
     <source media="(max-width: 767px)" srcset="img/coin-rush-small.webp">
-    <img src="img/coin-rush.webp" srcset="img/coin-rush-small.webp 1000w, img/coin-rush.webp 1920w" sizes="(min-width: 1024px) 60vw, 94vw" width="1920" height="1200" loading="lazy" alt="The level of Coin rush: a small island with green and golden trees, bushes, two stone blocks with grass on top, a wooden jetty and gold coins. The hero stands in the middle with a yellow cap and a backpack, and a ball with spikes waits at the back.">
+    <img src="img/coin-rush.webp" srcset="img/coin-rush-small.webp 1000w, img/coin-rush.webp 1920w" sizes="(min-width: 1024px) 60vw, 94vw" width="1920" height="1200" loading="lazy" alt="The first level of Coin rush: a green island with trees, bushes, flowers and two stone blocks with grass on top. The hero with a yellow cap runs around a block to the coin on it, and a red ball with spikes follows. Six of eight coins are taken.">
   </picture>
   <picture class="poster" data-other-style="low poly">
     <source media="(max-width: 767px)" data-srcset="img/coin-rush-low-poly-small.webp">
@@ -155,6 +155,13 @@
   </picture>
   </div>
   </div>
+  <ol class="wide levels">
+    <li><img src="img/level-meadow.webp" width="640" height="360" loading="lazy" alt="A green island with trees, stone blocks and coins."><h3>Meadow</h3><p>Eight coins, and a spiky ball that is after you.</p></li>
+    <li><img src="img/level-stepping-stones.webp" width="640" height="360" loading="lazy" alt="Sandy islets in the evening light, with flat stones in the water between them."><h3>Stepping stones</h3><p>The stones in the water sink when you stand on them.</p></li>
+    <li><img src="img/level-thin-ice.webp" width="640" height="360" loading="lazy" alt="Snowy islands and ice floes in a gray sea."><h3>Thin ice</h3><p>Slippery ground, holes, and balls that roll across.</p></li>
+    <li><img src="img/level-night-watch.webp" width="640" height="360" loading="lazy" alt="An island at night with walls, and torches that light the grass."><h3>Night watch</h3><p>The balls are asleep until you come too close.</p></li>
+    <li><img src="img/level-volcano.webp" width="640" height="360" loading="lazy" alt="Dark columns of rock that stand in glowing lava."><h3>Volcano</h3><p>Where smoke rises, fire follows.</p></li>
+  </ol>
 </section>
 
 <section class="scripts" id="scripts" aria-labelledby="scripts-title">
@@ -248,7 +255,7 @@
 <section class="editor" id="editor" aria-labelledby="editor-title">
   <div class="wide">
     <div class="text">
-      <h2 id="editor-title">The same level, open in the editor</h2>
+      <h2 id="editor-title">The first level, open in the editor</h2>
       <p>Move, turn and scale things in the scene, change their settings on the right, and press Play to try the game without leaving. Everything can be undone.</p>
     </div>
   </div>
@@ -460,6 +467,7 @@
         <a href="docs/assistant-tools.html">The assistant's tools</a>
         <a href="docs/scripting.html">Scripting in Lua</a>
         <a href="docs/csharp.html">Scripting in C#</a>
+        <a href="docs/rust.html">Games in Rust</a>
         <a href="docs/script-api.html">Script functions</a>
         <a href="docs/models.html">3D models</a>
         <a href="docs/2d.html">2D games</a>

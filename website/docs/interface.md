@@ -3,7 +3,8 @@
 Text, pictures, buttons and bars on the screen. They are objects in a scene like
 all others, made with **Create > Interface** and arranged in the **Game** tab:
 click to select, drag to move, hold Ctrl for steps of 10.
-`games/coin_rush` has a score, a menu and a volume slider to look at.
+`games/coin_rush` has a score, menus, a choice of levels, settings, and a stick for
+fingers to look at.
 
 [![The menu of Coin rush: a selection moves over its buttons, a slider changes, and the game starts](../clips/docs/menu.webp "The menu of Coin rush, used with the arrow keys only.")](../clips/docs/menu.mp4)
 
@@ -75,6 +76,20 @@ down right now, which is what buttons on a touch screen need. In C#, it is
 down on the interface does not act as the mouse, so the next one on the game
 does: `input.mouse("left")` and `input.cursor()` follow that one, and
 `input.dragged()` says how far it was dragged, for looking around.
+
+`find("Stick").held_at` says where on the button the finger is: X to the right and
+Y up, with 1 at the edges, and `nil` when nothing holds it. That makes a round
+button a stick to walk with:
+
+```lua
+local at = find("Stick").held_at
+local walk = at and at:limited(1) or vec()
+```
+
+`ui.size()` is the size of the screen in units. Its shorter side always has 720, so
+`ui.size().x < ui.size().y` is a phone held upright, and a script can put a menu
+below the game instead of beside it. `scripts/interface.lua` in `games/coin_rush`
+does all of this. In C#, they are `Find("Stick").HeldAt` and `Ui.Size()`.
 
 ## Icons in your own games
 

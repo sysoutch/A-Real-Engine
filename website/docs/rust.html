@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Write a game in Rust, step by step – A Real Engine</title>
+<meta name="description" content="A small game from an empty folder, and Rust together with the editor, Lua and C#. A guide to A Real Engine, the free game engine for 2D and 3D.">
+<link rel="canonical" href="https://arealengine.com/docs/rust.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="A Real Engine">
+<meta property="og:title" content="Write a game in Rust, step by step – A Real Engine">
+<meta property="og:description" content="A small game from an empty folder, and Rust together with the editor, Lua and C#.">
+<meta property="og:url" content="https://arealengine.com/docs/rust.html">
+<meta property="og:image" content="https://arealengine.com/img/share.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A meadow with a pond, pines and snowy hills, drawn by the engine. On it: A Real Engine, a game engine for 2D and 3D.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Write a game in Rust, step by step – A Real Engine">
+<meta name="twitter:description" content="A small game from an empty folder, and Rust together with the editor, Lua and C#.">
+<meta name="twitter:image" content="https://arealengine.com/img/share.jpg">
+<link rel="alternate" type="text/markdown" href="rust.md">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Games in Rust","item":"https://arealengine.com/docs/rust.html"}]},{"@type":"TechArticle","headline":"Write a game in Rust, step by step","description":"A small game from an empty folder, and Rust together with the editor, Lua and C#.","url":"https://arealengine.com/docs/rust.html","inLanguage":"en","dateModified":"2026-12-23","image":["https://arealengine.com/img/docs/marble.webp","https://arealengine.com/img/docs/lighthouse.webp","https://arealengine.com/img/docs/rust-editor.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="icon" href="../img/favicon.svg" sizes="any" type="image/svg+xml">
+<link rel="icon" href="../img/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="../img/icon-180.png">
+<link rel="stylesheet" href="../css/site.css">
+<script src="../js/site.js" defer></script>
+</head>
+<body class="docs-page">
+<!-- Made by tools/update.mjs. Change the file in docs/ instead. -->
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <a class="name" href="../"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round"><polygon points="6,26 20,10 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="20,10 44,10 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%)"/><polygon points="20,10 32,26 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 42,26 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 58,26 42,26" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="6,26 22,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="22,26 32,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="32,26 42,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="42,26 58,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%);stroke:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%)"/></g></svg>A Real Engine</a>
+  <nav aria-label="Main">
+    <a href="../#scripts">Scripts</a>
+    <a href="../#editor">Editor</a>
+    <a href="../#platforms">Platforms</a>
+    <a href="../#start">Get started</a>
+    <a href="./">Docs</a>
+  </nav>
+</header>
+<div class="wide docs">
+<aside aria-label="Guides">
+  <a href="projects.html">Starting a project</a>
+  <a href="assistant.html">Working with an assistant</a>
+  <a href="assistant-tools.html">The assistant's tools</a>
+  <a href="scripting.html">Scripting in Lua</a>
+  <a href="csharp.html">Scripting in C#</a>
+  <a href="rust.html" aria-current="page">Games in Rust</a>
+  <a href="script-api.html">Script functions</a>
+  <a href="models.html">3D models</a>
+  <a href="2d.html">2D games</a>
+  <a href="animation.html">Animation</a>
+  <a href="landscape.html">Landscapes</a>
+  <a href="worlds.html">Worlds from text</a>
+  <a href="interface.html">User interfaces</a>
+  <a href="questions.html">Common questions</a>
+</aside>
+<main id="main"><article>
+<h1 id="games-in-rust">Games in Rust</h1>
+<p>The engine is a Rust library. A game can be a Rust program of its own, without the editor, or a project of the editor with some Rust in it. This guide shows both: first a small game from an empty folder, then an island with a flock of gulls.</p>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/marble.webp"><img src="../img/docs/marble.webp" srcset="../img/docs/marble-small.webp 1000w, ../img/docs/marble.webp 1600w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1600" height="900" loading="lazy" alt="A red marble on a small island with grass, coins around it and a pile of crates"></a><figcaption>The game that you write in the first half of this guide.</figcaption></figure>
+<p>You should know the basics of Rust: structs, functions, borrowing. You do not need to know other engines.</p>
+<h2 id="rust-lua-or-c">Rust, Lua or C#?</h2>
+<p>Most games do not need Rust. <a href="scripting.html">Lua</a> and <a href="csharp.html">C#</a> are the better choice for doors, enemies, menus and scores, because a script changes while the game runs, and the editor can export the game with one click.</p>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Take Rust for</th><th scope="col">Take Lua or C# for</th></tr></thead><tbody><tr><td>Many things at once: flocks, crowds, thousands of bullets</td><td>What a single object does</td></tr><tr><td>Work that must be fast: searching paths, making levels</td><td>What you want to try out and change often</td></tr><tr><td>Something that the engine does not have yet</td><td>Games that people without Rust work on too</td></tr><tr><td>A game that is only code, without the editor</td><td>Games that are ready to export from the installed editor</td></tr></tbody></table></div>
+<p>You can mix them. In the second half of this guide, Rust moves the birds and a Lua script scares them.</p>
+<h2 id="a-new-game">A new game</h2>
+<p>Install Rust from <a href="https://rustup.rs">https://rustup.rs</a>, then make a crate:</p>
+<pre tabindex="0"><code>cargo new marble
+cd marble</code></pre>
+<p>Put this into its <code>Cargo.toml</code>, below <code>[package]</code>:</p>
+<pre tabindex="0"><code>[dependencies]
+bevy_ecs = &quot;0.20&quot;
+real_audio = { git = &quot;https://github.com/sysoutch/arealengine&quot; }
+real_engine = { git = &quot;https://github.com/sysoutch/arealengine&quot; }
+real_particles = { git = &quot;https://github.com/sysoutch/arealengine&quot; }
+real_physics = { git = &quot;https://github.com/sysoutch/arealengine&quot; }
+real_ui = { git = &quot;https://github.com/sysoutch/arealengine&quot; }
+
+# Without this, physics is very slow while you develop.
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package.&quot;*&quot;]
+opt-level = 2</code></pre>
+<ul><li>The engine is not on crates.io. Cargo takes it from GitHub and writes the exact version into <code>Cargo.lock</code>. <code>cargo update</code> takes a newer one, and that may need changes in your code, because the engine is young.</li><li>Take only the parts that you use. <code>real_engine</code> has the window, the pictures and the input. The others add one thing each.</li><li><code>bevy_ecs</code> has to be the version that the engine uses. <code>#[derive(Component)]</code> does not work without it.</li></ul>
+<h2 id="a-window">A window</h2>
+<p>This is a whole program. Put it into <code>src/main.rs</code> and start it with <code>cargo run</code>. The first time takes some minutes, because Cargo builds the engine. After that, only your own code is built again.</p>
+<pre tabindex="0"><code><span class="k">use</span> real_engine::prelude::*;
+
+<span class="k">fn</span> main() {
+    <span class="k">let</span> <span class="k">mut</span> app = App::new();
+    app.add_systems(Stage::Startup, setup);
+    app.add_systems(Stage::Update, turn);
+    app.run().expect(<span class="s">&quot;the window closed with an error&quot;</span>);
+}
+
+#[derive(Component)]
+<span class="k">struct</span> Turning {
+    speed: f32, <span class="c">// radians per second</span>
+}
+
+<span class="k">fn</span> setup(
+    <span class="k">mut</span> commands: Commands,
+    <span class="k">mut</span> meshes: ResMut&lt;Assets&lt;Mesh&gt;&gt;,
+    <span class="k">mut</span> materials: ResMut&lt;Assets&lt;Material&gt;&gt;,
+) {
+    commands.spawn((
+        Camera::perspective(),
+        Transform::from_xyz(0.0, 1.5, 4.0).looking_at(Vec3::ZERO, Vec3::Y),
+    ));
+    commands.spawn((
+        DirectionalLight::default(),
+        Transform::from_xyz(3.0, 5.0, 4.0).looking_at(Vec3::ZERO, Vec3::Y),
+    ));
+    commands.spawn((
+        MeshRenderer {
+            mesh: meshes.add(Mesh::cuboid(Vec3::ONE)),
+            material: materials.add(Material::lit(srgb(0.95, 0.55, 0.15))),
+        },
+        Turning { speed: 1.0 },
+    ));
+}
+
+<span class="k">fn</span> turn(time: Res&lt;Time&gt;, <span class="k">mut</span> turning: Query&lt;(&amp;Turning, &amp;<span class="k">mut</span> Transform)&gt;) {
+    <span class="k">for</span> (turning, <span class="k">mut</span> transform) <span class="k">in</span> &amp;<span class="k">mut</span> turning {
+        transform.rotation *= Quat::from_rotation_y(turning.speed * time.delta);
+    }
+}</code></pre>
+<p>You see an orange cube that turns. X points right, Y up, and Z towards you. Lengths are in meters. For a 2D game, take <code>Camera::orthographic(10.0)</code> and spawn a <code>Sprite</code> instead of a <code>MeshRenderer</code>.</p>
+<h2 id="how-a-game-is-put-together">How a game is put together</h2>
+<p>The engine uses <code>bevy_ecs</code>, a part of the engine Bevy. It has four ideas:</p>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Word</th><th scope="col">What it is</th></tr></thead><tbody><tr><td>Entity</td><td>One thing in the game. It is only a number</td></tr><tr><td>Component</td><td>Data on an entity: <code>Transform</code> says where it is, <code>Turning</code> how fast it turns</td></tr><tr><td>System</td><td>A function that runs every frame. Its parameters say what it wants to read and change</td></tr><tr><td>Resource</td><td>Data that exists once: <code>Time</code>, <code>Input</code>, <code>Assets&lt;Mesh&gt;</code></td></tr></tbody></table></div>
+<p><code>turn</code> asks for every entity that has a <code>Turning</code> and a <code>Transform</code>. So ten cubes with <code>Turning</code> turn without another line of code.</p>
+<p>A system runs at the stage where you add it:</p>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Stage</th><th scope="col">When</th><th scope="col">Good for</th></tr></thead><tbody><tr><td><code>Startup</code></td><td>Once, before the first frame</td><td>Loading, building the level</td></tr><tr><td><code>FixedUpdate</code></td><td>60 times a second, also when the computer is slow</td><td>Everything that moves with physics</td></tr><tr><td><code>Update</code></td><td>Once per frame</td><td>The camera, effects, texts</td></tr></tbody></table></div>
+<p>Systems of the same stage can run in any order. Where the order matters, write <code>(first, second).chain()</code>. The <a href="https://docs.rs/bevy_ecs">guide of bevy_ecs</a> explains queries and systems in depth, and all of it holds here, except for the names of the stages.</p>
+<h2 id="the-marble">The marble</h2>
+<p>Now the game from the picture. Empty <code>src/main.rs</code>, then put the pieces of the next parts into it, one after the other. Together they are the whole game.</p>
+<pre tabindex="0"><code><span class="k">use</span> real_audio::{Audio, AudioListener, Sound, Synth};
+<span class="k">use</span> real_engine::prelude::*;
+<span class="k">use</span> real_particles::{presets, ParticleEmitter};
+<span class="k">use</span> real_physics::prelude::*;
+<span class="k">use</span> real_ui::{Anchor, UiElement, UiText};
+
+<span class="k">fn</span> main() {
+    real_engine::show_log();
+    <span class="k">let</span> <span class="k">mut</span> app = App::new();
+    app.insert_resource(WindowConfig {
+        title: <span class="s">&quot;Marble&quot;</span>.into(),
+        ..Default::default()
+    });
+    game(&amp;<span class="k">mut</span> app);
+    app.run().expect(<span class="s">&quot;the window closed with an error&quot;</span>);
+}
+
+<span class="k">pub</span> <span class="k">fn</span> game(app: &amp;<span class="k">mut</span> App) {
+    app.add_plugin(real_physics::plugin)
+        .add_plugin(real_audio::plugin)
+        .add_plugin(real_particles::plugin)
+        .add_plugin(real_ui::plugin)
+        .insert_resource(Score::default())
+        .add_systems(Stage::Startup, (load, build).chain())
+        .add_systems(Stage::FixedUpdate, (roll, collect, fall))
+        .add_systems(Stage::Update, (place_coins, spin, follow, show_score));
+}
+
+#[derive(Component)]
+<span class="k">struct</span> Marble;
+
+#[derive(Component)]
+<span class="k">struct</span> Coin;
+
+#[derive(Resource, Default)]
+<span class="k">struct</span> Score(u32);</code></pre>
+<p>Every part of the engine has a <code>plugin</code>, which adds its systems and resources. A component without data, like <code>Marble</code>, only marks an entity, so that queries can find it.</p>
+<h3 id="loading">Loading</h3>
+<p>What many entities share is made once and kept in a resource. A <code>Handle</code> is a small number that stands for a mesh, a material or a sound, so copying it costs nothing.</p>
+<pre tabindex="0"><code><span class="c">/// What is used again and again while the game runs.</span>
+#[derive(Resource)]
+<span class="k">struct</span> Kit {
+    coin: MeshRenderer,
+    coin_sound: Handle&lt;Sound&gt;,
+    jump_sound: Handle&lt;Sound&gt;,
+    splash_sound: Handle&lt;Sound&gt;,
+}
+
+<span class="k">fn</span> load(
+    <span class="k">mut</span> commands: Commands,
+    <span class="k">mut</span> meshes: ResMut&lt;Assets&lt;Mesh&gt;&gt;,
+    <span class="k">mut</span> materials: ResMut&lt;Assets&lt;Material&gt;&gt;,
+    <span class="k">mut</span> sounds: ResMut&lt;Assets&lt;Sound&gt;&gt;,
+) {
+    <span class="k">let</span> <span class="k">mut</span> gold = Material::lit(srgb(1.0, 0.75, 0.15)).metallic_roughness(0.3, 0.3);
+    gold.emissive = Vec3::new(0.35, 0.18, 0.0); <span class="c">// shines a little by itself</span>
+    commands.insert_resource(Kit {
+        coin: MeshRenderer {
+            mesh: meshes.add(Mesh::cylinder(0.45, 0.12)),
+            material: materials.add(gold),
+        },
+        coin_sound: sounds.add(Synth::coin().into()),
+        jump_sound: sounds.add(Synth::jump().into()),
+        splash_sound: sounds.add(Synth::hit().into()),
+    });
+}</code></pre>
+<p>These sounds are computed. For a file, use <code>Sound::from_bytes(include_bytes!(&quot;coin.ogg&quot;))</code>, and for a picture <code>Image::from_bytes</code>. Files that are built into the program with <code>include_bytes!</code> also work in browsers.</p>
+<h3 id="the-island">The island</h3>
+<pre tabindex="0"><code><span class="k">const</span> START: Vec3 = Vec3::new(0.0, 1.0, 4.0);
+<span class="k">const</span> RADIUS: f32 = 0.5;
+
+<span class="k">fn</span> build(
+    <span class="k">mut</span> commands: Commands,
+    <span class="k">mut</span> meshes: ResMut&lt;Assets&lt;Mesh&gt;&gt;,
+    <span class="k">mut</span> materials: ResMut&lt;Assets&lt;Material&gt;&gt;,
+    <span class="k">mut</span> environment: ResMut&lt;Environment&gt;,
+) {
+    <span class="c">// The sky, and a sun that suits it.</span>
+    <span class="k">let</span> sky = SkyPreset::Fair;
+    sky.change(&amp;<span class="k">mut</span> environment);
+    commands.spawn((
+        sky.light(DirectionalLight::default()),
+        Transform::default().with_rotation(sky.turn(Quat::from_rotation_y(0.7))),
+    ));
+    commands.spawn((Camera::perspective(), AudioListener::three_d()));
+
+    <span class="c">// Water all around. It is only a picture, nothing can touch it.</span>
+    commands.spawn((
+        MeshRenderer {
+            mesh: meshes.add(Mesh::plane(160.0, 200)),
+            material: materials.add(Material::water()),
+        },
+        Transform::from_xyz(0.0, -1.2, 0.0),
+    ));
+
+    <span class="c">// The ground has a collider and no body, so it stays where it is.</span>
+    <span class="k">let</span> size = Vec3::new(16.0, 3.0, 16.0);
+    commands.spawn((
+        MeshRenderer {
+            mesh: meshes.add(Mesh::cuboid(size)),
+            material: materials.add(Material::ground()),
+        },
+        Transform::from_xyz(0.0, -1.5, 0.0),
+        Collider::cuboid(size),
+    ));
+    commands.spawn(MeshRenderer {
+        mesh: meshes.add(Mesh::grass(15.4, 24_000, 0.28, |_, _| Some(0.0))),
+        material: materials.add(Material::grass()),
+    });
+
+    <span class="c">// Crates to push around. A body makes them fall and tumble.</span>
+    <span class="k">let</span> crates = MeshRenderer {
+        mesh: meshes.add(Mesh::cuboid(Vec3::ONE)),
+        material: materials.add(Material::lit(srgb(0.72, 0.45, 0.22))),
+    };
+    <span class="k">for</span> (x, y) <span class="k">in</span> [
+        (-1.1, 0.5),
+        (0.0, 0.5),
+        (1.1, 0.5),
+        (-0.55, 1.5),
+        (0.55, 1.5),
+        (0.0, 2.5),
+    ] {
+        commands.spawn((
+            crates,
+            Transform::from_xyz(x, y, -4.0),
+            RigidBody::dynamic(),
+            Collider::cuboid(Vec3::ONE).with_density(0.3),
+        ));
+    }
+
+    <span class="k">let</span> glossy = Material::lit(srgb(0.85, 0.08, 0.10)).metallic_roughness(0.0, 0.2);
+    commands.spawn((
+        Marble,
+        MeshRenderer {
+            mesh: meshes.add(Mesh::icosphere(RADIUS, 1).faceted()),
+            material: materials.add(glossy),
+        },
+        Transform::from_translation(START),
+        RigidBody::dynamic().with_damping(0.4, 0.4),
+        Collider::sphere(RADIUS).with_friction(1.0),
+        ExternalForces::default(),
+        Presence { radius: 0.9 }, <span class="c">// the grass bends away from it</span>
+    ));
+
+    commands.spawn((
+        UiElement {
+            anchor: Anchor::Top,
+            position: Vec2::new(0.0, 24.0),
+            ..Default::default()
+        },
+        UiText::new(<span class="s">&quot;&quot;</span>, 36.0),
+    ));
+}</code></pre>
+<p>Physics takes what has the right components:</p>
+<ul><li><code>Collider</code> alone is solid and never moves: ground and walls.</li><li><code>RigidBody::dynamic()</code> with a collider falls, rolls and bounces.</li><li><code>RigidBody::kinematic()</code> moves only as you tell it, such as a platform.</li><li><code>CharacterController</code> is for figures that walk. It climbs steps and slopes.</li></ul>
+<p><a href="landscape.html">Landscapes</a> shows more of water, grass and skies, and <a href="interface.html">User interfaces</a> more of texts and buttons.</p>
+<h3 id="rolling-and-jumping">Rolling and jumping</h3>
+<pre tabindex="0"><code><span class="k">fn</span> roll(
+    input: Res&lt;Input&gt;,
+    physics: Res&lt;Physics&gt;,
+    kit: Res&lt;Kit&gt;,
+    <span class="k">mut</span> audio: ResMut&lt;Audio&gt;,
+    marble: Single&lt;(Entity, &amp;Transform, &amp;<span class="k">mut</span> ExternalForces), With&lt;Marble&gt;&gt;,
+) {
+    <span class="k">let</span> (entity, transform, <span class="k">mut</span> forces) = marble.into_inner();
+    <span class="k">let</span> right = input.key_axis(KeyCode::KeyA, KeyCode::KeyD)
+        + input.key_axis(KeyCode::ArrowLeft, KeyCode::ArrowRight)
+        + input.pad_axis(GamepadAxis::LeftStickX);
+    <span class="k">let</span> ahead = input.key_axis(KeyCode::KeyS, KeyCode::KeyW)
+        + input.key_axis(KeyCode::ArrowDown, KeyCode::ArrowUp)
+        + input.pad_axis(GamepadAxis::LeftStickY);
+    forces.force = Vec3::new(right, 0.0, -ahead).clamp_length_max(1.0) * 5.0;
+
+    <span class="k">let</span> jump = input.key_pressed(KeyCode::Space) || input.pad_pressed(GamepadButton::South);
+    <span class="k">let</span> ground = physics.raycast(
+        Dimension::D3,
+        transform.translation,
+        Vec3::NEG_Y,
+        RADIUS + 0.1,
+        PhysicsFilter::default().excluding(entity),
+    );
+    <span class="k">if</span> jump &amp;&amp; ground.is_some() {
+        forces.impulse = Vec3::Y * 3.0;
+        audio.play(kit.jump_sound);
+    }
+}</code></pre>
+<p><code>roll</code> runs in <code>FixedUpdate</code>, right before each step of the physics. That way the marble rolls the same on every computer, however many pictures a second it draws. Two things to know about this stage:</p>
+<ul><li>A frame can have no fixed step, or several. <code>key_pressed</code> knows that: each press is seen by exactly one step, so no jump gets lost.</li><li>Use <code>time.fixed_delta</code> there, and <code>time.delta</code> in <code>Update</code>.</li></ul>
+<p><code>Single</code> is a query for something that exists once. The system does not run while there is none.</p>
+<h3 id="coins">Coins</h3>
+<pre tabindex="0"><code><span class="c">/// Keeps five coins on the island.</span>
+<span class="k">fn</span> place_coins(
+    <span class="k">mut</span> commands: Commands,
+    kit: Res&lt;Kit&gt;,
+    coins: Query&lt;(), With&lt;Coin&gt;&gt;,
+    <span class="k">mut</span> placed: Local&lt;u32&gt;,
+) {
+    <span class="k">for</span> _ <span class="k">in</span> coins.iter().count()..5 {
+        <span class="c">// Each coin lies a part of a turn further around the middle.</span>
+        <span class="k">let</span> angle = *placed <span class="k">as</span> f32 * 2.4;
+        <span class="k">let</span> distance = 3.0 + (*placed % 4) <span class="k">as</span> f32;
+        commands.spawn((
+            Coin,
+            kit.coin,
+            Transform::from_xyz(angle.sin() * distance, 0.8, angle.cos() * distance),
+            Collider::sphere(0.6).as_sensor(),
+        ));
+        *placed += 1;
+    }
+}
+
+<span class="k">fn</span> collect(
+    <span class="k">mut</span> commands: Commands,
+    <span class="k">mut</span> touches: MessageReader&lt;TriggerStarted&gt;,
+    marble: Single&lt;Entity, With&lt;Marble&gt;&gt;,
+    coins: Query&lt;&amp;Transform, With&lt;Coin&gt;&gt;,
+    kit: Res&lt;Kit&gt;,
+    <span class="k">mut</span> score: ResMut&lt;Score&gt;,
+    <span class="k">mut</span> audio: ResMut&lt;Audio&gt;,
+) {
+    <span class="k">for</span> touch <span class="k">in</span> touches.read().filter(|touch| touch.other == *marble) {
+        <span class="k">let</span> Ok(place) = coins.get(touch.sensor) <span class="k">else</span> {
+            <span class="k">continue</span>;
+        };
+        commands.entity(touch.sensor).despawn();
+        commands.spawn((ParticleEmitter::new(presets::glitter()), *place));
+        audio.play(kit.coin_sound);
+        score.0 += 1;
+    }
+}</code></pre>
+<ul><li><code>spawn</code> makes an entity and <code>despawn</code> removes it, together with its children. Both happen after the system is done, not at once.</li><li>A sensor reports what enters it and stops nothing. Solid things report <code>CollisionStarted</code> in the same way.</li><li><code>Local</code> is a value that only this system knows and keeps.</li><li>The <code>glitter</code> effect removes itself when it is over. <code>presets</code> has fire, smoke, sparks, explosions and more.</li></ul>
+<h3 id="falling-turning-following">Falling, turning, following</h3>
+<pre tabindex="0"><code><span class="k">fn</span> fall(
+    <span class="k">mut</span> commands: Commands,
+    kit: Res&lt;Kit&gt;,
+    <span class="k">mut</span> audio: ResMut&lt;Audio&gt;,
+    marble: Single&lt;(&amp;<span class="k">mut</span> Transform, &amp;<span class="k">mut</span> Velocity), With&lt;Marble&gt;&gt;,
+) {
+    <span class="k">let</span> (<span class="k">mut</span> transform, <span class="k">mut</span> velocity) = marble.into_inner();
+    <span class="k">if</span> transform.translation.y &lt; -1.5 {
+        commands.spawn((ParticleEmitter::new(presets::splash()), *transform));
+        audio.play(kit.splash_sound);
+        transform.translation = START;
+        *velocity = Velocity::default();
+    }
+}
+
+<span class="k">fn</span> spin(time: Res&lt;Time&gt;, <span class="k">mut</span> coins: Query&lt;&amp;<span class="k">mut</span> Transform, With&lt;Coin&gt;&gt;) {
+    <span class="k">for</span> <span class="k">mut</span> transform <span class="k">in</span> &amp;<span class="k">mut</span> coins {
+        <span class="c">// On its edge, and turning.</span>
+        <span class="k">let</span> turn = Quat::from_rotation_y(time.elapsed <span class="k">as</span> f32 * 2.0);
+        transform.rotation = turn * Quat::from_rotation_x(1.57);
+    }
+}
+
+<span class="k">fn</span> follow(
+    time: Res&lt;Time&gt;,
+    marble: Single&lt;&amp;Transform, (With&lt;Marble&gt;, Without&lt;Camera&gt;)&gt;,
+    <span class="k">mut</span> camera: Single&lt;&amp;<span class="k">mut</span> Transform, With&lt;Camera&gt;&gt;,
+    <span class="k">mut</span> target: Local&lt;Vec3&gt;,
+) {
+    <span class="k">let</span> part = 1.0 - (-4.0 * time.delta).exp();
+    *target = target.lerp(marble.translation.with_y(0.5), part);
+    <span class="k">let</span> place = *target * 0.8 + Vec3::new(0.0, 4.2, 8.0);
+    **camera = Transform::from_translation(place).looking_at(*target * 0.8 + Vec3::Y, Vec3::Y);
+}
+
+<span class="k">fn</span> show_score(score: Res&lt;Score&gt;, <span class="k">mut</span> texts: Query&lt;&amp;<span class="k">mut</span> UiText&gt;) {
+    <span class="k">if</span> score.is_changed() {
+        <span class="k">for</span> <span class="k">mut</span> text <span class="k">in</span> &amp;<span class="k">mut</span> texts {
+            text.text = format!(<span class="s">&quot;Coins: {}&quot;</span>, score.0);
+        }
+    }
+}</code></pre>
+<p>The camera moves in <code>Update</code>, where the marble has the smooth place that is drawn. <code>Without&lt;Camera&gt;</code> in <code>follow</code> is needed: a system may not read and change the same <code>Transform</code>, and this tells it that the marble and the camera are never the same entity. If you forget it, the program stops at the start and names the system.</p>
+<p>That is the whole game. Roll with WASD, the arrow keys or a gamepad, and jump with Space.</p>
+<h2 id="together-with-the-editor">Together with the editor</h2>
+<p>The second game is a project of the editor: the island, the lighthouse, the models and the prefabs are made by hand there. Rust adds what the engine does not have, a flock of gulls.</p>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/lighthouse.webp"><img src="../img/docs/lighthouse.webp" srcset="../img/docs/lighthouse-small.webp 1000w, ../img/docs/lighthouse.webp 1600w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1600" height="900" loading="lazy" alt="A lighthouse on a small island in the evening, with gulls flying around it"></a><figcaption>The scene comes from the editor, the gulls from Rust.</figcaption></figure>
+<p>It is finished in the engine's source code, in <a href="https://github.com/sysoutch/arealengine/tree/main/games/lighthouse">games/lighthouse</a>. These are its files:</p>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">File</th><th scope="col">What it is</th></tr></thead><tbody><tr><td><code>project</code></td><td>A project like any other. Make yours with the installed editor</td></tr><tr><td><code>src/lib.rs</code></td><td>What Rust adds to the game</td></tr><tr><td><code>src/main.rs</code></td><td>The program that plays it</td></tr><tr><td><code>examples/editor.rs</code></td><td>The editor, with the game's own Rust in it</td></tr><tr><td><code>Cargo.toml</code></td><td>The parts of the engine that it uses</td></tr></tbody></table></div>
+<p>Start with <code>cargo new lighthouse</code>, and put this into its <code>Cargo.toml</code>:</p>
+<pre tabindex="0"><code>[dependencies]
+bevy_ecs = &quot;0.20&quot;
+real_engine = { git = &quot;https://github.com/sysoutch/arealengine&quot; }
+real_runtime = { git = &quot;https://github.com/sysoutch/arealengine&quot; }
+real_scene = { git = &quot;https://github.com/sysoutch/arealengine&quot; }
+real_script = { git = &quot;https://github.com/sysoutch/arealengine&quot; }
+serde = { version = &quot;1&quot;, features = [&quot;derive&quot;] }
+
+[target.'cfg(target_arch = &quot;wasm32&quot;)'.dependencies]
+js-sys = &quot;0.3&quot;
+
+[target.'cfg(not(target_arch = &quot;wasm32&quot;))'.dev-dependencies]
+real_editor = { git = &quot;https://github.com/sysoutch/arealengine&quot; }
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package.&quot;*&quot;]
+opt-level = 2</code></pre>
+<p><code>real_runtime</code> brings all other parts along, with physics, sounds, particles and scripts. Its <code>plugin</code> adds them all at once, and <code>open</code> calls it for you.</p>
+<h3 id="a-component-of-your-own">A component of your own</h3>
+<p>The next pieces together are <code>src/lib.rs</code>. A component that is registered can be saved in scenes, shows up in the editor, and can be read and changed by scripts.</p>
+<pre tabindex="0"><code><span class="k">use</span> real_engine::prelude::*;
+<span class="k">use</span> real_engine::render::Vertex;
+<span class="k">use</span> real_scene::{spawn_one, Registry, SceneEntity, Scenes};
+<span class="k">use</span> real_script::ScriptApi;
+<span class="k">use</span> serde::{Deserialize, Serialize};
+
+<span class="c">/// Everything this game adds to the engine.</span>
+<span class="k">pub</span> <span class="k">fn</span> game(app: &amp;<span class="k">mut</span> App) {
+    app.world
+        .resource_mut::&lt;Registry&gt;()
+        .register::&lt;Flock&gt;(<span class="s">&quot;Flock&quot;</span>);
+    add_functions(&amp;<span class="k">mut</span> app.world.resource_mut());
+    app.add_systems(Stage::FixedUpdate, (hatch, fly).chain())
+        .add_systems(Stage::Update, drop_crate);
+}
+
+<span class="c">/// Gulls that circle around this object.</span>
+#[derive(Component, Clone, Serialize, Deserialize)]
+#[require(Transform)]
+#[serde(default)]
+<span class="k">pub</span> <span class="k">struct</span> Flock {
+    <span class="k">pub</span> birds: u32,
+    <span class="k">pub</span> speed: f32,
+    <span class="k">pub</span> radius: f32,
+}
+
+<span class="k">impl</span> Default <span class="k">for</span> Flock {
+    <span class="k">fn</span> default() -&gt; Self {
+        Self {
+            birds: 150,
+            speed: 6.0,
+            radius: 9.0,
+        }
+    }
+}</code></pre>
+<ul><li>Keep the name <code>&quot;Flock&quot;</code>, because scene files contain it.</li><li><code>#[serde(default)]</code> fills in fields that a scene does not have. So you can add fields later, and old scenes still open.</li><li><code>Registry::hint</code> tells the editor what a field means, such as a color, an angle or a range from 0 to 1. It then shows a fitting control.</li><li>A component with a mesh, a sound or another handle needs <code>register_as</code>, which writes the name of the asset into the scene.</li></ul>
+<h3 id="the-birds">The birds</h3>
+<pre tabindex="0"><code>#[derive(Component)]
+<span class="k">struct</span> Bird {
+    velocity: Vec3,
+}
+
+<span class="c">/// Makes the birds of every new flock.</span>
+<span class="k">fn</span> hatch(
+    <span class="k">mut</span> commands: Commands,
+    <span class="k">mut</span> meshes: ResMut&lt;Assets&lt;Mesh&gt;&gt;,
+    <span class="k">mut</span> materials: ResMut&lt;Assets&lt;Material&gt;&gt;,
+    flocks: Query&lt;(Entity, &amp;Flock), Added&lt;Flock&gt;&gt;,
+) {
+    <span class="k">for</span> (entity, flock) <span class="k">in</span> &amp;flocks {
+        <span class="k">let</span> <span class="k">mut</span> white = Material::lit(srgb(0.96, 0.97, 1.0));
+        white.double_sided = <span class="k">true</span>;
+        white.emissive = Vec3::splat(0.12); <span class="c">// not too dark from below</span>
+        <span class="k">let</span> look = MeshRenderer {
+            mesh: meshes.add(gull()),
+            material: materials.add(white),
+        };
+        <span class="k">for</span> number <span class="k">in</span> 0..flock.birds {
+            <span class="c">// Spread around the circle, a little higher and lower.</span>
+            <span class="k">let</span> turn = Quat::from_rotation_y(number <span class="k">as</span> f32 * 2.4);
+            <span class="k">let</span> height = (number <span class="k">as</span> f32 * 1.7).sin() * 2.0;
+            commands.spawn((
+                look,
+                Transform::from_translation(turn * Vec3::new(flock.radius, height, 0.0)),
+                Bird {
+                    velocity: turn * Vec3::NEG_Z * flock.speed,
+                },
+                ChildOf(entity),
+            ));
+        }
+    }
+}
+
+<span class="c">/// Two wings that point up a little, flying towards -Z.</span>
+<span class="k">fn</span> gull() -&gt; Mesh {
+    <span class="k">let</span> <span class="k">mut</span> mesh = Mesh::default();
+    <span class="k">for</span> side <span class="k">in</span> [-1.0, 1.0] {
+        <span class="k">let</span> corners = [
+            Vec3::new(0.0, 0.0, -0.2),
+            Vec3::new(0.0, 0.0, 0.16),
+            Vec3::new(side * 0.25, 0.12, 0.02),
+            Vec3::new(side * 0.25, 0.12, -0.12),
+            Vec3::new(side * 0.62, 0.05, 0.12),
+        ];
+        <span class="k">let</span> first = mesh.vertices.len() <span class="k">as</span> u32;
+        <span class="k">let</span> vertex = |corner| Vertex::new(corner, Vec3::Y, Vec2::ZERO);
+        mesh.vertices.extend(corners.map(vertex));
+        mesh.indices
+            .extend([0, 1, 2, 0, 2, 3, 3, 2, 4].map(|corner| first + corner));
+    }
+    mesh
+}</code></pre>
+<p><code>Added&lt;Flock&gt;</code> finds only flocks that are new, so this also works when a scene is loaded later or a script makes another flock. The birds are children of the flock: they move with it, and disappear with it.</p>
+<pre tabindex="0"><code><span class="c">/// Birds look at all others of their flock: they keep some distance, fly where</span>
+<span class="c">/// their neighbors fly, and stay near the circle.</span>
+<span class="k">fn</span> fly(
+    time: Res&lt;Time&gt;,
+    flocks: Query&lt;(&amp;Flock, &amp;Children)&gt;,
+    <span class="k">mut</span> birds: Query&lt;(&amp;<span class="k">mut</span> Transform, &amp;<span class="k">mut</span> Bird)&gt;,
+) {
+    <span class="k">for</span> (flock, children) <span class="k">in</span> &amp;flocks {
+        <span class="k">let</span> others: Vec&lt;(Vec3, Vec3)&gt; = birds
+            .iter_many(children)
+            .flatten()
+            .map(|(transform, bird)| (transform.translation, bird.velocity))
+            .collect();
+        <span class="k">for</span> child <span class="k">in</span> children {
+            <span class="k">let</span> Ok((<span class="k">mut</span> transform, <span class="k">mut</span> bird)) = birds.get_mut(*child) <span class="k">else</span> {
+                <span class="k">continue</span>;
+            };
+            <span class="k">let</span> here = transform.translation;
+            <span class="k">let</span> <span class="k">mut</span> apart = Vec3::ZERO;
+            <span class="k">let</span> <span class="k">mut</span> together = Vec3::ZERO;
+            <span class="k">for</span> (there, velocity) <span class="k">in</span> &amp;others {
+                <span class="k">let</span> away = here - *there;
+                <span class="k">let</span> distance = away.length();
+                <span class="k">if</span> distance &gt; 0.0 &amp;&amp; distance &lt; 1.5 {
+                    apart += away / distance * (1.5 - distance);
+                }
+                <span class="k">if</span> distance &lt; 3.0 {
+                    together += *velocity;
+                }
+            }
+            <span class="k">let</span> outward = here.with_y(0.0).normalize_or(Vec3::X);
+            <span class="k">let</span> around = Vec3::Y.cross(outward);
+            <span class="k">let</span> back = outward * flock.radius - here;
+            <span class="k">let</span> wish = apart * 4.0 + together.normalize_or_zero() + around + back * 0.5;
+
+            <span class="k">let</span> velocity = bird.velocity + wish * flock.speed * time.fixed_delta;
+            bird.velocity = velocity.clamp_length(flock.speed * 0.7, flock.speed * 2.0);
+            transform.translation += bird.velocity * time.fixed_delta;
+            <span class="k">let</span> ahead = transform.translation + bird.velocity;
+            *transform = transform.looking_at(ahead, Vec3::Y);
+            <span class="c">// The wings beat, each bird at its own moment.</span>
+            <span class="k">let</span> beat = time.elapsed <span class="k">as</span> f32 * 9.0 + here.x + here.z;
+            transform.scale.y = beat.sin();
+        }
+    }
+}</code></pre>
+<p>180 birds that all look at each other are 32,400 pairs, 60 times a second. A script would be too slow for that, and in Rust it is hardly noticed.</p>
+<h3 id="functions-for-lua-and-c">Functions for Lua and C#</h3>
+<pre tabindex="0"><code><span class="k">fn</span> add_functions(api: &amp;<span class="k">mut</span> ScriptApi) {
+    api.function(
+        <span class="s">&quot;birds.scare&quot;</span>,
+        <span class="s">&quot;place, [distance]&quot;</span>,
+        <span class="s">&quot;Birds near a place fly away from it. Returns how many&quot;</span>,
+        |world, args| {
+            <span class="k">let</span> place = args.vector(0)?;
+            <span class="k">let</span> reach = args.maybe_number(1)?.unwrap_or(10.0);
+            <span class="k">let</span> <span class="k">mut</span> scared = 0.0;
+            <span class="k">let</span> <span class="k">mut</span> birds = world.query::&lt;(&amp;GlobalTransform, &amp;<span class="k">mut</span> Bird)&gt;();
+            <span class="k">for</span> (transform, <span class="k">mut</span> bird) <span class="k">in</span> birds.iter_mut(world) {
+                <span class="k">let</span> away = transform.translation() - place;
+                <span class="k">if</span> away.length() &lt; reach {
+                    bird.velocity += away.normalize_or(Vec3::Y) * 25.0;
+                    scared += 1.0;
+                }
+            }
+            Ok(scared)
+        },
+    );
+}</code></pre>
+<p>A function gets the whole world, so it can read and change everything. <code>args</code> checks what the script passed: if it is wrong, the script's console says which value and in which line. <code>[distance]</code> in the list of parameters only means that it can be left out. <code>ScriptApi</code> also has <code>method</code>, <code>get</code> and <code>set</code>, for <code>object:name()</code> and <code>object.name</code>.</p>
+<p>A script on the lighthouse calls it like any other function:</p>
+<pre tabindex="0"><code><span class="c">-- Space sounds the horn of the lighthouse, and the gulls fly off.</span>
+<span class="k">local</span> Horn = {
+	reach = 12,
+}
+
+<span class="k">function</span> Horn:update()
+	<span class="k">if</span> input.key_pressed(<span class="s">&quot;space&quot;</span>) <span class="k">then</span>
+		audio.play(<span class="s">&quot;explosion&quot;</span>, { pitch = 0.5 })
+		<span class="k">local</span> count = birds.scare(self.entity.position, self.reach)
+		print(count .. <span class="s">&quot; gulls fly off&quot;</span>)
+	<span class="k">end</span>
+<span class="k">end</span>
+
+<span class="k">return</span> Horn</code></pre>
+<p>In C#, functions of a game are called by name:</p>
+<pre tabindex="0"><code><span class="k">var</span> count = Call(<span class="s">&quot;birds.scare&quot;</span>, Entity.Position, 12).Number;</code></pre>
+<h3 id="prefabs-from-rust">Prefabs from Rust</h3>
+<p>Prefabs and <a href="models.html">models</a> of the project have the names of their files. <code>spawn_one</code> makes an object from one of them.</p>
+<pre tabindex="0"><code><span class="c">/// The C key lets a crate fall from the sky, made from a prefab of the editor.</span>
+<span class="k">fn</span> drop_crate(input: Res&lt;Input&gt;, <span class="k">mut</span> commands: Commands, <span class="k">mut</span> count: Local&lt;u32&gt;) {
+    <span class="k">if</span> !input.key_pressed(KeyCode::KeyC) {
+        <span class="k">return</span>;
+    }
+    *count += 1;
+    <span class="k">let</span> angle = *count <span class="k">as</span> f32 * 2.4;
+    <span class="k">let</span> place = Vec3::new(angle.sin() * 3.5, 9.0, angle.cos() * 3.5);
+    commands.queue(<span class="k">move</span> |world: &amp;<span class="k">mut</span> World| {
+        <span class="k">let</span> supplies = SceneEntity {
+            prefab: Some(<span class="s">&quot;prefabs/crate.prefab.ron&quot;</span>.into()),
+            ..Default::default()
+        };
+        <span class="k">match</span> spawn_one(world, &amp;supplies) {
+            Ok(entity) =&gt; {
+                world
+                    .entity_mut(entity)
+                    .insert(Transform::from_translation(place));
+            }
+            Err(error) =&gt; eprintln!(<span class="s">&quot;no crate: {error}&quot;</span>),
+        }
+    });
+}</code></pre>
+<p><code>commands.queue</code> runs a function with the whole world as soon as the system is done. Assets work the same way: <code>Assets&lt;Material&gt;</code> has a <code>find</code> that takes a name such as <code>&quot;materials/red.material.ron&quot;</code>, and <code>real_scene::change</code> goes to another scene.</p>
+<h3 id="playing-the-project">Playing the project</h3>
+<pre tabindex="0"><code><span class="c">/// Adds the game to a project that was opened.</span>
+<span class="k">pub</span> <span class="k">fn</span> with_game(<span class="k">mut</span> app: App) -&gt; Result&lt;App, String&gt; {
+    game(&amp;<span class="k">mut</span> app);
+    <span class="c">// The first scene was made before the program knew `Flock`, so make it again.</span>
+    <span class="k">let</span> scene = app.world.resource::&lt;Scenes&gt;().current.clone();
+    real_scene::change(&amp;<span class="k">mut</span> app.world, &amp;scene).map_err(|error| error.to_string())?;
+    Ok(app)
+}</code></pre>
+<p>And <code>src/main.rs</code>:</p>
+<pre tabindex="0"><code><span class="c">// No console window next to the finished game.</span>
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = <span class="s">&quot;windows&quot;</span>)]
+
+<span class="k">fn</span> main() {
+    real_engine::show_log();
+    <span class="k">let</span> app = open()
+        .and_then(lighthouse::with_game)
+        .expect(<span class="s">&quot;the game could not start&quot;</span>);
+    app.run().expect(<span class="s">&quot;the window closed with an error&quot;</span>);
+}
+
+<span class="c">/// The pack of an exported game, or else the project's folder.</span>
+#[cfg(not(target_arch = <span class="s">&quot;wasm32&quot;</span>))]
+<span class="k">fn</span> open() -&gt; Result&lt;real_engine::app::App, String&gt; {
+    <span class="k">match</span> real_runtime::pack_of_program() {
+        Some(pack) =&gt; real_runtime::open_pack(&amp;pack),
+        None =&gt; real_runtime::open(<span class="s">&quot;project&quot;</span>.as_ref()),
+    }
+}
+
+<span class="c">/// In a browser, the page of an exported game has loaded the pack.</span>
+#[cfg(target_arch = <span class="s">&quot;wasm32&quot;</span>)]
+<span class="k">fn</span> open() -&gt; Result&lt;real_engine::app::App, String&gt; {
+    <span class="k">let</span> pack = js_sys::Reflect::get(&amp;js_sys::global(), &amp;<span class="s">&quot;realPack&quot;</span>.into());
+    <span class="k">let</span> pack = pack.map_err(|_| <span class="s">&quot;the page brings no pack&quot;</span>)?;
+    real_runtime::open_pack_bytes(&amp;js_sys::Uint8Array::new(&amp;pack).to_vec())
+}</code></pre>
+<p><code>open</code> reads the project's folder and shows its first scene, <code>open_pack</code> does the same with the one file that an export makes. Both do not know your components yet, so the log says once that <code>Flock</code> is unknown, before <code>with_game</code> adds it and makes the scene again.</p>
+<p><code>cargo run</code> now plays the game. C lets a crate fall, and Space sounds the horn.</p>
+<h2 id="the-editor-with-your-rust-in-it">The editor with your Rust in it</h2>
+<p>The editor that you install knows only what comes with the engine. It opens the project and keeps <code>Flock</code> in the scene when you save, but it cannot show or play it. For that, the editor has to be built together with your code. It is a library too, so this file, <code>examples/editor.rs</code>, is enough:</p>
+<pre tabindex="0"><code><span class="k">fn</span> main() {
+    #[cfg(not(target_arch = <span class="s">&quot;wasm32&quot;</span>))]
+    real_editor::run(lighthouse::game);
+}</code></pre>
+<p>Start it from the folder of the crate:</p>
+<pre tabindex="0"><code>cargo run --example editor -- project</code></pre>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/rust-editor.webp"><img src="../img/docs/rust-editor.webp" srcset="../img/docs/rust-editor-small.webp 1000w, ../img/docs/rust-editor.webp 1920w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1920" height="1152" loading="lazy" alt="The editor plays the lighthouse. The inspector shows the component Flock with its birds, speed and radius"></a><figcaption>The component Flock in the inspector, next to those of the engine.</figcaption></figure>
+<p><strong>Add component</strong> has <code>Flock</code> now, its fields can be changed, and <strong>Play</strong> runs your systems.</p>
+<ul><li>After changing Rust code, close the editor and start it again. Only scripts change while a game runs.</li><li>Systems run only while the game plays. In the scene view, you do not see the birds.</li><li>The parts of the installed editor that are programs of their own are not next to yours. An <a href="assistant.html">assistant</a> needs <code>real_mcp</code>, which you find in the folder of the installed editor.</li></ul>
+<h2 id="for-windows">For Windows</h2>
+<p>A game that is only code, like the marble, is one file:</p>
+<pre tabindex="0"><code>cargo build --release</code></pre>
+<p><code>target/release/marble.exe</code> is the game. Put <code>#![cfg_attr(not(debug_assertions), windows_subsystem = &quot;windows&quot;)]</code> in the first line of <code>src/main.rs</code>, so that no console opens next to it.</p>
+<p>A game with a project needs its files as well. The export of the editor makes them, but it takes the player that lies next to the editor, and that one does not know your Rust. So put your own there, under the player's name:</p>
+<pre tabindex="0"><code>cargo build --release
+cargo build --release --example editor
+copy target\release\lighthouse.exe target\release\examples\real_player.exe
+cargo run --release --example editor -- --export project dist\windows</code></pre>
+<p><code>dist\windows</code> then has your program, named after the project, and the project in one <code>.pack</code> file. <strong>Export</strong> in the window of your own editor does the same. <a href="projects.html#exporting-a-game">Starting a project</a> says more about exports.</p>
+<p>The libraries inside of your program have licenses that ask for their texts to come along. The installed editor has them for the engine in <code>licenses.txt</code>. Add those of the libraries that you use yourself.</p>
+<h2 id="for-browsers">For browsers</h2>
+<p>A browser needs another build, and a small program that connects it with the page:</p>
+<pre tabindex="0"><code>rustup target add wasm32-unknown-unknown
+cargo build --release --target wasm32-unknown-unknown
+cargo tree --target wasm32-unknown-unknown -i wasm-bindgen --depth 0</code></pre>
+<p>The last line prints the version of <code>wasm-bindgen</code> that your game uses. Install the program with exactly that version, for example:</p>
+<pre tabindex="0"><code>cargo install wasm-bindgen-cli --version 0.2.130</code></pre>
+<p>For the marble:</p>
+<pre tabindex="0"><code>wasm-bindgen --target web --no-typescript --out-dir web --out-name game target/wasm32-unknown-unknown/release/marble.wasm</code></pre>
+<p>Then copy <a href="https://github.com/sysoutch/arealengine/blob/main/web/index.html">index.html</a> from the engine into the folder <code>web</code>. It loads the game and shows it. Upload the folder to any website.</p>
+<p>For a project, the export makes the page. Like above, it needs your own player, this time in <code>dist/web_player</code>:</p>
+<pre tabindex="0"><code>wasm-bindgen --target web --no-typescript --out-dir dist/web_player --out-name game target/wasm32-unknown-unknown/release/lighthouse.wasm
+cargo run --release --example editor -- --export project dist/web web</code></pre>
+<ul><li>Browsers do not open a game from a file. Any small web server works to try it out, such as <code>python -m http.server</code> in the folder of the game.</li><li>C# does not run in browsers, and files cannot be read from the disk there. Use <code>include_bytes!</code>, or a project.</li><li>Sound starts with the first click or key, because browsers want it so.</li></ul>
+<p>If your game is an example inside of the engine's own source code, <code>web\build.ps1 &lt;name&gt; -Package &lt;crate&gt;</code> does all of these steps. The marble is there as <code>guide_marble</code>:</p>
+<pre tabindex="0"><code>.\web\build.ps1 guide_marble -Package real_demos
+node web/serve.mjs</code></pre>
+<h2 id="when-something-goes-wrong">When something goes wrong</h2>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">What you see</th><th scope="col">What it means</th></tr></thead><tbody><tr><td><code>Component</code> is not implemented, or two versions of <code>bevy_ecs</code></td><td><code>bevy_ecs</code> in your <code>Cargo.toml</code> is another version than the engine's</td></tr><tr><td>The program stops and says that a system conflicts with a previous one</td><td>Two parameters of a system could change the same component. Add <code>Without&lt;…&gt;</code> to one of them</td></tr><tr><td>The program stops and says that a resource does not exist</td><td>Its plugin is missing. <code>Audio</code> needs <code>real_audio::plugin</code></td></tr><tr><td>Nothing but black</td><td>There is no camera, or no light</td></tr><tr><td><code>unknown component</code> in the log, and it stays missing</td><td>It is not registered, or registered under another name</td></tr><tr><td>A thing falls through the ground</td><td>One of them has no <code>Collider</code>, or it is so fast that it needs <code>with_ccd()</code></td></tr></tbody></table></div>
+<p><code>real_engine::show_log()</code> at the start of <code>main</code> prints what the engine has to say, such as a file that could not be read.</p>
+</article></main>
+</div>
+<footer>
+  <div class="wide">
+    <div class="pocket" data-gems="../">
+      <p class="pocket-text" role="status">A Real Engine. As opposed to the other kind.</p>
+    </div>
+    <div class="end">
+      <div class="about">
+        <p class="name"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round"><polygon points="6,26 20,10 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="20,10 44,10 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%)"/><polygon points="20,10 32,26 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 42,26 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 58,26 42,26" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="6,26 22,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="22,26 32,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="32,26 42,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="42,26 58,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%);stroke:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%)"/></g></svg>A Real Engine</p>
+        <p>Open source under the <a href="../license.txt">MIT license</a>. Use it for anything, also for games you sell. The code is on <a href="https://github.com/sysoutch/arealengine">GitHub</a>.</p>
+      </div>
+      <nav aria-label="Guides">
+        <p class="label">Guides</p>
+        <a href="../docs/projects.html">Starting a project</a>
+        <a href="../docs/assistant.html">Working with an assistant</a>
+        <a href="../docs/assistant-tools.html">The assistant's tools</a>
+        <a href="../docs/scripting.html">Scripting in Lua</a>
+        <a href="../docs/csharp.html">Scripting in C#</a>
+        <a href="../docs/rust.html">Games in Rust</a>
+        <a href="../docs/script-api.html">Script functions</a>
+        <a href="../docs/models.html">3D models</a>
+        <a href="../docs/2d.html">2D games</a>
+        <a href="../docs/animation.html">Animation</a>
+        <a href="../docs/landscape.html">Landscapes</a>
+        <a href="../docs/worlds.html">Worlds from text</a>
+        <a href="../docs/interface.html">User interfaces</a>
+        <a href="../docs/questions.html">Common questions</a>
+      </nav>
+      <a class="maker" href="https://urage.net/">
+        <img src="../img/urage.webp" width="72" height="72" alt="">
+        <span><span class="label">Made by URage</span>We got angry at other engines, so we built one.</span>
+      </a>
+    </div>
+    <p class="small">All pictures and clips on this page come from the engine. The text is set in Ubuntu (<a href="../fonts/Ubuntu-license.txt">license</a>) and Hack (<a href="../fonts/Hack-Regular-license.txt">license</a>), the fonts of its editor, and the headings in Bricolage Grotesque (<a href="../fonts/BricolageGrotesque-license.txt">license</a>). The icons are from Phosphor (<a href="../icons/Phosphor-license.txt">license</a>). No gems were harmed in the making of this website.</p>
+  </div>
+</footer>
+</body>
+</html>

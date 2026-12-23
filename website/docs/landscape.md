@@ -91,8 +91,12 @@ without WebGPU show the ground without it. It is painted, so the outline of thin
 
 Where two things touch, their colors run into each other a little: a rock into
 the sand, a step into the street. **Soft edges** in the scene's environment is how
-far, in meters, and zero turns it off. It is also off on Low quality and in the
-low-poly style.
+far, in meters, and zero turns it off.
+
+They cost more than most other parts of the picture, so no quality level shows
+them by itself. Turn them on in the **Game** tab under **Details**, or in a
+script with `quality.set_part("soft edges", "high")`. The choices are off, low,
+high and ultra. The low-poly style never has them.
 
 To keep one thing hard, give it an **Edge blend** component with the amount 0. It
 also counts for everything inside the object. Characters that move are hard on
