@@ -126,6 +126,9 @@ struct Runner {
     page_parts: Option<String>,
     #[cfg(target_arch = "wasm32")]
     page_shown: Option<crate::render::Quality>,
+    /// Whether a picture was sent to the graphics card.
+    #[cfg(target_arch = "wasm32")]
+    drew: bool,
     #[cfg(target_arch = "wasm32")]
     stats_shared: Instant,
     #[cfg(target_arch = "wasm32")]
@@ -139,6 +142,17 @@ struct Runner {
 struct BrowserLock {
     held: bool,
     requested: Instant,
+}
+
+/// Writes an attribute of the page around the game.
+#[cfg(target_arch = "wasm32")]
+fn tell_page(name: &str, value: &str) {
+    let page = web_sys::window()
+        .and_then(|window| window.document())
+        .and_then(|document| document.document_element());
+    if let Some(page) = page {
+        let _ = page.set_attribute(name, value);
+    }
 }
 
 /// Whether the browser runs on a phone or a tablet, where fingers are the
@@ -157,8 +171,15 @@ fn is_touch_device() -> bool {
 
 pub(crate) fn run(#[allow(unused_mut)] mut app: App) -> Result<(), EventLoopError> {
     #[cfg(target_arch = "wasm32")]
-    {
-        app.world.resource_mut::<Input>().touch_device = is_touch_device();
+    if is_touch_device() {
+        use crate::render::{Quality, QualityLevel};
+        app.world.resource_mut::<Input>().touch_device = true;
+        let mut quality = app.world.resource_mut::<Quality>();
+        // A game that chose something for itself keeps it.
+        if *quality == Quality::default() {
+            (quality.level, quality.auto_tune) = (QualityLevel::Low, true);
+        }
+        quality.starts_low = true;
     }
     #[cfg(target_arch = "wasm32")]
     console_error_panic_hook::set_once();
@@ -195,6 +216,8 @@ pub(crate) fn run(#[allow(unused_mut)] mut app: App) -> Result<(), EventLoopErro
         page_parts: None,
         #[cfg(target_arch = "wasm32")]
         page_shown: None,
+        #[cfg(target_arch = "wasm32")]
+        drew: false,
         #[cfg(target_arch = "wasm32")]
         stats_shared: Instant::now(),
         #[cfg(target_arch = "wasm32")]
@@ -245,7 +268,8 @@ impl Runner {
 
     /// The page around the game chooses the quality through its attribute
     /// `data-quality`: `low`, `medium`, `high`, `ultra`, or `auto`, which
-    /// starts high and steps down by itself on a slow computer. A game that
+    /// starts high and steps down by itself on a slow computer, and on phones
+    /// starts low and goes up. A game that
     /// changes it writes its choice there. The page's attribute
     /// `data-quality-parts` sets parts of the picture on their own, such as
     /// `shadows=low;glow=off;textures=half`. What is in use is written to
@@ -263,6 +287,7 @@ impl Runner {
         let wanted = page.get_attribute("data-quality");
         if wanted != self.page_quality {
             let level = match wanted.as_deref() {
+                Some("auto") if quality.starts_low => Some((QualityLevel::Low, true)),
                 Some("auto") => Some((QualityLevel::High, true)),
                 Some(name) => QualityLevel::from_name(name).map(|level| (level, false)),
                 None => None,
@@ -431,12 +456,29 @@ impl Runner {
             surface.draw(renderer, (width, height), |renderer, target| {
                 renderer.render(world, target, (width, height));
             });
+            // The page takes its loading picture away when the graphics card is
+            // done with the first one.
+            #[cfg(target_arch = "wasm32")]
+            if !std::mem::replace(&mut self.drew, true) {
+                let done = || tell_page("data-drawn", "yes");
+                renderer.queue().on_submitted_work_done(done);
+            }
         }
     }
 
     fn frame(&mut self, event_loop: &ActiveEventLoop) {
         match self.starting.take() {
             Some(Ok(graphics)) => {
+                // Phones take the graphics card away from pages that ask too
+                // much of it.
+                #[cfg(target_arch = "wasm32")]
+                graphics
+                    .0
+                    .device()
+                    .set_device_lost_callback(|reason, message| {
+                        log::error!("the graphics card is gone: {reason:?} {message}");
+                        tell_page("data-lost", "yes");
+                    });
                 self.graphics = Some(graphics);
                 self.last_frame = Instant::now();
             }

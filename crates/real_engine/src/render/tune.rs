@@ -1,6 +1,7 @@
 //! Watches how fast the game runs, and makes the picture cheaper when the
 //! computer cannot keep up: first with a smaller picture, then with a lower
-//! quality level.
+//! quality level. Phones go the other way: they start low, and up while there
+//! is room.
 
 use bevy_ecs::prelude::*;
 
@@ -9,6 +10,8 @@ use crate::time::Time;
 
 /// The shares of the usual width and height that the picture gets smaller to.
 const SHARES: [f32; 5] = [1.0, 0.9, 0.8, 0.7, 0.6];
+/// What phones start with.
+const PHONE_SHARE: f32 = 0.7;
 /// It never gets smaller than this share of the window.
 const SMALLEST: f32 = 0.5;
 /// Seconds that are looked at together. One slow picture among many, such as
@@ -37,6 +40,8 @@ enum Decision {
     Share(f32),
     /// Go down one level, with this share.
     Lower(f32),
+    /// Go up one level.
+    Higher,
 }
 
 /// What has been seen since the start, or since it was turned on.
@@ -62,6 +67,10 @@ pub(crate) struct Watched {
     wait: f32,
     /// Seconds since a larger picture was tried.
     trial: Option<f32>,
+    /// Whether it may go up a level when the whole picture is fast.
+    climbs: bool,
+    /// Seconds since it went up a level.
+    climbed: Option<f32>,
 }
 
 impl Default for Watched {
@@ -79,6 +88,8 @@ impl Default for Watched {
             too_large: None,
             wait: TRY_AFTER,
             trial: None,
+            climbs: false,
+            climbed: None,
         }
     }
 }
@@ -104,6 +115,18 @@ impl Watched {
         (self.pictures, self.slow_pictures) = (0, 0);
         if !std::mem::replace(&mut self.settled, true) || std::mem::take(&mut self.changed) {
             return None;
+        }
+        if let Some(since) = &mut self.climbed {
+            *since += seconds;
+            if slow {
+                // One level too many. It stays below from now on.
+                (self.climbed, self.climbs) = (None, false);
+                (self.slow, self.fast, self.changed) = (0, 0.0, true);
+                return Some(Decision::Lower(share));
+            }
+            if *since >= TRIAL {
+                self.climbed = None;
+            }
         }
         if let Some(since) = &mut self.trial {
             *since += seconds;
@@ -178,9 +201,15 @@ impl Watched {
         if share >= 1.0 {
             self.before = None;
         }
-        usual?;
         let mut shares = SHARES.into_iter().rev();
-        let larger = shares.find(|next| *next > share + 0.01)?;
+        let larger = usual.and_then(|_| shares.find(|next| *next > share + 0.01));
+        let Some(larger) = larger else {
+            let ready = self.climbs && self.climbed.is_none() && self.fast >= TRY_AFTER;
+            return ready.then(|| {
+                self.climbed = Some(0.0);
+                Decision::Higher
+            });
+        };
         let wait = match self.too_large {
             Some(large) if larger >= large => self.wait,
             _ => TRY_AFTER,
@@ -202,8 +231,12 @@ pub(crate) fn tune_quality(
 ) {
     let chosen = quality.own_part(QualityPart::Resolution).is_some();
     let starts_anew = !quality.auto_tune || chosen || watched.is_none();
-    if starts_anew && quality.auto_resolution != 1.0 {
-        quality.auto_resolution = 1.0;
+    let first = match quality.starts_low && quality.auto_tune && !chosen {
+        true => PHONE_SHARE,
+        false => 1.0,
+    };
+    if starts_anew && quality.auto_resolution != first {
+        quality.auto_resolution = first;
     }
     if !quality.auto_tune {
         *watched = None;
@@ -214,10 +247,24 @@ pub(crate) fn tune_quality(
     let scales = !chosen && cameras.iter().any(|camera| camera.sky);
     let usual = scales.then(|| quality.resolution());
     let usual = usual.map(|now| now / quality.auto_resolution);
-    let watched = watched.get_or_insert_default();
+    let climbs = quality.starts_low;
+    let watched = watched.get_or_insert_with(|| Watched {
+        climbs,
+        ..Default::default()
+    });
     let share = match watched.see(time.real_delta, quality.auto_resolution, usual) {
         None => return,
         Some(Decision::Share(share)) => share,
+        Some(Decision::Higher) => {
+            match quality.level.higher() {
+                Some(higher) => {
+                    log::info!("the game is fast: quality goes up to {higher:?}");
+                    quality.level = higher;
+                }
+                None => (watched.climbs, watched.climbed) = (false, None),
+            }
+            return;
+        }
         Some(Decision::Lower(share)) => {
             if let Some(lower) = quality.level.lower() {
                 log::info!("the game is slow: quality goes down to {lower:?}");
@@ -253,6 +300,7 @@ mod tests {
                         share = next;
                         lowered += 1;
                     }
+                    Decision::Higher => unreachable!("only phones go up"),
                 }
             }
         }
@@ -307,6 +355,38 @@ mod tests {
         // It found out only once that small pictures do not help.
         let smaller = decisions.len() - lowered.len();
         assert!(smaller <= 2, "{decisions:?}");
+    }
+
+    #[test]
+    fn a_phone_goes_up_until_it_is_too_much() {
+        // The time for a whole picture on each level.
+        let play = |times: [f32; 3]| {
+            let mut watched = Watched {
+                climbs: true,
+                ..Default::default()
+            };
+            let (mut now, mut share, mut level, mut changes) = (0.0, PHONE_SHARE, 0, 0);
+            while now < 600.0 {
+                let delta = (times[level] * share * share).max(1.0 / 60.0);
+                now += delta;
+                match watched.see(delta, share, Some(1.0)) {
+                    Some(Decision::Share(next)) => share = next,
+                    Some(Decision::Lower(next)) => (share, level) = (next, level - 1),
+                    Some(Decision::Higher) if level < 2 => level += 1,
+                    Some(Decision::Higher) => watched.climbs = false,
+                    None => continue,
+                }
+                changes += 1;
+            }
+            (level, share, changes)
+        };
+        assert_eq!(play([0.005, 0.01, 0.015]).0, 2);
+        let (level, share, changes) = play([0.01, 0.015, 0.04]);
+        assert_eq!((level, share), (1, 1.0));
+        assert!(changes < 10, "{changes}");
+        // A slow one stays low and gets a smaller picture.
+        let (level, share, _) = play([0.03, 0.06, 0.09]);
+        assert!(level == 0 && share < 0.85, "{level} {share}");
     }
 
     #[test]

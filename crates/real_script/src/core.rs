@@ -410,7 +410,7 @@ fn game(api: &mut ScriptApi) {
         world.resource_mut::<Quality>().level = level;
         Ok(())
     })
-    .function("quality.auto", "on", "With `true` the picture gets cheaper by itself when the game stays below 50 pictures a second: first a 3D picture is drawn smaller, and larger again when there is room, then the quality steps down. It never steps up by itself", |world, args| {
+    .function("quality.auto", "on", "With `true` the picture gets cheaper by itself when the game stays below 50 pictures a second: first a 3D picture is drawn smaller, and larger again when there is room, then the quality steps down. It never steps up by itself, except on phones and tablets: there it starts low and goes up while the game is fast", |world, args| {
         world.resource_mut::<Quality>().auto_tune = args.flag(0)?;
         Ok(())
     })
