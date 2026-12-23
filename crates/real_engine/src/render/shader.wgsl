@@ -393,7 +393,7 @@ fn lens_depth(direction: vec3<f32>) -> f32 {
         return -1.0;
     }
     let size = max(globals.water_waves.z, 0.01);
-    let wave = waves(place.xz / size, globals.camera.w * globals.water_waves.y).x;
+    let wave = waves(place.xz / size, globals.camera.w * globals.water_waves.y, 0.0).x;
     return globals.water.x + wave * globals.water_waves.x - place.y;
 }
 
@@ -1297,23 +1297,37 @@ fn fs_lit(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4
 
 // ------------------------------------------------------------------ water
 
-// Height and slope of the surface: x = height, yz = d/dx and d/dz.
-fn waves(p: vec2<f32>, t: f32) -> vec3<f32> {
+// How much of a pattern can still be drawn when this many of its waves fall into
+// one pixel. Half a wave is the finest a screen can show. Finer ones would
+// turn into stripes and sparkles.
+fn drawable(waves_per_pixel: f32) -> f32 {
+    return 1.0 - smoothstep(0.2, 0.5, waves_per_pixel);
+}
+
+// Height and slope of the surface: x = height, yz = d/dx and d/dz. Waves that
+// are finer than `pixel`, the size of a pixel in units of `p`, are left out. w is
+// how much of the slope is left.
+fn waves(p: vec2<f32>, t: f32, pixel: f32) -> vec4<f32> {
     var directions = array<vec2<f32>, 5>(
         vec2<f32>(0.80, 0.60), vec2<f32>(-0.45, 0.89), vec2<f32>(0.98, -0.20),
         vec2<f32>(0.24, -0.97), vec2<f32>(-0.83, -0.56));
     var sum = vec3<f32>(0.0);
+    var kept = 0.0;
+    var total = 0.0;
     var frequency = 0.55;
     var amplitude = 0.5;
     for (var i = 0; i < 5; i++) {
         let d = directions[i];
         // Longer waves travel faster, as they do in deep water.
         let phase = dot(d, p) * frequency + t * sqrt(9.8 * frequency) * 0.5;
-        sum += vec3<f32>(sin(phase), d * cos(phase) * frequency) * amplitude;
+        let part = drawable(pixel * frequency / 6.2831853);
+        sum += vec3<f32>(sin(phase), d * cos(phase) * frequency) * amplitude * part;
+        kept += amplitude * frequency * part;
+        total += amplitude * frequency;
         frequency *= 1.83;
         amplitude *= 0.52;
     }
-    return sum;
+    return vec4<f32>(sum, kept / total);
 }
 
 @vertex
@@ -1321,7 +1335,9 @@ fn vs_water(v: VertexIn, i: InstanceIn) -> Varyings {
     var out: Varyings;
     var world = (model_matrix(i) * vec4<f32>(v.position, 1.0)).xyz;
     let size = max(material.params.z, 0.01);
-    let wave = waves(world.xz / size, globals.camera.w * material.params.y);
+    // Far away the surface is flat, or its crests would flicker over each other.
+    let wave = waves(world.xz / size, globals.camera.w * material.params.y, 0.0).xyz
+        * (1.0 - smoothstep(60.0, 180.0, distance(world, globals.camera.xyz)));
     // Crest height, used for foam.
     out.uv = vec2<f32>(wave.x, 0.0);
     world.y += wave.x * material.params.x;
@@ -1399,7 +1415,11 @@ fn fs_water(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) ve
 
     // Fine ripples fade out with distance so they do not shimmer.
     let plain = low_poly();
-    let detail = select(1.0 / (1.0 + length(to_camera) * 0.05), 0.0, plain);
+    let pixel = max(length(dpdx(p)), length(dpdy(p)));
+    // The noise of the ripples has three layers, the finest 4.3 times as fine.
+    let detail = select(drawable(pixel * 2.6 * 2.1) / (1.0 + length(to_camera) * 0.05), 0.0, plain);
+    let wave = waves(p, t, pixel);
+    let calm = 1.0 - wave.w;
     let flat_n = facet(in.world, vec3<f32>(0.0, 1.0, 0.0));
     let e = 0.08;
     let ripple_p = p * 2.6 + vec2<f32>(t * 0.45, t * 0.3);
@@ -1408,7 +1428,7 @@ fn fs_water(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) ve
         fbm(ripple_p + vec2<f32>(e, 0.0)) - r0,
         fbm(ripple_p + vec2<f32>(0.0, e)) - r0) / e;
     let ring = rings(in.world, t) * material.extra.w;
-    let slope = waves(p, t).yz * material.params.x / size + ripple * 0.10 * detail + ring.xy;
+    let slope = wave.yz * material.params.x / size + ripple * 0.10 * detail + ring.xy;
     // Low waves would hardly show their facets, so those lean more than they do.
     let n = select(normalize(vec3<f32>(-slope.x, 1.0, -slope.y)),
         normalize(flat_n * vec3<f32>(3.0, 1.0, 3.0)), plain);
@@ -1453,7 +1473,9 @@ fn fs_water(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) ve
         seen_through = thickness;
     }
     let reach = max(material.extra.y, 0.05);
-    let murk = 1.0 - exp(-seen_through / reach);
+    // From afar water only mirrors the sky.
+    let murk = mix(1.0 - exp(-seen_through / reach), 1.0,
+        smoothstep(60.0, 200.0, length(to_camera)));
 
     // Looking straight down shows the deep color, and crests let light through.
     let crest = smoothstep(-0.4, 1.0, in.uv.x);
@@ -1468,21 +1490,23 @@ fn fs_water(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) ve
     var color = mix(body, sky_color(reflection_direction), fresnel);
 
     let h = normalize(v + sun);
-    color += globals.sun_color.rgb * pow(max(dot(n, h), 0.0), 420.0) * 2.2 * lit;
+    // Smoothed waves still scatter the sun, as a wide and weaker shine.
+    color += globals.sun_color.rgb * pow(max(dot(n, h), 0.0), mix(420.0, 60.0, calm)) * mix(2.2, 0.35, calm) * lit;
 
     // Foam is a thin lace that only gathers on the highest crests.
     let foam_p = p * 1.9 - vec2<f32>(t * 0.12, t * 0.08);
     let foam_noise = fbm(foam_p * 1.6);
     let lace = 1.0 - smoothstep(0.03, 0.22, cracks(foam_p * 1.7 + foam_noise * 1.3));
     let gather = smoothstep(0.72, 1.15, crest * 0.8 + foam_noise * 0.5);
-    var foam = gather * mix(lace, 1.0, gather * 0.35) * material.params.w;
+    let fine = drawable(pixel * 3.2);
+    var foam = gather * mix(lace, 1.0, gather * 0.35) * material.params.w * fine;
 
     // Along the shore: a solid edge, and lines that wander towards the land.
     let shore = max(material.extra.x, 0.0001);
     let near = thickness / shore + (foam_noise - 0.5) * 0.7;
     let edge = 1.0 - smoothstep(0.10, 0.32, near);
     let lines = smoothstep(0.55, 0.9, sin(near * 9.0 + t * 1.6 + foam_noise * 4.0))
-        * (1.0 - smoothstep(0.3, 1.0, near)) * mix(0.35, 1.0, lace);
+        * (1.0 - smoothstep(0.3, 1.0, near)) * mix(0.35, 1.0, lace) * fine;
     foam += max(edge, lines) * step(0.0001, material.extra.x) * step(thickness, shore * 4.0);
     // The low-poly style has one clean band along the shore.
     foam = select(foam, 0.9 * step(thickness, shore * 0.35 * (1.0 + 0.3 * sin(t * 1.4)))
