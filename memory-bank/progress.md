@@ -14,13 +14,15 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   Cinematic and Dreamy change by 1.3 to 1.7 of 255 on average, and torches glow
   more. In Chrome with WebGPU and WebGL the three games run without messages.
   It costs 0.1 to 0.4 ms per frame in `stress` (RTX 3090, other programs running).
-  Not checked: a device without float pictures.
+  Building all programs of the shaders example with the old compiler FXC took 45
+  seconds instead of 41. Not checked: a device without float pictures.
   Shadows (REND-25): up to four maps from near to far instead of one, and shadows of
   things that stand still are kept from picture to picture. `stress` at High: 25 draw
   calls become 17 and 3.4 million triangles 1.9 million, as many as without shadows.
-  The time stays the same within what other programs change (3.3 to 3.6 ms before,
-  3.2 to 3.5 after, with HDR in it). When everything moves, four maps cost more than
-  one did: 29 calls and 0.7 to 1 ms more. Checked: kept shadows are the same to the
+  The time per picture stays the same: 2.6 to 2.8 ms at High before all three parts
+  and 2.6 to 2.7 after, 4.5 to 4.6 and 4.4 at Ultra, 1.2 at Low (RTX 3090, two runs
+  each in a quiet moment). When everything is drawn anew, four maps cost more than
+  one did: 29 calls and 0.6 ms more. Checked: kept shadows are the same to the
   last pixel as new ones while things start, stop and vanish; a camera that comes
   from two sides sees the same shadows (7 of 16,384 pixels differ); pictures of the
   landscape, Coin rush and Knockdown before and after; Chrome with WebGPU and WebGL.
