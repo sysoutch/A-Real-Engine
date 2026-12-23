@@ -8,6 +8,7 @@ mod mood;
 mod overlay;
 mod path_edge;
 mod pipelines;
+mod plants;
 mod scene;
 mod shadow;
 mod skin;

@@ -1510,7 +1510,12 @@ fn part_words(part: QualityPart) -> (&'static str, Color32, &'static str, &'stat
             "Snow",
             "Bumps, cracks deep in the ice, and glitter.",
         ),
-        QualityPart::Plants => (icons::PLANT, GREEN, "Plants", "How much grass is drawn."),
+        QualityPart::Plants => (
+            icons::PLANT,
+            GREEN,
+            "Plants",
+            "How much grass is drawn, and how far away it thins out.",
+        ),
         QualityPart::Ground => (
             icons::MOUNTAINS,
             GREEN,

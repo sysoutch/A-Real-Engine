@@ -9,12 +9,13 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Quat, Vec3, Vec4};
 use wgpu::util::DeviceExt;
 
-use super::culling::{box_around, cut, join, Frustum, Hidden, Occluder, Piece};
+use super::culling::{box_around, cut, join, Frustum, Hidden, Occluder, Piece, MOST_RANGES};
 use super::light_2d::{LightUniform, Lights2d, MAX_LIGHTS, RAYS};
 use super::overlay::OverlayPass;
 use super::pipelines::{
     Blend, BloomStep, Look, Pipeline, Pipelines, LIGHT, OBJECTS, OCCLUSION, SHADOW,
 };
+use super::plants::{layers_at, Plants};
 use super::shadow::{self, mix, number_of, Kept, Redraw, SunMaps, MAX_CASCADES};
 use super::skin::BoneEntities;
 use super::steps::{fitting, Simplifier};
@@ -93,6 +94,7 @@ struct Globals {
     sky_glow: Vec4,
     sky_more: Vec4,
     sky_image: Vec4,
+    plants: Vec4,
     detail: Vec4,
     presences: [Vec4; MAX_PRESENCES],
     points: [PointUniform; MAX_POINTS],
@@ -218,6 +220,8 @@ struct GpuMesh {
     radius: f32,
     /// The parts of a large mesh, in the order of its indices.
     pieces: Vec<Piece>,
+    /// How its plants thin out. Only for the copies of [`plants_of`].
+    plants: Option<Plants>,
     /// For each vertex, the bones that hold it.
     skin: Option<wgpu::Buffer>,
     /// In how many pictures simpler versions were missed.
@@ -290,6 +294,15 @@ struct Caster {
 
 /// Copies of a mesh, each with its [`Candidate::room`].
 type Batch = Vec<(Instance, f32)>;
+
+/// The reach of plants counts for a camera with this tangent of half its
+/// field of view, which is the usual 60 degrees.
+const PLANTS_VIEW: f32 = 0.577;
+
+/// The number of the copy of a mesh whose plants thin out with the distance.
+fn plants_of(mesh: u32) -> u32 {
+    mesh | 0xF << 28
+}
 
 /// How many of the same large mesh are drawn in pieces. More of them see
 /// nearly every piece anyway.
@@ -1843,11 +1856,27 @@ impl Renderer {
             let simple = world.get_resource::<SimpleMeshes>()?;
             simple.get(mesh)
         };
+        // One looks through the wireframe.
+        let see_through = world.get_resource::<ViewMode>() == Some(&ViewMode::Wire);
+        // Plants have a copy of their mesh that thins out with the distance.
+        // The low-poly style has few of them, and draws them as they are.
+        let mesh_of = |renderer: &MeshRenderer| {
+            let material = materials.get(renderer.material);
+            let grass = material.is_some_and(|material| material.surface == Surface::Grass);
+            match grass && !low_poly_style && !see_through {
+                true => plants_of(renderer.mesh.index),
+                false => renderer.mesh.index,
+            }
+        };
         for model in &models {
-            self.prepare_mesh(world, model.renderer.mesh.index);
+            self.prepare_mesh(world, mesh_of(&model.renderer));
             self.prepare_material(world, model.renderer.material.index);
             if let Some(low_poly) = model.low_poly {
-                self.prepare_mesh(world, low_poly.mesh.index);
+                let low_poly = MeshRenderer {
+                    mesh: low_poly.mesh,
+                    material: low_poly.material,
+                };
+                self.prepare_mesh(world, mesh_of(&low_poly));
                 self.prepare_material(world, low_poly.material.index);
             }
             if low_poly_style {
@@ -1909,8 +1938,6 @@ impl Renderer {
         hidden.begin();
         let mut kept = std::mem::take(&mut self.kept);
         kept.begin();
-        // One looks through the wireframe.
-        let see_through = world.get_resource::<ViewMode>() == Some(&ViewMode::Wire);
         let hiding = culling.hidden && !see_through && hidden.is_worth_it();
         let mut missing: BTreeSet<u32> = BTreeSet::new();
         let views = cameras
@@ -1949,8 +1976,21 @@ impl Renderer {
                     Projection::Orthographic { height, .. } => (size.1 as f32 / height, false),
                 };
 
-                // Those that show mirror images come last.
-                let mut batches: BTreeMap<(bool, Look, u32, u32), Batch> = BTreeMap::new();
+                let (reach, blades) = (globals.plants.x, globals.detail.z);
+                // How many layers of the plants in a box can show.
+                let layers = |matrix: &Mat4, low: Vec3, high: Vec3| {
+                    let (low, high) = box_around(matrix, low, high);
+                    let away = position.distance(position.clamp(low, high));
+                    let reach = match culling.steps {
+                        true => reach * largest_scale(matrix),
+                        false => 0.0,
+                    };
+                    layers_at(away, reach, blades)
+                };
+
+                // Those that show mirror images come last. The last number is
+                // for plants, how many layers show.
+                let mut batches: BTreeMap<(bool, Look, u32, u32, u8), Batch> = BTreeMap::new();
                 let mut casters: Vec<Caster> = Vec::new();
                 let mut candidates: Vec<Candidate> = Vec::with_capacity(models.len());
                 let mut occluders: Vec<Occluder> = Vec::new();
@@ -1963,7 +2003,7 @@ impl Renderer {
                     // the lighter version takes the place of the full one.
                     let mut renderer = model.renderer;
                     if let Some(low_poly) = model.low_poly {
-                        let full = self.meshes.get(&renderer.mesh.index);
+                        let full = self.meshes.get(&mesh_of(&renderer));
                         let center = full.map_or(Vec3::ZERO, |shape| shape.center);
                         let distance = matrix.transform_point3(center).distance(position);
                         if low_poly_style || low_poly.shown(distance, &quality) {
@@ -1992,7 +2032,7 @@ impl Renderer {
                             if material.unlit { 0.0 } else { model.object.z },
                         ),
                     };
-                    let (material_index, full) = (renderer.material.index, renderer.mesh.index);
+                    let (material_index, full) = (renderer.material.index, mesh_of(renderer));
                     let full_count = self.meshes.get(&full).map_or(0, |mesh| mesh.count);
                     let mut mesh = full;
                     // Small on the screen, fewer triangles look the same. What
@@ -2143,8 +2183,11 @@ impl Renderer {
                             instance,
                         });
                     } else {
+                        let plants = shape.filter(|shape| shape.plants.is_some());
+                        let layers =
+                            plants.map_or(0, |shape| layers(matrix, shape.low, shape.high));
                         batches
-                            .entry((late, look, material_index, mesh))
+                            .entry((late, look, material_index, mesh, layers))
                             .or_default()
                             .push((instance, room));
                     }
@@ -2154,8 +2197,31 @@ impl Renderer {
                 let mut parts = |mesh: u32,
                                  batch: &[(Instance, f32)],
                                  within: &Frustum,
-                                 also_hidden: bool|
+                                 also_hidden: bool,
+                                 most: u8|
                  -> Option<Vec<Range<u32>>> {
+                    let plants = self.meshes.get(&mesh).and_then(|mesh| mesh.plants.as_ref());
+                    if let Some(plants) = plants {
+                        if !culling.pieces || batch.len() > FEW {
+                            return Some(vec![plants.whole(most)]);
+                        }
+                        let ranges = plants.parts(|low, high, triangles| {
+                            let shown = batch.iter().map(|(instance, room)| {
+                                let matrix = &instance.model;
+                                let (from, to) = box_around(matrix, low, high);
+                                let radius =
+                                    (to - from).length() * 0.5 + MOVING_MARGIN * (room - 1.0);
+                                match within.touches((from + to) * 0.5, radius)
+                                    && !is_hidden(matrix, low, high, *room, triangles)
+                                {
+                                    true => layers(matrix, low, high),
+                                    false => 0,
+                                }
+                            });
+                            shown.max().unwrap_or(0)
+                        });
+                        return (!ranges.is_empty()).then_some(ranges);
+                    }
                     let pieces = match self.meshes.get(&mesh) {
                         Some(mesh) if culling.pieces && batch.len() <= FEW => &mesh.pieces,
                         _ => return Some(Vec::new()),
@@ -2178,13 +2244,13 @@ impl Renderer {
                                     ))
                         })
                     });
-                    let ranges = join(visible.map(|piece| piece.indices.clone()));
+                    let ranges = join(visible.map(|piece| piece.indices.clone()), MOST_RANGES);
                     (!ranges.is_empty()).then_some(ranges)
                 };
                 let opaque = batches
                     .into_iter()
-                    .filter_map(|((late, look, material, mesh), batch)| {
-                        let ranges = parts(mesh, &batch, &seen, true)?;
+                    .filter_map(|((late, look, material, mesh, layers), batch)| {
+                        let ranges = parts(mesh, &batch, &seen, true, layers)?;
                         let start = instances.len() as u32;
                         instances.extend(batch.into_iter().map(|(instance, _)| instance));
                         Some(Draw {
@@ -2253,7 +2319,7 @@ impl Renderer {
                         let casters = casting
                             .into_iter()
                             .filter_map(|((look, material, mesh), batch)| {
-                                let ranges = parts(mesh, &batch, &lit, false)?;
+                                let ranges = parts(mesh, &batch, &lit, false, u8::MAX)?;
                                 let start = instances.len() as u32;
                                 instances.extend(batch.into_iter().map(|(instance, _)| instance));
                                 Some(Draw {
@@ -2621,6 +2687,15 @@ impl Renderer {
                 },
             ),
             sky_image: Vec4::new(skybox.image_turn / 360.0, 0.0, 0.0, 0.0),
+            plants: {
+                // Zoomed in, far plants look as large as near ones. Without
+                // perspective there is no far and near.
+                let zoom = match camera.projection {
+                    Projection::Perspective { fov_y, .. } => PLANTS_VIEW / (fov_y * 0.5).tan(),
+                    Projection::Orthographic { .. } => 0.0,
+                };
+                Vec4::new(quality.plants_reach() * zoom, 0.0, 0.0, 0.0)
+            },
             detail: {
                 let step = |part| match quality.part(part) {
                     Detail::Off | Detail::Low => 0.0,
@@ -2807,6 +2882,7 @@ impl Renderer {
                     high: full.high,
                     radius: full.radius,
                     pieces: Vec::new(),
+                    plants: None,
                     skin: full.skin.clone(),
                     missed: 0,
                     steps: Some(Vec::new()),
@@ -2821,11 +2897,14 @@ impl Renderer {
         }
     }
 
-    fn prepare_mesh(&mut self, world: &World, index: u32) {
+    /// Sends a mesh to the graphics card if it is new, also by the number of
+    /// [`plants_of`].
+    fn prepare_mesh(&mut self, world: &World, number: u32) {
+        let index = number & !plants_of(0);
         let Some((mesh, version)) = world.resource::<Assets<Mesh>>().versioned(index) else {
             return;
         };
-        let current = self.meshes.get(&index).map(|mesh| mesh.version);
+        let current = self.meshes.get(&number).map(|mesh| mesh.version);
         if current == Some(version) || mesh.indices.is_empty() {
             return;
         }
@@ -2843,22 +2922,25 @@ impl Renderer {
             .map(|vertex| Vec3::from(vertex.position));
         let low = corners.clone().reduce(Vec3::min).unwrap_or_default();
         let high = corners.reduce(Vec3::max).unwrap_or_default();
-        let (sorted, pieces) = match cut(mesh) {
-            Some((indices, pieces)) => (Some(indices), pieces),
-            None => (None, Vec::new()),
-        };
+        let (mut sorted, mut pieces) = (None, Vec::new());
+        let (mut plants, mut described) = (None, None);
+        if number != index {
+            let (made, vertices, indices) = Plants::new(mesh);
+            (plants, described, sorted) = (Some(made), Some(vertices), Some(indices));
+        } else if let Some((indices, made)) = cut(mesh) {
+            (sorted, pieces) = (Some(indices), made);
+        }
+        let vertices = described.as_ref().unwrap_or(&mesh.vertices);
         let indices = sorted.as_ref().unwrap_or(&mesh.indices);
         let mesh = GpuMesh {
             version,
             pieces,
+            plants,
             center: (low + high) * 0.5,
             low,
             high,
             radius: (high - low).length() * 0.5,
-            vertices: buffer(
-                bytemuck::cast_slice(&mesh.vertices),
-                wgpu::BufferUsages::VERTEX,
-            ),
+            vertices: buffer(bytemuck::cast_slice(vertices), wgpu::BufferUsages::VERTEX),
             indices: buffer(bytemuck::cast_slice(indices), wgpu::BufferUsages::INDEX),
             count: mesh.indices.len() as u32,
             edges: None,
@@ -2871,7 +2953,7 @@ impl Renderer {
                 )
             }),
         };
-        self.meshes.insert(index, mesh);
+        self.meshes.insert(number, mesh);
     }
 
     /// Uploads an image if needed and returns its version.
