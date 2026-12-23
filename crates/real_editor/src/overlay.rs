@@ -73,6 +73,11 @@ pub fn icon(world: &World, entity: Entity) -> Option<&'static str> {
         Some(icons::VIDEO_CAMERA)
     } else if world.get::<DirectionalLight>(entity).is_some() {
         Some(icons::SUN)
+    } else if let Some(light) = world.get::<Light2d>(entity) {
+        Some(match light.kind {
+            Light2dKind::Lamp => icons::LIGHTBULB,
+            _ => icons::SUN,
+        })
     } else if world.get::<PointLight>(entity).is_some() {
         Some(icons::LIGHTBULB)
     } else if world.get::<ParticleEmitter>(entity).is_some() {
@@ -350,6 +355,24 @@ pub fn selection(
                 [Vec3::X, Vec3::Y, Vec3::Z].map(|axis| axis * light.range),
                 INFO,
             );
+        }
+        match world.get::<Light2d>(entity) {
+            Some(light) if light.kind == Light2dKind::Lamp => {
+                let step = std::f32::consts::TAU / 48.0;
+                let on_ring = |index: i32| {
+                    place + (Vec2::from_angle(index as f32 * step) * light.range).extend(0.0)
+                };
+                for index in 0..48 {
+                    push(lines, on_ring(index), on_ring(index + 1), INFO);
+                }
+            }
+            Some(light) if light.kind == Light2dKind::Sun => {
+                for x in [-0.8, -0.4, 0.0, 0.4, 0.8] {
+                    let from = place + turned[0] * x;
+                    push(lines, from, from - turned[1] * 2.5, INFO);
+                }
+            }
+            _ => {}
         }
         if world.get::<DirectionalLight>(entity).is_some() {
             for (x, y) in [(0.0, 0.0), (0.4, 0.0), (-0.4, 0.0), (0.0, 0.4), (0.0, -0.4)] {

@@ -50,7 +50,7 @@ roads that are ready to use. It is small enough to read.
 ## What is missing?
 
 The engine is young. There are no apps for phones, no
-JavaScript, no tilemap editor, no 2D lights and no way for characters to find a
+JavaScript, no tilemap editor and no way for characters to find a
 path around obstacles.
 
 ## What does the editor need?

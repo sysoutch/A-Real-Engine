@@ -247,6 +247,45 @@ pub fn pack_file(path: &Path, bytes: &[u8]) -> Result<Vec<u8>, String> {
     pack(bytes, &find).map(|packed| packed.into_owned())
 }
 
+/// What marks the pixel-art version of an image: "hero_pixel.png" belongs to
+/// "hero.png".
+const PIXEL_ENDING: &str = "_pixel";
+
+/// `hero_normal.png` says where the parts of `hero.png` face, for 2D lights.
+const NORMAL_ENDING: &str = "_normal";
+
+fn is_pixel_version(name: &str) -> bool {
+    let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
+    stem.ends_with(PIXEL_ENDING)
+}
+
+/// Lets an image know its pixel-art version and its normal map, whichever of
+/// them is loaded last.
+fn pair_images(world: &mut World, name: &str) {
+    let Some((stem, ending)) = name.rsplit_once('.') else {
+        return;
+    };
+    let stem = stem.strip_suffix(NORMAL_ENDING).unwrap_or(stem);
+    // The picture that all others belong to.
+    let plain = stem.strip_suffix(PIXEL_ENDING).unwrap_or(stem);
+    let images = world.resource::<Assets<Image>>();
+    let find = |stem: &str, more: &str| images.find(&format!("{stem}{more}.{ending}"));
+    let full = find(plain, "");
+    let pixels = find(plain, PIXEL_ENDING);
+    let around = find(plain, NORMAL_ENDING);
+    let own = find(&format!("{plain}{PIXEL_ENDING}"), NORMAL_ENDING);
+    let mut known = world.resource_mut::<NormalImages>();
+    if let (Some(full), Some(normals)) = (full, around) {
+        known.insert(full, normals);
+    }
+    if let (Some(pixels), Some(normals)) = (pixels, own.or(around)) {
+        known.insert(pixels, normals);
+    }
+    if let (Some(full), Some(pixels)) = (full, pixels) {
+        world.resource_mut::<PixelImages>().insert(full, pixels);
+    }
+}
+
 fn load_bytes(
     world: &mut World,
     settings: &ProjectSettings,
@@ -258,8 +297,9 @@ fn load_bytes(
     match kind {
         AssetKind::Image => {
             let mut image = Image::from_bytes(&bytes).map_err(|error| error.to_string())?;
-            image.nearest = settings.pixel_art;
+            image.nearest = settings.pixel_art || is_pixel_version(name);
             world.resource_mut::<Assets<Image>>().add_named(name, image);
+            pair_images(world, name);
         }
         AssetKind::Model => crate::add_model(world, name, &bytes)?,
         AssetKind::Sound => {
@@ -420,5 +460,49 @@ mod tests {
         let waits = |name| spare.contains(&materials.find(name).unwrap());
         assert!(!waits("water"));
         assert!(waits("snow") && waits("grass"));
+    }
+
+    #[test]
+    fn images_know_their_pixel_versions_whichever_comes_first() {
+        let mut picture = std::io::Cursor::new(Vec::new());
+        image::RgbaImage::new(2, 2)
+            .write_to(&mut picture, image::ImageFormat::Png)
+            .unwrap();
+        let mut app = App::new();
+        let settings = ProjectSettings::default();
+        for name in [
+            "images/a.png",
+            "images/a_pixel.png",
+            "images/b_pixel.png",
+            "images/b.png",
+        ] {
+            let bytes = picture.get_ref().clone();
+            load_bytes(&mut app.world, &settings, AssetKind::Image, name, bytes).unwrap();
+        }
+        let images = app.world.resource::<Assets<Image>>();
+        let pairs = app.world.resource::<PixelImages>();
+        for name in ["a", "b"] {
+            let full = images.find(&format!("images/{name}.png")).unwrap();
+            let pixels = images.find(&format!("images/{name}_pixel.png")).unwrap();
+            assert_eq!(pairs.get(full), Some(pixels));
+            assert!(images.get(pixels).unwrap().nearest && !images.get(full).unwrap().nearest);
+        }
+
+        // Pixel art uses the normal map of the other picture until it has one.
+        let mut load = |name: &str| {
+            let bytes = picture.get_ref().clone();
+            load_bytes(&mut app.world, &settings, AssetKind::Image, name, bytes).unwrap();
+            let images = app.world.resource::<Assets<Image>>();
+            let known = app.world.resource::<NormalImages>();
+            ["a", "a_pixel"].map(|name| {
+                let shown = images.find(&format!("images/{name}.png")).unwrap();
+                let normals = known.get(shown)?;
+                ["images/a_normal.png", "images/a_pixel_normal.png"]
+                    .iter()
+                    .position(|name| images.find(name) == Some(normals))
+            })
+        };
+        assert_eq!(load("images/a_normal.png"), [Some(0), Some(0)]);
+        assert_eq!(load("images/a_pixel_normal.png"), [Some(0), Some(1)]);
     }
 }

@@ -5,6 +5,17 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- 2D lights and shadows (REND-13): `Light2d` (lamp, sun, surroundings) and
+  `Shadow2d`, with soft shadows, normal maps found by name (`x_normal.png`) and
+  light that follows the pixels in pixel art. In the editor under Create → Light,
+  in scenes, and through the assistant. A second look for 2D games: with
+  `style.set("pixel art")` every image shows its `_pixel` version. New guide
+  `docs/2d.md`. The platformer is made anew from 3D models: layers of depth, sea,
+  crabs, torches as checkpoints, day, evening and night (key N, or the page's sky),
+  in both looks. Its pictures come from `crates/real_demos/tools/platformer_pictures.py`.
+  Also fixed: a game started in the editor did not know which pixel, normal and
+  low-poly versions belong to its images and meshes. Checked: tests, a bot that
+  finishes the level, pictures at day, evening and night in both looks on Windows.
 - Each part of the picture has a setting of its own now (REND-31): resolution,
   antialiasing, shadows, water, snow, plants, ground, corner shade, glow,
   reflections, clouds and models. What is not set goes with the quality level. In

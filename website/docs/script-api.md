@@ -52,8 +52,8 @@ for how to write scripts. Arguments in brackets can be left out.
 - `scene.name()`: The name of the scene that is shown
 - `scene.restart()`: Starts this scene again
 - `sky.set(name)`: Gives the game a ready-made sky and turns its sun to suit: Clear, Fair, Overcast, Storm, Golden hour, Sunset, Night, Aurora or Candy
-- `style.get()`: How the game is drawn: `"stylized"` or `"low poly"`
-- `style.set(name)`: Draws the whole game `"stylized"`, or `"low poly"` with flat facets and plain colors
+- `style.get()`: How the game is drawn: `"stylized"`, `"low poly"` or `"pixel art"`
+- `style.set(name)`: Draws the whole game `"stylized"`, `"low poly"` with flat facets and plain colors, or in 2D `"pixel art"` with the images whose names end with `_pixel`
 - `time.delta()`: Seconds since the last frame
 - `time.now()`: Seconds since the game started
 - `time.set_speed(speed)`: 1 is normal, 0.5 is slow motion, 0 stops everything

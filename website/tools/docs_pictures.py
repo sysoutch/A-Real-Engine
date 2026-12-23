@@ -35,6 +35,7 @@ PICTURES = {
         "mistake-csharp": ("mistake-csharp", (330, 620, 1440, 1152)),
     },
     "models": {"models": ("models", None), "replace": ("replace", (0, 0, 1440, 900))},
+    "2d": {"lights-2d": ("lights", None)},
     "animation": {"states": ("states", [(1443, 538, 1917, 1345), (1443, 1345, 1917, 2084)]), "sheet": ("sheet", None)},
     "landscape": {"environment": ("environment", [(1443, 285, 1917, 1230), (1443, 1230, 1917, 2338)])},
     "interface": {"editor": ("editor", None), "create": ("create", (0, 0, 1000, 800))},
@@ -45,6 +46,7 @@ CLIPS = {
     "projects": {"kart": ("kart", (960, 540), 28, 0.42)},
     "assistant": {"camp": ("camp", (1440, 864), 25, 0.99)},
     "scripting": {"easing": ("easing", (960, 540), 25, 0.17)},
+    "2d": {"lamp": ("lamp", (960, 540), 25, 0.2)},
     "animation": {
         "movements": ("movements", (960, 540), 23, 0.3, (960, 540, 150, 150)),
         "rules": ("rules", (960, 540), 28, 0.5),
@@ -135,6 +137,9 @@ def take(guide):
         if guide == "projects":
             grid("games", 3, [(label, previews / f"{file}.jpg") for label, file in GAMES])
             grid("cameras", 3, [(label, previews / f"{file}.jpg") for label, file in CAMERAS])
+        if guide == "2d":
+            save(Image.open(taken / "maps.png"), "maps-2d")
+            grid("looks-2d", 2, [(label, taken / f"{file}.png") for label, file in [("Stylized", "stylized"), ("Pixel art", "pixels")]], (960, 540))
         if guide == "models":
             grid("quality", 2, [(name.title(), taken / f"quality-{name}.png") for name in ["low", "medium", "high", "ultra"]], (800, 450))
             small = root / "website/img"

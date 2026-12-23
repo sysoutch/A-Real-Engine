@@ -3427,6 +3427,7 @@ name = "real_runtime"
 version = "0.3.1"
 dependencies = [
  "bevy_ecs",
+ "image",
  "js-sys",
  "log",
  "real_animation",

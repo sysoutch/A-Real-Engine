@@ -159,9 +159,9 @@ public static class Quality
 
 public static class Style
 {
-    /// <summary>How the game is drawn: "stylized" or "low poly".</summary>
+    /// <summary>How the game is drawn: "stylized", "low poly" or "pixel art".</summary>
     public static string Get() => Host.Function("style.get").Text;
-    /// <summary>Draws the whole game "stylized", or "low poly" with flat facets and plain colors.</summary>
+    /// <summary>Draws the whole game "stylized", "low poly" with flat facets and plain colors, or in 2D "pixel art" with the images whose names end with "_pixel".</summary>
     public static void Set(string name) => Host.Function("style.set", name);
 }
 

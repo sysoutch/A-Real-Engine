@@ -10,10 +10,13 @@ fn main() {
         platformer::bot,
         &[
             (0.5, "start"),
+            (1.4, "hut"),
             (2.6, "crate"),
+            (3.4, "ruins"),
             (4.0, "blocks"),
             (7.5, "platform"),
-            (12.0, "end"),
+            (12.0, "raft"),
+            (17.0, "end"),
         ],
     );
 }

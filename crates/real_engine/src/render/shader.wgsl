@@ -3,6 +3,14 @@ struct PointLight {
     color: vec4<f32>,
 };
 
+// Shines on sprites, see light_2d.rs.
+struct FlatLight {
+    place: vec4<f32>,         // position, range
+    color: vec4<f32>,         // color, how many layers it reaches
+    way: vec4<f32>,           // where a sun shines, height, it is a sun
+    shade: vec4<f32>,         // how dark shadows are, softness, length, depth of light in things
+};
+
 struct Globals {
     view_proj: mat4x4<f32>,
     inv_view_proj: mat4x4<f32>,
@@ -36,6 +44,9 @@ struct Globals {
     detail: vec4<f32>,        // water and snow: 0 low, 1 medium, 2 high; share of the blades of grass
     presences: array<vec4<f32>, 8>, // position, radius
     points: array<PointLight, 8>,
+    flat_light: vec4<f32>,    // light on sprites from everywhere, there is light for sprites
+    flat_counts: vec4<f32>,   // lights for sprites, their first row in flat_rays
+    flat_lights: array<FlatLight, 16>,
 };
 
 struct Material {
@@ -67,6 +78,10 @@ struct Material {
 @group(0) @binding(11) var noise_map: texture_2d<f32>;    // random numbers, 256 by 256
 @group(0) @binding(12) var sky_map: texture_2d<f32>;      // a picture of the whole sky
 @group(0) @binding(13) var sky_sampler: sampler;
+
+// Where the rays of the lights for sprites enter the first thing and leave it,
+// and the same for the next ray.
+@group(0) @binding(14) var flat_rays: texture_2d<f32>;
 
 @group(1) @binding(0) var<uniform> material: Material;
 @group(1) @binding(1) var color_texture: texture_2d<f32>;
@@ -3254,15 +3269,117 @@ fn sprite_corner(index: u32, i: InstanceIn) -> Varyings {
     return out;
 }
 
+// How much of a light arrives along one ray, `far` away from it.
+fn flat_ray(light: FlatLight, row: i32, slot: f32, far: f32) -> f32 {
+    let place = select(slot - 1024.0 * floor(slot / 1024.0), clamp(slot, 0.0, 1023.0), light.way.w > 0.5);
+    let first = floor(place);
+    let rays = textureLoad(flat_rays, vec2<i32>(min(i32(first), 1023), row), 0);
+    let into = max(vec2<f32>(far) - rays.xz, vec2<f32>(0.0));
+    let behind = vec2<f32>(far) - rays.yw;
+    // Light gets weaker inside of a thing, and behind it there is none.
+    let inside = into / light.shade.w;
+    let glow = 1.0 / (1.0 + inside * inside);
+    let gone = clamp(behind / light.shade.z, vec2<f32>(0.0), vec2<f32>(1.0));
+    let open = select(glow, gone * gone, behind > vec2<f32>(0.0));
+    return mix(open.x, open.y, place - first);
+}
+
+fn flat_shadow(light: FlatLight, row: i32, slot: f32, far: f32) -> f32 {
+    // How wide the light looks from here, in rays.
+    let sun = light.way.w > 0.5;
+    let wide = light.shade.y * 0.5
+        * select(1024.0 / (6.2831853 * max(far, 0.2)), 512.0 / light.place.w, sun);
+    // Edges are sharp next to what casts the shadow, and soft far away.
+    var blocked = far;
+    for (var i = -1; i <= 1; i++) {
+        let at = slot + f32(i) * wide;
+        let place = select(at - 1024.0 * floor(at / 1024.0), clamp(at, 0.0, 1023.0), sun);
+        blocked = min(blocked, textureLoad(flat_rays, vec2<i32>(min(i32(place), 1023), row), 0).y);
+    }
+    let gap = max(far - blocked, 0.0);
+    let soft = clamp(select(gap / max(blocked, 0.2), gap * 0.25, sun), 0.0, 2.0) * wide + 0.75;
+    var open = 0.0;
+    for (var i = 0; i < 8; i++) {
+        open += flat_ray(light, row, slot + (f32(i) - 3.5) / 3.5 * soft, far);
+    }
+    return mix(1.0, open / 8.0, light.shade.x);
+}
+
+// The light that falls on a sprite. `n` is where its picture faces here, and
+// `uneven` is 1 if that is known.
+fn light_on_sprite(world: vec3<f32>, n: vec3<f32>, uneven: f32) -> vec3<f32> {
+    var light = globals.flat_light.rgb;
+    for (var i = 0; i < i32(globals.flat_counts.x); i++) {
+        let lamp = globals.flat_lights[i];
+        if abs(world.z - lamp.place.z) > lamp.color.w {
+            continue;
+        }
+        let offset = world.xy - lamp.place.xy;
+        var far = length(offset);
+        var strength = 1.0;
+        var slot = 0.0;
+        var to_light = vec3<f32>(-offset, lamp.way.z);
+        if lamp.way.w > 0.5 {
+            let along = dot(offset, lamp.way.xy);
+            let across = dot(offset, vec2<f32>(-lamp.way.y, lamp.way.x));
+            far = along + lamp.place.w;
+            slot = (across / lamp.place.w * 0.5 + 0.5) * 1024.0;
+            to_light = vec3<f32>(-lamp.way.xy, lamp.way.z);
+        } else {
+            let share = far / lamp.place.w;
+            if share >= 1.0 {
+                continue;
+            }
+            strength = (1.0 - share * share) * (1.0 - share * share);
+            slot = (atan2(offset.y, offset.x) / 6.2831853 + 0.5) * 1024.0;
+        }
+        // A flat picture is as bright as its light. An uneven one is brighter
+        // where it faces the light, and darker where it does not.
+        let facing = max(dot(n, normalize(to_light + vec3<f32>(0.0, 0.0, 0.0001))), 0.0);
+        strength *= mix(1.0, facing * 1.35, uneven);
+        if strength > 0.0 && lamp.shade.x > 0.0 {
+            strength *= flat_shadow(lamp, i32(globals.flat_counts.y) + i, slot, far);
+        }
+        light += lamp.color.rgb * strength;
+    }
+    return light;
+}
+
 @fragment
 fn fs_sprite(in: Varyings) -> @location(0) vec4<f32> {
-    let color = textureSample(color_texture, color_sampler, in.uv) * in.color;
+    var color = textureSample(color_texture, color_sampler, in.uv) * in.color;
+    let bumps = textureSample(normal_texture, color_sampler, in.uv).xyz * 2.0 - 1.0;
+    if in.spot.x > 0.5 && globals.flat_light.w > 0.5 && color.a > 0.0 {
+        let right = normalize(in.normal);
+        let up = -normalize(in.origin);
+        let n = right * bumps.x + up * bumps.y + vec3<f32>(0.0, 0.0, max(bumps.z, 0.01));
+        var place = in.world;
+        if material.options.y > 0.5 {
+            // Pixel art is lit one pixel at a time, or its light would be
+            // finer than its picture.
+            let size = vec2<f32>(textureDimensions(color_texture));
+            let missing = (floor(in.uv * size) + 0.5) / size - in.uv;
+            place += in.normal * missing.x + in.origin * missing.y;
+        }
+        let light = light_on_sprite(place, normalize(n), material.options.x);
+        color = vec4<f32>(color.rgb * light, color.a);
+    }
     return vec4<f32>(encode_target(clamp(color.rgb, vec3<f32>(0.0), vec3<f32>(1.0))), color.a);
 }
 
 @vertex
 fn vs_sprite(@builtin(vertex_index) index: u32, i: InstanceIn) -> Varyings {
-    return sprite_corner(index, i);
+    var plain = i;
+    plain.m0.w = 0.0;
+    var out = sprite_corner(index, plain);
+    // Where right and down are on the picture, which may be mirrored, and how
+    // far one gets there from one edge of the whole picture to the other.
+    let shown = i.region.zw - i.region.xy;
+    out.normal = i.m0.xyz / select(shown.x, 1.0, abs(shown.x) < 1e-6);
+    out.origin = -i.m1.xyz / select(shown.y, 1.0, abs(shown.y) < 1e-6);
+    // Whether light falls on it is in the last row of its matrix.
+    out.spot = vec2<f32>(i.m0.w, 0.0);
+    return out;
 }
 
 // Like a sprite, and it knows how softly it ends and how much light it takes.

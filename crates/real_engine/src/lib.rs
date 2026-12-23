@@ -24,11 +24,11 @@ pub mod prelude {
     pub use crate::input::{GamepadAxis, GamepadButton, Input, KeyCode, MouseButton};
     pub use crate::render::{
         srgb, ArtStyle, Billboard, Billboards, Camera, Culling, Detail, DirectionalLight,
-        EdgeBlend, Environment, FrameStats, Image, Line, Lines, Look, LookPreset, LowPoly,
-        Material, Mesh, MeshRenderer, Overlay, OverlayQuad, PathEdge, PathShape, PointLight,
-        Presence, Projection, Quality, QualityLevel, QualityPart, Road, SimpleMeshes, SkyPreset,
-        Skybox, SnowTrail, SnowTrails, SpareMaterials, Sprite, Surface, TextureSize, TrailKind,
-        Transparency, ViewMode,
+        EdgeBlend, Environment, FrameStats, Image, Light2d, Light2dKind, Line, Lines, Look,
+        LookPreset, LowPoly, Material, Mesh, MeshRenderer, NormalImages, Overlay, OverlayQuad,
+        PathEdge, PathShape, PixelImages, PointLight, Presence, Projection, Quality, QualityLevel,
+        QualityPart, Road, Shadow2d, SimpleMeshes, SkyPreset, Skybox, SnowTrail, SnowTrails,
+        SpareMaterials, Sprite, Surface, TextureSize, TrailKind, Transparency, ViewMode,
     };
     pub use crate::time::Time;
     pub use crate::transform::{GlobalTransform, Transform};

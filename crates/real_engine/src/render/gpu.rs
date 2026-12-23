@@ -12,6 +12,7 @@ use glam::{Mat4, Quat, Vec3, Vec4};
 use wgpu::util::DeviceExt;
 
 use super::culling::{box_around, cut, join, Frustum, Hidden, Occluder, Piece};
+use super::light_2d::{LightUniform, Lights2d, MAX_LIGHTS, RAYS};
 use super::overlay::OverlayPass;
 use super::pipelines::{Blend, BloomStep, Look, Pipeline, Pipelines, OBJECTS, OCCLUSION};
 use super::skin::BoneEntities;
@@ -28,6 +29,8 @@ const SAMPLES: u32 = 4;
 const SMALLEST_SHADOWS: u32 = 256;
 const LARGEST_SHADOWS: u32 = 8192;
 const MAX_POINTS: usize = 8;
+/// So many cameras in one picture can show the lights of a flat game.
+const LIT_VIEWS: usize = 4;
 /// How far above the calm surface and beside the water a camera still counts
 /// as possibly wet, on top of the height of the waves.
 const SPLASH_ROOM: f32 = 0.5;
@@ -90,6 +93,9 @@ struct Globals {
     detail: Vec4,
     presences: [Vec4; MAX_PRESENCES],
     points: [PointUniform; MAX_POINTS],
+    flat_light: Vec4,
+    flat_counts: Vec4,
+    flat_lights: [LightUniform; MAX_LIGHTS],
 }
 
 #[repr(C)]
@@ -397,6 +403,8 @@ pub struct Renderer {
     resized: u32,
     sky: SkyImage,
     sky_sampler: wgpu::Sampler,
+    /// How far the lights of flat games shine, see `light_2d.rs`.
+    flat_rays: wgpu::Texture,
     /// WebGL2 takes too long to get ready for the relief of the ground.
     can_relief: bool,
     /// Reads single pixels of the scene depth.
@@ -542,6 +550,7 @@ impl Renderer {
                 noise,
                 texture(12, wgpu::TextureSampleType::Float { filterable: true }),
                 sampler(13, wgpu::SamplerBindingType::Filtering),
+                texture(14, wgpu::TextureSampleType::Float { filterable: false }),
             ],
         );
         // For passes that only read the scene depth.
@@ -650,6 +659,8 @@ impl Renderer {
         let even = single([128, 128, 255, 255], Purpose::Data);
         let instances = make_vertex_buffer::<Instance>(&device, 1024);
         let bones = make_bone_texture(&device, 1);
+        let rows = (MAX_LIGHTS * LIT_VIEWS) as u32;
+        let flat_rays = make_number_texture(&device, "rays of 2D lights", (RAYS as u32, rows));
         let overlay = OverlayPass::new(&device, format, &screen_layout, &material_layout);
         let lines = make_vertex_buffer::<LineVertex>(&device, 256);
 
@@ -681,6 +692,7 @@ impl Renderer {
                 around: Vec3::ZERO,
             },
             sky_sampler,
+            flat_rays,
             can_relief,
             depth_sampler,
             targets_made: 0,
@@ -1529,12 +1541,21 @@ impl Renderer {
             .iter(world)
             .map(|(presence, transform)| transform.translation().extend(presence.radius.max(0.01)))
             .collect();
-        let sprites: Vec<(Sprite, Mat4)> = world
+        let mut sprites: Vec<(Sprite, Mat4)> = world
             .query::<(&Sprite, &GlobalTransform)>()
             .iter(world)
             .map(|(sprite, transform)| (*sprite, transform.0))
             .collect();
+        if world.get_resource::<ArtStyle>() == Some(&ArtStyle::PixelArt) {
+            if let Some(pixels) = world.get_resource::<PixelImages>() {
+                for (sprite, _) in &mut sprites {
+                    let other = sprite.image.and_then(|image| pixels.get(image));
+                    sprite.image = other.or(sprite.image);
+                }
+            }
+        }
 
+        let flat = Lights2d::collect(world);
         let world = &*world;
         for (index, entities) in skinned {
             place_bones(world, &mut models[index], &entities, bones);
@@ -1616,7 +1637,8 @@ impl Renderer {
         let mut missing: BTreeSet<u32> = BTreeSet::new();
         let views = cameras
             .iter()
-            .map(|(camera, transform)| {
+            .enumerate()
+            .map(|(index, (camera, transform))| {
                 let shadows = camera.sky
                     && sun.is_some_and(|(light, _)| light.shadows)
                     && quality.part(QualityPart::Shadows) != Detail::Off;
@@ -1628,6 +1650,9 @@ impl Renderer {
                     shadows,
                     &surroundings,
                 );
+                if index < LIT_VIEWS {
+                    self.light_sprites(&mut globals, &flat, (camera, *transform), size, index);
+                }
                 let position = transform.w_axis.truncate();
                 // How many pixels one unit covers, one unit away. Without
                 // perspective, it is the same everywhere.
@@ -1895,7 +1920,13 @@ impl Renderer {
                         binding: Binding::Image(sprite.image.map(|image| image.index)),
                         mesh: None,
                         instance: Instance {
-                            model: *model * Mat4::from_scale(sprite.size.extend(1.0)),
+                            model: {
+                                let mut model = *model * Mat4::from_scale(sprite.size.extend(1.0));
+                                // The last row is always the same, so it has
+                                // room for this.
+                                model.x_axis.w = !sprite.unlit as u32 as f32;
+                                model
+                            },
                             color: sprite.color,
                             region,
                         },
@@ -2260,7 +2291,51 @@ impl Renderer {
                 .map_or(Vec4::ZERO, |(center, size)| center.extend(size).extend(1.0)),
             presences,
             points: uniforms,
+            // Filled in by `light_sprites`.
+            flat_light: Vec4::ZERO,
+            flat_counts: Vec4::ZERO,
+            flat_lights: [LightUniform::zeroed(); MAX_LIGHTS],
         }
+    }
+
+    /// Adds the lights of a flat game to what the shaders of a camera get.
+    fn light_sprites(
+        &self,
+        globals: &mut Globals,
+        flat: &Lights2d,
+        (camera, transform): (&Camera, Mat4),
+        size: (u32, u32),
+        view: usize,
+    ) {
+        let position = transform.w_axis.truncate();
+        let half = match camera.projection {
+            Projection::Orthographic { height, .. } => height * 0.5,
+            // Looks at the flat world from the side.
+            Projection::Perspective { fov_y, .. } => {
+                (position.z.abs() * (fov_y * 0.5).tan()).clamp(5.0, 100.0)
+            }
+        };
+        let reach = half * (size.0 as f32 / size.1.max(1) as f32).hypot(1.0);
+        let shown = flat.seen_from(position.truncate(), reach);
+        let row = view * MAX_LIGHTS;
+        globals.flat_light = shown.ambient;
+        globals.flat_counts = Vec4::new(shown.count as f32, row as f32, 0.0, 0.0);
+        globals.flat_lights = shown.lights;
+        if shown.rays.is_empty() {
+            return;
+        }
+        let mut target = self.flat_rays.as_image_copy();
+        target.origin.y = row as u32;
+        self.queue.write_texture(
+            target,
+            bytemuck::cast_slice(&shown.rays),
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some((RAYS * size_of::<Vec4>()) as u32),
+                rows_per_image: None,
+            },
+            extent((RAYS as u32, (shown.rays.len() / RAYS) as u32)),
+        );
     }
 
     fn upload_bones(&mut self, mut bones: Vec<Vec4>) {
@@ -2577,14 +2652,37 @@ impl Renderer {
     }
 
     fn prepare_sprite(&mut self, world: &World, image: Option<u32>) {
+        let normals = image.and_then(|image| world.get_resource::<NormalImages>()?.of(image));
         let version = self.prepare_image(world, image, Purpose::Picture);
-        let versions = [version, 0, 0, 0, 0, 0];
+        let bumps = self.prepare_image(world, normals, Purpose::Data);
+        let versions = [
+            version,
+            bumps,
+            normals.map_or(0, |index| index as u64 + 1),
+            0,
+            0,
+            0,
+        ];
         if self.sprites.get(&image).map(|m| m.versions) == Some(versions) {
             return;
         }
         let mut images = [(None, Purpose::Data); 5];
         images[0] = (image, Purpose::Picture);
-        let group = self.make_material_group(MaterialUniform::zeroed(), images);
+        images[1] = (normals, Purpose::Data);
+        let hard = self
+            .images
+            .get(&(image.unwrap_or(u32::MAX), Purpose::Picture));
+        let hard = hard.is_some_and(|image| image.nearest);
+        let uniform = MaterialUniform {
+            options: Vec4::new(
+                normals.is_some() as u32 as f32,
+                hard as u32 as f32,
+                0.0,
+                0.0,
+            ),
+            ..MaterialUniform::zeroed()
+        };
+        let group = self.make_material_group(uniform, images);
         self.sprites.insert(image, GpuMaterial { versions, group });
     }
 
@@ -2669,6 +2767,7 @@ impl Renderer {
     ) -> wgpu::BindGroup {
         let bones = self.bones.create_view(&Default::default());
         let trails = self.trails.create_view(&Default::default());
+        let flat_rays = self.flat_rays.create_view(&Default::default());
         self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("globals"),
             layout: &self.globals_layout,
@@ -2728,6 +2827,10 @@ impl Renderer {
                 wgpu::BindGroupEntry {
                     binding: 13,
                     resource: wgpu::BindingResource::Sampler(&self.sky_sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 14,
+                    resource: wgpu::BindingResource::TextureView(&flat_rays),
                 },
             ],
         })
@@ -2956,9 +3059,13 @@ fn place_bones(
 }
 
 fn make_bone_texture(device: &wgpu::Device, height: u32) -> wgpu::Texture {
+    make_number_texture(device, "bones", (BONES_WIDTH, height))
+}
+
+fn make_number_texture(device: &wgpu::Device, label: &str, size: (u32, u32)) -> wgpu::Texture {
     device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("bones"),
-        size: extent((BONES_WIDTH, height)),
+        label: Some(label),
+        size: extent(size),
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,

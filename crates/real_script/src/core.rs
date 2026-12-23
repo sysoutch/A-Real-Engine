@@ -439,13 +439,13 @@ fn game(api: &mut ScriptApi) {
     .function("quality.is_auto", "", "Whether the quality steps down by itself", |world, _| {
         Ok(world.resource::<Quality>().auto_tune)
     })
-    .function("style.get", "", "How the game is drawn: `\"stylized\"` or `\"low poly\"`", |world, _| {
+    .function("style.get", "", "How the game is drawn: `\"stylized\"`, `\"low poly\"` or `\"pixel art\"`", |world, _| {
         Ok(world.resource::<ArtStyle>().name())
     })
-    .function("style.set", "name", "Draws the whole game `\"stylized\"`, or `\"low poly\"` with flat facets and plain colors", |world, args| {
+    .function("style.set", "name", "Draws the whole game `\"stylized\"`, `\"low poly\"` with flat facets and plain colors, or in 2D `\"pixel art\"` with the images whose names end with `_pixel`", |world, args| {
         let name = args.text(0)?;
         let style = ArtStyle::from_name(name)
-            .ok_or_else(|| format!("there is no style named `{name}`. Use stylized or low poly"))?;
+            .ok_or_else(|| format!("there is no style named `{name}`. Use stylized, low poly or pixel art"))?;
         *world.resource_mut::<ArtStyle>() = style;
         Ok(())
     })

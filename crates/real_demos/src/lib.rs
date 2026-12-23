@@ -1,6 +1,8 @@
 //! Small games that show and test Real Engine.
 
 pub mod coin_rush;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod cutout;
 pub mod knockdown;
 pub mod platformer;
 
@@ -13,7 +15,7 @@ pub type Bot = fn(&mut World, f32);
 /// and pictures are saved at the given times. A size like `2000x1000` may
 /// follow the folder, after it `"low poly"` for that style, and after that
 /// `plain` to leave out the interface, and after that `solid` or `wire` for
-/// that view of things.
+/// that view of things, and after that a ready-made sky such as `Night`.
 pub fn launch(title: &str, game: fn(&mut App), bot: Bot, pictures: &[(f32, &str)]) {
     // Problems while loading should be visible too.
     real_engine::show_log();
@@ -36,6 +38,11 @@ pub fn launch(title: &str, game: fn(&mut App), bot: Bot, pictures: &[(f32, &str)
             let view = arguments.get(6).and_then(|name| ViewMode::from_name(name));
             if let Some(view) = view {
                 app.insert_resource(view);
+            }
+            // Or in which light.
+            let sky = arguments.get(7).and_then(|name| SkyPreset::from_name(name));
+            if let Some(sky) = sky {
+                sky.apply(&mut app.world);
             }
             let size = arguments
                 .get(3)

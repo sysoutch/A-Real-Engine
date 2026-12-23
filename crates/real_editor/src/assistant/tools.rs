@@ -176,7 +176,7 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "objects_create",
-        about: "Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Bush, Sun, Point light, 3D camera, Sprite, Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.",
+        about: "Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Bush, Sun, Point light, 3D camera, Sprite, \"Lamp (2D)\", Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.",
         input: r#""properties": {"objects": {"type": "array", "minItems": 1, "items": {"type": "object", "properties": {
             "kind": {"type": "string", "description": "A kind from catalog. Empty if left out."},
             "prefab": {"type": "string", "description": "A prefab or model of the project, such as models/tree.glb."},

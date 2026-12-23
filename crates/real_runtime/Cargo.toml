@@ -30,3 +30,6 @@ wasm-bindgen.workspace = true
 
 [build-dependencies]
 winresource.workspace = true
+
+[dev-dependencies]
+image.workspace = true

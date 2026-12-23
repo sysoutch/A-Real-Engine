@@ -1,13 +1,13 @@
 // Starts one of the games in this folder: index.html?game=coin_rush
-// Add &style=low+poly to start in that style, and &webgl to try it without WebGPU, as in older browsers.
+// Add &style=low+poly or &style=pixel+art to start in that style, and &webgl to try it without WebGPU, as in older browsers.
 
 // `size` is that of game_bg.wasm in bytes. It only moves the loading bar. `back`
 // is the color behind the picture that the visitor clicked. `without` names
 // settings that change nothing in this game.
 const games = {
-  coin_rush: { name: "Coin rush", sky: true, size: 25664439, back: "#c3d4dd", escape: true, without: ["snow"], touch: { stick: true, jump: true } },
-  platformer: { name: "Platformer", size: 12649690, back: "#63abee", without: ["shadows", "water", "snow", "plants", "ground", "corner shade", "reflections", "clouds", "models", "textures"], touch: { sides: true, jump: true } },
-  landscape: { name: "Landscape", size: 12036492, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
+  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 25664439, back: "#c3d4dd", escape: true, without: ["snow"], touch: { stick: true, jump: true } },
+  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 12649690, back: "#63abee", without: ["shadows", "water", "snow", "plants", "ground", "corner shade", "reflections", "clouds", "models", "textures"], touch: { sides: true, jump: true } },
+  landscape: { name: "Landscape", style: "low poly", size: 12036492, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
 };
 
 const parameters = new URLSearchParams(location.search);
@@ -21,7 +21,7 @@ message.textContent = `Loading ${game.name}`;
 document.documentElement.style.setProperty("--back", game.back);
 
 // The engine reads the style from here, and writes it when the game changes it.
-if (parameters.has("style")) document.documentElement.dataset.style = parameters.get("style");
+document.documentElement.dataset.style = parameters.get("style") ?? "stylized";
 
 if (parameters.has("webgl")) {
   Object.defineProperty(navigator, "gpu", { value: undefined });
@@ -210,7 +210,11 @@ function showSettings(canvas) {
     });
     select.value = page[attribute];
     looks.append(choice);
+    return select;
   };
+  const style = look("Style", "paint-brush", "How the whole game is drawn", "style", [["stylized", "Stylized"], [game.style, game.style === "pixel art" ? "Pixel art" : "Low poly"]]);
+  // The game's own menu can change it too.
+  new MutationObserver(() => { style.value = page.style; }).observe(document.documentElement, { attributeFilter: ["data-style"] });
   look("Mood", "palette", "Mood of the picture", "mood", MOODS);
   if (game.sky) look("Sky", "cloud-sun", "Sky and light", "sky", SKIES);
   look("View", "eye", "As it is, in plain gray to see the shapes, or only the edges of the triangles", "view", VIEWS);

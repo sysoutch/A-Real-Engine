@@ -133,6 +133,18 @@ not in the world. They have no `position` of the world.
 - What plays in the game is the component `AnimationPlayer` (field `clip`), or
   the rules in `AnimationStates`, or a script.
 
+## 2D: depth, light and two looks
+
+- A sprite's Z decides what is in front. Sprites that follow the camera a
+  little (far) or run against it (close) give depth.
+- `Light2d` has the kinds Lamp, Sun and Surroundings, made with the kinds
+  "Lamp (2D)", "Sun (2D)" and "Surroundings (2D)". With the first of them,
+  sprites are dark where no light is, so add Surroundings too. `unlit: true` in
+  `Sprite` keeps skies and things that glow as they are.
+- `Shadow2d` stops the light. Without `size` it is as large as the sprite.
+- The engine pairs images by name: `x_normal.png` shapes the light on `x.png`,
+  and `x_pixel.png` is shown after `style.set("pixel art")`.
+
 ## Materials and the look
 
 - `material_get` lists materials, or shows one with what its numbers mean.

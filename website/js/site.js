@@ -16,17 +16,20 @@ function iconButton(icon, text) {
 // before the game starts, and the game itself while it runs. The game keeps
 // the style in the attribute `data-style` of its page, so that a choice in its
 // own menu shows up here too.
-const STYLES = [["stylized", "Stylized", "plant"], ["low poly", "Low poly", "polygon"]];
+// The second style of a game stands in `data-other-style` of its picture.
+const STYLIZED = ["stylized", "Stylized", "plant"];
+const OTHER_STYLES = { "low poly": ["low poly", "Low poly", "polygon"], "pixel art": ["pixel art", "Pixel art", "pixels"] };
 
 function styleSwitch(stage) {
   const row = make("div", { className: "styles", role: "group" });
   row.setAttribute("aria-label", `Style of ${stage.dataset.title}`);
-  const other = stage.querySelector("[data-low-poly]");
-  let chosen = STYLES[0][0];
+  const other = stage.querySelector("[data-other-style]");
+  const styles = [STYLIZED, OTHER_STYLES[other.dataset.otherStyle]];
+  let chosen = STYLIZED[0];
   let page = null;
   let watcher = null;
   const load = () => {
-    for (const part of other?.querySelectorAll("[data-src], [data-srcset]") ?? []) {
+    for (const part of other.querySelectorAll("[data-src], [data-srcset]")) {
       if (part.dataset.srcset) part.srcset = part.dataset.srcset;
       if (part.dataset.src) part.src = part.dataset.src;
       part.removeAttribute("data-srcset");
@@ -35,11 +38,11 @@ function styleSwitch(stage) {
   };
   const show = (style) => {
     chosen = style;
-    if (style !== STYLES[0][0]) load();
-    stage.classList.toggle("low-poly", style !== STYLES[0][0]);
-    buttons.forEach((button, index) => button.setAttribute("aria-pressed", String(STYLES[index][0] === style)));
+    if (style !== STYLIZED[0]) load();
+    stage.classList.toggle("other-style", style !== STYLIZED[0]);
+    buttons.forEach((button, index) => button.setAttribute("aria-pressed", String(styles[index][0] === style)));
   };
-  const buttons = STYLES.map(([style, label, icon]) => {
+  const buttons = styles.map(([style, label, icon]) => {
     const button = iconButton(icon, label);
     button.addEventListener("click", () => {
       show(style);
@@ -61,7 +64,7 @@ function styleSwitch(stage) {
         page.dataset.style = chosen;
         watcher = new MutationObserver(() => {
           const now = page?.dataset.style;
-          if (now !== chosen && STYLES.some(([style]) => style === now)) show(now);
+          if (now !== chosen && styles.some(([style]) => style === now)) show(now);
         });
         watcher.observe(page, { attributeFilter: ["data-style"] });
       });
@@ -80,7 +83,7 @@ for (const stage of document.querySelectorAll(".stage")) {
   const button = stage.querySelector("[data-start]");
   // Where the game goes: a box of its own, or the whole part of the page.
   const screen = stage.querySelector("[data-screen]") ?? stage;
-  const styles = stage.querySelector("[data-low-poly]") ? styleSwitch(stage) : null;
+  const styles = stage.querySelector("[data-other-style]") ? styleSwitch(stage) : null;
   const place = make("div", { className: "styles-place" });
   if (styles) {
     place.append(styles.row);

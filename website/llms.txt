@@ -16,6 +16,7 @@
 - [Scripting in C#](https://arealengine.com/docs/csharp.md): What is different in C#, what you need for it, and the names of the functions.
 - [Script functions](https://arealengine.com/docs/script-api.md): Every function and property that scripts can use, in one list.
 - [3D models](https://arealengine.com/docs/models.md): How to bring in glTF models, make them solid and use them in scripts.
+- [2D games](https://arealengine.com/docs/2d.md): Depth, lights and shadows for flat pictures, and one game in two looks.
 - [Animation](https://arealengine.com/docs/animation.md): How characters and sprites move, and how rules switch between animations.
 - [Landscapes](https://arealengine.com/docs/landscape.md): Water, snow, grass and ground, mirror images, looks, shadows and quality.
 - [Worlds from text](https://arealengine.com/docs/worlds.md): Describe streams, roads, houses and woods in a text file and build the landscape with Via.

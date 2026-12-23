@@ -6,7 +6,7 @@ use std::path::Path;
 
 use egui::Pos2;
 use real_engine::prelude::{GlobalTransform, Input, KeyCode, Name, SkyPreset, Vec3, WindowState};
-use real_engine::render::{Look, LookPreset, Quality, QualityLevel};
+use real_engine::render::{ArtStyle, Look, LookPreset, Quality, QualityLevel};
 use real_runtime::AssetKind;
 use serde_json::{json, Value};
 
@@ -29,11 +29,12 @@ const CLIP: (u32, u32) = (1280, 720);
 
 type Part = fn(&mut Robot, &Path) -> Done;
 
-const PARTS: [(&str, Part); 7] = [
+const PARTS: [(&str, Part); 8] = [
     ("projects", projects),
     ("assistant", assistant),
     ("scripting", scripting),
     ("models", models),
+    ("2d", two_d),
     ("animation", animation),
     ("landscape", landscape),
     ("interface", interface),
@@ -687,6 +688,117 @@ fn animation(robot: &mut Robot, folder: &Path) -> Done {
     robot.workspace().select(coin, false);
     robot.wait(5);
     robot.film_editor(&folder.join("sprite"), 0..80, |_, _| Ok(()))
+}
+
+/// Things from the platformer in the light of a lamp that moves.
+fn two_d(robot: &mut Robot, folder: &Path) -> Done {
+    robot.make(folder, &Recipe::new("Lamps", Kind::TwoD, Game::Empty))?;
+    let project = folder.join(format!("projects-{}/Lamps/images", std::process::id()));
+    std::fs::create_dir_all(&project).map_err(|error| error.to_string())?;
+    let from = Path::new("crates/real_demos/src/platformer/pictures");
+    let read = |name: String| image::open(from.join(name)).map_err(|error| error.to_string());
+    let save = |picture: &image::DynamicImage, name: String| {
+        picture
+            .save(project.join(name))
+            .map_err(|error| error.to_string())
+    };
+    let mut sizes = std::collections::HashMap::new();
+    for name in ["hut", "palm", "barrel", "crate", "rock", "ground_5"] {
+        let mut colors = read(format!("{name}.jpg"))?.into_rgba8();
+        let alpha = read(format!("{name}_alpha.png"))?.into_luma8();
+        for (pixel, alpha) in colors.pixels_mut().zip(alpha.pixels()) {
+            pixel[3] = alpha[0];
+        }
+        let pixels = read(format!("{name}_pixel.png"))?;
+        sizes.insert(
+            name,
+            [pixels.width() as f32 / 16.0, pixels.height() as f32 / 16.0],
+        );
+        save(&colors.into(), format!("{name}.png"))?;
+        save(&pixels, format!("{name}_pixel.png"))?;
+        save(
+            &read(format!("{name}_normal.jpg"))?,
+            format!("{name}_normal.png"),
+        )?;
+    }
+    robot.workspace().refresh();
+    robot.empty_scene("lamps")?;
+    robot.write(
+        "scripts/sway.lua",
+        "local Sway = { time = 0 }\n\nfunction Sway:update(dt)\n    self.time = self.time + dt\n    local across = math.sin(self.time * 1.0472) * 5.2\n    self.entity.position = vec(across, 1.5 + math.cos(self.time * 2.0944) * 0.4, 1)\nend\n\nreturn Sway\n",
+    )?;
+    let mut objects = vec![
+        json!({ "kind": "Sprite", "name": "Sky", "position": [0.0, 0.0, -50.0], "components": {
+            "Sprite": "(size: (60.0, 30.0), color: (0.012, 0.02, 0.06, 1.0), unlit: true)" }}),
+        json!({ "kind": "Surroundings (2D)", "name": "Night", "components": {
+            "Light2d": "(kind: Surroundings, color: (0.07, 0.10, 0.22))" }}),
+        json!({ "kind": "Lamp (2D)", "name": "Lamp", "position": [0.6, 1.4, 1.0], "components": {
+            "Light2d": "(color: (1.0, 0.68, 0.34), intensity: 1.7, range: 9.0, softness: 0.35)",
+            "Scripts": "[(file: \"scripts/sway.lua\")]" }}),
+        json!({ "kind": "Sprite", "name": "Glow", "parent": "Lamp", "components": {
+            "Sprite": "(size: (0.22, 0.22), color: (1.0, 0.86, 0.55, 1.0), unlit: true)" }}),
+    ];
+    // The path is this far above the middle of the ground's picture.
+    let ground = -2.4;
+    for (name, picture, x, z, shadow) in [
+        ("Ground", "ground_5", -5.9, -1.0, None),
+        ("More ground", "ground_5", 6.0, -1.1, None),
+        ("Hut", "hut", -4.4, -3.0, None),
+        ("Palm", "palm", 4.9, -3.0, None),
+        ("Barrel", "barrel", -1.2, 0.0, Some([0.8, 0.95])),
+        ("Crate", "crate", 1.7, 0.0, Some([0.95, 0.95])),
+        ("Rock", "rock", 3.2, 0.0, Some([0.85, 0.6])),
+    ] {
+        let [width, height] = sizes[picture];
+        let y = if picture == "ground_5" {
+            // Ground is at 1.5 in a picture that reaches from -1.5 to 3.3.
+            ground - 0.6
+        } else {
+            ground + height * 0.5 + 0.04
+        };
+        let mut parts = json!({ "Sprite":
+            format!("(image: Some(\"images/{picture}.png\"), size: ({width:?}, {height:?}))") });
+        if let Some([width, height]) = shadow {
+            parts["Shadow2d"] = json!(format!("(size: Some(({width:?}, {height:?})))"));
+        }
+        objects.push(
+            json!({ "kind": "Sprite", "name": name, "position": [x, y, z], "components": parts }),
+        );
+    }
+    robot.tool("objects_create", json!({ "objects": objects }))?;
+    let lamp = find_by_name(&robot.workspace().document, "Lamp").ok_or("no lamp")?;
+    robot.workspace().select(lamp, false);
+    robot.wait(SETTLE);
+    robot.save_picture(&folder.join("lights.png"))?;
+
+    // What belongs to one picture, side by side.
+    let mut whole = image::RgbaImage::from_pixel(1440, 480, image::Rgba([34, 37, 44, 255]));
+    for (column, ending) in ["", "_normal", "_pixel"].into_iter().enumerate() {
+        let picture = image::open(project.join(format!("hut{ending}.png")))
+            .map_err(|error| error.to_string())?
+            .resize_exact(440, 420, image::imageops::FilterType::Nearest);
+        image::imageops::overlay(&mut whole, &picture, 20 + column as i64 * 480, 30);
+    }
+    whole
+        .save(folder.join("maps.png"))
+        .map_err(|error| error.to_string())?;
+
+    robot.workspace().start();
+    robot.wait(20);
+    for (name, style) in [
+        ("stylized", ArtStyle::Stylized),
+        ("pixels", ArtStyle::PixelArt),
+    ] {
+        robot.workspace().shown().app.world.insert_resource(style);
+        robot.save_game(&folder.join(format!("{name}.png")), CLIP, false)?;
+    }
+    let world = &mut robot.workspace().shown().app.world;
+    world.insert_resource(ArtStyle::Stylized);
+    // Once there and back again.
+    robot.film_game(&folder.join("lamp"), 180, false, |_, _| {})?;
+    robot.workspace().stop();
+    robot.wait(2);
+    Ok(())
 }
 
 fn landscape(robot: &mut Robot, folder: &Path) -> Done {

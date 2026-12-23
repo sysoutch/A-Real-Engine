@@ -31,7 +31,7 @@ small(images / "landscape-low-poly.webp", images / "landscape-low-poly-middle.we
 THUMBNAILS = {
     "projects": "img/docs/games", "assistant": "img/assistant", "assistant-tools": "clips/docs/camp",
     "scripting": "img/docs/script", "csharp": "img/docs/new-csharp", "script-api": "clips/docs/easing",
-    "models": "img/docs/models", "animation": "clips/docs/movements", "landscape": "img/landscape",
+    "models": "img/docs/models", "animation": "clips/docs/movements", "2d": "clips/docs/lamp", "landscape": "img/landscape",
     "worlds": "img/worlds", "interface": "clips/docs/menu", "questions": "img/share",
 }
 for guide, name in THUMBNAILS.items():

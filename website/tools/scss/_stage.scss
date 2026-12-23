@@ -23,10 +23,10 @@
 }
 @include from(wide) { .opening-text { width: 496px; padding: 40px; } }
 
-/* The same place in the low-poly style lies over the first picture. */
-.stage [data-low-poly] { opacity: 0; transition: opacity 260ms var(--ease); }
-.stage.low-poly [data-low-poly] { opacity: 1; }
-@include calm { .stage [data-low-poly] { transition: none; } }
+/* The same place in the other style lies over the first picture. */
+.stage [data-other-style] { opacity: 0; transition: opacity 260ms var(--ease); }
+.stage.other-style [data-other-style] { opacity: 1; }
+@include calm { .stage [data-other-style] { transition: none; } }
 
 /* The switch between the two styles */
 .styles {

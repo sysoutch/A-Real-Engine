@@ -130,7 +130,7 @@ pub const TEMPLATES: &[Template] = &[
         &[("MeshRenderer", r#"(mesh: "path ice", material: "ice")"#)],
     ),
     template("2D", "Sprite", &[SPRITE]),
-    template("2D", "Solid block", &[SPRITE, FLAT, ("Collider", "()")]),
+    template("2D", "Solid block", &[SPRITE, FLAT, ("Collider", "()"), ("Shadow2d", "()")]),
     template("Physics", "Falling box", &[
         ("MeshRenderer", "()"),
         ("Collider", "()"),
@@ -145,6 +145,7 @@ pub const TEMPLATES: &[Template] = &[
         SPRITE,
         FLAT,
         ("Collider", "()"),
+        ("Shadow2d", "()"),
         BODY,
     ]),
     template("Light", "Sun", &[
@@ -152,6 +153,15 @@ pub const TEMPLATES: &[Template] = &[
         ("Transform", "(rotation: (-0.42, 0.28, 0.14, 0.85))"),
     ]),
     template("Light", "Point light", &[("PointLight", "()")]),
+    template("Light", "Lamp (2D)", &[("Light2d", "()")]),
+    template("Light", "Sun (2D)", &[
+        ("Light2d", "(kind: Sun, softness: 0.8, shadow_length: 6.0)"),
+        ("Transform", "(rotation: (0.0, 0.0, 0.26, 0.966))"),
+    ]),
+    template("Light", "Surroundings (2D)", &[(
+        "Light2d",
+        "(kind: Surroundings, color: (0.6, 0.7, 1.0), intensity: 0.4)",
+    )]),
     template("Camera", "3D camera", &[
         ("Camera", "()"),
         ("AudioListener", "(ignore_z: false, pan_strength: 0.8)"),

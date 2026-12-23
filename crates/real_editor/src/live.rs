@@ -49,6 +49,10 @@ impl Live {
         let (from, to) = (&self.app.world, &mut live.app.world);
         to.insert_resource(from.resource::<Assets<Mesh>>().clone());
         to.insert_resource(from.resource::<Assets<Image>>().clone());
+        // Which images and meshes take the place of others in each style.
+        to.insert_resource(from.resource::<PixelImages>().clone());
+        to.insert_resource(from.resource::<NormalImages>().clone());
+        to.insert_resource(from.resource::<SimpleMeshes>().clone());
         to.insert_resource(from.resource::<Assets<Material>>().clone());
         to.insert_resource(from.resource::<Assets<Sound>>().clone());
         to.insert_resource(from.resource::<Assets<AnimationClip>>().clone());

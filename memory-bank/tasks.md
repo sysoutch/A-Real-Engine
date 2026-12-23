@@ -53,7 +53,7 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
 - [~] REND-10 Skybox and image-based lighting (skies, clouds, panorama pictures with light from them; HDR pictures and blurred mirror images are missing)
 - [x] REND-11 Frustum culling and transparent sorting
 - [ ] REND-12 Tilemaps
-- [ ] REND-13 2D lights
+- [x] REND-13 2D lights and shadows: lamps, sun and surroundings, soft shadows, normal maps, in stylized and pixel art
 - [ ] REND-14 Debug lines and shapes
 - [ ] REND-15 Custom shaders and materials
 - [x] REND-16 Render to image, used for automated visual checks
@@ -111,7 +111,7 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
 - [~] ASSET-10 Trees, rocks and props for the landscape example (pine and barrel done, each with a low-poly version; boulder and leafy tree missing)
 - [ ] ASSET-15 URage Now inside the editor: pictures, models, low-poly versions and sprites, for users and LLMs
 - [x] ASSET-21 Models made with URage Now, each remeshed and with a low-poly version: crate, chest, drum, domino, torch, coin, chaser and its face, both blocks, jetty, rock, leafy trees, hero, figure, kart, bush, ice block (pine and barrel before). `games/tools/fit.py` brings them to their places and gives hero and figure bones and animations. Still made in code on purpose: shore, beach, wall, flowers
-- [ ] ASSET-14 2D sprites and sprite animations rendered from 3D models, optionally pixelized
+- [ ] ASSET-14 2D sprites and sprite animations rendered from 3D models, optionally pixelized. The pieces work outside the editor (`cutout.rs`, `sprite_sheet`, `platformer_pictures.py`). In the editor it has to be a recipe saved in the project: change the model or a value, and color, normal and pixel pictures are made again. Works without ComfyUI; the pixel step has to move from Python to Rust
 - [x] ASSET-11 Grass in the scene depth, so it gets corner shade and shore foam too
 - [x] ASSET-12 Water mirrors the scene and bends what lies below it
 - [x] ASSET-15 Two styles for whole games, stylized and low poly, changed while playing

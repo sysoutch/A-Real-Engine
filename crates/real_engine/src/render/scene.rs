@@ -435,6 +435,9 @@ pub struct Sprite {
     pub region: Vec4,
     pub flip_x: bool,
     pub flip_y: bool,
+    /// Shows its picture as it is, whatever [`Light2d`](super::Light2d)s
+    /// there are: for the sky, fire, and everything of the interface.
+    pub unlit: bool,
 }
 
 impl Default for Sprite {
@@ -446,6 +449,7 @@ impl Default for Sprite {
             region: Vec4::new(0.0, 0.0, 1.0, 1.0),
             flip_x: false,
             flip_y: false,
+            unlit: false,
         }
     }
 }
@@ -961,16 +965,20 @@ pub enum ArtStyle {
     /// Flat facets and plain colors. Things show their [`LowPoly`] version
     /// from everywhere, and meshes the one in [`SimpleMeshes`].
     LowPoly,
+    /// For 2D games. Sprites show the picture that [`PixelImages`] has for
+    /// theirs. Everything else looks as in [`ArtStyle::Stylized`].
+    PixelArt,
 }
 
 impl ArtStyle {
-    pub const ALL: [Self; 2] = [Self::Stylized, Self::LowPoly];
+    pub const ALL: [Self; 3] = [Self::Stylized, Self::LowPoly, Self::PixelArt];
 
     /// The name for scripts and web pages.
     pub fn name(self) -> &'static str {
         match self {
             Self::Stylized => "stylized",
             Self::LowPoly => "low poly",
+            Self::PixelArt => "pixel art",
         }
     }
 
@@ -979,11 +987,33 @@ impl ArtStyle {
         all.find(|style| style.name().eq_ignore_ascii_case(name.trim()))
     }
 
+    /// Between stylized and low poly, for a button that switches.
     pub fn other(self) -> Self {
         match self {
             Self::Stylized => Self::LowPoly,
-            Self::LowPoly => Self::Stylized,
+            Self::LowPoly | Self::PixelArt => Self::Stylized,
         }
+    }
+}
+
+/// Pixel-art versions of images, for [`ArtStyle::PixelArt`]. Both pictures of a
+/// pair have to be laid out the same, because a sprite keeps its size and its
+/// region.
+#[derive(Resource, Debug, Clone, Default)]
+pub struct PixelImages(std::collections::HashMap<u32, Handle<Image>>);
+
+impl PixelImages {
+    /// Shows `pixels` wherever a sprite shows `image`.
+    pub fn insert(&mut self, image: Handle<Image>, pixels: Handle<Image>) {
+        self.0.insert(image.index, pixels);
+    }
+
+    pub fn remove(&mut self, image: Handle<Image>) {
+        self.0.remove(&image.index);
+    }
+
+    pub fn get(&self, image: Handle<Image>) -> Option<Handle<Image>> {
+        self.0.get(&image.index).copied()
     }
 }
 

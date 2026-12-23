@@ -2,6 +2,7 @@
 
 mod culling;
 mod gpu;
+mod light_2d;
 mod mesh;
 mod mood;
 mod overlay;
@@ -16,6 +17,7 @@ mod trail;
 mod water;
 
 pub use gpu::{Eye, Renderer, WindowSurface};
+pub use light_2d::{Light2d, Light2dKind, NormalImages, Shadow2d};
 pub use mesh::{Mesh, Vertex};
 pub use mood::Mood;
 pub use overlay::{Overlay, OverlayQuad};
