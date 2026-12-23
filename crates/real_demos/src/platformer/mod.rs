@@ -196,6 +196,10 @@ const HERO_RUN: u32 = 4;
 const HERO_JUMP: u32 = 12;
 const HERO_FALL: u32 = 13;
 const HERO_CHEER: u32 = 14;
+/// Five jumps of joy, then the hero just stands there.
+const CHEER_SECONDS: f32 = 5.0 / 1.4;
+/// How far the grass in front reaches over the feet of things.
+const GRASS_RAISED: f32 = 4.0 / art::PIXELS as f32;
 const COIN_FRAMES: u32 = 8;
 const FLAG_FRAMES: u32 = 8;
 /// Where torches stand, and on what height.
@@ -232,9 +236,13 @@ fn setup(world: &mut World) {
 
     for (name, [left, bottom, right, top]) in pictures::pieces() {
         // The grass at the edge is in front of whoever walks there.
-        let z = if name.starts_with("front") { 12.0 } else { 0.0 };
+        // It reaches over their feet, so that they stand in it.
+        let (z, raised) = match name.starts_with("front") {
+            true => (12.0, GRASS_RAISED),
+            false => (0.0, 0.0),
+        };
         world.spawn((
-            Transform::from_xyz((left + right) * 0.5, (bottom + top) * 0.5, z),
+            Transform::from_xyz((left + right) * 0.5, (bottom + top) * 0.5 + raised, z),
             Sprite {
                 size: Vec2::new(right - left, top - bottom),
                 ..pictures.get(name).sprite()
@@ -332,8 +340,10 @@ fn setup(world: &mut World) {
                             .as_sensor(),
                         Dimension::D2,
                     ));
+                    // As much higher as the grass in front, or it would hide them.
+                    let bottom = y - 0.56 + GRASS_RAISED;
                     world.spawn((
-                        Transform::from_xyz(x as f32, y - 0.56 + picture.size.y * 0.5, 1.0),
+                        Transform::from_xyz(x as f32, bottom + picture.size.y * 0.5, 1.0),
                         picture.sprite(),
                     ));
                 }
@@ -647,6 +657,8 @@ fn touch(
     }
     if hurt {
         progress.falls += 1;
+        // Back at a torch, the flag is ahead again.
+        progress.won = false;
         commands.spawn((
             sparkle(srgb(1.0, 0.35, 0.3), 30),
             Transform::from_translation(transform.translation),
@@ -702,10 +714,11 @@ fn animate(
         if velocity.linear.x.abs() > 0.3 {
             sprite.flip_x = velocity.linear.x < 0.0;
         }
-        body.cheered = match progress.won && state.grounded {
-            true => body.cheered + time.delta,
-            false => 0.0,
-        };
+        if !progress.won {
+            body.cheered = 0.0;
+        } else if state.grounded {
+            body.cheered += time.delta;
+        }
         let step = |speed: f32, count: u32| (speed * count as f32) as u32 % count;
         let frame = if !state.grounded {
             if velocity.linear.y > 0.0 {
@@ -716,7 +729,7 @@ fn animate(
         } else if velocity.linear.x.abs() > 0.3 {
             // Two steps take about this many meters.
             HERO_RUN + step(player.walked / 2.6, 8)
-        } else if body.cheered > 0.0 {
+        } else if (0.0..CHEER_SECONDS).contains(&body.cheered) && progress.won {
             HERO_CHEER + step(body.cheered * 1.4, 4)
         } else {
             step(time.elapsed as f32 * 0.5, 4)
@@ -977,5 +990,13 @@ mod tests {
             progress.falls
         );
         assert!(progress.coins > 0);
+
+        // A fall afterwards ends the cheering, and the flag counts again.
+        let mut places = app.world.query_filtered::<&mut Transform, With<Player>>();
+        places.single_mut(&mut app.world).unwrap().translation.y = -2.0;
+        for _ in 0..4 {
+            app.tick(1.0 / 60.0);
+        }
+        assert!(!app.world.resource::<Progress>().won);
     }
 }

@@ -309,7 +309,7 @@ pub fn build(world: &mut World, pictures: &Pictures, camera: Entity) {
         Vec2::new(0.6, 0.4),
         Tint::Mist(0.62),
     );
-    // Trees between the hills and the level.
+    // Trees behind the edge of the meadow, which hides where they end.
     for index in 0..12 {
         let wobble = (index as f32 * 2.3).sin();
         let name = ["leafy", "pine", "leafy", "palm_back"][index % 4];
@@ -318,9 +318,9 @@ pub fn build(world: &mut World, pictures: &Pictures, camera: Entity) {
         far(
             sprite,
             index as f32 * 5.6 + 1.5 + wobble * 1.6,
-            0.35 + 0.25 * wobble,
-            -40.0 - index as f32 * 0.1,
-            Vec2::new(0.26, 0.1),
+            0.75 + 0.2 * wobble,
+            -61.0 - index as f32 * 0.1,
+            Vec2::new(0.48, 0.24),
             Tint::Far(0.26),
         );
     }

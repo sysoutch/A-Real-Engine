@@ -5,6 +5,14 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- Platformer, after players told us (Taskitty 136): the hero cheers five times and then
+  stands still, and a fall after the flag ends the cheering, so that the flag can be
+  reached again (it went on forever). Trees no longer stand on a light plate that showed
+  as a cut line, the ruins lost their thin plate, and the trees far away stand behind the
+  edge of the meadow. The grass in front reaches a quarter of a meter over the feet of
+  everybody. `platformer_pictures.py` does this for new pictures too. Checked: the whole
+  level in eight places, smooth and in pixel art, by day, and the tests, one of them for the
+  fall after the flag.
 - Glyph Mine (DEMO-5), a second complete small game: a dark mine in which everything is
   letters. The hero looks for the letters of a word, which opens the door. Three
   levels: crabs and spikes, then fires against shades, then balls that roll when they
