@@ -23,8 +23,10 @@ pub enum UiEvent {
 pub struct UiState {
     /// The button or slider under the mouse.
     pub hovered: Option<Entity>,
-    /// The one that is held down.
+    /// The one that the mouse holds down. See `is_held` for fingers too.
     pub pressed: Option<Entity>,
+    /// What each finger holds down, and where the finger is.
+    fingers: Vec<(u64, Entity, Vec2)>,
     /// The one chosen with keys or a gamepad.
     pub focused: Option<Entity>,
     /// Whether the mouse is over any part of the interface, so that a click is
@@ -52,6 +54,23 @@ impl UiState {
         let mut placed = self.placed.iter().rev();
         let found = placed.find(|placed| placed.area.contains(point));
         found.map(|placed| placed.entity)
+    }
+
+    /// Whether the mouse or a finger holds this button or slider down.
+    pub fn is_held(&self, entity: Entity) -> bool {
+        self.pressed == Some(entity) || self.fingers.iter().any(|held| held.1 == entity)
+    }
+
+    /// Where the mouse or the finger is that holds a button, seen from the
+    /// button's middle: to the right and up, with 1 at its edges and more
+    /// outside. For sticks on a touch screen.
+    pub fn held_at(&self, entity: Entity) -> Option<Vec2> {
+        let mut fingers = self.fingers.iter();
+        let finger = fingers.find(|held| held.1 == entity).map(|held| held.2);
+        let at = finger.or((self.pressed == Some(entity)).then_some(self.cursor))?;
+        let area = self.area(entity)?;
+        let way = (at - area.center()) / (area.size * 0.5).max(Vec2::ONE);
+        Some(Vec2::new(way.x, -way.y))
     }
 
     pub fn clicked(&self, entity: Entity) -> bool {
@@ -94,38 +113,95 @@ fn neighbor(controls: &[(Entity, Area)], from: Area, direction: Vec2) -> Option<
     found.map(|(entity, _)| *entity)
 }
 
+/// Moves a slider to where the mouse or a finger is.
+fn slide(state: &mut UiState, bars: &mut Bars, window: &WindowState, entity: Entity, at: Vec2) {
+    let area = state.area(entity);
+    let (Ok((mut bar, element)), Some(area)) = (bars.get_mut(entity), area) else {
+        return;
+    };
+    if bar.slider {
+        let scale = window.width.min(window.height) as f32 / crate::UNITS;
+        let padding = element.padding.x * scale;
+        let width = (area.size.x - padding * 2.0).max(1.0);
+        let value = ((at.x - area.min.x - padding) / width).clamp(0.0, 1.0);
+        if value != bar.value {
+            bar.value = value;
+            state.events.push(UiEvent::Changed(entity, value));
+        }
+    }
+}
+
+type Bars<'w, 's> = Query<'w, 's, (&'static mut UiBar, &'static UiElement)>;
+
 pub(crate) fn interact(
     mut state: ResMut<UiState>,
-    input: Res<Input>,
+    mut input: ResMut<Input>,
     window: Res<WindowState>,
     time: Res<Time>,
     buttons: Query<&UiButton>,
-    mut bars: Query<(&mut UiBar, &UiElement)>,
+    mut bars: Bars,
     parents: Query<&ChildOf>,
 ) {
     let state = &mut *state;
     state.events.clear();
     let is_button = |entity| buttons.get(entity).is_ok_and(|button| button.enabled);
 
-    // Mouse and touch.
+    let hit_at = |state: &UiState, at: Vec2| {
+        let mut placed = state.placed.iter().rev();
+        let hit = placed.find(|placed| placed.solid && placed.area.contains(at));
+        hit.map(|placed| placed.entity)
+    };
+    // A picture inside a button is part of the button.
+    let control_of = |hit: Option<Entity>, bars: &Bars| {
+        let mut control = hit;
+        while let Some(entity) = control {
+            if is_button(entity) || bars.get(entity).is_ok_and(|(bar, _)| bar.slider) {
+                break;
+            }
+            control = parents.get(entity).ok().map(ChildOf::parent);
+        }
+        control
+    };
+
+    // Fingers. Each holds what it came down on, and one that came down on the
+    // interface does not act as the mouse.
+    for finger in input.fingers().to_vec() {
+        if finger.began && !finger.taken {
+            if let Some(hit) = hit_at(state, finger.at) {
+                input.take_finger(finger.id);
+                state.focused = None;
+                if let Some(control) = control_of(Some(hit), &bars) {
+                    state.fingers.push((finger.id, control, finger.at));
+                }
+            }
+        }
+        let held = state.fingers.iter().position(|held| held.0 == finger.id);
+        let Some(index) = held else { continue };
+        state.fingers[index].2 = finger.at;
+        let control = state.fingers[index].1;
+        slide(state, &mut bars, &window, control, finger.at);
+        if finger.lifted {
+            state.fingers.remove(index);
+            let over = control_of(hit_at(state, finger.at), &bars);
+            if over == Some(control) && is_button(control) {
+                state.events.push(UiEvent::Clicked(control));
+            }
+        }
+    }
+    let down = input.fingers();
+    let is_down = |id| down.iter().any(|finger| finger.id == id);
+    state.fingers.retain(|held| is_down(held.0));
+
+    // Mouse.
     let left = MouseButton::Left;
     let (pressed, released) = (input.mouse_pressed(left), input.mouse_released(left));
     let at = input.cursor;
-    let hit = if window.cursor_locked || (input.touch && !input.mouse(left) && !released) {
-        None
-    } else {
-        let mut placed = state.placed.iter().rev();
-        placed.find(|placed| placed.solid && placed.area.contains(at))
+    let hit = match window.cursor_locked || input.touch {
+        true => None,
+        false => hit_at(state, at),
     };
     state.over = hit.is_some();
-    // A picture inside a button is part of the button.
-    let mut control = hit.map(|placed| placed.entity);
-    while let Some(entity) = control {
-        if is_button(entity) || bars.get(entity).is_ok_and(|(bar, _)| bar.slider) {
-            break;
-        }
-        control = parents.get(entity).ok().map(ChildOf::parent);
-    }
+    let control = control_of(hit, &bars);
     if at != state.cursor || pressed {
         state.cursor = at;
         state.focused = None;
@@ -135,19 +211,7 @@ pub(crate) fn interact(
         state.pressed = control;
     }
     if let Some(entity) = state.pressed {
-        let area = state.area(entity);
-        if let (Ok((mut bar, element)), Some(area)) = (bars.get_mut(entity), area) {
-            if bar.slider {
-                let scale = window.width.min(window.height) as f32 / crate::UNITS;
-                let padding = element.padding.x * scale;
-                let width = (area.size.x - padding * 2.0).max(1.0);
-                let value = ((at.x - area.min.x - padding) / width).clamp(0.0, 1.0);
-                if value != bar.value {
-                    bar.value = value;
-                    state.events.push(UiEvent::Changed(entity, value));
-                }
-            }
-        }
+        slide(state, &mut bars, &window, entity, at);
         if released && control == Some(entity) && is_button(entity) {
             state.events.push(UiEvent::Clicked(entity));
         }

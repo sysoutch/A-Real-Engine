@@ -1990,6 +1990,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "lighthouse"
+version = "0.3.1"
+dependencies = [
+ "bevy_ecs",
+ "js-sys",
+ "real_editor",
+ "real_engine",
+ "real_runtime",
+ "real_scene",
+ "real_script",
+ "serde",
+]
+
+[[package]]
 name = "linebender_resource_handle"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3310,6 +3324,7 @@ dependencies = [
  "log",
  "real_engine",
  "serde",
+ "symphonia",
 ]
 
 [[package]]
@@ -3318,6 +3333,7 @@ version = "0.3.1"
 dependencies = [
  "bevy_ecs",
  "image",
+ "lighthouse",
  "pollster",
  "real_animation",
  "real_audio",
@@ -3327,6 +3343,7 @@ dependencies = [
  "real_runtime",
  "real_scene",
  "real_script",
+ "real_sprites",
  "real_ui",
 ]
 
@@ -3353,6 +3370,7 @@ dependencies = [
  "real_runtime",
  "real_scene",
  "real_script",
+ "real_sprites",
  "real_ui",
  "rfd",
  "ron",
@@ -3379,6 +3397,7 @@ dependencies = [
  "log",
  "pollster",
  "real_animation",
+ "real_audio",
  "serde",
  "serde_json",
  "urlencoding",
@@ -3427,6 +3446,8 @@ name = "real_runtime"
 version = "0.3.1"
 dependencies = [
  "bevy_ecs",
+ "image",
+ "js-sys",
  "log",
  "real_animation",
  "real_audio",
@@ -3438,6 +3459,7 @@ dependencies = [
  "real_ui",
  "ron",
  "serde",
+ "wasm-bindgen",
  "winresource",
 ]
 
@@ -3450,6 +3472,7 @@ dependencies = [
  "real_engine",
  "ron",
  "serde",
+ "web-sys",
 ]
 
 [[package]]
@@ -3464,6 +3487,22 @@ dependencies = [
  "real_scene",
  "serde",
  "web-time",
+]
+
+[[package]]
+name = "real_sprites"
+version = "0.3.1"
+dependencies = [
+ "bevy_ecs",
+ "image",
+ "pollster",
+ "real_animation",
+ "real_audio",
+ "real_engine",
+ "real_runtime",
+ "real_scene",
+ "ron",
+ "serde",
 ]
 
 [[package]]

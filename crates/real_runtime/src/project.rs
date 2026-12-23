@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use real_audio::Sound;
 use real_engine::model::pack;
 use real_engine::prelude::*;
-use real_scene::{Prefabs, Scene, Scenes};
-use real_script::ScriptFiles;
+use real_scene::{Prefabs, SaveStore, Scene, Scenes};
+use real_script::{Saves, ScriptFiles};
 use real_ui::Font;
 use serde::{Deserialize, Serialize};
 
@@ -17,11 +17,21 @@ use crate::MaterialFile;
 pub const SCENE_END: &str = ".scene.ron";
 pub const MATERIAL_END: &str = ".material.ron";
 pub const PREFAB_END: &str = ".prefab.ron";
+pub const SPRITE_END: &str = ".sprite.ron";
 pub const SCRIPT_END: &str = ".lua";
 pub const CSHARP_END: &str = ".cs";
 const SETTINGS: &str = "project.ron";
 /// Longer files are decoded while they play instead of up front.
 const STREAMED_SIZE: usize = 1_000_000;
+/// The same for ogg, mp3 and flac, which are about ten times as long.
+const STREAMED_COMPRESSED: usize = 150_000;
+
+fn streamed_size(bytes: &[u8]) -> usize {
+    match bytes.starts_with(b"RIFF") {
+        true => STREAMED_SIZE,
+        false => STREAMED_COMPRESSED,
+    }
+}
 
 /// Where a game is meant to run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -35,6 +45,9 @@ pub enum Platform {
 #[serde(default)]
 pub struct ProjectSettings {
     pub name: String,
+    /// An image of the project for the program's file and window. Empty for the
+    /// engine's gem.
+    pub icon: String,
     /// The scene a game starts with.
     pub main_scene: String,
     /// Keep hard edges in all images.
@@ -53,6 +66,7 @@ impl Default for ProjectSettings {
     fn default() -> Self {
         Self {
             name: "My game".into(),
+            icon: String::new(),
             main_scene: "scenes/main.scene.ron".into(),
             pixel_art: false,
             two_d: false,
@@ -72,6 +86,9 @@ pub enum AssetKind {
     Sound,
     Script,
     Font,
+    /// How to make the pictures of a sprite from a model. Only the editor
+    /// reads it.
+    Sprite,
 }
 
 impl AssetKind {
@@ -82,6 +99,8 @@ impl AssetKind {
             Some(Self::Scene)
         } else if ends(&[PREFAB_END]) {
             Some(Self::Prefab)
+        } else if ends(&[SPRITE_END]) {
+            Some(Self::Sprite)
         } else if ends(&[MATERIAL_END]) {
             Some(Self::Material)
         } else if ends(&[".png", ".jpg", ".jpeg"]) {
@@ -206,7 +225,10 @@ impl Project {
     /// Everything a running game needs: the settings and all assets, by name.
     /// Problems are logged and the file is skipped.
     pub fn files(&self) -> Vec<(String, Vec<u8>)> {
-        let names = self.assets().into_iter().map(|(_, name)| name);
+        let assets = self.assets().into_iter();
+        // What a sprite was made from is only for making it again.
+        let needed = assets.filter(|(kind, _)| *kind != AssetKind::Sprite);
+        let names = needed.map(|(_, name)| name);
         let names = std::iter::once(SETTINGS.to_string()).chain(names);
         let read = |name: String| match self.read(&name) {
             Ok(bytes) => Some((name, bytes)),
@@ -243,6 +265,46 @@ pub fn pack_file(path: &Path, bytes: &[u8]) -> Result<Vec<u8>, String> {
     pack(bytes, &find).map(|packed| packed.into_owned())
 }
 
+/// What marks the pixel-art version of an image: "hero_pixel.png" belongs to
+/// "hero.png".
+const PIXEL_ENDING: &str = "_pixel";
+
+/// `hero_normal.png` says where the parts of `hero.png` face, for 2D lights.
+const NORMAL_ENDING: &str = "_normal";
+
+fn is_pixel_version(name: &str) -> bool {
+    let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
+    let stem = stem.strip_suffix(NORMAL_ENDING).unwrap_or(stem);
+    stem.ends_with(PIXEL_ENDING)
+}
+
+/// Lets an image know its pixel-art version and its normal map, whichever of
+/// them is loaded last.
+fn pair_images(world: &mut World, name: &str) {
+    let Some((stem, ending)) = name.rsplit_once('.') else {
+        return;
+    };
+    let stem = stem.strip_suffix(NORMAL_ENDING).unwrap_or(stem);
+    // The picture that all others belong to.
+    let plain = stem.strip_suffix(PIXEL_ENDING).unwrap_or(stem);
+    let images = world.resource::<Assets<Image>>();
+    let find = |stem: &str, more: &str| images.find(&format!("{stem}{more}.{ending}"));
+    let full = find(plain, "");
+    let pixels = find(plain, PIXEL_ENDING);
+    let around = find(plain, NORMAL_ENDING);
+    let own = find(&format!("{plain}{PIXEL_ENDING}"), NORMAL_ENDING);
+    let mut known = world.resource_mut::<NormalImages>();
+    if let (Some(full), Some(normals)) = (full, around) {
+        known.insert(full, normals);
+    }
+    if let (Some(pixels), Some(normals)) = (pixels, own.or(around)) {
+        known.insert(pixels, normals);
+    }
+    if let (Some(full), Some(pixels)) = (full, pixels) {
+        world.resource_mut::<PixelImages>().insert(full, pixels);
+    }
+}
+
 fn load_bytes(
     world: &mut World,
     settings: &ProjectSettings,
@@ -254,12 +316,13 @@ fn load_bytes(
     match kind {
         AssetKind::Image => {
             let mut image = Image::from_bytes(&bytes).map_err(|error| error.to_string())?;
-            image.nearest = settings.pixel_art;
+            image.nearest = settings.pixel_art || is_pixel_version(name);
             world.resource_mut::<Assets<Image>>().add_named(name, image);
+            pair_images(world, name);
         }
         AssetKind::Model => crate::add_model(world, name, &bytes)?,
         AssetKind::Sound => {
-            let sound = if bytes.len() > STREAMED_SIZE {
+            let sound = if bytes.len() > streamed_size(&bytes) {
                 Sound::streamed(bytes)
             } else {
                 Sound::from_bytes(&bytes)
@@ -283,7 +346,7 @@ fn load_bytes(
             let font = Font::from_bytes(bytes)?;
             world.resource_mut::<Assets<Font>>().add_named(name, font);
         }
-        AssetKind::Material => {}
+        AssetKind::Material | AssetKind::Sprite => {}
     }
     Ok(())
 }
@@ -350,6 +413,26 @@ pub fn add_files(app: &mut App, mut files: Vec<(String, Vec<u8>)>) -> Result<(),
     app.world
         .resource_mut::<real_engine::input::Input>()
         .fix_mouse_jumps = settings.fix_mouse_jumps;
+    app.insert_resource(Saves::new(SaveStore::of_game(&settings.name)));
+    // Browsers should not prepare water and ice for a game that has none.
+    let named = |material: &str| {
+        let names = [format!("\"{material}\""), format!("'{material}'")];
+        files.iter().any(|(file, bytes)| {
+            let is_text = file.ends_with(".ron") || file.ends_with(".lua") || file.ends_with(".cs");
+            let has = |name: &String| {
+                bytes
+                    .windows(name.len())
+                    .any(|part| part == name.as_bytes())
+            };
+            is_text && names.iter().any(has)
+        })
+    };
+    let spare: Vec<_> = {
+        let known = app.world.resource::<Assets<Material>>();
+        let unused = crate::BUILTIN_MATERIALS.iter().filter(|name| !named(name));
+        unused.filter_map(|name| known.find(name)).collect()
+    };
+    app.insert_resource(SpareMaterials(spare));
     let mut materials = Vec::new();
     for (name, bytes) in files {
         let result = match AssetKind::of(&name) {
@@ -372,4 +455,73 @@ pub fn add_files(app: &mut App, mut files: Vec<(String, Vec<u8>)>) -> Result<(),
     }
     real_scene::change(&mut app.world, &settings.main_scene).map_err(|error| error.to_string())?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn built_in_materials_wait_unless_a_file_names_them() {
+        let text = |name: &str, text: &str| (name.to_string(), text.as_bytes().to_vec());
+        let mut app = App::new();
+        let files = vec![
+            text(
+                SETTINGS,
+                "(name: \"Test\", main_scene: \"scenes/main.scene.ron\")",
+            ),
+            text("scenes/main.scene.ron", "(version: 1, entities: [])"),
+            text("scripts/pond.lua", "local wet = 'water' -- and snow"),
+        ];
+        add_files(&mut app, files).unwrap();
+        let materials = app.world.resource::<Assets<Material>>();
+        let spare = &app.world.resource::<SpareMaterials>().0;
+        let waits = |name| spare.contains(&materials.find(name).unwrap());
+        assert!(!waits("water"));
+        assert!(waits("snow") && waits("grass"));
+    }
+
+    #[test]
+    fn images_know_their_pixel_versions_whichever_comes_first() {
+        let mut picture = std::io::Cursor::new(Vec::new());
+        image::RgbaImage::new(2, 2)
+            .write_to(&mut picture, image::ImageFormat::Png)
+            .unwrap();
+        let mut app = App::new();
+        let settings = ProjectSettings::default();
+        for name in [
+            "images/a.png",
+            "images/a_pixel.png",
+            "images/b_pixel.png",
+            "images/b.png",
+        ] {
+            let bytes = picture.get_ref().clone();
+            load_bytes(&mut app.world, &settings, AssetKind::Image, name, bytes).unwrap();
+        }
+        let images = app.world.resource::<Assets<Image>>();
+        let pairs = app.world.resource::<PixelImages>();
+        for name in ["a", "b"] {
+            let full = images.find(&format!("images/{name}.png")).unwrap();
+            let pixels = images.find(&format!("images/{name}_pixel.png")).unwrap();
+            assert_eq!(pairs.get(full), Some(pixels));
+            assert!(images.get(pixels).unwrap().nearest && !images.get(full).unwrap().nearest);
+        }
+
+        // Pixel art uses the normal map of the other picture until it has one.
+        let mut load = |name: &str| {
+            let bytes = picture.get_ref().clone();
+            load_bytes(&mut app.world, &settings, AssetKind::Image, name, bytes).unwrap();
+            let images = app.world.resource::<Assets<Image>>();
+            let known = app.world.resource::<NormalImages>();
+            ["a", "a_pixel"].map(|name| {
+                let shown = images.find(&format!("images/{name}.png")).unwrap();
+                let normals = known.get(shown)?;
+                ["images/a_normal.png", "images/a_pixel_normal.png"]
+                    .iter()
+                    .position(|name| images.find(name) == Some(normals))
+            })
+        };
+        assert_eq!(load("images/a_normal.png"), [Some(0), Some(0)]);
+        assert_eq!(load("images/a_pixel_normal.png"), [Some(0), Some(1)]);
+    }
 }

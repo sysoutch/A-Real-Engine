@@ -1,0 +1,6 @@
+palette #e6ab32 #ad775e #8f9cb5 #7585a3 #738ab0 #6e80a1 #5f7cac #60749c #d98b29 #ce642f #d65014 #000000 #aa5134 #aa5f50
+picture 0
+| ll ol ol ll cl | 45 22 26 76 76 |
+| xd ko kd dx dx | 47 45 26 36 56 |
+| OxxkxxkkxkkxkO | 1cadcaddacdac1 |
+| KOOOOOkOOkkk00 | 08999999999980 |

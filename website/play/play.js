@@ -1,16 +1,33 @@
-// Starts one of the games in this folder: index.html?game=coin_rush
-// Add &style=low+poly to start in that style, and &webgl to try it without WebGPU, as in older browsers.
+// Starts one of the games in this folder. Each has a page of its own, such as
+// play/coin_rush/, and index.html?game=coin_rush plays it inside other pages.
+// Add &style=low+poly or &style=pixel+art to start in that style, and &webgl to try it without WebGPU, as in older browsers.
 
 // `size` is that of game_bg.wasm in bytes. It only moves the loading bar. `back`
-// is the color behind the picture that the visitor clicked.
+// is the color behind the picture that the visitor clicked. `without` names
+// settings that change nothing in this game.
+// Coin rush and Glyph Mine draw their own stick for fingers. `parts` belong to
+// the game, whatever the visitor chose: letters cannot be read in a smaller
+// picture. `dark` is for a dark `back`, and `ascii` makes everything around
+// the game of letters too.
+const FLAT = ["shadows", "water", "snow", "plants", "ground", "soft edges", "corner shade", "reflections", "clouds", "models", "textures"];
 const games = {
-  coin_rush: { name: "Coin rush", sky: true, size: 25664439, back: "#c3d4dd", escape: true, touch: { stick: true, jump: true } },
-  platformer: { name: "Platformer", size: 12600734, back: "#63abee", touch: { sides: true, jump: true } },
-  landscape: { name: "Landscape", size: 11961981, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
+  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 35342706, back: "#c3d4dd", escape: true },
+  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 17867274, back: "#63abee", without: FLAT, touch: { sides: true, jump: true } },
+  glyph_mine: { name: "Glyph Mine", size: 25977140, back: "#050406", dark: true, ascii: true, escape: true, without: [...FLAT, "resolution"], parts: { resolution: "high" } },
+  landscape: { name: "Landscape", style: "low poly", size: 13983559, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
 };
 
 const parameters = new URLSearchParams(location.search);
-const id = Object.hasOwn(games, parameters.get("game") ?? "") ? parameters.get("game") : "coin_rush";
+const wanted = document.documentElement.dataset.game ?? parameters.get("game") ?? "";
+const id = Object.hasOwn(games, wanted) ? wanted : "coin_rush";
+// Older links lead to the page of the game, so that whoever copies the address
+// shares the one that shows the game.
+if (id === wanted && !document.documentElement.dataset.game && window.top === window) {
+  parameters.delete("game");
+  const rest = parameters.toString();
+  location.replace(`${id}/${rest && `?${rest}`}`);
+  await new Promise(() => {});
+}
 const game = games[id];
 const message = document.getElementById("message");
 const bar = document.getElementById("bar");
@@ -18,9 +35,23 @@ const bar = document.getElementById("bar");
 document.title = `${game.name} – A Real Engine`;
 message.textContent = `Loading ${game.name}`;
 document.documentElement.style.setProperty("--back", game.back);
+if (game.dark) document.documentElement.style.setProperty("--ink", "#f3f6f8");
+// A bar of letters: [#########---------------] 38%
+const letters = Object.assign(document.createElement("p"), { id: "letters" });
+letters.setAttribute("aria-hidden", "true");
+function progress(part) {
+  bar.value = part;
+  const full = Math.round(part * 24);
+  letters.textContent = `[${"#".repeat(full)}${"-".repeat(24 - full)}] ${String(Math.round(part * 100)).padStart(3)}%`;
+}
+if (game.ascii) {
+  document.documentElement.classList.add("ascii");
+  bar.after(letters);
+}
+progress(0);
 
 // The engine reads the style from here, and writes it when the game changes it.
-if (parameters.has("style")) document.documentElement.dataset.style = parameters.get("style");
+document.documentElement.dataset.style = parameters.get("style") ?? "stylized";
 
 if (parameters.has("webgl")) {
   Object.defineProperty(navigator, "gpu", { value: undefined });
@@ -42,13 +73,10 @@ window.addEventListener("wheel", (event) => event.stopImmediatePropagation(), { 
 // picture through requestAnimationFrame, so counting those calls counts its
 // pictures, and a game that stops for a moment shows as a lower number.
 let drawn = 0;
-// Called right after the game drew, while its picture can still be read.
-let afterDrawing = null;
 const ask = window.requestAnimationFrame.bind(window);
 window.requestAnimationFrame = (draw) => ask((time) => {
   drawn += 1;
   draw(time);
-  afterDrawing?.();
 });
 
 // A large number in a few letters: 1234567 becomes 1.2M.
@@ -60,22 +88,65 @@ function short(number) {
 }
 
 const QUALITIES = [["auto", "Auto"], ["low", "Low"], ["medium", "Medium"], ["high", "High"], ["ultra", "Ultra"]];
+const LOW_TO_HIGH = [["low", "Low"], ["medium", "Medium"], ["high", "High"]];
+const LOW_TO_ULTRA = [...LOW_TO_HIGH, ["ultra", "Ultra"]];
+const SWITCH = [["off", "Off"], ["high", "On"]];
+// The parts of the picture with a setting of their own: the engine's name, the
+// name here, the icon, what can be chosen, and what it does.
+const PARTS = [
+  ["resolution", "Resolution", "frame-corners", [["low", "50%"], ["medium", "75%"], ["high", "100%"]], "How much of the window's width and height is drawn"],
+  ["antialiasing", "Antialiasing", "line-segments", [["off", "Off"], ["low", "Fast"], ["high", "4x"], ["ultra", "Best"]], "Edges without stairs. Changing it takes a moment"],
+  ["shadows", "Shadows", "circle-half", [["off", "Off"], ...LOW_TO_ULTRA], "How sharp shadows are"],
+  ["corner shade", "Corners", "cube-focus", SWITCH, "Darker corners, where little light gets in"],
+  ["water", "Water", "waves", LOW_TO_HIGH, "Ripples, foam, and the light that waves throw on the ground"],
+  ["reflections", "Reflections", "flip-vertical", SWITCH, "Mirror images on water and polished things"],
+  ["snow", "Snow", "snowflake", LOW_TO_HIGH, "Bumps, cracks deep in the ice, and glitter"],
+  ["plants", "Grass", "plant", LOW_TO_HIGH, "How much grass is drawn"],
+  ["ground", "Ground", "mountains", LOW_TO_ULTRA, "Stones that stand out of the ground"],
+  ["soft edges", "Soft edges", "intersect", [["off", "Off"], ["low", "Low"], ["high", "High"], ["ultra", "Ultra"]], "Colors run into each other where things touch. Costs a lot, so it is off until you turn it on"],
+  ["clouds", "Clouds", "cloud", LOW_TO_ULTRA, "How fine clouds are"],
+  ["glow", "Glow", "sparkle", SWITCH, "What is bright shines over its edges"],
+  ["models", "Models", "polygon", LOW_TO_ULTRA, "How far away models keep all their triangles"],
+  ["textures", "Textures", "image", [["quarter", "Quarter"], ["half", "Half"], ["full", "Full"]], "How large the pictures on models are"],
+].filter(([name]) => !game.without?.includes(name));
 const VIEWS = [["material", "Material"], ["solid", "Solid"], ["wire", "Wireframe"]];
-const OWN = ["own", "As in the game"];
+const OWN = ["own", "Game's own"];
 const MOODS = [OWN, ...["Natural", "Vivid", "Warm", "Cold", "Cinematic", "Dreamy", "Noir", "Retro"].map((name) => [name, name])];
 const SKIES = [OWN, ...["Clear", "Fair", "Overcast", "Storm", "Golden hour", "Sunset", "Night", "Aurora", "Candy"].map((name) => [name, name])];
 const FIXES = [["on", "On"], ["off", "Off"]];
+const VOLUMES = [["0", "Off"], ["0.25", "25%"], ["0.5", "50%"], ["0.75", "75%"], ["1", "100%"]];
 const fingers = matchMedia("(hover: none) and (pointer: coarse)").matches;
 
+const recall = (name) => {
+  try { return localStorage.getItem(name); } catch { return null; /* A private window may refuse. */ }
+};
+const remember = (name, value) => {
+  try { localStorage.setItem(name, value); } catch { /* It still holds for this visit. */ }
+};
+// "shadows=low;glow=off", as the engine writes and reads it.
+const readParts = (text) => new Map((text ?? "").split(";").filter((part) => part.includes("=")).map((part) => part.split("=")));
+
 // The quality the visitor chose last, or what suits the device: a phone
-// starts with "auto", which steps down by itself when the game gets slow.
+// starts with "auto", which starts low there and goes up while the game is fast.
 function quality() {
-  let saved = null;
-  try { saved = localStorage.getItem("quality"); } catch { /* A private window may refuse. */ }
+  const saved = recall("quality");
   return QUALITIES.some(([name]) => name === saved) ? saved : fingers ? "auto" : "high";
 }
 // The game reads this from the page, see `follow_page_quality` in the engine.
 document.documentElement.dataset.quality = parameters.get("quality") ?? quality();
+// Noted while a game starts, and gone when it runs or when the visitor leaves.
+// If it is still there, the browser gave up on this game the last time.
+const gaveUp = recall("starting") === id && !parameters.has("quality");
+if (gaveUp) document.documentElement.dataset.quality = "low";
+remember("starting", id);
+const started = () => { try { localStorage.removeItem("starting"); } catch { /* It was never written. */ } };
+window.addEventListener("pagehide", started);
+// Parts that the visitor set on their own.
+const own = readParts(gaveUp ? "resolution=low;antialiasing=off;shadows=off" : parameters.get("parts") ?? recall("qualityParts"));
+const shareParts = () => {
+  document.documentElement.dataset.qualityParts = [...new Map([...own, ...Object.entries(game.parts ?? {})])].map((part) => part.join("=")).join(";");
+};
+shareParts();
 // See `follow_page_view` in the engine.
 document.documentElement.dataset.view = VIEWS.some(([name]) => name === parameters.get("view")) ? parameters.get("view") : "material";
 
@@ -86,9 +157,168 @@ document.documentElement.dataset.mood = chosen("mood", MOODS);
 if (game.sky) document.documentElement.dataset.sky = chosen("sky", SKIES);
 // See `follow_page_view` in the engine. On, unless the visitor turned it off.
 if (game.mouse) {
-  let saved = null;
-  try { saved = localStorage.getItem("mouseFix"); } catch { /* It is on then. */ }
-  document.documentElement.dataset.mouseFix = saved === "off" ? "off" : "on";
+  document.documentElement.dataset.mouseFix = recall("mouseFix") === "off" ? "off" : "on";
+}
+
+// How loud the music and the sounds are, on top of what the game itself has.
+// The game reads both from the page, see `page_volumes` in the engine.
+const volumes = Object.fromEntries(["music", "sounds"].map((name) => {
+  const saved = recall(name);
+  return [name, VOLUMES.some(([volume]) => volume === saved) ? saved : "1"];
+}));
+let muted = recall("muted") === "yes";
+const shareVolumes = () => {
+  for (const [name, volume] of Object.entries(volumes)) document.documentElement.dataset[name] = muted ? "0" : volume;
+};
+shareVolumes();
+
+const icon = (name) => {
+  const element = Object.assign(document.createElement("span"), { className: "icon" });
+  element.style.maskImage = `url("../icons/${name}.svg")`;
+  element.setAttribute("aria-hidden", "true");
+  return element;
+};
+
+// Where a game made of letters has a word instead of an icon.
+const inLetters = (word) => game.ascii ? [word] : [];
+
+// Everything silent and back, next to the settings.
+const silence = Object.assign(document.createElement("button"), { id: "mute", type: "button" });
+silence.setAttribute("aria-label", "Mute");
+function mute(yes) {
+  muted = yes;
+  remember("muted", yes ? "yes" : "no");
+  shareVolumes();
+  silence.replaceChildren(icon(yes ? "speaker-x" : "speaker-high"), ...inLetters(yes ? "Sound off" : "Sound on"));
+  silence.setAttribute("aria-pressed", String(yes));
+  silence.title = yes ? "Turn the sound on" : "Turn the sound off";
+}
+mute(muted);
+
+// The window with all settings, folded away behind a button.
+function showSettings(canvas) {
+  const page = document.documentElement.dataset;
+  const settings = Object.assign(document.createElement("section"), { id: "settings" });
+  settings.setAttribute("aria-label", "Settings");
+
+  // One setting: an icon, its name, and a list.
+  const chooser = (label, picture, about, choices, change) => {
+    const choice = Object.assign(document.createElement("label"), { className: "choice", title: about });
+    const select = document.createElement("select");
+    for (const [name, text] of choices) select.append(new Option(text, name));
+    select.addEventListener("change", () => {
+      change(select.value);
+      // Chosen with the mouse, the keys belong to the game again.
+      if (!select.matches(":focus-visible")) canvas?.focus();
+    });
+    choice.append(icon(picture), Object.assign(document.createElement("span"), { textContent: label }), select);
+    return { choice, select };
+  };
+
+  // The quality of everything at once.
+  const levels = Object.assign(document.createElement("div"), { className: "levels" });
+  levels.setAttribute("role", "group");
+  levels.setAttribute("aria-label", "Quality of the picture");
+  const buttons = QUALITIES.map(([name, text]) => {
+    const button = Object.assign(document.createElement("button"), { type: "button" });
+    if (name === "auto") button.title = fingers ? "Starts low, and goes up while the game is fast" : "Starts high, and steps down when the game gets slow";
+    button.append(...(name === "auto" ? [icon("magic-wand")] : []), text);
+    button.addEventListener("click", (event) => {
+      page.quality = name;
+      own.clear();
+      shareParts();
+      remember("quality", name);
+      remember("qualityParts", "");
+      show();
+      if (event.detail > 0) canvas?.focus();
+    });
+    levels.append(button);
+    return button;
+  });
+  const changed = Object.assign(document.createElement("button"), { type: "button", className: "changed", title: "Let every part go with the quality again" });
+  changed.append(icon("arrow-counter-clockwise"), "Reset");
+  changed.addEventListener("click", (event) => {
+    own.clear();
+    shareParts();
+    remember("qualityParts", "");
+    show();
+    if (event.detail > 0) canvas?.focus();
+  });
+  const close = Object.assign(document.createElement("button"), { type: "button", className: "close" });
+  close.setAttribute("aria-label", "Close the settings");
+  close.append(icon("x"), ...inLetters("x"));
+  const head = document.createElement("header");
+  const title = Object.assign(document.createElement("h2"), { textContent: "Quality" });
+  title.prepend(icon("gauge"));
+  head.append(title, levels, changed, close);
+
+  const parts = Object.assign(document.createElement("div"), { className: "choices" });
+  const lists = PARTS.map(([name, label, picture, choices, about]) => {
+    const { choice, select } = chooser(label, picture, about, choices, (value) => {
+      own.set(name, value);
+      shareParts();
+      remember("qualityParts", [...own].map((part) => part.join("=")).join(";"));
+      show();
+    });
+    parts.append(choice);
+    return [name, choice, select];
+  });
+
+  // What changes the picture without making it finer. Not remembered: a visit
+  // starts with the game as it is meant to be.
+  const looks = Object.assign(document.createElement("div"), { className: "choices looks" });
+  const look = (label, picture, about, attribute, choices, keep) => {
+    const { choice, select } = chooser(label, picture, about, choices, (value) => {
+      page[attribute] = value;
+      if (keep) remember(attribute, value);
+    });
+    select.value = page[attribute];
+    looks.append(choice);
+    return select;
+  };
+  if (game.style) {
+    const style = look("Style", "paint-brush", "How the whole game is drawn", "style", [["stylized", "Stylized"], [game.style, game.style === "pixel art" ? "Pixel art" : "Low poly"]]);
+    // The game's own menu can change it too.
+    new MutationObserver(() => { style.value = page.style; }).observe(document.documentElement, { attributeFilter: ["data-style"] });
+  }
+  look("Mood", "palette", "Mood of the picture", "mood", MOODS);
+  if (game.sky) look("Sky", "cloud-sun", "Sky and light", "sky", SKIES);
+  look("View", "eye", "As it is, in plain gray to see the shapes, or only the edges of the triangles", "view", VIEWS);
+  // For games where the mouse turns the view.
+  if (game.mouse && !fingers) look("Mouse fix", "mouse", "Leaves out false jumps of the mouse, which browsers report now and then", "mouseFix", FIXES, true);
+
+  const volume = (label, picture, about, name) => {
+    const { choice, select } = chooser(label, picture, about, VOLUMES, (value) => {
+      volumes[name] = value;
+      remember(name, value);
+      // Whoever turns it up wants to hear it.
+      if (value !== "0") mute(false);
+      shareVolumes();
+    });
+    select.value = volumes[name];
+    looks.append(choice);
+  };
+  volume("Music", "music-notes", "How loud the music is", "music");
+  volume("Sounds", "speaker-high", "How loud everything else is", "sounds");
+
+  // The engine says what every part is at, also when it steps down by itself.
+  const show = () => {
+    const now = readParts(page.qualityNow);
+    buttons.forEach((button, index) => {
+      const [name] = QUALITIES[index];
+      button.setAttribute("aria-pressed", String(name === page.quality));
+      button.classList.toggle("now", page.quality === "auto" && name === now.get("level"));
+    });
+    for (const [name, choice, select] of lists) {
+      select.value = own.get(name) ?? now.get(name) ?? "";
+      choice.classList.toggle("own", own.has(name));
+    }
+    changed.hidden = !own.size;
+  };
+  show();
+  new MutationObserver(show).observe(document.documentElement, { attributeFilter: ["data-quality-now"] });
+  settings.append(head, parts, looks);
+  return settings;
 }
 
 // Shows what the game costs, twice a second: pictures per second, and what
@@ -111,68 +341,55 @@ function showPanel(canvas) {
     speed.append(part);
     return part;
   });
-  // A choice that the game reads from an attribute of the page.
-  const chooser = (label, about, attribute, choices, remember) => {
-    const choice = document.createElement("label");
-    choice.className = "choice";
-    const select = document.createElement("select");
-    select.setAttribute("aria-label", about);
-    for (const [name, text] of choices) select.append(new Option(text, name));
-    select.value = document.documentElement.dataset[attribute];
-    select.addEventListener("change", () => {
-      document.documentElement.dataset[attribute] = select.value;
-      if (remember) {
-        try { localStorage.setItem(attribute, select.value); } catch { /* It still holds for this visit. */ }
-      }
-      canvas?.focus();
-    });
-    // The engine listens to every key on the page. A choice made with the
-    // keyboard must not also steer the game.
-    for (const type of ["keydown", "keyup"]) select.addEventListener(type, (event) => event.stopPropagation());
-    choice.append(label, select);
-    return choice;
-  };
-  // The choices fold away behind a button. They start open where there is
-  // room for them next to the game.
-  const choices = Object.assign(document.createElement("div"), { id: "choices" });
-  choices.append(
-    chooser("Quality", "Quality of the picture", "quality", QUALITIES, true),
-    chooser("Mood", "Mood of the picture", "mood", MOODS, false),
-  );
-  if (game.sky) choices.append(chooser("Sky", "Sky and light", "sky", SKIES, false));
-  // How things are drawn: as they are, in plain gray to see their shapes,
-  // or only the edges of their triangles. Not remembered: it is for a look.
-  choices.append(chooser("View", "How things are drawn", "view", VIEWS, false));
-  // For games where the mouse turns the view.
-  if (game.mouse && !fingers) choices.append(chooser("Mouse fix", "Leave out false jumps of the mouse, which browsers report now and then", "mouseFix", FIXES, true));
-  const toggle = Object.assign(document.createElement("button"), { id: "settings", type: "button", textContent: "Settings" });
-  toggle.setAttribute("aria-controls", "choices");
+  const settings = showSettings(canvas);
+  const toggle = Object.assign(document.createElement("button"), { id: "toggle", type: "button" });
+  toggle.append(icon("sliders-horizontal"), "Settings");
+  toggle.setAttribute("aria-controls", "settings");
   const fold = (open) => {
-    choices.hidden = !open;
+    settings.hidden = !open;
     toggle.setAttribute("aria-expanded", String(open));
   };
-  fold(innerWidth >= 1000 && innerHeight >= 500);
+  fold(false);
   toggle.addEventListener("click", (event) => {
-    fold(choices.hidden);
+    fold(settings.hidden);
     // After a click the keys belong to the game again. Someone who pressed
-    // the button with the keyboard goes on to the choices.
+    // the button with the keyboard goes on to the settings.
     if (event.detail > 0) canvas?.focus();
   });
-  // As with the choices, keys pressed here are not meant for the game.
-  for (const type of ["keydown", "keyup"]) toggle.addEventListener(type, (event) => event.stopPropagation());
-  panel.append(choices, speed, toggle);
+  settings.querySelector(".close").addEventListener("click", (event) => {
+    fold(false);
+    (event.detail > 0 ? canvas : toggle)?.focus();
+  });
+  settings.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    fold(false);
+    toggle.focus();
+  });
+  // The engine listens to every key on the page. What is chosen here with the
+  // keyboard must not also steer the game.
+  silence.addEventListener("click", (event) => {
+    mute(!muted);
+    if (event.detail > 0) canvas?.focus();
+  });
+  for (const part of [settings, toggle, silence]) {
+    for (const type of ["keydown", "keyup"]) part.addEventListener(type, (event) => event.stopPropagation());
+  }
+  const row = Object.assign(document.createElement("div"), { id: "row" });
+  row.append(speed, toggle, silence);
   // On a page of its own, a way back to the website.
   if (window.top === window) {
-    const back = Object.assign(document.createElement("a"), { id: "back", href: "../", textContent: "Website" });
-    panel.append(back);
+    const back = Object.assign(document.createElement("a"), { id: "back", href: "../" });
+    back.append(icon("arrow-left"), "Website");
+    row.append(back);
   }
+  panel.append(settings, row);
   document.body.append(panel);
-  // On a narrow screen the panel takes several rows. The buttons for
-  // fingers stand above it, however high it is.
+  // On a narrow screen the row breaks into several. The buttons for fingers
+  // stand above it, however high it is.
   new ResizeObserver(() => {
-    const top = panel.getBoundingClientRect().top;
+    const top = row.getBoundingClientRect().top;
     document.documentElement.style.setProperty("--panel", `${Math.round(innerHeight - top - 12)}px`);
-  }).observe(panel);
+  }).observe(row);
 
   const set = (part, text) => {
     if (part.textContent !== text) part.textContent = text;
@@ -279,7 +496,7 @@ function counted(response) {
   const counter = new TransformStream({
     transform(chunk, controller) {
       loaded += chunk.byteLength;
-      bar.value = Math.min(loaded / game.size, 1);
+      progress(Math.min(loaded / game.size, 1));
       if (loaded >= game.size) message.textContent = `Starting ${game.name}`;
       controller.enqueue(chunk);
     },
@@ -289,28 +506,62 @@ function counted(response) {
   });
 }
 
-// After the start, preparing the graphics takes a moment. Resolves when the
-// canvas shows more than one color, or after ten seconds. The picture of a
-// game can only be read in the moment it was drawn: later the browser has
-// taken it away, and every look found an empty canvas.
-function firstPicture(canvas) {
-  const small = document.createElement("canvas");
-  small.width = small.height = 8;
-  const context = small.getContext("2d", { willReadFrequently: true });
+// After the start, preparing the graphics takes a moment. The engine writes
+// `data-drawn` when the graphics card has finished the first picture. Do not
+// look into the canvas for it: that makes the whole page wait for the card,
+// for many seconds on a phone.
+function firstPicture() {
+  const page = document.documentElement;
   return new Promise((resolve) => {
+    if (page.dataset.drawn) return resolve();
+    const seen = new MutationObserver(() => done());
+    const tooLong = setTimeout(() => done(), 20000);
     const done = () => {
-      afterDrawing = null;
+      seen.disconnect();
       clearTimeout(tooLong);
       resolve();
     };
-    const tooLong = setTimeout(done, 10000);
-    if (!canvas) return done();
-    afterDrawing = () => {
-      context.clearRect(0, 0, 8, 8);
-      context.drawImage(canvas, 0, 0, 8, 8);
-      const { data } = context.getImageData(0, 0, 8, 8);
-      if (data.some((value, index) => Math.abs(value - data[index % 4]) > 12)) done();
-    };
+    seen.observe(page, { attributeFilter: ["data-drawn"] });
+  });
+}
+
+// A phone can take the graphics away from a game that asks too much, or the
+// game can break. Then the picture stands still for good, so this says why and
+// offers to start again with less.
+function whenStopped(canvas) {
+  const graphics = "The browser took the graphics away, most likely because the game asked for too much.";
+  const stopped = (reason) => {
+    const shown = document.querySelector("#stopped small");
+    // A game breaks off when the graphics are gone, and says so first. The
+    // graphics are the reason then.
+    if (shown && reason === graphics) shown.textContent = reason;
+    if (shown) return;
+    const box = Object.assign(document.createElement("div"), { id: "stopped" });
+    box.setAttribute("role", "alert");
+    const again = Object.assign(document.createElement("button"), { type: "button", textContent: "Start again with a lighter picture" });
+    again.addEventListener("click", () => {
+      // Leaving the page would take the note away.
+      window.removeEventListener("pagehide", started);
+      remember("starting", id);
+      // A quality in the address would win over the note.
+      const address = new URL(location.href);
+      for (const name of ["quality", "parts"]) address.searchParams.delete(name);
+      if (address.href === location.href) location.reload();
+      else location.replace(address);
+    });
+    box.append(
+      Object.assign(document.createElement("p"), { textContent: `${game.name} stopped` }),
+      Object.assign(document.createElement("small"), { textContent: reason }),
+      again,
+    );
+    document.body.append(box);
+    again.focus();
+  };
+  canvas?.addEventListener("webglcontextlost", () => stopped(graphics));
+  new MutationObserver(() => stopped(graphics)).observe(document.documentElement, { attributeFilter: ["data-lost"] });
+  // Only errors of the game itself, not of an extension of the browser.
+  window.addEventListener("error", ({ error, message }) => {
+    if (error instanceof WebAssembly.RuntimeError) stopped(`Something in the game went wrong: ${message.replace(/^Uncaught (\w*Error: )?/, "")}.`);
   });
 }
 
@@ -323,15 +574,19 @@ try {
   await start({ module_or_path: counted(response) });
   const canvas = document.querySelector("canvas");
   canvas?.focus();
-  await firstPicture(canvas);
+  whenStopped(canvas);
+  await firstPicture();
   document.getElementById("status").remove();
+  setTimeout(started, 8000);
   showPanel(canvas);
   // Also on a laptop with a touch screen, once it is touched.
   if (fingers) showTouch(canvas);
   else window.addEventListener("touchstart", () => showTouch(canvas), { once: true, passive: true });
 } catch (error) {
   console.error(error);
+  started();
   bar.remove();
+  letters.remove();
   message.textContent = location.protocol === "file:"
     ? "The game only starts from a web server, not from a file on disk."
     : `${game.name} could not start in this browser. It needs WebGPU or WebGL2.`;

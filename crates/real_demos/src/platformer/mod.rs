@@ -1,17 +1,24 @@
-//! A 2D platformer: tiles, coins, spikes, a crate, a moving platform and a goal.
+//! A 2D platformer: coins, spikes, crabs, a crate, a moving platform, torches
+//! that are lit on the way, and a goal. It has two looks, see [`ArtStyle`], and
+//! lamps and shadows that work in both.
 
 mod art;
+mod pictures;
+mod scenery;
 
-use art::Pose;
 use bevy_ecs::prelude::*;
-use real_audio::{Audio, Play, Sound, Synth};
+use real_audio::{Audio, AudioSettings, Play, Sound, Synth};
 use real_engine::prelude::*;
 use real_particles::{presets, Blend, Burst, Curve, EmitterSettings, ParticleEmitter, Shape};
 use real_physics::prelude::*;
 
+use pictures::add_pair;
+use scenery::{Daytime, Lamp, PageSky};
+
 /// `#` ground, `P` start, `o` coin, `^` spikes, `B` crate, `M` moving platform,
-/// `F` goal. One character is one meter.
-const LEVEL: [&str; 10] = [
+/// `F` goal. One character is one meter. After changing the ground, run
+/// `python crates/real_demos/tools/platformer_pictures.py scenes`.
+pub const LEVEL: [&str; 10] = [
     "                                                             ",
     "                                                             ",
     "                 o    oo             ooo                     ",
@@ -35,15 +42,46 @@ const VIEW_HEIGHT: f32 = 11.0;
 
 #[derive(Component, Default)]
 pub struct Player {
+    /// Where a fall ends: at the last torch, or at the start.
     start: Vec3,
+    home: Vec3,
     since_ground: f32,
     since_jump_press: f32,
     fall_speed: f32,
     walked: f32,
 }
 
+/// The picture of the hero, and how far the hero is in a jump of joy.
+#[derive(Component, Default)]
+struct Body {
+    cheered: f32,
+}
+
+/// Things that are not the player, so that both can be used at once.
+type Others<T> = (With<T>, Without<Player>);
+
+/// Walks to and fro, and does not like to be jumped on.
 #[derive(Component)]
-struct Body;
+struct Crab {
+    from: f32,
+    to: f32,
+    speed: f32,
+}
+
+/// Burns once the hero was here. Falls end at the last one.
+#[derive(Component)]
+struct Torch {
+    burning: bool,
+    /// How high the ground is that it stands on.
+    ground: f32,
+}
+
+/// A dark spot on the ground below something.
+#[derive(Component)]
+struct Blot {
+    below: Entity,
+    width: f32,
+}
 
 #[derive(Component)]
 struct Coin;
@@ -58,13 +96,6 @@ struct Goal;
 struct Platform {
     center: f32,
     reach: f32,
-}
-
-/// Moves with the camera, slower the farther away it is.
-#[derive(Component)]
-struct Backdrop {
-    home: Vec3,
-    follow: f32,
 }
 
 #[derive(Component)]
@@ -104,52 +135,85 @@ pub fn game(app: &mut App) {
             ..Default::default()
         })
         .insert_resource(Progress::default())
+        .insert_resource(Daytime::default())
+        .insert_resource(PageSky::default())
         .add_systems(Stage::Startup, setup)
         .add_systems(
             Stage::FixedUpdate,
-            (move_platforms, walk, touch, restart).chain(),
+            (
+                move_platforms,
+                walk,
+                walk_crabs,
+                light_torches,
+                touch,
+                restart,
+            )
+                .chain(),
         )
         .add_systems(
             Stage::Update,
-            (animate, follow, move_backdrop, show_coins, spin_coins, quit).chain(),
+            (
+                animate,
+                follow,
+                scenery::move_backdrop,
+                show_coins,
+                spin_coins,
+                put_blots,
+                (quit, switch_music),
+            )
+                .chain(),
+        )
+        .add_systems(
+            Stage::Update,
+            (
+                scenery::choose_daytime,
+                scenery::paint_daytime,
+                scenery::light_lamps,
+                scenery::flow,
+            )
+                .chain(),
         );
 }
 
 /// Whether there is ground at this row and column of the level. Left of the
 /// level and below it the ground goes on.
-fn is_ground(row: i32, x: i32) -> bool {
+pub fn is_ground(row: i32, x: i32) -> bool {
     let row = row.min(LEVEL.len() as i32 - 1);
     row >= 0 && LEVEL[row as usize].as_bytes().get(x.max(0) as usize) == Some(&b'#')
 }
 
-fn open_sides(row: i32, x: i32) -> art::Open {
-    art::Open {
-        top: !is_ground(row - 1, x),
-        bottom: !is_ground(row + 1, x),
-        left: !is_ground(row, x - 1),
-        right: !is_ground(row, x + 1),
-    }
+/// How high the ground is below this place.
+fn ground_below(place: Vec2) -> Option<f32> {
+    let x = place.x.round() as i32;
+    let first = LEVEL.len() as i32 - 1 - place.y.round() as i32;
+    let row = (first..LEVEL.len() as i32).find(|row| is_ground(*row, x))?;
+    Some(LEVEL.len() as f32 - 0.5 - row as f32)
 }
 
-fn setup(
-    mut commands: Commands,
-    mut images: ResMut<Assets<Image>>,
-    mut sounds: ResMut<Assets<Sound>>,
-    mut progress: ResMut<Progress>,
-) {
-    let player_image = images.add(art::hero());
-    let ground_image = images.add(art::ground());
-    let coin_image = images.add(art::coin());
-    let spike_image = images.add(art::spikes());
-    let crate_image = images.add(art::crate_box());
-    let plank_image = images.add(art::plank());
-    let flag_image = images.add(art::flag());
-    let decorations: Vec<_> = art::decorations()
-        .into_iter()
-        .map(|image| images.add(image))
-        .collect();
+/// Pictures of the hero side by side, and where each movement begins.
+const HERO_FRAMES: u32 = 18;
+const HERO_RUN: u32 = 4;
+const HERO_JUMP: u32 = 12;
+const HERO_FALL: u32 = 13;
+const HERO_CHEER: u32 = 14;
+/// Five jumps of joy, then the hero just stands there.
+const CHEER_SECONDS: f32 = 5.0 / 1.4;
+/// How far the grass in front reaches over the feet of things.
+const GRASS_RAISED: f32 = 4.0 / art::PIXELS as f32;
+const COIN_FRAMES: u32 = 8;
+const FLAG_FRAMES: u32 = 8;
+/// How loud the music is.
+const MUSIC: f32 = 0.6;
+/// Where torches stand, and on what height.
+const TORCHES: [(f32, f32); 4] = [(9.0, 1.5), (24.0, 2.5), (33.0, 1.5), (39.8, 1.5)];
+/// Where crabs walk.
+const CRABS: [(f32, f32, f32); 3] = [(9.6, 14.2, 1.5), (30.9, 35.2, 1.5), (53.9, 56.0, 2.5)];
 
-    commands.insert_resource(Sounds {
+fn setup(world: &mut World) {
+    let pictures = pictures::load(world);
+    let blot = add_pair(world, art::blot());
+    let mut sounds = world.resource_mut::<Assets<Sound>>();
+    let sounds = Sounds {
         jump: sounds.add(Synth::jump().into()),
         coin: sounds.add(Synth::coin().into()),
         hurt: sounds.add(
@@ -169,45 +233,31 @@ fn setup(
             }
             .into(),
         ),
-    });
-
-    let sprite = |image, size| Sprite {
-        image: Some(image),
-        size,
-        ..Default::default()
     };
-    // One more row than the level has, so the ground reaches the lower edge
-    // of the picture.
-    for row in 0..=LEVEL.len() as i32 {
-        let y = LEVEL.len() as f32 - 1.0 - row as f32;
-        // And one more column on the left, for the same reason.
-        for x in -1..LEVEL[0].len() as i32 {
-            if !is_ground(row, x) {
-                continue;
-            }
-            let open = open_sides(row, x);
-            commands.spawn((
-                Transform::from_xyz(x as f32, y, 0.0),
-                Sprite {
-                    region: art::ground_region(open, (x, row)),
-                    ..sprite(ground_image, Vec2::ONE)
-                },
-            ));
-            let above = LEVEL[(row - 1).max(0) as usize].as_bytes();
-            let free = x >= 0 && above[x as usize] == b' ';
-            let plant = if (row, x) == (8, 7) {
-                Some(art::SIGN)
-            } else {
-                art::decoration_at(x, row)
-            };
-            if let (true, true, Some(plant)) = (open.top, free && row > 0, plant) {
-                commands.spawn((
-                    Transform::from_xyz(x as f32, y + 1.0, 0.5),
-                    sprite(decorations[plant], Vec2::ONE),
-                ));
-            }
-        }
+    world.insert_resource(sounds);
+    let music = Sound::streamed(&include_bytes!("music.ogg")[..]).expect("the music is complete");
+    let music = world.resource_mut::<Assets<Sound>>().add(music);
+    world.resource_mut::<Audio>().play_music(music, 2.0);
+    world.resource_mut::<AudioSettings>().music = MUSIC;
+
+    for (name, [left, bottom, right, top]) in pictures::pieces() {
+        // The grass at the edge is in front of whoever walks there.
+        // It reaches over their feet, so that they stand in it.
+        let (z, raised) = match name.starts_with("front") {
+            true => (12.0, GRASS_RAISED),
+            false => (0.0, 0.0),
+        };
+        world.spawn((
+            Transform::from_xyz((left + right) * 0.5, (bottom + top) * 0.5 + raised, z),
+            Sprite {
+                size: Vec2::new(right - left, top - bottom),
+                ..pictures.get(name).sprite()
+            },
+        ));
     }
+
+    let mut total = 0;
+    let mut blots = Vec::new();
     for (row, line) in LEVEL.iter().enumerate() {
         let y = (LEVEL.len() - 1 - row) as f32;
         let tiles = line.as_bytes();
@@ -219,7 +269,7 @@ fn setup(
                     // One collider per row of tiles, so there are no seams to
                     // catch on.
                     let length = tiles[x..].iter().take_while(|tile| **tile == b'#').count();
-                    commands.spawn((
+                    world.spawn((
                         Transform::from_xyz(x as f32 + (length as f32 - 1.0) * 0.5, y, 0.0),
                         Collider::rect(Vec2::new(length as f32, 1.0)),
                         Dimension::D2,
@@ -228,10 +278,12 @@ fn setup(
                     continue;
                 }
                 b'P' => {
-                    let player = commands
+                    let start = Vec3::new(x as f32, y, 5.0);
+                    let player = world
                         .spawn((
                             Player {
-                                start: Vec3::new(x as f32, y, 5.0),
+                                start,
+                                home: start,
                                 since_jump_press: 1.0,
                                 ..Default::default()
                             },
@@ -239,75 +291,112 @@ fn setup(
                             CharacterController::default(),
                             Collider::capsule(0.36, 0.96),
                             Dimension::D2,
+                            Shadow2d {
+                                size: Some(Vec2::new(0.5, 1.0)),
+                                round: true,
+                                ..Default::default()
+                            },
                         ))
                         .id();
                     // A child, so that squashing it does not change the collider.
-                    commands.spawn((
-                        Body,
+                    world.spawn((
+                        Body::default(),
                         Transform::default(),
-                        Sprite {
-                            region: art::pose_region(Pose::Stand),
-                            ..sprite(player_image, Vec2::ONE)
-                        },
+                        pictures.get("hero").frame(HERO_FRAMES),
                         ChildOf(player),
                     ));
+                    // Goes along, so that it is never too dark to jump.
+                    world.spawn((
+                        Lamp {
+                            bright: (0.35, 0.75),
+                            flicker: 0.03,
+                        },
+                        Light2d {
+                            color: Vec3::new(1.0, 0.80, 0.52),
+                            range: 4.6,
+                            height: 1.4,
+                            shadows: 0.0,
+                            ..Default::default()
+                        },
+                        Transform::from_xyz(0.25, 0.35, 0.0),
+                        ChildOf(player),
+                    ));
+                    blots.push((player, 0.95));
                 }
                 b'o' => {
-                    progress.total += 1;
-                    commands.spawn((
+                    total += 1;
+                    world.spawn((
                         Coin,
                         at(2.0),
                         Sprite {
-                            region: art::coin_region(0.0),
-                            ..sprite(coin_image, Vec2::splat(0.75))
+                            color: Vec4::new(1.5, 1.4, 1.2, 1.0),
+                            ..pictures.get("coin").frame(COIN_FRAMES)
                         },
                         Collider::circle(0.4).as_sensor(),
                         Dimension::D2,
                     ));
                 }
                 b'^' => {
-                    commands.spawn((
+                    let picture = pictures.get("spikes");
+                    world.spawn((
                         Spikes,
                         at(1.0),
-                        sprite(spike_image, Vec2::ONE),
                         Collider::rect(Vec2::new(0.7, 0.5))
                             .with_offset(Vec3::new(0.0, -0.25, 0.0))
                             .as_sensor(),
                         Dimension::D2,
                     ));
+                    // As much higher as the grass in front, or it would hide them.
+                    let bottom = y - 0.56 + GRASS_RAISED;
+                    world.spawn((
+                        Transform::from_xyz(x as f32, bottom + picture.size.y * 0.5, 1.0),
+                        picture.sprite(),
+                    ));
                 }
                 b'B' => {
-                    commands.spawn((
-                        Movable(at(1.0).translation),
-                        at(1.0),
-                        sprite(crate_image, Vec2::splat(0.96)),
-                        RigidBody::dynamic(),
-                        Collider::rect(Vec2::splat(0.96)),
-                        Dimension::D2,
-                    ));
+                    let crate_box = world
+                        .spawn((
+                            Movable(at(1.0).translation),
+                            at(1.0),
+                            Sprite {
+                                size: Vec2::splat(1.0),
+                                ..pictures.get("crate").sprite()
+                            },
+                            Shadow2d::default(),
+                            RigidBody::dynamic(),
+                            Collider::rect(Vec2::splat(0.96)),
+                            Dimension::D2,
+                        ))
+                        .id();
+                    blots.push((crate_box, 1.3));
                 }
                 b'M' => {
                     let size = Vec2::new(3.0, 0.5);
-                    commands.spawn((
+                    let picture = pictures.get("raft");
+                    world.spawn((
                         Platform {
                             center: x as f32 + 0.5,
                             reach: 2.6,
                         },
                         Transform::from_xyz(x as f32 + 0.5, y + 0.25, 1.0),
-                        sprite(plank_image, size),
+                        Sprite {
+                            size: Vec2::new(3.0, picture.size.y),
+                            ..picture.sprite()
+                        },
+                        Shadow2d {
+                            size: Some(Vec2::new(2.9, 0.35)),
+                            ..Default::default()
+                        },
                         RigidBody::kinematic(),
                         Collider::rect(size),
                         Dimension::D2,
                     ));
                 }
                 b'F' => {
-                    commands.spawn((
+                    world.spawn((
                         Goal,
-                        Transform::from_xyz(x as f32, y + 0.5, 1.0),
-                        Sprite {
-                            region: art::flag_region(0.0),
-                            ..sprite(flag_image, Vec2::new(1.0, 2.0))
-                        },
+                        Transform::from_xyz(x as f32, y + 0.45, 1.0),
+                        pictures.get("flag").frame(FLAG_FRAMES),
                         Collider::rect(Vec2::new(1.0, 2.0)).as_sensor(),
                         Dimension::D2,
                     ));
@@ -317,8 +406,51 @@ fn setup(
             x += 1;
         }
     }
+    world.resource_mut::<Progress>().total = total;
 
-    let camera = commands
+    for (x, ground) in TORCHES {
+        let picture = pictures.get("brazier");
+        world.spawn((
+            Torch {
+                burning: false,
+                ground,
+            },
+            Transform::from_xyz(x, ground + picture.size.y * 0.5 - 0.05, 0.6),
+            picture.sprite(),
+        ));
+    }
+    for (index, (from, to, ground)) in CRABS.into_iter().enumerate() {
+        let picture = pictures.get("crab");
+        let crab = world
+            .spawn((
+                Crab {
+                    from,
+                    to,
+                    speed: if index % 2 == 0 { 1.5 } else { -1.5 },
+                },
+                Transform::from_xyz(to, ground + picture.size.y * 0.5 - 0.06, 3.0),
+                picture.sprite(),
+                Shadow2d {
+                    size: Some(Vec2::new(0.7, 0.5)),
+                    round: true,
+                    ..Default::default()
+                },
+            ))
+            .id();
+        blots.push((crab, 1.3));
+    }
+    for (below, width) in blots {
+        world.spawn((
+            Blot { below, width },
+            Transform::from_xyz(0.0, -50.0, 0.5),
+            Sprite {
+                unlit: true,
+                ..blot.sprite()
+            },
+        ));
+    }
+
+    let camera = world
         .spawn((
             Camera {
                 clear: Some(srgb(0.55, 0.80, 0.95)),
@@ -330,96 +462,38 @@ fn setup(
 
     // The coin counter: a dark plate with one place for every coin.
     let spacing = 0.55;
-    let plate_size = Vec2::new(progress.total as f32 * spacing + 0.45, 0.8);
-    let plate_image = images.add(art::plate((plate_size.x / plate_size.y * 14.0) as u32));
-    let counter = commands
+    let plate_size = Vec2::new(total as f32 * spacing + 0.45, 0.875);
+    let plate = add_pair(world, art::plate((plate_size.x * 16.0) as u32));
+    let counter = world
         .spawn((
             Counter(plate_size.x + 0.6),
             Transform::from_xyz(0.0, VIEW_HEIGHT * 0.5 - 0.75, 89.0),
             ChildOf(camera),
         ))
         .id();
-    commands.spawn((
+    world.spawn((
         Transform::default(),
-        sprite(plate_image, plate_size),
+        Sprite {
+            unlit: true,
+            ..plate.sprite()
+        },
         ChildOf(counter),
     ));
-    for index in 0..progress.total {
-        let x = (index as f32 - (progress.total as f32 - 1.0) * 0.5) * spacing;
-        commands.spawn((
+    for index in 0..total {
+        let x = (index as f32 - (total as f32 - 1.0) * 0.5) * spacing;
+        world.spawn((
             CoinIcon(index),
             Transform::from_xyz(x, 0.0, 1.0),
             Sprite {
-                region: art::coin_region(0.0),
-                ..sprite(coin_image, Vec2::splat(0.5))
+                size: Vec2::splat(0.5),
+                unlit: true,
+                ..pictures.get("coin").frame(COIN_FRAMES)
             },
             ChildOf(counter),
         ));
     }
-
-    // The sky and the sun stay where they are in the picture.
-    let sky_image = images.add(art::sky());
-    let sun_image = images.add(art::sun());
-    commands.spawn((
-        Transform::from_xyz(0.0, 0.0, -99.0),
-        sprite(sky_image, Vec2::new(80.0, VIEW_HEIGHT + 0.2)),
-        ChildOf(camera),
-    ));
-    commands.spawn((
-        Transform::from_xyz(4.5, 3.0, -98.0),
-        sprite(sun_image, Vec2::splat(6.0)),
-        ChildOf(camera),
-    ));
-
-    // Everything else far away moves with the camera, slower the nearer it is.
-    let meters =
-        |image: &Image| Vec2::new(image.width as f32, image.height as f32) / art::PIXELS as f32;
-    let mut far = |image: Image, repeats: f32, scale: f32, x: f32, bottom: f32, follow, layer| {
-        let size = meters(&image) * scale * Vec2::new(repeats, 1.0);
-        let home = Vec3::new(x, bottom + size.y * 0.5, layer);
-        let image = images.add(image);
-        commands.spawn((
-            Backdrop { home, follow },
-            Transform::from_translation(home),
-            Sprite {
-                region: Vec4::new(0.0, 0.0, repeats, 1.0),
-                ..sprite(image, size)
-            },
-        ));
-    };
-    far(art::mountains(), 10.0, 1.0, 6.0, -1.0, 0.85, -90.0);
-    far(art::hills(), 10.0, 1.0, 12.0, 0.2, 0.65, -80.0);
-    far(art::bushes(), 10.0, 1.0, 20.0, 0.6, 0.35, -70.0);
-    for index in 0..14 {
-        let cloud = art::clouds().swap_remove(index % 3);
-        let near = index % 2 == 0;
-        let wobble = (index as f32 * 2.3).sin();
-        far(
-            cloud,
-            1.0,
-            if near { 2.0 } else { 1.0 },
-            index as f32 * 5.5 - 4.0 + wobble * 1.5,
-            if near { 7.6 } else { 9.6 } + wobble * 0.8,
-            if near { 0.8 } else { 0.9 },
-            if near { -85.0 } else { -95.0 },
-        );
-    }
-    // Under the hills and bushes it stays green down to the edge.
-    let block = images.add(art::block());
-    for (top, follow, layer, color) in [
-        (0.3, 0.65, -80.5, srgb(0.314, 0.612, 0.494)),
-        (0.7, 0.35, -70.5, srgb(0.204, 0.502, 0.322)),
-    ] {
-        let home = Vec3::new(20.0, top - 2.0, layer);
-        commands.spawn((
-            Backdrop { home, follow },
-            Transform::from_translation(home),
-            Sprite {
-                color,
-                ..sprite(block, Vec2::new(160.0, 4.0))
-            },
-        ));
-    }
+    scenery::build(world, &pictures, camera);
+    world.insert_resource(pictures);
 }
 
 fn walk(
@@ -534,12 +608,43 @@ fn touch(
     mut players: Query<(Entity, &mut Player, &mut Transform, &mut Velocity)>,
     coins: Query<&Transform, (With<Coin>, Without<Player>)>,
     spikes: Query<(), With<Spikes>>,
-    goals: Query<&Transform, (With<Goal>, Without<Player>)>,
+    goals: Query<&Transform, Others<Goal>>,
+    crabs: Query<(Entity, &Transform), Others<Crab>>,
 ) {
     let Ok((entity, mut player, mut transform, mut velocity)) = players.single_mut() else {
         return;
     };
-    let mut hurt = transform.translation.y < -4.0;
+    let drowned = transform.translation.y < -0.9;
+    let mut hurt = drowned;
+    if drowned {
+        commands.spawn((
+            ParticleEmitter::new(presets::splash().in_2d()),
+            Transform::from_translation(transform.translation.with_y(-0.3).with_z(13.0)),
+        ));
+    }
+    for (crab, place) in &crabs {
+        let away = transform.translation - place.translation;
+        if away.x.abs() > 0.72 || away.y.abs() > 0.80 {
+            continue;
+        }
+        if velocity.linear.y < -1.0 && away.y > 0.2 {
+            commands.entity(crab).despawn();
+            commands.spawn((sparkle(srgb(1.0, 0.45, 0.3), 24), *place));
+            puff(&mut commands, place.translation);
+            velocity.linear.y = JUMP_SPEED * 0.8;
+            player.since_ground = 1.0;
+            audio.play_with(
+                sounds.land,
+                Play {
+                    volume: 0.7,
+                    pitch: 1.5,
+                    ..Default::default()
+                },
+            );
+        } else {
+            hurt = true;
+        }
+    }
     for trigger in triggers.read().filter(|trigger| trigger.other == entity) {
         if let Ok(coin) = coins.get(trigger.sensor) {
             commands.entity(trigger.sensor).despawn();
@@ -558,6 +663,8 @@ fn touch(
     }
     if hurt {
         progress.falls += 1;
+        // Back at a torch, the flag is ahead again.
+        progress.won = false;
         commands.spawn((
             sparkle(srgb(1.0, 0.35, 0.3), 30),
             Transform::from_translation(transform.translation),
@@ -581,14 +688,15 @@ fn restart(
     mut commands: Commands,
     input: Res<Input>,
     mut progress: ResMut<Progress>,
-    mut players: Query<(Entity, &Player, &mut Transform, &mut Velocity), Without<Movable>>,
+    mut players: Query<(Entity, &mut Player, &mut Transform, &mut Velocity), Without<Movable>>,
     mut crates: Query<(&Movable, &mut Transform, &mut Velocity), Without<Player>>,
 ) {
     if !input.key_pressed(KeyCode::KeyR) {
         return;
     }
     progress.won = false;
-    for (entity, player, mut transform, mut velocity) in &mut players {
+    for (entity, mut player, mut transform, mut velocity) in &mut players {
+        player.start = player.home;
         transform.translation = player.start;
         *velocity = Velocity::default();
         commands.entity(entity).insert(Teleport);
@@ -602,33 +710,37 @@ fn restart(
 fn animate(
     time: Res<Time>,
     players: Query<(&Player, &Velocity, &CharacterState)>,
-    mut bodies: Query<(&ChildOf, &mut Transform, &mut Sprite), With<Body>>,
+    progress: Res<Progress>,
+    mut bodies: Query<(&ChildOf, &mut Body, &mut Transform, &mut Sprite)>,
 ) {
-    for (parent, mut transform, mut sprite) in &mut bodies {
+    for (parent, mut body, mut transform, mut sprite) in &mut bodies {
         let Ok((player, velocity, state)) = players.get(parent.parent()) else {
             continue;
         };
         if velocity.linear.x.abs() > 0.3 {
             sprite.flip_x = velocity.linear.x < 0.0;
         }
-        let pose = if !state.grounded {
+        if !progress.won {
+            body.cheered = 0.0;
+        } else if state.grounded {
+            body.cheered += time.delta;
+        }
+        let step = |speed: f32, count: u32| (speed * count as f32) as u32 % count;
+        let frame = if !state.grounded {
             if velocity.linear.y > 0.0 {
-                Pose::Jump
+                HERO_JUMP
             } else {
-                Pose::Fall
+                HERO_FALL
             }
         } else if velocity.linear.x.abs() > 0.3 {
-            if (player.walked * 1.8).fract() > 0.5 {
-                Pose::Stride
-            } else {
-                Pose::Pass
-            }
-        } else if time.elapsed % 3.2 > 3.05 {
-            Pose::Blink
+            // Two steps take about this many meters.
+            HERO_RUN + step(player.walked / 2.6, 8)
+        } else if (0.0..CHEER_SECONDS).contains(&body.cheered) && progress.won {
+            HERO_CHEER + step(body.cheered * 1.4, 4)
         } else {
-            Pose::Stand
+            step(time.elapsed as f32 * 0.5, 4)
         };
-        sprite.region = art::pose_region(pose);
+        sprite.region = art::cell(frame, HERO_FRAMES);
 
         // Stretch while moving fast up or down, and squash just after landing.
         let stretch = if state.grounded {
@@ -636,9 +748,12 @@ fn animate(
         } else {
             (velocity.linear.y.abs() * 0.016).min(0.2)
         };
+        let stretch = stretch * 0.6;
         let goal = Vec3::new(1.0 - stretch, 1.0 + stretch, 1.0);
         let blend = 1.0 - (-18.0 * time.delta).exp();
         transform.scale = transform.scale.lerp(goal, blend);
+        // The feet are a little above the lower edge of the picture.
+        transform.translation.y = sprite.size.y * 0.46 * transform.scale.y - 0.5;
     }
 }
 
@@ -658,15 +773,6 @@ fn follow(
     );
     let blend = 1.0 - (-7.0 * time.delta).exp();
     camera.translation = camera.translation.lerp(goal, blend);
-}
-
-fn move_backdrop(
-    camera: Single<&Transform, (With<Camera>, Without<Backdrop>)>,
-    mut parts: Query<(&Backdrop, &mut Transform)>,
-) {
-    for (part, mut transform) in &mut parts {
-        transform.translation.x = part.home.x + camera.translation.x * part.follow;
-    }
 }
 
 fn show_coins(
@@ -698,11 +804,112 @@ fn spin_coins(
     mut flags: Query<&mut Sprite, With<Goal>>,
 ) {
     for (transform, mut sprite) in &mut coins {
-        sprite.region =
-            art::coin_region(time.elapsed as f32 * 1.1 + transform.translation.x * 0.13);
+        sprite.region = turned(
+            time.elapsed as f32 * 0.9 + transform.translation.x * 0.13,
+            COIN_FRAMES,
+        );
     }
     for mut sprite in &mut flags {
-        sprite.region = art::flag_region(time.elapsed as f32 * 1.6);
+        sprite.region = turned(time.elapsed as f32 * 1.1, FLAG_FRAMES);
+    }
+}
+
+/// The picture for a moment of something that repeats after 1.
+fn turned(turn: f32, count: u32) -> Vec4 {
+    art::cell((turn.rem_euclid(1.0) * count as f32) as u32 % count, count)
+}
+
+fn walk_crabs(time: Res<Time>, mut crabs: Query<(&mut Crab, &mut Transform)>) {
+    for (mut crab, mut transform) in &mut crabs {
+        let mut place = transform.translation;
+        place.x += crab.speed * time.fixed_delta;
+        if place.x < crab.from || place.x > crab.to {
+            place.x = place.x.clamp(crab.from, crab.to);
+            crab.speed = -crab.speed;
+        }
+        transform.translation = place;
+        // It rocks from one side to the other as it goes.
+        let rock = (place.x * 9.0).sin();
+        transform.rotation = Quat::from_rotation_z(rock * 0.09);
+        transform.scale = Vec3::new(1.0, 1.0 + 0.05 * (place.x * 18.0).cos(), 1.0);
+    }
+}
+
+fn light_torches(
+    mut commands: Commands,
+    sounds: Res<Sounds>,
+    mut audio: ResMut<Audio>,
+    mut players: Query<(&mut Player, &Transform)>,
+    mut torches: Query<(Entity, &mut Torch, &Transform)>,
+) {
+    for (mut player, place) in &mut players {
+        for (entity, mut torch, at) in &mut torches {
+            let away = (place.translation - at.translation).truncate();
+            if torch.burning || away.x.abs() > 0.8 || away.y.abs() > 2.0 {
+                continue;
+            }
+            torch.burning = true;
+            player.start = Vec3::new(at.translation.x, torch.ground + 0.5, player.home.z);
+            audio.play_with(
+                sounds.coin,
+                Play {
+                    volume: 0.5,
+                    pitch: 0.6,
+                    ..Default::default()
+                },
+            );
+            let tip = Transform::from_xyz(0.0, 0.42, 0.2);
+            commands.spawn((ParticleEmitter::new(scenery::flame()), tip, ChildOf(entity)));
+            commands.spawn((
+                Lamp {
+                    bright: (0.45, 1.5),
+                    flicker: 0.12,
+                },
+                Light2d {
+                    color: Vec3::new(1.0, 0.56, 0.20),
+                    range: 6.5,
+                    height: 1.0,
+                    shadows: 0.75,
+                    softness: 0.35,
+                    ..Default::default()
+                },
+                Transform::from_xyz(0.0, 0.7, 0.0),
+                ChildOf(entity),
+            ));
+            commands.spawn((
+                sparkle(srgb(1.0, 0.7, 0.3), 20),
+                Transform::from_translation(at.translation + Vec3::Y * 0.6),
+            ));
+        }
+    }
+}
+
+/// Spots get smaller the higher something is above the ground.
+fn put_blots(
+    mut commands: Commands,
+    places: Query<&Transform, Without<Blot>>,
+    mut blots: Query<(Entity, &Blot, &mut Transform, &mut Sprite)>,
+) {
+    for (entity, blot, mut transform, mut sprite) in &mut blots {
+        let Ok(place) = places.get(blot.below) else {
+            commands.entity(entity).despawn();
+            continue;
+        };
+        let place = place.translation;
+        let ground = ground_below(place.truncate());
+        let near = ground.map_or(0.0, |ground| {
+            (1.0 - (place.y - ground - 0.5) / 4.0).clamp(0.0, 1.0)
+        });
+        sprite.color.w = near;
+        sprite.size.x = blot.width * (0.5 + 0.5 * near);
+        transform.translation.x = place.x;
+        transform.translation.y = ground.unwrap_or(-50.0);
+    }
+}
+
+fn switch_music(input: Res<Input>, mut settings: ResMut<AudioSettings>) {
+    if input.key_pressed(KeyCode::KeyM) {
+        settings.music = MUSIC - settings.music;
     }
 }
 
@@ -746,7 +953,13 @@ pub fn bot(world: &mut World, _: f32) {
     } else {
         (false, true)
     };
-    let jump = grounded && right && jumps.iter().any(|(from, to)| (*from..*to).contains(&x));
+    // And over crabs.
+    let crab = world
+        .query_filtered::<&Transform, With<Crab>>()
+        .iter(world)
+        .any(|place| (0.3..2.0).contains(&(place.translation.x - x)));
+    let jump =
+        grounded && right && (crab || jumps.iter().any(|(from, to)| (*from..*to).contains(&x)));
 
     let mut input = world.resource_mut::<Input>();
     // Let go after landing, or the next jump would not count as a new press.
@@ -789,5 +1002,13 @@ mod tests {
             progress.falls
         );
         assert!(progress.coins > 0);
+
+        // A fall afterwards ends the cheering, and the flag counts again.
+        let mut places = app.world.query_filtered::<&mut Transform, With<Player>>();
+        places.single_mut(&mut app.world).unwrap().translation.y = -2.0;
+        for _ in 0..4 {
+            app.tick(1.0 / 60.0);
+        }
+        assert!(!app.world.resource::<Progress>().won);
     }
 }

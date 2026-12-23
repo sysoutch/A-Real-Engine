@@ -2,6 +2,7 @@
 //! projects that were opened lately and makes new ones from presets.
 
 mod new_project;
+pub mod portraits;
 mod previews;
 mod projects;
 mod recent;
@@ -13,10 +14,12 @@ use std::path::{Path, PathBuf};
 use egui::{vec2, Align2, Rect, Ui, UiBuilder};
 
 use crate::icons;
+use crate::logo::Look;
 use crate::templates::{Game, Kind, Recipe};
 use crate::theme::*;
 use new_project::Summary;
 use recent::Recent;
+pub(crate) use recent::{read as remembered, write as remember};
 
 /// Below this width, the menu on the left shows only icons.
 const NARROW: f32 = 980.0;
@@ -62,8 +65,12 @@ pub struct Hub {
     /// A choice that was clicked although it does not fit, and why it does not.
     refused: Option<(&'static str, &'static str)>,
     summary: Option<Summary>,
-    logo: Option<egui::TextureHandle>,
+    /// How the user wants the logo, here and in the bar of an open project.
+    pub look_of_logo: Look,
+    /// What the settings have.
+    kept_logo: Look,
     previews: previews::Previews,
+    portraits: portraits::Portraits,
     /// A version after this one that can be downloaded.
     pub newer: Option<String>,
     /// Whether the website is asked for newer versions.
@@ -72,6 +79,9 @@ pub struct Hub {
     /// Where things were drawn in the last frame, by name. For tests and
     /// pictures, which have to know where to click.
     pub spots: Vec<(String, Rect)>,
+    /// For pictures of the hub: the start of a folder's name, and what is
+    /// shown instead of it.
+    pub shown_as: Option<(String, String)>,
 }
 
 impl Hub {
@@ -83,6 +93,7 @@ impl Hub {
         let settings = recent.settings();
         let looks_for_updates = settings.as_ref().is_some_and(|s| s.look_for_updates);
         let known = settings.as_ref().map(|s| s.newest_version.clone());
+        let logo = settings.as_ref().map_or(Look::default(), |s| s.logo);
         let due = settings.is_some_and(|s| s.look_for_updates && update::is_due(s.looked));
         Self {
             newer: known.filter(|version| update::is_newer(version, update::own_version())),
@@ -96,9 +107,12 @@ impl Hub {
             search: String::new(),
             refused: None,
             summary: None,
-            logo: None,
+            look_of_logo: logo,
+            kept_logo: logo,
             previews: previews::Previews::default(),
+            portraits: portraits::Portraits::default(),
             spots: Vec::new(),
+            shown_as: None,
         }
     }
 
@@ -112,6 +126,11 @@ impl Hub {
             // The next project needs another name.
             self.recipe.name = new_project::free_name(&self.place);
         }
+    }
+
+    /// Shows this picture with the project from now on.
+    pub fn picture_of(&mut self, project: &Path, picture: image::RgbaImage) {
+        self.portraits.keep(project, picture, self.recent.quiet);
     }
 
     /// Back from the editor.
@@ -190,23 +209,18 @@ impl Hub {
         outcome
     }
 
-    /// The gem, for the hub and for the bar of an open project.
-    pub fn logo(&mut self, ui: &Ui) -> egui::TextureId {
-        let logo = self.logo.get_or_insert_with(|| {
-            // As many pixels as it takes on this screen, so its edges stay sharp.
-            let size = LOGO_SIZE * ui.ctx().pixels_per_point();
-            let image = logo_picture((size.round() as u32).max(16));
-            let size = [image.width() as usize, image.height() as usize];
-            let image = egui::ColorImage::from_rgba_unmultiplied(size, &image);
-            ui.ctx()
-                .load_texture("logo", image, egui::TextureOptions::LINEAR)
-        });
-        logo.id()
+    /// Takes over how the user wants the logo, and remembers it once the mouse
+    /// let go of it.
+    pub fn set_logo(&mut self, ui: &Ui, look: Look) {
+        self.look_of_logo = look;
+        if look != self.kept_logo && !ui.input(|input| input.pointer.any_down()) {
+            self.kept_logo = look;
+            self.recent.change(|settings| settings.logo = look);
+        }
     }
 
     fn menu(&mut self, ui: &mut Ui, rect: Rect, narrow: bool) {
         ui.painter().rect_filled(rect, 0.0, SIDEBAR);
-        let logo = self.logo(ui);
         let painter = ui.painter().clone();
         let edge = if narrow { 10.0 } else { 12.0 };
         let inside = rect.shrink2(vec2(edge, 0.0));
@@ -215,8 +229,9 @@ impl Hub {
             inside.left_top() + vec2(if narrow { 0.0 } else { 8.0 }, 24.0),
             egui::Vec2::splat(LOGO_SIZE),
         );
-        let uv = Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
-        painter.image(logo, picture, uv, egui::Color32::WHITE);
+        let mut look = self.look_of_logo;
+        crate::logo::button(ui, picture, &mut look, &mut self.spots);
+        self.set_logo(ui, look);
         if !narrow {
             painter.text(
                 picture.right_center() + vec2(12.0, 0.0),

@@ -22,7 +22,18 @@ const ROADS: [(Road, Option<PathEdge>, f32); 8] = [
     (Road::Ice, Some(PathEdge::Snow), 0.7),
 ];
 /// Places worth looking from: a name, where the camera is and what it looks at.
-const VIEWS: [(&str, Vec3, Vec3); 5] = [
+const VIEWS: [(&str, Vec3, Vec3); 7] = [
+    // A hill whose sides get steeper towards the right.
+    (
+        "slopes",
+        Vec3::new(-40.0, 4.5, 11.0),
+        Vec3::new(-40.0, 1.2, 0.0),
+    ),
+    (
+        "slopes_near",
+        Vec3::new(-36.2, 2.4, 5.6),
+        Vec3::new(-37.2, 1.3, 1.6),
+    ),
     ("roads", Vec3::new(0.0, 9.6, 11.6), Vec3::new(0.0, 0.0, 0.4)),
     (
         "stones",
@@ -78,7 +89,7 @@ fn setup(
 ) {
     commands.spawn((
         Camera::perspective(),
-        Transform::from_translation(VIEWS[0].1).looking_at(VIEWS[0].2, Vec3::Y),
+        Transform::from_translation(VIEWS[2].1).looking_at(VIEWS[2].2, Vec3::Y),
     ));
     commands.spawn((
         DirectionalLight::default(),
@@ -101,6 +112,19 @@ fn setup(
             material: materials.add(Material::ground()),
         },
         Transform::from_xyz(40.0, 0.0, 0.0),
+    ));
+    let hill = |x: f32, z: f32| {
+        let width = 3.4 - 0.32 * x.clamp(-6.0, 6.0);
+        let slope = (3.0 - z.hypot(x * 0.45)) / width;
+        let t = (slope + 0.5).clamp(0.0, 1.0);
+        3.0 * t * t * (3.0 - 2.0 * t)
+    };
+    commands.spawn((
+        MeshRenderer {
+            mesh: meshes.add(Mesh::terrain(20.0, 160, hill)),
+            material: materials.add(Material::ground()),
+        },
+        Transform::from_xyz(-40.0, 0.0, 0.0),
     ));
     let tile = meshes.add(Mesh::plane(TILE, 1));
     for (index, (road, edge, width)) in ROADS.into_iter().enumerate() {

@@ -20,6 +20,7 @@ pub fn of_asset(kind: AssetKind) -> &'static str {
         AssetKind::Sound => SPEAKER_HIGH,
         AssetKind::Script => CODE,
         AssetKind::Font => TEXT_AA,
+        AssetKind::Sprite => CAMERA,
     }
 }
 
@@ -42,6 +43,7 @@ pub fn asset_color(kind: AssetKind) -> Color32 {
         AssetKind::Sound => PURPLE,
         AssetKind::Script => YELLOW,
         AssetKind::Font => GRAY,
+        AssetKind::Sprite => LIME,
     }
 }
 
@@ -62,7 +64,8 @@ pub fn of_component(name: &str) -> (&'static str, Color32) {
         "Transform" => (ARROWS_OUT_CARDINAL, APRICOT),
         "Camera" => (VIDEO_CAMERA, BLUE),
         "DirectionalLight" => (SUN, YELLOW),
-        "PointLight" => (LIGHTBULB, YELLOW),
+        "PointLight" | "Light2d" => (LIGHTBULB, YELLOW),
+        "Shadow2d" => (MOON, GRAY),
         "MeshRenderer" => (CUBE, CYAN),
         "Sprite" => (IMAGE, GREEN),
         "SpriteAnimation" => (FILM_STRIP, GREEN),
@@ -78,6 +81,7 @@ pub fn of_component(name: &str) -> (&'static str, Color32) {
         "Presence" => (WIND, GREEN),
         "SnowTrail" => (SNOWFLAKE, CYAN),
         "EdgeBlend" => (DROP_HALF, CYAN),
+        "Text2d" => (TEXT_AA, GREEN),
         "UiElement" => (FRAME_CORNERS, PINK),
         "UiPanel" => (RECTANGLE, PINK),
         "UiButton" => (CURSOR_CLICK, PINK),
@@ -99,6 +103,7 @@ pub fn of_node(node: &Node) -> (&'static str, Color32) {
         "Camera",
         "DirectionalLight",
         "PointLight",
+        "Light2d",
         "ParticleEmitter",
         "AudioSource",
         "UiButton",
@@ -107,6 +112,7 @@ pub fn of_node(node: &Node) -> (&'static str, Color32) {
         "UiText",
         "UiIcon",
         "UiElement",
+        "Text2d",
         "Sprite",
         "MeshRenderer",
     ];
@@ -134,12 +140,14 @@ pub fn of_template(name: &str) -> (&'static str, Color32) {
         "2D" | "Sprite" | "Solid block" => (IMAGE, GREEN),
         "Physics" => (ATOM, GREEN),
         "Falling box" | "Falling block (2D)" => (CUBE, GREEN),
-        "Light" | "Point light" => (LIGHTBULB, YELLOW),
+        "Light" | "Point light" | "Lamp (2D)" => (LIGHTBULB, YELLOW),
+        "Sun (2D)" | "Surroundings (2D)" => (SUN, YELLOW),
         "Sun" => (SUN, YELLOW),
         "Camera" | "3D camera" | "2D camera" => (VIDEO_CAMERA, BLUE),
         "Sound" => (SPEAKER_HIGH, PURPLE),
         "Interface" => (FRAME_CORNERS, PINK),
         "Text" => (TEXT_T, PINK),
+        "Text (2D)" | "Letter picture" => (TEXT_AA, GREEN),
         "Icon" => (SHAPES, PINK),
         "Panel" => (RECTANGLE, PINK),
         "Image" => (IMAGE, PINK),

@@ -1,0 +1,20 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Crate"),
+            components: {
+                "RigidBody": (),
+                "Collider": (shape: Box(size: (0.7, 0.7, 0.7))),
+            },
+        ),
+        (
+            name: Some("Wood"),
+            parent: Some(0),
+            prefab: Some("models/crate.glb"),
+            components: {
+                
+            },
+        ),
+    ],
+)

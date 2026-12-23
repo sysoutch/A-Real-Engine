@@ -63,6 +63,15 @@ impl<T: Copy + Eq + Hash> Buttons<T> {
         }
     }
 
+    /// As if the button had never been pressed.
+    fn forget(&mut self, button: T) {
+        self.held.remove(&button);
+        for edges in [&mut self.frame, &mut self.fixed] {
+            edges.pressed.remove(&button);
+            edges.released.remove(&button);
+        }
+    }
+
     fn release_all(&mut self) {
         for button in std::mem::take(&mut self.held) {
             self.frame.released.insert(button);
@@ -79,7 +88,25 @@ impl<T: Copy + Eq + Hash> Buttons<T> {
     }
 }
 
-/// Keyboard, mouse and gamepad state.
+/// A finger on a touch screen. It is listed from the frame in which it comes
+/// down to the one in which it is lifted, both included.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Finger {
+    /// Stays the same while the finger is down.
+    pub id: u64,
+    /// In physical pixels from the top left of the window.
+    pub at: Vec2,
+    /// How far it moved this frame.
+    pub moved: Vec2,
+    /// It came down this frame.
+    pub began: bool,
+    /// It was lifted this frame.
+    pub lifted: bool,
+    /// It came down on the interface, and so means nothing to the game.
+    pub taken: bool,
+}
+
+/// Keyboard, mouse, touch and gamepad state.
 #[derive(Resource, Debug)]
 pub struct Input {
     keys: Buttons<KeyCode>,
@@ -103,6 +130,7 @@ pub struct Input {
     pub fix_mouse_jumps: bool,
     /// How far the mouse moved in the last event that counted.
     last_move: f32,
+    fingers: Vec<Finger>,
     /// The one that moves the cursor.
     finger: Option<u64>,
     in_fixed: bool,
@@ -122,6 +150,7 @@ impl Default for Input {
             scroll: Vec2::ZERO,
             touch: false,
             touch_device: cfg!(any(target_os = "android", target_os = "ios")),
+            fingers: Vec::new(),
             finger: None,
             in_fixed: false,
         }
@@ -196,6 +225,10 @@ impl Input {
     /// false jump. A hand speeds up over several events, a false jump comes out
     /// of nowhere. `scale` is how many pixels of the screen one of the page has.
     pub fn move_in_browser(&mut self, moved: Vec2, scale: f32) {
+        // Browsers report fingers as movements of a mouse too.
+        if !self.fingers.is_empty() {
+            return;
+        }
         let size = moved.length() / scale.max(1.0);
         if self.fix_mouse_jumps && size > 180.0 && size > self.last_move * 4.0 + 40.0 {
             return;
@@ -235,24 +268,67 @@ impl Input {
         }
     }
 
-    /// A finger on a touch screen. The first one acts as the mouse.
+    /// A finger on a touch screen. The first one on the game acts as the mouse.
     pub fn set_touch(&mut self, finger: u64, phase: TouchPhase, at: Vec2) {
-        if phase == TouchPhase::Started && self.finger.is_none() {
-            self.finger = Some(finger);
-        }
-        if self.finger != Some(finger) {
-            return;
-        }
         self.touch = true;
-        self.cursor = at;
         match phase {
-            TouchPhase::Started => self.set_mouse(MouseButton::Left, true),
-            TouchPhase::Moved => {}
-            TouchPhase::Ended | TouchPhase::Cancelled => {
+            TouchPhase::Started => {
+                self.fingers.push(Finger {
+                    id: finger,
+                    at,
+                    moved: Vec2::ZERO,
+                    began: true,
+                    lifted: false,
+                    taken: false,
+                });
+                if self.finger.is_none() {
+                    self.finger = Some(finger);
+                    self.set_mouse(MouseButton::Left, true);
+                }
+            }
+            TouchPhase::Moved | TouchPhase::Ended | TouchPhase::Cancelled => {
+                let mut down = self.fingers.iter_mut();
+                if let Some(known) = down.find(|known| known.id == finger && !known.lifted) {
+                    known.moved += at - known.at;
+                    known.at = at;
+                    known.lifted = phase != TouchPhase::Moved;
+                }
+            }
+        }
+        if self.finger == Some(finger) {
+            self.cursor = at;
+            if matches!(phase, TouchPhase::Ended | TouchPhase::Cancelled) {
                 self.finger = None;
                 self.set_mouse(MouseButton::Left, false);
             }
         }
+    }
+
+    /// All fingers on the touch screen.
+    pub fn fingers(&self) -> &[Finger] {
+        &self.fingers
+    }
+
+    /// The interface calls this for a finger that came down on it. The finger
+    /// no longer acts as the mouse, so the next one on the game does.
+    pub fn take_finger(&mut self, finger: u64) {
+        for known in self.fingers.iter_mut().filter(|known| known.id == finger) {
+            known.taken = true;
+        }
+        if self.finger == Some(finger) {
+            self.finger = None;
+        }
+        // A quick tap may be over by now, and still have pressed the button.
+        if self.finger.is_none() {
+            self.mouse.forget(MouseButton::Left);
+        }
+    }
+
+    /// How far a finger was dragged over the game this frame, in pixels, for
+    /// looking around. A finger on a button does not count.
+    pub fn dragged(&self) -> Vec2 {
+        let free = self.fingers.iter().find(|finger| !finger.taken);
+        free.map_or(Vec2::ZERO, |finger| finger.moved)
     }
 
     /// Releases everything. Called when the window loses focus, because the
@@ -263,6 +339,9 @@ impl Input {
         self.pad.release_all();
         self.axes.clear();
         self.finger = None;
+        for finger in &mut self.fingers {
+            finger.lifted = true;
+        }
     }
 
     pub(crate) fn begin_fixed(&mut self) {
@@ -282,6 +361,11 @@ impl Input {
         self.pad.frame.clear();
         self.mouse_delta = Vec2::ZERO;
         self.scroll = Vec2::ZERO;
+        self.fingers.retain(|finger| !finger.lifted);
+        for finger in &mut self.fingers {
+            finger.moved = Vec2::ZERO;
+            finger.began = false;
+        }
     }
 }
 

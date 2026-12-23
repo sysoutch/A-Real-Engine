@@ -1,0 +1,3306 @@
+# A Real Engine
+
+> A free, open source game engine for 2D and 3D games. It has an editor for Windows, scripts in Lua and C#, and games that run on Windows and in browsers (WebGPU or WebGL2). It is written in Rust under the MIT license. An AI assistant can build and play games in the open editor through its MCP server.
+
+---
+
+# Starting a project
+
+The editor opens with the hub. It lists the projects you opened lately, and
+makes new ones from presets. On Windows, the setup from
+[arealengine.com](https://arealengine.com/#start) puts A Real Engine into the
+Start menu. From the engine's own folder it starts with:
+
+```
+cargo run -p real_editor
+```
+
+A project is a folder with a `project.ron` in it. **Open folder…** opens any
+such folder, and the cross at the end of a line takes a project off the list.
+The folder stays where it is.
+
+Every project in the list shows a picture of the scene that was open last: a 3D
+scene as you last looked at it, a 2D scene through the game's camera. The
+pictures are kept with the editor's own settings, not in the project.
+
+![The hub with a list of projects, each with a picture of its last scene](https://arealengine.com/img/docs/hub.webp "The hub. Each project shows the scene that was open last.")
+
+An assistant such as Claude can do all of this too, and then go on working in
+the editor while you watch: see [Working with an assistant](https://arealengine.com/docs/assistant.md).
+
+## New versions
+
+At the foot of the hub's menu is the version you have. When a newer one is
+out, **Get version …** appears above it and opens the download on
+arealengine.com. Run the new setup over the old one: your projects stay as
+they are.
+
+To know this, the editor reads one small file from arealengine.com, at most
+once a day. It sends nothing about you or your projects. **Look for new
+versions** turns it off.
+
+## A new project
+
+Choose what to start from, give it a name and a folder, and press **Create
+project**. It opens in the editor, and **Play** runs it at once. What does not
+fit together cannot be chosen, and says why when the mouse is on it.
+
+![The page for a new project, with game types, cameras and a picture of the chosen preset](https://arealengine.com/img/hub.webp "The page for a new project. The picture changes with what you choose.")
+
+| Choice | Meaning |
+| --- | --- |
+| Kind | 2D with flat pictures, or 3D with models, light and shadows |
+| Platforms | Desktop, web and mobile, as many as you like. Mobile adds buttons on the screen |
+| Game type | What the player does, see below |
+| Camera | First person, third person, or both with **V** to change. Only in 3D |
+| Angle | Where a camera outside of the player looks from: free, sidescroller, top-down or isometric |
+
+The choice sets up the controls and is kept in `project.ron`. It can be changed
+in the editor under **Project**. A finished game can be exported for Windows
+and for browsers, see [below](#exporting-a-game). Apps for phones follow.
+
+## Exporting a game
+
+**File → Export…** asks whether the game is for Windows or for browsers, then for
+a folder, and writes the game into it. Others can then play it without the engine.
+
+- The export takes the project as it is saved, so save first.
+- Only what a game uses is packed. Files of the editor, of an assistant and of
+  code editors stay out.
+- An editor that was built from source has no `licenses.txt` next to it and
+  says so. `node installer/licenses.mjs licenses.txt` makes one.
+
+### For Windows
+
+| File | What it is |
+| --- | --- |
+| `My game.exe` | Starts the game. It is named after the project, opens no console, and shows the project's name in its window |
+| `My game.pack` | The project's files in one: scenes, models, images, sounds, fonts and scripts |
+| `licenses.txt` | The license texts of the libraries in the program. They have to come along |
+| `csharp` | The compiled C# scripts. Only when the game has some |
+
+![A message says that the game is exported, names its files and offers to start it](https://arealengine.com/img/docs/export.webp "An exported game, ready to start or to zip.")
+
+The folder is the whole game: zip it to give it away. The game starts with the
+scene that `project.ron` names as `main_scene`, as **Play** does.
+
+- A game with Lua scripts needs nothing else. A game with C# scripts needs the
+  free .NET Runtime on the computer it is played on, and tells so when it is
+  missing. Exporting one needs the .NET SDK, as writing C# does.
+- The program shows the project's name and icon in the Explorer, the taskbar and
+  the Task Manager. Choose an image of the project as the **Icon** under
+  **Project**, best a square one with 256 pixels or more. Without one, the game
+  has the engine's gem.
+- Windows may warn about a program it does not know.
+
+### For browsers
+
+This comes with the version after 0.3.1.
+
+| File | What it is |
+| --- | --- |
+| `index.html` | The page that shows the game, with a bar while it loads. Start here if you want to change how it looks |
+| `game.pack` | The project's files in one |
+| `game.js`, `game_bg.wasm` | The engine |
+| `icon.png` | The project's icon, for the tab and for phones |
+| `licenses.txt` | The license texts of the libraries |
+
+Browsers do not start a game from a file. **Start the game** in the message after
+the export shows it on your own computer. For others, upload the whole folder to a
+website. Any host for plain files works, and pages like itch.io take it as a zip.
+
+- Scripts have to be written in Lua. C# scripts do not run in browsers yet, and
+  the export says so.
+- It plays with WebGPU, and with WebGL 2 where that is missing. Add `?webgl` to
+  the address to see how it looks there.
+- What scripts [save](https://arealengine.com/docs/scripting.md#saving) stays in the browser of each player.
+- On phones, the game shows [buttons for fingers](https://arealengine.com/docs/interface.md) if it has some.
+- The engine is about 17 MB, and about 6 MB when the website compresses it (gzip
+  or Brotli). Most hosts do.
+- With WebGPU, the game is ready about a second after it is loaded. With WebGL 2 on
+  Windows, a 3D game takes about ten seconds the first time, and a 2D game two.
+- Each material that comes with the engine takes some of that time, so a game only
+  gets those ready that its scenes, prefabs or scripts name.
+- Export into an empty folder, or into the one of the last export. An
+  `index.html` that is not from an export is never replaced.
+- An editor that was built from source needs the player for browsers once:
+  `web\build.ps1 -Player`.
+
+### Without the window
+
+An assistant does the same with the tool `project_export`, and a script with
+`real_editor --export <project folder> <folder>`, which opens no window. Add `web`
+at the end for browsers.
+
+## Game types
+
+| Game type | You get | Scripts to look at |
+| --- | --- | --- |
+| Empty | A camera, a light and boxes that fall | none |
+| Jump and run | Platforms and coins | `walk` or `run`, `pickup`, `counter` |
+| Shooter | An arena with targets | `shoot`, `bullet`, `aim` |
+| Kart | A track around an island | `kart`, `chase`, `seat` |
+| Blocks | A grid to build on | `blocks`, `aim` |
+| Adventure | Two rooms, signs and gems | `sign`, `pickup` |
+| Puzzle | Crates to push onto marks | `step`, `puzzle` |
+
+Every project is small on purpose: a scene, a player, a camera and a few short
+Lua scripts in its `scripts` folder. They are starting points, so change and
+delete what you like. [Scripting](https://arealengine.com/docs/scripting.md) explains how they work.
+
+![Six small games: a jump and run, a shooter, a kart race, blocks, an adventure and a puzzle](https://arealengine.com/img/docs/games.webp "What the game types make in 3D.")
+
+3D projects also get a `models` folder with what they use: a figure, a kart and
+a crate, each with a low-poly version (`figure_low.glb`) for the low-poly
+style. The figure has the animations Idle, Walk, Run,
+Jump, Cheer and Sit. Its **AnimationStates** pick one by how fast the player
+moves, so no script has to. To use another figure, put its model into the folder
+and choose it with **Replace with…** (see [Models](https://arealengine.com/docs/models.md)).
+
+## Cameras
+
+Each way of looking at the game is one script on the camera:
+
+| Script | What it does |
+| --- | --- |
+| `first_person` | Looks out of the player. The mouse or the right stick turns it |
+| `orbit` | Stays behind the player and turns around them. Comes closer instead of going through walls |
+| `follow` | Keeps a fixed angle. Its **Offset** decides whether that is from the side, from above or from a corner |
+| `chase`, `seat` | Behind a kart, and on its driver's seat |
+| `switch_view` | Changes between two of them with a key |
+| `camera_2d` | Keeps the player in the picture of a 2D game |
+
+![The same kind of game from six cameras: first person, free, from the side, isometric, from above and from a driver's seat](https://arealengine.com/img/docs/cameras.webp "Six ways of looking at a game.")
+
+[![A kart drives laps around an island while the camera follows behind it](https://arealengine.com/clips/docs/kart.webp "The kart preset with its chase camera.")](https://arealengine.com/clips/docs/kart.mp4)
+
+## Controls
+
+All scripts ask `controls.lua` what the player wants, so keys, gamepads and
+fingers are in one place:
+
+```lua
+local Controls = require("controls")
+
+function Player:fixed_update()
+	local want = Controls.move() -- x is right, y is up or forward
+	self.entity.velocity = vec(want.x, 0, -want.y) * self.speed
+end
+```
+
+With **Mobile** chosen, the scene has an object named **Touch** with a button for
+every direction. `touch.lua` tells `controls.lua` which of them are held, using
+`held` of a button (see [user interfaces](https://arealengine.com/docs/interface.md)). Any
+number of fingers count at the same time. A finger that is dragged next to the
+buttons turns the view (`Controls.look()`), and in games seen from above or from
+the side a tap shoots or builds at that place. On a computer the buttons are
+hidden until someone touches the screen, unless the project is only for phones.
+
+![A game on a phone, with round buttons for the directions and for jumping](https://arealengine.com/img/docs/phone.webp "A project for phones comes with buttons for fingers.")
+
+---
+
+# Working with an assistant
+
+A Real Engine is made to be used together with an assistant such as Claude.
+The assistant works in the open editor: it makes a project, builds scenes,
+changes materials, writes scripts, starts the game and plays it. You see every
+step in the editor's window as it happens, and every step can be undone.
+
+[![The editor while an assistant builds a camp: a fire, stones and bushes appear one after the other, and the light turns golden](https://arealengine.com/clips/docs/camp.webp "An assistant builds a camp in Coin rush. Each step shows up at once.")](https://arealengine.com/clips/docs/camp.mp4)
+
+It does this through an MCP server, the program `real_mcp`, that comes with
+the engine. The server has no logic of its own. It passes each call on to the
+editor, where the [tools](https://arealengine.com/docs/assistant-tools.md) are.
+
+## A new project
+
+Projects made in the hub, or by the assistant itself, have everything set up.
+Start your assistant in the project's folder and ask for what you want:
+
+```
+Add a pond next to the house and put a few bushes around it.
+```
+
+The first time, the assistant asks whether it may use the server named
+`real-engine` from the project. After that it opens the editor by itself if it
+is not open yet.
+
+To start from nothing, start the assistant in any folder that has the server
+set up, for example the engine's own, and say what game you want. It makes the
+project from one of the editor's presets and opens it.
+
+## A project you already have
+
+Open it in the editor and choose **Assistant → Set up for this project**. That
+writes four small files into the project:
+
+| File | What it is for |
+|---|---|
+| `.mcp.json` | Tells the assistant where the server is |
+| `.claude/skills/real-engine/SKILL.md` | Teaches it how to work in the editor |
+| `AGENTS.md` | A short note about the project, for assistants that read it |
+| `CLAUDE.md` | Points Claude to `AGENTS.md` |
+
+![The Assistant menu of the editor is open and offers to set up the project](https://arealengine.com/img/docs/menu.webp "The Assistant menu.")
+
+Your own `AGENTS.md`, `CLAUDE.md` and other servers in `.mcp.json` are never
+changed. The skill is renewed when the engine brings a newer one, so choose
+the menu entry again after updating the engine.
+
+`.mcp.json` names the server's program with its full path on your computer.
+Leave it out of a repository that others use, or let them set it up again.
+
+## What you see
+
+- New and changed objects appear at once, and get selected.
+- The bar at the bottom shows what the assistant just did, in blue, next to a
+  robot.
+- When it plays the game, the game view comes to the front. Your mouse stays
+  yours: the game does not catch it while the assistant plays.
+- **Edit → Undo** takes back the assistant's steps like your own. Each call
+  that changed the scene is one step.
+
+![Coin rush in the editor with a campfire, stones and bushes that are selected in the list](https://arealengine.com/img/assistant.webp "After a request: the new objects are selected, and the bar at the bottom says what was done.")
+
+While the assistant works, the editor draws at full speed, also when its
+window is behind the one you type in. A few seconds after the last step it
+goes back to saving power.
+
+You can work in the editor at the same time. The assistant reads the scene
+anew before it changes something, so it sees what you did.
+
+## What it can do
+
+- Make and open projects, scenes and saves.
+- Add, change, copy and remove objects, many at once, with any component.
+- Save an object as a prefab, unpack one into its parts, and make objects use
+  another prefab or model, also all alike at once.
+- Lay out the game's interface in pixels: where a part sticks to, how far from
+  there and how large it is, and see where every part ends up on the screen.
+- Read and change the settings of a particle effect one by one.
+- See which animations a model has, and play one in the scene view.
+- Change materials and make new ones, and set the sky, fog, shadows and look.
+- Turn the scene view, and take pictures of the scene, the game and the whole
+  editor to check its own work. If a tree stands in front of the camera, the
+  editor says so and names a direction with a free view.
+- Start and stop the game, hold keys, click its buttons, read what the
+  interface shows and where objects are, and read the console.
+- Export the game for Windows, as a folder that runs without the engine.
+
+[The assistant's tools](https://arealengine.com/docs/assistant-tools.md) lists every tool.
+
+Scripts, models, images and sounds are ordinary files. The assistant writes
+them into the project's folder with its own means, and the editor notices.
+
+## What it cannot do yet
+
+- Use the right mouse button, the wheel or a gamepad in the game.
+- Change a prefab's file after it was made. It can unpack a use of it,
+  change the parts and save them as a new prefab instead.
+- Build the game for a browser. It can export it for Windows.
+
+## Safety
+
+The editor listens on your own computer only, on a port that changes with
+every start. A program needs a key to use it, which is in a file in your
+temporary folder that only programs running as you can read. Nothing is sent
+anywhere.
+
+The assistant can change and save scenes and materials of the open project,
+and it can close the editor. It cannot leave a scene with unsaved changes
+without saying whether to save or discard them, and a dialog that the editor
+shows you stays yours to answer.
+
+## Other assistants
+
+Any program that speaks the Model Context Protocol over standard input and
+output can start `real_mcp`:
+
+```
+real_mcp [--project <folder>] [--editor <program>]
+```
+
+Without `--project`, the folder it is started in is the project. Without
+`--editor`, it starts the `real_editor` next to itself, or the program named
+in the environment variable `REAL_EDITOR`. A game that opens the editor from
+its own program, to bring its own components, names that program there.
+
+## Adding tools
+
+Tools are plain functions. All are listed in `TOOLS` in
+`crates/real_editor/src/assistant/tools.rs`, where most of them are too. Those
+for prefabs, the interface, particles and animations have files of their own
+next to it. Write the function, add it to `TOOLS`, and run
+
+```
+cargo run -p real_editor -- --tools docs/assistant-tools.md
+```
+
+`real_mcp` asks the editor for its tools, so it needs no change, and an
+assistant that is connected hears about new tools when the editor is opened
+again.
+
+---
+
+# The assistant's tools
+
+What an assistant can do in the open editor, through the `real-engine` MCP server. [Working with an assistant](https://arealengine.com/docs/assistant.md) says how to set it up.
+
+This page is written by `cargo run -p real_editor -- --tools docs/assistant-tools.md`.
+
+## editor_status
+
+Says which project and scene the editor shows, whether the scene has unsaved changes, whether the game is running, and what is selected. Call it first.
+
+## editor_close
+
+Closes the editor. Only when the user asks for it, or when the editor itself has to be built again.
+
+- `unsaved`: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.
+
+## project_open
+
+Opens a project in the editor: a folder with a project.ron in it.
+
+- `folder`, needed
+- `unsaved`: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.
+
+## project_create
+
+Makes a new project from one of the editor's presets and opens it. The folder must be empty or not exist yet. The preset brings a scene, a player, a camera and scripts that can be played at once. It also writes the files an assistant needs: .mcp.json, the real-engine skill and AGENTS.md.
+
+- `angle`: Where a camera that is not in the player's head looks from. The usual one if left out. One of: Free, Side, Top down, Isometric.
+- `camera`: 3D only. The usual one of the game if left out. One of: First person, Third person, Both.
+- `folder`, needed: The full path of the new project's folder.
+- `game`, needed: Empty has a camera, a light and falling boxes, and no scripts. One of: Empty, Jump and run, Shooter, Kart, Blocks, Adventure, Puzzle.
+- `kind`, needed: One of: 2D, 3D.
+- `name`: The name of the game. The folder's name if left out.
+- `platforms`: Desktop if left out. Mobile adds buttons on the screen.
+- `unsaved`: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.
+
+## project_settings
+
+Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether it is 2D, the fix for mouse jumps in browsers, and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.
+
+- `change`: Only the fields to change, for example (name: "Racer", platforms: [Desktop, Web]).
+
+## project_files
+
+Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts and fonts. Also looks for files that were just written, so call it after adding files to the project folder.
+
+- `kind`: One of: scene, prefab, material, image, model, sound, script, font, sprite.
+
+## project_export
+
+Exports the project as a game that runs without the engine. For Windows: a program named after the game, its files in a pack, and the licenses. For the web: a page with everything it loads, to upload to a website; only games with Lua scripts, not with C#. Uses the project as it is saved, so call scene_save first. Answers with the files it wrote and with what to know before giving the game away.
+
+- `folder`, needed: The folder to write the game into. It is created if needed.
+- `target`: windows if left out. One of: windows, web.
+
+## world_build
+
+Builds a world from text with the program Via and puts it into the open scene as one prefab: ground with collisions and a painted picture, water, roads, houses, trees and named places. The text is TOML and lies in worlds/<name>.toml. Give `text` to write it, or leave it out to build the file as it is, which for a new name starts from an example. Building again renews the ground and where things stand, but keeps the materials and the prefabs of the kinds of things in worlds/<name>/, so put a better model into such a prefab once. If Via is not installed, ask the user to install it under File, Worlds: it is a download that only the user can start.
+
+- `name`, needed: Letters, digits, _ and -.
+- `text`: The whole world as TOML. See the worlds page of the documentation for its parts.
+
+## project_setup_assistant
+
+Writes the files an assistant needs into the open project: .mcp.json, the real-engine skill and AGENTS.md. Renews the skill if the engine brings a newer one. Never changes an AGENTS.md or CLAUDE.md that exists.
+
+## catalog
+
+Lists what the engine brings: the kinds of objects for objects_create, the particle effects, the built-in meshes and materials, and the names of all components.
+
+## component_describe
+
+Shows a component with all its fields and their usual values, as it is written in a scene file, and the choices of fields that have a fixed set of them.
+
+- `name`, needed: Such as MeshRenderer, Collider, RigidBody, Camera, UiText.
+
+## scene_open
+
+Opens another scene of the project.
+
+- `scene`, needed: Such as scenes/level2.scene.ron, or just level2.
+- `unsaved`: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.
+
+## scene_new
+
+Makes a new scene with a camera and a light, saves it and opens it.
+
+- `name`, needed
+- `unsaved`: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.
+
+## scene_save
+
+Saves the scene and the materials. Changes are only in the editor until then.
+
+## scene_objects
+
+Lists the objects of the open scene as a tree: number, name, components and position. Use the numbers in other tools.
+
+- `filter`: Only objects whose name contains this.
+- `under`: An object of the scene: its number from scene_objects, or its name if only one object has it.
+
+## object_get
+
+Shows one object in full: every component as it is written in the scene file, its place in the world, and the objects inside it. While the game runs, also where it is in the game.
+
+- `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
+
+## objects_create
+
+Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Bush, Sun, Point light, 3D camera, Sprite, "Lamp (2D)", Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.
+
+- `objects`, needed
+
+## object_change
+
+Changes one object: its name, its parent, where it is, its components and scripts. Only what is given changes.
+
+- `components`: Components by name, each written as in a scene file, for example {"MeshRenderer": "(mesh: \"sphere\", material: \"water\")", "RigidBody": "()"}. Only the fields that are named change. null removes a component. component_describe shows the fields.
+- `name`
+- `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
+- `parent`: The object it is inside of: a number or a name. In object_change, "none" moves it to the top level.
+- `position`: x, y, z in meters, relative to its parent. Y is up.
+- `rotation`: Degrees around x, y and z.
+- `scale`: One number for all directions, or x, y, z.
+- `scripts`: Script files to add, such as scripts/player.lua.
+
+## objects_delete
+
+Removes objects, and everything inside them.
+
+- `objects`, needed
+
+## objects_duplicate
+
+Copies objects with everything inside them, and can move the copies.
+
+- `objects`, needed
+- `offset`: How far to move the copies: x, y, z.
+
+## objects_select
+
+Selects objects in the editor and turns the scene view to them, so that the user sees what is being talked about. Says when something stands between the camera and a single object.
+
+- `look`: Turn the view to them. True if left out.
+- `objects`, needed
+
+## prefab_get
+
+Without a name, lists the prefabs and models of the project, how many objects of the scene are made from each, and which model has a low-poly version. With a name, shows the parts that prefab or model is made of.
+
+- `prefab`: Such as prefabs/coin.prefab.ron or models/tree.glb, or just coin.
+
+## prefab_make
+
+Saves an object with everything inside it as a prefab file, and makes the object the first use of it. Use it for things that appear many times, such as a coin or an enemy: more are placed with objects_create and `prefab`. The file is written at once.
+
+- `name`: The name of the file, without folder and ending. The object's name if left out.
+- `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
+
+## prefab_unpack
+
+Makes the parts of an object that is made from a prefab or model ordinary objects of the scene, so that single parts can be changed, moved or removed. One level at a time: a prefab inside it stays a prefab.
+
+- `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
+
+## prefab_replace
+
+Makes objects use another prefab or model, such as the low-poly version of a tree. Each object keeps its place, its name if it was its own, the objects inside it and the components that were added to it.
+
+- `all_alike`: Also replace every other object of the scene that is made from the same prefab or model.
+- `objects`, needed
+- `with`, needed: The prefab or model to use instead, such as models/pine_low.glb. prefab_get lists them.
+
+## interface_get
+
+Lists the game's interface as a tree: each part with its number, what it is, its anchor, position and size, and where it is on the screen in pixels. Parts that are hidden or outside the screen are marked. While the game runs, it shows where the parts are right now.
+
+- `screen`: The size of the screen that places are worked out for: [width, height] in pixels. 1280 x 720 if left out. Give the size of a picture of the game to get the places in that picture.
+- `under`: An object of the scene: its number from scene_objects, or its name if only one object has it.
+
+## interface_set
+
+Places one part of the interface: the corner or side it sticks to, how far from there, and how large it is, in pixels. Only what is given changes. Answers with where the part is on the screen afterwards.
+
+- `anchor`: The place of the screen, or of the part it is inside of, that it sticks to. A score sticks to a corner, a menu to the center. One of: TopLeft, Top, TopRight, Left, Center, Right, BottomLeft, Bottom, BottomRight.
+- `at`: Instead of position: where its left top corner is on the screen, [x, y] from the screen's left top corner. The position is worked out from that.
+- `fill`: Adds a part of the surrounding width and height: [1, 0] is as wide as the screen or the part it is inside of.
+- `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
+- `opacity`: From 0 to 1. Also applies to everything inside.
+- `order`: Higher ones are on top, and come later in lists.
+- `padding`: Empty space inside its edges: [left and right, top and bottom].
+- `position`: How far from the anchor, to the right and down: [x, y]. Negative goes left and up.
+- `screen`: The size of the screen that places are worked out for: [width, height] in pixels. 1280 x 720 if left out. Give the size of a picture of the game to get the places in that picture.
+- `size`: Width and height: [w, h]. 0 is as large as the content.
+- `visible`
+
+## particles_get
+
+Shows the settings of an object's particle effect, one per line with what it means, and how many particles are alive in the editor right now. The values are written as particles_set takes them.
+
+- `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
+
+## particles_set
+
+Changes single settings of an object's particle effect, and leaves the others alone. Can also start over from one of the ready-made effects, or give the particles an image of the project.
+
+- `effect`: Replaces all settings with a ready-made effect first, such as fire or smoke. catalog lists them. Also gives an object without particles an effect.
+- `image`: An image of the project for the particles, such as images/leaf.png, or "none" for the picture in the settings.
+- `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
+- `set`: Settings by name, as particles_get shows them, for example {"rate": 60, "lifetime": [0.5, 1.2], "gravity": [0, 2, 0], "shape": "Cone(angle: 0.3, radius: 0.2)", "color": [[0, [1, 0.6, 0.2, 1]], [1, [1, 0, 0, 0]]]}.
+
+## model_generate
+
+Makes a 3D model of one single thing from words or from a picture with URage Now, a program of its own that has to run on the user's computer: a picture, a model from it, a clean mesh, and a low-poly version. Writes models/<name>.glb and models/<name>_low.glb into the project. This keeps the user's graphics card busy for several minutes, so only do it when the user asked for a model or agreed. Answers at once; follow the work with model_generate_status. Only one is made at a time. Never use it for ground, hills, beaches or water: use world_build, or planes with a material.
+
+- `about`: What it is, how it looks and what it is made of, such as: a wooden treasure chest with iron bands, painted by hand. One thing, seen as a whole. Larger things are put together from several models.
+- `faces`: 3000 for something simple, 6000 if left out, 12000 for something with many parts.
+- `low_faces`: Of the low-poly version. A tenth of `faces` if left out.
+- `name`, needed: The name of the model.
+- `picture`: An image of the project to make it from, instead of words.
+- `replace`: Replace the model of this name that is there.
+
+## model_generate_status
+
+Says how the model that model_generate makes is coming along, and shows the picture it is made from. Look about every 30 seconds. If a step failed, says why; `again` goes on where it stopped.
+
+- `again`: Go on after something failed, without repeating what is finished.
+- `cancel`: Give it up.
+
+## sprite_get
+
+Sprites that are made from 3D models. Each is a recipe, sprites/<name>.sprite.ron, that says how a model is photographed; the images and a prefab are made from it, again after every change. Without a name, lists the recipes and whether their images are up to date. With a name, shows the recipe with all its values, its files, and the animations of its model.
+
+- `sprite`: Such as hero, or sprites/hero.sprite.ron.
+
+## sprite_set
+
+Makes a sprite from a 3D model of the project for a 2D game, or changes how one is made, then takes the pictures and answers with them: the smooth ones above, pixel art below. Writes images/<name>.png and <name>_normal.png for 2D lights, <name>_pixel.png and <name>_pixel_normal.png for pixel art, and sprites/<name>.prefab.ron with the animations set up. Put it into the scene with objects_create and that prefab. A new sprite starts with the first animations of its model, seen from the front as the model was made: look at the pictures, then set `turn` so that it looks to the right.
+
+- `change`: Only the fields to change. All of them: (turn: 90.0 degrees, tilt: 0.0 for how far from above, height: 1.8 meters or 0 for its own, cut: 0.0 to 0.95 missing at the bottom, tint: (1.0, 1.0, 1.0), shade: 0.0 to 1.0 of painted light, show: Still | Turn(pictures: 8, pictures_per_second: 10.0) | Animations([(animation: "Run", name: "run", pictures: 8, from: 0.0, to: 1.0, speed: 1.0, looping: true)]), looks: Both | Smooth | PixelArt, pixels_per_meter: 96, pixel_art: (pixels_per_meter: 16, colors: 28, outline: true, brightness: 0.0), by_itself: true to make the images again whenever the model changes).
+- `make`: Take the pictures now. True if left out.
+- `model`: A model of the project, such as models/hero.glb. Needed for a new sprite.
+- `replace`: Also replace images of the same name that the recipe did not make, or that somebody painted on. Only if the user agrees.
+- `sprite`, needed: The name of the sprite. A new one is made if there is none.
+
+## sprite_make
+
+Takes the pictures of a sprite again, for example after its model changed. Without a name, does it for all sprites whose images are not up to date.
+
+- `replace`: Also replace images that somebody painted on. Only if the user agrees.
+- `sprite`
+
+## animation_get
+
+Without an object, lists the animations of the project's models and how long they are. With an object, says which animations it has, which one it starts with in the game, and which one the editor shows right now. Also for sprites with pictures in rows.
+
+- `object`: An object of the scene: its number from scene_objects, or its name if only one object has it.
+
+## animation_play
+
+Plays one animation of an object in the scene view, to look at it with view_picture. This only shows it: the scene stays as it is, unless `keep` is true. Without `clip`, the object shows again what the scene says.
+
+- `at`: Stops at this moment, in seconds from the start of the animation, so a picture shows exactly this pose. animation_get lists the lengths. Not together with `speed`, `looping` or `keep`.
+- `clip`: The name of the animation, such as Run. animation_get lists them.
+- `keep`: Also make it the animation the object starts with in the game. One step of undo.
+- `looping`: Repeats. True if left out.
+- `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
+- `speed`: 1 is normal, 0.25 is slow enough to catch a moment in a picture.
+
+## material_get
+
+Without a name, lists the materials of the project and the built-in ones. With a name, shows that material as it is written in its file, and what its numbered settings mean.
+
+- `material`
+
+## material_set
+
+Changes a material, or makes a new one. Only the fields that are given change. Colors are linear, not sRGB. Built-in materials cannot be changed: make a copy with `from`. Give a material to an object with object_change and the component MeshRenderer, field material.
+
+- `change`: As in a material file, for example (color: (0.8, 0.2, 0.1, 1.0), params: (0.4, 1.0, 0.0, 0.0)).
+- `from`: For a new material: the material to copy, such as water, grass, "snow and ice" or one of the project's.
+- `material`, needed: Such as materials/rock.material.ron, or just rock.
+
+## environment_get
+
+Shows the scene's sky, clouds and stars, light from the sky, fog, shadows, ambient occlusion, reflections and the look of the finished picture.
+
+## environment_set
+
+Changes the scene's sky, fog, shadows and look. Only the fields that are given change, also inside `look` and `skybox`. For a whole sky with its light, use sky_set.
+
+- `change`, needed: As shown by environment_get, for example (fog_density: 0.01, look: (bloom: 0.4, saturation: 1.2)).
+
+## sky_set
+
+Gives the scene a ready-made sky with clouds, stars or northern lights, and the scene's sun the color, strength and height that belong to it. Adjust it with environment_set, field `skybox`, where a panorama image of the project can be set too.
+
+- `sky`, needed: One of: Clear, Fair, Overcast, Storm, Golden hour, Sunset, Night, Aurora, Candy.
+
+## view_look
+
+Moves the camera of the scene view, which is the editor's own and not the game's. Looks at an object or a point, from a direction and a distance. Says when something stands in between, such as a tree in front of the camera, and from where the view is free.
+
+- `distance`: How far away from the point, in meters.
+- `object`: An object of the scene: its number from scene_objects, or its name if only one object has it.
+- `pitch`: Degrees. -90 looks straight down, 0 level.
+- `target`: A point to look at: x, y, z.
+- `yaw`: Degrees. 0 looks along -Z, 90 along -X, 180 along +Z.
+
+## view_picture
+
+Takes a picture and returns it. `scene` is the scene view with the editor's camera, `game` is what the game's camera shows with the interface, and `window` is the whole editor as the user sees it. Look at the result after every change that can be seen.
+
+- `height`
+- `view`, needed: One of: scene, game, window.
+- `width`
+
+## game_start
+
+Starts the game inside the editor, from the open scene. The scene cannot be changed while it runs.
+
+## game_stop
+
+Stops the game. The scene is as it was before.
+
+## game_status
+
+Says whether the game runs, for how long, and which texts its interface shows right now, such as a score.
+
+## game_input
+
+Holds keys down in the running game for a while and answers when they are released. Use it to try the game: walk, jump, shoot. Keys have the names scripts use: letters, digits, left, right, up, down, space, enter, escape, shift, ctrl. Menus work with keys too: the first arrow or enter only chooses a button, the next enter presses it.
+
+- `keys`, needed
+- `seconds`: 0.25 if left out, 10 at most.
+
+## game_click
+
+Clicks in the running game with the left mouse button: on a part of its interface, such as a button, or at a point. game_status lists the texts that are on screen.
+
+- `at`: Instead: a point of the game's picture in pixels, x from the left and y from the top.
+- `button`: The text on a part of the interface, such as Play, or its name or number in the scene.
+- `seconds`: How long the button stays down. 0.1 if left out. Longer drags a slider.
+
+## console_read
+
+Shows the newest messages of the editor's console: problems in scenes and scripts, and what scripts print.
+
+- `clear`: Empty the console afterwards.
+- `count`: 40 if left out.
+- `level`: One of: all, warnings, errors.
+- `libraries`: Also show warnings of graphics and sound libraries. They are left out otherwise, because drivers write many that say nothing about the game.
+
+## edit_undo
+
+Takes back the last changes of the scene. Each tool call that changed it is one step.
+
+- `steps`
+
+## edit_redo
+
+Does again what was taken back.
+
+- `steps`
+
+## say
+
+Shows a short line in the editor's bar, to tell the user what is being done.
+
+- `text`, needed
+
+---
+
+# Scripting
+
+Scripts are written in Lua 5.4, or in [C#](https://arealengine.com/docs/csharp.md). This page is about Lua.
+Scripts are files in the project that end in `.lua`. All functions are listed in [script functions](https://arealengine.com/docs/script-api.md), and
+`games/coin_rush` is a complete small game with five levels, menus and saved
+progress.
+
+## A first script
+
+Select an object in the editor, press **Add script**, then **New script…**.
+The file opens in the program your computer uses for `.lua` files.
+
+![The editor with a selected object whose script shows its values in the inspector](https://arealengine.com/img/docs/script.webp "A script on an object. The values at its top are fields in the inspector.")
+
+```lua
+local Player = {
+	speed = 5, -- can be changed in the inspector
+}
+
+-- Once, before the first update.
+function Player:start()
+	self.home = self.entity.position
+end
+
+-- Every frame. `dt` is the time since the last one, in seconds.
+function Player:update(dt)
+	local entity = self.entity
+	entity.position = entity.position + input.direction() * self.speed * dt
+end
+
+return Player
+```
+
+- `self` belongs to one object. Keep your own values in it.
+- `self.entity` is the object in the scene.
+- Numbers, text, true/false and `vec(x, y, z)` in the table at the top appear in
+  the inspector. Names that start with `_` do not.
+- Saving the file changes the running game at once. Objects keep their values.
+
+## When functions are called
+
+| Function | When |
+| --- | --- |
+| `start()` | Once, before the first update |
+| `update(dt)` | Every frame |
+| `fixed_update(dt)` | 60 times a second, before each physics step. Move physics objects here |
+| `on_touch(other)` | Something started touching this object, or entered its sensor |
+| `on_leave(other)` | It stopped touching |
+| `on_click(button)` | A button of the interface was pressed: this object, or one inside of it |
+| `on_animation_end(name)` | An animation that does not repeat is over, here or on something that belongs to this object |
+| `on_change(bar, value)` | The player moved a slider, in the same way |
+
+## Vectors
+
+`vec(1, 2, 3)` has `x`, `y` and `z`. Vectors can be added, subtracted, and
+multiplied or divided by a number. They have `length()`, `normalized()`,
+`dot(other)`, `cross(other)`, `distance(other)`, `lerp(other, part)`,
+`limited(longest)` and `copy()`.
+
+Reading `entity.position` gives a copy, so change it as a whole:
+
+```lua
+local place = entity.position
+place.y = 0
+entity.position = place
+```
+
+In 2D, `z` decides what is drawn in front.
+
+## Waiting
+
+```lua
+self:after(2, function() self.entity:destroy() end)
+local blinking = self:every(0.5, function() print("blink") end)
+self:cancel(blinking)
+
+self:task(function()
+	print("three")
+	wait(1)
+	print("two")
+end)
+```
+
+To change something smoothly, use `tween`. It calls the function every frame with
+a number that goes from 0 to 1:
+
+```lua
+local from, to = self.entity.position, vec(0, 5, 0)
+self:tween(0.5, function(part)
+	self.entity.position = from:lerp(to, part)
+end, { ease = "bounce", done = function() print("there") end })
+```
+
+`ease` can be `"smooth"` (the usual one), `"linear"`, `"in"`, `"out"`, `"back"`
+(goes a little too far) or `"bounce"`.
+
+[![Six balls move from side to side at the same time, each with another easing, with the name of it next to the ball](https://arealengine.com/clips/docs/easing.webp "The six kinds of `ease`, started at the same moment.")](https://arealengine.com/clips/docs/easing.mp4)
+
+## Animations
+
+[Animation](https://arealengine.com/docs/animation.md) explains how characters and sprites move.
+
+## Saving
+
+`save.write` keeps a value for the next time the game is played, and `save.read`
+gives it back, or nil when there is none:
+
+```lua
+function Score:start()
+	self.best = save.read("best") or 0
+end
+
+function Score:finish(points)
+	if points > self.best then
+		save.write("best", points)
+	end
+end
+```
+
+A value is a number, text, true or false, a vector, or a table of those, so one
+table can hold a whole saved game. Objects cannot be saved: keep their names or
+positions. `save.write("best", nil)` forgets a value.
+
+On Windows, the values are files in `%APPDATA%\<name of the game>\saves`. In a
+browser, the browser keeps them for the website. A game that is tried out in the
+editor has its own in `.editor/saves` of the project. Delete that folder to start
+fresh.
+
+## Sounds and music
+
+Sound files lie in the folder `sounds` of the project, as wav, ogg, mp3 or flac.
+`audio.play("coin")` plays one once. Music runs in a loop until other music takes
+its place:
+
+```lua
+function Game:start()
+	audio.music("music", { fade = 2 })
+end
+```
+
+Long files are unpacked bit by bit while they play, in browsers too, so a song
+takes little memory. Ogg is the best choice for music: a minute has about half a
+megabyte. A browser stays silent until the player clicks or presses a key, and the
+engine pauses the music while its tab is hidden.
+
+Give players a slider for each kind of sound, and keep what they chose:
+
+```lua
+audio.set_volume("music", 0.5)
+save.write("music", 0.5)
+```
+
+No song yet? The [Beat Maker](https://urage.net/tools/audio/beat-maker/) by URage
+makes one in the browser. Save it as a wav file and put it into `sounds`. The songs
+of our own games come from it, too.
+
+## Several scripts
+
+```lua
+other:script("health").points       -- a value of another object's script
+other:script("health"):hurt(5)      -- calls one of its functions
+other:send("hurt", 5)               -- calls it in all scripts that have it
+local Game = require("game")        -- shares scripts/game.lua between scripts
+```
+
+## Text, buttons and bars
+
+[User interfaces](https://arealengine.com/docs/interface.md) explains how to make them.
+
+```lua
+function Menu:on_click(button)
+	if button.name == "Play" then
+		self.entity.visible = false
+	end
+end
+
+find("Score").text = "Score: " .. score
+find("Health").value = 0.5 -- half full
+if input.mouse_pressed("left") and not ui.hovered() then shoot() end
+```
+
+## Any component
+
+Everything in the inspector can be read and changed by its name in the scene
+file:
+
+```lua
+self.entity:set("PointLight", { intensity = 5 })
+print(self.entity:get("PointLight").intensity)
+spawn({ name = "Box", MeshRenderer = {}, Collider = {}, RigidBody = {} }, vec(0, 5, 0))
+```
+
+## Mistakes
+
+A mistake is shown in the console with the file and line. That script then rests
+on that object until the file is fixed, and everything else goes on. Endless
+loops are stopped. Scripts cannot reach files or programs on the computer.
+
+![The console names the script, the line and what went wrong](https://arealengine.com/img/docs/mistake.webp "A mistake in the console, with its file and line.")
+
+## Adding functions from Rust
+
+```rust
+app.world.resource_mut::<ScriptApi>().function(
+    "game.add_score",
+    "points",
+    "Adds to the score",
+    |world, args| {
+        world.resource_mut::<Score>().0 += args.number(0)?;
+        Ok(())
+    },
+);
+```
+
+[Games in Rust](https://arealengine.com/docs/rust.md#functions-for-lua-and-c) shows where this code goes.
+
+---
+
+# Scripting in C#
+
+C# scripts do what [Lua scripts](https://arealengine.com/docs/scripting.md) do, and both can be used in one
+game. `games/coin_rush_csharp` is a small game to look at: the first level of Coin
+rush, with a simple menu.
+
+C# runs on Windows. Linux and macOS are not tested yet. It does not run in browsers and on phones
+yet, so use Lua for games that go there.
+
+## What you need
+
+The .NET SDK 10 or newer from <https://dotnet.microsoft.com/download>. Start the
+editor again after installing it. Nothing else is downloaded.
+
+## A first script
+
+Select an object in the editor, press **Add script**, then **New script…**, and
+choose **C#**.
+
+![The window for a new script, with a name and the choice between Lua and C#](https://arealengine.com/img/docs/new-csharp.webp "A new script in C#.")
+
+```csharp
+public class Player : Script
+{
+    public float speed = 5; // can be changed in the inspector
+    Vector home;
+
+    // Once, before the first update.
+    public override void Start() => home = Entity.Position;
+
+    // Every frame. `dt` is the time since the last one, in seconds.
+    public override void Update(float dt)
+    {
+        Entity.Position += Input.Direction() * speed * dt;
+    }
+}
+```
+
+- The class has the name of its file: `scripts/big enemy.cs` needs a class
+  `BigEnemy`. Other files can hold whatever the scripts share.
+- `Entity` is the object in the scene.
+- Public fields with a number, text, true/false or a `Vector` appear in the
+  inspector.
+- An object's place is set as a whole, or changed with `+=`.
+  `Entity.Position.X = 5` is a mistake that the compiler finds.
+- A class of your own named like one of the engine's, such as `Camera`, hides
+  that one. The engine's is then still there as `RealEngine.Camera`.
+
+## Names
+
+All [script functions](https://arealengine.com/docs/script-api.md) exist with C# names:
+
+| Lua | C# |
+| --- | --- |
+| `input.key_pressed("space")` | `Input.KeyPressed("space")` |
+| `audio.play("coin", { volume = 0.5 })` | `Audio.Play("coin", volume: 0.5f)` |
+| `find("Player")`, `spawn(…)`, `quit()` | `Find("Player")`, `Spawn(…)`, `Quit()` |
+| `entity:look_at(place)` | `Entity.LookAt(place)` |
+| `entity:script("health")` | `other.Script<Health>()` |
+| `entity:send("hurt", 5)` | `other.Send("Hurt", 5)` |
+| `entity:get("PointLight").intensity` | `Entity.GetComponent("PointLight")["intensity"].Number` |
+| `entity:set("PointLight", { intensity = 5 })` | `Entity.SetComponent("PointLight", new { intensity = 5 })` |
+| `print(…)` | `Print(…)` or `Console.WriteLine(…)` |
+
+Functions that a script can have: `Start`, `Update`, `FixedUpdate`, `OnTouch`,
+`OnLeave`, `OnClick`, `OnChange`, `OnAnimationEnd` and `Reloaded`.
+
+`Send` also reaches Lua scripts, where `OnHit` is called `on_hit`, and the other
+way round. They are told a moment later, at the latest in the next frame.
+`Script<T>()` only finds C# scripts.
+
+Functions that a game adds [in Rust](https://arealengine.com/docs/rust.md) are called by name:
+`Call("game.add_score", 5)`.
+
+## Waiting
+
+```csharp
+After(2, () => Entity.Destroy());
+var blinking = Every(0.5f, () => Print("blink"));
+blinking.Cancel();
+
+Run(Countdown());
+IEnumerator Countdown()
+{
+    Print("three");
+    yield return 1f;   // seconds
+    Print("two");
+    yield return null; // until the next frame
+}
+
+Tween(0.5f, part => Entity.Position = from.Lerp(to, part), ease: "bounce");
+```
+
+## Saving
+
+`Save.Write("best", points)` keeps a value for the next time the game is played.
+`Save.Read("best")` gives it back, and its `IsNil` says that there is none:
+
+```csharp
+var best = Save.Read("best");
+float most = best.IsNil ? 0 : best.Number;
+```
+
+[Scripting](https://arealengine.com/docs/scripting.md#saving) says what can be saved, and where it goes.
+
+## Changing scripts while the game runs
+
+Save the file. The scripts are compiled in the background, and the game goes on
+with the new version a moment later. Objects and `static` fields keep their
+values.
+
+- Fields that nobody changed get the value of the new version.
+- `After`, `Every`, `Run` and `Tween` end, because they belong to the old
+  version. Start them again in `Reloaded()`.
+- If there is a mistake, the old version goes on.
+
+## Mistakes
+
+They are shown in the console with file and line. A script that fails rests on
+that object until it is changed; everything else goes on.
+
+![The console names the C# file, the line and what the compiler found](https://arealengine.com/img/docs/mistake-csharp.webp "A mistake that the compiler found.")
+
+- **An endless loop freezes the program**, and a function that calls itself
+  forever ends it, both also in the editor. Unlike in Lua, that cannot be stopped.
+- **C# can do whatever a program can**, such as deleting files. Only play or edit
+  projects from people you trust. Lua cannot do that.
+- The engine can only be used while it runs a script, not from other threads.
+
+## Code editors
+
+The editor writes `Scripts.csproj` into the project. Open the project's folder in
+Visual Studio, Rider or VS Code, and it suggests the engine's functions. The
+engine does not use this file, and does not use NuGet packages.
+
+---
+
+# Games in Rust
+
+The engine is a Rust library. A game can be a Rust program of its own, without
+the editor, or a project of the editor with some Rust in it. This guide shows
+both: first a small game from an empty folder, then an island with a flock of
+gulls.
+
+![A red marble on a small island with grass, coins around it and a pile of crates](https://arealengine.com/img/docs/marble.webp "The game that you write in the first half of this guide.")
+
+You should know the basics of Rust: structs, functions, borrowing. You do not need
+to know other engines.
+
+## Rust, Lua or C#?
+
+Most games do not need Rust. [Lua](https://arealengine.com/docs/scripting.md) and [C#](https://arealengine.com/docs/csharp.md) are the better
+choice for doors, enemies, menus and scores, because a script changes while the
+game runs, and the editor can export the game with one click.
+
+| Take Rust for | Take Lua or C# for |
+| --- | --- |
+| Many things at once: flocks, crowds, thousands of bullets | What a single object does |
+| Work that must be fast: searching paths, making levels | What you want to try out and change often |
+| Something that the engine does not have yet | Games that people without Rust work on too |
+| A game that is only code, without the editor | Games that are ready to export from the installed editor |
+
+You can mix them. In the second half of this guide, Rust moves the birds and a Lua
+script scares them.
+
+## A new game
+
+Install Rust from <https://rustup.rs>, then make a crate:
+
+```
+cargo new marble
+cd marble
+```
+
+Put this into its `Cargo.toml`, below `[package]`:
+
+```toml
+[dependencies]
+bevy_ecs = "0.20"
+real_audio = { git = "https://github.com/sysoutch/arealengine" }
+real_engine = { git = "https://github.com/sysoutch/arealengine" }
+real_particles = { git = "https://github.com/sysoutch/arealengine" }
+real_physics = { git = "https://github.com/sysoutch/arealengine" }
+real_ui = { git = "https://github.com/sysoutch/arealengine" }
+
+# Without this, physics is very slow while you develop.
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2
+```
+
+- The engine is not on crates.io. Cargo takes it from GitHub and writes the exact
+  version into `Cargo.lock`. `cargo update` takes a newer one, and that may need
+  changes in your code, because the engine is young.
+- Take only the parts that you use. `real_engine` has the window, the pictures and
+  the input. The others add one thing each.
+- `bevy_ecs` has to be the version that the engine uses.
+  `#[derive(Component)]` does not work without it.
+
+## A window
+
+This is a whole program. Put it into `src/main.rs` and start it with `cargo run`.
+The first time takes some minutes, because Cargo builds the engine. After that,
+only your own code is built again.
+
+```rust
+use real_engine::prelude::*;
+
+fn main() {
+    let mut app = App::new();
+    app.add_systems(Stage::Startup, setup);
+    app.add_systems(Stage::Update, turn);
+    app.run().expect("the window closed with an error");
+}
+
+#[derive(Component)]
+struct Turning {
+    speed: f32, // radians per second
+}
+
+fn setup(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<Material>>,
+) {
+    commands.spawn((
+        Camera::perspective(),
+        Transform::from_xyz(0.0, 1.5, 4.0).looking_at(Vec3::ZERO, Vec3::Y),
+    ));
+    commands.spawn((
+        DirectionalLight::default(),
+        Transform::from_xyz(3.0, 5.0, 4.0).looking_at(Vec3::ZERO, Vec3::Y),
+    ));
+    commands.spawn((
+        MeshRenderer {
+            mesh: meshes.add(Mesh::cuboid(Vec3::ONE)),
+            material: materials.add(Material::lit(srgb(0.95, 0.55, 0.15))),
+        },
+        Turning { speed: 1.0 },
+    ));
+}
+
+fn turn(time: Res<Time>, mut turning: Query<(&Turning, &mut Transform)>) {
+    for (turning, mut transform) in &mut turning {
+        transform.rotation *= Quat::from_rotation_y(turning.speed * time.delta);
+    }
+}
+```
+
+You see an orange cube that turns. X points right, Y up, and Z towards you.
+Lengths are in meters. For a 2D game, take `Camera::orthographic(10.0)` and spawn a
+`Sprite` instead of a `MeshRenderer`.
+
+## How a game is put together
+
+The engine uses `bevy_ecs`, a part of the engine Bevy. It has four ideas:
+
+| Word | What it is |
+| --- | --- |
+| Entity | One thing in the game. It is only a number |
+| Component | Data on an entity: `Transform` says where it is, `Turning` how fast it turns |
+| System | A function that runs every frame. Its parameters say what it wants to read and change |
+| Resource | Data that exists once: `Time`, `Input`, `Assets<Mesh>` |
+
+`turn` asks for every entity that has a `Turning` and a `Transform`. So ten cubes
+with `Turning` turn without another line of code.
+
+A system runs at the stage where you add it:
+
+| Stage | When | Good for |
+| --- | --- | --- |
+| `Startup` | Once, before the first frame | Loading, building the level |
+| `FixedUpdate` | 60 times a second, also when the computer is slow | Everything that moves with physics |
+| `Update` | Once per frame | The camera, effects, texts |
+
+Systems of the same stage can run in any order. Where the order matters, write
+`(first, second).chain()`. The [guide of bevy_ecs](https://docs.rs/bevy_ecs) explains
+queries and systems in depth, and all of it holds here, except for the names of the
+stages.
+
+## The marble
+
+Now the game from the picture. Empty `src/main.rs`, then put the pieces of the next
+parts into it, one after the other. Together they are the whole game.
+
+```rust
+use real_audio::{Audio, AudioListener, Sound, Synth};
+use real_engine::prelude::*;
+use real_particles::{presets, ParticleEmitter};
+use real_physics::prelude::*;
+use real_ui::{Anchor, UiElement, UiText};
+
+fn main() {
+    real_engine::show_log();
+    let mut app = App::new();
+    app.insert_resource(WindowConfig {
+        title: "Marble".into(),
+        ..Default::default()
+    });
+    game(&mut app);
+    app.run().expect("the window closed with an error");
+}
+
+pub fn game(app: &mut App) {
+    app.add_plugin(real_physics::plugin)
+        .add_plugin(real_audio::plugin)
+        .add_plugin(real_particles::plugin)
+        .add_plugin(real_ui::plugin)
+        .insert_resource(Score::default())
+        .add_systems(Stage::Startup, (load, build).chain())
+        .add_systems(Stage::FixedUpdate, (roll, collect, fall))
+        .add_systems(Stage::Update, (place_coins, spin, follow, show_score));
+}
+
+#[derive(Component)]
+struct Marble;
+
+#[derive(Component)]
+struct Coin;
+
+#[derive(Resource, Default)]
+struct Score(u32);
+```
+
+Every part of the engine has a `plugin`, which adds its systems and resources. A
+component without data, like `Marble`, only marks an entity, so that queries can
+find it.
+
+### Loading
+
+What many entities share is made once and kept in a resource. A `Handle` is a small
+number that stands for a mesh, a material or a sound, so copying it costs nothing.
+
+```rust
+/// What is used again and again while the game runs.
+#[derive(Resource)]
+struct Kit {
+    coin: MeshRenderer,
+    coin_sound: Handle<Sound>,
+    jump_sound: Handle<Sound>,
+    splash_sound: Handle<Sound>,
+}
+
+fn load(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<Material>>,
+    mut sounds: ResMut<Assets<Sound>>,
+) {
+    let mut gold = Material::lit(srgb(1.0, 0.75, 0.15)).metallic_roughness(0.3, 0.3);
+    gold.emissive = Vec3::new(0.35, 0.18, 0.0); // shines a little by itself
+    commands.insert_resource(Kit {
+        coin: MeshRenderer {
+            mesh: meshes.add(Mesh::cylinder(0.45, 0.12)),
+            material: materials.add(gold),
+        },
+        coin_sound: sounds.add(Synth::coin().into()),
+        jump_sound: sounds.add(Synth::jump().into()),
+        splash_sound: sounds.add(Synth::hit().into()),
+    });
+}
+```
+
+These sounds are computed. For a file, use
+`Sound::from_bytes(include_bytes!("coin.ogg"))`, and for a picture
+`Image::from_bytes`. Files that are built into the program with `include_bytes!`
+also work in browsers.
+
+### The island
+
+```rust
+const START: Vec3 = Vec3::new(0.0, 1.0, 4.0);
+const RADIUS: f32 = 0.5;
+
+fn build(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<Material>>,
+    mut environment: ResMut<Environment>,
+) {
+    // The sky, and a sun that suits it.
+    let sky = SkyPreset::Fair;
+    sky.change(&mut environment);
+    commands.spawn((
+        sky.light(DirectionalLight::default()),
+        Transform::default().with_rotation(sky.turn(Quat::from_rotation_y(0.7))),
+    ));
+    commands.spawn((Camera::perspective(), AudioListener::three_d()));
+
+    // Water all around. It is only a picture, nothing can touch it.
+    commands.spawn((
+        MeshRenderer {
+            mesh: meshes.add(Mesh::plane(160.0, 200)),
+            material: materials.add(Material::water()),
+        },
+        Transform::from_xyz(0.0, -1.2, 0.0),
+    ));
+
+    // The ground has a collider and no body, so it stays where it is.
+    let size = Vec3::new(16.0, 3.0, 16.0);
+    commands.spawn((
+        MeshRenderer {
+            mesh: meshes.add(Mesh::cuboid(size)),
+            material: materials.add(Material::ground()),
+        },
+        Transform::from_xyz(0.0, -1.5, 0.0),
+        Collider::cuboid(size),
+    ));
+    commands.spawn(MeshRenderer {
+        mesh: meshes.add(Mesh::grass(15.4, 24_000, 0.28, |_, _| Some(0.0))),
+        material: materials.add(Material::grass()),
+    });
+
+    // Crates to push around. A body makes them fall and tumble.
+    let crates = MeshRenderer {
+        mesh: meshes.add(Mesh::cuboid(Vec3::ONE)),
+        material: materials.add(Material::lit(srgb(0.72, 0.45, 0.22))),
+    };
+    for (x, y) in [
+        (-1.1, 0.5),
+        (0.0, 0.5),
+        (1.1, 0.5),
+        (-0.55, 1.5),
+        (0.55, 1.5),
+        (0.0, 2.5),
+    ] {
+        commands.spawn((
+            crates,
+            Transform::from_xyz(x, y, -4.0),
+            RigidBody::dynamic(),
+            Collider::cuboid(Vec3::ONE).with_density(0.3),
+        ));
+    }
+
+    let glossy = Material::lit(srgb(0.85, 0.08, 0.10)).metallic_roughness(0.0, 0.2);
+    commands.spawn((
+        Marble,
+        MeshRenderer {
+            mesh: meshes.add(Mesh::icosphere(RADIUS, 1).faceted()),
+            material: materials.add(glossy),
+        },
+        Transform::from_translation(START),
+        RigidBody::dynamic().with_damping(0.4, 0.4),
+        Collider::sphere(RADIUS).with_friction(1.0),
+        ExternalForces::default(),
+        Presence { radius: 0.9 }, // the grass bends away from it
+    ));
+
+    commands.spawn((
+        UiElement {
+            anchor: Anchor::Top,
+            position: Vec2::new(0.0, 24.0),
+            ..Default::default()
+        },
+        UiText::new("", 36.0),
+    ));
+}
+```
+
+Physics takes what has the right components:
+
+- `Collider` alone is solid and never moves: ground and walls.
+- `RigidBody::dynamic()` with a collider falls, rolls and bounces.
+- `RigidBody::kinematic()` moves only as you tell it, such as a platform.
+- `CharacterController` is for figures that walk. It climbs steps and slopes.
+
+[Landscapes](https://arealengine.com/docs/landscape.md) shows more of water, grass and skies, and
+[User interfaces](https://arealengine.com/docs/interface.md) more of texts and buttons.
+
+### Rolling and jumping
+
+```rust
+fn roll(
+    input: Res<Input>,
+    physics: Res<Physics>,
+    kit: Res<Kit>,
+    mut audio: ResMut<Audio>,
+    marble: Single<(Entity, &Transform, &mut ExternalForces), With<Marble>>,
+) {
+    let (entity, transform, mut forces) = marble.into_inner();
+    let right = input.key_axis(KeyCode::KeyA, KeyCode::KeyD)
+        + input.key_axis(KeyCode::ArrowLeft, KeyCode::ArrowRight)
+        + input.pad_axis(GamepadAxis::LeftStickX);
+    let ahead = input.key_axis(KeyCode::KeyS, KeyCode::KeyW)
+        + input.key_axis(KeyCode::ArrowDown, KeyCode::ArrowUp)
+        + input.pad_axis(GamepadAxis::LeftStickY);
+    forces.force = Vec3::new(right, 0.0, -ahead).clamp_length_max(1.0) * 5.0;
+
+    let jump = input.key_pressed(KeyCode::Space) || input.pad_pressed(GamepadButton::South);
+    let ground = physics.raycast(
+        Dimension::D3,
+        transform.translation,
+        Vec3::NEG_Y,
+        RADIUS + 0.1,
+        PhysicsFilter::default().excluding(entity),
+    );
+    if jump && ground.is_some() {
+        forces.impulse = Vec3::Y * 3.0;
+        audio.play(kit.jump_sound);
+    }
+}
+```
+
+`roll` runs in `FixedUpdate`, right before each step of the physics. That way the
+marble rolls the same on every computer, however many pictures a second it draws.
+Two things to know about this stage:
+
+- A frame can have no fixed step, or several. `key_pressed` knows that: each press
+  is seen by exactly one step, so no jump gets lost.
+- Use `time.fixed_delta` there, and `time.delta` in `Update`.
+
+`Single` is a query for something that exists once. The system does not run while
+there is none.
+
+### Coins
+
+```rust
+/// Keeps five coins on the island.
+fn place_coins(
+    mut commands: Commands,
+    kit: Res<Kit>,
+    coins: Query<(), With<Coin>>,
+    mut placed: Local<u32>,
+) {
+    for _ in coins.iter().count()..5 {
+        // Each coin lies a part of a turn further around the middle.
+        let angle = *placed as f32 * 2.4;
+        let distance = 3.0 + (*placed % 4) as f32;
+        commands.spawn((
+            Coin,
+            kit.coin,
+            Transform::from_xyz(angle.sin() * distance, 0.8, angle.cos() * distance),
+            Collider::sphere(0.6).as_sensor(),
+        ));
+        *placed += 1;
+    }
+}
+
+fn collect(
+    mut commands: Commands,
+    mut touches: MessageReader<TriggerStarted>,
+    marble: Single<Entity, With<Marble>>,
+    coins: Query<&Transform, With<Coin>>,
+    kit: Res<Kit>,
+    mut score: ResMut<Score>,
+    mut audio: ResMut<Audio>,
+) {
+    for touch in touches.read().filter(|touch| touch.other == *marble) {
+        let Ok(place) = coins.get(touch.sensor) else {
+            continue;
+        };
+        commands.entity(touch.sensor).despawn();
+        commands.spawn((ParticleEmitter::new(presets::glitter()), *place));
+        audio.play(kit.coin_sound);
+        score.0 += 1;
+    }
+}
+```
+
+- `spawn` makes an entity and `despawn` removes it, together with its children.
+  Both happen after the system is done, not at once.
+- A sensor reports what enters it and stops nothing. Solid things report
+  `CollisionStarted` in the same way.
+- `Local` is a value that only this system knows and keeps.
+- The `glitter` effect removes itself when it is over. `presets` has fire, smoke,
+  sparks, explosions and more.
+
+### Falling, turning, following
+
+```rust
+fn fall(
+    mut commands: Commands,
+    kit: Res<Kit>,
+    mut audio: ResMut<Audio>,
+    marble: Single<(&mut Transform, &mut Velocity), With<Marble>>,
+) {
+    let (mut transform, mut velocity) = marble.into_inner();
+    if transform.translation.y < -1.5 {
+        commands.spawn((ParticleEmitter::new(presets::splash()), *transform));
+        audio.play(kit.splash_sound);
+        transform.translation = START;
+        *velocity = Velocity::default();
+    }
+}
+
+fn spin(time: Res<Time>, mut coins: Query<&mut Transform, With<Coin>>) {
+    for mut transform in &mut coins {
+        // On its edge, and turning.
+        let turn = Quat::from_rotation_y(time.elapsed as f32 * 2.0);
+        transform.rotation = turn * Quat::from_rotation_x(1.57);
+    }
+}
+
+fn follow(
+    time: Res<Time>,
+    marble: Single<&Transform, (With<Marble>, Without<Camera>)>,
+    mut camera: Single<&mut Transform, With<Camera>>,
+    mut target: Local<Vec3>,
+) {
+    let part = 1.0 - (-4.0 * time.delta).exp();
+    *target = target.lerp(marble.translation.with_y(0.5), part);
+    let place = *target * 0.8 + Vec3::new(0.0, 4.2, 8.0);
+    **camera = Transform::from_translation(place).looking_at(*target * 0.8 + Vec3::Y, Vec3::Y);
+}
+
+fn show_score(score: Res<Score>, mut texts: Query<&mut UiText>) {
+    if score.is_changed() {
+        for mut text in &mut texts {
+            text.text = format!("Coins: {}", score.0);
+        }
+    }
+}
+```
+
+The camera moves in `Update`, where the marble has the smooth place that is drawn.
+`Without<Camera>` in `follow` is needed: a system may not read and change the same
+`Transform`, and this tells it that the marble and the camera are never the same
+entity. If you forget it, the program stops at the start and names the system.
+
+That is the whole game. Roll with WASD, the arrow keys or a gamepad, and jump with
+Space.
+
+## Together with the editor
+
+The second game is a project of the editor: the island, the lighthouse, the models
+and the prefabs are made by hand there. Rust adds what the engine does not have, a
+flock of gulls.
+
+![A lighthouse on a small island in the evening, with gulls flying around it](https://arealengine.com/img/docs/lighthouse.webp "The scene comes from the editor, the gulls from Rust.")
+
+It is finished in the engine's source code, in
+[games/lighthouse](https://github.com/sysoutch/arealengine/tree/main/games/lighthouse).
+These are its files:
+
+| File | What it is |
+| --- | --- |
+| `project` | A project like any other. Make yours with the installed editor |
+| `src/lib.rs` | What Rust adds to the game |
+| `src/main.rs` | The program that plays it |
+| `examples/editor.rs` | The editor, with the game's own Rust in it |
+| `Cargo.toml` | The parts of the engine that it uses |
+
+Start with `cargo new lighthouse`, and put this into its `Cargo.toml`:
+
+```toml
+[dependencies]
+bevy_ecs = "0.20"
+real_engine = { git = "https://github.com/sysoutch/arealengine" }
+real_runtime = { git = "https://github.com/sysoutch/arealengine" }
+real_scene = { git = "https://github.com/sysoutch/arealengine" }
+real_script = { git = "https://github.com/sysoutch/arealengine" }
+serde = { version = "1", features = ["derive"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+real_editor = { git = "https://github.com/sysoutch/arealengine" }
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2
+```
+
+`real_runtime` brings all other parts along, with physics, sounds, particles and
+scripts. Its `plugin` adds them all at once, and `open` calls it for you.
+
+### A component of your own
+
+The next pieces together are `src/lib.rs`. A component that is registered can be
+saved in scenes, shows up in the editor, and can be read and changed by scripts.
+
+```rust
+use real_engine::prelude::*;
+use real_engine::render::Vertex;
+use real_scene::{spawn_one, Registry, SceneEntity, Scenes};
+use real_script::ScriptApi;
+use serde::{Deserialize, Serialize};
+
+/// Everything this game adds to the engine.
+pub fn game(app: &mut App) {
+    app.world
+        .resource_mut::<Registry>()
+        .register::<Flock>("Flock");
+    add_functions(&mut app.world.resource_mut());
+    app.add_systems(Stage::FixedUpdate, (hatch, fly).chain())
+        .add_systems(Stage::Update, drop_crate);
+}
+
+/// Gulls that circle around this object.
+#[derive(Component, Clone, Serialize, Deserialize)]
+#[require(Transform)]
+#[serde(default)]
+pub struct Flock {
+    pub birds: u32,
+    pub speed: f32,
+    pub radius: f32,
+}
+
+impl Default for Flock {
+    fn default() -> Self {
+        Self {
+            birds: 150,
+            speed: 6.0,
+            radius: 9.0,
+        }
+    }
+}
+```
+
+- Keep the name `"Flock"`, because scene files contain it.
+- `#[serde(default)]` fills in fields that a scene does not have. So you can add
+  fields later, and old scenes still open.
+- `Registry::hint` tells the editor what a field means, such as a color, an angle or
+  a range from 0 to 1. It then shows a fitting control.
+- A component with a mesh, a sound or another handle needs `register_as`, which
+  writes the name of the asset into the scene.
+
+### The birds
+
+```rust
+#[derive(Component)]
+struct Bird {
+    velocity: Vec3,
+}
+
+/// Makes the birds of every new flock.
+fn hatch(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<Material>>,
+    flocks: Query<(Entity, &Flock), Added<Flock>>,
+) {
+    for (entity, flock) in &flocks {
+        let mut white = Material::lit(srgb(0.96, 0.97, 1.0));
+        white.double_sided = true;
+        white.emissive = Vec3::splat(0.12); // not too dark from below
+        let look = MeshRenderer {
+            mesh: meshes.add(gull()),
+            material: materials.add(white),
+        };
+        for number in 0..flock.birds {
+            // Spread around the circle, a little higher and lower.
+            let turn = Quat::from_rotation_y(number as f32 * 2.4);
+            let height = (number as f32 * 1.7).sin() * 2.0;
+            commands.spawn((
+                look,
+                Transform::from_translation(turn * Vec3::new(flock.radius, height, 0.0)),
+                Bird {
+                    velocity: turn * Vec3::NEG_Z * flock.speed,
+                },
+                ChildOf(entity),
+            ));
+        }
+    }
+}
+
+/// Two wings that point up a little, flying towards -Z.
+fn gull() -> Mesh {
+    let mut mesh = Mesh::default();
+    for side in [-1.0, 1.0] {
+        let corners = [
+            Vec3::new(0.0, 0.0, -0.2),
+            Vec3::new(0.0, 0.0, 0.16),
+            Vec3::new(side * 0.25, 0.12, 0.02),
+            Vec3::new(side * 0.25, 0.12, -0.12),
+            Vec3::new(side * 0.62, 0.05, 0.12),
+        ];
+        let first = mesh.vertices.len() as u32;
+        let vertex = |corner| Vertex::new(corner, Vec3::Y, Vec2::ZERO);
+        mesh.vertices.extend(corners.map(vertex));
+        mesh.indices
+            .extend([0, 1, 2, 0, 2, 3, 3, 2, 4].map(|corner| first + corner));
+    }
+    mesh
+}
+```
+
+`Added<Flock>` finds only flocks that are new, so this also works when a scene is
+loaded later or a script makes another flock. The birds are children of the flock:
+they move with it, and disappear with it.
+
+```rust
+/// Birds look at all others of their flock: they keep some distance, fly where
+/// their neighbors fly, and stay near the circle.
+fn fly(
+    time: Res<Time>,
+    flocks: Query<(&Flock, &Children)>,
+    mut birds: Query<(&mut Transform, &mut Bird)>,
+) {
+    for (flock, children) in &flocks {
+        let others: Vec<(Vec3, Vec3)> = birds
+            .iter_many(children)
+            .flatten()
+            .map(|(transform, bird)| (transform.translation, bird.velocity))
+            .collect();
+        for child in children {
+            let Ok((mut transform, mut bird)) = birds.get_mut(*child) else {
+                continue;
+            };
+            let here = transform.translation;
+            let mut apart = Vec3::ZERO;
+            let mut together = Vec3::ZERO;
+            for (there, velocity) in &others {
+                let away = here - *there;
+                let distance = away.length();
+                if distance > 0.0 && distance < 1.5 {
+                    apart += away / distance * (1.5 - distance);
+                }
+                if distance < 3.0 {
+                    together += *velocity;
+                }
+            }
+            let outward = here.with_y(0.0).normalize_or(Vec3::X);
+            let around = Vec3::Y.cross(outward);
+            let back = outward * flock.radius - here;
+            let wish = apart * 4.0 + together.normalize_or_zero() + around + back * 0.5;
+
+            let velocity = bird.velocity + wish * flock.speed * time.fixed_delta;
+            bird.velocity = velocity.clamp_length(flock.speed * 0.7, flock.speed * 2.0);
+            transform.translation += bird.velocity * time.fixed_delta;
+            let ahead = transform.translation + bird.velocity;
+            *transform = transform.looking_at(ahead, Vec3::Y);
+            // The wings beat, each bird at its own moment.
+            let beat = time.elapsed as f32 * 9.0 + here.x + here.z;
+            transform.scale.y = beat.sin();
+        }
+    }
+}
+```
+
+180 birds that all look at each other are 32,400 pairs, 60 times a second. A script
+would be too slow for that, and in Rust it is hardly noticed.
+
+### Functions for Lua and C#
+
+```rust
+fn add_functions(api: &mut ScriptApi) {
+    api.function(
+        "birds.scare",
+        "place, [distance]",
+        "Birds near a place fly away from it. Returns how many",
+        |world, args| {
+            let place = args.vector(0)?;
+            let reach = args.maybe_number(1)?.unwrap_or(10.0);
+            let mut scared = 0.0;
+            let mut birds = world.query::<(&GlobalTransform, &mut Bird)>();
+            for (transform, mut bird) in birds.iter_mut(world) {
+                let away = transform.translation() - place;
+                if away.length() < reach {
+                    bird.velocity += away.normalize_or(Vec3::Y) * 25.0;
+                    scared += 1.0;
+                }
+            }
+            Ok(scared)
+        },
+    );
+}
+```
+
+A function gets the whole world, so it can read and change everything. `args` checks
+what the script passed: if it is wrong, the script's console says which value and in
+which line. `[distance]` in the list of parameters only means that it can be left
+out. `ScriptApi` also has `method`, `get` and `set`, for `object:name()` and
+`object.name`.
+
+A script on the lighthouse calls it like any other function:
+
+```lua
+-- Space sounds the horn of the lighthouse, and the gulls fly off.
+local Horn = {
+	reach = 12,
+}
+
+function Horn:update()
+	if input.key_pressed("space") then
+		audio.play("explosion", { pitch = 0.5 })
+		local count = birds.scare(self.entity.position, self.reach)
+		print(count .. " gulls fly off")
+	end
+end
+
+return Horn
+```
+
+In C#, functions of a game are called by name:
+
+```csharp
+var count = Call("birds.scare", Entity.Position, 12).Number;
+```
+
+### Prefabs from Rust
+
+Prefabs and [models](https://arealengine.com/docs/models.md) of the project have the names of their files.
+`spawn_one` makes an object from one of them.
+
+```rust
+/// The C key lets a crate fall from the sky, made from a prefab of the editor.
+fn drop_crate(input: Res<Input>, mut commands: Commands, mut count: Local<u32>) {
+    if !input.key_pressed(KeyCode::KeyC) {
+        return;
+    }
+    *count += 1;
+    let angle = *count as f32 * 2.4;
+    let place = Vec3::new(angle.sin() * 3.5, 9.0, angle.cos() * 3.5);
+    commands.queue(move |world: &mut World| {
+        let supplies = SceneEntity {
+            prefab: Some("prefabs/crate.prefab.ron".into()),
+            ..Default::default()
+        };
+        match spawn_one(world, &supplies) {
+            Ok(entity) => {
+                world
+                    .entity_mut(entity)
+                    .insert(Transform::from_translation(place));
+            }
+            Err(error) => eprintln!("no crate: {error}"),
+        }
+    });
+}
+```
+
+`commands.queue` runs a function with the whole world as soon as the system is done.
+Assets work the same way: `Assets<Material>` has a `find` that takes a name such as
+`"materials/red.material.ron"`, and `real_scene::change` goes to another scene.
+
+### Playing the project
+
+```rust
+/// Adds the game to a project that was opened.
+pub fn with_game(mut app: App) -> Result<App, String> {
+    game(&mut app);
+    // The first scene was made before the program knew `Flock`, so make it again.
+    let scene = app.world.resource::<Scenes>().current.clone();
+    real_scene::change(&mut app.world, &scene).map_err(|error| error.to_string())?;
+    Ok(app)
+}
+```
+
+And `src/main.rs`:
+
+```rust
+// No console window next to the finished game.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
+fn main() {
+    real_engine::show_log();
+    let app = open()
+        .and_then(lighthouse::with_game)
+        .expect("the game could not start");
+    app.run().expect("the window closed with an error");
+}
+
+/// The pack of an exported game, or else the project's folder.
+#[cfg(not(target_arch = "wasm32"))]
+fn open() -> Result<real_engine::app::App, String> {
+    match real_runtime::pack_of_program() {
+        Some(pack) => real_runtime::open_pack(&pack),
+        None => real_runtime::open("project".as_ref()),
+    }
+}
+
+/// In a browser, the page of an exported game has loaded the pack.
+#[cfg(target_arch = "wasm32")]
+fn open() -> Result<real_engine::app::App, String> {
+    let pack = js_sys::Reflect::get(&js_sys::global(), &"realPack".into());
+    let pack = pack.map_err(|_| "the page brings no pack")?;
+    real_runtime::open_pack_bytes(&js_sys::Uint8Array::new(&pack).to_vec())
+}
+```
+
+`open` reads the project's folder and shows its first scene, `open_pack` does the
+same with the one file that an export makes. Both do not know your components yet,
+so the log says once that `Flock` is unknown, before `with_game` adds it and makes
+the scene again.
+
+`cargo run` now plays the game. C lets a crate fall, and Space sounds the horn.
+
+## The editor with your Rust in it
+
+The editor that you install knows only what comes with the engine. It opens the
+project and keeps `Flock` in the scene when you save, but it cannot show or play it.
+For that, the editor has to be built together with your code. It is a library too, so
+this file, `examples/editor.rs`, is enough:
+
+```rust
+fn main() {
+    #[cfg(not(target_arch = "wasm32"))]
+    real_editor::run(lighthouse::game);
+}
+```
+
+Start it from the folder of the crate:
+
+```
+cargo run --example editor -- project
+```
+
+![The editor plays the lighthouse. The inspector shows the component Flock with its birds, speed and radius](https://arealengine.com/img/docs/rust-editor.webp "The component Flock in the inspector, next to those of the engine.")
+
+**Add component** has `Flock` now, its fields can be changed, and **Play** runs your
+systems.
+
+- After changing Rust code, close the editor and start it again. Only scripts change
+  while a game runs.
+- Systems run only while the game plays. In the scene view, you do not see the birds.
+- The parts of the installed editor that are programs of their own are not next to
+  yours. An [assistant](https://arealengine.com/docs/assistant.md) needs `real_mcp`, which you find in the folder
+  of the installed editor.
+
+## For Windows
+
+A game that is only code, like the marble, is one file:
+
+```
+cargo build --release
+```
+
+`target/release/marble.exe` is the game. Put
+`#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]` in the first line
+of `src/main.rs`, so that no console opens next to it.
+
+A game with a project needs its files as well. The export of the editor makes them,
+but it takes the player that lies next to the editor, and that one does not know your
+Rust. So put your own there, under the player's name:
+
+```
+cargo build --release
+cargo build --release --example editor
+copy target\release\lighthouse.exe target\release\examples\real_player.exe
+cargo run --release --example editor -- --export project dist\windows
+```
+
+`dist\windows` then has your program, named after the project, and the project in one
+`.pack` file. **Export** in the window of your own editor does the same.
+[Starting a project](https://arealengine.com/docs/projects.md#exporting-a-game) says more about exports.
+
+The libraries inside of your program have licenses that ask for their texts to come
+along. The installed editor has them for the engine in `licenses.txt`. Add those of
+the libraries that you use yourself.
+
+## For browsers
+
+A browser needs another build, and a small program that connects it with the page:
+
+```
+rustup target add wasm32-unknown-unknown
+cargo build --release --target wasm32-unknown-unknown
+cargo tree --target wasm32-unknown-unknown -i wasm-bindgen --depth 0
+```
+
+The last line prints the version of `wasm-bindgen` that your game uses. Install the
+program with exactly that version, for example:
+
+```
+cargo install wasm-bindgen-cli --version 0.2.130
+```
+
+For the marble:
+
+```
+wasm-bindgen --target web --no-typescript --out-dir web --out-name game target/wasm32-unknown-unknown/release/marble.wasm
+```
+
+Then copy
+[index.html](https://github.com/sysoutch/arealengine/blob/main/web/index.html) from the
+engine into the folder `web`. It loads the game and shows it. Upload the folder to any
+website.
+
+For a project, the export makes the page. Like above, it needs your own player, this
+time in `dist/web_player`:
+
+```
+wasm-bindgen --target web --no-typescript --out-dir dist/web_player --out-name game target/wasm32-unknown-unknown/release/lighthouse.wasm
+cargo run --release --example editor -- --export project dist/web web
+```
+
+- Browsers do not open a game from a file. Any small web server works to try it out,
+  such as `python -m http.server` in the folder of the game.
+- C# does not run in browsers, and files cannot be read from the disk there. Use
+  `include_bytes!`, or a project.
+- Sound starts with the first click or key, because browsers want it so.
+
+If your game is an example inside of the engine's own source code,
+`web\build.ps1 <name> -Package <crate>` does all of these steps. The marble is there as
+`guide_marble`:
+
+```
+.\web\build.ps1 guide_marble -Package real_demos
+node web/serve.mjs
+```
+
+## When something goes wrong
+
+| What you see | What it means |
+| --- | --- |
+| `Component` is not implemented, or two versions of `bevy_ecs` | `bevy_ecs` in your `Cargo.toml` is another version than the engine's |
+| The program stops and says that a system conflicts with a previous one | Two parameters of a system could change the same component. Add `Without<…>` to one of them |
+| The program stops and says that a resource does not exist | Its plugin is missing. `Audio` needs `real_audio::plugin` |
+| Nothing but black | There is no camera, or no light |
+| `unknown component` in the log, and it stays missing | It is not registered, or registered under another name |
+| A thing falls through the ground | One of them has no `Collider`, or it is so fast that it needs `with_ccd()` |
+
+`real_engine::show_log()` at the start of `main` prints what the engine has to say,
+such as a file that could not be read.
+
+---
+
+# Script functions
+
+Made by `cargo run -p real_runtime --example script_api`. See [scripting](https://arealengine.com/docs/scripting.md)
+for how to write scripts. Arguments in brackets can be left out.
+
+## Functions
+
+- `find(name)`: The object with this name, or nil
+- `find_all(name)`: A list of all objects with this name
+- `platform()`: What the game runs on: `"windows"`, `"macos"`, `"linux"`, `"android"`, `"ios"` or `"web"`
+- `quit()`: Ends the game
+- `spawn(what, [position], [rotation])`: Adds an object: the name of a prefab, or a table of components such as `{ name = "Box", MeshRenderer = {} }`
+- `audio.music(sound, [options])`: Plays music instead of the current one. Options: `volume`, `fade` in seconds and `loop`
+- `audio.play(sound, [options])`: Plays a sound. Options: `volume`, `pitch`, `variation` (random pitch), `pan` and `position` in the world
+- `audio.set_volume(group, volume)`: 0 to 1 for `"music"`, `"effects"`, `"voice"` or `"interface"`
+- `audio.stop_music([fade])`: Ends the music, fading out over some seconds
+- `camera.mouse()`: Where the mouse is in a 2D world
+- `camera.ray([pixels])`: What the camera sees at a place on screen, or under the mouse: a table with `origin` and `direction`
+- `input.axis(negative, positive)`: -1, 0 or 1 from two keys
+- `input.cursor()`: The mouse position in pixels from the top left
+- `input.direction()`: Where the player wants to go, from WASD, the arrow keys or the left stick. X is right, Y is up, and the length is at most 1
+- `input.dragged()`: How far a finger was dragged over the game since the last frame, for looking around. The picture counts as 720 high, or as 720 wide if it is higher than wide. Fingers on a button do not count
+- `input.fix_mouse_jumps(on)`: Whether false jumps of the mouse are left out, which browsers report now and then. The project's settings say how a game starts: on, unless changed. For a setting in the game's menu
+- `input.key(name)`: Whether a key is held down, such as `"a"`, `"space"` or `"left"`
+- `input.key_pressed(name)`: Whether a key was just pressed
+- `input.key_released(name)`: Whether a key was just let go
+- `input.lock_mouse(locked)`: Hides the mouse and keeps it in the window, for looking around
+- `input.mouse(button)`: Whether a mouse button is held down: `"left"`, `"right"` or `"middle"`
+- `input.mouse_moved()`: How far the mouse moved since the last frame
+- `input.mouse_pressed(button)`: Whether a mouse button was just pressed
+- `input.mouse_released(button)`: Whether a mouse button was just let go
+- `input.pad(button)`: Whether a gamepad button is held down, such as `"a"`, `"start"` or `"left trigger"`
+- `input.pad_axis(axis)`: A gamepad stick from -1 to 1: `"left x"`, `"left y"`, `"right x"` or `"right y"`
+- `input.pad_pressed(button)`: Whether a gamepad button was just pressed
+- `input.scroll()`: How far the mouse wheel turned since the last frame
+- `input.touch()`: Whether the player uses fingers: on a phone or tablet, or after touching the screen. For hints that name the right controls
+- `particles.play(effect, place, [options])`: Shows `"fire"`, `"embers"`, `"smoke"`, `"sparks"`, `"explosion"`, `"snow"`, `"rain"`, `"splash"`, `"magic"`, `"glitter"`, `"confetti"` or `"dust"` once. Options: `scale`
+- `physics.at(place)`: A list of the objects with a collider around a point, for example under the mouse
+- `physics.near(place, radius, [ignore])`: A list of the objects with a collider that reach into a ball or circle
+- `physics.raycast(origin, direction, [distance], [ignore])`: The first thing in a direction, or nil: a table with `object`, `point`, `normal` and `distance`
+- `physics.set_gravity(gravity)`: Normally `vec(0, -9.81, 0)`. Use `vec()` for a game seen from above
+- `quality.auto(on)`: With `true` the picture gets cheaper by itself when the game stays below 50 pictures a second: first a 3D picture is drawn smaller, and larger again when there is room, then the quality steps down. It never steps up by itself, except on phones and tablets: there it starts low and goes up while the game is fast
+- `quality.get()`: How much the picture may cost on this computer: `"low"`, `"medium"`, `"high"` or `"ultra"`
+- `quality.is_auto()`: Whether the quality steps down by itself
+- `quality.part(part)`: How fine one part of the picture is: `"off"`, `"low"`, `"medium"`, `"high"` or `"ultra"`. The parts are resolution, antialiasing, shadows, water, snow, plants, ground, soft edges, corner shade, glow, reflections, clouds and models
+- `quality.resolution()`: How much of the window's width and height is drawn now, 0 to 1. Texts and buttons are always drawn in full
+- `quality.set(name)`: Changes the quality to `"low"`, `"medium"`, `"high"` or `"ultra"`, for example from a settings menu
+- `quality.set_part(part, name)`: Sets one part of the picture on its own, such as `"shadows"` to `"low"`. With `"auto"` it goes with the quality again
+- `quality.textures(size)`: How large the images on models are: `"full"`, `"half"`, `"quarter"`, or `"auto"` to go with the quality. Smaller ones need less memory. Can change while the game runs
+- `save.read(name)`: What save.write kept under this name, or nil
+- `save.write(name, value)`: Keeps a value for the next time the game is played: a number, text, true or false, a vector or a table of them. nil forgets it. The name is made of letters, digits, - and _
+- `scene.load(name)`: Leaves this scene and shows another one
+- `scene.name()`: The name of the scene that is shown
+- `scene.restart()`: Starts this scene again
+- `sky.set(name)`: Gives the game a ready-made sky and turns its sun to suit: Clear, Fair, Overcast, Storm, Golden hour, Sunset, Night, Aurora or Candy
+- `style.get()`: How the game is drawn: `"stylized"`, `"low poly"` or `"pixel art"`
+- `style.set(name)`: Draws the whole game `"stylized"`, `"low poly"` with flat facets and plain colors, or in 2D `"pixel art"` with the images whose names end with `_pixel`
+- `time.delta()`: Seconds since the last frame
+- `time.now()`: Seconds since the game started
+- `time.set_speed(speed)`: 1 is normal, 0.5 is slow motion, 0 stops everything
+- `ui.focus([object])`: Chooses a button or slider for the arrow keys and gamepads, or none
+- `ui.hovered()`: Whether the mouse is over a part of the interface, so that a click is not meant for the world behind it
+- `ui.size()`: How many units wide and high the screen is, as X and Y. The shorter side always has 720. For menus that look different on wide and on high screens
+- `water.height(place)`: How high the surface of the water at a place is right now, with its waves, or nil where there is no water. For boats and swimmers
+
+## Properties of objects
+
+- `object.animation (read only)`: The name of the animation or state that is shown, or nil
+- `object.animations (read only)`: A list of the names that `play` knows
+- `object.children (read only)`: A list of the objects that belong to it
+- `object.enabled`: Whether a UiButton can be pressed
+- `object.forward (read only)`: Where it looks, with a length of 1
+- `object.grounded (read only)`: Whether an object with a CharacterController stands on something
+- `object.held (read only)`: Whether the mouse or a finger holds this button or slider down
+- `object.held_at (read only)`: Where the finger or the mouse is that holds this button, seen from its middle: X to the right and Y up, with 1 at its edges and more outside, or nil when nothing holds it. For a stick on a touch screen
+- `object.hovered (read only)`: Whether the mouse is over this button or slider, or keys or a gamepad chose it. For buttons that show it in their own way
+- `object.icon`: The name of a UiIcon, such as `"heart"`, or `""` for none
+- `object.mass (read only)`: The mass in kilograms, or nil without a RigidBody
+- `object.name`: The name from the editor
+- `object.opacity`: 0 to 1, for an interface element and everything inside
+- `object.parent`: The object it belongs to, or nil
+- `object.picture`: Which picture of a Text2d is shown, counted from 0, if its text holds several
+- `object.position`: The place inside its parent. Change it as a whole: writing to `position.x` only changes a copy
+- `object.right (read only)`: The direction to its right, with a length of 1
+- `object.rotation`: The rotation in degrees around X, Y and Z
+- `object.scale`: The size along X, Y and Z
+- `object.spin`: The turning speed in degrees per second around X, Y and Z
+- `object.text`: What a UiText or a Text2d says
+- `object.up (read only)`: The direction above it, with a length of 1
+- `object.value`: How full a UiBar is, from 0 to 1
+- `object.velocity`: The speed in meters per second along X, Y and Z
+- `object.visible`: Whether an interface element and everything inside is shown
+- `object.world_position`: The place in the world, whatever its parent is
+
+## Functions of objects
+
+- `object:animate(value, number)`: Sets a value that the rules in AnimationStates ask about. `speed`, `rise` and `grounded` are set by the engine if the object moves with physics
+- `object:destroy()`: Removes the object and everything that belongs to it, after all scripts have run
+- `object:emit(on)`: Starts or stops the object's ParticleEmitter
+- `object:get(component)`: A copy of a component's settings as a table, or nil if it has no such component
+- `object:keep()`: Keeps the object and everything inside when another scene is loaded
+- `object:look_at(place)`: Turns towards a place in the world
+- `object:play(animation, [options])`: Changes to an animation of the object or of what belongs to it. Does nothing if it is playing already. Options: `fade` in seconds, `speed`, `loop` and `restart`
+- `object:play_over(animation, [options])`: Plays an animation on top of the current one, such as waving while walking. Options: `part` (only move this part of the model and what hangs on it), `fade`, `speed` and `loop`
+- `object:push(impulse)`: Gives a body a single push. Heavier ones move less
+- `object:remove(component)`: Takes a component away
+- `object:set(component, [changes])`: Changes some settings of a component, and adds it if it is missing: `object:set("PointLight", { intensity = 5 })`
+- `object:set_force(force)`: Pushes a body all the time, until it is changed
+- `object:stop_over()`: Ends what `play_over` started
+- `object:teleport(place)`: Moves a body somewhere else without touching what is in between, and stops it
+- `object:trigger(value)`: Sets off the rules in AnimationStates that wait for this trigger, for one frame
+- `object:turn(degrees)`: Turns by an angle around its own X, Y and Z
+
+---
+
+# 3D models
+
+Models come in the glTF format: `.glb`, or `.gltf` with its other files. Blender
+exports it with **File > Export > glTF 2.0**, and most model shops offer it.
+
+To look at a model without a project:
+
+```
+cargo run -p real_demos --example show_model -- path/to/model.glb
+```
+
+## In the editor
+
+1. Drop the file onto the **Assets** tab, or use **Import**. A `.gltf` and the
+   files it refers to become one `.glb` in the `models` folder.
+2. Drag the model from there into the scene.
+
+![The editor with the models of a project below and one of them in the scene](https://arealengine.com/img/docs/models.webp "Models in the Assets tab, with a picture of each.")
+
+When you export the model again over the file in `models`, the editor shows the
+new version.
+
+A model is one object in the hierarchy. Right-click it and choose **Unpack into
+parts** to change, move or remove its parts. It then no longer follows the file.
+
+The materials of a model belong to its file. To change one, unpack the model,
+choose **Edit material** on a part, make a copy, and pick the copy as the
+part's material.
+
+## Models from words or a picture
+
+URage Now is a program of its own that makes pictures and 3D models on your
+computer with ComfyUI. The engine works without it. When it runs, the editor
+finds it and shows **New model** at the top right, also under **File** and
+**Add**.
+
+![The window for a new model, with the painted picture and the steps next to it](https://arealengine.com/img/docs/new-model.webp "The picture comes first, so you can take another one before the model is made.")
+
+1. Describe one thing, or choose a picture of it on a plain background. An image
+   of the project works too: right-click it and choose **Make a model of it…**.
+2. Give it a name and choose how much detail it needs.
+3. Choose **Paint the picture**, look at it, then **Make the model**, or
+   **Another picture** if it is not right.
+
+URage Now paints the picture, builds the model and takes the light out of its
+colors, makes a clean mesh with fewer faces, and a low-poly version. This takes
+several minutes. You can close the window and go on working. In the end,
+`models/name.glb` and `models/name_low.glb` are in the project, standing on their
+zero point, and **Make a sprite** or **Put into the scene** goes on from there.
+
+- Only one thing is made at a time. If URage Now works on something else, the
+  editor waits.
+- **Cancel** stops the picture and the model at once. The two short steps after
+  them come to their end first.
+- If a step fails, the window says why. **Try again** goes on from there and
+  keeps what is finished.
+- The clean mesh needs QuadRemesher, set up in URage Now.
+- The editor looks for URage Now at `http://127.0.0.1:4782`. The window shows the
+  address when nothing answers, and only takes addresses of this computer. The
+  environment variables `URAGE_API_BASE_URL` and `URAGE_API_TOKEN` work too.
+
+This is for single things: a chest, a lamp, a tree, a figure. Put larger things
+together from parts. Ground, hills, beaches and water are never made this way:
+they need collisions and textures that repeat, so use [worlds](https://arealengine.com/docs/worlds.md) or
+planes with a material.
+
+An assistant does the same with `model_generate` and `model_generate_status`.
+
+## Fewer triangles from afar
+
+A model far away covers a few pixels, and most of its triangles are too small to
+see. The engine makes up to three simpler versions of every model by itself while
+the game runs, and shows one as soon as its surface differs by less than about a
+pixel. There is nothing to set up. In a test with 1600 trees and barrels, this
+left out seven of ten triangles, and the picture stayed the same to the eye.
+
+Water, snow, grass and ground keep all their points, because waves and trails
+move them. A low-poly version made by hand still helps: it can be much simpler,
+and it gives a game its low-poly style.
+
+## Low-poly versions and quality
+
+A model named `tree_low.glb` next to `tree.glb` is the lighter version of the
+tree. It is shown in the low-poly style. In the stylized look it shows only from
+the **distance** set in its **LowPoly** component, and never at zero, because it
+looks different: from afar, models get simpler versions of themselves instead.
+Both files need the same number of parts.
+
+The **Game** tab has a quality picker: Low, Medium, High and Ultra show the
+scene as a weaker or stronger computer would. **Auto** acts while the game plays
+and stays below 50 pictures a second. First it draws a 3D picture smaller, down
+to 60 percent of the usual width and height, and stretches it. Texts, buttons
+and flat games stay sharp. After ten fast seconds it tries a larger picture
+again, and waits longer each time that was too much. If a smaller picture is not
+enough, or does not help, the quality steps down one level. It never steps up by
+itself, except in browsers on phones and tablets: there a game starts on Low with a
+small picture, and goes up to Medium and High while it stays fast. **Details** shows how much is drawn now, and a resolution that you chose
+there stays. Quality is a setting of the player's computer, so it is not saved with
+the scene. Scripts read and change it with `quality.get()`, `quality.set(name)`,
+`quality.auto(on)` and `quality.is_auto()`, and `quality.resolution()` tells how
+much of the width and height is drawn.
+
+**Details** next to it sets each part of the picture on its own: resolution,
+antialiasing, shadows, water, snow, plants, ground, soft edges, corner shade, glow,
+reflections, clouds and models. A part that was not set goes with the quality.
+For a settings menu, scripts have `quality.part("shadows")` and
+`quality.set_part("shadows", "low")`. The names of the settings are off, low,
+medium, high and ultra, and `"auto"` lets the part go with the quality again.
+
+| Part | What it changes |
+| --- | --- |
+| `resolution` | How much of the width and height is drawn: 50, 75 or 100 percent. Auto lowers it only when it was not set |
+| `antialiasing` | Edges without stairs: off, a fast filter (low), four samples per pixel (high), or both and drawn larger (ultra) |
+| `shadows` | How sharp shadows are and how far they reach, or none |
+| `water` | Ripples, foam, and the light that waves throw on the ground |
+| `snow` | Bumps, cracks deep in the ice, and glitter |
+| `plants` | How much grass is drawn |
+| `ground` | Stones that stand out, from high on, and from farther away with ultra |
+| `soft edges` | Colors run into each other where things touch. Off with every quality, because it costs a lot |
+| `corner shade` | Darker corners, off or high |
+| `glow` | Bright things shine over their edges, off or high. Off also skips the picture that keeps true light |
+| `reflections` | Mirror images on water and polished things, off or high |
+| `clouds` | How fine clouds are |
+| `models` | How far away models keep all their triangles |
+
+![The same scene on Low, Medium, High and Ultra quality](https://arealengine.com/img/docs/quality.webp "The same place on all four levels.")
+
+**Images** next to it sets how large the images on models are: full, half or a
+quarter of the width and height. A quarter needs a sixteenth of the memory. Auto
+goes with the quality: a quarter on Low, half on Medium. It can change while the
+game runs, with `quality.textures("half")` in a script, and the images follow
+one after the other. Small images, pixel art and images for sprites and
+interfaces keep their size.
+
+## Stylized or low poly
+
+A game can be drawn in two styles, and change between them while it runs:
+
+- **Stylized**: soft shading, fine grass, rippling water. Every game starts
+  with it.
+- **Low poly**: flat facets, one color each. Models show their `_low` version
+  from everywhere, blades of grass become tufts, and water gets large facets.
+  Patterns of stylized materials and moving leaves are left out.
+
+![Coin rush in the stylized and in the low poly style](https://arealengine.com/img/docs/styles.webp "The same game in both styles.")
+
+Scripts change it with `style.set("low poly")` and `style.set("stylized")`, and
+`style.get()` says which one is on. The settings of Coin rush do it with two
+buttons. In Rust it is the resource `ArtStyle`, and `SimpleMeshes` says which
+mesh takes the place of another one.
+
+On a web page the style is also the attribute `data-style` of the `<html>`
+element around the game. Change it and the game follows, and the other way
+round.
+
+Pictures on materials stay as they are, so a model with a detailed picture
+still shows it.
+
+## Replacing objects
+
+Right-click an object that was made from a model or prefab:
+
+- **Replace with low-poly version** or **Replace with full version** swaps a
+  model for its partner.
+- **Replace with…** lists every other prefab and model of the project.
+- **Replace all like this…** does the same for every object in the scene that
+  was made from the same one. Undo takes it back in one step.
+
+![A list of models with pictures, to choose what takes the place of an object](https://arealengine.com/img/docs/replace.webp "Replacing every tree of one kind.")
+
+The object stays where it is, with its place in the hierarchy and the objects
+inside it. It keeps its name, unless that was the name of the old model, then
+it gets the new one. Components you added stay. Components that changed one of
+the old prefab's own are left out, so the new one shows as it was made.
+
+## Solid models
+
+Add a **Mesh Collider** to the model, and everything it shows becomes solid.
+
+| Shape | Use |
+| --- | --- |
+| Exact | Scenery: every triangle counts. Such a shape is hollow, so it does not suit things that move |
+| Wrapped | Things with a Rigid Body: each part is wrapped tightly, without dents |
+
+For characters, an ordinary Collider with a capsule works better.
+
+## In scripts
+
+A model can be used like a prefab:
+
+```lua
+local tree = spawn("tree", vec(3, 0, 5))
+```
+
+`find("Wheel")` finds a part by the name it has in the modeling program.
+
+## What is read
+
+Meshes, names, the hierarchy, bones, [animations](https://arealengine.com/docs/animation.md), vertex colors
+and materials: color, metal and
+roughness, bumps, shading, glow, cut-out and see-through materials. Only PNG and
+JPEG images work.
+
+Not yet: shape keys, lights and cameras. Files that were compressed with Draco or meshopt are
+refused, so export them without compression.
+
+---
+
+# 2D games
+
+A 2D game is made of sprites: flat pictures that face the camera. This guide is
+about how to give them depth, light and shadows, and how one game can have two
+looks, smooth and pixel art.
+
+[![A hut, a palm and barrels at night. A lamp moves past them, and their shadows turn with it](https://arealengine.com/clips/docs/lamp.webp "One lamp that moves. All shadows are made while the game runs.")](https://arealengine.com/clips/docs/lamp.mp4)
+
+Choose **2D** in the hub to start with a camera that fits. The game
+**Platformer** on the [website](https://arealengine.com/play/platformer/)
+uses everything described here.
+
+## Sprites
+
+Drag an image from the project into the scene, or add **2D > Sprite** and
+choose its image. `size` is in meters. `region` shows only a part of an image:
+`(0, 0, 0.5, 1)` is its left half, and `(0, 0, 4, 1)` repeats it four times.
+
+What is in front is decided by the position's Z: higher is closer to the
+viewer. Sprites that move and change their picture are part of the guide about
+[animation](https://arealengine.com/docs/animation.md).
+
+## Depth
+
+Three things make a flat scene deep:
+
+- **Layers that move at different speeds.** Mountains hardly move when the
+  camera walks past, hills a little more, and leaves close to the viewer move
+  faster than the ground. A script on each layer is enough:
+
+  ```lua
+  -- 0 moves with the level, 1 stays with the camera, and below 0 it is closer
+  -- to the viewer than the level.
+  local Layer = { follow = 0.7 }
+
+  function Layer:start()
+      self.home = self.entity.position
+  end
+
+  function Layer:update(dt)
+      local moved = find("Camera").position.x * self.follow
+      self.entity.position = self.home + vec(moved, 0, 0)
+  end
+
+  return Layer
+  ```
+
+- **Air.** What is far away takes on the color of the sky. Give those sprites a
+  paler `color`.
+- **Something in front.** Grass, water or dark leaves with a higher Z than the
+  player.
+
+## Light
+
+Add one of these from **Light** in the menu for new objects. All three are the
+component `Light2d` with another `kind`:
+
+| Object | What it does |
+| --- | --- |
+| **Lamp (2D)** | Shines in all directions, as far as its `range` |
+| **Sun (2D)** | Shines on everything from one side. Turn the object to turn the light |
+| **Surroundings (2D)** | The light that is everywhere. Low and blue makes a night |
+
+As long as a scene has no such light, sprites are as bright as their images.
+With the first one, only light makes them visible, so most scenes need
+**Surroundings** as well. A sprite with `unlit` stays as it is: good for the sky,
+the interface and anything that glows.
+
+`layers` says how much Z may differ between a lamp and what it shines on. With a
+small number, a torch does not light the mountains.
+
+Up to 16 lights shine at the same time. If there are more, the ones that matter
+least in the picture are left out.
+
+![The editor with a lamp selected, its range drawn as a ring, and its settings in the inspector](https://arealengine.com/img/docs/lights-2d.webp "A lamp in the editor. The ring is its range.")
+
+Scripts change lights like any other component:
+
+```lua
+local Torch = { flicker = 0 }
+
+function Torch:update(dt)
+    self.flicker = self.flicker + dt * 9
+    self.entity:set("Light2d", { intensity = 1.4 + math.sin(self.flicker) * 0.1 })
+end
+
+return Torch
+```
+
+## Shadows
+
+Objects with the component **Shadow2d** stop the light. Without a `size` it is
+as large as the object's sprite. Give trees and figures a smaller one, or tick
+`round`. **2D > Solid block** has it already.
+
+Each light decides how its shadows look: `shadows` is how dark they are,
+`softness` how blurred their edges get farther away, and `shadow_length` how far
+they reach. `glow_depth` is how deep light enters the thing itself, so that the
+top of the ground is lit and the inside is dark.
+
+[![A stone floor from above with a crate in the middle and a barrel, a chest and a crab around it. A lamp circles the crate, and all shadows turn with it](https://arealengine.com/clips/docs/lamp-circle.webp "One lamp that circles a crate. The shadows and the lit sides turn with it.")](https://arealengine.com/clips/docs/lamp-circle.mp4)
+
+This lamp has `shadows` at 1, `softness` at 0.2 and a script that moves it in a circle:
+
+```lua
+local Circle = { time = 0 }
+
+function Circle:update(dt)
+    self.time = self.time + dt
+    self.entity.position = vec(math.cos(self.time) * 3.4, math.sin(self.time) * 2.6, 1)
+end
+
+return Circle
+```
+
+## Pictures that light can shape
+
+A flat picture gets brighter as a whole. With a **normal map** next to it, light
+knows where every spot of the picture faces, and a lamp on the left lights the
+left side of a barrel. The engine finds it by its name:
+
+| File | What it is |
+| --- | --- |
+| `barrel.png` | The colors, best without light and shadows painted in |
+| `barrel_normal.png` | Where each spot faces |
+| `barrel_pixel.png` | The same picture in pixel art |
+| `barrel_pixel_normal.png` | A normal map for the pixel art. If there is none, the other one is used |
+
+![A hut three times: its colors, its normal map and its pixel art](https://arealengine.com/img/docs/maps-2d.webp "The colors, the normal map and the pixel art of a hut.")
+
+## Pixel art, or both
+
+If a game is only pixel art, tick **Pixel art** in the project's settings. All
+images keep their hard edges then.
+
+If it should have both looks, put a `_pixel` version next to each image. It may
+have any number of pixels, since the size in the scene is in meters. Then a
+script, such as a button in the menu, changes the look of the whole game:
+
+```lua
+style.set("pixel art")
+style.set("stylized")
+```
+
+![The same scene in both looks](https://arealengine.com/img/docs/looks-2d.webp "Stylized and pixel art. Lights and shadows follow the size of the pixels.")
+
+Images without a `_pixel` version stay as they are. On a web page the look is
+also the attribute `data-style` of the `<html>` element.
+
+## Pictures from 3D models
+
+The pictures of the platformer are photos of 3D models. That way they all have
+the same light, any angle can be taken again, and normal maps come for free.
+The editor does the same for your game, without any other program.
+
+![The window for a sprite, with the smooth picture, the normal map and the pixel art](https://arealengine.com/img/docs/sprite-recipe.webp "A model of a character with its animations, as a smooth picture, a normal map and pixel art.")
+
+Right-click a model in the assets and choose Make a sprite…, or choose Add, New
+sprite from a model…. The left side shows the result while you change it:
+
+- **Model**: which side is seen (drag the picture to turn it), how far from
+  above, how tall it is in the game, and how much is cut off at the bottom,
+  such as the trunk of a bush.
+- **Movement**: one picture, a full turn such as for a coin, or animations of
+  the model, each with its own number of pictures. Scripts start them by name.
+- **Look**: the smooth picture, pixel art or both, how many pixels a meter has,
+  a tint, and how much light and shadow is painted into the picture. With 0,
+  only the 2D lights of the game give it shape.
+- **Pixel art**: pixels per meter, the number of colors, brightness, and the
+  dark line around it. Use the same pixels per meter for the whole game.
+
+Make images writes `images/hero.png`, `hero_normal.png`, `hero_pixel.png` and
+`hero_pixel_normal.png`, and the prefab `sprites/hero.prefab.ron` with its size
+and animations set up. Put into the scene adds that prefab.
+
+The settings are kept in `sprites/hero.sprite.ron`. When the model or a setting
+changes, the assets show the sprite as outdated until its images are made
+again. With Automatic switched on, that happens on its own. Scenes follow,
+because they use the prefab, and what you added to the prefab stays. An image
+that you painted on is never replaced without asking.
+
+No model yet? With URage Now on your computer, the editor makes one from words or
+a picture, and **Make a sprite** goes on from there. See
+[3D models](https://arealengine.com/docs/models.md#models-from-words-or-a-picture).
+
+An exported game contains only the images. The model stays out if nothing else
+uses it.
+
+An assistant does the same with `sprite_set`, `sprite_make` and `sprite_get`.
+
+## Worlds made of letters
+
+`games/glyph_mine` is a small game in which everything is made of letters: the
+rock, the hero and the enemies, the flames and the sparks, and also the hearts, the
+menus and the sliders. Open it in the editor, or
+play it with `cargo run -p real_runtime -- games/glyph_mine`.
+
+![A mine made of letters, with torches, a hero, a gem and a crab](https://arealengine.com/img/docs/letters.webp "Glyph Mine. Lamps shine on letters as they do on images.")
+
+Text in the world is the component **Text2d**. **2D > Text (2D)** adds a line to
+read, such as a name over a door, and **2D > Letter picture** a small figure to
+start from. The letters stay sharp however close the camera is.
+
+- **size** is how high a line is, in meters.
+- **column** gives every letter a place of the same width, 0.5 for half as wide as a
+  line is high. That is what keeps the rows of a picture in order. With 0, letters
+  are as wide as the font wants, which is easier to read.
+- **colors** is laid out like the text, with a sign for each letter: `0` to `9`, then
+  `a` to `z`, are the colors of the **palette**. The object's **color** is
+  multiplied with them, and may be brighter than 1.
+- **backing** hides what is behind the letters, so that a figure does not mix with
+  the floor. Spaces hide nothing. A no-break space hides and draws nothing, for dark
+  spots.
+- **unlit** keeps the colors wherever the light is, for things that glow.
+
+For a figure that moves, write its pictures below each other in one text. **rows** is
+how many lines one of them has, and a script chooses:
+
+```lua
+self.entity.picture = 2
+self.entity:set("Text2d", { mirrored = true }) -- looks to the other side
+```
+
+A whole wall, or the rock of a whole level, can be one object. Only the letters that
+the camera sees are drawn.
+
+Particles can be letters too: draw some in a grid on one image, and give the effect a
+**flipbook** that plays a random frame. In the interface, **UiText** has the same
+`colors` and `palette`, and the font `monospace`.
+
+Buttons and sliders can be text as well. Give **UiButton** colors with an alpha of 0,
+also its **focus color**, and let a script write how the button looks. `object.hovered`
+is true while the mouse is over it, or while keys or a gamepad chose it:
+
+```lua
+local play = find("Play")
+play.text = play.held and ". Play ." or play.hovered and "> Play <" or "[ Play ]"
+```
+
+A **UiBar** hides its own look the same way, with **color**, **knob color** and
+**focus color**. `games/glyph_mine/scripts/ascii.lua` draws the frames, buttons,
+sliders and large words of the game, and `spray.lua` its fire and sparks.
+
+To turn an image into letters, use the tool Image To Ascii of URage Now, or any other
+that gives plain text. `games/glyph_mine/art/README.md` tells how the art of the game
+was made.
+
+## Not yet
+
+A tilemap editor.
+
+---
+
+# Animation
+
+## Characters and other models
+
+[Import the model](https://arealengine.com/docs/models.md) and drag it into the scene. If its file has
+animations, the model gets an **Animation Player**. It starts with the animation
+that has "idle" in its name, or with the only one there is.
+
+| Field | Meaning |
+| --- | --- |
+| Clip | The animation to play, such as `Run` |
+| Model | The file whose animations can be named without it |
+| Speed | 1 is normal, 2 is twice as fast, -1 is backwards |
+| Looping | Start again at the end |
+| Fade | Seconds to change from one animation to the next |
+| Paused | Stand still |
+
+Models move while you edit. The button with the running person,
+at the upper right of the scene, turns that off.
+
+[![Six figures side by side: standing, walking, running, jumping, cheering and sitting](https://arealengine.com/clips/docs/movements.webp "The animations of the figure that 3D projects come with.")](https://arealengine.com/clips/docs/movements.mp4)
+
+Animations fit every model whose parts have the same names. So a file can hold
+only animations, and be used by many characters. Choose such a clip with the name
+of its file, such as `models/dance.glb#Dance`.
+
+## In scripts
+
+```lua
+self.entity:play("Run")
+self.entity:play("Jump", { fade = 0.1, loop = false })
+self.entity:play_over("Wave", { part = "Arm left" })  -- while it keeps running
+self.entity:stop_over()
+print(self.entity.animation, #self.entity.animations)
+
+function Hero:on_animation_end(name)
+	if name == "Jump" then
+		self.entity:play("Idle")
+	end
+end
+```
+
+These also work on an object whose model is one of its children. Calling `play`
+every frame is fine, because it does nothing if that animation is playing
+already.
+
+## Rules instead of scripts
+
+**Animation States** next to the Animation Player switches animations by rules.
+
+- **States**: each shows the clip with its own name, or those in its list. With
+  several clips, the value called **Blend by** mixes them: `Walk` at 1.5 and `Run`
+  at 6 show something in between at 3. The first state is the start.
+- **Transitions**: from one state to another, or from any state if **From** is
+  empty. All conditions must be true. **At end** also waits for the end of the
+  animation. The first transition that fits is used.
+
+![The Animation States of a hero in the inspector, with states and transitions](https://arealengine.com/img/docs/states.webp "States and transitions in the inspector.")
+
+A condition compares a value (**Above**, **Below**) or waits for a trigger
+(**Triggered**). If the object, or one it belongs to, moves with physics, these
+are known already:
+
+| Value | Meaning |
+| --- | --- |
+| `speed` | Meters per second along the ground |
+| `rise` | Meters per second upwards |
+| `grounded` | 1 on the ground, 0 in the air. Only with a Character Controller |
+
+Scripts can add their own. A value that was never set fits no condition.
+
+```lua
+self.entity:animate("tired", 0.7)
+self.entity:trigger("attack")
+```
+
+With Animation States, `play` goes to the state with that name.
+
+[![A figure goes from standing to walking, running and jumping, while a label shows its speed and state](https://arealengine.com/clips/docs/rules.webp "The rules at work: only the speed of the figure changes.")](https://arealengine.com/clips/docs/rules.mp4)
+
+`games/coin_rush` shows all of this: open it in the editor and select `Hero`.
+
+## Sprites
+
+Put the pictures side by side into one image, in rows of the same size. Add a
+**Sprite Animation** to an object with a Sprite, and set how many columns and rows
+the image has. Each clip has a name, the number of its first picture (counted from
+0, row by row), how many pictures it has, and how many are shown per second.
+
+![Eight pictures of a turning coin in one row](https://arealengine.com/img/docs/sheet.webp "One image with eight pictures: 8 columns, 1 row.")
+
+[![The editor with a coin that turns in the scene, and its Sprite Animation in the inspector](https://arealengine.com/clips/docs/sprite.webp "The same image as a Sprite Animation.")](https://arealengine.com/clips/docs/sprite.mp4)
+
+`play`, `animation`, `animations` and `on_animation_end` work the same way.
+`fade` and `loop` do not apply, because each clip has its own setting for looping.
+
+## Not yet
+
+Shape keys (often used for faces), and moving a character by the movement inside
+its animation. Export animations "in place".
+
+---
+
+# Landscapes
+
+Water, snow and ice, grass and ground are surfaces that a material can have. They
+need no textures. To see them all:
+
+```
+cargo run -p real_engine --example shaders
+```
+
+Fly with WASD, Q and E and the right mouse button. The number keys jump to places
+worth seeing, such as the view from below the water.
+
+In the editor, make a material with **New material** and pick its **Surface**.
+In code, start from `Material::water()`, `Material::snow_ice()`,
+`Material::grass()` or `Material::ground()`.
+
+![A meadow with tall grass, bushes and pines next to a pond, with snowy hills behind](https://arealengine.com/img/landscape.webp "All of these surfaces in one place. You can fly through it in the browser.")
+
+## Ground
+
+Fine detail on the floor of a landscape: turf with short strokes, and bare earth
+with grains, cracks and pebbles.
+
+- With a **Texture**, the picture says what grows where. Greenish and yellowish
+  places get turf, brownish and gray ones bare earth. The picture can be small
+  and blurred, because the detail is drawn on top of it.
+- Without one, **Color** is the turf, **Earth color** the earth, and **Bare
+  patches** says how much of the ground is earth.
+- **Detail size** makes everything larger or smaller. **Bumps** and **Pebbles**
+  set how rough it looks.
+
+![A hill with turf on it and patches of bare earth with cracks and pebbles](https://arealengine.com/img/docs/ground.webp "Turf and bare earth on a hill.")
+
+## Paths and roads
+
+Pick a **Path** on a ground material: straight, a bend or a crossing. It goes
+through the whole square, and **Path width** says how much of it the path takes
+up. Squares with the same width fit together. **Create > Paths** has ready
+pieces of 8 by 8 meters. With a **Texture** instead, every brown or gray place in
+the picture is a path, and the picture's alpha says where the road is laid.
+
+Then choose two things. Every road goes with every edge:
+
+| Road | Path edge |
+| --- | --- |
+| Earth, concrete, asphalt, cobblestones, gravel, sand, snow, ice | Soft, stones, cobblestones, grass, dirt, snow, ice |
+
+- Concrete with an edge of dirt is a road in a field: grass, then loose soil,
+  then concrete.
+- Earth with an edge of snow is a track in spring.
+- For a railway, take gravel and put **Railway track** or **Railway bend** from
+  the same menu on top.
+
+![Pieces of road: concrete with dirt, earth between snow, cobblestones in grass, sand between stones](https://arealengine.com/img/roads.webp "Some of the roads and edges.")
+
+**Edge width** is in meters. In code:
+
+```rust
+Material::ground()
+    .with_path(PathShape::Straight, 0.32)
+    .with_road(Road::Concrete)
+    .with_path_edge(PathEdge::Dirt, 0.6)
+```
+
+`Mesh::railway` lays rails along any line. To see many roads at once:
+`cargo run --release -p real_engine --example roads`.
+
+**Create > Path edges** has the same six edges as solid things, 4 meters long and
+with the path at their positive Z side. Use them where stones or a bank of snow
+should stand out. In code, `Mesh::path_edge` lays them along any line.
+
+## Relief
+
+Close to the camera the ground looks deep, although it is flat: stones hide what
+is behind them and throw small shadows, and blades of turf stand up. **Bumps** on
+the material says how much, and **Relief** in the scene's environment does it for
+everything.
+
+![Cobblestones from close up that hide and shade each other](https://arealengine.com/img/docs/stones.webp "Cobblestones from close up. The ground is flat.")
+
+Normal materials can do the same with a **Height texture**, where white is high.
+**Depth** says how far black lies below the surface, in meters. Bumps come from
+it too, unless the material has a **Bump texture** of its own.
+
+![A brick wall whose bricks stand out from the mortar and shade it](https://arealengine.com/img/docs/wall.webp "A flat cube with a height texture of bricks.")
+
+Relief shows with **ground** on High or Ultra quality, and not in the low-poly style. Browsers
+without WebGPU show the ground without it. It is painted, so the outline of things stays straight and nothing collides with it.
+
+## Soft edges
+
+Where two things touch, their colors run into each other a little: a rock into
+the sand, a step into the street. **Soft edges** in the scene's environment is how
+far, in meters, and zero turns it off.
+
+They cost more than most other parts of the picture, so no quality level shows
+them by itself. Turn them on in the **Game** tab under **Details**, or in a
+script with `quality.set_part("soft edges", "high")`. The choices are off, low,
+high and ultra. The low-poly style never has them.
+
+To keep one thing hard, give it an **Edge blend** component with the amount 0. It
+also counts for everything inside the object. Characters that move are hard on
+their own.
+
+## Grass
+
+Use it with a mesh of blades from `Mesh::grass`.
+
+- **Color from ground** takes the color of each blade from a picture of the
+  ground seen from above, set as **Texture**. Use the same picture as the ground
+  below, and the meadow turns yellow where the ground is dry and stops looking
+  like one green carpet. **Ground image width** is the width of the square that
+  the picture covers, around the place of the grass object.
+- **Hue variation** gives every clump and every blade a slightly different hue,
+  more towards yellow than towards blue.
+- **Bending** makes blades lie down around anything that has a `Presence`
+  component. Add one to the player, with a radius a little wider than the
+  player. The eight nearest to the camera count.
+- **Wind strength**, **Wind speed** and **Color variation** are as before.
+
+[![A figure walks through tall grass, which lies down and stands up again](https://arealengine.com/clips/grass.webp "Grass bends around a `Presence`.")](https://arealengine.com/clips/grass.mp4)
+
+For grass in some places only, use **Create > 3D > Grass tufts**, or
+`Mesh::grass_spots` in code.
+
+### Flowers and bushes
+
+Every grass mesh has flowers among its blades. **Flowers** on the material says
+which share of them shows, from none to all, and **Flower color** sets their
+color. A third of them are nearly white, a third have that color and a third a
+neighbor of it, so a meadow never looks sown in rows.
+
+A **Bush** from the Add menu is a round bush of single leaves. In code,
+`Mesh::bushes` scatters many of them over an area. Bushes use a grass material
+too, so they sway in the wind, give way to anything with a `Presence`, and carry
+blossoms when **Flowers** is above zero. The material `bush` that comes with the
+engine is darker and calmer than `grass`.
+
+## Snow and trails
+
+![A path of earth leads up a snowy hill between banks of snow and ice](https://arealengine.com/img/docs/snow.webp "Snow and ice on hills, with an edge of each along a path.")
+
+Add a `SnowTrail` component to a thing that moves over snow, at the height where
+it touches the ground. It leaves marks on every snowy surface below it:
+
+| Kind | Looks like |
+| --- | --- |
+| `Footprints` | Single prints, left and right in turn |
+| `Path` | One wide groove with snow piled up along its sides |
+| `Skis` | Two thin lines |
+| `Treads` | Two bands with cross bars, as wheels and tank tracks leave them |
+
+[![Four balls leave footprints, a groove, ski lines and tire treads in snow](https://arealengine.com/clips/trails.webp "The four kinds of trails.")](https://arealengine.com/clips/trails.mp4)
+
+`width` is the width of the whole trail and `depth` how deep it presses. Turn
+`active` off while the thing is in the air.
+
+Trails are kept in a square of the world, set in the scene's environment:
+**Snow trail middle** and **Snow trail area**. The square has 2048 pixels on each
+side, so a smaller one gives finer trails: 32 units wide is fine enough for
+footprints. **Snow trail refill** lets snow cover the trails again after that
+many seconds. **Trail depth** on the material sets how strong they look.
+
+## Water
+
+- **Shore foam** is the width of the foam where water meets land or anything
+  that stands in it.
+- **Clearness** is how far one sees into the water. Shallow places show the
+  ground, deep ones the deep color.
+- **Light on the ground** is the bright net that waves throw on everything below
+  the surface.
+- **Rings** spread from every `Presence` that touches the surface.
+
+![Clear water at a shore with foam along its edge](https://arealengine.com/img/docs/shore.webp "Foam, clear shallows and light on the ground.")
+
+When the camera dives below the surface, the picture changes on its own: things
+fade into the color of the water, red first, the picture sways, and beams of
+light fall in from where the sun stands. The surface seen from below shows the
+sky straight above and mirrors the water further out.
+
+[![The camera sinks slowly into a pond, and the water line rises through the picture](https://arealengine.com/clips/under_water.webp "Diving into the pond.")](https://arealengine.com/clips/under_water.mp4)
+
+The view under water works for water that lies flat. The nearest body of water to the camera is
+the one that counts.
+
+A script asks for the surface with `water.height(place)`, or
+`Water.Height(place)` in C#. It says how high the water is there at this moment,
+waves included, and `nil` (`null`) where there is no water. This makes a boat ride
+the waves:
+
+```lua
+function Boat:update()
+    local place = self.entity.position
+    local height = water.height(place)
+    if height then
+        place.y = height
+        self.entity.position = place
+    end
+end
+```
+
+## Mirror images
+
+Smooth things mirror what is on the screen:
+
+- A normal material mirrors when its **Roughness** is below 0.45, more the
+  smoother it is. **Mirror** adds to that, for polished floors that should show
+  clear images even when seen from above.
+- **Puddles** on a ground material fills hollows on level ground with water.
+- Water mirrors what stands around it, and bends the view of what lies below.
+
+[![The camera moves around a polished floor that mirrors pillars and a golden ball](https://arealengine.com/clips/mirror.webp "A polished floor.")](https://arealengine.com/clips/mirror.mp4)
+
+Only things that are on the screen can be mirrored. Where an image would show
+something else, the sky shows instead. **Mirror images** in the scene's
+environment turns all of this off, which helps on phones and old computers.
+
+## Skies
+
+Select nothing, and the scene's settings show **Ready-made sky**: Clear, Fair,
+Overcast, Storm, Golden hour, Sunset, Night, Aurora and Candy. Picking one sets
+the colors, the clouds and the light from the sky, and gives the scene's sun the
+color, the strength and the height that belong to it. The sun keeps shining from
+the same side. Then adjust it under **Clouds, stars and picture**:
+
+- **Clouds** says how much of the sky they cover. They have a softness, a size, a
+  speed, and a color in the light and in the shade.
+- **Glow at the horizon** is the light around a low sun.
+- **Stars**, **Northern lights**, and a **Moon instead of the sun** for nights.
+- **Picture** takes an image of a whole sky, twice as wide as high, such as a
+  panorama photo. It takes the place of the colors, the sun and the stars, and
+  the scene gets its light and fog from the picture. Clouds can still move over
+  it.
+
+![The same scene under nine skies](https://arealengine.com/img/docs/skies.webp "The nine ready-made skies.")
+
+Water and smooth things mirror the sky, clouds included. A script changes the sky
+while the game runs with `sky.set("Sunset")`, or `Sky.Set("Sunset")` in C#.
+
+[![The same landscape under one sky after another](https://arealengine.com/clips/skies.webp "Skies change the light of the whole scene.")](https://arealengine.com/clips/skies.mp4)
+
+## Looks
+
+A look changes the finished picture and gives a scene its mood. Pick one under
+**Look** in the scene's environment: Plain, Natural, Vivid, Warm, Cold,
+Cinematic, Dreamy, Noir or Retro. Then adjust it with the numbers below:
+brightness, contrast, color, warmth, glow, dark corners, fade and grain.
+
+![The same scene in nine looks](https://arealengine.com/img/docs/looks.webp "The nine looks.")
+
+**Glow** lets bright places shine into their surroundings, such as snow in the
+sun, fire and lamps. **Glow from** says how bright a place must be for that. The
+engine keeps how bright things really are, even when the screen shows them all
+as white: a lamp with a strong glow color shines much further than a white wall.
+Sprites, plain colors and the interface are pictures, not light, so white text
+glows no more than paper does. Brightness works on the light too, so a darker
+picture brings back what was too bright to see.
+
+On Low quality, with glow off, and on the few devices that cannot draw such
+pictures, glow and brightness work on the finished picture. That is faster, and
+strong lamps glow less.
+
+Plain leaves the picture as the lighting made it and costs nothing. In code:
+`environment.look = Look::preset(LookPreset::Warm)`.
+
+## Shadows and corner shade
+
+In the scene's environment:
+
+- **Shadow distance** is how far from the camera sharp shadows reach. The engine
+  draws several shadow pictures: small, sharp ones close to the camera, and
+  wider ones around them. On High and Ultra, one more goes three times as far
+  with softer shadows. Low has two of them, Medium three.
+- **Shadow detail** is the size of each of these pictures: low, medium or high. A
+  short distance with high detail gives the sharpest shadows. High shows on
+  Ultra quality only.
+- **Shadow softness** blurs their edges, and **Shadow strength** makes them
+  lighter. Softness above 1 uses wider pictures close by, so shadows stay soft
+  there too.
+- **Corner shade** darkens corners and gaps between things, which is called
+  ambient occlusion. **Corner shade reach** is how far away something can be and
+  still darken a place. Zero strength turns it off and saves the work. Grass
+  takes part: it gets darker next to a wall or a crate.
+
+![The same scene without and with shadows and corner shade](https://arealengine.com/img/docs/shade.webp "Shadows and corner shade hold things to the ground.")
+
+Shadows of things that stand still are kept and not drawn anew for every
+picture. They cost next to nothing until the camera has walked on a bit. What
+costs is a sun that moves all the time, and many things that do.
+
+On phones and old computers, use low shadow detail and turn corner shade off.
+
+![All settings of a scene's environment: sky, shadows, surfaces and look](https://arealengine.com/img/docs/environment.webp "Everything on this page that belongs to the scene, in the inspector. It shows when nothing is selected.")
+
+---
+
+# Worlds from text
+
+Write what a landscape is made of, such as a stream, a lane, a house next to it
+and a wood, and get ground, water and things in the right places. The work is
+done by [Via](https://github.com/softmarshmallow/via), a free program by other
+people. The editor starts it and makes a prefab of the result.
+
+![A world in the editor with a stream between green hills, a lane that crosses it, a cottage and round trees](https://arealengine.com/img/worlds.webp "A world that was built from text.")
+
+Via is still new, and its files may change. This editor uses version `1.0.0a2`.
+
+## Install Via
+
+Via does not come with the engine. Open **File > Worlds…** and press **Download
+and install**. It is loaded from PyPI together with NumPy, about 35 MB, into a
+folder of its own. You need Python 3.11 or newer.
+
+If you already have Via, the editor finds it on the `PATH`. The variable
+`REAL_ENGINE_VIA` can name the folder of a Python environment that has it.
+
+Finished games contain only the built world. Players need neither Via nor Python.
+
+## Make a world
+
+1. Open **File > Worlds…**, type a name and press **New world**. It starts with
+   a small example: a stream with a ford, a lane, a cottage and a wood.
+2. Press **Edit text**. The file is `worlds/<name>.toml` in your project.
+3. Press **Build**. The world appears in the open scene, with its middle at the
+   point zero.
+
+Change the text and build again as often as you like. The world in the scene is
+renewed, and everything else in the scene stays.
+
+```toml
+[feature.stream]
+kind = "beck"
+authority = "anchored"
+path = [[95, 160], [84, 104], [102, 52], [92, 0]]
+
+[instance.cottage]
+asset = "house_low"
+ground = "pad"
+margin = 1
+on = { ref = "lane_west", t = 0.55, offset = 12 }
+face = "toward"
+```
+
+All sizes are meters. `x` goes east and `y` goes north. In the engine, north is
+`-Z`. Everything else that Via understands is in
+[its own documentation](https://github.com/softmarshmallow/via).
+
+## What you get
+
+The files are in `worlds/<name>/`:
+
+| File | What it is | When you build again |
+|---|---|---|
+| `<name>.prefab.ron` | The whole world | renewed |
+| `land.glb`, `ground.png` | The ground, its water and its colors | renewed |
+| `ground.material.ron`, `water.material.ron` | How they look | kept |
+| `tree_oak.prefab.ron` and others | One for each kind of thing | kept |
+| `tree_oak.glb` and others | The simple shape of each kind | renewed |
+
+- The ground is solid, and so are the things that Via calls solid. A tree is
+  solid only at its trunk.
+- Trees, bushes, houses and rocks are simple shapes at first. To use a better
+  model, open the prefab of that kind and put your model in place of the shape.
+  Every tree in the world changes, and building again keeps it.
+- Points with a name become empty objects in **Places**. Scripts can find them,
+  for example to know where the player starts.
+- One can dive in a flat pond. A stream that runs downhill has no single level,
+  so it is only a surface.
+- The ground has at most 512 squares along its longer side. Larger worlds get
+  coarser ground.
+
+Do not change the world's prefab itself, because the next build overwrites it.
+Put your own things next to it in the scene.
+
+## Steps that run programs
+
+A world can bring programs of its own. Via skips those until you allow them, and
+the editor then tells you which ones were skipped. Read them first. To allow
+them, run `via trust worlds/<name>.toml` in a terminal. The editor and its
+assistant never do that for you.
+
+## With an assistant
+
+An assistant builds worlds with the tool `world_build`. It can write the text
+itself, so you can ask for "a valley with a village at the ford". It cannot
+install Via: that download is up to you.
+
+---
+
+# User interfaces
+
+Text, pictures, buttons and bars on the screen. They are objects in a scene like
+all others, made with **Create > Interface** and arranged in the **Game** tab:
+click to select, drag to move, hold Ctrl for steps of 10.
+`games/coin_rush` has a score, menus, a choice of levels, settings, and a stick for
+fingers to look at.
+
+[![The menu of Coin rush: a selection moves over its buttons, a slider changes, and the game starts](https://arealengine.com/clips/docs/menu.webp "The menu of Coin rush, used with the arrow keys only.")](https://arealengine.com/clips/docs/menu.mp4)
+
+![The Create menu of the editor with the parts of an interface](https://arealengine.com/img/docs/create.webp "The parts in the Create menu.")
+
+## Sizes
+
+Lengths are in units. The shorter side of the screen always has 720 of them, so
+an interface looks the same on a phone and on a large monitor.
+
+## UiElement: where it is
+
+| Field | Meaning |
+| --- | --- |
+| Anchor | The corner, edge or middle of the surrounding area it sticks to |
+| Position | How far from there, to the right and down |
+| Size | 0 makes it as large as its content |
+| Fill | Adds a part of the surrounding size. `1, 1` fills everything |
+| Padding | Empty space inside its edges |
+| Visible, Opacity | Also apply to everything inside |
+| Order | Higher numbers are on top, and come later in lists |
+| Follow | Stays at the object in the world that it belongs to, for names and health bars |
+
+The surrounding area is the screen, or the element it is inside of in the
+hierarchy.
+
+![The Game tab with a selected button of the interface and its settings](https://arealengine.com/img/docs/editor.webp "A button in the Game tab. Drag it to move it.")
+
+## What it shows
+
+- **UiPanel**: a box or a picture. Slice keeps that many pixels at the edges of
+  an image from being stretched, for frames.
+- **UiText**: lines break where the element ends if it has a width. All
+  languages work that the font has letters for. Import `.ttf` or `.otf` files to
+  use other fonts. The engine brings one in which all letters are equally wide:
+  write `monospace` as the font. `colors` and `palette` give single letters their own
+  color, see [Worlds made of letters](https://arealengine.com/docs/2d.md#worlds-made-of-letters).
+- **UiIcon**: one of 1500 icons, alone or in front of the element's UiText. Press
+  its name in the inspector to search for one, or look at
+  [phosphoricons.com](https://phosphoricons.com). **Filled** is easier to see on
+  top of a game, and so is an **Outline**.
+
+![A list of icons with a search field next to the settings of a button](https://arealengine.com/img/icon-picker.webp "Searching for an icon.")
+
+- **UiBar**: health, progress, or a slider that players can move.
+- **UiButton**: makes an element clickable. A normal button also has a UiPanel
+  and a UiText.
+- **UiList**: puts what is inside below or beside each other, in the order of
+  the hierarchy.
+
+## Control
+
+Mouse and touch work by themselves. With the arrow keys, the control pad or the
+left stick, players choose a button or slider, and Enter, Space or the lower
+gamepad button (A) presses it. Turn off **Keyboard** for buttons that are on
+screen while the game goes on, so that these keys only control the game.
+
+Interfaces also work while the game is stopped with `time.set_speed(0)`.
+
+## Scripts
+
+A script hears about its own element and everything inside, so one script can
+take care of a whole menu. See [scripting](https://arealengine.com/docs/scripting.md).
+
+`find("Heart").icon = "heart-break"` shows another icon, and `""` shows none. In C#,
+it is `Find("Heart").Icon`.
+
+`find("Jump").held` says whether the mouse or a finger holds a button or slider
+down right now, which is what buttons on a touch screen need. In C#, it is
+`Find("Jump").Held`. Several fingers can hold a button each. A finger that came
+down on the interface does not act as the mouse, so the next one on the game
+does: `input.mouse("left")` and `input.cursor()` follow that one, and
+`input.dragged()` says how far it was dragged, for looking around.
+
+`find("Stick").held_at` says where on the button the finger is: X to the right and
+Y up, with 1 at the edges, and `nil` when nothing holds it. That makes a round
+button a stick to walk with:
+
+```lua
+local at = find("Stick").held_at
+local walk = at and at:limited(1) or vec()
+```
+
+`ui.size()` is the size of the screen in units. Its shorter side always has 720, so
+`ui.size().x < ui.size().y` is a phone held upright, and a script can put a menu
+below the game instead of beside it. `scripts/interface.lua` in `games/coin_rush`
+does all of this. In C#, they are `Find("Stick").HeldAt` and `Ui.Size()`.
+
+## Icons in your own games
+
+The icons are from Phosphor and free to use, also in games that you sell. Their
+license (MIT) asks you to include its text, for example in the credits. It is in
+`crates/real_ui/icons/LICENSE.txt`.
+
+## From Rust
+
+```rust
+let menu = (UiElement::default(), UiPanel::default(), UiList::default());
+let menu = world.spawn(menu).id();
+world.spawn((UiText::new("Play", 30.0), UiButton::default(), ChildOf(menu)));
+
+fn play(state: Res<UiState>) {
+    for event in &state.events {
+        if let UiEvent::Clicked(button) = event { /* ... */ }
+    }
+}
+```
+
+---
+
+# Common questions
+
+Short answers about A Real Engine: what it costs, where games run, and what is
+missing.
+
+## What is A Real Engine?
+
+A game engine for 2D and 3D games, with an editor for Windows. You build scenes
+in the editor and write the game in Lua or C#. The engine itself is written in
+Rust, and its source code is open.
+
+## What does it cost?
+
+Nothing. It has the MIT license: no fees, no share of your sales, no account and
+no logo before your game. That also holds for games you sell. The libraries
+inside have licenses of their own, and an exported game comes with their texts in
+`licenses.txt`.
+
+## Do I need to know Rust?
+
+No. Games are written in [Lua](https://arealengine.com/docs/scripting.md) or [C#](https://arealengine.com/docs/csharp.md), and both have the
+same functions. But you can write a whole game in Rust if you want, or only the parts
+that have to be fast, next to scripts and scenes from the editor.
+[Games in Rust](https://arealengine.com/docs/rust.md) shows both.
+
+## Where do games run?
+
+On Windows, and in browsers with WebGPU or WebGL2. Android is next. Linux, macOS
+and iOS are planned, and nobody has built or tested them yet.
+
+The editor exports a finished game for Windows with one click, and from the
+version after 0.3.1 for [browsers](https://arealengine.com/docs/projects.md#for-browsers) too. C# scripts do not run in browsers yet, so use Lua there.
+
+## Can an AI assistant make games with it?
+
+Yes, that is one of its main ideas. The editor comes with a server for the Model
+Context Protocol (MCP). An assistant such as Claude Code can make a project,
+build scenes, write scripts, take pictures of its work and play the game, all in
+your open editor while you watch. Its steps can be undone like your own.
+[Working with an assistant](https://arealengine.com/docs/assistant.md) explains how, and
+[the list of tools](https://arealengine.com/docs/assistant-tools.md) says what it can do.
+
+You do not need an assistant. Everything works by hand too.
+
+## What is different from other engines?
+
+Many good engines exist, and most are older and larger. This one puts a few
+things together: an editor, games that run in a browser tab, scripts in Lua or
+C#, tools for an assistant as a part of every feature, and water, snow, grass and
+roads that are ready to use. It is small enough to read.
+
+## What is missing?
+
+The engine is young. There are no apps for phones, no
+JavaScript, no tilemap editor and no way for characters to find a
+path around obstacles.
+
+## What does the editor need?
+
+Windows 10 or 11 and a graphics card with DirectX 12 or Vulkan. C# scripts also
+need the .NET SDK 10.
+
+## How do I start?
+
+[Download the setup](https://arealengine.com/#start), open A Real Engine, and make a
+project from a preset. It can be played at once.
+[Starting a project](https://arealengine.com/docs/projects.md) shows each step. To see what the engine can do
+first, [play a game in the browser](https://arealengine.com/play/coin_rush/).
+
+## Where is the source code?
+
+On [GitHub](https://github.com/sysoutch/arealengine). Mistakes and wishes are
+welcome there too.

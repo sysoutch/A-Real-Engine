@@ -1,0 +1,41 @@
+palette #efd071 #e9c75e #eac76c #e1b37e #d5af67 #d48c8d #9e9cc5 #9f8cb3 #6a8ac2 #99596f #896d91 #646b9a #5c6693 #3762aa
+picture 0
+|    OXXXKl    |    002201    |
+|   kWNNNNKc   |   32111145   |
+|   kNXXXXNo   |   53333455   |
+|   oK00OOx    |   6876788    |
+|    dO00d     |    a8888     |
+|     kkkd     |     dbdd     |
+|     kdxd     |     dddd     |
+|     kxkd     |     bcbb     |
+|    cxodd     |    99a99     |
+picture 1
+|    OXXXKl    |    002201    |
+|   kWNNNNKc   |   32111145   |
+|   dXXXXXX    |   5333345    |
+|   lK00OOx    |   6876788    |
+|    dO00d     |    a8888     |
+|     kkkd     |     dbdd     |
+|     kdxd     |     dddd     |
+|     kxkd     |     bcbb     |
+|    cxodd     |    99a99     |
+picture 2
+|    OXXXKl    |    002201    |
+|   OWNNNNKo   |   32111145   |
+|   0XXXXXN0   |   53333435   |
+|   oK00OOx    |   6876788    |
+|    dO00d     |    a8888     |
+|     kkkd     |     dbdd     |
+|     kdxd     |     dddd     |
+|     kxkd     |     bcbb     |
+|    cxodd     |    99a99     |
+picture 3
+|    OXXXKl    |    002201    |
+|   kWNNNNKl   |   32111145   |
+|  xKXXXXXKXd  |  5533334355  |
+|   dK00OOkc   |   68767887   |
+|    dO00d     |    a8888     |
+|     kkkd     |     dbdd     |
+|     kdxd     |     dddd     |
+|     kxkd     |     bcbb     |
+|    cxodd     |    99a99     |

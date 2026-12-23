@@ -1,0 +1,41 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Vent"),
+            components: {
+                "Scripts": [(file: "scripts/vent.lua")],
+            },
+        ),
+        (
+            name: Some("Crater"),
+            parent: Some(0),
+            prefab: Some("models/vent.glb"),
+            components: {},
+        ),
+        (
+            name: Some("Flame"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0, 0.2, 0), scale: (1.5, 1.9, 1.5)),
+                "ParticleEmitter": (settings: (rate: 46, max_particles: 120, autoplay: false, shape: Cone(angle: 0.12, radius: 0.2), lifetime: (min: 0.45, max: 1.05), speed: (min: 0.7, max: 1.5), gravity: (0, 1.5, 0), drag: 0.8, turbulence: 0.9, turbulence_size: 0.8, size: (min: 0.65, max: 1.2), size_curve: [(0, 0.55), (0.25, 1), (1, 0.45)], color: [(0, (1, 0.57, 0.107, 0)), (0.12, (1, 0.448, 0.055, 0.6)), (0.45, (1, 0.147, 0.009, 0.5)), (0.8, (0.692, 0.022, 0.002, 0.22)), (1, (0.214, 0.004, 0.002, 0))], brightness: (min: 0.65, max: 1), rotation: (min: -0.28, max: 0.28), spin: (min: -0.5, max: 0.5), mirror: true, picture: Flame, blend: Additive, soft: 0.25)),
+            },
+        ),
+        (
+            name: Some("Smoke"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0, 0.3, 0), scale: (0.8, 0.8, 0.8)),
+                "ParticleEmitter": (settings: (rate: 26, autoplay: false, max_particles: 160, shape: Cone(angle: 0.2, radius: 0.15), lifetime: (min: 0.8, max: 1.6), speed: (min: 0.8, max: 1.4), drag: 0.8, wind: (0.2, 0.75, 0), turbulence: 0.6, turbulence_size: 1.2, size: (min: 0.5, max: 0.9), size_curve: [(0, 0.35), (0.4, 1.1), (1, 2.1)], color: [(0, (0.133, 0.133, 0.147, 0)), (0.1, (0.163, 0.163, 0.179, 0.75)), (0.5, (0.296, 0.296, 0.319, 0.42)), (1, (0.477, 0.477, 0.507, 0))], brightness: (min: 0.7, max: 1.1), rotation: (min: 0, max: 6.283), spin: (min: -0.35, max: 0.35), picture: Cloud, soft: 0.6, light: [(0, 1)])),
+            },
+        ),
+        (
+            name: Some("Glow"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0, 1.4, 0)),
+                "PointLight": (color: (1, 0.36, 0.1), intensity: 0, range: 7),
+            },
+        ),
+    ],
+)

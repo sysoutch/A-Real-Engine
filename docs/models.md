@@ -15,6 +15,8 @@ cargo run -p real_demos --example show_model -- path/to/model.glb
    files it refers to become one `.glb` in the `models` folder.
 2. Drag the model from there into the scene.
 
+![The editor with the models of a project below and one of them in the scene](../website/img/docs/models.webp "Models in the Assets tab, with a picture of each.")
+
 When you export the model again over the file in `models`, the editor shows the
 new version.
 
@@ -25,18 +27,103 @@ The materials of a model belong to its file. To change one, unpack the model,
 choose **Edit material** on a part, make a copy, and pick the copy as the
 part's material.
 
+## Models from words or a picture
+
+URage Now is a program of its own that makes pictures and 3D models on your
+computer with ComfyUI. The engine works without it. When it runs, the editor
+finds it and shows **New model** at the top right, also under **File** and
+**Add**.
+
+![The window for a new model, with the painted picture and the steps next to it](../website/img/docs/new-model.webp "The picture comes first, so you can take another one before the model is made.")
+
+1. Describe one thing, or choose a picture of it on a plain background. An image
+   of the project works too: right-click it and choose **Make a model of it…**.
+2. Give it a name and choose how much detail it needs.
+3. Choose **Paint the picture**, look at it, then **Make the model**, or
+   **Another picture** if it is not right.
+
+URage Now paints the picture, builds the model and takes the light out of its
+colors, makes a clean mesh with fewer faces, and a low-poly version. This takes
+several minutes. You can close the window and go on working. In the end,
+`models/name.glb` and `models/name_low.glb` are in the project, standing on their
+zero point, and **Make a sprite** or **Put into the scene** goes on from there.
+
+- Only one thing is made at a time. If URage Now works on something else, the
+  editor waits.
+- **Cancel** stops the picture and the model at once. The two short steps after
+  them come to their end first.
+- If a step fails, the window says why. **Try again** goes on from there and
+  keeps what is finished.
+- The clean mesh needs QuadRemesher, set up in URage Now.
+- The editor looks for URage Now at `http://127.0.0.1:4782`. The window shows the
+  address when nothing answers, and only takes addresses of this computer. The
+  environment variables `URAGE_API_BASE_URL` and `URAGE_API_TOKEN` work too.
+
+This is for single things: a chest, a lamp, a tree, a figure. Put larger things
+together from parts. Ground, hills, beaches and water are never made this way:
+they need collisions and textures that repeat, so use [worlds](worlds.md) or
+planes with a material.
+
+An assistant does the same with `model_generate` and `model_generate_status`.
+
+## Fewer triangles from afar
+
+A model far away covers a few pixels, and most of its triangles are too small to
+see. The engine makes up to three simpler versions of every model by itself while
+the game runs, and shows one as soon as its surface differs by less than about a
+pixel. There is nothing to set up. In a test with 1600 trees and barrels, this
+left out seven of ten triangles, and the picture stayed the same to the eye.
+
+Water, snow, grass and ground keep all their points, because waves and trails
+move them. A low-poly version made by hand still helps: it can be much simpler,
+and it gives a game its low-poly style.
+
 ## Low-poly versions and quality
 
 A model named `tree_low.glb` next to `tree.glb` is the lighter version of the
-tree. It is shown from far away, and everywhere on low quality. Both files need
-the same number of parts.
+tree. It is shown in the low-poly style. In the stylized look it shows only from
+the **distance** set in its **LowPoly** component, and never at zero, because it
+looks different: from afar, models get simpler versions of themselves instead.
+Both files need the same number of parts.
 
 The **Game** tab has a quality picker: Low, Medium, High and Ultra show the
-scene as a weaker or stronger computer would. **Auto** steps down one level
-while the game plays and stays below 50 pictures a second. It never steps up by
-itself. Quality is a setting of the player's computer, so it is not saved with
+scene as a weaker or stronger computer would. **Auto** acts while the game plays
+and stays below 50 pictures a second. First it draws a 3D picture smaller, down
+to 60 percent of the usual width and height, and stretches it. Texts, buttons
+and flat games stay sharp. After ten fast seconds it tries a larger picture
+again, and waits longer each time that was too much. If a smaller picture is not
+enough, or does not help, the quality steps down one level. It never steps up by
+itself, except in browsers on phones and tablets: there a game starts on Low with a
+small picture, and goes up to Medium and High while it stays fast. **Details** shows how much is drawn now, and a resolution that you chose
+there stays. Quality is a setting of the player's computer, so it is not saved with
 the scene. Scripts read and change it with `quality.get()`, `quality.set(name)`,
-`quality.auto(on)` and `quality.is_auto()`.
+`quality.auto(on)` and `quality.is_auto()`, and `quality.resolution()` tells how
+much of the width and height is drawn.
+
+**Details** next to it sets each part of the picture on its own: resolution,
+antialiasing, shadows, water, snow, plants, ground, soft edges, corner shade, glow,
+reflections, clouds and models. A part that was not set goes with the quality.
+For a settings menu, scripts have `quality.part("shadows")` and
+`quality.set_part("shadows", "low")`. The names of the settings are off, low,
+medium, high and ultra, and `"auto"` lets the part go with the quality again.
+
+| Part | What it changes |
+| --- | --- |
+| `resolution` | How much of the width and height is drawn: 50, 75 or 100 percent. Auto lowers it only when it was not set |
+| `antialiasing` | Edges without stairs: off, a fast filter (low), four samples per pixel (high), or both and drawn larger (ultra) |
+| `shadows` | How sharp shadows are and how far they reach, or none |
+| `water` | Ripples, foam, and the light that waves throw on the ground |
+| `snow` | Bumps, cracks deep in the ice, and glitter |
+| `plants` | How much grass is drawn |
+| `ground` | Stones that stand out, from high on, and from farther away with ultra |
+| `soft edges` | Colors run into each other where things touch. Off with every quality, because it costs a lot |
+| `corner shade` | Darker corners, off or high |
+| `glow` | Bright things shine over their edges, off or high. Off also skips the picture that keeps true light |
+| `reflections` | Mirror images on water and polished things, off or high |
+| `clouds` | How fine clouds are |
+| `models` | How far away models keep all their triangles |
+
+![The same scene on Low, Medium, High and Ultra quality](../website/img/docs/quality.webp "The same place on all four levels.")
 
 **Images** next to it sets how large the images on models are: full, half or a
 quarter of the width and height. A quarter needs a sixteenth of the memory. Auto
@@ -55,8 +142,10 @@ A game can be drawn in two styles, and change between them while it runs:
   from everywhere, blades of grass become tufts, and water gets large facets.
   Patterns of stylized materials and moving leaves are left out.
 
+![Coin rush in the stylized and in the low poly style](../website/img/docs/styles.webp "The same game in both styles.")
+
 Scripts change it with `style.set("low poly")` and `style.set("stylized")`, and
-`style.get()` says which one is on. The menu of Coin rush does it with two
+`style.get()` says which one is on. The settings of Coin rush do it with two
 buttons. In Rust it is the resource `ArtStyle`, and `SimpleMeshes` says which
 mesh takes the place of another one.
 
@@ -76,6 +165,8 @@ Right-click an object that was made from a model or prefab:
 - **Replace with…** lists every other prefab and model of the project.
 - **Replace all like this…** does the same for every object in the scene that
   was made from the same one. Undo takes it back in one step.
+
+![A list of models with pictures, to choose what takes the place of an object](../website/img/docs/replace.webp "Replacing every tree of one kind.")
 
 The object stays where it is, with its place in the hierarchy and the objects
 inside it. It keeps its name, unless that was the name of the old model, then

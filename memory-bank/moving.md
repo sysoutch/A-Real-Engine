@@ -47,8 +47,9 @@ Conversations with Claude do not come along. What it needs to know is in
 - The server must send `.wasm` as `application/wasm`, compress it, and use HTTPS
   (WebGPU does not work without it).
 - Point the domain's A record (and AAAA for IPv6) to the server, also for `www`.
-- Hidden from search engines until launch: `website/robots.txt` forbids
-  everything and `website/tools/nginx.conf` sends `X-Robots-Tag: noindex`.
-  Remove both at launch.
+- Open to search engines and assistants since the settings of 2026-12-23.
+  `update.mjs` writes `sitemap.xml`, `llms.txt`, `llms-full.txt` and a Markdown
+  copy of each guide. The sitemap is submitted by hand, once, in Google Search
+  Console and Bing Webmaster Tools.
 - Still missing: where the code will be public, and a contact for the page.
 - Sign in to the server with an SSH key. Never store its password in this folder.

@@ -17,7 +17,7 @@ if (!output) {
 
 // The programs of the installer, and the computers they are built for.
 const programs = ["real_editor", "real_runtime", "real_mcp"];
-const platform = "x86_64-pc-windows-msvc";
+const platforms = ["x86_64-pc-windows-msvc", "wasm32-unknown-unknown"];
 
 // Licenses that allow giving the programs away, with what they ask for: the
 // text in this file. MPL-2.0 also asks that the source of those libraries
@@ -36,26 +36,32 @@ function fits(expression) {
     part.replace(/[()]/g, "").split(/\s+OR\s+/).some((choice) => allowed.has(choice.trim())));
 }
 
-const metadata = JSON.parse(
-  execFileSync("cargo", ["metadata", "--format-version", "1", "--filter-platform", platform], {
-    cwd: root,
-    encoding: "utf8",
-    maxBuffer: 1 << 28,
-  }),
-);
-const packages = new Map(metadata.packages.map((one) => [one.id, one]));
-const nodes = new Map(metadata.resolve.nodes.map((node) => [node.id, node]));
-
 // Everything the programs are made of. What is only needed to build or to
 // test them is not in the program files.
+const packages = new Map();
 const used = new Set();
-const open = metadata.packages.filter((one) => programs.includes(one.name)).map((one) => one.id);
-while (open.length) {
-  const id = open.pop();
-  if (used.has(id)) continue;
-  used.add(id);
-  for (const dependency of nodes.get(id).deps) {
-    if (dependency.dep_kinds.some((kind) => kind.kind === null)) open.push(dependency.pkg);
+for (const platform of platforms) {
+  const metadata = JSON.parse(
+    execFileSync("cargo", ["metadata", "--format-version", "1", "--filter-platform", platform], {
+      cwd: root,
+      encoding: "utf8",
+      maxBuffer: 1 << 28,
+    }),
+  );
+  for (const one of metadata.packages) packages.set(one.id, one);
+  const nodes = new Map(metadata.resolve.nodes.map((node) => [node.id, node]));
+  // Only the player runs in browsers.
+  const roots = platform.startsWith("wasm32") ? ["real_runtime"] : programs;
+  const open = metadata.packages.filter((one) => roots.includes(one.name)).map((one) => one.id);
+  const seen = new Set();
+  while (open.length) {
+    const id = open.pop();
+    if (seen.has(id)) continue;
+    seen.add(id);
+    used.add(id);
+    for (const dependency of nodes.get(id).deps) {
+      if (dependency.dep_kinds.some((kind) => kind.kind === null)) open.push(dependency.pkg);
+    }
   }
 }
 

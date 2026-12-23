@@ -403,7 +403,7 @@ fn promises(summary: &Summary) -> Vec<(&'static str, String)> {
     if recipe.has(Platform::Mobile) {
         let words = match game {
             Game::Empty => "Nothing extra for phones: an empty project has no controls.",
-            _ => "Buttons on the screen for fingers. One finger at a time for now.",
+            _ => "Buttons on the screen for fingers, and dragging a finger turns the view.",
         };
         lines.push((icons::HAND_TAP, words.into()));
     }

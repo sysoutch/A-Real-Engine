@@ -48,6 +48,7 @@ struct SpriteFile {
     region: Vec4,
     flip_x: bool,
     flip_y: bool,
+    unlit: bool,
 }
 
 impl Default for SpriteFile {
@@ -60,6 +61,7 @@ impl Default for SpriteFile {
             region: sprite.region,
             flip_x: sprite.flip_x,
             flip_y: sprite.flip_y,
+            unlit: sprite.unlit,
         }
     }
 }
@@ -94,6 +96,8 @@ pub(crate) fn register(registry: &mut Registry) {
         .hint("Camera.projection.fov_y", Hint::Angle)
         .hint("DirectionalLight.color", Hint::Color)
         .hint("PointLight.color", Hint::Color)
+        .hint("Light2d.color", Hint::Color)
+        .hint("Light2d.shadows", Hint::Range(0.0, 1.0))
         .hint("SnowTrail.depth", Hint::Range(0.0, 1.0))
         .hint("EdgeBlend.amount", Hint::Range(0.0, 1.0))
         .hint("MeshRenderer.mesh", Hint::Mesh)
@@ -106,6 +110,8 @@ pub(crate) fn register(registry: &mut Registry) {
         .register::<Camera>("Camera")
         .register::<DirectionalLight>("DirectionalLight")
         .register::<PointLight>("PointLight")
+        .register::<Light2d>("Light2d")
+        .register::<Shadow2d>("Shadow2d")
         .register::<Presence>("Presence")
         .register::<SnowTrail>("SnowTrail")
         .register::<EdgeBlend>("EdgeBlend")
@@ -154,6 +160,7 @@ pub(crate) fn register(registry: &mut Registry) {
                     region: sprite.region,
                     flip_x: sprite.flip_x,
                     flip_y: sprite.flip_y,
+                    unlit: sprite.unlit,
                 })
             },
             |world, file| {
@@ -167,6 +174,7 @@ pub(crate) fn register(registry: &mut Registry) {
                     region: file.region,
                     flip_x: file.flip_x,
                     flip_y: file.flip_y,
+                    unlit: file.unlit,
                 })
             },
         );

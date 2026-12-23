@@ -138,6 +138,8 @@ not in the world. They have no `position` of the world.
 - `interface_get` lists the interface as a tree and says where each part is
   on the screen in pixels. Call it before moving something, and after, to see
   what overlaps or is outside the screen.
+- Phones: `ui.size()` tells wide from high screens, `input.touch()` whether there
+  are fingers, and `held` and `held_at` of a button make jump buttons and sticks.
 - `interface_set` places a part: `anchor` is the corner or side it sticks to,
   `position` the distance from there, `size` its width and height. Or give
   `at`, the place of its left top corner on the screen. A score sticks to a
@@ -164,10 +166,38 @@ not in the world. They have no `position` of the world.
 - `animation_get` says which animations a model has. Models that were made
   with animations play one by themselves when they are placed.
 - `animation_play` plays one in the scene view, to look at it with a few
-  pictures. `speed` 0.25 makes a moment easier to catch. This does not change
-  the scene unless `keep` is true.
+  pictures. `at` stops it at a moment, in seconds, to check a pose. This does
+  not change the scene unless `keep` is true.
 - What plays in the game is the component `AnimationPlayer` (field `clip`), or
   the rules in `AnimationStates`, or a script.
+
+## 2D: depth, light and two looks
+
+- A sprite's Z decides what is in front. Sprites that follow the camera a
+  little (far) or run against it (close) give depth.
+- `Light2d` has the kinds Lamp, Sun and Surroundings, made with the kinds
+  "Lamp (2D)", "Sun (2D)" and "Surroundings (2D)". With the first of them,
+  sprites are dark where no light is, so add Surroundings too. `unlit: true` in
+  `Sprite` keeps skies and things that glow as they are.
+- Pictures of characters and things come from 3D models: `sprite_set` makes
+  images, normal maps, pixel art and a prefab with animations from a model of
+  the project and shows them to you. The recipe stays, so change it, or call
+  `sprite_make` after the model changed, instead of editing the images.
+- If there is no model, `model_generate` makes one from words or an image with
+  URage Now, if that program runs on the user's computer. It takes minutes of
+  their graphics card, so ask first, make one at a time, and look at the picture
+  that `model_generate_status` shows. Only single things, never ground, hills,
+  beaches or water. Build larger things from several models.
+- `Shadow2d` stops the light. Without `size` it is as large as the sprite.
+- `Text2d` is text in the world, and pictures made of letters (ASCII art), with the
+  kinds "Text (2D)" and "Letter picture". For pictures set `font` to `monospace`
+  and `column` to 0.5, and lay out `colors` like the text (`0`-`9`, `a`-`z` stand for
+  the colors of the `palette`). Several pictures go below each other in one text, with
+  `rows` as the height of one; scripts show another with `entity.picture = 1` and
+  change the words with `entity.text`. A whole wall can be one object: only
+  letters in view are drawn. The game `games/glyph_mine` is made this way.
+- The engine pairs images by name: `x_normal.png` shapes the light on `x.png`,
+  and `x_pixel.png` is shown after `style.set("pixel art")`.
 
 ## Materials and the look
 
@@ -208,7 +238,9 @@ object with `scripts` in `objects_create` or `object_change`.
 
 The project's `docs` or the engine's `docs/scripting.md`, `docs/csharp.md`
 and `docs/script-api.md` say what scripts can call. Read the script API
-before writing a script. Do not invent functions.
+before writing a script. Do not invent functions. Two that are easy to miss:
+`save.write` and `save.read` keep progress and settings from one game to the
+next, and `water.height` tells where the water's surface is, for boats.
 
 ## Playing
 
@@ -229,8 +261,11 @@ before writing a script. Do not invent functions.
 
 - `project_export` writes the game for Windows into a folder: a program named
   after the game, its files in a pack, and the licenses. It runs without the
-  engine. Only when the user asks for it.
-- It takes the project as it is saved, so `scene_save` first.
+  engine. With `target` `web` it writes a page for browsers instead, to upload to a
+  website. C# scripts do not run there, so write Lua for a game that is meant for
+  the web. Only when the user asks for it.
+- It takes the project as it is saved, so `scene_save` first. The game's icon is
+  `icon` in `project_settings`, a square image of the project.
 - Pass its notes on to the user: a game with C# scripts needs .NET on the
   player's computer, and an editor built from source has no licenses file.
 

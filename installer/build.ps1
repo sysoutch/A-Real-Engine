@@ -1,6 +1,7 @@
 # Builds the programs for release and packs them into the Windows installer:
 #   .\installer\build.ps1
-# Needs Inno Setup 6 (winget install JRSoftware.InnoSetup) and Node.js.
+# Needs Inno Setup 6 (winget install JRSoftware.InnoSetup), Node.js, and what
+# browser builds need (see README.md), for the player that exports to the web use.
 # The installer is written to dist\installer. Nothing is uploaded.
 param([switch]$SkipBuild)
 $ErrorActionPreference = 'Stop'
@@ -30,6 +31,12 @@ try {
             cargo build --release -p real_editor -p real_runtime -p real_mcp --target-dir $target
             if ($LASTEXITCODE) { throw 'the build failed' }
         } finally { Remove-Item Env:RUSTFLAGS }
+        # The player for browsers. It checks for the user name itself.
+        & (Join-Path $root 'web\build.ps1') -Player
+    }
+    $web = Join-Path $root 'dist\web_player'
+    foreach ($file in 'game.js', 'game_bg.wasm') {
+        if (-not (Test-Path (Join-Path $web $file))) { throw "$file is missing. Run without -SkipBuild." }
     }
     foreach ($program in $programs) {
         $path = Join-Path $files $program
@@ -47,7 +54,7 @@ try {
     $licenses = Join-Path $target 'licenses.txt'
     node (Join-Path $PSScriptRoot 'licenses.mjs') $licenses
     if ($LASTEXITCODE) { throw 'the licenses could not be collected' }
-    & $compiler /Q "/DVersion=$version" "/DFiles=$files" "/DLicenses=$licenses" (Join-Path $PSScriptRoot 'real-engine.iss')
+    & $compiler /Q "/DVersion=$version" "/DFiles=$files" "/DLicenses=$licenses" "/DWebPlayer=$web" (Join-Path $PSScriptRoot 'real-engine.iss')
     if ($LASTEXITCODE) { throw 'Inno Setup failed' }
     $setup = Get-Item (Join-Path $root "dist\installer\a-real-engine-$version-setup.exe")
     '{0}: {1:N1} MB' -f $setup.FullName, ($setup.Length / 1MB)

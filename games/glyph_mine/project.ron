@@ -1,0 +1,6 @@
+(
+    name: "Glyph Mine",
+    main_scene: "scenes/first_shaft.scene.ron",
+    pixel_art: false,
+    two_d: true,
+)

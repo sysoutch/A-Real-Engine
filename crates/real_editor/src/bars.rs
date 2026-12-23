@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use egui::{pos2, vec2, Align, Layout, Rect, Sense, TextureId, Ui};
+use egui::{pos2, vec2, Align, Layout, Rect, Sense, Ui};
 use real_runtime::AssetKind;
 
 use crate::console;
@@ -25,7 +25,7 @@ const ROOMY: f32 = 1180.0;
 const MESSAGE: Duration = Duration::from_secs(5);
 
 impl Workspace {
-    pub fn top_bar(&mut self, ui: &mut Ui, logo: TextureId) {
+    pub fn top_bar(&mut self, ui: &mut Ui, look: &mut crate::logo::Look) {
         self.spots.clear();
         let mut actions = Vec::new();
         let size = vec2(ui.available_width(), MENUS + TOOLS);
@@ -34,9 +34,7 @@ impl Workspace {
             pos2(bar.left() + LOGO * 0.5, bar.center().y),
             egui::Vec2::splat(44.0),
         );
-        let whole = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
-        ui.painter()
-            .image(logo, picture, whole, egui::Color32::WHITE);
+        crate::logo::button(ui, picture, look, &mut self.spots);
 
         let row = |top: f32, height: f32, left: f32| {
             Rect::from_min_max(
@@ -71,7 +69,9 @@ impl Workspace {
             self.spots.push(("menu Create".into(), create.rect));
             egui::Popup::menu(&create).show(|ui| create_menu(ui, None, actions));
         });
-        egui::Popup::menu(&menu(ui, "Assistant")).show(|ui| self.assistant_menu(ui));
+        let assistant = menu(ui, "Assistant");
+        self.spots.push(("menu Assistant".into(), assistant.rect));
+        egui::Popup::menu(&assistant).show(|ui| self.assistant_menu(ui));
 
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let words = |text: &str, color| egui::RichText::new(text).size(BODY).color(color);
@@ -105,8 +105,11 @@ impl Workspace {
             self.worlds.look_again();
             self.dialog = Some(Dialog::Worlds);
         }
-        if entry(ui, icons::EXPORT, CYAN, "Export for Windows…") {
-            self.export_asking();
+        if self.urage.answered && entry(ui, icons::MAGIC_WAND, PURPLE, "New model…") {
+            self.open_urage(None);
+        }
+        if entry(ui, icons::EXPORT, CYAN, "Export…") {
+            self.dialog = Some(Dialog::Export);
         }
         ui.separator();
         if entry(ui, icons::X_CIRCLE, GRAY, "Close project") {
@@ -147,7 +150,7 @@ impl Workspace {
             "An assistant such as Claude can work in this editor while you watch: build \
              scenes, write scripts and play the game.",
         );
-        ui.weak("It needs three small files in the project. New projects have them.");
+        ui.weak("It needs four small files in the project. New projects have them.");
         ui.separator();
         let button = entry_with(ui, icons::ROBOT, BLUE, "Set up for this project", "", true);
         let hint = "Writes .mcp.json, the real-engine skill and AGENTS.md, and renews the \
@@ -230,7 +233,10 @@ impl Workspace {
                 self.material = None;
                 self.show = Some(Tab::Inspector);
             }
-            let tool = Tool::new(icons::EXPORT, "Make a game for Windows of this project");
+            let tool = Tool::new(
+                icons::EXPORT,
+                "Make a game for Windows or browsers of this project",
+            );
             if tool
                 .text(text("Export"))
                 .large()
@@ -238,7 +244,7 @@ impl Workspace {
                 .show(ui)
                 .clicked()
             {
-                self.export_asking();
+                self.dialog = Some(Dialog::Export);
             }
             let tool = Tool::new(icons::MOUNTAINS, "Make worlds from text");
             if tool
@@ -251,6 +257,7 @@ impl Workspace {
                 self.worlds.look_again();
                 self.dialog = Some(Dialog::Worlds);
             }
+            crate::urage::bar_button(ui, self, !text("New model").is_empty());
         });
     }
 

@@ -1,0 +1,28 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Door"),
+            components: {
+                "Text2d": (text: "     dx0KK0xd     \n   KXNXXNXXNNX0   \n  XWXXKKK0O0KXNK  \n dXK0k0K0OkkOKXNd \n xXKxxkkOOO00OXXx \n xNXkOOOOOOKK0XNx \n dXKkkkOkOOOOOKXd \n 0K0xdxkkOkkOOKK0 \n O00xdxxxxxddkK0O \n     dx0KKKxd     \n   KXWXXXXXNNX0   \n  XWXXKKXXKKKXNK  \n dXKKKNWWWWNXXXNd \n xXK0NWMMMMWNKXXx \n xNK0NWMMMMWNKXNx \n dXK0NWMMMMWNKKXd \n 0K00NWMMMMWNXKK0 \n OOOO0KKXXXK0000O ", size: 0.25, column: 0.5, anchor: Bottom, font: Some("monospace"), colors: "     73999939     \n   a79799999979   \n  9a9988ccc877a7  \n 77751c8cbbbb8993 \n 9771144cbbccb977 \n 9994bbbbbbc8ca97 \n 7774bbbbbbccc773 \n 73311444bbbbc753 \n 8831444444441785 \n     73999939     \n   a79799999979   \n  9a9920000277a7  \n 7775006666207993 \n 977006dddd600977 \n 999006dddd600a97 \n 777006dddd600773 \n 733006dddd600753 \n 883002aaaa200785 ", palette: [(0.1356, 0.7157, 0.4678, 1), (0.2664, 0.1356, 0.2423, 1), (0.2918, 0.7011, 0.5395, 1), (0.3419, 0.3968, 0.5333, 1), (0.3564, 0.0409, 0.0844, 1), (0.3813, 0.4179, 0.4621, 1), (0.4072, 0.9301, 0.6795, 1), (0.4233, 0.4678, 0.5776, 1), (0.5029, 0.3968, 0.2623, 1), (0.5149, 0.5457, 0.6445, 1), (0.5906, 0.6654, 0.6795, 1), (0.6105, 0.0242, 0.0467, 1), (0.6308, 0.1046, 0.0844, 1), (0.7157, 0.9911, 0.8148, 1)], backing: (0, 0, 0, 1), rows: 9),
+                "Scripts": [(file: "scripts/door.lua")],
+            },
+        ),
+        (
+            name: Some("Glow"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0, -0.4, 0)),
+                "Light2d": (color: (0.1095, 1, 0.4342), intensity: 0, range: 6.5, shadows: 0.7, softness: 0.6, glow_depth: 2.3),
+            },
+        ),
+        (
+            name: Some("Word"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0, 2.4, 0.05)),
+                "Text2d": (text: "_", size: 0.25, column: 0.5, anchor: Bottom, font: Some("monospace"), colors: "0", palette: [(1, 1, 1, 1)], unlit: true),
+            },
+        ),
+    ],
+)

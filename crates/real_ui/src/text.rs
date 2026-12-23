@@ -34,7 +34,7 @@ impl Font {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
-enum FontKey {
+pub(crate) enum FontKey {
     /// The engine's own.
     Usual,
     Icons,
@@ -57,6 +57,10 @@ struct Line {
     /// Where the letters stand, from the top.
     base: f32,
     glyphs: Vec<LayoutGlyph>,
+    /// The line of the text this is from, which may be broken into several, and
+    /// which of its letters each glyph shows.
+    row: usize,
+    letters: Vec<usize>,
 }
 
 /// Text that is ready to draw, in pixels.
@@ -74,10 +78,10 @@ struct LaidKey {
 }
 
 #[derive(Clone, Copy)]
-struct Glyph {
+pub(crate) struct Glyph {
     /// From the point where the letter stands to its top left.
     offset: Vec2,
-    size: Vec2,
+    pub size: Vec2,
     /// In the atlas, in pixels.
     at: Vec2,
     /// Emoji bring their own colors.
@@ -87,6 +91,8 @@ struct Glyph {
 /// How letters are drawn, in units.
 pub(crate) struct Look {
     pub color: Vec4,
+    /// Those of single letters, by line. Empty if all are the same.
+    pub own: Vec<Vec<Option<Vec4>>>,
     pub align: Vec2,
     pub outline: f32,
     pub outline_color: Vec4,
@@ -94,8 +100,16 @@ pub(crate) struct Look {
 
 impl From<&UiText> for Look {
     fn from(text: &UiText) -> Self {
+        let color = |key| {
+            let index = crate::text_2d::color_index(key)?;
+            text.palette.get(index).map(|own| *own * text.color)
+        };
+        let lines = text.colors.lines();
         Self {
             color: text.color,
+            own: lines
+                .map(|keys| keys.chars().map(color).collect())
+                .collect(),
             align: text.align.fraction(),
             outline: text.outline,
             outline_color: text.outline_color,
@@ -107,6 +121,7 @@ impl From<&UiIcon> for Look {
     fn from(icon: &UiIcon) -> Self {
         Self {
             color: icon.color,
+            own: Vec::new(),
             align: Vec2::splat(0.5),
             outline: icon.outline,
             outline_color: icon.outline_color,
@@ -152,6 +167,13 @@ fn add_font(fonts: &mut FontSystem, bytes: Arc<dyn AsRef<[u8]> + Send + Sync>) -
         style: face.style,
         stretch: face.stretch,
     })
+}
+
+impl FontKey {
+    pub fn of(fonts: &Assets<Font>, font: Option<Handle<Font>>) -> Self {
+        let loaded = font.and_then(|font| Some(Self::Loaded(font, fonts.version(font)?)));
+        loaded.unwrap_or(Self::Usual)
+    }
 }
 
 impl Text {
@@ -222,10 +244,7 @@ impl Text {
         scale: f32,
         width: Option<f32>,
     ) -> Arc<Laid> {
-        let font = text
-            .font
-            .and_then(|font| Some(FontKey::Loaded(font, fonts.version(font)?)));
-        let font = font.unwrap_or(FontKey::Usual);
+        let font = FontKey::of(fonts, text.font);
         self.lay_out_with(fonts, font, &text.text, text.size * scale, width)
     }
 
@@ -241,7 +260,7 @@ impl Text {
         self.lay_out_with(fonts, font, text, icon.size * scale, None)
     }
 
-    fn lay_out_with(
+    pub fn lay_out_with(
         &mut self,
         fonts: &Assets<Font>,
         font: FontKey,
@@ -297,6 +316,8 @@ impl Text {
                 width: run.line_w,
                 base: run.line_y,
                 glyphs: run.glyphs.to_vec(),
+                row: run.line_i,
+                letters: letters_of(run.text, run.glyphs),
             });
         }
         let laid = Arc::new(laid);
@@ -353,29 +374,61 @@ impl Text {
         Some(glyph)
     }
 
+    /// The part of the atlas that shows a letter.
+    pub fn region(&self, glyph: &Glyph) -> Vec4 {
+        let pixel = 1.0 / self.atlas_size as f32;
+        let (low, high) = (glyph.at * pixel, (glyph.at + glyph.size) * pixel);
+        Vec4::new(low.x, low.y, high.x, high.y)
+    }
+
+    /// Calls `found` with every letter: its line in the text, its number in that
+    /// line, and the top left corner of its picture. The text has its own top
+    /// left at `corner`, and lines are moved to the right in `width` as far as
+    /// `align` says.
+    pub fn each_aligned(
+        &mut self,
+        laid: &Laid,
+        width: f32,
+        align: f32,
+        corner: Vec2,
+        found: &mut dyn FnMut(usize, usize, Vec2, Glyph),
+    ) {
+        for line in &laid.lines {
+            let left = corner.x + (width - line.width) * align;
+            for (glyph, letter) in line.glyphs.iter().zip(&line.letters) {
+                let placed = glyph.physical((left, corner.y + line.base.round()), 1.0);
+                if let Some(glyph) = self.glyph(placed.cache_key) {
+                    let place = Vec2::new(placed.x as f32, placed.y as f32) + glyph.offset;
+                    found(line.row, *letter, place, glyph);
+                }
+            }
+        }
+    }
+
     /// Adds the letters of a text.
     pub fn draw(&mut self, quads: &mut Vec<OverlayQuad>, laid: &Laid, look: &Look, at: &TextBox) {
         let align = look.align;
         let top = (at.min.y + (at.size.y - laid.size.y) * align.y).round();
-        let mut letters: Vec<(Vec2, Glyph)> = Vec::new();
-        for line in &laid.lines {
-            let left = at.min.x + (at.size.x - line.width) * align.x;
-            for glyph in &line.glyphs {
-                let placed = glyph.physical((left, top + line.base.round()), 1.0);
-                if let Some(glyph) = self.glyph(placed.cache_key) {
-                    let place = Vec2::new(placed.x as f32, placed.y as f32) + glyph.offset;
-                    letters.push((place, glyph));
-                }
-            }
-        }
+        let mut letters: Vec<(Vec2, Glyph, Option<Vec4>)> = Vec::new();
+        let corner = Vec2::new(at.min.x, top);
+        self.each_aligned(
+            laid,
+            at.size.x,
+            align.x,
+            corner,
+            &mut |row, index, place, glyph| {
+                let own = look.own.get(row).and_then(|line| line.get(index).copied()?);
+                letters.push((place, glyph, own));
+            },
+        );
         let pixel = 1.0 / self.atlas_size as f32;
         let atlas = self.atlas;
         let mut add = |shift: Vec2, color: Vec4, plain: bool| {
-            for (place, glyph) in &letters {
+            for (place, glyph, own) in &letters {
                 let (low, high) = (glyph.at * pixel, (glyph.at + glyph.size) * pixel);
-                let color = match glyph.colored && plain {
-                    true => Vec4::ONE.with_w(color.w),
-                    false => color,
+                let color = match (glyph.colored && plain, own.filter(|_| plain)) {
+                    (true, _) => Vec4::ONE.with_w(color.w),
+                    (false, own) => own.unwrap_or(color),
                 };
                 quads.push(OverlayQuad {
                     min: *place + shift,
@@ -397,4 +450,11 @@ impl Text {
         }
         add(Vec2::ZERO, look.color, true);
     }
+}
+
+/// Which letter of its line each glyph shows, or begins with.
+fn letters_of(line: &str, glyphs: &[LayoutGlyph]) -> Vec<usize> {
+    let starts: Vec<usize> = line.char_indices().map(|(at, _)| at).collect();
+    let number = |glyph: &LayoutGlyph| starts.partition_point(|at| *at < glyph.start);
+    glyphs.iter().map(number).collect()
 }

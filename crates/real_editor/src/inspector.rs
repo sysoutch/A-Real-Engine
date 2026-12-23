@@ -406,6 +406,9 @@ pub fn axis_field(ui: &mut Ui, index: usize, count: usize, field: DragValue) -> 
         .scope(|ui| {
             // Room for as many digits as possible.
             ui.spacing_mut().button_padding.x = 3.0;
+            // Or it stays wider than its part of the row, which pushes the last
+            // of four over the edge, and all rows below with it.
+            ui.spacing_mut().interact_size.x = width;
             ui.style_mut().drag_value_text_style = egui::TextStyle::Name("small number".into());
             ui.add_sized([width, height], field)
         })
@@ -912,16 +915,16 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
 }
 
 /// The sizes of the shadow picture that can be picked.
-const SHADOW_DETAILS: [u32; 4] = [1024, 2048, 4096, 8192];
+const SHADOW_DETAILS: [u32; 3] = [1024, 2048, 4096];
 
 fn shadow_detail_name(size: u32) -> String {
     let name = match size {
         ..=1024 => "Low",
         1025..=2048 => "Medium",
-        2049..=4096 => "High",
-        _ => "Very high",
+        _ => "High",
     };
-    format!("{name} ({size})")
+    // Scenes of older versions may ask for more than there is.
+    format!("{name} ({})", size.min(4096))
 }
 
 /// What is in the sky besides its colors.
@@ -1063,7 +1066,7 @@ pub fn environment(
                 [
                     (
                         "Distance",
-                        "Half the width of the area around the camera that has shadows",
+                        "How far sharp shadows reach around the camera, in meters. High quality adds softer ones up to three times as far",
                         &mut environment.shadow_distance,
                         0.0,
                         200.0,
@@ -1085,7 +1088,7 @@ pub fn environment(
                 ],
             );
             name(ui, "Detail")
-                .on_hover_text("Width of the shadow picture. More is sharper and costs more");
+                .on_hover_text("Width of each shadow map. More is sharper and costs more. Above 2048 only ultra quality shows it");
             widgets::combo("shadow detail")
                 .selected_text(shadow_detail_name(environment.shadow_resolution))
                 .show_ui(ui, |ui| {
@@ -1131,7 +1134,7 @@ pub fn environment(
                 [
                     (
                         "Soft edges",
-                        "How far things melt into what they touch, in meters: a rock into the sand, a wall into the floor. Zero keeps every edge hard",
+                        "How far things melt into what they touch, in meters: a rock into the sand, a wall into the floor. Zero keeps every edge hard. Only shows when soft edges are turned on under Details in the Game tab",
                         &mut environment.edge_blend,
                         0.0,
                         1.0,

@@ -3,25 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Working with an assistant – A Real Engine</title>
-<meta name="description" content="Let an assistant such as Claude build and play your game in the open editor while you watch.">
+<title>Make games with an AI assistant over MCP – A Real Engine</title>
+<meta name="description" content="Let an assistant such as Claude build and play your game in the open editor while you watch. A guide to A Real Engine, the free game engine for 2D and 3D.">
 <link rel="canonical" href="https://arealengine.com/docs/assistant.html">
-<meta property="og:type" content="website">
+<meta property="og:type" content="article">
 <meta property="og:site_name" content="A Real Engine">
-<meta property="og:title" content="Working with an assistant – A Real Engine">
+<meta property="og:title" content="Make games with an AI assistant over MCP – A Real Engine">
 <meta property="og:description" content="Let an assistant such as Claude build and play your game in the open editor while you watch.">
 <meta property="og:url" content="https://arealengine.com/docs/assistant.html">
-<meta property="og:image" content="https://arealengine.com/img/share.jpg">
+<meta property="og:image" content="https://arealengine.com/img/share/docs-assistant.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A meadow with a pond, pines and snowy hills, drawn by the engine. On it: A Real Engine, a game engine for 2D and 3D.">
+<meta property="og:image:alt" content="Make games with an AI assistant over MCP, next to a picture from this guide.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Working with an assistant – A Real Engine">
+<meta name="twitter:title" content="Make games with an AI assistant over MCP – A Real Engine">
 <meta name="twitter:description" content="Let an assistant such as Claude build and play your game in the open editor while you watch.">
-<meta name="twitter:image" content="https://arealengine.com/img/share.jpg">
-<link rel="icon" href="../img/gem.svg" type="image/svg+xml">
-<link rel="icon" href="../img/icon.png" sizes="64x64">
+<meta name="twitter:image" content="https://arealengine.com/img/share/docs-assistant.jpg">
+<link rel="alternate" type="text/markdown" href="assistant.md">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Working with an assistant","item":"https://arealengine.com/docs/assistant.html"}]},{"@type":"TechArticle","headline":"Make games with an AI assistant over MCP","description":"Let an assistant such as Claude build and play your game in the open editor while you watch.","url":"https://arealengine.com/docs/assistant.html","inLanguage":"en","dateModified":"2026-12-23","image":["https://arealengine.com/clips/docs/camp.webp","https://arealengine.com/img/docs/menu.webp","https://arealengine.com/img/assistant.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="icon" href="../img/favicon.svg" sizes="any" type="image/svg+xml">
+<link rel="icon" href="../img/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="../img/icon-180.png">
 <link rel="stylesheet" href="../css/site.css">
 <script src="../js/site.js" defer></script>
@@ -46,16 +49,20 @@
   <a href="assistant-tools.html">The assistant's tools</a>
   <a href="scripting.html">Scripting in Lua</a>
   <a href="csharp.html">Scripting in C#</a>
+  <a href="rust.html">Games in Rust</a>
   <a href="script-api.html">Script functions</a>
   <a href="models.html">3D models</a>
+  <a href="2d.html">2D games</a>
   <a href="animation.html">Animation</a>
   <a href="landscape.html">Landscapes</a>
   <a href="worlds.html">Worlds from text</a>
   <a href="interface.html">User interfaces</a>
+  <a href="questions.html">Common questions</a>
 </aside>
 <main id="main"><article>
 <h1 id="working-with-an-assistant">Working with an assistant</h1>
 <p>A Real Engine is made to be used together with an assistant such as Claude. The assistant works in the open editor: it makes a project, builds scenes, changes materials, writes scripts, starts the game and plays it. You see every step in the editor's window as it happens, and every step can be undone.</p>
+<figure data-clips style="max-width:960px"><div class="clip"><img src="../clips/docs/camp.webp" width="1440" height="864" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="1440" height="864" aria-label="The editor while an assistant builds a camp: a fire, stones and bushes appear one after the other, and the light turns golden"><source src="../clips/docs/camp.mp4" type="video/mp4"></video></div><figcaption>An assistant builds a camp in Coin rush. Each step shows up at once.</figcaption></figure>
 <p>It does this through an MCP server, the program <code>real_mcp</code>, that comes with the engine. The server has no logic of its own. It passes each call on to the editor, where the <a href="assistant-tools.html">tools</a> are.</p>
 <h2 id="a-new-project">A new project</h2>
 <p>Projects made in the hub, or by the assistant itself, have everything set up. Start your assistant in the project's folder and ask for what you want:</p>
@@ -65,10 +72,12 @@
 <h2 id="a-project-you-already-have">A project you already have</h2>
 <p>Open it in the editor and choose <strong>Assistant → Set up for this project</strong>. That writes four small files into the project:</p>
 <div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">File</th><th scope="col">What it is for</th></tr></thead><tbody><tr><td><code>.mcp.json</code></td><td>Tells the assistant where the server is</td></tr><tr><td><code>.claude/skills/real-engine/SKILL.md</code></td><td>Teaches it how to work in the editor</td></tr><tr><td><code>AGENTS.md</code></td><td>A short note about the project, for assistants that read it</td></tr><tr><td><code>CLAUDE.md</code></td><td>Points Claude to <code>AGENTS.md</code></td></tr></tbody></table></div>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/menu.webp"><img src="../img/docs/menu.webp" srcset="../img/docs/menu-small.webp 1000w, ../img/docs/menu.webp 1200w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1200" height="720" loading="lazy" alt="The Assistant menu of the editor is open and offers to set up the project"></a><figcaption>The Assistant menu.</figcaption></figure>
 <p>Your own <code>AGENTS.md</code>, <code>CLAUDE.md</code> and other servers in <code>.mcp.json</code> are never changed. The skill is renewed when the engine brings a newer one, so choose the menu entry again after updating the engine.</p>
 <p><code>.mcp.json</code> names the server's program with its full path on your computer. Leave it out of a repository that others use, or let them set it up again.</p>
 <h2 id="what-you-see">What you see</h2>
 <ul><li>New and changed objects appear at once, and get selected.</li><li>The bar at the bottom shows what the assistant just did, in blue, next to a robot.</li><li>When it plays the game, the game view comes to the front. Your mouse stays yours: the game does not catch it while the assistant plays.</li><li><strong>Edit → Undo</strong> takes back the assistant's steps like your own. Each call that changed the scene is one step.</li></ul>
+<figure style="max-width:960px"><a class="zoom" href="../img/assistant.webp"><img src="../img/assistant.webp" srcset="../img/assistant-small.webp 1000w, ../img/assistant.webp 2160w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="2160" height="1290" loading="lazy" alt="Coin rush in the editor with a campfire, stones and bushes that are selected in the list"></a><figcaption>After a request: the new objects are selected, and the bar at the bottom says what was done.</figcaption></figure>
 <p>While the assistant works, the editor draws at full speed, also when its window is behind the one you type in. A few seconds after the last step it goes back to saving power.</p>
 <p>You can work in the editor at the same time. The assistant reads the scene anew before it changes something, so it sees what you did.</p>
 <h2 id="what-it-can-do">What it can do</h2>
@@ -107,12 +116,15 @@
         <a href="../docs/assistant-tools.html">The assistant's tools</a>
         <a href="../docs/scripting.html">Scripting in Lua</a>
         <a href="../docs/csharp.html">Scripting in C#</a>
+        <a href="../docs/rust.html">Games in Rust</a>
         <a href="../docs/script-api.html">Script functions</a>
         <a href="../docs/models.html">3D models</a>
+        <a href="../docs/2d.html">2D games</a>
         <a href="../docs/animation.html">Animation</a>
         <a href="../docs/landscape.html">Landscapes</a>
         <a href="../docs/worlds.html">Worlds from text</a>
         <a href="../docs/interface.html">User interfaces</a>
+        <a href="../docs/questions.html">Common questions</a>
       </nav>
       <a class="maker" href="https://urage.net/">
         <img src="../img/urage.webp" width="72" height="72" alt="">

@@ -1,0 +1,12 @@
+palette #7fe1d8 #62d8de #76d7b5 #5cd5aa #87d265 #7ad038 #6fd38f #6ad07a #8bce8a #5cbace #60c04e #53b78e #39c4a2 #47b05c
+picture 0
+|     0OO0Kd   |     442245   |
+|     KKXXXo   |     846166   |
+|     oK00d    |     882bd    |
+|      KKKl    |      821b    |
+|      KXKo    |      0099    |
+|      0KXd    |      9999    |
+|     dXXXO0x  |     a111bcc  |
+|  lxk00KKOON0 |  add5a36aa20 |
+| OXK0KXXK00O  | a7697667732  |
+| lk0OO0Oo     | 55554003     |

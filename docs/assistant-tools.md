@@ -36,7 +36,7 @@ Makes a new project from one of the editor's presets and opens it. The folder mu
 
 ## project_settings
 
-Shows the project's settings: name, the scene the game starts with, pixel art, whether it is 2D, the fix for mouse jumps in browsers, and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.
+Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether it is 2D, the fix for mouse jumps in browsers, and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.
 
 - `change`: Only the fields to change, for example (name: "Racer", platforms: [Desktop, Web]).
 
@@ -44,13 +44,14 @@ Shows the project's settings: name, the scene the game starts with, pixel art, w
 
 Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts and fonts. Also looks for files that were just written, so call it after adding files to the project folder.
 
-- `kind`: One of: scene, prefab, material, image, model, sound, script, font.
+- `kind`: One of: scene, prefab, material, image, model, sound, script, font, sprite.
 
 ## project_export
 
-Exports the project as a game for Windows that runs without the engine: a program named after the game, its files in a pack, and the licenses. Uses the project as it is saved, so call scene_save first. Answers with the files it wrote and with what to know before giving the game away.
+Exports the project as a game that runs without the engine. For Windows: a program named after the game, its files in a pack, and the licenses. For the web: a page with everything it loads, to upload to a website; only games with Lua scripts, not with C#. Uses the project as it is saved, so call scene_save first. Answers with the files it wrote and with what to know before giving the game away.
 
 - `folder`, needed: The folder to write the game into. It is created if needed.
+- `target`: windows if left out. One of: windows, web.
 
 ## world_build
 
@@ -106,7 +107,7 @@ Shows one object in full: every component as it is written in the scene file, it
 
 ## objects_create
 
-Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Bush, Sun, Point light, 3D camera, Sprite, Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.
+Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Bush, Sun, Point light, 3D camera, Sprite, "Lamp (2D)", Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.
 
 - `objects`, needed
 
@@ -220,6 +221,47 @@ Changes single settings of an object's particle effect, and leaves the others al
 - `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
 - `set`: Settings by name, as particles_get shows them, for example {"rate": 60, "lifetime": [0.5, 1.2], "gravity": [0, 2, 0], "shape": "Cone(angle: 0.3, radius: 0.2)", "color": [[0, [1, 0.6, 0.2, 1]], [1, [1, 0, 0, 0]]]}.
 
+## model_generate
+
+Makes a 3D model of one single thing from words or from a picture with URage Now, a program of its own that has to run on the user's computer: a picture, a model from it, a clean mesh, and a low-poly version. Writes models/<name>.glb and models/<name>_low.glb into the project. This keeps the user's graphics card busy for several minutes, so only do it when the user asked for a model or agreed. Answers at once; follow the work with model_generate_status. Only one is made at a time. Never use it for ground, hills, beaches or water: use world_build, or planes with a material.
+
+- `about`: What it is, how it looks and what it is made of, such as: a wooden treasure chest with iron bands, painted by hand. One thing, seen as a whole. Larger things are put together from several models.
+- `faces`: 3000 for something simple, 6000 if left out, 12000 for something with many parts.
+- `low_faces`: Of the low-poly version. A tenth of `faces` if left out.
+- `name`, needed: The name of the model.
+- `picture`: An image of the project to make it from, instead of words.
+- `replace`: Replace the model of this name that is there.
+
+## model_generate_status
+
+Says how the model that model_generate makes is coming along, and shows the picture it is made from. Look about every 30 seconds. If a step failed, says why; `again` goes on where it stopped.
+
+- `again`: Go on after something failed, without repeating what is finished.
+- `cancel`: Give it up.
+
+## sprite_get
+
+Sprites that are made from 3D models. Each is a recipe, sprites/<name>.sprite.ron, that says how a model is photographed; the images and a prefab are made from it, again after every change. Without a name, lists the recipes and whether their images are up to date. With a name, shows the recipe with all its values, its files, and the animations of its model.
+
+- `sprite`: Such as hero, or sprites/hero.sprite.ron.
+
+## sprite_set
+
+Makes a sprite from a 3D model of the project for a 2D game, or changes how one is made, then takes the pictures and answers with them: the smooth ones above, pixel art below. Writes images/<name>.png and <name>_normal.png for 2D lights, <name>_pixel.png and <name>_pixel_normal.png for pixel art, and sprites/<name>.prefab.ron with the animations set up. Put it into the scene with objects_create and that prefab. A new sprite starts with the first animations of its model, seen from the front as the model was made: look at the pictures, then set `turn` so that it looks to the right.
+
+- `change`: Only the fields to change. All of them: (turn: 90.0 degrees, tilt: 0.0 for how far from above, height: 1.8 meters or 0 for its own, cut: 0.0 to 0.95 missing at the bottom, tint: (1.0, 1.0, 1.0), shade: 0.0 to 1.0 of painted light, show: Still | Turn(pictures: 8, pictures_per_second: 10.0) | Animations([(animation: "Run", name: "run", pictures: 8, from: 0.0, to: 1.0, speed: 1.0, looping: true)]), looks: Both | Smooth | PixelArt, pixels_per_meter: 96, pixel_art: (pixels_per_meter: 16, colors: 28, outline: true, brightness: 0.0), by_itself: true to make the images again whenever the model changes).
+- `make`: Take the pictures now. True if left out.
+- `model`: A model of the project, such as models/hero.glb. Needed for a new sprite.
+- `replace`: Also replace images of the same name that the recipe did not make, or that somebody painted on. Only if the user agrees.
+- `sprite`, needed: The name of the sprite. A new one is made if there is none.
+
+## sprite_make
+
+Takes the pictures of a sprite again, for example after its model changed. Without a name, does it for all sprites whose images are not up to date.
+
+- `replace`: Also replace images that somebody painted on. Only if the user agrees.
+- `sprite`
+
 ## animation_get
 
 Without an object, lists the animations of the project's models and how long they are. With an object, says which animations it has, which one it starts with in the game, and which one the editor shows right now. Also for sprites with pictures in rows.
@@ -230,6 +272,7 @@ Without an object, lists the animations of the project's models and how long the
 
 Plays one animation of an object in the scene view, to look at it with view_picture. This only shows it: the scene stays as it is, unless `keep` is true. Without `clip`, the object shows again what the scene says.
 
+- `at`: Stops at this moment, in seconds from the start of the animation, so a picture shows exactly this pose. animation_get lists the lengths. Not together with `speed`, `looping` or `keep`.
 - `clip`: The name of the animation, such as Run. animation_get lists them.
 - `keep`: Also make it the animation the object starts with in the game. One step of undo.
 - `looping`: Repeats. True if left out.

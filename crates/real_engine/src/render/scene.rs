@@ -7,7 +7,7 @@ use glam::{Mat4, Vec2, Vec3, Vec4};
 use serde::{Deserialize, Serialize};
 
 use super::Mesh;
-use crate::assets::Handle;
+use crate::assets::{Assets, Handle};
 use crate::transform::Transform;
 
 /// Converts a color as picked in an image editor to the linear values used for
@@ -309,6 +309,32 @@ impl Material {
         }
     }
 
+    /// How far the waves of this water lift its surface at a place seen from
+    /// above, `elapsed` seconds after the start ([`Time::elapsed`]). Add it to
+    /// the height of the water, so that boats and swimmers ride the waves.
+    ///
+    /// [`Time::elapsed`]: crate::time::Time::elapsed
+    pub fn wave_height(&self, place: Vec2, elapsed: f32) -> f32 {
+        // The same sum as `waves` in shader.wgsl.
+        const DIRECTIONS: [Vec2; 5] = [
+            Vec2::new(0.80, 0.60),
+            Vec2::new(-0.45, 0.89),
+            Vec2::new(0.98, -0.20),
+            Vec2::new(0.24, -0.97),
+            Vec2::new(-0.83, -0.56),
+        ];
+        let place = place / self.params.z.max(0.01);
+        let time = elapsed * self.params.y;
+        let (mut height, mut frequency, mut amplitude) = (0.0, 0.55f32, 0.5);
+        for direction in DIRECTIONS {
+            let phase = direction.dot(place) * frequency + time * (9.8 * frequency).sqrt() * 0.5;
+            height += phase.sin() * amplitude;
+            frequency *= 1.83;
+            amplitude *= 0.52;
+        }
+        height * self.params.x
+    }
+
     /// Snow settles on surfaces facing up, and ice shows on steep ones.
     pub fn snow_ice() -> Self {
         Self {
@@ -409,6 +435,9 @@ pub struct Sprite {
     pub region: Vec4,
     pub flip_x: bool,
     pub flip_y: bool,
+    /// Shows its picture as it is, whatever [`Light2d`](super::Light2d)s
+    /// there are: for the sky, fire, and everything of the interface.
+    pub unlit: bool,
 }
 
 impl Default for Sprite {
@@ -420,6 +449,7 @@ impl Default for Sprite {
             region: Vec4::new(0.0, 0.0, 1.0, 1.0),
             flip_x: false,
             flip_y: false,
+            unlit: false,
         }
     }
 }
@@ -701,9 +731,11 @@ pub struct Environment {
     /// Strength of light coming from the sky.
     pub ambient: f32,
     pub fog_density: f32,
-    /// Half the width of the area around the camera that has shadows.
+    /// How far sharp shadows reach around the camera, in meters. With high
+    /// quality, softer ones go on to three times as far.
     pub shadow_distance: f32,
-    /// Width of the shadow picture in pixels. More is sharper and costs more.
+    /// Width of a shadow map in pixels. More is sharper and costs more. There
+    /// are several, for near and far. Only ultra quality goes above 2048.
     pub shadow_resolution: u32,
     /// How blurred the edges of shadows are, 0 to 3.
     pub shadow_softness: f32,
@@ -714,8 +746,9 @@ pub struct Environment {
     /// How far away something can be and still darken a place.
     pub ambient_occlusion_radius: f32,
     /// How far things melt into what they touch, in meters: a rock into the
-    /// sand around it, a wall into the floor. Zero keeps every edge hard. See
-    /// [`EdgeBlend`] for single things.
+    /// sand around it, a wall into the floor. Zero keeps every edge hard. Only
+    /// shows when [`QualityPart::SoftEdges`] is on. See [`EdgeBlend`] for
+    /// single things.
     pub edge_blend: f32,
     /// How deep the bumps of the ground and of height maps look from close by,
     /// 0 for flat. They are painted, so the outline of things stays the same.
@@ -820,14 +853,20 @@ pub struct FrameStats {
 }
 
 /// What the renderer leaves out on top of what is outside of the picture. A
-/// resource: without it, everything is on. The picture is the same either way,
-/// so turning it off is only good for measuring.
+/// resource: without it, everything is on. The picture looks the same either
+/// way, so turning it off is only good for measuring.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Culling {
     /// Things that are behind other things.
     pub hidden: bool,
     /// Parts of large meshes, such as a field of grass.
     pub pieces: bool,
+    /// Triangles too small to see: models have simpler versions of themselves
+    /// for when they are far away, which the engine makes while the game runs.
+    pub steps: bool,
+    /// Shadows of things that stand still, which are kept from picture to
+    /// picture.
+    pub shadows: bool,
 }
 
 impl Default for Culling {
@@ -835,9 +874,17 @@ impl Default for Culling {
         Self {
             hidden: true,
             pieces: true,
+            steps: true,
+            shadows: true,
         }
     }
 }
+
+/// Materials that are ready to use but may never be, such as those that come
+/// with the engine. A browser takes seconds to prepare some of them, so these
+/// wait until something that has them comes into view.
+#[derive(Resource, Debug, Clone, Default)]
+pub struct SpareMaterials(pub Vec<Handle<Material>>);
 
 /// How everything is drawn, to look at a scene the way a modelling program
 /// shows it. A resource: without it, things are drawn as they are.
@@ -874,12 +921,14 @@ impl ViewMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize)]
 pub enum QualityLevel {
     /// For old laptops and phones: a smaller picture that is stretched, small
-    /// shadows, no corner shade, mirror images or glow, low-poly models.
+    /// shadows, no corner shade, mirror images or glow, plain water and snow,
+    /// less grass, and fewer triangles.
     Low,
-    /// Corner shade and glow, but no mirror images, and low-poly models from
+    /// Corner shade and glow, but no mirror images, and fewer triangles from
     /// nearer on.
     Medium,
-    /// Everything the scene asks for.
+    /// Everything the scene asks for, except soft edges, see
+    /// [`QualityPart::SoftEdges`].
     #[default]
     High,
     /// The same with the largest shadows, and full models from further away.
@@ -903,6 +952,15 @@ impl QualityLevel {
         Self::ALL.into_iter().find(|level| level.name() == name)
     }
 
+    /// The next finer one that `auto_tune` may go up to.
+    pub(crate) fn higher(self) -> Option<Self> {
+        match self {
+            Self::Low => Some(Self::Medium),
+            Self::Medium => Some(Self::High),
+            Self::High | Self::Ultra => None,
+        }
+    }
+
     /// The next cheaper one, if there is one.
     pub fn lower(self) -> Option<Self> {
         match self {
@@ -924,16 +982,20 @@ pub enum ArtStyle {
     /// Flat facets and plain colors. Things show their [`LowPoly`] version
     /// from everywhere, and meshes the one in [`SimpleMeshes`].
     LowPoly,
+    /// For 2D games. Sprites show the picture that [`PixelImages`] has for
+    /// theirs. Everything else looks as in [`ArtStyle::Stylized`].
+    PixelArt,
 }
 
 impl ArtStyle {
-    pub const ALL: [Self; 2] = [Self::Stylized, Self::LowPoly];
+    pub const ALL: [Self; 3] = [Self::Stylized, Self::LowPoly, Self::PixelArt];
 
     /// The name for scripts and web pages.
     pub fn name(self) -> &'static str {
         match self {
             Self::Stylized => "stylized",
             Self::LowPoly => "low poly",
+            Self::PixelArt => "pixel art",
         }
     }
 
@@ -942,11 +1004,33 @@ impl ArtStyle {
         all.find(|style| style.name().eq_ignore_ascii_case(name.trim()))
     }
 
+    /// Between stylized and low poly, for a button that switches.
     pub fn other(self) -> Self {
         match self {
             Self::Stylized => Self::LowPoly,
-            Self::LowPoly => Self::Stylized,
+            Self::LowPoly | Self::PixelArt => Self::Stylized,
         }
+    }
+}
+
+/// Pixel-art versions of images, for [`ArtStyle::PixelArt`]. Both pictures of a
+/// pair have to be laid out the same, because a sprite keeps its size and its
+/// region.
+#[derive(Resource, Debug, Clone, Default)]
+pub struct PixelImages(std::collections::HashMap<u32, Handle<Image>>);
+
+impl PixelImages {
+    /// Shows `pixels` wherever a sprite shows `image`.
+    pub fn insert(&mut self, image: Handle<Image>, pixels: Handle<Image>) {
+        self.0.insert(image.index, pixels);
+    }
+
+    pub fn remove(&mut self, image: Handle<Image>) {
+        self.0.remove(&image.index);
+    }
+
+    pub fn get(&self, image: Handle<Image>) -> Option<Handle<Image>> {
+        self.0.get(&image.index).copied()
     }
 }
 
@@ -1001,15 +1085,194 @@ impl TextureSize {
     }
 }
 
+/// How fine one part of the picture is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Detail {
+    Off,
+    Low,
+    Medium,
+    High,
+    Ultra,
+}
+
+impl Detail {
+    pub const ALL: [Self; 5] = [Self::Off, Self::Low, Self::Medium, Self::High, Self::Ultra];
+
+    /// As settings, scripts and pages write it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::Low => "low",
+            Self::Medium => "medium",
+            Self::High => "high",
+            Self::Ultra => "ultra",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|detail| detail.name() == name)
+    }
+}
+
+/// The parts of the picture that a player can set on their own. Each goes with
+/// the [`QualityLevel`] until it is set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QualityPart {
+    /// The share of the window's width and height that is drawn: half, three
+    /// quarters or all of it.
+    Resolution,
+    /// How edges lose their stairs. Low only smooths the finished picture, high
+    /// takes four samples of every pixel along an edge, and ultra does both on
+    /// a picture that is drawn one and a half times as large.
+    Antialiasing,
+    /// How sharp shadows are.
+    Shadows,
+    /// Ripples, the lace of the foam, and the light that waves throw on the
+    /// ground below.
+    Water,
+    /// Bumps, cracks deep in the ice, and glitter.
+    Snow,
+    /// How many of the blades of grass are drawn.
+    Plants,
+    /// Stones that stand out of the ground, and how far away they still do.
+    Ground,
+    /// Darker corners, where little light gets in.
+    CornerShade,
+    Glow,
+    /// Mirror images on water and polished things.
+    Reflections,
+    Clouds,
+    /// From how near models are drawn with fewer triangles.
+    Models,
+    /// Where two things touch, their colors run into each other, see
+    /// [`Environment::edge_blend`]. No level turns it on, because it costs more
+    /// than most other parts.
+    SoftEdges,
+}
+
+impl QualityPart {
+    pub const ALL: [Self; 13] = [
+        Self::Resolution,
+        Self::Antialiasing,
+        Self::Shadows,
+        Self::Water,
+        Self::Snow,
+        Self::Plants,
+        Self::Ground,
+        Self::SoftEdges,
+        Self::CornerShade,
+        Self::Glow,
+        Self::Reflections,
+        Self::Clouds,
+        Self::Models,
+    ];
+
+    /// As settings, scripts and pages write it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Resolution => "resolution",
+            Self::Antialiasing => "antialiasing",
+            Self::Shadows => "shadows",
+            Self::Water => "water",
+            Self::Snow => "snow",
+            Self::Plants => "plants",
+            Self::Ground => "ground",
+            Self::CornerShade => "corner shade",
+            Self::Glow => "glow",
+            Self::Reflections => "reflections",
+            Self::Clouds => "clouds",
+            Self::Models => "models",
+            Self::SoftEdges => "soft edges",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|part| part.name() == name)
+    }
+
+    /// What it can be set to. Every choice changes the picture.
+    pub fn choices(self) -> &'static [Detail] {
+        use Detail::*;
+        match self {
+            Self::Shadows => &[Off, Low, Medium, High, Ultra],
+            Self::Antialiasing | Self::SoftEdges => &[Off, Low, High, Ultra],
+            Self::Ground | Self::Clouds | Self::Models => &[Low, Medium, High, Ultra],
+            Self::Resolution | Self::Water | Self::Snow | Self::Plants => &[Low, Medium, High],
+            Self::CornerShade | Self::Glow | Self::Reflections => &[Off, High],
+        }
+    }
+
+    /// What goes with a level.
+    pub fn at(self, level: QualityLevel) -> Detail {
+        let wanted = match (self, level) {
+            (Self::Resolution, QualityLevel::Low) => Detail::Medium,
+            (Self::Antialiasing, QualityLevel::Low) => Detail::Low,
+            (Self::Resolution | Self::Antialiasing, _) => Detail::High,
+            (Self::SoftEdges, _) => Detail::Off,
+            (Self::Reflections, QualityLevel::Low | QualityLevel::Medium) => Detail::Off,
+            (Self::CornerShade | Self::Glow, QualityLevel::Low) => Detail::Off,
+            (_, QualityLevel::Low) => Detail::Low,
+            (_, QualityLevel::Medium) => Detail::Medium,
+            (_, QualityLevel::High) => Detail::High,
+            (_, QualityLevel::Ultra) => Detail::Ultra,
+        };
+        // The finest there is, or for things that are on or off, on.
+        let choices = self.choices().iter().copied();
+        choices
+            .clone()
+            .find(|choice| *choice >= wanted)
+            .unwrap_or(choices.last().expect("every part has choices"))
+    }
+}
+
+/// The parts that were set on their own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(from = "Vec<Option<Detail>>", into = "Vec<Option<Detail>>")]
+pub struct QualityParts([Option<Detail>; QualityPart::ALL.len()]);
+
+/// Settings that were saved before a part was added stay readable.
+impl From<Vec<Option<Detail>>> for QualityParts {
+    fn from(saved: Vec<Option<Detail>>) -> Self {
+        let mut parts = Self::default();
+        parts
+            .0
+            .iter_mut()
+            .zip(saved)
+            .for_each(|(to, from)| *to = from);
+        parts
+    }
+}
+
+impl From<QualityParts> for Vec<Option<Detail>> {
+    fn from(parts: QualityParts) -> Self {
+        parts.0.to_vec()
+    }
+}
+
 /// The quality in use, and whether it may go down on its own.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Quality {
     pub level: QualityLevel,
-    /// Steps down one level whenever the picture stays below
-    /// [`Quality::SLOWEST`] pictures a second for a few seconds. It never
-    /// steps up again by itself, so the picture does not flip back and forth.
+    /// Parts of the picture that do not go with the level, see
+    /// [`Quality::set_part`].
+    pub parts: QualityParts,
+    /// Makes the picture cheaper whenever the game stays below
+    /// [`Quality::SLOWEST`] pictures a second. In 3D the picture first gets
+    /// smaller, and larger again when there is room, unless
+    /// [`QualityPart::Resolution`] was set. If that is not enough, the level
+    /// steps down. That never steps up again by itself, except with
+    /// [`Quality::starts_low`].
     pub auto_tune: bool,
+    /// The share of the usual width and height that `auto_tune` draws now. It
+    /// is found out anew in every game.
+    #[serde(skip_serializing)]
+    pub auto_resolution: f32,
+    /// For phones and tablets: with `auto_tune`, the game starts on the lowest
+    /// level with a small picture, and goes up while it stays fast. The other
+    /// way round, a weak phone would stand still before anything steps down.
+    #[serde(skip)]
+    pub starts_low: bool,
     /// Can be changed at any time. The images follow over the next pictures.
     pub textures: TextureSize,
 }
@@ -1018,7 +1281,10 @@ impl Default for Quality {
     fn default() -> Self {
         Self {
             level: QualityLevel::High,
+            parts: QualityParts::default(),
             auto_tune: false,
+            auto_resolution: 1.0,
+            starts_low: false,
             textures: TextureSize::Auto,
         }
     }
@@ -1033,27 +1299,59 @@ impl Quality {
     /// What the scene asks for, cut down to what this level allows.
     pub fn limit(&self, environment: &Environment) -> Environment {
         let mut allowed = environment.clone();
-        let largest_shadows = match self.level {
-            QualityLevel::Low => 1024,
-            QualityLevel::Medium => 2048,
-            QualityLevel::High => 4096,
-            QualityLevel::Ultra => 8192,
+        let shadows = self.part(QualityPart::Shadows);
+        let largest_shadows = match shadows {
+            Detail::Off | Detail::Low => 1024,
+            Detail::Medium => 2048,
+            Detail::High => 2048,
+            Detail::Ultra => 4096,
         };
         allowed.shadow_resolution = allowed.shadow_resolution.min(largest_shadows);
-        if self.level == QualityLevel::Ultra {
+        if shadows == Detail::Ultra {
             allowed.shadow_resolution = allowed.shadow_resolution.max(4096);
         }
-        if self.level <= QualityLevel::Medium {
-            allowed.reflections = false;
-        }
-        if self.level == QualityLevel::Low {
+        allowed.reflections &= self.part(QualityPart::Reflections) != Detail::Off;
+        if self.part(QualityPart::CornerShade) == Detail::Off {
             allowed.ambient_occlusion = 0.0;
-            allowed.edge_blend = 0.0;
+        }
+        if self.part(QualityPart::Ground) < Detail::High {
             allowed.relief = 0.0;
-            // The colors of a look cost next to nothing, its glow does.
+        }
+        if self.part(QualityPart::SoftEdges) == Detail::Off {
+            allowed.edge_blend = 0.0;
+        }
+        // The colors of a look cost next to nothing, its glow does.
+        if self.part(QualityPart::Glow) == Detail::Off {
             allowed.look.bloom = 0.0;
         }
         allowed
+    }
+
+    /// How fine a part of the picture is: what it was set to, or what goes with
+    /// the level.
+    pub fn part(&self, part: QualityPart) -> Detail {
+        self.own_part(part).unwrap_or(match part {
+            // Changing it builds all programs anew, which would make a slow
+            // computer stop just when it steps down. So it stays as it is.
+            QualityPart::Antialiasing if self.auto_tune => match self.starts_low {
+                true => Detail::Low,
+                false => Detail::High,
+            },
+            _ => part.at(self.level),
+        })
+    }
+
+    /// What a part was set to on its own.
+    pub fn own_part(&self, part: QualityPart) -> Option<Detail> {
+        self.parts.0[part as usize]
+    }
+
+    /// Sets a part on its own, or lets it go with the level again. Something
+    /// that is not among its choices changes nothing.
+    pub fn set_part(&mut self, part: QualityPart, detail: Option<Detail>) {
+        if detail.is_none_or(|detail| part.choices().contains(&detail)) {
+            self.parts.0[part as usize] = detail;
+        }
     }
 
     /// How many times the width and height of images are halved.
@@ -1068,94 +1366,105 @@ impl Quality {
         }
     }
 
-    /// The share of the window's width and height that is drawn. The rest is
-    /// stretched.
+    /// How much of the window's width and height is drawn now, 0 to 1.
+    pub fn resolution(&self) -> f32 {
+        let share = match self.part(QualityPart::Resolution) {
+            Detail::Off | Detail::Low => 0.5,
+            Detail::Medium => 0.75,
+            Detail::High | Detail::Ultra => 1.0,
+        };
+        match self.auto_tune && self.own_part(QualityPart::Resolution).is_none() {
+            true => share * self.auto_resolution,
+            false => share,
+        }
+    }
+
+    /// How large the picture is drawn, next to the window. It is stretched or
+    /// shrunk to fit. More than [`Quality::resolution`] with the best
+    /// antialiasing.
     pub fn render_scale(&self) -> f32 {
-        match self.level {
-            QualityLevel::Low => 0.75,
-            _ => 1.0,
+        let share = self.resolution();
+        match self.part(QualityPart::Antialiasing) {
+            Detail::Ultra => share * 1.5,
+            _ => share,
         }
     }
 
-    /// How much further or nearer than usual models change to their low-poly
-    /// version. `None` shows the low-poly version everywhere.
-    pub fn detail_reach(&self) -> Option<f32> {
-        match self.level {
-            QualityLevel::Low => None,
-            QualityLevel::Medium => Some(0.6),
-            QualityLevel::High => Some(1.0),
-            QualityLevel::Ultra => Some(2.0),
+    /// How many samples a pixel gets along the edges of things.
+    pub(super) fn samples(&self) -> u32 {
+        match self.part(QualityPart::Antialiasing) {
+            Detail::Off | Detail::Low => 1,
+            _ => 4,
         }
     }
-}
 
-/// What has been seen since the last decision: seconds, pictures, and whether
-/// the first stretch after the start is over.
-#[derive(Default)]
-pub(crate) struct Watched {
-    seconds: f32,
-    pictures: u32,
-    settled: bool,
-}
+    /// The share of the blades of grass that is drawn.
+    pub(super) fn blades(&self) -> f32 {
+        match self.part(QualityPart::Plants) {
+            Detail::Off | Detail::Low => 0.4,
+            Detail::Medium => 0.7,
+            Detail::High | Detail::Ultra => 1.0,
+        }
+    }
 
-/// Steps the quality down when the computer cannot keep up.
-pub(crate) fn tune_quality(
-    time: Res<crate::time::Time>,
-    mut quality: ResMut<Quality>,
-    mut watched: Local<Watched>,
-) {
-    if !quality.auto_tune {
-        *watched = Watched::default();
-        return;
-    }
-    watched.seconds += time.real_delta;
-    watched.pictures += 1;
-    if watched.seconds < Quality::PATIENCE {
-        return;
-    }
-    let rate = watched.pictures as f32 / watched.seconds;
-    // The first stretch builds programs and loads things, which says nothing
-    // about how fast the game will run.
-    let judged = std::mem::replace(&mut watched.settled, true);
-    (watched.seconds, watched.pictures) = (0.0, 0);
-    if judged && rate < Quality::SLOWEST {
-        if let Some(lower) = quality.level.lower() {
-            log::info!("{rate:.0} pictures a second: quality goes down to {lower:?}");
-            quality.level = lower;
+    /// How much further or nearer than usual models are drawn with fewer
+    /// triangles.
+    pub fn detail_reach(&self) -> f32 {
+        match self.part(QualityPart::Models) {
+            Detail::Off | Detail::Low => 0.3,
+            Detail::Medium => 0.6,
+            Detail::High => 1.0,
+            Detail::Ultra => 2.0,
         }
     }
 }
 
 /// A second, lighter version of what a [`MeshRenderer`] on the same entity
-/// shows. It is shown from far away, and everywhere on low quality.
+/// shows. It is shown in [`ArtStyle::LowPoly`], and from the given distance on.
+/// Things get fewer triangles from afar without it too, and keep their look.
 #[derive(Component, Debug, Clone, Copy)]
 #[require(Transform)]
 pub struct LowPoly {
     pub mesh: Handle<Mesh>,
     pub material: Handle<Material>,
-    /// From how many meters away it is shown. Zero picks a distance from the
-    /// size of the thing: [`LowPoly::REACH`] times its radius.
+    /// From how many meters away it is shown in the stylized look too. Zero
+    /// never shows it there.
     pub distance: f32,
 }
 
 impl LowPoly {
-    /// How many of its own radii a thing is away when it gets small enough on
-    /// the screen that the low-poly version looks the same.
-    pub const REACH: f32 = 14.0;
-
-    /// Whether to show it for something of this radius, this far from the
-    /// camera.
-    pub fn shown(&self, radius: f32, distance: f32, quality: &Quality) -> bool {
-        let Some(reach) = quality.detail_reach() else {
-            return true;
-        };
-        let from = if self.distance > 0.0 {
-            self.distance
-        } else {
-            radius * Self::REACH
-        };
-        distance > from * reach
+    /// Whether the stylized look shows it this far from the camera.
+    pub fn shown(&self, distance: f32, quality: &Quality) -> bool {
+        self.distance > 0.0 && distance > self.distance * quality.detail_reach()
     }
+}
+
+/// The triangles of everything in the scene, in view or not, as the style shows
+/// it.
+pub fn all_triangles(world: &mut World) -> u64 {
+    let mut objects = world.query::<(&MeshRenderer, Option<&LowPoly>)>();
+    let sprites = world.query::<&Sprite>().iter(world).count();
+    let billboards = world.resource::<super::Billboards>().0.len();
+    let low_poly = world.get_resource::<ArtStyle>() == Some(&ArtStyle::LowPoly);
+    let simple = world.resource::<SimpleMeshes>();
+    let meshes = world.resource::<Assets<Mesh>>();
+    let in_meshes: u64 = objects
+        .iter(world)
+        .filter_map(|(object, low)| {
+            let mesh = match (low_poly, low) {
+                (true, Some(low)) => low.mesh,
+                _ => object.mesh,
+            };
+            meshes.get(if low_poly {
+                simple.get(mesh).unwrap_or(mesh)
+            } else {
+                mesh
+            })
+        })
+        .map(|mesh| mesh.indices.len() as u64 / 3)
+        .sum();
+    // A flat picture is two triangles.
+    in_meshes + (sprites + billboards) as u64 * 2
 }
 
 #[cfg(test)]
@@ -1177,7 +1486,19 @@ mod tests {
             }
             .limit(&scene)
         };
-        assert_eq!(at(QualityLevel::High), scene);
+        // Everything but soft edges, which only show when they are turned on.
+        let high = Environment {
+            edge_blend: 0.0,
+            ..scene.clone()
+        };
+        assert_eq!(at(QualityLevel::High), high);
+        let mut soft = Quality::default();
+        soft.set_part(QualityPart::SoftEdges, Some(Detail::High));
+        assert_eq!(soft.limit(&scene), scene);
+        // Settings from before there were soft edges.
+        let old = QualityParts::from(vec![Some(Detail::Low)]);
+        assert_eq!(old.0[0], Some(Detail::Low));
+        assert_eq!(old.0[QualityPart::SoftEdges as usize], None);
         let low = at(QualityLevel::Low);
         assert_eq!((low.shadow_resolution, low.ambient_occlusion), (1024, 0.0));
         assert!(!low.reflections && low.look.bloom == 0.0 && low.edge_blend == 0.0);
@@ -1202,7 +1523,79 @@ mod tests {
     }
 
     #[test]
-    fn low_poly_shows_from_afar_and_always_on_low() {
+    fn parts_go_with_the_level_until_they_are_set() {
+        let mut quality = Quality::default();
+        for part in QualityPart::ALL {
+            assert_eq!(QualityPart::from_name(part.name()), Some(part));
+            for level in QualityLevel::ALL {
+                assert!(part.choices().contains(&part.at(level)), "{part:?}");
+            }
+        }
+        quality.set_part(QualityPart::Shadows, Some(Detail::Low));
+        // Water cannot be off.
+        quality.set_part(QualityPart::Water, Some(Detail::Off));
+        quality.level = QualityLevel::Ultra;
+        assert_eq!(quality.part(QualityPart::Shadows), Detail::Low);
+        assert_eq!(quality.part(QualityPart::Water), Detail::High);
+        assert_eq!(quality.part(QualityPart::Glow), Detail::High);
+        assert_eq!(
+            quality.limit(&Environment::default()).shadow_resolution,
+            1024
+        );
+        quality.set_part(QualityPart::Shadows, None);
+        assert_eq!(quality.part(QualityPart::Shadows), Detail::Ultra);
+        quality.level = QualityLevel::Low;
+        assert_eq!(quality.render_scale(), 0.75);
+        // Only on its own does the picture get smaller by itself.
+        quality.auto_resolution = 0.8;
+        assert_eq!(quality.render_scale(), 0.75);
+        quality.auto_tune = true;
+        assert!((quality.render_scale() - 0.6).abs() < 0.001);
+        quality.set_part(QualityPart::Resolution, Some(Detail::High));
+        assert_eq!(quality.render_scale(), 1.0);
+        // Stepping down keeps the antialiasing. On a phone it is the cheap one.
+        assert_eq!(quality.part(QualityPart::Antialiasing), Detail::High);
+        quality.starts_low = true;
+        assert_eq!(quality.part(QualityPart::Antialiasing), Detail::Low);
+        quality.level = QualityLevel::High;
+        assert_eq!(quality.part(QualityPart::Antialiasing), Detail::Low);
+        quality.level = QualityLevel::Low;
+        (quality.starts_low, quality.auto_tune) = (false, false);
+        assert_eq!(quality.part(QualityPart::Antialiasing), Detail::Low);
+        assert_eq!(quality.part(QualityPart::Glow), Detail::Off);
+    }
+
+    #[test]
+    fn the_count_of_all_triangles_goes_with_the_style() {
+        let mut app = crate::app::App::new();
+        let world = &mut app.world;
+        let mut add = |triangles: usize| {
+            let mesh = Mesh {
+                indices: vec![0; triangles * 3],
+                ..Default::default()
+            };
+            world.resource_mut::<Assets<Mesh>>().add(mesh)
+        };
+        let (full, low, lake, simple_lake) = (add(100), add(10), add(50), add(5));
+        let material = Material::lit(Vec4::ONE);
+        let material = world.resource_mut::<Assets<Material>>().add(material);
+        let shown = |mesh| MeshRenderer { mesh, material };
+        let variant = LowPoly {
+            mesh: low,
+            material,
+            distance: 0.0,
+        };
+        world.spawn((shown(full), variant));
+        world.spawn(shown(lake));
+        let mut simple = world.resource_mut::<SimpleMeshes>();
+        simple.insert(lake, simple_lake);
+        assert_eq!(all_triangles(world), 150);
+        world.insert_resource(ArtStyle::LowPoly);
+        assert_eq!(all_triangles(world), 15);
+    }
+
+    #[test]
+    fn low_poly_shows_from_the_distance_that_was_asked_for() {
         let variant = LowPoly {
             mesh: crate::assets::Assets::<Mesh>::default().add(Mesh::default()),
             material: crate::assets::Assets::<Material>::default().add(Material::lit(Vec4::ONE)),
@@ -1214,17 +1607,13 @@ mod tests {
             ..Default::default()
         };
         let high = at(QualityLevel::High);
-        assert!(!variant.shown(1.0, 5.0, &high));
-        assert!(variant.shown(1.0, 20.0, &high));
-        // Larger things stay detailed for longer.
-        assert!(!variant.shown(3.0, 20.0, &high));
-        assert!(variant.shown(1.0, 1.0, &at(QualityLevel::Low)));
-        assert!(variant.shown(1.0, 10.0, &at(QualityLevel::Medium)));
-        assert!(!variant.shown(1.0, 20.0, &at(QualityLevel::Ultra)));
+        // Another look is nothing that a quality may bring.
+        assert!(!variant.shown(500.0, &at(QualityLevel::Low)));
         let fixed = LowPoly {
             distance: 50.0,
             ..variant
         };
-        assert!(!fixed.shown(1.0, 40.0, &high) && fixed.shown(1.0, 60.0, &high));
+        assert!(!fixed.shown(40.0, &high) && fixed.shown(60.0, &high));
+        assert!(fixed.shown(40.0, &at(QualityLevel::Medium)));
     }
 }

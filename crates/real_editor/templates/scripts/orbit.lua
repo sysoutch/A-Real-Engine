@@ -1,5 +1,7 @@
--- Stays behind the player and turns around them with the mouse or the right
--- stick. Click to catch the mouse, press Escape to let it go.
+local Controls = require("controls")
+
+-- Stays behind the player and turns around them with the mouse, a finger or
+-- the right stick. Click to catch the mouse, press Escape to let it go.
 local Orbit = {
 	active = true, -- switch_view.lua turns this on and off
 	target = "Player",
@@ -23,7 +25,7 @@ function Orbit:update(dt)
 	end
 	input.lock_mouse(not self.free)
 
-	local moved = input.mouse_moved() * self.mouse_speed
+	local moved = Controls.look() * self.mouse_speed
 	local stick = vec(input.pad_axis("right x"), -input.pad_axis("right y")) * self.stick_speed * dt
 	self.turn = self.turn - moved.x - stick.x
 	self.tilt = math.max(-10, math.min(80, self.tilt + moved.y + stick.y))

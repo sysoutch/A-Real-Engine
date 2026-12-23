@@ -13,6 +13,12 @@ A project is a folder with a `project.ron` in it. **Open folder…** opens any
 such folder, and the cross at the end of a line takes a project off the list.
 The folder stays where it is.
 
+Every project in the list shows a picture of the scene that was open last: a 3D
+scene as you last looked at it, a 2D scene through the game's camera. The
+pictures are kept with the editor's own settings, not in the project.
+
+![The hub with a list of projects, each with a picture of its last scene](../website/img/docs/hub.webp "The hub. Each project shows the scene that was open last.")
+
 An assistant such as Claude can do all of this too, and then go on working in
 the editor while you watch: see [Working with an assistant](assistant.md).
 
@@ -33,6 +39,8 @@ Choose what to start from, give it a name and a folder, and press **Create
 project**. It opens in the editor, and **Play** runs it at once. What does not
 fit together cannot be chosen, and says why when the mouse is on it.
 
+![The page for a new project, with game types, cameras and a picture of the chosen preset](../website/img/hub.webp "The page for a new project. The picture changes with what you choose.")
+
 | Choice | Meaning |
 | --- | --- |
 | Kind | 2D with flat pictures, or 3D with models, light and shadows |
@@ -42,13 +50,21 @@ fit together cannot be chosen, and says why when the mouse is on it.
 | Angle | Where a camera outside of the player looks from: free, sidescroller, top-down or isometric |
 
 The choice sets up the controls and is kept in `project.ron`. It can be changed
-in the editor under **Project**. A finished game can be exported for Windows,
-see [below](#exporting-a-game). The other platforms follow.
+in the editor under **Project**. A finished game can be exported for Windows
+and for browsers, see [below](#exporting-a-game). Apps for phones follow.
 
 ## Exporting a game
 
-**File → Export for Windows…** asks for a folder and writes the game into it.
-It then runs on any Windows computer, without the engine:
+**File → Export…** asks whether the game is for Windows or for browsers, then for
+a folder, and writes the game into it. Others can then play it without the engine.
+
+- The export takes the project as it is saved, so save first.
+- Only what a game uses is packed. Files of the editor, of an assistant and of
+  code editors stay out.
+- An editor that was built from source has no `licenses.txt` next to it and
+  says so. `node installer/licenses.mjs licenses.txt` makes one.
+
+### For Windows
 
 | File | What it is |
 | --- | --- |
@@ -57,22 +73,58 @@ It then runs on any Windows computer, without the engine:
 | `licenses.txt` | The license texts of the libraries in the program. They have to come along |
 | `csharp` | The compiled C# scripts. Only when the game has some |
 
+![A message says that the game is exported, names its files and offers to start it](../website/img/docs/export.webp "An exported game, ready to start or to zip.")
+
 The folder is the whole game: zip it to give it away. The game starts with the
 scene that `project.ron` names as `main_scene`, as **Play** does.
 
-- The export takes the project as it is saved, so save first.
-- Only what a game uses is packed. Files of the editor, of an assistant and of
-  code editors stay out.
 - A game with Lua scripts needs nothing else. A game with C# scripts needs the
   free .NET Runtime on the computer it is played on, and tells so when it is
   missing. Exporting one needs the .NET SDK, as writing C# does.
-- An editor that was built from source has no `licenses.txt` next to it and
-  says so. `node installer/licenses.mjs licenses.txt` makes one.
-- The program has the engine's icon for now, and Windows may warn about a
-  program it does not know.
+- The program shows the project's name and icon in the Explorer, the taskbar and
+  the Task Manager. Choose an image of the project as the **Icon** under
+  **Project**, best a square one with 256 pixels or more. Without one, the game
+  has the engine's gem.
+- Windows may warn about a program it does not know.
+
+### For browsers
+
+This comes with the version after 0.3.1.
+
+| File | What it is |
+| --- | --- |
+| `index.html` | The page that shows the game, with a bar while it loads. Start here if you want to change how it looks |
+| `game.pack` | The project's files in one |
+| `game.js`, `game_bg.wasm` | The engine |
+| `icon.png` | The project's icon, for the tab and for phones |
+| `licenses.txt` | The license texts of the libraries |
+
+Browsers do not start a game from a file. **Start the game** in the message after
+the export shows it on your own computer. For others, upload the whole folder to a
+website. Any host for plain files works, and pages like itch.io take it as a zip.
+
+- Scripts have to be written in Lua. C# scripts do not run in browsers yet, and
+  the export says so.
+- It plays with WebGPU, and with WebGL 2 where that is missing. Add `?webgl` to
+  the address to see how it looks there.
+- What scripts [save](scripting.md#saving) stays in the browser of each player.
+- On phones, the game shows [buttons for fingers](interface.md) if it has some.
+- The engine is about 17 MB, and about 6 MB when the website compresses it (gzip
+  or Brotli). Most hosts do.
+- With WebGPU, the game is ready about a second after it is loaded. With WebGL 2 on
+  Windows, a 3D game takes about ten seconds the first time, and a 2D game two.
+- Each material that comes with the engine takes some of that time, so a game only
+  gets those ready that its scenes, prefabs or scripts name.
+- Export into an empty folder, or into the one of the last export. An
+  `index.html` that is not from an export is never replaced.
+- An editor that was built from source needs the player for browsers once:
+  `web\build.ps1 -Player`.
+
+### Without the window
 
 An assistant does the same with the tool `project_export`, and a script with
-`real_editor --export <project folder> <folder>`, which opens no window.
+`real_editor --export <project folder> <folder>`, which opens no window. Add `web`
+at the end for browsers.
 
 ## Game types
 
@@ -90,9 +142,11 @@ Every project is small on purpose: a scene, a player, a camera and a few short
 Lua scripts in its `scripts` folder. They are starting points, so change and
 delete what you like. [Scripting](scripting.md) explains how they work.
 
+![Six small games: a jump and run, a shooter, a kart race, blocks, an adventure and a puzzle](../website/img/docs/games.webp "What the game types make in 3D.")
+
 3D projects also get a `models` folder with what they use: a figure, a kart and
-a crate, each with a low-poly version (`figure_low.glb`) that is shown from far
-away and in the low-poly style. The figure has the animations Idle, Walk, Run,
+a crate, each with a low-poly version (`figure_low.glb`) for the low-poly
+style. The figure has the animations Idle, Walk, Run,
 Jump, Cheer and Sit. Its **AnimationStates** pick one by how fast the player
 moves, so no script has to. To use another figure, put its model into the folder
 and choose it with **Replace with…** (see [Models](models.md)).
@@ -110,6 +164,10 @@ Each way of looking at the game is one script on the camera:
 | `switch_view` | Changes between two of them with a key |
 | `camera_2d` | Keeps the player in the picture of a 2D game |
 
+![The same kind of game from six cameras: first person, free, from the side, isometric, from above and from a driver's seat](../website/img/docs/cameras.webp "Six ways of looking at a game.")
+
+[![A kart drives laps around an island while the camera follows behind it](../website/clips/docs/kart.webp "The kart preset with its chase camera.")](../website/clips/docs/kart.mp4)
+
 ## Controls
 
 All scripts ask `controls.lua` what the player wants, so keys, gamepads and
@@ -126,6 +184,10 @@ end
 
 With **Mobile** chosen, the scene has an object named **Touch** with a button for
 every direction. `touch.lua` tells `controls.lua` which of them are held, using
-`held` of a button (see [user interfaces](interface.md)). On a computer the
-buttons are hidden, unless the project is only for phones. For now one finger
-counts at a time, so running and jumping together needs a keyboard or a gamepad.
+`held` of a button (see [user interfaces](interface.md)). Any
+number of fingers count at the same time. A finger that is dragged next to the
+buttons turns the view (`Controls.look()`), and in games seen from above or from
+the side a tap shoots or builds at that place. On a computer the buttons are
+hidden until someone touches the screen, unless the project is only for phones.
+
+![A game on a phone, with round buttons for the directions and for jumping](../website/img/docs/phone.webp "A project for phones comes with buttons for fingers.")

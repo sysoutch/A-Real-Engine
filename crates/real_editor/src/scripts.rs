@@ -109,6 +109,17 @@ pub fn choose_language(ui: &mut Ui, csharp: &mut bool) {
 
 /// Opens a file or a folder with the program that the computer uses for it.
 pub(crate) fn open_file(path: &Path) {
+    // Explorer does not understand forward slashes.
+    let path: PathBuf = path.components().collect();
+    open(&path);
+}
+
+/// Shows a page in the browser.
+pub(crate) fn open_address(address: &str) {
+    open(Path::new(address));
+}
+
+fn open(what: &Path) {
     let program = if cfg!(windows) {
         "explorer"
     } else if cfg!(target_os = "macos") {
@@ -116,10 +127,8 @@ pub(crate) fn open_file(path: &Path) {
     } else {
         "xdg-open"
     };
-    // Explorer does not understand forward slashes.
-    let path: PathBuf = path.components().collect();
-    if let Err(error) = std::process::Command::new(program).arg(&path).spawn() {
-        log::error!("could not open {}: {error}", path.display());
+    if let Err(error) = std::process::Command::new(program).arg(what).spawn() {
+        log::error!("could not open {}: {error}", what.display());
     }
 }
 

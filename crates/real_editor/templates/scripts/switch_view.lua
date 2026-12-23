@@ -1,4 +1,6 @@
--- Changes between two camera scripts of this object with a key.
+local Controls = require("controls")
+
+-- Changes between two camera scripts of this object with a key or a button.
 local SwitchView = {
 	key = "v",
 	first = "first_person", -- the names of the two script files
@@ -6,7 +8,7 @@ local SwitchView = {
 }
 
 function SwitchView:update()
-	if not (input.key_pressed(self.key) or input.pad_pressed("y")) then
+	if not Controls.change_view(self.key) then
 		return
 	end
 	local first, second = self.entity:script(self.first), self.entity:script(self.second)

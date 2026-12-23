@@ -7,6 +7,7 @@ use real_scene::{Prefabs, Registry, SceneEntity, Scenes};
 use crate::api::ScriptApi;
 use crate::component;
 use crate::data::{map, Args, Data};
+use crate::saves::Saves;
 
 /// Objects to remove, and the scene to show, once all scripts have run. Until
 /// then other scripts can still use them.
@@ -291,11 +292,19 @@ fn input(api: &mut ScriptApi) {
     .function("input.mouse_moved", "", "How far the mouse moved since the last frame", |world, _| {
         Ok(world.resource::<Input>().mouse_delta.extend(0.0))
     })
+    .function("input.dragged", "", "How far a finger was dragged over the game since the last frame, for looking around. The picture counts as 720 high, or as 720 wide if it is higher than wide. Fingers on a button do not count", |world, _| {
+        let window = world.resource::<WindowState>();
+        let scale = 720.0 / window.width.min(window.height).max(1) as f32;
+        Ok((world.resource::<Input>().dragged() * scale).extend(0.0))
+    })
     .function("input.scroll", "", "How far the mouse wheel turned since the last frame", |world, _| {
         Ok(world.resource::<Input>().scroll.y)
     })
     .function("input.lock_mouse", "locked", "Hides the mouse and keeps it in the window, for looking around", |world, args| {
-        world.resource_mut::<WindowState>().cursor_locked = args.flag(0)?;
+        // There is no mouse to catch while the player uses fingers.
+        let input = world.resource::<Input>();
+        let fingers = input.touch || input.touch_device;
+        world.resource_mut::<WindowState>().cursor_locked = args.flag(0)? && !fingers;
         Ok(())
     })
     .function("input.fix_mouse_jumps", "on", "Whether false jumps of the mouse are left out, which browsers report now and then. The project's settings say how a game starts: on, unless changed. For a setting in the game's menu", |world, args| {
@@ -329,6 +338,13 @@ fn quality_name(level: QualityLevel) -> &'static str {
     }
 }
 
+fn quality_part(name: &str) -> Result<QualityPart, String> {
+    QualityPart::from_name(&name.trim().to_lowercase()).ok_or_else(|| {
+        let names = QualityPart::ALL.map(QualityPart::name).join(", ");
+        format!("the picture has no part `{name}`, only {names}")
+    })
+}
+
 fn game(api: &mut ScriptApi) {
     api.function("sky.set", "name", "Gives the game a ready-made sky and turns its sun to suit: Clear, Fair, Overcast, Storm, Golden hour, Sunset, Night, Aurora or Candy", |world, args| {
         let name = args.text(0)?;
@@ -338,6 +354,16 @@ fn game(api: &mut ScriptApi) {
         })?;
         sky.apply(world);
         Ok(())
+    })
+    .function("water.height", "place", "How high the surface of the water at a place is right now, with its waves, or nil where there is no water. For boats and swimmers", |world, args| {
+        let place = args.vector(0)?;
+        Ok(real_engine::render::water_height(world, place))
+    })
+    .function("save.write", "name, value", "Keeps a value for the next time the game is played: a number, text, true or false, a vector or a table of them. nil forgets it. The name is made of letters, digits, - and _", |world, args| {
+        world.resource_mut::<Saves>().write(args.text(0)?, args.get(1))
+    })
+    .function("save.read", "name", "What save.write kept under this name, or nil", |world, args| {
+        world.resource_mut::<Saves>().read(args.text(0)?)
     })
     .function("time.delta", "", "Seconds since the last frame", |world, _| {
         Ok(world.resource::<Time>().delta)
@@ -384,7 +410,7 @@ fn game(api: &mut ScriptApi) {
         world.resource_mut::<Quality>().level = level;
         Ok(())
     })
-    .function("quality.auto", "on", "With `true` the quality steps down by itself when the game stays below 50 pictures a second. It never steps up by itself", |world, args| {
+    .function("quality.auto", "on", "With `true` the picture gets cheaper by itself when the game stays below 50 pictures a second: first a 3D picture is drawn smaller, and larger again when there is room, then the quality steps down. It never steps up by itself, except on phones and tablets: there it starts low and goes up while the game is fast", |world, args| {
         world.resource_mut::<Quality>().auto_tune = args.flag(0)?;
         Ok(())
     })
@@ -395,16 +421,34 @@ fn game(api: &mut ScriptApi) {
         world.resource_mut::<Quality>().textures = size;
         Ok(())
     })
+    .function("quality.part", "part", "How fine one part of the picture is: `\"off\"`, `\"low\"`, `\"medium\"`, `\"high\"` or `\"ultra\"`. The parts are resolution, antialiasing, shadows, water, snow, plants, ground, soft edges, corner shade, glow, reflections, clouds and models", |world, args| {
+        let part = quality_part(args.text(0)?)?;
+        Ok(world.resource::<Quality>().part(part).name())
+    })
+    .function("quality.set_part", "part, name", "Sets one part of the picture on its own, such as `\"shadows\"` to `\"low\"`. With `\"auto\"` it goes with the quality again", |world, args| {
+        let part = quality_part(args.text(0)?)?;
+        let name = args.text(1)?.trim().to_lowercase();
+        let detail = part.choices().iter().copied().find(|choice| choice.name() == name);
+        if detail.is_none() && name != "auto" {
+            let choices: Vec<_> = part.choices().iter().map(|choice| choice.name()).collect();
+            return Err(format!("{} cannot be `{name}`. Use auto, {}", part.name(), choices.join(", ")));
+        }
+        world.resource_mut::<Quality>().set_part(part, detail);
+        Ok(())
+    })
+    .function("quality.resolution", "", "How much of the window's width and height is drawn now, 0 to 1. Texts and buttons are always drawn in full", |world, _| {
+        Ok(world.resource::<Quality>().resolution())
+    })
     .function("quality.is_auto", "", "Whether the quality steps down by itself", |world, _| {
         Ok(world.resource::<Quality>().auto_tune)
     })
-    .function("style.get", "", "How the game is drawn: `\"stylized\"` or `\"low poly\"`", |world, _| {
+    .function("style.get", "", "How the game is drawn: `\"stylized\"`, `\"low poly\"` or `\"pixel art\"`", |world, _| {
         Ok(world.resource::<ArtStyle>().name())
     })
-    .function("style.set", "name", "Draws the whole game `\"stylized\"`, or `\"low poly\"` with flat facets and plain colors", |world, args| {
+    .function("style.set", "name", "Draws the whole game `\"stylized\"`, `\"low poly\"` with flat facets and plain colors, or in 2D `\"pixel art\"` with the images whose names end with `_pixel`", |world, args| {
         let name = args.text(0)?;
         let style = ArtStyle::from_name(name)
-            .ok_or_else(|| format!("there is no style named `{name}`. Use stylized or low poly"))?;
+            .ok_or_else(|| format!("there is no style named `{name}`. Use stylized, low poly or pixel art"))?;
         *world.resource_mut::<ArtStyle>() = style;
         Ok(())
     })
@@ -520,7 +564,7 @@ fn objects(api: &mut ScriptApi) {
         world.resource_mut::<Later>().remove.push(entity);
         Ok(())
     })
-    .method("keep", "", "Keeps the object when another scene is loaded", |world, entity, _| {
+    .method("keep", "", "Keeps the object and everything inside when another scene is loaded", |world, entity, _| {
         world.entity_mut(entity).insert(real_scene::Keep);
         Ok(())
     });

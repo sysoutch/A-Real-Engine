@@ -45,8 +45,8 @@ impl fmt::Debug for Sound {
 #[derive(Clone)]
 pub(crate) enum SoundData {
     Decoded(StaticSoundData),
-    /// Compressed file contents, decoded on a thread while playing.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// Compressed file contents, decoded while playing: on a thread, or in
+    /// browsers a little at a time.
     Streamed(Arc<[u8]>),
 }
 
@@ -62,7 +62,6 @@ impl Sound {
     }
 
     /// Keeps the file compressed and decodes it while playing. Best for music.
-    /// Browsers have no threads for this, so there it is decoded up front.
     pub fn streamed(bytes: impl Into<Arc<[u8]>>) -> Result<Self, SoundError> {
         let bytes = bytes.into();
         #[cfg(not(target_arch = "wasm32"))]
@@ -74,6 +73,14 @@ impl Sound {
                     data: SoundData::Streamed(bytes),
                 });
             }
+        }
+        #[cfg(target_arch = "wasm32")]
+        if let Ok(seconds) = crate::stream::seconds(&bytes) {
+            return Ok(Self {
+                max_copies: 1,
+                seconds,
+                data: SoundData::Streamed(bytes),
+            });
         }
         // Some files do not state their length, which streaming needs.
         Self::from_bytes(&bytes)

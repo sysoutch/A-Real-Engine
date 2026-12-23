@@ -47,8 +47,9 @@ fn joint_rotation(axis: Vec3, _hinge: bool) -> Rotation {
     Quat::from_rotation_arc(Vec3::X, axis.normalize_or(Vec3::X))
 }
 
-/// Moves a character and returns the distance covered. Rapier finds moving
-/// ground by itself, so `_carry` is only needed in 2D.
+/// Moves a character and returns the distance covered. `carry` is the movement of
+/// the ground. Rapier only follows ground that the character bumps into during
+/// the step, which leaves it behind on some, so what is missing is added here.
 #[allow(clippy::too_many_arguments)]
 fn walk(
     settings: &KinematicCharacterController,
@@ -57,12 +58,24 @@ fn walk(
     shape: &dyn Shape,
     start: &Pose,
     wanted: Vector,
-    _carry: Option<Vector>,
+    carry: Option<Vector>,
     hits: &mut Vec<CharacterCollision>,
 ) -> Vector {
-    settings
+    let walked = settings
         .move_shape(dt, queries, shape, start, wanted, |hit| hits.push(hit))
-        .translation
+        .translation;
+    let carry = carry.unwrap_or_default();
+    let along = carry - settings.up * carry.dot(settings.up);
+    let length = along.length();
+    if length < 1.0e-6 {
+        return walked;
+    }
+    let way = along / length;
+    let missing = (length - (walked - wanted).dot(way)).clamp(0.0, length);
+    let place = Pose::from_translation(walked) * *start;
+    // A move of its own, so that walls in the way still count.
+    let rest = settings.move_shape(dt, queries, shape, &place, way * missing, |_| {});
+    walked + rest.translation
 }
 
 fn cuboid(half: Vec3) -> SharedShape {

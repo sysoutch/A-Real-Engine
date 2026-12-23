@@ -29,6 +29,8 @@ Website: https://arealengine.com. Code: https://github.com/sysoutch/arealengine.
   `real_*` and `RealEngine`.
 - Feature crates depend only on `real_engine` (`real_script` also on
   `real_scene`). `real_runtime` joins them, and `real_editor` builds on that.
+- `real_sprites` makes pictures from 3D models for the editor and the demos
+  (desktop only). Games never contain it.
 - New script functions work in Lua and C#: add them to
   `crates/real_script/csharp/Api.cs` too (a test checks this), then run
   `cargo run -p real_runtime --example script_api` to renew `docs/script-api.md`.
@@ -63,13 +65,44 @@ cargo fmt --check
 
 - Pictures of the editor: `cargo run -p real_editor -- --shot <folder>`
 - Pictures of a demo: `cargo run -p real_demos --example coin_rush -- --shot <folder>`
+- Pictures of every menu and level of Coin rush, at any size and in both styles:
+  `cargo run -p real_demos --example coin_rush -- --tour <folder> 390x844 "low poly" fingers`.
+  `--cards <folder>` makes the pictures of its choice of levels, which go smaller
+  into `games/coin_rush/images/level_N.jpg`.
+- The same for Glyph Mine: `cargo run -p real_demos --example glyph_mine -- --tour
+  <folder> 390x844 fingers`. Its scenes, prefabs, sounds and images are written by
+  `python games/tools/glyph_mine/build.py` from the letters in `games/glyph_mine/art`
+  and the maps in `levels`: change those and the builder, never the files it writes.
+- The music of the games comes from the Beat Maker of URage. `node games/tools/music.mjs
+  [--new] [names]` renders the songs in `games/tools/music` (the Beat Maker opens them)
+  for the games and the website, and `--new` composes others. Rebuild the games after it.
 - Browser: `web\build.ps1 coin_rush -Package real_demos`, then the "web" server in
   `.claude/launch.json`. Add `?webgl` to the address to test WebGL2.
-  `python website/tools/games.py` copies the builds of the three games into
+  `python website/tools/games.py` copies the builds of the four games into
   `website/play` without the Windows user name and updates their sizes.
+- After every change to a shader: rebuild the games, start the "website" server
+  and run `node web/check.mjs [address] [folder]`. It plays them in a Chrome of
+  its own as a phone, with WebGPU and WebGL. Browsers refuse shaders that Windows
+  accepts, and the game is then black. For a build that is not on the website, start
+  the "web" server: `node web/check.mjs http://localhost:8080 <folder> 9451 glyph_mine`.
 - Speed in a browser: never trust the app's built-in browser for it, which
   slows hidden pages. Measure in a Chrome window of its own.
+- Clips on the website: `python website/tools/clips.py [name]` films them anew.
+  Pictures and clips of the guides: `python website/tools/docs_pictures.py [guide]`.
+  After either, or after changing a picture in `website/img`, run
+  `python website/tools/small.py` for the smaller sizes, then `update.mjs`.
+- A guide's pictures are plain Markdown with a caption:
+  `![what it shows](../website/img/docs/x.webp "caption")`. For a clip, link its
+  picture to the `.mp4`. New guides need a title, a line about them and a
+  thumbnail (`update.mjs`, `small.py`).
+- The pictures that show where a link is shared: `python website/tools/share.py` makes
+  one for the first page, each game and each guide. A new game or guide needs a line
+  there, and a game also one in `games` of `update.mjs`, which writes its page
+  `website/play/<game>/index.html` from `website/play/index.html`.
 - New Phosphor icons for the website: `python website/tools/icons.py <name>`.
+- The player for games exported to browsers: `web\build.ps1 -Player` writes it to
+  `dist/web_player`, where an editor built from source finds it. Build it again
+  after changes to the engine.
 - Windows installer: `installer\build.ps1` builds the programs for release and
   packs them with Inno Setup into `dist\installer` (needs
   `winget install JRSoftware.InnoSetup`). It stops if a program contains the

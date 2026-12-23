@@ -6,6 +6,8 @@
 //! each quality level.
 //! `-- 40 walls` puts walls between the objects, as in a town or a house, to
 //! measure what leaving out hidden things saves.
+//! `-- 40 save <folder>` saves a picture with and one without the simpler
+//! versions of the models that the engine makes, to compare them.
 //! `-- 60` sets how many objects stand along each side of the field (the
 //! default is 40, which makes 1600).
 
@@ -123,7 +125,7 @@ type Change = (&'static str, QualityLevel, fn(&mut Environment, &mut bool));
 /// The first row shows every model in full, which is what a scene without
 /// low-poly versions costs. The last four are the quality levels as players
 /// get them.
-const CHANGES: [Change; 13] = [
+const CHANGES: [Change; 15] = [
     ("no low-poly", QualityLevel::High, |_, _| {}),
     ("no corner shade", QualityLevel::High, |environment, _| {
         environment.ambient_occlusion = 0.0
@@ -143,8 +145,10 @@ const CHANGES: [Change; 13] = [
     ("no shadows", QualityLevel::High, |_, shadows| {
         *shadows = false
     }),
+    (SHADOWS_ANEW, QualityLevel::High, |_, _| {}),
     (NOTHING_HIDDEN, QualityLevel::High, |_, _| {}),
     (WHOLE_MESHES, QualityLevel::High, |_, _| {}),
+    (ALL_TRIANGLES, QualityLevel::High, |_, _| {}),
     ("Ultra", QualityLevel::Ultra, |_, _| {}),
     ("High", QualityLevel::High, |_, _| {}),
     ("Medium", QualityLevel::Medium, |_, _| {}),
@@ -153,10 +157,12 @@ const CHANGES: [Change; 13] = [
 
 /// Rows before this one keep every model in full, to measure one thing at a
 /// time.
-const FIRST_LEVEL: usize = 9;
+const FIRST_LEVEL: usize = 11;
 
+const SHADOWS_ANEW: &str = "no kept shadows";
 const NOTHING_HIDDEN: &str = "nothing hidden";
 const WHOLE_MESHES: &str = "whole meshes";
+const ALL_TRIANGLES: &str = "all triangles";
 
 fn main() {
     let side = std::env::args()
@@ -198,6 +204,8 @@ fn main() {
         app.world.insert_resource(Culling {
             hidden: name != NOTHING_HIDDEN,
             pieces: name != WHOLE_MESHES,
+            steps: name != ALL_TRIANGLES,
+            shadows: name != SHADOWS_ANEW,
         });
         let mut suns = app.world.query::<&mut DirectionalLight>();
         for mut sun in suns.iter_mut(&mut app.world) {
@@ -209,6 +217,10 @@ fn main() {
             version.distance = if row < FIRST_LEVEL { f32::MAX } else { 0.0 };
         }
         app.tick(0.0);
+        if row == 0 || row == FIRST_LEVEL {
+            // Until the simpler versions of the models are made.
+            renderer.time_frames(&mut app.world, SIZE, 100);
+        }
         let time = renderer.time_frames(&mut app.world, SIZE, FRAMES);
         let stats = *app.world.resource::<FrameStats>();
         println!(
@@ -237,6 +249,8 @@ fn main() {
             app.world.insert_resource(Culling {
                 hidden: on,
                 pieces: on,
+                steps: false,
+                shadows: on,
             });
             renderer
                 .capture(&mut app.world, SIZE.0, SIZE.1)
@@ -246,4 +260,51 @@ fn main() {
         wrong += (picture(true) != picture(false)) as u32;
     }
     println!("{wrong} of 24 pictures change when hidden things are left out");
+
+    // Simpler versions may change it a little. How much, with full models?
+    app.world.insert_resource(Quality {
+        level: QualityLevel::High,
+        auto_tune: false,
+        ..Default::default()
+    });
+    let mut versions = app.world.query::<&mut LowPoly>();
+    for mut version in versions.iter_mut(&mut app.world) {
+        version.distance = f32::MAX;
+    }
+    // Until the images have their full size again.
+    renderer.time_frames(&mut app.world, SIZE, 100);
+    let [full, simple] = [false, true].map(|steps| {
+        app.world.insert_resource(Culling {
+            steps,
+            ..Default::default()
+        });
+        let picture = renderer.capture(&mut app.world, SIZE.0, SIZE.1);
+        picture.expect("no picture")
+    });
+    let apart = |(a, b): (&[u8], &[u8])| (0..3).map(|at| a[at].abs_diff(b[at])).max();
+    let pairs = full.rgba.chunks_exact(4).zip(simple.rgba.chunks_exact(4));
+    let apart: Vec<u8> = pairs.filter_map(apart).collect();
+    let part = |limit: u8| {
+        let over = apart.iter().filter(|&&apart| apart > limit).count();
+        over as f32 * 100.0 / apart.len() as f32
+    };
+    println!(
+        "simpler versions change {:.1}% of the pixels by more than 10 of 255, {:.2}% by more than 40",
+        part(10),
+        part(40)
+    );
+    let mut words = std::env::args().skip_while(|word| word != "save");
+    if let Some(folder) = words.nth(1) {
+        for (name, picture) in [("full", full), ("simple", simple)] {
+            let path = format!("{folder}/{name}.png");
+            image::save_buffer(
+                path,
+                &picture.rgba,
+                picture.width,
+                picture.height,
+                image::ColorType::Rgba8,
+            )
+            .expect("could not save the picture");
+        }
+    }
 }

@@ -108,6 +108,15 @@ pub fn open_pack(path: &Path) -> Result<App, String> {
             real_script::dotnet::use_compiled(&folder)?;
         }
     }
+    open_files(files)
+}
+
+/// The same for a pack in memory, as browsers have it. C# does not run there.
+pub fn open_pack_bytes(bytes: &[u8]) -> Result<App, String> {
+    open_files(read_pack(bytes)?)
+}
+
+fn open_files(files: Vec<(String, Vec<u8>)>) -> Result<App, String> {
     let mut app = App::new();
     crate::add_files(&mut app, files)?;
     Ok(app)

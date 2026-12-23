@@ -11,3 +11,6 @@ log.workspace = true
 real_engine.workspace = true
 ron.workspace = true
 serde.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+web-sys = { workspace = true, features = ["Storage"] }

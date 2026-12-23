@@ -90,6 +90,15 @@ impl Workspace {
     pub fn thumb(&mut self, context: &Context, kind: AssetKind, name: &str) -> Option<TextureId> {
         match kind {
             AssetKind::Image => return self.image_thumb(context, name),
+            AssetKind::Sprite => {
+                // Its first picture, or the model as long as there is none.
+                let prefab = crate::sprites::prefab_of(name);
+                if self.stamps.contains_key(&prefab) {
+                    return self.thumb(context, AssetKind::Prefab, &prefab);
+                }
+                let model = self.model_of_sprite(name)?;
+                return self.thumb(context, AssetKind::Model, &model);
+            }
             AssetKind::Model | AssetKind::Prefab | AssetKind::Material => {}
             _ => return None,
         }
@@ -186,6 +195,8 @@ impl Workspace {
         }
         let world = self.thumbs.world.as_mut()?;
         world.follow(&document);
+        // Sprites with pictures in rows show one of them.
+        real_animation::preview(&mut world.app.world, None);
         world.app.update_transforms();
         let entity = world.entity(shown)?;
         let bounds = self.thumbs.picker.whole(&world.app.world, entity);

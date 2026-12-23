@@ -1,0 +1,374 @@
+(
+    version: 1,
+    environment: Some((
+        sky: (0.163, 0.274, 0.448, 1),
+        horizon: (0.604, 0.711, 0.828, 1),
+        skybox: (clouds: 0.8, cloud_softness: 0.9, cloud_size: 1.6, cloud_color: (0.748, 0.807, 0.890, 1), cloud_shade: (0.274, 0.355, 0.492, 1)),
+        ambient: 0.85,
+        fog_density: 0.007,
+        shadow_distance: 28,
+        shadow_resolution: 4096,
+        shadow_softness: 1.5,
+        shadow_strength: 0.85,
+        ambient_occlusion: 0.7,
+        ambient_occlusion_radius: 0.8,
+        reflections: true,
+        look: (exposure: 1.0, contrast: 1.12, saturation: 1.15, temperature: -0.08, bloom: 0.35, bloom_threshold: 0.78, vignette: 0.16, fade: 0, grain: 0),
+        trail_center: (0, -3),
+        trail_size: 48,
+        trail_refill: 25,
+    )),
+    entities: [
+        (
+            name: Some("Camera"),
+            components: {
+                "Transform": (translation: (0, 9, 22)),
+                "Camera": (),
+                "AudioListener": (ignore_z: false, pan_strength: 0.8),
+                "Scripts": [(file: "scripts/camera.lua", values: {"orbit": Number(25.0), "height": Number(12.0)})],
+            },
+        ),
+        (
+            name: Some("Sun"),
+            components: {
+                "Transform": (rotation: (-0.3059, -0.3234, -0.1114, 0.8885)),
+                "DirectionalLight": (color: (1, 0.93, 0.84), intensity: 2.0),
+            },
+        ),
+        (
+            name: Some("Player"),
+            prefab: Some("prefabs/player.prefab.ron"),
+            components: {
+                "Transform": (translation: (0, 1.1, 13)),
+            },
+        ),
+        (
+            name: Some("Coin"),
+            prefab: Some("prefabs/coin.prefab.ron"),
+            components: {
+                "Transform": (translation: (-3, 2.8, -1), rotation: (0, 0.1736, 0, 0.9848)),
+            },
+        ),
+        (
+            name: Some("Coin"),
+            prefab: Some("prefabs/coin.prefab.ron"),
+            components: {
+                "Transform": (translation: (7, 2.8, 1), rotation: (0, 0.6884, 0, 0.7254)),
+            },
+        ),
+        (
+            name: Some("Coin"),
+            prefab: Some("prefabs/coin.prefab.ron"),
+            components: {
+                "Transform": (translation: (-9.4, 0.8, -1.5), rotation: (0, 0.9744, 0, 0.225)),
+            },
+        ),
+        (
+            name: Some("Coin"),
+            prefab: Some("prefabs/coin.prefab.ron"),
+            components: {
+                "Transform": (translation: (10.2, 0.8, -1.6), rotation: (0, 0.9367, 0, -0.3502)),
+            },
+        ),
+        (
+            name: Some("Coin"),
+            prefab: Some("prefabs/coin.prefab.ron"),
+            components: {
+                "Transform": (translation: (-9.2, 0.8, 5.4), rotation: (0, 0.5878, 0, -0.809)),
+            },
+        ),
+        (
+            name: Some("Coin"),
+            prefab: Some("prefabs/coin.prefab.ron"),
+            components: {
+                "Transform": (translation: (0, 1.3, -9), rotation: (0, 0.0436, 0, -0.999)),
+            },
+        ),
+        (
+            name: Some("Coin"),
+            prefab: Some("prefabs/coin.prefab.ron"),
+            components: {
+                "Transform": (translation: (0, 1.3, -13.4), rotation: (0, 0.515, 0, 0.8572)),
+            },
+        ),
+        (
+            name: Some("Coin"),
+            prefab: Some("prefabs/coin.prefab.ron"),
+            components: {
+                "Transform": (translation: (-5.5, 0.8, -20.5), rotation: (0, 0.9026, 0, 0.4305)),
+            },
+        ),
+        (
+            name: Some("Coin"),
+            prefab: Some("prefabs/coin.prefab.ron"),
+            components: {
+                "Transform": (translation: (4.6, 2.3, -20.8), rotation: (0, 0.9903, 0, -0.1392)),
+            },
+        ),
+        (
+            name: Some("Coin"),
+            prefab: Some("prefabs/coin.prefab.ron"),
+            components: {
+                "Transform": (translation: (0, 0.8, -22), rotation: (0, 0.749, 0, -0.6626)),
+            },
+        ),
+        (
+            name: Some("Snow"),
+            components: {
+                "Transform": (translation: (0, 0, 0)),
+                "MeshRenderer": (mesh: "models/snowfield.glb#snowfield", material: "materials/snow.material.ron"),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Ice"),
+            components: {
+                "Transform": (translation: (0, 0, 1)),
+                "MeshRenderer": (mesh: "models/ice.glb#ice", material: "materials/ice.material.ron"),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Roller"),
+            prefab: Some("prefabs/roller.prefab.ron"),
+            components: {
+                "Transform": (translation: (0, 0.56, 3.5)),
+                "Scripts": [(file: "scripts/roller.lua", values: {"way": Vector((9.5, 0, 0)), "seconds": Number(4.2)})],
+            },
+        ),
+        (
+            name: Some("Roller"),
+            prefab: Some("prefabs/roller.prefab.ron"),
+            components: {
+                "Transform": (translation: (0, 0.56, -4.4)),
+                "Scripts": [(file: "scripts/roller.lua", values: {"way": Vector((-7.6, 0, 0)), "seconds": Number(3.2)})],
+            },
+        ),
+        (
+            name: Some("Floe"),
+            prefab: Some("prefabs/floe.prefab.ron"),
+            components: {
+                "Transform": (translation: (0, 0, -9)),
+                "Scripts": [(file: "scripts/mover.lua", values: {"way": Vector((4.6, 0, 0)), "seconds": Number(4.0)})],
+            },
+        ),
+        (
+            name: Some("Floe"),
+            prefab: Some("prefabs/floe.prefab.ron"),
+            components: {
+                "Transform": (translation: (0, 0, -13.4), rotation: (0, 0.5736, 0, 0.8192)),
+                "Scripts": [(file: "scripts/mover.lua", values: {"way": Vector((-4.6, 0, 0)), "seconds": Number(3.4)})],
+            },
+        ),
+        (
+            name: Some("Ice block"),
+            prefab: Some("models/ice_block.glb"),
+            components: {
+                "Transform": (translation: (4.6, 0, -20.8)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Pine"),
+            prefab: Some("models/pine.glb"),
+            components: {
+                "Transform": (translation: (-7.6, 1.56, 13.4), rotation: (0, 0.1736, 0, 0.9848), scale: (1.7, 1.7, 1.7)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Pine"),
+            prefab: Some("models/pine.glb"),
+            components: {
+                "Transform": (translation: (7.6, 1.76, 13.8), rotation: (0, 0.6428, 0, 0.766), scale: (1.9, 1.9, 1.9)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Pine"),
+            prefab: Some("models/pine.glb"),
+            components: {
+                "Transform": (translation: (8.4, 1.06, 11.2), rotation: (0, 0.9848, 0, -0.1736), scale: (1.2, 1.2, 1.2)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Pine"),
+            prefab: Some("models/pine.glb"),
+            components: {
+                "Transform": (translation: (-7.4, 1.76, -22.4), rotation: (0, 0.0872, 0, 0.9962), scale: (1.9, 1.9, 1.9)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Pine"),
+            prefab: Some("models/pine.glb"),
+            components: {
+                "Transform": (translation: (7.6, 1.66, -23), rotation: (0, 0.9659, 0, 0.2588), scale: (1.8, 1.8, 1.8)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Pine"),
+            prefab: Some("models/pine.glb"),
+            components: {
+                "Transform": (translation: (-2.4, 1.36, -24), rotation: (0, 0.5, 0, 0.866), scale: (1.5, 1.5, 1.5)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Pine"),
+            prefab: Some("models/pine.glb"),
+            components: {
+                "Transform": (translation: (1.9, 1.76, -24.2), rotation: (0, 0.866, 0, -0.5), scale: (1.9, 1.9, 1.9)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Rock"),
+            prefab: Some("models/rock.glb"),
+            components: {
+                "Transform": (translation: (-12.6, -0.7, -8.5), rotation: (0, 0.342, 0, 0.9397), scale: (2, 2, 2)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Rock"),
+            prefab: Some("models/rock.glb"),
+            components: {
+                "Transform": (translation: (13.6, -0.8, -9.4), rotation: (0, 0.866, 0, 0.5), scale: (2.4, 2.4, 2.4)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Rock"),
+            prefab: Some("models/rock.glb"),
+            components: {
+                "Transform": (translation: (-15.4, -0.8, 5.4), rotation: (0, 0.9848, 0, -0.1736), scale: (2, 2, 2)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Rock"),
+            prefab: Some("models/rock.glb"),
+            components: {
+                "Transform": (translation: (15.8, -0.8, 7.4), rotation: (0, 0.1736, 0, 0.9848), scale: (1.8, 1.8, 1.8)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Rock"),
+            prefab: Some("models/rock.glb"),
+            components: {
+                "Transform": (translation: (-5.6, -0.15, 14.4), rotation: (0, 0.5736, 0, 0.8192)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Rock"),
+            prefab: Some("models/rock.glb"),
+            components: {
+                "Transform": (translation: (12, -0.8, -15.5), rotation: (0, 0.5, 0, -0.866), scale: (1.6, 1.6, 1.6)),
+                "MeshCollider": (),
+            },
+        ),
+        (
+            name: Some("Ice floe"),
+            prefab: Some("models/floe.glb"),
+            components: {
+                "Transform": (translation: (-10, -0.08, -12), rotation: (0, 0.1736, 0, 0.9848), scale: (1.2, 1.2, 1.2)),
+            },
+        ),
+        (
+            name: Some("Ice floe"),
+            prefab: Some("models/floe.glb"),
+            components: {
+                "Transform": (translation: (9.8, -0.08, -12.4), rotation: (0, 0.9063, 0, 0.4226)),
+            },
+        ),
+        (
+            name: Some("Ice floe"),
+            prefab: Some("models/floe.glb"),
+            components: {
+                "Transform": (translation: (-15.5, -0.08, -2), rotation: (0, 0.6428, 0, 0.766), scale: (1.4, 1.4, 1.4)),
+            },
+        ),
+        (
+            name: Some("Ice floe"),
+            prefab: Some("models/floe.glb"),
+            components: {
+                "Transform": (translation: (16, -0.08, 0), rotation: (0, 0.9848, 0, -0.1736), scale: (1.3, 1.3, 1.3)),
+            },
+        ),
+        (
+            name: Some("Ice floe"),
+            prefab: Some("models/floe.glb"),
+            components: {
+                "Transform": (translation: (18.4, -0.08, -5), rotation: (0, 0.1736, 0, 0.9848), scale: (0.9, 0.9, 0.9)),
+            },
+        ),
+        (
+            name: Some("Ice floe"),
+            prefab: Some("models/floe.glb"),
+            components: {
+                "Transform": (translation: (-19, -0.08, -6), rotation: (0, 0.6428, 0, -0.766)),
+            },
+        ),
+        (
+            name: Some("Ice floe"),
+            prefab: Some("models/floe.glb"),
+            components: {
+                "Transform": (translation: (-17, -0.08, 10.4), rotation: (0, 0.342, 0, 0.9397), scale: (0.8, 0.8, 0.8)),
+            },
+        ),
+        (
+            name: Some("Snowfall"),
+            components: {
+                "Transform": (translation: (0, 9, -4)),
+                "ParticleEmitter": (settings: (rate: 150, prewarm: 8, max_particles: 1500, shape: Box(size: (44, 0.5, 40)), lifetime: (min: 9, max: 11), speed: (min: 0, max: 0), drag: 2, wind: (0.6, -1.1, 0.1), turbulence: 0.7, turbulence_size: 2.5, size: (min: 0.05, max: 0.13), color: [(0, (0.89, 0.933, 1, 0)), (0.08, (0.89, 0.933, 1, 0.95)), (0.85, (0.89, 0.933, 1, 0.95)), (1, (0.89, 0.933, 1, 0))], soft: 0.1)),
+            },
+        ),
+        (
+            name: Some("Water"),
+            components: {
+                "Transform": (translation: (0, -0.7, 0), scale: (8, 1, 8)),
+                "MeshRenderer": (mesh: "water plane", material: "materials/cold_water.material.ron"),
+            },
+        ),
+        (
+            name: Some("Lake bed"),
+            components: {
+                "Transform": (translation: (0, -2.4, 0), scale: (170, 1, 170)),
+                "MeshRenderer": (mesh: "plane", material: "materials/sand.material.ron"),
+            },
+        ),
+        (
+            name: Some("Hill"),
+            components: {
+                "Transform": (translation: (-50, -6, -66), scale: (54, 26, 40)),
+                "MeshRenderer": (mesh: "sphere", material: "materials/snow.material.ron"),
+            },
+        ),
+        (
+            name: Some("Hill"),
+            components: {
+                "Transform": (translation: (30, -8, -78), scale: (70, 34, 44)),
+                "MeshRenderer": (mesh: "sphere", material: "materials/snow.material.ron"),
+            },
+        ),
+        (
+            name: Some("Hill"),
+            components: {
+                "Transform": (translation: (80, -7, -24), scale: (44, 22, 54)),
+                "MeshRenderer": (mesh: "sphere", material: "materials/snow.material.ron"),
+            },
+        ),
+        (
+            name: Some("Hill"),
+            components: {
+                "Transform": (translation: (-82, -7, 0), scale: (44, 22, 60)),
+                "MeshRenderer": (mesh: "sphere", material: "materials/snow.material.ron"),
+            },
+        ),
+    ],
+)

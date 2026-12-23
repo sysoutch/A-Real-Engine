@@ -241,6 +241,17 @@ fn scripts_read_and_change_the_quality() {
             note(tostring(text))
             local _, text = pcall(function() quality.auto("yes") end)
             note(tostring(text))
+            note(quality.part("shadows"))
+            quality.set_part("shadows", "ultra")
+            note(quality.part("shadows"))
+            quality.set_part("shadows", "auto")
+            note(quality.part("shadows"))
+            local _, text = pcall(quality.set_part, "glow", "medium")
+            note(tostring(text))
+            quality.auto(false)
+            quality.set_part("resolution", "low")
+            note(tostring(quality.resolution()))
+            quality.auto(true)
         end
         return Q
         "#,
@@ -254,6 +265,11 @@ fn scripts_read_and_change_the_quality() {
             "low true",
             "q.lua:8: there is no quality named `best`. Use low, medium, high or ultra",
             "q.lua:10: argument 1 should be true or false, not text",
+            "low",
+            "ultra",
+            "low",
+            "glow cannot be `medium`. Use auto, off, high",
+            "0.5",
         ]
     );
     let quality = *app.world.resource::<Quality>();
@@ -284,10 +300,39 @@ fn scripts_read_and_change_the_style() {
         [
             "stylized",
             "low poly",
-            "s.lua:7: there is no style named `cubist`. Use stylized or low poly",
+            "s.lua:7: there is no style named `cubist`. Use stylized, low poly or pixel art",
         ]
     );
     assert_eq!(*app.world.resource::<ArtStyle>(), ArtStyle::LowPoly);
+}
+
+#[test]
+fn scripts_find_the_surface_of_water() {
+    let mut app = app(&[(
+        "w.lua",
+        r#"
+        local W = {}
+        function W:start()
+            local height = water.height(vec(1, 5, 1))
+            note(tostring(height > 1.8 and height < 2.2))
+            note(tostring(water.height(vec(50, 0, 0))))
+        end
+        return W
+        "#,
+    )]);
+    let mesh = Mesh::plane(10.0, 2);
+    let mesh = app.world.resource_mut::<Assets<Mesh>>().add(mesh);
+    let water = Material::water();
+    let material = app.world.resource_mut::<Assets<Material>>().add(water);
+    let place = Transform::from_xyz(0.0, 2.0, 0.0);
+    app.world.spawn((
+        MeshRenderer { mesh, material },
+        GlobalTransform(Mat4::from_translation(place.translation)),
+        place,
+    ));
+    add(&mut app, "w", "w.lua");
+    app.tick(0.01);
+    assert_eq!(notes(&mut app), ["true", "nil"]);
 }
 
 /// Computers without .NET skip the tests of C#.
@@ -491,4 +536,35 @@ fn tweens_go_from_0_to_1_and_end() {
     assert!(places.is_sorted() && places.contains(&5.0), "{places:?}");
     assert_eq!(places[5], 10.0);
     assert_eq!(notes(&mut app), ["done"]);
+}
+
+#[test]
+fn values_are_kept_for_the_next_time() {
+    let folder = std::env::temp_dir().join(format!("real_saves_{}", std::process::id()));
+    let play = |code: &str| {
+        let script = format!("local Test = {{}}\nfunction Test:start()\n{code}\nend\nreturn Test");
+        let mut app = app(&[("scripts/test.lua", &script)]);
+        let store = real_scene::SaveStore::new(&folder);
+        app.insert_resource(crate::Saves::new(Some(store)));
+        add(&mut app, "Test", "scripts/test.lua");
+        app.tick(0.01);
+        notes(&mut app)
+    };
+    let first = r#"
+        assert(save.read("best") == nil)
+        save.write("best", 12.5)
+        save.write("place", { at = vec(1, 2, 3), done = { true, "Größe" } })
+        note(tostring(save.read("best")))
+        assert(not pcall(save.write, "me", self.entity))
+        assert(not pcall(save.write, "../outside", 1))
+    "#;
+    assert_eq!(play(first), ["12.5"]);
+    let second = r#"
+        local place = save.read("place")
+        note(save.read("best") .. " " .. place.at.z .. " " .. place.done[2])
+        save.write("best", nil)
+    "#;
+    assert_eq!(play(second), ["12.5 3.0 Größe"]);
+    assert_eq!(play("note(tostring(save.read('best')))"), ["nil"]);
+    std::fs::remove_dir_all(folder).unwrap();
 }

@@ -19,11 +19,12 @@ use real_ui::{UiState, UiText};
 use serde_json::{json, Map, Value};
 
 use super::ron_text::{merge, unknown};
-use super::{animation, interface, particles, prefabs, sight};
+use super::{animation, generate, interface, particles, prefabs, sight, sprites};
 use super::{Outcome, State, View};
 use crate::console;
 use crate::document::{Id, Node};
 use crate::editor::Editor;
+use crate::export::Target;
 use crate::objects::{self, TEMPLATES};
 use crate::templates::{platform_label, Angle, Camera, Game, Kind, Recipe, PLATFORMS};
 use crate::workspace::{file_label, Action, Dialog, Next, Tab, Workspace};
@@ -97,20 +98,20 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "project_settings",
-        about: "Shows the project's settings: name, the scene the game starts with, pixel art, whether it is 2D, the fix for mouse jumps in browsers, and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.",
+        about: "Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether it is 2D, the fix for mouse jumps in browsers, and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.",
         input: r#""properties": {"change": {"type": "string", "description": "Only the fields to change, for example (name: \"Racer\", platforms: [Desktop, Web])."}}"#,
         run: project_settings,
     },
     Tool {
         name: "project_files",
         about: "Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts and fonts. Also looks for files that were just written, so call it after adding files to the project folder.",
-        input: r#""properties": {"kind": {"enum": ["scene", "prefab", "material", "image", "model", "sound", "script", "font"]}}"#,
+        input: r#""properties": {"kind": {"enum": ["scene", "prefab", "material", "image", "model", "sound", "script", "font", "sprite"]}}"#,
         run: project_files,
     },
     Tool {
         name: "project_export",
-        about: "Exports the project as a game for Windows that runs without the engine: a program named after the game, its files in a pack, and the licenses. Uses the project as it is saved, so call scene_save first. Answers with the files it wrote and with what to know before giving the game away.",
-        input: r#""properties": {"folder": {"description": "The folder to write the game into. It is created if needed.", "type": "string"}}, "required": ["folder"]"#,
+        about: "Exports the project as a game that runs without the engine. For Windows: a program named after the game, its files in a pack, and the licenses. For the web: a page with everything it loads, to upload to a website; only games with Lua scripts, not with C#. Uses the project as it is saved, so call scene_save first. Answers with the files it wrote and with what to know before giving the game away.",
+        input: r#""properties": {"folder": {"description": "The folder to write the game into. It is created if needed.", "type": "string"}, "target": {"type": "string", "enum": ["windows", "web"], "description": "windows if left out."}}, "required": ["folder"]"#,
         run: project_export,
     },
     Tool {
@@ -175,7 +176,7 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "objects_create",
-        about: "Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Bush, Sun, Point light, 3D camera, Sprite, Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.",
+        about: "Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Bush, Sun, Point light, 3D camera, Sprite, \"Lamp (2D)\", Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.",
         input: r#""properties": {"objects": {"type": "array", "minItems": 1, "items": {"type": "object", "properties": {
             "kind": {"type": "string", "description": "A kind from catalog. Empty if left out."},
             "prefab": {"type": "string", "description": "A prefab or model of the project, such as models/tree.glb."},
@@ -302,6 +303,55 @@ const TOOLS: &[Tool] = &[
         run: particles::set,
     },
     Tool {
+        name: "model_generate",
+        about: "Makes a 3D model of one single thing from words or from a picture with URage Now, a program of its own that has to run on the user's computer: a picture, a model from it, a clean mesh, and a low-poly version. Writes models/<name>.glb and models/<name>_low.glb into the project. This keeps the user's graphics card busy for several minutes, so only do it when the user asked for a model or agreed. Answers at once; follow the work with model_generate_status. Only one is made at a time. Never use it for ground, hills, beaches or water: use world_build, or planes with a material.",
+        input: r#""properties": {
+            "name": {"type": "string", "description": "The name of the model."},
+            "about": {"type": "string", "description": "What it is, how it looks and what it is made of, such as: a wooden treasure chest with iron bands, painted by hand. One thing, seen as a whole. Larger things are put together from several models."},
+            "picture": {"type": "string", "description": "An image of the project to make it from, instead of words."},
+            "faces": {"type": "integer", "description": "3000 for something simple, 6000 if left out, 12000 for something with many parts."},
+            "low_faces": {"type": "integer", "description": "Of the low-poly version. A tenth of `faces` if left out."},
+            "replace": {"type": "boolean", "description": "Replace the model of this name that is there."}
+        }, "required": ["name"]"#,
+        run: generate::start,
+    },
+    Tool {
+        name: "model_generate_status",
+        about: "Says how the model that model_generate makes is coming along, and shows the picture it is made from. Look about every 30 seconds. If a step failed, says why; `again` goes on where it stopped.",
+        input: r#""properties": {
+            "cancel": {"type": "boolean", "description": "Give it up."},
+            "again": {"type": "boolean", "description": "Go on after something failed, without repeating what is finished."}
+        }"#,
+        run: generate::status,
+    },
+    Tool {
+        name: "sprite_get",
+        about: "Sprites that are made from 3D models. Each is a recipe, sprites/<name>.sprite.ron, that says how a model is photographed; the images and a prefab are made from it, again after every change. Without a name, lists the recipes and whether their images are up to date. With a name, shows the recipe with all its values, its files, and the animations of its model.",
+        input: r#""properties": {"sprite": {"type": "string", "description": "Such as hero, or sprites/hero.sprite.ron."}}"#,
+        run: sprites::get,
+    },
+    Tool {
+        name: "sprite_set",
+        about: "Makes a sprite from a 3D model of the project for a 2D game, or changes how one is made, then takes the pictures and answers with them: the smooth ones above, pixel art below. Writes images/<name>.png and <name>_normal.png for 2D lights, <name>_pixel.png and <name>_pixel_normal.png for pixel art, and sprites/<name>.prefab.ron with the animations set up. Put it into the scene with objects_create and that prefab. A new sprite starts with the first animations of its model, seen from the front as the model was made: look at the pictures, then set `turn` so that it looks to the right.",
+        input: r#""properties": {
+            "sprite": {"type": "string", "description": "The name of the sprite. A new one is made if there is none."},
+            "model": {"type": "string", "description": "A model of the project, such as models/hero.glb. Needed for a new sprite."},
+            "change": {"type": "string", "description": "Only the fields to change. All of them: (turn: 90.0 degrees, tilt: 0.0 for how far from above, height: 1.8 meters or 0 for its own, cut: 0.0 to 0.95 missing at the bottom, tint: (1.0, 1.0, 1.0), shade: 0.0 to 1.0 of painted light, show: Still | Turn(pictures: 8, pictures_per_second: 10.0) | Animations([(animation: \"Run\", name: \"run\", pictures: 8, from: 0.0, to: 1.0, speed: 1.0, looping: true)]), looks: Both | Smooth | PixelArt, pixels_per_meter: 96, pixel_art: (pixels_per_meter: 16, colors: 28, outline: true, brightness: 0.0), by_itself: true to make the images again whenever the model changes)."},
+            "make": {"type": "boolean", "description": "Take the pictures now. True if left out."},
+            "replace": {"type": "boolean", "description": "Also replace images of the same name that the recipe did not make, or that somebody painted on. Only if the user agrees."}
+        }, "required": ["sprite"]"#,
+        run: sprites::set,
+    },
+    Tool {
+        name: "sprite_make",
+        about: "Takes the pictures of a sprite again, for example after its model changed. Without a name, does it for all sprites whose images are not up to date.",
+        input: r#""properties": {
+            "sprite": {"type": "string"},
+            "replace": {"type": "boolean", "description": "Also replace images that somebody painted on. Only if the user agrees."}
+        }"#,
+        run: sprites::make,
+    },
+    Tool {
         name: "animation_get",
         about: "Without an object, lists the animations of the project's models and how long they are. With an object, says which animations it has, which one it starts with in the game, and which one the editor shows right now. Also for sprites with pictures in rows.",
         input: r#""properties": {"object": OBJECT}"#,
@@ -315,6 +365,7 @@ const TOOLS: &[Tool] = &[
             "clip": {"type": "string", "description": "The name of the animation, such as Run. animation_get lists them."},
             "speed": {"type": "number", "description": "1 is normal, 0.25 is slow enough to catch a moment in a picture."},
             "looping": {"type": "boolean", "description": "Repeats. True if left out."},
+            "at": {"type": "number", "description": "Stops at this moment, in seconds from the start of the animation, so a picture shows exactly this pose. animation_get lists the lengths. Not together with `speed`, `looping` or `keep`."},
             "keep": {"type": "boolean", "description": "Also make it the animation the object starts with in the game. One step of undo."}
         }, "required": ["object"]"#,
         run: animation::play,
@@ -531,8 +582,11 @@ fn dialog_name(dialog: &Dialog) -> &'static str {
         Dialog::NewScene(_) => "the name of a new scene",
         Dialog::NewScript(..) => "the name of a new script",
         Dialog::Recover(_) => "whether to bring back unsaved work from the last time",
+        Dialog::Export => "what to export the game for",
         Dialog::Exported(_) => "what the export wrote",
         Dialog::Worlds => "the window for worlds made from text",
+        Dialog::Urage => "the window for models from URage Now",
+        Dialog::Sprite => "the window for sprites made from models",
     }
 }
 
@@ -881,6 +935,7 @@ fn kind_name(kind: AssetKind) -> &'static str {
         AssetKind::Sound => "sound",
         AssetKind::Script => "script",
         AssetKind::Font => "font",
+        AssetKind::Sprite => "sprite",
     }
 }
 
@@ -909,7 +964,12 @@ fn project_files(context: &mut Context, arguments: &Value) -> Answer {
 
 fn project_export(context: &mut Context, arguments: &Value) -> Answer {
     let folder = Path::new(need(arguments, "folder")?);
-    let export = context.workspace()?.export_to(folder)?;
+    let target = match text(arguments, "target") {
+        Some(name) => Target::from_name(name)
+            .ok_or_else(|| format!("There is no target {name}. Use windows or web."))?,
+        None => Target::Windows,
+    };
+    let export = context.workspace()?.export_to(target, folder)?;
     done(export.summary())
 }
 

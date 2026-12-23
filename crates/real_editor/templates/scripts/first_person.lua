@@ -1,5 +1,7 @@
--- Looks through the eyes of the player. The mouse or the right stick turns the
--- view. Click to catch the mouse, press Escape to let it go.
+local Controls = require("controls")
+
+-- Looks through the eyes of the player. The mouse, a finger or the right stick
+-- turns the view. Click to catch the mouse, press Escape to let it go.
 local FirstPerson = {
 	active = true, -- switch_view.lua turns this on and off
 	target = "Player",
@@ -34,7 +36,7 @@ function FirstPerson:update(dt)
 	end
 	input.lock_mouse(not self.free)
 
-	local moved = input.mouse_moved() * self.mouse_speed
+	local moved = Controls.look() * self.mouse_speed
 	local stick = vec(input.pad_axis("right x"), -input.pad_axis("right y")) * self.stick_speed * dt
 	self.turn = self.turn - moved.x - stick.x
 	self.tilt = math.max(-85, math.min(85, self.tilt - moved.y - stick.y))

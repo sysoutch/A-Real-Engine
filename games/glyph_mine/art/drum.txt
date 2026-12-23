@@ -1,0 +1,9 @@
+palette #9e91b5 #b38ab7 #bf84a5 #ab82b2 #c07fa3 #bf7799 #b480a5 #c86c91 #c16194 #d06181 #b9679e #9c66b1 #b65c9f #b94b95
+picture 0
+| lxkOOkxc | 83442461 |
+| kKKKKKKx | 3017750b |
+| k0OOOOOx | accddbbc |
+| k0000O0x | 8a1a88aa |
+| k000000x | 29999976 |
+| OKKK00Kk | 64257766 |
+| lkOOOOxl | 00655000 |

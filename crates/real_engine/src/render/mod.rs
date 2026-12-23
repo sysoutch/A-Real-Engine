@@ -2,26 +2,35 @@
 
 mod culling;
 mod gpu;
+mod light_2d;
 mod mesh;
 mod mood;
 mod overlay;
 mod path_edge;
 mod pipelines;
 mod scene;
+mod shadow;
 mod skin;
 mod sky;
+mod steps;
+#[cfg(test)]
+mod tests;
 mod texture;
 mod trail;
+mod tune;
+mod water;
 
 pub use gpu::{Eye, Renderer, WindowSurface};
+pub use light_2d::{Light2d, Light2dKind, NormalImages, Shadow2d};
 pub use mesh::{Mesh, Vertex};
 pub use mood::Mood;
 pub use overlay::{Overlay, OverlayQuad};
 pub use path_edge::{PathEdge, PathShape};
-pub(crate) use scene::tune_quality;
 pub use scene::*;
 pub(crate) use skin::find_bones;
 pub use skin::{Bone, BoneWeights, Skin};
 pub use sky::{SkyPreset, Skybox};
 pub(crate) use trail::leave_trails;
 pub use trail::{SnowTrail, SnowTrails, TrailKind};
+pub(crate) use tune::tune_quality;
+pub use water::water_height;

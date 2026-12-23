@@ -1,0 +1,71 @@
+palette #edcf75 #ecca62 #d5ac66 #cda9bb #ae8a62 #a890b6 #6190d4 #cf7577 #a56f8c #9b638a #9f5d7d #856a97 #67689a #3e61a1
+picture 0
+|     kOOk     |     0011     |
+|    0MWWWX    |    011112    |
+|    xkOOkdl   |    7444477   |
+|    dkkkxo    |    668886    |
+|   x0xOkk0o   |   36ba99c6   |
+|   x okkkxxc  |   7 baaa977  |
+|     dxxx     |     dddd     |
+|     xkkk     |     bccc     |
+|      ll:     |      bbc     |
+picture 1
+|     k0Ok     |     0011     |
+|    KWWWWX    |    001112    |
+|    dkOOkdl   |    7444477   |
+|    dkkkxo    |    668886    |
+|   OkxOkkOkc  |   36ba99c52  |
+|     okkkd    |     baaa9    |
+|     dxdx     |     dddd     |
+|     dkkk     |     aacc     |
+|     llc      |     ddc      |
+picture 2
+|    l0KK0     |    00111     |
+|    NWNNNO    |    011112    |
+|   cdxOkxKo   |   77444477   |
+|    xOkkk0o   |    6688853   |
+|   x0xOkkk:   |   37ca999c   |
+|   l okkkd    |   7 d999a    |
+|     xxkx     |     bcdd     |
+|      ckx     |      b9b     |
+|       ox     |       dd     |
+picture 3
+|     kOOx     |     0111     |
+|    NMWWWO    |    001112    |
+|   lkkOOk0o   |   77444477   |
+|    okkkk0d   |    6688853   |
+|   dKkOkkk    |   33ca999    |
+|   o dkkkx:   |   7 caaaab   |
+|     ldxx     |     dddd     |
+|       xx     |       cc     |
+|       cd     |       dd     |
+picture 4
+|     xO0O     |     0011     |
+|    KMWWWX    |    001112    |
+|    xkOOkdl   |    7444477   |
+|    dkkkxo    |    668886    |
+|   OkxOkkOkc  |   36ba99c52  |
+|     okkkd    |     baaa9    |
+|     dxdx     |     dddd     |
+|     xkkx     |     bc9b     |
+|      :lo     |      bdd     |
+picture 5
+|     kKKKd    |     00111    |
+|    kWNNNNl   |    0111122   |
+|    0xkOxol   |    74444a7   |
+|   xKOkkkd    |   3658886    |
+|     kOkk0d   |     899955   |
+|     xkkkcl   |     99a9b7   |
+|     dkxx     |     ddcc     |
+|     dOl      |     bbb      |
+|     oo       |     cd       |
+picture 6
+|     dOOkl    |     00111    |
+|    xMWWWN    |    001111    |
+|    OkOOkxo   |    7444447   |
+|   xXkkkxo    |   3358886    |
+|    lkOkk0o   |    d899956   |
+|     xkkkooc  |     aaaab77  |
+|     dkxo     |     ddcd     |
+|     dkc      |     bcc      |
+|     ol       |     dd       |

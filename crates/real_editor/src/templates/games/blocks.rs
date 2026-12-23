@@ -81,6 +81,10 @@ pub fn build(build: &mut Build) {
         buttons.push(Button::Jump);
         build.help("Jump", "Space");
     }
+    if build.looks_around() {
+        buttons.push(Button::Build);
+    }
+    buttons.push(Button::Take);
     build.help("Build", "Left mouse button");
     build.help("Take away", "Right mouse button");
     build.crosshair();

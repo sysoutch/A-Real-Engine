@@ -3,25 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>User interfaces – A Real Engine</title>
-<meta name="description" content="How to make menus, scores, health bars and sliders.">
+<title>Game menus, scores and health bars – A Real Engine</title>
+<meta name="description" content="How to make menus, scores, health bars and sliders. A guide to A Real Engine, the free game engine for 2D and 3D.">
 <link rel="canonical" href="https://arealengine.com/docs/interface.html">
-<meta property="og:type" content="website">
+<meta property="og:type" content="article">
 <meta property="og:site_name" content="A Real Engine">
-<meta property="og:title" content="User interfaces – A Real Engine">
+<meta property="og:title" content="Game menus, scores and health bars – A Real Engine">
 <meta property="og:description" content="How to make menus, scores, health bars and sliders.">
 <meta property="og:url" content="https://arealengine.com/docs/interface.html">
-<meta property="og:image" content="https://arealengine.com/img/share.jpg">
+<meta property="og:image" content="https://arealengine.com/img/share/docs-interface.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A meadow with a pond, pines and snowy hills, drawn by the engine. On it: A Real Engine, a game engine for 2D and 3D.">
+<meta property="og:image:alt" content="Game menus, scores and health bars, next to a picture from this guide.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="User interfaces – A Real Engine">
+<meta name="twitter:title" content="Game menus, scores and health bars – A Real Engine">
 <meta name="twitter:description" content="How to make menus, scores, health bars and sliders.">
-<meta name="twitter:image" content="https://arealengine.com/img/share.jpg">
-<link rel="icon" href="../img/gem.svg" type="image/svg+xml">
-<link rel="icon" href="../img/icon.png" sizes="64x64">
+<meta name="twitter:image" content="https://arealengine.com/img/share/docs-interface.jpg">
+<link rel="alternate" type="text/markdown" href="interface.md">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"User interfaces","item":"https://arealengine.com/docs/interface.html"}]},{"@type":"TechArticle","headline":"Game menus, scores and health bars","description":"How to make menus, scores, health bars and sliders.","url":"https://arealengine.com/docs/interface.html","inLanguage":"en","dateModified":"2026-12-23","image":["https://arealengine.com/clips/docs/menu.webp","https://arealengine.com/img/docs/create.webp","https://arealengine.com/img/docs/editor.webp","https://arealengine.com/img/icon-picker.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="icon" href="../img/favicon.svg" sizes="any" type="image/svg+xml">
+<link rel="icon" href="../img/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="../img/icon-180.png">
 <link rel="stylesheet" href="../css/site.css">
 <script src="../js/site.js" defer></script>
@@ -46,30 +49,42 @@
   <a href="assistant-tools.html">The assistant's tools</a>
   <a href="scripting.html">Scripting in Lua</a>
   <a href="csharp.html">Scripting in C#</a>
+  <a href="rust.html">Games in Rust</a>
   <a href="script-api.html">Script functions</a>
   <a href="models.html">3D models</a>
+  <a href="2d.html">2D games</a>
   <a href="animation.html">Animation</a>
   <a href="landscape.html">Landscapes</a>
   <a href="worlds.html">Worlds from text</a>
   <a href="interface.html" aria-current="page">User interfaces</a>
+  <a href="questions.html">Common questions</a>
 </aside>
 <main id="main"><article>
 <h1 id="user-interfaces">User interfaces</h1>
-<p>Text, pictures, buttons and bars on the screen. They are objects in a scene like all others, made with <strong>Create &gt; Interface</strong> and arranged in the <strong>Game</strong> tab: click to select, drag to move, hold Ctrl for steps of 10. <code>games/coin_rush</code> has a score, a menu and a volume slider to look at.</p>
+<p>Text, pictures, buttons and bars on the screen. They are objects in a scene like all others, made with <strong>Create &gt; Interface</strong> and arranged in the <strong>Game</strong> tab: click to select, drag to move, hold Ctrl for steps of 10. <code>games/coin_rush</code> has a score, menus, a choice of levels, settings, and a stick for fingers to look at.</p>
+<figure data-clips style="max-width:768px"><div class="clip"><img src="../clips/docs/menu.webp" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="960" height="540" aria-label="The menu of Coin rush: a selection moves over its buttons, a slider changes, and the game starts"><source src="../clips/docs/menu.mp4" type="video/mp4"></video></div><figcaption>The menu of Coin rush, used with the arrow keys only.</figcaption></figure>
+<figure style="max-width:800px"><a class="zoom" href="../img/docs/create.webp"><img src="../img/docs/create.webp" width="1000" height="800" loading="lazy" alt="The Create menu of the editor with the parts of an interface"></a><figcaption>The parts in the Create menu.</figcaption></figure>
 <h2 id="sizes">Sizes</h2>
 <p>Lengths are in units. The shorter side of the screen always has 720 of them, so an interface looks the same on a phone and on a large monitor.</p>
 <h2 id="uielement-where-it-is">UiElement: where it is</h2>
 <div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Field</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td>Anchor</td><td>The corner, edge or middle of the surrounding area it sticks to</td></tr><tr><td>Position</td><td>How far from there, to the right and down</td></tr><tr><td>Size</td><td>0 makes it as large as its content</td></tr><tr><td>Fill</td><td>Adds a part of the surrounding size. <code>1, 1</code> fills everything</td></tr><tr><td>Padding</td><td>Empty space inside its edges</td></tr><tr><td>Visible, Opacity</td><td>Also apply to everything inside</td></tr><tr><td>Order</td><td>Higher numbers are on top, and come later in lists</td></tr><tr><td>Follow</td><td>Stays at the object in the world that it belongs to, for names and health bars</td></tr></tbody></table></div>
 <p>The surrounding area is the screen, or the element it is inside of in the hierarchy.</p>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/editor.webp"><img src="../img/docs/editor.webp" srcset="../img/docs/editor-small.webp 1000w, ../img/docs/editor.webp 1920w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1920" height="1152" loading="lazy" alt="The Game tab with a selected button of the interface and its settings"></a><figcaption>A button in the Game tab. Drag it to move it.</figcaption></figure>
 <h2 id="what-it-shows">What it shows</h2>
-<ul><li><strong>UiPanel</strong>: a box or a picture. Slice keeps that many pixels at the edges of an image from being stretched, for frames.</li><li><strong>UiText</strong>: lines break where the element ends if it has a width. All languages work that the font has letters for. Import <code>.ttf</code> or <code>.otf</code> files to use other fonts.</li><li><strong>UiIcon</strong>: one of 1500 icons, alone or in front of the element's UiText. Press its name in the inspector to search for one, or look at <a href="https://phosphoricons.com">phosphoricons.com</a>. <strong>Filled</strong> is easier to see on top of a game, and so is an <strong>Outline</strong>.</li><li><strong>UiBar</strong>: health, progress, or a slider that players can move.</li><li><strong>UiButton</strong>: makes an element clickable. A normal button also has a UiPanel and a UiText.</li><li><strong>UiList</strong>: puts what is inside below or beside each other, in the order of the hierarchy.</li></ul>
+<ul><li><strong>UiPanel</strong>: a box or a picture. Slice keeps that many pixels at the edges of an image from being stretched, for frames.</li><li><strong>UiText</strong>: lines break where the element ends if it has a width. All languages work that the font has letters for. Import <code>.ttf</code> or <code>.otf</code> files to use other fonts. The engine brings one in which all letters are equally wide: write <code>monospace</code> as the font. <code>colors</code> and <code>palette</code> give single letters their own color, see <a href="2d.html#worlds-made-of-letters">Worlds made of letters</a>.</li><li><strong>UiIcon</strong>: one of 1500 icons, alone or in front of the element's UiText. Press its name in the inspector to search for one, or look at <a href="https://phosphoricons.com">phosphoricons.com</a>. <strong>Filled</strong> is easier to see on top of a game, and so is an <strong>Outline</strong>.</li></ul>
+<figure style="max-width:960px"><a class="zoom" href="../img/icon-picker.webp"><img src="../img/icon-picker.webp" srcset="../img/icon-picker-small.webp 1000w, ../img/icon-picker.webp 1826w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1826" height="1290" loading="lazy" alt="A list of icons with a search field next to the settings of a button"></a><figcaption>Searching for an icon.</figcaption></figure>
+<ul><li><strong>UiBar</strong>: health, progress, or a slider that players can move.</li><li><strong>UiButton</strong>: makes an element clickable. A normal button also has a UiPanel and a UiText.</li><li><strong>UiList</strong>: puts what is inside below or beside each other, in the order of the hierarchy.</li></ul>
 <h2 id="control">Control</h2>
 <p>Mouse and touch work by themselves. With the arrow keys, the control pad or the left stick, players choose a button or slider, and Enter, Space or the lower gamepad button (A) presses it. Turn off <strong>Keyboard</strong> for buttons that are on screen while the game goes on, so that these keys only control the game.</p>
 <p>Interfaces also work while the game is stopped with <code>time.set_speed(0)</code>.</p>
 <h2 id="scripts">Scripts</h2>
 <p>A script hears about its own element and everything inside, so one script can take care of a whole menu. See <a href="scripting.html">scripting</a>.</p>
 <p><code>find(&quot;Heart&quot;).icon = &quot;heart-break&quot;</code> shows another icon, and <code>&quot;&quot;</code> shows none. In C#, it is <code>Find(&quot;Heart&quot;).Icon</code>.</p>
-<p><code>find(&quot;Jump&quot;).held</code> says whether the mouse or a finger holds a button or slider down right now, which is what buttons on a touch screen need. In C#, it is <code>Find(&quot;Jump&quot;).Held</code>.</p>
+<p><code>find(&quot;Jump&quot;).held</code> says whether the mouse or a finger holds a button or slider down right now, which is what buttons on a touch screen need. In C#, it is <code>Find(&quot;Jump&quot;).Held</code>. Several fingers can hold a button each. A finger that came down on the interface does not act as the mouse, so the next one on the game does: <code>input.mouse(&quot;left&quot;)</code> and <code>input.cursor()</code> follow that one, and <code>input.dragged()</code> says how far it was dragged, for looking around.</p>
+<p><code>find(&quot;Stick&quot;).held_at</code> says where on the button the finger is: X to the right and Y up, with 1 at the edges, and <code>nil</code> when nothing holds it. That makes a round button a stick to walk with:</p>
+<pre tabindex="0"><code><span class="k">local</span> at = find(<span class="s">&quot;Stick&quot;</span>).held_at
+<span class="k">local</span> walk = at <span class="k">and</span> at:limited(1) <span class="k">or</span> vec()</code></pre>
+<p><code>ui.size()</code> is the size of the screen in units. Its shorter side always has 720, so <code>ui.size().x &lt; ui.size().y</code> is a phone held upright, and a script can put a menu below the game instead of beside it. <code>scripts/interface.lua</code> in <code>games/coin_rush</code> does all of this. In C#, they are <code>Find(&quot;Stick&quot;).HeldAt</code> and <code>Ui.Size()</code>.</p>
 <h2 id="icons-in-your-own-games">Icons in your own games</h2>
 <p>The icons are from Phosphor and free to use, also in games that you sell. Their license (MIT) asks you to include its text, for example in the credits. It is in <code>crates/real_ui/icons/LICENSE.txt</code>.</p>
 <h2 id="from-rust">From Rust</h2>
@@ -101,12 +116,15 @@ world.spawn((UiText::new(<span class="s">&quot;Play&quot;</span>, 30.0), UiButto
         <a href="../docs/assistant-tools.html">The assistant's tools</a>
         <a href="../docs/scripting.html">Scripting in Lua</a>
         <a href="../docs/csharp.html">Scripting in C#</a>
+        <a href="../docs/rust.html">Games in Rust</a>
         <a href="../docs/script-api.html">Script functions</a>
         <a href="../docs/models.html">3D models</a>
+        <a href="../docs/2d.html">2D games</a>
         <a href="../docs/animation.html">Animation</a>
         <a href="../docs/landscape.html">Landscapes</a>
         <a href="../docs/worlds.html">Worlds from text</a>
         <a href="../docs/interface.html">User interfaces</a>
+        <a href="../docs/questions.html">Common questions</a>
       </nav>
       <a class="maker" href="https://urage.net/">
         <img src="../img/urage.webp" width="72" height="72" alt="">

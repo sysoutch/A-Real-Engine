@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="generator" content="A Real Engine">
+<title>{title}</title>
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+  html, body { margin: 0; height: 100%; background: #14161c; overflow: hidden; }
+  canvas { display: block; width: 100% !important; height: 100% !important; touch-action: none; outline: none; }
+  #start { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 20px;
+    padding: 24px; box-sizing: border-box; background: #14161c; color: #dfe5ee; text-align: center;
+    font: 16px/1.5 system-ui, sans-serif; transition: opacity .4s; }
+  #start.done { opacity: 0; pointer-events: none; }
+  #start img { width: 96px; height: 96px; object-fit: contain; }
+  #start h1 { margin: 0; font-size: 24px; font-weight: 600; text-wrap: balance; }
+  #start p { margin: 0; max-width: 34em; color: #a9b3c1; }
+  progress { width: min(260px, 70vw); height: 6px; border: 0; border-radius: 3px; overflow: hidden;
+    background: #2a2f3a; appearance: none; }
+  progress::-webkit-progress-bar { background: #2a2f3a; }
+  progress::-webkit-progress-value { background: #5aa2ff; }
+  progress::-moz-progress-bar { background: #5aa2ff; }
+  @media (prefers-reduced-motion: reduce) { #start { transition: none; } }
+</style>
+</head>
+<body>
+<div id="start">
+  <img src="icon.png" alt="">
+  <h1>{title}</h1>
+  <progress max="1" value="0" aria-label="Loading"></progress>
+</div>
+<script>
+  // Before the module below, which a browser does not even load from a file.
+  const problem = (text) => {
+    const start = document.getElementById("start");
+    start.classList.remove("done");
+    start.querySelector("progress")?.remove();
+    (start.querySelector("p") ?? start.appendChild(document.createElement("p"))).textContent = text;
+  };
+  if (location.protocol === "file:") {
+    problem("Browsers do not start games from a file. Upload the folder to a website, or press Start the game after exporting.");
+  }
+</script>
+<script type="module">
+  // ?webgl turns WebGPU off, to test what older browsers get.
+  if (new URLSearchParams(location.search).has("webgl")) {
+    Object.defineProperty(navigator, "gpu", { value: undefined });
+  }
+  // A new export has a new version, so no browser mixes old and new files.
+  const version = "?v={version}";
+  // The sizes are known, because a server that compresses does not tell them.
+  const sizes = { "game_bg.wasm": {program_size}, "game.pack": {pack_size} };
+  const total = Object.values(sizes).reduce((sum, size) => sum + size, 0);
+  const start = document.getElementById("start");
+  const bar = start.querySelector("progress");
+  let loaded = 0;
+  const load = async (name) => {
+    const answer = await fetch(name + version);
+    if (!answer.ok) throw new Error(`${name} could not be loaded (${answer.status}).`);
+    const bytes = new Uint8Array(sizes[name]);
+    let length = 0;
+    for (const reader = answer.body.getReader(); ;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (length + value.length > bytes.length) throw new Error(`${name} does not belong to this page. Upload the whole folder again.`);
+      bytes.set(value, length);
+      length += value.length;
+      loaded += value.length;
+      bar.value = loaded / total;
+    }
+    if (length < bytes.length) throw new Error(`${name} is not complete. Upload the whole folder again.`);
+    return bytes;
+  };
+  try {
+    if (location.protocol !== "file:") {
+      const [{ default: run }, program, pack] = await Promise.all([
+        import("./game.js" + version), load("game_bg.wasm"), load("game.pack"),
+      ]);
+      // The browser gets the graphics ready now, which can take some seconds.
+      bar.removeAttribute("value");
+      bar.setAttribute("aria-label", "Getting ready");
+      await new Promise((done) => setTimeout(done, 50));
+      // The program takes it from here.
+      globalThis.realPack = pack;
+      await run({ module_or_path: program });
+      document.querySelector("canvas")?.focus();
+      start.classList.add("done");
+      setTimeout(() => start.remove(), 500);
+    }
+  } catch (error) {
+    console.error(error);
+    problem(`The game could not start. ${error?.message ?? error}`);
+  }
+</script>
+</body>
+</html>

@@ -2,12 +2,15 @@
 
 Scripts are written in Lua 5.4, or in [C#](csharp.md). This page is about Lua.
 Scripts are files in the project that end in `.lua`. All functions are listed in [script functions](script-api.md), and
-`games/coin_rush` is a complete small game.
+`games/coin_rush` is a complete small game with five levels, menus and saved
+progress.
 
 ## A first script
 
 Select an object in the editor, press **Add script**, then **New script…**.
 The file opens in the program your computer uses for `.lua` files.
+
+![The editor with a selected object whose script shows its values in the inspector](../website/img/docs/script.webp "A script on an object. The values at its top are fields in the inspector.")
 
 ```lua
 local Player = {
@@ -91,9 +94,65 @@ end, { ease = "bounce", done = function() print("there") end })
 `ease` can be `"smooth"` (the usual one), `"linear"`, `"in"`, `"out"`, `"back"`
 (goes a little too far) or `"bounce"`.
 
+[![Six balls move from side to side at the same time, each with another easing, with the name of it next to the ball](../website/clips/docs/easing.webp "The six kinds of `ease`, started at the same moment.")](../website/clips/docs/easing.mp4)
+
 ## Animations
 
 [Animation](animation.md) explains how characters and sprites move.
+
+## Saving
+
+`save.write` keeps a value for the next time the game is played, and `save.read`
+gives it back, or nil when there is none:
+
+```lua
+function Score:start()
+	self.best = save.read("best") or 0
+end
+
+function Score:finish(points)
+	if points > self.best then
+		save.write("best", points)
+	end
+end
+```
+
+A value is a number, text, true or false, a vector, or a table of those, so one
+table can hold a whole saved game. Objects cannot be saved: keep their names or
+positions. `save.write("best", nil)` forgets a value.
+
+On Windows, the values are files in `%APPDATA%\<name of the game>\saves`. In a
+browser, the browser keeps them for the website. A game that is tried out in the
+editor has its own in `.editor/saves` of the project. Delete that folder to start
+fresh.
+
+## Sounds and music
+
+Sound files lie in the folder `sounds` of the project, as wav, ogg, mp3 or flac.
+`audio.play("coin")` plays one once. Music runs in a loop until other music takes
+its place:
+
+```lua
+function Game:start()
+	audio.music("music", { fade = 2 })
+end
+```
+
+Long files are unpacked bit by bit while they play, in browsers too, so a song
+takes little memory. Ogg is the best choice for music: a minute has about half a
+megabyte. A browser stays silent until the player clicks or presses a key, and the
+engine pauses the music while its tab is hidden.
+
+Give players a slider for each kind of sound, and keep what they chose:
+
+```lua
+audio.set_volume("music", 0.5)
+save.write("music", 0.5)
+```
+
+No song yet? The [Beat Maker](https://urage.net/tools/audio/beat-maker/) by URage
+makes one in the browser. Save it as a wav file and put it into `sounds`. The songs
+of our own games come from it, too.
 
 ## Several scripts
 
@@ -137,6 +196,8 @@ A mistake is shown in the console with the file and line. That script then rests
 on that object until the file is fixed, and everything else goes on. Endless
 loops are stopped. Scripts cannot reach files or programs on the computer.
 
+![The console names the script, the line and what went wrong](../website/img/docs/mistake.webp "A mistake in the console, with its file and line.")
+
 ## Adding functions from Rust
 
 ```rust
@@ -150,3 +211,5 @@ app.world.resource_mut::<ScriptApi>().function(
     },
 );
 ```
+
+[Games in Rust](rust.md#functions-for-lua-and-c) shows where this code goes.
