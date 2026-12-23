@@ -149,10 +149,13 @@
 <p>Changes a material, or makes a new one. Only the fields that are given change. Colors are linear, not sRGB. Built-in materials cannot be changed: make a copy with <code>from</code>. Give a material to an object with object_change and the component MeshRenderer, field material.</p>
 <ul><li><code>change</code>: As in a material file, for example (color: (0.8, 0.2, 0.1, 1.0), params: (0.4, 1.0, 0.0, 0.0)).</li><li><code>from</code>: For a new material: the material to copy, such as water, grass, &quot;snow and ice&quot; or one of the project's.</li><li><code>material</code>, needed: Such as materials/rock.material.ron, or just rock.</li></ul>
 <h2 id="environment-get">environment_get</h2>
-<p>Shows the scene's sky, light from the sky, fog, shadows, ambient occlusion, reflections and the look of the finished picture.</p>
+<p>Shows the scene's sky, clouds and stars, light from the sky, fog, shadows, ambient occlusion, reflections and the look of the finished picture.</p>
 <h2 id="environment-set">environment_set</h2>
-<p>Changes the scene's sky, fog, shadows and look. Only the fields that are given change, also inside <code>look</code>.</p>
+<p>Changes the scene's sky, fog, shadows and look. Only the fields that are given change, also inside <code>look</code> and <code>skybox</code>. For a whole sky with its light, use sky_set.</p>
 <ul><li><code>change</code>, needed: As shown by environment_get, for example (fog_density: 0.01, look: (bloom: 0.4, saturation: 1.2)).</li></ul>
+<h2 id="sky-set">sky_set</h2>
+<p>Gives the scene a ready-made sky with clouds, stars or northern lights, and the scene's sun the color, strength and height that belong to it. Adjust it with environment_set, field <code>skybox</code>, where a panorama image of the project can be set too.</p>
+<ul><li><code>sky</code>, needed: One of: Clear, Fair, Overcast, Storm, Golden hour, Sunset, Night, Aurora, Candy.</li></ul>
 <h2 id="view-look">view_look</h2>
 <p>Moves the camera of the scene view, which is the editor's own and not the game's. Looks at an object or a point, from a direction and a distance. Says when something stands in between, such as a tree in front of the camera, and from where the view is free.</p>
 <ul><li><code>distance</code>: How far away from the point, in meters.</li><li><code>object</code>: An object of the scene: its number from scene_objects, or its name if only one object has it.</li><li><code>pitch</code>: Degrees. -90 looks straight down, 0 level.</li><li><code>target</code>: A point to look at: x, y, z.</li><li><code>yaw</code>: Degrees. 0 looks along -Z, 90 along -X, 180 along +Z.</li></ul>

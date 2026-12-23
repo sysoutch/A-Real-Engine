@@ -50,7 +50,7 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
 - [~] REND-7 Directional shadow maps, then cascades (settings for detail, softness and strength done)
 - [x] REND-8 glTF import: meshes, materials, textures, node hierarchy
 - [~] REND-9 HDR, tone mapping, bloom, anti-aliasing (looks with bloom, grading, vignette and grain done on the finished picture; no HDR target yet)
-- [ ] REND-10 Skybox and image-based lighting
+- [~] REND-10 Skybox and image-based lighting (skies, clouds, panorama pictures with light from them; HDR pictures and blurred mirror images are missing)
 - [x] REND-11 Frustum culling and transparent sorting
 - [ ] REND-12 Tilemaps
 - [ ] REND-13 2D lights
@@ -68,7 +68,7 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
   - [ ] REND-26 Lower resolution of the 3D picture by itself when a frame takes too long, before other things get worse
   - [ ] REND-27 Grass and bushes thin out with distance instead of ending
   - [ ] REND-28 More than one low-poly step per model, and impostors (a flat picture of a model) far away
-  - [ ] REND-29 Texture sizes by quality, changed while the game runs
+  - [x] REND-29 Texture sizes by quality, changed while the game runs
   - [ ] REND-30 Compressed textures (BC on desktop, ASTC and ETC on phones): a quarter of the memory
   - [ ] REND-31 Smaller meshes: 16 bit indices, packed normals, order that suits the graphics card's cache
   - [ ] REND-32 Things that stand still joined into one mesh when a game is exported
@@ -109,6 +109,7 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
 - [x] ASSET-9 Ground: turf and earth detail drawn on a color picture
 - [~] ASSET-10 Trees, rocks and props for the landscape example (pine and barrel done, each with a low-poly version; boulder and leafy tree missing)
 - [ ] ASSET-15 URage Now inside the editor: pictures, models, low-poly versions and sprites, for users and LLMs
+- [ ] ASSET-20 Models that URage Now has not made yet. Done with it: pine and barrel. Drawn by `games/tools/models.mjs`: crate, chest, drum, dominoes, torch, wall, coin, chaser and its face, both blocks, jetty, rock, shore, beach, both leafy trees. The hero is a test model with a skeleton. Figures, karts and crates of the presets, and the ice blocks, bushes and flowers of the landscape are made in code
 - [ ] ASSET-14 2D sprites and sprite animations rendered from 3D models, optionally pixelized
 - [x] ASSET-11 Grass in the scene depth, so it gets corner shade and shore foam too
 - [x] ASSET-12 Water mirrors the scene and bends what lies below it

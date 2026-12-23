@@ -5,6 +5,22 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- REND-10 Skies: `Skybox` in `Environment` (clouds, glow of a low sun, stars,
+  moon, northern lights, or a panorama picture that also lights the scene) and
+  nine ready-made ones, `SkyPreset`, which turn and color the scene's sun too.
+  In the editor's scene settings, as tool `sky_set`, and as `sky.set` in Lua and
+  `Sky.Set` in C#. New 3D projects, Coin rush and the landscape start with
+  clouds. An empty sky costs nothing new. Panoramas are usual images, so no HDR.
+- Moods on the website: every game has **Mood** (the looks), the 3D ones **Sky**.
+  `Mood` in `render/mood.rs` lays them over a game and gives it its own back.
+  The choices fold behind a Settings button.
+- Looks did nothing for flat cameras. Now 2D games show them, also those that
+  the 2D presets always asked for.
+- REND-29 Texture sizes: `Quality::textures` (auto, full, half, quarter), changed
+  while a game runs, one large image per picture. The landscape goes from 12 MB
+  of images to 1. Each change took about 10 ms on a fast computer.
+- Far water sparkled: waves finer than a pixel are now left out one by one, as
+  in Bottlefield.
 - Speed: hidden things are not drawn, and large meshes are cut into pieces.
   - What is outside of the camera was already left out, moving or not, for the
     picture and for shadows. New: a mesh with 8,000 triangles or more is sorted
