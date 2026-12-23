@@ -4,10 +4,14 @@
 // `size` is that of game_bg.wasm in bytes. It only moves the loading bar. `back`
 // is the color behind the picture that the visitor clicked. `without` names
 // settings that change nothing in this game.
-// Coin rush draws its own stick and button for fingers.
+// Coin rush and Glyph Mine draw their own stick for fingers. `parts` belong to
+// the game, whatever the visitor chose: letters cannot be read in a smaller
+// picture. `dark` is for a dark `back`.
+const FLAT = ["shadows", "water", "snow", "plants", "ground", "soft edges", "corner shade", "reflections", "clouds", "models", "textures"];
 const games = {
   coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 34264494, back: "#c3d4dd", escape: true },
-  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 16353588, back: "#63abee", without: ["shadows", "water", "snow", "plants", "ground", "soft edges", "corner shade", "reflections", "clouds", "models", "textures"], touch: { sides: true, jump: true } },
+  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 16353588, back: "#63abee", without: FLAT, touch: { sides: true, jump: true } },
+  glyph_mine: { name: "Glyph Mine", size: 25587446, back: "#050406", dark: true, escape: true, without: [...FLAT, "resolution"], parts: { resolution: "high" } },
   landscape: { name: "Landscape", style: "low poly", size: 12144805, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
 };
 
@@ -20,6 +24,7 @@ const bar = document.getElementById("bar");
 document.title = `${game.name} – A Real Engine`;
 message.textContent = `Loading ${game.name}`;
 document.documentElement.style.setProperty("--back", game.back);
+if (game.dark) document.documentElement.style.setProperty("--ink", "#f3f6f8");
 
 // The engine reads the style from here, and writes it when the game changes it.
 document.documentElement.dataset.style = parameters.get("style") ?? "stylized";
@@ -114,7 +119,7 @@ window.addEventListener("pagehide", started);
 // Parts that the visitor set on their own.
 const own = readParts(gaveUp ? "resolution=low;antialiasing=off;shadows=off" : parameters.get("parts") ?? recall("qualityParts"));
 const shareParts = () => {
-  document.documentElement.dataset.qualityParts = [...own].map((part) => part.join("=")).join(";");
+  document.documentElement.dataset.qualityParts = [...new Map([...own, ...Object.entries(game.parts ?? {})])].map((part) => part.join("=")).join(";");
 };
 shareParts();
 // See `follow_page_view` in the engine.
@@ -199,7 +204,7 @@ function showSettings(canvas) {
     const { choice, select } = chooser(label, picture, about, choices, (value) => {
       own.set(name, value);
       shareParts();
-      remember("qualityParts", page.qualityParts);
+      remember("qualityParts", [...own].map((part) => part.join("=")).join(";"));
       show();
     });
     parts.append(choice);
@@ -218,9 +223,11 @@ function showSettings(canvas) {
     looks.append(choice);
     return select;
   };
-  const style = look("Style", "paint-brush", "How the whole game is drawn", "style", [["stylized", "Stylized"], [game.style, game.style === "pixel art" ? "Pixel art" : "Low poly"]]);
-  // The game's own menu can change it too.
-  new MutationObserver(() => { style.value = page.style; }).observe(document.documentElement, { attributeFilter: ["data-style"] });
+  if (game.style) {
+    const style = look("Style", "paint-brush", "How the whole game is drawn", "style", [["stylized", "Stylized"], [game.style, game.style === "pixel art" ? "Pixel art" : "Low poly"]]);
+    // The game's own menu can change it too.
+    new MutationObserver(() => { style.value = page.style; }).observe(document.documentElement, { attributeFilter: ["data-style"] });
+  }
   look("Mood", "palette", "Mood of the picture", "mood", MOODS);
   if (game.sky) look("Sky", "cloud-sun", "Sky and light", "sky", SKIES);
   look("View", "eye", "As it is, in plain gray to see the shapes, or only the edges of the triangles", "view", VIEWS);

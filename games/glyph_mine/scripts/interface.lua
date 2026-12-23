@@ -263,9 +263,12 @@ function Interface:arrange()
 	parts["Title high"].visible = high
 	parts["Title wide"]:set("UiText", { size = 15.5 * fit })
 	parts["Tagline"]:set("UiElement", { position = { 0, high and 620 or 236 } })
+	-- A web page around the game shows a bar at the bottom, in two rows when it
+	-- is narrow. Everything down there stands above it.
+	local web = platform() == "web"
 	parts["Choices"]:set("UiElement", {
 		size = { high and 560 or 420, 0 },
-		position = { 0, high and -110 or -44 },
+		position = { 0, high and (web and -190 or -110) or (web and -112 or -44) },
 	})
 	local half = high and 274 or 204
 	for _, name in ipairs({ "Choose level", "Options" }) do
@@ -279,7 +282,7 @@ function Interface:arrange()
 
 	local cards = parts["Cards"]
 	cards:set("UiList", { direction = high and "Down" or "Right", gap = high and 26 or 20 })
-	cards:set("UiElement", { position = { 0, high and 50 or 34 } })
+	cards:set("UiElement", { position = { 0, high and (web and -20 or 50) or 34 } })
 	for _, card in ipairs(self.cards) do
 		if high then
 			self:arrange_card(card, vec(672, 300), 15, vec(408, 264), vec(436, 56), 72, vec(21, 26))
@@ -287,13 +290,15 @@ function Interface:arrange()
 			self:arrange_card(card, vec(376, 184 + 228 * fit), 12.8, vec(348, 226), vec(22, 28 + 228 * fit), 50, vec(25, 24), fit)
 		end
 	end
-	-- Above what a web page around the game may show at the bottom.
-	parts["Stick"]:set("UiElement", { position = { high and 255 or 40, high and -150 or -70 } })
-	local banner = vec(0, -40)
+	for _, name in ipairs({ "Paused", "Lost", "Done" }) do
+		parts[name]:set("UiElement", { position = { 0, web and -46 or 0 } })
+	end
+	parts["Stick"]:set("UiElement", { position = { high and 255 or 40, high and (web and -190 or -150) or (web and -112 or -70) } })
+	local banner = vec(0, web and -112 or -40)
 	if high then
-		banner = vec(0, -400) -- above the stick
+		banner = vec(0, web and -440 or -400) -- above the stick
 	elseif input.touch() then
-		banner = vec(self:is_narrow() and 125 or 0, -24) -- next to it
+		banner = vec(self:is_narrow() and 125 or 0, web and -112 or -24) -- next to it
 	end
 	parts["Banner"]:set("UiElement", { position = { banner.x, banner.y } })
 end

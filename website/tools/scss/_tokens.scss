@@ -17,6 +17,7 @@
   --editor: #282b32;
   --sky: #9abbdb;
   --flat-sky: #8cccf2;
+  --mine: #050406;
   --night-top: #111534;
   --night-floor: #191f38;
 
@@ -75,7 +76,7 @@ code, pre { font-family: var(--mono); }
 code { font-size: 16px; }
 
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
-.editor :focus-visible, .night :focus-visible, .code :focus-visible, .steps pre:focus-visible, footer :focus-visible { outline-color: var(--link-dark); }
+.editor :focus-visible, .night :focus-visible, .mine :focus-visible, .code :focus-visible, .steps pre:focus-visible, footer :focus-visible { outline-color: var(--link-dark); }
 
 .skip { position: absolute; left: 16px; top: -96px; z-index: 3; padding: 12px 16px; background: var(--ink); color: var(--on-dark); }
 .skip:focus { top: 16px; }

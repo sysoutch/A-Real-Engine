@@ -5,6 +5,17 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- Glyph Mine is prepared as the fourth game of the website, not deployed: its build in
+  `website/play/glyph_mine`, a dark part of the first page after the 2D platformer, the
+  README and `llms.txt`. The hero, crab, shade and ball below the picture are real text,
+  which `update.mjs` writes from `games/glyph_mine/art`. The page's quality settings
+  took the full resolution away from the game again, so `play.js` has `parts` that belong
+  to a game. In a browser the game keeps its menus, banner and stick above the bar of the
+  page. `games.py` can copy one game alone, and `web/check.mjs` plays all four.
+  Checked in Chrome: WebGPU and WebGL as a phone, every menu that opens before the end of
+  a level at four phone and tablet sizes, the first page at five widths, playing inside
+  the page. Not checked: a real phone, Firefox, Safari, and the windows for a lost and a
+  finished level in a browser.
 - Glyph Mine (DEMO-5), a second complete small game: a dark mine in which everything is
   letters. The hero looks for the letters of a word, which opens the door. Three
   levels: crabs and spikes, then fires against shades, then balls that roll when they

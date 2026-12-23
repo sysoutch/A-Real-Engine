@@ -6,7 +6,7 @@ A game engine for 2D and 3D games, written in Rust. Build scenes in the editor,
 write the game in Lua or C#, and run it on Windows or in a browser.
 
 - **Try it in the browser:** [arealengine.com](https://arealengine.com) has a
-  landscape to fly through, Coin rush and a platformer. Nothing to install.
+  landscape to fly through, Coin rush, Glyph Mine and a platformer. Nothing to install.
 - **Get it for Windows:** the setup is on
   [arealengine.com](https://arealengine.com/#start).
 - **Work with an assistant:** an assistant such as Claude can build and play
@@ -22,9 +22,10 @@ All of these come from the engine.
 | | |
 |---|---|
 | [![Coin rush: an island with trees, coins and a hero](website/img/coin-rush-small.webp)](https://arealengine.com/play/?game=coin_rush)<br>Coin rush, a whole small game with five levels. [Play it](https://arealengine.com/play/?game=coin_rush) | [![A 2D platformer with a cottage, trees and mountains in layers](website/img/platformer.webp)](https://arealengine.com/play/?game=platformer)<br>The 2D platformer. [Play it](https://arealengine.com/play/?game=platformer) |
+| [![Glyph Mine: a dark mine with torches, a door, a crab and a hero, all made of letters](website/img/glyph-mine-small.webp)](https://arealengine.com/play/?game=glyph_mine)<br>Glyph Mine, a small game made of letters. [Play it](https://arealengine.com/play/?game=glyph_mine) | ![A world with a stream, a lane, a cottage and trees, open in the editor](website/img/worlds.webp)<br>A world built from a text file |
 | ![The editor with Coin rush open: hierarchy, scene view, inspector and files](website/img/editor.webp)<br>The editor | ![The hub, where a new project is put together from presets](website/img/hub.webp)<br>The hub makes a project from presets |
 | ![Paths of sand, earth, asphalt and snow in grass, each with another edge](website/img/roads.webp)<br>Paths and roads with edges of stones, snow and ice | ![Balls knocking over crates and treasure chests and a row of dominoes, with an explosion](website/img/knockdown.webp)<br>Physics and particles |
-| ![A world with a stream, a lane, a cottage and trees, open in the editor](website/img/worlds.webp)<br>A world built from a text file | ![Fire, smoke, sparks, an explosion, magic, glitter, confetti and dust at night](website/img/particles.webp)<br>Ready-made particles |
+| ![Fire, smoke, sparks, an explosion, magic, glitter, confetti and dust at night](website/img/particles.webp)<br>Ready-made particles | |
 
 ## Start
 

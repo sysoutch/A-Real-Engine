@@ -4,7 +4,7 @@
 
 - Website: https://arealengine.com/
 - Source code: https://github.com/sysoutch/arealengine
-- Games to try in a browser: https://arealengine.com/play/?game=coin_rush, https://arealengine.com/play/?game=landscape, https://arealengine.com/play/?game=platformer
+- Games to try in a browser: https://arealengine.com/play/?game=coin_rush, https://arealengine.com/play/?game=glyph_mine, https://arealengine.com/play/?game=landscape, https://arealengine.com/play/?game=platformer
 - The engine is young. Android, Linux, macOS and iOS are planned and do not work yet. C# scripts do not run in browsers yet; Lua does.
 
 ## Guides

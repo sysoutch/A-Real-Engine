@@ -165,7 +165,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] DEMO-1 2D platformer: tiles, jumping, pickups, particles, sound
 - [x] DEMO-2 3D scene: walk around, knock over objects, shadows, particles
 - [~] DEMO-3 Stress scene for sprites, bodies and particles (models done: `cargo run --release -p real_engine --example stress`)
-- [x] DEMO-5 Glyph Mine: a small 2D game made of letters only, three levels (`games/glyph_mine`). Not on the website yet
+- [x] DEMO-5 Glyph Mine: a small 2D game made of letters only, three levels (`games/glyph_mine`). In `website/play` and on the first page, online with the next deploy
 - [ ] DEMO-4 Bottlefield slice: list what the engine lacks for it, then one map and one drink, single player. The game stays in JavaScript, so this needs GAME-13
 
 **Milestone 1 is done when DEMO-1 and DEMO-2 are playable.**

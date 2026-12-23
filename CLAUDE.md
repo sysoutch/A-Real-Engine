@@ -75,7 +75,7 @@ cargo fmt --check
   and the maps in `levels`: change those and the builder, never the files it writes.
 - Browser: `web\build.ps1 coin_rush -Package real_demos`, then the "web" server in
   `.claude/launch.json`. Add `?webgl` to the address to test WebGL2.
-  `python website/tools/games.py` copies the builds of the three games into
+  `python website/tools/games.py` copies the builds of the four games into
   `website/play` without the Windows user name and updates their sizes.
 - After every change to a shader: rebuild the games, start the "website" server
   and run `node web/check.mjs [address] [folder]`. It plays them in a Chrome of
