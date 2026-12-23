@@ -137,7 +137,25 @@ struct BrowserLock {
     requested: Instant,
 }
 
-pub(crate) fn run(app: App) -> Result<(), EventLoopError> {
+/// Whether the browser runs on a phone or a tablet, where fingers are the
+/// usual way to point.
+#[cfg(target_arch = "wasm32")]
+fn is_touch_device() -> bool {
+    web_sys::window()
+        .and_then(|window| {
+            window
+                .match_media("(hover: none) and (pointer: coarse)")
+                .ok()
+        })
+        .flatten()
+        .is_some_and(|query| query.matches())
+}
+
+pub(crate) fn run(#[allow(unused_mut)] mut app: App) -> Result<(), EventLoopError> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        app.world.resource_mut::<Input>().touch_device = is_touch_device();
+    }
     #[cfg(target_arch = "wasm32")]
     console_error_panic_hook::set_once();
     crate::show_log();

@@ -11,6 +11,10 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   prefab for each kind of thing, named places. Building again keeps materials
   and those prefabs. Checked with the starter world and with Via's own example.
   Not checked: the download button itself, macOS and Linux.
+- `input.touch()` (`Input.Touch()` in C#) says whether the player uses fingers.
+  Coin rush hides its key hints then. Not yet checked in a browser.
+- Checked: the three web games at phone size, upright, on WebGPU and WebGL2 with
+  every mood and sky, no errors (a crash there is fixed). No real phone.
 - Water that runs downhill no longer tints everything below its spring as if
   under water: only flat water has a level to dive below.
 - REND-10 Skies: `Skybox` in `Environment` (clouds, glow of a low sun, stars,

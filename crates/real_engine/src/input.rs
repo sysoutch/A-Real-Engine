@@ -95,6 +95,8 @@ pub struct Input {
     /// Whether `cursor` comes from a finger, which acts as the left mouse
     /// button. It points at nothing while the button is up.
     pub touch: bool,
+    /// Fingers are the usual way to use this device, as on a phone.
+    pub touch_device: bool,
     /// Leaves out false jumps of the mouse. Browsers report one now and then
     /// while the mouse is locked, and the view would snap around. Does nothing
     /// outside of browsers, where the mouse is read without such jumps.
@@ -119,6 +121,7 @@ impl Default for Input {
             last_move: 0.0,
             scroll: Vec2::ZERO,
             touch: false,
+            touch_device: cfg!(any(target_os = "android", target_os = "ios")),
             finger: None,
             in_fixed: false,
         }

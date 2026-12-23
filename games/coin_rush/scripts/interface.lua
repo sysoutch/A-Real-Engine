@@ -16,6 +16,8 @@ function Interface:start()
 	find("Volume").value = Game.volume
 	-- A page in a browser cannot end itself.
 	find("Quit").visible = platform() ~= "web"
+	-- On a phone there are buttons on the screen instead of keys.
+	find("Keys").visible = not input.touch()
 	if Game.started then
 		self:close()
 	else

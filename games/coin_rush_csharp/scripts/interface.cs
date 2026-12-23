@@ -16,6 +16,8 @@ public class Interface : Script
         Find("Volume").Value = Game.Volume;
         // A page in a browser cannot end itself.
         Find("Quit").Visible = Platform() != "web";
+        // On a phone there are buttons on the screen instead of keys.
+        Find("Keys").Visible = !Input.Touch();
         if (Game.Started)
             Close();
         else

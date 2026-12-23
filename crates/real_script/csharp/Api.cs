@@ -78,6 +78,8 @@ public static class Input
     public static void LockMouse(bool locked) => Host.Function("input.lock_mouse", locked);
     /// <summary>Whether false jumps of the mouse are left out, which browsers report now and then. On, unless the project's settings say otherwise.</summary>
     public static void FixMouseJumps(bool on) => Host.Function("input.fix_mouse_jumps", on);
+    /// <summary>Whether the player uses fingers: on a phone or tablet, or after touching the screen. For hints that name the right controls.</summary>
+    public static bool Touch() => Host.Function("input.touch").Bool;
     /// <summary>Whether a gamepad button is held down, such as "a", "start" or "left trigger".</summary>
     public static bool Pad(string button) => Host.Function("input.pad", button).Bool;
     public static bool PadPressed(string button) => Host.Function("input.pad_pressed", button).Bool;

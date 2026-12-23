@@ -264,6 +264,10 @@ fn input(api: &mut ScriptApi) {
     .function("input.pad_axis", "axis", "A gamepad stick from -1 to 1: `\"left x\"`, `\"left y\"`, `\"right x\"` or `\"right y\"`", |world, args| {
         Ok(world.resource::<Input>().pad_axis(pad_axis(args.text(0)?)?))
     })
+    .function("input.touch", "", "Whether the player uses fingers: on a phone or tablet, or after touching the screen. For hints that name the right controls", |world, _| {
+        let input = world.resource::<Input>();
+        Ok(input.touch || input.touch_device)
+    })
     .function("input.axis", "negative, positive", "-1, 0 or 1 from two keys", |world, args| {
         let (negative, positive) = (key(args.text(0)?)?, key(args.text(1)?)?);
         Ok(world.resource::<Input>().key_axis(negative, positive))

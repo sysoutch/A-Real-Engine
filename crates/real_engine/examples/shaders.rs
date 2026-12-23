@@ -763,6 +763,17 @@ const CLIP_RATE: u32 = 30;
 #[cfg(not(target_arch = "wasm32"))]
 const CLIP_SIZE: (u32, u32) = (1920, 1080);
 
+#[cfg(not(target_arch = "wasm32"))]
+const WIDE_CLIP_SIZE: (u32, u32) = (1920, 720);
+#[cfg(not(target_arch = "wasm32"))]
+const CLIP_SKIES: [SkyPreset; 5] = [
+    SkyPreset::Fair,
+    SkyPreset::GoldenHour,
+    SkyPreset::Sunset,
+    SkyPreset::Night,
+    SkyPreset::Aurora,
+];
+
 /// A short film: its name, its length in seconds, and where the camera is and
 /// what it looks at for a time from 0 to 1.
 #[cfg(not(target_arch = "wasm32"))]
@@ -775,7 +786,7 @@ fn ease(t: f32) -> f32 {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-const CLIPS: [Clip; 6] = [
+const CLIPS: [Clip; 7] = [
     // Around the lake, over the meadow.
     ("landscape", 8.0, |t| {
         let angle = 2.55 - ease(t) * 0.8;
@@ -820,6 +831,11 @@ const CLIPS: [Clip; 6] = [
     ("looks", 9.0, |_| {
         (Vec3::new(-7.0, 4.2, 17.0), Vec3::new(1.5, 0.6, 0.0))
     }),
+    // One slow turn under several skies, which change in `save_clips`.
+    ("skies", 10.0, |t| {
+        let eye = Vec3::new(-14.0 + t * 2.0, 4.6, 15.0);
+        (eye, Vec3::new(-1.0 + t * 2.0, 5.2, 0.0))
+    }),
 ];
 
 /// Everything at its best, for pictures and clips.
@@ -859,6 +875,14 @@ fn save_clips(mut app: App, folder: &str, only: &[String]) {
                 let look = looks[((t * looks.len() as f32) as usize).min(looks.len() - 1)];
                 app.world.resource_mut::<Environment>().look = Look::preset(look);
             }
+            if name == "skies" {
+                let at = ((t * CLIP_SKIES.len() as f32) as usize).min(CLIP_SKIES.len() - 1);
+                CLIP_SKIES[at].apply(&mut app.world);
+            }
+            let (width, height) = match name {
+                "skies" => WIDE_CLIP_SIZE,
+                _ => CLIP_SIZE,
+            };
             let (eye, target) = path(t);
             let mut cameras = app.world.query_filtered::<&mut Transform, With<Camera>>();
             for mut transform in cameras.iter_mut(&mut app.world) {
@@ -866,7 +890,7 @@ fn save_clips(mut app: App, folder: &str, only: &[String]) {
             }
             app.tick(step);
             let picture = renderer
-                .capture(&mut app.world, CLIP_SIZE.0, CLIP_SIZE.1)
+                .capture(&mut app.world, width, height)
                 .expect("could not read the picture back");
             image::save_buffer(
                 format!("{into}/{:04}.png", frame + 1),
