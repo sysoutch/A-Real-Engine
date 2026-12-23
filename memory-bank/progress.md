@@ -5,6 +5,12 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- A clip of a 2D lamp that circles a crate, in the guide `docs/2d.md`: shadows and lit
+  sides turn all the way round. The floor and its normal map are made in code
+  (`stone_floor` in `crates/real_editor/src/pictures/docs.rs`), one round is six
+  seconds, so it has no visible end. The same as a GIF to share, 8 MB, is made by hand
+  with ffmpeg into `dist/gif`. Checked: frames of the clip and of the GIF, the tests of
+  the editor.
 - The games on the website are much lighter on phones. They started on High there, with
   325 MB of graphics memory for the landscape, and the page then read the whole picture
   back to see whether it was drawn, which froze a phone for 4.9 seconds. Touch devices
