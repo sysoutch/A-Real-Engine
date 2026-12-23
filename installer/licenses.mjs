@@ -162,6 +162,10 @@ The icons in games and in the editor are from Phosphor,
 https://phosphoricons.com:
 
 ${own("crates/real_ui/icons/LICENSE.txt")}
+
+The font of the ready-made interface parts, Ubuntu Medium:
+
+${own("crates/real_ui/fonts/LICENSE.txt")}
 `;
 
 if (without.length) {
