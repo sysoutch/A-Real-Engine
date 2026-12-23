@@ -1,7 +1,7 @@
 use super::parse::prepare;
 use super::*;
 use crate::tests::{add, app, notes, write, x};
-use crate::{properties, Property, Script};
+use crate::{properties, Property};
 
 fn plain(text: &str) -> String {
     prepare(text, true).unwrap()

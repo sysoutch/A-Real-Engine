@@ -70,7 +70,7 @@ fn quoted(text: &str, start: usize, what: &str) -> Result<usize, Problem> {
             '\\' => {
                 // Also skips a line break, which strings may have here.
                 if let Some((_, '\r')) = letters.next() {
-                    if text[start..].as_bytes().get(at + 2) == Some(&b'\n') {
+                    if text.as_bytes().get(start + at + 2) == Some(&b'\n') {
                         letters.next();
                     }
                 }

@@ -1397,12 +1397,8 @@ impl<'a> Parser<'a> {
             }
             "declare" => {
                 self.step()?;
-                if self.at_any(&["global", "module", "namespace"]) {
-                    while !self.at("{") && !self.at_end() {
-                        self.step()?;
-                    }
-                    self.skip_brackets()?;
-                } else if self.at_any(&["enum"]) || (self.at("const") && self.after()?.1 == "enum")
+                if self.at_any(&["global", "module", "namespace", "enum"])
+                    || (self.at("const") && self.after()?.1 == "enum")
                 {
                     while !self.at("{") && !self.at_end() {
                         self.step()?;
