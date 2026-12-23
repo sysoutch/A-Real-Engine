@@ -45,6 +45,8 @@ pub enum Tab {
     Hierarchy,
     Inspector,
     Assets,
+    /// Ready-made parts of interfaces, and their theme.
+    Interface,
     Console,
 }
 
@@ -98,6 +100,8 @@ pub struct Recovery {
 pub enum Action {
     Create(&'static str, Option<Id>),
     Effect(&'static str, Option<Id>),
+    /// A ready-made part of an interface.
+    Part(&'static str, Option<Id>),
     Rename(Id),
     Duplicate,
     Delete,
@@ -192,6 +196,8 @@ pub struct Workspace {
     /// What the assets show, and their small pictures.
     pub content: crate::content::Content,
     pub thumbs: crate::thumbs::Thumbs,
+    /// What the ready-made interface parts show.
+    pub parts: crate::parts::PartsPanel,
 
     pub dialog: Option<Dialog>,
     pub message: Option<(String, Instant)>,
@@ -280,6 +286,7 @@ impl Workspace {
             spots: Vec::new(),
             content: Default::default(),
             thumbs: Default::default(),
+            parts: Default::default(),
             dialog: None,
             message: None,
             show: None,
@@ -439,6 +446,9 @@ impl Workspace {
             Action::Delete => {
                 self.document.remove(&self.selection);
                 self.selection.clear();
+            }
+            Action::Part(name, parent) => {
+                self.place_part(name, parent, None);
             }
             Action::Focus => self.focus(),
             Action::MakePrefab(id) => {
@@ -1206,6 +1216,7 @@ impl Workspace {
         let busy = context.egui_is_using_pointer() || context.text_edit_focused();
         if !busy {
             self.commit();
+            self.save_theme();
         }
         let document = &self.document;
         self.selection.retain(|&id| document.get(id).is_some());

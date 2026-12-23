@@ -22,6 +22,8 @@ real_sprites = { path = "crates/real_sprites" }
 real_ui = { path = "crates/real_ui" }
 real_mcp = { path = "crates/real_mcp" }
 real_editor = { path = "crates/real_editor" }
+# The clipboard, for text fields. The editor's library uses it too.
+arboard = { version = "3", default-features = false }
 # "debug" puts system and resource names in error messages.
 base64 = "0.13"
 bevy_ecs = { version = "0.20.1", features = ["debug"] }
@@ -67,7 +69,7 @@ urlencoding = "2.1"
 js-sys = "0.3"
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
-web-sys = { version = "0.3", features = ["Document", "Element", "MediaQueryList", "Window"] }
+web-sys = { version = "0.3", features = ["AddEventListenerOptions", "Document", "DomRect", "Element", "Event", "EventTarget", "HtmlElement", "HtmlInputElement", "KeyboardEvent", "MediaQueryList", "MouseEvent", "PointerEvent", "Window"] }
 console_error_panic_hook = "0.1"
 console_log = "1.0"
 web-time = "1.1"

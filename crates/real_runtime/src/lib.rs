@@ -7,18 +7,23 @@ mod interface;
 mod material;
 mod model;
 mod pack;
+mod parts;
 mod project;
 mod script;
+mod theme;
 
 pub use material::MaterialFile;
 pub use model::{add_model, full_name, low_poly_name, MeshCollider, MeshShape};
 pub use pack::{
     open_pack, open_pack_bytes, pack_of_program, read_pack, write_pack, COMPILED_FOLDER, PACK_END,
 };
+pub use parts::theme_sample;
+pub use parts::{find_part, parts, Part};
 pub use project::{
     add_files, open, pack_file, read_materials, AssetKind, Platform, Project, ProjectSettings,
     CSHARP_END, MATERIAL_END, PREFAB_END, SCENE_END, SCRIPT_END, SPRITE_END,
 };
+pub use theme::{use_theme, ThemeFile};
 
 use real_audio::{Sound, Synth};
 use real_engine::prelude::*;
@@ -35,6 +40,7 @@ pub fn plugin(app: &mut App) {
         .add_plugin(model::plugin)
         .add_plugin(script::plugin)
         .add_plugin(interface::plugin)
+        .add_plugin(parts::plugin)
         .add_plugin(animation::plugin);
     components::register(&mut app.world.resource_mut());
     add_builtin_assets(&mut app.world);

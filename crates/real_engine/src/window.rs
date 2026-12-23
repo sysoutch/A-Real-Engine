@@ -15,6 +15,7 @@ use winit::window::{CursorGrabMode, Fullscreen, Window, WindowId};
 use crate::app::App;
 use crate::input::Input;
 use crate::render::{Renderer, WindowSurface};
+use crate::writing::{Clipboard, Helper};
 
 /// Window settings, read once when the window opens.
 #[derive(Resource, Debug, Clone)]
@@ -114,6 +115,7 @@ struct Runner {
     starting: Rc<RefCell<Option<Result<Graphics, String>>>>,
     gamepads: Gamepads,
     last_frame: Instant,
+    writing: Helper,
     applied_fullscreen: bool,
     applied_lock: bool,
     #[cfg(target_arch = "wasm32")]
@@ -169,7 +171,7 @@ fn is_touch_device() -> bool {
         .is_some_and(|query| query.matches())
 }
 
-pub(crate) fn run(#[allow(unused_mut)] mut app: App) -> Result<(), EventLoopError> {
+pub(crate) fn run(mut app: App) -> Result<(), EventLoopError> {
     #[cfg(target_arch = "wasm32")]
     if is_touch_device() {
         use crate::render::{Quality, QualityLevel};
@@ -184,6 +186,7 @@ pub(crate) fn run(#[allow(unused_mut)] mut app: App) -> Result<(), EventLoopErro
     #[cfg(target_arch = "wasm32")]
     console_error_panic_hook::set_once();
     crate::show_log();
+    app.world.resource_mut::<Clipboard>().shared = true;
     let event_loop = EventLoop::new()?;
     // A program of its own asks again right away, and the display holds each
     // frame until it is shown. In a browser that asking is a stream of small
@@ -201,6 +204,7 @@ pub(crate) fn run(#[allow(unused_mut)] mut app: App) -> Result<(), EventLoopErro
         starting: Rc::default(),
         gamepads: Gamepads::default(),
         last_frame: Instant::now(),
+        writing: Helper::default(),
         applied_fullscreen: false,
         applied_lock: false,
         #[cfg(target_arch = "wasm32")]
@@ -426,6 +430,15 @@ impl Runner {
         let Some(window) = &self.window else {
             return;
         };
+        #[cfg(not(target_arch = "wasm32"))]
+        self.writing.follow(window, self.app.world.resource());
+        #[cfg(target_arch = "wasm32")]
+        self.app
+            .world
+            .resource_scope(|world, mut input: bevy_ecs::prelude::Mut<Input>| {
+                let writing = world.resource::<crate::writing::Writing>();
+                self.writing.follow(window, writing, &mut input);
+            });
         let state = self.app.world.resource::<WindowState>();
         if state.fullscreen != self.applied_fullscreen {
             self.applied_fullscreen = state.fullscreen;

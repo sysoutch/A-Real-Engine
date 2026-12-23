@@ -22,7 +22,15 @@ pub struct OverlayQuad {
     /// Width of a line along the inside of the edge.
     pub border: f32,
     pub border_color: Vec4,
+    /// How many pixels the edge fades out over, half inside and half outside.
+    /// For shadows.
+    pub soft: f32,
+    /// Only what is in here is drawn: left, top, right, bottom in pixels.
+    pub clip: Vec4,
 }
+
+/// A `clip` that leaves out nothing.
+const EVERYWHERE: Vec4 = Vec4::new(-1e6, -1e6, 1e6, 1e6);
 
 impl Default for OverlayQuad {
     fn default() -> Self {
@@ -35,6 +43,8 @@ impl Default for OverlayQuad {
             corner: 0.0,
             border: 0.0,
             border_color: Vec4::ONE,
+            soft: 0.0,
+            clip: EVERYWHERE,
         }
     }
 }
@@ -52,7 +62,8 @@ struct Instance {
     region: [f32; 4],
     color: [f32; 4],
     border_color: [f32; 4],
-    shape: [f32; 2],
+    shape: [f32; 3],
+    clip: [f32; 4],
 }
 
 /// The graphics card's side of an [`Overlay`].
@@ -86,7 +97,8 @@ impl OverlayPass {
             immediate_size: 0,
         });
         let attributes = wgpu::vertex_attr_array![
-            0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4, 4 => Float32x2
+            0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4, 4 => Float32x3,
+            5 => Float32x4
         ];
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("overlay"),
@@ -159,7 +171,9 @@ impl OverlayPass {
                     quad.corner
                         .clamp(0.0, quad.size.min_element().max(0.0) * 0.5),
                     quad.border,
+                    quad.soft.max(0.0),
                 ],
+                clip: quad.clip.to_array(),
             })
             .collect();
         let bytes: &[u8] = bytemuck::cast_slice(&instances);

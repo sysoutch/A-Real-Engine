@@ -69,6 +69,10 @@ cargo fmt --check
   `cargo run -p real_demos --example coin_rush -- --tour <folder> 390x844 "low poly" fingers`.
   `--cards <folder>` makes the pictures of its choice of levels, which go smaller
   into `games/coin_rush/images/level_N.jpg`.
+- Every ready-made interface part in every state and theme:
+  `cargo run -p real_demos --example interface_parts -- --tour <folder> 390x844
+  fingers`. Its scene is written by `python games/tools/interface_parts/build.py`.
+  The editor's Interface tab: `cargo run -p real_editor -- --shot <folder> parts`.
 - The same for Glyph Mine: `cargo run -p real_demos --example glyph_mine -- --tour
   <folder> 390x844 fingers`. Its scenes, prefabs, sounds and images are written by
   `python games/tools/glyph_mine/build.py` from the letters in `games/glyph_mine/art`

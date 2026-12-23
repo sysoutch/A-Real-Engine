@@ -61,6 +61,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `ui.focus([object])`: Chooses a button or slider for the arrow keys and gamepads, or none
 - `ui.hovered()`: Whether the mouse is over a part of the interface, so that a click is not meant for the world behind it
 - `ui.size()`: How many units wide and high the screen is, as X and Y. The shorter side always has 720. For menus that look different on wide and on high screens
+- `ui.theme([name], [changes])`: Changes the theme of the whole interface: `ui.theme("Candy")`, or only some of it: `ui.theme(nil, { corner = 20 })`. The names are Midnight, Daylight, Candy, Terminal, Parchment and Contrast, and the fields those of a UiTheme
 - `water.height(place)`: How high the surface of the water at a place is right now, with its waves, or nil where there is no water. For boats and swimmers
 
 ## Properties of objects
@@ -68,6 +69,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object.animation (read only)`: The name of the animation or state that is shown, or nil
 - `object.animations (read only)`: A list of the names that `play` knows
 - `object.children (read only)`: A list of the objects that belong to it
+- `object.choice`: Which option of a UiChoice is chosen, counted from 0
 - `object.enabled`: Whether a UiButton can be pressed
 - `object.forward (read only)`: Where it looks, with a length of 1
 - `object.grounded (read only)`: Whether an object with a CharacterController stands on something
@@ -77,6 +79,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object.icon`: The name of a UiIcon, such as `"heart"`, or `""` for none
 - `object.mass (read only)`: The mass in kilograms, or nil without a RigidBody
 - `object.name`: The name from the editor
+- `object.on`: Whether a UiToggle, such as a switch, a checkbox or a tab, is on
 - `object.opacity`: 0 to 1, for an interface element and everything inside
 - `object.parent`: The object it belongs to, or nil
 - `object.picture`: Which picture of a Text2d is shown, counted from 0, if its text holds several
@@ -84,6 +87,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object.right (read only)`: The direction to its right, with a length of 1
 - `object.rotation`: The rotation in degrees around X, Y and Z
 - `object.scale`: The size along X, Y and Z
+- `object.scroll`: How many units a UiScroll was moved
 - `object.spin`: The turning speed in degrees per second around X, Y and Z
 - `object.text`: What a UiText or a Text2d says
 - `object.up (read only)`: The direction above it, with a length of 1
@@ -91,12 +95,14 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object.velocity`: The speed in meters per second along X, Y and Z
 - `object.visible`: Whether an interface element and everything inside is shown
 - `object.world_position`: The place in the world, whatever its parent is
+- `object.writing`: Whether the player writes in this UiField
 
 ## Functions of objects
 
 - `object:animate(value, number)`: Sets a value that the rules in AnimationStates ask about. `speed`, `rise` and `grounded` are set by the engine if the object moves with physics
 - `object:destroy()`: Removes the object and everything that belongs to it, after all scripts have run
 - `object:emit(on)`: Starts or stops the object's ParticleEmitter
+- `object:fade(opacity, [seconds])`: Changes the opacity of an interface element and everything inside over some time, or 0.3 seconds: `panel:fade(0)`
 - `object:get(component)`: A copy of a component's settings as a table, or nil if it has no such component
 - `object:keep()`: Keeps the object and everything inside when another scene is loaded
 - `object:look_at(place)`: Turns towards a place in the world

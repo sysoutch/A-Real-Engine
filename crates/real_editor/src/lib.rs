@@ -30,6 +30,7 @@ mod logo;
 mod objects;
 mod overlay;
 mod panels;
+mod parts;
 mod pictures;
 mod screen;
 mod scripts;

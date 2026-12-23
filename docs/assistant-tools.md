@@ -180,19 +180,30 @@ Lists the game's interface as a tree: each part with its number, what it is, its
 
 ## interface_set
 
-Places one part of the interface: the corner or side it sticks to, how far from there, and how large it is, in pixels. Only what is given changes. Answers with where the part is on the screen afterwards.
+Changes one part of the interface: the corner or side it sticks to, how far from there, and how large it is, in pixels, and also its words, its look and whether it is on. Only what is given changes. Answers with where the part is on the screen afterwards.
 
 - `anchor`: The place of the screen, or of the part it is inside of, that it sticks to. A score sticks to a corner, a menu to the center. One of: TopLeft, Top, TopRight, Left, Center, Right, BottomLeft, Bottom, BottomRight.
 - `at`: Instead of position: where its left top corner is on the screen, [x, y] from the screen's left top corner. The position is worked out from that.
+- `enabled`: Whether it can be used. If not, it is pale.
 - `fill`: Adds a part of the surrounding width and height: [1, 0] is as wide as the screen or the part it is inside of.
+- `look`: What it is for, which decides its colors in the theme. Gives it a UiStyle. One of: Text, Title, Note, Panel, Window, Inset, Primary, Secondary, Outlined, Plain, Danger, Tab, Item, Field, Box, Switch, Knob, Mark, Bar, Health, Slider.
 - `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
+- `on`: Whether a switch, a checkbox, a tab or a row is on.
 - `opacity`: From 0 to 1. Also applies to everything inside.
 - `order`: Higher ones are on top, and come later in lists.
 - `padding`: Empty space inside its edges: [left and right, top and bottom].
 - `position`: How far from the anchor, to the right and down: [x, y]. Negative goes left and up.
 - `screen`: The size of the screen that places are worked out for: [width, height] in pixels. 1280 x 720 if left out. Give the size of a picture of the game to get the places in that picture.
 - `size`: Width and height: [w, h]. 0 is as large as the content.
+- `text`: Its words. For a part whose words are in a label inside it, such as a switch, that label is changed.
 - `visible`
+
+## interface_theme
+
+Shows the theme of the game's interface: the colors, corners and fonts of all ready-made parts and of everything with a UiStyle. Changes the whole game's at once if `theme` or `change` is given, and saves it with the project. For another look of one window and what is inside it, give that object a UiTheme component instead.
+
+- `change`: Only what is different, for example (accent: (1.0, 0.4, 0.05, 1.0), corner: 20.0, font: Some("fonts/title.ttf")). Colors are linear, not sRGB.
+- `theme`: Starts from one of the ready-made themes. One of: Midnight, Daylight, Candy, Terminal, Parchment, Contrast.
 
 ## particles_get
 

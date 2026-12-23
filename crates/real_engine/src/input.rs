@@ -8,8 +8,8 @@ pub use gilrs::{Axis as GamepadAxis, Button as GamepadButton};
 pub use winit::event::{MouseButton, TouchPhase};
 pub use winit::keyboard::KeyCode;
 
-use winit::event::{ElementState, MouseScrollDelta, WindowEvent};
-use winit::keyboard::PhysicalKey;
+use winit::event::{ElementState, Ime, KeyEvent, MouseScrollDelta, WindowEvent};
+use winit::keyboard::{Key, PhysicalKey};
 
 /// Presses and releases are kept separately for frame updates and fixed steps.
 /// A frame may run zero or several fixed steps, so sharing one set would make
@@ -106,9 +106,40 @@ pub struct Finger {
     pub taken: bool,
 }
 
+/// What was typed, in order, for text fields.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Typed {
+    Text(String),
+    /// A key that writes nothing. Comes again and again while it is held.
+    Key {
+        key: KeyCode,
+        shift: bool,
+        /// Ctrl, or Cmd on a Mac: for whole words.
+        command: bool,
+    },
+    /// Ctrl, or Cmd on a Mac, together with a letter, as it is printed on the
+    /// player's keyboard.
+    Shortcut(char),
+    /// The field of a browser has this text now, and this part is selected, in
+    /// bytes. The second end is where the player goes on.
+    Whole(String, usize, usize),
+}
+
 /// Keyboard, mouse, touch and gamepad state.
 #[derive(Resource, Debug)]
 pub struct Input {
+    /// What was typed this frame.
+    pub typed: Vec<Typed>,
+    /// A text field is open. Keys are then only in `typed`, so that writing a
+    /// name does not make the hero jump. The interface sets it.
+    typing: bool,
+    /// Keys that wrote something and are still held. The game never hears of
+    /// them, even if the field closed because of them.
+    wrote: HashSet<KeyCode>,
+    shift: bool,
+    control: bool,
+    alt: bool,
+    logo: bool,
     keys: Buttons<KeyCode>,
     mouse: Buttons<MouseButton>,
     pad: Buttons<GamepadButton>,
@@ -139,6 +170,13 @@ pub struct Input {
 impl Default for Input {
     fn default() -> Self {
         Self {
+            typed: Vec::new(),
+            typing: false,
+            wrote: HashSet::new(),
+            shift: false,
+            control: false,
+            alt: false,
+            logo: false,
             keys: Buttons::new(),
             mouse: Buttons::new(),
             pad: Buttons::new(),
@@ -205,6 +243,18 @@ impl Input {
         self.key(positive) as i32 as f32 - self.key(negative) as i32 as f32
     }
 
+    /// Something was done with this press, so that nothing else reacts to it.
+    pub fn use_key(&mut self, key: KeyCode) {
+        self.keys.frame.pressed.remove(&key);
+        self.keys.fixed.pressed.remove(&key);
+    }
+
+    /// The same for a button of a gamepad.
+    pub fn use_pad(&mut self, button: GamepadButton) {
+        self.pad.frame.pressed.remove(&button);
+        self.pad.fixed.pressed.remove(&button);
+    }
+
     pub fn set_key(&mut self, key: KeyCode, down: bool) {
         self.keys.set(key, down);
     }
@@ -243,10 +293,23 @@ impl Input {
         match event {
             WindowEvent::Focused(false) => self.release_all(),
             WindowEvent::KeyboardInput { event, .. } => {
+                let down = event.state == ElementState::Pressed;
                 if let PhysicalKey::Code(key) = event.physical_key {
-                    self.set_key(key, event.state == ElementState::Pressed);
+                    self.hold(key, down);
+                    if self.typing && down {
+                        self.wrote.insert(key);
+                    }
+                    if !self.wrote.contains(&key) {
+                        self.set_key(key, down);
+                    } else if !down {
+                        self.wrote.remove(&key);
+                    }
+                }
+                if down {
+                    self.type_key(event);
                 }
             }
+            WindowEvent::Ime(Ime::Commit(text)) => self.type_text(text),
             WindowEvent::MouseInput { state, button, .. } => {
                 self.set_mouse(*button, *state == ElementState::Pressed);
             }
@@ -266,6 +329,73 @@ impl Input {
             }
             _ => {}
         }
+    }
+
+    /// Remembers the keys that change what others mean.
+    fn hold(&mut self, key: KeyCode, down: bool) {
+        match key {
+            KeyCode::ShiftLeft | KeyCode::ShiftRight => self.shift = down,
+            KeyCode::ControlLeft | KeyCode::ControlRight => self.control = down,
+            KeyCode::AltLeft | KeyCode::AltRight => self.alt = down,
+            KeyCode::SuperLeft | KeyCode::SuperRight => self.logo = down,
+            _ => {}
+        }
+    }
+
+    fn type_key(&mut self, event: &KeyEvent) {
+        // AltGr is Ctrl and Alt on Windows, and writes signs such as @.
+        let command = (self.control || self.logo) && !self.alt;
+        if let (true, Key::Character(letter)) = (command, &event.logical_key) {
+            let letter = letter
+                .chars()
+                .next()
+                .map(|letter| letter.to_ascii_lowercase());
+            self.typed.extend(letter.map(Typed::Shortcut));
+            return;
+        }
+        match (&event.text, event.physical_key) {
+            (Some(text), _) if !command && !text.chars().any(char::is_control) => {
+                self.type_text(text);
+            }
+            // Holding the key that opened a field does not close it again.
+            (
+                _,
+                PhysicalKey::Code(
+                    KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Escape | KeyCode::Tab,
+                ),
+            ) if event.repeat => {}
+            (_, PhysicalKey::Code(key)) => self.typed.push(Typed::Key {
+                key,
+                shift: self.shift,
+                command,
+            }),
+            _ => {}
+        }
+    }
+
+    /// Writes something, as if the player typed it.
+    pub fn type_text(&mut self, text: &str) {
+        if !text.is_empty() {
+            self.typed.push(Typed::Text(text.into()));
+        }
+    }
+
+    /// Whether a text field is open, which then gets the keyboard for itself.
+    pub fn is_typing(&self) -> bool {
+        self.typing
+    }
+
+    /// Gives the keyboard to a text field, or back to the game.
+    pub fn set_typing(&mut self, typing: bool) {
+        if typing && !self.typing {
+            self.keys.release_all();
+        }
+        self.typing = typing;
+    }
+
+    /// Whether Shift is held, also while the player is typing.
+    pub fn shift(&self) -> bool {
+        self.shift || self.key(KeyCode::ShiftLeft) || self.key(KeyCode::ShiftRight)
     }
 
     /// A finger on a touch screen. The first one on the game acts as the mouse.
@@ -334,6 +464,8 @@ impl Input {
     /// Releases everything. Called when the window loses focus, because the
     /// matching key-up events go to another window.
     pub fn release_all(&mut self) {
+        (self.shift, self.control, self.alt, self.logo) = (false, false, false, false);
+        self.wrote.clear();
         self.keys.release_all();
         self.mouse.release_all();
         self.pad.release_all();
@@ -356,6 +488,7 @@ impl Input {
     }
 
     pub(crate) fn end_frame(&mut self) {
+        self.typed.clear();
         self.keys.frame.clear();
         self.mouse.frame.clear();
         self.pad.frame.clear();

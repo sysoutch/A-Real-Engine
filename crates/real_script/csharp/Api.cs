@@ -219,6 +219,8 @@ public static class Ui
     public static Vector Size() => Host.Function("ui.size").Vector;
     /// <summary>Chooses a button or slider for the arrow keys and gamepads, or none.</summary>
     public static void Focus(Entity entity = null) => Host.Function("ui.focus", entity);
+    /// <summary>Changes the theme of the whole interface: <c>Ui.Theme("Candy")</c>, or only some of it: <c>Ui.Theme(null, new { corner = 20 })</c>. The names are Midnight, Daylight, Candy, Terminal, Parchment and Contrast.</summary>
+    public static void Theme(string name = null, object changes = null) => Host.Function("ui.theme", name, Data.Of(changes));
 }
 
 /// <summary>An object of the game.</summary>
@@ -269,6 +271,14 @@ public sealed class Entity : IEquatable<Entity>
     public float Opacity { get => Get("opacity").Number; set => Set("opacity", value); }
     /// <summary>How full a UiBar is, from 0 to 1.</summary>
     public float Value { get => Get("value").Number; set => Set("value", value); }
+    /// <summary>Whether a UiToggle, such as a switch, a checkbox or a tab, is on.</summary>
+    public bool On { get => Get("on").Bool; set => Set("on", value); }
+    /// <summary>Which option of a UiChoice is chosen, counted from 0.</summary>
+    public int Choice { get => (int)Get("choice").Number; set => Set("choice", value); }
+    /// <summary>How many units a UiScroll was moved.</summary>
+    public float Scroll { get => Get("scroll").Number; set => Set("scroll", value); }
+    /// <summary>Whether the player writes in this UiField.</summary>
+    public bool Writing { get => Get("writing").Bool; set => Set("writing", value); }
     /// <summary>Whether the mouse is over this button or slider, or keys or a gamepad chose it. For buttons that show it in their own way.</summary>
     public bool Hovered => Get("hovered").Bool;
     /// <summary>Whether the mouse or a finger holds this button or slider down.</summary>
@@ -308,6 +318,8 @@ public sealed class Entity : IEquatable<Entity>
     public void Push(Vector impulse) => Method("push", impulse);
     /// <summary>Pushes a body all the time, until it is changed.</summary>
     public void SetForce(Vector force) => Method("set_force", force);
+    /// <summary>Changes the opacity of an interface element and everything inside over some time.</summary>
+    public void Fade(float opacity, float seconds = 0.3f) => Method("fade", opacity, seconds);
     /// <summary>Starts or stops the object's ParticleEmitter.</summary>
     public void Emit(bool on) => Method("emit", on);
 
