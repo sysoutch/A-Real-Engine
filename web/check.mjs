@@ -3,7 +3,7 @@
 // compiler for shaders in browsers is stricter than the one on Windows, so run
 // this after every change to a shader.
 //   node website/tools/serve.mjs, then
-//   node web/check.mjs [address] [folder for pictures] [first of six free ports]
+//   node web/check.mjs [address] [folder for pictures] [first of eight free ports]
 // A game that is not on the website comes from web/build.ps1 and web/serve.mjs:
 //   node web/check.mjs http://localhost:8080 <folder> 9451 glyph_mine
 import { inChrome, wait } from "./chrome.mjs";
@@ -13,7 +13,7 @@ const [address = "http://localhost:8090", pictures, port = "9451", build] = proc
 // Games that draw their own menu, stick and button, and where those are.
 const own = {
   coin_rush: { play: [130, 187], stick: [84, 249], button: [745, 270] },
-  glyph_mine: { play: [406, 289], stick: [76, 284], button: [745, 270] },
+  glyph_mine: { play: [406, 254], stick: [76, 263], button: [745, 270] },
 };
 
 const play = (query, port) => {
@@ -47,6 +47,6 @@ const play = (query, port) => {
   });
 };
 
-const games = build ? [build] : ["landscape", "coin_rush", "platformer"];
+const games = build ? [build] : ["landscape", "coin_rush", "platformer", "glyph_mine"];
 const found = await Promise.all(games.flatMap((game) => [game, `${game}&webgl`]).map((query, index) => play(query, Number(port) + index)));
 process.exit(found.some(Boolean) ? 1 : 0);

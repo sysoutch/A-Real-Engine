@@ -416,7 +416,7 @@ writeFileSync(join(site, "llms.txt"), `# A Real Engine
 
 - Website: ${home}
 - Source code: https://github.com/sysoutch/arealengine
-- Games to try in a browser: ${home}play/?game=coin_rush, ${home}play/?game=landscape, ${home}play/?game=platformer
+- Games to try in a browser: ${home}play/?game=coin_rush, ${home}play/?game=glyph_mine, ${home}play/?game=landscape, ${home}play/?game=platformer
 - The engine is young. Android, Linux, macOS and iOS are planned and do not work yet. C# scripts do not run in browsers yet; Lua does.
 
 ## Guides
@@ -529,11 +529,37 @@ const homeData = (html) => {
   );
 };
 
+// The first picture of a file in games/glyph_mine/art as text in its colors.
+// Each row stands there twice: its letters, and the key of each one's color.
+function letters(path) {
+  const [head, picture] = read(repository, path).split(/^picture \d+\r?\n/m);
+  const palette = head.match(/#[0-9a-f]{6}/g);
+  const rows = picture.trimEnd().split(/\r?\n/).map((line) => {
+    const wide = (line.length - 3) / 2;
+    return [line.slice(1, 1 + wide), line.slice(2 + wide, 2 + 2 * wide)];
+  });
+  // The game leaves room at the side for figures that swing their arms.
+  const left = Math.min(...rows.filter(([row]) => row.trim()).map(([row]) => row.search(/\S/)));
+  const text = rows.filter(([row]) => row.trim()).map((both) => {
+    const [row, keys] = both.map((part) => part.slice(left));
+    let line = "";
+    for (let at = 0, end; at < row.length; at = end) {
+      end = at + 1;
+      while (end < row.length && keys[end] === keys[at]) end += 1;
+      const part = escape(row.slice(at, end));
+      line += keys[at] === " " ? part : `<span style="color:${palette[parseInt(keys[at], 36)]}">${part}</span>`;
+    }
+    return line.trimEnd();
+  });
+  return `<pre aria-hidden="true">${text.join("\n")}</pre>`;
+}
+
 const first = join(site, "index.html");
 writeFileSync(
   first,
   read(first).replace(/(<!-- code (\S+) -->)[\s\S]*?(<!-- end code -->)/g, (_, start, path, end) =>
     `${start}\n${block(read(repository, path), extname(path).slice(1))}\n${end}`)
+    .replace(/(<!-- letters (\S+) -->)[\s\S]*?(<!-- end letters -->)/g, (_, start, path, end) => `${start}${letters(path)}${end}`)
     .replace(/<!-- footer -->[\s\S]*?<!-- end footer -->/, `<!-- footer -->\n${footer("")}\n<!-- end footer -->`)
     .replace(/<!-- logo -->[\s\S]*?<!-- end logo -->/, `<!-- logo -->${logo()}<!-- end logo -->`)
     .replace(/<!-- download -->[\s\S]*?<!-- end download -->/, (all) => {
