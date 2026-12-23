@@ -5,6 +5,22 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- Coin rush is a complete small game now (SHIP-9): five levels (meadow, stepping
+  stones that sink, slippery ice with holes, a night with sleeping guards, a
+  volcano with fire, floating slabs and a checkpoint), each with its own shape,
+  sky and dangers. Main menu, choice of levels with locks, best time and coins,
+  settings, pause, a screen after each level and one after the last. Progress is
+  saved, and the old best time becomes that of level 1. Fingers get a stick and a
+  jump button that the game draws itself. The C# version keeps the first level.
+  - New in the engine, in Lua and C#: `ui.size()`, `object.held_at`, and
+    `object:keep()` holds for everything inside. Fixed: in 3D, characters were left
+    behind by ground that moved level or sank.
+  - The example has `--tour` (pictures of every menu and level) and `--cards`.
+  - Checked: all tests, with a bot that finishes each level, and a gamepad and two
+    fingers in level 1; pictures of every menu and level at 1600x900, 390x844 and
+    844x390 in both styles; all levels in Chrome as a phone, with WebGPU and WebGL.
+    Not checked: a real phone or gamepad, Firefox, Safari, a person playing
+    from start to end. The bot gets hurt several times in levels 4 and 5.
 - 2D lights and shadows (REND-13): `Light2d` (lamp, sun, surroundings) and
   `Shadow2d`, with soft shadows, normal maps found by name (`x_normal.png`) and
   light that follows the pixels in pixel art. In the editor under Create → Light,

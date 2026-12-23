@@ -98,7 +98,7 @@ A game can be drawn in two styles, and change between them while it runs:
 ![Coin rush in the stylized and in the low poly style](../website/img/docs/styles.webp "The same game in both styles.")
 
 Scripts change it with `style.set("low poly")` and `style.set("stylized")`, and
-`style.get()` says which one is on. The menu of Coin rush does it with two
+`style.get()` says which one is on. The settings of Coin rush do it with two
 buttons. In Rust it is the resource `ArtStyle`, and `SimpleMeshes` says which
 mesh takes the place of another one.
 

@@ -1,0 +1,25 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Coin"),
+            components: {
+                "Collider": (shape: Box(size: (1, 1, 1)), sensor: true),
+                "Scripts": [(file: "scripts/coin.lua")],
+            },
+        ),
+        (
+            name: Some("Gold"),
+            parent: Some(0),
+            prefab: Some("models/coin.glb"),
+            components: {},
+        ),
+        (
+            name: Some("Shine"),
+            parent: Some(0),
+            components: {
+                "ParticleEmitter": (settings: (rate: 2, prewarm: 2, max_particles: 8, space: Local, lifetime: (min: 2, max: 2), speed: (min: 0, max: 0), size: (min: 1.7, max: 1.9), color: [(0, (1, 0.6, 0.12, 0)), (0.5, (1, 0.6, 0.12, 0.2)), (1, (1, 0.6, 0.12, 0))], blend: Additive, soft: 0.3)),
+            },
+        ),
+    ],
+)

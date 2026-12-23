@@ -241,7 +241,7 @@ tool.
 - [x] SHIP-7 Project templates for 2D and 3D (the presets of the hub)
 - [x] SHIP-7b Presets that look good: island, water, plants, stone, a figure, clear pickups and targets, shaded 2D
 - [ ] SHIP-8 Automated builds and tests
-- [ ] SHIP-9 Ship one complete small game
+- [x] SHIP-9 Ship one complete small game: Coin rush with five levels, menus, settings and saved progress (online with the next deploy)
 - [ ] SHIP-10 Android build
 - [ ] SHIP-11 Linux build
 - [ ] SHIP-12 macOS and iOS builds (need a Mac)

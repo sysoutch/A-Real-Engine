@@ -1,0 +1,14 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Stone"),
+            prefab: Some("models/stone.glb"),
+            components: {
+                "RigidBody": (kind: Kinematic),
+                "MeshCollider": (shape: Wrapped),
+                "Scripts": [(file: "scripts/sinking.lua")],
+            },
+        ),
+    ],
+)

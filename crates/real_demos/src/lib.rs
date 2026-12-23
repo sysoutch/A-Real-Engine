@@ -71,7 +71,7 @@ fn hide_interface(mut elements: Query<(&mut real_ui::UiElement, &Name)>) {
     }
 }
 
-const STEP: f32 = 1.0 / 60.0;
+pub(crate) const STEP: f32 = 1.0 / 60.0;
 
 /// Lets the bot play until `done` or the time is up. Returns whether it is done.
 pub fn play(app: &mut App, bot: Bot, seconds: f32, mut done: impl FnMut(&mut App) -> bool) -> bool {
@@ -87,45 +87,66 @@ pub fn play(app: &mut App, bot: Bot, seconds: f32, mut done: impl FnMut(&mut App
     false
 }
 
+/// Takes pictures of a game without a window.
 #[cfg(not(target_arch = "wasm32"))]
-fn save_pictures(
-    mut app: App,
-    bot: Bot,
-    pictures: &[(f32, &str)],
-    folder: &str,
-    (width, height): (u32, u32),
-) {
-    let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
-        .expect("no graphics card available");
-    std::fs::create_dir_all(folder).expect("could not make the folder for the pictures");
-    let end = pictures.last().map_or(0.0, |picture| picture.0) + 1.0;
-    // Games that fit themselves to the window need to know the size.
-    {
-        let mut window = app.world.resource_mut::<WindowState>();
-        (window.width, window.height) = (width, height);
+pub(crate) struct Camera {
+    renderer: real_engine::render::Renderer,
+    folder: String,
+    size: (u32, u32),
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Camera {
+    pub(crate) fn new(folder: &str, size: (u32, u32)) -> Self {
+        let renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
+            .expect("no graphics card available");
+        std::fs::create_dir_all(folder).expect("could not make the folder for the pictures");
+        Self {
+            renderer,
+            folder: folder.into(),
+            size,
+        }
     }
-    // Everything at its best.
-    app.world.resource_mut::<Quality>().level = QualityLevel::Ultra;
+
+    /// Shows the game at the size of the pictures and at its best.
+    pub(crate) fn prepare(&self, app: &mut App) {
+        // Games that fit themselves to the window need to know the size.
+        let mut window = app.world.resource_mut::<WindowState>();
+        (window.width, window.height) = self.size;
+        app.world.resource_mut::<Quality>().level = QualityLevel::Ultra;
+    }
+
+    pub(crate) fn save(&mut self, app: &mut App, name: &str) {
+        // The scene brings its own surroundings, so this waits until it is there.
+        app.world.resource_mut::<Environment>().shadow_resolution = 8192;
+        let picture = self
+            .renderer
+            .capture(&mut app.world, self.size.0, self.size.1)
+            .expect("could not read the picture back");
+        let path = format!("{}/{name}.png", self.folder);
+        image::save_buffer(
+            &path,
+            &picture.rgba,
+            picture.width,
+            picture.height,
+            image::ColorType::Rgba8,
+        )
+        .expect("could not save the picture");
+        println!("saved {path}");
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn save_pictures(mut app: App, bot: Bot, pictures: &[(f32, &str)], folder: &str, size: (u32, u32)) {
+    let mut camera = Camera::new(folder, size);
+    camera.prepare(&mut app);
+    let end = pictures.last().map_or(0.0, |picture| picture.0) + 1.0;
     let mut next = 0;
     let mut time = 0.0;
     play(&mut app, bot, end, |app| {
         time += STEP;
         while let Some((_, name)) = pictures.get(next).filter(|picture| picture.0 <= time) {
-            // The scene brings its own surroundings, so this waits until it is there.
-            app.world.resource_mut::<Environment>().shadow_resolution = 8192;
-            let picture = renderer
-                .capture(&mut app.world, width, height)
-                .expect("could not read the picture back");
-            let path = format!("{folder}/{name}.png");
-            image::save_buffer(
-                &path,
-                &picture.rgba,
-                picture.width,
-                picture.height,
-                image::ColorType::Rgba8,
-            )
-            .expect("could not save the picture");
-            println!("saved {path}");
+            camera.save(app, name);
             next += 1;
         }
         next == pictures.len()

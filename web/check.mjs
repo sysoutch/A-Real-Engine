@@ -13,17 +13,18 @@ const play = (query, port) => {
   return inChrome(phone, async ({ send, run, look, problems }) => {
     const touch = (type, ...fingers) => send("Input.dispatchTouchEvent", { type, touchPoints: fingers.map(([x, y, id]) => ({ x, y, id })) });
     await send("Page.navigate", { url: `${address}/play/?game=${query}` });
-    for (let tries = 0; tries < 60 && !(await run(`!!document.querySelector("#touch button")`)); tries++) await wait(500);
+    for (let tries = 0; tries < 60 && !(await run(`!!document.querySelector("#touch button") || !!document.querySelector("canvas") && !document.querySelector("#status")`)); tries++) await wait(500);
     await wait(3000);
     const first = await look("start");
     if (query.startsWith("coin_rush")) {
-      // The Play button in the middle.
-      await touch("touchStart", [406, 203, 0]);
+      // The Play button at the left.
+      await touch("touchStart", [130, 187, 0]);
       await wait(150);
       await touch("touchEnd");
       await wait(1200);
     }
-    const [left, right] = await run(`[document.querySelector("#stick") ?? document.querySelector("#touch .right"), document.querySelector("#touch .jump, #touch .place")].map((part) => { const box = part.getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; })`);
+    // Coin rush draws its own stick and button.
+    const [left, right] = query.startsWith("coin_rush") ? [[84, 249], [745, 270]] : await run(`[document.querySelector("#stick") ?? document.querySelector("#touch .right"), document.querySelector("#touch .jump, #touch .place")].map((part) => { const box = part.getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; })`);
     await touch("touchStart", [...left, 0]);
     await touch("touchMove", [left[0], left[1] - 45, 0]);
     await wait(500);

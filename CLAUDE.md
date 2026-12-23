@@ -63,6 +63,10 @@ cargo fmt --check
 
 - Pictures of the editor: `cargo run -p real_editor -- --shot <folder>`
 - Pictures of a demo: `cargo run -p real_demos --example coin_rush -- --shot <folder>`
+- Pictures of every menu and level of Coin rush, at any size and in both styles:
+  `cargo run -p real_demos --example coin_rush -- --tour <folder> 390x844 "low poly" fingers`.
+  `--cards <folder>` makes the pictures of its choice of levels, which go smaller
+  into `games/coin_rush/images/level_N.jpg`.
 - Browser: `web\build.ps1 coin_rush -Package real_demos`, then the "web" server in
   `.claude/launch.json`. Add `?webgl` to the address to test WebGL2.
   `python website/tools/games.py` copies the builds of the three games into
