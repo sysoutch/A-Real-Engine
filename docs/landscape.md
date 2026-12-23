@@ -10,6 +10,9 @@ cargo run -p real_engine --example shaders
 Fly with WASD, Q and E and the right mouse button. The number keys jump to places
 worth seeing, such as the view from below the water.
 
+For caves, cliffs and ground that players dig in, see
+[Ground to dig in](terrain.md).
+
 In the editor, make a material with **New material** and pick its **Surface**.
 In code, start from `Material::water()`, `Material::snow_ice()`,
 `Material::grass()` or `Material::ground()`.

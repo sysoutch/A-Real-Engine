@@ -75,12 +75,11 @@ fn terrain_kinds(world: vec3<f32>, up: f32, uv: vec2<f32>, painted: vec4<f32>, u
     // Where somebody dug, earth shows between the sand.
     let dug = uv.y * (1.0 - low) * smoothstep(-0.25, 0.35, uneven + 0.1);
     let green = flat_part * (1.0 - dry) * (1.0 - uv.y);
-    let dug_wall = wall * uv.y * smoothstep(0.0, 0.3, uneven);
     let own = vec4<f32>(
         green,
         (flat_part - green) * (1.0 - dug),
-        wall - dug_wall,
-        (flat_part - green) * dug + dug_wall,
+        wall,
+        (flat_part - green) * dug,
     );
     let rest = max(1.0 - dot(painted, vec4<f32>(1.0)), 0.0);
     return own * rest + painted;
@@ -174,6 +173,8 @@ fn fs_terrain(in: Varyings) -> @location(0) vec4<f32> {
         let layer = noise(vec2<f32>(height * 1.15, 3.7)) * 0.65 + noise(vec2<f32>(height * 3.4, 9.1)) * 0.35;
         let warm = mix(vec3<f32>(0.80, 0.84, 0.92), vec3<f32>(1.22, 1.06, 0.90), layer);
         var color = rock_color * mix(vec3<f32>(1.0), warm, min(material.extra.w, 1.5));
+        // Dug free, with a little earth on it.
+        color = mix(color, earth_color * 1.25, in.uv.y * smoothstep(-0.3, 0.6, uneven) * 0.4);
         color *= mix(0.72, 1.24, chunks.tone * 0.6 + rock.tone * 0.4) * mix(0.84, 1.12, broad);
         base += color * shares.z;
         bump += (chunks.bump * 1.05 + rock.bump * 0.55) * shares.z;

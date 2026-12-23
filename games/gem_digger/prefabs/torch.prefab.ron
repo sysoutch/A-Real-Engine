@@ -1,0 +1,35 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Torch"),
+            components: {
+                "Collider": (shape: Capsule(radius: 0.4, height: 1.2), offset: (0, 0.6, 0)),
+            },
+        ),
+        (
+            name: Some("Bowl"),
+            parent: Some(0),
+            prefab: Some("models/brazier.glb"),
+            components: {
+                "Transform": (translation: (0, 0.6, 0), scale: (0.62, 0.62, 0.62)),
+            },
+        ),
+        (
+            name: Some("Flame"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0, 1.05, 0), scale: (0.7, 0.7, 0.7)),
+                "ParticleEmitter": (settings: (rate: 46, prewarm: 1.5, max_particles: 120, autoplay: true, shape: Cone(angle: 0.12, radius: 0.2), lifetime: (min: 0.45, max: 1.05), speed: (min: 0.7, max: 1.5), gravity: (0, 1.5, 0), drag: 0.8, turbulence: 0.9, turbulence_size: 0.8, size: (min: 0.65, max: 1.2), size_curve: [(0, 0.55), (0.25, 1), (1, 0.45)], color: [(0, (1, 0.57, 0.107, 0)), (0.12, (1, 0.448, 0.055, 0.6)), (0.45, (1, 0.147, 0.009, 0.5)), (0.8, (0.692, 0.022, 0.002, 0.22)), (1, (0.214, 0.004, 0.002, 0))], brightness: (min: 0.65, max: 1), rotation: (min: -0.28, max: 0.28), spin: (min: -0.5, max: 0.5), mirror: true, picture: Flame, blend: Additive, soft: 0.25)),
+            },
+        ),
+        (
+            name: Some("Glow"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0, 1.8, 0)),
+                "PointLight": (color: (1, 0.56, 0.22), intensity: 15, range: 15),
+            },
+        ),
+    ],
+)

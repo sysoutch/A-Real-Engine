@@ -91,7 +91,26 @@ fn image(steep: f32, place: impl Fn(Vec2) -> (f32, f32)) -> Image {
             tones.push(tone);
         }
     }
-    finish(steep, &heights, &tones)
+    finish(steep, &soften(&heights), &tones)
+}
+
+/// Rounds hard steps off. They would look like strings of pearls close up,
+/// where a pixel of the image is larger than one on the screen.
+fn soften(heights: &[f32]) -> Vec<f32> {
+    let mut soft = heights.to_vec();
+    for (right, down) in [(1, 0), (0, 1), (1, 0), (0, 1)] {
+        let before = soft.clone();
+        let at = |x: usize, y: usize| before[y % SIZE * SIZE + x % SIZE];
+        for (index, height) in soft.iter_mut().enumerate() {
+            let (x, y) = (index % SIZE, index / SIZE);
+            let near = |step: usize| {
+                let back = SIZE - step;
+                at(x + step * right, y + step * down) + at(x + back * right, y + back * down)
+            };
+            *height = (at(x, y) * 6.0 + near(1) * 4.0 + near(2)) / 16.0;
+        }
+    }
+    soft
 }
 
 fn finish(steep: f32, heights: &[f32], tones: &[f32]) -> Image {
