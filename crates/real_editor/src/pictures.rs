@@ -401,7 +401,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
 /// The models that sprites are made from in pictures.
 const FIGURE: &[u8] = include_bytes!("../templates/models/figure.glb");
 const CRATE: &[u8] = include_bytes!("../templates/models/crate.glb");
-const KART: &[u8] = include_bytes!("../templates/models/kart.glb");
+const KART: &[u8] = include_bytes!("../templates/models/kart_body.glb");
 
 /// A picture of the crate on white, as URage Now would paint it.
 pub(crate) fn painted_crate() -> Result<Vec<u8>, String> {
@@ -602,7 +602,7 @@ fn sprites_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     robot.wait(20);
     save(robot, "no-models")?;
     robot.workspace().dialog = None;
-    for (name, bytes) in [("hero", FIGURE), ("crate", CRATE), ("kart", KART)] {
+    for (name, bytes) in [("hero", FIGURE), ("crate", CRATE), ("kart_body", KART)] {
         let file = format!("models/{name}.glb");
         robot.workspace().project.write(&file, bytes)?;
     }

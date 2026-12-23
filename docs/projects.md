@@ -158,12 +158,18 @@ delete what you like. [Scripting](scripting.md) explains how they work.
 
 ![Six small games: a jump and run, a shooter, a kart race, blocks, an adventure and a puzzle](../website/img/docs/games.webp "What the game types make in 3D.")
 
-3D projects also get a `models` folder with what they use: a figure, a kart and
-a crate, each with a low-poly version (`figure_low.glb`) for the low-poly
-style. The figure has the animations Idle, Walk, Run,
+3D projects also get a `models` folder with what they use: a figure, the parts of
+a kart and a crate, each with a low-poly version (`figure_low.glb`) for the
+low-poly style. The figure has the animations Idle, Walk, Run,
 Jump, Cheer and Sit. Its **AnimationStates** pick one by how fast the player
 moves, so no script has to. To use another figure, put its model into the folder
 and choose it with **Replace with…** (see [Models](models.md)).
+
+The kart is put together from single models: the bodywork, a wheel that is used
+four times, the steering wheel, the seat, the engine and the spoiler. Its script
+finds what turns by name. Objects inside the kart whose names start with `Front
+wheel` or `Back wheel` roll, the front ones also steer, and so does the one named
+`Steering wheel`. To build another car, exchange the models and keep the names.
 
 ## Cameras
 

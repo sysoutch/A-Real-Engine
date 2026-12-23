@@ -8,9 +8,10 @@ use std::f32::consts::FRAC_PI_2;
 
 use real_engine::prelude::*;
 
+use super::figure::KART_SIZE;
 use super::files;
 use super::looks::{flat, Look};
-use super::options::{Angle, Camera, Platform, Recipe};
+use super::options::{Angle, Camera, Game, Platform, Recipe};
 use super::scene::{color, Object, Scene, Value};
 use super::scenery::MARGIN;
 
@@ -681,12 +682,15 @@ impl<'a> Build<'a> {
                 .at(self.spot(at) + Vec3::Z * 0.5)
                 .part(
                     "Sprite",
-                    format!("(size: (0.7, 1.1), color: {})", color(Look::Player.color())),
+                    format!(
+                        "(size: (0.46, 1.1), color: {})",
+                        color(Look::Player.color())
+                    ),
                 )
                 .part("Dimension", "D2")
                 .part(
                     "Collider",
-                    "(shape: Box(size: (0.7, 1.1, 1.0)), friction: 0.0)",
+                    "(shape: Box(size: (0.8, 1.1, 1.0)), friction: 0.0)",
                 )
                 .part("RigidBody", "(gravity_scale: 0.0)")
                 .script(
@@ -701,11 +705,12 @@ impl<'a> Build<'a> {
             self.flat_kart_parts(kart);
             return kart;
         }
+        let Vec3 { x, y, z } = KART_SIZE;
         let kart = Object::new("Player")
             .at(self.spot(at) + Vec3::Y * 0.45)
             .part(
                 "Collider",
-                "(shape: Box(size: (1.2, 0.7, 2.0)), friction: 0.0)",
+                format!("(shape: Box(size: ({x}, {y}, {z})), friction: 0.0)"),
             )
             .part("RigidBody", "(lock_rotation: (true, false, true))")
             .part("Presence", "(radius: 1.2)")
@@ -728,9 +733,15 @@ impl<'a> Build<'a> {
                 .part("Camera", camera)
                 .part("AudioListener", "(ignore_z: true, pan_strength: 0.8)");
         }
+        // From the seat of the kart, the driver's own cap is left out.
+        let first = matches!(self.recipe.camera, Some(Camera::FirstPerson | Camera::Both));
+        let camera = match self.recipe.game {
+            Game::Kart if first => "(projection: Perspective(near: 0.34))",
+            _ => "()",
+        };
         Object::new("Camera")
             .at(place)
-            .part("Camera", "()")
+            .part("Camera", camera)
             .part("AudioListener", "(ignore_z: false, pan_strength: 0.8)")
     }
 
@@ -787,11 +798,14 @@ impl<'a> Build<'a> {
                 }
             }
             Rig::Kart => {
-                let seat = player + Vec3::Y * 1.1;
+                // Where `seat.lua` starts.
+                let seat = player + Vec3::new(0.0, 0.72, 0.25);
                 View {
                     name: "seat",
                     values: Vec::new(),
-                    object: self.camera_object(seat).looking_at(seat - Vec3::Z),
+                    object: self
+                        .camera_object(seat)
+                        .looking_at(seat - Vec3::new(0.0, 0.25, 1.0)),
                 }
             }
         }
