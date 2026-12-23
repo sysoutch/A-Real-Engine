@@ -10,9 +10,17 @@ local function clock(seconds)
 	return string.format("%d:%02d", math.floor(seconds / 60), math.floor(seconds % 60))
 end
 
+local function set_volume(value)
+	Game.volume = value
+	audio.set_volume("effects", value)
+	audio.set_volume("interface", value)
+end
+
 function Interface:start()
 	self.coins = 0
 	self.seconds = 0
+	Game.best = save.read("best")
+	set_volume(save.read("volume") or 1)
 	find("Volume").value = Game.volume
 	-- A page in a browser cannot end itself.
 	find("Quit").visible = platform() ~= "web"
@@ -21,7 +29,11 @@ function Interface:start()
 	if Game.started then
 		self:close()
 	else
-		self:open("Coin rush", HELP, "Play")
+		local help = HELP
+		if Game.best then
+			help = help .. " Your fastest round took " .. clock(Game.best) .. "."
+		end
+		self:open("Coin rush", help, "Play")
 	end
 end
 
@@ -48,6 +60,8 @@ function Interface:open(title, help, button)
 end
 
 function Interface:close()
+	-- Here and not while the slider moves.
+	save.write("volume", Game.volume)
 	Game.playing = true
 	find("Menu").visible = false
 	find("Status").visible = true
@@ -68,6 +82,7 @@ function Interface:win()
 		help = help .. " Your fastest round took " .. clock(best) .. "."
 	end
 	Game.best = math.min(best or self.seconds, self.seconds)
+	save.write("best", Game.best)
 	self:open("You win!", help, "Play again")
 end
 
@@ -110,9 +125,7 @@ end
 function Interface:on_change(bar, value)
 	local icon = value == 0 and "speaker-x" or value < 0.5 and "speaker-low" or "speaker-high"
 	find("Volume icon").icon = icon
-	Game.volume = value
-	audio.set_volume("effects", value)
-	audio.set_volume("interface", value)
+	set_volume(value)
 end
 
 return Interface

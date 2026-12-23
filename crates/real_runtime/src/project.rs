@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use real_audio::Sound;
 use real_engine::model::pack;
 use real_engine::prelude::*;
-use real_scene::{Prefabs, Scene, Scenes};
-use real_script::ScriptFiles;
+use real_scene::{Prefabs, SaveStore, Scene, Scenes};
+use real_script::{Saves, ScriptFiles};
 use real_ui::Font;
 use serde::{Deserialize, Serialize};
 
@@ -354,6 +354,7 @@ pub fn add_files(app: &mut App, mut files: Vec<(String, Vec<u8>)>) -> Result<(),
     app.world
         .resource_mut::<real_engine::input::Input>()
         .fix_mouse_jumps = settings.fix_mouse_jumps;
+    app.insert_resource(Saves::new(SaveStore::of_game(&settings.name)));
     // Browsers should not prepare water and ice for a game that has none.
     let named = |material: &str| {
         let names = [format!("\"{material}\""), format!("'{material}'")];

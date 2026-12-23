@@ -113,6 +113,7 @@ website. Any host for plain files works, and pages like itch.io take it as a zip
   the export says so.
 - It plays with WebGPU, and with WebGL 2 where that is missing. Add `?webgl` to
   the address to see how it looks there.
+- What scripts [save](scripting.md#saving) stays in the browser of each player.
 - On phones, the game shows [buttons for fingers](https://arealengine.com/docs/interface.md) if it has some.
 - The engine is about 17 MB, and about 6 MB when the website compresses it (gzip
   or Brotli). Most hosts do.
@@ -775,6 +776,32 @@ end, { ease = "bounce", done = function() print("there") end })
 
 [Animation](https://arealengine.com/docs/animation.md) explains how characters and sprites move.
 
+## Saving
+
+`save.write` keeps a value for the next time the game is played, and `save.read`
+gives it back, or nil when there is none:
+
+```lua
+function Score:start()
+	self.best = save.read("best") or 0
+end
+
+function Score:finish(points)
+	if points > self.best then
+		save.write("best", points)
+	end
+end
+```
+
+A value is a number, text, true or false, a vector, or a table of those, so one
+table can hold a whole saved game. Objects cannot be saved: keep their names or
+positions. `save.write("best", nil)` forgets a value.
+
+On Windows, the values are files in `%APPDATA%\<name of the game>\saves`. In a
+browser, the browser keeps them for the website. A game that is tried out in the
+editor has its own in `.editor/saves` of the project. Delete that folder to start
+fresh.
+
 ## Several scripts
 
 ```lua
@@ -927,6 +954,18 @@ IEnumerator Countdown()
 Tween(0.5f, part => Entity.Position = from.Lerp(to, part), ease: "bounce");
 ```
 
+## Saving
+
+`Save.Write("best", points)` keeps a value for the next time the game is played.
+`Save.Read("best")` gives it back, and its `IsNil` says that there is none:
+
+```csharp
+var best = Save.Read("best");
+float most = best.IsNil ? 0 : best.Number;
+```
+
+[Scripting](scripting.md#saving) says what can be saved, and where it goes.
+
 ## Changing scripts while the game runs
 
 Save the file. The scripts are compiled in the background, and the game goes on
@@ -1005,6 +1044,8 @@ for how to write scripts. Arguments in brackets can be left out.
 - `quality.is_auto()`: Whether the quality steps down by itself
 - `quality.set(name)`: Changes the quality to `"low"`, `"medium"`, `"high"` or `"ultra"`, for example from a settings menu
 - `quality.textures(size)`: How large the images on models are: `"full"`, `"half"`, `"quarter"`, or `"auto"` to go with the quality. Smaller ones need less memory. Can change while the game runs
+- `save.read(name)`: What save.write kept under this name, or nil
+- `save.write(name, value)`: Keeps a value for the next time the game is played: a number, text, true or false, a vector or a table of them. nil forgets it. The name is made of letters, digits, - and _
 - `scene.load(name)`: Leaves this scene and shows another one
 - `scene.name()`: The name of the scene that is shown
 - `scene.restart()`: Starts this scene again
@@ -1825,7 +1866,7 @@ roads that are ready to use. It is small enough to read.
 
 The engine is young. There are no apps for phones, no
 JavaScript, no tilemap editor, no 2D lights and no way for characters to find a
-path around obstacles. Saved games do not work in browsers yet.
+path around obstacles.
 
 ## What does the editor need?
 

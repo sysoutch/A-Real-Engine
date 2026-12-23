@@ -186,6 +186,15 @@ public static class Water
     }
 }
 
+public static class Save
+{
+    /// <summary>Keeps a value for the next time the game is played: a number, text, true or false, a vector or a table of them. A default Data forgets it. The name is made of letters, digits, - and _.</summary>
+    public static void Write(string name, Data value) => Host.Function("save.write", name, value);
+
+    /// <summary>What Write kept under this name. IsNil says that there is nothing.</summary>
+    public static Data Read(string name) => Host.Function("save.read", name);
+}
+
 public static class Time
 {
     /// <summary>Seconds since the last frame.</summary>

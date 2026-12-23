@@ -229,7 +229,7 @@ tool.
 ## 10. Shipping
 
 - [x] SHIP-1 One-click Windows build with packed assets (File → "Export…", tool `project_export`; open: the game's own icon, compressing the pack)
-- [x] SHIP-2 Web build with one click: a page, the engine and the pack (File → "Export…", For browsers). WebGPU, with WebGL2 fallback. Open: C# scripts, saved games, a faster first start of 3D games with WebGL2
+- [x] SHIP-2 Web build with one click: a page, the engine and the pack (File → "Export…", For browsers). WebGPU, with WebGL2 fallback. Open: C# scripts, a faster first start of 3D games with WebGL2
 - [~] SHIP-3 Frame profiler and performance budgets (`FrameStats` and `Renderer::time_frames` done; no panel in the editor, no time per pass on the graphics card)
 - [x] SHIP-16 Windows installer of the engine itself, built locally (`installer\build.ps1`, Inno Setup)
 - [x] SHIP-18 The editor tells when a newer version is on the website

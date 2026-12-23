@@ -5,6 +5,12 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- Scripts can save: `save.write(name, value)` and `save.read(name)` in Lua and
+  C#. Files in the user's folder on Windows, the page's storage in browsers, and
+  `.editor/saves` while a game is tried out in the editor. Coin rush keeps the
+  fastest round and the volume. Checked: tests for Lua, and Coin rush in Chrome
+  before and after loading the page again. Not checked: saving from a C# script
+  in a real game, macOS and Linux.
 - SHIP-2 File → **Export…** makes a game for Windows or for browsers. For browsers
   it writes `index.html` with a loading bar, the engine, the pack and an icon
   (tool `project_export` with `target`, `--export <project> <folder> web`). The

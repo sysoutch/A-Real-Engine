@@ -521,3 +521,34 @@ fn tweens_go_from_0_to_1_and_end() {
     assert_eq!(places[5], 10.0);
     assert_eq!(notes(&mut app), ["done"]);
 }
+
+#[test]
+fn values_are_kept_for_the_next_time() {
+    let folder = std::env::temp_dir().join(format!("real_saves_{}", std::process::id()));
+    let play = |code: &str| {
+        let script = format!("local Test = {{}}\nfunction Test:start()\n{code}\nend\nreturn Test");
+        let mut app = app(&[("scripts/test.lua", &script)]);
+        let store = real_scene::SaveStore::new(&folder);
+        app.insert_resource(crate::Saves::new(Some(store)));
+        add(&mut app, "Test", "scripts/test.lua");
+        app.tick(0.01);
+        notes(&mut app)
+    };
+    let first = r#"
+        assert(save.read("best") == nil)
+        save.write("best", 12.5)
+        save.write("place", { at = vec(1, 2, 3), done = { true, "Größe" } })
+        note(tostring(save.read("best")))
+        assert(not pcall(save.write, "me", self.entity))
+        assert(not pcall(save.write, "../outside", 1))
+    "#;
+    assert_eq!(play(first), ["12.5"]);
+    let second = r#"
+        local place = save.read("place")
+        note(save.read("best") .. " " .. place.at.z .. " " .. place.done[2])
+        save.write("best", nil)
+    "#;
+    assert_eq!(play(second), ["12.5 3.0 Größe"]);
+    assert_eq!(play("note(tostring(save.read('best')))"), ["nil"]);
+    std::fs::remove_dir_all(folder).unwrap();
+}

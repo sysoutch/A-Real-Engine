@@ -99,6 +99,32 @@ end, { ease = "bounce", done = function() print("there") end })
 
 [Animation](animation.md) explains how characters and sprites move.
 
+## Saving
+
+`save.write` keeps a value for the next time the game is played, and `save.read`
+gives it back, or nil when there is none:
+
+```lua
+function Score:start()
+	self.best = save.read("best") or 0
+end
+
+function Score:finish(points)
+	if points > self.best then
+		save.write("best", points)
+	end
+end
+```
+
+A value is a number, text, true or false, a vector, or a table of those, so one
+table can hold a whole saved game. Objects cannot be saved: keep their names or
+positions. `save.write("best", nil)` forgets a value.
+
+On Windows, the values are files in `%APPDATA%\<name of the game>\saves`. In a
+browser, the browser keeps them for the website. A game that is tried out in the
+editor has its own in `.editor/saves` of the project. Delete that folder to start
+fresh.
+
 ## Several scripts
 
 ```lua

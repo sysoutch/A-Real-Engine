@@ -51,7 +51,7 @@ roads that are ready to use. It is small enough to read.
 
 The engine is young. There are no apps for phones, no
 JavaScript, no tilemap editor, no 2D lights and no way for characters to find a
-path around obstacles. Saved games do not work in browsers yet.
+path around obstacles.
 
 ## What does the editor need?
 

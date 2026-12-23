@@ -3452,6 +3452,7 @@ dependencies = [
  "real_engine",
  "ron",
  "serde",
+ "web-sys",
 ]
 
 [[package]]

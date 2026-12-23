@@ -107,6 +107,19 @@ self:tween(0.5, <span class="k">function</span>(part)
 <figure data-clips style="max-width:768px"><div class="clip"><img src="../clips/docs/easing.webp" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="960" height="540" aria-label="Six balls move from side to side at the same time, each with another easing, with the name of it next to the ball"><source src="../clips/docs/easing.mp4" type="video/mp4"></video></div><figcaption>The six kinds of <code>ease</code>, started at the same moment.</figcaption></figure>
 <h2 id="animations">Animations</h2>
 <p><a href="animation.html">Animation</a> explains how characters and sprites move.</p>
+<h2 id="saving">Saving</h2>
+<p><code>save.write</code> keeps a value for the next time the game is played, and <code>save.read</code> gives it back, or nil when there is none:</p>
+<pre tabindex="0"><code><span class="k">function</span> Score:start()
+	self.best = save.read(<span class="s">&quot;best&quot;</span>) <span class="k">or</span> 0
+<span class="k">end</span>
+
+<span class="k">function</span> Score:finish(points)
+	<span class="k">if</span> points &gt; self.best <span class="k">then</span>
+		save.write(<span class="s">&quot;best&quot;</span>, points)
+	<span class="k">end</span>
+<span class="k">end</span></code></pre>
+<p>A value is a number, text, true or false, a vector, or a table of those, so one table can hold a whole saved game. Objects cannot be saved: keep their names or positions. <code>save.write(&quot;best&quot;, nil)</code> forgets a value.</p>
+<p>On Windows, the values are files in <code>%APPDATA%\&lt;name of the game&gt;\saves</code>. In a browser, the browser keeps them for the website. A game that is tried out in the editor has its own in <code>.editor/saves</code> of the project. Delete that folder to start fresh.</p>
 <h2 id="several-scripts">Several scripts</h2>
 <pre tabindex="0"><code>other:script(<span class="s">&quot;health&quot;</span>).points       <span class="c">-- a value of another object's script</span>
 other:script(<span class="s">&quot;health&quot;</span>):hurt(5)      <span class="c">-- calls one of its functions</span>

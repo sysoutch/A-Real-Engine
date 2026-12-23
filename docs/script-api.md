@@ -44,6 +44,8 @@ for how to write scripts. Arguments in brackets can be left out.
 - `quality.is_auto()`: Whether the quality steps down by itself
 - `quality.set(name)`: Changes the quality to `"low"`, `"medium"`, `"high"` or `"ultra"`, for example from a settings menu
 - `quality.textures(size)`: How large the images on models are: `"full"`, `"half"`, `"quarter"`, or `"auto"` to go with the quality. Smaller ones need less memory. Can change while the game runs
+- `save.read(name)`: What save.write kept under this name, or nil
+- `save.write(name, value)`: Keeps a value for the next time the game is played: a number, text, true or false, a vector or a table of them. nil forgets it. The name is made of letters, digits, - and _
 - `scene.load(name)`: Leaves this scene and shows another one
 - `scene.name()`: The name of the scene that is shown
 - `scene.restart()`: Starts this scene again

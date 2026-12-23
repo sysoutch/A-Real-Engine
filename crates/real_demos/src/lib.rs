@@ -68,6 +68,8 @@ const STEP: f32 = 1.0 / 60.0;
 
 /// Lets the bot play until `done` or the time is up. Returns whether it is done.
 pub fn play(app: &mut App, bot: Bot, seconds: f32, mut done: impl FnMut(&mut App) -> bool) -> bool {
+    // What a bot reaches is not kept for whoever plays here.
+    app.insert_resource(real_script::Saves::default());
     for frame in 0..(seconds / STEP) as u32 {
         bot(&mut app.world, frame as f32 * STEP);
         app.tick(STEP);

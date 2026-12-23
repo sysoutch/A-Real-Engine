@@ -172,7 +172,9 @@ object with `scripts` in `objects_create` or `object_change`.
 
 The project's `docs` or the engine's `docs/scripting.md`, `docs/csharp.md`
 and `docs/script-api.md` say what scripts can call. Read the script API
-before writing a script. Do not invent functions.
+before writing a script. Do not invent functions. Two that are easy to miss:
+`save.write` and `save.read` keep progress and settings from one game to the
+next, and `water.height` tells where the water's surface is, for boats.
 
 ## Playing
 

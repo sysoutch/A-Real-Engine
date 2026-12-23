@@ -7,6 +7,7 @@ use real_scene::{Prefabs, Registry, SceneEntity, Scenes};
 use crate::api::ScriptApi;
 use crate::component;
 use crate::data::{map, Args, Data};
+use crate::saves::Saves;
 
 /// Objects to remove, and the scene to show, once all scripts have run. Until
 /// then other scripts can still use them.
@@ -350,6 +351,12 @@ fn game(api: &mut ScriptApi) {
     .function("water.height", "place", "How high the surface of the water at a place is right now, with its waves, or nil where there is no water. For boats and swimmers", |world, args| {
         let place = args.vector(0)?;
         Ok(real_engine::render::water_height(world, place))
+    })
+    .function("save.write", "name, value", "Keeps a value for the next time the game is played: a number, text, true or false, a vector or a table of them. nil forgets it. The name is made of letters, digits, - and _", |world, args| {
+        world.resource_mut::<Saves>().write(args.text(0)?, args.get(1))
+    })
+    .function("save.read", "name", "What save.write kept under this name, or nil", |world, args| {
+        world.resource_mut::<Saves>().read(args.text(0)?)
     })
     .function("time.delta", "", "Seconds since the last frame", |world, _| {
         Ok(world.resource::<Time>().delta)

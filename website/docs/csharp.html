@@ -101,6 +101,11 @@ IEnumerator Countdown()
 }
 
 Tween(0.5f, part =&gt; Entity.Position = from.Lerp(to, part), ease: <span class="s">&quot;bounce&quot;</span>);</code></pre>
+<h2 id="saving">Saving</h2>
+<p><code>Save.Write(&quot;best&quot;, points)</code> keeps a value for the next time the game is played. <code>Save.Read(&quot;best&quot;)</code> gives it back, and its <code>IsNil</code> says that there is none:</p>
+<pre tabindex="0"><code><span class="k">var</span> best = Save.Read(<span class="s">&quot;best&quot;</span>);
+<span class="k">float</span> most = best.IsNil ? 0 : best.Number;</code></pre>
+<p>[Scripting](scripting.md#saving) says what can be saved, and where it goes.</p>
 <h2 id="changing-scripts-while-the-game-runs">Changing scripts while the game runs</h2>
 <p>Save the file. The scripts are compiled in the background, and the game goes on with the new version a moment later. Objects and <code>static</code> fields keep their values.</p>
 <ul><li>Fields that nobody changed get the value of the new version.</li><li><code>After</code>, <code>Every</code>, <code>Run</code> and <code>Tween</code> end, because they belong to the old version. Start them again in <code>Reloaded()</code>.</li><li>If there is a mistake, the old version goes on.</li></ul>

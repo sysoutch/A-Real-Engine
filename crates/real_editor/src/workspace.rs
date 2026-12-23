@@ -13,7 +13,8 @@ use real_runtime::{
     full_name, low_poly_name, pack_file, read_materials, AssetKind, MaterialFile, Project,
     BUILTIN_MATERIALS, MATERIAL_END, PREFAB_END, SCENE_END,
 };
-use real_scene::{Prefabs, RawValue, Registry, Scene, Value};
+use real_scene::{Prefabs, RawValue, Registry, SaveStore, Scene, Value};
+use real_script::Saves;
 use real_ui::{Font, UiElement};
 use serde::{Deserialize, Serialize};
 use winit::event::{ElementState, WindowEvent};
@@ -1119,10 +1120,14 @@ impl Workspace {
     pub fn start(&mut self) {
         self.commit();
         self.live.follow(&self.document);
+        let mut live = self
+            .live
+            .play(self.setup, &self.document, &self.scene_name, self.silent);
+        // Trying the game out does not touch what a player of it has saved.
+        let store = SaveStore::new(self.project.path(".editor/saves"));
+        live.app.insert_resource(Saves::new(Some(store)));
         self.play = Some(Play {
-            live: self
-                .live
-                .play(self.setup, &self.document, &self.scene_name, self.silent),
+            live,
             paused: false,
             step: false,
         });

@@ -107,6 +107,7 @@ website. Any host for plain files works, and pages like itch.io take it as a zip
   the export says so.
 - It plays with WebGPU, and with WebGL 2 where that is missing. Add `?webgl` to
   the address to see how it looks there.
+- What scripts [save](scripting.md#saving) stays in the browser of each player.
 - On phones, the game shows [buttons for fingers](interface.md) if it has some.
 - The engine is about 17 MB, and about 6 MB when the website compresses it (gzip
   or Brotli). Most hosts do.

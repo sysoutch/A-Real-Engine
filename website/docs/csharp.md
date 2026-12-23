@@ -90,6 +90,18 @@ IEnumerator Countdown()
 Tween(0.5f, part => Entity.Position = from.Lerp(to, part), ease: "bounce");
 ```
 
+## Saving
+
+`Save.Write("best", points)` keeps a value for the next time the game is played.
+`Save.Read("best")` gives it back, and its `IsNil` says that there is none:
+
+```csharp
+var best = Save.Read("best");
+float most = best.IsNil ? 0 : best.Number;
+```
+
+[Scripting](scripting.md#saving) says what can be saved, and where it goes.
+
 ## Changing scripts while the game runs
 
 Save the file. The scripts are compiled in the background, and the game goes on
