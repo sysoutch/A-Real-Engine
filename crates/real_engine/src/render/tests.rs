@@ -226,3 +226,55 @@ fn shadows_do_not_crawl_when_the_camera_moves() {
     println!("{changed} of {} pixels", SIZE * SIZE);
     assert!(changed < 80, "{changed} pixels changed");
 }
+
+/// Thin posts fit between two steps of a mirrored ray that goes across them.
+/// Pixels must not take turns in finding and missing them. With a random start
+/// for every pixel, 213 of them stuck out here.
+#[test]
+fn mirror_images_of_thin_things_have_no_dots() {
+    let Some(mut renderer) = renderer(false) else {
+        return;
+    };
+    let mut app = world(Look::default());
+    app.world.resource_mut::<Quality>().level = QualityLevel::Ultra;
+    let mut environment = app.world.resource_mut::<Environment>();
+    environment.reflections = true;
+    environment.ambient_occlusion = 0.0;
+    let mut put = |size: Vec3, at: Transform, material: Material| {
+        let mesh = app.world.resource_mut::<Assets<Mesh>>();
+        let mesh = mesh.into_inner().add(Mesh::cuboid(size));
+        let materials = app.world.resource_mut::<Assets<Material>>();
+        let material = materials.into_inner().add(material);
+        app.world.spawn((MeshRenderer { mesh, material }, at));
+    };
+    // A mirror that is seen from the side, and a fence in front of it.
+    let mirror = Material {
+        params: Vec4::new(1.0, 0.05, 0.0, 0.0),
+        extra: Vec4::new(1.0, 0.0, 0.0, 0.0),
+        ..Material::lit(Vec4::new(0.0, 0.0, 0.0, 1.0))
+    };
+    let wall = Transform::from_xyz(2.5, 0.0, 0.0).with_rotation(Quat::from_rotation_y(-1.2));
+    put(Vec3::new(9.0, 6.0, 0.1), wall, mirror);
+    for post in 0..40 {
+        let at = Vec3::new(
+            -4.0 + post as f32 * 0.13,
+            0.0,
+            (post * 7 % 13) as f32 * -0.3,
+        );
+        let post = Transform::from_translation(at);
+        put(Vec3::new(0.05, 5.0, 0.05), post, plain(Vec3::ONE));
+    }
+    let image = picture(&mut renderer, &mut app);
+    let mut dots = 0;
+    for y in 1..SIZE - 1 {
+        for x in 1..SIZE - 1 {
+            let own = pixel(&image, x, y)[1];
+            let around = [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
+                .map(|(x, y)| pixel(&image, x, y)[1]);
+            let alone = around.iter().all(|other| own - other > 12)
+                || around.iter().all(|other| other - own > 12);
+            dots += alone as u32;
+        }
+    }
+    assert!(dots < 40, "{dots} pixels stick out");
+}

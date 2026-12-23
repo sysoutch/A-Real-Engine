@@ -118,7 +118,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] ASSET-17 Roads of any material with any edge, path tiles, railway tracks
 - [x] ASSET-18 Soft edges: things blend into each other where they touch
 - [x] ASSET-19 Relief: ground and height textures look deep close up
-- [ ] ASSET-20 No dots in the shade between blades of grass (corner shade)
+- [x] ASSET-20 No dots between blades of grass (they came from mirror images, not from corner shade)
 - [x] ASSET-22 Worlds from text with Via: File > Worlds, tool `world_build`, `docs/worlds.md`
 - [x] ASSET-13 Model variants: low-poly versions by distance and quality, and the object replacer in the editor
 

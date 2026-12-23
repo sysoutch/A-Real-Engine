@@ -5,6 +5,16 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- No more dots between blades of grass (ASSET-20). They did not come from corner shade,
+  whose leftover pattern is at most 1.5 of 255, but from mirror images on wet ground and
+  water: every pixel started its ray at a random place, so one hit a blade and the next
+  missed it, up to 15 of 255 apart. All rays start alike now and take 45 shorter steps
+  instead of 30, which is also closer to a picture with 700 steps in every view.
+  Averaging groups of four pixels looked a little better still, but Chrome refuses
+  derivatives there, and WebGL has coarser ones. Checked: a test with a fence and a
+  mirror (213 stray pixels before, 8 now), 12 views before and after, the landscape on
+  Ultra at 2560 by 1440 in Chrome (167, 151 and 264 pictures a second, 169, 150 and 261
+  before), WebGPU and WebGL.
 - Merged picture quality (REND-9, REND-25, REND-26) with soft edges and the logo menu,
   and renewed the three games, the export player and the pictures of the presets.
   Checked: all tests, `web/check.mjs` with WebGPU and WebGL (123 to 144 pictures a

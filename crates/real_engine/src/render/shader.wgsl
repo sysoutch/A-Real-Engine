@@ -543,15 +543,9 @@ fn scene_distance(pixel: vec2<f32>) -> f32 {
     return view_depth(textureSampleLevel(scene_depth, depth_sampler, pixel / size, 0.0).x);
 }
 
-// A different number for every pixel that still looks even from afar.
-// "Interleaved gradient noise" by Jorge Jimenez.
-fn pixel_noise(pixel: vec2<f32>) -> f32 {
-    return fract(52.9829189 * fract(dot(pixel, vec2<f32>(0.06711056, 0.00583715))));
-}
-
 // Steps along a mirrored ray, each a little longer than the one before.
-const MIRROR_STEPS: i32 = 30;
-const MIRROR_GROWTH: f32 = 1.15;
+const MIRROR_STEPS: i32 = 45;
+const MIRROR_GROWTH: f32 = 1.095;
 // Surfaces rougher than this mirror nothing.
 const MIRROR_ROUGHEST: f32 = 0.45;
 
@@ -565,7 +559,7 @@ fn mirrors() -> bool {
 // Alpha is 0 when the ray leaves the screen or hits nothing, and the caller
 // shows the sky instead. `blur` spreads the image, for surfaces that are not
 // quite smooth. The color is finished, as the picture shows it.
-fn mirror_image(pixel: vec2<f32>, world: vec3<f32>, n: vec3<f32>, blur: f32) -> vec4<f32> {
+fn mirror_image(world: vec3<f32>, n: vec3<f32>, blur: f32) -> vec4<f32> {
     let from_camera = normalize(world - globals.camera.xyz);
     // Seen from under water the picture is too hazy for mirror images.
     if lens_depth(from_camera) > 0.0 {
@@ -578,9 +572,10 @@ fn mirror_image(pixel: vec2<f32>, world: vec3<f32>, n: vec3<f32>, blur: f32) -> 
         return vec4<f32>(0.0);
     }
     let start = world + n * 0.03;
-    var stride = 0.1 * (1.0 + distance(globals.camera.xyz, world) * 0.04);
-    // Starting at a different place in every pixel turns steps into fine grain.
-    var travelled = stride * pixel_noise(pixel);
+    var stride = 0.07 * (1.0 + distance(globals.camera.xyz, world) * 0.04);
+    // Every ray starts at the same place. If each pixel had a place of its own,
+    // one would hit a blade of grass and the next would miss it, which shows as dots.
+    var travelled = stride * 0.5;
     var before = 0.0;
     var hit = vec3<f32>(0.0, 0.0, -1.0);
     for (var k = 0; k < MIRROR_STEPS; k++) {
@@ -1377,7 +1372,7 @@ fn fs_lit(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4
         let v = normalize(globals.camera.xyz - in.world);
         let f0 = mix(vec3<f32>(0.04), base.rgb, metallic);
         let fresnel = f0 + (1.0 - f0) * pow(1.0 - max(dot(n, v), 0.0), 5.0);
-        let image = mirror_image(in.clip.xy, in.world, n, roughness / MIRROR_ROUGHEST);
+        let image = mirror_image(in.world, n, roughness / MIRROR_ROUGHEST);
         let amount = clamp(fresnel + material.extra.x, vec3<f32>(0.0), vec3<f32>(1.0));
         shown = mix(shown, image.rgb, amount * smoothness * image.a * openness);
     }
@@ -1624,7 +1619,7 @@ fn fs_water(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) ve
     shown = mix(below, shown, alpha);
     // Calmer than the waves are, or the image would break into shreds.
     let mirror_n = normalize(mix(vec3<f32>(0.0, 1.0, 0.0), n, 0.35));
-    let image = mirror_image(in.clip.xy, in.world, mirror_n, 0.25);
+    let image = mirror_image(in.world, mirror_n, 0.25);
     shown = mix(shown, image.rgb, fresnel * image.a * (1.0 - foam));
     return vec4<f32>(shown, 1.0);
 }
@@ -3139,7 +3134,7 @@ fn fs_ground(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) v
     if mirrors() && it.puddle > 0.0 {
         let v = normalize(globals.camera.xyz - in.world);
         let fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(it.normal, v), 0.0), 5.0);
-        let image = mirror_image(in.clip.xy, in.world, it.normal, 0.1);
+        let image = mirror_image(in.world, it.normal, 0.1);
         shown = mix(shown, image.rgb, clamp(fresnel + 0.3, 0.0, 1.0) * it.puddle * image.a);
     }
     return vec4<f32>(shown, 1.0);
