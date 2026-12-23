@@ -125,7 +125,7 @@ type Change = (&'static str, QualityLevel, fn(&mut Environment, &mut bool));
 /// The first row shows every model in full, which is what a scene without
 /// low-poly versions costs. The last four are the quality levels as players
 /// get them.
-const CHANGES: [Change; 14] = [
+const CHANGES: [Change; 15] = [
     ("no low-poly", QualityLevel::High, |_, _| {}),
     ("no corner shade", QualityLevel::High, |environment, _| {
         environment.ambient_occlusion = 0.0
@@ -145,6 +145,7 @@ const CHANGES: [Change; 14] = [
     ("no shadows", QualityLevel::High, |_, shadows| {
         *shadows = false
     }),
+    (SHADOWS_ANEW, QualityLevel::High, |_, _| {}),
     (NOTHING_HIDDEN, QualityLevel::High, |_, _| {}),
     (WHOLE_MESHES, QualityLevel::High, |_, _| {}),
     (ALL_TRIANGLES, QualityLevel::High, |_, _| {}),
@@ -156,8 +157,9 @@ const CHANGES: [Change; 14] = [
 
 /// Rows before this one keep every model in full, to measure one thing at a
 /// time.
-const FIRST_LEVEL: usize = 10;
+const FIRST_LEVEL: usize = 11;
 
+const SHADOWS_ANEW: &str = "no kept shadows";
 const NOTHING_HIDDEN: &str = "nothing hidden";
 const WHOLE_MESHES: &str = "whole meshes";
 const ALL_TRIANGLES: &str = "all triangles";
@@ -203,6 +205,7 @@ fn main() {
             hidden: name != NOTHING_HIDDEN,
             pieces: name != WHOLE_MESHES,
             steps: name != ALL_TRIANGLES,
+            shadows: name != SHADOWS_ANEW,
         });
         let mut suns = app.world.query::<&mut DirectionalLight>();
         for mut sun in suns.iter_mut(&mut app.world) {
@@ -247,6 +250,7 @@ fn main() {
                 hidden: on,
                 pieces: on,
                 steps: false,
+                shadows: on,
             });
             renderer
                 .capture(&mut app.world, SIZE.0, SIZE.1)

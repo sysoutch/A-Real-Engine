@@ -248,6 +248,10 @@ fn scripts_read_and_change_the_quality() {
             note(quality.part("shadows"))
             local _, text = pcall(quality.set_part, "glow", "medium")
             note(tostring(text))
+            quality.auto(false)
+            quality.set_part("resolution", "low")
+            note(tostring(quality.resolution()))
+            quality.auto(true)
         end
         return Q
         "#,
@@ -265,6 +269,7 @@ fn scripts_read_and_change_the_quality() {
             "ultra",
             "low",
             "glow cannot be `medium`. Use auto, off, high",
+            "0.5",
         ]
     );
     let quality = *app.world.resource::<Quality>();

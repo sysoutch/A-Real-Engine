@@ -90,6 +90,39 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   in Python) are the new crate `real_sprites`, which the demos use too. Checked:
   tests that make real sprites, and pictures of the window in every state from
   480 to 2560 pixels. Not checked: other graphics cards than one, macOS and Linux.
+- Picture quality. Real HDR (REND-9): the picture of a 3D scene keeps true light in
+  16-bit floats, so glow comes from how bright things are, and exposure and tone
+  mapping happen once at the end. Low quality, glow off, flat games and graphics
+  cards without such pictures keep the cheap way. Checked on Windows: pictures of all
+  looks and skies, Coin rush, Knockdown and the platformer in both looks, before and
+  after. The platformer and Low are the same to the last pixel; Vivid, Warm,
+  Cinematic and Dreamy change by 1.3 to 1.7 of 255 on average, and torches glow
+  more. In Chrome with WebGPU and WebGL the three games run without messages.
+  It costs 0.1 to 0.4 ms per frame in `stress` (RTX 3090, other programs running).
+  Building all programs of the shaders example with the old compiler FXC took 45
+  seconds instead of 41. Not checked: a device without float pictures.
+  Shadows (REND-25): up to four maps from near to far instead of one, and shadows of
+  things that stand still are kept from picture to picture. `stress` at High: 25 draw
+  calls become 17 and 3.4 million triangles 1.9 million, as many as without shadows.
+  The time per picture stays the same: 2.6 to 2.8 ms at High before all three parts
+  and 2.6 to 2.7 after, 4.5 to 4.6 and 4.4 at Ultra, 1.2 at Low (RTX 3090, two runs
+  each in a quiet moment). When everything is drawn anew, four maps cost more than
+  one did: 29 calls and 0.6 ms more. Checked: kept shadows are the same to the
+  last pixel as new ones while things start, stop and vanish; a camera that comes
+  from two sides sees the same shadows (7 of 16,384 pixels differ); pictures of the
+  landscape, Coin rush and Knockdown before and after; Chrome with WebGPU and WebGL.
+  At High the outer map is at most 2048 pixels wide, so 10 to 30 meters away shadows
+  are half as sharp as before in scenes that ask for 4096.
+  Resolution by itself (REND-26): with quality on auto, a slow 3D game draws a smaller
+  picture before the level goes down, and a larger one again when there is room. The
+  editor's Details show it as "Now 80 %", scripts have `quality.resolution`, and
+  `data-quality-now` has `scale=80` for the page, with the closest choice as
+  `resolution`. Checked: tests of slow graphics cards, slow processors and single slow
+  pictures, and the landscape at 3840 by 2160 in Chrome with heavy settings. With WebGPU
+  28 pictures a second became 64 to 66 within 5 seconds at 60 percent, with WebGL 48
+  became 60 to 74 at 80 percent. It went up again when the settings got lighter, and a
+  chosen resolution stayed. Not checked: a phone or a really weak computer, Firefox
+  and Safari.
 - 2D lights and shadows (REND-13): `Light2d` (lamp, sun, surroundings) and
   `Shadow2d`, with soft shadows, normal maps found by name (`x_normal.png`) and
   light that follows the pixels in pixel art. In the editor under Create → Light,

@@ -87,11 +87,17 @@ looks different: from afar, models get simpler versions of themselves instead.
 Both files need the same number of parts.
 
 The **Game** tab has a quality picker: Low, Medium, High and Ultra show the
-scene as a weaker or stronger computer would. **Auto** steps down one level
-while the game plays and stays below 50 pictures a second. It never steps up by
-itself. Quality is a setting of the player's computer, so it is not saved with
+scene as a weaker or stronger computer would. **Auto** acts while the game plays
+and stays below 50 pictures a second. First it draws a 3D picture smaller, down
+to 60 percent of the usual width and height, and stretches it. Texts, buttons
+and flat games stay sharp. After ten fast seconds it tries a larger picture
+again, and waits longer each time that was too much. If a smaller picture is not
+enough, or does not help, the quality steps down one level. It never steps up by
+itself. **Details** shows how much is drawn now, and a resolution that you chose
+there stays. Quality is a setting of the player's computer, so it is not saved with
 the scene. Scripts read and change it with `quality.get()`, `quality.set(name)`,
-`quality.auto(on)` and `quality.is_auto()`.
+`quality.auto(on)` and `quality.is_auto()`, and `quality.resolution()` tells how
+much of the width and height is drawn.
 
 **Details** next to it sets each part of the picture on its own: resolution,
 antialiasing, shadows, water, snow, plants, ground, soft edges, corner shade, glow,
@@ -102,16 +108,16 @@ medium, high and ultra, and `"auto"` lets the part go with the quality again.
 
 | Part | What it changes |
 | --- | --- |
-| `resolution` | How much of the width and height is drawn: 50, 75 or 100 percent |
+| `resolution` | How much of the width and height is drawn: 50, 75 or 100 percent. Auto lowers it only when it was not set |
 | `antialiasing` | Edges without stairs: off, a fast filter (low), four samples per pixel (high), or both and drawn larger (ultra) |
-| `shadows` | How sharp shadows are, or none |
+| `shadows` | How sharp shadows are and how far they reach, or none |
 | `water` | Ripples, foam, and the light that waves throw on the ground |
 | `snow` | Bumps, cracks deep in the ice, and glitter |
 | `plants` | How much grass is drawn |
 | `ground` | Stones that stand out, from high on, and from farther away with ultra |
 | `soft edges` | Colors run into each other where things touch. Off with every quality, because it costs a lot |
 | `corner shade` | Darker corners, off or high |
-| `glow` | Bright things shine over their edges, off or high |
+| `glow` | Bright things shine over their edges, off or high. Off also skips the picture that keeps true light |
 | `reflections` | Mirror images on water and polished things, off or high |
 | `clouds` | How fine clouds are |
 | `models` | How far away models keep all their triangles |

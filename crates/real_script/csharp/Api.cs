@@ -145,7 +145,7 @@ public static class Quality
     public static string Get() => Host.Function("quality.get").Text;
     /// <summary>Changes it to "low", "medium", "high" or "ultra", for example from a settings menu.</summary>
     public static void Set(string name) => Host.Function("quality.set", name);
-    /// <summary>With true the quality steps down by itself when the game stays below 50 pictures a second. It never steps up by itself.</summary>
+    /// <summary>With true the picture gets cheaper by itself when the game stays below 50 pictures a second: first a 3D picture is drawn smaller, and larger again when there is room, then the quality steps down. It never steps up by itself.</summary>
     public static void Auto(bool on) => Host.Function("quality.auto", on);
     /// <summary>How large the images on models are: "full", "half", "quarter", or "auto" to go with the quality.</summary>
     public static void Textures(string size) => Host.Function("quality.textures", size);
@@ -153,6 +153,8 @@ public static class Quality
     public static string Part(string part) => Host.Function("quality.part", part).Text;
     /// <summary>Sets one part of the picture on its own, such as "shadows" to "low". With "auto" it goes with the quality again.</summary>
     public static void SetPart(string part, string name) => Host.Function("quality.set_part", part, name);
+    /// <summary>How much of the window's width and height is drawn now, 0 to 1. Texts and buttons are always drawn in full.</summary>
+    public static float Resolution() => Host.Function("quality.resolution").Number;
     /// <summary>Whether the quality steps down by itself.</summary>
     public static bool IsAuto() => Host.Function("quality.is_auto").Bool;
 }
