@@ -2,12 +2,13 @@
 
 use std::path::Path;
 
-use egui::{Color32, CornerRadius, Stroke, Ui};
-use egui_dock::{DockArea, DockState, NodeIndex, Style};
+use egui::Ui;
+use egui_dock::{DockArea, DockState, Node, NodeIndex};
 use real_engine::app::App;
 
 use crate::hub::{Hub, Outcome};
 use crate::templates::{self, Recipe};
+use crate::theme;
 use crate::workspace::{Next, Tab, Workspace};
 
 pub struct Editor {
@@ -16,6 +17,8 @@ pub struct Editor {
     quiet: bool,
     pub workspace: Option<Workspace>,
     dock: DockState<Tab>,
+    /// What the panels had room in, in the last frame.
+    dock_size: Option<egui::Vec2>,
     /// What is shown while no project is open.
     pub hub: Hub,
     /// The window can close.
@@ -25,41 +28,49 @@ pub struct Editor {
 fn layout() -> DockState<Tab> {
     let mut dock = DockState::new(vec![Tab::Scene, Tab::Game]);
     let tree = dock.main_surface_mut();
-    let [middle, _] = tree.split_right(NodeIndex::root(), 0.76, vec![Tab::Inspector]);
+    let [middle, _] = tree.split_right(NodeIndex::root(), 0.77, vec![Tab::Inspector]);
     let [middle, _] = tree.split_left(middle, 0.2, vec![Tab::Hierarchy]);
-    tree.split_below(middle, 0.74, vec![Tab::Assets, Tab::Console]);
+    tree.split_below(middle, 0.7, vec![Tab::Assets, Tab::Console]);
     dock
 }
 
-/// Colors and spacing of the editor.
-pub fn style(context: &egui::Context) {
-    context.set_theme(egui::Theme::Dark);
-    crate::icons::add_to(context);
-    // A second pass would run everything the panels do twice.
-    context.options_mut(|options| options.max_passes = std::num::NonZeroUsize::MIN);
-    context.all_styles_mut(|style| {
-        let visuals = &mut style.visuals;
-        visuals.panel_fill = Color32::from_rgb(33, 35, 41);
-        visuals.window_fill = Color32::from_rgb(40, 43, 50);
-        visuals.extreme_bg_color = Color32::from_rgb(22, 23, 28);
-        visuals.faint_bg_color = Color32::from_rgb(39, 41, 48);
-        visuals.selection.bg_fill = Color32::from_rgb(44, 92, 150);
-        visuals.selection.stroke = Stroke::new(1.0, Color32::WHITE);
-        visuals.widgets.noninteractive.fg_stroke.color = Color32::from_rgb(205, 208, 215);
-        visuals.widgets.inactive.fg_stroke.color = Color32::from_rgb(215, 218, 225);
-        visuals.widgets.inactive.weak_bg_fill = Color32::from_rgb(52, 55, 64);
-        visuals.widgets.inactive.bg_fill = Color32::from_rgb(58, 62, 72);
-        visuals.widgets.hovered.weak_bg_fill = Color32::from_rgb(64, 69, 80);
-        for widget in [
-            &mut visuals.widgets.inactive,
-            &mut visuals.widgets.hovered,
-            &mut visuals.widgets.active,
-            &mut visuals.widgets.open,
-        ] {
-            widget.corner_radius = CornerRadius::same(4);
+/// The panels beside the views keep their size when the window gets another
+/// one, and start with a size that suits the window.
+fn fit(dock: &mut DockState<Tab>, before: Option<egui::Vec2>, now: egui::Vec2) {
+    let root = NodeIndex::root();
+    let places = [root, root.left(), root.left().right()];
+    let tree = dock.main_surface_mut();
+    // Only as long as the panels are where they were at first.
+    let mut parts = [0.0; 3];
+    for (part, place) in parts.iter_mut().zip(places) {
+        match tree.iter().nth(place.0) {
+            Some(Node::Horizontal(split) | Node::Vertical(split)) => *part = split.fraction,
+            _ => return,
         }
-        style.spacing.item_spacing = egui::vec2(6.0, 5.0);
-    });
+    }
+    let (inspector, hierarchy, assets) = match before {
+        Some(before) => (
+            before.x * (1.0 - parts[0]),
+            before.x * parts[0] * parts[1],
+            before.y * (1.0 - parts[2]),
+        ),
+        None => (
+            (now.x * 0.23).clamp(300.0, 480.0),
+            (now.x * 0.155).clamp(200.0, 340.0),
+            (now.y * 0.32).clamp(230.0, 440.0),
+        ),
+    };
+    let right = 1.0 - (inspector / now.x).min(0.36);
+    parts = [
+        right,
+        (hierarchy / (now.x * right)).min(0.36),
+        1.0 - (assets / now.y).min(0.5),
+    ];
+    for (part, place) in parts.into_iter().zip(places) {
+        if let Node::Horizontal(split) | Node::Vertical(split) = &mut tree[place] {
+            split.fraction = part;
+        }
+    }
 }
 
 impl Editor {
@@ -69,6 +80,7 @@ impl Editor {
             quiet,
             workspace: None,
             dock: layout(),
+            dock_size: None,
             hub: Hub::new(quiet),
             quit: false,
         }
@@ -99,6 +111,7 @@ impl Editor {
             Ok(workspace) => {
                 self.workspace = Some(workspace);
                 self.dock = layout();
+                self.dock_size = None;
                 self.hub.opened(folder, made);
             }
             Err(problem) => {
@@ -136,7 +149,16 @@ impl Editor {
             return;
         };
         workspace.shortcuts(ui);
-        egui::Panel::top("bar").show(ui, |ui| workspace.top_bar(ui));
+        let logo = self.hub.logo(ui);
+        let bar = egui::Frame::new().fill(theme::BAR);
+        egui::Panel::top("bar")
+            .frame(bar)
+            .show_separator_line(false)
+            .show(ui, |ui| workspace.top_bar(ui, logo));
+        egui::Panel::bottom("status")
+            .frame(bar)
+            .show_separator_line(false)
+            .show(ui, |ui| workspace.status_bar(ui));
         if let Some(path) = workspace
             .show
             .take()
@@ -151,8 +173,12 @@ impl Editor {
             view.size = (0, 0);
         }
         egui::CentralPanel::no_frame().show(ui, |ui| {
-            let mut style = Style::from_egui(ui.style());
-            style.tab_bar.fill_tab_bar = false;
+            let style = theme::dock(ui);
+            let size = ui.available_size();
+            if self.dock_size != Some(size) && size.min_elem() > 1.0 {
+                fit(&mut self.dock, self.dock_size, size);
+                self.dock_size = Some(size);
+            }
             DockArea::new(&mut self.dock)
                 .style(style)
                 .show_close_buttons(false)

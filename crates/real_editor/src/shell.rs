@@ -16,8 +16,9 @@ use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Window, WindowId};
 
 use crate::assistant::{self, Assistant};
-use crate::editor::{style, Editor};
+use crate::editor::Editor;
 use crate::screen::Screen;
+use crate::theme::style;
 
 struct Graphics {
     window: Arc<Window>,

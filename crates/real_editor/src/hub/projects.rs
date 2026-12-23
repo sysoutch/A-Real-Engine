@@ -3,13 +3,13 @@
 use egui::{vec2, Align, Align2, Layout, Rect, ScrollArea, Sense, Ui};
 
 use super::recent::Entry;
-use super::theme::*;
 use super::widgets::{self, Weight};
 use super::{Hub, Outcome, Page};
 use crate::icons;
-use crate::templates::PLATFORMS;
+use crate::templates::{Kind, PLATFORMS};
+use crate::theme::*;
 
-const ROW: f32 = 64.0;
+const ROW: f32 = 72.0;
 /// Below this width, a row has no room for the platforms.
 const ROOMY: f32 = 620.0;
 const SEARCH_FROM: usize = 6;
@@ -87,12 +87,8 @@ pub fn show(hub: &mut Hub, ui: &mut Ui) -> Option<Outcome> {
     }
 
     if hub.recent.entries.len() >= SEARCH_FROM {
-        let search = egui::TextEdit::singleline(&mut hub.search)
-            .hint_text(icons::with(icons::MAGNIFYING_GLASS, "Search projects"))
-            .font(font(BODY))
-            .margin(egui::Margin::symmetric(10, 8))
-            .desired_width(320.0_f32.min(ui.available_width()));
-        ui.add(search);
+        let width = 340.0_f32.min(ui.available_width());
+        crate::widgets::search(ui, &mut hub.search, "Search projects", width);
         ui.add_space(14.0);
     }
     let wanted = hub.search.trim().to_lowercase();
@@ -196,38 +192,38 @@ fn row(hub: &mut Hub, ui: &mut Ui, entry: &Entry, width: f32) -> Option<Click> {
         true => mix(CARD, color, 0.55),
         false => color,
     };
-    let tile = Rect::from_center_size(rect.left_center() + vec2(34.0, 0.0), vec2(40.0, 40.0));
-    painter.rect_filled(tile, RADIUS, mix(CARD_HOVER, LINE, 0.4));
-    let kind = match (entry.missing, entry.two_d) {
-        (true, _) => icons::FOLDER_DASHED,
-        (false, true) => icons::STACK,
-        (false, false) => icons::CUBE,
+    let tile = Rect::from_center_size(rect.left_center() + vec2(38.0, 0.0), vec2(50.0, 50.0));
+    let (kind, tint) = match (entry.missing, entry.two_d) {
+        (true, _) => (icons::FOLDER_DASHED, WEAK),
+        (false, true) => icons::of_kind(Kind::TwoD),
+        (false, false) => icons::of_kind(Kind::ThreeD),
     };
+    painter.rect_filled(tile, RADIUS, mix(CARD, tint, 0.2));
     painter.text(
         tile.center(),
         Align2::CENTER_CENTER,
         kind,
-        font(20.0),
-        pale(TEXT),
+        solid(30.0),
+        pale(tint),
     );
 
     // From the right: remove, the kind, the platforms.
     let middle = rect.center().y;
     let mut right = remove_rect.left() - 14.0;
     if entry.missing {
-        let pill = widgets::pill(ui, egui::pos2(right, middle), "Folder not found", WARNING);
+        let pill = widgets::pill(ui, egui::pos2(right, middle), "Folder not found", WARN);
         right = pill.left() - 14.0;
     } else {
         let label = if entry.two_d { "2D" } else { "3D" };
-        let pill = widgets::pill(ui, egui::pos2(right, middle), label, WEAK);
+        let pill = widgets::pill(ui, egui::pos2(right, middle), label, tint);
         right = pill.left() - 16.0;
         if width >= ROOMY {
             for platform in PLATFORMS.iter().rev() {
                 if entry.platforms.contains(platform) {
                     let icon = icons::of_platform(*platform);
                     let at = egui::pos2(right, middle);
-                    painter.text(at, Align2::RIGHT_CENTER, icon, font(17.0), WEAK);
-                    right -= 26.0;
+                    painter.text(at, Align2::RIGHT_CENTER, icon, solid(20.0), WEAK);
+                    right -= 28.0;
                 }
             }
         }
@@ -235,10 +231,10 @@ fn row(hub: &mut Hub, ui: &mut Ui, entry: &Entry, width: f32) -> Option<Click> {
 
     let left = tile.right() + 14.0;
     let room = right - left - 8.0;
-    let name = egui::pos2(left, rect.top() + 13.0);
+    let name = egui::pos2(left, rect.top() + 16.0);
     widgets::one_line(ui, name, &entry.name, HEADING, pale(TEXT), room);
     let folder = entry.folder.display().to_string();
-    let below = egui::pos2(left, rect.top() + 36.0);
+    let below = egui::pos2(left, rect.top() + 40.0);
     widgets::one_line(ui, below, &folder, SMALL, pale(WEAK), room);
 
     let id = response.id.with("remove");

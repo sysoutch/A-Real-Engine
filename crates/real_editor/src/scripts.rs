@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use egui::{Color32, DragValue, RichText, Ui};
+use egui::{DragValue, RichText, Ui};
 use real_runtime::{AssetKind, CSHARP_END, SCRIPT_END};
 use real_scene::RawValue;
 use real_script::{dotnet, Property, Script, ScriptFiles, Scripts};
@@ -10,6 +10,8 @@ use real_script::{dotnet, Property, Script, ScriptFiles, Scripts};
 use crate::document::Id;
 use crate::icons;
 use crate::inspector::readable;
+use crate::theme::*;
+use crate::widgets::{self, Tool};
 use crate::workspace::{file_label, Dialog, Workspace};
 
 const LUA: &str = "\
@@ -230,27 +232,28 @@ impl Workspace {
     }
 
     pub fn script_menu(&mut self, ui: &mut Ui, id: Id) {
-        ui.menu_button(icons::with(icons::PLUS, "Add script"), |ui| {
+        let label = widgets::label(icons::CODE, YELLOW, "Add script");
+        ui.menu_button(label, |ui| {
+            ui.set_min_width(170.0);
             let files = self.assets.iter();
             let files: Vec<String> = files
                 .filter(|(kind, _)| *kind == AssetKind::Script)
                 .map(|(_, name)| name.clone())
                 .collect();
             for file in files {
-                let button = ui.button(file_label(&file)).on_hover_text(&file);
-                if button.clicked() {
+                let name = file_label(&file);
+                let button = widgets::entry_with(ui, icons::CODE, YELLOW, &name, "", true);
+                if button.on_hover_text(&file).clicked() {
                     self.add_script(id, &file);
-                    ui.close();
                 }
             }
             ui.separator();
-            if ui.button("New script…").clicked() {
+            if widgets::entry(ui, icons::PLUS_CIRCLE, GOOD, "New script…") {
                 self.dialog = Some(Dialog::NewScript(
                     "new script".into(),
                     Some(id),
                     self.uses_csharp(),
                 ));
-                ui.close();
             }
         });
     }
@@ -268,31 +271,33 @@ impl Workspace {
         let mut remove = None;
         for (index, script) in scripts.0.iter_mut().enumerate() {
             ui.horizontal(|ui| {
-                ui.checkbox(&mut script.enabled, "")
-                    .on_hover_text("Whether this script runs");
-                ui.label(
-                    RichText::new(icons::with(icons::CODE, &file_label(&script.file))).strong(),
-                )
-                .on_hover_text(&script.file);
-                if ui.small_button("Open").clicked() {
-                    self.open_script(&script.file);
-                }
+                widgets::check(ui, &mut script.enabled).on_hover_text("Whether this script runs");
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button(icons::X).on_hover_text("Remove").clicked() {
+                    ui.spacing_mut().item_spacing.x = 2.0;
+                    let button = Tool::new(icons::TRASH, "Remove this script");
+                    if button.color(WEAK).show(ui).clicked() {
                         remove = Some(index);
                     }
+                    let button = Tool::new(icons::ARROW_SQUARE_OUT, "Open this script");
+                    if button.color(BLUE).show(ui).clicked() {
+                        self.open_script(&script.file);
+                    }
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        let name = file_label(&script.file);
+                        let label = widgets::label(icons::CODE, YELLOW, &name);
+                        ui.add(egui::Label::new(label).truncate())
+                            .on_hover_text(&script.file);
+                    });
                 });
             });
             match real_script::properties(&mut self.live.app.world, &script.file) {
                 Ok(settings) => {
-                    egui::Grid::new(("script", id, index))
-                        .num_columns(2)
-                        .show(ui, |ui| {
-                            for (name, usual) in &settings {
-                                setting(ui, script, name, usual);
-                                ui.end_row();
-                            }
-                        });
+                    crate::inspector::grid(ui, &format!("script {id} {index}"), |ui| {
+                        for (name, usual) in &settings {
+                            setting(ui, script, name, usual);
+                            ui.end_row();
+                        }
+                    });
                 }
                 Err(problem) => {
                     ui.colored_label(ui.visuals().error_fg_color, problem);
@@ -319,24 +324,30 @@ fn setting(ui: &mut Ui, script: &mut Script, name: &str, usual: &Property) {
     });
     let mut value = own.unwrap_or(usual).clone();
     let label = RichText::new(readable(name));
-    ui.label(match own {
-        Some(_) => label.color(Color32::from_rgb(125, 180, 255)),
-        None => label,
-    });
+    crate::inspector::name(
+        ui,
+        match own {
+            Some(_) => label.color(BLUE),
+            None => label,
+        },
+    );
     ui.horizontal(|ui| {
         match &mut value {
             Property::Bool(value) => {
-                ui.checkbox(value, "");
+                widgets::check(ui, value);
             }
             Property::Number(value) => {
-                ui.add(DragValue::new(value).speed(0.05).max_decimals(3));
+                crate::inspector::number(ui, DragValue::new(value).speed(0.05).max_decimals(3));
             }
             Property::Text(value) => {
                 ui.add(egui::TextEdit::singleline(value).desired_width(150.0));
             }
             Property::Vector(value) => {
-                for part in value.as_mut() {
-                    ui.add(DragValue::new(part).speed(0.05).max_decimals(3));
+                let parts = value.as_mut();
+                let count = parts.len();
+                for (index, part) in parts.iter_mut().enumerate() {
+                    let field = DragValue::new(part).speed(0.05).max_decimals(3);
+                    crate::inspector::axis_field(ui, index, count, field);
                 }
             }
         }

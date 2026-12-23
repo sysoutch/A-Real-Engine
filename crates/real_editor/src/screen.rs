@@ -16,6 +16,9 @@ struct Picture {
 pub struct Screen {
     panels: egui_wgpu::Renderer,
     pictures: [Picture; 2],
+    /// Small pictures of assets, and the project they belong to.
+    thumbs: Vec<egui::TextureId>,
+    thumbs_of: Option<std::path::PathBuf>,
 }
 
 fn make_view(renderer: &Renderer, (width, height): (u32, u32)) -> wgpu::TextureView {
@@ -50,7 +53,12 @@ impl Screen {
                 size: (1, 1),
             }
         });
-        Self { panels, pictures }
+        Self {
+            panels,
+            pictures,
+            thumbs: Vec::new(),
+            thumbs_of: None,
+        }
     }
 
     /// Tells the panels which pictures to show.
@@ -102,6 +110,8 @@ impl Screen {
             }
         }
 
+        self.draw_thumb(renderer, editor);
+
         let (device, queue) = (renderer.device(), renderer.queue());
         let descriptor = ScreenDescriptor {
             size_in_pixels: [size.0, size.1],
@@ -131,6 +141,39 @@ impl Screen {
         }
         commands.push(encoder.finish());
         queue.submit(commands);
+    }
+
+    /// Makes one small picture of an asset, if one is missing.
+    fn draw_thumb(&mut self, renderer: &mut Renderer, editor: &mut Editor) {
+        let folder = editor.workspace.as_ref().map(|open| &open.project.folder);
+        if self.thumbs_of.as_ref() != folder {
+            // Nothing shows those of the last project any more.
+            for id in self.thumbs.drain(..) {
+                self.panels.free_texture(&id);
+            }
+            self.thumbs_of = folder.cloned();
+        }
+        let Some(workspace) = &mut editor.workspace else {
+            return;
+        };
+        let Some((job, view)) = workspace.draw_thumb(renderer, make_view) else {
+            return;
+        };
+        let device = renderer.device();
+        let filter = wgpu::FilterMode::Linear;
+        let id = match job.before {
+            Some(id) => {
+                self.panels
+                    .update_egui_texture_from_wgpu_texture(device, &view, filter, id);
+                id
+            }
+            None => {
+                let id = self.panels.register_native_texture(device, &view, filter);
+                self.thumbs.push(id);
+                id
+            }
+        };
+        job.finish(workspace, Some(id));
     }
 
     /// Call after drawing, because the frame may still use old images.

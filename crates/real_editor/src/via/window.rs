@@ -1,21 +1,21 @@
 //! The window for worlds, under File.
 
-use egui::{Color32, RichText, Ui};
+use egui::{RichText, Ui};
 
 use super::{Work, FOLDER, VERSION};
 use crate::icons;
+use crate::theme::*;
+use crate::widgets;
 use crate::workspace::Workspace;
 
 const WIDTH: f32 = 460.0;
 const LIST_HEIGHT: f32 = 220.0;
-const GOOD: Color32 = Color32::from_rgb(120, 200, 140);
 const PAGE: &str = "https://github.com/softmarshmallow/via";
 
 /// Returns whether to keep the window open.
 pub fn show(ui: &mut Ui, workspace: &mut Workspace) -> bool {
     ui.set_width(WIDTH);
-    ui.heading(icons::with(icons::MOUNTAINS, "Worlds"));
-    ui.add_space(4.0);
+    widgets::title(ui, icons::MOUNTAINS, GREEN, "Worlds");
     ui.label("Describe ground, streams, roads, houses and woods in a text file, and Via builds a world from it.");
     ui.add_space(12.0);
     let busy = workspace.worlds.work().cloned();
@@ -49,14 +49,14 @@ pub fn show(ui: &mut Ui, workspace: &mut Workspace) -> bool {
             .max_height(LIST_HEIGHT)
             .show(ui, |ui| {
                 ui.horizontal_top(|ui| {
-                    ui.label(RichText::new(icon).color(color));
+                    ui.label(RichText::new(icon).font(solid(16.0)).color(color));
                     ui.add(egui::Label::new(text).wrap());
                 });
             });
     }
     ui.add_space(14.0);
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        !ui.button("Close").clicked()
+        !widgets::secondary(ui, "", "Close").clicked()
     })
     .inner
 }
@@ -70,8 +70,9 @@ fn offer(ui: &mut Ui, workspace: &mut Workspace) {
     ));
     ui.add_space(8.0);
     ui.horizontal(|ui| {
-        let button = egui::Button::new(icons::with(icons::DOWNLOAD_SIMPLE, "Download and install"));
-        if ui.add(button).clicked() && !workspace.silent {
+        let text = "Download and install";
+        let button = widgets::primary(ui, icons::DOWNLOAD_SIMPLE, text, true);
+        if button.clicked() && !workspace.silent {
             workspace.worlds.install();
         }
         ui.hyperlink_to("About Via", PAGE);
@@ -88,16 +89,17 @@ fn list(ui: &mut Ui, workspace: &mut Workspace, busy: bool) {
             .show(ui, |ui| {
                 for name in &names {
                     ui.horizontal(|ui| {
-                        ui.label(icons::with(icons::MOUNTAINS, name));
+                        ui.label(widgets::label(icons::MOUNTAINS, GREEN, name));
                         let right = egui::Layout::right_to_left(egui::Align::Center);
                         ui.with_layout(right, |ui| {
-                            let build = egui::Button::new(icons::with(icons::HAMMER, "Build"));
+                            let build =
+                                egui::Button::new(widgets::label(icons::HAMMER, APRICOT, "Build"));
                             let build = ui.add_enabled(!busy, build);
                             workspace.spots.push((format!("build {name}"), build.rect));
                             if build.clicked() {
                                 problem = workspace.build_world(name).err();
                             }
-                            let edit = icons::with(icons::PENCIL_SIMPLE, "Edit text");
+                            let edit = widgets::label(icons::PENCIL_SIMPLE, GRAY, "Edit text");
                             if ui.button(edit).clicked() && !workspace.silent {
                                 crate::scripts::open_file(&workspace.world_file(name));
                             }
@@ -112,12 +114,13 @@ fn list(ui: &mut Ui, workspace: &mut Workspace, busy: bool) {
     ui.horizontal(|ui| {
         let field = egui::TextEdit::singleline(&mut workspace.worlds.new_name)
             .hint_text("Name of a new world")
+            .margin(egui::Margin::symmetric(10, 7))
             .desired_width(200.0);
         let entered =
             ui.add(field).lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
         let named = !workspace.worlds.new_name.trim().is_empty();
-        let make = egui::Button::new(icons::with(icons::PLUS, "New world"));
-        if ui.add_enabled(named, make).clicked() || (entered && named) {
+        let make = widgets::primary(ui, icons::PLUS_CIRCLE, "New world", named);
+        if make.clicked() || (entered && named) {
             let name = workspace.worlds.new_name.clone();
             match workspace.write_world(&name, None) {
                 Ok(_) => workspace.worlds.new_name.clear(),

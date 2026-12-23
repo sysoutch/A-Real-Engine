@@ -2,7 +2,6 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::Duration;
 
 use egui::containers::menu::{MenuConfig, SubMenuButton};
 use egui::{
@@ -23,15 +22,14 @@ use crate::objects::TEMPLATES;
 use crate::overlay;
 use crate::scripts::choose_language;
 use crate::templates;
+use crate::theme::*;
+use crate::widgets::{self, Tool as Button};
 use crate::workspace::{file_label, Action, Dialog, Next, Tab, Workspace};
-
-const PLAYING: Color32 = Color32::from_rgb(90, 200, 120);
-const ASSISTANT: Color32 = Color32::from_rgb(120, 180, 255);
 
 /// Entities dragged out of the hierarchy.
 struct DraggedNodes(Vec<Id>);
 /// A file dragged out of the asset list.
-struct DraggedAsset(AssetKind, String);
+pub struct DraggedAsset(pub AssetKind, pub String);
 
 impl egui_dock::TabViewer for Workspace {
     type Tab = Tab;
@@ -41,7 +39,8 @@ impl egui_dock::TabViewer for Workspace {
     }
 
     fn title(&mut self, tab: &mut Tab) -> egui::WidgetText {
-        format!("{tab:?}").into()
+        let (icon, color) = icons::of_tab(*tab);
+        widgets::label(icon, color, &format!("{tab:?}")).into()
     }
 
     fn ui(&mut self, ui: &mut Ui, tab: &mut Tab) {
@@ -68,199 +67,40 @@ fn command(key: Key) -> KeyboardShortcut {
     KeyboardShortcut::new(Modifiers::COMMAND, key)
 }
 
-fn create_menu(ui: &mut Ui, parent: Option<Id>, actions: &mut Vec<Action>) {
+pub fn create_menu(ui: &mut Ui, parent: Option<Id>, actions: &mut Vec<Action>) {
+    ui.set_min_width(170.0);
     let mut groups: Vec<&str> = TEMPLATES.iter().map(|template| template.group).collect();
     groups.dedup();
     for group in groups {
         let mut items = |ui: &mut Ui| {
+            ui.set_min_width(170.0);
             for template in TEMPLATES.iter().filter(|template| template.group == group) {
-                if ui.button(template.name).clicked() {
+                let (icon, color) = icons::of_template(template.name);
+                if widgets::entry(ui, icon, color, template.name) {
                     actions.push(Action::Create(template.name, parent));
-                    ui.close();
                 }
             }
         };
         if group.is_empty() {
             items(ui);
         } else {
-            ui.menu_button(group, items);
+            let (icon, color) = icons::of_template(group);
+            widgets::submenu(ui, icon, color, group, items);
         }
     }
-    ui.menu_button("Particles", |ui| {
+    widgets::submenu(ui, icons::SPARKLE, APRICOT, "Particles", |ui| {
         for (name, _) in real_particles::presets::ALL {
-            if ui.button(readable(name)).clicked() {
+            if widgets::entry(ui, icons::SPARKLE, APRICOT, &readable(name)) {
                 actions.push(Action::Effect(name, parent));
-                ui.close();
             }
         }
     });
 }
 
 impl Workspace {
-    fn run_all(&mut self, actions: Vec<Action>) {
+    pub fn run_all(&mut self, actions: Vec<Action>) {
         for action in actions {
             self.run(action);
-        }
-    }
-
-    // ------------------------------------------------------------------ top bar
-
-    pub fn top_bar(&mut self, ui: &mut Ui) {
-        self.spots.clear();
-        let mut actions = Vec::new();
-        egui::MenuBar::new().ui(ui, |ui| {
-            ui.menu_button("File", |ui| {
-                if ui.button("New scene…").clicked() {
-                    self.dialog = Some(Dialog::NewScene("scene".into()));
-                    ui.close();
-                }
-                ui.menu_button("Open scene", |ui| {
-                    for (_, name) in self.assets.clone() {
-                        let is_scene = AssetKind::of(&name) == Some(AssetKind::Scene);
-                        if is_scene && ui.button(file_label(&name)).clicked() {
-                            self.go(Next::Scene(name));
-                            ui.close();
-                        }
-                    }
-                });
-                let save = egui::Button::new("Save").shortcut_text("Ctrl+S");
-                if ui.add(save).clicked() {
-                    self.save();
-                    ui.close();
-                }
-                ui.separator();
-                if ui.button("Worlds…").clicked() {
-                    self.worlds.look_again();
-                    self.dialog = Some(Dialog::Worlds);
-                    ui.close();
-                }
-                if ui.button("Export for Windows…").clicked() {
-                    ui.close();
-                    self.export_asking();
-                }
-                ui.separator();
-                if ui.button("Close project").clicked() {
-                    self.go(Next::CloseProject);
-                    ui.close();
-                }
-                if ui.button("Quit").clicked() {
-                    self.go(Next::Quit);
-                    ui.close();
-                }
-            });
-            ui.menu_button("Edit", |ui| {
-                let editing = self.play.is_none();
-                let item = |ui: &mut Ui, on: bool, name: &str, keys: &str| {
-                    let button = egui::Button::new(name).shortcut_text(keys);
-                    let clicked = ui.add_enabled(on, button).clicked();
-                    if clicked {
-                        ui.close();
-                    }
-                    clicked
-                };
-                if item(ui, editing && self.can_undo(), "Undo", "Ctrl+Z") {
-                    self.undo();
-                }
-                if item(ui, editing && self.can_redo(), "Redo", "Ctrl+Y") {
-                    self.redo();
-                }
-                ui.separator();
-                let some = editing && !self.selection.is_empty();
-                if item(ui, some, "Duplicate", "Ctrl+D") {
-                    actions.push(Action::Duplicate);
-                }
-                if item(ui, some, "Delete", "Del") {
-                    actions.push(Action::Delete);
-                }
-                if item(ui, true, "Select all", "Ctrl+A") {
-                    actions.push(Action::SelectAll);
-                }
-            });
-            ui.add_enabled_ui(self.play.is_none(), |ui| {
-                ui.menu_button("Create", |ui| create_menu(ui, None, &mut actions));
-            });
-
-            ui.menu_button("Assistant", |ui| self.assistant_menu(ui));
-
-            ui.separator();
-            self.play_buttons(ui);
-
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let star = if self.is_changed() { " •" } else { "" };
-                ui.weak(format!(
-                    "{} – {}{star}",
-                    self.project.settings.name,
-                    file_label(&self.scene_name)
-                ));
-                if let Some((text, since)) = &self.message {
-                    if since.elapsed() < Duration::from_secs(5) {
-                        ui.label(RichText::new(text).color(Color32::from_rgb(240, 200, 100)));
-                    }
-                }
-                if let Some((true, did)) = crate::assistant::activity() {
-                    let text = did.unwrap_or_else(|| "Assistant".into());
-                    ui.label(RichText::new(icons::with(icons::ROBOT, &text)).color(ASSISTANT))
-                        .on_hover_text("An assistant is working in this editor");
-                }
-            });
-        });
-        self.run_all(actions);
-    }
-
-    fn assistant_menu(&mut self, ui: &mut Ui) {
-        ui.set_max_width(320.0);
-        ui.label(
-            "An assistant such as Claude can work in this editor while you watch: build \
-             scenes, write scripts and play the game.",
-        );
-        ui.weak("It needs three small files in the project. New projects have them.");
-        ui.separator();
-        let button = ui.button(icons::with(icons::ROBOT, "Set up for this project"));
-        let hint = "Writes .mcp.json, the real-engine skill and AGENTS.md, and renews the \
-                    skill. Your own notes are never changed.";
-        if button.on_hover_text(hint).clicked() {
-            match crate::assistant::set_up(&self.project.folder) {
-                Ok(written) => self.say(written.summary()),
-                Err(problem) => {
-                    log::error!("{problem}");
-                    self.say("Could not set up the assistant, see the console");
-                }
-            }
-            ui.close();
-        }
-    }
-
-    fn play_buttons(&mut self, ui: &mut Ui) {
-        let Some(play) = &mut self.play else {
-            let button = ui.button(RichText::new(icons::with(icons::PLAY, "Play")).color(PLAYING));
-            if button.on_hover_text("Ctrl+P").clicked() {
-                self.start();
-            }
-            return;
-        };
-        let mut stop = false;
-        let button = ui.button(
-            RichText::new(icons::with(icons::STOP, "Stop")).color(Color32::from_rgb(240, 110, 100)),
-        );
-        if button
-            .on_hover_text("Ctrl+P. The scene goes back to how it was.")
-            .clicked()
-        {
-            stop = true;
-        }
-        ui.toggle_value(&mut play.paused, icons::with(icons::PAUSE, "Pause"));
-        if ui
-            .add_enabled(
-                play.paused,
-                egui::Button::new(icons::with(icons::SKIP_FORWARD, "Step")),
-            )
-            .on_hover_text("Go on by one sixtieth of a second")
-            .clicked()
-        {
-            play.step = true;
-        }
-        if stop {
-            self.stop();
         }
     }
 
@@ -364,66 +204,92 @@ impl Workspace {
             .image(view.texture, rect, whole, Color32::WHITE);
     }
 
-    fn scene_toolbar(&mut self, ui: &mut Ui) {
-        ui.horizontal(|ui| {
-            for (tool, name, hint) in [
-                (Tool::Select, "Select", "Q"),
-                (Tool::Move, "Move", "W"),
-                (Tool::Rotate, "Rotate", "E"),
-                (Tool::Scale, "Scale", "R"),
-            ] {
-                ui.selectable_value(
-                    &mut self.tool,
-                    tool,
-                    icons::with(icons::of_tool(tool), name),
-                )
-                .on_hover_text(hint);
-            }
-            ui.separator();
-            let space = match self.local {
-                true => icons::with(icons::CUBE_FOCUS, "Local"),
-                false => icons::with(icons::GLOBE, "World"),
-            };
-            if ui
-                .button(space)
-                .on_hover_text("Whether handles follow the object or the world")
-                .clicked()
-            {
-                self.local = !self.local;
-            }
-            ui.toggle_value(&mut self.snap.on, icons::with(icons::MAGNET, "Snap"))
-                .on_hover_text("Move in steps. Holding Ctrl does the same.");
-            ui.menu_button("Steps", |ui| {
-                let snap = &mut self.snap;
-                for (name, value, end) in [
-                    ("Move", &mut snap.distance, " m"),
-                    ("Rotate", &mut snap.degrees, "°"),
-                    ("Scale", &mut snap.scale, ""),
+    /// The buttons that float over the scene. Only icons, so that they cover
+    /// little of it.
+    fn scene_toolbar(&mut self, ui: &mut Ui, view: Rect) {
+        const EDGE: f32 = 8.0;
+        // The numbers of the steps are left out in a narrow view.
+        let numbers = view.width() >= 620.0;
+        let row = Rect::from_min_size(
+            view.min + vec2(EDGE, EDGE),
+            vec2((view.width() - EDGE * 2.0).max(0.0), widgets::SMALLER + 6.0),
+        );
+        let left = egui::Layout::left_to_right(egui::Align::Center);
+        let left = egui::UiBuilder::new().max_rect(row).layout(left);
+        let used = ui.scope_builder(left, |ui| {
+            ui.set_clip_rect(view);
+            widgets::floating(ui, "tools", |ui| {
+                for (tool, hint) in [
+                    (Tool::Select, "Select (Q)"),
+                    (Tool::Move, "Move (W)"),
+                    (Tool::Rotate, "Rotate (E)"),
+                    (Tool::Scale, "Scale (R)"),
                 ] {
-                    ui.horizontal(|ui| {
-                        ui.label(name);
-                        ui.add(
-                            egui::DragValue::new(value)
-                                .range(0.01..=180.0)
-                                .speed(0.05)
-                                .suffix(end),
-                        );
-                    });
+                    let button = Button::new(icons::of_tool(tool), hint);
+                    if button.on(self.tool == tool).show(ui).clicked() {
+                        self.tool = tool;
+                    }
                 }
             });
-            ui.separator();
-            ui.toggle_value(&mut self.camera.two_d, "2D");
-            ui.toggle_value(&mut self.grid, icons::with(icons::GRID_FOUR, "Grid"));
-            ui.toggle_value(
-                &mut self.animate,
-                icons::with(icons::PERSON_SIMPLE_RUN, "Animate"),
-            )
-            .on_hover_text("Show how models move while editing");
+            let (icon, hint) = match self.local {
+                true => (icons::CUBE_FOCUS, "Handles turn with the object"),
+                false => (icons::GLOBE, "Handles point along the world"),
+            };
+            widgets::floating(ui, "space", |ui| {
+                if Button::new(icon, hint).color(BLUE).show(ui).clicked() {
+                    self.local = !self.local;
+                }
+            });
+            ui.min_rect().right()
+        });
+        let row = row.with_min_x(used.inner + EDGE);
+        widgets::at_right(ui, "right tools", row, |ui| {
+            ui.set_clip_rect(view);
+            widgets::floating(ui, "snap", |ui| {
+                let hint = "Move in steps. Holding Ctrl does the same.";
+                let button = Button::new(icons::MAGNET, hint);
+                self.snap.on ^= button.on(self.snap.on).show(ui).clicked();
+                let text = match self.tool {
+                    Tool::Rotate => format!("{}°", self.snap.degrees),
+                    Tool::Scale => format!("{}", self.snap.scale),
+                    _ => format!("{} m", self.snap.distance),
+                };
+                let button = Button::new("", "How large the steps are");
+                let button = button.text(if numbers { &text } else { "" });
+                button.menu(ui, |ui| self.snap_menu(ui));
+            });
+            widgets::floating(ui, "shown", |ui| {
+                let button = Button::new(icons::GRID_FOUR, "Show the grid");
+                self.grid ^= button.on(self.grid).show(ui).clicked();
+                let hint = "Show how models move while editing";
+                let button = Button::new(icons::PERSON_SIMPLE_RUN, hint);
+                self.animate ^= button.on(self.animate).show(ui).clicked();
+                let button = Button::new("", "Look at a flat world from the front");
+                let two_d = &mut self.camera.two_d;
+                *two_d ^= button.text("2D").on(*two_d).show(ui).clicked();
+            });
+        });
+    }
+
+    fn snap_menu(&mut self, ui: &mut Ui) {
+        let snap = &mut self.snap;
+        egui::Grid::new("steps").num_columns(3).show(ui, |ui| {
+            for (tool, name, value, end) in [
+                (Tool::Move, "Move", &mut snap.distance, " m"),
+                (Tool::Rotate, "Rotate", &mut snap.degrees, "°"),
+                (Tool::Scale, "Scale", &mut snap.scale, ""),
+            ] {
+                let icon = RichText::new(icons::of_tool(tool)).font(solid(16.0));
+                ui.label(icon.color(WEAK));
+                ui.label(name);
+                let field = egui::DragValue::new(value).range(0.01..=180.0);
+                ui.add(field.speed(0.05).suffix(end));
+                ui.end_row();
+            }
         });
     }
 
     fn scene_tab(&mut self, ui: &mut Ui) {
-        self.scene_toolbar(ui);
         let rect = ui.available_rect_before_wrap();
         if rect.width() < 2.0 || rect.height() < 2.0 {
             return;
@@ -476,14 +342,8 @@ impl Workspace {
             let Some(at) = screen.project(place) else {
                 continue;
             };
-            painter.circle_filled(at, 13.0, Color32::from_black_alpha(110));
-            painter.text(
-                at,
-                Align2::CENTER_CENTER,
-                icon,
-                FontId::proportional(17.0),
-                Color32::from_rgb(250, 225, 140),
-            );
+            painter.circle_filled(at, 16.0, Color32::from_black_alpha(135));
+            painter.text(at, Align2::CENTER_CENTER, icon, solid(20.0), YELLOW);
         }
 
         let (pointer, origin, control, add) = ui.input(|input| {
@@ -548,48 +408,76 @@ impl Workspace {
                 self.drop_asset(asset.0, &asset.1, place, onto);
             }
         }
+        if !self.camera.two_d {
+            compass(&painter, rect, self.camera.transform());
+        }
+        self.scene_toolbar(ui, rect);
     }
 
     /// Shows the scene as a weaker or stronger computer would.
     fn game_toolbar(&mut self, ui: &mut Ui) {
         let shown = self.quality_shown();
         let mut wanted = shown;
-        ui.horizontal(|ui| {
-            ui.label(icons::with(icons::GAUGE, "Quality"))
-                .on_hover_text(
-                    "How much the picture may cost. Every player sets this for their own \
-                 computer, so it is not saved with the scene.",
+        let bar = egui::Frame::new().inner_margin(egui::Margin::symmetric(8, 5));
+        bar.show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.set_min_height(widgets::SMALLER + 4.0);
+                let roomy = ui.available_width() >= 560.0;
+                let word = if roomy { "Quality" } else { "" };
+                ui.label(widgets::label(icons::GAUGE, BLUE, word))
+                    .on_hover_text(
+                        "How much the picture may cost. Every player sets this for their own \
+                         computer, so it is not saved with the scene.",
+                    );
+                if ui.available_width() >= 420.0 {
+                    widgets::group(ui, |ui| {
+                        for level in QualityLevel::ALL {
+                            let (name, hint) = quality_words(level);
+                            let button = Button::new("", hint).text(name);
+                            let button = button.on(wanted.level == level).show(ui);
+                            self.spots.push((format!("quality {name}"), button.rect));
+                            if button.clicked() {
+                                wanted.level = level;
+                            }
+                        }
+                    });
+                } else {
+                    let (name, _) = quality_words(wanted.level);
+                    let list = widgets::combo("quality").selected_text(name).width(84.0);
+                    list.show_ui(ui, |ui| {
+                        for level in QualityLevel::ALL {
+                            let (name, hint) = quality_words(level);
+                            ui.selectable_value(&mut wanted.level, level, name)
+                                .on_hover_text(hint);
+                        }
+                    });
+                }
+                let hint = format!(
+                    "While the game plays, the quality steps down one level when the picture \
+                     stays below {} pictures a second. It never steps up by itself.",
+                    Quality::SLOWEST
                 );
-            for level in QualityLevel::ALL {
-                let (name, hint) = quality_words(level);
-                let button = ui.selectable_value(&mut wanted.level, level, name);
-                self.spots.push((format!("quality {name}"), button.rect));
-                button.on_hover_text(hint);
-            }
-            ui.separator();
-            let auto = ui.toggle_value(
-                &mut wanted.auto_tune,
-                icons::with(icons::MAGIC_WAND, "Auto"),
-            );
-            self.spots.push(("quality Auto".into(), auto.rect));
-            auto.on_hover_text(format!(
-                "While the game plays, the quality steps down one level when the picture \
-                 stays below {} pictures a second. It never steps up by itself.",
-                Quality::SLOWEST
-            ));
-            ui.separator();
-            ui.label("Images").on_hover_text(
-                "How large the images on models are. Smaller ones need less memory of the \
-                 graphics card. Auto goes with the quality: a quarter on Low, half on Medium.",
-            );
-            egui::ComboBox::from_id_salt("texture size")
-                .selected_text(texture_words(wanted.textures))
-                .width(80.0)
-                .show_ui(ui, |ui| {
-                    for size in TextureSize::ALL {
-                        ui.selectable_value(&mut wanted.textures, size, texture_words(size));
-                    }
-                });
+                let auto = Button::new(icons::MAGIC_WAND, &hint).text("Auto");
+                let auto = auto.raised().on(wanted.auto_tune).show(ui);
+                self.spots.push(("quality Auto".into(), auto.rect));
+                wanted.auto_tune ^= auto.clicked();
+                widgets::divider(ui, widgets::SMALLER);
+                let word = if roomy { "Images" } else { "" };
+                ui.label(widgets::label(icons::IMAGE, GREEN, word))
+                    .on_hover_text(
+                        "How large the images on models are. Smaller ones need less memory of \
+                         the graphics card. Auto goes with the quality: a quarter on Low, half \
+                         on Medium.",
+                    );
+                widgets::combo("texture size")
+                    .selected_text(texture_words(wanted.textures))
+                    .width(84.0)
+                    .show_ui(ui, |ui| {
+                        for size in TextureSize::ALL {
+                            ui.selectable_value(&mut wanted.textures, size, texture_words(size));
+                        }
+                    });
+            });
         });
         if wanted != shown {
             self.set_quality(wanted);
@@ -610,7 +498,7 @@ impl Workspace {
                 self.game_focus = true;
             }
             if self.game_focus {
-                let line = egui::Stroke::new(2.0, PLAYING);
+                let line = egui::Stroke::new(2.0, GOOD);
                 ui.painter()
                     .rect_stroke(rect, 0.0, line, egui::StrokeKind::Inside);
             }
@@ -645,19 +533,37 @@ impl Workspace {
 
     fn hierarchy_tab(&mut self, ui: &mut Ui) {
         let mut actions = Vec::new();
-        ui.horizontal(|ui| {
-            ui.add_enabled_ui(self.play.is_none(), |ui| {
-                ui.menu_button(icons::PLUS, |ui| create_menu(ui, None, &mut actions))
-                    .response
-                    .on_hover_text("Create an object");
+        let bar = egui::Frame::new().inner_margin(egui::Margin::symmetric(8, 6));
+        bar.show(ui, |ui| {
+            ui.horizontal(|ui| {
+                let add = Button::new(icons::PLUS, "Create an object").color(GOOD);
+                let add = add.raised().enabled(self.play.is_none());
+                add.menu(ui, |ui| create_menu(ui, None, &mut actions));
+                let width = ui.available_width();
+                widgets::search(ui, &mut self.filter, "Search objects", width);
             });
-            ui.add(
-                egui::TextEdit::singleline(&mut self.filter)
-                    .hint_text("Search")
-                    .desired_width(f32::INFINITY),
-            );
         });
-        ui.separator();
+        // How many there are, below the list.
+        let room = ui.available_rect_before_wrap();
+        let (list, foot) = room.split_top_bottom_at_y((room.bottom() - 26.0).max(room.top()));
+        let many = |count: usize| if count == 1 { "object" } else { "objects" };
+        let count = self.document.ids().len();
+        let words = match self.selection.len() {
+            0 => format!("{count} {}", many(count)),
+            chosen => format!("{count} {}, {chosen} selected", many(count)),
+        };
+        let painter = ui.painter();
+        painter.rect_filled(foot, 0.0, mix(BACKGROUND, HEADER, 0.6));
+        let at = foot.left_center() + vec2(12.0, 0.0);
+        painter.text(at, Align2::LEFT_CENTER, words, font(12.0), WEAK);
+        ui.scope_builder(egui::UiBuilder::new().max_rect(list), |ui| {
+            self.hierarchy_list(ui, &mut actions);
+        });
+        self.run_all(actions);
+    }
+
+    fn hierarchy_list(&mut self, ui: &mut Ui, actions: &mut Vec<Action>) {
+        ui.spacing_mut().item_spacing.y = 0.0;
 
         let newest = self.selection.last().copied();
         let reveal = newest.filter(|_| newest != self.listed.selection);
@@ -667,7 +573,7 @@ impl Workspace {
         }
         let tree = self.document.tree();
         let rows = self.visible_rows(&tree);
-        let height = ui.spacing().interact_size.y.max(20.0);
+        let height = ROW;
         let mut drop: Option<(Vec<Id>, Option<Id>, Option<Id>)> = None;
         let mut area = egui::ScrollArea::vertical().auto_shrink(false);
         let row = reveal.and_then(|id| rows.iter().position(|&(other, _)| other == id));
@@ -682,10 +588,16 @@ impl Workspace {
         }
         area.show_rows(ui, height, rows.len(), |ui, range| {
             self.listed.rows = range.clone();
-            self.listed.rows = range.clone();
-            for &(id, depth) in &rows[range] {
+            let first = range.start;
+            for (index, &(id, depth)) in rows[range].iter().enumerate() {
+                if (first + index) % 2 == 1 {
+                    let place =
+                        Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), height));
+                    let color = ui.visuals().faint_bg_color;
+                    ui.painter().rect_filled(place, 0.0, color);
+                }
                 let has_children = tree.contains_key(&Some(id)) && self.filter.is_empty();
-                self.row(ui, id, depth, height, has_children, &mut actions, &mut drop);
+                self.row(ui, id, depth, height, has_children, actions, &mut drop);
             }
             // The empty space below the rows.
             let rest = ui.available_size().max(vec2(0.0, 24.0));
@@ -697,12 +609,11 @@ impl Workspace {
             if let Some(nodes) = empty.dnd_release_payload::<DraggedNodes>() {
                 drop = Some((nodes.0.clone(), None, None));
             }
-            empty.context_menu(|ui| create_menu(ui, None, &mut actions));
+            empty.context_menu(|ui| create_menu(ui, None, actions));
         });
         if let (Some((ids, parent, before)), None) = (drop, &self.play) {
             self.document.reparent(&ids, parent, before);
         }
-        self.run_all(actions);
     }
 
     /// Opens everything an object is inside of, so that its row exists.
@@ -758,13 +669,13 @@ impl Workspace {
         let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
         let response = ui.interact(rect, egui::Id::unique(("row", id)), Sense::click_and_drag());
         self.spots.push((format!("row {}", node.name), rect));
-        let left = rect.left() + 4.0 + depth as f32 * 14.0;
+        let left = rect.left() + 6.0 + depth as f32 * 16.0;
         let painter = ui.painter().clone();
         let selected = self.selection.contains(&id);
         if selected {
-            painter.rect_filled(rect, 3.0, ui.visuals().selection.bg_fill);
+            painter.rect_filled(rect, 0.0, SELECTED);
         } else if response.hovered() {
-            painter.rect_filled(rect, 3.0, ui.visuals().widgets.hovered.weak_bg_fill);
+            painter.rect_filled(rect, 0.0, CARD_HOVER);
         }
 
         let arrow = Rect::from_min_size(pos2(left, rect.top()), vec2(14.0, height));
@@ -779,8 +690,8 @@ impl Workspace {
                 } else {
                     icons::CARET_RIGHT
                 },
-                FontId::proportional(12.0),
-                ui.visuals().weak_text_color(),
+                solid(12.0),
+                WEAK,
             );
             if toggle.clicked() && !self.collapsed.remove(&id) {
                 self.collapsed.insert(id);
@@ -793,23 +704,19 @@ impl Workspace {
             return;
         }
         let (name, color) = match (node.name.as_str(), &node.prefab) {
-            ("", _) => ("(no name)", ui.visuals().weak_text_color()),
-            (name, Some(_)) => (name, Color32::from_rgb(125, 180, 255)),
-            (name, None) if selected => (name, Color32::WHITE),
-            (name, None) => (name, ui.visuals().text_color()),
+            ("", _) => ("(no name)", FAINT),
+            (name, _) if selected => (name, Color32::WHITE),
+            (name, Some(_)) => (name, mix(BLUE, TEXT, 0.35)),
+            (name, None) => (name, TEXT),
         };
-        let font = egui::TextStyle::Body.resolve(ui.style());
-        let icon = icons::of_node(&node);
-        let pale = ui.visuals().weak_text_color();
+        let (icon, tint) = icons::of_node(&node);
         let place = text.left_center();
-        painter.text(place, Align2::LEFT_CENTER, icon, font, pale);
-        painter.with_clip_rect(text).text(
-            place + vec2(20.0, 0.0),
-            Align2::LEFT_CENTER,
-            name,
-            egui::TextStyle::Body.resolve(ui.style()),
-            color,
-        );
+        let middle = place + vec2(9.0, 0.0);
+        painter.text(middle, Align2::CENTER_CENTER, icon, solid(18.0), tint);
+        let width = text.width() - 32.0;
+        let name = widgets::line(ui, name, font(BODY), width);
+        let at = place + vec2(25.0, -name.size().y * 0.5);
+        painter.galley(at, name, color);
 
         if response.double_clicked() {
             actions.push(Action::Focus);
@@ -821,26 +728,35 @@ impl Workspace {
             self.select(id, false);
         }
         response.context_menu(|ui| {
-            let mut item = |ui: &mut Ui, name: &str, action: Action| {
-                if ui.button(name).clicked() {
+            ui.set_min_width(200.0);
+            let mut item = |ui: &mut Ui, icon, name: &str, keys: &str, action: Action| {
+                if widgets::entry_with(ui, icon, GRAY, name, keys, true).clicked() {
                     actions.push(action);
-                    ui.close();
                 }
             };
-            item(ui, "Focus", Action::Focus);
-            item(ui, "Rename", Action::Rename(id));
-            item(ui, "Duplicate", Action::Duplicate);
-            item(ui, "Delete", Action::Delete);
+            item(ui, icons::CROSSHAIR, "Focus", "F", Action::Focus);
+            item(ui, icons::PENCIL_SIMPLE, "Rename", "F2", Action::Rename(id));
+            item(ui, icons::COPY, "Duplicate", "Ctrl+D", Action::Duplicate);
+            item(ui, icons::TRASH, "Delete", "Del", Action::Delete);
+            ui.separator();
             match &node.prefab {
                 Some(prefab) => {
-                    item(ui, "Unpack into parts", Action::Unpack(id));
-                    ui.separator();
+                    let unpack = Action::Unpack(id);
+                    item(ui, icons::PACKAGE, "Unpack into parts", "", unpack);
                     self.replace_menu(ui, id, prefab, actions);
                 }
-                None => item(ui, "Save as prefab", Action::MakePrefab(id)),
+                None => item(
+                    ui,
+                    icons::PACKAGE,
+                    "Save as prefab",
+                    "",
+                    Action::MakePrefab(id),
+                ),
             }
             ui.separator();
-            ui.menu_button("Create inside", |ui| create_menu(ui, Some(id), actions));
+            widgets::submenu(ui, icons::PLUS_CIRCLE, GOOD, "Create inside", |ui| {
+                create_menu(ui, Some(id), actions);
+            });
         });
 
         if response.drag_started() {
@@ -883,7 +799,7 @@ impl Workspace {
                 true => "Replace with low-poly version",
                 false => "Replace with full version",
             };
-            let button = ui.button(label);
+            let button = ui.button(widgets::label(icons::ARROWS_LEFT_RIGHT, GRAY, label));
             self.spots.push((label.into(), button.rect));
             if button.on_hover_text(name).clicked() {
                 actions.push(Action::Replace(id, name.clone(), false));
@@ -894,7 +810,12 @@ impl Workspace {
         let stays_open =
             || MenuConfig::new().close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
         for (title, all) in [("Replace with…", false), ("Replace all like this…", true)] {
-            let button = SubMenuButton::new(title).config(stays_open());
+            let label = widgets::label(icons::SWAP, GRAY, title);
+            let arrow = RichText::new(icons::CARET_RIGHT).size(11.0).color(WEAK);
+            let button = egui::Button::new(label)
+                .min_size(vec2(0.0, 28.0))
+                .right_text(arrow);
+            let button = SubMenuButton::from_button(button).config(stays_open());
             let (button, _) = button.ui(ui, |ui| {
                 self.replace_choices(ui, id, prefab, all, &partner, actions);
             });
@@ -937,7 +858,7 @@ impl Workspace {
                 true => "Low-poly version",
                 false => "Full version",
             };
-            let label = icons::with(icons::ARROWS_LEFT_RIGHT, label);
+            let label = widgets::label(icons::ARROWS_LEFT_RIGHT, GRAY, label);
             if ui.button(label).on_hover_text(name).clicked() {
                 chosen = Some(name.clone());
             }
@@ -951,11 +872,8 @@ impl Workspace {
         }
         let search = choices.len() > SEARCH_FROM;
         if search {
-            let field = egui::TextEdit::singleline(&mut self.replace_search.1)
-                .hint_text(icons::with(icons::MAGNIFYING_GLASS, "Search"))
-                .margin(egui::Margin::symmetric(6, 4))
-                .desired_width(f32::INFINITY);
-            let field = ui.add(field);
+            let width = ui.available_width();
+            let field = widgets::search(ui, &mut self.replace_search.1, "Search", width);
             // Typing works right away.
             if ui.memory(|memory| memory.focused().is_none()) {
                 field.request_focus();
@@ -969,7 +887,8 @@ impl Workspace {
             .show(ui, |ui| {
                 for (kind, name) in choices.iter().filter(|choice| fits(&choice.1)) {
                     any = true;
-                    let label = icons::with(icons::of_asset(*kind), &file_label(name));
+                    let (icon, color) = (icons::of_asset(*kind), icons::asset_color(*kind));
+                    let label = widgets::label(icon, color, &file_label(name));
                     let button = ui.add(egui::Button::new(label).truncate());
                     if button.on_hover_text(name).clicked() {
                         chosen = Some(name.clone());
@@ -1006,11 +925,21 @@ impl Workspace {
 
     fn inspector_tab(&mut self, ui: &mut Ui) {
         self.collect_names();
+        ui.spacing_mut().item_spacing.y = 0.0;
+        if self.play.is_some() {
+            let note = egui::Frame::new()
+                .fill(mix(BACKGROUND, GOOD, 0.16))
+                .inner_margin(egui::Margin::symmetric(12, 7));
+            note.show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                let words = "The game is running. Stop it to edit.";
+                ui.label(widgets::label(icons::PLAY_CIRCLE, GOOD, words));
+            });
+        }
         egui::ScrollArea::vertical()
             .auto_shrink(false)
             .show(ui, |ui| {
                 if self.play.is_some() {
-                    ui.colored_label(PLAYING, "The game is running. Stop it to edit.");
                     ui.disable();
                 }
                 if let Some(name) = self.material.clone() {
@@ -1020,24 +949,39 @@ impl Workspace {
                 } else {
                     self.scene_inspector(ui);
                 }
+                ui.add_space(12.0);
             });
     }
 
     fn material_inspector(&mut self, ui: &mut Ui, name: &str) {
-        ui.heading(file_label(name));
+        let picture = self.thumb(ui.ctx(), AssetKind::Material, name);
+        let icon = (icons::of_asset(AssetKind::Material), PINK);
+        head(ui, icon, picture, |ui| {
+            ui.label(RichText::new(file_label(name)).font(medium(HEADING)));
+            let below = RichText::new(name).size(11.5).color(WEAK);
+            ui.add(egui::Label::new(below).truncate());
+        });
         let Some(file) = self.document.materials.get(name) else {
-            ui.label(match name.split_once('#') {
-                Some((model, _)) => format!("This material belongs to {model}."),
-                None => "This material comes with the engine.".into(),
+            widgets::settings(ui, |ui| {
+                ui.label(match name.split_once('#') {
+                    Some((model, _)) => format!("This material belongs to {model}."),
+                    None => "This material comes with the engine.".into(),
+                });
+                ui.add_space(8.0);
+                if widgets::primary(ui, icons::COPY, "Make a copy to change", true).clicked() {
+                    self.new_material(Some(name));
+                }
             });
-            if ui.button("Make a copy to change").clicked() {
-                self.new_material(Some(name));
-            }
             return;
         };
-        ui.weak(name);
         let mut changed = (**file).clone();
-        inspector::material(ui, &mut changed, &self.names.images);
+        let id = egui::Id::unique("material section");
+        let (open, _) = widgets::section(ui, id, icon.0, icon.1, "Surface", false);
+        if open {
+            widgets::settings(ui, |ui| {
+                inspector::material(ui, &mut changed, &self.names.images);
+            });
+        }
         if changed != **file {
             self.document
                 .materials
@@ -1046,7 +990,12 @@ impl Workspace {
     }
 
     fn scene_inspector(&mut self, ui: &mut Ui) {
-        ui.heading("Scene");
+        head(ui, (icons::FILM_SLATE, APRICOT), None, |ui| {
+            ui.label(RichText::new(file_label(&self.scene_name)).font(medium(HEADING)));
+            let words = "Select an object to see its settings.";
+            let words = RichText::new(words).size(11.5).color(WEAK);
+            ui.add(egui::Label::new(words).truncate());
+        });
         let mut environment = (*self.document.environment).clone();
         let sky = inspector::environment(ui, &mut environment, &self.names.images);
         if environment != *self.document.environment {
@@ -1055,15 +1004,22 @@ impl Workspace {
         if let Some(sky) = sky {
             self.document.set_sky(sky);
         }
-        ui.add_space(12.0);
-        ui.heading("Project");
+        let id = egui::Id::unique("project section");
+        let (open, _) = widgets::section(ui, id, icons::GEAR_SIX, GRAY, "Project", false);
+        if open {
+            widgets::settings(ui, |ui| self.project_settings(ui));
+        }
+    }
+
+    fn project_settings(&mut self, ui: &mut Ui) {
         let mut settings = self.project.settings.clone();
-        egui::Grid::new("project").num_columns(2).show(ui, |ui| {
-            ui.label("Name");
-            ui.text_edit_singleline(&mut settings.name);
+        inspector::grid(ui, "project", |ui| {
+            inspector::name(ui, "Name");
+            let field = egui::TextEdit::singleline(&mut settings.name);
+            ui.add(field.desired_width(f32::INFINITY));
             ui.end_row();
-            ui.label("First scene");
-            egui::ComboBox::from_id_salt("first scene")
+            inspector::name(ui, "First scene");
+            widgets::combo("first scene")
                 .selected_text(file_label(&settings.main_scene))
                 .show_ui(ui, |ui| {
                     for (_, name) in self.assets.iter().filter(|a| a.0 == AssetKind::Scene) {
@@ -1072,36 +1028,37 @@ impl Workspace {
                     }
                 });
             ui.end_row();
-            ui.label("2D game");
-            ui.checkbox(&mut settings.two_d, "");
+            inspector::name(ui, "2D game");
+            widgets::check(ui, &mut settings.two_d);
             ui.end_row();
-            ui.label("Platforms");
-            ui.horizontal(|ui| {
+            inspector::name(ui, "Platforms");
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
                 for platform in templates::PLATFORMS {
-                    let mut wanted = settings.platforms.contains(&platform);
-                    let icon = icons::of_platform(platform);
-                    let label = icons::with(icon, templates::platform_label(platform));
+                    let wanted = settings.platforms.contains(&platform);
                     let only_one = wanted && settings.platforms.len() == 1;
-                    let toggle = ui.add_enabled(!only_one, egui::Button::selectable(wanted, label));
-                    if toggle
-                        .on_disabled_hover_text("A game needs at least one platform.")
-                        .clicked()
-                    {
-                        wanted = !wanted;
+                    let name = templates::platform_label(platform);
+                    let hint = match only_one {
+                        true => format!("{name}. A game needs at least one platform."),
+                        false => name.to_string(),
+                    };
+                    let button = Button::new(icons::of_platform(platform), &hint);
+                    let button = button.on(wanted).raised().show(ui);
+                    if button.clicked() && !only_one {
                         settings.platforms.retain(|other| *other != platform);
-                        if wanted {
+                        if !wanted {
                             settings.platforms.push(platform);
                         }
                     }
                 }
             });
             ui.end_row();
-            ui.label("Pixel art");
-            ui.checkbox(&mut settings.pixel_art, "")
+            inspector::name(ui, "Pixel art");
+            widgets::check(ui, &mut settings.pixel_art)
                 .on_hover_text("Keep hard pixel edges. Applies when the project is opened again.");
             ui.end_row();
-            ui.label("Fix mouse jumps");
-            ui.checkbox(&mut settings.fix_mouse_jumps, "").on_hover_text(
+            inspector::name(ui, "Fix mouse jumps");
+            widgets::check(ui, &mut settings.fix_mouse_jumps).on_hover_text(
                 "Browsers sometimes report a mouse movement that never happened, and the view snaps around. This leaves such jumps out. Only matters for games in a browser.",
             );
             ui.end_row();
@@ -1112,35 +1069,50 @@ impl Workspace {
                 log::error!("{error}");
             }
         }
-        ui.add_space(12.0);
-        ui.weak("Select an object to see its settings.");
     }
 
     fn entity_inspector(&mut self, ui: &mut Ui, id: Id) {
         let Some(node) = self.document.get(id).cloned() else {
             return;
         };
+        let picture = node.prefab.as_deref().and_then(|prefab| {
+            let kind = AssetKind::of(prefab)?;
+            self.thumb(ui.ctx(), kind, prefab)
+        });
         let mut name = node.name.clone();
-        let field = egui::TextEdit::singleline(&mut name)
-            .hint_text("Name")
-            .desired_width(f32::INFINITY);
-        if ui.add(field).changed() {
+        let changed = head(ui, icons::of_node(&node), picture, |ui| {
+            wells(ui);
+            let field = egui::TextEdit::singleline(&mut name)
+                .hint_text("Name")
+                .font(medium(14.0))
+                .margin(egui::Margin::symmetric(8, 4))
+                .desired_width(f32::INFINITY);
+            let changed = ui.add(field).changed();
+            ui.add_space(4.0);
+            let chosen = self.selection.len();
+            let (words, color) = match &node.prefab {
+                _ if chosen > 1 => (
+                    format!("{chosen} objects selected, this is the last one"),
+                    YELLOW,
+                ),
+                Some(prefab) => (format!("From {}", file_label(prefab)), BLUE),
+                None => match node.components.len() {
+                    1 => ("1 component".into(), WEAK),
+                    count => (format!("{count} components"), WEAK),
+                },
+            };
+            let words = RichText::new(words).size(12.0).color(color);
+            let line = ui.add(egui::Label::new(words).truncate());
+            if let Some(prefab) = &node.prefab {
+                line.on_hover_text(format!(
+                    "{prefab}\nComponents listed here replace the prefab's own."
+                ));
+            }
+            changed
+        });
+        if changed {
             self.document.edit(id, |node| node.name = name);
         }
-        if self.selection.len() > 1 {
-            ui.weak(format!(
-                "{} objects selected. This shows the last one.",
-                self.selection.len()
-            ));
-        }
-        if let Some(prefab) = &node.prefab {
-            ui.colored_label(
-                Color32::from_rgb(125, 180, 255),
-                format!("From prefab {}", file_label(prefab)),
-            );
-            ui.weak("Components listed here replace the prefab's own.");
-        }
-        ui.separator();
 
         let registry = self.registry();
         let mut names: Vec<&String> = node.components.keys().collect();
@@ -1151,76 +1123,95 @@ impl Workspace {
         });
         for name in names {
             let text = &node.components[name];
-            let state = egui::collapsing_header::CollapsingState::load_with_default_open(
-                ui.ctx(),
-                egui::Id::unique(("component", name)),
-                true,
-            );
-            let mut remove = false;
-            state
-                .show_header(ui, |ui| {
-                    ui.strong(readable(name));
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if name != "Transform" {
-                            remove = ui.small_button(icons::X).on_hover_text("Remove").clicked();
-                        }
+            let (icon, color) = icons::of_component(name);
+            let section = egui::Id::unique(("component", name));
+            let removable = name != "Transform";
+            let (open, remove) =
+                widgets::section(ui, section, icon, color, &readable(name), removable);
+            if open {
+                widgets::settings(ui, |ui| {
+                    ui.push_id(name, |ui| {
+                        self.component_body(ui, id, &registry, name, text)
                     });
-                })
-                .body(|ui| {
-                    if name == "Scripts" {
-                        self.script_inspector(ui, id, text);
-                        return;
-                    }
-                    let (mut value, choices) = match registry.open(name, text) {
-                        Ok(opened) => opened,
-                        Err(problem) => {
-                            ui.colored_label(ui.visuals().warn_fg_color, problem);
-                            return;
-                        }
-                    };
-                    let mut fields = Fields {
-                        registry: &registry,
-                        names: &self.names,
-                        angles: &mut self.angles,
-                        owner: id,
-                    };
-                    if fields.component(ui, name, &mut value, &choices) {
-                        match registry.close(name, &value) {
-                            Ok(text) => self.document.edit(id, |node| {
-                                node.components.insert(name.clone(), text);
-                            }),
-                            Err(problem) => log::error!("`{name}`: {problem}"),
-                        }
-                    }
-                    if name == "MeshRenderer" {
-                        self.material_link(ui, id);
-                    }
                 });
+            } else {
+                ui.add_space(1.0);
+            }
             if remove {
                 self.document.edit(id, |node| {
                     node.components.remove(name);
                 });
             }
-            ui.separator();
         }
 
-        ui.horizontal(|ui| {
-            ui.menu_button(icons::with(icons::PLUS, "Add component"), |ui| {
-                egui::ScrollArea::vertical()
-                    .max_height(400.0)
-                    .show(ui, |ui| {
-                        for name in registry.names() {
-                            if !node.components.contains_key(name)
-                                && ui.button(readable(name)).clicked()
-                            {
-                                self.add_component(id, name);
-                                ui.close();
-                            }
-                        }
-                    });
-            });
-            if !node.components.contains_key("Scripts") {
-                self.script_menu(ui, id);
+        ui.add_space(12.0);
+        ui.vertical_centered(|ui| {
+            let button = Button::new(icons::PLUS, "Give this object something new")
+                .text("Add component")
+                .color(GOOD)
+                .raised();
+            button.menu(ui, |ui| self.component_menu(ui, id, &node, &registry));
+        });
+    }
+
+    fn component_body(
+        &mut self,
+        ui: &mut Ui,
+        id: Id,
+        registry: &real_scene::Registry,
+        name: &str,
+        text: &real_scene::RawValue,
+    ) {
+        ui.spacing_mut().item_spacing.y = 5.0;
+        if name == "Scripts" {
+            self.script_inspector(ui, id, text);
+            return;
+        }
+        let (mut value, choices) = match registry.open(name, text) {
+            Ok(opened) => opened,
+            Err(problem) => {
+                ui.colored_label(ui.visuals().warn_fg_color, problem);
+                return;
+            }
+        };
+        let mut fields = Fields {
+            registry,
+            names: &self.names,
+            angles: &mut self.angles,
+            owner: id,
+        };
+        if fields.component(ui, name, &mut value, &choices) {
+            match registry.close(name, &value) {
+                Ok(text) => self.document.edit(id, |node| {
+                    node.components.insert(name.into(), text);
+                }),
+                Err(problem) => log::error!("`{name}`: {problem}"),
+            }
+        }
+        if name == "MeshRenderer" {
+            self.material_link(ui, id);
+        }
+    }
+
+    /// Everything the object does not have yet, with scripts at the top.
+    fn component_menu(
+        &mut self,
+        ui: &mut Ui,
+        id: Id,
+        node: &crate::document::Node,
+        registry: &real_scene::Registry,
+    ) {
+        ui.set_min_width(230.0);
+        self.script_menu(ui, id);
+        ui.separator();
+        let area = egui::ScrollArea::vertical().max_height(420.0);
+        area.show(ui, |ui| {
+            for name in registry.names() {
+                let (icon, color) = icons::of_component(name);
+                let missing = !node.components.contains_key(name);
+                if missing && widgets::entry(ui, icon, color, &readable(name)) {
+                    self.add_component(id, name);
+                }
             }
         });
     }
@@ -1235,112 +1226,10 @@ impl Workspace {
         };
         let material = fields.into_iter().find(|(name, _)| *name == "material");
         if let Some((_, real_scene::Value::Text(name))) = material {
-            if ui.button("Edit material").clicked() {
+            let label = widgets::label(icons::PALETTE, PINK, "Edit material");
+            if ui.button(label).clicked() {
                 self.material = Some(name);
             }
-        }
-    }
-
-    // ------------------------------------------------------------------- assets
-
-    fn assets_tab(&mut self, ui: &mut Ui) {
-        ui.horizontal(|ui| {
-            if ui
-                .button(icons::with(icons::DOWNLOAD_SIMPLE, "Import…"))
-                .clicked()
-            {
-                let picked = rfd::FileDialog::new()
-                    .add_filter(
-                        "Models, images, sounds, fonts and scripts",
-                        &[
-                            "glb", "gltf", "png", "jpg", "jpeg", "wav", "ogg", "mp3", "flac",
-                            "ttf", "otf", "lua", "cs",
-                        ],
-                    )
-                    .pick_files();
-                self.import(picked.unwrap_or_default());
-            }
-            if ui
-                .button(icons::with(icons::PALETTE, "New material"))
-                .clicked()
-            {
-                self.new_material(None);
-            }
-            if ui.button(icons::with(icons::CODE, "New script")).clicked() {
-                self.dialog = Some(Dialog::NewScript(
-                    "new script".into(),
-                    None,
-                    self.uses_csharp(),
-                ));
-            }
-            ui.weak(
-                "Drag things into the scene. Drop files from your computer here to import them.",
-            );
-        });
-        ui.separator();
-        let dropped = ui.input(|input| {
-            let files = input.raw.dropped_files.iter();
-            files
-                .map(|file| file.path().to_path_buf())
-                .collect::<Vec<_>>()
-        });
-        if !dropped.is_empty() {
-            self.import(dropped);
-        }
-
-        let mut assets = self.assets.clone();
-        // Including new ones that are not saved yet.
-        assets.retain(|(kind, _)| *kind != AssetKind::Material);
-        let materials = self.document.materials.keys().cloned();
-        assets.extend(materials.map(|name| (AssetKind::Material, name)));
-        egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
-            ui.horizontal_top(|ui| {
-                for (kind, title) in [
-                    (AssetKind::Scene, "Scenes"),
-                    (AssetKind::Prefab, "Prefabs"),
-                    (AssetKind::Model, "Models"),
-                    (AssetKind::Material, "Materials"),
-                    (AssetKind::Image, "Images"),
-                    (AssetKind::Sound, "Sounds"),
-                    (AssetKind::Script, "Scripts"),
-                    (AssetKind::Font, "Fonts"),
-                ] {
-                    ui.vertical(|ui| {
-                        ui.set_min_width(150.0);
-                        ui.strong(title);
-                        let mut any = false;
-                        for (_, name) in assets.iter().filter(|asset| asset.0 == kind) {
-                            any = true;
-                            self.asset(ui, kind, name);
-                        }
-                        if !any {
-                            ui.weak("none");
-                        }
-                    });
-                    ui.separator();
-                }
-            });
-        });
-    }
-
-    fn asset(&mut self, ui: &mut Ui, kind: AssetKind, name: &str) {
-        let selected = match kind {
-            AssetKind::Material => self.material.as_deref() == Some(name),
-            AssetKind::Scene => self.scene_name == name,
-            _ => false,
-        };
-        let text = icons::with(icons::of_asset(kind), &file_label(name));
-        let response = ui
-            .add(egui::Button::selectable(selected, text).sense(Sense::click_and_drag()))
-            .on_hover_text(name);
-        if response.drag_started() {
-            response.dnd_set_drag_payload(DraggedAsset(kind, name.into()));
-        }
-        match kind {
-            AssetKind::Material if response.clicked() => self.material = Some(name.into()),
-            AssetKind::Scene if response.double_clicked() => self.go(Next::Scene(name.into())),
-            AssetKind::Script if response.double_clicked() => self.open_script(name),
-            _ => {}
         }
     }
 
@@ -1353,42 +1242,46 @@ impl Workspace {
         };
         let mut recover = None;
         // Each button returns whether to keep the dialog open.
-        let modal = egui::Modal::new(egui::Id::unique("dialog")).show(context, |ui| {
-            ui.set_width(340.0);
+        let frame = egui::Frame::popup(&context.global_style()).inner_margin(20);
+        let modal = egui::Modal::new(egui::Id::unique("dialog")).frame(frame);
+        let modal = modal.show(context, |ui| {
+            ui.set_width(360.0);
             match &mut dialog {
                 Dialog::Unsaved(next) => {
-                    ui.heading("Save your changes?");
+                    widgets::title(ui, icons::FLOPPY_DISK, BLUE, "Save your changes?");
                     ui.label(format!(
                         "{} has unsaved changes.",
                         file_label(&self.scene_name)
                     ));
-                    ui.add_space(8.0);
+                    ui.add_space(14.0);
                     ui.horizontal(|ui| {
-                        if ui.button("Save").clicked() {
+                        if widgets::primary(ui, icons::FLOPPY_DISK, "Save", true).clicked() {
                             if self.save() {
                                 self.go_now(next.clone());
                             }
                             return false;
                         }
-                        if ui.button("Don't save").clicked() {
+                        if widgets::secondary(ui, "", "Don't save").clicked() {
                             self.go_now(next.clone());
                             return false;
                         }
-                        !ui.button("Cancel").clicked()
+                        !widgets::secondary(ui, "", "Cancel").clicked()
                     })
                     .inner
                 }
-                Dialog::NewScene(name) => match ask_name(ui, "New scene", name, |_| {}) {
-                    Answer::Waiting => true,
-                    Answer::Cancelled => false,
-                    Answer::Name(name) => {
-                        self.go(Next::NewScene(name));
-                        false
+                Dialog::NewScene(name) => {
+                    match ask_name(ui, (icons::FILM_SLATE, APRICOT, "New scene"), name, |_| {}) {
+                        Answer::Waiting => true,
+                        Answer::Cancelled => false,
+                        Answer::Name(name) => {
+                            self.go(Next::NewScene(name));
+                            false
+                        }
                     }
-                },
+                }
                 Dialog::NewScript(name, owner, csharp) => {
                     let language = |ui: &mut Ui| choose_language(ui, csharp);
-                    match ask_name(ui, "New script", name, language) {
+                    match ask_name(ui, (icons::CODE, YELLOW, "New script"), name, language) {
                         Answer::Waiting => true,
                         Answer::Cancelled => false,
                         Answer::Name(name) => {
@@ -1400,14 +1293,16 @@ impl Workspace {
                 Dialog::Worlds => crate::via::show(ui, self),
                 Dialog::Exported(result) => crate::export::show(ui, result, self.silent),
                 Dialog::Recover(_) => {
-                    ui.heading("Recover unsaved work?");
+                    let title = "Recover unsaved work?";
+                    widgets::title(ui, icons::CLOCK_COUNTER_CLOCKWISE, YELLOW, title);
                     ui.label("The editor was closed without saving, but it kept a copy.");
-                    ui.add_space(8.0);
+                    ui.add_space(14.0);
                     ui.horizontal(|ui| {
-                        if ui.button("Recover").clicked() {
+                        let icon = icons::CLOCK_COUNTER_CLOCKWISE;
+                        if widgets::primary(ui, icon, "Recover", true).clicked() {
                             recover = Some(true);
                         }
-                        if ui.button("Discard").clicked() {
+                        if widgets::secondary(ui, "", "Discard").clicked() {
                             recover = Some(false);
                         }
                     });
@@ -1425,6 +1320,62 @@ impl Workspace {
         } else if modal.inner && !cancelled && self.dialog.is_none() {
             self.dialog = Some(dialog);
         }
+    }
+}
+
+/// How high a row of the hierarchy is.
+const ROW: f32 = 26.0;
+
+/// The top of the inspector: a picture or an icon, and beside it what is
+/// shown.
+fn head<R>(
+    ui: &mut Ui,
+    (icon, color): (&str, Color32),
+    picture: Option<egui::TextureId>,
+    content: impl FnOnce(&mut Ui) -> R,
+) -> R {
+    let frame = egui::Frame::new().inner_margin(egui::Margin::symmetric(12, 10));
+    let shown = frame.show(ui, |ui| {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 10.0;
+            let place = widgets::badge(ui, icon, color, 50.0);
+            if let Some(picture) = picture {
+                let source = egui::load::SizedTexture::new(picture, place.size());
+                egui::Image::new(source)
+                    .corner_radius(7.0)
+                    .paint_at(ui, place);
+            }
+            ui.vertical(|ui| {
+                ui.add_space(3.0);
+                content(ui)
+            })
+            .inner
+        })
+        .inner
+    });
+    shown.inner
+}
+
+/// Which way X, Y and Z go, in the lower left corner.
+fn compass(painter: &egui::Painter, view: Rect, camera: real_engine::prelude::Mat4) {
+    const LENGTH: f32 = 26.0;
+    if view.width() < 200.0 || view.height() < 160.0 {
+        return;
+    }
+    let middle = view.left_bottom() + vec2(46.0, -46.0);
+    let turned = camera.inverse();
+    let mut axes = [(Vec3::X, 0), (Vec3::Y, 1), (Vec3::Z, 2)].map(|(axis, index)| {
+        let seen = turned.transform_vector3(axis);
+        (seen, index)
+    });
+    // The nearest one is drawn last.
+    axes.sort_by(|a, b| a.0.z.total_cmp(&b.0.z));
+    for (seen, index) in axes {
+        let (name, color) = inspector::AXES[index];
+        let end = middle + vec2(seen.x, -seen.y) * LENGTH;
+        painter.line_segment([middle, end], egui::Stroke::new(2.5, color));
+        painter.circle_filled(end, 8.0, color);
+        painter.text(end, Align2::CENTER_CENTER, name, medium(11.0), INPUT);
     }
 }
 
@@ -1471,20 +1422,29 @@ enum Answer {
 }
 
 /// Asks for a name that can be used for a file.
-fn ask_name(ui: &mut Ui, title: &str, name: &mut String, more: impl FnOnce(&mut Ui)) -> Answer {
-    ui.heading(title);
-    let field = ui.text_edit_singleline(name);
+fn ask_name(
+    ui: &mut Ui,
+    (icon, color, title): (&str, Color32, &str),
+    name: &mut String,
+    more: impl FnOnce(&mut Ui),
+) -> Answer {
+    widgets::title(ui, icon, color, title);
+    let field = egui::TextEdit::singleline(name)
+        .margin(egui::Margin::symmetric(10, 7))
+        .desired_width(f32::INFINITY);
+    let field = ui.add(field);
     let entered = field.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter));
+    ui.add_space(4.0);
     more(ui);
-    ui.add_space(8.0);
+    ui.add_space(12.0);
     let forbidden = |c: char| c.is_control() || r#"\/:*?"<>|."#.contains(c);
     let usable = !name.trim().is_empty() && !name.contains(forbidden);
     ui.horizontal(|ui| {
-        let create = ui.add_enabled(usable, egui::Button::new("Create"));
+        let create = widgets::primary(ui, icons::CHECK_CIRCLE, "Create", usable);
         if create.clicked() || (entered && usable) {
             return Answer::Name(name.trim().into());
         }
-        if ui.button("Cancel").clicked() {
+        if widgets::secondary(ui, "", "Cancel").clicked() {
             return Answer::Cancelled;
         }
         Answer::Waiting

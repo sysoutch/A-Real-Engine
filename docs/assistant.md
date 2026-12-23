@@ -48,7 +48,7 @@ Leave it out of a repository that others use, or let them set it up again.
 ## What you see
 
 - New and changed objects appear at once, and get selected.
-- The bar at the top shows what the assistant just did, in blue, next to a
+- The bar at the bottom shows what the assistant just did, in blue, next to a
   robot.
 - When it plays the game, the game view comes to the front. Your mouse stays
   yours: the game does not catch it while the assistant plays.

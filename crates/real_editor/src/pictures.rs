@@ -8,13 +8,14 @@ use real_engine::app::App;
 use real_engine::prelude::{SkyPreset, Vec3};
 use real_engine::render::Renderer;
 
-use crate::editor::{style, Editor};
+use crate::editor::Editor;
 use crate::gizmo::Tool;
 use crate::hub::Page;
 use crate::inspector::ICON_BUTTON;
 use crate::panels::find_by_name;
 use crate::screen::Screen;
 use crate::templates::{Angle, Camera, Game, Kind, Platform, Recipe};
+use crate::theme::style;
 use crate::workspace::{Action, Dialog, Tab, Workspace};
 use real_runtime::AssetKind;
 
@@ -189,6 +190,29 @@ impl Robot {
 }
 
 impl Robot {
+    /// Opens a folder of the project, until all pictures in it are there. One
+    /// is made every second frame, and only when a frame is really drawn.
+    fn show_folder(&mut self, kind: AssetKind, folder: &Path) -> Result<(), String> {
+        self.workspace().content.folder = Some(kind);
+        let unused = folder.join(format!("unused-{}.png", std::process::id()));
+        for _ in 0..60 {
+            self.save_picture(&unused)?;
+        }
+        std::fs::remove_file(unused).map_err(|error| error.to_string())
+    }
+
+    fn show_models(&mut self, folder: &Path) -> Result<(), String> {
+        self.show_folder(AssetKind::Model, folder)
+    }
+
+    /// Clicks the button that chooses an icon, wherever the inspector has it.
+    fn click_icon(&mut self) -> Result<(), String> {
+        let id = egui::Id::unique(ICON_BUTTON);
+        let button = self.context.data(|data| data.get_temp::<Rect>(id));
+        self.click(button.ok_or("no icon button")?.center());
+        Ok(())
+    }
+
     fn save_picture(&mut self, path: &Path) -> Result<(), String> {
         let (width, height) = self.pixels();
         let (renderer, _) = self.screen.as_ref().ok_or("no graphics")?;
@@ -292,8 +316,7 @@ pub fn save(folder: &Path, setup: fn(&mut App)) -> Result<(), String> {
     let icon = find_by_name(&robot.workspace().document, "Icon").ok_or("no icon")?;
     robot.workspace().select(icon, false);
     robot.wait(2);
-    // Where the inspector shows the icon's name.
-    robot.click(Pos2::new(1400.0, 387.0));
+    robot.click_icon()?;
     robot.wait(5);
     robot.save_picture(&folder.join("9-icons.png"))?;
 
@@ -323,6 +346,9 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "previews" => previews_tour(&mut robot, folder),
         "export" => export_tour(&mut robot, folder),
         "worlds" => worlds_tour(&mut robot, folder),
+        "panels" => panels_tour(&mut robot, folder, &PANEL_SIZES),
+        "panels small" => panels_tour(&mut robot, folder, &PANEL_SIZES[..2]),
+        "panels large" => panels_tour(&mut robot, folder, &PANEL_SIZES[2..]),
         _ => Err(format!(
             "there is no part named `{part}`. Known: replacer, website, assistant, hub, previews, export, worlds"
         )),
@@ -385,6 +411,80 @@ fn worlds_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     robot.save_picture(&folder.join("worlds.png"))
 }
 
+const PANEL_SIZES: [(u32, u32); 4] = [(900, 600), (1280, 720), (1920, 1080), (2560, 1440)];
+
+/// Every panel, menu and dialog with a real game in them, in windows from small
+/// to large.
+fn panels_tour(robot: &mut Robot, folder: &Path, sizes: &[(u32, u32)]) -> Result<(), String> {
+    let project = folder.join(format!("project-{}-panels", std::process::id()));
+    copy_folder(Path::new("games/coin_rush"), &project).map_err(|error| error.to_string())?;
+    robot.editor.open(&project);
+    robot.wait(3);
+    for &(width, height) in sizes {
+        robot.size = (width, height);
+        // As if the project had been opened in a window of this size.
+        robot.editor.open(&project);
+        robot.wait(2);
+        let camera = &mut robot.workspace().camera;
+        camera.turn_to(0.5, -0.5);
+        camera.look_at(Vec3::new(1.0, 0.0, 1.5), 7.2);
+        let player = find_by_name(&robot.workspace().document, "Player").ok_or("no player")?;
+        let coin = find_by_name(&robot.workspace().document, "Coin").ok_or("no coin")?;
+        let name = |what: &str| folder.join(format!("{width}-{what}.png"));
+        robot.workspace().select(player, false);
+        robot.workspace().content.folder = None;
+        robot.workspace().show = Some(Tab::Scene);
+        robot.wait(10);
+        robot.save_picture(&name("1-folders"))?;
+        for (number, kind) in [(2, AssetKind::Model), (3, AssetKind::Material)] {
+            robot.workspace().select(coin, false);
+            robot.show_folder(kind, folder)?;
+            robot.save_picture(&name(&format!("{number}-{kind:?}")))?;
+        }
+        robot.workspace().material = Some("materials/grass.material.ron".into());
+        robot.workspace().content.folder = Some(AssetKind::Script);
+        robot.wait(5);
+        robot.save_picture(&name("4-material-and-scripts"))?;
+        robot.workspace().material = None;
+        robot.workspace().selection.clear();
+        robot.workspace().content.folder = Some(AssetKind::Image);
+        robot.workspace().show = Some(Tab::Game);
+        robot.wait(5);
+        robot.save_picture(&name("5-scene-settings-and-game"))?;
+        robot.workspace().content.folder = Some(AssetKind::Sound);
+        robot.workspace().start();
+        robot.wait(60);
+        robot.save_picture(&name("6-playing"))?;
+        robot.workspace().stop();
+        log::error!("scripts/player.lua:12: a made-up error, long enough to need more than one line in a small window: attempt to index a nil value (field 'velocity')");
+        log::warn!("a made-up warning");
+        log::info!("a made-up message");
+        robot.workspace().show = Some(Tab::Console);
+        robot.wait(5);
+        robot.save_picture(&name("7-console"))?;
+        robot.workspace().show = Some(Tab::Assets);
+        for dialog in ["unsaved", "script", "scene"] {
+            robot.workspace().dialog = Some(match dialog {
+                "unsaved" => Dialog::Unsaved(crate::workspace::Next::Quit),
+                "script" => Dialog::NewScript("new script".into(), None, false),
+                _ => Dialog::NewScene("scene".into()),
+            });
+            robot.wait(SETTLE);
+            robot.save_picture(&name(&format!("8-dialog-{dialog}")))?;
+        }
+        robot.workspace().dialog = None;
+        for menu in ["File", "Edit", "Create"] {
+            let at = robot.spot(&format!("menu {menu}"))?;
+            robot.click(at);
+            robot.wait(8);
+            robot.save_picture(&name(&format!("9-menu-{menu}")))?;
+            robot.click(at);
+            robot.wait(3);
+        }
+    }
+    Ok(())
+}
+
 /// The File menu, and what the editor shows after an export: one that worked,
 /// one with everything there is to say, and one that did not work.
 fn export_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
@@ -393,9 +493,9 @@ fn export_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
         .editor
         .create(&project, &Recipe::new("Boxes", Kind::ThreeD, Game::Empty));
     robot.wait(3);
-    // Where the File menu is.
-    robot.click(Pos2::new(24.0, 12.0));
-    robot.wait(3);
+    let menu = robot.spot("menu File")?;
+    robot.click(menu);
+    robot.wait(SETTLE);
     robot.save_picture(&folder.join("export-1-menu.png"))?;
     robot.click(Pos2::new(900.0, 600.0));
     robot.wait(2);
@@ -403,7 +503,7 @@ fn export_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     let to = folder.join("exported game");
     let result = robot.workspace().export_to(&to);
     robot.workspace().dialog = Some(Dialog::Exported(Box::new(result)));
-    robot.wait(3);
+    robot.wait(SETTLE);
     robot.save_picture(&folder.join("export-2-done.png"))?;
 
     robot.workspace().run(Action::Create("Cube", None));
@@ -411,13 +511,13 @@ fn export_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     robot.workspace().refresh();
     let result = robot.workspace().export_to(&to);
     robot.workspace().dialog = Some(Dialog::Exported(Box::new(result)));
-    robot.wait(3);
+    robot.wait(SETTLE);
     robot.save_picture(&folder.join("export-3-notes.png"))?;
 
     robot.workspace().project.settings.main_scene = "scenes/gone.scene.ron".into();
     let result = robot.workspace().export_to(&to);
     robot.workspace().dialog = Some(Dialog::Exported(Box::new(result)));
-    robot.wait(3);
+    robot.wait(SETTLE);
     robot.save_picture(&folder.join("export-4-failed.png"))
 }
 
@@ -534,6 +634,7 @@ fn website_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     camera.look_at(Vec3::new(1.0, 0.0, 1.5), 7.2);
     let player = find_by_name(&workspace.document, "Player").ok_or("no player")?;
     workspace.select(player, false);
+    robot.show_models(folder)?;
     robot.wait(120);
     robot.save_picture(&folder.join("editor.png"))?;
 
@@ -541,12 +642,8 @@ fn website_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     robot.workspace().select(pause, false);
     robot.workspace().show = Some(Tab::Game);
     robot.wait(5);
-    let icon = robot
-        .context
-        .data(|data| data.get_temp(egui::Id::unique(ICON_BUTTON)));
-    let icon: Rect = icon.ok_or("no icon button")?;
-    robot.click(icon.center());
-    robot.wait(5);
+    robot.click_icon()?;
+    robot.wait(SETTLE);
     robot.save_picture(&folder.join("icon-picker.png"))?;
 
     // Made by hand in the editor: a bush, and grass with other flowers.
@@ -570,8 +667,15 @@ fn website_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     workspace.drop_asset(AssetKind::Material, &material, Vec3::ZERO, Some(grass));
     workspace.material = Some(material);
     robot.wait(5);
-    // The right end of the slider "Flowers".
-    robot.click(Pos2::new(1321.0, 385.0));
+    let workspace = robot.workspace();
+    if let Some(name) = &workspace.material {
+        let mut file = (*workspace.document.materials[name]).clone();
+        let names = real_runtime::MaterialFile::extra_names(file.surface);
+        let flowers = names.iter().position(|(name, _)| *name == "Flowers");
+        file.extra[flowers.ok_or("no flowers")?] = 3.0;
+        let file = std::sync::Arc::new(file);
+        workspace.document.materials.insert(name.clone(), file);
+    }
     let camera = &mut robot.workspace().camera;
     camera.look_at(Vec3::new(0.0, 0.3, 0.0), 1.2);
     robot.wait(30);
@@ -699,6 +803,7 @@ fn assistant_picture(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     let camera = &mut robot.workspace().camera;
     camera.turn_to(0.35, -0.5);
     camera.look_at(Vec3::new(x - 0.4, 0.5, z), 3.3);
+    robot.show_models(folder)?;
     // Until the fire burns.
     robot.wait(120);
     // The bar shows a line for a few seconds only, and the frames above took longer.
@@ -860,6 +965,8 @@ impl Robot {
 
 /// Pictures of every page and state of the hub.
 fn hub_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
+    // High enough to click everything on the page without scrolling.
+    robot.size.1 = 1200;
     // A new folder every time, because a project is never made over another.
     let place = folder.join(format!("projects-{}", std::process::id()));
     robot.wait(3);

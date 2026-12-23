@@ -9,11 +9,13 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use egui::{Color32, RichText, Ui};
+use egui::{RichText, Ui};
 use real_runtime::{Project, COMPILED_FOLDER, CSHARP_END, PACK_END};
 use real_script::dotnet;
 
 use crate::icons;
+use crate::theme::*;
+use crate::widgets;
 use crate::workspace::{Dialog, Workspace};
 
 /// The license texts of the libraries in the programs. The installer puts it
@@ -21,7 +23,6 @@ use crate::workspace::{Dialog, Workspace};
 const LICENSES: &str = "licenses.txt";
 /// Used when the project's name has no letter that a file can have.
 const FALLBACK_NAME: &str = "Game";
-const GOOD: Color32 = Color32::from_rgb(120, 200, 140);
 const DIALOG_WIDTH: f32 = 440.0;
 
 const NO_LICENSES: &str = "There is no licenses.txt, because this editor was built from source. \
@@ -287,17 +288,15 @@ pub fn show(ui: &mut Ui, result: &Result<Export, String>, silent: bool) -> bool 
     let export = match result {
         Ok(export) => export,
         Err(problem) => {
-            let title = icons::with(icons::WARNING_CIRCLE, "The game was not exported");
-            ui.heading(RichText::new(title).color(ui.visuals().error_fg_color));
-            ui.add_space(6.0);
+            let title = "The game was not exported";
+            widgets::title(ui, icons::WARNING_CIRCLE, ERROR, title);
             ui.label(problem);
-            ui.add_space(12.0);
-            return !ui.button("Close").clicked();
+            ui.add_space(14.0);
+            return !widgets::secondary(ui, "", "Close").clicked();
         }
     };
-    let title = icons::with(icons::CHECK_CIRCLE, &format!("{} is exported", export.game));
-    ui.heading(RichText::new(title).color(GOOD));
-    ui.add_space(2.0);
+    let title = format!("{} is exported", export.game);
+    widgets::title(ui, icons::CHECK_CIRCLE, GOOD, &title);
     // As Explorer writes it.
     let folder: PathBuf = export.folder.components().collect();
     ui.add(egui::Label::new(RichText::new(folder.display().to_string()).weak()).wrap());
@@ -308,7 +307,7 @@ pub fn show(ui: &mut Ui, result: &Result<Export, String>, silent: bool) -> bool 
         .show(ui, |ui| {
             for (name, size) in &export.written {
                 let (icon, what) = about(name, export.packed);
-                ui.label(icons::with(icon, name));
+                ui.label(widgets::label(icon, BLUE, name));
                 ui.weak(what);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.weak(size_text(*size));
@@ -324,18 +323,18 @@ pub fn show(ui: &mut Ui, result: &Result<Export, String>, silent: bool) -> bool 
     for note in &export.notes {
         ui.add_space(8.0);
         ui.horizontal_top(|ui| {
-            ui.label(RichText::new(icons::WARNING).color(warn));
+            ui.label(RichText::new(icons::WARNING).font(solid(16.0)).color(warn));
             ui.add(egui::Label::new(note).wrap());
         });
     }
     ui.add_space(14.0);
     ui.horizontal(|ui| {
-        let folder = egui::Button::new(icons::with(icons::FOLDER_OPEN, "Show the folder"));
-        if ui.add(folder).clicked() && !silent {
+        let folder = widgets::primary(ui, icons::FOLDER_OPEN, "Show the folder", true);
+        if folder.clicked() && !silent {
             crate::scripts::open_file(&export.folder);
         }
-        let play = egui::Button::new(icons::with(icons::PLAY, "Start the game"));
-        if ui.add(play).clicked() && !silent {
+        let play = widgets::secondary(ui, icons::PLAY, "Start the game");
+        if play.clicked() && !silent {
             let started = std::process::Command::new(export.program())
                 .current_dir(&export.folder)
                 .spawn();
@@ -344,7 +343,7 @@ pub fn show(ui: &mut Ui, result: &Result<Export, String>, silent: bool) -> bool 
             }
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            !ui.button("Close").clicked()
+            !widgets::secondary(ui, "", "Close").clicked()
         })
         .inner
     })

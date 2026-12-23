@@ -183,6 +183,8 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
 - [ ] EDIT-9 Console and profiler panels (console done, profiler missing)
 - [ ] EDIT-10 Tilemap, particle and animation editors
 - [x] EDIT-11 Autosave and crash recovery
+- [x] EDIT-14 Modern look: neutral dark colors, large solid colored icons, folders
+  and thumbnails for assets, floating tools in the scene, a status bar
 - [x] EDIT-12 A real icon set (Phosphor) in the whole editor instead of emojis
 
 ## 8b. Assistants (LLM first)

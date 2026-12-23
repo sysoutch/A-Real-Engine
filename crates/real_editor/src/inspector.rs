@@ -1,9 +1,13 @@
 //! Shows and changes the components of an entity, and materials.
 
-use egui::{Color32, ComboBox, DragValue, RichText, Ui};
+use egui::{Color32, DragValue, RichText, Ui};
 use real_engine::prelude::*;
 use real_runtime::MaterialFile;
 use real_scene::{Choices, Hint, Registry, Value};
+
+use crate::icons;
+use crate::theme::*;
+use crate::widgets;
 
 /// Names that fields can refer to.
 #[derive(Default)]
@@ -51,7 +55,11 @@ pub fn readable(name: &str) -> String {
             text.push(letter);
         }
     }
-    text
+    // The parts of a game's interface.
+    match text.strip_prefix("Ui ") {
+        Some(rest) => format!("UI {rest}"),
+        None => text,
+    }
 }
 
 fn is_simple(value: &Value) -> bool {
@@ -126,7 +134,7 @@ impl Fields<'_> {
     }
 
     fn label(&self, ui: &mut Ui, label: &str) {
-        let width = (ui.available_width() * 0.38).clamp(60.0, 170.0);
+        let width = label_width(ui);
         let size = egui::vec2(width, ui.spacing().interact_size.y);
         ui.allocate_ui_with_layout(
             size,
@@ -136,6 +144,8 @@ impl Fields<'_> {
                 ui.add(egui::Label::new(label).truncate());
             },
         );
+        let room = ui.available_width();
+        fit_sliders(ui, room);
     }
 
     /// Several rows.
@@ -144,7 +154,13 @@ impl Fields<'_> {
             Value::Struct(_, fields) => self.fields(ui, path, fields, choices),
             Value::Some(inner) => {
                 let mut on = true;
-                let toggled = ui.checkbox(&mut on, "In use").changed();
+                let toggled = ui
+                    .horizontal(|ui| {
+                        let toggled = widgets::check(ui, &mut on).changed();
+                        ui.label("In use");
+                        toggled
+                    })
+                    .inner;
                 let changed = self.data(ui, path, inner, choices);
                 if toggled {
                     *value = Value::None;
@@ -158,11 +174,7 @@ impl Fields<'_> {
                 for (index, item) in items.iter_mut().enumerate() {
                     ui.push_id(index, |ui| {
                         ui.horizontal(|ui| {
-                            if ui
-                                .small_button(crate::icons::X)
-                                .on_hover_text("Remove")
-                                .clicked()
-                            {
+                            if ui.small_button(icons::X).on_hover_text("Remove").clicked() {
                                 gone = Some(index);
                             }
                             ui.vertical(|ui| changed |= self.value(ui, &path, item, choices));
@@ -189,7 +201,7 @@ impl Fields<'_> {
 
     fn add_item(&self, ui: &mut Ui, items: &mut Vec<Value>) -> bool {
         let add = ui
-            .small_button(crate::icons::with(crate::icons::PLUS, "Add"))
+            .button(widgets::label(icons::PLUS_CIRCLE, GOOD, "Add"))
             .clicked();
         if add {
             // A copy of the last item is a better start than an empty one.
@@ -222,10 +234,10 @@ impl Fields<'_> {
     fn simple(&mut self, ui: &mut Ui, path: &str, value: &mut Value, choices: &Choices) -> bool {
         let hint = self.registry.hint_for(path);
         match value {
-            Value::Bool(on) => ui.checkbox(on, "").changed(),
+            Value::Bool(on) => widgets::check(ui, on).changed(),
             Value::Integer(number) => {
                 let mut shown = (*number).clamp(i64::MIN as i128, i64::MAX as i128) as i64;
-                let changed = ui.add(DragValue::new(&mut shown).speed(0.1)).changed();
+                let changed = self::number(ui, DragValue::new(&mut shown).speed(0.1));
                 if changed {
                     *number = shown as i128;
                 }
@@ -241,11 +253,14 @@ impl Fields<'_> {
                         .desired_width(ui.available_width());
                     ui.add(field).changed()
                 }
-                None => ui.text_edit_singleline(text).changed(),
+                None => {
+                    let field = egui::TextEdit::singleline(text);
+                    ui.add(field.desired_width(f32::INFINITY)).changed()
+                }
             },
             Value::None => {
                 let mut on = false;
-                let mut changed = ui.checkbox(&mut on, "").changed();
+                let mut changed = widgets::check(ui, &mut on).changed();
                 if changed {
                     // A name must exist, so start with a real one.
                     let first = self.known_names(hint).and_then(|names| names.first());
@@ -265,7 +280,7 @@ impl Fields<'_> {
             }
             Value::Some(inner) => {
                 let mut on = true;
-                let toggled = ui.checkbox(&mut on, "").changed();
+                let toggled = widgets::check(ui, &mut on).changed();
                 let changed = self.simple(ui, path, inner, choices);
                 if toggled {
                     *value = Value::None;
@@ -280,12 +295,21 @@ impl Fields<'_> {
             Value::Tuple(_, parts) if hint == Some(Hint::Color) => color_field(ui, parts),
             Value::Tuple(name, parts) => {
                 let named = !name.is_empty();
+                let count = parts.len();
                 let mut changed = false;
                 for (index, part) in parts.iter_mut().enumerate() {
                     if named {
-                        axis_label(ui, index);
                         changed |= match part {
-                            Value::Number(number) => number_field(ui, number, None),
+                            Value::Number(number) => {
+                                let mut shown = *number as f32;
+                                let speed = speed_of(*number);
+                                let field = DragValue::new(&mut shown).speed(speed).max_decimals(3);
+                                let changed = axis_field(ui, index, count, field);
+                                if changed {
+                                    *number = shown.into();
+                                }
+                                changed
+                            }
                             other => self.simple(ui, path, other, choices),
                         };
                     } else {
@@ -296,7 +320,7 @@ impl Fields<'_> {
             }
             Value::Enum { name, choice, data } => {
                 let mut picked = *choice;
-                ComboBox::from_id_salt((self.owner, path, "choice"))
+                widgets::combo((self.owner, path, "choice"))
                     .selected_text(readable(choice))
                     .show_ui(ui, |ui| {
                         for option in choices.get(name).copied().unwrap_or_default() {
@@ -348,9 +372,8 @@ impl Fields<'_> {
         }
         let mut changed = false;
         for (index, angle) in self.angles.degrees.as_mut().iter_mut().enumerate() {
-            axis_label(ui, index);
             let field = DragValue::new(angle).speed(0.5).max_decimals(2).suffix("°");
-            changed |= ui.add(field).changed();
+            changed |= axis_field(ui, index, 3, field);
         }
         if changed {
             let angles = self.angles.degrees * std::f32::consts::PI / 180.0;
@@ -364,14 +387,93 @@ impl Fields<'_> {
     }
 }
 
-fn axis_label(ui: &mut Ui, index: usize) {
-    let (name, color) = [
-        ("X", Color32::from_rgb(235, 100, 100)),
-        ("Y", Color32::from_rgb(130, 205, 95)),
-        ("Z", Color32::from_rgb(105, 155, 250)),
-        ("W", Color32::from_gray(170)),
-    ][index.min(3)];
-    ui.label(RichText::new(name).color(color).small());
+pub const AXES: [(&str, Color32); 4] = [
+    ("X", Color32::from_rgb(240, 92, 92)),
+    ("Y", Color32::from_rgb(126, 208, 90)),
+    ("Z", Color32::from_rgb(92, 150, 255)),
+    ("W", GRAY),
+];
+
+/// One of `count` numbers that share a row, with the color of its axis at the
+/// left.
+pub fn axis_field(ui: &mut Ui, index: usize, count: usize, field: DragValue) -> bool {
+    let gap = ui.spacing().item_spacing.x;
+    let left = count.saturating_sub(index).max(1) as f32;
+    let width = ((ui.available_width() - gap * (left - 1.0)) / left).clamp(26.0, 130.0);
+    let height = ui.spacing().interact_size.y;
+    let (name, color) = AXES[index.min(3)];
+    let response = ui
+        .scope(|ui| {
+            // Room for as many digits as possible.
+            ui.spacing_mut().button_padding.x = 3.0;
+            ui.style_mut().drag_value_text_style = egui::TextStyle::Name("small number".into());
+            ui.add_sized([width, height], field)
+        })
+        .inner;
+    let bar = response.rect.with_max_x(response.rect.left() + 3.0);
+    let corners = egui::CornerRadius {
+        nw: CORNER as u8,
+        sw: CORNER as u8,
+        ne: 0,
+        se: 0,
+    };
+    ui.painter().rect_filled(bar, corners, color);
+    let changed = response.changed();
+    response.on_hover_text(name);
+    changed
+}
+
+/// A single number. All are equally wide.
+pub fn number(ui: &mut Ui, field: DragValue) -> bool {
+    let size = [
+        ui.available_width().clamp(40.0, 84.0),
+        ui.spacing().interact_size.y,
+    ];
+    ui.add_sized(size, field).changed()
+}
+
+/// How wide the names of settings are.
+fn label_width(ui: &Ui) -> f32 {
+    (ui.available_width() * 0.43).clamp(60.0, 170.0)
+}
+
+/// How wide sliders can be with a number beside them.
+fn fit_sliders(ui: &mut Ui, room: f32) {
+    let number = 58.0;
+    let gap = ui.spacing().item_spacing.x;
+    ui.spacing_mut().slider_width = (room - number - gap).clamp(40.0, 220.0);
+}
+
+/// The name of a setting in a [`grid`]. What does not fit ends in "…".
+pub fn name(ui: &mut Ui, text: impl Into<egui::WidgetText>) -> egui::Response {
+    let width: f32 = ui.data(|data| data.get_temp(egui::Id::unique(LABELS)).unwrap_or(120.0));
+    let size = egui::vec2(width, ui.spacing().interact_size.y);
+    let row = egui::Layout::left_to_right(egui::Align::Center);
+    ui.allocate_ui_with_layout(size, row, |ui| {
+        ui.set_min_width(width);
+        ui.add(egui::Label::new(text).truncate())
+    })
+    .inner
+}
+
+const LABELS: &str = "width of labels";
+
+/// Settings in two columns, as wide as those of components.
+pub fn grid(ui: &mut Ui, id: &str, content: impl FnOnce(&mut Ui)) {
+    let label = label_width(ui);
+    let spacing = egui::vec2(8.0, 6.0);
+    let room = ui.available_width() - label - spacing.x;
+    fit_sliders(ui, room);
+    ui.data_mut(|data| data.insert_temp(egui::Id::unique(LABELS), label));
+    egui::Grid::new(id)
+        .num_columns(2)
+        .min_col_width(label)
+        .spacing(spacing)
+        .show(ui, content);
+}
+
+fn speed_of(number: f64) -> f64 {
+    (number.abs() * 0.01).clamp(0.01, 10.0)
 }
 
 fn number_field(ui: &mut Ui, number: &mut f64, hint: Option<Hint>) -> bool {
@@ -389,7 +491,7 @@ fn number_field(ui: &mut Ui, number: &mut f64, hint: Option<Hint>) -> bool {
         Some(Hint::Angle) => {
             let mut shown = (*number as f32).to_degrees();
             let field = DragValue::new(&mut shown).speed(0.5).max_decimals(1);
-            let changed = ui.add(field.suffix("°")).changed();
+            let changed = self::number(ui, field.suffix("°"));
             if changed {
                 *number = shown.to_radians().into();
             }
@@ -397,10 +499,10 @@ fn number_field(ui: &mut Ui, number: &mut f64, hint: Option<Hint>) -> bool {
         }
         _ => {
             // Large numbers change faster than small ones.
-            let speed = (number.abs() * 0.01).clamp(0.01, 10.0);
+            let speed = speed_of(*number);
             let mut shown = *number as f32;
             let field = DragValue::new(&mut shown).speed(speed).max_decimals(3);
-            let changed = ui.add(field).changed();
+            let changed = self::number(ui, field);
             if changed {
                 *number = shown.into();
             }
@@ -433,16 +535,27 @@ fn color_field(ui: &mut Ui, parts: &mut [Value]) -> bool {
 
 fn pick_name(ui: &mut Ui, path: &str, names: &[String], name: &mut String) -> bool {
     let before = name.clone();
-    let label = |name: &str| if name.is_empty() { "none" } else { name }.to_string();
-    ComboBox::from_id_salt((path, "name"))
+    let label = |name: &str| match name {
+        "" => "none".to_string(),
+        // The folder is in the hint.
+        _ if name.contains('/') => crate::workspace::file_label(name),
+        _ => name.to_string(),
+    };
+    let list = widgets::combo((path, "name"))
         .selected_text(label(name))
         .truncate()
-        .width(ui.available_width().min(220.0))
+        .width(ui.available_width().min(260.0))
         .show_ui(ui, |ui| {
             for option in names {
-                ui.selectable_value(name, option.clone(), label(option));
+                let choice = ui.selectable_value(name, option.clone(), label(option));
+                if option.contains('/') {
+                    choice.on_hover_text(option);
+                }
             }
         });
+    if name.contains('/') {
+        list.response.on_hover_text(before.as_str());
+    }
     *name != before
 }
 
@@ -456,7 +569,7 @@ fn pick_icon(ui: &mut Ui, id: (u64, &str), name: &mut String) -> bool {
     let shown = match (real_ui::icon(name), name.is_empty()) {
         (Some(letter), _) => format!("{letter} {name}"),
         (None, true) => "none".into(),
-        (None, false) => format!("{} {name}?", crate::icons::WARNING),
+        (None, false) => format!("{} {name}?", icons::WARNING),
     };
     let button = ui.button(shown).on_hover_text("Choose an icon");
     ui.data_mut(|data| data.insert_temp(egui::Id::unique(ICON_BUTTON), button.rect));
@@ -470,10 +583,8 @@ fn pick_icon(ui: &mut Ui, id: (u64, &str), name: &mut String) -> bool {
             ui.spacing_mut().item_spacing = egui::Vec2::ZERO;
             let mut search: String = ui.data(|data| data.get_temp(id)).unwrap_or_default();
             ui.horizontal(|ui| {
-                let field = egui::TextEdit::singleline(&mut search)
-                    .hint_text("Search")
-                    .desired_width(width - 60.0);
-                let field = ui.add(field);
+                let field = widgets::search(ui, &mut search, "Search icons", width - 58.0);
+                ui.add_space(6.0);
                 if button.clicked() {
                     field.request_focus();
                 }
@@ -517,7 +628,7 @@ fn pick_icon(ui: &mut Ui, id: (u64, &str), name: &mut String) -> bool {
 }
 
 fn vec4_color(ui: &mut Ui, label: &str, color: &mut Vec4) {
-    ui.label(label);
+    name(ui, label);
     let mut shown = color.to_array();
     if ui.color_edit_button_rgba_unmultiplied(&mut shown).changed() {
         *color = shown.into();
@@ -530,7 +641,8 @@ fn texture_field(ui: &mut Ui, id: &str, images: &[String], texture: &mut Option<
         let mut on = texture.is_some();
         let usable = on || !images.is_empty();
         if ui
-            .add_enabled(usable, egui::Checkbox::new(&mut on, ""))
+            .add_enabled_ui(usable, |ui| widgets::check(ui, &mut on))
+            .inner
             .on_disabled_hover_text("Import an image first")
             .changed()
         {
@@ -543,10 +655,10 @@ fn texture_field(ui: &mut Ui, id: &str, images: &[String], texture: &mut Option<
 }
 
 pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
-    egui::Grid::new("material").num_columns(2).show(ui, |ui| {
-        ui.label("Surface");
+    grid(ui, "material", |ui| {
+        name(ui, "Surface");
         let mut surface = file.surface;
-        ComboBox::from_id_salt("surface")
+        widgets::combo("surface")
             .selected_text(readable(&format!("{surface:?}")))
             .show_ui(ui, |ui| {
                 for option in [
@@ -572,7 +684,7 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
         vec4_color(ui, "Color", &mut file.color);
         match file.surface {
             Surface::Lit => {
-                ui.label("Glow");
+                name(ui, "Glow");
                 let strength = file.emissive.max_element().max(1.0);
                 let mut color = (file.emissive / strength).to_array();
                 let mut shown = strength;
@@ -591,7 +703,7 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
             Surface::SnowIce => vec4_color(ui, "Ice color", &mut file.color2),
             Surface::Grass => {
                 vec4_color(ui, "Root color", &mut file.color2);
-                ui.label("Flower color");
+                name(ui, "Flower color");
                 let mut shown = file.emissive.to_array();
                 if ui.color_edit_button_rgb(&mut shown).changed() {
                     file.emissive = shown.into();
@@ -614,7 +726,7 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
             if name.is_empty() || !used || told {
                 continue;
             }
-            ui.label(*name);
+            self::name(ui, *name);
             let high = if file.surface == Surface::Lit {
                 1.0
             } else {
@@ -626,14 +738,14 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
         if file.surface == Surface::Ground {
             let own = file.texture.is_none();
             if own {
-                ui.label("Path").on_hover_text(
+                name(ui, "Path").on_hover_text(
                     "How a path goes through the ground. A texture can say it more freely",
                 );
                 let name = |shape: Option<PathShape>| match shape {
                     Some(shape) => readable(&format!("{shape:?}")),
                     None => "In patches".into(),
                 };
-                ComboBox::from_id_salt("path")
+                widgets::combo("path")
                     .selected_text(name(PathShape::from_number(file.emissive.x)))
                     .show_ui(ui, |ui| {
                         for option in std::iter::once(None).chain(PathShape::ALL.map(Some)) {
@@ -650,15 +762,13 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
                 ui.end_row();
             }
             if own && file.emissive.x > 0.0 {
-                ui.label("Path width")
-                    .on_hover_text("How much of the ground the path takes up");
+                name(ui, "Path width").on_hover_text("How much of the ground the path takes up");
                 ui.add(egui::Slider::new(&mut file.emissive.y, 0.05..=1.0).max_decimals(2));
                 ui.end_row();
             }
-            ui.label("Road")
-                .on_hover_text("What the paths are made of: every place without turf");
+            name(ui, "Road").on_hover_text("What the paths are made of: every place without turf");
             let current = Road::from_number(file.extra.w).unwrap_or_default();
-            ComboBox::from_id_salt("road")
+            widgets::combo("road")
                 .selected_text(readable(&format!("{current:?}")))
                 .show_ui(ui, |ui| {
                     for option in Road::ALL {
@@ -667,14 +777,14 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
                     }
                 });
             ui.end_row();
-            ui.label("Path edge")
+            name(ui, "Path edge")
                 .on_hover_text("What is painted along the border of turf and bare earth");
             let name = |edge: Option<PathEdge>| match edge {
                 Some(edge) => readable(&format!("{edge:?}")),
                 None => "Soft".into(),
             };
             let current = PathEdge::from_number(file.extra.y);
-            ComboBox::from_id_salt("path edge")
+            widgets::combo("path edge")
                 .selected_text(name(current))
                 .show_ui(ui, |ui| {
                     for option in std::iter::once(None).chain(PathEdge::ALL.map(Some)) {
@@ -691,13 +801,13 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
             if name.is_empty() || no_edge {
                 continue;
             }
-            ui.label(name);
+            self::name(ui, name);
             ui.add(egui::Slider::new(&mut file.extra[index], 0.0..=high).max_decimals(2));
             ui.end_row();
         }
         if file.surface != Surface::Lit {
             if let Some(help) = MaterialFile::texture_use(file.surface) {
-                ui.label("Texture").on_hover_text(help);
+                name(ui, "Texture").on_hover_text(help);
                 texture_field(ui, "Texture", images, &mut file.texture);
                 ui.end_row();
             }
@@ -736,13 +846,12 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
                     &mut file.emissive_texture,
                 ),
             ] {
-                ui.label(name).on_hover_text(help);
+                self::name(ui, name).on_hover_text(help);
                 texture_field(ui, name, images, texture);
                 ui.end_row();
             }
             if file.height_texture.is_some() {
-                ui.label("Depth")
-                    .on_hover_text("How far black lies below the surface, in meters");
+                name(ui, "Depth").on_hover_text("How far black lies below the surface, in meters");
                 ui.add(egui::Slider::new(&mut file.extra.y, 0.0..=0.3).max_decimals(3));
                 ui.end_row();
             }
@@ -760,7 +869,7 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
                 file.emissive = Vec3::ONE;
             }
 
-            ui.label("See-through");
+            name(ui, "See-through");
             ui.horizontal(|ui| {
                 for (option, name, help) in [
                     (Transparency::None, "No", "Ignores alpha"),
@@ -787,16 +896,16 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
                 }
             });
             ui.end_row();
-            ui.label("Ignore light");
-            ui.checkbox(&mut file.unlit, "");
+            name(ui, "Ignore light");
+            widgets::check(ui, &mut file.unlit);
             ui.end_row();
         }
         if matches!(
             file.surface,
             Surface::Lit | Surface::SnowIce | Surface::Ground
         ) {
-            ui.label("Show both sides");
-            ui.checkbox(&mut file.double_sided, "");
+            name(ui, "Show both sides");
+            widgets::check(ui, &mut file.double_sided);
             ui.end_row();
         }
     });
@@ -817,9 +926,9 @@ fn shadow_detail_name(size: u32) -> String {
 
 /// What is in the sky besides its colors.
 fn skybox(ui: &mut Ui, sky: &mut Skybox, images: &[String]) {
-    egui::Grid::new("skybox").num_columns(2).show(ui, |ui| {
+    grid(ui, "skybox", |ui| {
         let slider = |ui: &mut Ui, name: &str, help: &str, number: &mut f32, high: f32| {
-            let label = ui.label(name);
+            let label = self::name(ui, name);
             if !help.is_empty() {
                 label.on_hover_text(help);
             }
@@ -846,7 +955,7 @@ fn skybox(ui: &mut Ui, sky: &mut Skybox, images: &[String]) {
             vec4_color(ui, "Clouds in the light", &mut sky.cloud_color);
             vec4_color(ui, "Clouds in the shade", &mut sky.cloud_shade);
         }
-        ui.label("Picture").on_hover_text(
+        name(ui, "Picture").on_hover_text(
             "A picture of a whole sky, twice as wide as high. It takes the place of the colors, the sun and the stars, and lights the scene",
         );
         let mut image = (!sky.image.is_empty()).then(|| sky.image.clone());
@@ -854,14 +963,14 @@ fn skybox(ui: &mut Ui, sky: &mut Skybox, images: &[String]) {
         sky.image = image.unwrap_or_default();
         ui.end_row();
         if !sky.image.is_empty() {
-            slider(ui, "Picture turned", "In degrees", &mut sky.image_turn, 360.0);
             slider(
                 ui,
-                "Picture brightness",
-                "",
-                &mut sky.image_brightness,
-                3.0,
+                "Picture turned",
+                "In degrees",
+                &mut sky.image_turn,
+                360.0,
             );
+            slider(ui, "Picture brightness", "", &mut sky.image_brightness, 3.0);
             return;
         }
         slider(
@@ -881,12 +990,27 @@ fn skybox(ui: &mut Ui, sky: &mut Skybox, images: &[String]) {
             &mut sky.sun_size,
             4.0,
         );
-        ui.label("Moon instead of the sun");
-        ui.checkbox(&mut sky.moon, "");
+        name(ui, "Moon instead of the sun");
+        widgets::check(ui, &mut sky.moon);
         ui.end_row();
         slider(ui, "Stars", "", &mut sky.stars, 2.0);
         slider(ui, "Northern lights", "", &mut sky.aurora, 2.0);
     });
+}
+
+/// Settings that are sliders: name, help, number, and from where to where.
+type Slide<'a> = (&'a str, &'a str, &'a mut f32, f32, f32);
+
+fn sliders<const COUNT: usize>(ui: &mut Ui, rows: [Slide; COUNT]) {
+    for (name, help, number, low, high) in rows {
+        let label = self::name(ui, name);
+        if !help.is_empty() {
+            label.on_hover_text(help);
+        }
+        let digits = if high < 1.0 { 4 } else { 2 };
+        ui.add(egui::Slider::new(number, low..=high).max_decimals(digits));
+        ui.end_row();
+    }
 }
 
 /// Answers with a ready-made sky if one was picked. It also changes the sun,
@@ -897,16 +1021,15 @@ pub fn environment(
     images: &[String],
 ) -> Option<SkyPreset> {
     let mut picked = None;
-    egui::Grid::new("ready-made sky")
-        .num_columns(2)
-        .show(ui, |ui| {
-            ui.label("Ready-made sky").on_hover_text(
+    part(ui, "Sky", icons::CLOUD_SUN, BLUE, |ui| {
+        grid(ui, "sky", |ui| {
+            name(ui, "Ready-made sky").on_hover_text(
                 "Sets the colors, clouds and light from the sky, and turns the sun of the scene to suit. Adjust it below",
             );
             let chosen = SkyPreset::ALL
                 .into_iter()
                 .find(|sky| sky.is_in(environment));
-            ComboBox::from_id_salt("sky")
+            widgets::combo("sky")
                 .selected_text(chosen.map_or("Custom", SkyPreset::name))
                 .show_ui(ui, |ui| {
                     for sky in SkyPreset::ALL {
@@ -919,89 +1042,51 @@ pub fn environment(
                     }
                 });
             ui.end_row();
-        });
-    egui::CollapsingHeader::new("Clouds, stars and picture")
-        .id_salt("skybox")
-        .show(ui, |ui| skybox(ui, &mut environment.skybox, images));
-    egui::Grid::new("environment")
-        .num_columns(2)
-        .show(ui, |ui| {
             vec4_color(ui, "Sky", &mut environment.sky);
             vec4_color(ui, "Horizon and fog", &mut environment.horizon);
-            for (name, help, number, high) in [
-                (
-                    "Light from the sky",
-                    "",
-                    &mut environment.ambient,
-                    3.0,
-                ),
-                ("Fog", "", &mut environment.fog_density, 0.2),
-                (
-                    "Shadow distance",
-                    "Half the width of the area around the camera that has shadows",
-                    &mut environment.shadow_distance,
-                    200.0,
-                ),
-                (
-                    "Shadow softness",
-                    "How blurred the edges of shadows are",
-                    &mut environment.shadow_softness,
-                    3.0,
-                ),
-                (
-                    "Shadow strength",
-                    "How dark shadows are",
-                    &mut environment.shadow_strength,
-                    1.0,
-                ),
-                (
-                    "Corner shade",
-                    "Ambient occlusion: how dark corners and gaps between things get. Zero turns it off",
-                    &mut environment.ambient_occlusion,
-                    1.0,
-                ),
-                (
-                    "Corner shade reach",
-                    "How far away something can be and still darken a place",
-                    &mut environment.ambient_occlusion_radius,
-                    3.0,
-                ),
-                (
-                    "Soft edges",
-                    "How far things melt into what they touch, in meters: a rock into the sand, a wall into the floor. Zero keeps every edge hard",
-                    &mut environment.edge_blend,
-                    1.0,
-                ),
-                (
-                    "Relief",
-                    "How deep painted bumps look close up: stones, grass and snow on the ground, and height textures. On High and Ultra quality",
-                    &mut environment.relief,
-                    2.0,
-                ),
-                (
-                    "Snow trail area",
-                    "Width of the square that keeps trails in snow. Smaller gives finer trails",
-                    &mut environment.trail_size,
-                    256.0,
-                ),
-                (
-                    "Snow trail refill",
-                    "Seconds until snow has filled a trail again. Zero keeps trails",
-                    &mut environment.trail_refill,
-                    600.0,
-                ),
-            ] {
-                let label = ui.label(name);
-                if !help.is_empty() {
-                    label.on_hover_text(help);
-                }
-                let slider = egui::Slider::new(number, 0.0..=high);
-                ui.add(slider.max_decimals(if high < 1.0 { 4 } else { 2 }));
-                ui.end_row();
-            }
-            ui.label("Shadow detail")
+            sliders(
+                ui,
+                [
+                    ("Light from the sky", "", &mut environment.ambient, 0.0, 3.0),
+                    ("Fog", "", &mut environment.fog_density, 0.0, 0.2),
+                ],
+            );
+        });
+    });
+    part(ui, "Clouds, stars and picture", icons::CLOUD, CYAN, |ui| {
+        skybox(ui, &mut environment.skybox, images);
+    });
+    part(ui, "Shadows", icons::SUN_DIM, YELLOW, |ui| {
+        grid(ui, "shadows", |ui| {
+            sliders(
+                ui,
+                [
+                    (
+                        "Distance",
+                        "Half the width of the area around the camera that has shadows",
+                        &mut environment.shadow_distance,
+                        0.0,
+                        200.0,
+                    ),
+                    (
+                        "Softness",
+                        "How blurred the edges of shadows are",
+                        &mut environment.shadow_softness,
+                        0.0,
+                        3.0,
+                    ),
+                    (
+                        "Strength",
+                        "How dark shadows are",
+                        &mut environment.shadow_strength,
+                        0.0,
+                        1.0,
+                    ),
+                ],
+            );
+            name(ui, "Detail")
                 .on_hover_text("Width of the shadow picture. More is sharper and costs more");
-            ComboBox::from_id_salt("shadow detail")
+            widgets::combo("shadow detail")
                 .selected_text(shadow_detail_name(environment.shadow_resolution))
                 .show_ui(ui, |ui| {
                     for size in SHADOW_DETAILS {
@@ -1013,20 +1098,67 @@ pub fn environment(
                     }
                 });
             ui.end_row();
-            ui.label("Mirror images").on_hover_text(
+            sliders(
+                ui,
+                [
+                    (
+                        "Corner shade",
+                        "Ambient occlusion: how dark corners and gaps between things get. Zero turns it off",
+                        &mut environment.ambient_occlusion,
+                        0.0,
+                        1.0,
+                    ),
+                    (
+                        "Corner shade reach",
+                        "How far away something can be and still darken a place",
+                        &mut environment.ambient_occlusion_radius,
+                        0.0,
+                        3.0,
+                    ),
+                ],
+            );
+        });
+    });
+    part(ui, "Surfaces", icons::DROP_HALF, GREEN, |ui| {
+        grid(ui, "surfaces", |ui| {
+            name(ui, "Mirror images").on_hover_text(
                 "Smooth surfaces, puddles and water mirror what is on the screen, and water bends the view of what lies below it",
             );
-            ui.checkbox(&mut environment.reflections, "");
+            widgets::check(ui, &mut environment.reflections);
             ui.end_row();
-            ui.label("Look").on_hover_text(
+            sliders(
+                ui,
+                [
+                    (
+                        "Soft edges",
+                        "How far things melt into what they touch, in meters: a rock into the sand, a wall into the floor. Zero keeps every edge hard",
+                        &mut environment.edge_blend,
+                        0.0,
+                        1.0,
+                    ),
+                    (
+                        "Relief",
+                        "How deep painted bumps look close up: stones, grass and snow on the ground, and height textures. On High and Ultra quality",
+                        &mut environment.relief,
+                        0.0,
+                        2.0,
+                    ),
+                ],
+            );
+        });
+    });
+    part(ui, "Look", icons::APERTURE, PINK, |ui| {
+        grid(ui, "look", |ui| {
+            name(ui, "Ready-made look").on_hover_text(
                 "The mood of the finished picture. Pick one, then adjust the numbers below it",
             );
             let chosen = environment.look.name();
-            ComboBox::from_id_salt("look")
+            widgets::combo("look")
                 .selected_text(chosen.map_or("Custom".to_string(), |preset| format!("{preset:?}")))
                 .show_ui(ui, |ui| {
                     for preset in LookPreset::ALL {
-                        let picked = ui.selectable_label(chosen == Some(preset), format!("{preset:?}"));
+                        let picked =
+                            ui.selectable_label(chosen == Some(preset), format!("{preset:?}"));
                         if picked.clicked() {
                             environment.look = Look::preset(preset);
                         }
@@ -1034,58 +1166,103 @@ pub fn environment(
                 });
             ui.end_row();
             let look = &mut environment.look;
-            for (name, help, number, low, high) in [
-                ("Brightness", "", &mut look.exposure, 0.0, 2.0),
-                ("Contrast", "", &mut look.contrast, 0.5, 1.6),
-                ("Color", "0 is gray, 1 unchanged", &mut look.saturation, 0.0, 2.0),
-                (
-                    "Warmth",
-                    "Left is colder and bluer, right warmer",
-                    &mut look.temperature,
-                    -1.0,
-                    1.0,
-                ),
-                (
-                    "Glow",
-                    "How much bright places glow into their surroundings",
-                    &mut look.bloom,
-                    0.0,
-                    2.0,
-                ),
-                (
-                    "Glow from",
-                    "How bright a place must be to glow",
-                    &mut look.bloom_threshold,
-                    0.0,
-                    1.0,
-                ),
-                ("Dark corners", "", &mut look.vignette, 0.0, 1.0),
-                (
-                    "Fade",
-                    "Lifts the darkest parts to a soft gray, as on old film",
-                    &mut look.fade,
-                    0.0,
-                    1.0,
-                ),
-                ("Grain", "Fine noise over the picture", &mut look.grain, 0.0, 1.0),
-            ] {
-                let label = ui.label(name);
-                if !help.is_empty() {
-                    label.on_hover_text(help);
-                }
-                ui.add(egui::Slider::new(number, low..=high).max_decimals(2));
-                ui.end_row();
-            }
-            ui.label("Snow trail middle")
+            sliders(
+                ui,
+                [
+                    ("Brightness", "", &mut look.exposure, 0.0, 2.0),
+                    ("Contrast", "", &mut look.contrast, 0.5, 1.6),
+                    (
+                        "Color",
+                        "0 is gray, 1 unchanged",
+                        &mut look.saturation,
+                        0.0,
+                        2.0,
+                    ),
+                    (
+                        "Warmth",
+                        "Left is colder and bluer, right warmer",
+                        &mut look.temperature,
+                        -1.0,
+                        1.0,
+                    ),
+                    (
+                        "Glow",
+                        "How much bright places glow into their surroundings",
+                        &mut look.bloom,
+                        0.0,
+                        2.0,
+                    ),
+                    (
+                        "Glow from",
+                        "How bright a place must be to glow",
+                        &mut look.bloom_threshold,
+                        0.0,
+                        1.0,
+                    ),
+                    ("Dark corners", "", &mut look.vignette, 0.0, 1.0),
+                    (
+                        "Fade",
+                        "Lifts the darkest parts to a soft gray, as on old film",
+                        &mut look.fade,
+                        0.0,
+                        1.0,
+                    ),
+                    (
+                        "Grain",
+                        "Fine noise over the picture",
+                        &mut look.grain,
+                        0.0,
+                        1.0,
+                    ),
+                ],
+            );
+        });
+    });
+    part(ui, "Trails in snow", icons::SNOWFLAKE, CYAN, |ui| {
+        grid(ui, "trails", |ui| {
+            sliders(
+                ui,
+                [
+                    (
+                        "Area",
+                        "Width of the square that keeps trails in snow. Smaller gives finer trails",
+                        &mut environment.trail_size,
+                        0.0,
+                        256.0,
+                    ),
+                    (
+                        "Refill",
+                        "Seconds until snow has filled a trail again. Zero keeps trails",
+                        &mut environment.trail_refill,
+                        0.0,
+                        600.0,
+                    ),
+                ],
+            );
+            name(ui, "Middle")
                 .on_hover_text("The middle of the square that keeps trails, as X and Z");
             ui.horizontal(|ui| {
-                ui.add(DragValue::new(&mut environment.trail_center.x).speed(0.1));
-                ui.add(DragValue::new(&mut environment.trail_center.y).speed(0.1));
+                let center = &mut environment.trail_center;
+                // They lie on the ground, so the second one is Z.
+                axis_field(ui, 0, 2, DragValue::new(&mut center.x).speed(0.1));
+                axis_field(ui, 2, 3, DragValue::new(&mut center.y).speed(0.1));
             });
             ui.end_row();
         });
+    });
     environment.trail_size = environment.trail_size.max(1.0);
     // Without any area, shadows cannot be drawn.
     environment.shadow_distance = environment.shadow_distance.max(1.0);
     picked
+}
+
+/// A group of the scene's settings that can be closed.
+fn part(ui: &mut Ui, name: &str, icon: &str, color: Color32, content: impl FnOnce(&mut Ui)) {
+    let id = egui::Id::unique(("scene section", name));
+    let (open, _) = widgets::section(ui, id, icon, color, name, false);
+    if open {
+        widgets::settings(ui, content);
+    } else {
+        ui.add_space(1.0);
+    }
 }

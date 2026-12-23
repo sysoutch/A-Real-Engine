@@ -5,6 +5,16 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- EDIT-14 The editor has a new look with the same layout as before. `theme.rs`
+  has the colors and fonts, `widgets.rs` the buttons, `icons.rs` which icon and
+  color stands for what. New: a tool bar with large buttons (`bars.rs`), a status
+  bar, assets as folders and thumbnails (`content.rs`; `thumbs.rs` renders models,
+  prefabs and materials), a console with filters and search, tools that float
+  over the scene, the scene's settings in groups, side panels that keep their
+  size when the window changes, and pictures on the game types in the hub.
+  Checked in pictures from 640x480 (hub) and 900x600 (editor) to 2560x1440
+  (`--shot <folder> panels`), and in a real window with Coin rush playing. Not
+  checked by hand: screens with scaling. A test drags an asset into the scene.
 - Version 0.3.0: skies, looks and moods, worlds from text, export for Windows,
   more tools for assistants, generated models, less drawn that is hidden.
 - ASSET-21 Generated models everywhere: Coin rush, the knockdown demo, the

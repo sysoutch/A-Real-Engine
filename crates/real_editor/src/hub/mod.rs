@@ -5,7 +5,6 @@ mod new_project;
 mod previews;
 mod projects;
 mod recent;
-mod theme;
 mod update;
 mod widgets;
 
@@ -15,9 +14,9 @@ use egui::{vec2, Align2, Rect, Ui, UiBuilder};
 
 use crate::icons;
 use crate::templates::{Game, Kind, Recipe};
+use crate::theme::*;
 use new_project::Summary;
 use recent::Recent;
-use theme::*;
 
 /// Below this width, the menu on the left shows only icons.
 const NARROW: f32 = 980.0;
@@ -27,9 +26,9 @@ const MENU_NARROW: f32 = 60.0;
 /// middle instead.
 const PAGE_MOST: f32 = 1540.0;
 /// How large the logo is in the menu.
-const LOGO_SIZE: f32 = 28.0;
-/// The gem of the website, 180 pixels wide.
-const LOGO: &[u8] = include_bytes!("../../../../website/img/icon-180.png");
+const LOGO_SIZE: f32 = 40.0;
+/// The gem of the website, cut out of its square.
+const LOGO: &[u8] = include_bytes!("../logo.png");
 
 /// The logo, `size` pixels wide.
 pub fn logo_picture(size: u32) -> image::RgbaImage {
@@ -191,7 +190,8 @@ impl Hub {
         outcome
     }
 
-    fn logo(&mut self, ui: &Ui) -> egui::TextureId {
+    /// The gem, for the hub and for the bar of an open project.
+    pub fn logo(&mut self, ui: &Ui) -> egui::TextureId {
         let logo = self.logo.get_or_insert_with(|| {
             // As many pixels as it takes on this screen, so its edges stay sharp.
             let size = LOGO_SIZE * ui.ctx().pixels_per_point();
@@ -212,7 +212,7 @@ impl Hub {
         let inside = rect.shrink2(vec2(edge, 0.0));
 
         let picture = Rect::from_min_size(
-            inside.left_top() + vec2(6.0, 26.0),
+            inside.left_top() + vec2(if narrow { 0.0 } else { 8.0 }, 24.0),
             egui::Vec2::splat(LOGO_SIZE),
         );
         let uv = Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
@@ -222,25 +222,25 @@ impl Hub {
                 picture.right_center() + vec2(12.0, 0.0),
                 Align2::LEFT_CENTER,
                 "A Real Engine",
-                font(16.5),
+                medium(17.0),
                 TEXT,
             );
         }
 
         let entries = [
-            (Page::Projects, icons::FOLDERS, "Projects"),
-            (Page::NewProject, icons::PLUS_CIRCLE, "New project"),
+            (Page::Projects, (icons::FOLDERS, AMBER), "Projects"),
+            (Page::NewProject, (icons::PLUS_CIRCLE, GOOD), "New project"),
         ];
         let mut top = picture.bottom() + 26.0;
         for (page, icon, label) in entries {
-            let size = vec2(inside.width(), 38.0);
+            let size = vec2(inside.width(), 42.0);
             let entry = Rect::from_min_size(egui::pos2(inside.left(), top), size);
             let here = self.page == page;
             if widgets::menu_entry(ui, entry, icon, label, here, narrow).clicked() && !here {
                 self.go(page);
             }
             self.spots.push((format!("menu {label}"), entry));
-            top += 42.0;
+            top += 46.0;
         }
         // From the bottom up: this version, the switch for looking for newer
         // ones, and the newer one if there is one.
@@ -274,7 +274,7 @@ impl Hub {
         self.spots.push(("look for updates".into(), row));
         bottom = row.top() - 6.0;
         if let Some(version) = self.newer.clone() {
-            let size = vec2(inside.width(), 38.0);
+            let size = vec2(inside.width(), 42.0);
             let row = Rect::from_min_size(egui::pos2(inside.left(), bottom - size.y), size);
             let label = format!("Get version {version}");
             let entry = widgets::menu_news(ui, row, icons::DOWNLOAD_SIMPLE, &label, narrow);

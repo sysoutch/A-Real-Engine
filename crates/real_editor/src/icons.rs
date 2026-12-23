@@ -1,22 +1,14 @@
 //! The icons of the editor, from Phosphor. They are letters of a font, so they
 //! can be part of any text.
 
+use egui::Color32;
 pub use egui_phosphor::regular::*;
 use real_runtime::AssetKind;
 
 use crate::document::Node;
 use crate::gizmo::Tool;
-
-pub fn add_to(context: &egui::Context) {
-    let mut fonts = egui::FontDefinitions::default();
-    egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Regular);
-    context.set_fonts(fonts);
-}
-
-/// An icon in front of a text.
-pub fn with(icon: &str, text: &str) -> String {
-    format!("{icon} {text}")
-}
+use crate::theme::*;
+use crate::workspace::Tab;
 
 pub fn of_asset(kind: AssetKind) -> &'static str {
     match kind {
@@ -40,38 +32,130 @@ pub fn of_tool(tool: Tool) -> &'static str {
     }
 }
 
+pub fn asset_color(kind: AssetKind) -> Color32 {
+    match kind {
+        AssetKind::Scene => APRICOT,
+        AssetKind::Prefab => BLUE,
+        AssetKind::Model => CYAN,
+        AssetKind::Material => PINK,
+        AssetKind::Image => GREEN,
+        AssetKind::Sound => PURPLE,
+        AssetKind::Script => YELLOW,
+        AssetKind::Font => GRAY,
+    }
+}
+
+pub fn of_tab(tab: Tab) -> (&'static str, Color32) {
+    match tab {
+        Tab::Scene => (CUBE_FOCUS, CYAN),
+        Tab::Game => (GAME_CONTROLLER, GREEN),
+        Tab::Hierarchy => (TREE_STRUCTURE, APRICOT),
+        Tab::Inspector => (SLIDERS_HORIZONTAL, BLUE),
+        Tab::Assets => (FOLDERS, AMBER),
+        Tab::Console => (TERMINAL_WINDOW, PURPLE),
+    }
+}
+
+/// What a component is about.
+pub fn of_component(name: &str) -> (&'static str, Color32) {
+    match name {
+        "Transform" => (ARROWS_OUT_CARDINAL, APRICOT),
+        "Camera" => (VIDEO_CAMERA, BLUE),
+        "DirectionalLight" => (SUN, YELLOW),
+        "PointLight" => (LIGHTBULB, YELLOW),
+        "MeshRenderer" => (CUBE, CYAN),
+        "Sprite" => (IMAGE, GREEN),
+        "SpriteAnimation" => (FILM_STRIP, GREEN),
+        "AnimationPlayer" | "AnimationStates" => (PERSON_SIMPLE_RUN, PINK),
+        "ParticleEmitter" => (SPARKLE, APRICOT),
+        "Scripts" => (CODE, YELLOW),
+        "RigidBody" | "Velocity" | "ExternalForces" => (ATOM, GREEN),
+        "Collider" | "MeshCollider" => (BOUNDING_BOX, GREEN),
+        "CharacterController" => (PERSON_SIMPLE_WALK, GREEN),
+        "Dimension" => (STACK, GRAY),
+        "AudioSource" => (SPEAKER_HIGH, PURPLE),
+        "AudioListener" => (EAR, PURPLE),
+        "Presence" => (WIND, GREEN),
+        "SnowTrail" => (SNOWFLAKE, CYAN),
+        "EdgeBlend" => (DROP_HALF, CYAN),
+        "UiElement" => (FRAME_CORNERS, PINK),
+        "UiPanel" => (RECTANGLE, PINK),
+        "UiButton" => (CURSOR_CLICK, PINK),
+        "UiBar" => (SLIDERS_HORIZONTAL, PINK),
+        "UiList" => (LIST, PINK),
+        "UiText" => (TEXT_T, PINK),
+        "UiIcon" => (SHAPES, PINK),
+        _ => (PUZZLE_PIECE, GRAY),
+    }
+}
+
 /// What an object mainly is.
-pub fn of_node(node: &Node) -> &'static str {
+pub fn of_node(node: &Node) -> (&'static str, Color32) {
     if node.prefab.is_some() {
-        return PACKAGE;
+        return (PACKAGE, BLUE);
     }
     // The most telling one first.
-    let icons = [
-        ("Camera", VIDEO_CAMERA),
-        ("DirectionalLight", SUN),
-        ("PointLight", LIGHTBULB),
-        ("ParticleEmitter", SPARKLE),
-        ("AudioSource", SPEAKER_HIGH),
-        ("UiButton", CURSOR_CLICK),
-        ("UiBar", SLIDERS_HORIZONTAL),
-        ("UiList", LIST),
-        ("UiText", TEXT_T),
-        ("UiIcon", SHAPES),
-        ("UiElement", FRAME_CORNERS),
-        ("Sprite", IMAGE),
-        ("MeshRenderer", CUBE),
+    let telling = [
+        "Camera",
+        "DirectionalLight",
+        "PointLight",
+        "ParticleEmitter",
+        "AudioSource",
+        "UiButton",
+        "UiBar",
+        "UiList",
+        "UiText",
+        "UiIcon",
+        "UiElement",
+        "Sprite",
+        "MeshRenderer",
     ];
-    let has = |name: &str| node.components.contains_key(name);
-    let found = icons.iter().find(|(name, _)| has(name));
-    found.map_or(CIRCLE_DASHED, |(_, icon)| icon)
+    let has = |name: &&&str| node.components.contains_key(**name);
+    let found = telling.iter().find(has);
+    found.map_or((CUBE_TRANSPARENT, GRAY), |name| of_component(name))
+}
+
+/// The groups of the Create menu, and what is in them.
+pub fn of_template(name: &str) -> (&'static str, Color32) {
+    match name {
+        "Empty" => (CUBE_TRANSPARENT, GRAY),
+        "3D" | "Cube" => (CUBE, CYAN),
+        "Sphere" | "Falling ball" => (CIRCLE, CYAN),
+        "Cylinder" => (CYLINDER, CYAN),
+        "Capsule" => (PILL, CYAN),
+        "Plane" => (SQUARE, CYAN),
+        "Water" => (WAVES, BLUE),
+        "Grass" | "Grass tufts" | "Long grass" => (GRAINS, GREEN),
+        "Bush" => (PLANT, GREEN),
+        "Paths" | "Straight path" | "Path bend" | "Path crossing" => (PATH, APRICOT),
+        "Railway track" | "Railway bend" => (TRAIN_SIMPLE, APRICOT),
+        "Path edges" | "Stones" | "Cobblestones" | "Dirt bank" => (WALL, APRICOT),
+        "Snow bank" | "Ice" => (SNOWFLAKE, CYAN),
+        "2D" | "Sprite" | "Solid block" => (IMAGE, GREEN),
+        "Physics" => (ATOM, GREEN),
+        "Falling box" | "Falling block (2D)" => (CUBE, GREEN),
+        "Light" | "Point light" => (LIGHTBULB, YELLOW),
+        "Sun" => (SUN, YELLOW),
+        "Camera" | "3D camera" | "2D camera" => (VIDEO_CAMERA, BLUE),
+        "Sound" => (SPEAKER_HIGH, PURPLE),
+        "Interface" => (FRAME_CORNERS, PINK),
+        "Text" => (TEXT_T, PINK),
+        "Icon" => (SHAPES, PINK),
+        "Panel" => (RECTANGLE, PINK),
+        "Image" => (IMAGE, PINK),
+        "Button" => (CURSOR_CLICK, PINK),
+        "Bar" | "Slider" => (SLIDERS_HORIZONTAL, PINK),
+        "List" => (LIST, PINK),
+        _ => (SPARKLE, APRICOT),
+    }
 }
 
 use crate::templates::{Angle, Camera, Game, Kind, Platform};
 
-pub fn of_kind(kind: Kind) -> &'static str {
+pub fn of_kind(kind: Kind) -> (&'static str, Color32) {
     match kind {
-        Kind::TwoD => STACK,
-        Kind::ThreeD => CUBE,
+        Kind::TwoD => (STACK, GREEN),
+        Kind::ThreeD => (CUBE, CYAN),
     }
 }
 
@@ -92,6 +176,18 @@ pub fn of_game(game: Game) -> &'static str {
         Game::Blocks => WALL,
         Game::Adventure => COMPASS,
         Game::Puzzle => PUZZLE_PIECE,
+    }
+}
+
+pub fn color_of_game(game: Game) -> Color32 {
+    match game {
+        Game::Empty => GRAY,
+        Game::Platformer => GREEN,
+        Game::Shooter => ERROR,
+        Game::Kart => BLUE,
+        Game::Blocks => APRICOT,
+        Game::Adventure => YELLOW,
+        Game::Puzzle => PURPLE,
     }
 }
 

@@ -177,6 +177,10 @@ pub struct Workspace {
     /// Where some things were drawn in the last frame, for tests and pictures.
     pub spots: Vec<(String, egui::Rect)>,
 
+    /// What the assets show, and their small pictures.
+    pub content: crate::content::Content,
+    pub thumbs: crate::thumbs::Thumbs,
+
     pub dialog: Option<Dialog>,
     pub message: Option<(String, Instant)>,
     /// Brings a panel to the front.
@@ -250,6 +254,8 @@ impl Workspace {
             replace_search: (None, String::new()),
             quality: Quality::default(),
             spots: Vec::new(),
+            content: Default::default(),
+            thumbs: Default::default(),
             dialog: None,
             message: None,
             show: None,
@@ -833,6 +839,7 @@ impl Workspace {
                 let world = &mut play.live.app.world;
                 self.project.load_asset(world, kind, &name).ok();
             }
+            self.renew_thumbs();
             if matches!(kind, AssetKind::Prefab | AssetKind::Model) {
                 self.live.forget_prefab(&name);
             }
@@ -852,6 +859,11 @@ impl Workspace {
                 }
             }
         }
+    }
+
+    /// Another world with the project's assets that shows this document.
+    pub fn live_for(&self, document: &Document) -> Live {
+        self.live.play(self.setup, document, "", true)
     }
 
     /// Updates the lists of names that fields can refer to.

@@ -36,7 +36,7 @@ pub use tools::{call, document, list};
 
 /// Pictures are made smaller than this, so that they stay quick to look at.
 const WIDEST: u32 = 1600;
-/// How long the bar at the top shows what the assistant did.
+/// How long the bar at the bottom shows what the assistant did.
 const SHOWN: Duration = Duration::from_secs(8);
 /// How long after its last call the assistant counts as being at work.
 const AT_WORK: Duration = Duration::from_secs(90);
@@ -51,7 +51,7 @@ const COUNTED: Duration = Duration::from_millis(500);
 /// How long a picture may wait for the next frame.
 const PICTURE_WAIT: Duration = Duration::from_secs(5);
 
-/// What the assistant did last, and when. The bar at the top shows it.
+/// What the assistant did last, and when. The bar at the bottom shows it.
 static ACTIVITY: Mutex<Option<(String, Instant)>> = Mutex::new(None);
 
 pub(crate) fn note(text: &str) {
@@ -71,7 +71,7 @@ pub(crate) fn note(text: &str) {
     *activity = Some((short, Instant::now()));
 }
 
-/// What to show in the bar at the top: whether an assistant is at work, and
+/// What to show in the bar at the bottom: whether an assistant is at work, and
 /// what it just did.
 pub fn activity() -> Option<(bool, Option<String>)> {
     let activity = ACTIVITY.lock().unwrap_or_else(|error| error.into_inner());

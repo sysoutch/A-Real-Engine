@@ -12,8 +12,10 @@
 #![cfg(not(target_arch = "wasm32"))]
 
 mod assistant;
+mod bars;
 mod camera;
 mod console;
+mod content;
 mod document;
 mod editor;
 mod export;
@@ -33,7 +35,10 @@ mod shell;
 mod templates;
 #[cfg(test)]
 mod tests;
+mod theme;
+mod thumbs;
 mod via;
+mod widgets;
 mod workspace;
 
 use std::path::Path;

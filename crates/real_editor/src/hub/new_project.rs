@@ -4,11 +4,11 @@ use std::path::PathBuf;
 
 use egui::{vec2, ScrollArea, Ui, UiBuilder};
 
-use super::theme::*;
 use super::widgets::{self, Mark, Weight};
 use super::{previews, Hub, Outcome};
 use crate::icons;
 use crate::templates::{self, Angle, Camera, Game, Kind, Platform, Recipe, PLATFORMS};
+use crate::theme::*;
 
 /// Width of the box on the right, and the page width from which it is beside
 /// the choices instead of below them.
@@ -166,8 +166,19 @@ fn choices(hub: &mut Hub, ui: &mut Ui) {
     cards(ui, |ui| {
         for kind in Kind::ALL {
             let chosen = hub.recipe.kind == kind;
-            let (icon, label, about) = (icons::of_kind(kind), kind.label(), kind.about());
-            let card = widgets::card(ui, width, icon, label, about, chosen, true, Mark::None);
+            let (icon, tint) = icons::of_kind(kind);
+            let (label, about) = (kind.label(), kind.about());
+            let card = widgets::card(
+                ui,
+                width,
+                None,
+                (icon, tint),
+                label,
+                about,
+                chosen,
+                true,
+                Mark::None,
+            );
             hub.spots.push((format!("kind {label}"), card.rect));
             if card.clicked() && !chosen {
                 hub.recipe.kind = kind;
@@ -184,7 +195,17 @@ fn choices(hub: &mut Hub, ui: &mut Ui) {
             let label = templates::platform_label(platform);
             let about = templates::platform_about(platform);
             let icon = icons::of_platform(platform);
-            let card = widgets::card(ui, width, icon, label, about, chosen, true, Mark::Check);
+            let card = widgets::card(
+                ui,
+                width,
+                None,
+                (icon, BLUE),
+                label,
+                about,
+                chosen,
+                true,
+                Mark::Check,
+            );
             hub.spots.push((format!("platform {label}"), card.rect));
             if card.clicked() {
                 toggle_platform(hub, platform);
@@ -193,7 +214,7 @@ fn choices(hub: &mut Hub, ui: &mut Ui) {
     });
     ui.add_space(8.0);
     match hub.refused {
-        Some(("platforms", reason)) => widgets::note(ui, icons::WARNING, reason, WARNING),
+        Some(("platforms", reason)) => widgets::note(ui, icons::WARNING, reason, WARN),
         _ => {
             let words =
                 "This sets up the controls. Finished games can be exported for Windows so far.";
@@ -207,7 +228,25 @@ fn choices(hub: &mut Hub, ui: &mut Ui) {
         for game in Game::ALL {
             let chosen = hub.recipe.game == game;
             let (icon, label, about) = (icons::of_game(game), game.label(), game.about());
-            let card = widgets::card(ui, width, icon, label, about, chosen, true, Mark::None);
+            let tint = icons::color_of_game(game);
+            // How it looks with the choices it starts with.
+            let mut usual = Recipe::new("", hub.recipe.kind, game);
+            if chosen {
+                usual = hub.recipe.clone();
+            }
+            let picture = hub.previews.of(ui.ctx(), &usual);
+            let sign = (icon, tint);
+            let card = widgets::card(
+                ui,
+                width,
+                picture,
+                sign,
+                label,
+                about,
+                chosen,
+                true,
+                Mark::None,
+            );
             hub.spots.push((format!("game {label}"), card.rect));
             if card.clicked() && !chosen {
                 hub.recipe.game = game;
@@ -320,7 +359,7 @@ fn chips(hub: &mut Hub, ui: &mut Ui, row: &'static str, choices: &[Choice]) -> O
     let nothing = nothing.then(|| choices[0].problem).flatten();
     match (nothing, pointed_at.or(refused), chosen) {
         (Some(reason), _, _) => widgets::note(ui, icons::INFO, reason, WEAK),
-        (None, Some(reason), _) => widgets::note(ui, icons::WARNING, reason, WARNING),
+        (None, Some(reason), _) => widgets::note(ui, icons::WARNING, reason, WARN),
         (None, None, Some(choice)) => widgets::note(ui, icons::INFO, choice.about, WEAK),
         (None, None, None) => {}
     }

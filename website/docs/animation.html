@@ -58,7 +58,7 @@
 <h2 id="characters-and-other-models">Characters and other models</h2>
 <p><a href="models.html">Import the model</a> and drag it into the scene. If its file has animations, the model gets an <strong>Animation Player</strong>. It starts with the animation that has &quot;idle&quot; in its name, or with the only one there is.</p>
 <div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Field</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td>Clip</td><td>The animation to play, such as <code>Run</code></td></tr><tr><td>Model</td><td>The file whose animations can be named without it</td></tr><tr><td>Speed</td><td>1 is normal, 2 is twice as fast, -1 is backwards</td></tr><tr><td>Looping</td><td>Start again at the end</td></tr><tr><td>Fade</td><td>Seconds to change from one animation to the next</td></tr><tr><td>Paused</td><td>Stand still</td></tr></tbody></table></div>
-<p>Models move while you edit. <strong>Animate</strong> above the scene turns that off.</p>
+<p>Models move while you edit. The button with the running person, at the upper right of the scene, turns that off.</p>
 <p>Animations fit every model whose parts have the same names. So a file can hold only animations, and be used by many characters. Choose such a clip with the name of its file, such as <code>models/dance.glb#Dance</code>.</p>
 <h2 id="in-scripts">In scripts</h2>
 <pre tabindex="0"><code>self.entity:play(<span class="s">&quot;Run&quot;</span>)

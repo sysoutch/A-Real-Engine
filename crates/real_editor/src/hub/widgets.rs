@@ -6,12 +6,12 @@ use egui::{
     Vec2,
 };
 
-use super::theme::*;
+use crate::theme::*;
 
 pub const BUTTON_HEIGHT: f32 = 36.0;
 pub const CHIP_HEIGHT: f32 = 36.0;
 pub const CARD_HEIGHT: f32 = 84.0;
-const ICON: f32 = 20.0;
+const ICON: f32 = 24.0;
 const PADDING: f32 = 14.0;
 
 /// Text that is not a control: it cannot be marked with the mouse.
@@ -24,6 +24,33 @@ pub fn text(ui: &mut Ui, text: &str, size: f32, color: egui::Color32) -> Respons
 pub fn section(ui: &mut Ui, title: &str) {
     text(ui, title, BODY, WEAK);
     ui.add_space(8.0);
+}
+
+/// Draws an icon, solid. The solid plus is a square with a hole, so that one
+/// is drawn as lines.
+pub fn sign_at(
+    painter: &egui::Painter,
+    at: Pos2,
+    align: Align2,
+    icon: &str,
+    size: f32,
+    color: egui::Color32,
+) {
+    if icon != crate::icons::PLUS {
+        use crate::icons::{CIRCLE, SQUARE, X};
+        // An empty box must not look full.
+        let kind = if [X, SQUARE, CIRCLE].contains(&icon) {
+            font(size)
+        } else {
+            solid(size)
+        };
+        painter.text(at, align, icon, kind, color);
+        return;
+    }
+    let middle = align.anchor_size(at, vec2(size, size)).center();
+    let (arm, line) = (size * 0.36, Stroke::new(2.2, color));
+    painter.hline(middle.x - arm..=middle.x + arm, middle.y, line);
+    painter.vline(middle.x, middle.y - arm..=middle.y + arm, line);
 }
 
 fn fade(color: egui::Color32, enabled: bool) -> egui::Color32 {
@@ -66,19 +93,26 @@ pub enum Mark {
     Check,
 }
 
-/// A large choice with an icon, a name and a line about it.
+/// A large choice with an icon, a name and a line about it, and perhaps a
+/// picture above them.
 #[allow(clippy::too_many_arguments)]
 pub fn card(
     ui: &mut Ui,
     width: f32,
-    icon: &str,
+    picture: Option<egui::TextureId>,
+    (icon, tint): (&str, egui::Color32),
     title: &str,
     about: &str,
     chosen: bool,
     enabled: bool,
     mark: Mark,
 ) -> Response {
-    let (rect, response) = ui.allocate_exact_size(vec2(width, CARD_HEIGHT), Sense::click());
+    let above = match picture {
+        Some(_) => (width / super::previews::SHAPE).round(),
+        None => 0.0,
+    };
+    let size = vec2(width, above + CARD_HEIGHT);
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
     if !ui.is_rect_visible(rect) {
         return response;
     }
@@ -101,32 +135,49 @@ pub fn card(
         Stroke::new(if chosen { 1.5 } else { 1.0 }, fade(line, enabled)),
         StrokeKind::Inside,
     );
-    let inside = rect.shrink(PADDING);
-    let icon_color = if chosen { ACCENT } else { TEXT };
-    painter.text(
-        inside.left_top() + vec2(0.0, 1.0),
+    if let Some(picture) = picture {
+        let place = rect.with_max_y(rect.top() + above).shrink(1.5);
+        let round = egui::CornerRadius {
+            nw: RADIUS as u8,
+            ne: RADIUS as u8,
+            sw: 0,
+            se: 0,
+        };
+        // A little darker, until it is chosen or pointed at.
+        let light = if chosen { 1.0 } else { 0.8 + 0.2 * lift };
+        let source = egui::load::SizedTexture::new(picture, place.size());
+        egui::Image::new(source)
+            .corner_radius(round)
+            .tint(egui::Color32::WHITE.gamma_multiply(light))
+            .paint_at(ui, place);
+    }
+    let inside = rect.with_min_y(rect.top() + above).shrink(PADDING);
+    sign_at(
+        painter,
+        inside.left_top() - vec2(1.0, 2.0),
         Align2::LEFT_TOP,
         icon,
-        font(ICON),
-        fade(icon_color, enabled),
+        ICON,
+        fade(tint, enabled),
     );
     painter.text(
         inside.left_top() + vec2(ICON + 9.0, 1.0),
         Align2::LEFT_TOP,
         title,
-        font(HEADING),
+        medium(HEADING),
         fade(TEXT, enabled),
     );
     if mark == Mark::Check {
         let (sign, color) = match chosen {
             true => (crate::icons::CHECK_CIRCLE, ACCENT),
-            false => (crate::icons::CIRCLE, FAINT),
+            false => (crate::icons::CIRCLE, LINE),
         };
-        painter.text(
+        sign_at(
+            painter,
             inside.right_top(),
             Align2::RIGHT_TOP,
             sign,
-            font(18.0),
+            18.0,
             color,
         );
     }
@@ -170,11 +221,12 @@ pub fn chip(ui: &mut Ui, icon: &str, label: &str, chosen: bool, enabled: bool) -
     );
     let left = rect.left_center() + vec2(PADDING, 0.0);
     let icon_color = if chosen { ACCENT } else { TEXT };
-    painter.text(
+    sign_at(
+        painter,
         left,
         Align2::LEFT_CENTER,
         icon,
-        font(18.0),
+        18.0,
         fade(icon_color, enabled),
     );
     painter.text(
@@ -234,11 +286,12 @@ pub fn button(
     let painter = ui.painter();
     painter.rect_filled(rect, 6.0, fade(fill, enabled));
     let left = rect.center() - vec2(content * 0.5, 0.0);
-    painter.text(
+    sign_at(
+        painter,
         left,
         Align2::LEFT_CENTER,
         icon,
-        font(18.0),
+        18.0,
         fade(color, enabled),
     );
     painter.text(
@@ -262,11 +315,12 @@ pub fn icon_button(ui: &mut Ui, rect: Rect, id: egui::Id, icon: &str, hint: &str
         6.0,
         mix(CARD_HOVER, LINE, lift).gamma_multiply(lift.max(0.001)),
     );
-    painter.text(
+    sign_at(
+        painter,
         rect.center(),
         Align2::CENTER_CENTER,
         icon,
-        font(16.0),
+        16.0,
         mix(WEAK, TEXT, lift),
     );
     focus_ring(ui, &response, 6.0);
@@ -279,7 +333,7 @@ pub fn icon_button(ui: &mut Ui, rect: Rect, id: egui::Id, icon: &str, hint: &str
 pub fn menu_entry(
     ui: &mut Ui,
     rect: Rect,
-    icon: &str,
+    (icon, tint): (&str, egui::Color32),
     label: &str,
     here: bool,
     narrow: bool,
@@ -299,18 +353,19 @@ pub fn menu_entry(
     }
     let color = if here { TEXT } else { mix(WEAK, TEXT, lift) };
     if narrow {
-        painter.text(
+        sign_at(
+            painter,
             rect.center(),
             Align2::CENTER_CENTER,
             icon,
-            font(20.0),
-            color,
+            24.0,
+            tint,
         );
     } else {
         let left = rect.left_center() + vec2(14.0, 0.0);
-        painter.text(left, Align2::LEFT_CENTER, icon, font(18.0), color);
+        sign_at(painter, left, Align2::LEFT_CENTER, icon, 22.0, tint);
         painter.text(
-            left + vec2(28.0, 0.0),
+            left + vec2(32.0, 0.0),
             Align2::LEFT_CENTER,
             label,
             font(BODY + 0.5),
@@ -341,7 +396,7 @@ pub fn pill(ui: &Ui, right_center: Pos2, label: &str, color: egui::Color32) -> R
 pub fn note(ui: &mut Ui, icon: &str, words: &str, color: egui::Color32) {
     ui.horizontal_top(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
-        text(ui, icon, BODY + 1.0, color);
+        ui.label(RichText::new(icon).font(solid(BODY + 2.0)).color(color));
         ui.add(
             Label::new(RichText::new(words).size(SMALL).color(color))
                 .selectable(false)
@@ -365,7 +420,7 @@ pub fn one_line(ui: &Ui, at: Pos2, words: &str, size: f32, color: egui::Color32,
 /// buttons below it.
 pub fn empty(ui: &mut Ui, icon: &str, title: &str, words: &str) {
     ui.vertical_centered(|ui| {
-        text(ui, icon, 52.0, FAINT);
+        ui.label(RichText::new(icon).font(solid(64.0)).color(LINE));
         ui.add_space(10.0);
         text(ui, title, 18.0, TEXT);
         ui.add_space(4.0);
@@ -402,16 +457,17 @@ pub fn menu_switch(ui: &mut Ui, rect: Rect, label: &str, on: bool, narrow: bool)
     let color = mix(FAINT, TEXT, lift);
     let box_color = if on { mix(WEAK, ACCENT, 0.6) } else { color };
     if narrow {
-        painter.text(
+        sign_at(
+            painter,
             rect.center(),
             Align2::CENTER_CENTER,
             icon,
-            font(18.0),
+            18.0,
             box_color,
         );
     } else {
         let left = rect.left_center() + vec2(14.0, 0.0);
-        painter.text(left, Align2::LEFT_CENTER, icon, font(16.0), box_color);
+        sign_at(painter, left, Align2::LEFT_CENTER, icon, 16.0, box_color);
         painter.text(
             left + vec2(24.0, 0.0),
             Align2::LEFT_CENTER,
@@ -437,10 +493,17 @@ pub fn menu_news(ui: &mut Ui, rect: Rect, icon: &str, label: &str, narrow: bool)
         StrokeKind::Inside,
     );
     if narrow {
-        painter.text(rect.center(), Align2::CENTER_CENTER, icon, font(20.0), TEXT);
+        sign_at(
+            painter,
+            rect.center(),
+            Align2::CENTER_CENTER,
+            icon,
+            20.0,
+            TEXT,
+        );
     } else {
         let left = rect.left_center() + vec2(14.0, 0.0);
-        painter.text(left, Align2::LEFT_CENTER, icon, font(18.0), TEXT);
+        sign_at(painter, left, Align2::LEFT_CENTER, icon, 18.0, TEXT);
         painter.text(
             left + vec2(28.0, 0.0),
             Align2::LEFT_CENTER,

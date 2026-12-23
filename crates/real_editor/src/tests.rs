@@ -214,6 +214,36 @@ fn new_csharp_scripts_have_a_class_of_their_own() {
     }
 }
 
+/// With the mouse only: open a folder in the assets, pull a material out of it
+/// onto an object, and use the buttons that float over the scene.
+#[test]
+fn assets_can_be_dragged_into_the_scene() {
+    let folder = Folder::new("drag");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, &empty(false));
+    robot.wait(3);
+    let kind = real_runtime::AssetKind::Material;
+    let name = robot.workspace().new_material(None);
+    robot.workspace().content.folder = Some(kind);
+    let ball = find_by_name(&robot.workspace().document, "Ball").unwrap();
+    robot.workspace().select(ball, false);
+    robot.workspace().run(Action::Focus);
+    robot.wait(3);
+    let from = robot.spot(&format!("asset {name}")).unwrap();
+    let to = robot.workspace().view_rect.center();
+    robot.drag(from, to);
+    let node = robot.workspace().document.get(ball).unwrap().clone();
+    let mesh = node.components["MeshRenderer"].get_ron().to_string();
+    assert!(mesh.contains(&name), "{mesh}");
+
+    // A click on a tool does not reach the scene behind it.
+    let corner = robot.workspace().view_rect.min;
+    robot.workspace().select(ball, false);
+    robot.click(corner + vec2(8.0 + 2.0 + 14.0 + 60.0, 25.0));
+    assert_eq!(robot.workspace().tool, crate::gizmo::Tool::Rotate);
+    assert_eq!(robot.workspace().selection, [ball]);
+}
+
 #[test]
 fn models_can_be_imported_placed_and_unpacked() {
     let folder = Folder::new("model");
@@ -573,6 +603,8 @@ fn the_hub_makes_opens_and_forgets_projects() {
 
     let folder = Folder::new("hub");
     let mut robot = Robot::new(|_| {}, None);
+    // High enough to click everything on the page without scrolling.
+    robot.size.1 = 1200;
     let click = |robot: &mut Robot, name: &str| {
         robot.wait(2);
         let spot = robot.editor.hub.spot(name);
