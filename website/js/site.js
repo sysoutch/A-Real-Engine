@@ -136,6 +136,11 @@ for (const stage of document.querySelectorAll(".stage")) {
     stage.classList.add("playing");
     screen.append(frame, bar);
     frame.focus({ preventScroll: true });
+    // The game may be larger than what is left of the window below its button.
+    if (screen !== stage) {
+      const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      screen.scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
+    }
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     screen.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
   });
