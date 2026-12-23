@@ -29,10 +29,11 @@ const CLIP: (u32, u32) = (1280, 720);
 
 type Part = fn(&mut Robot, &Path) -> Done;
 
-const PARTS: [(&str, Part); 8] = [
+const PARTS: [(&str, Part); 9] = [
     ("projects", projects),
     ("assistant", assistant),
     ("scripting", scripting),
+    ("rust", rust),
     ("models", models),
     ("2d", two_d),
     ("animation", animation),
@@ -223,6 +224,26 @@ fn projects(robot: &mut Robot, folder: &Path) -> Done {
     robot.workspace().dialog = Some(Dialog::Exported(Box::new(result)));
     robot.wait(SETTLE);
     robot.save_picture(&folder.join("export.png"))
+}
+
+/// The project of the guide about Rust while it plays, with its own component
+/// in the inspector. Only an editor that was built with the game knows it:
+/// `cargo run -p lighthouse --example editor -- --shot <folder> "docs rust"`.
+fn rust(robot: &mut Robot, folder: &Path) -> Done {
+    let project = folder.join(format!("projects-{}/Lighthouse", std::process::id()));
+    copy_folder(Path::new("games/lighthouse/project"), &project)
+        .map_err(|error| error.to_string())?;
+    robot.editor.open(&project);
+    robot.wait(3);
+    let gulls = find_by_name(&robot.workspace().document, "Gulls").ok_or("no gulls")?;
+    robot.workspace().select(gulls, false);
+    robot.show_models(folder)?;
+    robot.workspace().start();
+    robot.wait(400);
+    robot.save_picture(&folder.join("rust-editor.png"))?;
+    robot.workspace().stop();
+    robot.wait(1);
+    Ok(())
 }
 
 /// Places along the middle of the kart's track, clockwise from the start.

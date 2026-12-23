@@ -19,7 +19,9 @@ inside have licenses of their own, and an exported game comes with their texts i
 ## Do I need to know Rust?
 
 No. Games are written in [Lua](scripting.md) or [C#](csharp.md), and both have the
-same functions. Rust is only for those who want to add something to the engine.
+same functions. But you can write a whole game in Rust if you want, or only the parts
+that have to be fast, next to scripts and scenes from the editor.
+[Games in Rust](rust.md) shows both.
 
 ## Where do games run?
 

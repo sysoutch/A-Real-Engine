@@ -29,6 +29,7 @@ const pages = [
   ["assistant-tools", "The assistant's tools"],
   ["scripting", "Scripting in Lua"],
   ["csharp", "Scripting in C#"],
+  ["rust", "Games in Rust"],
   ["script-api", "Script functions"],
   ["models", "3D models"],
   ["2d", "2D games"],
@@ -46,6 +47,7 @@ const titles = {
   "assistant-tools": "All MCP tools of the game editor",
   scripting: "Game scripting in Lua",
   csharp: "Game scripting in C#",
+  rust: "Write a game in Rust, step by step",
   "script-api": "Lua and C# script functions",
   models: "3D models: glTF, low-poly versions and quality",
   "2d": "2D games with lights, shadows and pixel art",
@@ -63,6 +65,7 @@ const abouts = {
   "assistant-tools": "Everything an assistant can do in the editor, tool by tool.",
   scripting: "How to write a first script, wait, react to touches and find mistakes.",
   csharp: "What is different in C#, what you need for it, and the names of the functions.",
+  rust: "A small game from an empty folder, and Rust together with the editor, Lua and C#.",
   "script-api": "Every function and property that scripts can use, in one list.",
   models: "How to bring in glTF models, make them solid and use them in scripts.",
   "2d": "Depth, lights and shadows for flat pictures, and one game in two looks.",
@@ -91,7 +94,7 @@ const unescape = (text) =>
 const words = {
   lua: "and break do else elseif end false for function if in local nil not or repeat return then true until while",
   cs: "base bool class double else false float for foreach if in int is new null override public return static string this true var void while yield",
-  rust: "as else enum false fn for if impl in let match mut pub return self struct true use while",
+  rust: "as const continue else enum false fn for if impl in let match mod move mut pub return self struct true use while",
 };
 
 function highlight(code, language) {
@@ -117,9 +120,9 @@ function inline(text) {
     })
     .join("")
     .replace(/\[([^\]]+)\]\(#([\w-]+)\)/g, '<a href="#$2">$1</a>')
-    .replace(/\[([^\]]+)\]\(([\w-]+)\.md\)/g, (_, name, id) => {
+    .replace(/\[([^\]]+)\]\(([\w-]+)\.md(#[\w-]+)?\)/g, (_, name, id, part = "") => {
       if (!pages.some(([known]) => known === id)) throw new Error(`add docs/${id}.md to the list of pages`);
-      return `<a href="${id}.html">${name}</a>`;
+      return `<a href="${id}.html${part}">${name}</a>`;
     })
     .replace(/&lt;(https?:[^\s&]+)&gt;/g, '<a href="$1">$1</a>')
     .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '<a href="$2">$1</a>');
@@ -426,7 +429,7 @@ ${pages.map(([id, title]) => `- [${title}](${home}docs/${id}.md): ${abouts[id]}`
 - [License](${home}license.txt)
 `);
 writeFileSync(join(site, "llms-full.txt"), [`# A Real Engine\n\n> ${summary}\n`, ...pages.map(([id]) =>
-  markdownOf(id).replaceAll("](../", `](${home}`).replace(/\]\(([\w-]+\.md)\)/g, `](${home}docs/$1)`))].join("\n---\n\n"));
+  markdownOf(id).replaceAll("](../", `](${home}`).replace(/\]\(([\w-]+\.md(?:#[\w-]+)?)\)/g, `](${home}docs/$1)`))].join("\n---\n\n"));
 
 // The styles are written in tools/scss and built into the one file that the
 // pages load. Needs Sass: npm install -g sass

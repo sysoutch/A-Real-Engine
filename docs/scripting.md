@@ -182,3 +182,5 @@ app.world.resource_mut::<ScriptApi>().function(
     },
 );
 ```
+
+[Games in Rust](rust.md#functions-for-lua-and-c) shows where this code goes.

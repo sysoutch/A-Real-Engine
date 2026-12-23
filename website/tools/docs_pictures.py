@@ -34,6 +34,7 @@ PICTURES = {
         "mistake": ("mistake", (330, 620, 1440, 1152)),
         "mistake-csharp": ("mistake-csharp", (330, 620, 1440, 1152)),
     },
+    "rust": {"rust-editor": ("rust-editor", None)},
     "models": {"models": ("models", None), "replace": ("replace", (0, 0, 1440, 900))},
     "2d": {"lights-2d": ("lights", None)},
     "animation": {"states": ("states", [(1443, 538, 1917, 1345), (1443, 1345, 1917, 2084)]), "sheet": ("sheet", None)},
@@ -117,8 +118,10 @@ def film(guide, name, taken):
 
 
 def take(guide):
+    # The guide about Rust shows an editor that was built with a game.
+    editor = "examples/editor" if guide == "rust" else "real_editor"
     with tempfile.TemporaryDirectory() as folder:
-        run = [root / "target/release/real_editor", "--shot", folder, f"docs {guide}"]
+        run = [root / "target/release" / editor, "--shot", folder, f"docs {guide}"]
         subprocess.run(run, cwd=root, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         taken = Path(folder) / guide
         for name, (file, part) in PICTURES[guide].items():
@@ -134,6 +137,11 @@ def take(guide):
             save(picture, name)
         for name in CLIPS.get(guide, {}):
             film(guide, name, taken)
+        if guide == "rust":
+            run = [root / "target/release/examples/guide_pictures", "--shot", folder, "1600x900"]
+            subprocess.run(run, cwd=root, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            for name in ("marble", "lighthouse"):
+                save(Image.open(Path(folder) / f"{name}.png"), name)
         if guide == "projects":
             grid("games", 3, [(label, previews / f"{file}.jpg") for label, file in GAMES])
             grid("cameras", 3, [(label, previews / f"{file}.jpg") for label, file in CAMERAS])
@@ -175,6 +183,9 @@ if not shutil.which("ffmpeg"):
     sys.exit("ffmpeg is missing")
 wanted = sys.argv[1:] or [*PICTURES, "views"]
 subprocess.run(["cargo", "build", "--release", "-q", "-p", "real_editor"], cwd=root, check=True)
+if "rust" in wanted:
+    games = ["-p", "lighthouse", "--example", "editor", "-p", "real_demos", "--example", "guide_pictures"]
+    subprocess.run(["cargo", "build", "--release", "-q", *games], cwd=root, check=True)
 # Three at a time: more would only wait for the graphics card.
 with ThreadPoolExecutor(3) as pool:
     for name in pool.map(lambda name: views() if name == "views" else take(name), wanted):

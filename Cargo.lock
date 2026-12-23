@@ -1990,6 +1990,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "lighthouse"
+version = "0.3.1"
+dependencies = [
+ "bevy_ecs",
+ "js-sys",
+ "real_editor",
+ "real_engine",
+ "real_runtime",
+ "real_scene",
+ "real_script",
+ "serde",
+]
+
+[[package]]
 name = "linebender_resource_handle"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3318,6 +3332,7 @@ version = "0.3.1"
 dependencies = [
  "bevy_ecs",
  "image",
+ "lighthouse",
  "pollster",
  "real_animation",
  "real_audio",

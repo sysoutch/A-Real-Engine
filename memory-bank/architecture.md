@@ -13,6 +13,7 @@
 | `real_runtime` | Project folders and their files; plays a project |
 | `real_editor` | The editor. Desktop only, empty on the web |
 | `real_demos` | Small games that show and test the engine; uses all crates |
+| `games/lighthouse` | The project with its own Rust from `docs/rust.md`: a component, script functions, its own editor and player |
 
 Each feature crate exposes `pub fn plugin(app: &mut App)`, used as
 `app.add_plugin(real_physics::plugin)`. Feature crates depend on `real_engine`,

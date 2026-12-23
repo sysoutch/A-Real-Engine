@@ -50,6 +50,7 @@ C# scripts also need the .NET SDK 10.
   [its tools](docs/assistant-tools.md)
 - [Scripting in Lua](docs/scripting.md) and [in C#](docs/csharp.md), and
   [all script functions](docs/script-api.md)
+- [Games in Rust](docs/rust.md), without the editor or together with it
 - [3D models](docs/models.md)
 - [Animation](docs/animation.md)
 - [User interfaces](docs/interface.md)
