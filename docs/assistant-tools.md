@@ -44,7 +44,7 @@ Shows the project's settings: name, the icon of the exported game (an image of t
 
 Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts and fonts. Also looks for files that were just written, so call it after adding files to the project folder.
 
-- `kind`: One of: scene, prefab, material, image, model, sound, script, font, sprite.
+- `kind`: One of: scene, prefab, material, image, model, sound, script, font, sprite, ground.
 
 ## project_export
 
@@ -220,6 +220,33 @@ Changes single settings of an object's particle effect, and leaves the others al
 - `image`: An image of the project for the particles, such as images/leaf.png, or "none" for the picture in the settings.
 - `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
 - `set`: Settings by name, as particles_get shows them, for example {"rate": 60, "lifetime": [0.5, 1.2], "gravity": [0, 2, 0], "shape": "Cone(angle: 0.3, radius: 0.2)", "color": [[0, [1, 0.6, 0.2, 1]], [1, [1, 0, 0, 0]]]}.
+
+## terrain_make
+
+Makes ground of volume: land that can have caves, tunnels, arches and overhangs, and that players can dig in while the game runs. It is solid, and gets rock on walls, sand on ledges near water and grass on flat tops by itself. `arch` is a river with a rock arch over it and two tunnels lit from inside, `cliffs` a river between cliffs, both with water; then `hills` and `flat`. Shape it further with terrain_shape. Take away other flat ground at the same place. For whole landscapes from a description use world_build instead.
+
+- `cell`: How fine it is, in meters. 0.5 if left out. Half of that needs four times the memory and time.
+- `height`: From the lowest to the highest place it can reach, in meters. 32 if left out.
+- `length`: Along z in meters. 96 if left out.
+- `name`
+- `parent`: The object to put it inside of: a number or a name.
+- `seed`: Another number gives another landscape.
+- `shape`, needed: One of: flat, hills, cliffs, arch.
+- `width`: Along x in meters. 96 if left out.
+
+## terrain_shape
+
+Digs, adds, paints, smooths and flattens ground made of volume, in the order given, as one step for undo. A ball with `at` and `radius`; with `to`, a tunnel or a ridge from one place to the other; with `size`, a box. Overhangs and arches are made by digging into a wall from the side. Lamps with a warm PointLight make tunnels look good.
+
+- `object`: Needed only if there is more than one: its number or name.
+- `steps`, needed
+
+## terrain_get
+
+Says how large ground made of volume is, and shows a map of its heights with marks where caves, tunnels and overhangs are. With `at`, says whether that place is inside of the ground, and all floors above and below it, for putting objects or a player there.
+
+- `at`: x, y, z in the world.
+- `object`: Needed only if there is more than one: its number or name.
 
 ## model_generate
 

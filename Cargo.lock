@@ -3371,6 +3371,7 @@ dependencies = [
  "real_scene",
  "real_script",
  "real_sprites",
+ "real_terrain",
  "real_ui",
  "rfd",
  "ron",

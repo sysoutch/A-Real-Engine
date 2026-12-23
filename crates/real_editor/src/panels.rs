@@ -174,11 +174,13 @@ impl Workspace {
                 (Key::W, Tool::Move),
                 (Key::E, Tool::Rotate),
                 (Key::R, Tool::Scale),
+                (Key::T, Tool::Shape),
             ] {
                 if key(shortcut) {
                     self.tool = tool;
                 }
             }
+            self.brush_keys(key);
             if key(Key::F) {
                 actions.push(Action::Focus);
             }
@@ -219,14 +221,23 @@ impl Workspace {
         let used = ui.scope_builder(left, |ui| {
             ui.set_clip_rect(view);
             widgets::floating(ui, "tools", |ui| {
-                for (tool, hint) in [
+                let tools = [
                     (Tool::Select, "Select (Q)"),
                     (Tool::Move, "Move (W)"),
                     (Tool::Rotate, "Rotate (E)"),
                     (Tool::Scale, "Scale (R)"),
-                ] {
+                    (
+                        Tool::Shape,
+                        "Shape ground: add, dig, smooth, flatten and paint (T)",
+                    ),
+                ];
+                // Flat games have no ground to dig in.
+                let count = tools.len() - self.camera.two_d as usize;
+                for (tool, hint) in tools.into_iter().take(count) {
                     let button = Button::new(icons::of_tool(tool), hint);
-                    if button.on(self.tool == tool).show(ui).clicked() {
+                    let button = button.on(self.tool == tool).show(ui);
+                    self.spots.push((format!("tool {tool:?}"), button.rect));
+                    if button.clicked() {
                         self.tool = tool;
                     }
                 }
@@ -365,7 +376,8 @@ impl Workspace {
             selection: &selection,
         };
         let hover = response.hover_pos();
-        if editing {
+        let brushing = editing && self.brush_ground(ui, &response, &screen, navigating);
+        if editing && !brushing {
             if response.drag_started_by(PointerButton::Primary) && !navigating {
                 if let Some(origin) = origin {
                     self.gizmo.grab(&setup, &self.document, origin);
@@ -380,9 +392,14 @@ impl Workspace {
             }
         }
 
-        if let (true, Some(at)) = (response.clicked(), response.interact_pointer_pos()) {
+        let clicked = response.clicked() && !brushing;
+        if let (true, Some(at)) = (clicked, response.interact_pointer_pos()) {
             let on_handle = editing && self.gizmo.is_over(&setup, &self.document, at);
             if !on_handle {
+                let live = match &mut self.play {
+                    Some(play) => &mut play.live,
+                    None => &mut self.live,
+                };
                 match self.picker.pick(live, &screen, at) {
                     Some(id) => self.select(id, add),
                     None if !add => {
@@ -401,8 +418,10 @@ impl Workspace {
                 let onto = self.picker.pick(&mut self.live, &screen, at);
                 let ray = screen.ray(at);
                 let normal = if self.camera.two_d { Vec3::Z } else { Vec3::Y };
-                let place = ray
-                    .plane(Vec3::ZERO, normal)
+                let ground = self.ground_at(&ray).map(|(_, place, _)| place);
+                let plane = || ray.plane(Vec3::ZERO, normal);
+                let place = ground
+                    .or_else(plane)
                     .filter(|place| place.distance(screen.eye) < 200.0 || self.camera.two_d)
                     .unwrap_or_else(|| self.camera.focus());
                 self.drop_asset(asset.0, &asset.1, place, onto);
@@ -412,6 +431,7 @@ impl Workspace {
             compass(&painter, rect, self.camera.transform());
         }
         self.scene_toolbar(ui, rect);
+        self.brush_panel(ui, rect, rect.top() + 8.0 + widgets::SMALLER + 6.0);
         self.prefab_frame(ui, rect);
     }
 
@@ -1287,8 +1307,10 @@ impl Workspace {
                 Err(problem) => log::error!("`{name}`: {problem}"),
             }
         }
-        if name == "MeshRenderer" {
-            self.material_link(ui, id);
+        match name {
+            "MeshRenderer" => self.material_link(ui, id, name),
+            "Terrain" => self.ground_links(ui, id),
+            _ => {}
         }
     }
 
@@ -1315,10 +1337,11 @@ impl Workspace {
         });
     }
 
-    fn material_link(&mut self, ui: &mut Ui, id: Id) {
+    /// Leads to the material that a component of an object uses.
+    pub fn material_link(&mut self, ui: &mut Ui, id: Id, component: &str) {
         let renderer = self.document.get(id).and_then(|node| {
-            let text = node.components.get("MeshRenderer")?;
-            self.registry().open("MeshRenderer", text).ok()
+            let text = node.components.get(component)?;
+            self.registry().open(component, text).ok()
         });
         let Some((real_scene::Value::Struct(_, fields), _)) = renderer else {
             return;

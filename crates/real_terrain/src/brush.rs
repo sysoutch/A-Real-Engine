@@ -180,7 +180,7 @@ impl Volume {
         match brush.tool {
             Tool::Paint => self.paint(brush.at, brush.radius, brush.layer),
             Tool::Add | Tool::Dig => {
-                let speed = (0.6 + brush.radius * 0.8) * strength;
+                let speed = (1.0 + brush.radius * 1.8) * strength;
                 let mut left = speed * seconds / cell;
                 let mut region: Option<Region> = None;
                 // Never further than a part of a cell at once, which keeps the

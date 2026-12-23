@@ -1,7 +1,7 @@
 //! Ground that players can dig in: in scene files, solid, and for scripts.
 
-use real_engine::prelude::*;
 use real_engine::glam::UVec3;
+use real_engine::prelude::*;
 use real_physics::{Collider, PhysicsSet};
 use real_scene::{find, name_of, Hint, Registry};
 use real_script::{Args, ScriptApi};
@@ -127,7 +127,9 @@ fn radius(args: Args, index: usize) -> Result<f32, String> {
     let radius = args.number(index)?;
     match radius > 0.0 && radius <= MOST_RADIUS {
         true => Ok(radius),
-        false => Err(format!("the radius has to be above 0 and at most {MOST_RADIUS}")),
+        false => Err(format!(
+            "the radius has to be above 0 and at most {MOST_RADIUS}"
+        )),
     }
 }
 
@@ -285,7 +287,8 @@ mod tests {
     #[test]
     fn things_stand_on_the_ground_and_fall_into_holes() {
         let mut app = game();
-        let scene = r#"(version: 1, entities: [(name: Some("Ground"), components: {"Terrain": ()})])"#;
+        let scene =
+            r#"(version: 1, entities: [(name: Some("Ground"), components: {"Terrain": ()})])"#;
         let scene = Scene::from_ron(scene).unwrap();
         real_scene::spawn(&mut app.world, &scene).unwrap();
         app.tick(1.0 / 60.0);
@@ -298,7 +301,11 @@ mod tests {
         assert!((height(&app) - 0.5).abs() < 0.1, "{}", height(&app));
 
         let place = Vec3::new(1.0, 0.0, 1.0);
-        let amount = call(&mut app, "terrain.dig", &[place.into(), 3.0.into(), 0.0.into()]);
+        let amount = call(
+            &mut app,
+            "terrain.dig",
+            &[place.into(), 3.0.into(), 0.0.into()],
+        );
         assert!(matches!(amount, real_script::Data::Number(amount) if amount > 30.0));
         wait(&mut app, 3.0);
         assert!(height(&app) < -1.8, "{}", height(&app));

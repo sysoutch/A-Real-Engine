@@ -55,6 +55,19 @@ for how to write scripts. Arguments in brackets can be left out.
 - `sky.set(name)`: Gives the game a ready-made sky and turns its sun to suit: Clear, Fair, Overcast, Storm, Golden hour, Sunset, Night, Aurora or Candy
 - `style.get()`: How the game is drawn: `"stylized"`, `"low poly"` or `"pixel art"`
 - `style.set(name)`: Draws the whole game `"stylized"`, `"low poly"` with flat facets and plain colors, or in 2D `"pixel art"` with the images whose names end with `_pixel`
+- `terrain.add(place, radius, [kind], [rough])`: Adds a ball of ground. `kind` is "auto", "grass", "sand", "rock", "earth" or "bare". Gives how many cubic meters were added
+- `terrain.changes()`: Everything that was dug, added and painted since the scene started, as text. Keep it with save.write
+- `terrain.depth(place)`: How many meters a place is inside the ground, negative outside, or nil without a Terrain. Only exact close to the surface
+- `terrain.dig(place, radius, [rough])`: Digs a ball out of the ground of a Terrain. `rough`, 0 to 1, makes the walls uneven. Gives how many cubic meters went away, 0 when nothing was there
+- `terrain.flatten(place, radius, [seconds])`: Brings the ground around a place to its height, as a brush does that is held there for some seconds (0.25)
+- `terrain.floor(place)`: The height of the first floor below a place, also inside of caves, or nil
+- `terrain.is_solid(place)`: Whether a place is inside the ground
+- `terrain.kind(place)`: What the ground is painted with there: "auto", "grass", "sand", "rock", "earth" or "bare" for what was dug free. Nil where no ground is
+- `terrain.paint(place, radius, kind)`: Changes what the ground around a place is made of, without its shape. "auto" lets height and slope decide again
+- `terrain.reset()`: Undoes everything that was dug, added and painted since the scene started
+- `terrain.restore(changes)`: Brings back what terrain.changes gave
+- `terrain.smooth(place, radius, [seconds])`: Takes bumps and edges away, as a brush does that is held there for some seconds (0.25)
+- `terrain.tunnel(from, to, radius, [rough])`: Digs a round tunnel between two places. Gives how many cubic meters went away
 - `time.delta()`: Seconds since the last frame
 - `time.now()`: Seconds since the game started
 - `time.set_speed(speed)`: 1 is normal, 0.5 is slow motion, 0 stops everything

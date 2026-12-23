@@ -23,6 +23,8 @@ pub enum Tool {
     Move,
     Rotate,
     Scale,
+    /// Shapes ground with a brush and has no handles.
+    Shape,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -118,7 +120,7 @@ impl Setup<'_> {
     fn parts(&self) -> &'static [Part] {
         use Part::*;
         match (self.tool, self.two_d) {
-            (Tool::Select, _) => &[],
+            (Tool::Select | Tool::Shape, _) => &[],
             (Tool::Move, true) | (Tool::Scale, true) => &[Center, Axis(0), Axis(1)],
             (Tool::Move, false) => &[
                 Center,
@@ -346,7 +348,7 @@ impl Drag {
         let (from, to) = (setup.screen.ray(self.start), setup.screen.ray(pointer));
         let snap = setup.snap;
         Some(match (setup.tool, self.part) {
-            (Tool::Select, _) => return None,
+            (Tool::Select | Tool::Shape, _) => return None,
             (Tool::Move, Part::Axis(axis)) => {
                 let axis = axes[axis];
                 let distance = to.along(pivot, axis)? - from.along(pivot, axis)?;

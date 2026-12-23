@@ -19,7 +19,7 @@ use real_ui::{UiState, UiText};
 use serde_json::{json, Map, Value};
 
 use super::ron_text::{merge, unknown};
-use super::{animation, generate, interface, particles, prefabs, sight, sprites};
+use super::{animation, generate, interface, particles, prefabs, sight, sprites, terrain};
 use super::{Outcome, State, View};
 use crate::console;
 use crate::document::{Id, Node};
@@ -105,7 +105,7 @@ const TOOLS: &[Tool] = &[
     Tool {
         name: "project_files",
         about: "Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts and fonts. Also looks for files that were just written, so call it after adding files to the project folder.",
-        input: r#""properties": {"kind": {"enum": ["scene", "prefab", "material", "image", "model", "sound", "script", "font", "sprite"]}}"#,
+        input: r#""properties": {"kind": {"enum": ["scene", "prefab", "material", "image", "model", "sound", "script", "font", "sprite", "ground"]}}"#,
         run: project_files,
     },
     Tool {
@@ -301,6 +301,49 @@ const TOOLS: &[Tool] = &[
             "image": {"type": "string", "description": "An image of the project for the particles, such as images/leaf.png, or \"none\" for the picture in the settings."}
         }, "required": ["object"]"#,
         run: particles::set,
+    },
+    Tool {
+        name: "terrain_make",
+        about: "Makes ground of volume: land that can have caves, tunnels, arches and overhangs, and that players can dig in while the game runs. It is solid, and gets rock on walls, sand on ledges near water and grass on flat tops by itself. `arch` is a river with a rock arch over it and two tunnels lit from inside, `cliffs` a river between cliffs, both with water; then `hills` and `flat`. Shape it further with terrain_shape. Take away other flat ground at the same place. For whole landscapes from a description use world_build instead.",
+        input: r#""properties": {
+            "shape": {"type": "string", "enum": ["flat", "hills", "cliffs", "arch"]},
+            "name": {"type": "string"},
+            "width": {"type": "number", "description": "Along x in meters. 96 if left out."},
+            "length": {"type": "number", "description": "Along z in meters. 96 if left out."},
+            "height": {"type": "number", "description": "From the lowest to the highest place it can reach, in meters. 32 if left out."},
+            "cell": {"type": "number", "description": "How fine it is, in meters. 0.5 if left out. Half of that needs four times the memory and time."},
+            "seed": {"type": "integer", "description": "Another number gives another landscape."},
+            "parent": {"description": "The object to put it inside of: a number or a name.", "type": ["integer", "string"]}
+        }, "required": ["shape"]"#,
+        run: terrain::make,
+    },
+    Tool {
+        name: "terrain_shape",
+        about: "Digs, adds, paints, smooths and flattens ground made of volume, in the order given, as one step for undo. A ball with `at` and `radius`; with `to`, a tunnel or a ridge from one place to the other; with `size`, a box. Overhangs and arches are made by digging into a wall from the side. Lamps with a warm PointLight make tunnels look good.",
+        input: r#""properties": {
+            "object": {"description": "Needed only if there is more than one: its number or name.", "type": ["integer", "string"]},
+            "steps": {"type": "array", "items": {"type": "object", "properties": {
+                "do": {"type": "string", "enum": ["dig", "add", "paint", "smooth", "flatten"]},
+                "at": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 3, "description": "[x, y, z] in the world, or [x, z] for the surface seen from above."},
+                "to": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 3, "description": "The other end, for dig, add and paint."},
+                "radius": {"type": "number", "description": "In meters. 2 if left out."},
+                "size": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3, "description": "A box instead of a ball: its full size."},
+                "kind": {"type": "string", "enum": ["auto", "grass", "sand", "rock", "earth", "bare"], "description": "What it is made of, for add and paint. auto: by itself, from slope and height."},
+                "rough": {"type": "number", "description": "0 for clean walls, 1 for broken rock. 0.5 if left out. For dig and add."},
+                "level": {"type": "number", "description": "The height that flatten goes to. That of `at` if left out."},
+                "strength": {"type": "number", "description": "0 to 1, for smooth and flatten."}
+            }, "required": ["do", "at"]}}
+        }, "required": ["steps"]"#,
+        run: terrain::shape_it,
+    },
+    Tool {
+        name: "terrain_get",
+        about: "Says how large ground made of volume is, and shows a map of its heights with marks where caves, tunnels and overhangs are. With `at`, says whether that place is inside of the ground, and all floors above and below it, for putting objects or a player there.",
+        input: r#""properties": {
+            "object": {"description": "Needed only if there is more than one: its number or name.", "type": ["integer", "string"]},
+            "at": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3, "description": "x, y, z in the world."}
+        }"#,
+        run: terrain::get,
     },
     Tool {
         name: "model_generate",
@@ -935,6 +978,7 @@ fn kind_name(kind: AssetKind) -> &'static str {
         AssetKind::Sound => "sound",
         AssetKind::Script => "script",
         AssetKind::Font => "font",
+        AssetKind::Terrain => "ground",
         AssetKind::Sprite => "sprite",
     }
 }
@@ -1025,7 +1069,11 @@ fn catalog(context: &mut Context, _: &Value) -> Answer {
         }
     }
     for (group, names) in groups {
-        let group = if group.is_empty() { "Other" } else { group };
+        let group = match group {
+            "" => "Other",
+            objects::GROUND => "Ground, made with terrain_make",
+            group => group,
+        };
         let _ = writeln!(text, "  {group}: {}", names.join(", "));
     }
     let effects: Vec<&str> = real_particles::presets::ALL
@@ -1396,6 +1444,9 @@ fn make(workspace: &mut Workspace, spec: &Value) -> Result<Id, String> {
             .ok_or_else(|| format!("There is no particle effect `{effect}`. See catalog."))?
     } else {
         let kind = text(spec, "kind").unwrap_or("Empty");
+        if crate::ground::shape_of(kind).is_some() {
+            return Err(format!("{kind} is made with terrain_make."));
+        }
         let same = |template: &&objects::Template| template.name.eq_ignore_ascii_case(kind);
         let template = TEMPLATES.iter().find(same).ok_or_else(|| {
             format!("There is no kind of object named `{kind}`. catalog lists the kinds.")

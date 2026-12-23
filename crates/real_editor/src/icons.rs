@@ -20,6 +20,7 @@ pub fn of_asset(kind: AssetKind) -> &'static str {
         AssetKind::Sound => SPEAKER_HIGH,
         AssetKind::Script => CODE,
         AssetKind::Font => TEXT_AA,
+        AssetKind::Terrain => MOUNTAINS,
         AssetKind::Sprite => CAMERA,
     }
 }
@@ -30,6 +31,7 @@ pub fn of_tool(tool: Tool) -> &'static str {
         Tool::Move => ARROWS_OUT_CARDINAL,
         Tool::Rotate => ARROWS_CLOCKWISE,
         Tool::Scale => RESIZE,
+        Tool::Shape => SHOVEL,
     }
 }
 
@@ -43,6 +45,7 @@ pub fn asset_color(kind: AssetKind) -> Color32 {
         AssetKind::Sound => PURPLE,
         AssetKind::Script => YELLOW,
         AssetKind::Font => GRAY,
+        AssetKind::Terrain => GREEN,
         AssetKind::Sprite => LIME,
     }
 }
@@ -67,6 +70,7 @@ pub fn of_component(name: &str) -> (&'static str, Color32) {
         "PointLight" | "Light2d" => (LIGHTBULB, YELLOW),
         "Shadow2d" => (MOON, GRAY),
         "MeshRenderer" => (CUBE, CYAN),
+        "Terrain" => (MOUNTAINS, GREEN),
         "Sprite" => (IMAGE, GREEN),
         "SpriteAnimation" => (FILM_STRIP, GREEN),
         "AnimationPlayer" | "AnimationStates" => (PERSON_SIMPLE_RUN, PINK),
@@ -105,6 +109,7 @@ pub fn of_node(node: &Node) -> (&'static str, Color32) {
         "PointLight",
         "Light2d",
         "ParticleEmitter",
+        "Terrain",
         "AudioSource",
         "UiButton",
         "UiBar",
@@ -133,6 +138,10 @@ pub fn of_template(name: &str) -> (&'static str, Color32) {
         "Water" => (WAVES, BLUE),
         "Grass" | "Grass tufts" | "Long grass" => (GRAINS, GREEN),
         "Bush" => (PLANT, GREEN),
+        "Ground" | "Hills" => (MOUNTAINS, GREEN),
+        "Flat ground" => (SQUARE, GREEN),
+        "Cliffs and river" => (WAVES, BLUE),
+        "Rock arch and tunnels" => (BRIDGE, APRICOT),
         "Paths" | "Straight path" | "Path bend" | "Path crossing" => (PATH, APRICOT),
         "Railway track" | "Railway bend" => (TRAIN_SIMPLE, APRICOT),
         "Path edges" | "Stones" | "Cobblestones" | "Dirt bank" => (WALL, APRICOT),

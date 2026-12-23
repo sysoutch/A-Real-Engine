@@ -358,6 +358,9 @@ impl Workspace {
                             "The game has the mouse and the keyboard. Esc gives them back."
                         }
                         (None, Some(_), _) => "Click into the game to play it.",
+                        (None, None, _) if self.tool == crate::gizmo::Tool::Shape => {
+                            "Hold the mouse button to shape. 1 to 5 change the brush, [ and ] its size."
+                        }
                         (None, None, 0) if self.camera.two_d => {
                             "Right mouse button moves the view, the wheel zooms."
                         }

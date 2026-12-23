@@ -134,6 +134,15 @@ impl Volume {
         Ok(volume)
     }
 
+    /// [`Self::to_bytes`] as text.
+    pub fn to_text(&self) -> String {
+        base64::encode(self.to_bytes())
+    }
+
+    pub fn from_text(text: &str) -> Result<Self, String> {
+        Self::from_bytes(&base64::decode(text).map_err(|error| error.to_string())?)
+    }
+
     /// What is different from `before`, as text for a saved game. Empty when
     /// nothing is.
     pub fn changes_since(&self, before: &Self) -> String {

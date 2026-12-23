@@ -284,6 +284,32 @@ impl Shape {
         changed
     }
 
+    /// Where the surface of a ball goes through the ground, as short lines on
+    /// the sides that can be seen from `eye`. Shows what a brush reaches.
+    pub fn ring(&self, middle: Vec3, radius: f32, eye: Vec3) -> Vec<[Vec3; 2]> {
+        let at = |index: &u32| Vec3::from(self.vertices[*index as usize].position);
+        let mut lines = Vec::new();
+        for triangle in self.indices.chunks_exact(3) {
+            let corners = [at(&triangle[0]), at(&triangle[1]), at(&triangle[2])];
+            let away = corners.map(|corner| corner.distance(middle) - radius);
+            if away.iter().all(|away| *away > 0.0) || away.iter().all(|away| *away <= 0.0) {
+                continue;
+            }
+            let normal = (corners[1] - corners[0]).cross(corners[2] - corners[0]);
+            if normal.dot(eye - corners[0]) <= 0.0 {
+                continue;
+            }
+            let mut ends = [(0, 1), (1, 2), (2, 0)].into_iter().filter_map(|(a, b)| {
+                let crosses = (away[a] > 0.0) != (away[b] > 0.0);
+                crosses.then(|| corners[a].lerp(corners[b], away[a] / (away[a] - away[b])))
+            });
+            if let (Some(from), Some(to)) = (ends.next(), ends.next()) {
+                lines.push([from, to]);
+            }
+        }
+        lines
+    }
+
     pub(crate) fn mesh(&self) -> Mesh {
         Mesh {
             vertices: self.vertices.clone(),
