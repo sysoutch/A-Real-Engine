@@ -478,6 +478,10 @@ impl Workspace {
             return None;
         }
         let prefab = prefab_of(file);
+        if let Some(problem) = self.refusal(&prefab) {
+            self.say(problem);
+            return None;
+        }
         if !self.project.path(&prefab).is_file() {
             // Its pictures have to be made first, which the window shows.
             self.open_sprite(Some(file));

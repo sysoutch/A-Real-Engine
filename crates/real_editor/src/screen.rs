@@ -186,6 +186,10 @@ impl Screen {
         let Some(workspace) = &mut editor.workspace else {
             return;
         };
+        if workspace.prefab().is_some() {
+            // The picture is of the scene, which waits below.
+            return;
+        }
         match &mut workspace.portrait_in {
             // A running game needs the time for itself.
             None => return,

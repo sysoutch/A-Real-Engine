@@ -482,7 +482,7 @@ impl Workspace {
     /// Exports the project as it is saved.
     pub fn export_to(&mut self, target: Target, folder: &Path) -> Result<Export, String> {
         let mut export = export(&self.project, target, folder)?;
-        if self.is_changed() {
+        if self.is_any_changed() {
             export.notes.insert(0, UNSAVED.into());
         }
         Ok(export)

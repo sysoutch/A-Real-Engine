@@ -31,6 +31,7 @@ mod objects;
 mod overlay;
 mod panels;
 mod pictures;
+mod prefab_bar;
 mod screen;
 mod scripts;
 mod serve;
