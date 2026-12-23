@@ -35,6 +35,8 @@ egui_dock = "0.23"
 egui-phosphor = { version = "0.15", features = ["fill"] }
 # The font that is used when a game brings none.
 epaint_default_fonts = "0.38.1"
+# Compresses the files of exported games. Plain Rust, so it runs in browsers.
+flate2 = "1.1"
 gilrs = "0.11.2"
 # Must match the version rapier uses.
 glam = { version = "0.33", features = ["bytemuck", "serde"] }

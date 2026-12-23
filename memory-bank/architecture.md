@@ -132,12 +132,16 @@ Exported games: `real_editor::export` copies `real_player.exe`, which lies next
 to the editor, under the game's name, and writes the project's files into a
 pack with the same name (`real_runtime::pack`). Started without a folder, the
 player opens `<its own name>.pack` next to itself. Nothing is compiled, so the
-user needs no Rust. The pack is plain and not compressed, all numbers
-little-endian: `REALPACK`, version `u32` (1), number of files `u32`, then for
-each file the length of its name `u32`, the name (its path in the project, with
-`/`), its length `u64` and its content. It holds `project.ron` and every file
-that `Project::assets` knows, a `.gltf` with its parts put into it; hidden
-folders and other files stay out. C# cannot be loaded from memory, so
+user needs no Rust. The format of the pack is described at the top of
+`real_runtime/src/pack.rs`. Version 2 has contents and a list of files that point
+to them, so what is the same is there once. Contents are compressed with deflate if
+that saves a twentieth, except images, ogg, mp3 and flac, and a checksum at the end
+finds damage. Packs of version 1 still open. A pack holds `project.ron` and every file
+that `Project::assets` knows; hidden folders and other files stay out. A `.gltf` stays
+apart from its textures and data (`parts.rs`), which are marked as parts, and
+`read_pack` puts them together. An image that only models use is a part and no file
+of its own, unless the editor was started with a game's own Rust (`run` instead of
+`run_alone`), which could ask for it. C# cannot be loaded from memory, so
 `real_script::dotnet::export` compiles the scripts into a folder `csharp` next
 to the game (`Game.dll`, `RealEngine.dll` and its settings), and
 `dotnet::use_compiled` makes the player take them from there instead of

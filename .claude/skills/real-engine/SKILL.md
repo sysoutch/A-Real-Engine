@@ -268,6 +268,8 @@ next, and `water.height` tells where the water's surface is, for boats.
   `icon` in `project_settings`, a square image of the project.
 - Pass its notes on to the user: a game with C# scripts needs .NET on the
   player's computer, and an editor built from source has no licenses file.
+- Images that only `.gltf` models use are left out as images of their own. If the
+  game needs one by its name, write the whole name into a script or scene.
 
 ## Rules
 
