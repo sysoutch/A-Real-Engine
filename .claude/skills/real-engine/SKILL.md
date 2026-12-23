@@ -75,7 +75,43 @@ A prefab is something saved once and used many times, such as a coin.
   places. With `all_alike` it changes every object made from the same one,
   for example all pines to their low-poly version.
 - `prefab_unpack` turns an object made from a prefab or model into ordinary
-  objects, when one part has to be changed, moved or removed.
+  objects, when one part of this object alone has to be changed, moved or
+  removed. It no longer follows its prefab afterwards.
+- `prefab_open` opens the prefab itself, `prefab_close` leaves it again.
+
+Change the prefab or only a copy? Ask who should show the change:
+
+| Wanted | Do |
+| --- | --- |
+| Every coin gets larger, brighter or a new part, in all scenes | `prefab_open`, change it, `prefab_close` |
+| One coin stands elsewhere, or is larger | `object_change` on that object: place, turn and size are its own |
+| One lamp shines red, the others stay | `object_change` on that object. The component you change is then its own and no longer follows the prefab, the others do |
+| One stall has no roof | `prefab_unpack` that object, then change its parts |
+| Some coins are a second kind, used often | Unpack one copy, change it, and `prefab_make` it under a new name |
+
+Editing a prefab:
+
+- After `prefab_open` the scene waits as it is, unsaved changes included.
+  `scene_objects` lists the prefab's own objects, and the tools for objects,
+  materials, the interface, particles, pictures and undo work on them. The
+  numbers of the scene's objects do not count until you are back.
+- Everything stays below the prefab's first object. It cannot be removed. Its
+  own components reach every copy, except those a copy has replaced. A copy has
+  a place, turn and size of its own, so to make all copies larger, change the
+  objects inside, not the first one.
+- `prefab_close` with `unsaved` `save` writes the file, goes back and says which
+  objects show the change and which keep their own. With `discard` it drops
+  what was not saved. `edit_undo` in the scene does not take a saved prefab
+  back: undo while the prefab is open, or open it again.
+- For a prefab inside the open one, call `prefab_open` again. `prefab_close`
+  goes back one step at a time. A prefab can never contain itself, not
+  through another one either.
+- The game cannot be started, and the sky and worlds cannot be changed, while
+  a prefab is open. The light in the picture is only for editing.
+- Always go back to the scene when you are done, and look at a picture of a
+  copy there. The scene has to be saved on its own.
+- Models (`.glb`) cannot be opened, they come from a modeling program. Leave a
+  world's own prefab alone too: change its text, the next build overwrites it.
 
 ## Worlds from text
 

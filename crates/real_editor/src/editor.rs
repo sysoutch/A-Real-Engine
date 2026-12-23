@@ -124,7 +124,7 @@ impl Editor {
     pub fn title(&self) -> String {
         match &self.workspace {
             Some(workspace) => {
-                let star = if workspace.is_changed() { "*" } else { "" };
+                let star = if workspace.is_any_changed() { "*" } else { "" };
                 format!("{}{star} - A Real Engine", workspace.project.settings.name)
             }
             None => "A Real Engine".into(),
@@ -155,6 +155,12 @@ impl Editor {
             .frame(bar)
             .show_separator_line(false)
             .show(ui, |ui| workspace.top_bar(ui, logo));
+        if workspace.prefab().is_some() {
+            egui::Panel::top("prefab")
+                .frame(egui::Frame::new())
+                .show_separator_line(false)
+                .show(ui, |ui| workspace.prefab_bar(ui));
+        }
         egui::Panel::bottom("status")
             .frame(bar)
             .show_separator_line(false)

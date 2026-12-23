@@ -68,6 +68,8 @@ anew before it changes something, so it sees what you did.
 - Add, change, copy and remove objects, many at once, with any component.
 - Save an object as a prefab, unpack one into its parts, and make objects use
   another prefab or model, also all alike at once.
+- Open a prefab and change its own file, so that all its copies follow, while
+  the scene waits as it was. See [Editing a prefab](models.md#editing-a-prefab).
 - Lay out the game's interface in pixels: where a part sticks to, how far from
   there and how large it is, and see where every part ends up on the screen.
 - Read and change the settings of a particle effect one by one.
@@ -88,8 +90,6 @@ them into the project's folder with its own means, and the editor notices.
 ## What it cannot do yet
 
 - Use the right mouse button, the wheel or a gamepad in the game.
-- Change a prefab's file after it was made. It can unpack a use of it,
-  change the parts and save them as a new prefab instead.
 - Build the game for a browser. It can export it for Windows.
 
 ## Safety

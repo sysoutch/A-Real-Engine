@@ -9,7 +9,7 @@ use crate::icons;
 use crate::panels::DraggedAsset;
 use crate::theme::*;
 use crate::widgets::{self, Tool};
-use crate::workspace::{file_label, Dialog, Next, Workspace};
+use crate::workspace::{file_label, Action, Dialog, Next, Workspace};
 
 const FOLDERS: [(AssetKind, &str); 8] = [
     (AssetKind::Scene, "Scenes"),
@@ -278,7 +278,7 @@ impl Workspace {
         let (rect, response) = ui.allocate_exact_size(tile, Sense::click_and_drag());
         self.spots.push((format!("asset {name}"), rect));
         if ui.is_rect_visible(rect) {
-            let is_open = kind == AssetKind::Scene && self.scene_name == name;
+            let is_open = self.open_name() == name;
             let chosen = match kind {
                 AssetKind::Material => self.material.as_deref() == Some(name),
                 _ => self.content.picked.as_deref() == Some(name),
@@ -315,7 +315,8 @@ impl Workspace {
         }
         let hint = match kind {
             AssetKind::Scene | AssetKind::Script => "\nDouble-click opens it",
-            AssetKind::Model | AssetKind::Prefab => "\nDrag it into the scene",
+            AssetKind::Model => "\nDrag it into the scene",
+            AssetKind::Prefab => "\nDrag it into the scene, or double-click to change it",
             AssetKind::Material => "\nDrag it onto an object, or click to change it",
             _ => "\nDrag it onto an object or into the scene",
         };
@@ -336,6 +337,7 @@ impl Workspace {
         match kind {
             AssetKind::Scene => self.go(Next::Scene(name.into())),
             AssetKind::Script => self.open_script(name),
+            AssetKind::Prefab => self.run(Action::EditPrefab(name.into())),
             _ => {}
         }
     }
@@ -344,6 +346,10 @@ impl Workspace {
         ui.set_min_width(180.0);
         let opens = matches!(kind, AssetKind::Scene | AssetKind::Script);
         if opens && widgets::entry(ui, icons::ARROW_SQUARE_OUT, GRAY, "Open") {
+            self.open_asset(kind, name);
+        }
+        let edits = kind == AssetKind::Prefab && self.open_name() != name;
+        if edits && widgets::entry(ui, icons::PENCIL_SIMPLE, BLUE, "Edit prefab") {
             self.open_asset(kind, name);
         }
         let changes = kind == AssetKind::Material;

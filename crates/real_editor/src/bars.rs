@@ -78,7 +78,7 @@ impl Workspace {
             let name = format!(
                 "{}  /  {}",
                 self.project.settings.name,
-                file_label(&self.scene_name)
+                file_label(self.open_name())
             );
             ui.add(egui::Label::new(words(&name, WEAK)).truncate());
         });
@@ -173,6 +173,7 @@ impl Workspace {
         let changed = self.is_changed();
         let color = if changed { BLUE } else { GRAY };
         let hint = match changed {
+            true if self.prefab().is_some() => "Save the prefab (Ctrl+S)",
             true => "Save the scene (Ctrl+S)",
             false => "Everything is saved (Ctrl+S)",
         };
@@ -265,8 +266,14 @@ impl Workspace {
                     "Stop (Ctrl+P). The scene goes back to how it was.",
                 ),
             };
+            // A prefab alone is no game.
+            let playable = self.prefab().is_none();
+            let hint = match playable {
+                true => hint,
+                false => "Go back to the scene to play it",
+            };
             let button = Tool::new(icon, hint).large().color(color);
-            let play = button.wide(PLAY).show(ui);
+            let play = button.wide(PLAY).enabled(playable).show(ui);
             self.spots.push(("play".into(), play.rect));
             toggle = play.clicked();
             let paused = self.play.as_ref().is_some_and(|play| play.paused);

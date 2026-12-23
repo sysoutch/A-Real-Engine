@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -96,6 +96,28 @@ struct FileOrder(usize);
 /// Scenes that others can include by name.
 #[derive(Resource, Debug, Default)]
 pub struct Prefabs(pub HashMap<String, Scene>);
+
+impl Prefabs {
+    /// Whether `inner` is somewhere inside of `outer`, also when a prefab in
+    /// between brings it along. A prefab is not inside of itself, unless it
+    /// is damaged.
+    pub fn contains(&self, outer: &str, inner: &str) -> bool {
+        let mut known = HashSet::new();
+        let mut waiting = vec![outer];
+        while let Some(name) = waiting.pop() {
+            let parts = self.0.get(name).into_iter().flat_map(|s| &s.entities);
+            for part in parts.filter_map(|part| part.prefab.as_deref()) {
+                if part == inner {
+                    return true;
+                }
+                if known.insert(part) {
+                    waiting.push(part);
+                }
+            }
+        }
+        false
+    }
+}
 
 /// The scenes a game can switch between with [`change`].
 #[derive(Resource, Debug, Default, Clone)]
@@ -526,6 +548,33 @@ mod tests {
         assert_eq!(saved.entities.len(), 1);
         assert_eq!(saved.entities[0].prefab.as_deref(), Some("tree"));
         assert!(saved.entities[0].components.contains_key("FromTheFuture"));
+    }
+
+    #[test]
+    fn prefabs_know_what_is_inside_them() {
+        let made_from = |names: &[&str]| {
+            let parts = names
+                .iter()
+                .map(|name| format!("(prefab: Some({name:?})),"));
+            let parts: String = parts.collect();
+            Scene::from_ron(&format!("(version: 1, entities: [{parts}])")).unwrap()
+        };
+        let mut prefabs = Prefabs::default();
+        for (name, inside) in [
+            ("street", vec!["lamp", "lamp", "tree"]),
+            ("lamp", vec!["bulb"]),
+            ("bulb", vec![]),
+            // Damaged, which must not go on forever.
+            ("a", vec!["b"]),
+            ("b", vec!["a"]),
+        ] {
+            prefabs.0.insert(name.into(), made_from(&inside));
+        }
+        assert!(prefabs.contains("street", "bulb"));
+        assert!(!prefabs.contains("bulb", "street"));
+        assert!(!prefabs.contains("street", "street"));
+        assert!(prefabs.contains("a", "a"));
+        assert!(!prefabs.contains("a", "lamp"));
     }
 
     #[test]

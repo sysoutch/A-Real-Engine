@@ -59,12 +59,12 @@ const SPEC: &str = r#"
 
 const SCREEN: &str = r#""screen": {"description": "The size of the screen that places are worked out for: [width, height] in pixels. 1280 x 720 if left out. Give the size of a picture of the game to get the places in that picture.", "type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2}"#;
 
-const UNSAVED: &str = r#""unsaved": {"description": "What to do with unsaved changes of the open scene. Needed only if there are some.", "enum": ["save", "discard"]}"#;
+const UNSAVED: &str = r#""unsaved": {"description": "What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some.", "enum": ["save", "discard"]}"#;
 
 const TOOLS: &[Tool] = &[
     Tool {
         name: "editor_status",
-        about: "Says which project and scene the editor shows, whether the scene has unsaved changes, whether the game is running, and what is selected. Call it first.",
+        about: "Says which project and scene the editor shows, whether a prefab is being edited instead of the scene, whether there are unsaved changes, whether the game is running, and what is selected. Call it first.",
         input: r#""properties": {}"#,
         run: status,
     },
@@ -154,13 +154,13 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "scene_save",
-        about: "Saves the scene and the materials. Changes are only in the editor until then.",
+        about: "Saves the scene and the materials. Changes are only in the editor until then. While a prefab is open for editing, saves that prefab instead, and it stays open.",
         input: r#""properties": {}"#,
         run: scene_save,
     },
     Tool {
         name: "scene_objects",
-        about: "Lists the objects of the open scene as a tree: number, name, components and position. Use the numbers in other tools.",
+        about: "Lists the objects of the open scene as a tree: number, name, components and position. Use the numbers in other tools. While a prefab is open for editing, lists the prefab's own objects.",
         input: r#""properties": {
             "filter": {"type": "string", "description": "Only objects whose name contains this."},
             "under": OBJECT
@@ -228,6 +228,18 @@ const TOOLS: &[Tool] = &[
             "name": {"type": "string", "description": "The name of the file, without folder and ending. The object's name if left out."}
         }, "required": ["object"]"#,
         run: prefabs::make,
+    },
+    Tool {
+        name: "prefab_open",
+        about: "Opens a prefab to change its own file, and with it every object made from it, in all scenes. The editor shows the prefab's objects instead of the scene, and the tools for objects, materials, the interface, particles and undo work on them as in a scene. The scene waits as it is, unsaved changes included, until prefab_close. To change a single copy, use object_change or prefab_unpack in the scene instead. Can be called again for a prefab inside the open one.",
+        input: r#""properties": {"prefab": {"type": "string", "description": "Such as prefabs/coin.prefab.ron, or just coin. Models cannot be opened."}}, "required": ["prefab"]"#,
+        run: prefabs::open,
+    },
+    Tool {
+        name: "prefab_close",
+        about: "Ends editing a prefab: saves it or drops the changes since it was last saved, and goes back to the scene as it was, or to the prefab around it. After saving, says which objects of the scene show the change and which have components of their own that replace the prefab's.",
+        input: r#""properties": {"unsaved": {"description": "Whether to save or drop the changes of the prefab. Needed only if there are some.", "enum": ["save", "discard"]}}"#,
+        run: prefabs::close,
     },
     Tool {
         name: "prefab_unpack",
@@ -487,6 +499,30 @@ impl Context<'_> {
         }
         Ok(workspace)
     }
+
+    /// Like [`Self::editing`], for what only a scene has.
+    fn in_scene(&mut self) -> Result<&mut Workspace, String> {
+        let workspace = self.editing()?;
+        if let Some(open) = workspace.prefab() {
+            return Err(format!(
+                "Only a scene has this, and the prefab {} is being edited. Call prefab_close first.",
+                open.name
+            ));
+        }
+        Ok(workspace)
+    }
+}
+
+/// Refuses to remove, copy or move the object that a prefab is.
+fn spare_root(workspace: &Workspace, ids: &[Id]) -> Result<(), String> {
+    match ids.iter().find(|&&id| workspace.is_root(id)) {
+        Some(&id) => Err(format!(
+            "Nothing was changed. {} is the prefab itself, which has to stay one object at the \
+             top. Change its components, or the objects inside it.",
+            label(workspace, id)
+        )),
+        None => Ok(()),
+    }
 }
 
 fn dialog_name(dialog: &Dialog) -> &'static str {
@@ -615,10 +651,21 @@ fn from_degrees(angles: Vec3) -> Quat {
     )
 }
 
-/// What to do before leaving a scene that has unsaved changes.
+/// What to do before leaving a scene that has unsaved changes, and the
+/// prefabs that are open on top of it.
 fn leave(workspace: &mut Workspace, arguments: &Value) -> Result<(), String> {
-    if !workspace.is_changed() {
+    if !workspace.is_any_changed() {
         return Ok(());
+    }
+    if workspace.prefab().is_some() && text(arguments, "unsaved").is_some() {
+        let save = text(arguments, "unsaved") == Some("save");
+        while workspace.prefab().is_some() {
+            if save && workspace.is_changed() && !workspace.save() {
+                return Err("The prefab could not be saved, see console_read.".into());
+            }
+            workspace.close_prefab();
+        }
+        return leave(workspace, arguments);
     }
     match text(arguments, "unsaved") {
         Some("save") if workspace.save() => Ok(()),
@@ -630,7 +677,7 @@ fn leave(workspace: &mut Workspace, arguments: &Value) -> Result<(), String> {
         }
         _ => Err(format!(
             "{} has unsaved changes. Say what to do with them: unsaved \"save\" or \"discard\".",
-            workspace.scene_name
+            workspace.open_names().join(" or ")
         )),
     }
 }
@@ -679,11 +726,23 @@ fn status(context: &mut Context, _: &Value) -> Answer {
         ""
     };
     let count = workspace.document.ids().len();
-    let _ = writeln!(
-        text,
-        "Scene: {} with {count} objects{changed}",
-        workspace.scene_name
-    );
+    match workspace.prefab() {
+        Some(open) => {
+            let mut waiting = workspace.open_names();
+            waiting.pop();
+            let _ = writeln!(
+                text,
+                "Editing the prefab {} with {count} objects{changed}. prefab_close goes back. \
+                 Waiting below it: {}",
+                open.name,
+                waiting.join(", ")
+            );
+        }
+        None => {
+            let name = &workspace.scene_name;
+            let _ = writeln!(text, "Scene: {name} with {count} objects{changed}");
+        }
+    }
     let game = match &workspace.play {
         Some(play) if play.paused => "paused",
         Some(_) => "running",
@@ -858,7 +917,7 @@ fn project_export(context: &mut Context, arguments: &Value) -> Answer {
 const WORLD_WAIT: Duration = Duration::from_secs(30);
 
 fn world_build(context: &mut Context, arguments: &Value) -> Answer {
-    let workspace = context.editing()?;
+    let workspace = context.in_scene()?;
     let name = need(arguments, "name")?;
     if !crate::via::is_installed() {
         return Err(
@@ -993,6 +1052,10 @@ fn scene_save(context: &mut Context, _: &Value) -> Answer {
         return Err("The game is running. Call game_stop first.".into());
     }
     match workspace.save() {
+        true if workspace.prefab().is_some() => done(format!(
+            "Saved the prefab {}. It is still open. prefab_close goes back to the scene.",
+            workspace.open_name()
+        )),
         true => done(format!("Saved {}.", workspace.scene_name)),
         false => Err("Could not save, see console_read.".into()),
     }
@@ -1064,7 +1127,7 @@ fn scene_objects(context: &mut Context, arguments: &Value) -> Answer {
             ));
         }
     }
-    let mut text = format!("{}: {total} objects", workspace.scene_name);
+    let mut text = format!("{}: {total} objects", workspace.open_name());
     text += match (&filter, top) {
         (Some(_), _) => " with that name\n",
         (None, Some(_)) => " there\n",
@@ -1259,6 +1322,9 @@ fn make(workspace: &mut Workspace, spec: &Value) -> Result<Id, String> {
                 "There is no prefab or model `{prefab}`. project_files lists them."
             ));
         }
+        if let Some(problem) = workspace.refusal(prefab) {
+            return Err(format!("{problem}."));
+        }
         Node {
             name: file_label(prefab),
             prefab: Some(prefab.into()),
@@ -1335,6 +1401,13 @@ fn object_change(context: &mut Context, arguments: &Value) -> Answer {
                 .as_str()
                 .is_some_and(|name| name.eq_ignore_ascii_case("none"));
             let parent = if top {
+                if workspace.prefab().is_some() {
+                    return Err(
+                        "Everything in a prefab is inside of its first object, so nothing else \
+                         can be at the top level."
+                            .into(),
+                    );
+                }
                 None
             } else {
                 Some(find(workspace, parent)?)
@@ -1358,6 +1431,7 @@ fn object_change(context: &mut Context, arguments: &Value) -> Answer {
 fn objects_delete(context: &mut Context, arguments: &Value) -> Answer {
     let workspace = context.editing()?;
     let ids = find_all(workspace, arguments)?;
+    spare_root(workspace, &ids)?;
     let names: Vec<String> = ids.iter().map(|&id| label(workspace, id)).collect();
     let before = workspace.document.ids().len();
     workspace.document.remove(&ids);
@@ -1373,6 +1447,7 @@ fn objects_delete(context: &mut Context, arguments: &Value) -> Answer {
 fn objects_duplicate(context: &mut Context, arguments: &Value) -> Answer {
     let workspace = context.editing()?;
     let ids = find_all(workspace, arguments)?;
+    spare_root(workspace, &ids)?;
     let offset = vector(arguments, "offset")?;
     let copies = workspace.document.duplicate(&ids);
     if let Some(offset) = offset {
@@ -1604,7 +1679,7 @@ fn environment_get(context: &mut Context, _: &Value) -> Answer {
 }
 
 fn sky_set(context: &mut Context, arguments: &Value) -> Answer {
-    let workspace = context.editing()?;
+    let workspace = context.in_scene()?;
     let name = need(arguments, "sky")?;
     let sky = SkyPreset::from_name(name).ok_or_else(|| {
         let names = SkyPreset::ALL.map(SkyPreset::name).join(", ");
@@ -1653,7 +1728,7 @@ fn project_settings(context: &mut Context, arguments: &Value) -> Answer {
 }
 
 fn environment_set(context: &mut Context, arguments: &Value) -> Answer {
-    let workspace = context.editing()?;
+    let workspace = context.in_scene()?;
     let change = need(arguments, "change")?;
     let old =
         ron::to_string(&*workspace.document.environment).map_err(|error| error.to_string())?;
@@ -1737,6 +1812,12 @@ fn game_start(context: &mut Context, _: &Value) -> Answer {
     let workspace = context.workspace()?;
     if workspace.play.is_some() {
         return done("The game is running already.");
+    }
+    if let Some(open) = workspace.prefab() {
+        return Err(format!(
+            "The prefab {} is being edited. Call prefab_close first, then the scene can be played.",
+            open.name
+        ));
     }
     if let Some(dialog) = &workspace.dialog {
         return Err(format!(
@@ -1937,8 +2018,9 @@ fn edit_undo(context: &mut Context, arguments: &Value) -> Answer {
         taken += 1;
     }
     done(format!(
-        "Took back {}. The scene has {} now.",
+        "Took back {}. {} has {} now.",
         counted(taken as usize, "step"),
+        workspace.open_name(),
         counted(workspace.document.ids().len(), "object"),
     ))
 }
@@ -1952,8 +2034,9 @@ fn edit_redo(context: &mut Context, arguments: &Value) -> Answer {
         done_again += 1;
     }
     done(format!(
-        "Did {} again. The scene has {} now.",
+        "Did {} again. {} has {} now.",
         counted(done_again as usize, "step"),
+        workspace.open_name(),
         counted(workspace.document.ids().len(), "object"),
     ))
 }

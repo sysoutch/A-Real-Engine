@@ -58,6 +58,18 @@ pub struct Thumbs {
     frame: u32,
 }
 
+impl Thumbs {
+    /// Makes the pictures of these files again, and shows the old ones until
+    /// then.
+    pub fn outdated(&mut self, names: &[String]) {
+        for name in names {
+            if let Some(thumb) = self.done.get_mut(name) {
+                thumb.source = Source::File(None);
+            }
+        }
+    }
+}
+
 /// A picture that the renderer has to make.
 pub struct Job {
     name: String,

@@ -28,6 +28,10 @@ use crate::objects;
 use crate::overlay::Picker;
 use crate::templates;
 
+mod prefab;
+
+pub use prefab::Opened;
+
 const UNDO_STEPS: usize = 300;
 const AUTOSAVE_AFTER: Duration = Duration::from_secs(30);
 /// How often to look for files that were changed by other programs.
@@ -51,6 +55,8 @@ pub enum Next {
     CloseProject,
     Scene(String),
     NewScene(String),
+    /// From a prefab back to what was open before it.
+    Back,
 }
 
 pub enum Dialog {
@@ -82,6 +88,9 @@ pub struct Recovery {
     scene_name: String,
     scene: Scene,
     materials: BTreeMap<String, MaterialFile>,
+    /// The prefabs that were being edited, each opened from the one before.
+    #[serde(default)]
+    prefabs: Vec<(String, Scene)>,
 }
 
 #[derive(Debug, Clone)]
@@ -95,6 +104,8 @@ pub enum Action {
     MakePrefab(Id),
     /// Makes the parts of a prefab or model ordinary objects.
     Unpack(Id),
+    /// Opens a prefab to change its own objects.
+    EditPrefab(String),
     /// Makes an object use another prefab or model. With `true`, every object
     /// made from the same one does.
     Replace(Id, String, bool),
@@ -129,6 +140,9 @@ pub struct Workspace {
     saved: Document,
     undo: Vec<Document>,
     redo: Vec<Document>,
+    /// Prefabs that are being edited instead of the scene, each opened from
+    /// the one before it.
+    opened: Vec<Opened>,
 
     pub live: Live,
     pub play: Option<Play>,
@@ -223,6 +237,7 @@ impl Workspace {
             document,
             undo: Vec::new(),
             redo: Vec::new(),
+            opened: Vec::new(),
             live,
             play: None,
             game_focus: false,
@@ -321,6 +336,7 @@ impl Workspace {
 
     /// Makes everything since the last call one undo step.
     pub fn commit(&mut self) {
+        self.settle();
         if self.document.is_same(&self.committed) {
             return;
         }
@@ -405,6 +421,7 @@ impl Workspace {
                     self.rename = Some((id, node.name.clone()));
                 }
             }
+            Action::Duplicate | Action::Delete if self.keeps_root(&self.selection.clone()) => {}
             Action::Duplicate => {
                 self.selection = self.document.duplicate(&self.selection);
             }
@@ -419,6 +436,12 @@ impl Workspace {
                 }
             }
             Action::Unpack(id) => self.unpack(id),
+            Action::EditPrefab(name) => {
+                if let Err(problem) = self.open_prefab(&name) {
+                    log::warn!("{problem}");
+                    self.say(problem);
+                }
+            }
             Action::Replace(id, with, all) => {
                 let ids = if all { self.alike(id) } else { vec![id] };
                 self.replace(&ids, &with);
@@ -476,7 +499,9 @@ impl Workspace {
     /// The prefabs and models an object could be made from instead.
     pub fn replacements(&self, instead_of: &str) -> Vec<(AssetKind, String)> {
         let fits = |(kind, name): &&(AssetKind, String)| {
-            matches!(kind, AssetKind::Prefab | AssetKind::Model) && name != instead_of
+            matches!(kind, AssetKind::Prefab | AssetKind::Model)
+                && name != instead_of
+                && self.refusal(name).is_none()
         };
         self.assets.iter().filter(fits).cloned().collect()
     }
@@ -495,6 +520,10 @@ impl Workspace {
         let prefabs = &self.live.app.world.resource::<Prefabs>().0;
         if !prefabs.contains_key(with) {
             self.say(format!("{with} could not be read, see the console"));
+            return None;
+        }
+        if let Some(problem) = self.refusal(with) {
+            self.say(problem);
             return None;
         }
         let mut replaced = 0;
@@ -571,9 +600,12 @@ impl Workspace {
     }
 
     fn focus(&mut self) {
+        self.look_at_objects(&self.selection.clone());
+    }
+
+    fn look_at_objects(&mut self, ids: &[Id]) {
         let mut around: Option<(Vec3, Vec3)> = None;
-        let selection = self.selection.clone();
-        for id in selection {
+        for &id in ids {
             let matrix = self.document.world_matrix(id);
             let live = match &self.play {
                 Some(play) => &play.live,
@@ -628,13 +660,23 @@ impl Workspace {
 
     pub fn paste(&mut self, text: &str) {
         match Scene::from_ron(text) {
-            Ok(scene) => self.selection = self.document.insert(&scene, None),
+            Ok(scene) => {
+                let mut prefabs = scene.entities.iter().filter_map(|e| e.prefab.as_deref());
+                match prefabs.find_map(|prefab| self.refusal(prefab)) {
+                    Some(problem) => self.say(problem),
+                    None => self.selection = self.document.insert(&scene, None),
+                }
+            }
             Err(_) => self.say("The clipboard does not contain objects"),
         }
     }
 
     /// A project file dropped into the scene view.
     pub fn drop_asset(&mut self, kind: AssetKind, name: &str, at: Vec3, onto: Option<Id>) {
+        if let Some(problem) = self.refusal(name) {
+            self.say(problem);
+            return;
+        }
         let registry = self.registry();
         let label = file_label(name);
         let node = match kind {
@@ -857,6 +899,9 @@ impl Workspace {
                 {
                     document.materials.insert(name.clone(), file.clone());
                 }
+                for document in self.waiting() {
+                    document.materials.insert(name.clone(), file.clone());
+                }
             }
         }
     }
@@ -944,15 +989,20 @@ impl Workspace {
         self.refresh();
     }
 
+    /// Saves what is being edited: the scene, or a prefab.
     pub fn save(&mut self) -> bool {
         self.commit();
-        let result = self.write_all();
+        let prefab = self.prefab().map(|open| open.name.clone());
+        let result = match &prefab {
+            Some(name) => self.save_prefab(name),
+            None => self.write_scene(),
+        };
         match result {
             Ok(()) => {
                 self.saved = self.document.clone();
-                self.forget_recovery();
+                self.renew_recovery();
                 self.refresh();
-                self.say(format!("Saved {}", self.scene_name));
+                self.say(format!("Saved {}", self.open_name()));
                 true
             }
             Err(error) => {
@@ -963,37 +1013,61 @@ impl Workspace {
         }
     }
 
-    fn write_all(&self) -> Result<(), String> {
+    fn write_scene(&self) -> Result<(), String> {
+        let text = self.document.to_scene(None).to_ron();
+        let text = text.map_err(|error| error.to_string())?;
+        self.write_materials(&text)?;
+        self.project.write(&self.scene_name, &text)
+    }
+
+    /// Writes the materials that changed, and those without a file that `text`
+    /// uses. Returns their names.
+    fn write_materials(&self, text: &str) -> Result<Vec<String>, String> {
+        let mut written = Vec::new();
         for (name, file) in &self.document.materials {
-            if self
-                .saved
-                .materials
-                .get(name)
-                .is_some_and(|old| old == file)
-            {
+            let known = self.saved.materials.get(name);
+            let changed = known.is_none_or(|old| old != file);
+            let missing = || text.contains(name) && !self.project.path(name).exists();
+            if !changed && !missing() {
                 continue;
             }
             let text = ron::ser::to_string_pretty(&**file, Default::default())
                 .map_err(|error| error.to_string())?;
             self.project.write(name, &text)?;
+            written.push(name.clone());
         }
-        let text = self.document.to_scene(None).to_ron();
-        let text = text.map_err(|error| error.to_string())?;
-        self.project.write(&self.scene_name, &text)
+        Ok(written)
     }
 
-    /// Leaves the current scene, after asking about unsaved changes.
+    /// Leaves the current scene or prefab, after asking about unsaved changes.
+    /// What waits below a prefab is asked about on its own.
     pub fn go(&mut self, next: Next) {
         if self.is_changed() {
             self.dialog = Some(Dialog::Unsaved(next));
         } else {
-            self.go_now(next);
+            self.go_without_saving(next);
         }
     }
 
-    /// Leaves without asking again. Unsaved changes are lost.
+    /// The answer to that question, or what follows when there is nothing to
+    /// ask.
+    pub fn go_without_saving(&mut self, next: Next) {
+        match (self.prefab().is_some(), next) {
+            (_, Next::Back) => self.close_prefab(),
+            (true, next) => {
+                self.close_prefab();
+                self.go(next);
+            }
+            (false, next) => self.go_now(next),
+        }
+    }
+
+    /// Leaves everything that is open without asking. Unsaved changes are lost.
     pub fn go_now(&mut self, next: Next) {
         self.stop();
+        while self.prefab().is_some() {
+            self.close_prefab();
+        }
         if !self.recovery_is_undecided() {
             self.forget_recovery();
         }
@@ -1013,6 +1087,8 @@ impl Workspace {
                 }
             }
             Next::Quit | Next::CloseProject => self.leave = Some(next),
+            // The prefabs are closed already.
+            Next::Back => {}
         }
     }
 
@@ -1056,6 +1132,13 @@ impl Workspace {
         }
         self.document = Document::from_scene(&recovery.scene, materials);
         self.commit();
+        for (name, scene) in recovery.prefabs {
+            if let Err(problem) = self.recover_prefab(&name, scene) {
+                log::error!("{name}: {problem}");
+                break;
+            }
+        }
+        self.write_recovery();
         self.say("Recovered. Save to keep it.");
     }
 
@@ -1063,6 +1146,18 @@ impl Workspace {
         // Only ever written by the editor. Missing is fine.
         std::fs::remove_file(self.project.path(RECOVERY)).ok();
         self.autosaved = (Instant::now(), self.document.clone());
+    }
+
+    /// Writes the recovery file anew when other things are open or saved, or
+    /// removes it if there is nothing left to lose.
+    fn renew_recovery(&mut self) {
+        if self.recovery_is_undecided() {
+            return;
+        }
+        match self.is_any_changed() {
+            true => self.write_recovery(),
+            false => self.forget_recovery(),
+        }
     }
 
     /// A recovery file that nobody decided about yet must survive.
@@ -1085,7 +1180,8 @@ impl Workspace {
         let materials = self.document.materials.iter();
         let recovery = Recovery {
             scene_name: self.scene_name.clone(),
-            scene: self.document.to_scene(None),
+            scene: self.scene_document().to_scene(None),
+            prefabs: self.open_prefabs(),
             materials: materials
                 .map(|(name, file)| (name.clone(), (**file).clone()))
                 .collect(),
@@ -1101,6 +1197,10 @@ impl Workspace {
     // --------------------------------------------------------------------- play
 
     pub fn start(&mut self) {
+        if self.prefab().is_some() {
+            self.say("Go back to the scene to play it");
+            return;
+        }
         self.commit();
         self.live.follow(&self.document);
         self.play = Some(Play {
@@ -1168,6 +1268,7 @@ impl Workspace {
         if !busy {
             self.commit();
         }
+        self.settle();
         let document = &self.document;
         self.selection.retain(|&id| document.get(id).is_some());
         if let Some(name) = &self.material {
@@ -1178,6 +1279,7 @@ impl Workspace {
             }
         }
         self.live.follow(document);
+        self.live.light(!self.opened.is_empty());
         if self.play.is_none() {
             let world = &mut self.live.app.world;
             if self.was_animated && !self.animate {

@@ -90,6 +90,14 @@ autosave and the live view need nothing extra. Pictures are taken after a frame
 was drawn. `real_mcp` is its own small crate because an open editor locks its
 program file, and the server must stay usable while the editor is rebuilt.
 
+Editing a prefab: `Workspace::open_prefab` (`workspace/prefab.rs`) puts the state
+of the scene (document, undo, selection, camera) on the stack `opened` and makes the
+prefab the `Document`, so every panel and tool works on it unchanged. A prefab inside
+it is one more level. `settle` keeps everything below one first object. Saving writes
+the file, gives the waiting documents the materials it needs and lets their live
+objects be made anew. `Prefabs::contains` refuses circles. The recovery file holds
+the scene and all open prefabs.
+
 Worlds: `real_editor::via` starts the program Via, reads its build folder
 (`via-build-1`: `manifest.json` and NumPy files; x east, y north, z up) and
 writes files into `worlds/<name>`. `program.rs` finds, installs and runs it,

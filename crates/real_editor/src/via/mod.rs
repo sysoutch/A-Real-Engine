@@ -20,7 +20,7 @@ pub use program::VERSION;
 pub use window::show;
 
 use crate::document::{Id, Node};
-use crate::workspace::Workspace;
+use crate::workspace::{file_label, Workspace};
 
 const WORLD_END: &str = ".toml";
 const STARTER: &str = include_str!("starter.toml");
@@ -197,6 +197,13 @@ impl Workspace {
     fn bring_in(&mut self, name: &str, made: &make::Made) -> Result<String, String> {
         let kept = make::write(made, &self.project.folder)?;
         self.refresh();
+        // While a prefab is open, the scene waits below it.
+        if self.prefab().is_some() {
+            return Ok(format!(
+                "{name} is built. Go back to the scene and drag {} into it, if it is not there yet.",
+                file_label(&made.prefab)
+            ));
+        }
         let used = |workspace: &Self| {
             let mut ids = workspace.document.ids().iter().copied();
             ids.find(|id| {

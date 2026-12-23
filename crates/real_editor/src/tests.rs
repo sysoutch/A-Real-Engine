@@ -547,6 +547,153 @@ fn prefabs_keep_what_they_were_made_from() {
     }
 }
 
+/// A project where the ball is a prefab, and a second scene object is one too.
+fn with_a_prefab(folder: &Folder) -> Robot {
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, &empty(false));
+    robot.wait(2);
+    let ball = find_by_name(&robot.workspace().document, "Ball").unwrap();
+    robot.workspace().run(Action::MakePrefab(ball));
+    robot.workspace().save();
+    robot.workspace().select(ball, false);
+    robot.wait(2);
+    robot
+}
+
+const BALL: &str = "prefabs/Ball.prefab.ron";
+
+#[test]
+fn a_prefab_is_edited_by_hand_and_left_again() {
+    let folder = Folder::new("prefab_hand");
+    let mut robot = with_a_prefab(&folder);
+    let scene = robot.workspace().document.clone();
+
+    // The button in the inspector opens it, and the bar has the way back.
+    assert!(robot.workspace().spot("leave prefab").is_none());
+    let edit = robot.spot("edit prefab").unwrap();
+    robot.click(edit);
+    robot.wait(2);
+    assert_eq!(robot.workspace().open_name(), BALL);
+    let root = robot.workspace().selection[0];
+    assert!(robot.workspace().is_root(root));
+    robot.workspace().start();
+    assert!(robot.workspace().play.is_none());
+
+    // The first object can be neither removed nor dragged out.
+    robot.workspace().run(Action::SelectAll);
+    robot.workspace().run(Action::Delete);
+    assert_eq!(robot.workspace().document.ids(), [root]);
+    robot.workspace().document.remove(&[root]);
+    robot.wait(1);
+    assert_eq!(robot.workspace().document.ids(), [root]);
+
+    // Something new keeps its place in the world and gets inside.
+    robot.workspace().run(Action::Create("Cube", None));
+    let cube = robot.workspace().selection[0];
+    robot.wait(2);
+    let node = robot.workspace().document.get(cube).cloned().unwrap();
+    assert_eq!(node.parent, Some(root));
+    robot.workspace().undo();
+    robot.wait(1);
+    assert!(!robot.workspace().is_changed());
+    robot.workspace().redo();
+    robot.wait(1);
+
+    // Leaving asks. Without saving, the scene is back and nothing happened.
+    let back = robot.spot("leave prefab").unwrap();
+    robot.click(back);
+    let Some(Dialog::Unsaved(next)) = robot.workspace().dialog.take() else {
+        panic!("nobody was asked");
+    };
+    assert_eq!(next, Next::Back);
+    robot.workspace().go_without_saving(next);
+    robot.wait(1);
+    assert!(robot.workspace().prefab().is_none());
+    assert!(robot.workspace().document.is_same(&scene));
+
+    // Double-clicking the file opens it too. Saving with the bar's button
+    // stays in the prefab.
+    robot.workspace().content.folder = Some(real_runtime::AssetKind::Prefab);
+    // Long after the last click, or these would count as three.
+    robot.wait(60);
+    let tile = robot.spot(&format!("asset {BALL}")).unwrap();
+    robot.click(tile);
+    robot.click(tile);
+    robot.wait(2);
+    assert_eq!(robot.workspace().open_name(), BALL);
+    robot.workspace().run(Action::Create("Cube", None));
+    robot.wait(2);
+    let save = robot.spot("save prefab").unwrap();
+    robot.click(save);
+    assert!(!robot.workspace().is_changed());
+    assert_eq!(robot.workspace().open_name(), BALL);
+    let back = robot.spot("leave prefab").unwrap();
+    robot.click(back);
+    robot.wait(1);
+    assert!(robot.workspace().document.is_same(&scene));
+    let text = std::fs::read_to_string(folder.0.join(BALL)).unwrap();
+    assert!(text.contains("Cube"), "{text}");
+}
+
+#[test]
+fn closing_asks_about_the_prefab_and_then_about_the_scene() {
+    let folder = Folder::new("prefab_close");
+    let mut robot = with_a_prefab(&folder);
+    robot.workspace().run(Action::Create("Sphere", None));
+    robot.wait(1);
+    robot.workspace().open_prefab(BALL).unwrap();
+    robot.workspace().run(Action::Create("Cube", None));
+    robot.wait(1);
+    assert!(robot.editor.title().contains('*'));
+    robot.editor.close();
+    let Some(Dialog::Unsaved(next)) = robot.workspace().dialog.take() else {
+        panic!("not asked about the prefab");
+    };
+    assert_eq!(robot.workspace().open_name(), BALL);
+    robot.workspace().go_without_saving(next);
+    let Some(Dialog::Unsaved(next)) = robot.workspace().dialog.take() else {
+        panic!("not asked about the scene");
+    };
+    assert!(robot.workspace().prefab().is_none() && !robot.editor.quit);
+    robot.workspace().go_without_saving(next);
+    robot.wait(1);
+    assert!(robot.editor.quit);
+}
+
+#[test]
+fn unsaved_work_on_a_prefab_and_its_scene_can_be_recovered() {
+    let folder = Folder::new("prefab_recover");
+    let mut robot = with_a_prefab(&folder);
+    robot.workspace().run(Action::Create("Sphere", None));
+    robot.wait(1);
+    robot.workspace().open_prefab(BALL).unwrap();
+    robot.workspace().run(Action::Create("Cube", None));
+    robot.wait(1);
+    robot.workspace().write_recovery();
+
+    // As after a crash.
+    robot.editor.open(&folder.0);
+    robot.wait(1);
+    let workspace = robot.workspace();
+    let Some(Dialog::Recover(recovery)) = workspace.dialog.take() else {
+        panic!("nothing to recover");
+    };
+    workspace.recover(*recovery);
+    robot.wait(1);
+    let workspace = robot.workspace();
+    assert_eq!(workspace.open_name(), BALL);
+    assert!(find_by_name(&workspace.document, "Cube").is_some());
+    assert!(workspace.is_changed());
+    // Saving the prefab keeps the copy of the scene, which is not saved yet.
+    assert!(workspace.save());
+    let recovery = folder.0.join(".editor/recovery.ron");
+    assert!(recovery.exists());
+    workspace.go(Next::Back);
+    assert!(find_by_name(&workspace.document, "Sphere").is_some());
+    assert!(workspace.save());
+    assert!(!recovery.exists());
+}
+
 #[test]
 fn models_move_while_editing_and_playing() {
     let folder = Folder::new("animation");

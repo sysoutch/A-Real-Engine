@@ -6,20 +6,20 @@ This page is written by `cargo run -p real_editor -- --tools docs/assistant-tool
 
 ## editor_status
 
-Says which project and scene the editor shows, whether the scene has unsaved changes, whether the game is running, and what is selected. Call it first.
+Says which project and scene the editor shows, whether a prefab is being edited instead of the scene, whether there are unsaved changes, whether the game is running, and what is selected. Call it first.
 
 ## editor_close
 
 Closes the editor. Only when the user asks for it, or when the editor itself has to be built again.
 
-- `unsaved`: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.
+- `unsaved`: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.
 
 ## project_open
 
 Opens a project in the editor: a folder with a project.ron in it.
 
 - `folder`, needed
-- `unsaved`: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.
+- `unsaved`: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.
 
 ## project_create
 
@@ -32,7 +32,7 @@ Makes a new project from one of the editor's presets and opens it. The folder mu
 - `kind`, needed: One of: 2D, 3D.
 - `name`: The name of the game. The folder's name if left out.
 - `platforms`: Desktop if left out. Mobile adds buttons on the screen.
-- `unsaved`: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.
+- `unsaved`: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.
 
 ## project_settings
 
@@ -78,22 +78,22 @@ Shows a component with all its fields and their usual values, as it is written i
 Opens another scene of the project.
 
 - `scene`, needed: Such as scenes/level2.scene.ron, or just level2.
-- `unsaved`: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.
+- `unsaved`: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.
 
 ## scene_new
 
 Makes a new scene with a camera and a light, saves it and opens it.
 
 - `name`, needed
-- `unsaved`: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.
+- `unsaved`: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.
 
 ## scene_save
 
-Saves the scene and the materials. Changes are only in the editor until then.
+Saves the scene and the materials. Changes are only in the editor until then. While a prefab is open for editing, saves that prefab instead, and it stays open.
 
 ## scene_objects
 
-Lists the objects of the open scene as a tree: number, name, components and position. Use the numbers in other tools.
+Lists the objects of the open scene as a tree: number, name, components and position. Use the numbers in other tools. While a prefab is open for editing, lists the prefab's own objects.
 
 - `filter`: Only objects whose name contains this.
 - `under`: An object of the scene: its number from scene_objects, or its name if only one object has it.
@@ -155,6 +155,18 @@ Saves an object with everything inside it as a prefab file, and makes the object
 
 - `name`: The name of the file, without folder and ending. The object's name if left out.
 - `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
+
+## prefab_open
+
+Opens a prefab to change its own file, and with it every object made from it, in all scenes. The editor shows the prefab's objects instead of the scene, and the tools for objects, materials, the interface, particles and undo work on them as in a scene. The scene waits as it is, unsaved changes included, until prefab_close. To change a single copy, use object_change or prefab_unpack in the scene instead. Can be called again for a prefab inside the open one.
+
+- `prefab`, needed: Such as prefabs/coin.prefab.ron, or just coin. Models cannot be opened.
+
+## prefab_close
+
+Ends editing a prefab: saves it or drops the changes since it was last saved, and goes back to the scene as it was, or to the prefab around it. After saving, says which objects of the scene show the change and which have components of their own that replace the prefab's.
+
+- `unsaved`: Whether to save or drop the changes of the prefab. Needed only if there are some. One of: save, discard.
 
 ## prefab_unpack
 

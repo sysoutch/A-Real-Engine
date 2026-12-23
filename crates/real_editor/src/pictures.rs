@@ -346,11 +346,14 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "previews" => previews_tour(&mut robot, folder),
         "export" => export_tour(&mut robot, folder),
         "worlds" => worlds_tour(&mut robot, folder),
+        "prefab" => prefab_tour(&mut robot, folder, &PANEL_SIZES),
+        "prefab small" => prefab_tour(&mut robot, folder, &PANEL_SIZES[..2]),
+        "prefab large" => prefab_tour(&mut robot, folder, &PANEL_SIZES[2..]),
         "panels" => panels_tour(&mut robot, folder, &PANEL_SIZES),
         "panels small" => panels_tour(&mut robot, folder, &PANEL_SIZES[..2]),
         "panels large" => panels_tour(&mut robot, folder, &PANEL_SIZES[2..]),
         _ => Err(format!(
-            "there is no part named `{part}`. Known: replacer, website, assistant, hub, previews, export, worlds"
+            "there is no part named `{part}`. Known: replacer, website, assistant, hub, previews, export, worlds, prefab"
         )),
     }
 }
@@ -409,6 +412,106 @@ fn worlds_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     camera.look_at(Vec3::new(-8.0, 0.0, 7.0), 15.0);
     robot.wait(120);
     robot.save_picture(&folder.join("worlds.png"))
+}
+
+/// Editing a prefab: from a copy in the scene, alone, one inside of another,
+/// one with an interface, and what is asked when leaving.
+fn prefab_tour(robot: &mut Robot, folder: &Path, sizes: &[(u32, u32)]) -> Result<(), String> {
+    use serde_json::json;
+    let project = folder.join(format!("project-{}-prefab", std::process::id()));
+    copy_folder(Path::new("games/coin_rush"), &project).map_err(|error| error.to_string())?;
+    robot.editor.open(&project);
+    robot.wait(3);
+    let call = |robot: &mut Robot, tool: &str, arguments: serde_json::Value| {
+        let mut state = crate::assistant::State::default();
+        crate::assistant::call(&mut robot.editor, &mut state, tool, &arguments).map(|_| ())
+    };
+    let long = "a wooden crate with a very long name";
+    call(
+        robot,
+        "objects_create",
+        json!({ "objects": [
+            { "name": "Stall" },
+            { "kind": "Cube", "name": "Table", "parent": "Stall", "position": [0, 0.5, 0], "scale": [2, 0.2, 1] },
+            { "prefab": "models/rock.glb", "name": "Rock", "parent": "Stall", "position": [1.6, 0, 0] },
+            { "name": long, "parent": "Stall", "position": [0, 1, 0] },
+            { "kind": "Cube", "name": "Box", "parent": long },
+            { "kind": "Panel", "name": "Badge" },
+            { "kind": "Text", "name": "Words", "parent": "Badge" },
+        ]}),
+    )?;
+    for object in [long, "Stall", "Badge"] {
+        call(robot, "prefab_make", json!({ "object": object }))?;
+    }
+    let (stall, inner) = (
+        "prefabs/Stall.prefab.ron",
+        format!("prefabs/{long}.prefab.ron"),
+    );
+    call(
+        robot,
+        "objects_duplicate",
+        json!({ "objects": ["Stall"], "offset": [4, 0, 0] }),
+    )?;
+    robot.workspace().save();
+    for &(width, height) in sizes {
+        robot.size = (width, height);
+        robot.editor.open(&project);
+        robot.wait(2);
+        let name = |what: &str| folder.join(format!("{width}-{what}.png"));
+        let copy = find_by_name(&robot.workspace().document, "Stall").ok_or("no stall")?;
+        robot.workspace().select(copy, false);
+        robot.workspace().run(Action::Focus);
+        robot.show_folder(AssetKind::Prefab, folder)?;
+        robot.save_picture(&name("1-copy"))?;
+        let edit = robot.spot("edit prefab")?;
+        robot.click(edit);
+        robot.show_folder(AssetKind::Prefab, folder)?;
+        robot.save_picture(&name("2-editing"))?;
+        let row = robot.spot("row Table")?;
+        robot.click(row);
+        robot.workspace().run(Action::Duplicate);
+        robot.wait(10);
+        robot.save_picture(&name("3-changed"))?;
+        robot.workspace().open_prefab(&inner)?;
+        robot.workspace().selection.clear();
+        robot.wait(10);
+        robot.save_picture(&name("4-inner"))?;
+        let back = robot.spot("leave prefab")?;
+        robot.click(back);
+        let back = robot.spot("leave prefab")?;
+        robot.click(back);
+        robot.wait(SETTLE);
+        robot.save_picture(&name("5-leaving"))?;
+        robot.workspace().dialog = None;
+        robot
+            .workspace()
+            .go_without_saving(crate::workspace::Next::Back);
+        robot.workspace().open_prefab("prefabs/Badge.prefab.ron")?;
+        robot.wait(10);
+        robot.save_picture(&name("6-interface"))?;
+        robot.workspace().close_prefab();
+        robot.workspace().open_prefab(stall)?;
+        robot.workspace().show = Some(Tab::Game);
+        robot.wait(10);
+        robot.save_picture(&name("7-game"))?;
+        robot.workspace().close_prefab();
+        robot.wait(2);
+        for spot in ["row Stall", "asset prefabs/Stall.prefab.ron"] {
+            let at = robot.spot(spot)?;
+            robot.right_click(at);
+            robot.wait(8);
+            let what = if spot.starts_with("row") {
+                "8-row-menu"
+            } else {
+                "9-file-menu"
+            };
+            robot.save_picture(&name(what))?;
+            robot.workspace().selection.clear();
+            robot.click(Pos2::new(width as f32 * 0.5, 4.0));
+            robot.wait(3);
+        }
+    }
+    Ok(())
 }
 
 const PANEL_SIZES: [(u32, u32); 4] = [(900, 600), (1280, 720), (1920, 1080), (2560, 1440)];

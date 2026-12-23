@@ -412,6 +412,7 @@ impl Workspace {
             compass(&painter, rect, self.camera.transform());
         }
         self.scene_toolbar(ui, rect);
+        self.prefab_frame(ui, rect);
     }
 
     /// Shows the scene as a weaker or stronger computer would.
@@ -518,11 +519,21 @@ impl Workspace {
             .query::<&real_engine::render::Camera>()
             .iter(world)
             .count();
-        if cameras == 0 {
+        // A prefab gets its camera from the scene. Only its interface shows here.
+        let nothing = match self.prefab() {
+            Some(_) => {
+                let mut ids = self.document.ids().iter();
+                let interface = ids.any(|&id| self.is_interface(id));
+                (!interface).then_some("This prefab has no interface. See it in the Scene view.")
+            }
+            None => Some("The scene has no camera. Add one with Create > Camera."),
+        };
+        self.prefab_frame(ui, rect);
+        if let (0, Some(words)) = (cameras, nothing) {
             ui.painter().text(
                 rect.center(),
                 Align2::CENTER_CENTER,
-                "The scene has no camera. Add one with Create > Camera.",
+                words,
                 FontId::proportional(15.0),
                 Color32::GRAY,
             );
@@ -741,6 +752,10 @@ impl Workspace {
             ui.separator();
             match &node.prefab {
                 Some(prefab) => {
+                    if AssetKind::of(prefab) == Some(AssetKind::Prefab) {
+                        let edit = Action::EditPrefab(prefab.clone());
+                        item(ui, icons::PENCIL_SIMPLE, "Edit prefab", "", edit);
+                    }
                     let unpack = Action::Unpack(id);
                     item(ui, icons::PACKAGE, "Unpack into parts", "", unpack);
                     self.replace_menu(ui, id, prefab, actions);
@@ -989,7 +1004,40 @@ impl Workspace {
         }
     }
 
+    /// What stands for the scene's settings while a prefab is edited, which
+    /// has no sky of its own.
+    fn prefab_inspector(&mut self, ui: &mut Ui) {
+        let name = self.open_name().to_string();
+        let picture = self.thumb(ui.ctx(), AssetKind::Prefab, &name);
+        head(ui, (icons::PACKAGE, BLUE), picture, |ui| {
+            ui.label(RichText::new(file_label(&name)).font(medium(HEADING)));
+            let words = "Select an object to see its settings.";
+            let words = RichText::new(words).size(11.5).color(WEAK);
+            ui.add(egui::Label::new(words).truncate());
+        });
+        widgets::settings(ui, |ui| {
+            ui.label(
+                "You are editing this prefab. Its copies change when you save it, in every \
+                 scene, and keep what was changed on them alone.",
+            );
+            ui.add_space(4.0);
+            ui.weak("The light and the sky here are only for editing.");
+        });
+    }
+
     fn scene_inspector(&mut self, ui: &mut Ui) {
+        match self.prefab() {
+            Some(_) => self.prefab_inspector(ui),
+            None => self.sky_inspector(ui),
+        }
+        let id = egui::Id::unique("project section");
+        let (open, _) = widgets::section(ui, id, icons::GEAR_SIX, GRAY, "Project", false);
+        if open {
+            widgets::settings(ui, |ui| self.project_settings(ui));
+        }
+    }
+
+    fn sky_inspector(&mut self, ui: &mut Ui) {
         head(ui, (icons::FILM_SLATE, APRICOT), None, |ui| {
             ui.label(RichText::new(file_label(&self.scene_name)).font(medium(HEADING)));
             let words = "Select an object to see its settings.";
@@ -1003,11 +1051,6 @@ impl Workspace {
         }
         if let Some(sky) = sky {
             self.document.set_sky(sky);
-        }
-        let id = egui::Id::unique("project section");
-        let (open, _) = widgets::section(ui, id, icons::GEAR_SIX, GRAY, "Project", false);
-        if open {
-            widgets::settings(ui, |ui| self.project_settings(ui));
         }
     }
 
@@ -1114,6 +1157,10 @@ impl Workspace {
             self.document.edit(id, |node| node.name = name);
         }
 
+        if let Some(prefab) = &node.prefab {
+            self.prefab_note(ui, prefab);
+        }
+
         let registry = self.registry();
         let mut names: Vec<&String> = node.components.keys().collect();
         names.sort_by_key(|name| {
@@ -1151,6 +1198,26 @@ impl Workspace {
                 .color(GOOD)
                 .raised();
             button.menu(ui, |ui| self.component_menu(ui, id, &node, &registry));
+        });
+    }
+
+    /// Says what changes here do, and leads to the prefab itself.
+    fn prefab_note(&mut self, ui: &mut Ui, prefab: &str) {
+        if AssetKind::of(prefab) != Some(AssetKind::Prefab) {
+            return;
+        }
+        widgets::settings(ui, |ui| {
+            ui.horizontal(|ui| {
+                let edit =
+                    Button::new(icons::PENCIL_SIMPLE, "Change the prefab and all its copies");
+                let edit = edit.text("Edit prefab").color(BLUE).raised().show(ui);
+                self.spots.push(("edit prefab".into(), edit.rect));
+                if edit.clicked() {
+                    self.run(Action::EditPrefab(prefab.into()));
+                }
+                let words = RichText::new("Changes below are only for this copy.");
+                ui.add(egui::Label::new(words.size(12.0).color(WEAK)).wrap());
+            });
         });
     }
 
@@ -1249,20 +1316,24 @@ impl Workspace {
             match &mut dialog {
                 Dialog::Unsaved(next) => {
                     widgets::title(ui, icons::FLOPPY_DISK, BLUE, "Save your changes?");
-                    ui.label(format!(
-                        "{} has unsaved changes.",
-                        file_label(&self.scene_name)
-                    ));
+                    let name = file_label(self.open_name());
+                    ui.label(match self.prefab() {
+                        Some(_) => format!(
+                            "The prefab {name} has unsaved changes. Saving changes all of its \
+                             copies."
+                        ),
+                        None => format!("{name} has unsaved changes."),
+                    });
                     ui.add_space(14.0);
                     ui.horizontal(|ui| {
                         if widgets::primary(ui, icons::FLOPPY_DISK, "Save", true).clicked() {
                             if self.save() {
-                                self.go_now(next.clone());
+                                self.go(next.clone());
                             }
                             return false;
                         }
                         if widgets::secondary(ui, "", "Don't save").clicked() {
-                            self.go_now(next.clone());
+                            self.go_without_saving(next.clone());
                             return false;
                         }
                         !widgets::secondary(ui, "", "Cancel").clicked()
