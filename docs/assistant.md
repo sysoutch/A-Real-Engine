@@ -5,6 +5,8 @@ The assistant works in the open editor: it makes a project, builds scenes,
 changes materials, writes scripts, starts the game and plays it. You see every
 step in the editor's window as it happens, and every step can be undone.
 
+[![The editor while an assistant builds a camp: a fire, stones and bushes appear one after the other, and the light turns golden](../website/clips/docs/camp.webp "An assistant builds a camp in Coin rush. Each step shows up at once.")](../website/clips/docs/camp.mp4)
+
 It does this through an MCP server, the program `real_mcp`, that comes with
 the engine. The server has no logic of its own. It passes each call on to the
 editor, where the [tools](assistant-tools.md) are.
@@ -38,6 +40,8 @@ writes four small files into the project:
 | `AGENTS.md` | A short note about the project, for assistants that read it |
 | `CLAUDE.md` | Points Claude to `AGENTS.md` |
 
+![The Assistant menu of the editor is open and offers to set up the project](../website/img/docs/menu.webp "The Assistant menu.")
+
 Your own `AGENTS.md`, `CLAUDE.md` and other servers in `.mcp.json` are never
 changed. The skill is renewed when the engine brings a newer one, so choose
 the menu entry again after updating the engine.
@@ -54,6 +58,8 @@ Leave it out of a repository that others use, or let them set it up again.
   yours: the game does not catch it while the assistant plays.
 - **Edit → Undo** takes back the assistant's steps like your own. Each call
   that changed the scene is one step.
+
+![Coin rush in the editor with a campfire, stones and bushes that are selected in the list](../website/img/assistant.webp "After a request: the new objects are selected, and the bar at the bottom says what was done.")
 
 While the assistant works, the editor draws at full speed, also when its
 window is behind the one you type in. A few seconds after the last step it

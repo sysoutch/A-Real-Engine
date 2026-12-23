@@ -22,8 +22,7 @@ export default class Player extends Script {
 		}
 		if (this.facing.length() > 0.05) {
 			const feet = this.entity.position.minus(vec(0, 1, 0));
-			// Models look towards us, but lookAt turns the back side to us.
-			this.hero.lookAt(feet.minus(this.facing));
+			this.hero.lookAt(feet.plus(this.facing));
 		}
 	}
 

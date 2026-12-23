@@ -1,0 +1,8 @@
+palette #dfb78b #e3a16f #dd965e #db9150 #d19c73 #d89352 #c7ab95 #9b93a0 #d18b56 #c78e67 #c77d52 #bf6c48 #b2614f #7182ad
+picture 0
+|dKkOOOkkKl|6622223806|
+|xWXXNXXXNl|0011111206|
+|d0KKKK000l|7d441199dd|
+|dKO00OOkKl|6aa8abbc57|
+|dKOO0KK0Xl|9acba83b39|
+|lkxkOOOkkc|ddba558add|

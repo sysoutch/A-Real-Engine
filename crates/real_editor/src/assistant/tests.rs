@@ -40,6 +40,10 @@ impl Hands {
         self.robot.wait(2);
         outcome.map(|outcome| match outcome {
             Outcome::Done(text) | Outcome::After(_, text) => text,
+            Outcome::Shown(png, text) => {
+                assert!(image::load_from_memory(&png).is_ok());
+                text
+            }
             Outcome::Picture(..) => "a picture".into(),
         })
     }
@@ -846,6 +850,35 @@ fn animations_are_listed_and_played_without_changing_the_scene() {
         )
         .unwrap_err();
     assert!(problem.contains("no animations"), "{problem}");
+
+    // Stopped at a moment, it stays there. Another moment looks different.
+    let length = |clip: &str| {
+        let line = about.lines().find(|line| line.trim().starts_with(clip));
+        let words: Vec<&str> = line.unwrap().split_whitespace().collect();
+        words[words.len() - 2].parse::<f32>().unwrap()
+    };
+    let pose = |hands: &mut Hands, at: f32| {
+        let arguments = json!({ "object": "Hero", "clip": other, "at": at });
+        let answer = hands.ok("animation_play", arguments);
+        assert!(answer.contains("stands still"), "{answer}");
+        hands.robot.wait(3);
+        let world = &mut hands.robot.workspace().live.app.world;
+        let mut parts = world.query::<(
+            real_engine::prelude::Entity,
+            &real_engine::prelude::Transform,
+        )>();
+        let mut found: Vec<_> = parts.iter(world).map(|(e, t)| (e, *t)).collect();
+        found.sort_by_key(|(entity, _)| *entity);
+        format!("{found:?}")
+    };
+    let half = pose(&mut hands, length(other) * 0.5);
+    hands.robot.wait(5);
+    let early = pose(&mut hands, length(other) * 0.2);
+    assert_ne!(half, early);
+    assert_eq!(half, pose(&mut hands, length(other) * 0.5));
+    let late = json!({ "object": "Hero", "clip": other, "at": 1000.0 });
+    let problem = hands.run("animation_play", late).unwrap_err();
+    assert!(problem.contains("must be between 0 and"), "{problem}");
 
     // Ending it shows what the scene says.
     let ended = hands.ok("animation_play", json!({ "object": "Hero" }));

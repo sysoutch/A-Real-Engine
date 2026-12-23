@@ -10,9 +10,11 @@
 | `real_scene` | Component registry, RON scenes, prefabs |
 | `real_script` | Script API, Lua, JavaScript, C#, the `Scripts` component |
 | `real_ui` | Text, layout and input of game interfaces; writes `Overlay` every frame |
+| `real_sprites` | Turns 3D models into pictures: photos, normal maps, pixel art. Not on the web |
 | `real_runtime` | Project folders and their files; plays a project |
 | `real_editor` | The editor. Desktop only, empty on the web |
 | `real_demos` | Small games that show and test the engine; uses all crates |
+| `games/lighthouse` | The project with its own Rust from `docs/rust.md`: a component, script functions, its own editor and player |
 
 Each feature crate exposes `pub fn plugin(app: &mut App)`, used as
 `app.add_plugin(real_physics::plugin)`. Feature crates depend on `real_engine`,
@@ -79,6 +81,12 @@ A mesh with a `Skin` finds its bones by name (`render/skin.rs`), and stays in th
 model's space, so picking, bounds and colliders work without knowing bones. All bone
 matrices of a frame are in one texture, because WebGL2 has no storage buffers.
 
+A 3D scene with glow or exposure is drawn into 16-bit floats that keep true light
+(`store_light` in `shader.wgsl`), and `fs_finish` makes the picture for the screen of
+it. The maps for the sun's shadows lie in `render/shadow.rs`, which also decides
+which of them have to be drawn anew. `render/tune.rs` makes the picture cheaper when
+a game is slow.
+
 Pipelines are built when a material first needs them (`render/pipelines.rs`).
 Browsers on Windows may use the old shader compiler FXC, which copies every
 function to every place that calls it and gets slow very fast. After larger
@@ -98,6 +106,23 @@ between frames
 autosave and the live view need nothing extra. Pictures are taken after a frame
 was drawn. `real_mcp` is its own small crate because an open editor locks its
 program file, and the server must stay usable while the editor is rebuilt.
+
+Letters in the world: `Text2d` (`real_ui/src/text_2d.rs`) becomes one flat sprite
+for each letter that the camera sees, written anew for every picture into entities
+marked `Generated`. Scenes do not save those and the editor does not list them.
+Letters are painted at the size they have on the screen, so they are always sharp.
+
+Sprites from models: a `SpriteRecipe` (`real_sprites`) is a file in the project
+that games never load. `Studio` has a renderer of its own, which
+`real_editor::sprites::worker` runs on a thread, so the editor never waits. The
+fingerprint of recipe and model tells whether the images are up to date, and
+those of the images whether somebody painted on them (`sprites/files.rs`).
+
+Models from URage Now: `real_editor::urage` speaks HTTP with that program, on
+this computer only (`http.rs`). `work.rs` does the four steps on a thread, one
+after the other, and waits while URage Now has another job. What is finished is
+kept, so a failed step can be done again alone. `fake.rs` stands in for the
+program in tests and pictures, so nothing is ever generated there.
 
 Worlds: `real_editor::via` starts the program Via, reads its build folder
 (`via-build-1`: `manifest.json` and NumPy files; x east, y north, z up) and

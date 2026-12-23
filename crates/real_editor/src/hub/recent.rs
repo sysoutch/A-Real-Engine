@@ -55,6 +55,8 @@ pub struct Settings {
     /// seconds since 1970.
     pub newest_version: String,
     pub looked: u64,
+    /// The color of the logo, and whether it is drawn in letters.
+    pub logo: crate::logo::Look,
 }
 
 impl Default for Settings {
@@ -64,11 +66,12 @@ impl Default for Settings {
             look_for_updates: true,
             newest_version: String::new(),
             looked: 0,
+            logo: Default::default(),
         }
     }
 }
 
-fn settings_folder() -> Option<PathBuf> {
+pub(super) fn settings_folder() -> Option<PathBuf> {
     let base = std::env::var_os("APPDATA")
         .or_else(|| std::env::var_os("XDG_CONFIG_HOME"))
         .map(PathBuf::from)
@@ -76,13 +79,13 @@ fn settings_folder() -> Option<PathBuf> {
     Some(base.join(FOLDER))
 }
 
-fn read<T: serde::de::DeserializeOwned + Default>(file: &str) -> T {
+pub fn read<T: serde::de::DeserializeOwned + Default>(file: &str) -> T {
     let text = settings_folder().and_then(|folder| std::fs::read_to_string(folder.join(file)).ok());
     text.and_then(|text| ron::from_str(&text).ok())
         .unwrap_or_default()
 }
 
-fn write<T: Serialize>(file: &str, value: &T) {
+pub fn write<T: Serialize>(file: &str, value: &T) {
     let Some(folder) = settings_folder() else {
         return;
     };
@@ -91,7 +94,7 @@ fn write<T: Serialize>(file: &str, value: &T) {
         std::fs::write(folder.join(file), ron::to_string(value).unwrap_or_default())
     };
     if let Err(error) = write() {
-        log::warn!("could not remember the project: {error}");
+        log::warn!("could not write {file}: {error}");
     }
 }
 
@@ -105,7 +108,7 @@ fn usual_projects_folder() -> String {
 pub struct Recent {
     pub entries: Vec<Entry>,
     /// Nothing is read from or written to this computer's settings.
-    quiet: bool,
+    pub(super) quiet: bool,
 }
 
 impl Recent {

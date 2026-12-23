@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2D games with lights, shadows and pixel art – A Real Engine</title>
+<meta name="description" content="Depth, lights and shadows for flat pictures, and one game in two looks. A guide to A Real Engine, the free game engine for 2D and 3D.">
+<link rel="canonical" href="https://arealengine.com/docs/2d.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="A Real Engine">
+<meta property="og:title" content="2D games with lights, shadows and pixel art – A Real Engine">
+<meta property="og:description" content="Depth, lights and shadows for flat pictures, and one game in two looks.">
+<meta property="og:url" content="https://arealengine.com/docs/2d.html">
+<meta property="og:image" content="https://arealengine.com/img/share/docs-2d.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="2D games with lights, shadows and pixel art, next to a picture from this guide.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="2D games with lights, shadows and pixel art – A Real Engine">
+<meta name="twitter:description" content="Depth, lights and shadows for flat pictures, and one game in two looks.">
+<meta name="twitter:image" content="https://arealengine.com/img/share/docs-2d.jpg">
+<link rel="alternate" type="text/markdown" href="2d.md">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"2D games","item":"https://arealengine.com/docs/2d.html"}]},{"@type":"TechArticle","headline":"2D games with lights, shadows and pixel art","description":"Depth, lights and shadows for flat pictures, and one game in two looks.","url":"https://arealengine.com/docs/2d.html","inLanguage":"en","dateModified":"2026-12-23","image":["https://arealengine.com/clips/docs/lamp.webp","https://arealengine.com/img/docs/lights-2d.webp","https://arealengine.com/clips/docs/lamp-circle.webp","https://arealengine.com/img/docs/maps-2d.webp","https://arealengine.com/img/docs/looks-2d.webp","https://arealengine.com/img/docs/sprite-recipe.webp","https://arealengine.com/img/docs/letters.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="icon" href="../img/favicon.svg" sizes="any" type="image/svg+xml">
+<link rel="icon" href="../img/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="../img/icon-180.png">
+<link rel="stylesheet" href="../css/site.css">
+<script src="../js/site.js" defer></script>
+</head>
+<body class="docs-page">
+<!-- Made by tools/update.mjs. Change the file in docs/ instead. -->
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <a class="name" href="../"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round"><polygon points="6,26 20,10 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="20,10 44,10 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%)"/><polygon points="20,10 32,26 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 42,26 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 58,26 42,26" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="6,26 22,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="22,26 32,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="32,26 42,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="42,26 58,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%);stroke:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%)"/></g></svg>A Real Engine</a>
+  <nav aria-label="Main">
+    <a href="../#scripts">Scripts</a>
+    <a href="../#editor">Editor</a>
+    <a href="../#platforms">Platforms</a>
+    <a href="../#start">Get started</a>
+    <a href="./">Docs</a>
+  </nav>
+</header>
+<div class="wide docs">
+<aside aria-label="Guides">
+  <a href="projects.html">Starting a project</a>
+  <a href="assistant.html">Working with an assistant</a>
+  <a href="assistant-tools.html">The assistant's tools</a>
+  <a href="scripting.html">Scripting in Lua</a>
+  <a href="csharp.html">Scripting in C#</a>
+  <a href="rust.html">Games in Rust</a>
+  <a href="script-api.html">Script functions</a>
+  <a href="models.html">3D models</a>
+  <a href="2d.html" aria-current="page">2D games</a>
+  <a href="animation.html">Animation</a>
+  <a href="landscape.html">Landscapes</a>
+  <a href="worlds.html">Worlds from text</a>
+  <a href="interface.html">User interfaces</a>
+  <a href="questions.html">Common questions</a>
+</aside>
+<main id="main"><article>
+<h1 id="2d-games">2D games</h1>
+<p>A 2D game is made of sprites: flat pictures that face the camera. This guide is about how to give them depth, light and shadows, and how one game can have two looks, smooth and pixel art.</p>
+<figure data-clips style="max-width:768px"><div class="clip"><img src="../clips/docs/lamp.webp" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="960" height="540" aria-label="A hut, a palm and barrels at night. A lamp moves past them, and their shadows turn with it"><source src="../clips/docs/lamp.mp4" type="video/mp4"></video></div><figcaption>One lamp that moves. All shadows are made while the game runs.</figcaption></figure>
+<p>Choose <strong>2D</strong> in the hub to start with a camera that fits. The game <strong>Platformer</strong> on the <a href="https://arealengine.com/play/platformer/">website</a> uses everything described here.</p>
+<h2 id="sprites">Sprites</h2>
+<p>Drag an image from the project into the scene, or add <strong>2D &gt; Sprite</strong> and choose its image. <code>size</code> is in meters. <code>region</code> shows only a part of an image: <code>(0, 0, 0.5, 1)</code> is its left half, and <code>(0, 0, 4, 1)</code> repeats it four times.</p>
+<p>What is in front is decided by the position's Z: higher is closer to the viewer. Sprites that move and change their picture are part of the guide about <a href="animation.html">animation</a>.</p>
+<h2 id="depth">Depth</h2>
+<p>Three things make a flat scene deep:</p>
+<ul><li><strong>Layers that move at different speeds.</strong> Mountains hardly move when the camera walks past, hills a little more, and leaves close to the viewer move faster than the ground. A script on each layer is enough:</li></ul>
+<p>```lua -- 0 moves with the level, 1 stays with the camera, and below 0 it is closer -- to the viewer than the level. local Layer = { follow = 0.7 }</p>
+<p>function Layer:start() self.home = self.entity.position end</p>
+<p>function Layer:update(dt) local moved = find(&quot;Camera&quot;).position.x * self.follow self.entity.position = self.home + vec(moved, 0, 0) end</p>
+<p>return Layer ```</p>
+<ul><li><strong>Air.</strong> What is far away takes on the color of the sky. Give those sprites a paler <code>color</code>.</li><li><strong>Something in front.</strong> Grass, water or dark leaves with a higher Z than the player.</li></ul>
+<h2 id="light">Light</h2>
+<p>Add one of these from <strong>Light</strong> in the menu for new objects. All three are the component <code>Light2d</code> with another <code>kind</code>:</p>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Object</th><th scope="col">What it does</th></tr></thead><tbody><tr><td><strong>Lamp (2D)</strong></td><td>Shines in all directions, as far as its <code>range</code></td></tr><tr><td><strong>Sun (2D)</strong></td><td>Shines on everything from one side. Turn the object to turn the light</td></tr><tr><td><strong>Surroundings (2D)</strong></td><td>The light that is everywhere. Low and blue makes a night</td></tr></tbody></table></div>
+<p>As long as a scene has no such light, sprites are as bright as their images. With the first one, only light makes them visible, so most scenes need <strong>Surroundings</strong> as well. A sprite with <code>unlit</code> stays as it is: good for the sky, the interface and anything that glows.</p>
+<p><code>layers</code> says how much Z may differ between a lamp and what it shines on. With a small number, a torch does not light the mountains.</p>
+<p>Up to 16 lights shine at the same time. If there are more, the ones that matter least in the picture are left out.</p>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/lights-2d.webp"><img src="../img/docs/lights-2d.webp" srcset="../img/docs/lights-2d-small.webp 1000w, ../img/docs/lights-2d.webp 1920w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1920" height="1152" loading="lazy" alt="The editor with a lamp selected, its range drawn as a ring, and its settings in the inspector"></a><figcaption>A lamp in the editor. The ring is its range.</figcaption></figure>
+<p>Scripts change lights like any other component:</p>
+<pre tabindex="0"><code><span class="k">local</span> Torch = { flicker = 0 }
+
+<span class="k">function</span> Torch:update(dt)
+    self.flicker = self.flicker + dt * 9
+    self.entity:set(<span class="s">&quot;Light2d&quot;</span>, { intensity = 1.4 + math.sin(self.flicker) * 0.1 })
+<span class="k">end</span>
+
+<span class="k">return</span> Torch</code></pre>
+<h2 id="shadows">Shadows</h2>
+<p>Objects with the component <strong>Shadow2d</strong> stop the light. Without a <code>size</code> it is as large as the object's sprite. Give trees and figures a smaller one, or tick <code>round</code>. <strong>2D &gt; Solid block</strong> has it already.</p>
+<p>Each light decides how its shadows look: <code>shadows</code> is how dark they are, <code>softness</code> how blurred their edges get farther away, and <code>shadow_length</code> how far they reach. <code>glow_depth</code> is how deep light enters the thing itself, so that the top of the ground is lit and the inside is dark.</p>
+<figure data-clips style="max-width:768px"><div class="clip"><img src="../clips/docs/lamp-circle.webp" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="960" height="540" aria-label="A stone floor from above with a crate in the middle and a barrel, a chest and a crab around it. A lamp circles the crate, and all shadows turn with it"><source src="../clips/docs/lamp-circle.mp4" type="video/mp4"></video></div><figcaption>One lamp that circles a crate. The shadows and the lit sides turn with it.</figcaption></figure>
+<p>This lamp has <code>shadows</code> at 1, <code>softness</code> at 0.2 and a script that moves it in a circle:</p>
+<pre tabindex="0"><code><span class="k">local</span> Circle = { time = 0 }
+
+<span class="k">function</span> Circle:update(dt)
+    self.time = self.time + dt
+    self.entity.position = vec(math.cos(self.time) * 3.4, math.sin(self.time) * 2.6, 1)
+<span class="k">end</span>
+
+<span class="k">return</span> Circle</code></pre>
+<h2 id="pictures-that-light-can-shape">Pictures that light can shape</h2>
+<p>A flat picture gets brighter as a whole. With a <strong>normal map</strong> next to it, light knows where every spot of the picture faces, and a lamp on the left lights the left side of a barrel. The engine finds it by its name:</p>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">File</th><th scope="col">What it is</th></tr></thead><tbody><tr><td><code>barrel.png</code></td><td>The colors, best without light and shadows painted in</td></tr><tr><td><code>barrel_normal.png</code></td><td>Where each spot faces</td></tr><tr><td><code>barrel_pixel.png</code></td><td>The same picture in pixel art</td></tr><tr><td><code>barrel_pixel_normal.png</code></td><td>A normal map for the pixel art. If there is none, the other one is used</td></tr></tbody></table></div>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/maps-2d.webp"><img src="../img/docs/maps-2d.webp" srcset="../img/docs/maps-2d-small.webp 1000w, ../img/docs/maps-2d.webp 1440w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1440" height="480" loading="lazy" alt="A hut three times: its colors, its normal map and its pixel art"></a><figcaption>The colors, the normal map and the pixel art of a hut.</figcaption></figure>
+<h2 id="pixel-art-or-both">Pixel art, or both</h2>
+<p>If a game is only pixel art, tick <strong>Pixel art</strong> in the project's settings. All images keep their hard edges then.</p>
+<p>If it should have both looks, put a <code>_pixel</code> version next to each image. It may have any number of pixels, since the size in the scene is in meters. Then a script, such as a button in the menu, changes the look of the whole game:</p>
+<pre tabindex="0"><code>style.set(<span class="s">&quot;pixel art&quot;</span>)
+style.set(<span class="s">&quot;stylized&quot;</span>)</code></pre>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/looks-2d.webp"><img src="../img/docs/looks-2d.webp" srcset="../img/docs/looks-2d-small.webp 1000w, ../img/docs/looks-2d.webp 1928w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1928" height="540" loading="lazy" alt="The same scene in both looks"></a><figcaption>Stylized and pixel art. Lights and shadows follow the size of the pixels.</figcaption></figure>
+<p>Images without a <code>_pixel</code> version stay as they are. On a web page the look is also the attribute <code>data-style</code> of the <code>&lt;html&gt;</code> element.</p>
+<h2 id="pictures-from-3d-models">Pictures from 3D models</h2>
+<p>The pictures of the platformer are photos of 3D models. That way they all have the same light, any angle can be taken again, and normal maps come for free. The editor does the same for your game, without any other program.</p>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/sprite-recipe.webp"><img src="../img/docs/sprite-recipe.webp" srcset="../img/docs/sprite-recipe-small.webp 1000w, ../img/docs/sprite-recipe.webp 1920w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1920" height="1152" loading="lazy" alt="The window for a sprite, with the smooth picture, the normal map and the pixel art"></a><figcaption>A model of a character with its animations, as a smooth picture, a normal map and pixel art.</figcaption></figure>
+<p>Right-click a model in the assets and choose Make a sprite…, or choose Add, New sprite from a model…. The left side shows the result while you change it:</p>
+<ul><li><strong>Model</strong>: which side is seen (drag the picture to turn it), how far from above, how tall it is in the game, and how much is cut off at the bottom, such as the trunk of a bush.</li><li><strong>Movement</strong>: one picture, a full turn such as for a coin, or animations of the model, each with its own number of pictures. Scripts start them by name.</li><li><strong>Look</strong>: the smooth picture, pixel art or both, how many pixels a meter has, a tint, and how much light and shadow is painted into the picture. With 0, only the 2D lights of the game give it shape.</li><li><strong>Pixel art</strong>: pixels per meter, the number of colors, brightness, and the dark line around it. Use the same pixels per meter for the whole game.</li></ul>
+<p>Make images writes <code>images/hero.png</code>, <code>hero_normal.png</code>, <code>hero_pixel.png</code> and <code>hero_pixel_normal.png</code>, and the prefab <code>sprites/hero.prefab.ron</code> with its size and animations set up. Put into the scene adds that prefab.</p>
+<p>The settings are kept in <code>sprites/hero.sprite.ron</code>. When the model or a setting changes, the assets show the sprite as outdated until its images are made again. With Automatic switched on, that happens on its own. Scenes follow, because they use the prefab, and what you added to the prefab stays. An image that you painted on is never replaced without asking.</p>
+<p>No model yet? With URage Now on your computer, the editor makes one from words or a picture, and <strong>Make a sprite</strong> goes on from there. See <a href="models.html#models-from-words-or-a-picture">3D models</a>.</p>
+<p>An exported game contains only the images. The model stays out if nothing else uses it.</p>
+<p>An assistant does the same with <code>sprite_set</code>, <code>sprite_make</code> and <code>sprite_get</code>.</p>
+<h2 id="worlds-made-of-letters">Worlds made of letters</h2>
+<p><code>games/glyph_mine</code> is a small game in which everything is made of letters: the rock, the hero and the enemies, the flames and the sparks, and also the hearts, the menus and the sliders. Open it in the editor, or play it with <code>cargo run -p real_runtime -- games/glyph_mine</code>.</p>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/letters.webp"><img src="../img/docs/letters.webp" srcset="../img/docs/letters-small.webp 1000w, ../img/docs/letters.webp 1600w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1600" height="900" loading="lazy" alt="A mine made of letters, with torches, a hero, a gem and a crab"></a><figcaption>Glyph Mine. Lamps shine on letters as they do on images.</figcaption></figure>
+<p>Text in the world is the component <strong>Text2d</strong>. <strong>2D &gt; Text (2D)</strong> adds a line to read, such as a name over a door, and <strong>2D &gt; Letter picture</strong> a small figure to start from. The letters stay sharp however close the camera is.</p>
+<ul><li><strong>size</strong> is how high a line is, in meters.</li><li><strong>column</strong> gives every letter a place of the same width, 0.5 for half as wide as a line is high. That is what keeps the rows of a picture in order. With 0, letters are as wide as the font wants, which is easier to read.</li><li><strong>colors</strong> is laid out like the text, with a sign for each letter: <code>0</code> to <code>9</code>, then <code>a</code> to <code>z</code>, are the colors of the <strong>palette</strong>. The object's <strong>color</strong> is multiplied with them, and may be brighter than 1.</li><li><strong>backing</strong> hides what is behind the letters, so that a figure does not mix with the floor. Spaces hide nothing. A no-break space hides and draws nothing, for dark spots.</li><li><strong>unlit</strong> keeps the colors wherever the light is, for things that glow.</li></ul>
+<p>For a figure that moves, write its pictures below each other in one text. <strong>rows</strong> is how many lines one of them has, and a script chooses:</p>
+<pre tabindex="0"><code>self.entity.picture = 2
+self.entity:set(<span class="s">&quot;Text2d&quot;</span>, { mirrored = <span class="k">true</span> }) <span class="c">-- looks to the other side</span></code></pre>
+<p>A whole wall, or the rock of a whole level, can be one object. Only the letters that the camera sees are drawn.</p>
+<p>Particles can be letters too: draw some in a grid on one image, and give the effect a <strong>flipbook</strong> that plays a random frame. In the interface, <strong>UiText</strong> has the same <code>colors</code> and <code>palette</code>, and the font <code>monospace</code>.</p>
+<p>Buttons and sliders can be text as well. Give <strong>UiButton</strong> colors with an alpha of 0, also its <strong>focus color</strong>, and let a script write how the button looks. <code>object.hovered</code> is true while the mouse is over it, or while keys or a gamepad chose it:</p>
+<pre tabindex="0"><code><span class="k">local</span> play = find(<span class="s">&quot;Play&quot;</span>)
+play.text = play.held <span class="k">and</span> <span class="s">&quot;. Play .&quot;</span> <span class="k">or</span> play.hovered <span class="k">and</span> <span class="s">&quot;&gt; Play &lt;&quot;</span> <span class="k">or</span> <span class="s">&quot;[ Play ]&quot;</span></code></pre>
+<p>A <strong>UiBar</strong> hides its own look the same way, with <strong>color</strong>, <strong>knob color</strong> and <strong>focus color</strong>. <code>games/glyph_mine/scripts/ascii.lua</code> draws the frames, buttons, sliders and large words of the game, and <code>spray.lua</code> its fire and sparks.</p>
+<p>To turn an image into letters, use the tool Image To Ascii of URage Now, or any other that gives plain text. <code>games/glyph_mine/art/README.md</code> tells how the art of the game was made.</p>
+<h2 id="not-yet">Not yet</h2>
+<p>A tilemap editor.</p>
+</article></main>
+</div>
+<footer>
+  <div class="wide">
+    <div class="pocket" data-gems="../">
+      <p class="pocket-text" role="status">A Real Engine. As opposed to the other kind.</p>
+    </div>
+    <div class="end">
+      <div class="about">
+        <p class="name"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round"><polygon points="6,26 20,10 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="20,10 44,10 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%)"/><polygon points="20,10 32,26 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 42,26 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 58,26 42,26" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="6,26 22,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="22,26 32,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="32,26 42,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="42,26 58,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%);stroke:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%)"/></g></svg>A Real Engine</p>
+        <p>Open source under the <a href="../license.txt">MIT license</a>. Use it for anything, also for games you sell. The code is on <a href="https://github.com/sysoutch/arealengine">GitHub</a>.</p>
+      </div>
+      <nav aria-label="Guides">
+        <p class="label">Guides</p>
+        <a href="../docs/projects.html">Starting a project</a>
+        <a href="../docs/assistant.html">Working with an assistant</a>
+        <a href="../docs/assistant-tools.html">The assistant's tools</a>
+        <a href="../docs/scripting.html">Scripting in Lua</a>
+        <a href="../docs/csharp.html">Scripting in C#</a>
+        <a href="../docs/rust.html">Games in Rust</a>
+        <a href="../docs/script-api.html">Script functions</a>
+        <a href="../docs/models.html">3D models</a>
+        <a href="../docs/2d.html">2D games</a>
+        <a href="../docs/animation.html">Animation</a>
+        <a href="../docs/landscape.html">Landscapes</a>
+        <a href="../docs/worlds.html">Worlds from text</a>
+        <a href="../docs/interface.html">User interfaces</a>
+        <a href="../docs/questions.html">Common questions</a>
+      </nav>
+      <a class="maker" href="https://urage.net/">
+        <img src="../img/urage.webp" width="72" height="72" alt="">
+        <span><span class="label">Made by URage</span>We got angry at other engines, so we built one.</span>
+      </a>
+    </div>
+    <p class="small">All pictures and clips on this page come from the engine. The text is set in Ubuntu (<a href="../fonts/Ubuntu-license.txt">license</a>) and Hack (<a href="../fonts/Hack-Regular-license.txt">license</a>), the fonts of its editor, and the headings in Bricolage Grotesque (<a href="../fonts/BricolageGrotesque-license.txt">license</a>). The icons are from Phosphor (<a href="../icons/Phosphor-license.txt">license</a>). No gems were harmed in the making of this website.</p>
+  </div>
+</footer>
+</body>
+</html>

@@ -3,25 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Scripting in C# – A Real Engine</title>
-<meta name="description" content="What is different in C#, what you need for it, and the names of the functions.">
+<title>Game scripting in C# – A Real Engine</title>
+<meta name="description" content="What is different in C#, what you need for it, and the names of the functions. A guide to A Real Engine, the free game engine for 2D and 3D.">
 <link rel="canonical" href="https://arealengine.com/docs/csharp.html">
-<meta property="og:type" content="website">
+<meta property="og:type" content="article">
 <meta property="og:site_name" content="A Real Engine">
-<meta property="og:title" content="Scripting in C# – A Real Engine">
+<meta property="og:title" content="Game scripting in C# – A Real Engine">
 <meta property="og:description" content="What is different in C#, what you need for it, and the names of the functions.">
 <meta property="og:url" content="https://arealengine.com/docs/csharp.html">
-<meta property="og:image" content="https://arealengine.com/img/share.jpg">
+<meta property="og:image" content="https://arealengine.com/img/share/docs-csharp.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A meadow with a pond, pines and snowy hills, drawn by the engine. On it: A Real Engine, a game engine for 2D and 3D.">
+<meta property="og:image:alt" content="Game scripting in C#, next to a picture from this guide.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Scripting in C# – A Real Engine">
+<meta name="twitter:title" content="Game scripting in C# – A Real Engine">
 <meta name="twitter:description" content="What is different in C#, what you need for it, and the names of the functions.">
-<meta name="twitter:image" content="https://arealengine.com/img/share.jpg">
-<link rel="icon" href="../img/gem.svg" type="image/svg+xml">
-<link rel="icon" href="../img/icon.png" sizes="64x64">
+<meta name="twitter:image" content="https://arealengine.com/img/share/docs-csharp.jpg">
+<link rel="alternate" type="text/markdown" href="csharp.md">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Scripting in C#","item":"https://arealengine.com/docs/csharp.html"}]},{"@type":"TechArticle","headline":"Game scripting in C#","description":"What is different in C#, what you need for it, and the names of the functions.","url":"https://arealengine.com/docs/csharp.html","inLanguage":"en","dateModified":"2026-12-23","image":["https://arealengine.com/img/docs/new-csharp.webp","https://arealengine.com/img/docs/mistake-csharp.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="icon" href="../img/favicon.svg" sizes="any" type="image/svg+xml">
+<link rel="icon" href="../img/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="../img/icon-180.png">
 <link rel="stylesheet" href="../css/site.css">
 <script src="../js/site.js" defer></script>
@@ -46,21 +49,25 @@
   <a href="assistant-tools.html">The assistant's tools</a>
   <a href="scripting.html">Scripting in Lua</a>
   <a href="csharp.html" aria-current="page">Scripting in C#</a>
+  <a href="rust.html">Games in Rust</a>
   <a href="script-api.html">Script functions</a>
   <a href="models.html">3D models</a>
+  <a href="2d.html">2D games</a>
   <a href="animation.html">Animation</a>
   <a href="landscape.html">Landscapes</a>
   <a href="worlds.html">Worlds from text</a>
   <a href="interface.html">User interfaces</a>
+  <a href="questions.html">Common questions</a>
 </aside>
 <main id="main"><article>
 <h1 id="scripting-in-c">Scripting in C#</h1>
-<p>C# scripts do what <a href="scripting.html">Lua scripts</a> do, and both can be used in one game. <code>games/coin_rush_csharp</code> is a complete small game.</p>
+<p>C# scripts do what <a href="scripting.html">Lua scripts</a> do, and both can be used in one game. <code>games/coin_rush_csharp</code> is a small game to look at: the first level of Coin rush, with a simple menu.</p>
 <p>C# runs on Windows. Linux and macOS are not tested yet. It does not run in browsers and on phones yet, so use Lua for games that go there.</p>
 <h2 id="what-you-need">What you need</h2>
 <p>The .NET SDK 10 or newer from <a href="https://dotnet.microsoft.com/download">https://dotnet.microsoft.com/download</a>. Start the editor again after installing it. Nothing else is downloaded.</p>
 <h2 id="a-first-script">A first script</h2>
 <p>Select an object in the editor, press <strong>Add script</strong>, then <strong>New script…</strong>, and choose <strong>C#</strong>.</p>
+<figure style="max-width:640px"><a class="zoom" href="../img/docs/new-csharp.webp"><img src="../img/docs/new-csharp.webp" width="800" height="480" loading="lazy" alt="The window for a new script, with a name and the choice between Lua and C#"></a><figcaption>A new script in C#.</figcaption></figure>
 <pre tabindex="0"><code><span class="k">public</span> <span class="k">class</span> Player : Script
 {
     <span class="k">public</span> <span class="k">float</span> speed = 5; <span class="c">// can be changed in the inspector</span>
@@ -81,7 +88,7 @@
 <div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Lua</th><th scope="col">C#</th></tr></thead><tbody><tr><td><code>input.key_pressed(&quot;space&quot;)</code></td><td><code>Input.KeyPressed(&quot;space&quot;)</code></td></tr><tr><td><code>audio.play(&quot;coin&quot;, { volume = 0.5 })</code></td><td><code>Audio.Play(&quot;coin&quot;, volume: 0.5f)</code></td></tr><tr><td><code>find(&quot;Player&quot;)</code>, <code>spawn(…)</code>, <code>quit()</code></td><td><code>Find(&quot;Player&quot;)</code>, <code>Spawn(…)</code>, <code>Quit()</code></td></tr><tr><td><code>entity:look_at(place)</code></td><td><code>Entity.LookAt(place)</code></td></tr><tr><td><code>entity:script(&quot;health&quot;)</code></td><td><code>other.Script&lt;Health&gt;()</code></td></tr><tr><td><code>entity:send(&quot;hurt&quot;, 5)</code></td><td><code>other.Send(&quot;Hurt&quot;, 5)</code></td></tr><tr><td><code>entity:get(&quot;PointLight&quot;).intensity</code></td><td><code>Entity.GetComponent(&quot;PointLight&quot;)[&quot;intensity&quot;].Number</code></td></tr><tr><td><code>entity:set(&quot;PointLight&quot;, { intensity = 5 })</code></td><td><code>Entity.SetComponent(&quot;PointLight&quot;, new { intensity = 5 })</code></td></tr><tr><td><code>print(…)</code></td><td><code>Print(…)</code> or <code>Console.WriteLine(…)</code></td></tr></tbody></table></div>
 <p>Functions that a script can have: <code>Start</code>, <code>Update</code>, <code>FixedUpdate</code>, <code>OnTouch</code>, <code>OnLeave</code>, <code>OnClick</code>, <code>OnChange</code>, <code>OnAnimationEnd</code> and <code>Reloaded</code>.</p>
 <p><code>Send</code> also reaches Lua scripts, where <code>OnHit</code> is called <code>on_hit</code>, and the other way round. They are told a moment later, at the latest in the next frame. <code>Script&lt;T&gt;()</code> only finds C# scripts.</p>
-<p>Functions that a game adds in Rust are called by name: <code>Call(&quot;game.add_score&quot;, 5)</code>.</p>
+<p>Functions that a game adds <a href="rust.html">in Rust</a> are called by name: <code>Call(&quot;game.add_score&quot;, 5)</code>.</p>
 <h2 id="waiting">Waiting</h2>
 <pre tabindex="0"><code>After(2, () =&gt; Entity.Destroy());
 <span class="k">var</span> blinking = Every(0.5f, () =&gt; Print(<span class="s">&quot;blink&quot;</span>));
@@ -97,11 +104,17 @@ IEnumerator Countdown()
 }
 
 Tween(0.5f, part =&gt; Entity.Position = from.Lerp(to, part), ease: <span class="s">&quot;bounce&quot;</span>);</code></pre>
+<h2 id="saving">Saving</h2>
+<p><code>Save.Write(&quot;best&quot;, points)</code> keeps a value for the next time the game is played. <code>Save.Read(&quot;best&quot;)</code> gives it back, and its <code>IsNil</code> says that there is none:</p>
+<pre tabindex="0"><code><span class="k">var</span> best = Save.Read(<span class="s">&quot;best&quot;</span>);
+<span class="k">float</span> most = best.IsNil ? 0 : best.Number;</code></pre>
+<p><a href="scripting.html#saving">Scripting</a> says what can be saved, and where it goes.</p>
 <h2 id="changing-scripts-while-the-game-runs">Changing scripts while the game runs</h2>
 <p>Save the file. The scripts are compiled in the background, and the game goes on with the new version a moment later. Objects and <code>static</code> fields keep their values.</p>
 <ul><li>Fields that nobody changed get the value of the new version.</li><li><code>After</code>, <code>Every</code>, <code>Run</code> and <code>Tween</code> end, because they belong to the old version. Start them again in <code>Reloaded()</code>.</li><li>If there is a mistake, the old version goes on.</li></ul>
 <h2 id="mistakes">Mistakes</h2>
 <p>They are shown in the console with file and line. A script that fails rests on that object until it is changed; everything else goes on.</p>
+<figure style="max-width:888px"><a class="zoom" href="../img/docs/mistake-csharp.webp"><img src="../img/docs/mistake-csharp.webp" srcset="../img/docs/mistake-csharp-small.webp 1000w, ../img/docs/mistake-csharp.webp 1110w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1110" height="532" loading="lazy" alt="The console names the C# file, the line and what the compiler found"></a><figcaption>A mistake that the compiler found.</figcaption></figure>
 <ul><li><strong>An endless loop freezes the program</strong>, and a function that calls itself forever ends it, both also in the editor. Unlike in Lua, that cannot be stopped.</li><li><strong>C# can do whatever a program can</strong>, such as deleting files. Only play or edit projects from people you trust. Lua cannot do that.</li><li>The engine can only be used while it runs a script, not from other threads.</li></ul>
 <h2 id="code-editors">Code editors</h2>
 <p>The editor writes <code>Scripts.csproj</code> into the project. Open the project's folder in Visual Studio, Rider or VS Code, and it suggests the engine's functions. The engine does not use this file, and does not use NuGet packages.</p>
@@ -124,12 +137,15 @@ Tween(0.5f, part =&gt; Entity.Position = from.Lerp(to, part), ease: <span class=
         <a href="../docs/assistant-tools.html">The assistant's tools</a>
         <a href="../docs/scripting.html">Scripting in Lua</a>
         <a href="../docs/csharp.html">Scripting in C#</a>
+        <a href="../docs/rust.html">Games in Rust</a>
         <a href="../docs/script-api.html">Script functions</a>
         <a href="../docs/models.html">3D models</a>
+        <a href="../docs/2d.html">2D games</a>
         <a href="../docs/animation.html">Animation</a>
         <a href="../docs/landscape.html">Landscapes</a>
         <a href="../docs/worlds.html">Worlds from text</a>
         <a href="../docs/interface.html">User interfaces</a>
+        <a href="../docs/questions.html">Common questions</a>
       </nav>
       <a class="maker" href="https://urage.net/">
         <img src="../img/urage.webp" width="72" height="72" alt="">

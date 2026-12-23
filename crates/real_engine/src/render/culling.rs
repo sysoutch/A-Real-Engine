@@ -160,6 +160,9 @@ const MOST_OCCLUDERS: usize = 40;
 const SMALLEST: f32 = 0.06;
 /// Pixels of the small depth picture from left to right.
 const WIDTH: usize = 192;
+/// How much nearer than a box its cover has to be, as depth. The surface of
+/// something large is only known this well, and must not hide itself.
+const ROUNDING: f32 = 4e-6;
 /// So many triangles have to be saved, or the graphics card would have drawn
 /// them faster than it takes to find out.
 const WORTH_IT: u64 = 20_000;
@@ -560,7 +563,7 @@ impl Hidden {
         (bottom..top).all(|y| {
             self.depth[y * width + left..y * width + right]
                 .iter()
-                .all(|&depth| depth < least.z)
+                .all(|&depth| depth + ROUNDING < least.z)
         })
     }
 }
@@ -621,6 +624,20 @@ mod tests {
         // sees.
         let inside = behind(&[(Vec3::ZERO, Vec3::splat(6.0))]);
         assert!(!hides(&inside, Vec3::new(0.0, 0.0, -12.0)));
+    }
+
+    #[test]
+    fn nothing_large_hides_itself() {
+        // Their corners are far outside of the picture, where rounding counts.
+        for step in 0..400 {
+            let far = 2.0 + step as f32 * 0.17;
+            let place = Vec3::new(step as f32 * 0.03 - 6.0, 6.9, -far);
+            for size in [Vec3::new(60.0, 24.0, 0.2), Vec3::new(300.0, 90.0, 2.0)] {
+                let hidden = behind(&[(place, size)]);
+                let half = size * 0.5;
+                assert!(!hidden.hides(place - half, place + half), "{far} away");
+            }
+        }
     }
 
     #[test]

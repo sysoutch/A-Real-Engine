@@ -9,7 +9,7 @@ use egui::{
     RichText, Sense, Ui,
 };
 use real_engine::prelude::{
-    Entity, GlobalTransform, Quality, QualityLevel, TextureSize, Vec2, Vec3,
+    Detail, Entity, GlobalTransform, Quality, QualityLevel, QualityPart, TextureSize, Vec2, Vec3,
 };
 use real_runtime::AssetKind;
 
@@ -453,14 +453,28 @@ impl Workspace {
                     });
                 }
                 let hint = format!(
-                    "While the game plays, the quality steps down one level when the picture \
-                     stays below {} pictures a second. It never steps up by itself.",
+                    "While the game plays and stays below {} pictures a second, a 3D picture \
+                     gets smaller, and larger again when there is room. If that is not \
+                     enough, the quality steps down one level. It never steps up by itself.",
                     Quality::SLOWEST
                 );
                 let auto = Button::new(icons::MAGIC_WAND, &hint).text("Auto");
                 let auto = auto.raised().on(wanted.auto_tune).show(ui);
                 self.spots.push(("quality Auto".into(), auto.rect));
                 wanted.auto_tune ^= auto.clicked();
+                let hint = "Shadows, water, snow, antialiasing and more, each on its own";
+                let own = QualityPart::ALL
+                    .iter()
+                    .any(|part| wanted.own_part(*part).is_some());
+                let details = Button::new(icons::SLIDERS_HORIZONTAL, hint)
+                    .text("Details")
+                    .raised()
+                    .on(own)
+                    .show(ui);
+                self.spots.push(("quality details".into(), details.rect));
+                egui::Popup::from_toggle_button_response(&details)
+                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                    .show(|ui| quality_details(ui, &mut wanted, &mut self.spots));
                 widgets::divider(ui, widgets::SMALLER);
                 let word = if roomy { "Images" } else { "" };
                 ui.label(widgets::label(icons::IMAGE, GREEN, word))
@@ -1018,6 +1032,24 @@ impl Workspace {
             let field = egui::TextEdit::singleline(&mut settings.name);
             ui.add(field.desired_width(f32::INFINITY));
             ui.end_row();
+            inspector::name(ui, "Icon");
+            let label = |icon: &str| match icon {
+                "" => "The engine's gem".to_string(),
+                icon => file_label(icon).to_string(),
+            };
+            widgets::combo("icon of the game")
+                .selected_text(label(&settings.icon))
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut settings.icon, String::new(), label(""));
+                    for (_, name) in self.assets.iter().filter(|a| a.0 == AssetKind::Image) {
+                        ui.selectable_value(&mut settings.icon, name.clone(), label(name));
+                    }
+                })
+                .response
+                .on_hover_text(
+                    "What Windows shows for the exported game: on its file, its window and in the taskbar. Best is a square image of 256 pixels or more.",
+                );
+            ui.end_row();
             inspector::name(ui, "First scene");
             widgets::combo("first scene")
                 .selected_text(file_label(&settings.main_scene))
@@ -1237,10 +1269,13 @@ impl Workspace {
 
     pub fn dialogs(&mut self, context: &egui::Context) {
         self.follow_worlds();
+        self.follow_sprites();
+        self.follow_urage(Some(context));
         let Some(mut dialog) = self.dialog.take() else {
             return;
         };
         let mut recover = None;
+        let mut export = None;
         // Each button returns whether to keep the dialog open.
         let frame = egui::Frame::popup(&context.global_style()).inner_margin(20);
         let modal = egui::Modal::new(egui::Id::unique("dialog")).frame(frame);
@@ -1291,6 +1326,13 @@ impl Workspace {
                     }
                 }
                 Dialog::Worlds => crate::via::show(ui, self),
+                Dialog::Sprite => crate::sprites::show(ui, self),
+                Dialog::Urage => crate::urage::show(ui, self),
+                Dialog::Export => {
+                    let (open, target) = crate::export::choose(ui);
+                    export = target;
+                    open
+                }
                 Dialog::Exported(result) => crate::export::show(ui, result, self.silent),
                 Dialog::Recover(_) => {
                     let title = "Recover unsaved work?";
@@ -1311,6 +1353,9 @@ impl Workspace {
             }
         });
         let cancelled = modal.should_close() && !matches!(dialog, Dialog::Recover(_));
+        if let Some(target) = export {
+            self.export_asking(target);
+        }
         if let Some(yes) = recover {
             if let (true, Dialog::Recover(recovery)) = (yes, dialog) {
                 self.recover(*recovery);
@@ -1319,6 +1364,8 @@ impl Workspace {
             }
         } else if modal.inner && !cancelled && self.dialog.is_none() {
             self.dialog = Some(dialog);
+        } else if matches!(dialog, Dialog::Sprite) {
+            self.close_sprite();
         }
     }
 }
@@ -1385,6 +1432,143 @@ const REPLACE_HEIGHT: f32 = 300.0;
 /// From how many choices on such a menu has a search field.
 const SEARCH_FROM: usize = 8;
 
+/// A row for each part of the picture. What was set on its own can go with the
+/// quality again.
+fn quality_details(ui: &mut Ui, quality: &mut Quality, spots: &mut Vec<(String, Rect)>) {
+    ui.spacing_mut().item_spacing.y = 4.0;
+    egui::Grid::new("quality details")
+        .num_columns(3)
+        .min_row_height(32.0)
+        .show(ui, |ui| {
+            for part in QualityPart::ALL {
+                let (icon, color, name, hint) = part_words(part);
+                ui.label(widgets::label(icon, color, name))
+                    .on_hover_text(hint);
+                ui.horizontal(|ui| {
+                    widgets::group(ui, |ui| {
+                        for detail in part.choices() {
+                            let name = detail_words(part, *detail);
+                            let button = Button::new("", hint).text(name);
+                            let button = button.on(quality.part(part) == *detail).show(ui);
+                            spots.push((format!("{} {name}", part.name()), button.rect));
+                            if button.clicked() {
+                                quality.set_part(part, Some(*detail));
+                            }
+                        }
+                    });
+                    let smaller = part == QualityPart::Resolution && quality.auto_resolution < 1.0;
+                    if smaller && quality.auto_tune && quality.own_part(part).is_none() {
+                        let now = format!("Now {:.0} %", quality.resolution() * 100.0);
+                        let label = ui.label(widgets::label(icons::MAGIC_WAND, BLUE, &now));
+                        let hint = "Auto made the picture smaller, because the game was slow. \
+                                Choose a size to keep that one.";
+                        spots.push(("resolution now".into(), label.on_hover_text(hint).rect));
+                    }
+                });
+                if quality.own_part(part).is_some() {
+                    let back = Button::new(icons::ARROW_COUNTER_CLOCKWISE, "As the quality has it");
+                    if back.show(ui).clicked() {
+                        quality.set_part(part, None);
+                    }
+                }
+                ui.end_row();
+            }
+        });
+}
+
+fn part_words(part: QualityPart) -> (&'static str, Color32, &'static str, &'static str) {
+    match part {
+        QualityPart::Resolution => (
+            icons::FRAME_CORNERS,
+            BLUE,
+            "Resolution",
+            "How much of the window's width and height is drawn. The rest is stretched. Auto \
+             makes it smaller when a 3D game is slow. Texts and buttons stay sharp.",
+        ),
+        QualityPart::Antialiasing => (
+            icons::LINE_SEGMENTS,
+            BLUE,
+            "Antialiasing",
+            "Edges without stairs. Fast smooths the finished picture, 4x takes four samples \
+             along edges, and Best does both on a picture that is drawn larger.",
+        ),
+        QualityPart::Shadows => (
+            icons::CIRCLE_HALF,
+            YELLOW,
+            "Shadows",
+            "How sharp shadows are.",
+        ),
+        QualityPart::Water => (
+            icons::WAVES,
+            CYAN,
+            "Water",
+            "Ripples, the lace of the foam, and the light that waves throw on the ground.",
+        ),
+        QualityPart::Snow => (
+            icons::SNOWFLAKE,
+            CYAN,
+            "Snow",
+            "Bumps, cracks deep in the ice, and glitter.",
+        ),
+        QualityPart::Plants => (icons::PLANT, GREEN, "Plants", "How much grass is drawn."),
+        QualityPart::Ground => (
+            icons::MOUNTAINS,
+            GREEN,
+            "Ground",
+            "Stones that stand out of the ground from High on, and from farther away with Ultra.",
+        ),
+        QualityPart::SoftEdges => (
+            icons::INTERSECT,
+            GREEN,
+            "Soft edges",
+            "Colors run into each other where things touch: sand climbs up a rock. Costs a lot, \
+             so no quality turns it on by itself.",
+        ),
+        QualityPart::CornerShade => (
+            icons::CUBE_FOCUS,
+            GRAY,
+            "Corner shade",
+            "Darker corners, where little light gets in.",
+        ),
+        QualityPart::Glow => (
+            icons::SPARKLE,
+            YELLOW,
+            "Glow",
+            "What is bright shines over its edges.",
+        ),
+        QualityPart::Reflections => (
+            icons::FLIP_VERTICAL,
+            CYAN,
+            "Reflections",
+            "Mirror images on water and polished things.",
+        ),
+        QualityPart::Clouds => (icons::CLOUD, BLUE, "Clouds", "How fine clouds are."),
+        QualityPart::Models => (
+            icons::POLYGON,
+            APRICOT,
+            "Models",
+            "How far away models keep all their triangles.",
+        ),
+    }
+}
+
+fn detail_words(part: QualityPart, detail: Detail) -> &'static str {
+    match (part, detail) {
+        (_, Detail::Off) => "Off",
+        (QualityPart::CornerShade | QualityPart::Glow | QualityPart::Reflections, _) => "On",
+        (QualityPart::Resolution, Detail::Low) => "50 %",
+        (QualityPart::Resolution, Detail::Medium) => "75 %",
+        (QualityPart::Resolution, _) => "100 %",
+        (QualityPart::Antialiasing, Detail::Low) => "Fast",
+        (QualityPart::Antialiasing, Detail::High) => "4x",
+        (QualityPart::Antialiasing, _) => "Best",
+        (_, Detail::Low) => "Low",
+        (_, Detail::Medium) => "Medium",
+        (_, Detail::High) => "High",
+        (_, Detail::Ultra) => "Ultra",
+    }
+}
+
 fn texture_words(size: TextureSize) -> &'static str {
     match size {
         TextureSize::Auto => "Auto",
@@ -1400,17 +1584,17 @@ fn quality_words(level: QualityLevel) -> (&'static str, &'static str) {
         QualityLevel::Low => (
             "Low",
             "For old laptops and phones: a smaller picture that is stretched, small shadows, \
-             no corner shade, mirror images or glow, and low-poly models everywhere.",
+             plain water and snow, less grass, and no corner shade, mirror images or glow.",
         ),
         QualityLevel::Medium => (
             "Medium",
-            "Corner shade and glow, but no mirror images, smaller shadows, and low-poly \
-             models from nearer on.",
+            "Corner shade and glow, but no mirror images, smaller shadows, and models with \
+             fewer triangles from nearer on.",
         ),
         QualityLevel::High => ("High", "Everything the scene asks for."),
         QualityLevel::Ultra => (
             "Ultra",
-            "Everything, with the largest shadows, and full models from further away.",
+            "Everything, with the largest shadows, and models with all their triangles from further away.",
         ),
     }
 }

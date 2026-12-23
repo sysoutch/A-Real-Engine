@@ -10,8 +10,39 @@
 .name { display: inline-flex; align-items: center; gap: 12px; font: 600 22px/1.3 var(--display); letter-spacing: -0.01em; color: inherit; text-decoration: none; }
 .gem { flex: none; overflow: visible; }
 .gem polygon { transition: fill 400ms linear, stroke 400ms linear; }
-.name .gem { width: 32px; height: 32px; transition: transform 400ms var(--ease); }
-@include mouse { .name:hover .gem { transform: rotate(14deg) scale(1.1); } }
+.brand { display: inline-flex; align-items: center; gap: 12px; }
+/* The gem in letters stands on a dark ground, like in a terminal. */
+.gem-box { display: block; width: 32px; height: 32px; border-radius: 6px; }
+.gem-box > svg { display: block; width: 100%; height: 100%; }
+.gem-letters { font: 10.5px/1 var(--mono); }
+.gem-letters text { text-anchor: middle; font-weight: 700; transition: fill 400ms linear; }
+:root:not([data-logo="ascii"]) .gem-letters, [data-logo="ascii"] .gem-box .gem { display: none; }
+[data-logo="ascii"] .gem-box { padding: 1px; background: var(--code-back); }
+/* Larger to hit than it looks. */
+.gem-button { flex: none; padding: 6px; margin: -6px; border: 0; border-radius: var(--radius); background: none; cursor: pointer; }
+.gem-button .gem-box { transition: transform 400ms var(--ease); }
+@include mouse { .gem-button:hover .gem-box { transform: rotate(14deg) scale(1.1); } }
+.gem-button:active .gem-box { transform: scale(0.92); }
+/* What a click on it opens */
+.logo-menu {
+  position: fixed; inset: auto; margin: 0; width: 272px; padding: 16px; border: 1px solid var(--code-line); border-radius: 14px;
+  background: var(--editor); color: var(--on-dark); font-size: 16px; box-shadow: 0 16px 40px rgb(10 16 22 / 0.35);
+  opacity: 0; transform: translateY(-6px); transition: opacity 160ms linear, transform 200ms var(--ease), display 200ms allow-discrete, overlay 200ms allow-discrete;
+}
+.logo-menu:popover-open { display: grid; gap: 14px; opacity: 1; transform: none; }
+@starting-style { .logo-menu:popover-open { opacity: 0; transform: translateY(-6px); } }
+.logo-menu > .gem-box { width: 100%; height: 176px; padding: 12px; border-radius: 10px; background: var(--code-back); }
+.logo-menu .styles { display: grid; grid-template-columns: 1fr 1fr; }
+.logo-menu .styles button { justify-content: center; }
+.logo-colors { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.logo-colors button { display: grid; place-items: center; padding: 6px 0; border: 0; border-radius: var(--radius); background: none; cursor: pointer; transition: background-color 160ms linear; }
+@include mouse { .logo-colors button:hover { background: var(--code-back); } }
+.logo-colors button[aria-pressed="true"] { background: var(--code-back); box-shadow: inset 0 0 0 2px var(--on-dark); }
+.logo-hue { display: grid; gap: 8px; color: var(--on-dark-soft); font-size: 15px; }
+.logo-hue input { appearance: none; width: 100%; height: 24px; margin: 0; border-radius: 12px; background: linear-gradient(90deg in hsl longer hue, hsl(0 85% 60%), hsl(359 85% 60%)); cursor: pointer; }
+.logo-hue input::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; border: 3px solid #fff; border-radius: 50%; background: hsl(var(--gem-hue, 44) 88% 56%); box-shadow: 0 1px 4px rgb(0 0 0 / 0.5); }
+.logo-hue input::-moz-range-thumb { box-sizing: border-box; width: 24px; height: 24px; border: 3px solid #fff; border-radius: 50%; background: hsl(var(--gem-hue, 44) 88% 56%); box-shadow: 0 1px 4px rgb(0 0 0 / 0.5); }
+.logo-menu :focus-visible { outline-color: var(--link-dark); }
 /* Links from the top land below it. */
 section[id], .docs h2, .docs h3 { scroll-margin-top: 72px; }
 .top nav { display: flex; flex-wrap: wrap; gap: 0 12px; }

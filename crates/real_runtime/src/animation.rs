@@ -292,7 +292,9 @@ mod tests {
         let knee = knees
             .find(|(name, _)| name.as_str() == "Foot left")
             .unwrap();
-        assert!(knee.1.rotation.x > 0.3, "{:?}", knee.1);
+        // The hero looks along -Z, so the shin goes back, towards +Z.
+        let shin = knee.1.rotation * Vec3::NEG_Y;
+        assert!(shin.z > 0.3, "{:?}", knee.1);
         for _ in 0..5 {
             app.tick(0.1);
         }

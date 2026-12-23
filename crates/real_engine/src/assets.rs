@@ -157,8 +157,11 @@ impl<T: Send + Sync + 'static> Assets<T> {
         self.slots.len()
     }
 
-    pub(crate) fn all(&self) -> impl Iterator<Item = &T> {
-        self.slots.iter().map(|slot| &*slot.value)
+    pub(crate) fn iter(&self) -> impl Iterator<Item = (Handle<T>, &T)> {
+        self.slots.iter().zip(0..).map(|(slot, index)| {
+            let marker = PhantomData;
+            (Handle { index, marker }, &*slot.value)
+        })
     }
 
     pub(crate) fn versioned(&self, index: u32) -> Option<(&T, u64)> {

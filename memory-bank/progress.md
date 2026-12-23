@@ -5,6 +5,328 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- Glyph Mine is text everywhere now (Taskitty 141): hearts, menus, buttons, sliders, the
+  stick, the red of a hit and the dark between levels are letters on one grid, drawn by
+  `ascii.lua`. Flames and sparks are letters on a grid too (`spray.lua`, no particles and
+  no image any more). A letter that is found appears large, made of itself, with the
+  count. The page around the game (loading, buttons, settings) is text as well.
+  For the engine: `object.hovered`, `UiButton.focus_color`, `UiBar.knob_color` and
+  `UiBar.focus_color`, so games can draw their own controls.
+  Checked: pictures of all menus and moments at five sizes, bots finish all levels, in
+  Chrome as a computer and as three phones (125 to 144 pictures a second), a test that
+  no icon, bar or border comes back. Not checked: a real phone, Safari and Firefox.
+- Pictures for shared links (Taskitty 140): each game and each guide has its own, made by
+  `website/tools/share.py`. Services that show previews run no scripts and saw one page
+  for all games, so each game has a page of its own now, such as `/play/glyph_mine/`,
+  with its own title, text and picture. Older addresses with `?game=` lead there: the
+  page does it for visitors, and a rule in `nginx.conf` does it for such services, once
+  `deploy.ps1 -Setup` has installed it.
+  Checked on this computer: picture, size, title and text of all 21 pages as they come
+  without scripts, older addresses, games inside the first page, all four games with
+  WebGPU and WebGL. Not checked: the rule for nginx, and a real preview in a chat.
+- Music (AUD-5, Taskitty 138): Coin rush, the platformer, the landscape and Glyph Mine
+  have a song each, made with the Beat Maker of URage (`games/tools/music.mjs`, songs in
+  `games/tools/music`). Browsers have no threads for Kira's streaming, so `stream.rs`
+  unpacks songs there in small steps. Compressed files are streamed from 150 KB on.
+  Coin rush has a slider for music, M turns it off in the platformer and the landscape,
+  and the website's games have Music, Sounds and a button for silence. The page hands
+  its volumes to the game as `data-music` and `data-sounds`. The front page has a section
+  on the tools of URage with the songs to listen to.
+  Checked: in Chrome all three games are silent before the first click, play after it,
+  go silent with the button and with Music off, and the platformer's song starts over
+  without a hole; 144 pictures a second with music. The section from 390 to 2560 pixels.
+  Not checked: how the songs sound (measured only), real phones, Safari and Firefox.
+- Glyph Mine is prepared as the fourth game of the website, not deployed: its build in
+  `website/play/glyph_mine`, a dark part of the first page after the 2D platformer, the
+  README and `llms.txt`. The hero, crab, shade and ball below the picture are real text,
+  which `update.mjs` writes from `games/glyph_mine/art`. The page's quality settings
+  took the full resolution away from the game again, so `play.js` has `parts` that belong
+  to a game. In a browser the game keeps its menus, banner and stick above the bar of the
+  page. `games.py` can copy one game alone, and `web/check.mjs` plays all four.
+  Checked in Chrome: WebGPU and WebGL as a phone, every menu that opens before the end of
+  a level at four phone and tablet sizes, the first page at five widths, playing inside
+  the page. Not checked: a real phone, Firefox, Safari, and the windows for a lost and a
+  finished level in a browser.
+- Platformer, after players told us (Taskitty 136): the hero cheers five times and then
+  stands still, and a fall after the flag ends the cheering, so that the flag can be
+  reached again (it went on forever). Trees no longer stand on a light plate that showed
+  as a cut line, the ruins lost their thin plate, and the trees far away stand behind the
+  edge of the meadow. The grass in front reaches a quarter of a meter over the feet of
+  everybody. `platformer_pictures.py` does this for new pictures too. Checked: the whole
+  level in eight places, smooth and in pixel art, by day, and the tests, one of them for the
+  fall after the flag.
+- Glyph Mine (DEMO-5), a second complete small game: a dark mine in which everything is
+  letters. The hero looks for the letters of a word, which opens the door. Three
+  levels: crabs and spikes, then fires against shades, then balls that roll when they
+  see somebody and break crates. Menus, settings, best times and a stick for fingers.
+  The art comes from models of this repository through the tool Image To Ascii of
+  URage Now; the game is built from saved letters and needs neither. New in the engine
+  for it (GAME-17): `Text2d`, colors for single letters, a monospace font, and the
+  kinds "Text (2D)" and "Letter picture" in the editor.
+  Checked: a bot wins all three levels in the tests (the third on its second try, 80 of
+  80 runs), pictures of all menus and levels at 1600x900, 1280x800, 1024x768 and
+  390x844, some at 2560x1080, and the browser build in Chrome as a phone with WebGPU
+  and WebGL, about 144 pictures a second on this computer. That check found that
+  letting go of the stick changed the picture quality, now fixed; `web/check.mjs` can
+  play builds that are not on the website. Not checked: a person playing it, how it
+  sounds, a real phone, Firefox, Safari. One test run ended with "illegal
+  instruction" while a level was loaded again. It never came back, and the cause is
+  not known. Merged with the new light and the lighter start on phones, where the game
+  asks for the full resolution: with less, its letters were not readable.
+- A clip of a 2D lamp that circles a crate, in the guide `docs/2d.md`: shadows and lit
+  sides turn all the way round. The floor and its normal map are made in code
+  (`stone_floor` in `crates/real_editor/src/pictures/docs.rs`), one round is six
+  seconds, so it has no visible end. The same as a GIF to share, 8 MB, is made by hand
+  with ffmpeg into `dist/gif`. Checked: frames of the clip and of the GIF, the tests of
+  the editor.
+- The games on the website are much lighter on phones. They started on High there, with
+  325 MB of graphics memory for the landscape, and the page then read the whole picture
+  back to see whether it was drawn, which froze a phone for 4.9 seconds. Touch devices
+  start on Low now and go up a level after ten fast seconds (`starts_low`,
+  `tune.rs`), Low has the lighter antialiasing, and the engine tells the page about its
+  first picture (`data-drawn`) and about lost graphics (`data-lost`). If a game stops,
+  the page says why and offers to start again with a lighter picture. If the browser
+  closed the page while a game started, the next visit starts light by itself.
+  Checked: Chrome as a phone (88 MB, longest stop 1.6 s), and Chrome on an Android 16
+  emulator with 2 GB: ready after 8 to 14 seconds instead of 15 to 24, all three games,
+  walking, turning and the button for the next place in the landscape. All tests,
+  `web/check.mjs`. Not checked: a real phone, and an iPhone at all. The live version
+  also started on the emulator, so the failure itself was never seen here.
+  A warning for the next time: Chrome started with `--use-angle=gl` or `vulkan` on this
+  computer loses the graphics by itself in its first seconds, even with one triangle.
+- No more dots between blades of grass (ASSET-20). They did not come from corner shade,
+  whose leftover pattern is at most 1.5 of 255, but from mirror images on wet ground and
+  water: every pixel started its ray at a random place, so one hit a blade and the next
+  missed it, up to 15 of 255 apart. All rays start alike now and take 45 shorter steps
+  instead of 30, which is also closer to a picture with 700 steps in every view.
+  Averaging groups of four pixels looked a little better still, but Chrome refuses
+  derivatives there, and WebGL has coarser ones. Checked: a test with a fence and a
+  mirror (213 stray pixels before, 8 now), 12 views before and after, the landscape on
+  Ultra at 2560 by 1440 in Chrome (167, 151 and 264 pictures a second, 169, 150 and 261
+  before), WebGPU and WebGL.
+- Merged picture quality (REND-9, REND-25, REND-26) with soft edges and the logo menu,
+  and renewed the three games, the export player and the pictures of the presets.
+  Checked: all tests, `web/check.mjs` with WebGPU and WebGL (123 to 144 pictures a
+  second), the settings windows. The landscape on Ultra at 2560 by 1440 in Chrome,
+  soft edges off, three places: 186, 164 and 290 pictures a second before the merge,
+  169, 150 and 261 after, so about half a millisecond more for each picture. It draws
+  fewer calls (70 became 47). Other pictures of the website were not taken again.
+- A click on the logo opens a menu, on every page of the website and in the hub and
+  the bar of the editor: eight colors, a slider for any color, and the gem as an image
+  or in ASCII. The letters come from the ASCII tool of URage Now, and are drawn as real
+  text in the color of the face they lie on (`crates/real_editor/src/logo.rs`,
+  `website/js/site.js`). The choice is kept, and the icon of the window or of the tab
+  takes the color. On the website the name beside the gem still leads to the first
+  page. Pictures: `real_editor -- --shot <folder> logo`. Checked: tests, both menus
+  clicked through in pictures, the page at 1440, 1000 and 390 wide in Chrome.
+- First real run of "New model" with URage Now: words to a finished model with a
+  low-poly version in five minutes. The model sank into the ground halfway, because
+  its zero point was in its middle. `urage/stand.rs` moves both versions onto it now.
+  Checked with a test, not yet with a second real run.
+- The website shows Coin rush with its five levels: new pictures in both styles, a strip
+  with all levels, new text. All three games and the player for exports are built from
+  the merged state, all pictures and clips of the guides are taken anew (first run of
+  `docs_pictures.py` from start to end: 3 minutes), and "Games in Rust" is among the
+  guides. Coin rush draws its own stick and button, so the page adds none. Checked in
+  Chrome: games with WebGPU and WebGL as a phone, 120 to 144 pictures a second, the
+  settings in all games, 16 pages at two widths without a broken link or picture. Not
+  checked: a real phone, Firefox, Safari, a person playing all five levels.
+- Soft edges are a quality part of their own (`soft edges`: off, low, high, ultra), and
+  no level turns them on, not even Ultra. They were hidden in "ground" before. Measured
+  in a Chrome window at 2560x1440 with WebGPU and no frame limit, landscape on Ultra,
+  three places: with soft edges 112, 111 and 155 pictures a second, without 186, 164
+  and 290. Ultra ground itself costs 0.1 to 0.4 ms more than High. Settings saved
+  before this stay readable. In the editor under Details, in Lua and C# through
+  `quality.part`, in the website's settings and in the guides.
+- The platformer has a new house, new trees and new bushes. `bake_scenery` puts them
+  together from single planks, stones, straws and leaves, and from three models that
+  were each made on their own: door, window and trunk (each with a low-poly version).
+  One model per part keeps its whole texture. The old hut, palm and jungle tree are
+  gone. The website shows the 2D game in the place of its picture, with a switch for
+  both looks; `games.py` writes the sizes for the loading bar again, which it had
+  silently stopped doing. QuadRemesher hung on the trunk; a voxel remesh before it
+  helped. Checked: tests, day and night on Windows, both looks, the page at three
+  widths, all three games in Chrome with WebGPU and WebGL. Not checked: a real phone,
+  Firefox, Safari.
+- New guide `docs/rust.md`, "Games in Rust" (part of SHIP-6): a marble game from an
+  empty folder, then a project of the editor with a component of its own, functions
+  for Lua and C#, prefabs from Rust, an editor and a player built with the game, and
+  the way to Windows and browsers. Its code is real: `crates/real_demos/examples/guide_*.rs`
+  and `games/lighthouse`, and `crates/real_demos/tests/guide.rs` keeps guide and files
+  the same and plays both games. The website's pages can link to a part of another
+  guide now (`[x](id.md#part)` was shown as plain text). Checked: tests, clippy, new
+  crates made only from the guide's text, with this branch as the source: release
+  builds, exports for Windows and browsers, both games in Chrome with WebGPU and
+  WebGL, the programs on Windows, the C# line, the page at phone and desktop width.
+  Not checked: a person playing, newer versions of libraries than those in this
+  `Cargo.lock`, Linux and macOS.
+- Coin rush is a complete small game now (SHIP-9): five levels (meadow, stepping
+  stones that sink, slippery ice with holes, a night with sleeping guards, a
+  volcano with fire, floating slabs and a checkpoint), each with its own shape,
+  sky and dangers. Main menu, choice of levels with locks, best time and coins,
+  settings, pause, a screen after each level and one after the last. Progress is
+  saved, and the old best time becomes that of level 1. Fingers get a stick and a
+  jump button that the game draws itself. The C# version keeps the first level.
+  - New in the engine, in Lua and C#: `ui.size()`, `object.held_at`, and
+    `object:keep()` holds for everything inside. Fixed: in 3D, characters were left
+    behind by ground that moved level or sank.
+  - The example has `--tour` (pictures of every menu and level) and `--cards`.
+  - Checked: all tests, with a bot that finishes each level, and a gamepad and two
+    fingers in level 1; pictures of every menu and level at 1600x900, 390x844 and
+    844x390 in both styles; all levels in Chrome as a phone, with WebGPU and WebGL.
+    Not checked: a real phone or gamepad, Firefox, Safari, a person playing
+    from start to end. The bot gets hurt several times in levels 4 and 5.
+- Models from words or a picture inside the editor (ASSET-15, AI-8), when URage
+  Now runs on this computer: picture, model, clean mesh with QuadRemesher and
+  low-poly version, written to `models/x.glb` and `x_low.glb`. The picture can be
+  looked at first. One at a time, also when somebody else uses URage Now, with
+  progress, cancel, and going on after a failed step. One click makes a sprite of
+  it. Tools: `model_generate`, `model_generate_status`. Checked with a stand-in
+  for URage Now: tests and pictures of the window in every state from 480 to 1600
+  pixels; and reading jobs and files from the real one. Not checked: a real run with URage Now itself, macOS and Linux.
+- Sprites from 3D models inside the editor (ASSET-14): right-click a model, or
+  Add → New sprite from a model. A recipe `sprites/x.sprite.ron` says which side
+  is seen, how tall, still, turning or animated, and how it looks. A window shows
+  the smooth picture, normal map and pixel art while something is changed, and
+  writes the four images and a prefab with the animations. Outdated ones are
+  marked in the assets and can be made again on their own. Images that somebody
+  painted on are never replaced without asking. Exports leave the recipe and
+  models out that only pictures were made from. Tools for assistants:
+  `sprite_get`, `sprite_set`, `sprite_make`. The photos and the pixel step (before
+  in Python) are the new crate `real_sprites`, which the demos use too. Checked:
+  tests that make real sprites, and pictures of the window in every state from
+  480 to 2560 pixels. Not checked: other graphics cards than one, macOS and Linux.
+- Picture quality. Real HDR (REND-9): the picture of a 3D scene keeps true light in
+  16-bit floats, so glow comes from how bright things are, and exposure and tone
+  mapping happen once at the end. Low quality, glow off, flat games and graphics
+  cards without such pictures keep the cheap way. Checked on Windows: pictures of all
+  looks and skies, Coin rush, Knockdown and the platformer in both looks, before and
+  after. The platformer and Low are the same to the last pixel; Vivid, Warm,
+  Cinematic and Dreamy change by 1.3 to 1.7 of 255 on average, and torches glow
+  more. In Chrome with WebGPU and WebGL the three games run without messages.
+  It costs 0.1 to 0.4 ms per frame in `stress` (RTX 3090, other programs running).
+  Building all programs of the shaders example with the old compiler FXC took 45
+  seconds instead of 41. Not checked: a device without float pictures.
+  Shadows (REND-25): up to four maps from near to far instead of one, and shadows of
+  things that stand still are kept from picture to picture. `stress` at High: 25 draw
+  calls become 17 and 3.4 million triangles 1.9 million, as many as without shadows.
+  The time per picture stays the same: 2.6 to 2.8 ms at High before all three parts
+  and 2.6 to 2.7 after, 4.5 to 4.6 and 4.4 at Ultra, 1.2 at Low (RTX 3090, two runs
+  each in a quiet moment). When everything is drawn anew, four maps cost more than
+  one did: 29 calls and 0.6 ms more. Checked: kept shadows are the same to the
+  last pixel as new ones while things start, stop and vanish; a camera that comes
+  from two sides sees the same shadows (7 of 16,384 pixels differ); pictures of the
+  landscape, Coin rush and Knockdown before and after; Chrome with WebGPU and WebGL.
+  At High the outer map is at most 2048 pixels wide, so 10 to 30 meters away shadows
+  are half as sharp as before in scenes that ask for 4096.
+  Resolution by itself (REND-26): with quality on auto, a slow 3D game draws a smaller
+  picture before the level goes down, and a larger one again when there is room. The
+  editor's Details show it as "Now 80 %", scripts have `quality.resolution`, and
+  `data-quality-now` has `scale=80` for the page, with the closest choice as
+  `resolution`. Checked: tests of slow graphics cards, slow processors and single slow
+  pictures, and the landscape at 3840 by 2160 in Chrome with heavy settings. With WebGPU
+  28 pictures a second became 64 to 66 within 5 seconds at 60 percent, with WebGL 48
+  became 60 to 74 at 80 percent. It went up again when the settings got lighter, and a
+  chosen resolution stayed. Not checked: a phone or a really weak computer, Firefox
+  and Safari.
+- 2D lights and shadows (REND-13): `Light2d` (lamp, sun, surroundings) and
+  `Shadow2d`, with soft shadows, normal maps found by name (`x_normal.png`) and
+  light that follows the pixels in pixel art. In the editor under Create → Light,
+  in scenes, and through the assistant. A second look for 2D games: with
+  `style.set("pixel art")` every image shows its `_pixel` version. New guide
+  `docs/2d.md`. The platformer is made anew from 3D models: layers of depth, sea,
+  crabs, torches as checkpoints, day, evening and night (key N, or the page's sky),
+  in both looks. Its pictures come from `crates/real_demos/tools/platformer_pictures.py`.
+  Also fixed: a game started in the editor did not know which pixel, normal and
+  low-poly versions belong to its images and meshes. Checked: tests, a bot that
+  finishes the level, pictures at day, evening and night in both looks on Windows.
+- Each part of the picture has a setting of its own now (REND-31): resolution,
+  antialiasing, shadows, water, snow, plants, ground, corner shade, glow,
+  reflections, clouds and models. What is not set goes with the quality level. In
+  the editor under Game → **Details**, in scripts `quality.part` and
+  `quality.set_part`, and in the website's games in one compact window with an icon
+  for each. Low quality keeps the stylized models and gives them fewer triangles
+  sooner; low-poly models show only in the low-poly style, or from a distance that
+  was set. The total of triangles goes with the style. The website has a
+  `favicon.ico` and page icons with the gem in plain colors. Checked in Chrome: the
+  window at eight sizes and inside the page, the lowest, a middle and the best
+  setting of everything in three places, with WebGPU and WebGL. Not checked: each
+  single choice on its own, a real phone, Firefox, Safari, weak computers.
+- The website's games are built anew with everything since 0.3.1. Their build got
+  stuck for minutes: with level 3, the compiler does not come to an end on
+  `real_demos` for browsers, so that crate uses level 2 (7 seconds). In the
+  landscape, the camera no longer goes into the ground or beyond its edge.
+  Checked in Chrome as a phone, with WebGPU and WebGL.
+- Scripts can save: `save.write(name, value)` and `save.read(name)` in Lua and
+  C#. Files in the user's folder on Windows, the page's storage in browsers, and
+  `.editor/saves` while a game is tried out in the editor. Coin rush keeps the
+  fastest round and the volume. Checked: tests for Lua, and Coin rush in Chrome
+  before and after loading the page again. Not checked: saving from a C# script
+  in a real game, macOS and Linux.
+- SHIP-2 File → **Export…** makes a game for Windows or for browsers. For browsers
+  it writes `index.html` with a loading bar, the engine, the pack and an icon
+  (tool `project_export` with `target`, `--export <project> <folder> web`). The
+  player comes from `web/build.ps1 -Player` and is part of the installer now.
+  **Start the game** shows it through a small server for this computer only
+  (`serve.rs`). It never replaces an `index.html` that is not from an export.
+  Checked in Chrome with `web/check_export.mjs`: all 14 game types and Coin rush, as
+  a computer and as a phone, with WebGPU and WebGL. Not checked: a real phone,
+  Firefox, Safari, a real website, the new installer, and the release workflow.
+- WebGL starts faster. Windows copies a shader's functions into every place that
+  calls them, so the ground took 25 seconds; it asks for its look in one place now
+  and takes about 7. All 63 pictures of `roads` and `shaders` stayed the same.
+  Built-in materials that no file of a game names are not prepared any more
+  (`SpareMaterials`): 2D games start in 1.5 instead of 14 seconds.
+- REND-28 Every model gets up to three simpler versions of itself, made while
+  the game runs, about a millisecond of work per picture (`render/steps.rs`).
+  Edges are pulled together, those first that change the shape least, and a
+  version shows when its surface moves by less than a pixel. The `stress` example
+  (1600 models without low-poly versions, 1080p, RTX 3090): 3.4 instead of 11.9
+  million triangles, 2.8 instead of 4.0 ms. 0.4% of the pixels change slightly
+  (`stress -- 40 save <folder>` saves both pictures). Not checked: weak computers.
+- `water.height(place)` in Lua and C#: the surface of the water with its waves,
+  for boats and swimmers.
+- Fixed before it went online: the games were black in browsers with WebGPU,
+  because Chrome refuses `a < b & c` in a shader without brackets, which Windows
+  accepts. New: `node web/check.mjs` plays the three games as a phone with two
+  fingers, with WebGPU and WebGL, and fails on black pictures and complaints.
+- SHIP-15 The website lets search engines and assistants in: `robots.txt`
+  allows everything, `nginx.conf` sends no `X-Robots-Tag` any more, sends `www`
+  to the address without it, and shows `404.html`. `update.mjs` writes the
+  sitemap with pictures, facts in JSON-LD, `llms.txt`, `llms-full.txt` and every
+  guide as Markdown. New guide: common questions. Not checked: the new
+  `nginx.conf` on a server (nginx tests it before it is used).
+- The website loads faster. Fonts are small WOFF2 files (`fonts.py`, 86 KB instead
+  of 1.4 MB; the full ones are in `website/tools/fonts`, and the editor uses
+  those too), pictures come in several sizes (`small.py`), and pictures of clips
+  wait until they are near. On a slowed down phone in a Chrome of its own, the
+  largest picture shows after 2.1 s from this computer; the live page took 7.2 s.
+- The guides have 33 pictures and 12 clips. `docs_pictures.py` takes most of them
+  anew: `--shot <folder> "docs <guide>"` sets up each scene
+  (`pictures/docs.rs`). They are plain Markdown, so GitHub shows them too.
+- Fixed: something large, such as a wall as a backdrop, could hide itself for
+  single pictures, because its own depth was rounded (`ROUNDING` in
+  `culling.rs`, with a test).
+- Nights are readable: Night, Aurora and Storm have more light from the sky, and
+  contrast bends the dark end instead of cutting it off.
+- Fixed: the fourth number of a row in the inspector was cut off.
+- The hub shows a picture of the scene that was open last in each project
+  (`hub/portraits.rs`).
+- Fixed: the hero and the figure had arms and legs of the wrong side, because
+  the model looked the other way than the bones (`fit.py`). Models, previews and
+  clips are new. A test checks which way a step goes.
+- Exported games have an icon of their own: **Icon** under **Project**.
+- AI-13 `animation_play` has `at`, which stops at a moment in seconds.
+- CORE-10, CORE-12 Several fingers at once, looking around by dragging
+  (`input.dragged`), and buttons that hide until a finger is used. Tests and
+  pictures only: no real phone was tried.
+- Ground on steep slopes keeps its detail instead of stretching it. Not checked:
+  what it costs, and WebGL.
+- The website's clips are new. The dive into the pond takes 14 seconds instead
+  of 7 and nearly stops at the water line, which used to pass in half a second.
+  For that, `Material::wave_height` tells how high the water is at a place, so
+  things can ride the waves (only in Rust so far). `python website/tools/clips.py`
+  films, compresses and stores the clips.
 - Version 0.3.1: the new look of the editor and the hub.
 - EDIT-14 The editor has a new look with the same layout as before. `theme.rs`
   has the colors and fonts, `widgets.rs` the buttons, `icons.rs` which icon and

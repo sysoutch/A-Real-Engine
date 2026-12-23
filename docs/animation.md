@@ -18,6 +18,8 @@ that has "idle" in its name, or with the only one there is.
 Models move while you edit. The button with the running person,
 at the upper right of the scene, turns that off.
 
+[![Six figures side by side: standing, walking, running, jumping, cheering and sitting](../website/clips/docs/movements.webp "The animations of the figure that 3D projects come with.")](../website/clips/docs/movements.mp4)
+
 Animations fit every model whose parts have the same names. So a file can hold
 only animations, and be used by many characters. Choose such a clip with the name
 of its file, such as `models/dance.glb#Dance`.
@@ -53,6 +55,8 @@ already.
   empty. All conditions must be true. **At end** also waits for the end of the
   animation. The first transition that fits is used.
 
+![The Animation States of a hero in the inspector, with states and transitions](../website/img/docs/states.webp "States and transitions in the inspector.")
+
 A condition compares a value (**Above**, **Below**) or waits for a trigger
 (**Triggered**). If the object, or one it belongs to, moves with physics, these
 are known already:
@@ -72,6 +76,8 @@ self.entity:trigger("attack")
 
 With Animation States, `play` goes to the state with that name.
 
+[![A figure goes from standing to walking, running and jumping, while a label shows its speed and state](../website/clips/docs/rules.webp "The rules at work: only the speed of the figure changes.")](../website/clips/docs/rules.mp4)
+
 `games/coin_rush` shows all of this: open it in the editor and select `Hero`.
 
 ## Sprites
@@ -80,6 +86,10 @@ Put the pictures side by side into one image, in rows of the same size. Add a
 **Sprite Animation** to an object with a Sprite, and set how many columns and rows
 the image has. Each clip has a name, the number of its first picture (counted from
 0, row by row), how many pictures it has, and how many are shown per second.
+
+![Eight pictures of a turning coin in one row](../website/img/docs/sheet.webp "One image with eight pictures: 8 columns, 1 row.")
+
+[![The editor with a coin that turns in the scene, and its Sprite Animation in the inspector](../website/clips/docs/sprite.webp "The same image as a Sprite Animation.")](../website/clips/docs/sprite.mp4)
 
 `play`, `animation`, `animations` and `on_animation_end` work the same way.
 `fade` and `loop` do not apply, because each clip has its own setting for looping.

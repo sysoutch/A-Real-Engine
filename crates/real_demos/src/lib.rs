@@ -1,8 +1,12 @@
 //! Small games that show and test Real Engine.
 
 pub mod coin_rush;
+pub mod glyph_mine;
+pub mod guide;
 pub mod knockdown;
 pub mod platformer;
+#[cfg(not(target_arch = "wasm32"))]
+mod tour;
 
 use real_engine::prelude::*;
 
@@ -13,7 +17,7 @@ pub type Bot = fn(&mut World, f32);
 /// and pictures are saved at the given times. A size like `2000x1000` may
 /// follow the folder, after it `"low poly"` for that style, and after that
 /// `plain` to leave out the interface, and after that `solid` or `wire` for
-/// that view of things.
+/// that view of things, and after that a ready-made sky such as `Night`.
 pub fn launch(title: &str, game: fn(&mut App), bot: Bot, pictures: &[(f32, &str)]) {
     // Problems while loading should be visible too.
     real_engine::show_log();
@@ -36,6 +40,11 @@ pub fn launch(title: &str, game: fn(&mut App), bot: Bot, pictures: &[(f32, &str)
             let view = arguments.get(6).and_then(|name| ViewMode::from_name(name));
             if let Some(view) = view {
                 app.insert_resource(view);
+            }
+            // Or in which light.
+            let sky = arguments.get(7).and_then(|name| SkyPreset::from_name(name));
+            if let Some(sky) = sky {
+                sky.apply(&mut app.world);
             }
             let size = arguments
                 .get(3)
@@ -64,10 +73,12 @@ fn hide_interface(mut elements: Query<(&mut real_ui::UiElement, &Name)>) {
     }
 }
 
-const STEP: f32 = 1.0 / 60.0;
+pub(crate) const STEP: f32 = 1.0 / 60.0;
 
 /// Lets the bot play until `done` or the time is up. Returns whether it is done.
 pub fn play(app: &mut App, bot: Bot, seconds: f32, mut done: impl FnMut(&mut App) -> bool) -> bool {
+    // What a bot reaches is not kept for whoever plays here.
+    app.insert_resource(real_script::Saves::default());
     for frame in 0..(seconds / STEP) as u32 {
         bot(&mut app.world, frame as f32 * STEP);
         app.tick(STEP);
@@ -78,45 +89,66 @@ pub fn play(app: &mut App, bot: Bot, seconds: f32, mut done: impl FnMut(&mut App
     false
 }
 
+/// Takes pictures of a game without a window.
 #[cfg(not(target_arch = "wasm32"))]
-fn save_pictures(
-    mut app: App,
-    bot: Bot,
-    pictures: &[(f32, &str)],
-    folder: &str,
-    (width, height): (u32, u32),
-) {
-    let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
-        .expect("no graphics card available");
-    std::fs::create_dir_all(folder).expect("could not make the folder for the pictures");
-    let end = pictures.last().map_or(0.0, |picture| picture.0) + 1.0;
-    // Games that fit themselves to the window need to know the size.
-    {
-        let mut window = app.world.resource_mut::<WindowState>();
-        (window.width, window.height) = (width, height);
+pub(crate) struct Camera {
+    renderer: real_engine::render::Renderer,
+    folder: String,
+    size: (u32, u32),
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Camera {
+    pub(crate) fn new(folder: &str, size: (u32, u32)) -> Self {
+        let renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
+            .expect("no graphics card available");
+        std::fs::create_dir_all(folder).expect("could not make the folder for the pictures");
+        Self {
+            renderer,
+            folder: folder.into(),
+            size,
+        }
     }
-    // Everything at its best.
-    app.world.resource_mut::<Quality>().level = QualityLevel::Ultra;
+
+    /// Shows the game at the size of the pictures and at its best.
+    pub(crate) fn prepare(&self, app: &mut App) {
+        // Games that fit themselves to the window need to know the size.
+        let mut window = app.world.resource_mut::<WindowState>();
+        (window.width, window.height) = self.size;
+        app.world.resource_mut::<Quality>().level = QualityLevel::Ultra;
+    }
+
+    pub(crate) fn save(&mut self, app: &mut App, name: &str) {
+        // The scene brings its own surroundings, so this waits until it is there.
+        app.world.resource_mut::<Environment>().shadow_resolution = 8192;
+        let picture = self
+            .renderer
+            .capture(&mut app.world, self.size.0, self.size.1)
+            .expect("could not read the picture back");
+        let path = format!("{}/{name}.png", self.folder);
+        image::save_buffer(
+            &path,
+            &picture.rgba,
+            picture.width,
+            picture.height,
+            image::ColorType::Rgba8,
+        )
+        .expect("could not save the picture");
+        println!("saved {path}");
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn save_pictures(mut app: App, bot: Bot, pictures: &[(f32, &str)], folder: &str, size: (u32, u32)) {
+    let mut camera = Camera::new(folder, size);
+    camera.prepare(&mut app);
+    let end = pictures.last().map_or(0.0, |picture| picture.0) + 1.0;
     let mut next = 0;
     let mut time = 0.0;
     play(&mut app, bot, end, |app| {
         time += STEP;
         while let Some((_, name)) = pictures.get(next).filter(|picture| picture.0 <= time) {
-            // The scene brings its own surroundings, so this waits until it is there.
-            app.world.resource_mut::<Environment>().shadow_resolution = 8192;
-            let picture = renderer
-                .capture(&mut app.world, width, height)
-                .expect("could not read the picture back");
-            let path = format!("{folder}/{name}.png");
-            image::save_buffer(
-                &path,
-                &picture.rgba,
-                picture.width,
-                picture.height,
-                image::ColorType::Rgba8,
-            )
-            .expect("could not save the picture");
-            println!("saved {path}");
+            camera.save(app, name);
             next += 1;
         }
         next == pictures.len()

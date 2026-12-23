@@ -1,0 +1,29 @@
+palette #e15b65 #dd4958 #c76565 #8e466c #f63c44 #ea3443 #c53f57 #9b3559 #dd334c #de2237 #c62641 #b2304d #b32541 #a02d4c
+picture 0
+|              |              |
+| kdlok0Okoldx | 062201886aaa |
+|kKkOKXKK0Okk0x|5566004456b99a|
+| xx00000OOkxx | bb8405519bbc |
+|ldoxOO00Okdodc|bd3c92222c73d3|
+|  c  :cc:  l  |  c  accc  c  |
+picture 1
+|              |              |
+| cc  oxdl coo | 02  1888 aaa |
+|kKkOKXKK0Okk0o|5166001586a99c|
+|okx0K000OOkxk |aab6414489bbc |
+| ddkO000Okddol| d7a92222c73d7|
+| :cc:cllc  c  | dbddabcc  a  |
+picture 2
+|              |              |
+| kdlok0Okoldx | 062201886aaa |
+|kKkOKXKK0Okk0d|5566004456b99a|
+| xx00000OOkxk | bb8405519bbc |
+|cdoxOO00Okdooc|bd3c92222c73d3|
+|  c  :cc:  l  |  c  accc  c  |
+picture 3
+|              |              |
+| odc odxo  :c | 062 1188  a8 |
+|dKkOKXXKKOkx0x|5566000486aa9a|
+| kx0K000OOkkkl| bb84144897cab|
+|lodxO000Okxdd |bd3c92222c777 |
+|  c  cllc,cc: |  c  ccbb7cbd |

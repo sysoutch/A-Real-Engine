@@ -1,0 +1,12 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Letter"),
+            components: {
+                "Text2d": (text: "A", size: 0.25, column: 0.5, anchor: Bottom, font: Some("monospace"), colors: "0", palette: [(1, 1, 1, 1)], backing: (0, 0, 0, 1), unlit: true),
+                "Scripts": [(file: "scripts/letter.lua")],
+            },
+        ),
+    ],
+)

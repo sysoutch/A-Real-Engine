@@ -1,0 +1,10 @@
+palette #bdc4c4 #aab88d #92bf76 #97a2a9 #82ce48 #6db859 #66a55f #9da058 #a08494 #84a88a #e18944 #a8524d #687095 #a36a76
+picture 0
+|     xOl    |     aaa    |
+|  oxXNNKxo  |  c8aaaabb  |
+| l0O0O0kxkc | 33338adccc |
+| oXOkkxxk0l | 423cccc955 |
+| lXK0KK00Kl | 0003001449 |
+| l0000OOOOo | 6933333995 |
+| kKK0000KKk | 5449312445 |
+| lxdokkddxo | 7779ab6776 |

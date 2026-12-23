@@ -1,0 +1,9 @@
+(
+    surface: Ground,
+    color: (1, 1, 1, 1),
+    color2: (0.214, 0.107, 0.04, 1),
+    emissive: (0, 0, 0),
+    params: (1, 1, 0.8, 0.5),
+    extra: (0, 3, 0.4, 5),
+    texture: Some("images/islets.png"),
+)

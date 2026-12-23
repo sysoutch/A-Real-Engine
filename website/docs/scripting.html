@@ -3,25 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Scripting in Lua – A Real Engine</title>
-<meta name="description" content="How to write a first script, wait, react to touches and find mistakes.">
+<title>Game scripting in Lua – A Real Engine</title>
+<meta name="description" content="How to write a first script, wait, react to touches and find mistakes. A guide to A Real Engine, the free game engine for 2D and 3D.">
 <link rel="canonical" href="https://arealengine.com/docs/scripting.html">
-<meta property="og:type" content="website">
+<meta property="og:type" content="article">
 <meta property="og:site_name" content="A Real Engine">
-<meta property="og:title" content="Scripting in Lua – A Real Engine">
+<meta property="og:title" content="Game scripting in Lua – A Real Engine">
 <meta property="og:description" content="How to write a first script, wait, react to touches and find mistakes.">
 <meta property="og:url" content="https://arealengine.com/docs/scripting.html">
-<meta property="og:image" content="https://arealengine.com/img/share.jpg">
+<meta property="og:image" content="https://arealengine.com/img/share/docs-scripting.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A meadow with a pond, pines and snowy hills, drawn by the engine. On it: A Real Engine, a game engine for 2D and 3D.">
+<meta property="og:image:alt" content="Game scripting in Lua, next to a picture from this guide.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Scripting in Lua – A Real Engine">
+<meta name="twitter:title" content="Game scripting in Lua – A Real Engine">
 <meta name="twitter:description" content="How to write a first script, wait, react to touches and find mistakes.">
-<meta name="twitter:image" content="https://arealengine.com/img/share.jpg">
-<link rel="icon" href="../img/gem.svg" type="image/svg+xml">
-<link rel="icon" href="../img/icon.png" sizes="64x64">
+<meta name="twitter:image" content="https://arealengine.com/img/share/docs-scripting.jpg">
+<link rel="alternate" type="text/markdown" href="scripting.md">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Scripting in Lua","item":"https://arealengine.com/docs/scripting.html"}]},{"@type":"TechArticle","headline":"Game scripting in Lua","description":"How to write a first script, wait, react to touches and find mistakes.","url":"https://arealengine.com/docs/scripting.html","inLanguage":"en","dateModified":"2026-12-23","image":["https://arealengine.com/img/docs/script.webp","https://arealengine.com/clips/docs/easing.webp","https://arealengine.com/img/docs/mistake.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="icon" href="../img/favicon.svg" sizes="any" type="image/svg+xml">
+<link rel="icon" href="../img/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="../img/icon-180.png">
 <link rel="stylesheet" href="../css/site.css">
 <script src="../js/site.js" defer></script>
@@ -46,18 +49,22 @@
   <a href="assistant-tools.html">The assistant's tools</a>
   <a href="scripting.html" aria-current="page">Scripting in Lua</a>
   <a href="csharp.html">Scripting in C#</a>
+  <a href="rust.html">Games in Rust</a>
   <a href="script-api.html">Script functions</a>
   <a href="models.html">3D models</a>
+  <a href="2d.html">2D games</a>
   <a href="animation.html">Animation</a>
   <a href="landscape.html">Landscapes</a>
   <a href="worlds.html">Worlds from text</a>
   <a href="interface.html">User interfaces</a>
+  <a href="questions.html">Common questions</a>
 </aside>
 <main id="main"><article>
 <h1 id="scripting">Scripting</h1>
-<p>Scripts are written in Lua 5.4, or in <a href="csharp.html">C#</a>. This page is about Lua. Scripts are files in the project that end in <code>.lua</code>. All functions are listed in <a href="script-api.html">script functions</a>, and <code>games/coin_rush</code> is a complete small game.</p>
+<p>Scripts are written in Lua 5.4, or in <a href="csharp.html">C#</a>. This page is about Lua. Scripts are files in the project that end in <code>.lua</code>. All functions are listed in <a href="script-api.html">script functions</a>, and <code>games/coin_rush</code> is a complete small game with five levels, menus and saved progress.</p>
 <h2 id="a-first-script">A first script</h2>
 <p>Select an object in the editor, press <strong>Add script</strong>, then <strong>New script…</strong>. The file opens in the program your computer uses for <code>.lua</code> files.</p>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/script.webp"><img src="../img/docs/script.webp" srcset="../img/docs/script-small.webp 1000w, ../img/docs/script.webp 1920w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1920" height="1152" loading="lazy" alt="The editor with a selected object whose script shows its values in the inspector"></a><figcaption>A script on an object. The values at its top are fields in the inspector.</figcaption></figure>
 <pre tabindex="0"><code><span class="k">local</span> Player = {
 	speed = 5, <span class="c">-- can be changed in the inspector</span>
 }
@@ -100,8 +107,32 @@ self:tween(0.5, <span class="k">function</span>(part)
 	self.entity.position = from:lerp(to, part)
 <span class="k">end</span>, { ease = <span class="s">&quot;bounce&quot;</span>, done = <span class="k">function</span>() print(<span class="s">&quot;there&quot;</span>) <span class="k">end</span> })</code></pre>
 <p><code>ease</code> can be <code>&quot;smooth&quot;</code> (the usual one), <code>&quot;linear&quot;</code>, <code>&quot;in&quot;</code>, <code>&quot;out&quot;</code>, <code>&quot;back&quot;</code> (goes a little too far) or <code>&quot;bounce&quot;</code>.</p>
+<figure data-clips style="max-width:768px"><div class="clip"><img src="../clips/docs/easing.webp" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="960" height="540" aria-label="Six balls move from side to side at the same time, each with another easing, with the name of it next to the ball"><source src="../clips/docs/easing.mp4" type="video/mp4"></video></div><figcaption>The six kinds of <code>ease</code>, started at the same moment.</figcaption></figure>
 <h2 id="animations">Animations</h2>
 <p><a href="animation.html">Animation</a> explains how characters and sprites move.</p>
+<h2 id="saving">Saving</h2>
+<p><code>save.write</code> keeps a value for the next time the game is played, and <code>save.read</code> gives it back, or nil when there is none:</p>
+<pre tabindex="0"><code><span class="k">function</span> Score:start()
+	self.best = save.read(<span class="s">&quot;best&quot;</span>) <span class="k">or</span> 0
+<span class="k">end</span>
+
+<span class="k">function</span> Score:finish(points)
+	<span class="k">if</span> points &gt; self.best <span class="k">then</span>
+		save.write(<span class="s">&quot;best&quot;</span>, points)
+	<span class="k">end</span>
+<span class="k">end</span></code></pre>
+<p>A value is a number, text, true or false, a vector, or a table of those, so one table can hold a whole saved game. Objects cannot be saved: keep their names or positions. <code>save.write(&quot;best&quot;, nil)</code> forgets a value.</p>
+<p>On Windows, the values are files in <code>%APPDATA%\&lt;name of the game&gt;\saves</code>. In a browser, the browser keeps them for the website. A game that is tried out in the editor has its own in <code>.editor/saves</code> of the project. Delete that folder to start fresh.</p>
+<h2 id="sounds-and-music">Sounds and music</h2>
+<p>Sound files lie in the folder <code>sounds</code> of the project, as wav, ogg, mp3 or flac. <code>audio.play(&quot;coin&quot;)</code> plays one once. Music runs in a loop until other music takes its place:</p>
+<pre tabindex="0"><code><span class="k">function</span> Game:start()
+	audio.music(<span class="s">&quot;music&quot;</span>, { fade = 2 })
+<span class="k">end</span></code></pre>
+<p>Long files are unpacked bit by bit while they play, in browsers too, so a song takes little memory. Ogg is the best choice for music: a minute has about half a megabyte. A browser stays silent until the player clicks or presses a key, and the engine pauses the music while its tab is hidden.</p>
+<p>Give players a slider for each kind of sound, and keep what they chose:</p>
+<pre tabindex="0"><code>audio.set_volume(<span class="s">&quot;music&quot;</span>, 0.5)
+save.write(<span class="s">&quot;music&quot;</span>, 0.5)</code></pre>
+<p>No song yet? The <a href="https://urage.net/tools/audio/beat-maker/">Beat Maker</a> by URage makes one in the browser. Save it as a wav file and put it into <code>sounds</code>. The songs of our own games come from it, too.</p>
 <h2 id="several-scripts">Several scripts</h2>
 <pre tabindex="0"><code>other:script(<span class="s">&quot;health&quot;</span>).points       <span class="c">-- a value of another object's script</span>
 other:script(<span class="s">&quot;health&quot;</span>):hurt(5)      <span class="c">-- calls one of its functions</span>
@@ -125,6 +156,7 @@ print(self.entity:get(<span class="s">&quot;PointLight&quot;</span>).intensity)
 spawn({ name = <span class="s">&quot;Box&quot;</span>, MeshRenderer = {}, Collider = {}, RigidBody = {} }, vec(0, 5, 0))</code></pre>
 <h2 id="mistakes">Mistakes</h2>
 <p>A mistake is shown in the console with the file and line. That script then rests on that object until the file is fixed, and everything else goes on. Endless loops are stopped. Scripts cannot reach files or programs on the computer.</p>
+<figure style="max-width:888px"><a class="zoom" href="../img/docs/mistake.webp"><img src="../img/docs/mistake.webp" srcset="../img/docs/mistake-small.webp 1000w, ../img/docs/mistake.webp 1110w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1110" height="532" loading="lazy" alt="The console names the script, the line and what went wrong"></a><figcaption>A mistake in the console, with its file and line.</figcaption></figure>
 <h2 id="adding-functions-from-rust">Adding functions from Rust</h2>
 <pre tabindex="0"><code>app.world.resource_mut::&lt;ScriptApi&gt;().function(
     <span class="s">&quot;game.add_score&quot;</span>,
@@ -135,6 +167,7 @@ spawn({ name = <span class="s">&quot;Box&quot;</span>, MeshRenderer = {}, Collid
         Ok(())
     },
 );</code></pre>
+<p><a href="rust.html#functions-for-lua-and-c">Games in Rust</a> shows where this code goes.</p>
 </article></main>
 </div>
 <footer>
@@ -154,12 +187,15 @@ spawn({ name = <span class="s">&quot;Box&quot;</span>, MeshRenderer = {}, Collid
         <a href="../docs/assistant-tools.html">The assistant's tools</a>
         <a href="../docs/scripting.html">Scripting in Lua</a>
         <a href="../docs/csharp.html">Scripting in C#</a>
+        <a href="../docs/rust.html">Games in Rust</a>
         <a href="../docs/script-api.html">Script functions</a>
         <a href="../docs/models.html">3D models</a>
+        <a href="../docs/2d.html">2D games</a>
         <a href="../docs/animation.html">Animation</a>
         <a href="../docs/landscape.html">Landscapes</a>
         <a href="../docs/worlds.html">Worlds from text</a>
         <a href="../docs/interface.html">User interfaces</a>
+        <a href="../docs/questions.html">Common questions</a>
       </nav>
       <a class="maker" href="https://urage.net/">
         <img src="../img/urage.webp" width="72" height="72" alt="">

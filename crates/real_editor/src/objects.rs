@@ -26,6 +26,17 @@ const BODY: (&str, &str) = ("RigidBody", "()");
 const FLAT: (&str, &str) = ("Dimension", "D2");
 const SPRITE: (&str, &str) = ("Sprite", "()");
 
+/// A small gem, to begin with something that has colors.
+const LETTER_PICTURE: &str = r#"(
+    text: " *%#S+: \n%%%S*;;,\n:+?%+:. \n   +*.  ",
+    colors: " 211133 \n00244555\n2223555 \n   245  ",
+    palette: [(1.0, 0.72, 0.15, 1.0), (1.0, 0.86, 0.45, 1.0), (0.9, 0.5, 0.06, 1.0), (0.75, 0.36, 0.03, 1.0), (0.62, 0.27, 0.02, 1.0), (0.4, 0.15, 0.01, 1.0)],
+    font: Some("monospace"),
+    column: 0.5,
+    size: 0.25,
+    backing: (0.0, 0.0, 0.0, 1.0),
+)"#;
+
 /// The group of what lies along paths.
 pub const PATH_EDGES: &str = "Path edges";
 
@@ -130,7 +141,9 @@ pub const TEMPLATES: &[Template] = &[
         &[("MeshRenderer", r#"(mesh: "path ice", material: "ice")"#)],
     ),
     template("2D", "Sprite", &[SPRITE]),
-    template("2D", "Solid block", &[SPRITE, FLAT, ("Collider", "()")]),
+    template("2D", "Text (2D)", &[("Text2d", "()")]),
+    template("2D", "Letter picture", &[("Text2d", LETTER_PICTURE)]),
+    template("2D", "Solid block", &[SPRITE, FLAT, ("Collider", "()"), ("Shadow2d", "()")]),
     template("Physics", "Falling box", &[
         ("MeshRenderer", "()"),
         ("Collider", "()"),
@@ -145,6 +158,7 @@ pub const TEMPLATES: &[Template] = &[
         SPRITE,
         FLAT,
         ("Collider", "()"),
+        ("Shadow2d", "()"),
         BODY,
     ]),
     template("Light", "Sun", &[
@@ -152,6 +166,15 @@ pub const TEMPLATES: &[Template] = &[
         ("Transform", "(rotation: (-0.42, 0.28, 0.14, 0.85))"),
     ]),
     template("Light", "Point light", &[("PointLight", "()")]),
+    template("Light", "Lamp (2D)", &[("Light2d", "()")]),
+    template("Light", "Sun (2D)", &[
+        ("Light2d", "(kind: Sun, softness: 0.8, shadow_length: 6.0)"),
+        ("Transform", "(rotation: (0.0, 0.0, 0.26, 0.966))"),
+    ]),
+    template("Light", "Surroundings (2D)", &[(
+        "Light2d",
+        "(kind: Surroundings, color: (0.6, 0.7, 1.0), intensity: 0.4)",
+    )]),
     template("Camera", "3D camera", &[
         ("Camera", "()"),
         ("AudioListener", "(ignore_z: false, pan_strength: 0.8)"),

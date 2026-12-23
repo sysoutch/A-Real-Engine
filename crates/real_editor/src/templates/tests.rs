@@ -148,6 +148,100 @@ fn every_project_runs_and_its_player_can_be_moved() {
     }
 }
 
+/// Steers with one finger on a button while others look, shoot and jump.
+#[test]
+fn phones_are_played_with_several_fingers() {
+    use real_engine::input::TouchPhase;
+    use real_ui::UiState;
+    watch_problems();
+    let put = |app: &mut App, finger: u64, phase: TouchPhase, at: Vec2| {
+        app.world
+            .resource_mut::<Input>()
+            .set_touch(finger, phase, at);
+    };
+    let button = |app: &mut App, name: &str| -> Option<Vec2> {
+        let world = &mut app.world;
+        let mut named = world.query::<(Entity, &Name)>();
+        let found = named.iter(world).find(|(_, other)| other.as_str() == name);
+        let entity = found?.0;
+        Some(world.resource::<UiState>().area(entity)?.center())
+    };
+    let turned = |app: &mut App| {
+        let world = &mut app.world;
+        let mut cameras = world.query_filtered::<&Transform, With<real_engine::prelude::Camera>>();
+        cameras.single(world).unwrap().rotation
+    };
+    for recipe in Recipe::all(Platform::Desktop) {
+        if !matches!(recipe.game, Game::Shooter | Game::Blocks) {
+            continue;
+        }
+        let mut recipe = recipe;
+        recipe.platforms = vec![Platform::Desktop, Platform::Web, Platform::Mobile];
+        let slug = recipe.slug();
+        let mut app = game(&recipe);
+        run(&mut app, 30);
+        assert_eq!(button(&mut app, "Right"), None, "{slug}: hidden with keys");
+        // The first touch brings the buttons.
+        put(&mut app, 1, TouchPhase::Started, Vec2::new(700.0, 200.0));
+        run(&mut app, 1);
+        put(&mut app, 1, TouchPhase::Ended, Vec2::new(700.0, 200.0));
+        run(&mut app, 40);
+        assert_eq!(button(&mut app, "Help"), None, "{slug}: keys are not shown");
+
+        let before = player(&mut app);
+        let right = button(&mut app, "Right").expect("there is a button");
+        put(&mut app, 2, TouchPhase::Started, right);
+        run(&mut app, 30);
+        let looks = button(&mut app, "Crosshair").is_some();
+        let rotation = turned(&mut app);
+        let made = ["Bullet", "Block"].map(|name| places(&mut app, name).len());
+        let start = Vec2::new(760.0, 260.0);
+        put(&mut app, 3, TouchPhase::Started, start);
+        run(&mut app, 1);
+        // Some bullets hit the cover next to the player at once.
+        let mut bullets = places(&mut app, "Bullet").len();
+        for step in 1..=10 {
+            let at = start + Vec2::new(6.0, 3.0) * step as f32;
+            put(&mut app, 3, TouchPhase::Moved, at);
+            run(&mut app, 1);
+            bullets = bullets.max(places(&mut app, "Bullet").len());
+        }
+        assert!(player(&mut app).distance(before) > 0.9, "{slug}: stands");
+        if looks {
+            let by = turned(&mut app).angle_between(rotation);
+            assert!(by > 0.1, "{slug}: turned {by}");
+            // Dragging alone shoots nothing and builds nothing.
+            let now = ["Bullet", "Block"].map(|name| places(&mut app, name).len());
+            assert_eq!(now, made, "{slug}");
+            assert_eq!(bullets, 0, "{slug}");
+            let name = match recipe.game {
+                Game::Shooter => "Shoot",
+                _ => "Build",
+            };
+            if recipe.angle.is_none() {
+                // Through the eyes: down, where there is ground within reach.
+                let at = start + Vec2::new(60.0, 230.0);
+                put(&mut app, 3, TouchPhase::Moved, at);
+            }
+            let place = button(&mut app, name).expect("there is a button");
+            put(&mut app, 4, TouchPhase::Started, place);
+            run(&mut app, 3);
+        }
+        let now = ["Bullet", "Block"].map(|name| places(&mut app, name).len());
+        if recipe.game == Game::Shooter || looks {
+            assert!(now != made || bullets > 0, "{slug}: nothing happened");
+        }
+        if let Some(view) = button(&mut app, "View") {
+            put(&mut app, 5, TouchPhase::Started, view);
+            run(&mut app, 3);
+            let changed = button(&mut app, "Crosshair").is_some() != looks;
+            // From the eyes to behind the player, both views turn.
+            assert!(changed || recipe.angle == Some(Angle::Free), "{slug}");
+        }
+        no_problems(&recipe, "with fingers");
+    }
+}
+
 #[test]
 fn players_jump_where_there_is_gravity() {
     watch_problems();

@@ -5,6 +5,8 @@
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
+use real_engine::prelude::*;
+
 use crate::api::{Item, Kind, ScriptApi};
 use crate::core;
 
@@ -21,6 +23,7 @@ const FUNCTIONS: &[(&str, &str)] = &[
     ("input.axis", "(negative: Key, positive: Key): number"),
     ("input.cursor", "(): Vector"),
     ("input.direction", "(): Vector"),
+    ("input.dragged", "(): Vector"),
     ("input.fix_mouse_jumps", "(on: boolean): void"),
     ("input.key", "(name: Key): boolean"),
     ("input.key_pressed", "(name: Key): boolean"),
@@ -44,21 +47,28 @@ const FUNCTIONS: &[(&str, &str)] = &[
     ("quality.auto", "(on: boolean): void"),
     ("quality.get", "(): \"low\" | \"medium\" | \"high\" | \"ultra\""),
     ("quality.is_auto", "(): boolean"),
+    ("quality.part", "(part: QualityPart): QualityDetail"),
+    ("quality.resolution", "(): number"),
     ("quality.set", "(name: \"low\" | \"medium\" | \"high\" | \"ultra\"): void"),
+    ("quality.set_part", "(part: QualityPart, name: QualityDetail | \"auto\"): void"),
     ("quality.textures", "(size: \"auto\" | \"full\" | \"half\" | \"quarter\"): void"),
     ("quit", "(): void"),
+    ("save.read", "(name: string): any"),
+    ("save.write", "(name: string, value: unknown): void"),
     ("scene.load", "(name: string): void"),
     ("scene.name", "(): string"),
     ("scene.restart", "(): void"),
     ("sky.set", "(name: string): void"),
     ("spawn", "(what: string | ({ name?: string } & Record<string, unknown>), position?: Vector | null, rotation?: Vector | null): Entity"),
-    ("style.get", "(): \"stylized\" | \"low poly\""),
-    ("style.set", "(name: \"stylized\" | \"low poly\"): void"),
+    ("style.get", "(): \"stylized\" | \"low poly\" | \"pixel art\""),
+    ("style.set", "(name: \"stylized\" | \"low poly\" | \"pixel art\"): void"),
     ("time.delta", "(): number"),
     ("time.now", "(): number"),
     ("time.set_speed", "(speed: number): void"),
     ("ui.focus", "(object?: Entity | null): void"),
     ("ui.hovered", "(): boolean"),
+    ("ui.size", "(): Vector"),
+    ("water.height", "(place: Vector): number | null"),
 ];
 
 const PROPERTIES: &[(&str, &str)] = &[
@@ -69,11 +79,14 @@ const PROPERTIES: &[(&str, &str)] = &[
     ("forward", "Vector"),
     ("grounded", "boolean"),
     ("held", "boolean"),
+    ("held_at", "Vector | null"),
+    ("hovered", "boolean"),
     ("icon", "string"),
     ("mass", "number | null"),
     ("name", "string"),
     ("opacity", "number"),
     ("parent", "Entity | null"),
+    ("picture", "number"),
     ("position", "Vector"),
     ("right", "Vector"),
     ("rotation", "Vector"),
@@ -246,6 +259,10 @@ pub fn type_definitions(api: &ScriptApi) -> String {
         "A stick of a gamepad.",
         core::PAD_AXES,
     );
+    let parts = QualityPart::ALL.map(QualityPart::name);
+    choices(&mut text, "QualityPart", "A part of the picture.", &parts);
+    let details = ["off", "low", "medium", "high", "ultra"];
+    choices(&mut text, "QualityDetail", "How fine a part is.", &details);
     text += include_str!("../../javascript/base.d.ts");
 
     text += "\n/** An object of the game. */\ndeclare class Entity {\n  private constructor();\n";

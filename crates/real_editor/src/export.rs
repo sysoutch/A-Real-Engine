@@ -1,10 +1,12 @@
-//! Makes a game that runs on a computer without the engine: File → "Export
-//! for Windows…".
+//! Makes a game that runs without the engine: File → "Export…", for Windows or
+//! for browsers.
 //!
 //! Nothing is compiled except C# scripts. The player that comes with the
-//! editor is copied under the game's name, and finds the project's files in a
-//! pack next to itself (see `real_runtime::pack`).
+//! editor is copied, and finds the project's files in a pack next to itself
+//! (see `real_runtime::pack`). For browsers there is a second player, and a
+//! page that loads it and the pack.
 
+use std::hash::{Hash, Hasher};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -13,6 +15,7 @@ use egui::{RichText, Ui};
 use real_runtime::{Project, COMPILED_FOLDER, CSHARP_END, PACK_END};
 use real_script::dotnet;
 
+use crate::dress::dress;
 use crate::icons;
 use crate::theme::*;
 use crate::widgets;
@@ -21,6 +24,15 @@ use crate::workspace::{Dialog, Workspace};
 /// The license texts of the libraries in the programs. The installer puts it
 /// next to the editor.
 const LICENSES: &str = "licenses.txt";
+/// The folder next to the editor with the player for browsers.
+const WEB_PLAYER: &str = "web_player";
+/// The page of a game for browsers, and what it loads.
+const PAGE: &str = "index.html";
+const PAGE_ICON: &str = "icon.png";
+const PAGE_PACK: &str = "game.pack";
+const WEB_PROGRAM: [&str; 2] = ["game.js", "game_bg.wasm"];
+/// How a page says that it is one of ours, and may be replaced.
+const OUR_PAGE: &str = r#"name="generator" content="A Real Engine""#;
 /// Used when the project's name has no letter that a file can have.
 const FALLBACK_NAME: &str = "Game";
 const DIALOG_WIDTH: f32 = 440.0;
@@ -29,12 +41,43 @@ const NO_LICENSES: &str = "There is no licenses.txt, because this editor was bui
     Make one with `node installer/licenses.mjs licenses.txt` before you give the game away.";
 const DEBUG_PLAYER: &str = "This is a debug build: the game is slow and opens a console window. \
     Export from an installed editor to give it away.";
+const UPLOAD: &str =
+    "Browsers do not start it from a file. Start it here to try it, and upload the \
+    whole folder to a website for others.";
+const NO_ICON: &str = "The game has the engine's gem as its icon. \
+    Choose an image of the project as its own under Project, Icon.";
 const UNSAVED: &str =
     "The open scene has unsaved changes, which are not in the game. Save and export again.";
+
+/// What a game is made for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Target {
+    Windows,
+    Web,
+}
+
+impl Target {
+    pub const ALL: [Self; 2] = [Self::Windows, Self::Web];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Windows => "windows",
+            Self::Web => "web",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        let name = name.trim();
+        Self::ALL
+            .into_iter()
+            .find(|target| target.name().eq_ignore_ascii_case(name))
+    }
+}
 
 /// What an export wrote.
 #[derive(Debug, Clone)]
 pub struct Export {
+    pub target: Target,
     pub game: String,
     pub folder: PathBuf,
     /// The name of the file that starts the game.
@@ -69,7 +112,12 @@ impl Export {
         for (name, size) in &self.written {
             text += &format!("  {name} ({})\n", size_text(*size));
         }
-        text += "Start the first of them to play. The whole folder is the game.\n";
+        text += match self.target {
+            Target::Windows => "Start the first of them to play. The whole folder is the game.\n",
+            Target::Web => {
+                "The whole folder is the game. Upload it to a website, where index.html shows it.\n"
+            }
+        };
         for note in &self.notes {
             text += &format!("Note: {note}\n");
         }
@@ -111,8 +159,164 @@ fn file_name(game: &str) -> String {
     }
 }
 
+/// Where the player for browsers is: next to an installed editor, or where
+/// `web/build.ps1 -Player` puts it for one that was built from source.
+fn web_player() -> PathBuf {
+    let installed = beside_editor(WEB_PLAYER);
+    let program = std::env::current_exe().unwrap_or_default();
+    let built = program
+        .ancestors()
+        .map(|folder| folder.join("dist").join(WEB_PLAYER))
+        .find(|folder| folder.is_dir());
+    match built {
+        Some(built) if !installed.is_dir() => built,
+        _ => installed,
+    }
+}
+
 /// Exports with the player and the licenses that lie next to the editor.
-pub fn export(project: &Project, folder: &Path) -> Result<Export, String> {
+pub fn export(project: &Project, target: Target, folder: &Path) -> Result<Export, String> {
+    match target {
+        Target::Windows => export_windows(project, folder),
+        Target::Web => export_web(project, folder, &web_player(), &beside_editor(LICENSES)),
+    }
+}
+
+/// Names and what is in them.
+type Files = Vec<(String, Vec<u8>)>;
+
+/// The project's files, if the game can start with them, and what should be
+/// said about them.
+fn files_of(project: &Project) -> Result<(Files, Vec<String>), String> {
+    let mut files = project.files();
+    let mut notes = Vec::new();
+    let spare = crate::sprites::only_for_pictures(project, &files);
+    if !spare.is_empty() {
+        files.retain(|(name, _)| !spare.contains(name));
+        notes.push(format!(
+            "Only the pictures of sprites were made from {}, so the game does not contain it.",
+            spare.join(", ")
+        ));
+    }
+    let scene = &project.settings.main_scene;
+    if !files.iter().any(|(name, _)| name == scene) {
+        return Err(format!(
+            "The game would not start: its first scene, {scene}, does not exist. \
+             Save a scene under this name, or name another one as main_scene in project.ron."
+        ));
+    }
+    Ok((files, notes))
+}
+
+fn is_csharp(name: &str) -> bool {
+    name.to_ascii_lowercase().ends_with(CSHARP_END)
+}
+
+/// For problems with a file.
+fn failed(path: &Path) -> impl Fn(std::io::Error) -> String {
+    let path = path.display().to_string();
+    move |error| format!("Could not write {path}: {error}")
+}
+
+/// Text that stands for itself in a page.
+fn in_page(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+/// Exports for browsers with a given player and file of licenses.
+pub fn export_web(
+    project: &Project,
+    folder: &Path,
+    player: &Path,
+    licenses: &Path,
+) -> Result<Export, String> {
+    let (files, mut notes) = files_of(project)?;
+    if let Some((script, _)) = files.iter().find(|(name, _)| is_csharp(name)) {
+        return Err(format!(
+            "C# scripts do not run in browsers yet, and this game has some, such as {script}. \
+             Lua, JavaScript and TypeScript do. Export for Windows works with all."
+        ));
+    }
+    let icon = icon_of(project, &files)?;
+    let mut program = Vec::new();
+    for name in WEB_PROGRAM {
+        let path = player.join(name);
+        let bytes = std::fs::read(&path).map_err(|_| {
+            format!(
+                "The player for browsers is missing: {} does not exist. An installed editor has it. \
+                 Built from source, make it with `web\\build.ps1 -Player`.",
+                path.display()
+            )
+        })?;
+        program.push((name, bytes));
+    }
+    // Somebody's website is not overwritten.
+    let page = folder.join(PAGE);
+    if page.exists() && !std::fs::read_to_string(&page).is_ok_and(|page| page.contains(OUR_PAGE)) {
+        return Err(format!(
+            "{} is there already, and is not from an export. Choose an empty folder.",
+            page.display()
+        ));
+    }
+
+    notes.insert(0, UPLOAD.to_string());
+    let picture = icon.unwrap_or_else(|| {
+        notes.push(NO_ICON.into());
+        crate::hub::logo_picture(256).into()
+    });
+    let mut icon = Vec::new();
+    picture
+        .thumbnail(256, 256)
+        .write_to(
+            &mut std::io::Cursor::new(&mut icon),
+            image::ImageFormat::Png,
+        )
+        .map_err(|error| format!("The icon could not be written: {error}"))?;
+    let mut pack = Vec::new();
+    real_runtime::write_pack(&files, &mut pack).map_err(failed(&folder.join(PAGE_PACK)))?;
+
+    let mut version = std::hash::DefaultHasher::new();
+    pack.hash(&mut version);
+    program.hash(&mut version);
+    let size = |name: &str| {
+        let part = program.iter().find(|(known, _)| *known == name);
+        part.map_or(0, |(_, bytes)| bytes.len())
+    };
+    let text = include_str!("web_page.html")
+        .replace("{version}", &format!("{:x}", version.finish()))
+        .replace("{program_size}", &size(WEB_PROGRAM[1]).to_string())
+        .replace("{pack_size}", &pack.len().to_string())
+        // Last, because it can be any text.
+        .replace("{title}", &in_page(&project.settings.name));
+    let mut parts = vec![(PAGE, text.into_bytes()), (PAGE_PACK, pack)];
+    parts.extend(program);
+    parts.push((PAGE_ICON, icon));
+    match std::fs::read(licenses) {
+        Ok(text) => parts.push((LICENSES, text)),
+        Err(_) => notes.push(NO_LICENSES.into()),
+    }
+    std::fs::create_dir_all(folder).map_err(failed(folder))?;
+    let mut written = Vec::new();
+    for (name, bytes) in parts {
+        let to = folder.join(name);
+        std::fs::write(&to, &bytes).map_err(failed(&to))?;
+        written.push((name.to_string(), bytes.len() as u64));
+    }
+    Ok(Export {
+        target: Target::Web,
+        game: project.settings.name.clone(),
+        folder: folder.into(),
+        program: PAGE.into(),
+        written,
+        packed: files.len(),
+        notes,
+    })
+}
+
+fn export_windows(project: &Project, folder: &Path) -> Result<Export, String> {
     if !cfg!(windows) {
         return Err("Games for Windows can only be exported on Windows for now.".into());
     }
@@ -139,17 +343,11 @@ pub fn export_with(
     licenses: &Path,
 ) -> Result<Export, String> {
     // What makes a game that cannot start is found before anything is written.
-    let files = project.files();
-    let scene = &project.settings.main_scene;
-    if !files.iter().any(|(name, _)| name == scene) {
-        return Err(format!(
-            "The game would not start: its first scene, {scene}, does not exist. \
-             Save a scene under this name, or name another one as main_scene in project.ron."
-        ));
-    }
+    let (files, mut notes) = files_of(project)?;
+    let icon = icon_of(project, &files)?;
     let scripts: Vec<(String, Arc<str>)> = files
         .iter()
-        .filter(|(name, _)| name.to_ascii_lowercase().ends_with(CSHARP_END))
+        .filter(|(name, _)| is_csharp(name))
         .map(|(name, bytes)| (name.clone(), String::from_utf8_lossy(bytes).into()))
         .collect();
     if !scripts.is_empty() && !dotnet::can_compile() {
@@ -160,12 +358,7 @@ pub fn export_with(
         );
     }
     let game = file_name(&project.settings.name);
-    let failed = |path: &Path| {
-        let path = path.display().to_string();
-        move |error: std::io::Error| format!("Could not write {path}: {error}")
-    };
     std::fs::create_dir_all(folder).map_err(failed(folder))?;
-    let mut notes = Vec::new();
     let mut written = Vec::new();
     let mut add = |name: String| {
         let size = folder_size(&folder.join(&name));
@@ -193,6 +386,22 @@ pub fn export_with(
             to.display()
         )
     })?;
+    // Only programs of Windows have a place for it.
+    let is_program = std::fs::read(&to).is_ok_and(|bytes| bytes.starts_with(b"MZ"));
+    if cfg!(windows) && is_program {
+        let picture = icon.unwrap_or_else(|| {
+            notes.push(NO_ICON.into());
+            crate::hub::logo_picture(256).into()
+        });
+        // The game works without it, for example when a virus scanner holds
+        // the new file for a moment.
+        if let Err(error) = dress(&to, &project.settings.name, &picture) {
+            notes.push(format!(
+                "The program still has the engine's icon and description, because Windows did \
+                 not let them be changed: {error}. Export again to try once more."
+            ));
+        }
+    }
     add(program.clone());
 
     let pack = format!("{game}.{PACK_END}");
@@ -226,6 +435,7 @@ pub fn export_with(
         notes.push(NO_LICENSES.into());
     }
     Ok(Export {
+        target: Target::Windows,
         game: project.settings.name.clone(),
         folder: folder.into(),
         program,
@@ -233,6 +443,28 @@ pub fn export_with(
         packed: files.len(),
         notes,
     })
+}
+
+/// The project's own icon, if it has chosen one.
+fn icon_of(
+    project: &Project,
+    files: &[(String, Vec<u8>)],
+) -> Result<Option<image::DynamicImage>, String> {
+    let icon = &project.settings.icon;
+    if icon.is_empty() {
+        return Ok(None);
+    }
+    let file = files.iter().find(|(name, _)| name == icon);
+    let (_, bytes) = file.ok_or_else(|| {
+        format!(
+            "The game's icon, {icon}, is not among the project's images. \
+             Choose another one under Project, or name one as icon in project.ron."
+        )
+    })?;
+    let picture = image::load_from_memory(bytes);
+    picture
+        .map(Some)
+        .map_err(|error| format!("The game's icon, {icon}, could not be read: {error}"))
 }
 
 /// The size of a file, or of all files in a folder.
@@ -248,8 +480,8 @@ fn folder_size(path: &Path) -> u64 {
 
 impl Workspace {
     /// Exports the project as it is saved.
-    pub fn export_to(&mut self, folder: &Path) -> Result<Export, String> {
-        let mut export = export(&self.project, folder)?;
+    pub fn export_to(&mut self, target: Target, folder: &Path) -> Result<Export, String> {
+        let mut export = export(&self.project, target, folder)?;
         if self.is_changed() {
             export.notes.insert(0, UNSAVED.into());
         }
@@ -257,12 +489,14 @@ impl Workspace {
     }
 
     /// Asks for a folder, exports into it and shows what came of it.
-    pub fn export_asking(&mut self) {
-        let folder = rfd::FileDialog::new()
-            .set_title("Export for Windows: choose a folder for the game")
-            .pick_folder();
+    pub fn export_asking(&mut self, target: Target) {
+        let title = match target {
+            Target::Windows => "Export for Windows: choose a folder for the game",
+            Target::Web => "Export for browsers: choose an empty folder for the game",
+        };
+        let folder = rfd::FileDialog::new().set_title(title).pick_folder();
         if let Some(folder) = folder {
-            let result = self.export_to(&folder);
+            let result = self.export_to(target, &folder);
             self.dialog = Some(Dialog::Exported(Box::new(result)));
         }
     }
@@ -276,9 +510,48 @@ fn about(name: &str, packed: usize) -> (&'static str, String) {
         (icons::CODE, "the compiled C# scripts".into())
     } else if name.ends_with(PACK_END) {
         (icons::PACKAGE, format!("{packed} files of the project"))
+    } else if name == PAGE {
+        (icons::GLOBE, "the page that shows the game".into())
+    } else if WEB_PROGRAM.contains(&name) {
+        (icons::CODE, "the engine for browsers".into())
+    } else if name == PAGE_ICON {
+        (icons::IMAGE, "the icon of the page".into())
     } else {
         (icons::GAME_CONTROLLER, "starts the game".into())
     }
+}
+
+/// Asks what to export for. Returns whether to keep the dialog open, and the
+/// answer.
+pub fn choose(ui: &mut Ui) -> (bool, Option<Target>) {
+    ui.set_width(DIALOG_WIDTH);
+    widgets::title(ui, icons::EXPORT, CYAN, "Export the game");
+    ui.weak("Makes a game that others can play without the engine.");
+    ui.add_space(10.0);
+    let mut chosen = None;
+    for target in Target::ALL {
+        let (icon, color, name, about) = match target {
+            Target::Windows => (
+                icons::DESKTOP,
+                BLUE,
+                "For Windows",
+                "A program with its files, to zip and give away.",
+            ),
+            Target::Web => (
+                icons::GLOBE,
+                GREEN,
+                "For browsers",
+                "A page to upload. Plays on computers and phones.",
+            ),
+        };
+        if widgets::choice(ui, icon, color, name, about).clicked() {
+            chosen = Some(target);
+        }
+        ui.add_space(8.0);
+    }
+    ui.add_space(6.0);
+    let cancelled = widgets::secondary(ui, "", "Cancel").clicked();
+    (!cancelled && chosen.is_none(), chosen)
 }
 
 /// Shows what an export did. Returns whether to keep the dialog open.
@@ -316,10 +589,11 @@ pub fn show(ui: &mut Ui, result: &Result<Export, String>, silent: bool) -> bool 
             }
         });
     ui.add_space(8.0);
-    ui.label(format!(
-        "The folder is the whole game, {}. Zip it to give it away.",
-        size_text(export.size())
-    ));
+    let size = size_text(export.size());
+    ui.label(match export.target {
+        Target::Windows => format!("The folder is the whole game, {size}. Zip it to give it away."),
+        Target::Web => format!("The folder is the whole game, {size}."),
+    });
     for note in &export.notes {
         ui.add_space(8.0);
         ui.horizontal_top(|ui| {
@@ -335,9 +609,14 @@ pub fn show(ui: &mut Ui, result: &Result<Export, String>, silent: bool) -> bool 
         }
         let play = widgets::secondary(ui, icons::PLAY, "Start the game");
         if play.clicked() && !silent {
-            let started = std::process::Command::new(export.program())
-                .current_dir(&export.folder)
-                .spawn();
+            let started = match export.target {
+                Target::Windows => std::process::Command::new(export.program())
+                    .current_dir(&export.folder)
+                    .spawn()
+                    .map(|_| ()),
+                Target::Web => crate::serve::address(&export.folder)
+                    .map(|address| crate::scripts::open_address(&address)),
+            };
             if let Err(error) = started {
                 log::error!("could not start {}: {error}", export.program().display());
             }
@@ -433,6 +712,48 @@ mod tests {
         // Without the file of licenses, the export says so.
         let export = export_with(&project, &to, &player, &folder.0.join("none.txt")).unwrap();
         assert_eq!(export.notes, [NO_LICENSES]);
+    }
+
+    #[test]
+    fn a_game_for_browsers_is_a_page_with_its_pack() {
+        let folder = Folder::new("web");
+        let (_, licenses) = stand_ins(&folder.0);
+        let player = folder.0.join(WEB_PLAYER);
+        std::fs::create_dir_all(&player).unwrap();
+        let mut project = Project::create(&folder.0.join("project"), Default::default()).unwrap();
+        project.settings.name = "Salt & <pepper>".into();
+        let scene = "(version: 1, entities: [])";
+        project.write("scenes/main.scene.ron", scene).unwrap();
+        let to = folder.0.join("game");
+        let problem = export_web(&project, &to, &player, &licenses).unwrap_err();
+        assert!(problem.contains("web\\build.ps1 -Player"), "{problem}");
+        for name in WEB_PROGRAM {
+            std::fs::write(player.join(name), "a program").unwrap();
+        }
+        let export = export_web(&project, &to, &player, &licenses).unwrap();
+        for (name, size) in &export.written {
+            assert_eq!(std::fs::metadata(to.join(name)).unwrap().len(), *size);
+        }
+        let page = std::fs::read_to_string(export.program()).unwrap();
+        assert!(page.contains("<title>Salt &amp; &lt;pepper&gt;</title>"));
+        let pack = std::fs::read(to.join(PAGE_PACK)).unwrap();
+        assert!(page.contains(&format!(r#""game.pack": {} "#, pack.len())));
+        assert!(!["{title}", "{version}", "_size}"]
+            .iter()
+            .any(|left| page.contains(left)));
+        real_runtime::open_pack_bytes(&pack).unwrap();
+
+        // Exporting again replaces it, but never somebody else's page.
+        assert!(export_web(&project, &to, &player, &licenses).is_ok());
+        std::fs::write(to.join(PAGE), "<h1>My website</h1>").unwrap();
+        let problem = export_web(&project, &to, &player, &licenses).unwrap_err();
+        assert!(problem.contains("empty folder"), "{problem}");
+        let page = std::fs::read_to_string(to.join(PAGE)).unwrap();
+        assert_eq!(page, "<h1>My website</h1>");
+
+        project.write("scripts/spinner.cs", "").unwrap();
+        let problem = export_web(&project, &to, &player, &licenses).unwrap_err();
+        assert!(problem.contains("scripts/spinner.cs"), "{problem}");
     }
 
     #[test]

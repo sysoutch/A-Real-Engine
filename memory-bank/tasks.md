@@ -21,8 +21,7 @@ Decided on 2026-12-22, see `decisions.md`. Each block is needed by the next.
 6. **Bottlefield slice** (DEMO-4).
 7. **Networking** in Bottlefield's shape.
 
-After that, when a game needs it: impostors and baked light (REND-24), URage Now
-in the editor (ASSET-15), sprites from models (ASSET-14), phones.
+After that, when a game needs it: impostors and baked light (REND-24), phones.
 
 ## 1. Core
 
@@ -35,9 +34,9 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
 - [ ] CORE-7 Asset store: typed handles, loading, missing-asset fallback
 - [ ] CORE-8 Asset hot reload
 - [ ] CORE-9 Logging and readable error reports
-- [~] CORE-10 Touch input and on-screen controls (one finger acts as the mouse)
+- [x] CORE-10 Touch input and on-screen controls
 - [ ] CORE-11 Suspend and resume, needed on mobile
-- [ ] CORE-12 Several fingers at once, so that buttons on the screen can be held together, and looking around with a finger
+- [x] CORE-12 Several fingers at once, so that buttons on the screen can be held together, and looking around with a finger
 
 ## 2. Renderer
 
@@ -47,13 +46,13 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
 - [x] REND-4 Meshes: built-in shapes, instancing, depth
 - [x] REND-5 PBR materials: base color, metallic, roughness, normal, emissive
 - [~] REND-6 Directional, point and spot lights
-- [~] REND-7 Directional shadow maps, then cascades (settings for detail, softness and strength done)
+- [x] REND-7 Directional shadow maps, then cascades
 - [x] REND-8 glTF import: meshes, materials, textures, node hierarchy
-- [~] REND-9 HDR, tone mapping, bloom, anti-aliasing (looks with bloom, grading, vignette and grain done on the finished picture; no HDR target yet)
+- [x] REND-9 HDR, tone mapping, bloom, anti-aliasing
 - [~] REND-10 Skybox and image-based lighting (skies, clouds, panorama pictures with light from them; HDR pictures and blurred mirror images are missing)
 - [x] REND-11 Frustum culling and transparent sorting
 - [ ] REND-12 Tilemaps
-- [ ] REND-13 2D lights
+- [x] REND-13 2D lights and shadows: lamps, sun and surroundings, soft shadows, normal maps, in stylized and pixel art
 - [ ] REND-14 Debug lines and shapes
 - [ ] REND-15 Custom shaders and materials
 - [x] REND-16 Render to image, used for automated visual checks
@@ -63,12 +62,13 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
 - [x] REND-20 Ambient occlusion from scene depth, with strength and reach settings
 - [x] REND-21 Blur for ambient occlusion, so it can reach further without grain
 - [x] REND-22 Screen space reflections on smooth surfaces, puddles and water
-- [~] REND-24 Speed for big scenes. Done: many copies in one draw, frustum culling, pieces of large meshes, occlusion culling, one low-poly step by distance, quality levels with auto-tune, mipmaps, programs built ahead. Missing, most useful first:
-  - [ ] REND-25 Shadows: near and far maps (cascades), and keep the shadows of things that stand still instead of drawing them every frame
-  - [ ] REND-26 Lower resolution of the 3D picture by itself when a frame takes too long, before other things get worse
+- [~] REND-24 Speed for big scenes. Done: many copies in one draw, frustum culling, pieces of large meshes, occlusion culling, one low-poly step by distance, quality levels with auto-tune, mipmaps, programs built ahead. Simpler versions by distance, made by the engine. Missing, most useful first:
+  - [x] REND-25 Shadows: near and far maps (cascades), and keep the shadows of things that stand still instead of drawing them every frame
+  - [x] REND-26 Lower resolution of the 3D picture by itself when a frame takes too long, before other things get worse
   - [ ] REND-27 Grass and bushes thin out with distance instead of ending
-  - [ ] REND-28 More than one low-poly step per model, and impostors (a flat picture of a model) far away
+  - [x] REND-28 Simpler versions of every model from afar, made by the engine while the game runs (`steps.rs`). Impostors are not needed for now: the coarsest step is about as cheap
   - [x] REND-29 Texture sizes by quality, changed while the game runs
+  - [x] REND-31 Settings for each part of the picture, antialiasing among them
   - [ ] REND-30 Compressed textures (BC on desktop, ASTC and ETC on phones): a quarter of the memory
   - [ ] REND-31 Smaller meshes: 16 bit indices, packed normals, order that suits the graphics card's cache
   - [ ] REND-32 Things that stand still joined into one mesh when a game is exported
@@ -108,9 +108,9 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
 - [x] ASSET-8 Underwater look: haze, sway, light beams, surface seen from below
 - [x] ASSET-9 Ground: turf and earth detail drawn on a color picture
 - [~] ASSET-10 Trees, rocks and props for the landscape example (pine and barrel done, each with a low-poly version; boulder and leafy tree missing)
-- [ ] ASSET-15 URage Now inside the editor: pictures, models, low-poly versions and sprites, for users and LLMs
+- [x] ASSET-15 URage Now inside the editor: pictures, models, low-poly versions and sprites, for users and LLMs
 - [x] ASSET-21 Models made with URage Now, each remeshed and with a low-poly version: crate, chest, drum, domino, torch, coin, chaser and its face, both blocks, jetty, rock, leafy trees, hero, figure, kart, bush, ice block (pine and barrel before). `games/tools/fit.py` brings them to their places and gives hero and figure bones and animations. Still made in code on purpose: shore, beach, wall, flowers
-- [ ] ASSET-14 2D sprites and sprite animations rendered from 3D models, optionally pixelized
+- [x] ASSET-14 2D sprites and sprite animations rendered from 3D models, smooth and in pixel art, with normal maps. In the editor it is a recipe saved in the project (`sprites/x.sprite.ron`): change the model or a value, and the pictures are made again, with a button or by itself. Works without ComfyUI (crate `real_sprites`)
 - [x] ASSET-11 Grass in the scene depth, so it gets corner shade and shore foam too
 - [x] ASSET-12 Water mirrors the scene and bends what lies below it
 - [x] ASSET-15 Two styles for whole games, stylized and low poly, changed while playing
@@ -118,7 +118,7 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
 - [x] ASSET-17 Roads of any material with any edge, path tiles, railway tracks
 - [x] ASSET-18 Soft edges: things blend into each other where they touch
 - [x] ASSET-19 Relief: ground and height textures look deep close up
-- [ ] ASSET-20 No dots in the shade between blades of grass (corner shade)
+- [x] ASSET-20 No dots between blades of grass (they came from mirror images, not from corner shade)
 - [x] ASSET-22 Worlds from text with Via: File > Worlds, tool `world_build`, `docs/worlds.md`
 - [x] ASSET-13 Model variants: low-poly versions by distance and quality, and the object replacer in the editor
 
@@ -150,6 +150,7 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
 - [x] AUD-2 Volume groups, pitch, looping, fades
 - [x] AUD-3 Positional audio for 2D and 3D
 - [x] AUD-4 Keep running when there is no audio device
+- [x] AUD-5 Streamed music in browsers, and volumes that the page around a game can set
 
 ## 6. Scenes
 
@@ -165,6 +166,7 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
 - [x] DEMO-1 2D platformer: tiles, jumping, pickups, particles, sound
 - [x] DEMO-2 3D scene: walk around, knock over objects, shadows, particles
 - [~] DEMO-3 Stress scene for sprites, bodies and particles (models done: `cargo run --release -p real_engine --example stress`)
+- [x] DEMO-5 Glyph Mine: a small 2D game made of letters only, also its menus and effects, three levels (`games/glyph_mine`). In `website/play` and on the first page, online with the next deploy
 - [ ] DEMO-4 Bottlefield slice: list what the engine lacks for it, then one map and one drink, single player. The game stays in JavaScript, so this needs GAME-13
 
 **Milestone 1 is done when DEMO-1 and DEMO-2 are playable.**
@@ -199,13 +201,13 @@ tool.
 - [x] AI-4 Guide `docs/assistant.md`, and the tool list written from the code
 - [x] AI-5 Clicks in the running game: on interface parts by their text, or at a point (`game_click`)
 - [x] AI-6 Tools for prefabs, animations, particles and the interface layout
-- [~] AI-7 Build and export through tools (`project_export` for Windows done; web needs SHIP-2)
-- [ ] AI-8 URage Now through tools: pictures, models, low-poly versions (with ASSET-15)
+- [~] AI-7 Build and export through tools (`project_export` for Windows and the web done)
+- [x] AI-8 URage Now through tools: pictures, models, low-poly versions (with ASSET-15)
 - [x] AI-9 Draw at full speed while an assistant works and the window is behind others
 - [ ] AI-10 Checked with assistants other than Claude Code
 - [x] AI-11 `view_look` says when something stands between the camera and what it looks at, and from where the view is free
 - [ ] AI-12 Change a prefab's own file through tools (now: unpack, change, save as a new one)
-- [ ] AI-13 Stop an animation at a chosen moment for a picture (now: slow it down and take several)
+- [x] AI-13 Stop an animation at a chosen moment for a picture (`at` of `animation_play`)
 
 ## 9. Gameplay
 
@@ -219,6 +221,7 @@ tool.
 - [ ] GAME-15 More animation: shape keys, movement taken from the animation, feet that reach the ground
 - [x] GAME-8 Game UI: text, images, buttons, anchors, gamepad focus
 - [x] GAME-16 The same icon set for the interfaces of games
+- [x] GAME-17 Letters in the world: `Text2d`, with a color for each letter, pictures made of letters, light and shadows. `UiText` has the colors too, and the engine brings a monospace font
 - [ ] GAME-14 More game UI: text input, scrolling, fades
 - [ ] GAME-9 Navigation and pathfinding
 - [x] GAME-10 C# scripts on desktop, same script API as Lua
@@ -228,8 +231,8 @@ tool.
 
 ## 10. Shipping
 
-- [x] SHIP-1 One-click Windows build with packed assets (File → "Export for Windows…", tool `project_export`; open: the game's own icon, compressing the pack)
-- [~] SHIP-2 Web build: WebGPU, with WebGL2 fallback
+- [x] SHIP-1 One-click Windows build with packed assets (File → "Export…", tool `project_export`; open: the game's own icon, compressing the pack)
+- [x] SHIP-2 Web build with one click: a page, the engine and the pack (File → "Export…", For browsers). WebGPU, with WebGL2 fallback. Open: C# scripts, a faster first start of 3D games with WebGL2
 - [~] SHIP-3 Frame profiler and performance budgets (`FrameStats` and `Renderer::time_frames` done; no panel in the editor, no time per pass on the graphics card)
 - [x] SHIP-16 Windows installer of the engine itself, built locally (`installer\build.ps1`, Inno Setup)
 - [x] SHIP-18 The editor tells when a newer version is on the website
@@ -240,13 +243,13 @@ tool.
 - [x] SHIP-7 Project templates for 2D and 3D (the presets of the hub)
 - [x] SHIP-7b Presets that look good: island, water, plants, stone, a figure, clear pickups and targets, shaded 2D
 - [ ] SHIP-8 Automated builds and tests
-- [ ] SHIP-9 Ship one complete small game
+- [x] SHIP-9 Ship one complete small game: Coin rush with five levels, menus, settings and saved progress (online with the next deploy)
 - [ ] SHIP-10 Android build
 - [ ] SHIP-11 Linux build
 - [ ] SHIP-12 macOS and iOS builds (need a Mac)
-- [x] SHIP-13 Website online at arealengine.com (hidden from search engines until launch)
+- [x] SHIP-13 Website online at arealengine.com
 - [x] SHIP-13b The first page shows working with an assistant: a request, the steps, a real picture of the editor
-- [ ] SHIP-15 At launch: let search engines in (robots.txt and the X-Robots-Tag line in nginx.conf)
+- [x] SHIP-15 At launch: let search engines and assistants in (takes effect with the next `deploy.ps1 -Setup`)
 - [x] SHIP-14 Code public (done: github.com/sysoutch/arealengine), with the license texts of all libraries in finished games (the installer, and exported games get the installer's `licenses.txt`)
 - [x] SHIP-20 Website games: counters, quality and view choices, touch controls for phones
 - [x] SHIP-19 GitHub Action that builds the installer and makes a release

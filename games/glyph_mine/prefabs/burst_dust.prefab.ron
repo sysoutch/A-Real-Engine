@@ -1,0 +1,12 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Burst"),
+            components: {
+                "Text2d": (text: "", size: 0.25, column: 0.5, anchor: Center, font: Some("monospace"), unlit: true),
+                "Scripts": [(file: "scripts/spray.lua", values: {"kind": Text("dust")})],
+            },
+        ),
+    ],
+)

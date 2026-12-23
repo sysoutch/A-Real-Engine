@@ -1,0 +1,10 @@
+(
+    surface: Lit,
+    color: (0.35, 0.35, 0.35, 1),
+    color2: (1, 1, 1, 1),
+    emissive: (1.15, 1.15, 1.15),
+    params: (0, 0.9, 0, 0),
+    extra: (0, 0, 0, 0),
+    texture: Some("images/lava.png"),
+    emissive_texture: Some("images/lava.png"),
+)

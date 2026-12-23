@@ -13,7 +13,8 @@ use real_runtime::{
     full_name, low_poly_name, pack_file, read_materials, AssetKind, MaterialFile, Project,
     BUILTIN_MATERIALS, MATERIAL_END, PREFAB_END, SCENE_END,
 };
-use real_scene::{Prefabs, RawValue, Registry, Scene, Value};
+use real_scene::{Prefabs, RawValue, Registry, SaveStore, Scene, Value};
+use real_script::Saves;
 use real_ui::{Font, UiElement};
 use serde::{Deserialize, Serialize};
 use winit::event::{ElementState, WindowEvent};
@@ -29,6 +30,9 @@ use crate::overlay::Picker;
 use crate::scripts::ScriptLanguage;
 use crate::templates;
 
+/// Frames until a scene that was just opened or saved is pictured for the hub,
+/// so that opening stays quick and water and sky have settled.
+const PORTRAIT_AFTER: u32 = 30;
 const UNDO_STEPS: usize = 300;
 const AUTOSAVE_AFTER: Duration = Duration::from_secs(30);
 /// How often to look for files that were changed by other programs.
@@ -62,10 +66,16 @@ pub enum Dialog {
     /// whether it is written in C#.
     NewScript(String, Option<Id>, ScriptLanguage),
     Recover(Box<Recovery>),
+    /// Asks what to export the game for.
+    Export,
     /// Shows what an export wrote, or why it did not work.
     Exported(Box<Result<crate::export::Export, String>>),
     /// Worlds made from text.
     Worlds,
+    /// Pictures of a model, for 2D games.
+    Sprite,
+    /// Models made by another program.
+    Urage,
 }
 
 /// Where the hierarchy's list is.
@@ -119,6 +129,8 @@ pub struct View {
 pub struct Workspace {
     pub project: Project,
     pub worlds: crate::via::Worlds,
+    pub sprites: crate::sprites::Sprites,
+    pub urage: crate::urage::Urage,
     pub scene_name: String,
     setup: fn(&mut App),
     /// Play without sound, for tests and pictures.
@@ -188,6 +200,12 @@ pub struct Workspace {
     pub show: Option<Tab>,
     /// Set once unsaved changes were dealt with.
     pub leave: Option<Next>,
+    /// Frames until the hub gets a new picture of the scene. `None` if it has
+    /// one of the scene as it is saved.
+    pub portrait_in: Option<u32>,
+    /// There is a renderer that takes it.
+    pub is_drawn: bool,
+    left_pictured: bool,
     autosaved: (Instant, Document),
 }
 
@@ -215,6 +233,12 @@ impl Workspace {
         let mut workspace = Self {
             project,
             worlds: Default::default(),
+            sprites: Default::default(),
+            urage: match silent {
+                // Tests and pictures do not look for other programs.
+                true => Default::default(),
+                false => crate::urage::Urage::new(),
+            },
             scene_name,
             setup,
             silent,
@@ -261,6 +285,9 @@ impl Workspace {
             message: None,
             show: None,
             leave: None,
+            portrait_in: Some(PORTRAIT_AFTER),
+            is_drawn: false,
+            left_pictured: false,
         };
         workspace.assets = workspace.project.assets();
         for (_, name) in &workspace.assets {
@@ -269,6 +296,7 @@ impl Workspace {
             }
         }
         workspace.prepare_scripts();
+        workspace.look_at_sprites();
         workspace.collect_names();
         workspace.look_for_recovery();
         workspace.live.follow(&workspace.document);
@@ -649,6 +677,10 @@ impl Workspace {
                 self.go(Next::Scene(name.into()));
                 return;
             }
+            AssetKind::Sprite => {
+                self.place_sprite(name, Some(at));
+                return;
+            }
             AssetKind::Prefab | AssetKind::Model => Node {
                 prefab: Some(name.into()),
                 ..Default::default()
@@ -860,6 +892,7 @@ impl Workspace {
                 }
             }
         }
+        self.look_at_sprites();
     }
 
     /// Another world with the project's assets that shows this document.
@@ -953,6 +986,7 @@ impl Workspace {
                 self.saved = self.document.clone();
                 self.forget_recovery();
                 self.refresh();
+                self.portrait_in.get_or_insert(PORTRAIT_AFTER);
                 self.say(format!("Saved {}", self.scene_name));
                 true
             }
@@ -1030,6 +1064,7 @@ impl Workspace {
         self.selection.clear();
         self.material = None;
         self.rename = None;
+        self.portrait_in = Some(PORTRAIT_AFTER);
     }
 
     // ----------------------------------------------------------------- recovery
@@ -1104,10 +1139,14 @@ impl Workspace {
     pub fn start(&mut self) {
         self.commit();
         self.live.follow(&self.document);
+        let mut live = self
+            .live
+            .play(self.setup, &self.document, &self.scene_name, self.silent);
+        // Trying the game out does not touch what a player of it has saved.
+        let store = SaveStore::new(self.project.path(".editor/saves"));
+        live.app.insert_resource(Saves::new(Some(store)));
         self.play = Some(Play {
-            live: self
-                .live
-                .play(self.setup, &self.document, &self.scene_name, self.silent),
+            live,
             paused: false,
             step: false,
         });
@@ -1227,6 +1266,47 @@ impl Workspace {
         }
     }
 
+    /// Asks for a last picture before the scene is left, if it is worth one.
+    /// Changes that were not saved do not belong into it.
+    pub fn wants_last_portrait(&mut self) -> bool {
+        let wanted = self.is_drawn
+            && !self.left_pictured
+            && (self.portrait_in.is_some() || !self.is_changed());
+        if wanted {
+            self.left_pictured = true;
+            self.portrait_in = Some(0);
+        }
+        wanted
+    }
+
+    /// Draws the scene for the hub, as the editor showed it last. In 2D the
+    /// game's own camera frames it better.
+    pub fn render_portrait(
+        &mut self,
+        renderer: &mut Renderer,
+        target: &wgpu::TextureView,
+        size: (u32, u32),
+    ) {
+        self.live.follow(&self.document);
+        self.live.app.update_transforms();
+        let world = &mut self.live.app.world;
+        let mut cameras = world.query::<(&Camera, &GlobalTransform)>();
+        let two_d = self.camera.two_d;
+        let first = cameras
+            .iter(world)
+            .filter(|_| two_d)
+            .min_by_key(|(camera, _)| camera.order)
+            .map(|(camera, transform)| (*camera, transform.0));
+        let (camera, transform) = first.unwrap_or((self.camera.camera(), self.camera.transform()));
+        let eye = Eye {
+            camera,
+            transform,
+            lines: &[],
+        };
+        write_letters(world, &eye, size);
+        renderer.render_eye(world, target, size, &eye);
+    }
+
     /// Draws the game as a window of `size` pixels would show it, with the
     /// interface laid out for that size.
     pub fn render_game_as(
@@ -1269,11 +1349,19 @@ impl Workspace {
         };
         let world = &mut live.app.world;
         if view == 0 {
+            write_letters(world, &eye, size);
             renderer.render_eye(world, target, size, &eye);
         } else {
+            real_ui::write(world);
             renderer.render(world, target, size);
         }
     }
+}
+
+/// Texts in the world are painted for the camera that looks at them.
+fn write_letters(world: &mut World, eye: &Eye, size: (u32, u32)) {
+    let screen = Vec2::new(size.0 as f32, size.1 as f32);
+    real_ui::write_for(world, Some((eye.camera, eye.transform)), screen);
 }
 
 fn component_node(registry: &Registry, name: &str, text: &str) -> Node {
@@ -1292,7 +1380,7 @@ fn component_node(registry: &Registry, name: &str, text: &str) -> Node {
 }
 
 /// What is left of a name that is fine for a file.
-fn safe_name(name: &str, other: &str) -> String {
+pub fn safe_name(name: &str, other: &str) -> String {
     let safe: String = name
         .chars()
         .filter(|c| c.is_alphanumeric() || " -_".contains(*c))

@@ -64,7 +64,15 @@ jobs:
           }
           "version=$version" >> $env:GITHUB_OUTPUT
       - name: Rust
-        run: rustup toolchain install stable --profile minimal
+        run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+      # Makes the player for browsers. The version has to be the one in Cargo.lock.
+      - name: wasm-bindgen
+        shell: pwsh
+        run: |
+          $lock = Get-Content Cargo.lock -Raw
+          $version = [regex]::Match($lock, 'name = "wasm-bindgen"\s+version = "([^"]+)"').Groups[1].Value
+          cargo install wasm-bindgen-cli --version $version --locked
+          if ($LASTEXITCODE) { throw 'wasm-bindgen could not be installed' }
       - name: Inno Setup
         shell: pwsh
         run: |
@@ -77,6 +85,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target/installer
+            target/web_player
           key: installer-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: installer-${{ runner.os }}-
       - name: Build the installer

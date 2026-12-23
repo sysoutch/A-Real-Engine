@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/*"]
+members = ["crates/*", "games/lighthouse"]
 
 [workspace.package]
 version = "0.3.1"
@@ -18,8 +18,10 @@ real_audio = { path = "crates/real_audio" }
 real_scene = { path = "crates/real_scene" }
 real_script = { path = "crates/real_script" }
 real_runtime = { path = "crates/real_runtime" }
+real_sprites = { path = "crates/real_sprites" }
 real_ui = { path = "crates/real_ui" }
 real_mcp = { path = "crates/real_mcp" }
+real_editor = { path = "crates/real_editor" }
 # "debug" puts system and resource names in error messages.
 base64 = "0.13"
 bevy_ecs = { version = "0.20.1", features = ["debug"] }
@@ -48,6 +50,8 @@ gltf = { version = "1.4.1", default-features = false, features = [
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 js-sys = "0.3"
 kira = "0.12.6"
+# The decoders that kira uses, for music in browsers. The same version and features.
+symphonia = { version = "0.6", default-features = false, features = ["flac", "mp3", "ogg", "pcm", "vorbis", "wav"] }
 # Loads .NET, for C# scripts.
 libloading = "0.8"
 log = "0.4"
@@ -81,3 +85,7 @@ opt-level = 2
 [profile.dev]
 opt-level = 1
 debug = "line-tables-only"
+
+# With level 3, the compiler does not come to an end for browsers.
+[profile.release.package.real_demos]
+opt-level = 2

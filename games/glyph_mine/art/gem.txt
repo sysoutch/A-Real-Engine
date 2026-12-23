@@ -1,0 +1,21 @@
+palette #fefefe #f8f8f8 #f4f4f4 #e7e7e7 #dadada #d8d8d8 #d2d2d2 #cfcfcf #cecece #cdcdcd #c5c5c5 #b3b3b3 #a9a9a9 #9f9f9f
+picture 0
+| o0XXOc | 4422ab |
+|cNNNX00 |6784acd |
+|  0N0x  |  a5cd  |
+|   xo   |   7d   |
+picture 1
+| dXNNOc | 1001ab |
+|lMMMXK0 |1210acd |
+|  XMKx  |  21bd  |
+|   ko   |   1c   |
+picture 2
+| o0XNKl | 441038 |
+|cNNWMWN |6763359 |
+|  0WWO  |  a359  |
+|   xx   |   56   |
+picture 3
+| o0XX0l | 442268 |
+|cNNNXKK |6784abb |
+|  0N0x  |  a5cc  |
+|   xo   |   7c   |

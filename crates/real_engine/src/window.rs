@@ -123,6 +123,13 @@ struct Runner {
     #[cfg(target_arch = "wasm32")]
     page_quality: Option<String>,
     #[cfg(target_arch = "wasm32")]
+    page_parts: Option<String>,
+    #[cfg(target_arch = "wasm32")]
+    page_shown: Option<crate::render::Quality>,
+    /// Whether a picture was sent to the graphics card.
+    #[cfg(target_arch = "wasm32")]
+    drew: bool,
+    #[cfg(target_arch = "wasm32")]
     stats_shared: Instant,
     #[cfg(target_arch = "wasm32")]
     page_view: Option<String>,
@@ -135,6 +142,17 @@ struct Runner {
 struct BrowserLock {
     held: bool,
     requested: Instant,
+}
+
+/// Writes an attribute of the page around the game.
+#[cfg(target_arch = "wasm32")]
+fn tell_page(name: &str, value: &str) {
+    let page = web_sys::window()
+        .and_then(|window| window.document())
+        .and_then(|document| document.document_element());
+    if let Some(page) = page {
+        let _ = page.set_attribute(name, value);
+    }
 }
 
 /// Whether the browser runs on a phone or a tablet, where fingers are the
@@ -153,8 +171,15 @@ fn is_touch_device() -> bool {
 
 pub(crate) fn run(#[allow(unused_mut)] mut app: App) -> Result<(), EventLoopError> {
     #[cfg(target_arch = "wasm32")]
-    {
-        app.world.resource_mut::<Input>().touch_device = is_touch_device();
+    if is_touch_device() {
+        use crate::render::{Quality, QualityLevel};
+        app.world.resource_mut::<Input>().touch_device = true;
+        let mut quality = app.world.resource_mut::<Quality>();
+        // A game that chose something for itself keeps it.
+        if *quality == Quality::default() {
+            (quality.level, quality.auto_tune) = (QualityLevel::Low, true);
+        }
+        quality.starts_low = true;
     }
     #[cfg(target_arch = "wasm32")]
     console_error_panic_hook::set_once();
@@ -187,6 +212,12 @@ pub(crate) fn run(#[allow(unused_mut)] mut app: App) -> Result<(), EventLoopErro
         page_style: None,
         #[cfg(target_arch = "wasm32")]
         page_quality: None,
+        #[cfg(target_arch = "wasm32")]
+        page_parts: None,
+        #[cfg(target_arch = "wasm32")]
+        page_shown: None,
+        #[cfg(target_arch = "wasm32")]
+        drew: false,
         #[cfg(target_arch = "wasm32")]
         stats_shared: Instant::now(),
         #[cfg(target_arch = "wasm32")]
@@ -237,34 +268,80 @@ impl Runner {
 
     /// The page around the game chooses the quality through its attribute
     /// `data-quality`: `low`, `medium`, `high`, `ultra`, or `auto`, which
-    /// starts high and steps down by itself on a slow computer.
+    /// starts high and steps down by itself on a slow computer, and on phones
+    /// starts low and goes up. A game that
+    /// changes it writes its choice there. The page's attribute
+    /// `data-quality-parts` sets parts of the picture on their own, such as
+    /// `shadows=low;glow=off;textures=half`. What is in use is written to
+    /// `data-quality-now` in the same way, with the level first.
     #[cfg(target_arch = "wasm32")]
     fn follow_page_quality(&mut self) {
-        use crate::render::{Quality, QualityLevel};
+        use crate::render::{Detail, Quality, QualityLevel, QualityPart, TextureSize};
         let page = web_sys::window()
             .and_then(|window| window.document())
             .and_then(|document| document.document_element());
-        let wanted = page.and_then(|page| page.get_attribute("data-quality"));
-        if wanted == self.page_quality {
+        let Some(page) = page else {
             return;
-        }
-        let quality = match wanted.as_deref() {
-            Some("auto") => Some(Quality {
-                level: QualityLevel::High,
-                auto_tune: true,
-                ..Default::default()
-            }),
-            Some(name) => QualityLevel::from_name(name).map(|level| Quality {
-                level,
-                auto_tune: false,
-                ..Default::default()
-            }),
-            None => None,
         };
-        if let Some(quality) = quality {
-            self.app.world.insert_resource(quality);
+        let mut quality = self.app.world.resource_mut::<Quality>();
+        let wanted = page.get_attribute("data-quality");
+        if wanted != self.page_quality {
+            let level = match wanted.as_deref() {
+                Some("auto") if quality.starts_low => Some((QualityLevel::Low, true)),
+                Some("auto") => Some((QualityLevel::High, true)),
+                Some(name) => QualityLevel::from_name(name).map(|level| (level, false)),
+                None => None,
+            };
+            if let Some((level, auto_tune)) = level {
+                (quality.level, quality.auto_tune) = (level, auto_tune);
+            }
+            self.page_quality = wanted;
         }
-        self.page_quality = wanted;
+        let parts = page.get_attribute("data-quality-parts");
+        if parts != self.page_parts {
+            let find = |name: &str| {
+                let mut parts = parts.as_deref().unwrap_or_default().split(';');
+                parts.find_map(|part| part.split_once('=').filter(|(part, _)| *part == name))
+            };
+            for part in QualityPart::ALL {
+                let detail = find(part.name()).and_then(|(_, value)| Detail::from_name(value));
+                quality.set_part(part, detail);
+            }
+            let textures = find("textures").and_then(|(_, value)| TextureSize::from_name(value));
+            quality.textures = textures.unwrap_or_default();
+            self.page_parts = parts;
+        }
+        // A choice in the game's own menu shows on the page, too.
+        let chosen = match quality.auto_tune {
+            true => "auto",
+            false => quality.level.name(),
+        };
+        if self.page_quality.as_deref() != Some(chosen) {
+            let _ = page.set_attribute("data-quality", chosen);
+            self.page_quality = Some(chosen.into());
+        }
+        if self.page_shown != Some(*quality) {
+            self.page_shown = Some(*quality);
+            let mut now = format!("level={}", quality.level.name());
+            // A picture that got smaller by itself counts as the choice that is
+            // closest.
+            let resolution = match quality.resolution() {
+                share if share > 0.87 => Detail::High,
+                share if share > 0.62 => Detail::Medium,
+                _ => Detail::Low,
+            };
+            for part in QualityPart::ALL {
+                let detail = match part {
+                    QualityPart::Resolution => resolution,
+                    _ => quality.part(part),
+                };
+                now += &format!(";{}={}", part.name(), detail.name());
+            }
+            now += &format!(";scale={:.0}", quality.resolution() * 100.0);
+            let textures = ["full", "half", "quarter"][quality.texture_steps() as usize];
+            now += &format!(";textures={textures}");
+            let _ = page.set_attribute("data-quality-now", &now);
+        }
     }
 
     /// The page around the game chooses how things are drawn through its
@@ -304,8 +381,7 @@ impl Runner {
     /// nothing worth naming.
     #[cfg(target_arch = "wasm32")]
     fn share_stats(&mut self) {
-        use crate::assets::Assets;
-        use crate::render::{FrameStats, Mesh, MeshRenderer, Sprite};
+        use crate::render::{all_triangles, FrameStats};
         if self.stats_shared.elapsed().as_secs_f32() < 0.5 {
             return;
         }
@@ -321,16 +397,7 @@ impl Runner {
         let Some(stats) = world.get_resource::<FrameStats>().copied() else {
             return;
         };
-        let mut objects = world.query::<&MeshRenderer>();
-        let meshes = world.resource::<Assets<Mesh>>();
-        let in_meshes: u64 = objects
-            .iter(world)
-            .filter_map(|object| meshes.get(object.mesh))
-            .map(|mesh| mesh.indices.len() as u64 / 3)
-            .sum();
-        // A sprite is two triangles.
-        let sprites = world.query::<&Sprite>().iter(world).count() as u64 * 2;
-        let text = format!("{} {} {}", stats.draws, stats.in_view, in_meshes + sprites);
+        let text = format!("{} {} {}", stats.draws, stats.in_view, all_triangles(world));
         let _ = page.set_attribute("data-stats", &text);
     }
 
@@ -353,8 +420,6 @@ impl Runner {
         #[cfg(target_arch = "wasm32")]
         {
             self.check_browser_lock();
-            self.share_style();
-            self.follow_page_quality();
             self.follow_page_view();
             self.share_stats();
         }
@@ -391,12 +456,29 @@ impl Runner {
             surface.draw(renderer, (width, height), |renderer, target| {
                 renderer.render(world, target, (width, height));
             });
+            // The page takes its loading picture away when the graphics card is
+            // done with the first one.
+            #[cfg(target_arch = "wasm32")]
+            if !std::mem::replace(&mut self.drew, true) {
+                let done = || tell_page("data-drawn", "yes");
+                renderer.queue().on_submitted_work_done(done);
+            }
         }
     }
 
     fn frame(&mut self, event_loop: &ActiveEventLoop) {
         match self.starting.take() {
             Some(Ok(graphics)) => {
+                // Phones take the graphics card away from pages that ask too
+                // much of it.
+                #[cfg(target_arch = "wasm32")]
+                graphics
+                    .0
+                    .device()
+                    .set_device_lost_callback(|reason, message| {
+                        log::error!("the graphics card is gone: {reason:?} {message}");
+                        tell_page("data-lost", "yes");
+                    });
                 self.graphics = Some(graphics);
                 self.last_frame = Instant::now();
             }
@@ -414,6 +496,13 @@ impl Runner {
         let now = Instant::now();
         let delta = now.duration_since(self.last_frame).as_secs_f32();
         self.last_frame = now;
+        // Before the game runs, so that what it reads from a saved game when it
+        // starts comes after what the page starts with.
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.share_style();
+            self.follow_page_quality();
+        }
         self.app.tick(delta);
         self.draw();
         self.apply_window_state();
@@ -439,6 +528,18 @@ impl ApplicationHandler for Runner {
         #[cfg(not(target_arch = "wasm32"))]
         let attributes =
             attributes.with_inner_size(winit::dpi::LogicalSize::new(config.width, config.height));
+        // The icon of the program's file, if it has one.
+        #[cfg(windows)]
+        let attributes = {
+            use winit::platform::windows::{IconExtWindows, WindowAttributesExtWindows};
+            let icon = |size: u32| {
+                let size = winit::dpi::PhysicalSize::new(size, size);
+                winit::window::Icon::from_resource(1, Some(size)).ok()
+            };
+            attributes
+                .with_window_icon(icon(32))
+                .with_taskbar_icon(icon(64))
+        };
         let window = match event_loop.create_window(attributes) {
             Ok(window) => Arc::new(window),
             Err(error) => {

@@ -70,6 +70,8 @@ public static class Input
     public static bool MouseReleased(string button) => Host.Function("input.mouse_released", button).Bool;
     /// <summary>How far the mouse moved since the last frame.</summary>
     public static Vector MouseMoved() => Host.Function("input.mouse_moved").Vector;
+    /// <summary>How far a finger was dragged over the game since the last frame, for looking around. The picture counts as 720 high, or as 720 wide if it is higher than wide. Fingers on a button do not count.</summary>
+    public static Vector Dragged() => Host.Function("input.dragged").Vector;
     /// <summary>The mouse position in pixels from the top left.</summary>
     public static Vector Cursor() => Host.Function("input.cursor").Vector;
     /// <summary>How far the mouse wheel turned since the last frame.</summary>
@@ -143,19 +145,25 @@ public static class Quality
     public static string Get() => Host.Function("quality.get").Text;
     /// <summary>Changes it to "low", "medium", "high" or "ultra", for example from a settings menu.</summary>
     public static void Set(string name) => Host.Function("quality.set", name);
-    /// <summary>With true the quality steps down by itself when the game stays below 50 pictures a second. It never steps up by itself.</summary>
+    /// <summary>With true the picture gets cheaper by itself when the game stays below 50 pictures a second: first a 3D picture is drawn smaller, and larger again when there is room, then the quality steps down. It never steps up by itself.</summary>
     public static void Auto(bool on) => Host.Function("quality.auto", on);
     /// <summary>How large the images on models are: "full", "half", "quarter", or "auto" to go with the quality.</summary>
     public static void Textures(string size) => Host.Function("quality.textures", size);
+    /// <summary>How fine one part of the picture is, such as "shadows": "off", "low", "medium", "high" or "ultra".</summary>
+    public static string Part(string part) => Host.Function("quality.part", part).Text;
+    /// <summary>Sets one part of the picture on its own, such as "shadows" to "low". With "auto" it goes with the quality again.</summary>
+    public static void SetPart(string part, string name) => Host.Function("quality.set_part", part, name);
+    /// <summary>How much of the window's width and height is drawn now, 0 to 1. Texts and buttons are always drawn in full.</summary>
+    public static float Resolution() => Host.Function("quality.resolution").Number;
     /// <summary>Whether the quality steps down by itself.</summary>
     public static bool IsAuto() => Host.Function("quality.is_auto").Bool;
 }
 
 public static class Style
 {
-    /// <summary>How the game is drawn: "stylized" or "low poly".</summary>
+    /// <summary>How the game is drawn: "stylized", "low poly" or "pixel art".</summary>
     public static string Get() => Host.Function("style.get").Text;
-    /// <summary>Draws the whole game "stylized", or "low poly" with flat facets and plain colors.</summary>
+    /// <summary>Draws the whole game "stylized", "low poly" with flat facets and plain colors, or in 2D "pixel art" with the images whose names end with "_pixel".</summary>
     public static void Set(string name) => Host.Function("style.set", name);
 }
 
@@ -174,6 +182,25 @@ public static class Sky
     public static void Set(string name) => Host.Function("sky.set", name);
 }
 
+public static class Water
+{
+    /// <summary>How high the surface of the water at a place is right now, with its waves, or null where there is no water. For boats and swimmers.</summary>
+    public static float? Height(Vector place)
+    {
+        var height = Host.Function("water.height", place);
+        return height.IsNil ? null : height.Number;
+    }
+}
+
+public static class Save
+{
+    /// <summary>Keeps a value for the next time the game is played: a number, text, true or false, a vector or a table of them. A default Data forgets it. The name is made of letters, digits, - and _.</summary>
+    public static void Write(string name, Data value) => Host.Function("save.write", name, value);
+
+    /// <summary>What Write kept under this name. IsNil says that there is nothing.</summary>
+    public static Data Read(string name) => Host.Function("save.read", name);
+}
+
 public static class Time
 {
     /// <summary>Seconds since the last frame.</summary>
@@ -188,6 +215,8 @@ public static class Ui
 {
     /// <summary>Whether the mouse is over a part of the interface.</summary>
     public static bool Hovered() => Host.Function("ui.hovered").Bool;
+    /// <summary>How many units wide and high the screen is, as X and Y. The shorter side always has 720.</summary>
+    public static Vector Size() => Host.Function("ui.size").Vector;
     /// <summary>Chooses a button or slider for the arrow keys and gamepads, or none.</summary>
     public static void Focus(Entity entity = null) => Host.Function("ui.focus", entity);
 }
@@ -228,8 +257,10 @@ public sealed class Entity : IEquatable<Entity>
     /// <summary>Whether an object with a CharacterController stands on something.</summary>
     public bool Grounded => Get("grounded").Bool;
 
-    /// <summary>What a UiText says.</summary>
+    /// <summary>What a UiText or a Text2d says.</summary>
     public string Text { get => Get("text").Text; set => Set("text", value ?? ""); }
+    /// <summary>Which picture of a Text2d is shown, counted from 0.</summary>
+    public int Picture { get => (int)Get("picture").Number; set => Set("picture", value); }
     /// <summary>The name of a UiIcon, such as "heart", or "" for none.</summary>
     public string Icon { get => Get("icon").Text; set => Set("icon", value ?? ""); }
     /// <summary>Whether an interface element and everything inside is shown.</summary>
@@ -238,8 +269,12 @@ public sealed class Entity : IEquatable<Entity>
     public float Opacity { get => Get("opacity").Number; set => Set("opacity", value); }
     /// <summary>How full a UiBar is, from 0 to 1.</summary>
     public float Value { get => Get("value").Number; set => Set("value", value); }
+    /// <summary>Whether the mouse is over this button or slider, or keys or a gamepad chose it. For buttons that show it in their own way.</summary>
+    public bool Hovered => Get("hovered").Bool;
     /// <summary>Whether the mouse or a finger holds this button or slider down.</summary>
     public bool Held => Get("held").Bool;
+    /// <summary>Where the finger or the mouse is that holds this button, seen from its middle: X to the right and Y up, with 1 at its edges and more outside, or null when nothing holds it. For a stick on a touch screen.</summary>
+    public Vector? HeldAt => Get("held_at") is { IsNil: false } at ? at.Vector : null;
     /// <summary>Whether a UiButton can be pressed.</summary>
     public bool Enabled { get => Get("enabled").Bool; set => Set("enabled", value); }
 

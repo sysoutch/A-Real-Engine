@@ -1,0 +1,44 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Torch"),
+            components: {
+                "Scripts": [(file: "scripts/torch.lua")],
+            },
+        ),
+        (
+            name: Some("Niche"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0, 0.25, -0.005)),
+                "Text2d": (text: "          \n          \n          \n          \n          \n          \n          \n          ", size: 0.25, column: 0.5, anchor: Bottom, font: Some("monospace"), colors: " 00000000 \n0000000000\n0000000000\n0000000000\n0000000000\n0000000000\n0000000000\n0000000000", palette: [(0, 0, 0, 1)], backing: (0, 0, 0, 1)),
+            },
+        ),
+        (
+            name: Some("Holder"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0, 0.4, 0)),
+                "Text2d": (text: "  :xo   \n lxK0ol \n :lkkl, \n   dd   \n   do   ", size: 0.25, column: 0.5, anchor: Bottom, font: Some("monospace"), colors: "  597   \n 38dc21 \n 02a840 \n   76   \n   db   ", palette: [(0.0452, 0.0823, 0.1714, 1), (0.0467, 0.0908, 0.2086, 1), (0.0578, 0.0865, 0.162, 1), (0.0666, 0.1221, 0.2384, 1), (0.0908, 0.1095, 0.159, 1), (0.1274, 0.1878, 0.3185, 1), (0.2623, 0.1946, 0.2705, 1), (0.2918, 0.1878, 0.2307, 1), (0.3005, 0.159, 0.1144, 1), (0.3613, 0.2195, 0.2051, 1), (0.4125, 0.1812, 0.0844, 1), (0.5333, 0.2502, 0.1095, 1), (0.5841, 0.2789, 0.1195, 1), (0.6939, 0.2789, 0.0953, 1)], backing: (0, 0, 0, 1)),
+            },
+        ),
+        (
+            name: Some("Flame"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0, 1.4, 0.05)),
+                "Text2d": (text: "", size: 0.25, column: 0.5, anchor: Bottom, font: Some("monospace"), unlit: true),
+                "Scripts": [(file: "scripts/spray.lua", values: {"kind": Text("torch")})],
+            },
+        ),
+        (
+            name: Some("Light"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0, -0.3, 0)),
+                "Light2d": (color: (1, 0.3231, 0.0595), intensity: 1.7, range: 7, shadows: 0.85, softness: 0.35, glow_depth: 2.3),
+            },
+        ),
+    ],
+)

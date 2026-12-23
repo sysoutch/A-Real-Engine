@@ -1,0 +1,112 @@
+# Script functions
+
+Made by `cargo run -p real_runtime --example script_api`. See [scripting](scripting.md)
+for how to write scripts. Arguments in brackets can be left out.
+
+## Functions
+
+- `find(name)`: The object with this name, or nil
+- `find_all(name)`: A list of all objects with this name
+- `platform()`: What the game runs on: `"windows"`, `"macos"`, `"linux"`, `"android"`, `"ios"` or `"web"`
+- `quit()`: Ends the game
+- `spawn(what, [position], [rotation])`: Adds an object: the name of a prefab, or a table of components such as `{ name = "Box", MeshRenderer = {} }`
+- `audio.music(sound, [options])`: Plays music instead of the current one. Options: `volume`, `fade` in seconds and `loop`
+- `audio.play(sound, [options])`: Plays a sound. Options: `volume`, `pitch`, `variation` (random pitch), `pan` and `position` in the world
+- `audio.set_volume(group, volume)`: 0 to 1 for `"music"`, `"effects"`, `"voice"` or `"interface"`
+- `audio.stop_music([fade])`: Ends the music, fading out over some seconds
+- `camera.mouse()`: Where the mouse is in a 2D world
+- `camera.ray([pixels])`: What the camera sees at a place on screen, or under the mouse: a table with `origin` and `direction`
+- `input.axis(negative, positive)`: -1, 0 or 1 from two keys
+- `input.cursor()`: The mouse position in pixels from the top left
+- `input.direction()`: Where the player wants to go, from WASD, the arrow keys or the left stick. X is right, Y is up, and the length is at most 1
+- `input.dragged()`: How far a finger was dragged over the game since the last frame, for looking around. The picture counts as 720 high, or as 720 wide if it is higher than wide. Fingers on a button do not count
+- `input.fix_mouse_jumps(on)`: Whether false jumps of the mouse are left out, which browsers report now and then. The project's settings say how a game starts: on, unless changed. For a setting in the game's menu
+- `input.key(name)`: Whether a key is held down, such as `"a"`, `"space"` or `"left"`
+- `input.key_pressed(name)`: Whether a key was just pressed
+- `input.key_released(name)`: Whether a key was just let go
+- `input.lock_mouse(locked)`: Hides the mouse and keeps it in the window, for looking around
+- `input.mouse(button)`: Whether a mouse button is held down: `"left"`, `"right"` or `"middle"`
+- `input.mouse_moved()`: How far the mouse moved since the last frame
+- `input.mouse_pressed(button)`: Whether a mouse button was just pressed
+- `input.mouse_released(button)`: Whether a mouse button was just let go
+- `input.pad(button)`: Whether a gamepad button is held down, such as `"a"`, `"start"` or `"left trigger"`
+- `input.pad_axis(axis)`: A gamepad stick from -1 to 1: `"left x"`, `"left y"`, `"right x"` or `"right y"`
+- `input.pad_pressed(button)`: Whether a gamepad button was just pressed
+- `input.scroll()`: How far the mouse wheel turned since the last frame
+- `input.touch()`: Whether the player uses fingers: on a phone or tablet, or after touching the screen. For hints that name the right controls
+- `particles.play(effect, place, [options])`: Shows `"fire"`, `"embers"`, `"smoke"`, `"sparks"`, `"explosion"`, `"snow"`, `"rain"`, `"splash"`, `"magic"`, `"glitter"`, `"confetti"` or `"dust"` once. Options: `scale`
+- `physics.at(place)`: A list of the objects with a collider around a point, for example under the mouse
+- `physics.near(place, radius, [ignore])`: A list of the objects with a collider that reach into a ball or circle
+- `physics.raycast(origin, direction, [distance], [ignore])`: The first thing in a direction, or nil: a table with `object`, `point`, `normal` and `distance`
+- `physics.set_gravity(gravity)`: Normally `vec(0, -9.81, 0)`. Use `vec()` for a game seen from above
+- `quality.auto(on)`: With `true` the picture gets cheaper by itself when the game stays below 50 pictures a second: first a 3D picture is drawn smaller, and larger again when there is room, then the quality steps down. It never steps up by itself, except on phones and tablets: there it starts low and goes up while the game is fast
+- `quality.get()`: How much the picture may cost on this computer: `"low"`, `"medium"`, `"high"` or `"ultra"`
+- `quality.is_auto()`: Whether the quality steps down by itself
+- `quality.part(part)`: How fine one part of the picture is: `"off"`, `"low"`, `"medium"`, `"high"` or `"ultra"`. The parts are resolution, antialiasing, shadows, water, snow, plants, ground, soft edges, corner shade, glow, reflections, clouds and models
+- `quality.resolution()`: How much of the window's width and height is drawn now, 0 to 1. Texts and buttons are always drawn in full
+- `quality.set(name)`: Changes the quality to `"low"`, `"medium"`, `"high"` or `"ultra"`, for example from a settings menu
+- `quality.set_part(part, name)`: Sets one part of the picture on its own, such as `"shadows"` to `"low"`. With `"auto"` it goes with the quality again
+- `quality.textures(size)`: How large the images on models are: `"full"`, `"half"`, `"quarter"`, or `"auto"` to go with the quality. Smaller ones need less memory. Can change while the game runs
+- `save.read(name)`: What save.write kept under this name, or nil
+- `save.write(name, value)`: Keeps a value for the next time the game is played: a number, text, true or false, a vector or a table of them. nil forgets it. The name is made of letters, digits, - and _
+- `scene.load(name)`: Leaves this scene and shows another one
+- `scene.name()`: The name of the scene that is shown
+- `scene.restart()`: Starts this scene again
+- `sky.set(name)`: Gives the game a ready-made sky and turns its sun to suit: Clear, Fair, Overcast, Storm, Golden hour, Sunset, Night, Aurora or Candy
+- `style.get()`: How the game is drawn: `"stylized"`, `"low poly"` or `"pixel art"`
+- `style.set(name)`: Draws the whole game `"stylized"`, `"low poly"` with flat facets and plain colors, or in 2D `"pixel art"` with the images whose names end with `_pixel`
+- `time.delta()`: Seconds since the last frame
+- `time.now()`: Seconds since the game started
+- `time.set_speed(speed)`: 1 is normal, 0.5 is slow motion, 0 stops everything
+- `ui.focus([object])`: Chooses a button or slider for the arrow keys and gamepads, or none
+- `ui.hovered()`: Whether the mouse is over a part of the interface, so that a click is not meant for the world behind it
+- `ui.size()`: How many units wide and high the screen is, as X and Y. The shorter side always has 720. For menus that look different on wide and on high screens
+- `water.height(place)`: How high the surface of the water at a place is right now, with its waves, or nil where there is no water. For boats and swimmers
+
+## Properties of objects
+
+- `object.animation (read only)`: The name of the animation or state that is shown, or nil
+- `object.animations (read only)`: A list of the names that `play` knows
+- `object.children (read only)`: A list of the objects that belong to it
+- `object.enabled`: Whether a UiButton can be pressed
+- `object.forward (read only)`: Where it looks, with a length of 1
+- `object.grounded (read only)`: Whether an object with a CharacterController stands on something
+- `object.held (read only)`: Whether the mouse or a finger holds this button or slider down
+- `object.held_at (read only)`: Where the finger or the mouse is that holds this button, seen from its middle: X to the right and Y up, with 1 at its edges and more outside, or nil when nothing holds it. For a stick on a touch screen
+- `object.hovered (read only)`: Whether the mouse is over this button or slider, or keys or a gamepad chose it. For buttons that show it in their own way
+- `object.icon`: The name of a UiIcon, such as `"heart"`, or `""` for none
+- `object.mass (read only)`: The mass in kilograms, or nil without a RigidBody
+- `object.name`: The name from the editor
+- `object.opacity`: 0 to 1, for an interface element and everything inside
+- `object.parent`: The object it belongs to, or nil
+- `object.picture`: Which picture of a Text2d is shown, counted from 0, if its text holds several
+- `object.position`: The place inside its parent. Change it as a whole: writing to `position.x` only changes a copy
+- `object.right (read only)`: The direction to its right, with a length of 1
+- `object.rotation`: The rotation in degrees around X, Y and Z
+- `object.scale`: The size along X, Y and Z
+- `object.spin`: The turning speed in degrees per second around X, Y and Z
+- `object.text`: What a UiText or a Text2d says
+- `object.up (read only)`: The direction above it, with a length of 1
+- `object.value`: How full a UiBar is, from 0 to 1
+- `object.velocity`: The speed in meters per second along X, Y and Z
+- `object.visible`: Whether an interface element and everything inside is shown
+- `object.world_position`: The place in the world, whatever its parent is
+
+## Functions of objects
+
+- `object:animate(value, number)`: Sets a value that the rules in AnimationStates ask about. `speed`, `rise` and `grounded` are set by the engine if the object moves with physics
+- `object:destroy()`: Removes the object and everything that belongs to it, after all scripts have run
+- `object:emit(on)`: Starts or stops the object's ParticleEmitter
+- `object:get(component)`: A copy of a component's settings as a table, or nil if it has no such component
+- `object:keep()`: Keeps the object and everything inside when another scene is loaded
+- `object:look_at(place)`: Turns towards a place in the world
+- `object:play(animation, [options])`: Changes to an animation of the object or of what belongs to it. Does nothing if it is playing already. Options: `fade` in seconds, `speed`, `loop` and `restart`
+- `object:play_over(animation, [options])`: Plays an animation on top of the current one, such as waving while walking. Options: `part` (only move this part of the model and what hangs on it), `fade`, `speed` and `loop`
+- `object:push(impulse)`: Gives a body a single push. Heavier ones move less
+- `object:remove(component)`: Takes a component away
+- `object:set(component, [changes])`: Changes some settings of a component, and adds it if it is missing: `object:set("PointLight", { intensity = 5 })`
+- `object:set_force(force)`: Pushes a body all the time, until it is changed
+- `object:stop_over()`: Ends what `play_over` started
+- `object:teleport(place)`: Moves a body somewhere else without touching what is in between, and stops it
+- `object:trigger(value)`: Sets off the rules in AnimationStates that wait for this trigger, for one frame
+- `object:turn(degrees)`: Turns by an angle around its own X, Y and Z

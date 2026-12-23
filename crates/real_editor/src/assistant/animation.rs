@@ -260,6 +260,20 @@ pub(super) fn play(context: &mut Context, arguments: &Value) -> Answer {
     }
     let looping = arguments.get("looping").and_then(Value::as_bool);
     let keep = arguments.get("keep").and_then(Value::as_bool) == Some(true);
+    let at = number(arguments, "at");
+    if at.is_some() && (speed.is_some() || looping.is_some() || keep) {
+        return Err(
+            "`at` stops the animation to look at one moment. Leave out `speed`, `looping` and `keep`."
+                .into(),
+        );
+    }
+    let check = |length: f32| match at {
+        Some(at) if !(0.0..=length).contains(&at) => Err(format!(
+            "`at` must be between 0 and {}, the length of {wanted}.",
+            short(length)
+        )),
+        _ => Ok(()),
+    };
     let world = &mut workspace.live.app.world;
     let mut rules = false;
     let playing;
@@ -278,10 +292,12 @@ pub(super) fn play(context: &mut Context, arguments: &Value) -> Answer {
                 ),
             }
         })?;
+        check(length)?;
         player.clip = clip.clone();
         player.speed = speed.unwrap_or(1.0);
-        player.looping = looping.unwrap_or(true);
-        player.paused = false;
+        // The last moment of one that repeats would be its first.
+        player.looping = looping.unwrap_or(at.is_none());
+        player.paused = at.is_some();
         playing = format!(
             "{clip} ({}, {})",
             seconds(length),
@@ -307,9 +323,10 @@ pub(super) fn play(context: &mut Context, arguments: &Value) -> Answer {
                 names.join(", ")
             )
         })?;
+        check(clip.count as f32 / clip.pictures_per_second.max(1e-3))?;
         sprite.clip = clip.name.clone();
         sprite.speed = speed.unwrap_or(1.0);
-        sprite.paused = false;
+        sprite.paused = at.is_some();
         playing = format!(
             "{} ({} pictures, {} a second)",
             clip.name,
@@ -326,14 +343,30 @@ pub(super) fn play(context: &mut Context, arguments: &Value) -> Answer {
              SpriteAnimation. animation_get without an object lists the models that have some."
         ));
     }
-    begin_again(&mut workspace.live.app.world, entity);
+    let world = &mut workspace.live.app.world;
+    begin_again(world, entity);
+    if let Some(at) = at {
+        if let Some(mut playback) = world.get_mut::<Playback>(entity) {
+            playback.show_moment(at);
+        }
+        if let Some(mut playback) = world.get_mut::<SpritePlayback>(entity) {
+            playback.show_moment(at);
+        }
+    }
     // Models only move in the scene view while this is on.
     workspace.animate = true;
     workspace.select(id, false);
     workspace.show = Some(Tab::Scene);
+    if let Some(at) = at {
+        return done(format!(
+            "{name} stands still in the scene view, {} into {wanted}. view_picture shows this \
+             moment. The scene is unchanged: animation_play without `clip` ends it.",
+            seconds(at)
+        ));
+    }
     let mut answer = format!(
         "{name} plays {playing} in the scene view. Take pictures with view_picture to see \
-         it: each one catches another moment."
+         it: each one catches another moment, and `at` stops at one you choose."
     );
     answer += match keep {
         true => " The scene now starts with it.",

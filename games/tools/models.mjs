@@ -1,6 +1,6 @@
-// Draws the beach of Coin rush and the wall of the knockdown demo:
-// node games/tools/models.mjs. Everything else is generated and brought to its
-// place by fit.py.
+// Draws the ground of Coin rush's levels, what stands in the sea there, and the
+// wall of the knockdown demo: node games/tools/models.mjs. Everything else is
+// generated and brought to its place by fit.py.
 //
 // Every model is made of triangles with a color per corner, so none needs a
 // picture. Sizes are meters, Y is up. Models that look somewhere look along -Z,
@@ -13,6 +13,8 @@ import { fileURLToPath } from "node:url";
 
 const games = join(dirname(fileURLToPath(import.meta.url)), "..");
 const folders = ["coin_rush", "coin_rush_csharp"].map((game) => join(games, game, "models"));
+// The C# version has the first level only.
+const levels = [folders[0]];
 const knockdown = [join(games, "../crates/real_demos/models")];
 
 // ------------------------------------------------------------------ numbers
@@ -260,7 +262,7 @@ function write(name, parts, places = folders) {
 }
 
 // A square PNG. `pick(x, y)` gives red, green and blue from 0 to 255.
-function writePicture(name, size, pick) {
+function writePicture(name, size, pick, places = folders) {
   const rows = Buffer.alloc((size * 3 + 1) * size);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) rows.set(pick(x, y).map(Math.round), y * (size * 3 + 1) + 1 + x * 3);
@@ -279,7 +281,7 @@ function writePicture(name, size, pick) {
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk("IHDR", about), chunk("IDAT", deflateSync(rows, { level: 9 })), chunk("IEND", Buffer.alloc(0)),
   ]);
-  for (const folder of folders) {
+  for (const folder of places) {
     mkdirSync(join(folder, "../images"), { recursive: true });
     writeFileSync(join(folder, "../images", `${name}.png`), file);
   }
@@ -405,5 +407,245 @@ function wall() {
   write("wall", [stone], knockdown);
 }
 
+// Whether a place seen from above is inside an outline, and how far it is from
+// its line: positive inside, negative outside.
+function depthInside(line, at) {
+  let [inside, near] = [false, Infinity];
+  line.forEach((a, index) => {
+    const b = line[(index + 1) % line.length];
+    if (a[1] > at[1] !== b[1] > at[1] && at[0] < a[0] + ((at[1] - a[1]) / (b[1] - a[1])) * (b[0] - a[0])) inside = !inside;
+    const way = [b[0] - a[0], b[1] - a[1]];
+    const along = clamp(((at[0] - a[0]) * way[0] + (at[1] - a[1]) * way[1]) / (way[0] ** 2 + way[1] ** 2 || 1));
+    near = Math.min(near, Math.hypot(at[0] - a[0] - way[0] * along, at[1] - a[1] - way[1] * along));
+  });
+  return inside ? near : -near;
+}
+
+// Flat islands with a slope into the sea, all in one model. Each has a middle, half
+// its width and depth, and a number that says how square it is: 2 is an
+// ellipse, more has corners. `shore` lists how far out each row of the slope
+// is, how deep, and its tint. With `turf`, a picture from above says where
+// grass ends and sand begins.
+function islands(name, list, { shore, wobble = 0.05, turf = 0, wide = 56 }) {
+  const steps = 96;
+  const ground = new Part(name, { rough: 0.95 });
+  ground.wide = wide;
+  const outlines = list.map(({ at: [x, z], half: [a, b], square = 3 }, number) => {
+    // Rounded corners, and an edge that is not drawn with a ruler.
+    const edge = (step) => {
+      const angle = (step / steps) * TAU;
+      const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+      const round = (Math.abs(cos) ** square + Math.abs(sin) ** square) ** (-1 / square);
+      const uneven = 1 + wobble * (Math.sin(angle * 3 + number * 2) * 0.6 + Math.sin(angle * 5 + number) * 0.5 + Math.sin(angle * 9 + number * 5) * 0.3);
+      return [cos * round * a * uneven, sin * round * b * uneven];
+    };
+    // `out` meters past the edge.
+    const place = (step, out, height) => {
+      const [dx, dz] = edge(step);
+      const [next, last] = [edge(step + 0.5), edge(step - 0.5)];
+      const way = unit([next[1] - last[1], 0, last[0] - next[0]]);
+      const waves = 1 + 0.22 * Math.sin((step / steps) * TAU * 4 + number) + 0.1 * Math.sin((step / steps) * TAU * 11);
+      return [x + dx + way[0] * out * waves, height, z + dz + way[2] * out * waves];
+    };
+    const inner = [0.35, 0.7, 0.9].map((share) => (step) => mix([x, 0, z], place(step, 0, 0), share));
+    const rows = [...inner, ...shore.map(([out, height]) => (step) => place(step, out, height))];
+    const tints = [...inner.map(() => shore[0][2]), ...shore.map(([, , tint]) => tint)].map(color);
+    const normal = (row, step) => {
+      if (row <= inner.length) return [0, 1, 0];
+      const across = sub(rows[Math.min(row + 1, rows.length - 1)](step), rows[row - 1](step));
+      const along = sub(rows[row](step + 1), rows[row](step - 1));
+      const found = unit(cross(along, across));
+      return found[1] < 0 ? scale(found, -1) : found;
+    };
+    for (let step = 0; step < steps; step++) {
+      ground.triangle([[x, 0, z], rows[0](step + 1), rows[0](step)], tints[0], [[0, 1, 0], [0, 1, 0], [0, 1, 0]]);
+      for (let row = 0; row + 1 < rows.length; row++) {
+        const corners = [[row, step], [row, step + 1], [row + 1, step + 1], [row + 1, step]];
+        ground.quad(corners.map(([at, turn]) => rows[at](turn)), corners.map(([at]) => tints[at]), corners.map((corner) => normal(...corner)));
+      }
+    }
+    return Array.from({ length: steps }, (_, step) => {
+      const angle = (step / steps) * TAU;
+      const [px, , pz] = place(step, turf * (0.7 + 0.5 * Math.sin(angle * 9 + number) + 0.4 * Math.sin(angle * 23)), 0);
+      return [px, pz];
+    });
+  });
+  write(name, [ground], levels);
+  if (!turf) return;
+  const size = 512;
+  const [green, sand] = [[73, 138, 51], [140, 96, 62]];
+  writePicture(name, size, (px, py) => {
+    const at = [px, py].map((value) => ((value + 0.5) / size - 0.5) * wide);
+    const depth = Math.max(...outlines.map((line) => depthInside(line, at)));
+    return mix(sand, green, clamp((depth / 0.14) * 0.5 + 0.5));
+  }, levels);
+}
+
+const SAND_SHORE = [
+  [0, 0, "#ffffff"], [0.5, -0.07, "#ffffff"], [1, -0.18, "#ffffff"], [1.6, -0.36, "#f2e8d6"], [2.3, -0.62, "#d9cbb4"],
+  [3.2, -1.05, "#b9ae93"], [4.6, -1.75, "#93968a"], [6.4, -2.6, "#7f8f86"],
+];
+const ROCK_SHORE = [
+  [0, 0, "#ffffff"], [0.16, -0.12, "#f0ece8"], [0.3, -0.6, "#c9beb6"], [0.75, -1.3, "#8a7468"], [1.2, -2.8, "#6b4438"],
+];
+
+// A sheet of ice with holes, from a drawing: one letter is one square meter.
+function iceSheet() {
+  const drawing = [
+    "....################....",
+    "..####################..",
+    ".######################.",
+    "########...#############",
+    "#######....#############",
+    "#######....######...####",
+    "########..#######....###",
+    "#################....###",
+    "##################..####",
+    "########################",
+    ".####...###############.",
+    "..##.....#############..",
+    ".####....##############.",
+    ".#######################",
+  ];
+  const random = randomFrom(5);
+  const [columns, rows] = [drawing[0].length, drawing.length];
+  // Where squares meet, moved a little. The rim is not drawn with a ruler.
+  const knots = Array.from({ length: (columns + 1) * (rows + 1) }, () => [random(-0.24, 0.24), random(-0.24, 0.24)]);
+  const knot = (column, row, height, out = 0) => {
+    const [dx, dz] = knots[row * (columns + 1) + column];
+    const [x, z] = [column - columns / 2 + dx, row - rows / 2 + dz];
+    return [x * (1 + out), height, z * (1 + out)];
+  };
+  const solid = (column, row) => drawing[row]?.[column] === "#";
+  const part = new Part("Ice", { rough: 0.2 });
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      if (!solid(column, row)) continue;
+      const top = [[column, row], [column, row + 1], [column + 1, row + 1], [column + 1, row]].map(([a, b]) => knot(a, b, 0));
+      part.quad(top, color("#ffffff"));
+      for (const [side, [dx, dz]] of [[0, [-1, 0]], [1, [0, 1]], [2, [1, 0]], [3, [0, -1]]]) {
+        if (solid(column + dx, row + dz)) continue;
+        const [a, b] = [top[side], top[(side + 1) % 4]];
+        const down = (place) => [place[0], -1, place[2]];
+        part.quad([a, down(a), down(b), b], [color("#ffffff"), color("#9fc4dc"), color("#9fc4dc"), color("#ffffff")]);
+      }
+    }
+  }
+  write("ice", [part], levels);
+}
+
+// Something with an uneven outline that stands in the sea: a flat stone, a floe.
+function lump(name, radius, outline, { sides = 11, wobble = 0.12, seed = 3, rough = 0.9 } = {}) {
+  const random = randomFrom(seed);
+  const reach = Array.from({ length: sides }, () => 1 + random(-wobble, wobble));
+  const part = new Part(name, { rough });
+  const rows = outline.map(([share, height, tint]) => [radius * share, height, color(tint)]);
+  part.lathe(rows, sides, { wobble: (side) => reach[side] });
+  const [, top, tint] = rows.at(-1);
+  const rim = (side) => {
+    const angle = (side / sides) * TAU;
+    const far = rows.at(-1)[0] * reach[side % sides];
+    return [Math.cos(angle) * far, top, -Math.sin(angle) * far];
+  };
+  for (let side = 0; side < sides; side++) part.triangle([[0, top, 0], rim(side), rim(side + 1)], tint);
+  write(name, [part], levels);
+}
+
+// Columns of basalt, as they stand at coasts of lava. `cells` columns wide and
+// deep. The tops are nearly flat, so that one box is enough to stand on.
+function basalt(name, wide, deep) {
+  const random = randomFrom(wide * 7 + deep);
+  const part = new Part("Basalt", { rough: 0.88 });
+  const radius = 0.56;
+  const [gapX, gapZ] = [radius * Math.sqrt(3), radius * 1.5];
+  const [columns, rows] = [Math.round((wide - 0.2) / gapX), Math.round((deep - 0.2) / gapZ)];
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      const x = (column - (columns - 1) / 2 + (row % 2 ? 0.25 : -0.25)) * gapX;
+      const z = (row - (rows - 1) / 2) * gapZ;
+      const top = -random(0, 0.07);
+      const light = random(0.8, 1.15);
+      const [high, low, glow] = [scale(color("#6e6a70"), light), scale(color("#3f3a40"), light), color("#a8431c")];
+      const ring = (height, reach) => Array.from({ length: 6 }, (_, side) => {
+        const angle = ((side + 0.5) / 6) * TAU;
+        return [x + Math.cos(angle) * reach, height, z - Math.sin(angle) * reach];
+      });
+      const levelsOf = [[top, radius * 0.88], [top - 0.07, radius * 0.985], [top - 2.2, radius * 0.985], [top - 8, radius * 0.985]];
+      const tints = [high, high, low, glow];
+      const rings = levelsOf.map(([height, reach]) => ring(height, reach));
+      for (let side = 0; side < 6; side++) {
+        part.triangle([[x, top, z], rings[0][side], rings[0][(side + 1) % 6]], high);
+        for (let at = 0; at + 1 < rings.length; at++) {
+          const next = (side + 1) % 6;
+          part.quad([rings[at][side], rings[at + 1][side], rings[at + 1][next], rings[at][next]], [tints[at], tints[at + 1], tints[at + 1], tints[at]]);
+        }
+      }
+    }
+  }
+  write(name, [part], levels);
+}
+
+// The sea of the last level: a flat square whose picture repeats, dark crust
+// with fire in its cracks. The picture is what glows.
+function lava() {
+  const part = new Part("Lava");
+  const [half, pieces] = [90, 12];
+  part.wide = 20;
+  const at = (index) => -half + (index / pieces) * half * 2;
+  for (let row = 0; row < pieces; row++) {
+    for (let column = 0; column < pieces; column++) {
+      part.quad([[at(column), 0, at(row)], [at(column), 0, at(row + 1)], [at(column + 1), 0, at(row + 1)], [at(column + 1), 0, at(row)]], [1, 1, 1]);
+    }
+  }
+  write("lava", [part], levels);
+  const random = randomFrom(12);
+  const [size, cells] = [512, 7];
+  const spots = Array.from({ length: cells * cells }, () => [random(0.1, 0.9), random(0.1, 0.9), random(0, 1)]);
+  const wrap = (value) => (value + cells) % cells;
+  writePicture("lava", size, (px, py) => {
+    // A bent grid, so that the plates of crust are not straight.
+    const [u, v] = [(px / size) * TAU, (py / size) * TAU];
+    const x = (px / size) * cells + 0.16 * Math.sin(v * 3) + 0.08 * Math.sin(u * 5 + v * 2);
+    const y = (py / size) * cells + 0.16 * Math.sin(u * 2 + 1) + 0.08 * Math.sin(v * 6 - u);
+    const [column, row] = [Math.floor(x), Math.floor(y)];
+    let [first, second, plate] = [9, 9, 0];
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const spot = spots[wrap(row + dy) * cells + wrap(column + dx)];
+        const far = Math.hypot(column + dx + spot[0] - x, row + dy + spot[1] - y);
+        if (far < first) [second, first, plate] = [first, far, spot[2]];
+        else if (far < second) second = far;
+      }
+    }
+    // 0 in a crack, 1 in the middle of a plate.
+    const crust = clamp((second - first - 0.02) / (0.17 + plate * 0.12));
+    const hot = (1 - crust) ** 2;
+    const dark = mix([26, 14, 14], [52, 24, 18], plate);
+    return mix(mix(dark, [255, 92, 12], clamp(hot * 1.5)), [255, 226, 110], clamp(hot * 2.4 - 1.35));
+  }, levels);
+}
+
 beach();
 wall();
+islands("islets", [
+  { at: [0, 12], half: [6.2, 4.4] }, { at: [13, -1], half: [5.2, 4.6] },
+  { at: [-12.5, -4], half: [5.6, 5] }, { at: [1, -16], half: [5.6, 4.2] },
+], { shore: SAND_SHORE, turf: 0.45 });
+islands("snowfield", [
+  { at: [0, 12.5], half: [9.5, 3.6], square: 4 }, { at: [0, -21], half: [9, 3.8], square: 4 },
+], { shore: [[0, 0, "#ffffff"], [0.5, -0.1, "#ffffff"], [1.1, -0.34, "#f4f8ff"], [1.8, -0.8, "#cfdcec"], [3.4, -2.6, "#8ba4bd"]] });
+islands("ruins", [{ at: [0, 0], half: [15, 12], square: 5 }], { shore: SAND_SHORE, turf: 0.45, wobble: 0.03 });
+islands("cinder", [{ at: [0, 13.5], half: [6.5, 3.6], square: 3 }, { at: [0, -17], half: [8, 5], square: 3 }], { shore: ROCK_SHORE });
+iceSheet();
+lump("stone", 1.25, [[0.7, -1.7, "#5d6470"], [1, -0.9, "#6d7683"], [1.04, -0.3, "#98a2ad"], [0.9, 0, "#b4bdc4"]], { seed: 8 });
+lump("floe", 2.1, [[0.7, -0.75, "#7fb2d2"], [0.98, -0.4, "#a9d0e6"], [1, -0.08, "#e6f3fb"], [0.95, 0, "#ffffff"]], { sides: 9, seed: 4, rough: 0.35 });
+lump("volcano", 1, [
+  [1, 0, "#1d1517"], [0.78, 0.16, "#281c1d"], [0.56, 0.38, "#33221f"], [0.38, 0.62, "#432a24"], [0.24, 0.86, "#5e3024"],
+  [0.2, 0.9, "#a8431c"], [0.14, 0.8, "#ff7a1c"],
+], { sides: 26, wobble: 0.16, seed: 15 });
+lump("slab", 1.7, [[0.62, -0.8, "#7a2c14"], [0.96, -0.36, "#4a4046"], [1, -0.07, "#6e6a70"], [0.95, 0, "#7d787e"]], { sides: 8, wobble: 0.07, seed: 6 });
+lump("ice_block", 1.75, [[1.08, -0.5, "#6aa7cc"], [1, 0.4, "#8cc3e0"], [0.98, 1.36, "#cfe8f5"], [0.9, 1.5, "#ffffff"]], { sides: 8, wobble: 0.06, seed: 11, rough: 0.3 });
+lump("vent", 0.95, [[1, -0.1, "#3d3438"], [0.82, 0.16, "#57494a"], [0.6, 0.34, "#7a5a4c"], [0.46, 0.32, "#a8431c"], [0.36, 0.08, "#ff7a1c"]], { sides: 12, wobble: 0.09, seed: 2 });
+basalt("basalt", 3.4, 3.4);
+basalt("basalt_wide", 7, 5.4);
+lava();

@@ -195,8 +195,8 @@
             name: Some("Status"),
             parent: Some(20),
             components: {
-                "UiElement": (anchor: TopLeft, position: (24, 20), size: (0, 56), padding: (22, 0)),
-                "UiPanel": (color: (0.012, 0.022, 0.05, 0.78), corner: 28),
+                "UiElement": (anchor: TopLeft, position: (24, 20), size: (0, 60), padding: (22, 0), visible: false),
+                "UiPanel": (color: (0.012, 0.022, 0.05, 0.78), corner: 30),
                 "UiList": (direction: Right, gap: 26),
             },
         ),
@@ -204,27 +204,78 @@
             name: Some("Coins"),
             parent: Some(21),
             components: {
-                "UiText": (text: "0 / 8", size: 30, font: Some("fonts/title.ttf"), color: (1, 0.72, 0.15, 1)),
-                "UiIcon": (name: "coin", filled: true, size: 34, gap: 10, color: (1, 0.72, 0.15, 1)),
+                "UiText": (text: "0 / 8", size: 32, font: Some("fonts/title.ttf"), color: (1, 0.72, 0.15, 1)),
+                "UiIcon": (name: "coin", filled: true, size: 36, gap: 10, color: (1, 0.72, 0.15, 1)),
             },
         ),
         (
             name: Some("Time"),
             parent: Some(21),
             components: {
-                "UiText": (text: "0:00", size: 30, font: Some("fonts/title.ttf")),
-                "UiIcon": (name: "timer", filled: true, size: 30, gap: 10, color: (0.62, 0.69, 0.80, 1)),
+                "UiText": (text: "0:00", size: 32, font: Some("fonts/title.ttf"), color: (1, 1, 1, 1)),
+                "UiIcon": (name: "timer", filled: true, size: 32, gap: 10, color: (0.62, 0.69, 0.80, 1)),
             },
         ),
         (
             name: Some("Pause"),
             parent: Some(20),
             components: {
-                "UiElement": (anchor: TopRight, position: (-24, 20), size: (140, 56)),
-                "UiPanel": (color: (0.012, 0.022, 0.05, 0.78), corner: 28),
-                "UiText": (text: "Pause", size: 24),
-                "UiIcon": (name: "pause", filled: true, size: 22),
+                "UiElement": (anchor: TopRight, position: (-24, 20), size: (150, 60), visible: false),
+                "UiPanel": (color: (0.012, 0.022, 0.05, 0.78), corner: 30),
+                "UiText": (text: "Pause", size: 26),
+                "UiIcon": (name: "pause", filled: true, size: 24),
                 "UiButton": (keyboard: false),
+            },
+        ),
+        (
+            name: Some("Banner"),
+            parent: Some(20),
+            components: {
+                "UiElement": (anchor: Top, position: (0, 112), size: (660, 0), padding: (28, 20), visible: false),
+                "UiPanel": (color: (0.012, 0.022, 0.05, 0.78), corner: 24),
+                "UiList": (gap: 8, align: Stretch),
+            },
+        ),
+        (
+            name: Some("Banner level"),
+            parent: Some(25),
+            components: {
+                "UiText": (text: "Level 1: Meadow", size: 34, font: Some("fonts/title.ttf"), color: (1, 0.72, 0.15, 1)),
+                "UiIcon": (name: "plant", filled: true, size: 34, gap: 12, color: (1, 0.72, 0.15, 1)),
+            },
+        ),
+        (
+            name: Some("Banner hint"),
+            parent: Some(25),
+            components: {
+                "UiText": (text: "Collect all coins, and keep away from the spiky ball.", size: 24, color: (1, 1, 1, 1)),
+            },
+        ),
+        (
+            name: Some("Stick"),
+            parent: Some(20),
+            components: {
+                "UiElement": (anchor: BottomLeft, position: (36, -116), size: (250, 250), visible: false),
+                "UiPanel": (color: (0.012, 0.022, 0.05, 0.4), corner: 125, border: 3, border_color: (1, 1, 1, 0.35)),
+                "UiButton": (keyboard: false, hover_color: (0, 0, 0, 0), pressed_color: (0, 0, 0, 0)),
+            },
+        ),
+        (
+            name: Some("Knob"),
+            parent: Some(28),
+            components: {
+                "UiElement": (size: (110, 110)),
+                "UiPanel": (color: (1, 1, 1, 0.6), corner: 55),
+            },
+        ),
+        (
+            name: Some("Jump"),
+            parent: Some(20),
+            components: {
+                "UiElement": (anchor: BottomRight, position: (-44, -116), size: (170, 170), visible: false),
+                "UiPanel": (color: (0.012, 0.022, 0.05, 0.5), corner: 85, border: 3, border_color: (1, 1, 1, 0.35)),
+                "UiIcon": (name: "caret-double-up", size: 76),
+                "UiButton": (keyboard: false, hover_color: (0, 0, 0, 0), pressed_color: (1, 1, 1, 0.3)),
             },
         ),
         (
@@ -232,148 +283,1099 @@
             parent: Some(20),
             components: {
                 "UiElement": (fill: (1, 1), order: 1),
-                "UiPanel": (color: (0.0, 0.01, 0.03, 0.1), corner: 0),
+                "UiPanel": (color: (0, 0.005, 0.02, 0), corner: 0),
             },
         ),
         (
-            name: Some("Window"),
-            parent: Some(25),
+            name: Some("Home"),
+            parent: Some(31),
             components: {
-                "UiElement": (size: (480, 0), padding: (44, 36)),
-                "UiPanel": (color: (0.012, 0.022, 0.05, 0.94), corner: 28, border: 2, border_color: (1, 1, 1, 0.08)),
-                "UiList": (gap: 20, align: Stretch),
+                "UiElement": (anchor: Left, size: (500, 0), fill: (0, 1)),
+                "UiPanel": (color: (0.012, 0.022, 0.05, 0.86), corner: 0),
+            },
+        ),
+        (
+            name: Some("Choices"),
+            parent: Some(32),
+            components: {
+                "UiElement": (size: (388, 0)),
+                "UiList": (gap: 14, align: Stretch),
             },
         ),
         (
             name: Some("Title"),
-            parent: Some(26),
+            parent: Some(33),
             components: {
-                "UiText": (text: "Coin rush", size: 68, font: Some("fonts/title.ttf"), color: (1, 0.72, 0.15, 1)),
+                "UiText": (text: "Coin rush", size: 78, font: Some("fonts/title.ttf"), color: (1, 0.72, 0.15, 1)),
             },
         ),
         (
             name: Some("Help"),
-            parent: Some(26),
+            parent: Some(33),
             components: {
-                "UiText": (text: "Collect all coins, and do not let the spiky ball catch you.", size: 22, color: (0.62, 0.69, 0.80, 1)),
+                "UiText": (text: "Five levels, lots of coins, and things that do not want you to have them.", size: 22, color: (0.62, 0.69, 0.80, 1)),
             },
         ),
         (
-            name: Some("Keys"),
-            parent: Some(26),
+            name: Some("Space"),
+            parent: Some(33),
             components: {
-                "UiElement": (padding: (48, 0)),
-                "UiList": (direction: Right, gap: 10),
-            },
-        ),
-        (
-            name: Some("Walk key"),
-            parent: Some(29),
-            components: {
-                "UiElement": (size: (78, 36)),
-                "UiPanel": (color: (0.06, 0.085, 0.14, 1), corner: 8, border: 1, border_color: (1, 1, 1, 0.16)),
-                "UiText": (text: "WASD", size: 18),
-            },
-        ),
-        (
-            name: Some("Walk text"),
-            parent: Some(29),
-            components: {
-                "UiElement": (padding: (4, 0)),
-                "UiText": (text: "Walk", size: 20, color: (0.62, 0.69, 0.80, 1)),
-            },
-        ),
-        (
-            name: Some("Jump key"),
-            parent: Some(29),
-            components: {
-                "UiElement": (size: (78, 36)),
-                "UiPanel": (color: (0.06, 0.085, 0.14, 1), corner: 8, border: 1, border_color: (1, 1, 1, 0.16)),
-                "UiText": (text: "Space", size: 18),
-            },
-        ),
-        (
-            name: Some("Jump text"),
-            parent: Some(29),
-            components: {
-                "UiElement": (padding: (4, 0)),
-                "UiText": (text: "Jump", size: 20, color: (0.62, 0.69, 0.80, 1)),
+                "UiElement": (size: (0, 4)),
             },
         ),
         (
             name: Some("Play"),
-            parent: Some(26),
+            parent: Some(33),
             components: {
-                "UiElement": (size: (0, 72)),
-                "UiPanel": (color: (1, 0.52, 0.03, 1), corner: 18),
+                "UiElement": (size: (0, 76)),
+                "UiPanel": (color: (1, 0.52, 0.03, 1), corner: 20),
                 "UiText": (text: "Play", size: 32, font: Some("fonts/title.ttf"), color: (0.055, 0.02, 0, 1)),
                 "UiIcon": (name: "play", filled: true, size: 28, gap: 12, color: (0.055, 0.02, 0, 1)),
                 "UiButton": (hover_color: (1, 1, 1, 0.25), pressed_color: (0, 0, 0, 0.2)),
             },
         ),
         (
-            name: Some("Style row"),
-            parent: Some(26),
+            name: Some("Choose level"),
+            parent: Some(33),
             components: {
-                "UiElement": (size: (0, 48)),
+                "UiElement": (size: (0, 60)),
+                "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16),
+                "UiText": (text: "Levels", size: 24, color: (1, 1, 1, 1)),
+                "UiIcon": (name: "squares-four", filled: true, size: 26, gap: 12, color: (1, 1, 1, 1)),
+                "UiButton": (),
+            },
+        ),
+        (
+            name: Some("Options"),
+            parent: Some(33),
+            components: {
+                "UiElement": (size: (0, 60)),
+                "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16),
+                "UiText": (text: "Settings", size: 24, color: (1, 1, 1, 1)),
+                "UiIcon": (name: "gear-six", filled: true, size: 26, gap: 12, color: (1, 1, 1, 1)),
+                "UiButton": (),
+            },
+        ),
+        (
+            name: Some("Quit"),
+            parent: Some(33),
+            components: {
+                "UiElement": (size: (0, 60)),
+                "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16),
+                "UiText": (text: "Quit", size: 24, color: (1, 1, 1, 1)),
+                "UiIcon": (name: "sign-out", filled: true, size: 26, gap: 12, color: (1, 1, 1, 1)),
+                "UiButton": (),
+            },
+        ),
+        (
+            name: Some("Keys"),
+            parent: Some(33),
+            components: {
+                "UiElement": (padding: (0, 6)),
+                "UiList": (direction: Right, gap: 10),
+            },
+        ),
+        (
+            name: Some("Walk key"),
+            parent: Some(41),
+            components: {
+                "UiElement": (size: (82, 38)),
+                "UiPanel": (color: (0.06, 0.085, 0.14, 1), corner: 8, border: 1, border_color: (1, 1, 1, 0.16)),
+                "UiText": (text: "WASD", size: 19),
+            },
+        ),
+        (
+            name: Some("Walk text"),
+            parent: Some(41),
+            components: {
+                "UiElement": (padding: (4, 0)),
+                "UiText": (text: "Walk", size: 21, color: (0.62, 0.69, 0.80, 1)),
+            },
+        ),
+        (
+            name: Some("Jump key"),
+            parent: Some(41),
+            components: {
+                "UiElement": (size: (82, 38)),
+                "UiPanel": (color: (0.06, 0.085, 0.14, 1), corner: 8, border: 1, border_color: (1, 1, 1, 0.16)),
+                "UiText": (text: "Space", size: 19),
+            },
+        ),
+        (
+            name: Some("Jump text"),
+            parent: Some(41),
+            components: {
+                "UiElement": (padding: (4, 0)),
+                "UiText": (text: "Jump", size: 21, color: (0.62, 0.69, 0.80, 1)),
+            },
+        ),
+        (
+            name: Some("Back"),
+            parent: Some(31),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (24, 20), size: (138, 60), order: 1, visible: false),
+                "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 30),
+                "UiText": (text: "Back", size: 26),
+                "UiIcon": (name: "arrow-left", size: 26),
+                "UiButton": (),
+            },
+        ),
+        (
+            name: Some("Levels"),
+            parent: Some(31),
+            components: {
+                "UiElement": (fill: (1, 1), visible: false),
+            },
+        ),
+        (
+            name: Some("Levels title"),
+            parent: Some(47),
+            components: {
+                "UiElement": (anchor: Top, position: (0, 22)),
+                "UiText": (text: "Levels", size: 52, font: Some("fonts/title.ttf"), color: (1, 0.72, 0.15, 1)),
+            },
+        ),
+        (
+            name: Some("Cards"),
+            parent: Some(47),
+            components: {
+                "UiElement": (position: (0, 30)),
+                "UiList": (direction: Right, gap: 18),
+            },
+        ),
+        (
+            name: Some("Level 1"),
+            parent: Some(49),
+            components: {
+                "UiElement": (size: (225, 300)),
+                "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 20, border: 0, border_color: (1, 0.72, 0.15, 1)),
+                "UiButton": (),
+            },
+        ),
+        (
+            name: Some("Picture"),
+            parent: Some(50),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (8, 8), size: (209, 118)),
+                "UiPanel": (color: (1, 1, 1, 1), image: Some("images/level_1.jpg"), corner: 14),
+            },
+        ),
+        (
+            name: Some("Number"),
+            parent: Some(51),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (8, 8), size: (40, 40)),
+                "UiText": (text: "1", size: 26, font: Some("fonts/title.ttf"), color: (1, 1, 1, 1)),
+                "UiPanel": (color: (0.012, 0.022, 0.05, 0.85), corner: 20),
+            },
+        ),
+        (
+            name: Some("Lock"),
+            parent: Some(51),
+            components: {
+                "UiElement": (size: (64, 64), visible: false),
+                "UiPanel": (color: (0.012, 0.022, 0.05, 0.9), corner: 32),
+                "UiIcon": (name: "lock-key", filled: true, size: 36),
+            },
+        ),
+        (
+            name: Some("Check"),
+            parent: Some(51),
+            components: {
+                "UiElement": (anchor: TopRight, position: (-8, 8), size: (40, 40), visible: false),
+                "UiPanel": (color: (1, 0.72, 0.15, 1), corner: 20),
+                "UiIcon": (name: "check-fat", filled: true, size: 24, color: (0.055, 0.02, 0, 1)),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(50),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (22, 140)),
+                "UiText": (text: "Meadow", size: 24, font: Some("fonts/title.ttf"), color: (1, 1, 1, 1)),
+            },
+        ),
+        (
+            name: Some("Best"),
+            parent: Some(50),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (22, 186)),
+                "UiText": (text: "No time yet", size: 22, color: (0.62, 0.69, 0.80, 1)),
+                "UiIcon": (name: "timer", filled: true, size: 24, gap: 10, color: (0.62, 0.69, 0.80, 1)),
+            },
+        ),
+        (
+            name: Some("Found"),
+            parent: Some(50),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (22, 226)),
+                "UiText": (text: "0 / 8", size: 22, color: (1, 1, 1, 1)),
+                "UiIcon": (name: "coin", filled: true, size: 24, gap: 10, color: (1, 0.72, 0.15, 1)),
+            },
+        ),
+        (
+            name: Some("Level 2"),
+            parent: Some(49),
+            components: {
+                "UiElement": (size: (225, 300)),
+                "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 20, border: 0, border_color: (1, 0.72, 0.15, 1)),
+                "UiButton": (),
+            },
+        ),
+        (
+            name: Some("Picture"),
+            parent: Some(58),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (8, 8), size: (209, 118)),
+                "UiPanel": (color: (1, 1, 1, 1), image: Some("images/level_2.jpg"), corner: 14),
+            },
+        ),
+        (
+            name: Some("Number"),
+            parent: Some(59),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (8, 8), size: (40, 40)),
+                "UiText": (text: "2", size: 26, font: Some("fonts/title.ttf"), color: (1, 1, 1, 1)),
+                "UiPanel": (color: (0.012, 0.022, 0.05, 0.85), corner: 20),
+            },
+        ),
+        (
+            name: Some("Lock"),
+            parent: Some(59),
+            components: {
+                "UiElement": (size: (64, 64), visible: false),
+                "UiPanel": (color: (0.012, 0.022, 0.05, 0.9), corner: 32),
+                "UiIcon": (name: "lock-key", filled: true, size: 36),
+            },
+        ),
+        (
+            name: Some("Check"),
+            parent: Some(59),
+            components: {
+                "UiElement": (anchor: TopRight, position: (-8, 8), size: (40, 40), visible: false),
+                "UiPanel": (color: (1, 0.72, 0.15, 1), corner: 20),
+                "UiIcon": (name: "check-fat", filled: true, size: 24, color: (0.055, 0.02, 0, 1)),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(58),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (22, 140)),
+                "UiText": (text: "Stepping stones", size: 24, font: Some("fonts/title.ttf"), color: (1, 1, 1, 1)),
+            },
+        ),
+        (
+            name: Some("Best"),
+            parent: Some(58),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (22, 186)),
+                "UiText": (text: "No time yet", size: 22, color: (0.62, 0.69, 0.80, 1)),
+                "UiIcon": (name: "timer", filled: true, size: 24, gap: 10, color: (0.62, 0.69, 0.80, 1)),
+            },
+        ),
+        (
+            name: Some("Found"),
+            parent: Some(58),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (22, 226)),
+                "UiText": (text: "0 / 8", size: 22, color: (1, 1, 1, 1)),
+                "UiIcon": (name: "coin", filled: true, size: 24, gap: 10, color: (1, 0.72, 0.15, 1)),
+            },
+        ),
+        (
+            name: Some("Level 3"),
+            parent: Some(49),
+            components: {
+                "UiElement": (size: (225, 300)),
+                "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 20, border: 0, border_color: (1, 0.72, 0.15, 1)),
+                "UiButton": (),
+            },
+        ),
+        (
+            name: Some("Picture"),
+            parent: Some(66),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (8, 8), size: (209, 118)),
+                "UiPanel": (color: (1, 1, 1, 1), image: Some("images/level_3.jpg"), corner: 14),
+            },
+        ),
+        (
+            name: Some("Number"),
+            parent: Some(67),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (8, 8), size: (40, 40)),
+                "UiText": (text: "3", size: 26, font: Some("fonts/title.ttf"), color: (1, 1, 1, 1)),
+                "UiPanel": (color: (0.012, 0.022, 0.05, 0.85), corner: 20),
+            },
+        ),
+        (
+            name: Some("Lock"),
+            parent: Some(67),
+            components: {
+                "UiElement": (size: (64, 64), visible: false),
+                "UiPanel": (color: (0.012, 0.022, 0.05, 0.9), corner: 32),
+                "UiIcon": (name: "lock-key", filled: true, size: 36),
+            },
+        ),
+        (
+            name: Some("Check"),
+            parent: Some(67),
+            components: {
+                "UiElement": (anchor: TopRight, position: (-8, 8), size: (40, 40), visible: false),
+                "UiPanel": (color: (1, 0.72, 0.15, 1), corner: 20),
+                "UiIcon": (name: "check-fat", filled: true, size: 24, color: (0.055, 0.02, 0, 1)),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(66),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (22, 140)),
+                "UiText": (text: "Thin ice", size: 24, font: Some("fonts/title.ttf"), color: (1, 1, 1, 1)),
+            },
+        ),
+        (
+            name: Some("Best"),
+            parent: Some(66),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (22, 186)),
+                "UiText": (text: "No time yet", size: 22, color: (0.62, 0.69, 0.80, 1)),
+                "UiIcon": (name: "timer", filled: true, size: 24, gap: 10, color: (0.62, 0.69, 0.80, 1)),
+            },
+        ),
+        (
+            name: Some("Found"),
+            parent: Some(66),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (22, 226)),
+                "UiText": (text: "0 / 8", size: 22, color: (1, 1, 1, 1)),
+                "UiIcon": (name: "coin", filled: true, size: 24, gap: 10, color: (1, 0.72, 0.15, 1)),
+            },
+        ),
+        (
+            name: Some("Level 4"),
+            parent: Some(49),
+            components: {
+                "UiElement": (size: (225, 300)),
+                "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 20, border: 0, border_color: (1, 0.72, 0.15, 1)),
+                "UiButton": (),
+            },
+        ),
+        (
+            name: Some("Picture"),
+            parent: Some(74),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (8, 8), size: (209, 118)),
+                "UiPanel": (color: (1, 1, 1, 1), image: Some("images/level_4.jpg"), corner: 14),
+            },
+        ),
+        (
+            name: Some("Number"),
+            parent: Some(75),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (8, 8), size: (40, 40)),
+                "UiText": (text: "4", size: 26, font: Some("fonts/title.ttf"), color: (1, 1, 1, 1)),
+                "UiPanel": (color: (0.012, 0.022, 0.05, 0.85), corner: 20),
+            },
+        ),
+        (
+            name: Some("Lock"),
+            parent: Some(75),
+            components: {
+                "UiElement": (size: (64, 64), visible: false),
+                "UiPanel": (color: (0.012, 0.022, 0.05, 0.9), corner: 32),
+                "UiIcon": (name: "lock-key", filled: true, size: 36),
+            },
+        ),
+        (
+            name: Some("Check"),
+            parent: Some(75),
+            components: {
+                "UiElement": (anchor: TopRight, position: (-8, 8), size: (40, 40), visible: false),
+                "UiPanel": (color: (1, 0.72, 0.15, 1), corner: 20),
+                "UiIcon": (name: "check-fat", filled: true, size: 24, color: (0.055, 0.02, 0, 1)),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(74),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (22, 140)),
+                "UiText": (text: "Night watch", size: 24, font: Some("fonts/title.ttf"), color: (1, 1, 1, 1)),
+            },
+        ),
+        (
+            name: Some("Best"),
+            parent: Some(74),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (22, 186)),
+                "UiText": (text: "No time yet", size: 22, color: (0.62, 0.69, 0.80, 1)),
+                "UiIcon": (name: "timer", filled: true, size: 24, gap: 10, color: (0.62, 0.69, 0.80, 1)),
+            },
+        ),
+        (
+            name: Some("Found"),
+            parent: Some(74),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (22, 226)),
+                "UiText": (text: "0 / 8", size: 22, color: (1, 1, 1, 1)),
+                "UiIcon": (name: "coin", filled: true, size: 24, gap: 10, color: (1, 0.72, 0.15, 1)),
+            },
+        ),
+        (
+            name: Some("Level 5"),
+            parent: Some(49),
+            components: {
+                "UiElement": (size: (225, 300)),
+                "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 20, border: 0, border_color: (1, 0.72, 0.15, 1)),
+                "UiButton": (),
+            },
+        ),
+        (
+            name: Some("Picture"),
+            parent: Some(82),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (8, 8), size: (209, 118)),
+                "UiPanel": (color: (1, 1, 1, 1), image: Some("images/level_5.jpg"), corner: 14),
+            },
+        ),
+        (
+            name: Some("Number"),
+            parent: Some(83),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (8, 8), size: (40, 40)),
+                "UiText": (text: "5", size: 26, font: Some("fonts/title.ttf"), color: (1, 1, 1, 1)),
+                "UiPanel": (color: (0.012, 0.022, 0.05, 0.85), corner: 20),
+            },
+        ),
+        (
+            name: Some("Lock"),
+            parent: Some(83),
+            components: {
+                "UiElement": (size: (64, 64), visible: false),
+                "UiPanel": (color: (0.012, 0.022, 0.05, 0.9), corner: 32),
+                "UiIcon": (name: "lock-key", filled: true, size: 36),
+            },
+        ),
+        (
+            name: Some("Check"),
+            parent: Some(83),
+            components: {
+                "UiElement": (anchor: TopRight, position: (-8, 8), size: (40, 40), visible: false),
+                "UiPanel": (color: (1, 0.72, 0.15, 1), corner: 20),
+                "UiIcon": (name: "check-fat", filled: true, size: 24, color: (0.055, 0.02, 0, 1)),
+            },
+        ),
+        (
+            name: Some("Name"),
+            parent: Some(82),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (22, 140)),
+                "UiText": (text: "Volcano", size: 24, font: Some("fonts/title.ttf"), color: (1, 1, 1, 1)),
+            },
+        ),
+        (
+            name: Some("Best"),
+            parent: Some(82),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (22, 186)),
+                "UiText": (text: "No time yet", size: 22, color: (0.62, 0.69, 0.80, 1)),
+                "UiIcon": (name: "timer", filled: true, size: 24, gap: 10, color: (0.62, 0.69, 0.80, 1)),
+            },
+        ),
+        (
+            name: Some("Found"),
+            parent: Some(82),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (22, 226)),
+                "UiText": (text: "0 / 8", size: 22, color: (1, 1, 1, 1)),
+                "UiIcon": (name: "coin", filled: true, size: 24, gap: 10, color: (1, 0.72, 0.15, 1)),
+            },
+        ),
+        (
+            name: Some("Settings"),
+            parent: Some(31),
+            components: {
+                "UiElement": (size: (660, 0), padding: (40, 34), visible: false),
+                "UiPanel": (color: (0.012, 0.022, 0.05, 0.94), corner: 28, border: 2, border_color: (1, 1, 1, 0.08)),
+                "UiList": (gap: 16, align: Stretch),
+            },
+        ),
+        (
+            name: Some("Settings title"),
+            parent: Some(90),
+            components: {
+                "UiText": (text: "Settings", size: 52, font: Some("fonts/title.ttf"), color: (1, 0.72, 0.15, 1)),
+            },
+        ),
+        (
+            name: Some("Volume title"),
+            parent: Some(90),
+            components: {
+                "UiElement": (size: (0, 30)),
+                "UiText": (text: "Sounds and music", size: 22, color: (0.62, 0.69, 0.80, 1), align: Left),
+            },
+        ),
+        (
+            name: Some("Volume row"),
+            parent: Some(90),
+            components: {
+                "UiElement": (size: (0, 40)),
+                "UiList": (direction: Right, gap: 18),
+            },
+        ),
+        (
+            name: Some("Volume icon"),
+            parent: Some(93),
+            components: {
+                "UiElement": (size: (34, 34)),
+                "UiIcon": (name: "speaker-high", filled: true, size: 32, color: (0.62, 0.69, 0.80, 1)),
+            },
+        ),
+        (
+            name: Some("Volume"),
+            parent: Some(93),
+            components: {
+                "UiElement": (size: (528, 30), padding: (0, 8)),
+                "UiPanel": (color: (0.05, 0.072, 0.125, 0), corner: 7),
+                "UiBar": (value: 1, color: (1, 0.72, 0.15, 1), slider: true),
+            },
+        ),
+        (
+            name: Some("Music row"),
+            parent: Some(90),
+            components: {
+                "UiElement": (size: (0, 40)),
+                "UiList": (direction: Right, gap: 18),
+            },
+        ),
+        (
+            name: Some("Music icon"),
+            parent: Some(96),
+            components: {
+                "UiElement": (size: (34, 34)),
+                "UiIcon": (name: "music-notes", filled: true, size: 32, color: (0.62, 0.69, 0.80, 1)),
+            },
+        ),
+        (
+            name: Some("Music"),
+            parent: Some(96),
+            components: {
+                "UiElement": (size: (528, 30), padding: (0, 8)),
+                "UiPanel": (color: (0.05, 0.072, 0.125, 0), corner: 7),
+                "UiBar": (value: 0.6, color: (1, 0.72, 0.15, 1), slider: true),
+            },
+        ),
+        (
+            name: Some("Quality title"),
+            parent: Some(90),
+            components: {
+                "UiElement": (size: (0, 30)),
+                "UiText": (text: "Graphics", size: 22, color: (0.62, 0.69, 0.80, 1), align: Left),
+            },
+        ),
+        (
+            name: Some("Quality row"),
+            parent: Some(90),
+            components: {
+                "UiElement": (size: (0, 60)),
+                "UiList": (direction: Right, gap: 10),
+            },
+        ),
+        (
+            name: Some("Auto"),
+            parent: Some(100),
+            components: {
+                "UiElement": (size: (108, 60)),
+                "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16, border_color: (1, 0.72, 0.15, 1)),
+                "UiText": (text: "Auto", size: 23),
+                "UiButton": (),
+            },
+        ),
+        (
+            name: Some("Low"),
+            parent: Some(100),
+            components: {
+                "UiElement": (size: (108, 60)),
+                "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16, border_color: (1, 0.72, 0.15, 1)),
+                "UiText": (text: "Low", size: 23),
+                "UiButton": (),
+            },
+        ),
+        (
+            name: Some("Medium"),
+            parent: Some(100),
+            components: {
+                "UiElement": (size: (108, 60)),
+                "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16, border_color: (1, 0.72, 0.15, 1)),
+                "UiText": (text: "Medium", size: 23),
+                "UiButton": (),
+            },
+        ),
+        (
+            name: Some("High"),
+            parent: Some(100),
+            components: {
+                "UiElement": (size: (108, 60)),
+                "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16, border_color: (1, 0.72, 0.15, 1)),
+                "UiText": (text: "High", size: 23),
+                "UiButton": (),
+            },
+        ),
+        (
+            name: Some("Ultra"),
+            parent: Some(100),
+            components: {
+                "UiElement": (size: (108, 60)),
+                "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16, border_color: (1, 0.72, 0.15, 1)),
+                "UiText": (text: "Ultra", size: 23),
+                "UiButton": (),
+            },
+        ),
+        (
+            name: Some("Style title"),
+            parent: Some(90),
+            components: {
+                "UiElement": (size: (0, 30)),
+                "UiText": (text: "Style", size: 22, color: (0.62, 0.69, 0.80, 1), align: Left),
+            },
+        ),
+        (
+            name: Some("Style row"),
+            parent: Some(90),
+            components: {
+                "UiElement": (size: (0, 60)),
                 "UiList": (direction: Right, gap: 10),
             },
         ),
         (
             name: Some("Stylized"),
-            parent: Some(35),
+            parent: Some(107),
             components: {
-                "UiElement": (size: (191, 48)),
-                "UiPanel": (color: (0.06, 0.085, 0.14, 1), corner: 14, border: 2, border_color: (1, 0.72, 0.15, 1)),
-                "UiText": (text: "Stylized", size: 20),
-                "UiIcon": (name: "plant", filled: true, size: 22, gap: 8),
+                "UiElement": (size: (285, 60)),
+                "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16, border_color: (1, 0.72, 0.15, 1)),
+                "UiText": (text: "Stylized", size: 23),
+                "UiIcon": (name: "plant", filled: true, size: 26, gap: 10),
                 "UiButton": (),
             },
         ),
         (
             name: Some("Low poly"),
-            parent: Some(35),
+            parent: Some(107),
             components: {
-                "UiElement": (size: (191, 48)),
-                "UiPanel": (color: (0.06, 0.085, 0.14, 1), corner: 14, border: 0, border_color: (1, 0.72, 0.15, 1)),
-                "UiText": (text: "Low poly", size: 20),
-                "UiIcon": (name: "polygon", filled: true, size: 22, gap: 8),
+                "UiElement": (size: (285, 60)),
+                "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16, border_color: (1, 0.72, 0.15, 1)),
+                "UiText": (text: "Low poly", size: 23),
+                "UiIcon": (name: "polygon", filled: true, size: 26, gap: 10),
                 "UiButton": (),
             },
         ),
         (
-            name: Some("Volume row"),
-            parent: Some(26),
+            name: Some("Paused"),
+            parent: Some(31),
             components: {
-                "UiElement": (size: (0, 32)),
-                "UiList": (direction: Right, gap: 16),
+                "UiElement": (size: (540, 0), padding: (40, 34), visible: false),
+                "UiPanel": (color: (0.012, 0.022, 0.05, 0.94), corner: 28, border: 2, border_color: (1, 1, 1, 0.08)),
+                "UiList": (gap: 16, align: Stretch),
             },
         ),
         (
-            name: Some("Volume icon"),
-            parent: Some(38),
+            name: Some("Paused title"),
+            parent: Some(110),
             components: {
-                "UiIcon": (name: "speaker-high", filled: true, size: 28, color: (0.62, 0.69, 0.80, 1)),
+                "UiText": (text: "Paused", size: 52, font: Some("fonts/title.ttf"), color: (1, 0.72, 0.15, 1)),
             },
         ),
         (
-            name: Some("Volume"),
-            parent: Some(38),
+            name: Some("Paused level"),
+            parent: Some(110),
             components: {
-                "UiElement": (size: (340, 12)),
-                "UiPanel": (color: (0.06, 0.085, 0.14, 1), corner: 6),
-                "UiBar": (value: 1, color: (1, 0.72, 0.15, 1), slider: true),
+                "UiText": (text: "Level 1: Meadow", size: 24, color: (0.62, 0.69, 0.80, 1)),
             },
         ),
         (
-            name: Some("Quit"),
-            parent: Some(26),
+            name: Some("Go on"),
+            parent: Some(110),
             components: {
-                "UiElement": (size: (0, 52)),
-                "UiPanel": (color: (0.06, 0.085, 0.14, 1), corner: 14),
-                "UiText": (text: "Quit", size: 22),
-                "UiIcon": (name: "sign-out", size: 24),
+                "UiElement": (size: (0, 76)),
+                "UiPanel": (color: (1, 0.52, 0.03, 1), corner: 20),
+                "UiText": (text: "Go on", size: 32, font: Some("fonts/title.ttf"), color: (0.055, 0.02, 0, 1)),
+                "UiIcon": (name: "play", filled: true, size: 28, gap: 12, color: (0.055, 0.02, 0, 1)),
+                "UiButton": (hover_color: (1, 1, 1, 0.25), pressed_color: (0, 0, 0, 0.2)),
+            },
+        ),
+        (
+            name: Some("Start again row"),
+            parent: Some(110),
+            components: {
+                "UiElement": (size: (0, 60)),
+                "UiList": (direction: Right, gap: 14),
+            },
+        ),
+        (
+            name: Some("Start again"),
+            parent: Some(114),
+            components: {
+                "UiElement": (size: (223, 60)),
+                "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16),
+                "UiText": (text: "Start again", size: 24, color: (1, 1, 1, 1)),
+                "UiIcon": (name: "arrow-clockwise", filled: true, size: 26, gap: 12, color: (1, 1, 1, 1)),
                 "UiButton": (),
+            },
+        ),
+        (
+            name: Some("Other level"),
+            parent: Some(114),
+            components: {
+                "UiElement": (size: (223, 60)),
+                "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16),
+                "UiText": (text: "Levels", size: 24, color: (1, 1, 1, 1)),
+                "UiIcon": (name: "squares-four", filled: true, size: 26, gap: 12, color: (1, 1, 1, 1)),
+                "UiButton": (),
+            },
+        ),
+        (
+            name: Some("Pause settings row"),
+            parent: Some(110),
+            components: {
+                "UiElement": (size: (0, 60)),
+                "UiList": (direction: Right, gap: 14),
+            },
+        ),
+        (
+            name: Some("Pause settings"),
+            parent: Some(117),
+            components: {
+                "UiElement": (size: (223, 60)),
+                "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16),
+                "UiText": (text: "Settings", size: 24, color: (1, 1, 1, 1)),
+                "UiIcon": (name: "gear-six", filled: true, size: 26, gap: 12, color: (1, 1, 1, 1)),
+                "UiButton": (),
+            },
+        ),
+        (
+            name: Some("Main menu"),
+            parent: Some(117),
+            components: {
+                "UiElement": (size: (223, 60)),
+                "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16),
+                "UiText": (text: "Main menu", size: 24, color: (1, 1, 1, 1)),
+                "UiIcon": (name: "house", filled: true, size: 26, gap: 12, color: (1, 1, 1, 1)),
+                "UiButton": (),
+            },
+        ),
+        (
+            name: Some("Done"),
+            parent: Some(31),
+            components: {
+                "UiElement": (size: (600, 0), padding: (40, 34), visible: false),
+                "UiPanel": (color: (0.012, 0.022, 0.05, 0.94), corner: 28, border: 2, border_color: (1, 1, 1, 0.08)),
+                "UiList": (gap: 16, align: Stretch),
+            },
+        ),
+        (
+            name: Some("Done title"),
+            parent: Some(120),
+            components: {
+                "UiText": (text: "Level 1 done!", size: 52, font: Some("fonts/title.ttf"), color: (1, 0.72, 0.15, 1)),
+            },
+        ),
+        (
+            name: Some("Done help"),
+            parent: Some(120),
+            components: {
+                "UiText": (text: "Your first time here. Can you do it faster?", size: 24, color: (0.62, 0.69, 0.80, 1)),
+            },
+        ),
+        (
+            name: Some("Done numbers"),
+            parent: Some(120),
+            components: {
+                "UiElement": (size: (0, 112)),
+                "UiList": (direction: Right, gap: 14),
+            },
+        ),
+        (
+            name: Some("Done time tile"),
+            parent: Some(123),
+            components: {
+                "UiElement": (size: (253, 112)),
+                "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 18),
+            },
+        ),
+        (
+            name: Some("Done time head"),
+            parent: Some(124),
+            components: {
+                "UiElement": (anchor: Top, position: (0, 14)),
+                "UiText": (text: "Your time", size: 21, color: (0.62, 0.69, 0.80, 1)),
+            },
+        ),
+        (
+            name: Some("Done time"),
+            parent: Some(124),
+            components: {
+                "UiElement": (anchor: Bottom, position: (0, -10)),
+                "UiText": (text: "0:00", size: 42, font: Some("fonts/title.ttf"), color: (1, 1, 1, 1)),
+                "UiIcon": (name: "timer", filled: true, size: 32, gap: 12, color: (1, 0.72, 0.15, 1)),
+            },
+        ),
+        (
+            name: Some("Done best tile"),
+            parent: Some(123),
+            components: {
+                "UiElement": (size: (253, 112)),
+                "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 18),
+            },
+        ),
+        (
+            name: Some("Done best head"),
+            parent: Some(127),
+            components: {
+                "UiElement": (anchor: Top, position: (0, 14)),
+                "UiText": (text: "Best time", size: 21, color: (0.62, 0.69, 0.80, 1)),
+            },
+        ),
+        (
+            name: Some("Done best"),
+            parent: Some(127),
+            components: {
+                "UiElement": (anchor: Bottom, position: (0, -10)),
+                "UiText": (text: "0:00", size: 42, font: Some("fonts/title.ttf"), color: (1, 1, 1, 1)),
+                "UiIcon": (name: "trophy", filled: true, size: 32, gap: 12, color: (1, 0.72, 0.15, 1)),
+            },
+        ),
+        (
+            name: Some("Done record"),
+            parent: Some(120),
+            components: {
+                "UiText": (text: "New best time!", size: 26, font: Some("fonts/title.ttf"), color: (1, 0.72, 0.15, 1)),
+                "UiIcon": (name: "star", filled: true, size: 28, gap: 10, color: (1, 0.72, 0.15, 1)),
+            },
+        ),
+        (
+            name: Some("Next"),
+            parent: Some(120),
+            components: {
+                "UiElement": (size: (0, 76)),
+                "UiPanel": (color: (1, 0.52, 0.03, 1), corner: 20),
+                "UiText": (text: "Level 2", size: 32, font: Some("fonts/title.ttf"), color: (0.055, 0.02, 0, 1)),
+                "UiIcon": (name: "arrow-right", filled: true, size: 28, gap: 12, color: (0.055, 0.02, 0, 1)),
+                "UiButton": (hover_color: (1, 1, 1, 0.25), pressed_color: (0, 0, 0, 0.2)),
+            },
+        ),
+        (
+            name: Some("Again row"),
+            parent: Some(120),
+            components: {
+                "UiElement": (size: (0, 60)),
+                "UiList": (direction: Right, gap: 14),
+            },
+        ),
+        (
+            name: Some("Again"),
+            parent: Some(132),
+            components: {
+                "UiElement": (size: (253, 60)),
+                "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16),
+                "UiText": (text: "Play again", size: 24, color: (1, 1, 1, 1)),
+                "UiIcon": (name: "arrow-clockwise", filled: true, size: 26, gap: 12, color: (1, 1, 1, 1)),
+                "UiButton": (),
+            },
+        ),
+        (
+            name: Some("Done levels"),
+            parent: Some(132),
+            components: {
+                "UiElement": (size: (253, 60)),
+                "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16),
+                "UiText": (text: "Levels", size: 24, color: (1, 1, 1, 1)),
+                "UiIcon": (name: "squares-four", filled: true, size: 26, gap: 12, color: (1, 1, 1, 1)),
+                "UiButton": (),
+            },
+        ),
+        (
+            name: Some("Won"),
+            parent: Some(31),
+            components: {
+                "UiElement": (size: (600, 0), padding: (40, 34), visible: false),
+                "UiPanel": (color: (0.012, 0.022, 0.05, 0.94), corner: 28, border: 2, border_color: (1, 1, 1, 0.08)),
+                "UiList": (gap: 16, align: Stretch),
+            },
+        ),
+        (
+            name: Some("Won title"),
+            parent: Some(135),
+            components: {
+                "UiText": (text: "You did it!", size: 56, font: Some("fonts/title.ttf"), color: (1, 0.72, 0.15, 1)),
+                "UiIcon": (name: "trophy", filled: true, size: 52, gap: 16, color: (1, 0.72, 0.15, 1)),
+            },
+        ),
+        (
+            name: Some("Won help"),
+            parent: Some(135),
+            components: {
+                "UiText": (text: "The last coin is yours.", size: 24, color: (0.62, 0.69, 0.80, 1)),
+            },
+        ),
+        (
+            name: Some("Won times"),
+            parent: Some(135),
+            components: {
+                "UiElement": (padding: (24, 14)),
+                "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 18),
+                "UiList": (gap: 8, align: Stretch),
+            },
+        ),
+        (
+            name: Some("Won 1"),
+            parent: Some(138),
+            components: {
+                "UiElement": (size: (0, 34)),
+            },
+        ),
+        (
+            name: Some("Won name 1"),
+            parent: Some(139),
+            components: {
+                "UiElement": (anchor: Left),
+                "UiText": (text: "Meadow", size: 24, color: (1, 1, 1, 1)),
+                "UiIcon": (name: "plant", filled: true, size: 26, gap: 12, color: (0.62, 0.69, 0.80, 1)),
+            },
+        ),
+        (
+            name: Some("Time 1"),
+            parent: Some(139),
+            components: {
+                "UiElement": (anchor: Right),
+                "UiText": (text: "0:00", size: 26, font: Some("fonts/title.ttf"), color: (1, 0.72, 0.15, 1)),
+            },
+        ),
+        (
+            name: Some("Won 2"),
+            parent: Some(138),
+            components: {
+                "UiElement": (size: (0, 34)),
+            },
+        ),
+        (
+            name: Some("Won name 2"),
+            parent: Some(142),
+            components: {
+                "UiElement": (anchor: Left),
+                "UiText": (text: "Stepping stones", size: 24, color: (1, 1, 1, 1)),
+                "UiIcon": (name: "waves", filled: true, size: 26, gap: 12, color: (0.62, 0.69, 0.80, 1)),
+            },
+        ),
+        (
+            name: Some("Time 2"),
+            parent: Some(142),
+            components: {
+                "UiElement": (anchor: Right),
+                "UiText": (text: "0:00", size: 26, font: Some("fonts/title.ttf"), color: (1, 0.72, 0.15, 1)),
+            },
+        ),
+        (
+            name: Some("Won 3"),
+            parent: Some(138),
+            components: {
+                "UiElement": (size: (0, 34)),
+            },
+        ),
+        (
+            name: Some("Won name 3"),
+            parent: Some(145),
+            components: {
+                "UiElement": (anchor: Left),
+                "UiText": (text: "Thin ice", size: 24, color: (1, 1, 1, 1)),
+                "UiIcon": (name: "snowflake", filled: true, size: 26, gap: 12, color: (0.62, 0.69, 0.80, 1)),
+            },
+        ),
+        (
+            name: Some("Time 3"),
+            parent: Some(145),
+            components: {
+                "UiElement": (anchor: Right),
+                "UiText": (text: "0:00", size: 26, font: Some("fonts/title.ttf"), color: (1, 0.72, 0.15, 1)),
+            },
+        ),
+        (
+            name: Some("Won 4"),
+            parent: Some(138),
+            components: {
+                "UiElement": (size: (0, 34)),
+            },
+        ),
+        (
+            name: Some("Won name 4"),
+            parent: Some(148),
+            components: {
+                "UiElement": (anchor: Left),
+                "UiText": (text: "Night watch", size: 24, color: (1, 1, 1, 1)),
+                "UiIcon": (name: "moon-stars", filled: true, size: 26, gap: 12, color: (0.62, 0.69, 0.80, 1)),
+            },
+        ),
+        (
+            name: Some("Time 4"),
+            parent: Some(148),
+            components: {
+                "UiElement": (anchor: Right),
+                "UiText": (text: "0:00", size: 26, font: Some("fonts/title.ttf"), color: (1, 0.72, 0.15, 1)),
+            },
+        ),
+        (
+            name: Some("Won 5"),
+            parent: Some(138),
+            components: {
+                "UiElement": (size: (0, 34)),
+            },
+        ),
+        (
+            name: Some("Won name 5"),
+            parent: Some(151),
+            components: {
+                "UiElement": (anchor: Left),
+                "UiText": (text: "Volcano", size: 24, color: (1, 1, 1, 1)),
+                "UiIcon": (name: "fire", filled: true, size: 26, gap: 12, color: (0.62, 0.69, 0.80, 1)),
+            },
+        ),
+        (
+            name: Some("Time 5"),
+            parent: Some(151),
+            components: {
+                "UiElement": (anchor: Right),
+                "UiText": (text: "0:00", size: 26, font: Some("fonts/title.ttf"), color: (1, 0.72, 0.15, 1)),
+            },
+        ),
+        (
+            name: Some("All levels"),
+            parent: Some(135),
+            components: {
+                "UiElement": (size: (0, 76)),
+                "UiPanel": (color: (1, 0.52, 0.03, 1), corner: 20),
+                "UiText": (text: "Beat your times", size: 32, font: Some("fonts/title.ttf"), color: (0.055, 0.02, 0, 1)),
+                "UiIcon": (name: "squares-four", filled: true, size: 28, gap: 12, color: (0.055, 0.02, 0, 1)),
+                "UiButton": (hover_color: (1, 1, 1, 0.25), pressed_color: (0, 0, 0, 0.2)),
+            },
+        ),
+        (
+            name: Some("Home button"),
+            parent: Some(135),
+            components: {
+                "UiElement": (size: (0, 60)),
+                "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16),
+                "UiText": (text: "Main menu", size: 24, color: (1, 1, 1, 1)),
+                "UiIcon": (name: "house", filled: true, size: 26, gap: 12, color: (1, 1, 1, 1)),
+                "UiButton": (),
+            },
+        ),
+        (
+            name: Some("Fade"),
+            parent: Some(20),
+            components: {
+                "UiElement": (fill: (1, 1), order: 5, visible: false, opacity: 0),
+                "UiPanel": (color: (0, 0, 0, 1), corner: 0),
             },
         ),
         (

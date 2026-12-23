@@ -1,0 +1,19 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Shade"),
+            components: {
+                "Scripts": [(file: "scripts/shade.lua")],
+            },
+        ),
+        (
+            name: Some("Figure"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0, -0.5, 0)),
+                "Text2d": (text: "    ldxxdl    \n  cOXXXKKK0c  \n  0KKNNKOOKK  \n oKxxxXKdxxXd \n xKkOk00OOOKO \n kK00KddKKKK0 \n OKK00OOKKK0O \n O0d   OK0d   \n              \n    ldxxdl    \n  cOXXXKKK0c  \n  0KKNNKOOKK  \n oKxxxXKdxxXd \n xKkOO00OOOK0 \n kKK00ddKKKKKc\n 0KOKKOOKKOKK \n d   xKKx   x \n              \n    ldxxdl    \n  cOXXXKKK0c  \n  0KKNNKOOKK  \n dKxxxXKdxxXd \n 00OOO00OOOKO \n KKK00ddKKKK0 \n O0KKK0O00KK0 \n   d0KOl  d00 \n              \n    ldxxdl    \n  cOXXXKKK0c  \n  0KKNNKOOKK  \n oKxxxXKdxxXo \n OKOOk00OOOKd \n KKK00xxKKKKk \n KKKKKkkKK0K0 \n lOKOl  lOKOl \n              ", size: 0.25, column: 0.5, anchor: Bottom, font: Some("monospace"), colors: "    222456    \n  22aaa92478  \n  2abbba2157  \n 420ccbacc078 \n 543d3923d177 \n 865440057778 \n 777771177778 \n 778   7778   \n              \n    222456    \n  22aaa92478  \n  2abbba2157  \n 420ccbacc078 \n 543d3923d177 \n 8654400577778\n 777771177777 \n 8   7777   8 \n              \n    222456    \n  22aaa92478  \n  2abbba2157  \n 420ccbacc078 \n 543d3923d177 \n 765440057778 \n 777771177778 \n   87778  878 \n              \n    222456    \n  22aaa92478  \n  2abbba2157  \n 420ccbacc078 \n 543d3923d178 \n 765440057777 \n 777771177777 \n 87778  87778 \n              ", palette: [(0.1195, 0.0423, 0.3467, 1), (0.1845, 0.0908, 0.6514, 1), (0.1981, 0.107, 0.6584, 1), (0.2016, 0.0782, 0.5029, 1), (0.2016, 0.1046, 0.7305, 1), (0.2122, 0.1095, 0.7682, 1), (0.2159, 0.1095, 0.7758, 1), (0.2159, 0.1095, 0.7835, 1), (0.2159, 0.1119, 0.7913, 1), (0.227, 0.1356, 0.6795, 1), (0.2789, 0.1812, 0.7529, 1), (0.3813, 0.2664, 0.9216, 1), (0.4452, 0.0168, 0.0782, 1), (0.4851, 0.0578, 0.3278, 1)], backing: (0, 0, 0, 1), rows: 9, unlit: true),
+            },
+        ),
+    ],
+)

@@ -1,14 +1,26 @@
 // Makes the parts of the website that come from elsewhere: the guides from
-// docs/, the scripts shown on the first page, the foot of every page, and the
-// styles from tools/scss.
+// docs/, the scripts shown on the first page, the foot of every page, the
+// styles from tools/scss, and what search engines and assistants read: the
+// sitemap, llms.txt and a Markdown copy of every guide.
 //   node website/tools/update.mjs
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync as write } from "node:fs";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const site = dirname(dirname(fileURLToPath(import.meta.url)));
 const repository = dirname(site);
+// Another program, such as a virus scanner, may hold a file for a moment.
+const writeFileSync = (path, text) => {
+  for (let tries = 1; ; tries++) {
+    try {
+      return write(path, text);
+    } catch (error) {
+      if (tries > 20) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+    }
+  }
+};
 const read = (...path) => readFileSync(join(...path), "utf8").replaceAll("\r\n", "\n");
 
 const pages = [
@@ -17,13 +29,34 @@ const pages = [
   ["assistant-tools", "The assistant's tools"],
   ["scripting", "Scripting in Lua"],
   ["csharp", "Scripting in C#"],
+  ["rust", "Games in Rust"],
   ["script-api", "Script functions"],
   ["models", "3D models"],
+  ["2d", "2D games"],
   ["animation", "Animation"],
   ["landscape", "Landscapes"],
   ["worlds", "Worlds from text"],
   ["interface", "User interfaces"],
+  ["questions", "Common questions"],
 ];
+
+// What a search engine shows as the title of a guide.
+const titles = {
+  projects: "Start a 2D or 3D game from a preset and export it",
+  assistant: "Make games with an AI assistant over MCP",
+  "assistant-tools": "All MCP tools of the game editor",
+  scripting: "Game scripting in Lua",
+  csharp: "Game scripting in C#",
+  rust: "Write a game in Rust, step by step",
+  "script-api": "Lua and C# script functions",
+  models: "3D models: glTF, low-poly versions and quality",
+  "2d": "2D games with lights, shadows and pixel art",
+  animation: "Character and sprite animation",
+  landscape: "Grass, water, snow, roads and skies",
+  worlds: "Build game worlds from text",
+  interface: "Game menus, scores and health bars",
+  questions: "Common questions about the free game engine",
+};
 
 // One line about each guide, for the list of guides and for shared links.
 const abouts = {
@@ -32,18 +65,25 @@ const abouts = {
   "assistant-tools": "Everything an assistant can do in the editor, tool by tool.",
   scripting: "How to write a first script, wait, react to touches and find mistakes.",
   csharp: "What is different in C#, what you need for it, and the names of the functions.",
+  rust: "A small game from an empty folder, and Rust together with the editor, Lua and C#.",
   "script-api": "Every function and property that scripts can use, in one list.",
   models: "How to bring in glTF models, make them solid and use them in scripts.",
+  "2d": "Depth, lights and shadows for flat pictures, and one game in two looks.",
   animation: "How characters and sprites move, and how rules switch between animations.",
   landscape: "Water, snow, grass and ground, mirror images, looks, shadows and quality.",
   worlds: "Describe streams, roads, houses and woods in a text file and build the landscape with Via.",
   interface: "How to make menus, scores, health bars and sliders.",
+  questions: "What it costs, where games run, what an AI assistant can do, and what is missing.",
 };
 const about = (id) => {
   if (!id) return "The guides of A Real Engine, a game engine for 2D and 3D games.";
   if (!abouts[id]) throw new Error(`add a line about docs/${id}.md to abouts`);
   return abouts[id];
 };
+
+// Search engines show a little more than one line.
+const described = (id) =>
+  id ? `${about(id)} A guide to A Real Engine, the free game engine for 2D and 3D.` : "Guides for A Real Engine, a free game engine for 2D and 3D: first steps, Lua and C# scripts, models, animation, landscapes, menus, and work with an AI assistant.";
 
 const escape = (text) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -54,7 +94,7 @@ const unescape = (text) =>
 const words = {
   lua: "and break do else elseif end false for function if in local nil not or repeat return then true until while",
   cs: "base bool class double else false float for foreach if in int is new null override public return static string this true var void while yield",
-  rust: "as else enum false fn for if impl in let match mut pub return self struct true use while",
+  rust: "as const continue else enum false fn for if impl in let match mod move mut pub return self struct true use while",
 };
 
 function highlight(code, language) {
@@ -79,12 +119,47 @@ function inline(text) {
       return escape(part).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
     })
     .join("")
-    .replace(/\[([^\]]+)\]\(([\w-]+)\.md\)/g, (_, name, id) => {
+    .replace(/\[([^\]]+)\]\(#([\w-]+)\)/g, '<a href="#$2">$1</a>')
+    .replace(/\[([^\]]+)\]\(([\w-]+)\.md(#[\w-]+)?\)/g, (_, name, id, part = "") => {
       if (!pages.some(([known]) => known === id)) throw new Error(`add docs/${id}.md to the list of pages`);
-      return `<a href="${id}.html">${name}</a>`;
+      return `<a href="${id}.html${part}">${name}</a>`;
     })
     .replace(/&lt;(https?:[^\s&]+)&gt;/g, '<a href="$1">$1</a>')
     .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '<a href="$2">$1</a>');
+}
+
+// Pictures and clips. In docs/ they are links into website/, so that GitHub
+// shows them too: `![what it shows](picture "caption")`, and for a clip a
+// picture that links to the film.
+function sizeOf(path) {
+  const data = readFileSync(path);
+  const kind = data.toString("latin1", 12, 16);
+  if (kind === "VP8X") return [data.readUIntLE(24, 3) + 1, data.readUIntLE(27, 3) + 1];
+  if (kind === "VP8L") {
+    const bits = data.readUInt32LE(21);
+    return [(bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1];
+  }
+  return [data.readUInt16LE(26) & 0x3fff, data.readUInt16LE(28) & 0x3fff];
+}
+
+const smaller = (path) => {
+  const small = path.replace(/\.webp$/, "-small.webp");
+  return existsSync(join(site, small)) ? small : null;
+};
+
+const media = /^(\[)?!\[([^\]]+)\]\(\.\.\/website\/([\w/-]+\.webp) "([^"]+)"\)(?:\]\(\.\.\/website\/([\w/-]+\.mp4)\))?$/;
+
+function figure([, , shows, picture, caption, film]) {
+  const [width, height] = sizeOf(join(site, picture));
+  const small = smaller(picture);
+  const sizes = small ? ` srcset="../${small} 1000w, ../${picture} ${width}w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw"` : "";
+  const image = `<img src="../${picture}"${sizes} width="${width}" height="${height}" loading="lazy" alt="${film ? "" : escape(shows)}">`;
+  // Small windows are shown as large as they are in the editor, at most.
+  const most = height > width * 0.8 ? 600 : Math.min(960, Math.round(width / 1.25));
+  const inside = film
+    ? `<div class="clip">${image}<video muted loop playsinline controls preload="none" width="${width}" height="${height}" aria-label="${escape(shows)}"><source src="../${film}" type="video/mp4"></video></div>`
+    : `<a class="zoom" href="../${picture}">${image}</a>`;
+  return `<figure${film ? " data-clips" : ""} style="max-width:${most}px">${inside}<figcaption>${inline(caption)}</figcaption></figure>`;
 }
 
 const slug = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -99,7 +174,11 @@ function convert(markdown) {
   while (at < lines.length) {
     const line = lines[at];
     const heading = /^(#{1,3}) (.+)/.exec(line);
+    const shown = media.exec(line);
     if (!line.trim()) {
+      at++;
+    } else if (shown) {
+      out.push(figure(shown));
       at++;
     } else if (heading) {
       const level = heading[1].length;
@@ -162,6 +241,16 @@ const gem = (size, attributes = 'class="gem" aria-hidden="true"') => {
   }).join("");
   return `<svg ${attributes} viewBox="0 0 64 64" width="${size}" height="${size}"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round">${faces}</g></svg>`;
 };
+// The icon in the tab: the gem up close, in plain colors, because not everything
+// that draws page icons knows variables. python website/tools/share.py draws
+// the other files from it. The same lines are in index.html and play/index.html.
+const pageIcon = () => gem(64, 'xmlns="http://www.w3.org/2000/svg"')
+  .replaceAll(/hsl\(calc\(var\(--gem-hue, (\d+)\) - (\d+)\) /g, (_, hue, less) => `hsl(${hue - less} `)
+  .replace('viewBox="0 0 64 64"', 'viewBox="4 5 56 56"');
+const pageIcons = (root) => `<link rel="icon" href="${root}favicon.ico" sizes="48x48">
+<link rel="icon" href="${root}img/favicon.svg" sizes="any" type="image/svg+xml">
+<link rel="icon" href="${root}img/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="${root}img/icon-180.png">`;
 const logo = () => `${gem(32)}A Real Engine`;
 
 // The same on every page. `root` leads from the page to the website's folder.
@@ -191,37 +280,100 @@ ${pages.map(([id, name]) => `        <a href="${root}docs/${id}.html">${name}</a
 // What shows where a link to a page is shared: in chats, on social networks
 // and in search results. The picture is made by tools/share.py.
 const home = "https://arealengine.com/";
-const share = (title, description, path) => `<meta property="og:type" content="website">
+// Each game and guide has one of its own there.
+const FRONT = { file: "share", alt: "A meadow with a pond, pines and snowy hills, drawn by the engine. On it: A Real Engine, a game engine for 2D and 3D." };
+const shared = ({ file }) => {
+  if (!existsSync(join(site, "img", `${file}.jpg`))) throw new Error(`add ${file} to tools/share.py and run it`);
+  return `${home}img/${file}.jpg`;
+};
+const share = (title, description, path, type = "website", picture = FRONT) => `<meta property="og:type" content="${type}">
 <meta property="og:site_name" content="A Real Engine">
 <meta property="og:title" content="${escape(title)}">
 <meta property="og:description" content="${escape(description)}">
 <meta property="og:url" content="${home}${path}">
-<meta property="og:image" content="${home}img/share.jpg">
+<meta property="og:image" content="${shared(picture)}">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A meadow with a pond, pines and snowy hills, drawn by the engine. On it: A Real Engine, a game engine for 2D and 3D.">
+<meta property="og:image:alt" content="${escape(picture.alt)}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${escape(title)}">
 <meta name="twitter:description" content="${escape(description)}">
-<meta name="twitter:image" content="${home}img/share.jpg">`;
+<meta name="twitter:image" content="${shared(picture)}">`;
+
+// The same facts for machines, as schema.org describes them. Only what the
+// pages say themselves: no ratings, no invented numbers.
+const data = (...things) =>
+  `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": things }).replaceAll("<", "\\u003c")}</script>`;
+const maker = { "@type": "Organization", "@id": `${home}#maker`, name: "URage", url: "https://urage.net/", logo: `${home}img/urage.webp` };
+const engine = { "@id": `${home}#engine` };
+
+// When a file changed last, as the history of the repository knows it.
+function changed(...paths) {
+  const git = (...rest) => execFileSync("git", ["-C", repository, ...rest, "--", ...paths], { encoding: "utf8" }).trim();
+  const today = new Date().toISOString().slice(0, 10);
+  try {
+    return git("status", "--porcelain") ? today : git("log", "-1", "--format=%cs") || today;
+  } catch {
+    return today;
+  }
+}
+
+function guideData(id, title) {
+  const path = `${home}docs/${id ? `${id}.html` : ""}`;
+  const trail = [["A Real Engine", home], ["Docs", `${home}docs/`], ...(id ? [[title, path]] : [])];
+  const things = [{
+    "@type": "BreadcrumbList",
+    itemListElement: trail.map(([name, item], index) => ({ "@type": "ListItem", position: index + 1, name, item })),
+  }];
+  if (!id) return data(...things);
+  const markdown = read(repository, "docs", `${id}.md`);
+  const pictures = markdown.split("\n").map((line) => media.exec(line)).filter(Boolean);
+  if (id === "questions") {
+    const parts = markdown.split(/^## /m).slice(1);
+    things.push({
+      "@type": "FAQPage",
+      url: path,
+      mainEntity: parts.map((part) => {
+        const [question, ...rest] = part.split("\n");
+        return { "@type": "Question", name: question, acceptedAnswer: { "@type": "Answer", text: plain(rest.join("\n")) } };
+      }),
+    });
+  } else {
+    things.push({
+      "@type": "TechArticle",
+      headline: titles[id],
+      description: about(id),
+      url: path,
+      inLanguage: "en",
+      dateModified: changed(`docs/${id}.md`),
+      image: pictures.length ? pictures.map(([, , , picture]) => `${home}${picture}`) : shared({ file: `share/docs-${id}` }),
+      author: maker,
+      publisher: maker,
+      about: { "@type": "SoftwareApplication", ...engine, name: "A Real Engine" },
+    });
+  }
+  return data(...things);
+}
+
+const plain = (markdown) =>
+  markdown.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[`*]/g, "").replace(/\s+/g, " ").trim();
 
 const page = (id, title, body) => `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title} – A Real Engine</title>
-<meta name="description" content="${escape(about(id))}">
+<title>${id ? titles[id] : "Docs: guides for the game engine"} – A Real Engine</title>
+<meta name="description" content="${escape(described(id))}">
 <link rel="canonical" href="${home}docs/${id ? `${id}.html` : ""}">
-${share(`${title} – A Real Engine`, about(id), `docs/${id ? `${id}.html` : ""}`)}
-<link rel="icon" href="../img/gem.svg" type="image/svg+xml">
-<link rel="icon" href="../img/icon.png" sizes="64x64">
-<link rel="apple-touch-icon" href="../img/icon-180.png">
+${share(`${id ? titles[id] : "Docs"} – A Real Engine`, about(id), `docs/${id ? `${id}.html` : ""}`, id ? "article" : "website", { file: id ? `share/docs-${id}` : "share/docs", alt: `${id ? titles[id] : "Guides for the game engine"}, next to a picture from ${id ? "this guide" : "the editor"}.` })}${id ? `\n<link rel="alternate" type="text/markdown" href="${id}.md">` : ""}
+${guideData(id, title)}
+${pageIcons("../")}
 <link rel="stylesheet" href="../css/site.css">
 <script src="../js/site.js" defer></script>
 </head>
-<body class="docs-page">
+<body class="docs-page${id ? "" : " all-guides"}">
 <!-- Made by tools/update.mjs. Change the file in docs/ instead. -->
 <a class="skip" href="#main">Skip to the content</a>
 <header class="top">
@@ -253,18 +405,46 @@ for (const [id, title] of pages) {
   writeFileSync(join(site, "docs", `${id}.html`), page(id, title, convert(read(repository, "docs", `${id}.md`))));
 }
 
-const guide = ([id, title]) => `<h2><a href="${id}.html">${title}</a></h2>\n<p>${abouts[id]}</p>`;
+const guide = ([id, title], index) => `<li><img src="../img/docs/guides/${id}.webp" width="640" height="360" alt=""${index > 5 ? ' loading="lazy"' : ""}><h2><a href="${id}.html">${title}</a></h2><p>${abouts[id]}</p></li>`;
 writeFileSync(
   join(site, "docs", "index.html"),
-  page("", "Docs", ["<h1>Docs</h1>", ...pages.map(guide)].join("\n")),
+  page("", "Docs", ["<h1>Docs</h1>", '<ul class="guides">', ...pages.map(guide), "</ul>"].join("\n")),
 );
+
+// Every guide as plain Markdown, for assistants and whoever likes it better.
+const markdownOf = (id) => read(repository, "docs", `${id}.md`).replaceAll("](../website/", "](../");
+for (const [id] of pages) writeFileSync(join(site, "docs", `${id}.md`), markdownOf(id));
+
+const summary = `A free, open source game engine for 2D and 3D games. It has an editor for Windows, scripts in Lua and C#, and games that run on Windows and in browsers (WebGPU or WebGL2). It is written in Rust under the MIT license. An AI assistant can build and play games in the open editor through its MCP server.`;
+writeFileSync(join(site, "llms.txt"), `# A Real Engine
+
+> ${summary}
+
+- Website: ${home}
+- Source code: https://github.com/sysoutch/arealengine
+- Games to try in a browser: ${home}play/coin_rush/, ${home}play/glyph_mine/, ${home}play/landscape/, ${home}play/platformer/
+- The engine is young. Android, Linux, macOS and iOS are planned and do not work yet. C# scripts do not run in browsers yet; Lua does.
+
+## Guides
+
+${pages.map(([id, title]) => `- [${title}](${home}docs/${id}.md): ${abouts[id]}`).join("\n")}
+
+## Optional
+
+- [All guides in one file](${home}llms-full.txt)
+- [License](${home}license.txt)
+`);
+writeFileSync(join(site, "llms-full.txt"), [`# A Real Engine\n\n> ${summary}\n`, ...pages.map(([id]) =>
+  markdownOf(id).replaceAll("](../", `](${home}`).replace(/\]\(([\w-]+\.md(?:#[\w-]+)?)\)/g, `](${home}docs/$1)`))].join("\n---\n\n"));
 
 // The styles are written in tools/scss and built into the one file that the
 // pages load. Needs Sass: npm install -g sass
 try {
-  execFileSync("sass", [join(site, "tools", "scss", "site.scss"), join(site, "css", "site.css"), "--no-source-map", "--style=compressed"], { stdio: "inherit", shell: process.platform === "win32" });
-} catch {
-  console.error("The styles were not built, because Sass did not run. css/site.css stays as it was.");
+  // Sass prints them, because writing them itself fails now and then on Windows.
+  const styles = execFileSync("sass", [join(site, "tools", "scss", "site.scss"), "--no-source-map", "--style=compressed"], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], shell: process.platform === "win32" });
+  writeFileSync(join(site, "css", "site.css"), styles);
+} catch (error) {
+  console.error(`The styles were not built, and css/site.css stays as it was: ${error.message}`);
 }
 
 // The setup is on GitHub, as the newest release. The page links to it and
@@ -297,12 +477,95 @@ if (release) {
 }
 
 writeFileSync(join(site, "img", "gem.svg"), gem(64, 'xmlns="http://www.w3.org/2000/svg"') + "\n");
+writeFileSync(join(site, "img", "favicon.svg"), pageIcon() + "\n");
+
+// The films on the first page, with what they show.
+const films = (html) =>
+  [...html.matchAll(/<video[^>]*aria-label="([^"]*)"[^>]*>\s*<source src="([^"]+)"[\s\S]*?<h3>([^<]*)<\/h3>/g)]
+    .map(([, shows, film, name]) => ({ shows: unescape(shows), film, name: unescape(name) }));
+const seconds = (film) => {
+  // The length stands in the film's header, in units of its own.
+  const bytes = readFileSync(join(site, film));
+  const at = bytes.indexOf("mvhd") + 4;
+  return Math.max(1, Math.round(bytes.readUInt32BE(at + 16) / bytes.readUInt32BE(at + 12)));
+};
+
+const homeData = (html) => {
+  const description = unescape(html.match(/<meta name="description" content="([^"]*)">/)[1]);
+  const known = existsSync(join(site, "download", "latest.json")) ? JSON.parse(read(site, "download", "latest.json")) : null;
+  return data(
+    maker,
+    { "@type": "WebSite", "@id": `${home}#site`, name: "A Real Engine", alternateName: "arealengine.com", url: home, publisher: { "@id": maker["@id"] } },
+    {
+      "@type": "SoftwareApplication",
+      ...engine,
+      name: "A Real Engine",
+      description,
+      url: home,
+      applicationCategory: "DeveloperApplication",
+      applicationSubCategory: "Game engine",
+      operatingSystem: "Windows 10, Windows 11",
+      ...(known && { softwareVersion: known.version, fileSize: `${Math.round(known.bytes / 1e6)} MB`, downloadUrl: html.match(/href="([^"]+-setup\.exe)"/)?.[1] }),
+      offers: { "@type": "Offer", price: 0, priceCurrency: "EUR" },
+      isAccessibleForFree: true,
+      license: "https://opensource.org/license/mit",
+      image: `${home}img/share.jpg`,
+      screenshot: [`${home}img/editor.webp`, `${home}img/hub.webp`, `${home}img/coin-rush.webp`],
+      featureList: ["2D and 3D scenes", "Editor", "Lua and C# scripts", "Games in the browser with WebGPU and WebGL2", "MCP server for AI assistants", "Physics", "Animation", "2D lights and shadows", "Water, grass, snow and roads"],
+      author: { "@id": maker["@id"] },
+      sameAs: "https://github.com/sysoutch/arealengine",
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      name: "A Real Engine",
+      codeRepository: "https://github.com/sysoutch/arealengine",
+      programmingLanguage: ["Rust", "Lua", "C#"],
+      license: "https://opensource.org/license/mit",
+      targetProduct: engine,
+    },
+    ...films(html).map(({ shows, film, name }) => ({
+      "@type": "VideoObject",
+      name: `${name} – A Real Engine`,
+      description: shows,
+      contentUrl: `${home}${film}`,
+      thumbnailUrl: `${home}${film.replace(".mp4", ".webp")}`,
+      uploadDate: `${changed(`website/${film}`)}T00:00:00Z`,
+      duration: `PT${seconds(film)}S`,
+    })),
+  );
+};
+
+// The first picture of a file in games/glyph_mine/art as text in its colors.
+// Each row stands there twice: its letters, and the key of each one's color.
+function letters(path) {
+  const [head, picture] = read(repository, path).split(/^picture \d+\r?\n/m);
+  const palette = head.match(/#[0-9a-f]{6}/g);
+  const rows = picture.trimEnd().split(/\r?\n/).map((line) => {
+    const wide = (line.length - 3) / 2;
+    return [line.slice(1, 1 + wide), line.slice(2 + wide, 2 + 2 * wide)];
+  });
+  // The game leaves room at the side for figures that swing their arms.
+  const left = Math.min(...rows.filter(([row]) => row.trim()).map(([row]) => row.search(/\S/)));
+  const text = rows.filter(([row]) => row.trim()).map((both) => {
+    const [row, keys] = both.map((part) => part.slice(left));
+    let line = "";
+    for (let at = 0, end; at < row.length; at = end) {
+      end = at + 1;
+      while (end < row.length && keys[end] === keys[at]) end += 1;
+      const part = escape(row.slice(at, end));
+      line += keys[at] === " " ? part : `<span style="color:${palette[parseInt(keys[at], 36)]}">${part}</span>`;
+    }
+    return line.trimEnd();
+  });
+  return `<pre aria-hidden="true">${text.join("\n")}</pre>`;
+}
 
 const first = join(site, "index.html");
 writeFileSync(
   first,
   read(first).replace(/(<!-- code (\S+) -->)[\s\S]*?(<!-- end code -->)/g, (_, start, path, end) =>
     `${start}\n${block(read(repository, path), extname(path).slice(1))}\n${end}`)
+    .replace(/(<!-- letters (\S+) -->)[\s\S]*?(<!-- end letters -->)/g, (_, start, path, end) => `${start}${letters(path)}${end}`)
     .replace(/<!-- footer -->[\s\S]*?<!-- end footer -->/, `<!-- footer -->\n${footer("")}\n<!-- end footer -->`)
     .replace(/<!-- logo -->[\s\S]*?<!-- end logo -->/, `<!-- logo -->${logo()}<!-- end logo -->`)
     .replace(/<!-- download -->[\s\S]*?<!-- end download -->/, (all) => {
@@ -320,6 +583,84 @@ writeFileSync(
       const page = read(first);
       const title = page.match(/<title>([^<]*)<\/title>/)[1];
       const description = page.match(/<meta name="description" content="([^"]*)">/)[1];
-      return `<!-- share -->\n${share(unescape(title), unescape(description), "")}\n<!-- end share -->`;
+      return `<!-- share -->\n${share(unescape(title), unescape(description), "")}\n${homeData(page)}\n<!-- end share -->`;
     }),
 );
+
+// The page for addresses that lead nowhere. It can show up at any depth, so
+// everything in it is named from the top.
+writeFileSync(join(site, "404.html"), `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nothing here – A Real Engine</title>
+<meta name="robots" content="noindex">
+${pageIcons("/")}
+<link rel="stylesheet" href="/css/site.css">
+<script src="/js/site.js" defer></script>
+</head>
+<body class="docs-page">
+<!-- Made by tools/update.mjs. -->
+<header class="top">
+  <a class="name" href="/">${logo()}</a>
+  <nav aria-label="Main"><a href="/docs/">Docs</a><a href="/#start">Get started</a></nav>
+</header>
+<main class="wide lost" id="main">
+  <h1>Nothing here. Not even a loading screen.</h1>
+  <p>This page does not exist, or it moved.</p>
+  <p class="actions"><a class="button" href="/">To the first page</a> <a class="button second" href="/play/coin_rush/">Play Coin rush instead</a></p>
+</main>
+${footer("/")}
+</body>
+</html>
+`);
+
+// A page for each game, so that a link to it shows the game, also to whoever
+// runs no scripts. They are copies of play/index.html with their own head.
+const games = {
+  coin_rush: ["Coin rush", "Collect the coins in five levels before the red ball gets you. Runs right in the browser, on phones too.", "An island in the sea with trees, coins on blocks of stone, the hero with a yellow cap and a red ball with spikes."],
+  glyph_mine: ["Glyph Mine", "Everything in this dark mine is made of letters. Find the word that opens the door, right in the browser.", "A dark mine made of colored letters: walls in the light of torches, a hero with a yellow helmet and a gem."],
+  platformer: ["Platformer", "Run, jump and collect coins in a 2D level with depth, light and shadows, smooth or as pixel art.", "A 2D level in front of snowy mountains: a hut with a straw roof, a palm, coins on grassy platforms and a red crab."],
+  landscape: ["Landscape", "Fly over grass that bends, snow with trails and water with waves, right in the browser.", "High grass on the shore of a pond, a red ball in the water and snowy hills behind it."],
+};
+const template = read(join(site, "play/index.html"));
+for (const [id, [name, about, alt]] of Object.entries(games)) {
+  const path = `play/${id}/`;
+  const title = `Play ${name} in the browser – A Real Engine`;
+  const picture = { file: `share/${id}`, alt };
+  const head = `<!-- Made by tools/update.mjs from play/index.html. -->
+<base href="../">
+<title>${title}</title>
+<meta name="description" content="${escape(about)}">
+<link rel="canonical" href="${home}${path}">
+${share(`${name} – play it in the browser`, about, path, "website", picture)}
+${data({ "@type": "VideoGame", name, description: about, url: `${home}${path}`, image: shared(picture), gamePlatform: "Web browser", applicationCategory: "Game", operatingSystem: "Any", isAccessibleForFree: true, offers: { "@type": "Offer", price: 0, priceCurrency: "EUR" }, author: maker })}
+`;
+  const made = template.replace('<html lang="en">', `<html lang="en" data-game="${id}">`).replace(/<title>[\s\S]*?(?=<link rel="icon")/, () => head);
+  if (!made.includes(`data-game="${id}"`) || !made.includes(head)) throw new Error("play/index.html has another head now");
+  writeFileSync(join(site, path, "index.html"), made);
+}
+
+// What there is to find, for search engines.
+const places = [
+  ["", ["website/index.html", "website/img", "website/clips"]],
+  ["docs/", ["docs"]],
+  ...pages.map(([id]) => [`docs/${id}.html`, [`docs/${id}.md`]]),
+  ["play/", ["website/play/index.html"]],
+  ...Object.keys(games).map((id) => [`play/${id}/`, [`website/play/${id}`, `website/img/share/${id}.jpg`]]),
+];
+const picturesOf = (path) => {
+  const game = path.match(/^play\/(\w+)\/$/);
+  if (game) return [`img/share/${game[1]}.jpg`];
+  if (path.endsWith("/") || path === "") {
+    return path ? [] : [...new Set([...read(first).matchAll(/<img[^>]* src="(img\/[\w-]+\.webp)"/g)].map(([, picture]) => picture))].filter((picture) => !/urage|bar/.test(picture));
+  }
+  return read(repository, "docs", path.slice(5).replace(".html", ".md")).split("\n")
+    .map((line) => media.exec(line)).filter(Boolean).map(([, , , picture]) => picture);
+};
+writeFileSync(join(site, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+${places.map(([path, sources]) => `<url><loc>${home}${path}</loc><lastmod>${changed(...sources)}</lastmod>${picturesOf(path).map((picture) => `<image:image><image:loc>${home}${picture}</image:loc></image:image>`).join("")}</url>`).join("\n")}
+</urlset>
+`);

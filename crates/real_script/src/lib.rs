@@ -18,6 +18,7 @@ mod data;
 pub mod dotnet;
 mod js;
 mod lua;
+mod saves;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -30,6 +31,7 @@ pub use crate::api::{Item, Kind, ScriptApi};
 pub use crate::core::{is_two_d, key_named, world_matrix};
 pub use crate::data::{map, Args, Data, Options};
 pub use crate::js::{signatures, type_definitions, without_types};
+pub use crate::saves::Saves;
 
 /// A setting that a script offers in the editor.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -311,6 +313,7 @@ pub fn plugin(app: &mut App) {
         .insert_resource(ScriptFiles::default())
         .insert_resource(ScriptEvents::default())
         .insert_resource(core::Later::default())
+        .insert_resource(Saves::default())
         .insert_resource(Letters::default())
         .insert_resource(csharp::Slot::default());
     app.world

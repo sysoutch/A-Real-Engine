@@ -155,6 +155,27 @@ fn playing_never_changes_the_scene() {
 }
 
 #[test]
+fn a_running_game_knows_which_images_belong_together() {
+    let folder = Folder::new("looks");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, &empty(true));
+    robot.wait(1);
+    std::fs::create_dir_all(folder.0.join("images")).unwrap();
+    for name in ["hero", "hero_pixel", "hero_normal"] {
+        let file = folder.0.join(format!("images/{name}.png"));
+        image::RgbaImage::new(2, 2).save(file).unwrap();
+    }
+    robot.workspace().refresh();
+    robot.workspace().start();
+    robot.wait(2);
+    let world = &robot.workspace().shown().app.world;
+    let hero = world.resource::<Assets<Image>>().find("images/hero.png");
+    let hero = hero.unwrap();
+    assert!(world.resource::<PixelImages>().get(hero).is_some());
+    assert!(world.resource::<NormalImages>().get(hero).is_some());
+}
+
+#[test]
 fn scripts_can_be_changed_while_the_game_runs() {
     let folder = Folder::new("script");
     let mut robot = Robot::new(|_| {}, None);
@@ -523,6 +544,14 @@ fn the_game_view_shows_other_qualities() {
         auto_tune: true,
         ..Default::default()
     };
+    assert_eq!(robot.workspace().quality_shown(), wanted);
+    let details = robot.spot("quality details").unwrap();
+    robot.click(details);
+    robot.wait(2);
+    let sharp = robot.spot("shadows Ultra").unwrap();
+    robot.click(sharp);
+    let mut wanted = wanted;
+    wanted.set_part(QualityPart::Shadows, Some(Detail::Ultra));
     assert_eq!(robot.workspace().quality_shown(), wanted);
     // It is not part of the scene.
     assert!(robot.workspace().document.is_same(&before));

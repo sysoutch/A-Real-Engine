@@ -5,10 +5,10 @@
 
 // Text is set in Ubuntu, the font of the editor. Headings are set in Bricolage
 // Grotesque, which has one file for every weight and size.
-@font-face { font-family: "Ubuntu"; src: url("../fonts/Ubuntu-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
-@font-face { font-family: "Ubuntu"; src: url("../fonts/Ubuntu-Medium.ttf") format("truetype"); font-weight: 500; font-display: swap; }
-@font-face { font-family: "Bricolage Grotesque"; src: url("../fonts/BricolageGrotesque.ttf") format("truetype"); font-weight: 200 800; font-stretch: 75% 100%; font-display: swap; }
-@font-face { font-family: "Hack"; src: url("../fonts/Hack-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Ubuntu"; src: url("../fonts/Ubuntu-Regular-web.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Ubuntu"; src: url("../fonts/Ubuntu-Medium-web.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Bricolage Grotesque"; src: url("../fonts/BricolageGrotesque-web.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Hack"; src: url("../fonts/Hack-Regular-web.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 
 :root {
   /* From the pictures */
@@ -17,7 +17,7 @@
   --editor: #282b32;
   --sky: #9abbdb;
   --flat-sky: #8cccf2;
-  --flat-ground: #70b294;
+  --mine: #050406;
   --night-top: #111534;
   --night-floor: #191f38;
 
@@ -53,6 +53,8 @@
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+// Guides are long, and links lead deep into them.
+html:has(.docs-page) { scroll-behavior: auto; }
 html, body { overflow-x: clip; }
 body {
   margin: 0; background: var(--fog); color: var(--ink);
@@ -74,7 +76,7 @@ code, pre { font-family: var(--mono); }
 code { font-size: 16px; }
 
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
-.editor :focus-visible, .night :focus-visible, .code :focus-visible, .steps pre:focus-visible, footer :focus-visible { outline-color: var(--link-dark); }
+.editor :focus-visible, .night :focus-visible, .mine :focus-visible, .code :focus-visible, .steps pre:focus-visible, footer :focus-visible { outline-color: var(--link-dark); }
 
 .skip { position: absolute; left: 16px; top: -96px; z-index: 3; padding: 12px 16px; background: var(--ink); color: var(--on-dark); }
 .skip:focus { top: 16px; }

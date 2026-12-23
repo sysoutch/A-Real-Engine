@@ -86,6 +86,7 @@ pub struct SpritePlayback {
     /// In pictures since it began.
     passed: f32,
     finished: bool,
+    moment: Option<f32>,
 }
 
 impl SpritePlayback {
@@ -97,6 +98,12 @@ impl SpritePlayback {
     pub fn restart(&mut self) {
         self.passed = 0.0;
         self.finished = false;
+        self.moment = None;
+    }
+
+    /// Goes to a moment, in seconds from the start of the animation.
+    pub fn show_moment(&mut self, seconds: f32) {
+        self.moment = Some(seconds);
     }
 }
 
@@ -109,7 +116,15 @@ pub(crate) fn advance(
         let Some(clip) = animation.current() else {
             continue;
         };
-        if playback.chosen != clip.name {
+        if let Some(seconds) = playback.moment.take() {
+            playback.chosen = clip.name.clone();
+            // The very end still shows the last picture.
+            let end = clip.count.max(1) as f32 - 0.01;
+            // A moment on the edge between two pictures is the later one.
+            let passed = seconds * clip.pictures_per_second + 0.001;
+            playback.passed = passed.clamp(0.0, end);
+            playback.finished = false;
+        } else if playback.chosen != clip.name {
             playback.chosen = clip.name.clone();
             playback.restart();
         } else if !animation.paused {

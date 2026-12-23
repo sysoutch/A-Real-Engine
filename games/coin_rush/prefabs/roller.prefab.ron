@@ -1,0 +1,24 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Roller"),
+            components: {
+                "Presence": (radius: 0.8),
+                "Scripts": [(file: "scripts/roller.lua")],
+            },
+        ),
+        (
+            name: Some("Spikes"),
+            parent: Some(0),
+            prefab: Some("models/chaser.glb"),
+            components: {},
+        ),
+        (
+            name: Some("Face"),
+            parent: Some(0),
+            prefab: Some("models/chaser_face.glb"),
+            components: {},
+        ),
+    ],
+)

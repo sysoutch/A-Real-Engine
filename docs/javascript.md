@@ -1,7 +1,8 @@
 # Scripting in JavaScript and TypeScript
 
 JavaScript scripts do what [Lua scripts](scripting.md) do, and all languages can
-be used in one game. `games/coin_rush_javascript` is a complete small game.
+be used in one game. `games/coin_rush_javascript` is a small game to look at: the
+first level of Coin rush, with a simple menu.
 
 They run everywhere. In a browser, the browser itself runs them. On a computer,
 a small JavaScript engine inside the program does. There is nothing to install.
@@ -128,6 +129,18 @@ import { addPoints, game } from "./game.js";
 - `import()` with brackets and packages from npm do not work. A library that is
   one file with `export` and needs nothing from a browser or Node can be copied
   into the project.
+
+## Saving
+
+`save.write` keeps a value for the next time the game is played. `save.read`
+gives it back, or `null` when there is none:
+
+```js
+const best = save.read("best") ?? 0;
+if (points > best) save.write("best", points);
+```
+
+[Scripting](scripting.md#saving) says what can be saved, and where it goes.
 
 ## TypeScript
 

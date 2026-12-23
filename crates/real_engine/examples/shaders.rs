@@ -8,10 +8,11 @@
 //! `cargo run --example shaders` opens a window: WASD, Q/E and right mouse
 //! button to fly, and the number keys jump to places worth seeing. L goes
 //! through the quality levels, P through the looks and U through the skies, and
-//! K switches between the stylized and the low-poly style. `-- --shot <folder>` saves pictures
-//! instead.
+//! K switches between the stylized and the low-poly style. M is for the music.
+//! `-- --shot <folder>` saves pictures instead.
 
 use real_animation::AnimationPlayer;
+use real_audio::{Audio, AudioSettings, Sound};
 use real_engine::model::Model;
 use real_engine::prelude::*;
 
@@ -412,7 +413,7 @@ struct Route {
     /// Height above the ground.
     lift: f32,
     on_snow: bool,
-    /// Stays at this height instead of following the ground.
+    /// Rides the waves instead of following the ground.
     swims: bool,
 }
 
@@ -490,7 +491,7 @@ fn follow_routes(time: Res<Time>, mut movers: Query<(&Route, &mut Transform)>) {
             y += snowy(place.x, place.y).clamp(-0.3, 0.18);
         }
         if route.swims {
-            y = 0.0;
+            y = Material::water().wave_height(place, time.elapsed as f32);
         }
         transform.translation = Vec3::new(place.x, y + route.lift, place.y);
     }
@@ -680,9 +681,10 @@ fn setup(
             mesh: block,
             material: polished,
         },
-        Transform::from_xyz(floor_x, floor_y, floor_z).with_scale(Vec3::new(
+        // Deep enough to reach the ground where that lies lower.
+        Transform::from_xyz(floor_x, floor_y - 0.8, floor_z).with_scale(Vec3::new(
             FLOOR_WIDTH,
-            0.6,
+            2.2,
             FLOOR_WIDTH,
         )),
     ));
@@ -813,16 +815,29 @@ fn fly(
         }
     }
     window.cursor_locked = input.mouse(MouseButton::Right);
-    if window.cursor_locked {
+    // A finger that is dragged turns the view, by a third of a circle from one
+    // side of the picture to the other.
+    let dragged = input.dragged() * 2.0 / window.width.max(1) as f32;
+    let looked = match window.cursor_locked {
+        true => input.mouse_delta * 0.002,
+        false => dragged,
+    };
+    if looked != Vec2::ZERO {
         let (yaw, pitch, _) = camera.rotation.to_euler(EulerRot::YXZ);
-        let pitch = (pitch - input.mouse_delta.y * 0.002).clamp(-1.5, 1.5);
-        camera.rotation =
-            Quat::from_euler(EulerRot::YXZ, yaw - input.mouse_delta.x * 0.002, pitch, 0.0);
+        let pitch = (pitch - looked.y).clamp(-1.5, 1.5);
+        camera.rotation = Quat::from_euler(EulerRot::YXZ, yaw - looked.x, pitch, 0.0);
     }
     let movement = camera.forward() * input.key_axis(KeyCode::KeyS, KeyCode::KeyW)
         + camera.right() * input.key_axis(KeyCode::KeyA, KeyCode::KeyD)
         + Vec3::Y * input.key_axis(KeyCode::KeyQ, KeyCode::KeyE);
-    camera.translation += movement.normalize_or_zero() * 8.0 * time.delta;
+    if movement != Vec3::ZERO {
+        let place = camera.translation + movement.normalize_or_zero() * 8.0 * time.delta;
+        // Neither into the ground nor beyond its edge.
+        let edge = GROUND * 0.5 - 2.0;
+        let (x, z) = (place.x.clamp(-edge, edge), place.z.clamp(-edge, edge));
+        let lowest = ground(x, z) + 0.6;
+        camera.translation = Vec3::new(x, place.y.clamp(lowest, lowest.max(20.0)), z);
+    }
 }
 
 fn main() {
@@ -866,8 +881,29 @@ fn main() {
         title: "A Real Engine: water, snow and ice, grass".into(),
         ..Default::default()
     });
-    app.add_systems(Stage::Update, fly);
+    real_audio::plugin(&mut app);
+    app.add_systems(Stage::Startup, play_music);
+    app.add_systems(Stage::Update, (fly, switch_music));
     app.run().expect("the window closed with an error");
+}
+
+/// How loud the music is.
+const MUSIC: f32 = 0.6;
+
+fn play_music(
+    mut sounds: ResMut<Assets<Sound>>,
+    mut audio: ResMut<Audio>,
+    mut settings: ResMut<AudioSettings>,
+) {
+    let music = Sound::streamed(&include_bytes!("landscape/music.ogg")[..]);
+    audio.play_music(sounds.add(music.expect("the music is complete")), 3.0);
+    settings.music = MUSIC;
+}
+
+fn switch_music(input: Res<Input>, mut settings: ResMut<AudioSettings>) {
+    if input.key_pressed(KeyCode::KeyM) {
+        settings.music = MUSIC - settings.music;
+    }
 }
 
 /// Pictures a second in a clip, and the size of each.
@@ -924,11 +960,16 @@ const CLIPS: [Clip; 7] = [
             Vec3::new(14.0, 1.6, 5.0),
         )
     }),
-    // From the shore down below the surface.
-    ("under_water", 7.0, |t| {
-        let down = ease((t * 1.6).min(1.0));
-        let eye = Vec3::new(2.4 - t * 0.8, 1.5 - down * 2.4, 10.4 - t * 1.0);
-        (eye, Vec3::new(-0.8, -0.3 + down * 0.1, 5.2))
+    // From the shore down below the surface. It nearly stops while the water
+    // line goes up the picture, so there is time to see both sides of it.
+    // Below, `save_clips` turns the camera to the ball that swims above.
+    ("under_water", 14.0, |t| {
+        let part = |from: f32, to: f32| ease(((t - from) / (to - from)).clamp(0.0, 1.0));
+        let slowly = ((t - 0.28) / 0.34).clamp(0.0, 1.0);
+        let height = 1.5 - 1.42 * part(0.0, 0.34) - 0.16 * slowly - 0.8 * part(0.56, 0.9);
+        let eye = Vec3::new(2.4 - t * 0.9, height, 10.4 - t);
+        let look = -0.4 + 0.4 * part(0.05, 0.34);
+        (eye, Vec3::new(-0.8, look, 5.2))
     }),
     // Around the polished floor.
     ("mirror", 7.0, |t| {
@@ -996,7 +1037,17 @@ fn save_clips(mut app: App, folder: &str, only: &[String]) {
                 "skies" => WIDE_CLIP_SIZE,
                 _ => CLIP_SIZE,
             };
-            let (eye, target) = path(t);
+            let (mut eye, mut target) = path(t);
+            if name == "under_water" {
+                // The camera rides the waves, so that they do not slap over it.
+                let time = app.world.resource::<Time>().elapsed as f32 + step;
+                let near = 1.0 - ease(((eye.y.abs() - 0.1) / 0.5).clamp(0.0, 1.0));
+                eye.y += Material::water().wave_height(Vec2::new(eye.x, eye.z), time) * near;
+                let mut balls = app.world.query::<(&Route, &Transform)>();
+                let ball = balls.iter(&app.world).find(|(route, _)| route.swims);
+                let turn = ease(((t - 0.1) / 0.75).clamp(0.0, 1.0));
+                target = target.lerp(ball.expect("a ball swims").1.translation, turn);
+            }
             let mut cameras = app.world.query_filtered::<&mut Transform, With<Camera>>();
             for mut transform in cameras.iter_mut(&mut app.world) {
                 *transform = Transform::from_translation(eye).looking_at(target, Vec3::Y);

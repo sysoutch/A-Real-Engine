@@ -3,25 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Landscapes – A Real Engine</title>
-<meta name="description" content="Water, snow, grass and ground, mirror images, looks, shadows and quality.">
+<title>Grass, water, snow, roads and skies – A Real Engine</title>
+<meta name="description" content="Water, snow, grass and ground, mirror images, looks, shadows and quality. A guide to A Real Engine, the free game engine for 2D and 3D.">
 <link rel="canonical" href="https://arealengine.com/docs/landscape.html">
-<meta property="og:type" content="website">
+<meta property="og:type" content="article">
 <meta property="og:site_name" content="A Real Engine">
-<meta property="og:title" content="Landscapes – A Real Engine">
+<meta property="og:title" content="Grass, water, snow, roads and skies – A Real Engine">
 <meta property="og:description" content="Water, snow, grass and ground, mirror images, looks, shadows and quality.">
 <meta property="og:url" content="https://arealengine.com/docs/landscape.html">
-<meta property="og:image" content="https://arealengine.com/img/share.jpg">
+<meta property="og:image" content="https://arealengine.com/img/share/docs-landscape.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A meadow with a pond, pines and snowy hills, drawn by the engine. On it: A Real Engine, a game engine for 2D and 3D.">
+<meta property="og:image:alt" content="Grass, water, snow, roads and skies, next to a picture from this guide.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Landscapes – A Real Engine">
+<meta name="twitter:title" content="Grass, water, snow, roads and skies – A Real Engine">
 <meta name="twitter:description" content="Water, snow, grass and ground, mirror images, looks, shadows and quality.">
-<meta name="twitter:image" content="https://arealengine.com/img/share.jpg">
-<link rel="icon" href="../img/gem.svg" type="image/svg+xml">
-<link rel="icon" href="../img/icon.png" sizes="64x64">
+<meta name="twitter:image" content="https://arealengine.com/img/share/docs-landscape.jpg">
+<link rel="alternate" type="text/markdown" href="landscape.md">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Landscapes","item":"https://arealengine.com/docs/landscape.html"}]},{"@type":"TechArticle","headline":"Grass, water, snow, roads and skies","description":"Water, snow, grass and ground, mirror images, looks, shadows and quality.","url":"https://arealengine.com/docs/landscape.html","inLanguage":"en","dateModified":"2026-12-23","image":["https://arealengine.com/img/landscape.webp","https://arealengine.com/img/docs/ground.webp","https://arealengine.com/img/roads.webp","https://arealengine.com/img/docs/stones.webp","https://arealengine.com/img/docs/wall.webp","https://arealengine.com/clips/grass.webp","https://arealengine.com/img/docs/snow.webp","https://arealengine.com/clips/trails.webp","https://arealengine.com/img/docs/shore.webp","https://arealengine.com/clips/under_water.webp","https://arealengine.com/clips/mirror.webp","https://arealengine.com/img/docs/skies.webp","https://arealengine.com/clips/skies.webp","https://arealengine.com/img/docs/looks.webp","https://arealengine.com/img/docs/shade.webp","https://arealengine.com/img/docs/environment.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="icon" href="../img/favicon.svg" sizes="any" type="image/svg+xml">
+<link rel="icon" href="../img/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="../img/icon-180.png">
 <link rel="stylesheet" href="../css/site.css">
 <script src="../js/site.js" defer></script>
@@ -46,12 +49,15 @@
   <a href="assistant-tools.html">The assistant's tools</a>
   <a href="scripting.html">Scripting in Lua</a>
   <a href="csharp.html">Scripting in C#</a>
+  <a href="rust.html">Games in Rust</a>
   <a href="script-api.html">Script functions</a>
   <a href="models.html">3D models</a>
+  <a href="2d.html">2D games</a>
   <a href="animation.html">Animation</a>
   <a href="landscape.html" aria-current="page">Landscapes</a>
   <a href="worlds.html">Worlds from text</a>
   <a href="interface.html">User interfaces</a>
+  <a href="questions.html">Common questions</a>
 </aside>
 <main id="main"><article>
 <h1 id="landscapes">Landscapes</h1>
@@ -59,14 +65,17 @@
 <pre tabindex="0"><code>cargo run -p real_engine --example shaders</code></pre>
 <p>Fly with WASD, Q and E and the right mouse button. The number keys jump to places worth seeing, such as the view from below the water.</p>
 <p>In the editor, make a material with <strong>New material</strong> and pick its <strong>Surface</strong>. In code, start from <code>Material::water()</code>, <code>Material::snow_ice()</code>, <code>Material::grass()</code> or <code>Material::ground()</code>.</p>
+<figure style="max-width:960px"><a class="zoom" href="../img/landscape.webp"><img src="../img/landscape.webp" srcset="../img/landscape-small.webp 1000w, ../img/landscape.webp 2400w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="2400" height="1200" loading="lazy" alt="A meadow with tall grass, bushes and pines next to a pond, with snowy hills behind"></a><figcaption>All of these surfaces in one place. You can fly through it in the browser.</figcaption></figure>
 <h2 id="ground">Ground</h2>
 <p>Fine detail on the floor of a landscape: turf with short strokes, and bare earth with grains, cracks and pebbles.</p>
 <ul><li>With a <strong>Texture</strong>, the picture says what grows where. Greenish and yellowish places get turf, brownish and gray ones bare earth. The picture can be small and blurred, because the detail is drawn on top of it.</li><li>Without one, <strong>Color</strong> is the turf, <strong>Earth color</strong> the earth, and <strong>Bare patches</strong> says how much of the ground is earth.</li><li><strong>Detail size</strong> makes everything larger or smaller. <strong>Bumps</strong> and <strong>Pebbles</strong> set how rough it looks.</li></ul>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/ground.webp"><img src="../img/docs/ground.webp" srcset="../img/docs/ground-small.webp 1000w, ../img/docs/ground.webp 1600w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1600" height="900" loading="lazy" alt="A hill with turf on it and patches of bare earth with cracks and pebbles"></a><figcaption>Turf and bare earth on a hill.</figcaption></figure>
 <h2 id="paths-and-roads">Paths and roads</h2>
 <p>Pick a <strong>Path</strong> on a ground material: straight, a bend or a crossing. It goes through the whole square, and <strong>Path width</strong> says how much of it the path takes up. Squares with the same width fit together. <strong>Create &gt; Paths</strong> has ready pieces of 8 by 8 meters. With a <strong>Texture</strong> instead, every brown or gray place in the picture is a path, and the picture's alpha says where the road is laid.</p>
 <p>Then choose two things. Every road goes with every edge:</p>
 <div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Road</th><th scope="col">Path edge</th></tr></thead><tbody><tr><td>Earth, concrete, asphalt, cobblestones, gravel, sand, snow, ice</td><td>Soft, stones, cobblestones, grass, dirt, snow, ice</td></tr></tbody></table></div>
 <ul><li>Concrete with an edge of dirt is a road in a field: grass, then loose soil, then concrete.</li><li>Earth with an edge of snow is a track in spring.</li><li>For a railway, take gravel and put <strong>Railway track</strong> or <strong>Railway bend</strong> from the same menu on top.</li></ul>
+<figure style="max-width:960px"><a class="zoom" href="../img/roads.webp"><img src="../img/roads.webp" srcset="../img/roads-small.webp 1000w, ../img/roads.webp 1280w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1280" height="720" loading="lazy" alt="Pieces of road: concrete with dirt, earth between snow, cobblestones in grass, sand between stones"></a><figcaption>Some of the roads and edges.</figcaption></figure>
 <p><strong>Edge width</strong> is in meters. In code:</p>
 <pre tabindex="0"><code>Material::ground()
     .with_path(PathShape::Straight, 0.32)
@@ -76,43 +85,68 @@
 <p><strong>Create &gt; Path edges</strong> has the same six edges as solid things, 4 meters long and with the path at their positive Z side. Use them where stones or a bank of snow should stand out. In code, <code>Mesh::path_edge</code> lays them along any line.</p>
 <h2 id="relief">Relief</h2>
 <p>Close to the camera the ground looks deep, although it is flat: stones hide what is behind them and throw small shadows, and blades of turf stand up. <strong>Bumps</strong> on the material says how much, and <strong>Relief</strong> in the scene's environment does it for everything.</p>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/stones.webp"><img src="../img/docs/stones.webp" srcset="../img/docs/stones-small.webp 1000w, ../img/docs/stones.webp 1600w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1600" height="900" loading="lazy" alt="Cobblestones from close up that hide and shade each other"></a><figcaption>Cobblestones from close up. The ground is flat.</figcaption></figure>
 <p>Normal materials can do the same with a <strong>Height texture</strong>, where white is high. <strong>Depth</strong> says how far black lies below the surface, in meters. Bumps come from it too, unless the material has a <strong>Bump texture</strong> of its own.</p>
-<p>Relief shows on High and Ultra quality, and not in the low-poly style. Browsers without WebGPU show the ground without it. It is painted, so the outline of things stays straight and nothing collides with it.</p>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/wall.webp"><img src="../img/docs/wall.webp" srcset="../img/docs/wall-small.webp 1000w, ../img/docs/wall.webp 1600w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1600" height="900" loading="lazy" alt="A brick wall whose bricks stand out from the mortar and shade it"></a><figcaption>A flat cube with a height texture of bricks.</figcaption></figure>
+<p>Relief shows with <strong>ground</strong> on High or Ultra quality, and not in the low-poly style. Browsers without WebGPU show the ground without it. It is painted, so the outline of things stays straight and nothing collides with it.</p>
 <h2 id="soft-edges">Soft edges</h2>
-<p>Where two things touch, their colors run into each other a little: a rock into the sand, a step into the street. <strong>Soft edges</strong> in the scene's environment is how far, in meters, and zero turns it off. It is also off on Low quality and in the low-poly style.</p>
+<p>Where two things touch, their colors run into each other a little: a rock into the sand, a step into the street. <strong>Soft edges</strong> in the scene's environment is how far, in meters, and zero turns it off.</p>
+<p>They cost more than most other parts of the picture, so no quality level shows them by itself. Turn them on in the <strong>Game</strong> tab under <strong>Details</strong>, or in a script with <code>quality.set_part(&quot;soft edges&quot;, &quot;high&quot;)</code>. The choices are off, low, high and ultra. The low-poly style never has them.</p>
 <p>To keep one thing hard, give it an <strong>Edge blend</strong> component with the amount 0. It also counts for everything inside the object. Characters that move are hard on their own.</p>
 <h2 id="grass">Grass</h2>
 <p>Use it with a mesh of blades from <code>Mesh::grass</code>.</p>
 <ul><li><strong>Color from ground</strong> takes the color of each blade from a picture of the ground seen from above, set as <strong>Texture</strong>. Use the same picture as the ground below, and the meadow turns yellow where the ground is dry and stops looking like one green carpet. <strong>Ground image width</strong> is the width of the square that the picture covers, around the place of the grass object.</li><li><strong>Hue variation</strong> gives every clump and every blade a slightly different hue, more towards yellow than towards blue.</li><li><strong>Bending</strong> makes blades lie down around anything that has a <code>Presence</code> component. Add one to the player, with a radius a little wider than the player. The eight nearest to the camera count.</li><li><strong>Wind strength</strong>, <strong>Wind speed</strong> and <strong>Color variation</strong> are as before.</li></ul>
+<figure data-clips style="max-width:768px"><div class="clip"><img src="../clips/grass.webp" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="960" height="540" aria-label="A figure walks through tall grass, which lies down and stands up again"><source src="../clips/grass.mp4" type="video/mp4"></video></div><figcaption>Grass bends around a <code>Presence</code>.</figcaption></figure>
 <p>For grass in some places only, use <strong>Create &gt; 3D &gt; Grass tufts</strong>, or <code>Mesh::grass_spots</code> in code.</p>
 <h3 id="flowers-and-bushes">Flowers and bushes</h3>
 <p>Every grass mesh has flowers among its blades. <strong>Flowers</strong> on the material says which share of them shows, from none to all, and <strong>Flower color</strong> sets their color. A third of them are nearly white, a third have that color and a third a neighbor of it, so a meadow never looks sown in rows.</p>
 <p>A <strong>Bush</strong> from the Add menu is a round bush of single leaves. In code, <code>Mesh::bushes</code> scatters many of them over an area. Bushes use a grass material too, so they sway in the wind, give way to anything with a <code>Presence</code>, and carry blossoms when <strong>Flowers</strong> is above zero. The material <code>bush</code> that comes with the engine is darker and calmer than <code>grass</code>.</p>
 <h2 id="snow-and-trails">Snow and trails</h2>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/snow.webp"><img src="../img/docs/snow.webp" srcset="../img/docs/snow-small.webp 1000w, ../img/docs/snow.webp 1600w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1600" height="900" loading="lazy" alt="A path of earth leads up a snowy hill between banks of snow and ice"></a><figcaption>Snow and ice on hills, with an edge of each along a path.</figcaption></figure>
 <p>Add a <code>SnowTrail</code> component to a thing that moves over snow, at the height where it touches the ground. It leaves marks on every snowy surface below it:</p>
 <div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Kind</th><th scope="col">Looks like</th></tr></thead><tbody><tr><td><code>Footprints</code></td><td>Single prints, left and right in turn</td></tr><tr><td><code>Path</code></td><td>One wide groove with snow piled up along its sides</td></tr><tr><td><code>Skis</code></td><td>Two thin lines</td></tr><tr><td><code>Treads</code></td><td>Two bands with cross bars, as wheels and tank tracks leave them</td></tr></tbody></table></div>
+<figure data-clips style="max-width:768px"><div class="clip"><img src="../clips/trails.webp" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="960" height="540" aria-label="Four balls leave footprints, a groove, ski lines and tire treads in snow"><source src="../clips/trails.mp4" type="video/mp4"></video></div><figcaption>The four kinds of trails.</figcaption></figure>
 <p><code>width</code> is the width of the whole trail and <code>depth</code> how deep it presses. Turn <code>active</code> off while the thing is in the air.</p>
 <p>Trails are kept in a square of the world, set in the scene's environment: <strong>Snow trail middle</strong> and <strong>Snow trail area</strong>. The square has 2048 pixels on each side, so a smaller one gives finer trails: 32 units wide is fine enough for footprints. <strong>Snow trail refill</strong> lets snow cover the trails again after that many seconds. <strong>Trail depth</strong> on the material sets how strong they look.</p>
 <h2 id="water">Water</h2>
 <ul><li><strong>Shore foam</strong> is the width of the foam where water meets land or anything that stands in it.</li><li><strong>Clearness</strong> is how far one sees into the water. Shallow places show the ground, deep ones the deep color.</li><li><strong>Light on the ground</strong> is the bright net that waves throw on everything below the surface.</li><li><strong>Rings</strong> spread from every <code>Presence</code> that touches the surface.</li></ul>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/shore.webp"><img src="../img/docs/shore.webp" srcset="../img/docs/shore-small.webp 1000w, ../img/docs/shore.webp 1600w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1600" height="900" loading="lazy" alt="Clear water at a shore with foam along its edge"></a><figcaption>Foam, clear shallows and light on the ground.</figcaption></figure>
 <p>When the camera dives below the surface, the picture changes on its own: things fade into the color of the water, red first, the picture sways, and beams of light fall in from where the sun stands. The surface seen from below shows the sky straight above and mirrors the water further out.</p>
-<p>This works for water that lies flat. The nearest body of water to the camera is the one that counts.</p>
+<figure data-clips style="max-width:768px"><div class="clip"><img src="../clips/under_water.webp" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="960" height="540" aria-label="The camera sinks slowly into a pond, and the water line rises through the picture"><source src="../clips/under_water.mp4" type="video/mp4"></video></div><figcaption>Diving into the pond.</figcaption></figure>
+<p>The view under water works for water that lies flat. The nearest body of water to the camera is the one that counts.</p>
+<p>A script asks for the surface with <code>water.height(place)</code>, or <code>Water.Height(place)</code> in C#. It says how high the water is there at this moment, waves included, and <code>nil</code> (<code>null</code>) where there is no water. This makes a boat ride the waves:</p>
+<pre tabindex="0"><code><span class="k">function</span> Boat:update()
+    <span class="k">local</span> place = self.entity.position
+    <span class="k">local</span> height = water.height(place)
+    <span class="k">if</span> height <span class="k">then</span>
+        place.y = height
+        self.entity.position = place
+    <span class="k">end</span>
+<span class="k">end</span></code></pre>
 <h2 id="mirror-images">Mirror images</h2>
 <p>Smooth things mirror what is on the screen:</p>
 <ul><li>A normal material mirrors when its <strong>Roughness</strong> is below 0.45, more the smoother it is. <strong>Mirror</strong> adds to that, for polished floors that should show clear images even when seen from above.</li><li><strong>Puddles</strong> on a ground material fills hollows on level ground with water.</li><li>Water mirrors what stands around it, and bends the view of what lies below.</li></ul>
+<figure data-clips style="max-width:768px"><div class="clip"><img src="../clips/mirror.webp" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="960" height="540" aria-label="The camera moves around a polished floor that mirrors pillars and a golden ball"><source src="../clips/mirror.mp4" type="video/mp4"></video></div><figcaption>A polished floor.</figcaption></figure>
 <p>Only things that are on the screen can be mirrored. Where an image would show something else, the sky shows instead. <strong>Mirror images</strong> in the scene's environment turns all of this off, which helps on phones and old computers.</p>
 <h2 id="skies">Skies</h2>
 <p>Select nothing, and the scene's settings show <strong>Ready-made sky</strong>: Clear, Fair, Overcast, Storm, Golden hour, Sunset, Night, Aurora and Candy. Picking one sets the colors, the clouds and the light from the sky, and gives the scene's sun the color, the strength and the height that belong to it. The sun keeps shining from the same side. Then adjust it under <strong>Clouds, stars and picture</strong>:</p>
 <ul><li><strong>Clouds</strong> says how much of the sky they cover. They have a softness, a size, a speed, and a color in the light and in the shade.</li><li><strong>Glow at the horizon</strong> is the light around a low sun.</li><li><strong>Stars</strong>, <strong>Northern lights</strong>, and a <strong>Moon instead of the sun</strong> for nights.</li><li><strong>Picture</strong> takes an image of a whole sky, twice as wide as high, such as a panorama photo. It takes the place of the colors, the sun and the stars, and the scene gets its light and fog from the picture. Clouds can still move over it.</li></ul>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/skies.webp"><img src="../img/docs/skies.webp" srcset="../img/docs/skies-small.webp 1000w, ../img/docs/skies.webp 1936w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1936" height="1096" loading="lazy" alt="The same scene under nine skies"></a><figcaption>The nine ready-made skies.</figcaption></figure>
 <p>Water and smooth things mirror the sky, clouds included. A script changes the sky while the game runs with <code>sky.set(&quot;Sunset&quot;)</code>, or <code>Sky.Set(&quot;Sunset&quot;)</code> in C#.</p>
+<figure data-clips style="max-width:960px"><div class="clip"><img src="../clips/skies.webp" width="1920" height="720" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="1920" height="720" aria-label="The same landscape under one sky after another"><source src="../clips/skies.mp4" type="video/mp4"></video></div><figcaption>Skies change the light of the whole scene.</figcaption></figure>
 <h2 id="looks">Looks</h2>
 <p>A look changes the finished picture and gives a scene its mood. Pick one under <strong>Look</strong> in the scene's environment: Plain, Natural, Vivid, Warm, Cold, Cinematic, Dreamy, Noir or Retro. Then adjust it with the numbers below: brightness, contrast, color, warmth, glow, dark corners, fade and grain.</p>
-<p><strong>Glow</strong> lets bright places shine into their surroundings, such as snow in the sun, fire and lamps. <strong>Glow from</strong> says how bright a place must be for that.</p>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/looks.webp"><img src="../img/docs/looks.webp" srcset="../img/docs/looks-small.webp 1000w, ../img/docs/looks.webp 1936w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1936" height="1096" loading="lazy" alt="The same scene in nine looks"></a><figcaption>The nine looks.</figcaption></figure>
+<p><strong>Glow</strong> lets bright places shine into their surroundings, such as snow in the sun, fire and lamps. <strong>Glow from</strong> says how bright a place must be for that. The engine keeps how bright things really are, even when the screen shows them all as white: a lamp with a strong glow color shines much further than a white wall. Sprites, plain colors and the interface are pictures, not light, so white text glows no more than paper does. Brightness works on the light too, so a darker picture brings back what was too bright to see.</p>
+<p>On Low quality, with glow off, and on the few devices that cannot draw such pictures, glow and brightness work on the finished picture. That is faster, and strong lamps glow less.</p>
 <p>Plain leaves the picture as the lighting made it and costs nothing. In code: <code>environment.look = Look::preset(LookPreset::Warm)</code>.</p>
 <h2 id="shadows-and-corner-shade">Shadows and corner shade</h2>
 <p>In the scene's environment:</p>
-<ul><li><strong>Shadow detail</strong> is the size of the shadow picture: low, medium, high or very high. <strong>Shadow distance</strong> is how far from the camera shadows reach. A short distance with high detail gives the sharpest shadows.</li><li><strong>Shadow softness</strong> blurs their edges, and <strong>Shadow strength</strong> makes them lighter.</li><li><strong>Corner shade</strong> darkens corners and gaps between things, which is called ambient occlusion. <strong>Corner shade reach</strong> is how far away something can be and still darken a place. Zero strength turns it off and saves the work. Grass takes part: it gets darker next to a wall or a crate.</li></ul>
+<ul><li><strong>Shadow distance</strong> is how far from the camera sharp shadows reach. The engine draws several shadow pictures: small, sharp ones close to the camera, and wider ones around them. On High and Ultra, one more goes three times as far with softer shadows. Low has two of them, Medium three.</li><li><strong>Shadow detail</strong> is the size of each of these pictures: low, medium or high. A short distance with high detail gives the sharpest shadows. High shows on Ultra quality only.</li><li><strong>Shadow softness</strong> blurs their edges, and <strong>Shadow strength</strong> makes them lighter. Softness above 1 uses wider pictures close by, so shadows stay soft there too.</li><li><strong>Corner shade</strong> darkens corners and gaps between things, which is called ambient occlusion. <strong>Corner shade reach</strong> is how far away something can be and still darken a place. Zero strength turns it off and saves the work. Grass takes part: it gets darker next to a wall or a crate.</li></ul>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/shade.webp"><img src="../img/docs/shade.webp" srcset="../img/docs/shade-small.webp 1000w, ../img/docs/shade.webp 1608w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1608" height="450" loading="lazy" alt="The same scene without and with shadows and corner shade"></a><figcaption>Shadows and corner shade hold things to the ground.</figcaption></figure>
+<p>Shadows of things that stand still are kept and not drawn anew for every picture. They cost next to nothing until the camera has walked on a bit. What costs is a sun that moves all the time, and many things that do.</p>
 <p>On phones and old computers, use low shadow detail and turn corner shade off.</p>
+<figure style="max-width:600px"><a class="zoom" href="../img/docs/environment.webp"><img src="../img/docs/environment.webp" width="996" height="1140" loading="lazy" alt="All settings of a scene's environment: sky, shadows, surfaces and look"></a><figcaption>Everything on this page that belongs to the scene, in the inspector. It shows when nothing is selected.</figcaption></figure>
 </article></main>
 </div>
 <footer>
@@ -132,12 +166,15 @@
         <a href="../docs/assistant-tools.html">The assistant's tools</a>
         <a href="../docs/scripting.html">Scripting in Lua</a>
         <a href="../docs/csharp.html">Scripting in C#</a>
+        <a href="../docs/rust.html">Games in Rust</a>
         <a href="../docs/script-api.html">Script functions</a>
         <a href="../docs/models.html">3D models</a>
+        <a href="../docs/2d.html">2D games</a>
         <a href="../docs/animation.html">Animation</a>
         <a href="../docs/landscape.html">Landscapes</a>
         <a href="../docs/worlds.html">Worlds from text</a>
         <a href="../docs/interface.html">User interfaces</a>
+        <a href="../docs/questions.html">Common questions</a>
       </nav>
       <a class="maker" href="https://urage.net/">
         <img src="../img/urage.webp" width="72" height="72" alt="">

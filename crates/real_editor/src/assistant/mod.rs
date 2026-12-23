@@ -4,11 +4,13 @@
 
 mod animation;
 mod files;
+mod generate;
 mod interface;
 mod particles;
 mod prefabs;
-mod ron_text;
+pub(crate) mod ron_text;
 mod sight;
+mod sprites;
 mod tools;
 
 #[cfg(test)]
@@ -29,7 +31,7 @@ use real_mcp::{text_result, tools_file, Door};
 use serde_json::{json, Value};
 
 use crate::editor::Editor;
-use crate::screen::Screen;
+use crate::screen::{photo, Screen};
 
 pub use files::set_up;
 pub use tools::{call, document, list};
@@ -150,6 +152,8 @@ pub enum Outcome {
     /// Answers after some time, for input that is held for a while.
     After(Duration, String),
     Picture(View, Option<(u32, u32)>),
+    /// A picture as PNG that is there already, and words about it.
+    Shown(Vec<u8>, String),
 }
 
 /// What tools change besides the editor itself.
@@ -273,6 +277,10 @@ impl Assistant {
                     self.later
                         .push((Instant::now() + time, text, request.answer));
                 }
+                Ok(Outcome::Shown(png, text)) => {
+                    note(&text);
+                    request.answer.send(with_picture(png, &text)).ok();
+                }
                 Ok(Outcome::Picture(view, size)) => {
                     self.pictures
                         .push((view, size, request.answer, Instant::now()));
@@ -328,13 +336,9 @@ impl Assistant {
                 size,
             );
             let result = match picture {
-                Ok((png, width, height)) => json!({
-                    "content": [
-                        { "type": "text", "text": format!("{width} x {height} pixels") },
-                        { "type": "image", "data": base64::encode(png), "mimeType": "image/png" },
-                    ],
-                    "isError": false,
-                }),
+                Ok((png, width, height)) => {
+                    with_picture(png, &format!("{width} x {height} pixels"))
+                }
                 Err(problem) => text_result(problem, true),
             };
             answer.send(result).ok();
@@ -346,6 +350,16 @@ impl Drop for Assistant {
     fn drop(&mut self) {
         Door::remove(self.door.process);
     }
+}
+
+fn with_picture(png: Vec<u8>, text: &str) -> Value {
+    json!({
+        "content": [
+            { "type": "text", "text": text },
+            { "type": "image", "data": base64::encode(png), "mimeType": "image/png" },
+        ],
+        "isError": false,
+    })
 }
 
 fn serve(stream: TcpStream, key: &str, requests: &Sender<Request>) {
@@ -409,42 +423,18 @@ fn take_picture(
             .unwrap_or((1280, 720)),
     };
     let size = (size.0.clamp(16, 4096), size.1.clamp(16, 4096));
-    let texture = renderer.device().create_texture(&wgpu::TextureDescriptor {
-        label: Some("assistant picture"),
-        size: wgpu::Extent3d {
-            width: size.0,
-            height: size.1,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: renderer.format(),
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-        view_formats: &[],
-    });
-    let target = texture.create_view(&Default::default());
-    match (view, &mut editor.workspace) {
-        (View::Window, _) => screen.draw(renderer, editor, shapes, pixels_per_point, &target, size),
-        // Always laid out for the picture's own size: the game view may be
-        // hidden, and then has the size it had when it was last in front.
-        (View::Game, Some(workspace)) => workspace.render_game_as(renderer, &target, size),
-        (_, Some(workspace)) => workspace.render(index, renderer, &target, size),
-        (_, None) => {}
-    }
-    let picture = renderer.read(&texture)?;
-    let mut rgba = picture.rgba;
-    let blue_first = matches!(
-        renderer.format(),
-        wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb
-    );
-    for pixel in rgba.chunks_exact_mut(4) {
-        if blue_first {
-            pixel.swap(0, 2);
+    let mut image = photo(renderer, size, |renderer, target| {
+        match (view, &mut editor.workspace) {
+            (View::Window, _) => {
+                screen.draw(renderer, editor, shapes, pixels_per_point, target, size)
+            }
+            // Always laid out for the picture's own size: the game view may be
+            // hidden, and then has the size it had when it was last in front.
+            (View::Game, Some(workspace)) => workspace.render_game_as(renderer, target, size),
+            (_, Some(workspace)) => workspace.render(index, renderer, target, size),
+            (_, None) => {}
         }
-        pixel[3] = 255;
-    }
-    let mut image = image::RgbaImage::from_raw(size.0, size.1, rgba).ok_or("no picture")?;
+    })?;
     if size.0 > WIDEST {
         let height = (size.1 as f32 * WIDEST as f32 / size.0 as f32).round() as u32;
         let filter = image::imageops::FilterType::Triangle;

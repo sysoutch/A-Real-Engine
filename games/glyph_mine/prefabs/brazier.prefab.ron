@@ -1,0 +1,31 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Brazier"),
+            components: {
+                "Dimension": D2,
+                "Text2d": (text: "     xOl    \n  oxXNNKxo  \n l0O0O0kxkc \n oXOkkxxk0l \n lXK0KK00Kl \n l0000OOOOo \n kKK0000KKk \n lxdokkddxo ", size: 0.25, column: 0.5, anchor: Bottom, font: Some("monospace"), colors: "     ddd    \n  18ddddaa  \n 66668d9111 \n 3561111422 \n ccc6ccb334 \n 0466666442 \n 23346b5332 \n 7774da0770 ", palette: [(0.1329, 0.3763, 0.1144, 1), (0.1384, 0.162, 0.3005, 1), (0.1529, 0.4793, 0.0999, 1), (0.2232, 0.6172, 0.0648, 1), (0.2307, 0.3916, 0.2542, 1), (0.2874, 0.521, 0.1812, 1), (0.3095, 0.3613, 0.3968, 1), (0.3372, 0.3515, 0.0976, 1), (0.3515, 0.2307, 0.2961, 1), (0.3663, 0.1441, 0.1812, 1), (0.3916, 0.0844, 0.0742, 1), (0.402, 0.4793, 0.2664, 1), (0.5089, 0.552, 0.552, 1), (0.7529, 0.2502, 0.0578, 1)], backing: (0, 0, 0, 1)),
+                "Collider": (shape: Box(size: (1, 0.7, 1)), offset: (0, 0.35, 0)),
+                "Scripts": [(file: "scripts/brazier.lua")],
+            },
+        ),
+        (
+            name: Some("Flame"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0, 1.5, 0.05)),
+                "Text2d": (text: "", size: 0.25, column: 0.5, anchor: Bottom, font: Some("monospace"), unlit: true),
+                "Scripts": [(file: "scripts/spray.lua", values: {"kind": Text("bowl"), "burning": Bool(false)})],
+            },
+        ),
+        (
+            name: Some("Light"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0, 0.8, 0)),
+                "Light2d": (color: (1, 0.3515, 0.0723), intensity: 0, range: 8, shadows: 0.85, softness: 0.5, glow_depth: 2.3),
+            },
+        ),
+    ],
+)

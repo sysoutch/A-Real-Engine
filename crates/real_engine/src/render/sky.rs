@@ -157,7 +157,7 @@ impl SkyPreset {
             Self::Storm => (
                 srgb(0.16, 0.20, 0.27),
                 srgb(0.42, 0.48, 0.53),
-                0.7,
+                1.0,
                 Skybox {
                     clouds: 0.85,
                     cloud_softness: 0.6,
@@ -202,7 +202,7 @@ impl SkyPreset {
             Self::Night => (
                 srgb(0.03, 0.06, 0.17),
                 srgb(0.13, 0.20, 0.36),
-                0.7,
+                1.8,
                 Skybox {
                     clouds: 0.3,
                     cloud_softness: 0.7,
@@ -217,7 +217,7 @@ impl SkyPreset {
             Self::Aurora => (
                 srgb(0.02, 0.06, 0.16),
                 srgb(0.09, 0.24, 0.33),
-                0.8,
+                1.8,
                 Skybox {
                     sun_size: 1.0,
                     moon: true,
@@ -251,8 +251,8 @@ impl SkyPreset {
             Self::Storm => (55.0, Vec3::new(0.80, 0.88, 1.0), 0.6),
             Self::GoldenHour => (20.0, Vec3::new(1.0, 0.76, 0.46), 3.0),
             Self::Sunset => (8.0, Vec3::new(1.0, 0.62, 0.40), 2.6),
-            Self::Night => (42.0, Vec3::new(0.55, 0.70, 1.0), 0.7),
-            Self::Aurora => (35.0, Vec3::new(0.50, 0.78, 1.0), 0.5),
+            Self::Night => (42.0, Vec3::new(0.55, 0.70, 1.0), 1.0),
+            Self::Aurora => (35.0, Vec3::new(0.50, 0.78, 1.0), 0.8),
             Self::Candy => (38.0, Vec3::new(1.0, 0.86, 0.82), 2.4),
         }
     }

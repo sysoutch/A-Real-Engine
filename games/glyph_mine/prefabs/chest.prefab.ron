@@ -1,0 +1,15 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Chest"),
+            components: {
+                "Dimension": D2,
+                "Text2d": (text: " Okxxxxddxxxk \n KKNNXXNXXX00 \n OOKKKKKKXKOO \n OOOO0KK0OOOO \n OkOO0O0OOOOk \n kkxkxxxxxxkk \n 0OOOOOOOOkkO \n dk0KXNWN0Okd \n cxNNNNNNNXxc \n OOOO0KK0O0OO \n OkOO0O0OkOOk \n kkxkxxxxxkkk ", size: 0.25, column: 0.5, anchor: Bottom, font: Some("monospace"), colors: " 13bcbbbbbb11 \n 66ccccabbb31 \n 33aaaaaaaa41 \n 00337aa73301 \n 005594775500 \n 004888888401 \n 16cccbbbbb31 \n 459aaddd9954 \n 22dddddddd22 \n 00337aa73301 \n 005594775500 \n 004888888401 ", palette: [(0.1981, 0.2122, 0.3813, 1), (0.2195, 0.2664, 0.4793, 1), (0.2831, 0.0976, 0.0152, 1), (0.3467, 0.2462, 0.3813, 1), (0.3813, 0.1812, 0.2232, 1), (0.3864, 0.1329, 0.1529, 1), (0.4342, 0.314, 0.4125, 1), (0.4793, 0.2502, 0.1559, 1), (0.5271, 0.1441, 0.107, 1), (0.5333, 0.2384, 0.0704, 1), (0.7305, 0.314, 0.0953, 1), (0.7758, 0.2159, 0.1095, 1), (0.7758, 0.305, 0.162, 1), (0.9823, 0.6584, 0.0545, 1)], backing: (0, 0, 0, 1), rows: 6),
+                "Collider": (shape: Box(size: (1.2, 0.8, 1)), offset: (0, 0.4, 0)),
+                "Shadow2d": (size: Some((1.4, 0.7)), offset: (0, 0.45)),
+                "Scripts": [(file: "scripts/chest.lua")],
+            },
+        ),
+    ],
+)

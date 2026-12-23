@@ -1,0 +1,215 @@
+# Scripting
+
+Scripts are written in Lua 5.4, or in [C#](csharp.md). This page is about Lua.
+Scripts are files in the project that end in `.lua`. All functions are listed in [script functions](script-api.md), and
+`games/coin_rush` is a complete small game with five levels, menus and saved
+progress.
+
+## A first script
+
+Select an object in the editor, press **Add script**, then **New script…**.
+The file opens in the program your computer uses for `.lua` files.
+
+![The editor with a selected object whose script shows its values in the inspector](../img/docs/script.webp "A script on an object. The values at its top are fields in the inspector.")
+
+```lua
+local Player = {
+	speed = 5, -- can be changed in the inspector
+}
+
+-- Once, before the first update.
+function Player:start()
+	self.home = self.entity.position
+end
+
+-- Every frame. `dt` is the time since the last one, in seconds.
+function Player:update(dt)
+	local entity = self.entity
+	entity.position = entity.position + input.direction() * self.speed * dt
+end
+
+return Player
+```
+
+- `self` belongs to one object. Keep your own values in it.
+- `self.entity` is the object in the scene.
+- Numbers, text, true/false and `vec(x, y, z)` in the table at the top appear in
+  the inspector. Names that start with `_` do not.
+- Saving the file changes the running game at once. Objects keep their values.
+
+## When functions are called
+
+| Function | When |
+| --- | --- |
+| `start()` | Once, before the first update |
+| `update(dt)` | Every frame |
+| `fixed_update(dt)` | 60 times a second, before each physics step. Move physics objects here |
+| `on_touch(other)` | Something started touching this object, or entered its sensor |
+| `on_leave(other)` | It stopped touching |
+| `on_click(button)` | A button of the interface was pressed: this object, or one inside of it |
+| `on_animation_end(name)` | An animation that does not repeat is over, here or on something that belongs to this object |
+| `on_change(bar, value)` | The player moved a slider, in the same way |
+
+## Vectors
+
+`vec(1, 2, 3)` has `x`, `y` and `z`. Vectors can be added, subtracted, and
+multiplied or divided by a number. They have `length()`, `normalized()`,
+`dot(other)`, `cross(other)`, `distance(other)`, `lerp(other, part)`,
+`limited(longest)` and `copy()`.
+
+Reading `entity.position` gives a copy, so change it as a whole:
+
+```lua
+local place = entity.position
+place.y = 0
+entity.position = place
+```
+
+In 2D, `z` decides what is drawn in front.
+
+## Waiting
+
+```lua
+self:after(2, function() self.entity:destroy() end)
+local blinking = self:every(0.5, function() print("blink") end)
+self:cancel(blinking)
+
+self:task(function()
+	print("three")
+	wait(1)
+	print("two")
+end)
+```
+
+To change something smoothly, use `tween`. It calls the function every frame with
+a number that goes from 0 to 1:
+
+```lua
+local from, to = self.entity.position, vec(0, 5, 0)
+self:tween(0.5, function(part)
+	self.entity.position = from:lerp(to, part)
+end, { ease = "bounce", done = function() print("there") end })
+```
+
+`ease` can be `"smooth"` (the usual one), `"linear"`, `"in"`, `"out"`, `"back"`
+(goes a little too far) or `"bounce"`.
+
+[![Six balls move from side to side at the same time, each with another easing, with the name of it next to the ball](../clips/docs/easing.webp "The six kinds of `ease`, started at the same moment.")](../clips/docs/easing.mp4)
+
+## Animations
+
+[Animation](animation.md) explains how characters and sprites move.
+
+## Saving
+
+`save.write` keeps a value for the next time the game is played, and `save.read`
+gives it back, or nil when there is none:
+
+```lua
+function Score:start()
+	self.best = save.read("best") or 0
+end
+
+function Score:finish(points)
+	if points > self.best then
+		save.write("best", points)
+	end
+end
+```
+
+A value is a number, text, true or false, a vector, or a table of those, so one
+table can hold a whole saved game. Objects cannot be saved: keep their names or
+positions. `save.write("best", nil)` forgets a value.
+
+On Windows, the values are files in `%APPDATA%\<name of the game>\saves`. In a
+browser, the browser keeps them for the website. A game that is tried out in the
+editor has its own in `.editor/saves` of the project. Delete that folder to start
+fresh.
+
+## Sounds and music
+
+Sound files lie in the folder `sounds` of the project, as wav, ogg, mp3 or flac.
+`audio.play("coin")` plays one once. Music runs in a loop until other music takes
+its place:
+
+```lua
+function Game:start()
+	audio.music("music", { fade = 2 })
+end
+```
+
+Long files are unpacked bit by bit while they play, in browsers too, so a song
+takes little memory. Ogg is the best choice for music: a minute has about half a
+megabyte. A browser stays silent until the player clicks or presses a key, and the
+engine pauses the music while its tab is hidden.
+
+Give players a slider for each kind of sound, and keep what they chose:
+
+```lua
+audio.set_volume("music", 0.5)
+save.write("music", 0.5)
+```
+
+No song yet? The [Beat Maker](https://urage.net/tools/audio/beat-maker/) by URage
+makes one in the browser. Save it as a wav file and put it into `sounds`. The songs
+of our own games come from it, too.
+
+## Several scripts
+
+```lua
+other:script("health").points       -- a value of another object's script
+other:script("health"):hurt(5)      -- calls one of its functions
+other:send("hurt", 5)               -- calls it in all scripts that have it
+local Game = require("game")        -- shares scripts/game.lua between scripts
+```
+
+## Text, buttons and bars
+
+[User interfaces](interface.md) explains how to make them.
+
+```lua
+function Menu:on_click(button)
+	if button.name == "Play" then
+		self.entity.visible = false
+	end
+end
+
+find("Score").text = "Score: " .. score
+find("Health").value = 0.5 -- half full
+if input.mouse_pressed("left") and not ui.hovered() then shoot() end
+```
+
+## Any component
+
+Everything in the inspector can be read and changed by its name in the scene
+file:
+
+```lua
+self.entity:set("PointLight", { intensity = 5 })
+print(self.entity:get("PointLight").intensity)
+spawn({ name = "Box", MeshRenderer = {}, Collider = {}, RigidBody = {} }, vec(0, 5, 0))
+```
+
+## Mistakes
+
+A mistake is shown in the console with the file and line. That script then rests
+on that object until the file is fixed, and everything else goes on. Endless
+loops are stopped. Scripts cannot reach files or programs on the computer.
+
+![The console names the script, the line and what went wrong](../img/docs/mistake.webp "A mistake in the console, with its file and line.")
+
+## Adding functions from Rust
+
+```rust
+app.world.resource_mut::<ScriptApi>().function(
+    "game.add_score",
+    "points",
+    "Adds to the score",
+    |world, args| {
+        world.resource_mut::<Score>().0 += args.number(0)?;
+        Ok(())
+    },
+);
+```
+
+[Games in Rust](rust.md#functions-for-lua-and-c) shows where this code goes.

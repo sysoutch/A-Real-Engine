@@ -1,0 +1,35 @@
+@use "mixins" as *;
+
+/* Made with the tools of URage: songs to listen to, and two pictures */
+.tools { background: var(--paper); padding-block: 64px; }
+.tools .text h3 { margin-top: 16px; }
+.tools .text h2 + p { color: var(--ink-soft); }
+.songs { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.songs li {
+  position: relative; display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; column-gap: 16px; align-items: center;
+  padding-block: 14px; border-bottom: 1px solid var(--line);
+}
+.songs button {
+  grid-row: span 2; display: grid; place-content: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--button); color: #fff; cursor: pointer; transition: transform 140ms var(--ease);
+  /* All of the row starts the song. */
+  &::after { content: ""; position: absolute; inset: 0; }
+  &:active { transform: scale(0.95); }
+}
+@include mouse { .songs li:hover button { background: var(--button-over); } }
+.songs .song { grid-column: 2; font-weight: 500; font-size: 20px; line-height: 1.3; }
+.songs .kind { grid-column: 2; color: var(--ink-soft); font-size: 16px; line-height: 1.5; }
+.songs .length { grid-column: 3; grid-row: 1 / span 2; color: var(--ink-soft); font-size: 16px; font-variant-numeric: tabular-nums; }
+/* How far the song is, on the line below it. */
+.songs li::after {
+  content: ""; position: absolute; inset: auto 0 -1px; height: 3px; background: var(--button);
+  transform: scaleX(var(--heard, 0)); transform-origin: left;
+}
+.made { display: grid; gap: 48px; margin-top: 64px; }
+.made img { width: 100%; border-radius: var(--radius); }
+.made h3 { margin: 20px 0 4px; }
+.made p { color: var(--ink-soft); max-width: 34em; }
+.tools .more { margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--line); }
+@include from(tablet) { .made { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; } }
+@include from(laptop) { .tools { padding-block: 96px; } .tools .split { align-items: center; } }
+@include from(desktop) { .made { gap: 48px; } }

@@ -24,7 +24,12 @@
 | Scenes | RON text files | Readable and easy to diff |
 | Platforms | Windows, web, Android, then Linux, macOS, iOS | Consoles need licensed SDKs |
 | Web graphics | WebGPU, with WebGL2 fallback | No compute or storage buffers in core rendering, so both work |
-| Blending | In sRGB on every platform | Browsers with WebGPU offer nothing else, and a game should look the same everywhere. To revisit with HDR (REND-9) |
+| Blending | In sRGB on every platform | Browsers with WebGPU offer nothing else, and a game should look the same everywhere. Looked at again with HDR (REND-9) and kept, so that see-through things and sprites look as before |
+| HDR picture | 16-bit floats that hold light as film would show it, going on above 1 for what is brighter than white. The last step takes that back, applies exposure to the light, and film once | Blending and smooth edges stay the same with and without HDR, and every look and sky keeps its character. The alpha of the picture says how much of a pixel is light, so sprites and plain colors do not glow like lamps |
+| Shadow maps | Up to four of the same size, as layers of one 16-bit texture, reaching a ninth, a third, one and three times the shadow distance. They follow the camera in steps of a sixteenth of their width | Sharp close by, and shadows on far hills. Steps of whole pixels keep shadows from crawling, and large steps let them be kept. A map of 4096 pixels needs 128 MB for all four, so only Ultra has it |
+| Shadows of still things | Kept in a second texture once something moves in front of them, and copied from there. A number made of all still things in a map tells when they have to be drawn again | Most of a scene stands still. Where nothing moves, a map is not touched at all |
+| Resolution by itself | With quality on auto, 3D pictures get smaller in steps down to 60 percent before the level goes down. A larger one is tried after ten fast seconds; one that was too much waits twice as long each time | A smaller picture is seen less than missing effects. Waiting longer each time ends the back and forth. If fewer pixels do not help, the processor is slow, and the picture gets sharp again |
+| When HDR is used | Only in 3D, with glow or exposure in the look, glow not off, and a graphics card that can blend and smooth such pictures. It does not go back and forth | Low quality, flat games and weak WebGL2 devices keep the cheap way. Building the shader programs for the other kind takes a browser seconds |
 | Volumetrics | Ray marching in fragment shaders, on every platform | No compute shaders, so WebGL2 works with fewer steps |
 | Ray tracing | Optional extra after volumetrics, never required | Experimental in `wgpu`, and not available on web or most phones |
 | Tests | Short, on behavior that breaks silently | Effort goes into implementation |
@@ -37,6 +42,7 @@
 | Quality presets | Low, Medium, High, Ultra, with an auto-tune that steps down when frames drop. Low has no mirror images, corner shade or glow, 1024 pixel shadows, a lower render resolution and low-poly variants. It keeps fog, plain shadows and the color part of looks | The same kinds of switches as Bottlefield's. The profiler decides the rest |
 | Model variants | `name.glb` and `name_low.glb` are variants of each other. One component shows the right one by distance and by quality preset; the editor's replacer swaps by hand | LODs and the object replacer are the same thing |
 | Generated models | One shared `assets/` library. At most 3 MB for the full version, 150 KB for the low-poly one, pictures at most 1024 pixels wide. Remeshed with QuadRemesher | Examples, hub presets and the replacer draw from one place, and the repository stays small |
+| Larger things | Put together from models of single parts (door, window, trunk), never made as one | Every part gets its own texture and triangles, so it stays sharp |
 | URage Now | Optional add-on. The editor's panel only shows when a server answers | The engine must be complete without it |
 | HTML interfaces | The engine's own interface is the standard. On web a game may also lay an HTML page over the game and talk to scripts | Bottlefield's interface is 49,000 lines of HTML and CSS |
 | Custom shaders | A small piece of shader code that plugs into the built-in lighting, before the Bottlefield slice | Liquid level, glass and bullet holes need it |

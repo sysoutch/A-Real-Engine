@@ -1,0 +1,34 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Chaser"),
+            components: {
+                "Collider": (shape: Sphere(radius: 0.5)),
+                "RigidBody": (),
+                "Presence": (radius: 0.8),
+                "Scripts": [(file: "scripts/chaser.lua")],
+            },
+        ),
+        (
+            name: Some("Spikes"),
+            parent: Some(0),
+            prefab: Some("models/chaser.glb"),
+            components: {},
+        ),
+        (
+            name: Some("Face"),
+            parent: Some(0),
+            prefab: Some("models/chaser_face.glb"),
+            components: {},
+        ),
+        (
+            name: Some("Mark"),
+            parent: Some(0),
+            components: {
+                "UiElement": (follow: true, position: (0, -62), visible: false),
+                "UiIcon": (name: "warning", filled: true, size: 44, color: (1, 0.52, 0.03, 1), outline: 3),
+            },
+        ),
+    ],
+)
