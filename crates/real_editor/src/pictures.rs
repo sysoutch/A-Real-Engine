@@ -383,6 +383,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "web" => web_tour(&mut robot, folder),
         "letters" => letters_tour(&mut robot, folder),
         "worlds" => worlds_tour(&mut robot, folder),
+        "plants" => plants_tour(&mut robot, folder),
         "sprites" => sprites_tour(&mut robot, folder),
         "urage" => urage_tour(&mut robot, folder),
         "panels" => panels_tour(&mut robot, folder, &PANEL_SIZES),
@@ -390,7 +391,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "panels large" => panels_tour(&mut robot, folder, &PANEL_SIZES[2..]),
         _ if part.starts_with("docs") => docs::tour(&mut robot, folder, part[4..].trim()),
         _ => Err(format!(
-            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, previews, phones, export, worlds, sprites, urage, panels, letters"
+            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, previews, phones, export, worlds, plants, sprites, urage, panels, letters"
         )),
     }
 }
@@ -741,6 +742,56 @@ fn worlds_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     camera.look_at(Vec3::new(-8.0, 0.0, 7.0), 15.0);
     robot.wait(120);
     robot.save_picture(&folder.join("worlds.png"))
+}
+
+/// Every plant of the menu, its settings, and the same place as a cartoon.
+fn plants_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
+    let project = folder.join(format!("project-{}-plants", std::process::id()));
+    let recipe = Recipe::new("Plants", Kind::ThreeD, Game::Empty);
+    robot.editor.create(&project, &recipe);
+    robot.wait(3);
+    robot.size = (1600, 1000);
+    let mut x = -8.0;
+    for kind in crate::objects::TEMPLATES {
+        if kind.group == crate::objects::PLANTS {
+            robot.workspace().run(Action::Create(kind.name, None));
+            robot.wait(2);
+            let id = robot.workspace().selection[0];
+            let place = real_engine::prelude::Transform::from_xyz(x, 0.0, -4.0);
+            robot
+                .workspace()
+                .document
+                .edit(id, |node| node.set_transform(&place));
+            x += 3.4;
+        }
+    }
+    let camera = &mut robot.workspace().camera;
+    camera.turn_to(0.35, -0.22);
+    camera.look_at(Vec3::new(0.5, 1.2, -3.0), 4.6);
+    robot.wait(30);
+    robot.save_picture(&folder.join("1-plants.png"))?;
+    let menu = robot.spot("menu Create")?;
+    robot.click(menu);
+    robot.wait(8);
+    robot.save_picture(&folder.join("2-menu.png"))?;
+    robot.click(menu);
+    for (number, name) in [(3, "toon"), (4, "toon dots")] {
+        let object = find_by_name(&robot.workspace().document, "Ball").ok_or("no ball")?;
+        let material = robot.workspace().new_material(Some(name));
+        let workspace = robot.workspace();
+        workspace.drop_asset(AssetKind::Material, &material, Vec3::ZERO, Some(object));
+        workspace.select(object, false);
+        workspace.camera.look_at(Vec3::new(1.0, 0.6, 0.0), 2.4);
+        workspace.material = Some(material);
+        workspace.content.folder = Some(AssetKind::Material);
+        robot.wait(60);
+        robot.save_picture(&folder.join(format!("{number}-{name}.png")))?;
+    }
+    robot.workspace().start();
+    robot.wait(30);
+    robot.save_picture(&folder.join("5-playing.png"))?;
+    robot.workspace().stop();
+    Ok(())
 }
 
 const PANEL_SIZES: [(u32, u32); 4] = [(900, 600), (1280, 720), (1920, 1080), (2560, 1440)];

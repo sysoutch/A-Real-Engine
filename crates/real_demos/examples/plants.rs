@@ -137,6 +137,13 @@ fn game(app: &mut App) {
     let ground = Material::lit(srgb(0.42, 0.60, 0.26)).metallic_roughness(0.0, 1.0);
     let material = world.resource_mut::<Assets<Material>>().add(ground);
     world.spawn(MeshRenderer { mesh, material });
+    // Bushes give way to a ball that lies in one.
+    let mesh = world.resource_mut::<Assets<Mesh>>().add(Mesh::sphere(0.4));
+    let red = Material::lit(srgb(0.9, 0.15, 0.12)).metallic_roughness(0.0, 0.35);
+    let material = world.resource_mut::<Assets<Material>>().add(red);
+    let ball = MeshRenderer { mesh, material };
+    let place = Transform::from_xyz(-2.1, 0.4, 5.75);
+    world.spawn((ball, place, Presence { radius: 0.4 }));
     let mut environment = world.resource_mut::<Environment>();
     environment.fog_density = 0.0;
     environment.shadow_distance = 40.0;

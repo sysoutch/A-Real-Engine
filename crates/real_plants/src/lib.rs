@@ -68,6 +68,8 @@ pub struct Plant {
     pub wind: f32,
     /// The trunk stops what runs into it. Bushes never do.
     pub solid: bool,
+    /// Drawn like a cartoon, see [`Surface::Toon`].
+    pub toon: bool,
 }
 
 impl Default for Plant {
@@ -109,6 +111,8 @@ struct PlantFile {
     wind: Option<f32>,
     #[serde(deserialize_with = "given")]
     solid: Option<bool>,
+    #[serde(deserialize_with = "given")]
+    toon: Option<bool>,
 }
 
 /// Files hold the value itself, without `Some`.
@@ -135,6 +139,7 @@ impl From<PlantFile> for Plant {
             blossom_color: file.blossom_color.unwrap_or(usual.blossom_color),
             wind: file.wind.unwrap_or(usual.wind),
             solid: file.solid.unwrap_or(usual.solid),
+            toon: file.toon.unwrap_or(usual.toon),
         }
     }
 }
@@ -166,6 +171,7 @@ impl Plant {
             blossom_color: Vec3::new(0.95, 0.42, 0.55),
             wind: 1.0,
             solid: true,
+            toon: false,
         }
     }
 
@@ -242,13 +248,17 @@ struct Kept {
     crown: Grown,
 }
 
+/// Its color, and whether it is drawn like a cartoon.
+type BarkLook = (Vec3, bool);
+
 /// Everything that grew so far, for the next plant with the same numbers.
 #[derive(Resource, Default, Clone)]
 pub struct Garden {
     shapes: Vec<Kept>,
     leaves: Vec<(LeafLook, Handle<Material>, Handle<Image>)>,
-    woods: Vec<(Vec3, Handle<Material>, [Handle<Image>; 2])>,
-    plain: Option<Handle<Material>>,
+    woods: Vec<(BarkLook, Handle<Material>, [Handle<Image>; 2])>,
+    /// Without and with the look of a cartoon.
+    plain: [Option<Handle<Material>>; 2],
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -259,6 +269,7 @@ struct LeafLook {
     blossoms: f32,
     blossom_color: Vec3,
     wind: f32,
+    toon: bool,
 }
 
 /// So many shapes or pictures are kept before unused ones are written over.
@@ -288,12 +299,11 @@ fn grow(world: &mut World, entity: Entity) {
     let plant = plant.sound();
     let mut garden = world.remove_resource::<Garden>().unwrap_or_default();
     let kept = garden.shape(world, &plant);
-    let wood = garden.wood(world, plant.wood_color);
+    let wood = garden.wood(world, plant.wood_color, plant.toon);
     let leaves = garden.leaves(world, &plant);
     let mut materials = world.resource_mut::<Assets<Material>>();
-    let plain = *garden.plain.get_or_insert_with(|| {
-        materials.add(Material::lit(Vec4::ONE).metallic_roughness(0.0, 0.9))
-    });
+    let plain =
+        *garden.plain[plant.toon as usize].get_or_insert_with(|| materials.add(matte(plant.toon)));
     world.insert_resource(garden);
     let trunk = kept
         .trunk
@@ -317,12 +327,25 @@ fn grow(world: &mut World, entity: Entity) {
     }
 }
 
+/// What bark and leaves are painted on.
+fn matte(toon: bool) -> Material {
+    if !toon {
+        return Material::lit(Vec4::ONE).metallic_roughness(0.0, 0.9);
+    }
+    let mut material = Material::toon(Vec4::ONE);
+    // Neither shines.
+    material.params.z = 0.0;
+    material.params.w = 0.0;
+    material
+}
+
 impl Garden {
     fn shape(&mut self, world: &mut World, plant: &Plant) -> Kept {
         // These change nothing about the shape.
         let key = Plant {
             wind: 0.0,
             solid: false,
+            toon: false,
             ..*plant
         };
         if let Some(known) = self.shapes.iter().find(|kept| kept.plant == key) {
@@ -376,6 +399,7 @@ impl Garden {
             blossoms: if needles { 0.0 } else { plant.blossoms },
             blossom_color: plant.blossom_color,
             wind: plant.wind,
+            toon: plant.toon,
         };
         if let Some((_, material, _)) = self.leaves.iter().find(|(known, ..)| *known == look) {
             return *material;
@@ -400,7 +424,7 @@ impl Garden {
         let material = Material {
             texture: Some(image),
             transparency: Transparency::Cutout(CUTOUT),
-            ..Material::lit(Vec4::ONE).metallic_roughness(0.0, 0.9)
+            ..matte(look.toon)
         }
         .with_sway(look.wind.max(0.0) * SWAY);
         let materials = &mut world.resource_mut::<Assets<Material>>();
@@ -409,8 +433,12 @@ impl Garden {
         material
     }
 
-    fn wood(&mut self, world: &mut World, color: Vec3) -> Handle<Material> {
-        if let Some((_, material, _)) = self.woods.iter().find(|(known, ..)| *known == color) {
+    fn wood(&mut self, world: &mut World, color: Vec3, toon: bool) -> Handle<Material> {
+        if let Some((_, material, _)) = self
+            .woods
+            .iter()
+            .find(|(known, ..)| *known == (color, toon))
+        {
             return *material;
         }
         let mut old = None;
@@ -426,11 +454,11 @@ impl Garden {
         let material = Material {
             texture: Some(bark),
             normal_texture: Some(bumps),
-            ..Material::lit(Vec4::ONE).metallic_roughness(0.0, 0.92)
+            ..matte(toon)
         };
         let materials = &mut world.resource_mut::<Assets<Material>>();
         let material = put(materials, material, old.map(|old| old.1));
-        self.woods.push((color, material, [bark, bumps]));
+        self.woods.push(((color, toon), material, [bark, bumps]));
         material
     }
 }

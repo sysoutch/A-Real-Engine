@@ -130,7 +130,19 @@ fn bake(layer: &Layer, renderer: &mut Renderer, folder: &str) {
         leaf_color: Vec3::new(0.85, 0.27, 0.02),
         ..Plant::leafy()
     };
-    let trees = [Plant::leafy(), Plant::fir(), gold];
+    // The picture is taken without a yellow sun, so its greens are warmer, and
+    // broad firs can still be made out in the distance.
+    let fir = Plant {
+        width: 3.6,
+        fullness: 1.2,
+        leaf_color: Vec3::new(0.17, 0.46, 0.07),
+        ..Plant::fir()
+    };
+    let leafy = Plant {
+        leaf_color: Vec3::new(0.24, 0.54, 0.05),
+        ..Plant::leafy()
+    };
+    let trees = [leafy, fir, gold];
 
     let mut random = Random(layer.seed * 7919 + 17);
     let mut stand = |plant: Plant, x: f32, z: f32, tall: f32, turn: f32| {
@@ -164,6 +176,7 @@ fn bake(layer: &Layer, renderer: &mut Renderer, folder: &str) {
         let x = (random.next() - 0.5) * width;
         let bush = Plant {
             seed: 1 + index % 4,
+            leaf_color: Vec3::new(0.18, 0.50, 0.05),
             ..Plant::bush()
         };
         let tall = 0.5 + 0.5 * random.next();

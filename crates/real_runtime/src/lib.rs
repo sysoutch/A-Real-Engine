@@ -43,7 +43,7 @@ pub fn plugin(app: &mut App) {
 }
 
 /// Names of the materials that come with the engine.
-pub const BUILTIN_MATERIALS: [&str; 12] = [
+pub const BUILTIN_MATERIALS: [&str; 17] = [
     "default",
     "water",
     "snow and ice",
@@ -56,6 +56,11 @@ pub const BUILTIN_MATERIALS: [&str; 12] = [
     "path bend",
     "path crossing",
     "railway",
+    "toon",
+    "toon smooth",
+    "toon bands",
+    "toon dots",
+    "toon hatching",
 ];
 
 /// The size of a piece of ground with a path on it.
@@ -180,12 +185,18 @@ fn add_builtin_assets(world: &mut World) {
 }
 
 fn builtin_material(name: &str) -> Material {
+    let toon = Material::toon(srgb(0.95, 0.52, 0.30));
     let path = |shape| {
         Material::ground()
             .with_path(shape, 0.32)
             .with_path_edge(PathEdge::Dirt, 0.5)
     };
     match name {
+        "toon" => toon,
+        "toon smooth" => toon.with_steps(2, 0.75),
+        "toon bands" => toon.with_steps(4, 0.0),
+        "toon dots" => toon.with_shade_pattern(ShadePattern::Dots, 1.0),
+        "toon hatching" => toon.with_shade_pattern(ShadePattern::Hatching, 1.0),
         "water" => Material::water(),
         "snow and ice" => Material::snow_ice(),
         "grass" => Material::grass(),

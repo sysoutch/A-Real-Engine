@@ -369,7 +369,7 @@ const TOOLS: &[Tool] = &[
         about: "Changes a material, or makes a new one. Only the fields that are given change. Colors are linear, not sRGB. Built-in materials cannot be changed: make a copy with `from`. Give a material to an object with object_change and the component MeshRenderer, field material.",
         input: r#""properties": {
             "material": {"type": "string", "description": "Such as materials/rock.material.ron, or just rock."},
-            "from": {"type": "string", "description": "For a new material: the material to copy, such as water, grass, \"snow and ice\" or one of the project's."},
+            "from": {"type": "string", "description": "For a new material: the material to copy, such as water, grass, \"snow and ice\", toon or one of the project's."},
             "change": {"type": "string", "description": "As in a material file, for example (color: (0.8, 0.2, 0.1, 1.0), params: (0.4, 1.0, 0.0, 0.0))."}
         }, "required": ["material"]"#,
         run: material_set,
@@ -1555,6 +1555,23 @@ fn settings_of(file: &MaterialFile) -> String {
     }
     if file.surface == Surface::Ground {
         text += &ground_kinds();
+    }
+    if file.surface == Surface::Toon {
+        let kinds = ShadePattern::ALL.map(|kind| format!("{} {kind:?}", short(kind.number())));
+        let _ = writeln!(
+            text,
+            "color2 is what the color is multiplied with in the shade. The 2nd number of extra is \
+             what draws the shade: {}. Dots and lines take the place of the steps.",
+            kinds.join(", ")
+        );
+    }
+    if matches!(
+        file.surface,
+        Surface::Lit | Surface::Toon | Surface::SnowIce
+    ) {
+        text +=
+            "outline draws a line around the object: red, green, blue, and its width in pixels \
+                 of a picture that is 1080 high (0 for none, 3 is usual).\n";
     }
     if let Some(what) = MaterialFile::texture_use(file.surface) {
         let _ = writeln!(text, "Its texture is used as: {what}");

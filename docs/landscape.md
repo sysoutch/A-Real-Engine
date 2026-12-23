@@ -12,7 +12,8 @@ worth seeing, such as the view from below the water.
 
 In the editor, make a material with **New material** and pick its **Surface**.
 In code, start from `Material::water()`, `Material::snow_ice()`,
-`Material::grass()` or `Material::ground()`.
+`Material::grass()` or `Material::ground()`. A surface for a [cartoon
+look](#cartoon-look) is `Material::toon(color)`.
 
 ![A meadow with tall grass, bushes and pines next to a pond, with snowy hills behind](../website/img/landscape.webp "All of these surfaces in one place. You can fly through it in the browser.")
 
@@ -156,6 +157,7 @@ with the component `Plant`, and every number can be changed afterwards:
 | `blossoms`, `blossom_color` | Flowers between the leaves. Firs have none |
 | `wind` | How far the crown sways. Usual is 1, and 0 stands still |
 | `solid` | The trunk stops what runs into it. Bushes never do |
+| `toon` | Drawn like a cartoon, see [Cartoon look](#cartoon-look) |
 
 - What a scene file leaves out gets the usual value of that kind, so
   `"Plant": (kind: Leafy, seed: 3)` is a whole tree.
@@ -175,6 +177,47 @@ commands.spawn((
 
 It grows when the component is inserted, so insert it again to change it. The
 example `cargo run -p real_demos --example plants` shows many of them.
+
+## Cartoon look
+
+The surface **Toon** draws a thing like a cartoon, whatever its shape. Built in
+are `toon`, `toon smooth`, `toon bands`, `toon dots` and `toon hatching`: pick one
+as an object's material, or copy it to change it. To see them all, with houses,
+trees and a character, by day and by night:
+
+```
+cargo run -p real_demos --example toon
+```
+
+- **Shade color** is what the color is multiplied with in the shade. A cool violet
+  or blue looks more alive than gray. Shadows of other things get it too.
+- **Steps** is the number of colors from light to shade, from 2 to 6, and
+  **Softness** turns crisp edges into a smooth ramp.
+- **Amount of shade** moves the border of light and shade.
+- **Highlight** is the size of the bright patch, and **Rim light** the light
+  around the edge. 0 leaves them out.
+- **Shade drawn with** takes dots, lines or hatching instead of plain color. They
+  grow as it gets darker, and keep their size on the screen.
+- **Outline** draws a line around the thing, in its own color. The width is in
+  pixels of a picture that is 1080 high, and gets thinner far away. Ordinary
+  materials, and snow and ice, can have one too, but not things with holes or
+  glass.
+- Pictures for color, bumps and glow work as on ordinary materials.
+- Together with the low-poly style, every facet gets one plain step.
+
+A model keeps its own materials. To make it a cartoon, unpack it, choose **Edit
+material** on a part, make a copy and set its **Surface** to Toon. The pictures
+stay. Plants have the field `toon` for it.
+
+In code:
+
+```rust
+let blue = Material::toon(srgb(0.3, 0.7, 0.95))
+    .with_steps(3, 0.0)
+    .with_shade(Vec3::new(0.4, 0.35, 0.8))
+    .with_shade_pattern(ShadePattern::Dots, 1.0)
+    .with_outline(Vec3::ZERO, 4.0);
+```
 
 ## Snow and trails
 

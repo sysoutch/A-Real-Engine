@@ -36,13 +36,17 @@ pub(super) struct Look {
 impl Look {
     pub fn new(material: &Material, mirrored: bool, skinned: bool) -> Self {
         let blend = match (material.surface, material.transparency) {
-            (Surface::Water, _) | (Surface::Lit, Transparency::Blend) => Blend::Alpha,
-            (Surface::Lit, Transparency::Cutout(_)) => Blend::Cutout,
+            (Surface::Water, _) | (Surface::Lit | Surface::Toon, Transparency::Blend) => {
+                Blend::Alpha
+            }
+            (Surface::Lit | Surface::Toon, Transparency::Cutout(_)) => Blend::Cutout,
             _ => Blend::None,
         };
         let double_sided = match material.surface {
             Surface::Water | Surface::Grass => true,
-            Surface::Lit | Surface::SnowIce | Surface::Ground => material.double_sided,
+            Surface::Lit | Surface::SnowIce | Surface::Ground | Surface::Toon => {
+                material.double_sided
+            }
         };
         Self {
             surface: material.surface,
@@ -50,10 +54,22 @@ impl Look {
             double_sided,
             mirrored,
             // Water and grass have movements of their own.
-            skinned: skinned && matches!(material.surface, Surface::Lit | Surface::SnowIce),
+            skinned: skinned
+                && matches!(
+                    material.surface,
+                    Surface::Lit | Surface::SnowIce | Surface::Toon
+                ),
             relief: material.surface == Surface::Ground,
             picture: material.surface == Surface::Lit && material.unlit && blend != Blend::None,
             view: ViewMode::Material,
+        }
+    }
+
+    /// The program for the line around it.
+    pub fn outline(&self) -> Pipeline {
+        Pipeline::Outline {
+            skinned: self.skinned,
+            mirrored: self.mirrored,
         }
     }
 
@@ -61,7 +77,7 @@ impl Look {
     pub fn shadow(&self) -> Option<Pipeline> {
         let solid = matches!(
             self.surface,
-            Surface::Lit | Surface::SnowIce | Surface::Ground
+            Surface::Lit | Surface::SnowIce | Surface::Ground | Surface::Toon
         );
         (solid && self.blend != Blend::Alpha).then_some(Pipeline::Shadow {
             cutout: self.blend == Blend::Cutout,
@@ -100,6 +116,11 @@ impl Look {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) enum Pipeline {
     Mesh(Look),
+    /// The line around a thing: its far side, a little larger, in one color.
+    Outline {
+        skinned: bool,
+        mirrored: bool,
+    },
     Sprite,
     Billboard {
         additive: bool,
@@ -149,6 +170,7 @@ impl Pipeline {
         match self {
             Self::Mesh(look) => look.view == ViewMode::Material,
             Self::Sprite
+            | Self::Outline { .. }
             | Self::Billboard { .. }
             | Self::Sky
             | Self::Lines
@@ -162,7 +184,7 @@ impl Pipeline {
     fn simpler(self) -> &'static [&'static str] {
         match self {
             Self::Mesh(look) if look.view == ViewMode::Material => match look.surface {
-                Surface::Lit => &["fs_lit_simple"],
+                Surface::Lit | Surface::Toon => &["fs_lit_simple"],
                 Surface::Ground => &["fs_ground_simple", "fs_lit_simple"],
                 Surface::SnowIce => &["fs_snow_ice_simple"],
                 Surface::Grass => &["fs_grass_simple"],
@@ -435,6 +457,7 @@ impl Pipelines {
                 };
                 let (vertex, fragment) = match look.surface {
                     Surface::Lit => (mesh, "fs_lit"),
+                    Surface::Toon => (mesh, "fs_toon"),
                     Surface::Water => ("vs_water", "fs_water"),
                     Surface::SnowIce => (mesh, "fs_snow_ice"),
                     Surface::Grass => ("vs_grass", "fs_grass"),
@@ -446,6 +469,13 @@ impl Pipelines {
                     ViewMode::Wire => "fs_wire",
                 };
                 (&self.main, buffers, vertex, Some(fragment))
+            }
+            Pipeline::Outline { skinned, .. } => {
+                let (buffers, vertex) = match skinned {
+                    true => (&skinned_buffers[..], "vs_outline_skinned"),
+                    false => (&mesh_buffers[..], "vs_outline"),
+                };
+                (&self.main, buffers, vertex, Some("fs_outline"))
             }
             Pipeline::Sprite => (
                 &self.main,
@@ -563,6 +593,8 @@ impl Pipelines {
                 !look.double_sided && look.view != ViewMode::Wire,
                 look.mirrored,
             ),
+            // Its near side is what is left out.
+            Pipeline::Outline { mirrored, .. } => (true, !mirrored),
             _ => (false, false),
         };
         let targets = [Some(wgpu::ColorTargetState {
@@ -611,9 +643,10 @@ impl Pipelines {
                 format: if shadow || still { SHADOW } else { DEPTH },
                 depth_write_enabled: Some(solid && pipeline != Pipeline::Sky),
                 depth_compare: Some(match pipeline {
-                    Pipeline::Mesh(_) | Pipeline::Shadow { .. } | Pipeline::Depth { .. } => {
-                        wgpu::CompareFunction::Less
-                    }
+                    Pipeline::Mesh(_)
+                    | Pipeline::Outline { .. }
+                    | Pipeline::Shadow { .. }
+                    | Pipeline::Depth { .. } => wgpu::CompareFunction::Less,
                     Pipeline::Sprite | Pipeline::Billboard { .. } | Pipeline::Lines => {
                         wgpu::CompareFunction::LessEqual
                     }
@@ -700,6 +733,7 @@ mod tests {
             Surface::SnowIce,
             Surface::Grass,
             Surface::Water,
+            Surface::Toon,
         ] {
             let pipeline = Pipeline::Mesh(Look { surface, ..look });
             assert!(!pipeline.simpler().is_empty());
