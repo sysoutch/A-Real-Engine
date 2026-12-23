@@ -6,7 +6,7 @@ use super::*;
 #[derive(Resource, Default)]
 struct Notes(Mutex<Vec<String>>);
 
-fn app(files: &[(&str, &str)]) -> App {
+pub(crate) fn app(files: &[(&str, &str)]) -> App {
     let mut app = App::new();
     app.add_plugin(real_scene::plugin).add_plugin(plugin);
     app.insert_resource(Notes::default());
@@ -23,21 +23,21 @@ fn app(files: &[(&str, &str)]) -> App {
     app
 }
 
-fn write(app: &mut App, name: &str, text: &str) {
+pub(crate) fn write(app: &mut App, name: &str, text: &str) {
     app.world.resource_mut::<ScriptFiles>().set(name, text);
 }
 
-fn add(app: &mut App, name: &str, file: &str) -> Entity {
+pub(crate) fn add(app: &mut App, name: &str, file: &str) -> Entity {
     let scripts = Scripts(vec![Script::new(file)]);
     let name = Name::new(name.to_string());
     app.world.spawn((name, Transform::default(), scripts)).id()
 }
 
-fn notes(app: &mut App) -> Vec<String> {
+pub(crate) fn notes(app: &mut App) -> Vec<String> {
     std::mem::take(&mut *app.world.resource::<Notes>().0.lock().unwrap())
 }
 
-fn x(app: &App, entity: Entity) -> f32 {
+pub(crate) fn x(app: &App, entity: Entity) -> f32 {
     app.world.get::<Transform>(entity).unwrap().translation.x
 }
 

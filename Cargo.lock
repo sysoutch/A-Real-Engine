@@ -3457,12 +3457,14 @@ name = "real_script"
 version = "0.3.1"
 dependencies = [
  "bevy_ecs",
+ "js-sys",
  "libloading",
  "log",
  "omnilua",
  "real_engine",
  "real_scene",
  "serde",
+ "wasm-bindgen",
  "web-time",
 ]
 

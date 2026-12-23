@@ -14,6 +14,7 @@ use crate::hub::Page;
 use crate::inspector::ICON_BUTTON;
 use crate::panels::find_by_name;
 use crate::screen::Screen;
+use crate::scripts::ScriptLanguage;
 use crate::templates::{Angle, Camera, Game, Kind, Platform, Recipe};
 use crate::theme::style;
 use crate::workspace::{Action, Dialog, Tab, Workspace};
@@ -286,7 +287,9 @@ pub fn save(folder: &Path, setup: fn(&mut App)) -> Result<(), String> {
     robot.wait(2);
     robot.save_picture(&folder.join("4-material.png"))?;
 
-    let script = robot.workspace().new_script("jumper", Some(ball), false);
+    let script = robot
+        .workspace()
+        .new_script("jumper", Some(ball), ScriptLanguage::Lua);
     let script = script.ok_or("no script")?;
     let text = "local Jumper = {\n\theight = 5, -- meters per second\n\tevery_seconds = 1.5,\n\tsound = \"jump\",\n}\n\
         function Jumper:start()\n\tself:every(self.every_seconds, function()\n\
@@ -463,10 +466,13 @@ fn panels_tour(robot: &mut Robot, folder: &Path, sizes: &[(u32, u32)]) -> Result
         robot.wait(5);
         robot.save_picture(&name("7-console"))?;
         robot.workspace().show = Some(Tab::Assets);
-        for dialog in ["unsaved", "script", "scene"] {
+        for dialog in ["unsaved", "script", "script-csharp", "scene"] {
             robot.workspace().dialog = Some(match dialog {
                 "unsaved" => Dialog::Unsaved(crate::workspace::Next::Quit),
-                "script" => Dialog::NewScript("new script".into(), None, false),
+                "script" => Dialog::NewScript("new script".into(), None, ScriptLanguage::Lua),
+                "script-csharp" => {
+                    Dialog::NewScript("new script".into(), None, ScriptLanguage::CSharp)
+                }
                 _ => Dialog::NewScene("scene".into()),
             });
             robot.wait(SETTLE);
@@ -507,7 +513,9 @@ fn export_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     robot.save_picture(&folder.join("export-2-done.png"))?;
 
     robot.workspace().run(Action::Create("Cube", None));
-    robot.workspace().new_script("spinner", None, true);
+    robot
+        .workspace()
+        .new_script("spinner", None, ScriptLanguage::CSharp);
     robot.workspace().refresh();
     let result = robot.workspace().export_to(&to);
     robot.workspace().dialog = Some(Dialog::Exported(Box::new(result)));

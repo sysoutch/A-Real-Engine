@@ -25,7 +25,7 @@ materials in their folders.
   scenes, components, materials, scripts and play testing work.
 - Do not edit `.scene.ron` or `.material.ron` files by hand while the editor
   has the project open.
-- Scripts are plain files in `scripts`, in Lua or C#. Write them directly.
+- Scripts are plain files in `scripts`, in Lua, JavaScript, TypeScript or C#. Write them directly.
 - Look at a picture (`view_picture`) after every change that can be seen,
   and play the game (`game_start`) before saying that something works.
 ";

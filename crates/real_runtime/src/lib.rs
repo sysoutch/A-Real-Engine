@@ -15,7 +15,7 @@ pub use model::{add_model, full_name, low_poly_name, MeshCollider, MeshShape};
 pub use pack::{open_pack, pack_of_program, read_pack, write_pack, COMPILED_FOLDER, PACK_END};
 pub use project::{
     add_files, open, pack_file, read_materials, AssetKind, Platform, Project, ProjectSettings,
-    CSHARP_END, MATERIAL_END, PREFAB_END, SCENE_END, SCRIPT_END,
+    CSHARP_END, JAVASCRIPT_END, MATERIAL_END, PREFAB_END, SCENE_END, SCRIPT_END, TYPESCRIPT_END,
 };
 
 use real_audio::{Sound, Synth};

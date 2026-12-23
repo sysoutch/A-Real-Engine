@@ -122,8 +122,8 @@ impl Workspace {
                 self.open_folder_of(AssetKind::Material);
             }
             if widgets::entry(ui, icons::CODE, YELLOW, "New script…") {
-                let csharp = self.uses_csharp();
-                self.dialog = Some(Dialog::NewScript("new script".into(), None, csharp));
+                let language = self.usual_language();
+                self.dialog = Some(Dialog::NewScript("new script".into(), None, language));
             }
             if widgets::entry(ui, icons::FILM_SLATE, APRICOT, "New scene…") {
                 self.dialog = Some(Dialog::NewScene("scene".into()));
@@ -141,7 +141,7 @@ impl Workspace {
                     "Models, images, sounds, fonts and scripts",
                     &[
                         "glb", "gltf", "png", "jpg", "jpeg", "wav", "ogg", "mp3", "flac", "ttf",
-                        "otf", "lua", "cs",
+                        "otf", "lua", "js", "ts", "cs",
                     ],
                 )
                 .pick_files();

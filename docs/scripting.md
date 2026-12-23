@@ -1,6 +1,7 @@
 # Scripting
 
-Scripts are written in Lua 5.4, or in [C#](csharp.md). This page is about Lua.
+Scripts are written in Lua 5.4, in [JavaScript or TypeScript](javascript.md), or
+in [C#](csharp.md). This page is about Lua.
 Scripts are files in the project that end in `.lua`. All functions are listed in [script functions](script-api.md), and
 `games/coin_rush` is a complete small game.
 

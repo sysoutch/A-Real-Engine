@@ -184,7 +184,9 @@ fn named(world: &mut World, name: &str) -> Vec<Entity> {
 }
 
 macro_rules! names {
-    ($function:ident, $type:ident, $what:literal, [$($name:literal $value:ident),* $(,)?]) => {
+    ($function:ident, $list:ident, $type:ident, $what:literal, [$($name:literal $value:ident),* $(,)?]) => {
+        pub(crate) const $list: &[&str] = &[$($name),*];
+
         fn $function(name: &str) -> Result<$type, String> {
             Ok(match name.to_ascii_lowercase().as_str() {
                 $($name => $type::$value,)*
@@ -194,7 +196,7 @@ macro_rules! names {
     };
 }
 
-names!(key, KeyCode, "key", [
+names!(key, KEYS, KeyCode, "key", [
     "a" KeyA, "b" KeyB, "c" KeyC, "d" KeyD, "e" KeyE, "f" KeyF, "g" KeyG, "h" KeyH,
     "i" KeyI, "j" KeyJ, "k" KeyK, "l" KeyL, "m" KeyM, "n" KeyN, "o" KeyO, "p" KeyP,
     "q" KeyQ, "r" KeyR, "s" KeyS, "t" KeyT, "u" KeyU, "v" KeyV, "w" KeyW, "x" KeyX,
@@ -214,11 +216,11 @@ pub fn key_named(name: &str) -> Result<KeyCode, String> {
     key(name)
 }
 
-names!(mouse, MouseButton, "mouse button", [
+names!(mouse, MOUSE_BUTTONS, MouseButton, "mouse button", [
     "left" Left, "right" Right, "middle" Middle, "back" Back, "forward" Forward,
 ]);
 
-names!(pad, GamepadButton, "gamepad button", [
+names!(pad, PAD_BUTTONS, GamepadButton, "gamepad button", [
     "a" South, "b" East, "x" West, "y" North, "left bumper" LeftTrigger,
     "right bumper" RightTrigger, "left trigger" LeftTrigger2,
     "right trigger" RightTrigger2, "left stick" LeftThumb, "right stick" RightThumb,
@@ -226,7 +228,7 @@ names!(pad, GamepadButton, "gamepad button", [
     "right" DPadRight,
 ]);
 
-names!(pad_axis, GamepadAxis, "gamepad axis", [
+names!(pad_axis, PAD_AXES, GamepadAxis, "gamepad axis", [
     "left x" LeftStickX, "left y" LeftStickY, "right x" RightStickX, "right y" RightStickY,
 ]);
 

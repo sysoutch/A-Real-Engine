@@ -63,9 +63,10 @@ scene that `project.ron` names as `main_scene`, as **Play** does.
 - The export takes the project as it is saved, so save first.
 - Only what a game uses is packed. Files of the editor, of an assistant and of
   code editors stay out.
-- A game with Lua scripts needs nothing else. A game with C# scripts needs the
-  free .NET Runtime on the computer it is played on, and tells so when it is
-  missing. Exporting one needs the .NET SDK, as writing C# does.
+- A game with scripts in Lua, JavaScript or TypeScript needs nothing else. One
+  with C# scripts needs the free .NET Runtime on the computer it is played on,
+  and tells so when it is missing. Exporting one needs the .NET SDK, as writing
+  C# does.
 - An editor that was built from source has no `licenses.txt` next to it and
   says so. `node installer/licenses.mjs licenses.txt` makes one.
 - The program has the engine's icon for now, and Windows may warn about a

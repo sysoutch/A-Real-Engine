@@ -5,12 +5,12 @@ use real_engine::prelude::*;
 use real_physics::CharacterState;
 
 macro_rules! project {
-    ($($name:literal),* $(,)?) => {
-        [$(($name, include_bytes!(concat!("../../../games/coin_rush/", $name)).as_slice())),*]
+    ($folder:literal: $($name:literal),* $(,)?) => {
+        [$(($name, include_bytes!(concat!("../../../games/", $folder, "/", $name)).as_slice())),*]
     };
 }
 
-const FILES: [(&str, &[u8]); 42] = project![
+const FILES: [(&str, &[u8]); 42] = project!["coin_rush":
     "project.ron",
     "scenes/main.scene.ron",
     "prefabs/coin.prefab.ron",
@@ -54,6 +54,31 @@ const FILES: [(&str, &[u8]); 42] = project![
     "scripts/chaser.lua",
     "scripts/interface.lua",
 ];
+
+/// What is different in the version with JavaScript and TypeScript.
+const JAVASCRIPT: [(&str, &[u8]); 9] = project!["coin_rush_javascript":
+    "project.ron",
+    "scenes/main.scene.ron",
+    "prefabs/coin.prefab.ron",
+    "scripts/game.js",
+    "scripts/player.js",
+    "scripts/coin.ts",
+    "scripts/camera.js",
+    "scripts/chaser.js",
+    "scripts/interface.js",
+];
+
+/// The same game with its scripts in JavaScript and TypeScript, from
+/// `games/coin_rush_javascript`.
+pub fn game_in_javascript(app: &mut App) {
+    let same = FILES.into_iter().filter(|(name, _)| {
+        let other = JAVASCRIPT.iter().any(|(other, _)| other == name);
+        !other && !name.ends_with(".lua")
+    });
+    let files = same.chain(JAVASCRIPT);
+    let files = files.map(|(name, bytes)| (name.to_string(), bytes.to_vec()));
+    real_runtime::add_files(app, files.collect()).expect("the project is complete");
+}
 
 pub fn game(app: &mut App) {
     let files = FILES.map(|(name, bytes)| (name.to_string(), bytes.to_vec()));
@@ -114,6 +139,11 @@ mod tests {
         can_be_won(game);
     }
 
+    #[test]
+    fn the_javascript_version_can_be_won_too() {
+        can_be_won(game_in_javascript);
+    }
+
     /// The same game with its scripts in C#.
     #[test]
     fn the_csharp_version_can_be_won_too() {
@@ -142,6 +172,20 @@ mod tests {
             let name = item.name;
             assert!(text.contains(&format!("\"{name}\"")), "{name} is missing");
         }
+    }
+
+    /// Functions work in JavaScript without being listed anywhere, but code
+    /// editors need their types.
+    #[test]
+    fn typescript_knows_the_types_of_all_functions() {
+        let mut app = App::new();
+        app.insert_resource(real_audio::Audio::silent());
+        app.add_plugin(real_runtime::plugin);
+        let missing = real_script::without_types(app.world.resource());
+        assert!(
+            missing.is_empty(),
+            "add {missing:?} to crates/real_script/src/js/types.rs"
+        );
     }
 
     fn can_be_won(game: impl FnOnce(&mut App)) {

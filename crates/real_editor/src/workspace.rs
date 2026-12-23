@@ -26,6 +26,7 @@ use crate::interface::{is_interface, Drag};
 use crate::live::Live;
 use crate::objects;
 use crate::overlay::Picker;
+use crate::scripts::ScriptLanguage;
 use crate::templates;
 
 const UNDO_STEPS: usize = 300;
@@ -59,7 +60,7 @@ pub enum Dialog {
     NewScene(String),
     /// Asks for the name of a new script, for this object if there is one, and
     /// whether it is written in C#.
-    NewScript(String, Option<Id>, bool),
+    NewScript(String, Option<Id>, ScriptLanguage),
     Recover(Box<Recovery>),
     /// Shows what an export wrote, or why it did not work.
     Exported(Box<Result<crate::export::Export, String>>),
@@ -267,7 +268,7 @@ impl Workspace {
                 workspace.stamps.insert(name.clone(), stamp);
             }
         }
-        workspace.prepare_csharp();
+        workspace.prepare_scripts();
         workspace.collect_names();
         workspace.look_for_recovery();
         workspace.live.follow(&workspace.document);

@@ -19,6 +19,12 @@ pub const MATERIAL_END: &str = ".material.ron";
 pub const PREFAB_END: &str = ".prefab.ron";
 pub const SCRIPT_END: &str = ".lua";
 pub const CSHARP_END: &str = ".cs";
+pub const JAVASCRIPT_END: &str = ".js";
+pub const TYPESCRIPT_END: &str = ".ts";
+/// Types for code editors, which are not scripts.
+const TYPES_END: &str = ".d.ts";
+/// Where tools for JavaScript put thousands of files of their own.
+const TOOLS_FOLDER: &str = "node_modules";
 const SETTINGS: &str = "project.ron";
 /// Longer files are decoded while they play instead of up front.
 const STREAMED_SIZE: usize = 1_000_000;
@@ -90,7 +96,9 @@ impl AssetKind {
             Some(Self::Model)
         } else if ends(&[".wav", ".ogg", ".mp3", ".flac"]) {
             Some(Self::Sound)
-        } else if ends(&[SCRIPT_END, CSHARP_END]) {
+        } else if ends(&[TYPES_END]) {
+            None
+        } else if ends(&[SCRIPT_END, CSHARP_END, JAVASCRIPT_END, TYPESCRIPT_END]) {
             Some(Self::Script)
         } else if ends(&[".ttf", ".otf"]) {
             Some(Self::Font)
@@ -166,7 +174,8 @@ impl Project {
                 continue;
             };
             for entry in entries.flatten() {
-                let hidden = entry.file_name().to_string_lossy().starts_with('.');
+                let name = entry.file_name();
+                let hidden = name.to_string_lossy().starts_with('.') || name == TOOLS_FOLDER;
                 // `file_type` does not follow links, which could form a loop.
                 let Ok(kind) = entry.file_type() else {
                     continue;

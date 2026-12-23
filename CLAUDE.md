@@ -29,8 +29,9 @@ Website: https://arealengine.com. Code: https://github.com/sysoutch/arealengine.
   `real_*` and `RealEngine`.
 - Feature crates depend only on `real_engine` (`real_script` also on
   `real_scene`). `real_runtime` joins them, and `real_editor` builds on that.
-- New script functions work in Lua and C#: add them to
-  `crates/real_script/csharp/Api.cs` too (a test checks this), then run
+- New script functions work in all languages: add them to
+  `crates/real_script/csharp/Api.cs`, and their types for TypeScript to
+  `crates/real_script/src/js/types.rs` (tests check both). Then run
   `cargo run -p real_runtime --example script_api` to renew `docs/script-api.md`.
 - New editor icons go through `crates/real_editor/src/icons.rs`.
 - The engine is made to be used with an assistant. Its tools are listed in

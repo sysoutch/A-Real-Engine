@@ -165,14 +165,21 @@ not in the world. They have no `position` of the world.
 
 ## Scripts
 
-Scripts are files in the project's `scripts` folder, in Lua (`.lua`) or C#
-(`.cs`). Write them with your normal file tools. The editor notices new and
+Scripts are files in the project's `scripts` folder, in Lua (`.lua`),
+JavaScript (`.js`), TypeScript (`.ts`) or C# (`.cs`). Use the language that the
+project already uses. C# does not run in browsers. Write them with your normal file tools. The editor notices new and
 changed files by itself, also while the game runs. Then give a script to an
 object with `scripts` in `objects_create` or `object_change`.
 
-The project's `docs` or the engine's `docs/scripting.md`, `docs/csharp.md`
-and `docs/script-api.md` say what scripts can call. Read the script API
+The project's `docs` or the engine's `docs/scripting.md`, `docs/javascript.md`,
+`docs/csharp.md` and `docs/script-api.md` say what scripts can call. Read the script API
 before writing a script. Do not invent functions.
+
+In JavaScript, names are written `input.keyPressed` and `entity.lookAt`, vectors
+are added with `a.plus(b)` and `a.times(2)`, and `this.task(function* () { yield
+1; })` waits, not `await`. TypeScript only has its types taken out, so no `enum`,
+`namespace` or decorators. `.editor/real-engine.d.ts` in the project lists
+everything with its types.
 
 ## Playing
 

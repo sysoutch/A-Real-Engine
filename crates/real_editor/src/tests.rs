@@ -7,6 +7,7 @@ use real_engine::prelude::*;
 
 use crate::panels::find_by_name;
 use crate::pictures::Robot;
+use crate::scripts::ScriptLanguage;
 use crate::templates::{Game, Kind, Recipe};
 use crate::workspace::{Action, Dialog, Next};
 
@@ -162,7 +163,7 @@ fn scripts_can_be_changed_while_the_game_runs() {
     let ball = find_by_name(&robot.workspace().document, "Ball").unwrap();
     let file = robot
         .workspace()
-        .new_script("big lift", Some(ball), false)
+        .new_script("big lift", Some(ball), ScriptLanguage::Lua)
         .unwrap();
     assert_eq!(file, "scripts/big lift.lua");
     let text = std::fs::read_to_string(folder.0.join(&file)).unwrap();
@@ -191,7 +192,12 @@ fn new_csharp_scripts_have_a_class_of_their_own() {
     let mut robot = Robot::new(|_| {}, None);
     robot.editor.create(&folder.0, &empty(false));
     robot.wait(1);
-    let mut create = |name: &str| robot.workspace().new_script(name, None, true).unwrap();
+    let mut create = |name: &str| {
+        robot
+            .workspace()
+            .new_script(name, None, ScriptLanguage::CSharp)
+            .unwrap()
+    };
     let files = [create("big enemy"), create("big enemy"), create("camera")];
     let classes = ["BigEnemy", "BigEnemy2", "MyCamera"];
     for (file, class) in files.iter().zip(classes) {
@@ -211,6 +217,49 @@ fn new_csharp_scripts_have_a_class_of_their_own() {
             Err(problem) if started.elapsed().as_secs() > 60 => panic!("{problem}"),
             Err(_) => std::thread::sleep(std::time::Duration::from_millis(20)),
         }
+    }
+}
+
+#[test]
+fn javascript_and_typescript_come_with_help_for_code_editors() {
+    let folder = Folder::new("javascript");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, &empty(false));
+    robot.wait(1);
+    let read = |file: &str| std::fs::read_to_string(folder.0.join(file)).ok();
+    let workspace = robot.workspace();
+    assert_eq!(workspace.usual_language(), ScriptLanguage::Lua);
+    assert_eq!(read("tsconfig.json"), None);
+    let mut create = |name: &str, language| workspace.new_script(name, None, language).unwrap();
+    let files = [
+        create("big enemy", ScriptLanguage::JavaScript),
+        create("big enemy", ScriptLanguage::TypeScript),
+        create("camera", ScriptLanguage::TypeScript),
+    ];
+    let names = [
+        "scripts/big enemy.js",
+        "scripts/big enemy.ts",
+        "scripts/camera.ts",
+    ];
+    assert_eq!(files, names);
+    for (file, class) in files.iter().zip(["BigEnemy", "BigEnemy", "MyCamera"]) {
+        let text = read(file).unwrap();
+        let start = format!("export default class {class} extends Script {{\n");
+        assert!(text.starts_with(&start), "{file}: {text}");
+    }
+    assert_eq!(workspace.usual_language(), ScriptLanguage::TypeScript);
+    assert!(read(".editor/real-engine.d.ts")
+        .unwrap()
+        .contains("class Script"));
+    // What the user changed in it stays.
+    workspace.project.write("tsconfig.json", "{}").unwrap();
+    workspace.refresh();
+    workspace.prepare_scripts();
+    assert_eq!(read("tsconfig.json").unwrap(), "{}");
+    // The inspector shows the settings of all of them.
+    for file in &files {
+        let world = &mut workspace.live.app.world;
+        assert_eq!(real_script::properties(world, file).unwrap().len(), 1);
     }
 }
 
