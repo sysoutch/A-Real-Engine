@@ -2206,12 +2206,12 @@ impl Renderer {
             seams: Vec4::new(
                 environment.edge_blend.max(0.0),
                 // Directions to look into, and steps along each.
-                match quality.part(QualityPart::Ground) {
+                match quality.part(QualityPart::SoftEdges) {
                     Detail::Ultra => 16.0,
                     Detail::High => 8.0,
                     _ => 6.0,
                 },
-                match quality.part(QualityPart::Ground) {
+                match quality.part(QualityPart::SoftEdges) {
                     Detail::Ultra => 14.0,
                     Detail::High => 7.0,
                     _ => 5.0,

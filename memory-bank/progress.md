@@ -5,6 +5,13 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- Soft edges are a quality part of their own (`soft edges`: off, low, high, ultra), and
+  no level turns them on, not even Ultra. They were hidden in "ground" before. Measured
+  in a Chrome window at 2560x1440 with WebGPU and no frame limit, landscape on Ultra,
+  three places: with soft edges 112, 111 and 155 pictures a second, without 186, 164
+  and 290. Ultra ground itself costs 0.1 to 0.4 ms more than High. Settings saved
+  before this stay readable. In the editor under Details, in Lua and C# through
+  `quality.part`, in the website's settings and in the guides.
 - The platformer has a new house, new trees and new bushes. `bake_scenery` puts them
   together from single planks, stones, straws and leaves, and from three models that
   were each made on their own: door, window and trunk (each with a low-poly version).

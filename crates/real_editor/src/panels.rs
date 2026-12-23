@@ -1503,8 +1503,14 @@ fn part_words(part: QualityPart) -> (&'static str, Color32, &'static str, &'stat
             icons::MOUNTAINS,
             GREEN,
             "Ground",
-            "Soft edges between things from Medium on, and stones that stand out of the ground \
-             from High on.",
+            "Stones that stand out of the ground from High on, and from farther away with Ultra.",
+        ),
+        QualityPart::SoftEdges => (
+            icons::INTERSECT,
+            GREEN,
+            "Soft edges",
+            "Colors run into each other where things touch: sand climbs up a rock. Costs a lot, \
+             so no quality turns it on by itself.",
         ),
         QualityPart::CornerShade => (
             icons::CUBE_FOCUS,

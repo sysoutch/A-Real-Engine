@@ -744,8 +744,9 @@ pub struct Environment {
     /// How far away something can be and still darken a place.
     pub ambient_occlusion_radius: f32,
     /// How far things melt into what they touch, in meters: a rock into the
-    /// sand around it, a wall into the floor. Zero keeps every edge hard. See
-    /// [`EdgeBlend`] for single things.
+    /// sand around it, a wall into the floor. Zero keeps every edge hard. Only
+    /// shows when [`QualityPart::SoftEdges`] is on. See [`EdgeBlend`] for
+    /// single things.
     pub edge_blend: f32,
     /// How deep the bumps of the ground and of height maps look from close by,
     /// 0 for flat. They are painted, so the outline of things stays the same.
@@ -920,7 +921,8 @@ pub enum QualityLevel {
     /// Corner shade and glow, but no mirror images, and fewer triangles from
     /// nearer on.
     Medium,
-    /// Everything the scene asks for.
+    /// Everything the scene asks for, except soft edges, see
+    /// [`QualityPart::SoftEdges`].
     #[default]
     High,
     /// The same with the largest shadows, and full models from further away.
@@ -1117,7 +1119,7 @@ pub enum QualityPart {
     Snow,
     /// How many of the blades of grass are drawn.
     Plants,
-    /// Soft edges between things, and stones that stand out of the ground.
+    /// Stones that stand out of the ground, and how far away they still do.
     Ground,
     /// Darker corners, where little light gets in.
     CornerShade,
@@ -1127,10 +1129,14 @@ pub enum QualityPart {
     Clouds,
     /// From how near models are drawn with fewer triangles.
     Models,
+    /// Where two things touch, their colors run into each other, see
+    /// [`Environment::edge_blend`]. No level turns it on, because it costs more
+    /// than most other parts.
+    SoftEdges,
 }
 
 impl QualityPart {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Resolution,
         Self::Antialiasing,
         Self::Shadows,
@@ -1138,6 +1144,7 @@ impl QualityPart {
         Self::Snow,
         Self::Plants,
         Self::Ground,
+        Self::SoftEdges,
         Self::CornerShade,
         Self::Glow,
         Self::Reflections,
@@ -1160,6 +1167,7 @@ impl QualityPart {
             Self::Reflections => "reflections",
             Self::Clouds => "clouds",
             Self::Models => "models",
+            Self::SoftEdges => "soft edges",
         }
     }
 
@@ -1172,7 +1180,7 @@ impl QualityPart {
         use Detail::*;
         match self {
             Self::Shadows => &[Off, Low, Medium, High, Ultra],
-            Self::Antialiasing => &[Off, Low, High, Ultra],
+            Self::Antialiasing | Self::SoftEdges => &[Off, Low, High, Ultra],
             Self::Ground | Self::Clouds | Self::Models => &[Low, Medium, High, Ultra],
             Self::Resolution | Self::Water | Self::Snow | Self::Plants => &[Low, Medium, High],
             Self::CornerShade | Self::Glow | Self::Reflections => &[Off, High],
@@ -1186,6 +1194,7 @@ impl QualityPart {
             // The same on every level: changing it builds all programs anew,
             // which would make a slow computer stop just when it steps down.
             (Self::Resolution | Self::Antialiasing, _) => Detail::High,
+            (Self::SoftEdges, _) => Detail::Off,
             (Self::Reflections, QualityLevel::Low | QualityLevel::Medium) => Detail::Off,
             (Self::CornerShade | Self::Glow, QualityLevel::Low) => Detail::Off,
             (_, QualityLevel::Low) => Detail::Low,
@@ -1204,7 +1213,27 @@ impl QualityPart {
 
 /// The parts that were set on their own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(from = "Vec<Option<Detail>>", into = "Vec<Option<Detail>>")]
 pub struct QualityParts([Option<Detail>; QualityPart::ALL.len()]);
+
+/// Settings that were saved before a part was added stay readable.
+impl From<Vec<Option<Detail>>> for QualityParts {
+    fn from(saved: Vec<Option<Detail>>) -> Self {
+        let mut parts = Self::default();
+        parts
+            .0
+            .iter_mut()
+            .zip(saved)
+            .for_each(|(to, from)| *to = from);
+        parts
+    }
+}
+
+impl From<QualityParts> for Vec<Option<Detail>> {
+    fn from(parts: QualityParts) -> Self {
+        parts.0.to_vec()
+    }
+}
 
 /// The quality in use, and whether it may go down on its own.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -1257,11 +1286,10 @@ impl Quality {
         if self.part(QualityPart::CornerShade) == Detail::Off {
             allowed.ambient_occlusion = 0.0;
         }
-        let ground = self.part(QualityPart::Ground);
-        if ground < Detail::High {
+        if self.part(QualityPart::Ground) < Detail::High {
             allowed.relief = 0.0;
         }
-        if ground == Detail::Low {
+        if self.part(QualityPart::SoftEdges) == Detail::Off {
             allowed.edge_blend = 0.0;
         }
         // The colors of a look cost next to nothing, its glow does.
@@ -1449,7 +1477,19 @@ mod tests {
             }
             .limit(&scene)
         };
-        assert_eq!(at(QualityLevel::High), scene);
+        // Everything but soft edges, which only show when they are turned on.
+        let high = Environment {
+            edge_blend: 0.0,
+            ..scene.clone()
+        };
+        assert_eq!(at(QualityLevel::High), high);
+        let mut soft = Quality::default();
+        soft.set_part(QualityPart::SoftEdges, Some(Detail::High));
+        assert_eq!(soft.limit(&scene), scene);
+        // Settings from before there were soft edges.
+        let old = QualityParts::from(vec![Some(Detail::Low)]);
+        assert_eq!(old.0[0], Some(Detail::Low));
+        assert_eq!(old.0[QualityPart::SoftEdges as usize], None);
         let low = at(QualityLevel::Low);
         assert_eq!((low.shadow_resolution, low.ambient_occlusion), (1024, 0.0));
         assert!(!low.reflections && low.look.bloom == 0.0 && low.edge_blend == 0.0);

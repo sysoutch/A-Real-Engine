@@ -1134,7 +1134,7 @@ pub fn environment(
                 [
                     (
                         "Soft edges",
-                        "How far things melt into what they touch, in meters: a rock into the sand, a wall into the floor. Zero keeps every edge hard",
+                        "How far things melt into what they touch, in meters: a rock into the sand, a wall into the floor. Zero keeps every edge hard. Only shows when soft edges are turned on under Details in the Game tab",
                         &mut environment.edge_blend,
                         0.0,
                         1.0,

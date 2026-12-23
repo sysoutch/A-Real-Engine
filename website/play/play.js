@@ -4,10 +4,11 @@
 // `size` is that of game_bg.wasm in bytes. It only moves the loading bar. `back`
 // is the color behind the picture that the visitor clicked. `without` names
 // settings that change nothing in this game.
+// Coin rush draws its own stick and button for fingers.
 const games = {
-  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 30419873, back: "#c3d4dd", escape: true, without: ["snow"], touch: { stick: true, jump: true } },
-  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 16298616, back: "#63abee", without: ["shadows", "water", "snow", "plants", "ground", "corner shade", "reflections", "clouds", "models", "textures"], touch: { sides: true, jump: true } },
-  landscape: { name: "Landscape", style: "low poly", size: 12092039, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
+  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 30419873, back: "#c3d4dd", escape: true },
+  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 16298616, back: "#63abee", without: ["shadows", "water", "snow", "plants", "ground", "soft edges", "corner shade", "reflections", "clouds", "models", "textures"], touch: { sides: true, jump: true } },
+  landscape: { name: "Landscape", style: "low poly", size: 12089897, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
 };
 
 const parameters = new URLSearchParams(location.search);
@@ -75,7 +76,8 @@ const PARTS = [
   ["reflections", "Reflections", "flip-vertical", SWITCH, "Mirror images on water and polished things"],
   ["snow", "Snow", "snowflake", LOW_TO_HIGH, "Bumps, cracks deep in the ice, and glitter"],
   ["plants", "Grass", "plant", LOW_TO_HIGH, "How much grass is drawn"],
-  ["ground", "Ground", "mountains", LOW_TO_ULTRA, "Soft edges between things, and stones that stand out"],
+  ["ground", "Ground", "mountains", LOW_TO_ULTRA, "Stones that stand out of the ground"],
+  ["soft edges", "Soft edges", "intersect", [["off", "Off"], ["low", "Low"], ["high", "High"], ["ultra", "Ultra"]], "Colors run into each other where things touch. Costs a lot, so it is off until you turn it on"],
   ["clouds", "Clouds", "cloud", LOW_TO_ULTRA, "How fine clouds are"],
   ["glow", "Glow", "sparkle", SWITCH, "What is bright shines over its edges"],
   ["models", "Models", "polygon", LOW_TO_ULTRA, "How far away models keep all their triangles"],

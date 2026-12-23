@@ -421,7 +421,7 @@ fn game(api: &mut ScriptApi) {
         world.resource_mut::<Quality>().textures = size;
         Ok(())
     })
-    .function("quality.part", "part", "How fine one part of the picture is: `\"off\"`, `\"low\"`, `\"medium\"`, `\"high\"` or `\"ultra\"`. The parts are resolution, antialiasing, shadows, water, snow, plants, ground, corner shade, glow, reflections, clouds and models", |world, args| {
+    .function("quality.part", "part", "How fine one part of the picture is: `\"off\"`, `\"low\"`, `\"medium\"`, `\"high\"` or `\"ultra\"`. The parts are resolution, antialiasing, shadows, water, snow, plants, ground, soft edges, corner shade, glow, reflections, clouds and models", |world, args| {
         let part = quality_part(args.text(0)?)?;
         Ok(world.resource::<Quality>().part(part).name())
     })

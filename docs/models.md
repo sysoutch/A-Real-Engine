@@ -94,7 +94,7 @@ the scene. Scripts read and change it with `quality.get()`, `quality.set(name)`,
 `quality.auto(on)` and `quality.is_auto()`.
 
 **Details** next to it sets each part of the picture on its own: resolution,
-antialiasing, shadows, water, snow, plants, ground, corner shade, glow,
+antialiasing, shadows, water, snow, plants, ground, soft edges, corner shade, glow,
 reflections, clouds and models. A part that was not set goes with the quality.
 For a settings menu, scripts have `quality.part("shadows")` and
 `quality.set_part("shadows", "low")`. The names of the settings are off, low,
@@ -108,7 +108,8 @@ medium, high and ultra, and `"auto"` lets the part go with the quality again.
 | `water` | Ripples, foam, and the light that waves throw on the ground |
 | `snow` | Bumps, cracks deep in the ice, and glitter |
 | `plants` | How much grass is drawn |
-| `ground` | Soft edges, and stones that stand out |
+| `ground` | Stones that stand out, from high on, and from farther away with ultra |
+| `soft edges` | Colors run into each other where things touch. Off with every quality, because it costs a lot |
 | `corner shade` | Darker corners, off or high |
 | `glow` | Bright things shine over their edges, off or high |
 | `reflections` | Mirror images on water and polished things, off or high |

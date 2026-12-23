@@ -113,9 +113,9 @@ fn models_become_pictures() {
         cut: 0.4,
         ..whole.clone()
     };
-    let palm = "crates/real_demos/models/palm.glb";
-    let whole = make(&mut studio, "palm", palm, whole);
-    let cut = make(&mut studio, "palm_cut", palm, cut);
+    let trunk = "crates/real_demos/models/trunk.glb";
+    let whole = make(&mut studio, "trunk", trunk, whole);
+    let cut = make(&mut studio, "trunk_cut", trunk, cut);
     let part = cut.size.y / whole.size.y;
     assert!((part - 0.6).abs() < 0.03, "{part}");
     assert!(whole.clips.is_empty());
