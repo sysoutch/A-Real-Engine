@@ -1,0 +1,9 @@
+(
+    name: "Lighthouse",
+    icon: "",
+    main_scene: "scenes/main.scene.ron",
+    pixel_art: false,
+    two_d: false,
+    fix_mouse_jumps: true,
+    platforms: [Desktop, Web],
+)

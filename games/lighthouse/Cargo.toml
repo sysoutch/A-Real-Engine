@@ -1,0 +1,21 @@
+[package]
+name = "lighthouse"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "An editor project with its own Rust code, from the guide docs/rust.md"
+default-run = "lighthouse"
+
+[dependencies]
+bevy_ecs.workspace = true
+real_engine.workspace = true
+real_runtime.workspace = true
+real_scene.workspace = true
+real_script.workspace = true
+serde.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+real_editor.workspace = true

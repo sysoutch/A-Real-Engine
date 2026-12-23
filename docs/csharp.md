@@ -68,7 +68,7 @@ Functions that a script can have: `Start`, `Update`, `FixedUpdate`, `OnTouch`,
 way round. They are told a moment later, at the latest in the next frame.
 `Script<T>()` only finds C# scripts.
 
-Functions that a game adds in Rust are called by name:
+Functions that a game adds [in Rust](rust.md) are called by name:
 `Call("game.add_score", 5)`.
 
 ## Waiting

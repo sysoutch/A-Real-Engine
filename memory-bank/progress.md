@@ -5,6 +5,18 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- New guide `docs/rust.md`, "Games in Rust" (part of SHIP-6): a marble game from an
+  empty folder, then a project of the editor with a component of its own, functions
+  for Lua and C#, prefabs from Rust, an editor and a player built with the game, and
+  the way to Windows and browsers. Its code is real: `crates/real_demos/examples/guide_*.rs`
+  and `games/lighthouse`, and `crates/real_demos/tests/guide.rs` keeps guide and files
+  the same and plays both games. The website's pages can link to a part of another
+  guide now (`[x](id.md#part)` was shown as plain text). Checked: tests, clippy, new
+  crates made only from the guide's text, with this branch as the source: release
+  builds, exports for Windows and browsers, both games in Chrome with WebGPU and
+  WebGL, the programs on Windows, the C# line, the page at phone and desktop width.
+  Not checked: a person playing, newer versions of libraries than those in this
+  `Cargo.lock`, Linux and macOS.
 - 2D lights and shadows (REND-13): `Light2d` (lamp, sun, surroundings) and
   `Shadow2d`, with soft shadows, normal maps found by name (`x_normal.png`) and
   light that follows the pixels in pixel art. In the editor under Create → Light,
