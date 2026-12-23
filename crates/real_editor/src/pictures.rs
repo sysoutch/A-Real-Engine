@@ -5,7 +5,7 @@ use std::path::Path;
 
 use egui::{vec2, Event, Pos2, RawInput, Rect};
 use real_engine::app::App;
-use real_engine::prelude::Vec3;
+use real_engine::prelude::{SkyPreset, Vec3};
 use real_engine::render::Renderer;
 
 use crate::editor::{style, Editor};
@@ -248,6 +248,12 @@ pub fn save(folder: &Path, setup: fn(&mut App)) -> Result<(), String> {
     robot.workspace().tool = Tool::Rotate;
     robot.wait(90);
     robot.save_picture(&folder.join("3-fire.png"))?;
+
+    // Nothing selected shows the settings of the scene.
+    robot.workspace().selection.clear();
+    robot.workspace().document.set_sky(SkyPreset::Sunset);
+    robot.wait(3);
+    robot.save_picture(&folder.join("10-sky.png"))?;
 
     let ground = find_by_name(&robot.workspace().document, "Ground").ok_or("no ground")?;
     robot.workspace().select(ground, false);
