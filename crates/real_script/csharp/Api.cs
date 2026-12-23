@@ -213,6 +213,8 @@ public static class Ui
 {
     /// <summary>Whether the mouse is over a part of the interface.</summary>
     public static bool Hovered() => Host.Function("ui.hovered").Bool;
+    /// <summary>How many units wide and high the screen is, as X and Y. The shorter side always has 720.</summary>
+    public static Vector Size() => Host.Function("ui.size").Vector;
     /// <summary>Chooses a button or slider for the arrow keys and gamepads, or none.</summary>
     public static void Focus(Entity entity = null) => Host.Function("ui.focus", entity);
 }
@@ -265,6 +267,8 @@ public sealed class Entity : IEquatable<Entity>
     public float Value { get => Get("value").Number; set => Set("value", value); }
     /// <summary>Whether the mouse or a finger holds this button or slider down.</summary>
     public bool Held => Get("held").Bool;
+    /// <summary>Where the finger or the mouse is that holds this button, seen from its middle: X to the right and Y up, with 1 at its edges and more outside, or null when nothing holds it. For a stick on a touch screen.</summary>
+    public Vector? HeldAt => Get("held_at") is { IsNil: false } at ? at.Vector : null;
     /// <summary>Whether a UiButton can be pressed.</summary>
     public bool Enabled { get => Get("enabled").Bool; set => Set("enabled", value); }
 

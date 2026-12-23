@@ -59,6 +59,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `time.set_speed(speed)`: 1 is normal, 0.5 is slow motion, 0 stops everything
 - `ui.focus([object])`: Chooses a button or slider for the arrow keys and gamepads, or none
 - `ui.hovered()`: Whether the mouse is over a part of the interface, so that a click is not meant for the world behind it
+- `ui.size()`: How many units wide and high the screen is, as X and Y. The shorter side always has 720. For menus that look different on wide and on high screens
 - `water.height(place)`: How high the surface of the water at a place is right now, with its waves, or nil where there is no water. For boats and swimmers
 
 ## Properties of objects
@@ -70,6 +71,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object.forward (read only)`: Where it looks, with a length of 1
 - `object.grounded (read only)`: Whether an object with a CharacterController stands on something
 - `object.held (read only)`: Whether the mouse or a finger holds this button or slider down
+- `object.held_at (read only)`: Where the finger or the mouse is that holds this button, seen from its middle: X to the right and Y up, with 1 at its edges and more outside, or nil when nothing holds it. For a stick on a touch screen
 - `object.icon`: The name of a UiIcon, such as `"heart"`, or `""` for none
 - `object.mass (read only)`: The mass in kilograms, or nil without a RigidBody
 - `object.name`: The name from the editor
@@ -93,7 +95,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object:destroy()`: Removes the object and everything that belongs to it, after all scripts have run
 - `object:emit(on)`: Starts or stops the object's ParticleEmitter
 - `object:get(component)`: A copy of a component's settings as a table, or nil if it has no such component
-- `object:keep()`: Keeps the object when another scene is loaded
+- `object:keep()`: Keeps the object and everything inside when another scene is loaded
 - `object:look_at(place)`: Turns towards a place in the world
 - `object:play(animation, [options])`: Changes to an animation of the object or of what belongs to it. Does nothing if it is playing already. Options: `fade` in seconds, `speed`, `loop` and `restart`
 - `object:play_over(animation, [options])`: Plays an animation on top of the current one, such as waving while walking. Options: `part` (only move this part of the model and what hangs on it), `fade`, `speed` and `loop`

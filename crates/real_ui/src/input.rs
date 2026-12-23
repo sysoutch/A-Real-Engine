@@ -25,8 +25,8 @@ pub struct UiState {
     pub hovered: Option<Entity>,
     /// The one that the mouse holds down. See `is_held` for fingers too.
     pub pressed: Option<Entity>,
-    /// What each finger holds down.
-    fingers: Vec<(u64, Entity)>,
+    /// What each finger holds down, and where the finger is.
+    fingers: Vec<(u64, Entity, Vec2)>,
     /// The one chosen with keys or a gamepad.
     pub focused: Option<Entity>,
     /// Whether the mouse is over any part of the interface, so that a click is
@@ -59,6 +59,18 @@ impl UiState {
     /// Whether the mouse or a finger holds this button or slider down.
     pub fn is_held(&self, entity: Entity) -> bool {
         self.pressed == Some(entity) || self.fingers.iter().any(|held| held.1 == entity)
+    }
+
+    /// Where the mouse or the finger is that holds a button, seen from the
+    /// button's middle: to the right and up, with 1 at its edges and more
+    /// outside. For sticks on a touch screen.
+    pub fn held_at(&self, entity: Entity) -> Option<Vec2> {
+        let mut fingers = self.fingers.iter();
+        let finger = fingers.find(|held| held.1 == entity).map(|held| held.2);
+        let at = finger.or((self.pressed == Some(entity)).then_some(self.cursor))?;
+        let area = self.area(entity)?;
+        let way = (at - area.center()) / (area.size * 0.5).max(Vec2::ONE);
+        Some(Vec2::new(way.x, -way.y))
     }
 
     pub fn clicked(&self, entity: Entity) -> bool {
@@ -159,12 +171,13 @@ pub(crate) fn interact(
                 input.take_finger(finger.id);
                 state.focused = None;
                 if let Some(control) = control_of(Some(hit), &bars) {
-                    state.fingers.push((finger.id, control));
+                    state.fingers.push((finger.id, control, finger.at));
                 }
             }
         }
         let held = state.fingers.iter().position(|held| held.0 == finger.id);
         let Some(index) = held else { continue };
+        state.fingers[index].2 = finger.at;
         let control = state.fingers[index].1;
         slide(state, &mut bars, &window, control, finger.at);
         if finger.lifted {

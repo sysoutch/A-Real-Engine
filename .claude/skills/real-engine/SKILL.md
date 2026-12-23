@@ -102,6 +102,8 @@ not in the world. They have no `position` of the world.
 - `interface_get` lists the interface as a tree and says where each part is
   on the screen in pixels. Call it before moving something, and after, to see
   what overlaps or is outside the screen.
+- Phones: `ui.size()` tells wide from high screens, `input.touch()` whether there
+  are fingers, and `held` and `held_at` of a button make jump buttons and sticks.
 - `interface_set` places a part: `anchor` is the corner or side it sticks to,
   `position` the distance from there, `size` its width and height. Or give
   `at`, the place of its left top corner on the screen. A score sticks to a

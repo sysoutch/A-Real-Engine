@@ -195,6 +195,15 @@ fn functions(api: &mut ScriptApi) {
         |world, _| Ok(world.resource::<UiState>().over),
     )
     .function(
+        "ui.size",
+        "",
+        "How many units wide and high the screen is, as X and Y. The shorter side always has 720. For menus that look different on wide and on high screens",
+        |world, _| {
+            let window = world.resource::<WindowState>();
+            Ok(real_ui::screen_size(window).extend(0.0))
+        },
+    )
+    .function(
         "ui.focus",
         "[object]",
         "Chooses a button or slider for the arrow keys and gamepads, or none",
@@ -244,6 +253,10 @@ fn functions(api: &mut ScriptApi) {
     .get("held", "Whether the mouse or a finger holds this button or slider down", |world, entity| {
         Ok(world.resource::<UiState>().is_held(entity))
     })
+    .get("held_at", "Where the finger or the mouse is that holds this button, seen from its middle: X to the right and Y up, with 1 at its edges and more outside, or nil when nothing holds it. For a stick on a touch screen", |world, entity| {
+        let at = world.resource::<UiState>().held_at(entity);
+        Ok(at.map(|at| at.extend(0.0)))
+    })
     .get("enabled", "Whether a UiButton can be pressed", |world, entity| {
         Ok(part::<UiButton>(world, entity, "UiButton")?.enabled)
     })
@@ -269,6 +282,8 @@ mod tests {
             function Menu:start()
                 find("Label"):set("UiElement", { anchor = "Top", position = vec(0, 30) })
                 ui.focus(find("Go"))
+                local size = ui.size()
+                assert(size.x == 720 and size.y == 1440)
             end
             function Menu:on_click(button)
                 find("Label").text = 5
@@ -293,6 +308,8 @@ mod tests {
         let label = app.world.spawn(label).id();
         let button = (Name::new("Go"), UiText::default(), UiButton::default());
         let button = app.world.spawn((button, ChildOf(menu))).id();
+        app.world.resource_mut::<WindowState>().width = 375;
+        app.world.resource_mut::<WindowState>().height = 750;
         app.tick(0.01);
         app.tick(0.01);
         let element = *app.world.get::<UiElement>(label).unwrap();

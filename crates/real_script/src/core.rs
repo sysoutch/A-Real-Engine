@@ -561,7 +561,7 @@ fn objects(api: &mut ScriptApi) {
         world.resource_mut::<Later>().remove.push(entity);
         Ok(())
     })
-    .method("keep", "", "Keeps the object when another scene is loaded", |world, entity, _| {
+    .method("keep", "", "Keeps the object and everything inside when another scene is loaded", |world, entity, _| {
         world.entity_mut(entity).insert(real_scene::Keep);
         Ok(())
     });

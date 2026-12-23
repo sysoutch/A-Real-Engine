@@ -25,7 +25,8 @@ impl Saves {
         }
     }
 
-    pub(crate) fn write(&mut self, name: &str, value: &Data) -> Result<(), String> {
+    /// Keeps a value, as `save.write` does.
+    pub fn write(&mut self, name: &str, value: &Data) -> Result<(), String> {
         if self.known.get(name) == Some(value) {
             return Ok(());
         }

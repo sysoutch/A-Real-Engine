@@ -104,7 +104,7 @@ pub struct Scenes {
     pub current: String,
 }
 
-/// Stays when the scene is changed.
+/// Stays when the scene is changed, with everything that belongs to it.
 #[derive(Component, Debug, Clone, Copy, Default)]
 pub struct Keep;
 
@@ -200,8 +200,9 @@ pub fn spawn_one(world: &mut World, description: &SceneEntity) -> Result<Entity,
     Ok(entity.expect("the scene has one entity"))
 }
 
-/// Removes all objects except those marked with [`Keep`], and shows another of
-/// the [`Scenes`]. Nothing changes if there is no such scene.
+/// Removes all objects except those marked with [`Keep`] and what belongs to
+/// them, and shows another of the [`Scenes`]. Nothing changes if there is no
+/// such scene.
 pub fn change(world: &mut World, name: &str) -> Result<SceneId, SceneError> {
     let mut scenes = world.resource_mut::<Scenes>();
     let Some(scene) = scenes.all.get(name).cloned() else {
@@ -210,14 +211,20 @@ pub fn change(world: &mut World, name: &str) -> Result<SceneId, SceneError> {
     scenes.current = name.into();
     type Object = Or<(With<Transform>, With<Name>, With<SceneId>)>;
     let old: Vec<Entity> = world
-        .query_filtered::<Entity, (Object, Without<Keep>)>()
+        .query_filtered::<Entity, Object>()
         .iter(world)
+        .filter(|&entity| !is_kept(world, entity))
         .collect();
     for entity in old {
         // It may be gone already, together with its parent.
         world.try_despawn(entity).ok();
     }
     spawn(world, &scene)
+}
+
+fn is_kept(world: &World, entity: Entity) -> bool {
+    let above = |entity: &Entity| world.get::<ChildOf>(*entity).map(ChildOf::parent);
+    std::iter::successors(Some(entity), above).any(|entity| world.get::<Keep>(entity).is_some())
 }
 
 /// Finds a file by its whole name, or by the part that people see:
@@ -526,6 +533,34 @@ mod tests {
         assert_eq!(saved.entities.len(), 1);
         assert_eq!(saved.entities[0].prefab.as_deref(), Some("tree"));
         assert!(saved.entities[0].components.contains_key("FromTheFuture"));
+    }
+
+    #[test]
+    fn kept_objects_stay_with_everything_inside() {
+        let mut app = app();
+        let scene = Scene::from_ron(
+            r#"(version: 1, entities: [
+                (name: Some("menu")), (name: Some("title"), parent: Some(0)),
+                (name: Some("floor")),
+            ])"#,
+        );
+        let mut scenes = Scenes::default();
+        scenes.all.insert("first".into(), scene.unwrap());
+        scenes
+            .all
+            .insert("second".into(), Scene::from_ron("(version: 1)").unwrap());
+        app.world.insert_resource(scenes);
+        change(&mut app.world, "first").unwrap();
+        let mut names = app.world.query::<(Entity, &Name)>();
+        let menu = names
+            .iter(&app.world)
+            .find(|(_, name)| name.as_str() == "menu");
+        let menu = menu.unwrap().0;
+        app.world.entity_mut(menu).insert(Keep);
+        change(&mut app.world, "second").unwrap();
+        let left = names.iter(&app.world).map(|(_, name)| name.as_str());
+        let left: std::collections::BTreeSet<&str> = left.collect();
+        assert!(left.into_iter().eq(["menu", "title"]));
     }
 
     #[test]
