@@ -23,3 +23,4 @@ pollster.workspace = true
 
 [dev-dependencies]
 lighthouse = { path = "../../games/lighthouse" }
+real_sprites.workspace = true

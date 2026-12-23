@@ -89,29 +89,15 @@ def spread(picture):
     return Image.fromarray(np.uint8(np.clip(shown, 0, 255)))
 
 
-def pixels(picture, size, colors=28, line=True, light=0.53):
-    """A version of the picture in pixel art, with a dark line around it."""
-    data = np.asarray(picture.convert("RGBA")).astype(float) / 255
-    data[..., :3] *= data[..., 3:]
-    small = np.stack([np.asarray(Image.fromarray(data[..., i].astype(np.float32)).resize(size, Image.BOX))
-                      for i in range(4)], -1)
-    solid = small[..., 3] > 0.5
-    rgb = small[..., :3] / np.maximum(small[..., 3:], 1e-3)
-    # Averages are dull and flat.
-    gray = rgb.mean(-1, keepdims=True)
-    rgb = np.clip(gray + (rgb - gray) * 1.25, 0, 1)
-    rgb = np.clip((rgb - 0.5) * 1.18 + light, 0, 1)
-    flat = Image.fromarray(np.uint8(rgb * 255))
-    flat = np.asarray(flat.quantize(colors, method=Image.MAXCOVERAGE, kmeans=3, dither=0).convert("RGB")).astype(float)
-    # What has nothing beside it is an edge. The sides of the picture are none.
-    padded = np.pad(solid, 1, mode="edge")
-    inner = padded[:-2, 1:-1] & padded[2:, 1:-1] & padded[1:-1, :-2] & padded[1:-1, 2:]
-    edge = solid & ~inner
-    if line:
-        flat[edge] = flat[edge] * 0.45 + np.array([20, 18, 34]) * 0.35
-    out = np.dstack([flat, solid * 255.0]).astype(np.uint8)
-    out[~solid] = 0
-    return Image.fromarray(out)
+def pixels(picture, size, colors=28, line=True, brighter=0.0):
+    """A version of the picture in pixel art, with a dark line around it. The
+    engine's editor makes it the same way for sprites."""
+    with tempfile.TemporaryDirectory() as folder:
+        before, after = Path(folder) / "before.png", Path(folder) / "after.png"
+        picture.convert("RGBA").save(before)
+        plain = [] if line else ["plain"]
+        run("pixels", before, after, f"{size[0]}x{size[1]}", colors, *plain, f"{brighter:.2f}")
+        return Image.open(after).convert("RGBA")
 
 
 def save(name, picture, normals=None, small=None, quality=88):
@@ -158,7 +144,7 @@ def sheet(name, folder):
     run("sprite_sheet", model, file, size, turn, *shown.split())
     picture = Image.open(file)
     count = picture.width // size
-    small = pixels(picture, (round(height * COARSE) * count, round(height * COARSE)), 40, True, 0.6)
+    small = pixels(picture, (round(height * COARSE) * count, round(height * COARSE)), 40, True, 0.07)
     save(name, picture, Image.open(file.with_name(f"{name}_normal.png")), small)
 
 
@@ -232,6 +218,7 @@ def main():
             (OUT / (name + ending)).touch()
     subprocess.run(["cargo", "build", "-q", "--release", "-p", "real_demos", "--example", "sprite_sheet",
                     "--example", "bake_level", "--example", "bake_backdrop", "--example", "bake_scenery"], cwd=ROOT, check=True)
+    subprocess.run(["cargo", "build", "-q", "--release", "-p", "real_sprites", "--example", "pixels"], cwd=ROOT, check=True)
     with tempfile.TemporaryDirectory() as folder:
         for name in THINGS:
             if not names or name in names:

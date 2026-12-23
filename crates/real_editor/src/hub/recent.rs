@@ -76,13 +76,13 @@ pub(super) fn settings_folder() -> Option<PathBuf> {
     Some(base.join(FOLDER))
 }
 
-fn read<T: serde::de::DeserializeOwned + Default>(file: &str) -> T {
+pub fn read<T: serde::de::DeserializeOwned + Default>(file: &str) -> T {
     let text = settings_folder().and_then(|folder| std::fs::read_to_string(folder.join(file)).ok());
     text.and_then(|text| ron::from_str(&text).ok())
         .unwrap_or_default()
 }
 
-fn write<T: Serialize>(file: &str, value: &T) {
+pub fn write<T: Serialize>(file: &str, value: &T) {
     let Some(folder) = settings_folder() else {
         return;
     };
@@ -91,7 +91,7 @@ fn write<T: Serialize>(file: &str, value: &T) {
         std::fs::write(folder.join(file), ron::to_string(value).unwrap_or_default())
     };
     if let Err(error) = write() {
-        log::warn!("could not remember the project: {error}");
+        log::warn!("could not write {file}: {error}");
     }
 }
 

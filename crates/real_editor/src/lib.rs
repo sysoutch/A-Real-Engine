@@ -34,11 +34,13 @@ mod screen;
 mod scripts;
 mod serve;
 mod shell;
+mod sprites;
 mod templates;
 #[cfg(test)]
 mod tests;
 mod theme;
 mod thumbs;
+mod urage;
 mod via;
 mod widgets;
 mod workspace;

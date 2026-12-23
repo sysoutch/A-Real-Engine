@@ -1268,6 +1268,8 @@ impl Workspace {
 
     pub fn dialogs(&mut self, context: &egui::Context) {
         self.follow_worlds();
+        self.follow_sprites();
+        self.follow_urage(Some(context));
         let Some(mut dialog) = self.dialog.take() else {
             return;
         };
@@ -1323,6 +1325,8 @@ impl Workspace {
                     }
                 }
                 Dialog::Worlds => crate::via::show(ui, self),
+                Dialog::Sprite => crate::sprites::show(ui, self),
+                Dialog::Urage => crate::urage::show(ui, self),
                 Dialog::Export => {
                     let (open, target) = crate::export::choose(ui);
                     export = target;
@@ -1359,6 +1363,8 @@ impl Workspace {
             }
         } else if modal.inner && !cancelled && self.dialog.is_none() {
             self.dialog = Some(dialog);
+        } else if matches!(dialog, Dialog::Sprite) {
+            self.close_sprite();
         }
     }
 }

@@ -1,0 +1,19 @@
+[package]
+name = "real_sprites"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Pictures of 3D models for 2D games, smooth and in pixel art"
+
+# A tool for making games. No game needs it, and on the web this crate is empty.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+bevy_ecs.workspace = true
+image.workspace = true
+pollster.workspace = true
+real_animation.workspace = true
+real_audio.workspace = true
+real_engine.workspace = true
+real_runtime.workspace = true
+real_scene.workspace = true
+ron.workspace = true
+serde.workspace = true

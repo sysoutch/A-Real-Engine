@@ -107,6 +107,9 @@ impl Workspace {
             self.worlds.look_again();
             self.dialog = Some(Dialog::Worlds);
         }
+        if self.urage.answered && entry(ui, icons::MAGIC_WAND, PURPLE, "New model…") {
+            self.open_urage(None);
+        }
         if entry(ui, icons::EXPORT, CYAN, "Export…") {
             self.dialog = Some(Dialog::Export);
         }
@@ -255,6 +258,7 @@ impl Workspace {
                 self.worlds.look_again();
                 self.dialog = Some(Dialog::Worlds);
             }
+            crate::urage::bar_button(ui, self, !text("New model").is_empty());
         });
     }
 

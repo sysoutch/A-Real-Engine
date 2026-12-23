@@ -17,6 +17,7 @@ use crate::MaterialFile;
 pub const SCENE_END: &str = ".scene.ron";
 pub const MATERIAL_END: &str = ".material.ron";
 pub const PREFAB_END: &str = ".prefab.ron";
+pub const SPRITE_END: &str = ".sprite.ron";
 pub const SCRIPT_END: &str = ".lua";
 pub const CSHARP_END: &str = ".cs";
 const SETTINGS: &str = "project.ron";
@@ -76,6 +77,9 @@ pub enum AssetKind {
     Sound,
     Script,
     Font,
+    /// How to make the pictures of a sprite from a model. Only the editor
+    /// reads it.
+    Sprite,
 }
 
 impl AssetKind {
@@ -86,6 +90,8 @@ impl AssetKind {
             Some(Self::Scene)
         } else if ends(&[PREFAB_END]) {
             Some(Self::Prefab)
+        } else if ends(&[SPRITE_END]) {
+            Some(Self::Sprite)
         } else if ends(&[MATERIAL_END]) {
             Some(Self::Material)
         } else if ends(&[".png", ".jpg", ".jpeg"]) {
@@ -210,7 +216,10 @@ impl Project {
     /// Everything a running game needs: the settings and all assets, by name.
     /// Problems are logged and the file is skipped.
     pub fn files(&self) -> Vec<(String, Vec<u8>)> {
-        let names = self.assets().into_iter().map(|(_, name)| name);
+        let assets = self.assets().into_iter();
+        // What a sprite was made from is only for making it again.
+        let needed = assets.filter(|(kind, _)| *kind != AssetKind::Sprite);
+        let names = needed.map(|(_, name)| name);
         let names = std::iter::once(SETTINGS.to_string()).chain(names);
         let read = |name: String| match self.read(&name) {
             Ok(bytes) => Some((name, bytes)),
@@ -256,6 +265,7 @@ const NORMAL_ENDING: &str = "_normal";
 
 fn is_pixel_version(name: &str) -> bool {
     let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
+    let stem = stem.strip_suffix(NORMAL_ENDING).unwrap_or(stem);
     stem.ends_with(PIXEL_ENDING)
 }
 
@@ -327,7 +337,7 @@ fn load_bytes(
             let font = Font::from_bytes(bytes)?;
             world.resource_mut::<Assets<Font>>().add_named(name, font);
         }
-        AssetKind::Material => {}
+        AssetKind::Material | AssetKind::Sprite => {}
     }
     Ok(())
 }

@@ -7,10 +7,10 @@
 
 use std::f32::consts::{PI, TAU};
 
-use real_demos::cutout::{cut_out, normals};
 use real_engine::prelude::*;
 use real_engine::render::{Renderer, Vertex};
 use real_scene::{spawn_one, SceneEntity};
+use real_sprites::cutout::{cut_out, normals};
 
 const DENSITY: f32 = 192.0;
 

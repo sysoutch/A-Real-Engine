@@ -3342,6 +3342,7 @@ dependencies = [
  "real_runtime",
  "real_scene",
  "real_script",
+ "real_sprites",
  "real_ui",
 ]
 
@@ -3368,6 +3369,7 @@ dependencies = [
  "real_runtime",
  "real_scene",
  "real_script",
+ "real_sprites",
  "real_ui",
  "rfd",
  "ron",
@@ -3483,6 +3485,22 @@ dependencies = [
  "real_scene",
  "serde",
  "web-time",
+]
+
+[[package]]
+name = "real_sprites"
+version = "0.3.1"
+dependencies = [
+ "bevy_ecs",
+ "image",
+ "pollster",
+ "real_animation",
+ "real_audio",
+ "real_engine",
+ "real_runtime",
+ "real_scene",
+ "ron",
+ "serde",
 ]
 
 [[package]]

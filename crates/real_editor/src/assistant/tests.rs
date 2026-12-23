@@ -40,6 +40,10 @@ impl Hands {
         self.robot.wait(2);
         outcome.map(|outcome| match outcome {
             Outcome::Done(text) | Outcome::After(_, text) => text,
+            Outcome::Shown(png, text) => {
+                assert!(image::load_from_memory(&png).is_ok());
+                text
+            }
             Outcome::Picture(..) => "a picture".into(),
         })
     }

@@ -71,6 +71,10 @@ pub enum Dialog {
     Exported(Box<Result<crate::export::Export, String>>),
     /// Worlds made from text.
     Worlds,
+    /// Pictures of a model, for 2D games.
+    Sprite,
+    /// Models made by another program.
+    Urage,
 }
 
 /// Where the hierarchy's list is.
@@ -124,6 +128,8 @@ pub struct View {
 pub struct Workspace {
     pub project: Project,
     pub worlds: crate::via::Worlds,
+    pub sprites: crate::sprites::Sprites,
+    pub urage: crate::urage::Urage,
     pub scene_name: String,
     setup: fn(&mut App),
     /// Play without sound, for tests and pictures.
@@ -226,6 +232,12 @@ impl Workspace {
         let mut workspace = Self {
             project,
             worlds: Default::default(),
+            sprites: Default::default(),
+            urage: match silent {
+                // Tests and pictures do not look for other programs.
+                true => Default::default(),
+                false => crate::urage::Urage::new(),
+            },
             scene_name,
             setup,
             silent,
@@ -283,6 +295,7 @@ impl Workspace {
             }
         }
         workspace.prepare_csharp();
+        workspace.look_at_sprites();
         workspace.collect_names();
         workspace.look_for_recovery();
         workspace.live.follow(&workspace.document);
@@ -663,6 +676,10 @@ impl Workspace {
                 self.go(Next::Scene(name.into()));
                 return;
             }
+            AssetKind::Sprite => {
+                self.place_sprite(name, Some(at));
+                return;
+            }
             AssetKind::Prefab | AssetKind::Model => Node {
                 prefab: Some(name.into()),
                 ..Default::default()
@@ -874,6 +891,7 @@ impl Workspace {
                 }
             }
         }
+        self.look_at_sprites();
     }
 
     /// Another world with the project's assets that shows this document.
@@ -1352,7 +1370,7 @@ fn component_node(registry: &Registry, name: &str, text: &str) -> Node {
 }
 
 /// What is left of a name that is fine for a file.
-fn safe_name(name: &str, other: &str) -> String {
+pub fn safe_name(name: &str, other: &str) -> String {
     let safe: String = name
         .chars()
         .filter(|c| c.is_alphanumeric() || " -_".contains(*c))

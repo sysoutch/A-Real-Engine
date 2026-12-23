@@ -205,6 +205,35 @@ impl Robot {
         std::fs::remove_file(unused).map_err(|error| error.to_string())
     }
 
+    /// Waits until the program that pretends to be URage Now was found.
+    pub(crate) fn urage_at(&mut self, fake: &crate::urage::Fake) -> Result<(), String> {
+        self.workspace().urage.set_address(&fake.address, true)?;
+        self.until(|workspace| workspace.urage.answers)
+    }
+
+    pub(crate) fn until(&mut self, done: impl Fn(&Workspace) -> bool) -> Result<(), String> {
+        for _ in 0..600 {
+            self.wait(1);
+            if done(self.workspace()) {
+                return Ok(());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        Err("this takes too long".into())
+    }
+
+    /// Waits for the pictures of the open sprite recipe.
+    fn finish_sprite(&mut self) -> Result<(), String> {
+        for _ in 0..600 {
+            self.wait(1);
+            if !self.workspace().sprites.is_busy() {
+                return Ok(());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        Err("the pictures of the sprite are not finished".into())
+    }
+
     fn show_models(&mut self, folder: &Path) -> Result<(), String> {
         self.show_folder(AssetKind::Model, folder)
     }
@@ -352,14 +381,308 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "export" => export_tour(&mut robot, folder),
         "web" => web_tour(&mut robot, folder),
         "worlds" => worlds_tour(&mut robot, folder),
+        "sprites" => sprites_tour(&mut robot, folder),
+        "urage" => urage_tour(&mut robot, folder),
         "panels" => panels_tour(&mut robot, folder, &PANEL_SIZES),
         "panels small" => panels_tour(&mut robot, folder, &PANEL_SIZES[..2]),
         "panels large" => panels_tour(&mut robot, folder, &PANEL_SIZES[2..]),
         _ if part.starts_with("docs") => docs::tour(&mut robot, folder, part[4..].trim()),
         _ => Err(format!(
-            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, previews, phones, export, worlds, panels"
+            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, previews, phones, export, worlds, sprites, urage, panels"
         )),
     }
+}
+
+/// The models that sprites are made from in pictures.
+const FIGURE: &[u8] = include_bytes!("../templates/models/figure.glb");
+const CRATE: &[u8] = include_bytes!("../templates/models/crate.glb");
+const KART: &[u8] = include_bytes!("../templates/models/kart.glb");
+
+/// A picture of the crate on white, as URage Now would paint it.
+pub(crate) fn painted_crate() -> Result<Vec<u8>, String> {
+    let recipe = real_sprites::SpriteRecipe {
+        model: "crate.glb".into(),
+        turn: 32.0,
+        tilt: 18.0,
+        height: 1.0,
+        pixels_per_meter: 700,
+        looks: real_sprites::Looks::Smooth,
+        ..Default::default()
+    };
+    let mut studio = real_sprites::Studio::open()?;
+    let made = studio.make(&recipe, CRATE, &mut |_, _| true)?;
+    let made = made.and_then(|made| made.smooth).ok_or("no picture")?;
+    let mut white = image::RgbaImage::from_pixel(1024, 1024, image::Rgba([255; 4]));
+    let room = |all: u32, own: u32| (all as i64 - own as i64) / 2;
+    let (left, top) = (
+        room(1024, made.colors.width()),
+        room(1024, made.colors.height()),
+    );
+    image::imageops::overlay(&mut white, &made.colors, left, top);
+    let mut png = std::io::Cursor::new(Vec::new());
+    white
+        .write_to(&mut png, image::ImageFormat::Png)
+        .map_err(|error| error.to_string())?;
+    Ok(png.into_inner())
+}
+
+/// The window for models from URage Now in every state, with a program that
+/// only pretends to be URage Now.
+fn urage_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
+    use crate::urage::{Fake, Step};
+    let mut number = 0;
+    let mut save = |robot: &mut Robot, name: &str| {
+        number += 1;
+        robot.save_picture(&folder.join(format!("{number:02}-{name}.png")))
+    };
+    let project = folder.join(format!("project-{}-urage", std::process::id()));
+    robot
+        .editor
+        .create(&project, &Recipe::new("Models", Kind::ThreeD, Game::Empty));
+    robot.wait(3);
+    save(robot, "without")?;
+    let fake = Fake::start(painted_crate()?, std::time::Duration::from_millis(100));
+    robot.urage_at(&fake)?;
+    robot.workspace().open_urage(None);
+    robot.wait(20);
+    save(robot, "form")?;
+    robot.workspace().urage.form.about =
+        "A wooden crate with iron corners and rivets, painted by hand".into();
+    robot.wait(3);
+    save(robot, "filled")?;
+    robot.workspace().urage.form.about = "A sandy beach with a few palms".into();
+    robot.wait(3);
+    save(robot, "terrain")?;
+    robot.workspace().urage.form.about = "A wooden crate with iron corners".into();
+    let pictures = robot.spot("from a picture")?;
+    robot.click(pictures);
+    robot.wait(3);
+    save(robot, "from-picture")?;
+    let file = folder.join("crate photo.png");
+    std::fs::write(&file, painted_crate()?).map_err(|error| error.to_string())?;
+    robot.workspace().choose_picture_file(&file);
+    std::fs::remove_file(&file).ok();
+    robot.wait(3);
+    save(robot, "picture-chosen")?;
+    let words = robot.spot("from words")?;
+    robot.click(words);
+    robot.wait(2);
+
+    fake.state().busy = true;
+    let make = robot.spot("make model")?;
+    robot.click(make);
+    robot.until(|workspace| workspace.urage.waiting)?;
+    save(robot, "waiting")?;
+    fake.state().time = std::time::Duration::from_secs(3);
+    fake.state().busy = false;
+    robot.until(|workspace| !workspace.urage.waiting)?;
+    robot.workspace().urage.since -= std::time::Duration::from_secs(41);
+    robot.wait(2);
+    save(robot, "painting")?;
+    robot.until(|workspace| !workspace.urage.is_working())?;
+    save(robot, "look")?;
+    let go_on = robot.spot("go on")?;
+    robot.click(go_on);
+    robot.until(|workspace| workspace.urage.step == Step::Model)?;
+    robot.wait(5);
+    robot.workspace().urage.since -= std::time::Duration::from_secs(74);
+    robot.wait(2);
+    save(robot, "building")?;
+    robot.workspace().dialog = None;
+    robot.wait(20);
+    save(robot, "closed")?;
+    robot.workspace().open_urage(None);
+    fake.state().time = std::time::Duration::from_millis(100);
+    fake.state().broken = Some("/api/model3d-remesh");
+    robot.wait(20);
+    robot.until(|workspace| !workspace.urage.is_working())?;
+    save(robot, "failed")?;
+    fake.state().broken = None;
+    let again = robot.spot("try again")?;
+    robot.click(again);
+    robot.until(|workspace| !workspace.urage.is_working())?;
+    robot.show_folder(AssetKind::Model, folder)?;
+    save(robot, "finished")?;
+    for (name, size) in [("small", (800, 600)), ("tiny", (480, 640))] {
+        robot.size = size;
+        robot.wait(3);
+        save(robot, &format!("finished-{name}"))?;
+    }
+    robot.workspace().open_urage(None);
+    robot.workspace().urage.form.about = "A wooden crate with iron corners".into();
+    robot.workspace().urage.form.name = "crate".into();
+    robot.wait(3);
+    save(robot, "form-tiny")?;
+    robot.workspace().urage.form.replace = true;
+    robot.size = (800, 600);
+    robot.wait(3);
+    save(robot, "form-small")?;
+    fake.state().time = std::time::Duration::from_secs(5);
+    let make = robot.spot("make model")?;
+    robot.click(make);
+    robot.until(|workspace| workspace.urage.usual[0].is_some())?;
+    robot.size = (480, 640);
+    robot.wait(5);
+    save(robot, "painting-tiny")?;
+    let stop = robot.spot("stop model")?;
+    robot.click(stop);
+    robot.until(|workspace| !workspace.urage.is_working())?;
+    robot.size = SIZE;
+    // The steps after the model come to their end first.
+    fake.state().time = std::time::Duration::from_secs(1);
+    robot.workspace().urage.form.look_first = false;
+    robot.workspace().make_model()?;
+    robot.until(|workspace| workspace.urage.step == Step::Mesh)?;
+    robot.wait(2);
+    let stop = robot.spot("stop model")?;
+    robot.click(stop);
+    robot.wait(1);
+    save(robot, "stopping")?;
+    robot.until(|workspace| !workspace.urage.is_working())?;
+    // A model that got ready while the window was closed.
+    fake.state().time = std::time::Duration::from_millis(100);
+    robot.workspace().urage.form.look_first = false;
+    robot.workspace().make_model()?;
+    robot.workspace().dialog = None;
+    robot.until(|workspace| !workspace.urage.is_working())?;
+    robot.wait(3);
+    save(robot, "ready")?;
+    let button = robot.spot("urage")?;
+    robot.click(button);
+    robot.wait(20);
+    save(robot, "ready-opened")?;
+    let new = robot.spot("new model")?;
+    robot.click(new);
+    robot.workspace().urage.form.about = "A wooden crate".into();
+    for (name, size) in [("", SIZE), ("-tiny", (480, 640))] {
+        robot.size = size;
+        // Nobody listens there.
+        robot
+            .workspace()
+            .urage
+            .set_address("http://127.0.0.1:9", true)?;
+        robot.until(|workspace| !workspace.urage.answers)?;
+        save(robot, &format!("not-running{name}"))?;
+    }
+    robot.workspace().dialog = None;
+    robot.size = SIZE;
+    let picture = painted_crate()?;
+    robot
+        .workspace()
+        .project
+        .write("images/chest.png", &picture)?;
+    robot.show_folder(AssetKind::Image, folder)?;
+    let tile = robot.spot("asset images/chest.png")?;
+    robot.right_click(tile);
+    robot.wait(20);
+    save(robot, "image-menu")?;
+    robot.workspace().open_urage(Some("images/chest.png"));
+    robot.wait(20);
+    save(robot, "from-project")
+}
+
+/// The window for sprites in every state, and the sprite in a scene.
+fn sprites_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
+    let mut number = 0;
+    let mut save = |robot: &mut Robot, name: &str| {
+        number += 1;
+        robot.save_picture(&folder.join(format!("{number:02}-{name}.png")))
+    };
+    let project = folder.join(format!("project-{}-sprites", std::process::id()));
+    robot
+        .editor
+        .create(&project, &Recipe::new("Sprites", Kind::TwoD, Game::Empty));
+    robot.wait(3);
+    robot.workspace().open_sprite(None);
+    robot.wait(20);
+    save(robot, "no-models")?;
+    robot.workspace().dialog = None;
+    for (name, bytes) in [("hero", FIGURE), ("crate", CRATE), ("kart", KART)] {
+        let file = format!("models/{name}.glb");
+        robot.workspace().project.write(&file, bytes)?;
+    }
+    robot.workspace().refresh();
+    robot.workspace().open_sprite(None);
+    robot.show_folder(AssetKind::Model, folder)?;
+    save(robot, "choose")?;
+    let hero = robot.spot("model models/hero.glb")?;
+    robot.click(hero);
+    save(robot, "first")?;
+    robot.finish_sprite()?;
+    robot.wait(2);
+    save(robot, "new")?;
+    let right = robot.spot("quarter 90")?;
+    robot.click(right);
+    robot.finish_sprite()?;
+    let more = robot.spot("more 0")?;
+    robot.click(more);
+    robot.wait(3);
+    save(robot, "turned")?;
+    let make = robot.spot("make images")?;
+    robot.click(make);
+    robot.wait(3);
+    save(robot, "made")?;
+    for view in ["Smooth", "Normal map", "Pixel art"] {
+        let button = robot.spot(&format!("view {view}"))?;
+        robot.click(button);
+        robot.wait(8);
+        save(robot, &view.to_lowercase().replace(' ', "-"))?;
+    }
+    let all = robot.spot("view All")?;
+    robot.click(all);
+    let turning = robot.spot("choice Turning")?;
+    robot.click(turning);
+    robot.finish_sprite()?;
+    robot.wait(3);
+    save(robot, "outdated")?;
+    // Somebody painted on it.
+    let image = image::RgbaImage::from_pixel(4, 4, image::Rgba([255, 0, 0, 255]));
+    let path = robot.workspace().project.path("images/hero.png");
+    image.save(path).map_err(|error| error.to_string())?;
+    let make = robot.spot("make images")?;
+    robot.click(make);
+    robot.wait(3);
+    save(robot, "in-the-way")?;
+    let replace = robot.spot("replace images")?;
+    robot.click(replace);
+    robot.wait(3);
+    let place = robot.spot("place sprite")?;
+    robot.click(place);
+    robot.wait(3);
+    save(robot, "placed")?;
+    let animated = robot.spot("choice Animated")?;
+    robot.click(animated);
+    robot.finish_sprite()?;
+    for (name, size) in [
+        ("laptop", (1280, 720)),
+        ("small", (800, 600)),
+        ("tiny", (480, 640)),
+        ("large", (2560, 1300)),
+    ] {
+        robot.size = size;
+        robot.wait(3);
+        save(robot, name)?;
+    }
+    robot.size = SIZE;
+    // The model disappears.
+    let model = robot.workspace().project.path("models/hero.glb");
+    std::fs::remove_file(model).map_err(|error| error.to_string())?;
+    robot.workspace().stamps.remove("models/hero.glb");
+    robot.workspace().refresh();
+    let left = robot.spot("quarter -90")?;
+    robot.click(left);
+    robot.wait(3);
+    save(robot, "failed")?;
+    robot.workspace().dialog = None;
+    robot.workspace().close_sprite();
+    let crates = robot.workspace().new_sprite("models/crate.glb", None)?;
+    robot.wait(3);
+    robot.show_folder(AssetKind::Sprite, folder)?;
+    save(robot, "assets")?;
+    let tile = robot.spot(&format!("asset {crates}"))?;
+    robot.right_click(tile);
+    robot.wait(20);
+    save(robot, "menu")
 }
 
 /// The window for worlds without and with Via, and the starter world in the

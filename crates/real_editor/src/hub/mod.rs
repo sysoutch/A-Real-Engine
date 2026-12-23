@@ -18,6 +18,7 @@ use crate::templates::{Game, Kind, Recipe};
 use crate::theme::*;
 use new_project::Summary;
 use recent::Recent;
+pub(crate) use recent::{read as remembered, write as remember};
 
 /// Below this width, the menu on the left shows only icons.
 const NARROW: f32 = 980.0;

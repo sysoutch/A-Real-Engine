@@ -43,6 +43,26 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
     844x390 in both styles; all levels in Chrome as a phone, with WebGPU and WebGL.
     Not checked: a real phone or gamepad, Firefox, Safari, a person playing
     from start to end. The bot gets hurt several times in levels 4 and 5.
+- Models from words or a picture inside the editor (ASSET-15, AI-8), when URage
+  Now runs on this computer: picture, model, clean mesh with QuadRemesher and
+  low-poly version, written to `models/x.glb` and `x_low.glb`. The picture can be
+  looked at first. One at a time, also when somebody else uses URage Now, with
+  progress, cancel, and going on after a failed step. One click makes a sprite of
+  it. Tools: `model_generate`, `model_generate_status`. Checked with a stand-in
+  for URage Now: tests and pictures of the window in every state from 480 to 1600
+  pixels; and reading jobs and files from the real one. Not checked: a real run with URage Now itself, macOS and Linux.
+- Sprites from 3D models inside the editor (ASSET-14): right-click a model, or
+  Add → New sprite from a model. A recipe `sprites/x.sprite.ron` says which side
+  is seen, how tall, still, turning or animated, and how it looks. A window shows
+  the smooth picture, normal map and pixel art while something is changed, and
+  writes the four images and a prefab with the animations. Outdated ones are
+  marked in the assets and can be made again on their own. Images that somebody
+  painted on are never replaced without asking. Exports leave the recipe and
+  models out that only pictures were made from. Tools for assistants:
+  `sprite_get`, `sprite_set`, `sprite_make`. The photos and the pixel step (before
+  in Python) are the new crate `real_sprites`, which the demos use too. Checked:
+  tests that make real sprites, and pictures of the window in every state from
+  480 to 2560 pixels. Not checked: other graphics cards than one, macOS and Linux.
 - 2D lights and shadows (REND-13): `Light2d` (lamp, sun, surroundings) and
   `Shadow2d`, with soft shadows, normal maps found by name (`x_normal.png`) and
   light that follows the pixels in pixel art. In the editor under Create → Light,

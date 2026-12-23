@@ -36,7 +36,8 @@ pub fn cut_out(
 /// belongs to what [`cut_out`] gives, at half of its size.
 ///
 /// The scene is lit from four sides, one after the other, with everything
-/// painted white. How bright a place is each time tells where it faces.
+/// painted white. How bright a place is each time tells where it faces. The
+/// sides are those of the picture, wherever the camera looks from.
 pub fn normals(
     renderer: &mut Renderer,
     world: &mut World,
@@ -76,9 +77,14 @@ pub fn normals(
     dark.ambient_occlusion = 0.0;
     dark.fog_density = 0.0;
     dark.look = Look::default();
+    let seen_from = world.get::<GlobalTransform>(camera);
+    let seen_from = seen_from.map_or(Quat::IDENTITY, |place| {
+        place.0.to_scale_rotation_translation().1
+    });
     let sides = [Vec3::X, Vec3::NEG_X, Vec3::Y, Vec3::NEG_Y].map(|side| {
         let up = if side.y == 0.0 { Vec3::Y } else { Vec3::Z };
-        let place = Transform::from_translation(side).looking_at(Vec3::ZERO, up);
+        let place = Transform::from_translation(seen_from * side);
+        let place = place.looking_at(Vec3::ZERO, seen_from * up);
         let lamp = world
             .spawn((
                 DirectionalLight {

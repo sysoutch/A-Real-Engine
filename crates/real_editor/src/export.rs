@@ -182,9 +182,22 @@ pub fn export(project: &Project, target: Target, folder: &Path) -> Result<Export
     }
 }
 
-/// The project's files, if the game can start with them.
-fn files_of(project: &Project) -> Result<Vec<(String, Vec<u8>)>, String> {
-    let files = project.files();
+/// Names and what is in them.
+type Files = Vec<(String, Vec<u8>)>;
+
+/// The project's files, if the game can start with them, and what should be
+/// said about them.
+fn files_of(project: &Project) -> Result<(Files, Vec<String>), String> {
+    let mut files = project.files();
+    let mut notes = Vec::new();
+    let spare = crate::sprites::only_for_pictures(project, &files);
+    if !spare.is_empty() {
+        files.retain(|(name, _)| !spare.contains(name));
+        notes.push(format!(
+            "Only the pictures of sprites were made from {}, so the game does not contain it.",
+            spare.join(", ")
+        ));
+    }
     let scene = &project.settings.main_scene;
     if !files.iter().any(|(name, _)| name == scene) {
         return Err(format!(
@@ -192,7 +205,7 @@ fn files_of(project: &Project) -> Result<Vec<(String, Vec<u8>)>, String> {
              Save a scene under this name, or name another one as main_scene in project.ron."
         ));
     }
-    Ok(files)
+    Ok((files, notes))
 }
 
 fn is_csharp(name: &str) -> bool {
@@ -220,7 +233,7 @@ pub fn export_web(
     player: &Path,
     licenses: &Path,
 ) -> Result<Export, String> {
-    let files = files_of(project)?;
+    let (files, mut notes) = files_of(project)?;
     if let Some((script, _)) = files.iter().find(|(name, _)| is_csharp(name)) {
         return Err(format!(
             "C# scripts do not run in browsers yet, and this game has some, such as {script}. \
@@ -249,7 +262,7 @@ pub fn export_web(
         ));
     }
 
-    let mut notes = vec![UPLOAD.to_string()];
+    notes.insert(0, UPLOAD.to_string());
     let picture = icon.unwrap_or_else(|| {
         notes.push(NO_ICON.into());
         crate::hub::logo_picture(256).into()
@@ -330,7 +343,7 @@ pub fn export_with(
     licenses: &Path,
 ) -> Result<Export, String> {
     // What makes a game that cannot start is found before anything is written.
-    let files = files_of(project)?;
+    let (files, mut notes) = files_of(project)?;
     let icon = icon_of(project, &files)?;
     let scripts: Vec<(String, Arc<str>)> = files
         .iter()
@@ -346,7 +359,6 @@ pub fn export_with(
     }
     let game = file_name(&project.settings.name);
     std::fs::create_dir_all(folder).map_err(failed(folder))?;
-    let mut notes = Vec::new();
     let mut written = Vec::new();
     let mut add = |name: String| {
         let size = folder_size(&folder.join(&name));

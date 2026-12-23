@@ -7,16 +7,18 @@ use real_runtime::AssetKind;
 
 use crate::icons;
 use crate::panels::DraggedAsset;
+use crate::sprites::State;
 use crate::theme::*;
 use crate::widgets::{self, Tool};
 use crate::workspace::{file_label, Dialog, Next, Workspace};
 
-const FOLDERS: [(AssetKind, &str); 8] = [
+const FOLDERS: [(AssetKind, &str); 9] = [
     (AssetKind::Scene, "Scenes"),
     (AssetKind::Prefab, "Prefabs"),
     (AssetKind::Model, "Models"),
     (AssetKind::Material, "Materials"),
     (AssetKind::Image, "Images"),
+    (AssetKind::Sprite, "Sprites"),
     (AssetKind::Sound, "Sounds"),
     (AssetKind::Script, "Scripts"),
     (AssetKind::Font, "Fonts"),
@@ -67,6 +69,7 @@ fn kind_name(kind: AssetKind) -> &'static str {
         AssetKind::Sound => "Sound",
         AssetKind::Script => "Script",
         AssetKind::Font => "Font",
+        AssetKind::Sprite => "Sprite from a model",
     }
 }
 
@@ -120,6 +123,15 @@ impl Workspace {
             if widgets::entry(ui, material, PINK, "New material") {
                 self.new_material(None);
                 self.open_folder_of(AssetKind::Material);
+            }
+            let sprite = icons::of_asset(AssetKind::Sprite);
+            if widgets::entry(ui, sprite, LIME, "New sprite from a model…") {
+                self.open_sprite(None);
+            }
+            let wand = icons::MAGIC_WAND;
+            if self.urage.answered && widgets::entry(ui, wand, PURPLE, "New model with URage Now…")
+            {
+                self.open_urage(None);
             }
             if widgets::entry(ui, icons::CODE, YELLOW, "New script…") {
                 let csharp = self.uses_csharp();
@@ -230,6 +242,9 @@ impl Workspace {
                 (true, Some(AssetKind::Prefab)) => {
                     "No prefabs yet. Right-click an object and choose Save as prefab.".into()
                 }
+                (true, Some(AssetKind::Sprite)) => {
+                    "No sprites from models yet. Make one with Add, or right-click a model.".into()
+                }
                 (true, Some(AssetKind::Material | AssetKind::Script)) => format!(
                     "No {} yet. Make one with Add.",
                     folder_name(folder).to_lowercase()
@@ -299,11 +314,12 @@ impl Workspace {
                 }
             }
             if is_open {
-                let place = picture.left_top() + vec2(6.0, 6.0);
-                let words = painter.layout_no_wrap("Open".into(), font(11.0), Color32::WHITE);
-                let pill = Rect::from_min_size(place, words.size() + vec2(12.0, 4.0));
-                painter.rect_filled(pill, 8.0, ACCENT_FILL);
-                painter.galley(place + vec2(6.0, 2.0), words, Color32::WHITE);
+                pill(ui, picture, "Open", ACCENT_FILL, Color32::WHITE);
+            }
+            match self.sprite_state(name) {
+                Some(State::Fresh) | None => {}
+                Some(state @ State::Broken(_)) => pill(ui, picture, state.label(), ERROR, INPUT),
+                Some(state) => pill(ui, picture, state.label(), WARN, INPUT),
             }
             names(ui, rect, picture, &file_label(name), kind_name(kind));
         }
@@ -315,6 +331,7 @@ impl Workspace {
         }
         let hint = match kind {
             AssetKind::Scene | AssetKind::Script => "\nDouble-click opens it",
+            AssetKind::Sprite => "\nDouble-click changes it. Drag it into the scene",
             AssetKind::Model | AssetKind::Prefab => "\nDrag it into the scene",
             AssetKind::Material => "\nDrag it onto an object, or click to change it",
             _ => "\nDrag it onto an object or into the scene",
@@ -336,6 +353,7 @@ impl Workspace {
         match kind {
             AssetKind::Scene => self.go(Next::Scene(name.into())),
             AssetKind::Script => self.open_script(name),
+            AssetKind::Sprite => self.open_sprite(Some(name)),
             _ => {}
         }
     }
@@ -345,6 +363,33 @@ impl Workspace {
         let opens = matches!(kind, AssetKind::Scene | AssetKind::Script);
         if opens && widgets::entry(ui, icons::ARROW_SQUARE_OUT, GRAY, "Open") {
             self.open_asset(kind, name);
+        }
+        let sprite = icons::of_asset(AssetKind::Sprite);
+        match kind {
+            AssetKind::Model if widgets::entry(ui, sprite, LIME, "Make a sprite…") => {
+                self.sprite_from(name);
+            }
+            AssetKind::Sprite => {
+                if widgets::entry(ui, sprite, LIME, "Change…") {
+                    self.open_sprite(Some(name));
+                }
+                if widgets::entry(ui, icons::PLUS_CIRCLE, GOOD, "Put into the scene") {
+                    self.place_sprite(name, None);
+                }
+            }
+            AssetKind::Image => {
+                if let Some(file) = self.sprite_of_image(name) {
+                    if widgets::entry(ui, sprite, LIME, "Change its sprite…") {
+                        self.open_sprite(Some(&file));
+                    }
+                }
+                let wand = icons::MAGIC_WAND;
+                if self.urage.answered && widgets::entry(ui, wand, PURPLE, "Make a model of it…")
+                {
+                    self.open_urage(Some(name));
+                }
+            }
+            _ => {}
         }
         let changes = kind == AssetKind::Material;
         if changes && widgets::entry(ui, icons::PALETTE, PINK, "Change") {
@@ -386,6 +431,16 @@ impl Workspace {
         let line = Stroke::new(1.5, ACCENT);
         painter.rect_stroke(rect, CORNER, line, StrokeKind::Outside);
     }
+}
+
+/// A word on a picture.
+fn pill(ui: &Ui, picture: Rect, text: &str, fill: Color32, color: Color32) {
+    let painter = ui.painter();
+    let place = picture.left_top() + vec2(6.0, 6.0);
+    let words = painter.layout_no_wrap(text.into(), font(11.0), color);
+    let pill = Rect::from_min_size(place, words.size() + vec2(12.0, 4.0));
+    painter.rect_filled(pill, 8.0, fill);
+    painter.galley(place + vec2(6.0, 2.0), words, color);
 }
 
 fn folder_id(kind: AssetKind) -> usize {
