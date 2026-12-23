@@ -5,6 +5,13 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- Merged picture quality (REND-9, REND-25, REND-26) with soft edges and the logo menu,
+  and renewed the three games, the export player and the pictures of the presets.
+  Checked: all tests, `web/check.mjs` with WebGPU and WebGL (123 to 144 pictures a
+  second), the settings windows. The landscape on Ultra at 2560 by 1440 in Chrome,
+  soft edges off, three places: 186, 164 and 290 pictures a second before the merge,
+  169, 150 and 261 after, so about half a millisecond more for each picture. It draws
+  fewer calls (70 became 47). Other pictures of the website were not taken again.
 - A click on the logo opens a menu, on every page of the website and in the hub and
   the bar of the editor: eight colors, a slider for any color, and the gem as an image
   or in ASCII. The letters come from the ASCII tool of URage Now, and are drawn as real

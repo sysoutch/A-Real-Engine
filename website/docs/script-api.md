@@ -39,10 +39,11 @@ for how to write scripts. Arguments in brackets can be left out.
 - `physics.near(place, radius, [ignore])`: A list of the objects with a collider that reach into a ball or circle
 - `physics.raycast(origin, direction, [distance], [ignore])`: The first thing in a direction, or nil: a table with `object`, `point`, `normal` and `distance`
 - `physics.set_gravity(gravity)`: Normally `vec(0, -9.81, 0)`. Use `vec()` for a game seen from above
-- `quality.auto(on)`: With `true` the quality steps down by itself when the game stays below 50 pictures a second. It never steps up by itself
+- `quality.auto(on)`: With `true` the picture gets cheaper by itself when the game stays below 50 pictures a second: first a 3D picture is drawn smaller, and larger again when there is room, then the quality steps down. It never steps up by itself
 - `quality.get()`: How much the picture may cost on this computer: `"low"`, `"medium"`, `"high"` or `"ultra"`
 - `quality.is_auto()`: Whether the quality steps down by itself
 - `quality.part(part)`: How fine one part of the picture is: `"off"`, `"low"`, `"medium"`, `"high"` or `"ultra"`. The parts are resolution, antialiasing, shadows, water, snow, plants, ground, soft edges, corner shade, glow, reflections, clouds and models
+- `quality.resolution()`: How much of the window's width and height is drawn now, 0 to 1. Texts and buttons are always drawn in full
 - `quality.set(name)`: Changes the quality to `"low"`, `"medium"`, `"high"` or `"ultra"`, for example from a settings menu
 - `quality.set_part(part, name)`: Sets one part of the picture on its own, such as `"shadows"` to `"low"`. With `"auto"` it goes with the quality again
 - `quality.textures(size)`: How large the images on models are: `"full"`, `"half"`, `"quarter"`, or `"auto"` to go with the quality. Smaller ones need less memory. Can change while the game runs

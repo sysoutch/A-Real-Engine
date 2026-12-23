@@ -6,9 +6,9 @@
 // settings that change nothing in this game.
 // Coin rush draws its own stick and button for fingers.
 const games = {
-  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 34199965, back: "#c3d4dd", escape: true },
-  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 16293098, back: "#63abee", without: ["shadows", "water", "snow", "plants", "ground", "soft edges", "corner shade", "reflections", "clouds", "models", "textures"], touch: { sides: true, jump: true } },
-  landscape: { name: "Landscape", style: "low poly", size: 12089897, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
+  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 34257455, back: "#c3d4dd", escape: true },
+  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 16346695, back: "#63abee", without: ["shadows", "water", "snow", "plants", "ground", "soft edges", "corner shade", "reflections", "clouds", "models", "textures"], touch: { sides: true, jump: true } },
+  landscape: { name: "Landscape", style: "low poly", size: 12136697, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
 };
 
 const parameters = new URLSearchParams(location.search);

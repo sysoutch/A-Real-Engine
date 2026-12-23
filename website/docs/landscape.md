@@ -249,7 +249,16 @@ brightness, contrast, color, warmth, glow, dark corners, fade and grain.
 ![The same scene in nine looks](../img/docs/looks.webp "The nine looks.")
 
 **Glow** lets bright places shine into their surroundings, such as snow in the
-sun, fire and lamps. **Glow from** says how bright a place must be for that.
+sun, fire and lamps. **Glow from** says how bright a place must be for that. The
+engine keeps how bright things really are, even when the screen shows them all
+as white: a lamp with a strong glow color shines much further than a white wall.
+Sprites, plain colors and the interface are pictures, not light, so white text
+glows no more than paper does. Brightness works on the light too, so a darker
+picture brings back what was too bright to see.
+
+On Low quality, with glow off, and on the few devices that cannot draw such
+pictures, glow and brightness work on the finished picture. That is faster, and
+strong lamps glow less.
 
 Plain leaves the picture as the lighting made it and costs nothing. In code:
 `environment.look = Look::preset(LookPreset::Warm)`.
@@ -258,17 +267,26 @@ Plain leaves the picture as the lighting made it and costs nothing. In code:
 
 In the scene's environment:
 
-- **Shadow detail** is the size of the shadow picture: low, medium, high or very
-  high. **Shadow distance** is how far from the camera shadows reach. A short
-  distance with high detail gives the sharpest shadows.
+- **Shadow distance** is how far from the camera sharp shadows reach. The engine
+  draws several shadow pictures: small, sharp ones close to the camera, and
+  wider ones around them. On High and Ultra, one more goes three times as far
+  with softer shadows. Low has two of them, Medium three.
+- **Shadow detail** is the size of each of these pictures: low, medium or high. A
+  short distance with high detail gives the sharpest shadows. High shows on
+  Ultra quality only.
 - **Shadow softness** blurs their edges, and **Shadow strength** makes them
-  lighter.
+  lighter. Softness above 1 uses wider pictures close by, so shadows stay soft
+  there too.
 - **Corner shade** darkens corners and gaps between things, which is called
   ambient occlusion. **Corner shade reach** is how far away something can be and
   still darken a place. Zero strength turns it off and saves the work. Grass
   takes part: it gets darker next to a wall or a crate.
 
 ![The same scene without and with shadows and corner shade](../img/docs/shade.webp "Shadows and corner shade hold things to the ground.")
+
+Shadows of things that stand still are kept and not drawn anew for every
+picture. They cost next to nothing until the camera has walked on a bit. What
+costs is a sun that moves all the time, and many things that do.
 
 On phones and old computers, use low shadow detail and turn corner shade off.
 
