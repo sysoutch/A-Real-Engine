@@ -63,7 +63,7 @@ pub enum Dialog {
     /// Asks for the name of a new scene.
     NewScene(String),
     /// Asks for the name of a new script, for this object if there is one, and
-    /// whether it is written in C#.
+    /// in which language it is written.
     NewScript(String, Option<Id>, ScriptLanguage),
     Recover(Box<Recovery>),
     /// Asks what to export the game for.

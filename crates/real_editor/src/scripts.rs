@@ -146,7 +146,9 @@ impl ScriptLanguage {
     fn about(self) -> &'static str {
         match self {
             Self::Lua => "Simple, and runs everywhere",
-            Self::JavaScript => "Runs everywhere. In browsers, the browser itself runs it",
+            Self::JavaScript => {
+                "For computers and browsers. In browsers, the browser itself runs it"
+            }
             Self::TypeScript => "JavaScript with types, for more help from code editors",
             Self::CSharp => "For Windows, Linux and macOS. Not in browsers and on phones yet",
         }

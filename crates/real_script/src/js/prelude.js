@@ -386,7 +386,9 @@ function describe(problem) {
   const text = String(problem.message || problem.name);
   // Loading a file already put the place in front.
   if (problem.placed) return text;
-  const [first, ...rest] = trace(problem);
+  // A function that calls itself is named once.
+  const places = trace(problem).filter(({ at }, index, all) => at !== all[index - 1]?.at);
+  const [first, ...rest] = places;
   if (!first) return text;
   const below = rest.map(({ at, name }) => `\n    ${at}${name ? ` in ${name}` : ""}`);
   return `${first.at}: ${text}${below.length ? "\ncalled from:" + below.join("") : ""}`;

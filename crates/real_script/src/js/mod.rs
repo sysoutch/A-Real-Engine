@@ -120,6 +120,11 @@ thread_local! {
 fn answer(op: i32, data: &[Data]) -> Result<Data, String> {
     let pointer = LENT.replace(null_mut());
     if pointer.is_null() {
+        // Showing something needs no world, so promises can do it too.
+        if let (LOG, [Data::Text(level), Data::Text(text)]) = (op, data) {
+            show(level, text);
+            return Ok(Data::Nil);
+        }
         return Err(
             "the engine only listens while it runs a script. Use this.after or this.task \
              instead of setTimeout and promises"
@@ -133,6 +138,14 @@ fn answer(op: i32, data: &[Data]) -> Result<Data, String> {
     LENT.set(pointer);
     // The other languages say nil.
     answer.map_err(|problem| problem.replace("not nil", "not null"))
+}
+
+fn show(level: &str, text: &str) {
+    match level {
+        "error" => log::error!("{text}"),
+        "warn" => log::warn!("{text}"),
+        _ => log::info!("{text}"),
+    }
 }
 
 impl Lent<'_> {
@@ -179,11 +192,7 @@ impl Lent<'_> {
                     false => log::error!("{file}: {problem}"),
                 }
             }
-            (LOG, _) => match text(0) {
-                "error" => log::error!("{}", text(1)),
-                "warn" => log::warn!("{}", text(1)),
-                _ => log::info!("{}", text(1)),
-            },
+            (LOG, _) => show(text(0), text(1)),
             (SEND, [Data::Entity(target), Data::Text(name), arguments @ ..]) => {
                 post(self.world, Language::JavaScript, *target, name, arguments);
             }

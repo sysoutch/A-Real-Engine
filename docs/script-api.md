@@ -113,7 +113,8 @@ for how to write scripts. Arguments in brackets can be left out.
 
 ## In JavaScript and TypeScript
 
-The same functions with their types. See [JavaScript](javascript.md).
+The same functions with their types. See [JavaScript](javascript.md). `Key` and the other short names stand for
+names such as `"space"`, which code editors suggest.
 
 ```ts
 find(name: string): Entity | null

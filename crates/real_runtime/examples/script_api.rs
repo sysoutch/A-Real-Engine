@@ -14,7 +14,8 @@ fn main() -> std::io::Result<()> {
         "# Script functions\n\nMade by `cargo run -p real_runtime --example script_api`. \
          See [scripting](scripting.md)\nfor how to write scripts. Arguments in brackets can be \
          left out.\n\n{}\n## In JavaScript and TypeScript\n\nThe same functions with their types. \
-         See [JavaScript](javascript.md).\n\n```ts\n{}```\n",
+         See [JavaScript](javascript.md). `Key` and the other \
+         short names stand for\nnames such as `\"space\"`, which code editors suggest.\n\n```ts\n{}```\n",
         api.document(),
         real_script::signatures(api)
     );

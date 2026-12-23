@@ -4,7 +4,7 @@ JavaScript scripts do what [Lua scripts](scripting.md) do, and all languages can
 be used in one game. `games/coin_rush_javascript` is a small game to look at: the
 first level of Coin rush, with a simple menu.
 
-They run everywhere. In a browser, the browser itself runs them. On a computer,
+They run on computers and in browsers. In a browser, the browser itself runs them. On a computer,
 a small JavaScript engine inside the program does. There is nothing to install.
 
 ## A first script
