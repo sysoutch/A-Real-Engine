@@ -24,6 +24,7 @@ use super::{Outcome, State, View};
 use crate::console;
 use crate::document::{Id, Node};
 use crate::editor::Editor;
+use crate::export::Target;
 use crate::objects::{self, TEMPLATES};
 use crate::templates::{platform_label, Angle, Camera, Game, Kind, Recipe, PLATFORMS};
 use crate::workspace::{file_label, Action, Dialog, Next, Tab, Workspace};
@@ -109,8 +110,8 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "project_export",
-        about: "Exports the project as a game for Windows that runs without the engine: a program named after the game, its files in a pack, and the licenses. Uses the project as it is saved, so call scene_save first. Answers with the files it wrote and with what to know before giving the game away.",
-        input: r#""properties": {"folder": {"description": "The folder to write the game into. It is created if needed.", "type": "string"}}, "required": ["folder"]"#,
+        about: "Exports the project as a game that runs without the engine. For Windows: a program named after the game, its files in a pack, and the licenses. For the web: a page with everything it loads, to upload to a website; only games with Lua scripts, not with C#. Uses the project as it is saved, so call scene_save first. Answers with the files it wrote and with what to know before giving the game away.",
+        input: r#""properties": {"folder": {"description": "The folder to write the game into. It is created if needed.", "type": "string"}, "target": {"type": "string", "enum": ["windows", "web"], "description": "windows if left out."}}, "required": ["folder"]"#,
         run: project_export,
     },
     Tool {
@@ -496,6 +497,7 @@ fn dialog_name(dialog: &Dialog) -> &'static str {
         Dialog::NewScene(_) => "the name of a new scene",
         Dialog::NewScript(..) => "the name of a new script",
         Dialog::Recover(_) => "whether to bring back unsaved work from the last time",
+        Dialog::Export => "what to export the game for",
         Dialog::Exported(_) => "what the export wrote",
         Dialog::Worlds => "the window for worlds made from text",
     }
@@ -851,7 +853,12 @@ fn project_files(context: &mut Context, arguments: &Value) -> Answer {
 
 fn project_export(context: &mut Context, arguments: &Value) -> Answer {
     let folder = Path::new(need(arguments, "folder")?);
-    let export = context.workspace()?.export_to(folder)?;
+    let target = match text(arguments, "target") {
+        Some(name) => Target::from_name(name)
+            .ok_or_else(|| format!("There is no target {name}. Use windows or web."))?,
+        None => Target::Windows,
+    };
+    let export = context.workspace()?.export_to(target, folder)?;
     done(export.summary())
 }
 

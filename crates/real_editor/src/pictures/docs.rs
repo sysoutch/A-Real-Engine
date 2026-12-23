@@ -12,6 +12,7 @@ use serde_json::{json, Value};
 
 use super::{copy_folder, Robot, PLAY_FRAMES, SETTLE};
 use crate::assistant::{call, note, Outcome, State};
+use crate::export::Target;
 use crate::panels::find_by_name;
 use crate::templates::{Angle, Camera, Game, Kind, Platform, Recipe};
 use crate::workspace::{Action, Dialog, Next, Tab};
@@ -210,7 +211,9 @@ fn projects(robot: &mut Robot, folder: &Path) -> Done {
     robot.workspace().stop();
     robot.wait(1);
 
-    let mut result = robot.workspace().export_to(&folder.join("exported"));
+    let mut result = robot
+        .workspace()
+        .export_to(Target::Windows, &folder.join("exported"));
     if let Ok(export) = &mut result {
         // An editor that was installed brings the licenses.
         export.notes.retain(|note| !note.contains("licenses.txt"));

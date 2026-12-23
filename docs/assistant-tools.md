@@ -48,9 +48,10 @@ Lists the project's files that the engine uses: scenes, prefabs, materials, imag
 
 ## project_export
 
-Exports the project as a game for Windows that runs without the engine: a program named after the game, its files in a pack, and the licenses. Uses the project as it is saved, so call scene_save first. Answers with the files it wrote and with what to know before giving the game away.
+Exports the project as a game that runs without the engine. For Windows: a program named after the game, its files in a pack, and the licenses. For the web: a page with everything it loads, to upload to a website; only games with Lua scripts, not with C#. Uses the project as it is saved, so call scene_save first. Answers with the files it wrote and with what to know before giving the game away.
 
 - `folder`, needed: The folder to write the game into. It is created if needed.
+- `target`: windows if left out. One of: windows, web.
 
 ## world_build
 

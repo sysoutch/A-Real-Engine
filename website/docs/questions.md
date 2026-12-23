@@ -26,9 +26,8 @@ same functions. Rust is only for those who want to add something to the engine.
 On Windows, and in browsers with WebGPU or WebGL2. Android is next. Linux, macOS
 and iOS are planned, and nobody has built or tested them yet.
 
-The editor exports a finished game for Windows with one click. For browsers,
-there is a build script in the engine's repository, and no button in the editor
-yet. C# scripts do not run in browsers yet, so use Lua there.
+The editor exports a finished game for Windows with one click, and from the
+version after 0.3.1 for [browsers](projects.md#for-browsers) too. C# scripts do not run in browsers yet, so use Lua there.
 
 ## Can an AI assistant make games with it?
 
@@ -50,7 +49,7 @@ roads that are ready to use. It is small enough to read.
 
 ## What is missing?
 
-The engine is young. There is no export button for browsers and phones, no
+The engine is young. There are no apps for phones, no
 JavaScript, no tilemap editor, no 2D lights and no way for characters to find a
 path around obstacles. Saved games do not work in browsers yet.
 

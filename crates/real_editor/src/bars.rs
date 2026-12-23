@@ -107,8 +107,8 @@ impl Workspace {
             self.worlds.look_again();
             self.dialog = Some(Dialog::Worlds);
         }
-        if entry(ui, icons::EXPORT, CYAN, "Export for Windows…") {
-            self.export_asking();
+        if entry(ui, icons::EXPORT, CYAN, "Export…") {
+            self.dialog = Some(Dialog::Export);
         }
         ui.separator();
         if entry(ui, icons::X_CIRCLE, GRAY, "Close project") {
@@ -231,7 +231,10 @@ impl Workspace {
                 self.material = None;
                 self.show = Some(Tab::Inspector);
             }
-            let tool = Tool::new(icons::EXPORT, "Make a game for Windows of this project");
+            let tool = Tool::new(
+                icons::EXPORT,
+                "Make a game for Windows or browsers of this project",
+            );
             if tool
                 .text(text("Export"))
                 .large()
@@ -239,7 +242,7 @@ impl Workspace {
                 .show(ui)
                 .clicked()
             {
-                self.export_asking();
+                self.dialog = Some(Dialog::Export);
             }
             let tool = Tool::new(icons::MOUNTAINS, "Make worlds from text");
             if tool

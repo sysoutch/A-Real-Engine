@@ -568,6 +568,47 @@ pub fn secondary(ui: &mut Ui, icon: &str, text: &str) -> Response {
     ui.add(button.min_size(vec2(0.0, 32.0)))
 }
 
+/// A wide button for one of a few choices, with an icon, a name and a line
+/// about it.
+pub fn choice(ui: &mut Ui, icon: &str, color: Color32, name: &str, about: &str) -> Response {
+    let size = vec2(ui.available_width(), 64.0);
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    let accessible = || egui::WidgetInfo::labeled(egui::Role::Button, true, name);
+    response.widget_info(accessible);
+    let over = response.hovered() || response.has_focus();
+    let (fill, line) = match over {
+        true => (CARD_HOVER, ACCENT),
+        false => (CARD, LINE),
+    };
+    let stroke = egui::Stroke::new(1.0, line);
+    let painter = ui.painter();
+    painter.rect(rect, RADIUS, fill, stroke, egui::StrokeKind::Inside);
+    let middle = rect.left_center();
+    painter.text(
+        middle + vec2(34.0, 0.0),
+        Align2::CENTER_CENTER,
+        icon,
+        solid(28.0),
+        color,
+    );
+    let left = middle + vec2(66.0, 0.0);
+    painter.text(
+        left - vec2(0.0, 1.0),
+        Align2::LEFT_BOTTOM,
+        name,
+        medium(HEADING),
+        TEXT,
+    );
+    painter.text(
+        left + vec2(0.0, 3.0),
+        Align2::LEFT_TOP,
+        about,
+        font(BODY),
+        WEAK,
+    );
+    response.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
 /// Text in one line that ends in "…" if it is too long.
 pub fn line(ui: &Ui, text: &str, font: egui::FontId, width: f32) -> std::sync::Arc<egui::Galley> {
     let mut job = LayoutJob::simple_singleline(text.into(), font, Color32::PLACEHOLDER);

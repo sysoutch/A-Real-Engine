@@ -193,7 +193,9 @@ before writing a script. Do not invent functions.
 
 - `project_export` writes the game for Windows into a folder: a program named
   after the game, its files in a pack, and the licenses. It runs without the
-  engine. Only when the user asks for it.
+  engine. With `target` `web` it writes a page for browsers instead, to upload to a
+  website. C# scripts do not run there, so write Lua for a game that is meant for
+  the web. Only when the user asks for it.
 - It takes the project as it is saved, so `scene_save` first. The game's icon is
   `icon` in `project_settings`, a square image of the project.
 - Pass its notes on to the user: a game with C# scripts needs .NET on the

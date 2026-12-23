@@ -869,6 +869,12 @@ impl Default for Culling {
     }
 }
 
+/// Materials that are ready to use but may never be, such as those that come
+/// with the engine. A browser takes seconds to prepare some of them, so these
+/// wait until something that has them comes into view.
+#[derive(Resource, Debug, Clone, Default)]
+pub struct SpareMaterials(pub Vec<Handle<Material>>);
+
 /// How everything is drawn, to look at a scene the way a modelling program
 /// shows it. A resource: without it, things are drawn as they are.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]

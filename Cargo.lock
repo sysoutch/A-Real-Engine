@@ -3427,6 +3427,7 @@ name = "real_runtime"
 version = "0.3.1"
 dependencies = [
  "bevy_ecs",
+ "js-sys",
  "log",
  "real_animation",
  "real_audio",
@@ -3438,6 +3439,7 @@ dependencies = [
  "real_ui",
  "ron",
  "serde",
+ "wasm-bindgen",
  "winresource",
 ]
 

@@ -50,13 +50,21 @@ fit together cannot be chosen, and says why when the mouse is on it.
 | Angle | Where a camera outside of the player looks from: free, sidescroller, top-down or isometric |
 
 The choice sets up the controls and is kept in `project.ron`. It can be changed
-in the editor under **Project**. A finished game can be exported for Windows,
-see [below](#exporting-a-game). The other platforms follow.
+in the editor under **Project**. A finished game can be exported for Windows
+and for browsers, see [below](#exporting-a-game). Apps for phones follow.
 
 ## Exporting a game
 
-**File → Export for Windows…** asks for a folder and writes the game into it.
-It then runs on any Windows computer, without the engine:
+**File → Export…** asks whether the game is for Windows or for browsers, then for
+a folder, and writes the game into it. Others can then play it without the engine.
+
+- The export takes the project as it is saved, so save first.
+- Only what a game uses is packed. Files of the editor, of an assistant and of
+  code editors stay out.
+- An editor that was built from source has no `licenses.txt` next to it and
+  says so. `node installer/licenses.mjs licenses.txt` makes one.
+
+### For Windows
 
 | File | What it is |
 | --- | --- |
@@ -70,22 +78,52 @@ It then runs on any Windows computer, without the engine:
 The folder is the whole game: zip it to give it away. The game starts with the
 scene that `project.ron` names as `main_scene`, as **Play** does.
 
-- The export takes the project as it is saved, so save first.
-- Only what a game uses is packed. Files of the editor, of an assistant and of
-  code editors stay out.
 - A game with Lua scripts needs nothing else. A game with C# scripts needs the
   free .NET Runtime on the computer it is played on, and tells so when it is
   missing. Exporting one needs the .NET SDK, as writing C# does.
-- An editor that was built from source has no `licenses.txt` next to it and
-  says so. `node installer/licenses.mjs licenses.txt` makes one.
 - The program shows the project's name and icon in the Explorer, the taskbar and
   the Task Manager. Choose an image of the project as the **Icon** under
   **Project**, best a square one with 256 pixels or more. Without one, the game
   has the engine's gem.
 - Windows may warn about a program it does not know.
 
+### For browsers
+
+This comes with the version after 0.3.1.
+
+| File | What it is |
+| --- | --- |
+| `index.html` | The page that shows the game, with a bar while it loads. Start here if you want to change how it looks |
+| `game.pack` | The project's files in one |
+| `game.js`, `game_bg.wasm` | The engine |
+| `icon.png` | The project's icon, for the tab and for phones |
+| `licenses.txt` | The license texts of the libraries |
+
+Browsers do not start a game from a file. **Start the game** in the message after
+the export shows it on your own computer. For others, upload the whole folder to a
+website. Any host for plain files works, and pages like itch.io take it as a zip.
+
+- Scripts have to be written in Lua. C# scripts do not run in browsers yet, and
+  the export says so.
+- It plays with WebGPU, and with WebGL 2 where that is missing. Add `?webgl` to
+  the address to see how it looks there.
+- On phones, the game shows [buttons for fingers](interface.md) if it has some.
+- The engine is about 17 MB, and about 6 MB when the website compresses it (gzip
+  or Brotli). Most hosts do.
+- With WebGPU, the game is ready about a second after it is loaded. With WebGL 2 on
+  Windows, a 3D game takes about ten seconds the first time, and a 2D game two.
+- Each material that comes with the engine takes some of that time, so a game only
+  gets those ready that its scenes, prefabs or scripts name.
+- Export into an empty folder, or into the one of the last export. An
+  `index.html` that is not from an export is never replaced.
+- An editor that was built from source needs the player for browsers once:
+  `web\build.ps1 -Player`.
+
+### Without the window
+
 An assistant does the same with the tool `project_export`, and a script with
-`real_editor --export <project folder> <folder>`, which opens no window.
+`real_editor --export <project folder> <folder>`, which opens no window. Add `web`
+at the end for browsers.
 
 ## Game types
 

@@ -32,6 +32,7 @@ mod panels;
 mod pictures;
 mod screen;
 mod scripts;
+mod serve;
 mod shell;
 mod templates;
 #[cfg(test)]
@@ -46,6 +47,8 @@ use std::path::Path;
 
 use real_engine::app::App;
 
+use export::Target;
+
 /// Opens the editor. `setup` adds the game's own components and systems.
 ///
 /// Reads the command line: a project folder to open right away, or
@@ -53,7 +56,7 @@ use real_engine::app::App;
 /// saves one part of them only: `--shot <folder> replacer`. `--tools <file>`
 /// writes the page about the assistant's tools. `--export <project folder>
 /// <folder>` writes the project as a game for Windows without opening a
-/// window.
+/// window, and with `web` as a last word as one for browsers.
 pub fn run(setup: fn(&mut App)) {
     console::install();
     let arguments: Vec<String> = std::env::args().skip(1).collect();
@@ -63,12 +66,19 @@ pub fn run(setup: fn(&mut App)) {
         ["--shot", folder] => pictures::save(Path::new(folder), setup),
         ["--shot", folder, part] => pictures::save_part(Path::new(folder), part, setup),
         ["--export", project, folder] => real_runtime::Project::load(Path::new(project))
-            .and_then(|project| export::export(&project, Path::new(folder)))
+            .and_then(|project| export::export(&project, Target::Windows, Path::new(folder)))
+            .map(|export| println!("{}", export.summary())),
+        ["--export", project, folder, target] => Target::from_name(target)
+            .ok_or_else(|| format!("{target} is neither windows nor web"))
+            .and_then(|target| {
+                let project = real_runtime::Project::load(Path::new(project))?;
+                export::export(&project, target, Path::new(folder))
+            })
             .map(|export| println!("{}", export.summary())),
         [project] => shell::run(setup, Some(Path::new(project))),
         [] => shell::run(setup, None),
         _ => Err(
-            "usage: real_editor [project folder], or real_editor --export <project folder> <folder>"
+            "usage: real_editor [project folder], or real_editor --export <project folder> <folder> [web]"
                 .into(),
         ),
     };

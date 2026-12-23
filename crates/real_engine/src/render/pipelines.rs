@@ -205,7 +205,6 @@ impl Pipelines {
             // Particles, which often first show in the middle of a game.
             Pipeline::Billboard { additive: false },
             Pipeline::Billboard { additive: true },
-            Pipeline::Mesh(Look::new(&Material::lit(glam::Vec4::ONE), false, false)),
         ] {
             pipelines.prepare(device, pipeline);
         }

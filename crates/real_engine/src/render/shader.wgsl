@@ -2801,8 +2801,46 @@ fn ground_sum(a: GroundLook, b: GroundLook) -> GroundLook {
         a.turf + b.turf, a.tuft + b.tuft);
 }
 
-@fragment
-fn fs_ground(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+// What the light falls on.
+struct GroundSurface {
+    color: vec3<f32>,
+    normal: vec3<f32>,
+    // Without bumps.
+    geometric: vec3<f32>,
+    roughness: f32,
+    open: f32,
+    puddle: f32,
+};
+
+// Triangles in one color each.
+fn plain_ground(turf: f32, turf_color: vec3<f32>,
+    earth_color: vec3<f32>, has_image: bool, image_alpha: f32, border: GroundEdge) -> vec3<f32> {
+    let has_road = material.extra.w > 0.5 && image_alpha > 0.5;
+    let road = select(earth_color, road_plain(material.extra.w), has_road);
+    // An image fades from one to the other. What is halfway goes to the
+    // road, or triangles there would have a color of neither.
+    let limit = select(0.5, 0.95, has_road && has_image);
+    var base = mix(road, turf_color * 1.15, step(limit, turf));
+    let kind = material.extra.y;
+    if kind > 0.5 && image_alpha > 0.5 {
+        let width = max(material.extra.z, 0.02);
+        var band = road_plain(ROAD_COBBLES) * 1.3;
+        if kind > EDGE_SNOW + 0.5 {
+            band = road_plain(ROAD_ICE);
+        } else if kind > EDGE_DIRT + 0.5 {
+            band = road_plain(ROAD_SNOW);
+        } else if kind > EDGE_GRASS + 0.5 {
+            band = material.color2.rgb;
+        } else if kind > EDGE_COBBLES + 0.5 {
+            // An image has a mix of both colors there.
+            band = select(turf_color * 0.8, base, has_image);
+        }
+        base = select(base, band, abs(border.far) < width * 0.5);
+    }
+    return base;
+}
+
+fn ground_surface(in: Varyings, front: bool) -> GroundSurface {
     let smooth_n = normalize(in.normal) * select(-1.0, 1.0, front);
     let flat_n = facet(in.world, smooth_n);
     let geometric = select(smooth_n, flat_n, low_poly());
@@ -2835,32 +2873,13 @@ fn fs_ground(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) v
     if material.extra.y > 0.5 && laid > 0.01 {
         border = ground_edge(in.spot, in.world.xz, uv_x, uv_z, max(material.extra.z * 0.5, 0.06));
     }
-    if low_poly() {
-        let has_road = material.extra.w > 0.5 && image_alpha > 0.5;
-        let road = select(earth_color, road_plain(material.extra.w), has_road);
-        // An image fades from one to the other. What is halfway goes to the
-        // road, or triangles there would have a color of neither.
-        let limit = select(0.5, 0.95, has_road && has_image);
-        var base = mix(road, turf_color * 1.15, step(limit, turf));
-        let kind = material.extra.y;
-        if kind > 0.5 && image_alpha > 0.5 {
-            let width = max(material.extra.z, 0.02);
-            var band = road_plain(ROAD_COBBLES) * 1.3;
-            if kind > EDGE_SNOW + 0.5 {
-                band = road_plain(ROAD_ICE);
-            } else if kind > EDGE_DIRT + 0.5 {
-                band = road_plain(ROAD_SNOW);
-            } else if kind > EDGE_GRASS + 0.5 {
-                band = material.color2.rgb;
-            } else if kind > EDGE_COBBLES + 0.5 {
-                // An image has a mix of both colors there.
-                band = select(turf_color * 0.8, base, has_image);
-            }
-            base = select(base, band, abs(border.far) < width * 0.5);
-        }
-        base *= in.color.rgb;
-        let color = shade(in.world, geometric, geometric, base, 0.0, 0.95, openness_at(in.clip.xy));
-        return vec4<f32>(finish(color, in.world), 1.0);
+    // There is one way through here for both looks, with loops that end early.
+    // WebGL on Windows refuses a way out before or a branch around what compares
+    // neighboring pixels, without a word about it.
+    let plain = low_poly();
+    var plain_color = vec3<f32>(0.0);
+    if plain {
+        plain_color = plain_ground(turf, turf_color, earth_color, has_image, image_alpha, border);
     }
 
     var g: GroundView;
@@ -2886,7 +2905,7 @@ fn fs_ground(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) v
     var here: GroundLook;
     here.turf = turf;
     var top = 0.0;
-    if SHOWS_RELIEF && deep * rise > 0.0001 {
+    if SHOWS_RELIEF && !plain && deep * rise > 0.0001 {
         top = relief_top(g, here);
     }
     let has_relief = SHOWS_RELIEF && top > 0.4;
@@ -2903,29 +2922,38 @@ fn fs_ground(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) v
         find_near(g, middle, turf, laid);
         hit = ground_hit(in.world.xz, slide, top, geometric, rise * deep * lower, e);
     }
-    var look = ground_look(g, hit.at);
 
     // On steep slopes the pattern from above would be drawn out into long
     // streaks. There it is laid on from the sides, too. Most of the ground is
-    // flat enough and only pays for a single side.
-    let seen_height = look.height;
+    // flat enough and only pays for a single side. The loop is there for
+    // `ground_look` to stand in one place only: WebGL on Windows copies it into
+    // every place that calls it, and took 25 instead of 8 seconds to start.
     var sides = pow(abs(geometric), vec3<f32>(6.0));
     sides = max(sides / (sides.x + sides.y + sides.z) - 0.03, vec3<f32>(0.0));
     sides /= sides.x + sides.y + sides.z;
-    if sides.y < 1.0 {
-        look = ground_part(look, sides.y);
-        if sides.x > 0.0 {
-            g.world = in.world.zy;
-            g.footprint = max(length(world_x.zy), length(world_y.zy));
+    var look: GroundLook;
+    var seen_height = 0.0;
+    for (var side = 0; side < 3 && !plain; side++) {
+        var share = sides.y;
+        var at = hit.at;
+        if side > 0 {
+            let along_x = side == 1;
+            share = select(sides.z, sides.x, along_x);
+            if share <= 0.0 {
+                continue;
+            }
+            g.world = select(in.world.xy, in.world.zy, along_x);
+            let wide_x = select(world_x.xy, world_x.zy, along_x);
+            let wide_y = select(world_y.xy, world_y.zy, along_x);
+            g.footprint = max(length(wide_x), length(wide_y));
             pixel_wide = g.footprint;
-            look = ground_sum(look, ground_part(ground_look(g, g.world), sides.x));
+            at = g.world;
         }
-        if sides.z > 0.0 {
-            g.world = in.world.xy;
-            g.footprint = max(length(world_x.xy), length(world_y.xy));
-            pixel_wide = g.footprint;
-            look = ground_sum(look, ground_part(ground_look(g, g.world), sides.z));
+        let one = ground_look(g, at);
+        if side == 0 {
+            seen_height = one.height;
         }
+        look = ground_sum(look, ground_part(one, share));
     }
     let base = look.color * in.color.rgb;
     let height = look.height;
@@ -2991,14 +3019,24 @@ fn fs_ground(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) v
         noise(p * 9.0 + vec2<f32>(t * 0.6, 0.0)) - 0.5, 0.0,
         noise(p * 9.0 + vec2<f32>(7.0, t * 0.5)) - 0.5) * 0.012;
     let wet_n = normalize(mix(n, geometric + ripple, puddle));
-    let color = shade(in.world, wet_n, geometric, wet_base, 0.0,
-        mix(mix(mix(0.9, 0.12, gloss), 0.5, damp * (1.0 - gloss)), 0.04, puddle), open);
+    let roughness = mix(mix(mix(0.9, 0.12, gloss), 0.5, damp * (1.0 - gloss)), 0.04, puddle);
+    var it = GroundSurface(wet_base, wet_n, geometric, roughness, open, puddle);
+    if plain {
+        it = GroundSurface(plain_color * in.color.rgb, geometric, geometric, 0.95, it.open, 0.0);
+    }
+    return it;
+}
+
+@fragment
+fn fs_ground(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    let it = ground_surface(in, front);
+    let color = shade(in.world, it.normal, it.geometric, it.color, 0.0, it.roughness, it.open);
     var shown = finish(color, in.world);
-    if mirrors() && puddle > 0.0 {
+    if mirrors() && it.puddle > 0.0 {
         let v = normalize(globals.camera.xyz - in.world);
-        let fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(wet_n, v), 0.0), 5.0);
-        let image = mirror_image(in.clip.xy, in.world, wet_n, 0.1);
-        shown = mix(shown, image.rgb, clamp(fresnel + 0.3, 0.0, 1.0) * puddle * image.a);
+        let fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(it.normal, v), 0.0), 5.0);
+        let image = mirror_image(in.clip.xy, in.world, it.normal, 0.1);
+        shown = mix(shown, image.rgb, clamp(fresnel + 0.3, 0.0, 1.0) * it.puddle * image.a);
     }
     return vec4<f32>(shown, 1.0);
 }

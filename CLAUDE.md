@@ -82,6 +82,9 @@ cargo fmt --check
   picture to the `.mp4`. New guides need a title, a line about them and a
   thumbnail (`update.mjs`, `small.py`).
 - New Phosphor icons for the website: `python website/tools/icons.py <name>`.
+- The player for games exported to browsers: `web\build.ps1 -Player` writes it to
+  `dist/web_player`, where an editor built from source finds it. Build it again
+  after changes to the engine.
 - Windows installer: `installer\build.ps1` builds the programs for release and
   packs them with Inno Setup into `dist\installer` (needs
   `winget install JRSoftware.InnoSetup`). It stops if a program contains the

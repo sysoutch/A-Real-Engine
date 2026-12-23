@@ -11,6 +11,7 @@ use real_engine::prelude::{Input, SkyPreset, Vec3, WindowState};
 use real_engine::render::Renderer;
 
 use crate::editor::Editor;
+use crate::export::Target;
 use crate::gizmo::Tool;
 use crate::hub::Page;
 use crate::inspector::ICON_BUTTON;
@@ -349,6 +350,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "previews" => previews_tour(&mut robot, folder),
         "phones" => phones_tour(&mut robot, folder),
         "export" => export_tour(&mut robot, folder),
+        "web" => web_tour(&mut robot, folder),
         "worlds" => worlds_tour(&mut robot, folder),
         "panels" => panels_tour(&mut robot, folder, &PANEL_SIZES),
         "panels small" => panels_tour(&mut robot, folder, &PANEL_SIZES[..2]),
@@ -505,8 +507,18 @@ fn export_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     robot.click(Pos2::new(900.0, 600.0));
     robot.wait(2);
 
+    robot.workspace().dialog = Some(Dialog::Export);
+    robot.wait(SETTLE);
+    robot.save_picture(&folder.join("export-1-choice.png"))?;
+
+    let web = folder.join("exported page");
+    let result = robot.workspace().export_to(Target::Web, &web);
+    robot.workspace().dialog = Some(Dialog::Exported(Box::new(result)));
+    robot.wait(SETTLE);
+    robot.save_picture(&folder.join("export-2-web.png"))?;
+
     let to = folder.join("exported game");
-    let result = robot.workspace().export_to(&to);
+    let result = robot.workspace().export_to(Target::Windows, &to);
     robot.workspace().dialog = Some(Dialog::Exported(Box::new(result)));
     robot.wait(SETTLE);
     robot.save_picture(&folder.join("export-2-done.png"))?;
@@ -514,16 +526,36 @@ fn export_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     robot.workspace().run(Action::Create("Cube", None));
     robot.workspace().new_script("spinner", None, true);
     robot.workspace().refresh();
-    let result = robot.workspace().export_to(&to);
+    let result = robot.workspace().export_to(Target::Windows, &to);
     robot.workspace().dialog = Some(Dialog::Exported(Box::new(result)));
     robot.wait(SETTLE);
     robot.save_picture(&folder.join("export-3-notes.png"))?;
 
     robot.workspace().project.settings.main_scene = "scenes/gone.scene.ron".into();
-    let result = robot.workspace().export_to(&to);
+    let result = robot.workspace().export_to(Target::Windows, &to);
     robot.workspace().dialog = Some(Dialog::Exported(Box::new(result)));
     robot.wait(SETTLE);
     robot.save_picture(&folder.join("export-4-failed.png"))
+}
+
+/// Exports a new project of every game type for browsers, for
+/// `web/check_export.mjs` to play them.
+fn web_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
+    let made = folder.join(format!("projects-{}", std::process::id()));
+    let mut done = Vec::new();
+    for mut recipe in Recipe::all(Platform::Desktop) {
+        if done.contains(&(recipe.kind, recipe.game)) {
+            continue;
+        }
+        done.push((recipe.kind, recipe.game));
+        recipe.platforms = vec![Platform::Web, Platform::Mobile];
+        let name = recipe.slug();
+        robot.editor.create(&made.join(&name), &recipe);
+        robot.wait(3);
+        let to = folder.join(&name);
+        robot.workspace().export_to(Target::Web, &to)?;
+    }
+    std::fs::remove_dir_all(&made).map_err(|error| error.to_string())
 }
 
 /// How large the pictures of the presets are that the hub shows.

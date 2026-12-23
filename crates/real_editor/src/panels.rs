@@ -1259,6 +1259,7 @@ impl Workspace {
             return;
         };
         let mut recover = None;
+        let mut export = None;
         // Each button returns whether to keep the dialog open.
         let frame = egui::Frame::popup(&context.global_style()).inner_margin(20);
         let modal = egui::Modal::new(egui::Id::unique("dialog")).frame(frame);
@@ -1309,6 +1310,11 @@ impl Workspace {
                     }
                 }
                 Dialog::Worlds => crate::via::show(ui, self),
+                Dialog::Export => {
+                    let (open, target) = crate::export::choose(ui);
+                    export = target;
+                    open
+                }
                 Dialog::Exported(result) => crate::export::show(ui, result, self.silent),
                 Dialog::Recover(_) => {
                     let title = "Recover unsaved work?";
@@ -1329,6 +1335,9 @@ impl Workspace {
             }
         });
         let cancelled = modal.should_close() && !matches!(dialog, Dialog::Recover(_));
+        if let Some(target) = export {
+            self.export_asking(target);
+        }
         if let Some(yes) = recover {
             if let (true, Dialog::Recover(recovery)) = (yes, dialog) {
                 self.recover(*recovery);

@@ -804,7 +804,12 @@ impl Renderer {
         let materials = world.resource::<Assets<Material>>();
         if materials.count() != self.warmed {
             self.warmed = materials.count();
-            for material in materials.all() {
+            let spare = world.get_resource::<SpareMaterials>();
+            let spare = spare.map_or(&[][..], |spare| &spare.0);
+            for (handle, material) in materials.iter() {
+                if spare.contains(&handle) {
+                    continue;
+                }
                 let mut look = Look::new(material, false, false);
                 // Without this, WebGL2 spent 20 seconds on a program that it
                 // never uses.

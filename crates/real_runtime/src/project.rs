@@ -354,6 +354,25 @@ pub fn add_files(app: &mut App, mut files: Vec<(String, Vec<u8>)>) -> Result<(),
     app.world
         .resource_mut::<real_engine::input::Input>()
         .fix_mouse_jumps = settings.fix_mouse_jumps;
+    // Browsers should not prepare water and ice for a game that has none.
+    let named = |material: &str| {
+        let names = [format!("\"{material}\""), format!("'{material}'")];
+        files.iter().any(|(file, bytes)| {
+            let is_text = file.ends_with(".ron") || file.ends_with(".lua") || file.ends_with(".cs");
+            let has = |name: &String| {
+                bytes
+                    .windows(name.len())
+                    .any(|part| part == name.as_bytes())
+            };
+            is_text && names.iter().any(has)
+        })
+    };
+    let spare: Vec<_> = {
+        let known = app.world.resource::<Assets<Material>>();
+        let unused = crate::BUILTIN_MATERIALS.iter().filter(|name| !named(name));
+        unused.filter_map(|name| known.find(name)).collect()
+    };
+    app.insert_resource(SpareMaterials(spare));
     let mut materials = Vec::new();
     for (name, bytes) in files {
         let result = match AssetKind::of(&name) {
@@ -376,4 +395,29 @@ pub fn add_files(app: &mut App, mut files: Vec<(String, Vec<u8>)>) -> Result<(),
     }
     real_scene::change(&mut app.world, &settings.main_scene).map_err(|error| error.to_string())?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn built_in_materials_wait_unless_a_file_names_them() {
+        let text = |name: &str, text: &str| (name.to_string(), text.as_bytes().to_vec());
+        let mut app = App::new();
+        let files = vec![
+            text(
+                SETTINGS,
+                "(name: \"Test\", main_scene: \"scenes/main.scene.ron\")",
+            ),
+            text("scenes/main.scene.ron", "(version: 1, entities: [])"),
+            text("scripts/pond.lua", "local wet = 'water' -- and snow"),
+        ];
+        add_files(&mut app, files).unwrap();
+        let materials = app.world.resource::<Assets<Material>>();
+        let spare = &app.world.resource::<SpareMaterials>().0;
+        let waits = |name| spare.contains(&materials.find(name).unwrap());
+        assert!(!waits("water"));
+        assert!(waits("snow") && waits("grass"));
+    }
 }

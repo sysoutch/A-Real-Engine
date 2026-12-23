@@ -5,6 +5,20 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- SHIP-2 File → **Export…** makes a game for Windows or for browsers. For browsers
+  it writes `index.html` with a loading bar, the engine, the pack and an icon
+  (tool `project_export` with `target`, `--export <project> <folder> web`). The
+  player comes from `web/build.ps1 -Player` and is part of the installer now.
+  **Start the game** shows it through a small server for this computer only
+  (`serve.rs`). It never replaces an `index.html` that is not from an export.
+  Checked in Chrome with `web/check_export.mjs`: all 14 game types and Coin rush, as
+  a computer and as a phone, with WebGPU and WebGL. Not checked: a real phone,
+  Firefox, Safari, a real website, the new installer, and the release workflow.
+- WebGL starts faster. Windows copies a shader's functions into every place that
+  calls them, so the ground took 25 seconds; it asks for its look in one place now
+  and takes about 7. All 63 pictures of `roads` and `shaders` stayed the same.
+  Built-in materials that no file of a game names are not prepared any more
+  (`SpareMaterials`): 2D games start in 1.5 instead of 14 seconds.
 - REND-28 Every model gets up to three simpler versions of itself, made while
   the game runs, about a millisecond of work per picture (`render/steps.rs`).
   Edges are pulled together, those first that change the shape least, and a
