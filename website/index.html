@@ -56,7 +56,7 @@
       <a class="button" href="play/?game=landscape" data-start><span class="icon play" aria-hidden="true"></span>Fly through it</a>
       <a class="button second" href="#start"><span class="icon windows" aria-hidden="true"></span>Download for Windows</a>
     </p>
-    <p class="note">Loads 10 MB. Fly with WASD, jump to places with the number keys, change the style with K.</p>
+    <p class="note">Loads 12 MB. Fly with WASD, jump to places with the number keys, change the style with K.</p>
     <ul class="badges">
       <li><span class="icon cube" aria-hidden="true"></span>2D and 3D</li>
       <li><span class="icon code" aria-hidden="true"></span>Lua and C#</li>
@@ -66,7 +66,7 @@
   </div>
   <picture class="poster">
     <source media="(max-width: 767px)" srcset="img/landscape-small.webp">
-    <img class="view" src="img/landscape.webp" width="2400" height="1200" fetchpriority="high" alt="A pond in a meadow with two pine trees, barrels and a cobbled path. Behind it are snowy hills with trails in the snow and blocks of cracked ice.">
+    <img class="view" src="img/landscape.webp" width="2400" height="1200" fetchpriority="high" alt="A meadow with tall grass, bushes, pine trees, crates and barrels next to a pond and a cobbled path. Behind it are snowy hills and blocks of ice.">
   </picture>
   <picture class="poster" data-low-poly>
     <source media="(max-width: 767px)" data-srcset="img/landscape-low-poly-small.webp">
@@ -82,7 +82,7 @@
     </div>
     <ul class="clips" data-clips>
       <li class="first">
-        <video muted loop playsinline controls preload="none" width="960" height="540" poster="clips/grass.webp" aria-label="A red figure walks through tall grass. The blades lie down around it and stand up again behind it.">
+        <video muted loop playsinline controls preload="none" width="960" height="540" poster="clips/grass.webp" aria-label="A boy with a yellow cap walks through tall grass. The blades lie down around it and stand up again behind it.">
           <source src="clips/grass.mp4" type="video/mp4">
         </video>
         <h3>Grass makes way</h3>
@@ -121,6 +121,13 @@
         <h3>Nine looks</h3>
         <p>One setting changes the mood of a scene: warm, cold, cinematic, dreamy, or black and white. Each can be adjusted.</p>
       </li>
+      <li class="skies">
+        <video muted loop playsinline controls preload="none" width="1920" height="720" poster="clips/skies.webp" aria-label="The same landscape under one sky after another: clouds at noon, a golden evening, sunset, a night with stars, and northern lights.">
+          <source src="clips/skies.mp4" type="video/mp4">
+        </video>
+        <h3>Nine skies</h3>
+        <p>Drifting clouds, a low sun, stars or northern lights. A sky brings its own sunlight and fog, so the whole scene changes with it. You can try them in the games on this page, under Settings.</p>
+      </li>
     </ul>
   </div>
 </section>
@@ -133,12 +140,12 @@
     <p class="actions">
       <a class="button" href="play/?game=coin_rush" data-start><span class="icon play" aria-hidden="true"></span>Play Coin rush</a>
     </p>
-    <p class="note">Loads 26 MB. Walk with WASD or the arrow keys, jump with Space.</p>
+    <p class="note">Loads 30 MB. Walk with WASD or the arrow keys, jump with Space.</p>
   </div>
   <div class="screen" data-screen>
   <picture class="poster">
     <source media="(max-width: 767px)" srcset="img/coin-rush-small.webp">
-    <img src="img/coin-rush.webp" width="1920" height="1200" loading="lazy" alt="The level of Coin rush: a small island with trees, bushes, two stone blocks with grass on top, a jetty and gold coins. The hero stands in the middle, and a red ball with spikes waits at the back.">
+    <img src="img/coin-rush.webp" width="1920" height="1200" loading="lazy" alt="The level of Coin rush: a small island with green and golden trees, bushes, two stone blocks with grass on top, a wooden jetty and gold coins. The hero stands in the middle with a yellow cap and a backpack, and a ball with spikes waits at the back.">
   </picture>
   <picture class="poster" data-low-poly>
     <source media="(max-width: 767px)" data-srcset="img/coin-rush-low-poly-small.webp">
@@ -249,6 +256,8 @@
   <div class="wide facts">
     <div><h3>Models</h3><p>Drop a glTF file from Blender or a model shop into the project, then drag it into the scene. Export it again and the editor shows the new version.</p></div>
     <div><h3>Animation</h3><p>Characters blend from walking to running, and rules decide when they jump. Another animation can play on top, like the cheer in Coin rush.</p></div>
+    <div><h3>Light versions</h3><p>Put <code>tree_low.glb</code> next to <code>tree.glb</code>, and far trees use it by themselves. One click swaps an object for its light version, or every object like it.</p></div>
+    <div><h3>Weaker computers</h3><p>Four quality levels change shadows, reflections and the size of images while the game runs. On Auto, the game steps down when it gets slow. What is hidden behind something else is not drawn.</p></div>
   </div>
   <div class="wide split menus">
     <div class="text">
@@ -262,9 +271,17 @@
     <div class="text">
       <h3>Start from a preset</h3>
       <p>A new project begins with a few choices: 2D or 3D, where it should run, and what kind of game it is. A jump and run, a shooter, a kart racer, blocks, an adventure or a puzzle.</p>
-      <p>Each one comes with a small level, a player you can move, a camera and a few short scripts, and it plays as soon as it is made.</p>
+      <p>Each one comes with a small level, a player you can move, a camera and a few short scripts, and it plays as soon as it is made. In 3D, the player is a figure that walks, runs and jumps, or sits at the wheel of a kart.</p>
     </div>
     <a class="zoom" href="img/hub.webp"><img src="img/hub.webp" width="2160" height="1290" loading="lazy" alt="The page for a new project. 3D, Desktop and Shooter are chosen, with a first person camera. At the right are a picture of that preset, its name, its folder and a list of what it comes with."></a>
+  </div>
+  <div class="wide split menus">
+    <div class="text">
+      <h3>Worlds from text</h3>
+      <p>Write down a stream, a lane that crosses it, a cottage next to the lane and a wood. The editor builds the ground, the water and everything on it, and builds it again when you change the text.</p>
+      <p>The free program Via does the planning. You can install it with one click in the editor, and finished games do not need it. <a href="docs/worlds.html">How worlds work</a></p>
+    </div>
+    <a class="zoom" href="img/worlds.webp"><img src="img/worlds.webp" width="2160" height="1290" loading="lazy" alt="A world in the editor that was built from text: a stream between green hills, a brown lane that crosses it, a cottage with a red roof and round trees."></a>
   </div>
 </section>
 
@@ -312,7 +329,7 @@
       <p>Physics, particles, sound and scripts work the same way in both. This platformer was written in Rust, straight on top of the engine.</p>
       <p class="actions">
         <a class="button" href="play/?game=platformer" data-start><span class="icon play" aria-hidden="true"></span>Play the platformer</a>
-        <span class="note">Loads 12 MB. Walk with A and D, jump with Space.</span>
+        <span class="note">Loads 13 MB. Walk with A and D, jump with Space.</span>
       </p>
     </div>
   </div>
@@ -342,7 +359,7 @@
       <p>Bodies, joints, sensors and walking characters come with the engine, in 2D and 3D. A script can ask what is in front of something, or what is near it.</p>
       <p>Sounds come from a place in the world and get quieter with distance. Music fades from one piece to the next.</p>
     </div>
-    <img src="img/knockdown.webp" width="1920" height="1080" loading="lazy" alt="A wall and a stack of wooden crates collapse next to an explosion in a paved yard. Dominoes have fallen over on the right.">
+    <img src="img/knockdown.webp" width="1920" height="1080" loading="lazy" alt="A wall of treasure chests and a stack of crates collapse next to an explosion in a paved yard. Dominoes have fallen over on the right, between two torches.">
   </div>
 </section>
 
@@ -382,7 +399,7 @@
     <h2>Not there yet</h2>
     <p class="text">The engine is young. These things are planned, and none of them works today.</p>
     <dl class="planned">
-      <div><dt>Finished games</dt><dd>Exporting a game with one click. So far this takes commands.</dd></div>
+      <div><dt>Finished games</dt><dd>Exporting for browsers and phones with one click. For Windows it works.</dd></div>
       <div><dt>Scripts</dt><dd>JavaScript and TypeScript, and C# in browsers and on phones.</dd></div>
       <div><dt>Light</dt><dd>Fog and smoke with volume, sun shafts, and ray tracing for graphics cards that can do it.</dd></div>
       <div><dt>2D</dt><dd>Tilemaps and 2D lights.</dd></div>
@@ -438,6 +455,7 @@
         <a href="docs/models.html">3D models</a>
         <a href="docs/animation.html">Animation</a>
         <a href="docs/landscape.html">Landscapes</a>
+        <a href="docs/worlds.html">Worlds from text</a>
         <a href="docs/interface.html">User interfaces</a>
       </nav>
       <a class="maker" href="https://urage.net/">

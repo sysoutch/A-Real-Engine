@@ -12,6 +12,8 @@
   .clips { grid-auto-flow: dense; }
   .clips :is(.first, .roads) { grid-column: span 2; }
   .clips .roads img { aspect-ratio: 32 / 9; }
+  .clips .skies { grid-column: 1 / -1; }
+  .clips .skies video { aspect-ratio: 8 / 3; }
 }
 @include from(desktop) {
   .clips { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 64px 48px; }

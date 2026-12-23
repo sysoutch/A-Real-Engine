@@ -11,6 +11,7 @@
 .menus .text { gap: 8px; }
 .menus p { color: var(--on-dark-soft); }
 .menus p + p { margin-top: 8px; }
+.editor p a { color: var(--link-dark); }
 .menus img { border: 1px solid var(--code-line); border-radius: var(--radius); }
 .zoom { display: block; cursor: zoom-in; border-radius: var(--radius); }
 .zoom img { display: block; transition: transform 300ms var(--ease); }

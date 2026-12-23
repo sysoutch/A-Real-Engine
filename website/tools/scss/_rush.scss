@@ -6,9 +6,14 @@
 .rush .styles-place { min-height: 48px; }
 .screen { position: relative; overflow: hidden; aspect-ratio: 16 / 10; min-height: 300px; width: 100%; border-radius: 16px; background: var(--ink); }
 .screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* The game keeps its size, and the buttons get a strip below it: over the game
+   they would cover its menu. */
+.playing .screen { aspect-ratio: auto; background: var(--editor); }
+.playing .screen iframe { position: static; display: block; aspect-ratio: 16 / 10; height: auto; min-height: 300px; }
+.playing .screen .playbar { position: static; padding: 10px; }
 @include from(laptop) {
   .rush { padding-block: 96px; }
   .rush .split { grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 48px; align-items: center; }
-  .screen { min-height: 460px; }
+  .screen, .playing .screen iframe { min-height: 460px; }
 }
 @include from(desktop) { .rush .split { grid-template-columns: minmax(0, 384px) minmax(0, 1fr); gap: 56px; } }

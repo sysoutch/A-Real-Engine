@@ -5,8 +5,8 @@
 // is the color behind the picture that the visitor clicked.
 const games = {
   coin_rush: { name: "Coin rush", sky: true, size: 25664439, back: "#c3d4dd", escape: true, touch: { stick: true, jump: true } },
-  platformer: { name: "Platformer", size: 12501863, back: "#63abee", touch: { sides: true, jump: true } },
-  landscape: { name: "Landscape", size: 9708797, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
+  platformer: { name: "Platformer", size: 12600734, back: "#63abee", touch: { sides: true, jump: true } },
+  landscape: { name: "Landscape", size: 11961981, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
 };
 
 const parameters = new URLSearchParams(location.search);
@@ -101,7 +101,8 @@ function showPanel(canvas) {
   panel.id = "panel";
   // Inside the website's page, the page lays its own buttons over the lower
   // edge of the game. The panel stands above them.
-  if (window.top !== window) panel.classList.add("inside");
+  // The page's own buttons lie over the game there, unless it keeps them off.
+  if (window.top !== window && !parameters.has("clear")) panel.classList.add("inside");
   const speed = document.createElement("div");
   speed.id = "speed";
   const parts = ["Pictures per second", "Draw calls: how often the graphics card is told to draw", "Triangles in view, of all triangles in the scene"].map((title) => {

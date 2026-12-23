@@ -99,7 +99,7 @@ for (const stage of document.querySelectorAll(".stage")) {
     stop();
 
     const { game, title } = stage.dataset;
-    const frame = make("iframe", { src: `play/index.html?game=${game}${styles ? `&style=${encodeURIComponent(styles.chosen)}` : ""}`, title, allow: "fullscreen; gamepad; autoplay" });
+    const frame = make("iframe", { src: `play/index.html?game=${game}${styles ? `&style=${encodeURIComponent(styles.chosen)}` : ""}${screen === stage ? "" : "&clear"}`, title, allow: "fullscreen; gamepad; autoplay" });
     const bar = make("div", { className: "playbar" });
     const end = iconButton("stop", `Stop ${title}`);
     const full = iconButton("full", "Full screen");
