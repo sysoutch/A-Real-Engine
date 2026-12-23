@@ -262,7 +262,10 @@ const LARGE_GEM = [
 // are not made larger by a browser that has a least size for text. Each letter
 // has the color of the face below it.
 function letterGem(rows, drawn) {
-  const faces = [...drawn.querySelectorAll("polygon")].map((face) => face.style.fill);
+  // Thin letters look darker than faces, so they are lighter. The attribute has
+  // the color as it was written: `style.fill` may have it reworded.
+  const faces = [...drawn.querySelectorAll("polygon")].map((face) =>
+    face.getAttribute("style").match(/fill:([^;]+)/)[1].replace(/(\d+)%\)$/, (_, light) => `${Math.min(90, light * 1.25)}%)`));
   const draw = (tag, attributes) => {
     const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
     for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
