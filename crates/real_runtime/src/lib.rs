@@ -40,7 +40,7 @@ pub fn plugin(app: &mut App) {
         .add_plugin(model::plugin)
         .add_plugin(script::plugin)
         .add_plugin(interface::plugin)
-        .add_plugin(parts::plugin)
+        .add_plugin(ui_parts::plugin)
         .add_plugin(animation::plugin);
     components::register(&mut app.world.resource_mut());
     add_builtin_assets(&mut app.world);
