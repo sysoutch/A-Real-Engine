@@ -76,6 +76,23 @@ A prefab is something saved once and used many times, such as a coin.
 - `prefab_unpack` turns an object made from a prefab or model into ordinary
   objects, when one part has to be changed, moved or removed.
 
+## Worlds from text
+
+`world_build` makes a whole landscape from a text: ground with hills, streams,
+fords, lanes, houses along them and woods. It uses the program Via.
+
+- For a new name, leave out `text` once. You get a small example that works.
+  Read `worlds/<name>.toml`, then change it and send it back as `text`.
+- x goes east and y goes north there. In the scene, north is -Z and the middle
+  of the world is at zero.
+- Place your own things next to the world, never inside its prefab: the next
+  build overwrites that. Materials and the prefabs of single kinds, such as
+  `worlds/<name>/tree_oak.prefab.ron`, are kept, so better models go there.
+- An error names the line of the text. Fix it and build again.
+- If Via is missing, the user installs it under File, Worlds. Some worlds have
+  steps that run programs. Those are skipped unless the user trusts them in a
+  terminal. Never do either for them.
+
 ## The game's interface
 
 Interface parts (Text, Button, Panel, Bar, Slider, List) are on the screen,

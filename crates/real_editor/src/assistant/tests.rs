@@ -880,3 +880,30 @@ fn the_editor_draws_fast_for_a_while_after_a_call() {
     // A clock that went backwards does not put it to sleep.
     assert!(super::is_recent(Some(now + Duration::from_secs(1)), now));
 }
+
+/// Needs Via for its second half, so that only runs where it is installed.
+#[test]
+fn a_world_is_built_from_text() {
+    let folder = Folder::new("world");
+    let mut hands = Hands::new();
+    let place = folder.0.to_str().unwrap();
+    hands.ok(
+        "project_create",
+        json!({"folder": place, "kind": "3d", "game": "empty"}),
+    );
+    if !crate::via::is_installed() {
+        let problem = hands.run("world_build", json!({"name": "valley"}));
+        assert!(problem.unwrap_err().contains("not installed"));
+        return;
+    }
+    let text = hands.ok("world_build", json!({"name": "valley"}));
+    assert!(text.contains("160 by 160"), "{text}");
+    // A second build renews the first one instead of adding another.
+    hands.ok("world_build", json!({"name": "valley"}));
+    let objects = hands.ok("scene_objects", json!({}));
+    assert_eq!(objects.matches("valley.prefab.ron").count(), 1, "{objects}");
+    hands.ok("edit_undo", json!({}));
+    // Mistakes come back with their place in the text.
+    let problem = hands.run("world_build", json!({"name": "bad", "text": "name = 3"}));
+    assert!(problem.unwrap_err().contains("bad.toml"));
+}

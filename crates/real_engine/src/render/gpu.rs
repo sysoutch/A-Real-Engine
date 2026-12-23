@@ -30,6 +30,9 @@ const MAX_POINTS: usize = 8;
 /// How far above the calm surface and beside the water a camera still counts
 /// as possibly wet, on top of the height of the waves.
 const SPLASH_ROOM: f32 = 0.5;
+/// Water whose surface climbs more than this is a stream, not a lake. It has no
+/// one level, so nobody can be below it.
+const LAKE_SLOPE: f32 = 0.25;
 /// How much larger than its mesh something is taken to be when bones, wind or
 /// waves move it, and how many meters are added on top.
 const MOVING_ROOM: f32 = 1.5;
@@ -2002,6 +2005,7 @@ impl Renderer {
         let water = surroundings
             .waters
             .iter()
+            .filter(|water| water.high.y - water.low.y < LAKE_SLOPE)
             .min_by(|a, b| beside(a).total_cmp(&beside(b)));
         // Whether the camera can be under water at all. Waves and the size of
         // its glass decide the rest for every pixel.

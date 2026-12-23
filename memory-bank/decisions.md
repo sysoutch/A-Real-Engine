@@ -13,6 +13,7 @@
 | License | MIT, open source | Chosen by the user. Everyone may use it, also in games they sell |
 | Website | arealengine.com, on the user's own Vultr server | Static files only, so any web server works. Steps in `moving.md` |
 | C# | .NET 10 inside the program (hostfxr), compiled with the SDK's own `csc` | No MSBuild, NuGet or network needed, and reloading takes about a second. Players will need .NET too until export brings it along (GAME-12, export) |
+| Worlds from text | Via, installed by the user with one click, not packed with the engine | It is an alpha version, needs Python and NumPy (about 35 MB), and finished games do not need it |
 | Icons | Phosphor, regular style, through `egui-phosphor` (MIT) | Chosen by the user. No emojis in the editor; new icons go through `real_editor/src/icons.rs` |
 | Lua runtime | `omnilua` 0.7.6, standard Lua 5.4 in Rust | Works in the browser. `mlua` needs a C compiler for that, and any script error in `luaur` stopped the whole web page. Young, and slow at vector math, so scripts only see our own API and it can be replaced |
 | Game UI | Own crate `real_ui`, not `egui` | Players need a look of its own, gamepads and scene files; `egui` is for tools |

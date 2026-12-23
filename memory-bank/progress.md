@@ -5,6 +5,14 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- ASSET-22 Worlds from text with Via (`real_editor/src/via`): the editor installs
+  Via after a click, builds `worlds/<name>.toml` in the background and makes a
+  prefab of it: ground in pieces with a painted picture, ponds and streams, one
+  prefab for each kind of thing, named places. Building again keeps materials
+  and those prefabs. Checked with the starter world and with Via's own example.
+  Not checked: the download button itself, macOS and Linux.
+- Water that runs downhill no longer tints everything below its spring as if
+  under water: only flat water has a level to dive below.
 - REND-10 Skies: `Skybox` in `Environment` (clouds, glow of a low sun, stars,
   moon, northern lights, or a panorama picture that also lights the scene) and
   nine ready-made ones, `SkyPreset`, which turn and color the scene's sun too.

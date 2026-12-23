@@ -21,6 +21,7 @@ const pages = [
   ["models", "3D models"],
   ["animation", "Animation"],
   ["landscape", "Landscapes"],
+  ["worlds", "Worlds from text"],
   ["interface", "User interfaces"],
 ];
 
@@ -35,6 +36,7 @@ const abouts = {
   models: "How to bring in glTF models, make them solid and use them in scripts.",
   animation: "How characters and sprites move, and how rules switch between animations.",
   landscape: "Water, snow, grass and ground, mirror images, looks, shadows and quality.",
+  worlds: "Describe streams, roads, houses and woods in a text file and build the landscape with Via.",
   interface: "How to make menus, scores, health bars and sliders.",
 };
 const about = (id) => {

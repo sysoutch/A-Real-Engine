@@ -299,7 +299,10 @@ impl Runner {
             return;
         };
         let world = &mut self.app.world;
-        let stats = *world.resource::<FrameStats>();
+        // Nothing was drawn yet while the page has no size.
+        let Some(stats) = world.get_resource::<FrameStats>().copied() else {
+            return;
+        };
         let mut objects = world.query::<&MeshRenderer>();
         let meshes = world.resource::<Assets<Mesh>>();
         let in_meshes: u64 = objects

@@ -33,6 +33,7 @@ mod shell;
 mod templates;
 #[cfg(test)]
 mod tests;
+mod via;
 mod workspace;
 
 use std::path::Path;

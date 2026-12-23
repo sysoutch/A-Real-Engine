@@ -322,10 +322,58 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "hub" => hub_tour(&mut robot, folder),
         "previews" => previews_tour(&mut robot, folder),
         "export" => export_tour(&mut robot, folder),
+        "worlds" => worlds_tour(&mut robot, folder),
         _ => Err(format!(
-            "there is no part named `{part}`. Known: replacer, website, assistant, hub, previews, export"
+            "there is no part named `{part}`. Known: replacer, website, assistant, hub, previews, export, worlds"
         )),
     }
+}
+
+/// The window for worlds without and with Via, and the starter world in the
+/// scene view, from above and from a place in it.
+fn worlds_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
+    let project = folder.join(format!("project-{}-worlds", std::process::id()));
+    robot
+        .editor
+        .create(&project, &Recipe::new("Worlds", Kind::ThreeD, Game::Empty));
+    robot.wait(3);
+    robot.workspace().dialog = Some(Dialog::Worlds);
+    robot.workspace().worlds.pretend(false);
+    robot.wait(3);
+    robot.save_picture(&folder.join("1-offer.png"))?;
+    robot.workspace().worlds.look_again();
+    robot.workspace().write_world("meadow", None)?;
+    robot.wait(3);
+    robot.save_picture(&folder.join("2-list.png"))?;
+    let build = robot.spot("build meadow")?;
+    robot.click(build);
+    robot
+        .workspace()
+        .wait_for_worlds(std::time::Duration::from_secs(60));
+    robot.wait(3);
+    robot.save_picture(&folder.join("3-built.png"))?;
+    robot.workspace().dialog = None;
+    // What the empty preset brings would stand in the middle of the world.
+    for name in ["Ground", "Scenery", "Box", "Box", "Ball"] {
+        if let Some(id) = find_by_name(&robot.workspace().document, name) {
+            robot.workspace().select(id, false);
+            robot.workspace().run(Action::Delete);
+        }
+    }
+    robot.workspace().selection.clear();
+    robot.workspace().grid = false;
+    for (name, target, distance, yaw, pitch) in [
+        ("4-above", Vec3::new(0.0, 0.0, 5.0), 95.0, 25.0, -38.0),
+        ("5-lane", Vec3::new(-22.0, 1.0, 8.0), 26.0, -60.0, -14.0),
+        ("6-stream", Vec3::new(12.0, -1.0, 6.0), 18.0, 30.0, -24.0),
+    ] {
+        let camera = &mut robot.workspace().camera;
+        camera.turn_to(f32::to_radians(yaw), f32::to_radians(pitch));
+        camera.look_at(target, distance / 3.0);
+        robot.wait(30);
+        robot.save_picture(&folder.join(format!("{name}.png")))?;
+    }
+    Ok(())
 }
 
 /// The File menu, and what the editor shows after an export: one that worked,

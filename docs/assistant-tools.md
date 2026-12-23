@@ -52,6 +52,13 @@ Exports the project as a game for Windows that runs without the engine: a progra
 
 - `folder`, needed: The folder to write the game into. It is created if needed.
 
+## world_build
+
+Builds a world from text with the program Via and puts it into the open scene as one prefab: ground with collisions and a painted picture, water, roads, houses, trees and named places. The text is TOML and lies in worlds/<name>.toml. Give `text` to write it, or leave it out to build the file as it is, which for a new name starts from an example. Building again renews the ground and where things stand, but keeps the materials and the prefabs of the kinds of things in worlds/<name>/, so put a better model into such a prefab once. If Via is not installed, ask the user to install it under File, Worlds: it is a download that only the user can start.
+
+- `name`, needed: Letters, digits, _ and -.
+- `text`: The whole world as TOML. See the worlds page of the documentation for its parts.
+
 ## project_setup_assistant
 
 Writes the files an assistant needs into the open project: .mcp.json, the real-engine skill and AGENTS.md. Renews the skill if the engine brings a newer one. Never changes an AGENTS.md or CLAUDE.md that exists.

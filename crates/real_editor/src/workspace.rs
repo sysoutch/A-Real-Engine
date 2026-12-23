@@ -63,6 +63,8 @@ pub enum Dialog {
     Recover(Box<Recovery>),
     /// Shows what an export wrote, or why it did not work.
     Exported(Box<Result<crate::export::Export, String>>),
+    /// Worlds made from text.
+    Worlds,
 }
 
 /// Where the hierarchy's list is.
@@ -115,6 +117,7 @@ pub struct View {
 
 pub struct Workspace {
     pub project: Project,
+    pub worlds: crate::via::Worlds,
     pub scene_name: String,
     setup: fn(&mut App),
     /// Play without sound, for tests and pictures.
@@ -206,6 +209,7 @@ impl Workspace {
         camera.two_d = project.settings.two_d;
         let mut workspace = Self {
             project,
+            worlds: Default::default(),
             scene_name,
             setup,
             silent,

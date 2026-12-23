@@ -90,6 +90,11 @@ autosave and the live view need nothing extra. Pictures are taken after a frame
 was drawn. `real_mcp` is its own small crate because an open editor locks its
 program file, and the server must stay usable while the editor is rebuilt.
 
+Worlds: `real_editor::via` starts the program Via, reads its build folder
+(`via-build-1`: `manifest.json` and NumPy files; x east, y north, z up) and
+writes files into `worlds/<name>`. `program.rs` finds, installs and runs it,
+`built.rs` reads, `make.rs` writes. Via is not part of the engine or of games.
+
 Exported games: `real_editor::export` copies `real_player.exe`, which lies next
 to the editor, under the game's name, and writes the project's files into a
 pack with the same name (`real_runtime::pack`). Started without a folder, the

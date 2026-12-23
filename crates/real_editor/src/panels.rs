@@ -129,6 +129,11 @@ impl Workspace {
                     ui.close();
                 }
                 ui.separator();
+                if ui.button("Worlds…").clicked() {
+                    self.worlds.look_again();
+                    self.dialog = Some(Dialog::Worlds);
+                    ui.close();
+                }
                 if ui.button("Export for Windows…").clicked() {
                     ui.close();
                     self.export_asking();
@@ -1342,6 +1347,7 @@ impl Workspace {
     // ------------------------------------------------------------------ dialogs
 
     pub fn dialogs(&mut self, context: &egui::Context) {
+        self.follow_worlds();
         let Some(mut dialog) = self.dialog.take() else {
             return;
         };
@@ -1391,6 +1397,7 @@ impl Workspace {
                         }
                     }
                 }
+                Dialog::Worlds => crate::via::show(ui, self),
                 Dialog::Exported(result) => crate::export::show(ui, result, self.silent),
                 Dialog::Recover(_) => {
                     ui.heading("Recover unsaved work?");

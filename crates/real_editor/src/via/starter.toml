@@ -1,0 +1,61 @@
+# A world for Via (https://github.com/softmarshmallow/via), built from its text.
+# Change something, save, and press "Build" in the editor under File > Worlds.
+# Sizes are meters. x goes east and y goes north.
+
+name    = "meadow"
+extent  = [0, 0, 160, 160]
+include = ["land", "water", "ways"]
+pack    = "primitive"
+
+# The shape of the ground: a gentle slope with hills.
+[field.height]
+role = "surface"
+base = "= 12 + 0.04 * y + 4 * fbm(80, 3, seed = 'hills')"
+
+# Where nothing may grow. Roads, streams and houses write into it.
+[field.clearing]
+role = "keep_out"
+base = "= 0"
+
+# How high the water stands. The stream writes into it.
+[field.water]
+tags = ["water_level"]
+base = "= f('height')"
+
+[feature.stream]
+kind = "beck"
+authority = "anchored"
+path = [[95, 160], [84, 104], [102, 52], [92, 0]]
+
+[feature.ford]
+kind = "ford"
+on = { ref = "stream", t = 0.55 }
+
+[feature.lane_west]
+kind = "lane"
+path = [[0, 70]]
+ends_at = "ford"
+
+[feature.lane_east]
+kind = "lane"
+starts_at = "ford"
+path = [[160, 88]]
+
+# A house next to the lane, with its door to the lane.
+[instance.cottage]
+asset = "house_low"
+ground = "pad"
+margin = 1
+on = { ref = "lane_west", t = 0.55, offset = 12 }
+face = "toward"
+
+# A wood that is thick in some places and open in others.
+[scatter.trees]
+assets = ["@plant/tree"]
+spacing = 8
+density = "= smoothstep(0.05, 0.45, fbm(45, 3))"
+
+[scatter.bushes]
+assets = ["@plant/bush"]
+spacing = 6
+density = "= 0.5 * smoothstep(0.1, 0.5, fbm(30, 3, seed = 'bushes'))"

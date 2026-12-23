@@ -114,6 +114,15 @@ const TOOLS: &[Tool] = &[
         run: project_export,
     },
     Tool {
+        name: "world_build",
+        about: "Builds a world from text with the program Via and puts it into the open scene as one prefab: ground with collisions and a painted picture, water, roads, houses, trees and named places. The text is TOML and lies in worlds/<name>.toml. Give `text` to write it, or leave it out to build the file as it is, which for a new name starts from an example. Building again renews the ground and where things stand, but keeps the materials and the prefabs of the kinds of things in worlds/<name>/, so put a better model into such a prefab once. If Via is not installed, ask the user to install it under File, Worlds: it is a download that only the user can start.",
+        input: r#""properties": {
+            "name": {"type": "string", "description": "Letters, digits, _ and -."},
+            "text": {"type": "string", "description": "The whole world as TOML. See the worlds page of the documentation for its parts."}
+        }, "required": ["name"]"#,
+        run: world_build,
+    },
+    Tool {
         name: "project_setup_assistant",
         about: "Writes the files an assistant needs into the open project: .mcp.json, the real-engine skill and AGENTS.md. Renews the skill if the engine brings a newer one. Never changes an AGENTS.md or CLAUDE.md that exists.",
         input: r#""properties": {}"#,
@@ -487,6 +496,7 @@ fn dialog_name(dialog: &Dialog) -> &'static str {
         Dialog::NewScript(..) => "the name of a new script",
         Dialog::Recover(_) => "whether to bring back unsaved work from the last time",
         Dialog::Exported(_) => "what the export wrote",
+        Dialog::Worlds => "the window for worlds made from text",
     }
 }
 
@@ -842,6 +852,37 @@ fn project_export(context: &mut Context, arguments: &Value) -> Answer {
     let folder = Path::new(need(arguments, "folder")?);
     let export = context.workspace()?.export_to(folder)?;
     done(export.summary())
+}
+
+/// How long the editor waits for a world before it answers anyway.
+const WORLD_WAIT: Duration = Duration::from_secs(30);
+
+fn world_build(context: &mut Context, arguments: &Value) -> Answer {
+    let workspace = context.editing()?;
+    let name = need(arguments, "name")?;
+    if !crate::via::is_installed() {
+        return Err(
+            "Via is not installed. Ask the user to install it: File, Worlds, Download and install."
+                .into(),
+        );
+    }
+    let busy = workspace.worlds.work().is_some();
+    if !busy {
+        let text = text(arguments, "text");
+        if text.is_some() || !workspace.world_file(name).exists() {
+            workspace.write_world(name, text)?;
+        }
+        workspace.build_world(name)?;
+    }
+    workspace.wait_for_worlds(WORLD_WAIT);
+    match workspace.worlds.news.clone() {
+        _ if workspace.worlds.work().is_some() => {
+            done("The world is still being built. Call world_build again in a while to see how it ended.")
+        }
+        Some(Ok(text)) => done(text),
+        Some(Err(problem)) => Err(problem),
+        None => done("Nothing was built."),
+    }
 }
 
 fn project_setup(context: &mut Context, _: &Value) -> Answer {
