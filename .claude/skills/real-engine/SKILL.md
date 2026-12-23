@@ -62,7 +62,11 @@ written as in a scene file, which is RON:
   make an Empty named "Trees" first, then put the trees inside.
 - Models and prefabs of the project are placed with `prefab`, such as
   `models/tree.glb`. 3D presets bring `models/figure.glb` (clips Idle, Walk, Run,
-  Jump, Cheer, Sit), `kart.glb` and `crate.glb`. `prefab_get` lists them and shows what is in one.
+  Jump, Cheer, Sit), `crate.glb`, and the parts of a kart: `kart_body.glb`, `kart_wheel.glb`,
+  `kart_steering_wheel.glb`, `kart_seat.glb`, `kart_engine.glb` and `kart_spoiler.glb`. `prefab_get`
+  lists them and shows what is in one.
+- `kart.lua` turns the parts by their names: `Front wheel ...` and `Back wheel ...` roll, front wheels
+  steer, and so does `Steering wheel`.
 
 ## Prefabs
 
