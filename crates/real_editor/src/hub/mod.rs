@@ -2,6 +2,7 @@
 //! projects that were opened lately and makes new ones from presets.
 
 mod new_project;
+pub mod portraits;
 mod previews;
 mod projects;
 mod recent;
@@ -64,6 +65,7 @@ pub struct Hub {
     summary: Option<Summary>,
     logo: Option<egui::TextureHandle>,
     previews: previews::Previews,
+    portraits: portraits::Portraits,
     /// A version after this one that can be downloaded.
     pub newer: Option<String>,
     /// Whether the website is asked for newer versions.
@@ -72,6 +74,9 @@ pub struct Hub {
     /// Where things were drawn in the last frame, by name. For tests and
     /// pictures, which have to know where to click.
     pub spots: Vec<(String, Rect)>,
+    /// For pictures of the hub: the start of a folder's name, and what is
+    /// shown instead of it.
+    pub shown_as: Option<(String, String)>,
 }
 
 impl Hub {
@@ -98,7 +103,9 @@ impl Hub {
             summary: None,
             logo: None,
             previews: previews::Previews::default(),
+            portraits: portraits::Portraits::default(),
             spots: Vec::new(),
+            shown_as: None,
         }
     }
 
@@ -112,6 +119,11 @@ impl Hub {
             // The next project needs another name.
             self.recipe.name = new_project::free_name(&self.place);
         }
+    }
+
+    /// Shows this picture with the project from now on.
+    pub fn picture_of(&mut self, project: &Path, picture: image::RgbaImage) {
+        self.portraits.keep(project, picture, self.recent.quiet);
     }
 
     /// Back from the editor.

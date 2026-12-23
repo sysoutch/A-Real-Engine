@@ -17,6 +17,7 @@ mod camera;
 mod console;
 mod content;
 mod document;
+mod dress;
 mod editor;
 mod export;
 mod gizmo;

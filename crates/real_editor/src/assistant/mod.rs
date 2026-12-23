@@ -29,7 +29,7 @@ use real_mcp::{text_result, tools_file, Door};
 use serde_json::{json, Value};
 
 use crate::editor::Editor;
-use crate::screen::Screen;
+use crate::screen::{photo, Screen};
 
 pub use files::set_up;
 pub use tools::{call, document, list};
@@ -409,42 +409,18 @@ fn take_picture(
             .unwrap_or((1280, 720)),
     };
     let size = (size.0.clamp(16, 4096), size.1.clamp(16, 4096));
-    let texture = renderer.device().create_texture(&wgpu::TextureDescriptor {
-        label: Some("assistant picture"),
-        size: wgpu::Extent3d {
-            width: size.0,
-            height: size.1,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: renderer.format(),
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-        view_formats: &[],
-    });
-    let target = texture.create_view(&Default::default());
-    match (view, &mut editor.workspace) {
-        (View::Window, _) => screen.draw(renderer, editor, shapes, pixels_per_point, &target, size),
-        // Always laid out for the picture's own size: the game view may be
-        // hidden, and then has the size it had when it was last in front.
-        (View::Game, Some(workspace)) => workspace.render_game_as(renderer, &target, size),
-        (_, Some(workspace)) => workspace.render(index, renderer, &target, size),
-        (_, None) => {}
-    }
-    let picture = renderer.read(&texture)?;
-    let mut rgba = picture.rgba;
-    let blue_first = matches!(
-        renderer.format(),
-        wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb
-    );
-    for pixel in rgba.chunks_exact_mut(4) {
-        if blue_first {
-            pixel.swap(0, 2);
+    let mut image = photo(renderer, size, |renderer, target| {
+        match (view, &mut editor.workspace) {
+            (View::Window, _) => {
+                screen.draw(renderer, editor, shapes, pixels_per_point, target, size)
+            }
+            // Always laid out for the picture's own size: the game view may be
+            // hidden, and then has the size it had when it was last in front.
+            (View::Game, Some(workspace)) => workspace.render_game_as(renderer, target, size),
+            (_, Some(workspace)) => workspace.render(index, renderer, target, size),
+            (_, None) => {}
         }
-        pixel[3] = 255;
-    }
-    let mut image = image::RgbaImage::from_raw(size.0, size.1, rgba).ok_or("no picture")?;
+    })?;
     if size.0 > WIDEST {
         let height = (size.1 as f32 * WIDEST as f32 / size.0 as f32).round() as u32;
         let filter = image::imageops::FilterType::Triangle;

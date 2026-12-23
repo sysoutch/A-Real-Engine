@@ -250,7 +250,7 @@ impl<'a> Layout<'a> {
             self.bar(bar, inside, corner - element.padding.max_element(), opacity);
         }
         if let Some(button) = button.filter(|button| button.enabled) {
-            let color = if self.state.pressed == Some(entity) {
+            let color = if self.state.is_held(entity) {
                 Some(button.pressed_color)
             } else if self.state.hovered == Some(entity) || self.state.focused == Some(entity) {
                 Some(button.hover_color)

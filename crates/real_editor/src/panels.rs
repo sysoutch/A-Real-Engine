@@ -1018,6 +1018,24 @@ impl Workspace {
             let field = egui::TextEdit::singleline(&mut settings.name);
             ui.add(field.desired_width(f32::INFINITY));
             ui.end_row();
+            inspector::name(ui, "Icon");
+            let label = |icon: &str| match icon {
+                "" => "The engine's gem".to_string(),
+                icon => file_label(icon).to_string(),
+            };
+            widgets::combo("icon of the game")
+                .selected_text(label(&settings.icon))
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut settings.icon, String::new(), label(""));
+                    for (_, name) in self.assets.iter().filter(|a| a.0 == AssetKind::Image) {
+                        ui.selectable_value(&mut settings.icon, name.clone(), label(name));
+                    }
+                })
+                .response
+                .on_hover_text(
+                    "What Windows shows for the exported game: on its file, its window and in the taskbar. Best is a square image of 256 pixels or more.",
+                );
+            ui.end_row();
             inspector::name(ui, "First scene");
             widgets::combo("first scene")
                 .selected_text(file_label(&settings.main_scene))

@@ -5,6 +5,10 @@ all others, made with **Create > Interface** and arranged in the **Game** tab:
 click to select, drag to move, hold Ctrl for steps of 10.
 `games/coin_rush` has a score, a menu and a volume slider to look at.
 
+[![The menu of Coin rush: a selection moves over its buttons, a slider changes, and the game starts](../website/clips/docs/menu.webp "The menu of Coin rush, used with the arrow keys only.")](../website/clips/docs/menu.mp4)
+
+![The Create menu of the editor with the parts of an interface](../website/img/docs/create.webp "The parts in the Create menu.")
+
 ## Sizes
 
 Lengths are in units. The shorter side of the screen always has 720 of them, so
@@ -26,6 +30,8 @@ an interface looks the same on a phone and on a large monitor.
 The surrounding area is the screen, or the element it is inside of in the
 hierarchy.
 
+![The Game tab with a selected button of the interface and its settings](../website/img/docs/editor.webp "A button in the Game tab. Drag it to move it.")
+
 ## What it shows
 
 - **UiPanel**: a box or a picture. Slice keeps that many pixels at the edges of
@@ -37,6 +43,9 @@ hierarchy.
   its name in the inspector to search for one, or look at
   [phosphoricons.com](https://phosphoricons.com). **Filled** is easier to see on
   top of a game, and so is an **Outline**.
+
+![A list of icons with a search field next to the settings of a button](../website/img/icon-picker.webp "Searching for an icon.")
+
 - **UiBar**: health, progress, or a slider that players can move.
 - **UiButton**: makes an element clickable. A normal button also has a UiPanel
   and a UiText.
@@ -62,7 +71,10 @@ it is `Find("Heart").Icon`.
 
 `find("Jump").held` says whether the mouse or a finger holds a button or slider
 down right now, which is what buttons on a touch screen need. In C#, it is
-`Find("Jump").Held`.
+`Find("Jump").Held`. Several fingers can hold a button each. A finger that came
+down on the interface does not act as the mouse, so the next one on the game
+does: `input.mouse("left")` and `input.cursor()` follow that one, and
+`input.dragged()` says how far it was dragged, for looking around.
 
 ## Icons in your own games
 

@@ -59,6 +59,9 @@ pub fn build(build: &mut Build) {
         buttons.push(Button::Jump);
         build.help("Jump", "Space");
     }
+    if build.looks_around() {
+        buttons.push(Button::Shoot);
+    }
     build.help("Shoot", "Left mouse button");
     build.crosshair();
     build.status("Targets", "Targets left: 6", Some(("counter", &counter)));

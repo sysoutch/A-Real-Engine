@@ -26,8 +26,7 @@ public class Player : Script
         if (facing.Length > 0.05f)
         {
             var feet = Entity.Position - Vector.Up;
-            // Models look towards us, but LookAt turns the back side to us.
-            hero.LookAt(feet - facing);
+            hero.LookAt(feet + facing);
         }
     }
 

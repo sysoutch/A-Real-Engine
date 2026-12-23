@@ -13,6 +13,7 @@ use egui::{RichText, Ui};
 use real_runtime::{Project, COMPILED_FOLDER, CSHARP_END, PACK_END};
 use real_script::dotnet;
 
+use crate::dress::dress;
 use crate::icons;
 use crate::theme::*;
 use crate::widgets;
@@ -29,6 +30,8 @@ const NO_LICENSES: &str = "There is no licenses.txt, because this editor was bui
     Make one with `node installer/licenses.mjs licenses.txt` before you give the game away.";
 const DEBUG_PLAYER: &str = "This is a debug build: the game is slow and opens a console window. \
     Export from an installed editor to give it away.";
+const NO_ICON: &str = "The game has the engine's gem as its icon. \
+    Choose an image of the project as its own under Project, Icon.";
 const UNSAVED: &str =
     "The open scene has unsaved changes, which are not in the game. Save and export again.";
 
@@ -147,6 +150,7 @@ pub fn export_with(
              Save a scene under this name, or name another one as main_scene in project.ron."
         ));
     }
+    let icon = icon_of(project, &files)?;
     let scripts: Vec<(String, Arc<str>)> = files
         .iter()
         .filter(|(name, _)| name.to_ascii_lowercase().ends_with(CSHARP_END))
@@ -193,6 +197,22 @@ pub fn export_with(
             to.display()
         )
     })?;
+    // Only programs of Windows have a place for it.
+    let is_program = std::fs::read(&to).is_ok_and(|bytes| bytes.starts_with(b"MZ"));
+    if cfg!(windows) && is_program {
+        let picture = icon.unwrap_or_else(|| {
+            notes.push(NO_ICON.into());
+            crate::hub::logo_picture(256).into()
+        });
+        // The game works without it, for example when a virus scanner holds
+        // the new file for a moment.
+        if let Err(error) = dress(&to, &project.settings.name, &picture) {
+            notes.push(format!(
+                "The program still has the engine's icon and description, because Windows did \
+                 not let them be changed: {error}. Export again to try once more."
+            ));
+        }
+    }
     add(program.clone());
 
     let pack = format!("{game}.{PACK_END}");
@@ -233,6 +253,28 @@ pub fn export_with(
         packed: files.len(),
         notes,
     })
+}
+
+/// The project's own icon, if it has chosen one.
+fn icon_of(
+    project: &Project,
+    files: &[(String, Vec<u8>)],
+) -> Result<Option<image::DynamicImage>, String> {
+    let icon = &project.settings.icon;
+    if icon.is_empty() {
+        return Ok(None);
+    }
+    let file = files.iter().find(|(name, _)| name == icon);
+    let (_, bytes) = file.ok_or_else(|| {
+        format!(
+            "The game's icon, {icon}, is not among the project's images. \
+             Choose another one under Project, or name one as icon in project.ron."
+        )
+    })?;
+    let picture = image::load_from_memory(bytes);
+    picture
+        .map(Some)
+        .map_err(|error| format!("The game's icon, {icon}, could not be read: {error}"))
 }
 
 /// The size of a file, or of all files in a folder.

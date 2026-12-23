@@ -28,6 +28,9 @@ use crate::objects;
 use crate::overlay::Picker;
 use crate::templates;
 
+/// Frames until a scene that was just opened or saved is pictured for the hub,
+/// so that opening stays quick and water and sky have settled.
+const PORTRAIT_AFTER: u32 = 30;
 const UNDO_STEPS: usize = 300;
 const AUTOSAVE_AFTER: Duration = Duration::from_secs(30);
 /// How often to look for files that were changed by other programs.
@@ -187,6 +190,12 @@ pub struct Workspace {
     pub show: Option<Tab>,
     /// Set once unsaved changes were dealt with.
     pub leave: Option<Next>,
+    /// Frames until the hub gets a new picture of the scene. `None` if it has
+    /// one of the scene as it is saved.
+    pub portrait_in: Option<u32>,
+    /// There is a renderer that takes it.
+    pub is_drawn: bool,
+    left_pictured: bool,
     autosaved: (Instant, Document),
 }
 
@@ -260,6 +269,9 @@ impl Workspace {
             message: None,
             show: None,
             leave: None,
+            portrait_in: Some(PORTRAIT_AFTER),
+            is_drawn: false,
+            left_pictured: false,
         };
         workspace.assets = workspace.project.assets();
         for (_, name) in &workspace.assets {
@@ -952,6 +964,7 @@ impl Workspace {
                 self.saved = self.document.clone();
                 self.forget_recovery();
                 self.refresh();
+                self.portrait_in.get_or_insert(PORTRAIT_AFTER);
                 self.say(format!("Saved {}", self.scene_name));
                 true
             }
@@ -1029,6 +1042,7 @@ impl Workspace {
         self.selection.clear();
         self.material = None;
         self.rename = None;
+        self.portrait_in = Some(PORTRAIT_AFTER);
     }
 
     // ----------------------------------------------------------------- recovery
@@ -1224,6 +1238,46 @@ impl Workspace {
         if self.looked.elapsed() > LOOK_AFTER {
             self.refresh();
         }
+    }
+
+    /// Asks for a last picture before the scene is left, if it is worth one.
+    /// Changes that were not saved do not belong into it.
+    pub fn wants_last_portrait(&mut self) -> bool {
+        let wanted = self.is_drawn
+            && !self.left_pictured
+            && (self.portrait_in.is_some() || !self.is_changed());
+        if wanted {
+            self.left_pictured = true;
+            self.portrait_in = Some(0);
+        }
+        wanted
+    }
+
+    /// Draws the scene for the hub, as the editor showed it last. In 2D the
+    /// game's own camera frames it better.
+    pub fn render_portrait(
+        &mut self,
+        renderer: &mut Renderer,
+        target: &wgpu::TextureView,
+        size: (u32, u32),
+    ) {
+        self.live.follow(&self.document);
+        self.live.app.update_transforms();
+        let world = &mut self.live.app.world;
+        let mut cameras = world.query::<(&Camera, &GlobalTransform)>();
+        let two_d = self.camera.two_d;
+        let first = cameras
+            .iter(world)
+            .filter(|_| two_d)
+            .min_by_key(|(camera, _)| camera.order)
+            .map(|(camera, transform)| (*camera, transform.0));
+        let (camera, transform) = first.unwrap_or((self.camera.camera(), self.camera.transform()));
+        let eye = Eye {
+            camera,
+            transform,
+            lines: &[],
+        };
+        renderer.render_eye(world, target, size, &eye);
     }
 
     /// Draws the game as a window of `size` pixels would show it, with the

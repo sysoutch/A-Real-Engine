@@ -71,7 +71,9 @@ impl Workspace {
             self.spots.push(("menu Create".into(), create.rect));
             egui::Popup::menu(&create).show(|ui| create_menu(ui, None, actions));
         });
-        egui::Popup::menu(&menu(ui, "Assistant")).show(|ui| self.assistant_menu(ui));
+        let assistant = menu(ui, "Assistant");
+        self.spots.push(("menu Assistant".into(), assistant.rect));
+        egui::Popup::menu(&assistant).show(|ui| self.assistant_menu(ui));
 
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let words = |text: &str, color| egui::RichText::new(text).size(BODY).color(color);
@@ -147,7 +149,7 @@ impl Workspace {
             "An assistant such as Claude can work in this editor while you watch: build \
              scenes, write scripts and play the game.",
         );
-        ui.weak("It needs three small files in the project. New projects have them.");
+        ui.weak("It needs four small files in the project. New projects have them.");
         ui.separator();
         let button = entry_with(ui, icons::ROBOT, BLUE, "Set up for this project", "", true);
         let hint = "Writes .mcp.json, the real-engine skill and AGENTS.md, and renews the \

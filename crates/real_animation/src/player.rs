@@ -75,6 +75,7 @@ pub struct Playback {
     /// The clip or state that was chosen last.
     chosen: Option<String>,
     restart: bool,
+    moment: Option<f32>,
     forced: Option<String>,
     values: Values,
     /// The last one is the current one. Those before it are fading away.
@@ -99,6 +100,13 @@ impl Playback {
     /// Begins again, even if the same animation is playing already.
     pub fn restart(&mut self) {
         self.restart = true;
+        self.moment = None;
+    }
+
+    /// Goes to a moment of the current animation, in seconds from its start,
+    /// without fading. It plays on from there unless the player is paused.
+    pub fn show_moment(&mut self, seconds: f32) {
+        self.moment = Some(seconds);
     }
 
     /// Goes to a state without waiting for the rules.
@@ -285,6 +293,16 @@ pub(crate) fn advance(
     for (entity, player, mut playback, states) in &mut players {
         let playback = &mut *playback;
         choose(player, states, playback, &clips);
+        if let Some(seconds) = playback.moment.take() {
+            playback
+                .layers
+                .drain(..playback.layers.len().saturating_sub(1));
+            if let Some(layer) = playback.layers.last_mut() {
+                layer.age = layer.fade;
+                layer.played = seconds / layer.duration(&clips).max(1e-6);
+                layer.finished = false;
+            }
+        }
         playback.body.find(entity, &children, &nodes, &mut commands);
         for over in std::mem::take(&mut playback.wanted) {
             let clip = find_clip(&clips, &player.model, &over.clip);

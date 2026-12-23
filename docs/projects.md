@@ -13,6 +13,12 @@ A project is a folder with a `project.ron` in it. **Open folder…** opens any
 such folder, and the cross at the end of a line takes a project off the list.
 The folder stays where it is.
 
+Every project in the list shows a picture of the scene that was open last: a 3D
+scene as you last looked at it, a 2D scene through the game's camera. The
+pictures are kept with the editor's own settings, not in the project.
+
+![The hub with a list of projects, each with a picture of its last scene](../website/img/docs/hub.webp "The hub. Each project shows the scene that was open last.")
+
 An assistant such as Claude can do all of this too, and then go on working in
 the editor while you watch: see [Working with an assistant](assistant.md).
 
@@ -32,6 +38,8 @@ versions** turns it off.
 Choose what to start from, give it a name and a folder, and press **Create
 project**. It opens in the editor, and **Play** runs it at once. What does not
 fit together cannot be chosen, and says why when the mouse is on it.
+
+![The page for a new project, with game types, cameras and a picture of the chosen preset](../website/img/hub.webp "The page for a new project. The picture changes with what you choose.")
 
 | Choice | Meaning |
 | --- | --- |
@@ -57,6 +65,8 @@ It then runs on any Windows computer, without the engine:
 | `licenses.txt` | The license texts of the libraries in the program. They have to come along |
 | `csharp` | The compiled C# scripts. Only when the game has some |
 
+![A message says that the game is exported, names its files and offers to start it](../website/img/docs/export.webp "An exported game, ready to start or to zip.")
+
 The folder is the whole game: zip it to give it away. The game starts with the
 scene that `project.ron` names as `main_scene`, as **Play** does.
 
@@ -68,8 +78,11 @@ scene that `project.ron` names as `main_scene`, as **Play** does.
   missing. Exporting one needs the .NET SDK, as writing C# does.
 - An editor that was built from source has no `licenses.txt` next to it and
   says so. `node installer/licenses.mjs licenses.txt` makes one.
-- The program has the engine's icon for now, and Windows may warn about a
-  program it does not know.
+- The program shows the project's name and icon in the Explorer, the taskbar and
+  the Task Manager. Choose an image of the project as the **Icon** under
+  **Project**, best a square one with 256 pixels or more. Without one, the game
+  has the engine's gem.
+- Windows may warn about a program it does not know.
 
 An assistant does the same with the tool `project_export`, and a script with
 `real_editor --export <project folder> <folder>`, which opens no window.
@@ -89,6 +102,8 @@ An assistant does the same with the tool `project_export`, and a script with
 Every project is small on purpose: a scene, a player, a camera and a few short
 Lua scripts in its `scripts` folder. They are starting points, so change and
 delete what you like. [Scripting](scripting.md) explains how they work.
+
+![Six small games: a jump and run, a shooter, a kart race, blocks, an adventure and a puzzle](../website/img/docs/games.webp "What the game types make in 3D.")
 
 3D projects also get a `models` folder with what they use: a figure, a kart and
 a crate, each with a low-poly version (`figure_low.glb`) that is shown from far
@@ -110,6 +125,10 @@ Each way of looking at the game is one script on the camera:
 | `switch_view` | Changes between two of them with a key |
 | `camera_2d` | Keeps the player in the picture of a 2D game |
 
+![The same kind of game from six cameras: first person, free, from the side, isometric, from above and from a driver's seat](../website/img/docs/cameras.webp "Six ways of looking at a game.")
+
+[![A kart drives laps around an island while the camera follows behind it](../website/clips/docs/kart.webp "The kart preset with its chase camera.")](../website/clips/docs/kart.mp4)
+
 ## Controls
 
 All scripts ask `controls.lua` what the player wants, so keys, gamepads and
@@ -126,6 +145,10 @@ end
 
 With **Mobile** chosen, the scene has an object named **Touch** with a button for
 every direction. `touch.lua` tells `controls.lua` which of them are held, using
-`held` of a button (see [user interfaces](interface.md)). On a computer the
-buttons are hidden, unless the project is only for phones. For now one finger
-counts at a time, so running and jumping together needs a keyboard or a gamepad.
+`held` of a button (see [user interfaces](interface.md)). Any
+number of fingers count at the same time. A finger that is dragged next to the
+buttons turns the view (`Controls.look()`), and in games seen from above or from
+the side a tap shoots or builds at that place. On a computer the buttons are
+hidden until someone touches the screen, unless the project is only for phones.
+
+![A game on a phone, with round buttons for the directions and for jumping](../website/img/docs/phone.webp "A project for phones comes with buttons for fingers.")

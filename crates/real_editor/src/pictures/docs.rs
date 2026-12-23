@@ -1,0 +1,792 @@
+//! The pictures and the frames of the clips in the guides, one part per
+//! guide. `python website/tools/docs_pictures.py` takes them and puts them
+//! into the website's folder.
+
+use std::path::Path;
+
+use egui::Pos2;
+use real_engine::prelude::{GlobalTransform, Input, KeyCode, Name, SkyPreset, Vec3, WindowState};
+use real_engine::render::{Look, LookPreset, Quality, QualityLevel};
+use real_runtime::AssetKind;
+use serde_json::{json, Value};
+
+use super::{copy_folder, Robot, PLAY_FRAMES, SETTLE};
+use crate::assistant::{call, note, Outcome, State};
+use crate::panels::find_by_name;
+use crate::templates::{Angle, Camera, Game, Kind, Platform, Recipe};
+use crate::workspace::{Action, Dialog, Next, Tab};
+
+type Done = Result<(), String>;
+
+/// The editor's window in points. Small, so that its texts can still be read
+/// in the column of a guide.
+const WINDOW: (u32, u32) = (1200, 720);
+const SHARP: f32 = 1.6;
+/// Clips of the game have this size, and half as many pictures a second as
+/// the game itself.
+const CLIP: (u32, u32) = (1280, 720);
+
+type Part = fn(&mut Robot, &Path) -> Done;
+
+const PARTS: [(&str, Part); 7] = [
+    ("projects", projects),
+    ("assistant", assistant),
+    ("scripting", scripting),
+    ("models", models),
+    ("animation", animation),
+    ("landscape", landscape),
+    ("interface", interface),
+];
+
+/// Takes the pictures of one guide, or of all without a name.
+pub fn tour(robot: &mut Robot, folder: &Path, only: &str) -> Done {
+    robot.size = WINDOW;
+    robot.scale = SHARP;
+    let mut found = false;
+    for (name, part) in PARTS {
+        if only.is_empty() || only == name {
+            found = true;
+            part(robot, &folder.join(name))?;
+        }
+    }
+    let names = || PARTS.map(|(name, _)| name).join(", ");
+    found
+        .then_some(())
+        .ok_or_else(|| format!("no guide has pictures as `{only}`. Known: {}", names()))
+}
+
+impl Robot {
+    /// Uses a tool of the assistant, which is the shortest way to set a scene.
+    fn tool(&mut self, name: &str, arguments: Value) -> Result<String, String> {
+        let answer = call(&mut self.editor, &mut State::default(), name, &arguments)
+            .map_err(|error| format!("{name}: {error}"))?;
+        self.wait(1);
+        Ok(match answer {
+            Outcome::Done(text) => text,
+            _ => String::new(),
+        })
+    }
+
+    fn make(&mut self, folder: &Path, recipe: &Recipe) -> Done {
+        let project = folder.join(format!("projects-{}", std::process::id()));
+        self.editor.create(&project.join(&recipe.name), recipe);
+        self.wait(3);
+        match &self.editor.workspace {
+            Some(_) => Ok(()),
+            None => Err(format!("{:?}", self.editor.hub.problem)),
+        }
+    }
+
+    fn coin_rush(&mut self, folder: &Path) -> Done {
+        let project = folder.join(format!("projects-{}/Coin rush", std::process::id()));
+        copy_folder(Path::new("games/coin_rush"), &project).map_err(|error| error.to_string())?;
+        self.editor.open(&project);
+        self.wait(3);
+        Ok(())
+    }
+
+    /// A scene with nothing but a camera and a light.
+    fn empty_scene(&mut self, name: &str) -> Done {
+        self.tool("scene_new", json!({ "name": name, "unsaved": "discard" }))?;
+        for made in ["Ground", "Cube", "Ball", "Box", "Box", "Scenery"] {
+            if let Some(id) = find_by_name(&self.workspace().document, made) {
+                self.workspace().select(id, false);
+                self.workspace().run(Action::Delete);
+            }
+        }
+        self.wait(1);
+        Ok(())
+    }
+
+    fn write(&mut self, name: &str, text: &str) -> Done {
+        self.workspace().project.write(name, text)?;
+        self.workspace().refresh();
+        Ok(())
+    }
+
+    fn key(&mut self, key: KeyCode, down: bool) {
+        let world = &mut self.workspace().shown().app.world;
+        world.resource_mut::<Input>().set_key(key, down);
+    }
+
+    /// The interface of a game is laid out for the size it had last.
+    fn game_size(&mut self, (width, height): (u32, u32)) {
+        let world = &mut self.workspace().shown().app.world;
+        let mut window = world.resource_mut::<WindowState>();
+        (window.width, window.height) = (width, height);
+        self.workspace().shown().app.tick(1.0 / 60.0);
+    }
+
+    /// Frames of the running game for a clip. `act` is called before each
+    /// with its number.
+    fn film_game(
+        &mut self,
+        folder: &Path,
+        frames: u32,
+        texts: bool,
+        mut act: impl FnMut(&mut Robot, u32),
+    ) -> Done {
+        for frame in 0..frames {
+            act(self, frame);
+            self.wait(if texts { 1 } else { 2 });
+            if texts {
+                self.game_size(CLIP);
+            }
+            self.save_game(&folder.join(format!("{frame:04}.jpg")), CLIP, texts)?;
+        }
+        Ok(())
+    }
+
+    /// Frames of the whole editor for a clip.
+    fn film_editor(
+        &mut self,
+        folder: &Path,
+        frames: std::ops::Range<u32>,
+        mut act: impl FnMut(&mut Robot, u32) -> Done,
+    ) -> Done {
+        for frame in frames {
+            act(self, frame)?;
+            self.wait(1);
+            self.save_picture(&folder.join(format!("{frame:04}.png")))?;
+        }
+        Ok(())
+    }
+
+    fn click_spot(&mut self, name: &str) -> Done {
+        let at = self.spot(name)?;
+        self.click(at);
+        self.wait(SETTLE);
+        Ok(())
+    }
+}
+
+fn projects(robot: &mut Robot, folder: &Path) -> Done {
+    // A few games to list, each with the picture of its scene.
+    let place = folder.join(format!("projects-{}", std::process::id()));
+    let games = [
+        ("Crate mover", Game::Puzzle, Kind::ThreeD),
+        ("Flat run", Game::Platformer, Kind::TwoD),
+        ("Island racer", Game::Kart, Kind::ThreeD),
+    ];
+    for (name, game, kind) in games {
+        let mut recipe = Recipe::new(name, kind, game);
+        recipe.platforms = vec![Platform::Desktop, Platform::Web];
+        robot.make(folder, &recipe)?;
+        robot.wait(40);
+        robot.save_picture(&folder.join("unused.png"))?;
+        robot.workspace().go(Next::CloseProject);
+        robot.wait(3);
+    }
+    // Not the folder of whoever takes the picture.
+    robot.editor.hub.shown_as = Some((place.display().to_string(), r"C:\Games".into()));
+    robot.point(Pos2::ZERO);
+    robot.wait(SETTLE);
+    robot.save_picture(&folder.join("hub.png"))?;
+
+    // Driving, as the preset is made.
+    let mut kart = Recipe::new("Kart", Kind::ThreeD, Game::Kart);
+    kart.platforms = vec![Platform::Desktop];
+    robot.make(folder, &kart)?;
+    robot.workspace().start();
+    robot.wait(PLAY_FRAMES);
+    let mut corner = 0;
+    robot.film_game(&folder.join("kart"), 210, true, |robot, _| {
+        drive(robot, &mut corner)
+    })?;
+    robot.workspace().stop();
+
+    // The same game with the buttons for fingers.
+    let mut phone = Recipe::new("Phone game", Kind::ThreeD, Game::Platformer);
+    phone.camera = Some(Camera::ThirdPerson);
+    phone.angle = Some(Angle::Free);
+    phone.platforms = vec![Platform::Mobile];
+    robot.make(folder, &phone)?;
+    robot.workspace().start();
+    let world = &mut robot.workspace().shown().app.world;
+    world.resource_mut::<Input>().touch_device = true;
+    robot.wait(PLAY_FRAMES);
+    robot.game_size((1688, 780));
+    robot.save_game(&folder.join("phone.png"), (1688, 780), true)?;
+    robot.workspace().stop();
+    robot.wait(1);
+
+    let mut result = robot.workspace().export_to(&folder.join("exported"));
+    if let Ok(export) = &mut result {
+        // An editor that was installed brings the licenses.
+        export.notes.retain(|note| !note.contains("licenses.txt"));
+        export.folder = r"C:\Games\Phone game".into();
+    }
+    robot.workspace().dialog = Some(Dialog::Exported(Box::new(result)));
+    robot.wait(SETTLE);
+    robot.save_picture(&folder.join("export.png"))
+}
+
+/// Places along the middle of the kart's track, clockwise from the start.
+const TRACK: [[f32; 2]; 7] = [
+    [-22.0, -9.0],
+    [-17.0, -14.0],
+    [0.0, -14.5],
+    [16.0, -14.0],
+    [22.0, -8.0],
+    [22.0, 9.0],
+    [16.0, 14.0],
+];
+
+/// Holds the keys that bring the kart to the next place on the track.
+fn drive(robot: &mut Robot, corner: &mut usize) {
+    let world = &mut robot.workspace().shown().app.world;
+    let mut karts = world.query::<(&Name, &GlobalTransform)>();
+    let kart = karts
+        .iter(world)
+        .find(|(name, _)| name.as_str() == "Player");
+    let Some((_, place)) = kart else { return };
+    let (at, ahead) = (place.0.w_axis.truncate(), -place.0.z_axis.truncate());
+    let target = |corner: usize| {
+        let [x, z] = TRACK[corner % TRACK.len()];
+        Vec3::new(x, at.y, z) - at
+    };
+    if target(*corner).length() < 5.0 {
+        *corner += 1;
+    }
+    let turn = ahead.cross(target(*corner).normalize()).y;
+    robot.key(KeyCode::KeyW, true);
+    robot.key(KeyCode::KeyA, turn > 0.08);
+    robot.key(KeyCode::KeyD, turn < -0.08);
+}
+
+/// Somebody asks for a camp by the jetty, and it grows piece by piece.
+fn assistant(robot: &mut Robot, folder: &Path) -> Done {
+    robot.coin_rush(folder)?;
+    let [x, y, z] = super::CAMPFIRE;
+    let stone = |angle: f32, size: f32| {
+        let (sin, cos) = angle.to_radians().sin_cos();
+        json!({
+            "prefab": "models/rock.glb", "name": "Fire stone",
+            "position": [x + cos * 0.85, y - 0.12, z + sin * 0.85],
+            "rotation": [0.0, angle * 2.0, 0.0], "scale": size,
+        })
+    };
+    let steps = [
+        (
+            20,
+            "objects_create",
+            json!({ "objects": [stone(10.0, 0.42), stone(82.0, 0.36), stone(154.0, 0.44),
+                                stone(226.0, 0.38), stone(298.0, 0.41)] }),
+        ),
+        (
+            60,
+            "objects_create",
+            json!({ "objects": [{"effect": "fire", "name": "Campfire", "position": [x, y + 0.15, z], "scale": 1.7}] }),
+        ),
+        (
+            105,
+            "objects_create",
+            json!({ "objects": [
+                {"kind": "Bush", "position": [x + 1.9, y, z - 1.1], "scale": 0.9},
+                {"kind": "Bush", "position": [x + 0.9, y, z + 2.0], "scale": 0.65},
+                {"kind": "Bush", "position": [x - 2.2, y, z - 1.0], "scale": 0.8}] }),
+        ),
+        (150, "sky_set", json!({ "sky": "Golden hour" })),
+        (
+            185,
+            "objects_create",
+            json!({ "objects": [{"kind": "Point light", "name": "Firelight", "position": [x, y + 1.6, z]}] }),
+        ),
+    ];
+    let camera = &mut robot.workspace().camera;
+    camera.turn_to(0.35, -0.5);
+    camera.look_at(Vec3::new(x - 0.4, 0.5, z), 3.3);
+    robot.show_models(folder)?;
+    robot.film_editor(&folder.join("camp"), 0..250, |robot, frame| {
+        for (at, tool, arguments) in &steps {
+            if *at == frame {
+                let said = robot.tool(tool, arguments.clone())?;
+                note(&said);
+            }
+        }
+        Ok(())
+    })?;
+    robot.click_spot("menu Assistant")?;
+    robot.save_picture(&folder.join("menu.png"))
+}
+
+const JUMPER: &str = "local Jumper = {
+	height = 5, -- meters per second
+	every_seconds = 1.5,
+}
+
+function Jumper:start()
+	self:every(self.every_seconds, function()
+		self.entity.velocity = vec(0, self.height, 0)
+	end)
+end
+
+return Jumper
+";
+
+/// There and back in four seconds, so that the clip repeats without a jump.
+const EASE: &str = "local Ease = {
+	ease = \"smooth\",
+}
+
+function Ease:start()
+	local left = self.entity.position
+	local right = left + vec(9, 0, 0)
+	local function move()
+		local from, to = left, right
+		left, right = right, left
+		self:tween(1.4, function(part)
+			self.entity.position = from:lerp(to, part)
+		end, { ease = self.ease })
+	end
+	move()
+	self:every(2, move)
+end
+
+return Ease
+";
+
+/// A game whose mistake is easy to see.
+const WRONG: &str = "local Door = {}
+
+function Door:update(dt)
+	self.entity.position = self.entity.positon + vec(0, dt, 0)
+end
+
+return Door
+";
+const WRONG_CSHARP: &str = "public class Door : Script
+{
+    public override void Update(float dt)
+    {
+        Entity.Position.Y += dt;
+    }
+}
+";
+
+/// A plain floor and a wall behind it, so that nothing distracts from what
+/// moves in front of them.
+fn stage(robot: &mut Robot) -> Done {
+    for (name, color) in [
+        ("floor", "(0.10, 0.16, 0.24, 1.0)"),
+        ("wall", "(0.05, 0.09, 0.15, 1.0)"),
+    ] {
+        let material = format!("materials/{name}.material.ron");
+        let change = format!("(color: {color})");
+        robot.tool(
+            "material_set",
+            json!({ "material": material, "change": change }),
+        )?;
+    }
+    let part = |name: &str, material: &str, position: [f32; 3], scale: [f32; 3]| {
+        let look = format!("(mesh: \"cube\", material: \"materials/{material}.material.ron\")");
+        json!({ "kind": "Cube", "name": name, "position": position, "scale": scale,
+                "components": { "MeshRenderer": look } })
+    };
+    let objects = [
+        part("Stage floor", "floor", [0.0, -0.1, 0.0], [60.0, 0.2, 40.0]),
+        part("Stage wall", "wall", [0.0, 10.0, -4.0], [60.0, 24.0, 0.2]),
+    ];
+    robot
+        .tool("objects_create", json!({ "objects": objects }))
+        .map(|_| ())
+}
+
+/// A text that stays at a place in the world: the place, and what hangs on it.
+fn labels(robot: &mut Robot, texts: &[(&str, [f32; 3])]) -> Done {
+    let places: Vec<Value> = texts
+        .iter()
+        .map(|(text, position)| {
+            json!({ "kind": "Empty", "name": format!("At {text}"), "position": position })
+        })
+        .collect();
+    robot.tool("objects_create", json!({ "objects": places }))?;
+    let words: Vec<Value> = texts
+        .iter()
+        .map(|(text, _)| {
+            json!({
+                "kind": "Text", "name": format!("Label {text}"), "parent": format!("At {text}"),
+                "components": {
+                    "UiElement": "(follow: true, anchor: Center)",
+                    "UiText": format!("(text: {text:?}, size: 28.0)"),
+                },
+            })
+        })
+        .collect();
+    robot
+        .tool("objects_create", json!({ "objects": words }))
+        .map(|_| ())
+}
+
+fn scripting(robot: &mut Robot, folder: &Path) -> Done {
+    robot.make(folder, &Recipe::new("Boxes", Kind::ThreeD, Game::Empty))?;
+    let ball = find_by_name(&robot.workspace().document, "Ball").ok_or("no ball")?;
+    let script = robot.workspace().new_script("jumper", Some(ball), false);
+    robot.write(&script.ok_or("no script")?, JUMPER)?;
+    robot.workspace().select(ball, false);
+    robot.wait(5);
+    robot.save_picture(&folder.join("script.png"))?;
+
+    robot.workspace().dialog = Some(Dialog::NewScript("door".into(), None, true));
+    robot.wait(SETTLE);
+    robot.save_picture(&folder.join("new-csharp.png"))?;
+    robot.workspace().dialog = None;
+
+    let door = find_by_name(&robot.workspace().document, "Box").ok_or("no box")?;
+    let script = robot.workspace().new_script("door", Some(door), false);
+    robot.write(&script.ok_or("no script")?, WRONG)?;
+    crate::console::clear();
+    robot.workspace().start();
+    robot.wait(30);
+    robot.workspace().show = Some(Tab::Console);
+    robot.wait(SETTLE);
+    robot.save_picture(&folder.join("mistake.png"))?;
+    robot.workspace().stop();
+    robot.wait(2);
+
+    // Every way to ease, one below the other.
+    robot.empty_scene("easing")?;
+    stage(robot)?;
+    robot.write("scripts/ease.lua", EASE)?;
+    let colors = ["red", "orange", "yellow", "green", "blue", "purple"];
+    let ways = ["linear", "smooth", "in", "out", "back", "bounce"];
+    let mut objects = Vec::new();
+    let mut texts = Vec::new();
+    for (row, (way, color)) in ways.iter().zip(colors).enumerate() {
+        let y = 5.6 - row as f32 * 1.0;
+        let paint = match color {
+            "red" => "(0.75, 0.08, 0.06, 1.0)",
+            "orange" => "(0.85, 0.27, 0.04, 1.0)",
+            "yellow" => "(0.85, 0.6, 0.06, 1.0)",
+            "green" => "(0.12, 0.5, 0.12, 1.0)",
+            "blue" => "(0.05, 0.25, 0.75, 1.0)",
+            _ => "(0.35, 0.12, 0.65, 1.0)",
+        };
+        let material = format!("materials/{color}.material.ron");
+        robot.tool(
+            "material_set",
+            json!({ "material": material, "change": format!("(color: {paint})") }),
+        )?;
+        objects.push(json!({
+            "kind": "Sphere", "name": way, "position": [-3.6, y, 0.0], "scale": 0.72,
+            "components": {
+                "MeshRenderer": format!("(mesh: \"sphere\", material: {material:?})"),
+                "Scripts": format!("[(file: \"scripts/ease.lua\", values: {{\"ease\": Text({way:?})}})]"),
+            },
+        }));
+        texts.push((*way, [-5.6, y, 0.0]));
+    }
+    robot.tool("objects_create", json!({ "objects": objects }))?;
+    labels(robot, &texts)?;
+    look_from(robot, [0.4, 3.1, 9.6], 0.0)?;
+    robot.workspace().start();
+    // One time there and back first, so that all of them are on their way.
+    robot.wait(240);
+    robot.film_game(&folder.join("easing"), 120, true, |_, _| {})?;
+    robot.workspace().stop();
+    robot.wait(2);
+
+    // The same mistake in C#, which the compiler finds.
+    robot.make(folder, &Recipe::new("Boxes C", Kind::ThreeD, Game::Empty))?;
+    let door = find_by_name(&robot.workspace().document, "Box").ok_or("no box")?;
+    let script = robot.workspace().new_script("Door", Some(door), true);
+    robot.write(&script.ok_or("no script")?, WRONG_CSHARP)?;
+    crate::console::clear();
+    robot.workspace().start();
+    for _ in 0..80 {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        robot.wait(1);
+    }
+    robot.workspace().show = Some(Tab::Console);
+    robot.wait(SETTLE);
+    robot.save_picture(&folder.join("mistake-csharp.png"))?;
+    robot.workspace().stop();
+    robot.wait(2);
+    Ok(())
+}
+
+/// Puts the game's camera somewhere, looking along -Z and down by `pitch`.
+fn look_from(robot: &mut Robot, position: [f32; 3], pitch: f32) -> Done {
+    robot
+        .tool(
+            "object_change",
+            json!({ "object": "Camera", "position": position, "rotation": [pitch, 0.0, 0.0] }),
+        )
+        .map(|_| ())
+}
+
+/// Takes the script from the camera of Coin rush and puts it low over the
+/// grass, so that every picture shows the same.
+fn still(robot: &mut Robot) -> Done {
+    robot.tool(
+        "object_change",
+        json!({
+            "object": "Camera", "position": [0.7, 1.7, 7.0], "rotation": [-5.0, 9.0, 0.0],
+            "components": { "Scripts": null },
+        }),
+    )?;
+    // The coins turn, too.
+    robot.tool("scene_save", json!({})).map(|_| ())
+}
+
+fn models(robot: &mut Robot, folder: &Path) -> Done {
+    robot.coin_rush(folder)?;
+    let tree = find_by_name(&robot.workspace().document, "Tree").ok_or("no tree")?;
+    robot.workspace().select(tree, false);
+    robot.tool(
+        "view_look",
+        json!({ "object": tree, "distance": 9.0, "yaw": 250.0, "pitch": -14.0 }),
+    )?;
+    robot.workspace().content.search = "tree".into();
+    robot.show_models(folder)?;
+    robot.save_picture(&folder.join("models.png"))?;
+
+    let row = robot.spot("row Tree")?;
+    robot.right_click(row);
+    let with = robot.spot("Replace all like this")?;
+    robot.point(with);
+    robot.wait(SETTLE);
+    robot.save_picture(&folder.join("replace.png"))?;
+    robot.point(Pos2::ZERO);
+    robot.click(Pos2::new(600.0, 14.0));
+
+    // The same place on every quality.
+    still(robot)?;
+    robot.workspace().start();
+    robot.wait(30);
+    for level in QualityLevel::ALL {
+        robot.workspace().set_quality(Quality {
+            level,
+            auto_tune: false,
+            ..Quality::default()
+        });
+        robot.wait(60);
+        let name = format!("quality-{}.png", level.name());
+        robot.save_game(&folder.join(name), CLIP, false)?;
+    }
+    robot.workspace().stop();
+    robot.workspace().set_quality(Quality::default());
+    robot.wait(2);
+    Ok(())
+}
+
+/// Pictures of a turning coin, and pixels in each.
+const COIN_TURNS: u32 = 8;
+const COIN: u32 = 96;
+
+/// A sprite sheet: a gold coin that turns once.
+fn coin_sheet() -> image::RgbaImage {
+    image::RgbaImage::from_fn(COIN * COIN_TURNS, COIN, |x, y| {
+        let turn = (x / COIN) as f32 / COIN_TURNS as f32 * std::f32::consts::PI;
+        let wide = turn.cos().abs().max(0.12);
+        let half = COIN as f32 * 0.5;
+        let across = ((x % COIN) as f32 + 0.5 - half) / (half - 6.0);
+        let down = (y as f32 + 0.5 - half) / (half - 6.0);
+        let from_middle = (across / wide).hypot(down);
+        let light = 1.0 - 0.25 * (across / wide + down).clamp(-1.0, 1.0);
+        let color = match from_middle {
+            r if r > 1.0 => return image::Rgba([0; 4]),
+            r if r > 0.86 => [168.0, 98.0, 14.0],
+            r if r > 0.68 => [255.0 * light.min(1.0), 196.0 * light, 46.0 * light],
+            r if r > 0.6 => [196.0, 122.0, 20.0],
+            // A gem in the middle.
+            _ if across.abs() / wide + down.abs() < 0.36 => [255.0, 240.0, 170.0],
+            _ => [240.0 * light.min(1.0), 168.0 * light, 34.0 * light],
+        };
+        let [r, g, b] = color.map(|value: f32| value.clamp(0.0, 255.0) as u8);
+        image::Rgba([r, g, b, 255])
+    })
+}
+
+fn animation(robot: &mut Robot, folder: &Path) -> Done {
+    let mut recipe = Recipe::new("Movements", Kind::ThreeD, Game::Platformer);
+    recipe.camera = Some(Camera::ThirdPerson);
+    recipe.angle = Some(Angle::Free);
+    robot.make(folder, &recipe)?;
+
+    // The rules that the preset's figure moves by, in a window high enough to
+    // see all of them.
+    robot.size = (1200, 1500);
+    let figure = find_by_name(&robot.workspace().document, "Figure").ok_or("no figure")?;
+    robot.workspace().select(figure, false);
+    robot.wait(SETTLE);
+    for place in [Pos2::new(949.0, 383.0), Pos2::new(949.0, 354.0)] {
+        robot.click(place);
+        robot.wait(SETTLE);
+    }
+    robot.save_picture(&folder.join("states.png"))?;
+    robot.size = WINDOW;
+    robot.wait(5);
+
+    // They in action.
+    robot.workspace().start();
+    robot.wait(PLAY_FRAMES);
+    robot.film_game(&folder.join("rules"), 150, false, |robot, frame| {
+        robot.key(KeyCode::KeyW, (25..110).contains(&frame));
+        robot.key(KeyCode::Space, (62..70).contains(&frame));
+    })?;
+    robot.workspace().stop();
+    robot.wait(2);
+
+    // Every movement of the figure, side by side.
+    robot.empty_scene("movements")?;
+    let clips = ["Idle", "Walk", "Run", "Jump", "Cheer", "Sit"];
+    stage(robot)?;
+    let mut objects = Vec::new();
+    let mut texts = Vec::new();
+    for (number, clip) in clips.iter().enumerate() {
+        let x = (number as f32 - 2.5) * 1.75;
+        objects.push(json!({
+            "prefab": "models/figure.glb", "name": clip, "position": [x, 1.0, 0.0],
+            "rotation": [0.0, 215.0, 0.0],
+            "components": { "AnimationPlayer": format!("(clip: {clip:?}, model: \"models/figure.glb\", looping: true)") },
+        }));
+        texts.push((*clip, [x, 2.6, 0.0]));
+    }
+    robot.tool("objects_create", json!({ "objects": objects }))?;
+    labels(robot, &texts)?;
+    look_from(robot, [0.0, 1.75, 7.6], -4.0)?;
+    robot.workspace().start();
+    robot.wait(60);
+    robot.film_game(&folder.join("movements"), 180, true, |_, _| {})?;
+    robot.workspace().stop();
+    robot.wait(2);
+
+    // A sprite sheet, and what it becomes.
+    robot.make(folder, &Recipe::new("Coin", Kind::TwoD, Game::Empty))?;
+    let sheet = coin_sheet();
+    sheet
+        .save(folder.join("sheet.png"))
+        .map_err(|error| error.to_string())?;
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    sheet
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .map_err(|error| error.to_string())?;
+    let images = folder.join(format!("projects-{}/Coin/images", std::process::id()));
+    std::fs::create_dir_all(&images).map_err(|error| error.to_string())?;
+    std::fs::write(images.join("coin.png"), bytes.into_inner())
+        .map_err(|error| error.to_string())?;
+    robot.workspace().refresh();
+    robot.empty_scene("coin")?;
+    robot.tool(
+        "objects_create",
+        json!({ "objects": [{ "kind": "Sprite", "name": "Coin", "components": {
+            "Sprite": "(image: Some(\"images/coin.png\"), size: (3.0, 3.0))",
+            "SpriteAnimation": "(columns: 8, rows: 1, clips: [(name: \"turn\", first: 0, count: 8, pictures_per_second: 12.0, looping: true)])",
+        }}]}),
+    )?;
+    // The camera's sign would stand on the coin.
+    robot.tool(
+        "object_change",
+        json!({ "object": "Camera", "position": [4.4, 1.6, 0.0] }),
+    )?;
+    let coin = find_by_name(&robot.workspace().document, "Coin").ok_or("no coin")?;
+    robot.workspace().select(coin, false);
+    robot.wait(5);
+    robot.film_editor(&folder.join("sprite"), 0..80, |_, _| Ok(()))
+}
+
+fn landscape(robot: &mut Robot, folder: &Path) -> Done {
+    robot.coin_rush(folder)?;
+    still(robot)?;
+    let shot = |robot: &mut Robot, name: String| {
+        robot.wait(20);
+        robot.save_game(&folder.join(name), CLIP, false)
+    };
+    robot.workspace().start();
+    robot.wait(30);
+    let plain = {
+        let world = &robot.workspace().shown().app.world;
+        world.resource::<real_engine::render::Environment>().clone()
+    };
+    for preset in LookPreset::ALL {
+        let world = &mut robot.workspace().shown().app.world;
+        world
+            .resource_mut::<real_engine::render::Environment>()
+            .look = Look::preset(preset);
+        shot(robot, format!("look-{preset:?}.png"))?;
+    }
+    robot.workspace().stop();
+    robot.wait(2);
+    // From the other side, where the shadows fall towards the camera.
+    look_from(robot, [-4.2, 2.4, -2.6], -14.0)?;
+    robot.tool(
+        "object_change",
+        json!({ "object": "Camera", "rotation": [-14.0, 218.0, 0.0] }),
+    )?;
+    robot.workspace().start();
+    robot.wait(30);
+    for (name, occlusion, shadow) in [("without", 0.0, 0.0), ("with", 1.0, 1.0)] {
+        let world = &mut robot.workspace().shown().app.world;
+        let mut environment = world.resource_mut::<real_engine::render::Environment>();
+        *environment = plain.clone();
+        environment.ambient_occlusion *= occlusion;
+        environment.shadow_strength *= shadow;
+        shot(robot, format!("shade-{name}.png"))?;
+    }
+    robot.workspace().stop();
+    robot.wait(2);
+    look_from(robot, [0.7, 1.7, 7.0], -5.0)?;
+    for sky in SkyPreset::ALL {
+        robot.workspace().document.set_sky(sky);
+        robot.workspace().start();
+        shot(robot, format!("sky-{}.png", sky.name()))?;
+        robot.workspace().stop();
+        robot.wait(1);
+    }
+    // Nothing selected shows the settings of the scene.
+    robot.workspace().document.set_sky(SkyPreset::Fair);
+    robot.size = (1200, 1500);
+    robot.workspace().selection.clear();
+    robot.wait(SETTLE);
+    robot.save_picture(&folder.join("environment.png"))?;
+    robot.size = WINDOW;
+    robot.wait(5);
+    Ok(())
+}
+
+fn interface(robot: &mut Robot, folder: &Path) -> Done {
+    robot.coin_rush(folder)?;
+    robot.workspace().show = Some(Tab::Game);
+    let play = find_by_name(&robot.workspace().document, "Play").ok_or("no button")?;
+    robot.workspace().select(play, false);
+    robot.wait(10);
+    robot.save_picture(&folder.join("editor.png"))?;
+    robot.workspace().content.folder = Some(AssetKind::Image);
+    let menu = robot.spot("menu Create")?;
+    robot.click(menu);
+    robot.wait(8);
+    robot.point(Pos2::new(220.0, 345.0));
+    robot.wait(SETTLE);
+    robot.save_picture(&folder.join("create.png"))?;
+    robot.click(menu);
+    robot.wait(3);
+
+    // The arrow keys walk through the menu, change the volume and start.
+    robot.workspace().start();
+    robot.wait(30);
+    let press = [
+        (15, KeyCode::ArrowDown),
+        (35, KeyCode::ArrowDown),
+        (55, KeyCode::ArrowLeft),
+        (65, KeyCode::ArrowLeft),
+        (75, KeyCode::ArrowRight),
+        (95, KeyCode::ArrowUp),
+        (110, KeyCode::ArrowRight),
+        (125, KeyCode::Enter),
+        (160, KeyCode::ArrowUp),
+        (180, KeyCode::Enter),
+    ];
+    robot.film_game(&folder.join("menu"), 240, true, |robot, frame| {
+        for (at, key) in press {
+            if at == frame {
+                robot.key(key, true);
+            } else if at + 3 == frame {
+                robot.key(key, false);
+            }
+        }
+    })?;
+    robot.workspace().stop();
+    robot.wait(2);
+    Ok(())
+}

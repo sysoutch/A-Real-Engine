@@ -210,10 +210,7 @@ def fit(source, name, place, box=None):
     target[1] = low[1]
     points = (points - middle) * scale + target
     if rules:
-        # Turned around, the left and the right side change places.
         joints = (joints @ spin.T - middle) * scale + target
-        order = [0, 1, 2, 5, 6, 3, 4, 9, 10, 7, 8]
-        joints, weights = joints[order], weights[:, order]
     normals /= scale
     normals /= numpy.maximum(numpy.linalg.norm(normals, axis=1, keepdims=True), 1e-9)
 
@@ -299,8 +296,12 @@ def fit(source, name, place, box=None):
             for channel in animation["channels"]:
                 sampler = animation["samplers"][channel["sampler"]]
                 times, values = numbers(old, moves, sampler["input"]), numbers(old, moves, sampler["output"])
+                # The hero they were made for looks along +Z. They are turned
+                # with the model, or knees and elbows bend the wrong way.
                 if channel["target"]["path"] == "translation":
-                    values = values - old["nodes"][0]["translation"] + joints[0]
+                    values = (values - old["nodes"][0]["translation"]) @ spin.T + joints[0]
+                else:
+                    values = numpy.concatenate([values[:, :3] @ spin.T, values[:, 3:]], axis=1)
                 kind = "VEC4" if values.shape[1] == 4 else "VEC3"
                 samplers.append({
                     "input": put(times, "f4", "SCALAR", min=times.min(0).tolist(), max=times.max(0).tolist()),

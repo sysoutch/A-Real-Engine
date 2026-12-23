@@ -1,3 +1,5 @@
+local Controls = require("controls")
+
 -- Builds with blocks on a grid. The left mouse button or a finger puts a block
 -- at that place, the right mouse button takes a block away.
 local Blocks = {
@@ -5,8 +7,7 @@ local Blocks = {
 }
 
 function Blocks:update()
-	local put = input.mouse_pressed("left") and not ui.hovered()
-	local take = input.mouse_pressed("right")
+	local put, take = Controls.build()
 	if not put and not take then
 		return
 	end

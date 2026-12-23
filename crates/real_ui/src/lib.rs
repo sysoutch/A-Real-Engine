@@ -235,12 +235,37 @@ mod tests {
         touch(&mut app, 5, TouchPhase::Started, 440.0);
         touch(&mut app, 6, TouchPhase::Started, 840.0);
         app.tick(0.01);
+        // Both hold their button at the same time, and none is the mouse.
+        let held = |app: &App, entity| app.world.resource::<UiState>().is_held(entity);
+        assert!(held(&app, left) && held(&app, right));
+        assert!(!app.world.resource::<Input>().mouse(MouseButton::Left));
+        // A third one, on the game, is.
+        touch(&mut app, 7, TouchPhase::Started, 5.0);
+        touch(&mut app, 7, TouchPhase::Moved, 25.0);
+        touch(&mut app, 5, TouchPhase::Moved, 445.0);
+        let input = app.world.resource::<Input>();
+        assert!(input.mouse(MouseButton::Left));
+        assert_eq!(input.cursor.x, 25.0);
         app.tick(0.01);
+        assert!(app.world.resource::<Input>().mouse(MouseButton::Left));
+        touch(&mut app, 7, TouchPhase::Moved, 35.0);
+        assert_eq!(app.world.resource::<Input>().dragged().x, 10.0);
         touch(&mut app, 5, TouchPhase::Ended, 440.0);
         app.tick(0.01);
         assert_eq!(events(&app), [UiEvent::Clicked(left)]);
+        assert!(held(&app, right) && !held(&app, left));
+        // Lifted somewhere else, a button does nothing.
+        touch(&mut app, 6, TouchPhase::Ended, 640.0);
+        touch(&mut app, 7, TouchPhase::Ended, 35.0);
         app.tick(0.01);
+        assert_eq!(events(&app), []);
         assert_eq!(app.world.resource::<UiState>().hovered, None);
+        assert!(app.world.resource::<Input>().fingers().is_empty());
+        // Down and up within one frame is still a tap.
+        touch(&mut app, 8, TouchPhase::Started, 440.0);
+        touch(&mut app, 8, TouchPhase::Ended, 440.0);
+        app.tick(0.01);
+        assert_eq!(events(&app), [UiEvent::Clicked(left)]);
 
         press(&mut app, KeyCode::ArrowRight);
         assert_eq!(app.world.resource::<UiState>().focused, Some(left));

@@ -6,6 +6,7 @@ use egui_wgpu::ScreenDescriptor;
 use real_engine::render::Renderer;
 
 use crate::editor::Editor;
+use crate::hub::portraits;
 
 struct Picture {
     id: egui::TextureId,
@@ -41,6 +42,41 @@ fn make_view(renderer: &Renderer, (width, height): (u32, u32)) -> wgpu::TextureV
         .create_view(&Default::default())
 }
 
+/// Draws into a picture of its own and reads it back.
+pub fn photo(
+    renderer: &mut Renderer,
+    size: (u32, u32),
+    draw: impl FnOnce(&mut Renderer, &wgpu::TextureView),
+) -> Result<image::RgbaImage, String> {
+    let texture = renderer.device().create_texture(&wgpu::TextureDescriptor {
+        label: Some("photo"),
+        size: wgpu::Extent3d {
+            width: size.0,
+            height: size.1,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: renderer.format(),
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+    });
+    draw(renderer, &texture.create_view(&Default::default()));
+    let mut rgba = renderer.read(&texture)?.rgba;
+    let blue_first = matches!(
+        renderer.format(),
+        wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb
+    );
+    for pixel in rgba.chunks_exact_mut(4) {
+        if blue_first {
+            pixel.swap(0, 2);
+        }
+        pixel[3] = 255;
+    }
+    image::RgbaImage::from_raw(size.0, size.1, rgba).ok_or_else(|| "no picture".into())
+}
+
 impl Screen {
     pub fn new(renderer: &Renderer) -> Self {
         let device = renderer.device();
@@ -64,6 +100,7 @@ impl Screen {
     /// Tells the panels which pictures to show.
     pub fn connect(&self, editor: &mut Editor) {
         if let Some(workspace) = &mut editor.workspace {
+            workspace.is_drawn = true;
             for (view, picture) in workspace.views.iter_mut().zip(&self.pictures) {
                 view.texture = picture.id;
             }
@@ -141,6 +178,38 @@ impl Screen {
         }
         commands.push(encoder.finish());
         queue.submit(commands);
+    }
+
+    /// Pictures the open scene for the hub, when it is time for it. Call it
+    /// once per frame.
+    pub fn take_portrait(&self, renderer: &mut Renderer, editor: &mut Editor) {
+        let Some(workspace) = &mut editor.workspace else {
+            return;
+        };
+        match &mut workspace.portrait_in {
+            // A running game needs the time for itself.
+            None => return,
+            Some(_) if workspace.play.is_some() => return,
+            Some(0) => workspace.portrait_in = None,
+            Some(frames) => {
+                *frames -= 1;
+                return;
+            }
+        }
+        let (width, height) = portraits::SIZE;
+        let size = (width * 2, height * 2);
+        let picture = photo(renderer, size, |renderer, target| {
+            workspace.render_portrait(renderer, target, size);
+        })
+        .map(|large| {
+            // Made smaller, its edges get smooth.
+            image::imageops::resize(&large, width, height, image::imageops::FilterType::Triangle)
+        });
+        let folder = workspace.project.folder.clone();
+        match picture {
+            Ok(picture) => editor.hub.picture_of(&folder, picture),
+            Err(error) => log::warn!("could not picture the scene for the hub: {error}"),
+        }
     }
 
     /// Makes one small picture of an asset, if one is missing.

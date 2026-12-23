@@ -814,11 +814,17 @@ fn fly(
         }
     }
     window.cursor_locked = input.mouse(MouseButton::Right);
-    if window.cursor_locked {
+    // A finger that is dragged turns the view, by a third of a circle from one
+    // side of the picture to the other.
+    let dragged = input.dragged() * 2.0 / window.width.max(1) as f32;
+    let looked = match window.cursor_locked {
+        true => input.mouse_delta * 0.002,
+        false => dragged,
+    };
+    if looked != Vec2::ZERO {
         let (yaw, pitch, _) = camera.rotation.to_euler(EulerRot::YXZ);
-        let pitch = (pitch - input.mouse_delta.y * 0.002).clamp(-1.5, 1.5);
-        camera.rotation =
-            Quat::from_euler(EulerRot::YXZ, yaw - input.mouse_delta.x * 0.002, pitch, 0.0);
+        let pitch = (pitch - looked.y).clamp(-1.5, 1.5);
+        camera.rotation = Quat::from_euler(EulerRot::YXZ, yaw - looked.x, pitch, 0.0);
     }
     let movement = camera.forward() * input.key_axis(KeyCode::KeyS, KeyCode::KeyW)
         + camera.right() * input.key_axis(KeyCode::KeyA, KeyCode::KeyD)

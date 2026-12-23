@@ -91,6 +91,10 @@ pub enum Button {
     Up,
     Down,
     Jump,
+    /// While a finger turns the view. Otherwise the place it touches counts.
+    Shoot,
+    Build,
+    Take,
 }
 
 pub const TWO_WAY: [Button; 2] = [Button::Left, Button::Right];
@@ -106,6 +110,9 @@ impl Button {
             Self::Down => ("Down", "arrow-down", "BottomLeft", (1.0, 0.0)),
             Self::Up => ("Up", "arrow-up", "BottomLeft", (1.0, 1.0)),
             Self::Jump => ("Jump", "arrow-fat-up", "BottomRight", (0.0, 0.0)),
+            Self::Shoot => ("Shoot", "crosshair", "BottomRight", (1.0, 0.0)),
+            Self::Build => ("Build", "cube", "BottomRight", (1.0, 0.0)),
+            Self::Take => ("Take", "trash", "BottomRight", (0.0, 1.0)),
         }
     }
 }
@@ -916,14 +923,25 @@ impl<'a> Build<'a> {
             .inside(interface);
         let touch = self.scene.add(touch);
         let four_way = buttons.contains(&Button::Up);
-        for button in buttons {
-            let (name, icon, corner, (right, up)) = button.layout(four_way);
+        let mut layouts: Vec<_> = buttons.iter().map(|b| b.layout(four_way)).collect();
+        if self.recipe.camera == Some(Camera::Both) {
+            // The first free place from the corner on.
+            let free = [(0.0, 0.0), (0.0, 1.0), (1.0, 1.0)]
+                .into_iter()
+                .find(|place| {
+                    !layouts
+                        .iter()
+                        .any(|b| b.2 == "BottomRight" && b.3 == *place)
+                });
+            layouts.push(("View", "eye", "BottomRight", free.unwrap_or((2.0, 0.0))));
+        }
+        for (name, icon, corner, (right, up)) in layouts {
             let step = BUTTON + BUTTON_GAP;
             let side = if corner == "BottomLeft" { 1.0 } else { -1.0 };
             let (x, y) = (side * (EDGE + right * step), -(EDGE + up * step));
             let element =
                 format!("(anchor: {corner}, position: ({x}, {y}), size: ({BUTTON}, {BUTTON}))");
-            let button = Object::interface(name, &element)
+            let mut button = Object::interface(name, &element)
                 .part("UiPanel", "(color: (0.02, 0.03, 0.05, 0.45), corner: 48)")
                 .part(
                     "UiIcon",
@@ -931,6 +949,10 @@ impl<'a> Build<'a> {
                 )
                 .part("UiButton", "(keyboard: false)")
                 .inside(touch);
+            if matches!(name, "Shoot" | "Build") {
+                // Only there while a finger turns the view.
+                button = button.script("crosshair", &[]);
+            }
             self.scene.add(button);
         }
     }

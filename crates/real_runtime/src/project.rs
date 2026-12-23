@@ -35,6 +35,9 @@ pub enum Platform {
 #[serde(default)]
 pub struct ProjectSettings {
     pub name: String,
+    /// An image of the project for the program's file and window. Empty for the
+    /// engine's gem.
+    pub icon: String,
     /// The scene a game starts with.
     pub main_scene: String,
     /// Keep hard edges in all images.
@@ -53,6 +56,7 @@ impl Default for ProjectSettings {
     fn default() -> Self {
         Self {
             name: "My game".into(),
+            icon: String::new(),
             main_scene: "scenes/main.scene.ron".into(),
             pixel_art: false,
             two_d: false,

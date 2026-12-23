@@ -291,11 +291,19 @@ fn input(api: &mut ScriptApi) {
     .function("input.mouse_moved", "", "How far the mouse moved since the last frame", |world, _| {
         Ok(world.resource::<Input>().mouse_delta.extend(0.0))
     })
+    .function("input.dragged", "", "How far a finger was dragged over the game since the last frame, for looking around. The picture counts as 720 high, or as 720 wide if it is higher than wide. Fingers on a button do not count", |world, _| {
+        let window = world.resource::<WindowState>();
+        let scale = 720.0 / window.width.min(window.height).max(1) as f32;
+        Ok((world.resource::<Input>().dragged() * scale).extend(0.0))
+    })
     .function("input.scroll", "", "How far the mouse wheel turned since the last frame", |world, _| {
         Ok(world.resource::<Input>().scroll.y)
     })
     .function("input.lock_mouse", "locked", "Hides the mouse and keeps it in the window, for looking around", |world, args| {
-        world.resource_mut::<WindowState>().cursor_locked = args.flag(0)?;
+        // There is no mouse to catch while the player uses fingers.
+        let input = world.resource::<Input>();
+        let fingers = input.touch || input.touch_device;
+        world.resource_mut::<WindowState>().cursor_locked = args.flag(0)? && !fingers;
         Ok(())
     })
     .function("input.fix_mouse_jumps", "on", "Whether false jumps of the mouse are left out, which browsers report now and then. The project's settings say how a game starts: on, unless changed. For a setting in the game's menu", |world, args| {

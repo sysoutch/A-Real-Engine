@@ -1,10 +1,11 @@
 local Aim = require("aim")
+local Controls = require("controls")
 
 -- Builds with blocks on a grid of one meter. The left mouse button puts a
 -- block where the player points, the right one takes a block away.
 local Blocks = {
 	block = "prefabs/block.prefab.ron",
-	reach = 8, -- meters, while the mouse turns the camera
+	reach = 8, -- meters from the player, while the mouse turns the camera
 }
 
 -- The middle of the grid cell that a place is in.
@@ -13,15 +14,17 @@ local function cell(place)
 end
 
 function Blocks:update()
-	local put = input.mouse_pressed("left") and not ui.hovered()
-	local take = input.mouse_pressed("right")
+	local put, take = Controls.build()
 	if not put and not take then
 		return
 	end
 	local ray = Aim.ray()
-	local reach = Aim.looks() and self.reach or 200
-	local hit = physics.raycast(ray.origin, ray.direction, reach, self.entity)
+	local hit = physics.raycast(ray.origin, ray.direction, 200, self.entity)
 	if not hit then
+		return
+	end
+	-- The camera may stand behind the player, so it is not what counts.
+	if Aim.looks() and hit.point:distance(self.entity.position) > self.reach then
 		return
 	end
 	if take then

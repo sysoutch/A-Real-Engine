@@ -406,6 +406,9 @@ pub fn axis_field(ui: &mut Ui, index: usize, count: usize, field: DragValue) -> 
         .scope(|ui| {
             // Room for as many digits as possible.
             ui.spacing_mut().button_padding.x = 3.0;
+            // Or it stays wider than its part of the row, which pushes the last
+            // of four over the edge, and all rows below with it.
+            ui.spacing_mut().interact_size.x = width;
             ui.style_mut().drag_value_text_style = egui::TextStyle::Name("small number".into());
             ui.add_sized([width, height], field)
         })

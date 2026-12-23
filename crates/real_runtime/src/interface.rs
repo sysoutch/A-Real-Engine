@@ -242,7 +242,7 @@ fn functions(api: &mut ScriptApi) {
         change::<UiBar>(world, entity, "UiBar", |part| part.value = value)
     })
     .get("held", "Whether the mouse or a finger holds this button or slider down", |world, entity| {
-        Ok(world.resource::<UiState>().pressed == Some(entity))
+        Ok(world.resource::<UiState>().is_held(entity))
     })
     .get("enabled", "Whether a UiButton can be pressed", |world, entity| {
         Ok(part::<UiButton>(world, entity, "UiButton")?.enabled)

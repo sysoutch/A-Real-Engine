@@ -1,11 +1,13 @@
 //! Runs the editor without a window, driven by made-up input. Used to look at
 //! it and to test it.
 
+mod docs;
+
 use std::path::Path;
 
 use egui::{vec2, Event, Pos2, RawInput, Rect};
 use real_engine::app::App;
-use real_engine::prelude::{SkyPreset, Vec3};
+use real_engine::prelude::{Input, SkyPreset, Vec3, WindowState};
 use real_engine::render::Renderer;
 
 use crate::editor::Editor;
@@ -101,6 +103,7 @@ impl Robot {
                 pixels,
             );
         }
+        screen.take_portrait(renderer, &mut self.editor);
         screen.free(output.textures_delta);
     }
 
@@ -344,13 +347,15 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "assistant" => assistant_picture(&mut robot, folder),
         "hub" => hub_tour(&mut robot, folder),
         "previews" => previews_tour(&mut robot, folder),
+        "phones" => phones_tour(&mut robot, folder),
         "export" => export_tour(&mut robot, folder),
         "worlds" => worlds_tour(&mut robot, folder),
         "panels" => panels_tour(&mut robot, folder, &PANEL_SIZES),
         "panels small" => panels_tour(&mut robot, folder, &PANEL_SIZES[..2]),
         "panels large" => panels_tour(&mut robot, folder, &PANEL_SIZES[2..]),
+        _ if part.starts_with("docs") => docs::tour(&mut robot, folder, part[4..].trim()),
         _ => Err(format!(
-            "there is no part named `{part}`. Known: replacer, website, assistant, hub, previews, export, worlds"
+            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, previews, phones, export, worlds, panels"
         )),
     }
 }
@@ -527,7 +532,7 @@ const PREVIEW: (u32, u32) = (640, 360);
 impl Robot {
     /// Saves what the running game shows, without the editor around it and
     /// without the game's interface.
-    fn save_game(&mut self, path: &Path, size: (u32, u32)) -> Result<(), String> {
+    fn save_game(&mut self, path: &Path, size: (u32, u32), texts: bool) -> Result<(), String> {
         let (renderer, _) = self.screen.as_mut().ok_or("no graphics")?;
         let texture = renderer.device().create_texture(&wgpu::TextureDescriptor {
             label: Some("preview"),
@@ -545,14 +550,25 @@ impl Robot {
         });
         let target = texture.create_view(&Default::default());
         let workspace = self.editor.workspace.as_mut().ok_or("no project is open")?;
-        // Without the game's texts, which nobody can read at this size.
         let world = &mut workspace.shown().app.world;
-        world
-            .resource_mut::<real_engine::render::Overlay>()
-            .0
-            .clear();
+        if !texts {
+            world
+                .resource_mut::<real_engine::render::Overlay>()
+                .0
+                .clear();
+        }
         workspace.render(1, renderer, &target, size);
         let picture = renderer.read(&texture)?;
+        if path.extension().is_some_and(|kind| kind == "png") {
+            if let Some(folder) = path.parent() {
+                std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
+            }
+            let (width, height) = size;
+            let kind = image::ColorType::Rgba8;
+            println!("saved {}", path.display());
+            return image::save_buffer(path, &picture.rgba, width, height, kind)
+                .map_err(|error| error.to_string());
+        }
         let colors: Vec<u8> = picture
             .rgba
             .chunks_exact(4)
@@ -593,7 +609,7 @@ fn previews_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
         }
         robot.workspace().start();
         robot.wait(PLAY_FRAMES);
-        robot.save_game(&folder.join(format!("{name}.jpg")), PREVIEW)?;
+        robot.save_game(&folder.join(format!("{name}.jpg")), PREVIEW, false)?;
         robot.workspace().stop();
         robot.wait(1);
         list += &format!(
@@ -605,6 +621,39 @@ fn previews_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     std::fs::write(folder.join("list.rs"), list).map_err(|error| error.to_string())?;
     std::fs::remove_dir_all(&made).ok();
     Ok(())
+}
+
+/// New projects as they look on a phone, held both ways, with the buttons for
+/// fingers.
+fn phones_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
+    let made = folder.join(format!("projects-{}", std::process::id()));
+    for mut recipe in Recipe::all(Platform::Desktop) {
+        let name = recipe.slug();
+        let first = recipe
+            .camera
+            .is_none_or(|camera| camera != Camera::FirstPerson);
+        if recipe.game == Game::Empty || (recipe.kind == Kind::ThreeD && !first) {
+            continue;
+        }
+        recipe.platforms = vec![Platform::Desktop, Platform::Mobile];
+        robot.editor.create(&made.join(&name), &recipe);
+        robot.wait(3);
+        robot.workspace().start();
+        for (way, size) in [("wide", (1688, 780)), ("high", (780, 1688))] {
+            let world = &mut robot.workspace().shown().app.world;
+            world.resource_mut::<Input>().touch_device = true;
+            robot.wait(PLAY_FRAMES);
+            // The interface is laid out for the size it had last.
+            let world = &mut robot.workspace().shown().app.world;
+            let mut window = world.resource_mut::<WindowState>();
+            (window.width, window.height) = size;
+            robot.workspace().shown().app.tick(1.0 / 60.0);
+            robot.save_game(&folder.join(format!("{name}-{way}.png")), size, true)?;
+        }
+        robot.workspace().stop();
+        robot.wait(1);
+    }
+    std::fs::remove_dir_all(&made).map_err(|error| error.to_string())
 }
 
 /// The pictures of the editor on the website, with Coin rush in it.

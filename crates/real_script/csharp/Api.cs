@@ -70,6 +70,8 @@ public static class Input
     public static bool MouseReleased(string button) => Host.Function("input.mouse_released", button).Bool;
     /// <summary>How far the mouse moved since the last frame.</summary>
     public static Vector MouseMoved() => Host.Function("input.mouse_moved").Vector;
+    /// <summary>How far a finger was dragged over the game since the last frame, for looking around. The picture counts as 720 high, or as 720 wide if it is higher than wide. Fingers on a button do not count.</summary>
+    public static Vector Dragged() => Host.Function("input.dragged").Vector;
     /// <summary>The mouse position in pixels from the top left.</summary>
     public static Vector Cursor() => Host.Function("input.cursor").Vector;
     /// <summary>How far the mouse wheel turned since the last frame.</summary>

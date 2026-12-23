@@ -439,6 +439,18 @@ impl ApplicationHandler for Runner {
         #[cfg(not(target_arch = "wasm32"))]
         let attributes =
             attributes.with_inner_size(winit::dpi::LogicalSize::new(config.width, config.height));
+        // The icon of the program's file, if it has one.
+        #[cfg(windows)]
+        let attributes = {
+            use winit::platform::windows::{IconExtWindows, WindowAttributesExtWindows};
+            let icon = |size: u32| {
+                let size = winit::dpi::PhysicalSize::new(size, size);
+                winit::window::Icon::from_resource(1, Some(size)).ok()
+            };
+            attributes
+                .with_window_icon(icon(32))
+                .with_taskbar_icon(icon(64))
+        };
         let window = match event_loop.create_window(attributes) {
             Ok(window) => Arc::new(window),
             Err(error) => {

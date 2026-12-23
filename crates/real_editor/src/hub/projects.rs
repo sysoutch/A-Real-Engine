@@ -9,7 +9,11 @@ use crate::icons;
 use crate::templates::{Kind, PLATFORMS};
 use crate::theme::*;
 
-const ROW: f32 = 72.0;
+/// The picture of a project, and a smaller one for narrow windows.
+const PICTURE: egui::Vec2 = vec2(149.0, 84.0);
+const SMALL_PICTURE: egui::Vec2 = vec2(96.0, 54.0);
+/// Around the picture.
+const EDGE: f32 = 8.0;
 /// Below this width, a row has no room for the platforms.
 const ROOMY: f32 = 620.0;
 const SEARCH_FROM: usize = 6;
@@ -128,6 +132,7 @@ pub fn show(hub: &mut Hub, ui: &mut Ui) -> Option<Outcome> {
     });
     if let Some(folder) = remove {
         hub.recent.remove(&folder);
+        hub.portraits.forget(&folder, hub.recent.quiet);
     }
     outcome
 }
@@ -168,7 +173,12 @@ fn row(hub: &mut Hub, ui: &mut Ui, entry: &Entry, width: f32) -> Option<Click> {
         true => Sense::hover(),
         false => Sense::click(),
     };
-    let (rect, response) = ui.allocate_exact_size(vec2(width, ROW), sense);
+    let size = if width >= ROOMY {
+        PICTURE
+    } else {
+        SMALL_PICTURE
+    };
+    let (rect, response) = ui.allocate_exact_size(vec2(width, size.y + EDGE * 2.0), sense);
     let remove_rect =
         Rect::from_center_size(rect.right_center() - vec2(28.0, 0.0), vec2(30.0, 30.0));
     hub.spots.push((format!("open {}", entry.name), rect));
@@ -192,20 +202,30 @@ fn row(hub: &mut Hub, ui: &mut Ui, entry: &Entry, width: f32) -> Option<Click> {
         true => mix(CARD, color, 0.55),
         false => color,
     };
-    let tile = Rect::from_center_size(rect.left_center() + vec2(38.0, 0.0), vec2(50.0, 50.0));
+    let corner = rect.left_center() + vec2(EDGE, -size.y * 0.5);
+    let tile = Rect::from_min_size(corner, size);
     let (kind, tint) = match (entry.missing, entry.two_d) {
         (true, _) => (icons::FOLDER_DASHED, WEAK),
         (false, true) => icons::of_kind(Kind::TwoD),
         (false, false) => icons::of_kind(Kind::ThreeD),
     };
-    painter.rect_filled(tile, RADIUS, mix(CARD, tint, 0.2));
-    painter.text(
-        tile.center(),
-        Align2::CENTER_CENTER,
-        kind,
-        solid(30.0),
-        pale(tint),
-    );
+    let quiet = hub.recent.quiet;
+    if let Some(picture) = hub.portraits.of(ui.ctx(), &entry.folder, quiet) {
+        let light = if entry.missing { 90 } else { 255 };
+        egui::Image::from_texture((picture, size))
+            .corner_radius(CORNER)
+            .tint(egui::Color32::from_white_alpha(light))
+            .paint_at(ui, tile);
+    } else {
+        painter.rect_filled(tile, CORNER, mix(CARD, tint, 0.16));
+        painter.text(
+            tile.center(),
+            Align2::CENTER_CENTER,
+            kind,
+            solid(34.0),
+            pale(tint),
+        );
+    }
 
     // From the right: remove, the kind, the platforms.
     let middle = rect.center().y;
@@ -229,12 +249,15 @@ fn row(hub: &mut Hub, ui: &mut Ui, entry: &Entry, width: f32) -> Option<Click> {
         }
     }
 
-    let left = tile.right() + 14.0;
+    let left = tile.right() + 16.0;
     let room = right - left - 8.0;
-    let name = egui::pos2(left, rect.top() + 16.0);
+    let name = egui::pos2(left, middle - 21.0);
     widgets::one_line(ui, name, &entry.name, HEADING, pale(TEXT), room);
-    let folder = entry.folder.display().to_string();
-    let below = egui::pos2(left, rect.top() + 40.0);
+    let mut folder = entry.folder.display().to_string();
+    if let Some((start, other)) = &hub.shown_as {
+        folder = folder.replacen(start, other, 1);
+    }
+    let below = egui::pos2(left, middle + 4.0);
     widgets::one_line(ui, below, &folder, SMALL, pale(WEAK), room);
 
     let id = response.id.with("remove");

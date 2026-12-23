@@ -2049,7 +2049,10 @@ fn view_direction(world: vec3<f32>) -> vec3<f32> {
 
 // What stays the same for all places that one pixel looks at.
 struct GroundView {
+    // On a plane: the ground seen from above, or a slope seen from a side.
     world: vec2<f32>,
+    // Seen from above, which decides where turf and roads are.
+    top: vec2<f32>,
     spot: vec2<f32>,
     uv: vec2<f32>,
     // How the image moves for each meter along X and Z, and for each pixel.
@@ -2152,7 +2155,8 @@ fn ground_look(g: GroundView, at: vec2<f32>) -> GroundLook {
     let spot = g.spot + aside;
     let uv = g.uv + aside;
     let has_image = material.options.w > 0.5;
-    let broad = fbm(p * 0.33 + 3.0);
+    let top = at - g.world + g.top;
+    let broad = fbm(top / max(material.params.x, 0.05) * 0.33 + 3.0);
 
     // Where plants grow: taken from the color image, or spread in patches.
     var sampled = vec4<f32>(1.0);
@@ -2161,12 +2165,12 @@ fn ground_look(g: GroundView, at: vec2<f32>) -> GroundLook {
     }
     let image_alpha = sampled.a;
     let seen = sampled.rgb * material.color.rgb;
-    let turf = turf_at(seen, broad, spot, at, meters_per_square(g.uv_x, g.uv_z));
+    let turf = turf_at(seen, broad, spot, top, meters_per_square(g.uv_x, g.uv_z));
     let turf_color = select(material.color.rgb, seen, has_image);
     let earth_color = select(material.color2.rgb, seen, has_image);
 
     // Its ends run out in patches, like anything laid on earth.
-    let laid = select(1.0, smoothstep(0.0, 1.0, (image_alpha - 0.5) * 3.0 + fbm(p * 2.0)), has_image);
+    let laid = select(1.0, smoothstep(0.0, 1.0, (image_alpha - 0.5) * 3.0 + fbm(top / max(material.params.x, 0.05) * 2.0)), has_image);
     let kind = material.extra.y;
     let width = max(material.extra.z, 0.02);
     let border = border_from(g, at);
@@ -2786,6 +2790,17 @@ fn ground_hit(start: vec2<f32>, slide: vec2<f32>, top: f32, n: vec3<f32>, rise: 
     return hit;
 }
 
+// For adding up what is seen from several sides.
+fn ground_part(look: GroundLook, share: f32) -> GroundLook {
+    return GroundLook(look.color * share, look.height * share, look.gloss * share,
+        look.turf * share, look.tuft * share);
+}
+
+fn ground_sum(a: GroundLook, b: GroundLook) -> GroundLook {
+    return GroundLook(a.color + b.color, a.height + b.height, a.gloss + b.gloss,
+        a.turf + b.turf, a.tuft + b.tuft);
+}
+
 @fragment
 fn fs_ground(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let smooth_n = normalize(in.normal) * select(-1.0, 1.0, front);
@@ -2850,6 +2865,7 @@ fn fs_ground(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) v
 
     var g: GroundView;
     g.world = in.world.xz;
+    g.top = in.world.xz;
     g.spot = in.spot;
     g.uv = in.uv;
     g.uv_x = uv_x;
@@ -2887,28 +2903,62 @@ fn fs_ground(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) v
         find_near(g, middle, turf, laid);
         hit = ground_hit(in.world.xz, slide, top, geometric, rise * deep * lower, e);
     }
-    let look = ground_look(g, hit.at);
+    var look = ground_look(g, hit.at);
+
+    // On steep slopes the pattern from above would be drawn out into long
+    // streaks. There it is laid on from the sides, too. Most of the ground is
+    // flat enough and only pays for a single side.
+    let seen_height = look.height;
+    var sides = pow(abs(geometric), vec3<f32>(6.0));
+    sides = max(sides / (sides.x + sides.y + sides.z) - 0.03, vec3<f32>(0.0));
+    sides /= sides.x + sides.y + sides.z;
+    if sides.y < 1.0 {
+        look = ground_part(look, sides.y);
+        if sides.x > 0.0 {
+            g.world = in.world.zy;
+            g.footprint = max(length(world_x.zy), length(world_y.zy));
+            pixel_wide = g.footprint;
+            look = ground_sum(look, ground_part(ground_look(g, g.world), sides.x));
+        }
+        if sides.z > 0.0 {
+            g.world = in.world.xy;
+            g.footprint = max(length(world_x.xy), length(world_y.xy));
+            pixel_wide = g.footprint;
+            look = ground_sum(look, ground_part(ground_look(g, g.world), sides.z));
+        }
+    }
     let base = look.color * in.color.rgb;
     let height = look.height;
     let edge = look.turf;
     let tuft_height = look.tuft;
     let gloss = look.gloss;
 
-    var even = height;
+    var even = seen_height;
     if has_relief {
         even = hit.height;
     }
     // Grains that are too small to look around.
-    let grain_x = clamp(dpdx(height - even), -0.1, 0.1);
-    let grain_y = clamp(dpdy(height - even), -0.1, 0.1);
+    let grain_x = clamp(dpdx(seen_height - even), -0.1, 0.1);
+    let grain_y = clamp(dpdy(seen_height - even), -0.1, 0.1);
 
     // Bumps from the slope of the height, without needing it at more places.
     // After "Bump Mapping Unparametrized Surfaces on the GPU" by Morten Mikkelsen.
     let a = cross(world_y, geometric);
     let b = cross(geometric, world_x);
     let area = dot(world_x, a);
-    let slope = (dpdx(height) * a + dpdy(height) * b) * sign(area);
+    // Bumps that were looked around jump from pixel to pixel. They are added
+    // below, from their own slope.
+    var from_above = 0.0;
+    if has_relief {
+        from_above = min(deep * 2.0, 1.0) * sides.y;
+    }
+    let calm = height - seen_height * from_above;
+    var slope = (dpdx(calm) * a + dpdy(calm) * b) * sign(area);
     let strength = material.params.y * 0.035 * near * max(material.params.x, 0.05);
+    if has_relief {
+        // What is left of such jumps.
+        slope *= min(0.6 * abs(area) / max(length(slope) * strength, 1e-9), 1.0);
+    }
     var grains = (grain_x * a + grain_y * b) * sign(area) / max(abs(area), 1e-9);
     // Where the next pixel sees another bump, that is a jump and no grain.
     grains *= 1.0 - smoothstep(6.0, 14.0, length(grains));
@@ -2919,9 +2969,8 @@ fn fs_ground(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) v
         // The sides of stones are steeper than this pixel can show, and would
         // shine at their rim.
         tilt *= 1.0 / max(length(tilt) / 1.5, 1.0);
-        let tilted = normalize(geometric - tilt);
-        n = normalize(mix(n, tilted, min(deep * 2.0, 1.0)));
-        bump_sun = mix(1.0, hit.sun, min(deep * 2.0, 1.0));
+        n = normalize(n - tilt * from_above);
+        bump_sun = mix(1.0, hit.sun, from_above);
     }
 
     let open = openness_at(in.clip.xy)
@@ -3301,7 +3350,12 @@ fn apply_look(stored: vec3<f32>, uv: vec2<f32>, ndc: vec2<f32>, pixel: vec2<f32>
     light = max(mix(vec3<f32>(gray), light, globals.look.z), vec3<f32>(0.0));
 
     var seen = to_screen(clamp(light, vec3<f32>(0.0), vec3<f32>(1.0)));
-    seen = (seen - 0.5) * globals.look.y + 0.5;
+    // More contrast bends the dark end instead of cutting it off, so that a
+    // night keeps its shapes.
+    let strength = globals.look.y;
+    let straight = (seen - 0.5) * strength + 0.5;
+    let bent = 0.5 * pow(max(seen * 2.0, vec3<f32>(0.0)), vec3<f32>(strength));
+    seen = select(straight, bent, seen < vec3<f32>(0.5) & vec3<bool>(strength > 1.0));
     let fade = globals.look_glow.w;
     seen = seen * (1.0 - fade * 0.14) + fade * 0.07;
     seen *= 1.0 - globals.look_glow.z * smoothstep(0.3, 1.7, dot(ndc, ndc));

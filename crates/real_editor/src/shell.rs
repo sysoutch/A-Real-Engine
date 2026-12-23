@@ -113,6 +113,20 @@ impl Shell {
         })
     }
 
+    /// Takes the picture for the hub as the scene was left.
+    fn finish(&mut self) {
+        let (Some(graphics), Some(workspace)) = (&mut self.graphics, &mut self.editor.workspace)
+        else {
+            return;
+        };
+        if workspace.wants_last_portrait() {
+            let Graphics {
+                renderer, screen, ..
+            } = graphics;
+            screen.take_portrait(renderer, &mut self.editor);
+        }
+    }
+
     fn frame(&mut self, event_loop: &ActiveEventLoop) {
         let Some(graphics) = &mut self.graphics else {
             return;
@@ -166,6 +180,7 @@ impl Shell {
         if let Some(assistant) = &mut self.assistant {
             assistant.take_pictures(renderer, screen, &mut self.editor, &shapes, pixels, size);
         }
+        screen.take_portrait(renderer, &mut self.editor);
         screen.free(output.textures_delta);
         assistant::frame_drawn();
 
@@ -185,6 +200,7 @@ impl Shell {
             set_cursor_lock(&graphics.window, lock);
         }
         if self.editor.quit {
+            self.finish();
             event_loop.exit();
         }
     }
@@ -274,6 +290,7 @@ impl ApplicationHandler for Shell {
         // An assistant can close a minimized editor, which draws no frame
         // that would notice.
         if self.editor.quit {
+            self.finish();
             event_loop.exit();
         }
         if let Some(graphics) = &self.graphics {

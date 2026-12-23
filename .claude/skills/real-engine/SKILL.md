@@ -128,8 +128,8 @@ not in the world. They have no `position` of the world.
 - `animation_get` says which animations a model has. Models that were made
   with animations play one by themselves when they are placed.
 - `animation_play` plays one in the scene view, to look at it with a few
-  pictures. `speed` 0.25 makes a moment easier to catch. This does not change
-  the scene unless `keep` is true.
+  pictures. `at` stops it at a moment, in seconds, to check a pose. This does
+  not change the scene unless `keep` is true.
 - What plays in the game is the component `AnimationPlayer` (field `clip`), or
   the rules in `AnimationStates`, or a script.
 
@@ -194,7 +194,8 @@ before writing a script. Do not invent functions.
 - `project_export` writes the game for Windows into a folder: a program named
   after the game, its files in a pack, and the licenses. It runs without the
   engine. Only when the user asks for it.
-- It takes the project as it is saved, so `scene_save` first.
+- It takes the project as it is saved, so `scene_save` first. The game's icon is
+  `icon` in `project_settings`, a square image of the project.
 - Pass its notes on to the user: a game with C# scripts needs .NET on the
   player's computer, and an editor built from source has no licenses file.
 

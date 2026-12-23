@@ -68,7 +68,7 @@ impl Default for Settings {
     }
 }
 
-fn settings_folder() -> Option<PathBuf> {
+pub(super) fn settings_folder() -> Option<PathBuf> {
     let base = std::env::var_os("APPDATA")
         .or_else(|| std::env::var_os("XDG_CONFIG_HOME"))
         .map(PathBuf::from)
@@ -105,7 +105,7 @@ fn usual_projects_folder() -> String {
 pub struct Recent {
     pub entries: Vec<Entry>,
     /// Nothing is read from or written to this computer's settings.
-    quiet: bool,
+    pub(super) quiet: bool,
 }
 
 impl Recent {

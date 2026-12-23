@@ -22,8 +22,7 @@ function Player:update(dt)
 	end
 	if self.facing:length() > 0.05 then
 		local feet = self.entity.position - vec(0, 1, 0)
-		-- Models look towards us, but look_at turns the back side to us.
-		self.hero:look_at(feet - self.facing)
+		self.hero:look_at(feet + self.facing)
 	end
 end
 

@@ -188,6 +188,10 @@ impl Editor {
         });
         workspace.dialogs(ui.ctx());
         workspace.finish_frame(ui.ctx(), delta);
+        if workspace.leave.is_some() && workspace.wants_last_portrait() {
+            // The picture for the hub is taken after this frame.
+            return;
+        }
         match workspace.leave.take() {
             Some(Next::Quit) => self.quit = true,
             Some(_) => {

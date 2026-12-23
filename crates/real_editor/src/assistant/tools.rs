@@ -97,7 +97,7 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "project_settings",
-        about: "Shows the project's settings: name, the scene the game starts with, pixel art, whether it is 2D, the fix for mouse jumps in browsers, and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.",
+        about: "Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether it is 2D, the fix for mouse jumps in browsers, and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.",
         input: r#""properties": {"change": {"type": "string", "description": "Only the fields to change, for example (name: \"Racer\", platforms: [Desktop, Web])."}}"#,
         run: project_settings,
     },
@@ -303,6 +303,7 @@ const TOOLS: &[Tool] = &[
             "clip": {"type": "string", "description": "The name of the animation, such as Run. animation_get lists them."},
             "speed": {"type": "number", "description": "1 is normal, 0.25 is slow enough to catch a moment in a picture."},
             "looping": {"type": "boolean", "description": "Repeats. True if left out."},
+            "at": {"type": "number", "description": "Stops at this moment, in seconds from the start of the animation, so a picture shows exactly this pose. animation_get lists the lengths. Not together with `speed`, `looping` or `keep`."},
             "keep": {"type": "boolean", "description": "Also make it the animation the object starts with in the game. One step of undo."}
         }, "required": ["object"]"#,
         run: animation::play,
