@@ -1123,6 +1123,7 @@ impl<'a> Parser<'a> {
         }
         let is_generator = self.eat("*")?;
         self.key()?;
+        let edits = self.edits.len();
         if self.typescript && self.at_any(&["?", "!"]) {
             self.blank(self.token.start, self.token.end);
             self.step()?;
@@ -1136,6 +1137,11 @@ impl<'a> Parser<'a> {
                 (self.in_async, self.in_generator) = (false, false);
                 self.assignment()?;
                 (self.in_async, self.in_generator) = before;
+            } else if self.edits.len() > edits {
+                // A field named `set` would go on with the next line.
+                if let Some(last) = self.edits.last_mut() {
+                    last.new = ";".into();
+                }
             }
             self.semicolon()?;
         }

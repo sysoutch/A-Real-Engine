@@ -31,6 +31,10 @@ fn types_are_taken_out_and_lines_stay() {
     assert!(!words[8].contains("this"), "{code}");
     assert!(words[9].starts_with("class B extends C { a ;"), "{code}");
 
+    // Without the types, these would mean something else.
+    let code = plain("class A { set: number\nsetting?: string\n}\nlet a = b as number\n(c)()");
+    assert_eq!(code.matches(';').count(), 3, "{code}");
+
     // In JavaScript these are comparisons, texts and patterns, not types.
     let text = "let a = b < c > (d); let s = `x${ { y: '}' }.y }: number`; let r = /[/`]: x/g; let q = a / b / c;";
     assert_eq!(prepare(text, false).unwrap(), text);
