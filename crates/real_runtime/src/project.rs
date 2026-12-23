@@ -12,6 +12,7 @@ use real_script::{Saves, ScriptFiles};
 use real_ui::Font;
 use serde::{Deserialize, Serialize};
 
+use crate::pack::Files;
 use crate::MaterialFile;
 
 pub const SCENE_END: &str = ".scene.ron";
@@ -224,13 +225,22 @@ impl Project {
 
     /// Everything a running game needs: the settings and all assets, by name.
     /// Problems are logged and the file is skipped.
-    pub fn files(&self) -> Vec<(String, Vec<u8>)> {
+    pub fn files(&self) -> Files {
+        self.files_read_by(|name| self.read(name))
+    }
+
+    /// The same as they are on the disk: a `.gltf` still refers to others.
+    pub fn files_apart(&self) -> Files {
+        self.files_read_by(|name| std::fs::read(self.path(name)).map_err(|error| error.to_string()))
+    }
+
+    fn files_read_by(&self, read: impl Fn(&str) -> Result<Vec<u8>, String>) -> Files {
         let assets = self.assets().into_iter();
         // What a sprite was made from is only for making it again.
         let needed = assets.filter(|(kind, _)| *kind != AssetKind::Sprite);
         let names = needed.map(|(_, name)| name);
         let names = std::iter::once(SETTINGS.to_string()).chain(names);
-        let read = |name: String| match self.read(&name) {
+        let read = |name: String| match read(&name) {
             Ok(bytes) => Some((name, bytes)),
             Err(error) => {
                 log::error!("{name}: {error}");
@@ -253,8 +263,40 @@ impl Project {
 }
 
 /// Whether a file is a model that can refer to others.
-fn is_split(name: &str) -> bool {
+pub(crate) fn is_split(name: &str) -> bool {
     name.to_ascii_lowercase().ends_with(".gltf")
+}
+
+/// Puts a `.gltf` with the name `model` and the files it refers to into one.
+/// `find` gets their names inside the project.
+pub(crate) fn pack_beside(
+    model: &str,
+    bytes: &[u8],
+    find: &dyn Fn(&str) -> Option<Vec<u8>>,
+) -> Result<Vec<u8>, String> {
+    let folder = model.rfind('/').map_or("", |end| &model[..=end]);
+    let find = |part: &str| find(&format!("{folder}{part}"));
+    pack(bytes, &find).map(|packed| packed.into_owned())
+}
+
+/// Puts each `.gltf` together with what it refers to, which can be among the
+/// files or the parts.
+pub(crate) fn join_models(files: &mut Files, parts: &Files) {
+    for index in 0..files.len() {
+        let (name, bytes) = &files[index];
+        if !is_split(name) {
+            continue;
+        }
+        let whole = pack_beside(name, bytes, &|wanted| {
+            let mut known = parts.iter().chain(files.iter());
+            let found = known.find(|(name, _)| name == wanted);
+            found.map(|(_, bytes)| bytes.clone())
+        });
+        match whole {
+            Ok(whole) => files[index].1 = whole,
+            Err(error) => log::error!("{name}: {error}"),
+        }
+    }
 }
 
 /// Puts a `.gltf` and the files it refers to into one. `bytes` is what is in
@@ -272,6 +314,14 @@ const PIXEL_ENDING: &str = "_pixel";
 /// `hero_normal.png` says where the parts of `hero.png` face, for 2D lights.
 const NORMAL_ENDING: &str = "_normal";
 
+/// The image that its pixel-art version and normal maps belong to, without its
+/// ending. All others belong to themselves.
+pub(crate) fn plain_image(name: &str) -> &str {
+    let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
+    let stem = stem.strip_suffix(NORMAL_ENDING).unwrap_or(stem);
+    stem.strip_suffix(PIXEL_ENDING).unwrap_or(stem)
+}
+
 fn is_pixel_version(name: &str) -> bool {
     let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
     let stem = stem.strip_suffix(NORMAL_ENDING).unwrap_or(stem);
@@ -281,12 +331,11 @@ fn is_pixel_version(name: &str) -> bool {
 /// Lets an image know its pixel-art version and its normal map, whichever of
 /// them is loaded last.
 fn pair_images(world: &mut World, name: &str) {
-    let Some((stem, ending)) = name.rsplit_once('.') else {
+    let Some((_, ending)) = name.rsplit_once('.') else {
         return;
     };
-    let stem = stem.strip_suffix(NORMAL_ENDING).unwrap_or(stem);
     // The picture that all others belong to.
-    let plain = stem.strip_suffix(PIXEL_ENDING).unwrap_or(stem);
+    let plain = plain_image(name);
     let images = world.resource::<Assets<Image>>();
     let find = |stem: &str, more: &str| images.find(&format!("{stem}{more}.{ending}"));
     let full = find(plain, "");
@@ -381,26 +430,8 @@ pub fn open(folder: &Path) -> Result<App, String> {
 /// Sets up a game from the files of a project, which can come from anywhere,
 /// such as the program itself. The names are the paths inside the project's
 /// folder.
-pub fn add_files(app: &mut App, mut files: Vec<(String, Vec<u8>)>) -> Result<(), String> {
-    for index in 0..files.len() {
-        let (name, bytes) = &files[index];
-        if !is_split(name) {
-            continue;
-        }
-        let folder = name
-            .rsplit_once('/')
-            .map(|(folder, _)| format!("{folder}/"));
-        let folder = folder.unwrap_or_default();
-        let packed = pack(bytes, &|part| {
-            let wanted = format!("{folder}{part}");
-            let found = files.iter().find(|(name, _)| *name == wanted);
-            found.map(|(_, bytes)| bytes.clone())
-        });
-        match packed.map(|packed| packed.into_owned()) {
-            Ok(packed) => files[index].1 = packed,
-            Err(error) => log::error!("{name}: {error}"),
-        }
-    }
+pub fn add_files(app: &mut App, mut files: Files) -> Result<(), String> {
+    join_models(&mut files, &Files::new());
     let settings = files.iter().find(|(name, _)| name == SETTINGS);
     let (_, settings) = settings.ok_or_else(|| format!("there is no {SETTINGS}"))?;
     let settings: ProjectSettings =

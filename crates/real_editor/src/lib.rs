@@ -47,10 +47,21 @@ mod widgets;
 mod workspace;
 
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use real_engine::app::App;
 
 use export::Target;
+
+/// Whether a game's own Rust may be in the player, which can use files that no
+/// other file of the project names.
+static HAS_OWN_RUST: AtomicBool = AtomicBool::new(false);
+
+/// Opens the editor as it is installed, for games without Rust of their own.
+/// Reads the command line as [`run`] does.
+pub fn run_alone() {
+    start(|_| {});
+}
 
 /// Opens the editor. `setup` adds the game's own components and systems.
 ///
@@ -61,6 +72,11 @@ use export::Target;
 /// <folder>` writes the project as a game for Windows without opening a
 /// window, and with `web` as a last word as one for browsers.
 pub fn run(setup: fn(&mut App)) {
+    HAS_OWN_RUST.store(true, Ordering::Relaxed);
+    start(setup);
+}
+
+fn start(setup: fn(&mut App)) {
     console::install();
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let result = match arguments.iter().map(String::as_str).collect::<Vec<_>>()[..] {

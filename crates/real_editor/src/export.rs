@@ -9,10 +9,11 @@
 use std::hash::{Hash, Hasher};
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 use egui::{RichText, Ui};
-use real_runtime::{Project, COMPILED_FOLDER, CSHARP_END, PACK_END};
+use real_runtime::{Files, Project, COMPILED_FOLDER, CSHARP_END, PACK_END};
 use real_script::dotnet;
 
 use crate::dress::dress;
@@ -182,17 +183,29 @@ pub fn export(project: &Project, target: Target, folder: &Path) -> Result<Export
     }
 }
 
-/// Names and what is in them.
-type Files = Vec<(String, Vec<u8>)>;
+/// What goes into a game.
+struct Contents {
+    files: Files,
+    /// What only its models refer to.
+    parts: Files,
+    /// What should be said about it.
+    notes: Vec<String>,
+}
 
-/// The project's files, if the game can start with them, and what should be
-/// said about them.
-fn files_of(project: &Project) -> Result<(Files, Vec<String>), String> {
-    let mut files = project.files();
+/// The project's files, if the game can start with them.
+fn contents_of(project: &Project) -> Result<Contents, String> {
+    let mut files = project.files_apart();
+    let mut parts = real_runtime::parts_of_models(project, &mut files);
+    // Decided for all models, because those that are left out take theirs along.
+    let twice = match crate::HAS_OWN_RUST.load(Ordering::Relaxed) {
+        true => Vec::new(),
+        false => real_runtime::only_in_models(&files, &parts),
+    };
     let mut notes = Vec::new();
     let spare = crate::sprites::only_for_pictures(project, &files);
     if !spare.is_empty() {
         files.retain(|(name, _)| !spare.contains(name));
+        parts = real_runtime::parts_of_models(project, &mut files);
         notes.push(format!(
             "Only the pictures of sprites were made from {}, so the game does not contain it.",
             spare.join(", ")
@@ -205,7 +218,30 @@ fn files_of(project: &Project) -> Result<(Files, Vec<String>), String> {
              Save a scene under this name, or name another one as main_scene in project.ron."
         ));
     }
-    Ok((files, notes))
+    if !twice.is_empty() {
+        files.retain(|(name, _)| !twice.contains(name));
+        log::info!("only in models of the exported game: {}", twice.join(", "));
+        notes.push(format!(
+            "Left out as images of their own, because only models use them, which bring them \
+             along: {}. The console names all of them.",
+            shortened(&twice)
+        ));
+    }
+    Ok(Contents {
+        files,
+        parts,
+        notes,
+    })
+}
+
+/// The first names of a list, and how many more there are.
+fn shortened(names: &[String]) -> String {
+    const SHOWN: usize = 3;
+    let first = names[..names.len().min(SHOWN)].join(", ");
+    match names.len().saturating_sub(SHOWN) {
+        0 => first,
+        more => format!("{first} and {more} more"),
+    }
 }
 
 fn is_csharp(name: &str) -> bool {
@@ -233,7 +269,11 @@ pub fn export_web(
     player: &Path,
     licenses: &Path,
 ) -> Result<Export, String> {
-    let (files, mut notes) = files_of(project)?;
+    let Contents {
+        files,
+        parts: model_parts,
+        mut notes,
+    } = contents_of(project)?;
     if let Some((script, _)) = files.iter().find(|(name, _)| is_csharp(name)) {
         return Err(format!(
             "C# scripts do not run in browsers yet, and this game has some, such as {script}. \
@@ -276,7 +316,8 @@ pub fn export_web(
         )
         .map_err(|error| format!("The icon could not be written: {error}"))?;
     let mut pack = Vec::new();
-    real_runtime::write_pack(&files, &mut pack).map_err(failed(&folder.join(PAGE_PACK)))?;
+    real_runtime::write_pack(&files, &model_parts, &mut pack)
+        .map_err(failed(&folder.join(PAGE_PACK)))?;
 
     let mut version = std::hash::DefaultHasher::new();
     pack.hash(&mut version);
@@ -343,7 +384,11 @@ pub fn export_with(
     licenses: &Path,
 ) -> Result<Export, String> {
     // What makes a game that cannot start is found before anything is written.
-    let (files, mut notes) = files_of(project)?;
+    let Contents {
+        files,
+        parts,
+        mut notes,
+    } = contents_of(project)?;
     let icon = icon_of(project, &files)?;
     let scripts: Vec<(String, Arc<str>)> = files
         .iter()
@@ -410,7 +455,7 @@ pub fn export_with(
     let temporary = folder.join(format!("{pack}.tmp"));
     let write = || -> std::io::Result<()> {
         let mut file = std::io::BufWriter::new(std::fs::File::create(&temporary)?);
-        real_runtime::write_pack(&files, &mut file)?;
+        real_runtime::write_pack(&files, &parts, &mut file)?;
         file.flush()?;
         drop(file);
         std::fs::rename(&temporary, &to)
@@ -754,6 +799,72 @@ mod tests {
         project.write("scripts/spinner.cs", "").unwrap();
         let problem = export_web(&project, &to, &player, &licenses).unwrap_err();
         assert!(problem.contains("scripts/spinner.cs"), "{problem}");
+    }
+
+    #[test]
+    fn images_of_models_are_packed_once() {
+        let folder = Folder::new("gltf");
+        let (player, licenses) = stand_ins(&folder.0);
+        let project = Project::create(&folder.0.join("project"), Default::default()).unwrap();
+        let scene = "(version: 1, entities: [])";
+        project.write("scenes/main.scene.ron", scene).unwrap();
+        // Two models share a texture and the data of a triangle.
+        let mut seed = 1u32;
+        let picture = image::RgbImage::from_fn(64, 64, |_, _| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            image::Rgb([(seed >> 24) as u8, (seed >> 16) as u8, (seed >> 8) as u8])
+        });
+        let mut png = Vec::new();
+        let mut to = std::io::Cursor::new(&mut png);
+        picture.write_to(&mut to, image::ImageFormat::Png).unwrap();
+        project.write("models/textures/wood.png", &png).unwrap();
+        let corners = [0f32, 0., 0., 1., 0., 0., 0., 1., 0.];
+        let data: Vec<u8> = corners.iter().flat_map(|part| part.to_le_bytes()).collect();
+        project.write("models/shape.bin", &data).unwrap();
+        for name in ["chair", "table"] {
+            let model = r#"{
+                "asset": { "version": "2.0" }, "scene": 0,
+                "scenes": [{ "nodes": [0] }], "nodes": [{ "name": "NAME", "mesh": 0 }],
+                "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0 }, "material": 0 }] }],
+                "materials": [{ "pbrMetallicRoughness": { "baseColorTexture": { "index": 0 } } }],
+                "textures": [{ "source": 0 }], "images": [{ "uri": "textures/wood.png" }],
+                "accessors": [{ "bufferView": 0, "componentType": 5126, "count": 3,
+                    "type": "VEC3", "min": [0, 0, 0], "max": [1, 1, 0] }],
+                "bufferViews": [{ "buffer": 0, "byteLength": 36 }],
+                "buffers": [{ "uri": "shape.bin", "byteLength": 36 }]
+            }"#;
+            let file = format!("models/{name}.gltf");
+            project.write(&file, model.replace("NAME", name)).unwrap();
+        }
+        let to = folder.0.join("game");
+        let pack_of = |project: &Project| {
+            let export = export_with(project, &to, &player, &licenses).unwrap();
+            let path = to.join("My game.pack");
+            (export, std::fs::read(&path).unwrap(), path)
+        };
+        let (export, pack, path) = pack_of(&project);
+        assert!(pack.len() < png.len() * 3 / 2, "{} bytes", pack.len());
+        let left_out = export.notes.iter().any(|note| note.contains("wood.png"));
+        assert!(left_out, "{:?}", export.notes);
+        let mut all = project.files();
+        all.retain(|(name, _)| name != "models/textures/wood.png");
+        assert_eq!(real_runtime::read_pack(&pack).unwrap(), all);
+        let app = real_runtime::open_pack(&path).unwrap();
+        let images = app
+            .world
+            .resource::<real_engine::prelude::Assets<real_engine::prelude::Image>>();
+        for model in ["chair", "table"] {
+            let name = format!("models/{model}.gltf#wood");
+            assert!(images.find(&name).is_some(), "{name}");
+        }
+
+        // A script that puts the name together gets the image, in no more space.
+        let script = "local path = 'models/textures/' .. kind .. '.png'";
+        project.write("scripts/kind.lua", script).unwrap();
+        let (export, pack, _) = pack_of(&project);
+        assert!(pack.len() < png.len() * 3 / 2, "{} bytes", pack.len());
+        assert!(export.notes.is_empty(), "{:?}", export.notes);
+        assert_eq!(real_runtime::read_pack(&pack).unwrap(), project.files());
     }
 
     #[test]

@@ -7,14 +7,17 @@ mod interface;
 mod material;
 mod model;
 mod pack;
+mod parts;
 mod project;
 mod script;
 
 pub use material::MaterialFile;
 pub use model::{add_model, full_name, low_poly_name, MeshCollider, MeshShape};
 pub use pack::{
-    open_pack, open_pack_bytes, pack_of_program, read_pack, write_pack, COMPILED_FOLDER, PACK_END,
+    open_pack, open_pack_bytes, pack_of_program, read_pack, write_pack, Files, COMPILED_FOLDER,
+    PACK_END,
 };
+pub use parts::{only_in_models, parts_of_models};
 pub use project::{
     add_files, open, pack_file, read_materials, AssetKind, Platform, Project, ProjectSettings,
     CSHARP_END, MATERIAL_END, PREFAB_END, SCENE_END, SCRIPT_END, SPRITE_END,

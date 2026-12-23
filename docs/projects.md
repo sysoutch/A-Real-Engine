@@ -61,6 +61,14 @@ a folder, and writes the game into it. Others can then play it without the engin
 - The export takes the project as it is saved, so save first.
 - Only what a game uses is packed. Files of the editor, of an assistant and of
   code editors stay out.
+- Scenes, scripts, models and `.wav` sounds are compressed in the pack, which makes
+  it an eighth to a half smaller. Images, `.ogg` and `.mp3` are compressed already and stay
+  as they are. Starting a game takes as long as without it.
+- What several files have in common is packed once, such as a texture that ten
+  `.gltf` models share. If only models use an image, it is not loaded a second time as
+  an image of its own. The message after the export and the console name those.
+  An image stays when a scene, a material or a script names it, or when a script
+  puts names of images together, as in `"images/" .. name .. ".png"`.
 - An editor that was built from source has no `licenses.txt` next to it and
   says so. `node installer/licenses.mjs licenses.txt` makes one.
 
@@ -110,7 +118,7 @@ website. Any host for plain files works, and pages like itch.io take it as a zip
 - What scripts [save](scripting.md#saving) stays in the browser of each player.
 - On phones, the game shows [buttons for fingers](interface.md) if it has some.
 - The engine is about 17 MB, and about 6 MB when the website compresses it (gzip
-  or Brotli). Most hosts do.
+  or Brotli). Most hosts do. `game.pack` is compressed already.
 - With WebGPU, the game is ready about a second after it is loaded. With WebGL 2 on
   Windows, a 3D game takes about ten seconds the first time, and a 2D game two.
 - Each material that comes with the engine takes some of that time, so a game only
