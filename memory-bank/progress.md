@@ -22,6 +22,21 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   sounds, a real phone, Firefox, Safari. One test run ended with "illegal
   instruction" while a level was loaded again. It never came back, and the cause is
   not known.
+- The games on the website are much lighter on phones. They started on High there, with
+  325 MB of graphics memory for the landscape, and the page then read the whole picture
+  back to see whether it was drawn, which froze a phone for 4.9 seconds. Touch devices
+  start on Low now and go up a level after ten fast seconds (`starts_low`,
+  `tune.rs`), Low has the lighter antialiasing, and the engine tells the page about its
+  first picture (`data-drawn`) and about lost graphics (`data-lost`). If a game stops,
+  the page says why and offers to start again with a lighter picture. If the browser
+  closed the page while a game started, the next visit starts light by itself.
+  Checked: Chrome as a phone (88 MB, longest stop 1.6 s), and Chrome on an Android 16
+  emulator with 2 GB: ready after 8 to 14 seconds instead of 15 to 24, all three games,
+  walking, turning and the button for the next place in the landscape. All tests,
+  `web/check.mjs`. Not checked: a real phone, and an iPhone at all. The live version
+  also started on the emulator, so the failure itself was never seen here.
+  A warning for the next time: Chrome started with `--use-angle=gl` or `vulkan` on this
+  computer loses the graphics by itself in its first seconds, even with one triangle.
 - No more dots between blades of grass (ASSET-20). They did not come from corner shade,
   whose leftover pattern is at most 1.5 of 255, but from mirror images on wet ground and
   water: every pixel started its ray at a random place, so one hit a blade and the next

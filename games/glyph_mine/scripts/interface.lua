@@ -82,6 +82,9 @@ local function set_volume(name, value)
 end
 
 function Interface:read_settings()
+	-- Phones start with a smaller picture, which letters do not survive. All of
+	-- them together cost little, so they are always drawn in full.
+	quality.set_part("resolution", "high")
 	set_volume("Sounds", save.read("sound") or Game.sound)
 	set_volume("Music", save.read("music") or Game.music)
 	self.parts["Sounds"].value = Game.sound

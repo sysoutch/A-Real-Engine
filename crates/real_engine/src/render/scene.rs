@@ -952,6 +952,15 @@ impl QualityLevel {
         Self::ALL.into_iter().find(|level| level.name() == name)
     }
 
+    /// The next finer one that `auto_tune` may go up to.
+    pub(crate) fn higher(self) -> Option<Self> {
+        match self {
+            Self::Low => Some(Self::Medium),
+            Self::Medium => Some(Self::High),
+            Self::High | Self::Ultra => None,
+        }
+    }
+
     /// The next cheaper one, if there is one.
     pub fn lower(self) -> Option<Self> {
         match self {
@@ -1197,8 +1206,7 @@ impl QualityPart {
     pub fn at(self, level: QualityLevel) -> Detail {
         let wanted = match (self, level) {
             (Self::Resolution, QualityLevel::Low) => Detail::Medium,
-            // The same on every level: changing it builds all programs anew,
-            // which would make a slow computer stop just when it steps down.
+            (Self::Antialiasing, QualityLevel::Low) => Detail::Low,
             (Self::Resolution | Self::Antialiasing, _) => Detail::High,
             (Self::SoftEdges, _) => Detail::Off,
             (Self::Reflections, QualityLevel::Low | QualityLevel::Medium) => Detail::Off,
@@ -1253,12 +1261,18 @@ pub struct Quality {
     /// [`Quality::SLOWEST`] pictures a second. In 3D the picture first gets
     /// smaller, and larger again when there is room, unless
     /// [`QualityPart::Resolution`] was set. If that is not enough, the level
-    /// steps down. That never steps up again by itself.
+    /// steps down. That never steps up again by itself, except with
+    /// [`Quality::starts_low`].
     pub auto_tune: bool,
     /// The share of the usual width and height that `auto_tune` draws now. It
     /// is found out anew in every game.
     #[serde(skip_serializing)]
     pub auto_resolution: f32,
+    /// For phones and tablets: with `auto_tune`, the game starts on the lowest
+    /// level with a small picture, and goes up while it stays fast. The other
+    /// way round, a weak phone would stand still before anything steps down.
+    #[serde(skip)]
+    pub starts_low: bool,
     /// Can be changed at any time. The images follow over the next pictures.
     pub textures: TextureSize,
 }
@@ -1270,6 +1284,7 @@ impl Default for Quality {
             parts: QualityParts::default(),
             auto_tune: false,
             auto_resolution: 1.0,
+            starts_low: false,
             textures: TextureSize::Auto,
         }
     }
@@ -1315,7 +1330,15 @@ impl Quality {
     /// How fine a part of the picture is: what it was set to, or what goes with
     /// the level.
     pub fn part(&self, part: QualityPart) -> Detail {
-        self.own_part(part).unwrap_or(part.at(self.level))
+        self.own_part(part).unwrap_or(match part {
+            // Changing it builds all programs anew, which would make a slow
+            // computer stop just when it steps down. So it stays as it is.
+            QualityPart::Antialiasing if self.auto_tune => match self.starts_low {
+                true => Detail::Low,
+                false => Detail::High,
+            },
+            _ => part.at(self.level),
+        })
     }
 
     /// What a part was set to on its own.
@@ -1530,6 +1553,15 @@ mod tests {
         assert!((quality.render_scale() - 0.6).abs() < 0.001);
         quality.set_part(QualityPart::Resolution, Some(Detail::High));
         assert_eq!(quality.render_scale(), 1.0);
+        // Stepping down keeps the antialiasing. On a phone it is the cheap one.
+        assert_eq!(quality.part(QualityPart::Antialiasing), Detail::High);
+        quality.starts_low = true;
+        assert_eq!(quality.part(QualityPart::Antialiasing), Detail::Low);
+        quality.level = QualityLevel::High;
+        assert_eq!(quality.part(QualityPart::Antialiasing), Detail::Low);
+        quality.level = QualityLevel::Low;
+        (quality.starts_low, quality.auto_tune) = (false, false);
+        assert_eq!(quality.part(QualityPart::Antialiasing), Detail::Low);
         assert_eq!(quality.part(QualityPart::Glow), Detail::Off);
     }
 

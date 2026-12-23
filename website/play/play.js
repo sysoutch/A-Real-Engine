@@ -6,9 +6,9 @@
 // settings that change nothing in this game.
 // Coin rush draws its own stick and button for fingers.
 const games = {
-  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 34257199, back: "#c3d4dd", escape: true },
-  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 16346439, back: "#63abee", without: ["shadows", "water", "snow", "plants", "ground", "soft edges", "corner shade", "reflections", "clouds", "models", "textures"], touch: { sides: true, jump: true } },
-  landscape: { name: "Landscape", style: "low poly", size: 12136569, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
+  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 34264494, back: "#c3d4dd", escape: true },
+  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 16353588, back: "#63abee", without: ["shadows", "water", "snow", "plants", "ground", "soft edges", "corner shade", "reflections", "clouds", "models", "textures"], touch: { sides: true, jump: true } },
+  landscape: { name: "Landscape", style: "low poly", size: 12144805, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
 };
 
 const parameters = new URLSearchParams(location.search);
@@ -44,13 +44,10 @@ window.addEventListener("wheel", (event) => event.stopImmediatePropagation(), { 
 // picture through requestAnimationFrame, so counting those calls counts its
 // pictures, and a game that stops for a moment shows as a lower number.
 let drawn = 0;
-// Called right after the game drew, while its picture can still be read.
-let afterDrawing = null;
 const ask = window.requestAnimationFrame.bind(window);
 window.requestAnimationFrame = (draw) => ask((time) => {
   drawn += 1;
   draw(time);
-  afterDrawing?.();
 });
 
 // A large number in a few letters: 1234567 becomes 1.2M.
@@ -100,15 +97,22 @@ const remember = (name, value) => {
 const readParts = (text) => new Map((text ?? "").split(";").filter((part) => part.includes("=")).map((part) => part.split("=")));
 
 // The quality the visitor chose last, or what suits the device: a phone
-// starts with "auto", which steps down by itself when the game gets slow.
+// starts with "auto", which starts low there and goes up while the game is fast.
 function quality() {
   const saved = recall("quality");
   return QUALITIES.some(([name]) => name === saved) ? saved : fingers ? "auto" : "high";
 }
 // The game reads this from the page, see `follow_page_quality` in the engine.
 document.documentElement.dataset.quality = parameters.get("quality") ?? quality();
+// Noted while a game starts, and gone when it runs or when the visitor leaves.
+// If it is still there, the browser gave up on this game the last time.
+const gaveUp = recall("starting") === id && !parameters.has("quality");
+if (gaveUp) document.documentElement.dataset.quality = "low";
+remember("starting", id);
+const started = () => { try { localStorage.removeItem("starting"); } catch { /* It was never written. */ } };
+window.addEventListener("pagehide", started);
 // Parts that the visitor set on their own.
-const own = readParts(parameters.get("parts") ?? recall("qualityParts"));
+const own = readParts(gaveUp ? "resolution=low;antialiasing=off;shadows=off" : parameters.get("parts") ?? recall("qualityParts"));
 const shareParts = () => {
   document.documentElement.dataset.qualityParts = [...own].map((part) => part.join("=")).join(";");
 };
@@ -159,7 +163,7 @@ function showSettings(canvas) {
   levels.setAttribute("aria-label", "Quality of the picture");
   const buttons = QUALITIES.map(([name, text]) => {
     const button = Object.assign(document.createElement("button"), { type: "button" });
-    if (name === "auto") button.title = "Starts high, and steps down when the game gets slow";
+    if (name === "auto") button.title = fingers ? "Starts low, and goes up while the game is fast" : "Starts high, and steps down when the game gets slow";
     button.append(...(name === "auto" ? [icon("magic-wand")] : []), text);
     button.addEventListener("click", (event) => {
       page.quality = name;
@@ -424,28 +428,62 @@ function counted(response) {
   });
 }
 
-// After the start, preparing the graphics takes a moment. Resolves when the
-// canvas shows more than one color, or after ten seconds. The picture of a
-// game can only be read in the moment it was drawn: later the browser has
-// taken it away, and every look found an empty canvas.
-function firstPicture(canvas) {
-  const small = document.createElement("canvas");
-  small.width = small.height = 8;
-  const context = small.getContext("2d", { willReadFrequently: true });
+// After the start, preparing the graphics takes a moment. The engine writes
+// `data-drawn` when the graphics card has finished the first picture. Do not
+// look into the canvas for it: that makes the whole page wait for the card,
+// for many seconds on a phone.
+function firstPicture() {
+  const page = document.documentElement;
   return new Promise((resolve) => {
+    if (page.dataset.drawn) return resolve();
+    const seen = new MutationObserver(() => done());
+    const tooLong = setTimeout(() => done(), 20000);
     const done = () => {
-      afterDrawing = null;
+      seen.disconnect();
       clearTimeout(tooLong);
       resolve();
     };
-    const tooLong = setTimeout(done, 10000);
-    if (!canvas) return done();
-    afterDrawing = () => {
-      context.clearRect(0, 0, 8, 8);
-      context.drawImage(canvas, 0, 0, 8, 8);
-      const { data } = context.getImageData(0, 0, 8, 8);
-      if (data.some((value, index) => Math.abs(value - data[index % 4]) > 12)) done();
-    };
+    seen.observe(page, { attributeFilter: ["data-drawn"] });
+  });
+}
+
+// A phone can take the graphics away from a game that asks too much, or the
+// game can break. Then the picture stands still for good, so this says why and
+// offers to start again with less.
+function whenStopped(canvas) {
+  const graphics = "The browser took the graphics away, most likely because the game asked for too much.";
+  const stopped = (reason) => {
+    const shown = document.querySelector("#stopped small");
+    // A game breaks off when the graphics are gone, and says so first. The
+    // graphics are the reason then.
+    if (shown && reason === graphics) shown.textContent = reason;
+    if (shown) return;
+    const box = Object.assign(document.createElement("div"), { id: "stopped" });
+    box.setAttribute("role", "alert");
+    const again = Object.assign(document.createElement("button"), { type: "button", textContent: "Start again with a lighter picture" });
+    again.addEventListener("click", () => {
+      // Leaving the page would take the note away.
+      window.removeEventListener("pagehide", started);
+      remember("starting", id);
+      // A quality in the address would win over the note.
+      const address = new URL(location.href);
+      for (const name of ["quality", "parts"]) address.searchParams.delete(name);
+      if (address.href === location.href) location.reload();
+      else location.replace(address);
+    });
+    box.append(
+      Object.assign(document.createElement("p"), { textContent: `${game.name} stopped` }),
+      Object.assign(document.createElement("small"), { textContent: reason }),
+      again,
+    );
+    document.body.append(box);
+    again.focus();
+  };
+  canvas?.addEventListener("webglcontextlost", () => stopped(graphics));
+  new MutationObserver(() => stopped(graphics)).observe(document.documentElement, { attributeFilter: ["data-lost"] });
+  // Only errors of the game itself, not of an extension of the browser.
+  window.addEventListener("error", ({ error, message }) => {
+    if (error instanceof WebAssembly.RuntimeError) stopped(`Something in the game went wrong: ${message.replace(/^Uncaught (\w*Error: )?/, "")}.`);
   });
 }
 
@@ -458,14 +496,17 @@ try {
   await start({ module_or_path: counted(response) });
   const canvas = document.querySelector("canvas");
   canvas?.focus();
-  await firstPicture(canvas);
+  whenStopped(canvas);
+  await firstPicture();
   document.getElementById("status").remove();
+  setTimeout(started, 8000);
   showPanel(canvas);
   // Also on a laptop with a touch screen, once it is touched.
   if (fingers) showTouch(canvas);
   else window.addEventListener("touchstart", () => showTouch(canvas), { once: true, passive: true });
 } catch (error) {
   console.error(error);
+  started();
   bar.remove();
   message.textContent = location.protocol === "file:"
     ? "The game only starts from a web server, not from a file on disk."
