@@ -36,7 +36,7 @@ fn environment_3d() -> String {
     let sky = color([0.17, 0.47, 0.92]);
     let horizon = color([0.68, 0.85, 0.97]);
     format!(
-        "(\n        sky: {sky},\n        horizon: {horizon},\n        ambient: 0.8,\n        \
+        "(\n        sky: {sky},\n        horizon: {horizon},\n        skybox: (clouds: 0.46),\n        ambient: 0.8,\n        \
          fog_density: 0.0025,\n        shadow_distance: 32,\n        shadow_resolution: 4096,\n        \
          shadow_softness: 1.5,\n        shadow_strength: 0.85,\n        ambient_occlusion: 0.7,\n        \
          look: (contrast: 1.08, saturation: 1.12, temperature: 0.1, bloom: 0.3, \

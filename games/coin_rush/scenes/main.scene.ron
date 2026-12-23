@@ -3,6 +3,7 @@
     environment: Some((
         sky: (0.030, 0.200, 0.780, 1.0),
         horizon: (0.620, 0.800, 0.930, 1.0),
+        skybox: (clouds: 0.45),
         ambient: 0.8,
         fog_density: 0.006,
         shadow_distance: 24,

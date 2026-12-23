@@ -38,6 +38,13 @@ itself. Quality is a setting of the player's computer, so it is not saved with
 the scene. Scripts read and change it with `quality.get()`, `quality.set(name)`,
 `quality.auto(on)` and `quality.is_auto()`.
 
+**Images** next to it sets how large the images on models are: full, half or a
+quarter of the width and height. A quarter needs a sixteenth of the memory. Auto
+goes with the quality: a quarter on Low, half on Medium. It can change while the
+game runs, with `quality.textures("half")` in a script, and the images follow
+one after the other. Small images, pixel art and images for sprites and
+interfaces keep their size.
+
 ## Stylized or low poly
 
 A game can be drawn in two styles, and change between them while it runs:

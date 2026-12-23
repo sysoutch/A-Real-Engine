@@ -144,6 +144,31 @@ impl Document {
         }
     }
 
+    /// Gives the scene a ready-made sky, and its first sun the light and the
+    /// height that belong to it. Says whether there is a sun.
+    pub fn set_sky(&mut self, sky: SkyPreset) -> bool {
+        sky.change(Arc::make_mut(&mut self.environment));
+        let sun = self.ids().iter().copied().find(|id| {
+            self.get(*id)
+                .is_some_and(|node| node.components.contains_key("DirectionalLight"))
+        });
+        let Some(sun) = sun else {
+            return false;
+        };
+        self.edit(sun, |node| {
+            let light = node.components.get("DirectionalLight");
+            let light = light.and_then(|text| text.into_rust().ok());
+            if let Ok(text) = RawValue::from_rust(&sky.light(light.unwrap_or_default())) {
+                node.components.insert("DirectionalLight".into(), text);
+            }
+            if let Some(mut transform) = node.transform() {
+                transform.rotation = sky.turn(transform.rotation);
+                node.set_transform(&transform);
+            }
+        });
+        true
+    }
+
     pub fn ids(&self) -> &[Id] {
         &self.order
     }

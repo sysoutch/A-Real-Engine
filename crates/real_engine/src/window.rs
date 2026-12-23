@@ -126,6 +126,8 @@ struct Runner {
     stats_shared: Instant,
     #[cfg(target_arch = "wasm32")]
     page_view: Option<String>,
+    #[cfg(target_arch = "wasm32")]
+    mood: crate::render::Mood,
 }
 
 /// Browsers grant the mouse lock late or never, and take it back on Escape.
@@ -171,6 +173,8 @@ pub(crate) fn run(app: App) -> Result<(), EventLoopError> {
         stats_shared: Instant::now(),
         #[cfg(target_arch = "wasm32")]
         page_view: None,
+        #[cfg(target_arch = "wasm32")]
+        mood: Default::default(),
     };
     #[cfg(target_arch = "wasm32")]
     {
@@ -230,10 +234,12 @@ impl Runner {
             Some("auto") => Some(Quality {
                 level: QualityLevel::High,
                 auto_tune: true,
+                ..Default::default()
             }),
             Some(name) => QualityLevel::from_name(name).map(|level| Quality {
                 level,
                 auto_tune: false,
+                ..Default::default()
             }),
             None => None,
         };
@@ -246,9 +252,11 @@ impl Runner {
     /// The page around the game chooses how things are drawn through its
     /// attribute `data-view`: `material`, `solid` or `wire`. Its attribute
     /// `data-mouse-fix` turns the fix for mouse jumps `on` or `off`.
+    /// `data-mood` names a look and `data-sky` a ready-made sky. Any other
+    /// name leaves the game its own.
     #[cfg(target_arch = "wasm32")]
     fn follow_page_view(&mut self) {
-        use crate::render::ViewMode;
+        use crate::render::{LookPreset, SkyPreset, ViewMode};
         let page = web_sys::window()
             .and_then(|window| window.document())
             .and_then(|document| document.document_element());
@@ -258,6 +266,10 @@ impl Runner {
         if let Some(fix) = fix {
             self.app.world.resource_mut::<Input>().fix_mouse_jumps = fix != "off";
         }
+        let read = |name: &str| page.as_ref().and_then(|page| page.get_attribute(name));
+        let look = read("data-mood").and_then(|name| LookPreset::from_name(&name));
+        let sky = read("data-sky").and_then(|name| SkyPreset::from_name(&name));
+        self.mood.follow(&mut self.app.world, look, sky);
         let wanted = page.and_then(|page| page.get_attribute("data-view"));
         if wanted == self.page_view {
             return;

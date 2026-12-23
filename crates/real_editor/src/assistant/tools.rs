@@ -316,15 +316,21 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "environment_get",
-        about: "Shows the scene's sky, light from the sky, fog, shadows, ambient occlusion, reflections and the look of the finished picture.",
+        about: "Shows the scene's sky, clouds and stars, light from the sky, fog, shadows, ambient occlusion, reflections and the look of the finished picture.",
         input: r#""properties": {}"#,
         run: environment_get,
     },
     Tool {
         name: "environment_set",
-        about: "Changes the scene's sky, fog, shadows and look. Only the fields that are given change, also inside `look`.",
+        about: "Changes the scene's sky, fog, shadows and look. Only the fields that are given change, also inside `look` and `skybox`. For a whole sky with its light, use sky_set.",
         input: r#""properties": {"change": {"type": "string", "description": "As shown by environment_get, for example (fog_density: 0.01, look: (bloom: 0.4, saturation: 1.2))."}}, "required": ["change"]"#,
         run: environment_set,
+    },
+    Tool {
+        name: "sky_set",
+        about: "Gives the scene a ready-made sky with clouds, stars or northern lights, and the scene's sun the color, strength and height that belong to it. Adjust it with environment_set, field `skybox`, where a panorama image of the project can be set too.",
+        input: r#""properties": {"sky": {"enum": ["Clear", "Fair", "Overcast", "Storm", "Golden hour", "Sunset", "Night", "Aurora", "Candy"]}}, "required": ["sky"]"#,
+        run: sky_set,
     },
     Tool {
         name: "view_look",
@@ -1554,6 +1560,25 @@ fn material_set(context: &mut Context, arguments: &Value) -> Answer {
 fn environment_get(context: &mut Context, _: &Value) -> Answer {
     let workspace = context.workspace()?;
     done(written(&*workspace.document.environment)?)
+}
+
+fn sky_set(context: &mut Context, arguments: &Value) -> Answer {
+    let workspace = context.editing()?;
+    let name = need(arguments, "sky")?;
+    let sky = SkyPreset::from_name(name).ok_or_else(|| {
+        let names = SkyPreset::ALL.map(SkyPreset::name).join(", ");
+        format!("There is no sky {name}. There are: {names}.")
+    })?;
+    let sun = workspace.document.set_sky(sky);
+    done(format!(
+        "The sky is now {}. {}",
+        sky.name(),
+        if sun {
+            "The sun of the scene was turned and colored to suit."
+        } else {
+            "The scene has no object with a DirectionalLight, so there is no sunlight."
+        }
+    ))
 }
 
 fn project_settings(context: &mut Context, arguments: &Value) -> Answer {

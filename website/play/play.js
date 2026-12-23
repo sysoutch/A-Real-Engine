@@ -4,9 +4,9 @@
 // `size` is that of game_bg.wasm in bytes. It only moves the loading bar. `back`
 // is the color behind the picture that the visitor clicked.
 const games = {
-  coin_rush: { name: "Coin rush", size: 25664439, back: "#c3d4dd", escape: true, touch: { stick: true, jump: true } },
+  coin_rush: { name: "Coin rush", sky: true, size: 25664439, back: "#c3d4dd", escape: true, touch: { stick: true, jump: true } },
   platformer: { name: "Platformer", size: 12501863, back: "#63abee", touch: { sides: true, jump: true } },
-  landscape: { name: "Landscape", size: 9708797, back: "#9abbdb", mouse: true, touch: { stick: true, places: 10 } },
+  landscape: { name: "Landscape", size: 9708797, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
 };
 
 const parameters = new URLSearchParams(location.search);
@@ -61,6 +61,9 @@ function short(number) {
 
 const QUALITIES = [["auto", "Auto"], ["low", "Low"], ["medium", "Medium"], ["high", "High"], ["ultra", "Ultra"]];
 const VIEWS = [["material", "Material"], ["solid", "Solid"], ["wire", "Wireframe"]];
+const OWN = ["own", "As in the game"];
+const MOODS = [OWN, ...["Natural", "Vivid", "Warm", "Cold", "Cinematic", "Dreamy", "Noir", "Retro"].map((name) => [name, name])];
+const SKIES = [OWN, ...["Clear", "Fair", "Overcast", "Storm", "Golden hour", "Sunset", "Night", "Aurora", "Candy"].map((name) => [name, name])];
 const FIXES = [["on", "On"], ["off", "Off"]];
 const fingers = matchMedia("(hover: none) and (pointer: coarse)").matches;
 
@@ -76,6 +79,11 @@ document.documentElement.dataset.quality = parameters.get("quality") ?? quality(
 // See `follow_page_view` in the engine.
 document.documentElement.dataset.view = VIEWS.some(([name]) => name === parameters.get("view")) ? parameters.get("view") : "material";
 
+// Mood and sky are laid over what the game has. A link can choose them:
+// ?game=landscape&sky=Night&mood=Cold
+const chosen = (name, choices) => choices.some(([choice]) => choice === parameters.get(name)) ? parameters.get(name) : "own";
+document.documentElement.dataset.mood = chosen("mood", MOODS);
+if (game.sky) document.documentElement.dataset.sky = chosen("sky", SKIES);
 // See `follow_page_view` in the engine. On, unless the visitor turned it off.
 if (game.mouse) {
   let saved = null;
@@ -123,15 +131,35 @@ function showPanel(canvas) {
     choice.append(label, select);
     return choice;
   };
-  panel.append(
-    speed,
+  // The choices fold away behind a button. They start open where there is
+  // room for them next to the game.
+  const choices = Object.assign(document.createElement("div"), { id: "choices" });
+  choices.append(
     chooser("Quality", "Quality of the picture", "quality", QUALITIES, true),
-    // How things are drawn: as they are, in plain gray to see their shapes,
-    // or only the edges of their triangles. Not remembered: it is for a look.
-    chooser("View", "How things are drawn", "view", VIEWS, false),
+    chooser("Mood", "Mood of the picture", "mood", MOODS, false),
   );
+  if (game.sky) choices.append(chooser("Sky", "Sky and light", "sky", SKIES, false));
+  // How things are drawn: as they are, in plain gray to see their shapes,
+  // or only the edges of their triangles. Not remembered: it is for a look.
+  choices.append(chooser("View", "How things are drawn", "view", VIEWS, false));
   // For games where the mouse turns the view.
-  if (game.mouse && !fingers) panel.append(chooser("Mouse fix", "Leave out false jumps of the mouse, which browsers report now and then", "mouseFix", FIXES, true));
+  if (game.mouse && !fingers) choices.append(chooser("Mouse fix", "Leave out false jumps of the mouse, which browsers report now and then", "mouseFix", FIXES, true));
+  const toggle = Object.assign(document.createElement("button"), { id: "settings", type: "button", textContent: "Settings" });
+  toggle.setAttribute("aria-controls", "choices");
+  const fold = (open) => {
+    choices.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+  };
+  fold(innerWidth >= 1000 && innerHeight >= 500);
+  toggle.addEventListener("click", (event) => {
+    fold(choices.hidden);
+    // After a click the keys belong to the game again. Someone who pressed
+    // the button with the keyboard goes on to the choices.
+    if (event.detail > 0) canvas?.focus();
+  });
+  // As with the choices, keys pressed here are not meant for the game.
+  for (const type of ["keydown", "keyup"]) toggle.addEventListener(type, (event) => event.stopPropagation());
+  panel.append(choices, speed, toggle);
   // On a page of its own, a way back to the website.
   if (window.top === window) {
     const back = Object.assign(document.createElement("a"), { id: "back", href: "../", textContent: "Website" });

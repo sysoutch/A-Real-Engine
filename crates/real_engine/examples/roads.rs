@@ -148,6 +148,7 @@ fn main() {
     app.insert_resource(Quality {
         level: QualityLevel::Ultra,
         auto_tune: false,
+        ..Default::default()
     });
     app.add_systems(Stage::Startup, setup);
 

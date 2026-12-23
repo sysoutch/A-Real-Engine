@@ -123,6 +123,10 @@ not in the world. They have no `position` of the world.
   Colors are linear, not sRGB.
 - An object gets a material through `MeshRenderer`, field `material`, with
   the file name, such as `materials/rock.material.ron`.
+- `sky_set` gives the scene a ready-made sky with its sunlight: Clear, Fair,
+  Overcast, Storm, Golden hour, Sunset, Night, Aurora, Candy. Scripts use
+  `sky.set("Night")`. The field `skybox` of the environment has the clouds,
+  stars, northern lights and a panorama image.
 - `environment_get` and `environment_set` are for the sky, fog, shadows,
   ambient occlusion, reflections and the look of the finished picture.
 

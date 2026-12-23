@@ -326,7 +326,16 @@ fn quality_name(level: QualityLevel) -> &'static str {
 }
 
 fn game(api: &mut ScriptApi) {
-    api.function("time.delta", "", "Seconds since the last frame", |world, _| {
+    api.function("sky.set", "name", "Gives the game a ready-made sky and turns its sun to suit: Clear, Fair, Overcast, Storm, Golden hour, Sunset, Night, Aurora or Candy", |world, args| {
+        let name = args.text(0)?;
+        let sky = SkyPreset::from_name(name).ok_or_else(|| {
+            let names = SkyPreset::ALL.map(SkyPreset::name).join(", ");
+            format!("there is no sky {name}, only {names}")
+        })?;
+        sky.apply(world);
+        Ok(())
+    })
+    .function("time.delta", "", "Seconds since the last frame", |world, _| {
         Ok(world.resource::<Time>().delta)
     })
     .function("time.now", "", "Seconds since the game started", |world, _| {
@@ -373,6 +382,13 @@ fn game(api: &mut ScriptApi) {
     })
     .function("quality.auto", "on", "With `true` the quality steps down by itself when the game stays below 50 pictures a second. It never steps up by itself", |world, args| {
         world.resource_mut::<Quality>().auto_tune = args.flag(0)?;
+        Ok(())
+    })
+    .function("quality.textures", "size", "How large the images on models are: `\"full\"`, `\"half\"`, `\"quarter\"`, or `\"auto\"` to go with the quality. Smaller ones need less memory. Can change while the game runs", |world, args| {
+        let name = args.text(0)?.trim().to_lowercase();
+        let size = TextureSize::from_name(&name)
+            .ok_or_else(|| format!("there is no size `{name}` for images. Use auto, full, half or quarter"))?;
+        world.resource_mut::<Quality>().textures = size;
         Ok(())
     })
     .function("quality.is_auto", "", "Whether the quality steps down by itself", |world, _| {

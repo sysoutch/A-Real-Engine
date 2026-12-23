@@ -233,13 +233,19 @@ Changes a material, or makes a new one. Only the fields that are given change. C
 
 ## environment_get
 
-Shows the scene's sky, light from the sky, fog, shadows, ambient occlusion, reflections and the look of the finished picture.
+Shows the scene's sky, clouds and stars, light from the sky, fog, shadows, ambient occlusion, reflections and the look of the finished picture.
 
 ## environment_set
 
-Changes the scene's sky, fog, shadows and look. Only the fields that are given change, also inside `look`.
+Changes the scene's sky, fog, shadows and look. Only the fields that are given change, also inside `look` and `skybox`. For a whole sky with its light, use sky_set.
 
 - `change`, needed: As shown by environment_get, for example (fog_density: 0.01, look: (bloom: 0.4, saturation: 1.2)).
+
+## sky_set
+
+Gives the scene a ready-made sky with clouds, stars or northern lights, and the scene's sun the color, strength and height that belong to it. Adjust it with environment_set, field `skybox`, where a panorama image of the project can be set too.
+
+- `sky`, needed: One of: Clear, Fair, Overcast, Storm, Golden hour, Sunset, Night, Aurora, Candy.
 
 ## view_look
 

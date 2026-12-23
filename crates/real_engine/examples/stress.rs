@@ -193,6 +193,7 @@ fn main() {
         app.world.insert_resource(Quality {
             level,
             auto_tune: false,
+            ..Default::default()
         });
         app.world.insert_resource(Culling {
             hidden: name != NOTHING_HIDDEN,

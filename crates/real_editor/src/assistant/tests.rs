@@ -226,6 +226,10 @@ fn a_project_is_made_built_and_played() {
             "{road}"
         );
     }
+    let evening = hands.ok("sky_set", json!({ "sky": "golden hour" }));
+    assert!(evening.contains("sun of the scene was turned"), "{evening}");
+    let sky = hands.ok("environment_get", json!({}));
+    assert!(sky.contains("glow_strength: 0.6"), "{sky}");
     let settings = hands.ok(
         "project_settings",
         json!({ "change": "(fix_mouse_jumps: false, platforms: [Desktop, Web])" }),

@@ -9,7 +9,9 @@ use egui::{
     pos2, vec2, Align2, Color32, FontId, Key, KeyboardShortcut, Modifiers, PointerButton, Rect,
     RichText, Sense, Ui,
 };
-use real_engine::prelude::{Entity, GlobalTransform, Quality, QualityLevel, Vec2, Vec3};
+use real_engine::prelude::{
+    Entity, GlobalTransform, Quality, QualityLevel, TextureSize, Vec2, Vec3,
+};
 use real_runtime::AssetKind;
 
 use crate::console;
@@ -570,6 +572,19 @@ impl Workspace {
                  stays below {} pictures a second. It never steps up by itself.",
                 Quality::SLOWEST
             ));
+            ui.separator();
+            ui.label("Images").on_hover_text(
+                "How large the images on models are. Smaller ones need less memory of the \
+                 graphics card. Auto goes with the quality: a quarter on Low, half on Medium.",
+            );
+            egui::ComboBox::from_id_salt("texture size")
+                .selected_text(texture_words(wanted.textures))
+                .width(80.0)
+                .show_ui(ui, |ui| {
+                    for size in TextureSize::ALL {
+                        ui.selectable_value(&mut wanted.textures, size, texture_words(size));
+                    }
+                });
         });
         if wanted != shown {
             self.set_quality(wanted);
@@ -1028,9 +1043,12 @@ impl Workspace {
     fn scene_inspector(&mut self, ui: &mut Ui) {
         ui.heading("Scene");
         let mut environment = (*self.document.environment).clone();
-        inspector::environment(ui, &mut environment);
+        let sky = inspector::environment(ui, &mut environment, &self.names.images);
         if environment != *self.document.environment {
             self.document.environment = Arc::new(environment);
+        }
+        if let Some(sky) = sky {
+            self.document.set_sky(sky);
         }
         ui.add_space(12.0);
         ui.heading("Project");
@@ -1408,6 +1426,15 @@ const REPLACE_WIDTH: f32 = 240.0;
 const REPLACE_HEIGHT: f32 = 300.0;
 /// From how many choices on such a menu has a search field.
 const SEARCH_FROM: usize = 8;
+
+fn texture_words(size: TextureSize) -> &'static str {
+    match size {
+        TextureSize::Auto => "Auto",
+        TextureSize::Full => "Full size",
+        TextureSize::Half => "Half",
+        TextureSize::Quarter => "Quarter",
+    }
+}
 
 /// The name of a quality, and what it leaves out.
 fn quality_words(level: QualityLevel) -> (&'static str, &'static str) {

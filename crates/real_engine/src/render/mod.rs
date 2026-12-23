@@ -3,21 +3,25 @@
 mod culling;
 mod gpu;
 mod mesh;
+mod mood;
 mod overlay;
 mod path_edge;
 mod pipelines;
 mod scene;
 mod skin;
+mod sky;
 mod texture;
 mod trail;
 
 pub use gpu::{Eye, Renderer, WindowSurface};
 pub use mesh::{Mesh, Vertex};
+pub use mood::Mood;
 pub use overlay::{Overlay, OverlayQuad};
 pub use path_edge::{PathEdge, PathShape};
 pub(crate) use scene::tune_quality;
 pub use scene::*;
 pub(crate) use skin::find_bones;
 pub use skin::{Bone, BoneWeights, Skin};
+pub use sky::{SkyPreset, Skybox};
 pub(crate) use trail::leave_trails;
 pub use trail::{SnowTrail, SnowTrails, TrailKind};

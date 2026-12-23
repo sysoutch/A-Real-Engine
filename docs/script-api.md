@@ -41,9 +41,11 @@ for how to write scripts. Arguments in brackets can be left out.
 - `quality.get()`: How much the picture may cost on this computer: `"low"`, `"medium"`, `"high"` or `"ultra"`
 - `quality.is_auto()`: Whether the quality steps down by itself
 - `quality.set(name)`: Changes the quality to `"low"`, `"medium"`, `"high"` or `"ultra"`, for example from a settings menu
+- `quality.textures(size)`: How large the images on models are: `"full"`, `"half"`, `"quarter"`, or `"auto"` to go with the quality. Smaller ones need less memory. Can change while the game runs
 - `scene.load(name)`: Leaves this scene and shows another one
 - `scene.name()`: The name of the scene that is shown
 - `scene.restart()`: Starts this scene again
+- `sky.set(name)`: Gives the game a ready-made sky and turns its sun to suit: Clear, Fair, Overcast, Storm, Golden hour, Sunset, Night, Aurora or Candy
 - `style.get()`: How the game is drawn: `"stylized"` or `"low poly"`
 - `style.set(name)`: Draws the whole game `"stylized"`, or `"low poly"` with flat facets and plain colors
 - `time.delta()`: Seconds since the last frame

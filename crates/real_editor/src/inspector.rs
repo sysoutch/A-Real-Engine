@@ -815,7 +815,114 @@ fn shadow_detail_name(size: u32) -> String {
     format!("{name} ({size})")
 }
 
-pub fn environment(ui: &mut Ui, environment: &mut Environment) {
+/// What is in the sky besides its colors.
+fn skybox(ui: &mut Ui, sky: &mut Skybox, images: &[String]) {
+    egui::Grid::new("skybox").num_columns(2).show(ui, |ui| {
+        let slider = |ui: &mut Ui, name: &str, help: &str, number: &mut f32, high: f32| {
+            let label = ui.label(name);
+            if !help.is_empty() {
+                label.on_hover_text(help);
+            }
+            ui.add(egui::Slider::new(number, 0.0..=high).max_decimals(2));
+            ui.end_row();
+        };
+        slider(
+            ui,
+            "Clouds",
+            "How much of the sky they cover",
+            &mut sky.clouds,
+            1.0,
+        );
+        if sky.clouds > 0.0 {
+            slider(
+                ui,
+                "Cloud softness",
+                "Left for crisp heaps, right for veils",
+                &mut sky.cloud_softness,
+                1.0,
+            );
+            slider(ui, "Cloud size", "", &mut sky.cloud_size, 4.0);
+            slider(ui, "Cloud speed", "", &mut sky.cloud_speed, 10.0);
+            vec4_color(ui, "Clouds in the light", &mut sky.cloud_color);
+            vec4_color(ui, "Clouds in the shade", &mut sky.cloud_shade);
+        }
+        ui.label("Picture").on_hover_text(
+            "A picture of a whole sky, twice as wide as high. It takes the place of the colors, the sun and the stars, and lights the scene",
+        );
+        let mut image = (!sky.image.is_empty()).then(|| sky.image.clone());
+        texture_field(ui, "sky picture", images, &mut image);
+        sky.image = image.unwrap_or_default();
+        ui.end_row();
+        if !sky.image.is_empty() {
+            slider(ui, "Picture turned", "In degrees", &mut sky.image_turn, 360.0);
+            slider(
+                ui,
+                "Picture brightness",
+                "",
+                &mut sky.image_brightness,
+                3.0,
+            );
+            return;
+        }
+        slider(
+            ui,
+            "Glow at the horizon",
+            "Light around a low sun, for mornings and evenings",
+            &mut sky.glow_strength,
+            2.0,
+        );
+        if sky.glow_strength > 0.0 {
+            vec4_color(ui, "Glow color", &mut sky.glow);
+        }
+        slider(
+            ui,
+            "Size of the sun",
+            "Zero hides it. The light stays",
+            &mut sky.sun_size,
+            4.0,
+        );
+        ui.label("Moon instead of the sun");
+        ui.checkbox(&mut sky.moon, "");
+        ui.end_row();
+        slider(ui, "Stars", "", &mut sky.stars, 2.0);
+        slider(ui, "Northern lights", "", &mut sky.aurora, 2.0);
+    });
+}
+
+/// Answers with a ready-made sky if one was picked. It also changes the sun,
+/// which is an object of the scene.
+pub fn environment(
+    ui: &mut Ui,
+    environment: &mut Environment,
+    images: &[String],
+) -> Option<SkyPreset> {
+    let mut picked = None;
+    egui::Grid::new("ready-made sky")
+        .num_columns(2)
+        .show(ui, |ui| {
+            ui.label("Ready-made sky").on_hover_text(
+                "Sets the colors, clouds and light from the sky, and turns the sun of the scene to suit. Adjust it below",
+            );
+            let chosen = SkyPreset::ALL
+                .into_iter()
+                .find(|sky| sky.is_in(environment));
+            ComboBox::from_id_salt("sky")
+                .selected_text(chosen.map_or("Custom", SkyPreset::name))
+                .show_ui(ui, |ui| {
+                    for sky in SkyPreset::ALL {
+                        if ui
+                            .selectable_label(chosen == Some(sky), sky.name())
+                            .clicked()
+                        {
+                            picked = Some(sky);
+                        }
+                    }
+                });
+            ui.end_row();
+        });
+    egui::CollapsingHeader::new("Clouds, stars and picture")
+        .id_salt("skybox")
+        .show(ui, |ui| skybox(ui, &mut environment.skybox, images));
     egui::Grid::new("environment")
         .num_columns(2)
         .show(ui, |ui| {
@@ -980,4 +1087,5 @@ pub fn environment(ui: &mut Ui, environment: &mut Environment) {
     environment.trail_size = environment.trail_size.max(1.0);
     // Without any area, shadows cannot be drawn.
     environment.shadow_distance = environment.shadow_distance.max(1.0);
+    picked
 }

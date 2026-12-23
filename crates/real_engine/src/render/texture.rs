@@ -16,11 +16,16 @@ pub(super) enum Purpose {
     Data,
 }
 
+/// Images are not made smaller than this to save memory.
+pub(super) const SMALLEST: u32 = 256;
+
+/// `steps` says how many times width and height are halved to save memory.
 pub(super) fn upload(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     image: &Image,
     purpose: Purpose,
+    steps: u32,
 ) -> wgpu::TextureView {
     let limit = device.limits().max_texture_dimension_2d;
     let (mut width, mut height) = (image.width, image.height);
@@ -29,7 +34,14 @@ pub(super) fn upload(
         Purpose::Data => halve(level, width, height, &|c| c as f32, &|c| (c + 0.5) as u8),
         _ => halve_color(level, width, height),
     };
-    while width > limit || height > limit {
+    let mut left = if purpose == Purpose::Picture || image.nearest {
+        0
+    } else {
+        steps
+    };
+    // Small images hardly take any memory, and would lose what they show.
+    while width > limit || height > limit || (left > 0 && width.min(height) > SMALLEST) {
+        left = left.saturating_sub(1);
         level = smaller(&level, width, height).into();
         (width, height) = ((width / 2).max(1), (height / 2).max(1));
     }

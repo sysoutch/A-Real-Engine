@@ -36,6 +36,9 @@ const MOVING_ROOM: f32 = 1.5;
 const MOVING_MARGIN: f32 = 2.0;
 /// Also in `shader.wgsl`.
 const MAX_PRESENCES: usize = 8;
+/// How many pixels of images may change their size per picture. The first one
+/// always may.
+const RESIZED_PER_FRAME: u32 = 1024 * 1024;
 /// Also in `shader.wgsl`.
 const BONES_WIDTH: u32 = 1024;
 /// What every graphics card can do.
@@ -74,6 +77,12 @@ struct Globals {
     look: Vec4,
     look_glow: Vec4,
     look_grain: Vec4,
+    sky_clouds: Vec4,
+    sky_light: Vec4,
+    sky_shade: Vec4,
+    sky_glow: Vec4,
+    sky_more: Vec4,
+    sky_image: Vec4,
     presences: [Vec4; MAX_PRESENCES],
     points: [PointUniform; MAX_POINTS],
 }
@@ -231,8 +240,19 @@ struct Model {
 
 struct GpuImage {
     version: u64,
+    /// How many times it was halved to save memory.
+    steps: u32,
     view: wgpu::TextureView,
     nearest: bool,
+}
+
+/// The picture of the sky, and the light that comes from it.
+struct SkyImage {
+    /// The image and its version.
+    source: Option<(u32, u64)>,
+    view: wgpu::TextureView,
+    above: Vec3,
+    around: Vec3,
 }
 
 struct GpuMaterial {
@@ -345,6 +365,10 @@ pub struct Renderer {
     trails: wgpu::Texture,
     trail_sampler: wgpu::Sampler,
     noise: wgpu::TextureView,
+    /// Pixels of images that got another size for this picture.
+    resized: u32,
+    sky: SkyImage,
+    sky_sampler: wgpu::Sampler,
     /// WebGL2 takes too long to get ready for the relief of the ground.
     can_relief: bool,
     /// Reads single pixels of the scene depth.
@@ -488,6 +512,8 @@ impl Renderer {
                 texture(9, wgpu::TextureSampleType::Float { filterable: true }),
                 texture(10, wgpu::TextureSampleType::Float { filterable: false }),
                 noise,
+                texture(12, wgpu::TextureSampleType::Float { filterable: true }),
+                sampler(13, wgpu::SamplerBindingType::Filtering),
             ],
         );
         // For passes that only read the scene depth.
@@ -545,6 +571,13 @@ impl Renderer {
             ..Default::default()
         });
         let depth_sampler = device.create_sampler(&Default::default());
+        // A picture of the sky goes on where it ends at the sides.
+        let sky_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            address_mode_u: wgpu::AddressMode::Repeat,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
         let make_sampler = |filter, compare| {
             device.create_sampler(&wgpu::SamplerDescriptor {
                 address_mode_u: if compare {
@@ -582,7 +615,7 @@ impl Renderer {
                 rgba: rgba.to_vec(),
                 nearest: false,
             };
-            upload(&device, &queue, &image, purpose)
+            upload(&device, &queue, &image, purpose, 0)
         };
         let white = single([255; 4], Purpose::Picture);
         let even = single([128, 128, 255, 255], Purpose::Data);
@@ -609,6 +642,14 @@ impl Renderer {
             trails,
             trail_sampler,
             noise,
+            resized: 0,
+            sky: SkyImage {
+                source: None,
+                view: white.clone(),
+                above: Vec3::ZERO,
+                around: Vec3::ZERO,
+            },
+            sky_sampler,
             can_relief,
             depth_sampler,
             targets_made: 0,
@@ -666,6 +707,8 @@ impl Renderer {
             false => size,
         };
         self.upload_trails(world);
+        self.resized = 0;
+        self.prepare_sky(world);
         let mut instances = Vec::new();
         let mut bones = Vec::new();
         let mut views = self.collect(world, size, eye, &mut instances, &mut bones);
@@ -781,8 +824,16 @@ impl Renderer {
         }
         let finished = dived
             .or_else(|| {
-                let wanted = !look.is_plain() && eye.is_none_or(|eye| eye.camera.sky);
-                views.iter().position(|view| view.sky && wanted)
+                // A flat world has no sky. Small pictures of single things
+                // are made without one too, and stay as they are.
+                let is_world = |camera: &Camera| {
+                    camera.sky || matches!(camera.projection, Projection::Orthographic { .. })
+                };
+                if look.is_plain() || eye.is_some_and(|eye| !is_world(&eye.camera)) {
+                    return None;
+                }
+                let with_sky = views.iter().position(|view| view.sky);
+                with_sky.or((!views.is_empty()).then_some(0))
             })
             .or(painted_edges.filter(|_| eye.is_none_or(|eye| eye.camera.sky)))
             // The last step is also the one that stretches a smaller picture.
@@ -1061,6 +1112,19 @@ impl Renderer {
             stats.passes += steps + view.shadows as u32 + view.depth as u32;
             stats.passes += 2 * view.occlusion as u32;
         }
+        stats.image_memory = self
+            .images
+            .values()
+            .map(|image| {
+                let size = image.view.texture().size();
+                let largest = size.width as u64 * size.height as u64 * 4;
+                // The smaller copies add a third.
+                match image.view.texture().mip_level_count() {
+                    1 => largest,
+                    _ => largest * 4 / 3,
+                }
+            })
+            .sum();
         stats.passes += finished.map_or(0, |_| 1 + 3 * glows as u32);
         self.queue.submit([encoder.finish()]);
         stats.prepare_ms = started.elapsed().as_secs_f32() * 1000.0;
@@ -1878,6 +1942,7 @@ impl Renderer {
         surroundings: &Surroundings,
     ) -> Globals {
         let environment = &allowed(world);
+        let skybox = &environment.skybox;
         let position = transform.w_axis.truncate();
         let forward = -transform.z_axis.truncate().normalize_or(Vec3::Z);
         let view_proj = camera.matrix(size.0 as f32 / size.1 as f32) * transform.inverse();
@@ -1958,14 +2023,18 @@ impl Renderer {
             camera: position.extend(world.resource::<Time>().elapsed as f32),
             sun_direction: to_sun.extend(shadows as u32 as f32),
             sun_color: sun_color.extend(0.0),
-            sky: environment
-                .sky
-                .truncate()
-                .extend(!self.format.is_srgb() as u32 as f32),
-            horizon: environment
-                .horizon
-                .truncate()
-                .extend(environment.fog_density),
+            sky: match &self.sky.source {
+                Some(_) => (self.sky.above * skybox.image_brightness).extend(0.0),
+                None => environment.sky,
+            }
+            .truncate()
+            .extend(!self.format.is_srgb() as u32 as f32),
+            horizon: match &self.sky.source {
+                Some(_) => (self.sky.around * skybox.image_brightness).extend(0.0),
+                None => environment.horizon,
+            }
+            .truncate()
+            .extend(environment.fog_density),
             counts: Vec4::new(
                 nearest.len() as f32,
                 environment.ambient,
@@ -2036,6 +2105,31 @@ impl Renderer {
                 (world.get_resource::<ArtStyle>() == Some(&ArtStyle::LowPoly)) as u32 as f32,
                 0.0,
             ),
+            sky_clouds: Vec4::new(
+                skybox.clouds.clamp(0.0, 1.0),
+                skybox.cloud_softness.clamp(0.0, 1.0),
+                1.0 / skybox.cloud_size.max(0.05),
+                skybox.cloud_speed,
+            ),
+            sky_light: skybox.cloud_color.truncate().extend(skybox.stars.max(0.0)),
+            sky_shade: skybox.cloud_shade.truncate().extend(skybox.aurora.max(0.0)),
+            sky_glow: skybox.glow.truncate().extend(skybox.glow_strength.max(0.0)),
+            sky_more: Vec4::new(
+                skybox.sun_size.max(0.0),
+                skybox.moon as u32 as f32,
+                // Looks into the clouds.
+                match quality_of(world).level {
+                    QualityLevel::Low => 3.0,
+                    QualityLevel::Medium => 5.0,
+                    QualityLevel::High => 8.0,
+                    QualityLevel::Ultra => 14.0,
+                },
+                match self.sky.source {
+                    Some(_) => skybox.image_brightness.max(0.0),
+                    None => 0.0,
+                },
+            ),
+            sky_image: Vec4::new(skybox.image_turn / 360.0, 0.0, 0.0, 0.0),
             trails: world
                 .get_resource::<SnowTrails>()
                 .and_then(SnowTrails::area)
@@ -2155,6 +2249,33 @@ impl Renderer {
     }
 
     /// Uploads an image if needed and returns its version.
+    /// Sends the picture of the sky, if there is one and it is new.
+    fn prepare_sky(&mut self, world: &World) {
+        let name = &world.resource::<Environment>().skybox.image;
+        let images = world.resource::<Assets<Image>>();
+        let wanted = (!name.is_empty())
+            .then(|| images.find(name))
+            .flatten()
+            .and_then(|handle| {
+                let (image, version) = images.versioned(handle.index)?;
+                (image.width > 0 && image.height > 0).then_some((handle.index, version, image))
+            });
+        let source = wanted.map(|(index, version, _)| (index, version));
+        if source == self.sky.source {
+            return;
+        }
+        self.sky.source = source;
+        self.sky.view = self.white.clone();
+        if let Some((_, _, image)) = wanted {
+            self.sky.view = upload(&self.device, &self.queue, image, Purpose::Picture, 0);
+            self.sky.above = average(image, 0.0, 0.4);
+            self.sky.around = average(image, 0.42, 0.5);
+        }
+        for view in &mut self.views {
+            view.main = None;
+        }
+    }
+
     fn prepare_image(&mut self, world: &World, index: Option<u32>, purpose: Purpose) -> u64 {
         let Some(index) = index else {
             return 0;
@@ -2163,18 +2284,41 @@ impl Renderer {
             return 0;
         };
         let key = (index, purpose);
-        if self.images.get(&key).map(|image| image.version) != Some(version) {
-            let view = upload(&self.device, &self.queue, image, purpose);
+        let mut steps = quality_of(world).texture_steps();
+        if purpose == Purpose::Picture
+            || image.nearest
+            || image.width.min(image.height) <= super::texture::SMALLEST
+        {
+            steps = 0;
+        }
+        let known = self
+            .images
+            .get(&key)
+            .map(|image| (image.version, image.steps));
+        if let Some((old, held)) = known {
+            if old == version && held != steps {
+                // Another size of the same image can wait, so that a change of
+                // quality does not stop the game: one large image per picture.
+                if self.resized >= RESIZED_PER_FRAME {
+                    return version * 8 + held as u64;
+                }
+                self.resized += image.width * image.height;
+            }
+        }
+        if known != Some((version, steps)) {
+            let view = upload(&self.device, &self.queue, image, purpose, steps);
             self.images.insert(
                 key,
                 GpuImage {
                     version,
+                    steps,
                     view,
                     nearest: image.nearest,
                 },
             );
         }
-        version
+        // Another size is something new for the materials that use it.
+        version * 8 + steps as u64
     }
 
     fn prepare_material(&mut self, world: &World, index: u32) {
@@ -2374,6 +2518,14 @@ impl Renderer {
                 wgpu::BindGroupEntry {
                     binding: 11,
                     resource: wgpu::BindingResource::TextureView(&self.noise),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 12,
+                    resource: wgpu::BindingResource::TextureView(&self.sky.view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 13,
+                    resource: wgpu::BindingResource::Sampler(&self.sky_sampler),
                 },
             ],
         })
@@ -2656,6 +2808,30 @@ fn make_noise(device: &wgpu::Device, queue: &wgpu::Queue) -> wgpu::TextureView {
             &texels,
         )
         .create_view(&Default::default())
+}
+
+/// The light from a part of a picture of the sky, between two heights from 0 at
+/// the top to 1 at the bottom.
+fn average(image: &Image, from: f32, to: f32) -> Vec3 {
+    let row = |part: f32| (part * image.height as f32) as u32;
+    let rows = row(from)..row(to).max(row(from) + 1).min(image.height);
+    // A few thousand looks are enough.
+    let (across, down) = ((image.width / 128).max(1), (image.height / 128).max(1));
+    let (mut sum, mut count) = (Vec3::ZERO, 0.0);
+    for y in rows.step_by(down as usize) {
+        for x in (0..image.width).step_by(across as usize) {
+            let at = (y * image.width + x) as usize * 4;
+            let [r, g, b] = [0, 1, 2].map(|c| image.rgba[at + c] as f32 / 255.0);
+            // As `sky_picture` in the shader does it.
+            let light = srgb(r, g, b).truncate().to_array().map(|y| {
+                let (a, b) = (2.51 - 2.43 * y, 0.03 - 0.59 * y);
+                ((b * b + 0.56 * a * y).sqrt() - b) / (1.6 * a)
+            });
+            sum += Vec3::from(light).min(Vec3::splat(3.0));
+            count += 1.0;
+        }
+    }
+    sum / f32::max(count, 1.0)
 }
 
 fn extent((width, height): (u32, u32)) -> wgpu::Extent3d {

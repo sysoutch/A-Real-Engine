@@ -32,7 +32,13 @@
      the games leave free. It lets clicks through except on the choice. */
   #panel { position: fixed; left: 12px; bottom: 12px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: calc(100% - 24px); font: 400 14px/1.5 Ubuntu, "Segoe UI", system-ui, sans-serif; color: #fff; pointer-events: none; user-select: none; -webkit-user-select: none; contain: layout style; }
   #panel.inside { bottom: 72px; }
-  #panel > * { min-height: 28px; padding: 3px 10px; border-radius: 999px; background: rgb(20 32 42 / 0.78); box-sizing: border-box; }
+  #panel > :not(#choices), .choice { min-height: 28px; padding: 3px 10px; border-radius: 999px; background: rgb(20 32 42 / 0.78); box-sizing: border-box; }
+  #choices { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }
+  #choices[hidden] { display: none; }
+  #settings { display: flex; align-items: center; gap: 6px; border: 0; color: #fff; font: inherit; cursor: pointer; pointer-events: auto; }
+  #settings::before { content: ""; width: 16px; height: 16px; background: currentColor; mask: url("../icons/sliders-horizontal.svg") center / contain no-repeat; }
+  #settings[aria-expanded="true"] { background: #2f6fbf; }
+  #settings:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
   #speed { display: flex; gap: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
   #speed span + span { color: #c9d6de; }
   .choice { display: flex; align-items: center; gap: 6px; padding-right: 4px; pointer-events: auto; }

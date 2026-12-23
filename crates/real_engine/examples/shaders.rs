@@ -7,8 +7,8 @@
 //!
 //! `cargo run --example shaders` opens a window: WASD, Q/E and right mouse
 //! button to fly, and the number keys jump to places worth seeing. L goes
-//! through the quality levels, and P through the looks, and K switches between
-//! the stylized and the low-poly style. `-- --shot <folder>` saves pictures
+//! through the quality levels, P through the looks and U through the skies, and
+//! K switches between the stylized and the low-poly style. `-- --shot <folder>` saves pictures
 //! instead.
 
 use std::cell::RefCell;
@@ -280,6 +280,16 @@ fn next_look(input: Res<Input>, mut environment: ResMut<Environment>) {
     }
 }
 
+/// U goes on to the next ready-made sky.
+fn next_sky(world: &mut World) {
+    if world.resource::<Input>().key_pressed(KeyCode::KeyU) {
+        let environment = world.resource::<Environment>();
+        let index = SkyPreset::ALL.iter().position(|sky| sky.is_in(environment));
+        let next = index.map_or(0, |index| (index + 1) % SkyPreset::ALL.len());
+        SkyPreset::ALL[next].apply(world);
+    }
+}
+
 /// K switches between the stylized and the low-poly style.
 fn next_style(input: Res<Input>, mut style: ResMut<ArtStyle>) {
     if input.key_pressed(KeyCode::KeyK) {
@@ -346,6 +356,8 @@ fn setup(
         simple.insert(full, meshes.add(low_poly));
         full
     };
+    SkyPreset::Fair.change(&mut environment);
+    environment.ambient = 0.62;
     environment.trail_center = SNOW_FIELD;
     environment.trail_size = 32.0;
     commands.spawn((
@@ -712,7 +724,7 @@ fn main() {
     app.add_systems(Stage::Startup, (setup, place_props));
     app.add_systems(
         Stage::Update,
-        (follow_routes, next_quality, next_look, next_style),
+        (follow_routes, next_quality, next_look, next_style, next_sky),
     );
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -871,6 +883,48 @@ fn save_clips(mut app: App, folder: &str, only: &[String]) {
     }
 }
 
+/// Every ready-made sky, once towards the sun and once away from it.
+#[cfg(not(target_arch = "wasm32"))]
+fn save_skies(
+    app: &mut App,
+    renderer: &mut real_engine::render::Renderer,
+    folder: &str,
+    (width, height): (u32, u32),
+) {
+    for sky in SkyPreset::ALL {
+        sky.apply(&mut app.world);
+        for (side, eye, target) in [
+            ("", Vec3::new(-14.0, 5.0, 15.0), Vec3::new(0.0, 5.6, 0.0)),
+            ("_sun", Vec3::new(2.0, 2.2, -13.0), Vec3::ZERO),
+        ] {
+            let mut target = target;
+            if !side.is_empty() {
+                let mut suns = app.world.query::<(&DirectionalLight, &Transform)>();
+                let (_, sun) = suns.single(&app.world).expect("there is one sun");
+                let to_sun = sun.rotation * Vec3::Z;
+                target = eye + Vec3::new(to_sun.x, 0.3 + to_sun.y * 0.45, to_sun.z);
+            }
+            let mut cameras = app.world.query_filtered::<&mut Transform, With<Camera>>();
+            for mut transform in cameras.iter_mut(&mut app.world) {
+                *transform = Transform::from_translation(eye).looking_at(target, Vec3::Y);
+            }
+            app.tick(0.02);
+            let picture = renderer
+                .capture(&mut app.world, width, height)
+                .expect("could not read the picture back");
+            let name = sky.name().to_lowercase().replace(' ', "_");
+            image::save_buffer(
+                format!("{folder}/{name}{side}.png"),
+                &picture.rgba,
+                width,
+                height,
+                image::ColorType::Rgba8,
+            )
+            .expect("could not save a picture");
+        }
+    }
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn save_pictures(mut app: App, folder: &str, (width, height): (u32, u32), only: Option<&str>) {
     let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
@@ -889,6 +943,10 @@ fn save_pictures(mut app: App, folder: &str, (width, height): (u32, u32), only: 
         Vec3::new(-14.0, 3.9, 14.6),
         Vec3::new(-10.8, 0.8, 0.0),
     );
+    if only == Some("skies") {
+        save_skies(&mut app, &mut renderer, folder, (width, height));
+        return;
+    }
     let views = VIEWS.into_iter().chain([website]);
     for (name, eye, target) in views.filter(|view| only.is_none_or(|only| only == view.0)) {
         if name == website.0 {

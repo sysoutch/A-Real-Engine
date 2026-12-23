@@ -442,6 +442,7 @@ fn the_game_view_shows_other_qualities() {
     let wanted = Quality {
         level: QualityLevel::Low,
         auto_tune: true,
+        ..Default::default()
     };
     assert_eq!(robot.workspace().quality_shown(), wanted);
     // It is not part of the scene.

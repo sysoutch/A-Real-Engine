@@ -136,7 +136,7 @@ it touches the ground. It leaves marks on every snowy surface below it:
 `active` off while the thing is in the air.
 
 Trails are kept in a square of the world, set in the scene's environment:
-**Snow trail middle** and **Snow trail area**. The square has 1024 pixels on each
+**Snow trail middle** and **Snow trail area**. The square has 2048 pixels on each
 side, so a smaller one gives finer trails: 32 units wide is fine enough for
 footprints. **Snow trail refill** lets snow cover the trails again after that
 many seconds. **Trail depth** on the material sets how strong they look.
@@ -172,6 +172,26 @@ Smooth things mirror what is on the screen:
 Only things that are on the screen can be mirrored. Where an image would show
 something else, the sky shows instead. **Mirror images** in the scene's
 environment turns all of this off, which helps on phones and old computers.
+
+## Skies
+
+Select nothing, and the scene's settings show **Ready-made sky**: Clear, Fair,
+Overcast, Storm, Golden hour, Sunset, Night, Aurora and Candy. Picking one sets
+the colors, the clouds and the light from the sky, and gives the scene's sun the
+color, the strength and the height that belong to it. The sun keeps shining from
+the same side. Then adjust it under **Clouds, stars and picture**:
+
+- **Clouds** says how much of the sky they cover. They have a softness, a size, a
+  speed, and a color in the light and in the shade.
+- **Glow at the horizon** is the light around a low sun.
+- **Stars**, **Northern lights**, and a **Moon instead of the sun** for nights.
+- **Picture** takes an image of a whole sky, twice as wide as high, such as a
+  panorama photo. It takes the place of the colors, the sun and the stars, and
+  the scene gets its light and fog from the picture. Clouds can still move over
+  it.
+
+Water and smooth things mirror the sky, clouds included. A script changes the sky
+while the game runs with `sky.set("Sunset")`, or `Sky.Set("Sunset")` in C#.
 
 ## Looks
 

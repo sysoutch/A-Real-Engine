@@ -555,6 +555,13 @@ pub enum LookPreset {
 }
 
 impl LookPreset {
+    /// Reads a name, in upper or lower case.
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|look| format!("{look:?}").eq_ignore_ascii_case(name))
+    }
+
     pub const ALL: [Self; 9] = [
         Self::Plain,
         Self::Natural,
@@ -688,6 +695,9 @@ impl Look {
 pub struct Environment {
     pub sky: Vec4,
     pub horizon: Vec4,
+    /// Clouds, stars, a picture. See [`SkyPreset`](super::SkyPreset) for
+    /// ready-made skies.
+    pub skybox: super::Skybox,
     /// Strength of light coming from the sky.
     pub ambient: f32,
     pub fog_density: f32,
@@ -728,6 +738,7 @@ impl Default for Environment {
         Self {
             sky: srgb(0.14, 0.42, 0.88),
             horizon: srgb(0.74, 0.86, 0.95),
+            skybox: super::Skybox::default(),
             ambient: 0.6,
             fog_density: 0.004,
             shadow_distance: 30.0,
@@ -800,6 +811,9 @@ pub struct FrameStats {
     pub hidden: u32,
     /// Passes over the scene or the screen.
     pub passes: u32,
+    /// Memory of the graphics card that images on models and sprites take, in
+    /// bytes.
+    pub image_memory: u64,
     /// Milliseconds the processor spent preparing the picture. The time the
     /// graphics card needs is not in it.
     pub prepare_ms: f32,
@@ -956,6 +970,37 @@ impl SimpleMeshes {
     }
 }
 
+/// How large the images on models are when they are sent to the graphics card.
+/// Smaller ones need less of its memory. Images for sprites and interfaces and
+/// pixel art always keep their size.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum TextureSize {
+    /// Goes with the quality: a quarter on low, half on medium, or else full.
+    #[default]
+    Auto,
+    Full,
+    Half,
+    Quarter,
+}
+
+impl TextureSize {
+    pub const ALL: [Self; 4] = [Self::Auto, Self::Full, Self::Half, Self::Quarter];
+
+    /// As scripts write it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Full => "full",
+            Self::Half => "half",
+            Self::Quarter => "quarter",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|size| size.name() == name)
+    }
+}
+
 /// The quality in use, and whether it may go down on its own.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -965,6 +1010,8 @@ pub struct Quality {
     /// [`Quality::SLOWEST`] pictures a second for a few seconds. It never
     /// steps up again by itself, so the picture does not flip back and forth.
     pub auto_tune: bool,
+    /// Can be changed at any time. The images follow over the next pictures.
+    pub textures: TextureSize,
 }
 
 impl Default for Quality {
@@ -972,6 +1019,7 @@ impl Default for Quality {
         Self {
             level: QualityLevel::High,
             auto_tune: false,
+            textures: TextureSize::Auto,
         }
     }
 }
@@ -1006,6 +1054,18 @@ impl Quality {
             allowed.look.bloom = 0.0;
         }
         allowed
+    }
+
+    /// How many times the width and height of images are halved.
+    pub fn texture_steps(&self) -> u32 {
+        match (self.textures, self.level) {
+            (TextureSize::Full, _) => 0,
+            (TextureSize::Half, _) => 1,
+            (TextureSize::Quarter, _) => 2,
+            (TextureSize::Auto, QualityLevel::Low) => 2,
+            (TextureSize::Auto, QualityLevel::Medium) => 1,
+            (TextureSize::Auto, _) => 0,
+        }
     }
 
     /// The share of the window's width and height that is drawn. The rest is
@@ -1113,6 +1173,7 @@ mod tests {
             Quality {
                 level,
                 auto_tune: false,
+                ..Default::default()
             }
             .limit(&scene)
         };
@@ -1134,6 +1195,7 @@ mod tests {
         let ultra = Quality {
             level: QualityLevel::Ultra,
             auto_tune: false,
+            ..Default::default()
         }
         .limit(&plain);
         assert!(ultra.ambient_occlusion == 0.0 && !ultra.reflections);
@@ -1149,6 +1211,7 @@ mod tests {
         let at = |level| Quality {
             level,
             auto_tune: false,
+            ..Default::default()
         };
         let high = at(QualityLevel::High);
         assert!(!variant.shown(1.0, 5.0, &high));

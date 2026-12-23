@@ -143,6 +143,8 @@ public static class Quality
     public static void Set(string name) => Host.Function("quality.set", name);
     /// <summary>With true the quality steps down by itself when the game stays below 50 pictures a second. It never steps up by itself.</summary>
     public static void Auto(bool on) => Host.Function("quality.auto", on);
+    /// <summary>How large the images on models are: "full", "half", "quarter", or "auto" to go with the quality.</summary>
+    public static void Textures(string size) => Host.Function("quality.textures", size);
     /// <summary>Whether the quality steps down by itself.</summary>
     public static bool IsAuto() => Host.Function("quality.is_auto").Bool;
 }
@@ -162,6 +164,12 @@ public static class Scene
     /// <summary>Leaves this scene and shows another one.</summary>
     public static void Load(string name) => Host.Function("scene.load", name);
     public static void Restart() => Host.Function("scene.restart");
+}
+
+public static class Sky
+{
+    /// <summary>Gives the game a ready-made sky and turns its sun to suit: "Clear", "Fair", "Overcast", "Storm", "Golden hour", "Sunset", "Night", "Aurora" or "Candy".</summary>
+    public static void Set(string name) => Host.Function("sky.set", name);
 }
 
 public static class Time
