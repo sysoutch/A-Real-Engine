@@ -21,7 +21,7 @@ const play = (query, port) => {
   const [game, renderer = ""] = query.split("&");
   return inChrome(phone, async ({ send, run, look, problems }) => {
     const touch = (type, ...fingers) => send("Input.dispatchTouchEvent", { type, touchPoints: fingers.map(([x, y, id]) => ({ x, y, id })) });
-    await send("Page.navigate", { url: build ? `${address}/${game}/?${renderer}` : `${address}/play/?game=${query}` });
+    await send("Page.navigate", { url: build ? `${address}/${game}/?${renderer}` : `${address}/play/${query.replace("&", "/?")}${query.includes("&") ? "" : "/"}` });
     for (let tries = 0; tries < 60 && !(await run(`!!document.querySelector("#touch button") || !!document.querySelector("canvas") && !document.querySelector("#status")`)); tries++) await wait(500);
     await wait(3000);
     const first = await look("start");

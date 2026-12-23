@@ -5,6 +5,15 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- Pictures for shared links (Taskitty 140): each game and each guide has its own, made by
+  `website/tools/share.py`. Services that show previews run no scripts and saw one page
+  for all games, so each game has a page of its own now, such as `/play/glyph_mine/`,
+  with its own title, text and picture. Older addresses with `?game=` lead there: the
+  page does it for visitors, and a rule in `nginx.conf` does it for such services, once
+  `deploy.ps1 -Setup` has installed it.
+  Checked on this computer: picture, size, title and text of all 21 pages as they come
+  without scripts, older addresses, games inside the first page, all four games with
+  WebGPU and WebGL. Not checked: the rule for nginx, and a real preview in a chat.
 - Music (AUD-5, Taskitty 138): Coin rush, the platformer, the landscape and Glyph Mine
   have a song each, made with the Beat Maker of URage (`games/tools/music.mjs`, songs in
   `games/tools/music`). Browsers have no threads for Kira's streaming, so `stream.rs`

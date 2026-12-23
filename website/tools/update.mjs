@@ -280,20 +280,26 @@ ${pages.map(([id, name]) => `        <a href="${root}docs/${id}.html">${name}</a
 // What shows where a link to a page is shared: in chats, on social networks
 // and in search results. The picture is made by tools/share.py.
 const home = "https://arealengine.com/";
-const share = (title, description, path, type = "website") => `<meta property="og:type" content="${type}">
+// Each game and guide has one of its own there.
+const FRONT = { file: "share", alt: "A meadow with a pond, pines and snowy hills, drawn by the engine. On it: A Real Engine, a game engine for 2D and 3D." };
+const shared = ({ file }) => {
+  if (!existsSync(join(site, "img", `${file}.jpg`))) throw new Error(`add ${file} to tools/share.py and run it`);
+  return `${home}img/${file}.jpg`;
+};
+const share = (title, description, path, type = "website", picture = FRONT) => `<meta property="og:type" content="${type}">
 <meta property="og:site_name" content="A Real Engine">
 <meta property="og:title" content="${escape(title)}">
 <meta property="og:description" content="${escape(description)}">
 <meta property="og:url" content="${home}${path}">
-<meta property="og:image" content="${home}img/share.jpg">
+<meta property="og:image" content="${shared(picture)}">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A meadow with a pond, pines and snowy hills, drawn by the engine. On it: A Real Engine, a game engine for 2D and 3D.">
+<meta property="og:image:alt" content="${escape(picture.alt)}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${escape(title)}">
 <meta name="twitter:description" content="${escape(description)}">
-<meta name="twitter:image" content="${home}img/share.jpg">`;
+<meta name="twitter:image" content="${shared(picture)}">`;
 
 // The same facts for machines, as schema.org describes them. Only what the
 // pages say themselves: no ratings, no invented numbers.
@@ -341,7 +347,7 @@ function guideData(id, title) {
       url: path,
       inLanguage: "en",
       dateModified: changed(`docs/${id}.md`),
-      image: pictures.length ? pictures.map(([, , , picture]) => `${home}${picture}`) : `${home}img/share.jpg`,
+      image: pictures.length ? pictures.map(([, , , picture]) => `${home}${picture}`) : shared({ file: `share/docs-${id}` }),
       author: maker,
       publisher: maker,
       about: { "@type": "SoftwareApplication", ...engine, name: "A Real Engine" },
@@ -361,7 +367,7 @@ const page = (id, title, body) => `<!DOCTYPE html>
 <title>${id ? titles[id] : "Docs: guides for the game engine"} – A Real Engine</title>
 <meta name="description" content="${escape(described(id))}">
 <link rel="canonical" href="${home}docs/${id ? `${id}.html` : ""}">
-${share(`${id ? titles[id] : "Docs"} – A Real Engine`, about(id), `docs/${id ? `${id}.html` : ""}`, id ? "article" : "website")}${id ? `\n<link rel="alternate" type="text/markdown" href="${id}.md">` : ""}
+${share(`${id ? titles[id] : "Docs"} – A Real Engine`, about(id), `docs/${id ? `${id}.html` : ""}`, id ? "article" : "website", { file: id ? `share/docs-${id}` : "share/docs", alt: `${id ? titles[id] : "Guides for the game engine"}, next to a picture from ${id ? "this guide" : "the editor"}.` })}${id ? `\n<link rel="alternate" type="text/markdown" href="${id}.md">` : ""}
 ${guideData(id, title)}
 ${pageIcons("../")}
 <link rel="stylesheet" href="../css/site.css">
@@ -416,7 +422,7 @@ writeFileSync(join(site, "llms.txt"), `# A Real Engine
 
 - Website: ${home}
 - Source code: https://github.com/sysoutch/arealengine
-- Games to try in a browser: ${home}play/?game=coin_rush, ${home}play/?game=glyph_mine, ${home}play/?game=landscape, ${home}play/?game=platformer
+- Games to try in a browser: ${home}play/coin_rush/, ${home}play/glyph_mine/, ${home}play/landscape/, ${home}play/platformer/
 - The engine is young. Android, Linux, macOS and iOS are planned and do not work yet. C# scripts do not run in browsers yet; Lua does.
 
 ## Guides
@@ -603,12 +609,38 @@ ${pageIcons("/")}
 <main class="wide lost" id="main">
   <h1>Nothing here. Not even a loading screen.</h1>
   <p>This page does not exist, or it moved.</p>
-  <p class="actions"><a class="button" href="/">To the first page</a> <a class="button second" href="/play/?game=coin_rush">Play Coin rush instead</a></p>
+  <p class="actions"><a class="button" href="/">To the first page</a> <a class="button second" href="/play/coin_rush/">Play Coin rush instead</a></p>
 </main>
 ${footer("/")}
 </body>
 </html>
 `);
+
+// A page for each game, so that a link to it shows the game, also to whoever
+// runs no scripts. They are copies of play/index.html with their own head.
+const games = {
+  coin_rush: ["Coin rush", "Collect the coins in five levels before the red ball gets you. Runs right in the browser, on phones too.", "An island in the sea with trees, coins on blocks of stone, the hero with a yellow cap and a red ball with spikes."],
+  glyph_mine: ["Glyph Mine", "Everything in this dark mine is made of letters. Find the word that opens the door, right in the browser.", "A dark mine made of colored letters: walls in the light of torches, a hero with a yellow helmet and a gem."],
+  platformer: ["Platformer", "Run, jump and collect coins in a 2D level with depth, light and shadows, smooth or as pixel art.", "A 2D level in front of snowy mountains: a hut with a straw roof, a palm, coins on grassy platforms and a red crab."],
+  landscape: ["Landscape", "Fly over grass that bends, snow with trails and water with waves, right in the browser.", "High grass on the shore of a pond, a red ball in the water and snowy hills behind it."],
+};
+const template = read(join(site, "play/index.html"));
+for (const [id, [name, about, alt]] of Object.entries(games)) {
+  const path = `play/${id}/`;
+  const title = `Play ${name} in the browser – A Real Engine`;
+  const picture = { file: `share/${id}`, alt };
+  const head = `<!-- Made by tools/update.mjs from play/index.html. -->
+<base href="../">
+<title>${title}</title>
+<meta name="description" content="${escape(about)}">
+<link rel="canonical" href="${home}${path}">
+${share(`${name} – play it in the browser`, about, path, "website", picture)}
+${data({ "@type": "VideoGame", name, description: about, url: `${home}${path}`, image: shared(picture), gamePlatform: "Web browser", applicationCategory: "Game", operatingSystem: "Any", isAccessibleForFree: true, offers: { "@type": "Offer", price: 0, priceCurrency: "EUR" }, author: maker })}
+`;
+  const made = template.replace('<html lang="en">', `<html lang="en" data-game="${id}">`).replace(/<title>[\s\S]*?(?=<link rel="icon")/, () => head);
+  if (!made.includes(`data-game="${id}"`) || !made.includes(head)) throw new Error("play/index.html has another head now");
+  writeFileSync(join(site, path, "index.html"), made);
+}
 
 // What there is to find, for search engines.
 const places = [
@@ -616,8 +648,11 @@ const places = [
   ["docs/", ["docs"]],
   ...pages.map(([id]) => [`docs/${id}.html`, [`docs/${id}.md`]]),
   ["play/", ["website/play/index.html"]],
+  ...Object.keys(games).map((id) => [`play/${id}/`, [`website/play/${id}`, `website/img/share/${id}.jpg`]]),
 ];
 const picturesOf = (path) => {
+  const game = path.match(/^play\/(\w+)\/$/);
+  if (game) return [`img/share/${game[1]}.jpg`];
   if (path.endsWith("/") || path === "") {
     return path ? [] : [...new Set([...read(first).matchAll(/<img[^>]* src="(img\/[\w-]+\.webp)"/g)].map(([, picture]) => picture))].filter((picture) => !/urage|bar/.test(picture));
   }

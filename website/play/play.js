@@ -1,4 +1,5 @@
-// Starts one of the games in this folder: index.html?game=coin_rush
+// Starts one of the games in this folder. Each has a page of its own, such as
+// play/coin_rush/, and index.html?game=coin_rush plays it inside other pages.
 // Add &style=low+poly or &style=pixel+art to start in that style, and &webgl to try it without WebGPU, as in older browsers.
 
 // `size` is that of game_bg.wasm in bytes. It only moves the loading bar. `back`
@@ -16,7 +17,16 @@ const games = {
 };
 
 const parameters = new URLSearchParams(location.search);
-const id = Object.hasOwn(games, parameters.get("game") ?? "") ? parameters.get("game") : "coin_rush";
+const wanted = document.documentElement.dataset.game ?? parameters.get("game") ?? "";
+const id = Object.hasOwn(games, wanted) ? wanted : "coin_rush";
+// Older links lead to the page of the game, so that whoever copies the address
+// shares the one that shows the game.
+if (id === wanted && !document.documentElement.dataset.game && window.top === window) {
+  parameters.delete("game");
+  const rest = parameters.toString();
+  location.replace(`${id}/${rest && `?${rest}`}`);
+  await new Promise(() => {});
+}
 const game = games[id];
 const message = document.getElementById("message");
 const bar = document.getElementById("bar");

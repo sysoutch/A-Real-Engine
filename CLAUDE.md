@@ -95,6 +95,10 @@ cargo fmt --check
   `![what it shows](../website/img/docs/x.webp "caption")`. For a clip, link its
   picture to the `.mp4`. New guides need a title, a line about them and a
   thumbnail (`update.mjs`, `small.py`).
+- The pictures that show where a link is shared: `python website/tools/share.py` makes
+  one for the first page, each game and each guide. A new game or guide needs a line
+  there, and a game also one in `games` of `update.mjs`, which writes its page
+  `website/play/<game>/index.html` from `website/play/index.html`.
 - New Phosphor icons for the website: `python website/tools/icons.py <name>`.
 - The player for games exported to browsers: `web\build.ps1 -Player` writes it to
   `dist/web_player`, where an editor built from source finds it. Build it again
