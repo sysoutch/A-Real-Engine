@@ -36,8 +36,8 @@ THINGS = {
     "palm": (None, 0, 5.4),
     "palm_back": (None, 0, 4.6),
     "tree": (None, 0, 6.6, (1, 1, 1), 0.022),
-    "ruin": (MODELS / "ruin.glb", 0, 3.9),
-    "ruin_back": (MODELS / "ruin.glb", 90, 3.0),
+    "ruin": (MODELS / "ruin.glb", 0, 3.9, (1, 1, 1), 0.016),
+    "ruin_back": (MODELS / "ruin.glb", 90, 3.0, (1, 1, 1), 0.016),
     "leafy": (None, 0, 4.8, (1, 1, 1), 0.022),
     "pine": (None, 0, 5.3),
     "rock": (RUSH / "rock.glb", 0, 0.9),
@@ -50,6 +50,9 @@ THINGS = {
     "crab": (MODELS / "crab.glb", 0, 0.85),
     "raft": (MODELS / "raft.glb", 0, 0.57),
 }
+
+# Trees whose models stand on a small light plate, which is taken away.
+ON_PLATES = {"tree", "leafy"}
 
 # Things in several pictures: the model, how it is turned, pixels of one picture,
 # what is on them, and its height in meters.
@@ -114,6 +117,19 @@ def save(name, picture, normals=None, small=None, quality=88):
     print(f"{name}: {picture.width} x {picture.height}, {size // 1024} KB")
 
 
+def without_plate(picture):
+    """Takes away what is light and gray at the foot of a tree."""
+    data = np.array(picture)
+    rows = np.flatnonzero(data[..., 3].max(1) > 24)
+    foot = rows[-1] - (rows[-1] - rows[0]) // 21
+    colors = data[foot:, :, :3].astype(int)
+    light = (colors.max(-1) > 135) & (np.ptp(colors, -1) < 26)
+    # Its rim is mixed with other colors.
+    grown = Image.fromarray(np.uint8(light) * 255).filter(ImageFilter.MedianFilter(3)).filter(ImageFilter.MaxFilter(5))
+    data[foot:, :, 3][np.asarray(grown) > 0] = 0
+    return Image.fromarray(data)
+
+
 def thing(name, folder):
     model, turn, height, paint, cut = (*THINGS[name], (1, 1, 1), 0)[:5]
     file = Path(folder) / f"{name}.png"
@@ -122,6 +138,8 @@ def thing(name, folder):
     else:
         run("bake_scenery", folder, name)
     big, bumps = Image.open(file).convert("RGBA"), Image.open(file.with_name(f"{name}_normal.png"))
+    if name in ON_PLATES:
+        big = without_plate(big)
     solid = big.getchannel("A").point(lambda a: 255 * (a > 24))
     if paint != (1, 1, 1):
         data = np.asarray(big) / 255
