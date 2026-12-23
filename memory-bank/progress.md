@@ -26,6 +26,16 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   landscape, Coin rush and Knockdown before and after; Chrome with WebGPU and WebGL.
   At High the outer map is at most 2048 pixels wide, so 10 to 30 meters away shadows
   are half as sharp as before in scenes that ask for 4096.
+  Resolution by itself (REND-26): with quality on auto, a slow 3D game draws a smaller
+  picture before the level goes down, and a larger one again when there is room. The
+  editor's Details show it as "Now 80 %", scripts have `quality.resolution`, and
+  `data-quality-now` has `scale=80` for the page, with the closest choice as
+  `resolution`. Checked: tests of slow graphics cards, slow processors and single slow
+  pictures, and the landscape at 3840 by 2160 in Chrome with heavy settings. With WebGPU
+  28 pictures a second became 64 to 66 within 5 seconds at 60 percent, with WebGL 48
+  became 60 to 74 at 80 percent. It went up again when the settings got lighter, and a
+  chosen resolution stayed. Not checked: a phone or a really weak computer, Firefox
+  and Safari.
 - 2D lights and shadows (REND-13): `Light2d` (lamp, sun, surroundings) and
   `Shadow2d`, with soft shadows, normal maps found by name (`x_normal.png`) and
   light that follows the pixels in pixel art. In the editor under Create → Light,

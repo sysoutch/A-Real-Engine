@@ -410,7 +410,7 @@ fn game(api: &mut ScriptApi) {
         world.resource_mut::<Quality>().level = level;
         Ok(())
     })
-    .function("quality.auto", "on", "With `true` the quality steps down by itself when the game stays below 50 pictures a second. It never steps up by itself", |world, args| {
+    .function("quality.auto", "on", "With `true` the picture gets cheaper by itself when the game stays below 50 pictures a second: first a 3D picture is drawn smaller, and larger again when there is room, then the quality steps down. It never steps up by itself", |world, args| {
         world.resource_mut::<Quality>().auto_tune = args.flag(0)?;
         Ok(())
     })
@@ -435,6 +435,9 @@ fn game(api: &mut ScriptApi) {
         }
         world.resource_mut::<Quality>().set_part(part, detail);
         Ok(())
+    })
+    .function("quality.resolution", "", "How much of the window's width and height is drawn now, 0 to 1. Texts and buttons are always drawn in full", |world, _| {
+        Ok(world.resource::<Quality>().resolution())
     })
     .function("quality.is_auto", "", "Whether the quality steps down by itself", |world, _| {
         Ok(world.resource::<Quality>().auto_tune)

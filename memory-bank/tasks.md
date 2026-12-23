@@ -65,7 +65,7 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
 - [x] REND-22 Screen space reflections on smooth surfaces, puddles and water
 - [~] REND-24 Speed for big scenes. Done: many copies in one draw, frustum culling, pieces of large meshes, occlusion culling, one low-poly step by distance, quality levels with auto-tune, mipmaps, programs built ahead. Simpler versions by distance, made by the engine. Missing, most useful first:
   - [x] REND-25 Shadows: near and far maps (cascades), and keep the shadows of things that stand still instead of drawing them every frame
-  - [ ] REND-26 Lower resolution of the 3D picture by itself when a frame takes too long, before other things get worse
+  - [x] REND-26 Lower resolution of the 3D picture by itself when a frame takes too long, before other things get worse
   - [ ] REND-27 Grass and bushes thin out with distance instead of ending
   - [x] REND-28 Simpler versions of every model from afar, made by the engine while the game runs (`steps.rs`). Impostors are not needed for now: the coarsest step is about as cheap
   - [x] REND-29 Texture sizes by quality, changed while the game runs

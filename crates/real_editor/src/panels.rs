@@ -453,8 +453,9 @@ impl Workspace {
                     });
                 }
                 let hint = format!(
-                    "While the game plays, the quality steps down one level when the picture \
-                     stays below {} pictures a second. It never steps up by itself.",
+                    "While the game plays and stays below {} pictures a second, a 3D picture \
+                     gets smaller, and larger again when there is room. If that is not \
+                     enough, the quality steps down one level. It never steps up by itself.",
                     Quality::SLOWEST
                 );
                 let auto = Button::new(icons::MAGIC_WAND, &hint).text("Auto");
@@ -1437,15 +1438,25 @@ fn quality_details(ui: &mut Ui, quality: &mut Quality, spots: &mut Vec<(String, 
                 let (icon, color, name, hint) = part_words(part);
                 ui.label(widgets::label(icon, color, name))
                     .on_hover_text(hint);
-                widgets::group(ui, |ui| {
-                    for detail in part.choices() {
-                        let name = detail_words(part, *detail);
-                        let button = Button::new("", hint).text(name);
-                        let button = button.on(quality.part(part) == *detail).show(ui);
-                        spots.push((format!("{} {name}", part.name()), button.rect));
-                        if button.clicked() {
-                            quality.set_part(part, Some(*detail));
+                ui.horizontal(|ui| {
+                    widgets::group(ui, |ui| {
+                        for detail in part.choices() {
+                            let name = detail_words(part, *detail);
+                            let button = Button::new("", hint).text(name);
+                            let button = button.on(quality.part(part) == *detail).show(ui);
+                            spots.push((format!("{} {name}", part.name()), button.rect));
+                            if button.clicked() {
+                                quality.set_part(part, Some(*detail));
+                            }
                         }
+                    });
+                    let smaller = part == QualityPart::Resolution && quality.auto_resolution < 1.0;
+                    if smaller && quality.auto_tune && quality.own_part(part).is_none() {
+                        let now = format!("Now {:.0} %", quality.resolution() * 100.0);
+                        let label = ui.label(widgets::label(icons::MAGIC_WAND, BLUE, &now));
+                        let hint = "Auto made the picture smaller, because the game was slow. \
+                                Choose a size to keep that one.";
+                        spots.push(("resolution now".into(), label.on_hover_text(hint).rect));
                     }
                 });
                 if quality.own_part(part).is_some() {
@@ -1465,7 +1476,8 @@ fn part_words(part: QualityPart) -> (&'static str, Color32, &'static str, &'stat
             icons::FRAME_CORNERS,
             BLUE,
             "Resolution",
-            "How much of the window's width and height is drawn. The rest is stretched.",
+            "How much of the window's width and height is drawn. The rest is stretched. Auto \
+             makes it smaller when a 3D game is slow. Texts and buttons stay sharp.",
         ),
         QualityPart::Antialiasing => (
             icons::LINE_SEGMENTS,

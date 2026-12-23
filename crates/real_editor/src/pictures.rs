@@ -975,6 +975,13 @@ fn replacer_tour(robot: &mut Robot, place: &Path, folder: &Path) -> Result<(), S
     robot.click(shadows);
     robot.wait(60);
     robot.save_picture(&folder.join("2b-quality-details.png"))?;
+    let mut smaller = robot.workspace().quality_shown();
+    smaller.auto_resolution = 0.8;
+    robot.workspace().set_quality(smaller);
+    let now = robot.spot("models Low")?;
+    robot.point(now);
+    robot.wait(20);
+    robot.save_picture(&folder.join("2c-quality-smaller.png"))?;
     robot.click(details);
     robot.wait(3);
     let medium = robot.spot("quality Medium")?;
