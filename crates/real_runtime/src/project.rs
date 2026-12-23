@@ -12,6 +12,7 @@ use real_script::{Saves, ScriptFiles};
 use real_ui::Font;
 use serde::{Deserialize, Serialize};
 
+use crate::loading::Later;
 use crate::pack::Files;
 use crate::MaterialFile;
 
@@ -322,10 +323,10 @@ pub fn pack_file(path: &Path, bytes: &[u8]) -> Result<Vec<u8>, String> {
 
 /// What marks the pixel-art version of an image: "hero_pixel.png" belongs to
 /// "hero.png".
-const PIXEL_ENDING: &str = "_pixel";
+pub(crate) const PIXEL_ENDING: &str = "_pixel";
 
 /// `hero_normal.png` says where the parts of `hero.png` face, for 2D lights.
-const NORMAL_ENDING: &str = "_normal";
+pub(crate) const NORMAL_ENDING: &str = "_normal";
 
 /// The image that its pixel-art version and normal maps belong to, without its
 /// ending. All others belong to themselves.
@@ -335,7 +336,7 @@ pub(crate) fn plain_image(name: &str) -> &str {
     stem.strip_suffix(PIXEL_ENDING).unwrap_or(stem)
 }
 
-fn is_pixel_version(name: &str) -> bool {
+pub(crate) fn is_pixel_version(name: &str) -> bool {
     let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
     let stem = stem.strip_suffix(NORMAL_ENDING).unwrap_or(stem);
     stem.ends_with(PIXEL_ENDING)
@@ -343,7 +344,7 @@ fn is_pixel_version(name: &str) -> bool {
 
 /// Lets an image know its pixel-art version and its normal map, whichever of
 /// them is loaded last.
-fn pair_images(world: &mut World, name: &str) {
+pub(crate) fn pair_images(world: &mut World, name: &str) {
     let Some((_, ending)) = name.rsplit_once('.') else {
         return;
     };
@@ -440,6 +441,19 @@ pub fn open(folder: &Path) -> Result<App, String> {
     Ok(app)
 }
 
+/// Whether a file is text that can name other files and materials.
+fn names_others(file: &str) -> bool {
+    [
+        ".ron",
+        SCRIPT_END,
+        CSHARP_END,
+        JAVASCRIPT_END,
+        TYPESCRIPT_END,
+    ]
+    .iter()
+    .any(|end| file.ends_with(end))
+}
+
 /// Sets up a game from the files of a project, which can come from anywhere,
 /// such as the program itself. The names are the paths inside the project's
 /// folder.
@@ -460,15 +474,14 @@ pub fn add_files(app: &mut App, mut files: Files) -> Result<(), String> {
     app.insert_resource(Saves::new(SaveStore::of_game(&settings.name)));
     // Browsers should not prepare water and ice for a game that has none.
     let named = |material: &str| {
-        let names = [format!("\"{material}\""), format!("'{material}'")];
+        let names = ['"', '\'', '`'].map(|quote| format!("{quote}{material}{quote}"));
         files.iter().any(|(file, bytes)| {
-            let is_text = file.ends_with(".ron") || file.ends_with(".lua") || file.ends_with(".cs");
             let has = |name: &String| {
                 bytes
                     .windows(name.len())
                     .any(|part| part == name.as_bytes())
             };
-            is_text && names.iter().any(has)
+            names_others(file) && names.iter().any(has)
         })
     };
     let spare: Vec<_> = {
@@ -478,8 +491,22 @@ pub fn add_files(app: &mut App, mut files: Files) -> Result<(), String> {
     };
     app.insert_resource(SpareMaterials(spare));
     let mut materials = Vec::new();
+    let mut later = Later {
+        nearest: settings.pixel_art,
+        files: Vec::new(),
+        texts: Vec::new(),
+    };
     for (name, bytes) in files {
-        let result = match AssetKind::of(&name) {
+        let kind = AssetKind::of(&name);
+        if let Some(kind @ (AssetKind::Image | AssetKind::Model)) = kind {
+            later.files.push((kind, name, bytes));
+            continue;
+        }
+        if names_others(&name) {
+            let text = String::from_utf8_lossy(&bytes).into_owned();
+            later.texts.push((name.clone(), text));
+        }
+        let result = match kind {
             Some(AssetKind::Material) => ron::de::from_bytes::<MaterialFile>(&bytes)
                 .map(|file| materials.push((name.clone(), file)))
                 .map_err(|error| error.to_string()),
@@ -487,6 +514,13 @@ pub fn add_files(app: &mut App, mut files: Files) -> Result<(), String> {
             None => Ok(()),
         };
         if let Err(error) = result {
+            log::error!("{name}: {error}");
+        }
+    }
+    // What the first scene shows has to be there. The rest follows while the
+    // game runs.
+    for (kind, name, bytes) in later.start(&mut app.world, &settings.main_scene) {
+        if let Err(error) = load_bytes(&mut app.world, &settings, kind, &name, bytes) {
             log::error!("{name}: {error}");
         }
     }
@@ -516,12 +550,13 @@ mod tests {
             ),
             text("scenes/main.scene.ron", "(version: 1, entities: [])"),
             text("scripts/pond.lua", "local wet = 'water' -- and snow"),
+            text("scripts/cold.ts", "const cold: string = `ice` // and grass"),
         ];
         add_files(&mut app, files).unwrap();
         let materials = app.world.resource::<Assets<Material>>();
         let spare = &app.world.resource::<SpareMaterials>().0;
         let waits = |name| spare.contains(&materials.find(name).unwrap());
-        assert!(!waits("water"));
+        assert!(!waits("water") && !waits("ice"));
         assert!(waits("snow") && waits("grass"));
     }
 

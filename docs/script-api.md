@@ -34,6 +34,9 @@ for how to write scripts. Arguments in brackets can be left out.
 - `input.pad_pressed(button)`: Whether a gamepad button was just pressed
 - `input.scroll()`: How far the mouse wheel turned since the last frame
 - `input.touch()`: Whether the player uses fingers: on a phone or tablet, or after touching the screen. For hints that name the right controls
+- `loading.is_ready(name)`: Whether a scene, a prefab, a model or an image is loaded with everything in it. Until then it can be used already, but it is not shown, or only parts of it
+- `loading.progress([name])`: How much of a scene, a prefab, a model or an image is loaded, from 0 to 1. Without a name, how much of the whole game
+- `loading.start(name)`: Loads a scene, a prefab, a model or an image before all others, because the game needs it soon
 - `particles.play(effect, place, [options])`: Shows `"fire"`, `"embers"`, `"smoke"`, `"sparks"`, `"explosion"`, `"snow"`, `"rain"`, `"splash"`, `"magic"`, `"glitter"`, `"confetti"` or `"dust"` once. Options: `scale`
 - `physics.at(place)`: A list of the objects with a collider around a point, for example under the mouse
 - `physics.near(place, radius, [ignore])`: A list of the objects with a collider that reach into a ball or circle
@@ -49,7 +52,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `quality.textures(size)`: How large the images on models are: `"full"`, `"half"`, `"quarter"`, or `"auto"` to go with the quality. Smaller ones need less memory. Can change while the game runs
 - `save.read(name)`: What save.write kept under this name, or nil
 - `save.write(name, value)`: Keeps a value for the next time the game is played: a number, text, true or false, a vector or a table of them. nil forgets it. The name is made of letters, digits, - and _
-- `scene.load(name)`: Leaves this scene and shows another one
+- `scene.load(name)`: Leaves this scene and shows another one. If that is not loaded yet, this scene goes on until it is
 - `scene.name()`: The name of the scene that is shown
 - `scene.restart()`: Starts this scene again
 - `sky.set(name)`: Gives the game a ready-made sky and turns its sun to suit: Clear, Fair, Overcast, Storm, Golden hour, Sunset, Night, Aurora or Candy

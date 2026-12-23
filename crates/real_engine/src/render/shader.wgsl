@@ -42,6 +42,7 @@ struct Globals {
     sky_glow: vec4<f32>,      // color around a low sun, strength
     sky_more: vec4<f32>,      // size of the sun, it is a moon, looks into clouds, brightness of the picture
     sky_image: vec4<f32>,     // how far the picture is turned, 0 to 1
+    plants: vec4<f32>,        // how many meters away plants begin to thin out, zero if they never do
     detail: vec4<f32>,        // water and snow: 0 low, 1 medium, 2 high; share of the blades of grass, the picture keeps true light
     presences: array<vec4<f32>, 8>, // position, radius
     points: array<PointLight, 8>,
@@ -3264,9 +3265,63 @@ fn plant_hidden(uv_x: f32) -> bool {
 // A place that is never drawn, for all corners of a hidden triangle.
 const NOWHERE: vec4<f32> = vec4<f32>(2.0, 2.0, 2.0, 1.0);
 
+// How plants thin out with the distance. The processor leaves out what cannot
+// show by the same numbers, see plants.rs.
+const FLOWERS_STAY: f32 = 2.0;
+const LEAVES_STAY: f32 = 5.0;
+const FEWEST_PLANTS: f32 = 0.12;
+
+struct Plant {
+    world: vec3<f32>,
+    grown: f32, // from 0, sunk into the ground, to 1
+    uv: vec2<f32>,
+};
+
+// Where a vertex of a plant is before the wind. Every plant has a random
+// number, and the ones with a high number go first. What is left gets wider, so
+// that the ground stays as covered as it was.
+fn plant_place(v: VertexIn, i: InstanceIn) -> Plant {
+    let matrix = model_matrix(i);
+    var plant = Plant((matrix * vec4<f32>(v.position, 1.0)).xyz, 1.0, v.uv);
+    // White means that the mesh is not sorted for this.
+    if globals.plants.x <= 0.0 || all(v.color > vec4<f32>(0.99)) {
+        return plant;
+    }
+    // From the middle of the plant to this corner, and up from its root.
+    let part = (v.color.xyz * 255.0 - 127.0) / 127.0;
+    let side = (matrix * vec4<f32>(part * abs(part), 0.0)).xyz;
+    let up = matrix[1].xyz * v.color.w * v.color.w * 4.0;
+    let root = plant.world - side - up;
+    let near = globals.plants.x * length(matrix[1].xyz)
+        / max(distance(root, globals.camera.xyz), 0.01);
+    let share = globals.detail.z * max(near, FEWEST_PLANTS);
+    let kind = floor(v.uv.x);
+    let blade = kind < GRASS_STEM;
+    let stay = select(select(FLOWERS_STAY, LEAVES_STAY, kind >= GRASS_LEAF), 1.0, blade);
+    let rank = fract(v.uv.x) / stay;
+    plant.grown = clamp((share - rank) / (0.25 * rank + 0.02), 0.0, 1.0);
+    // The share of its kind that is left, compared to right here.
+    let left = clamp(select(share * stay, near, blade), FEWEST_PLANTS, 1.0);
+    // Blades only get wider. The others grow in every direction, so they need
+    // less of it. A little more than that makes up for blades on their way
+    // into the ground.
+    var wider = select(inverseSqrt(left), pow(left, -1.1), blade);
+    if !blade && kind < GRASS_LEAF {
+        // Many large flowers would turn a far meadow into confetti.
+        wider = min(wider, 1.4);
+    }
+    plant.world = root + up * plant.grown + side * plant.grown * wider;
+    // The random number also gives blades and leaves their color. Spread over
+    // what is left, it goes on showing all of them from afar.
+    if blade || kind >= GRASS_LEAF {
+        plant.uv.x = kind + min(fract(v.uv.x) / left, 0.998);
+    }
+    return plant;
+}
+
 // Where wind and passers-by put a vertex of a blade. W is how strong the gust is.
-fn grass_place(v: VertexIn, i: InstanceIn) -> vec4<f32> {
-    var world = (model_matrix(i) * vec4<f32>(v.position, 1.0)).xyz;
+fn grass_place(v: VertexIn, i: InstanceIn, plant: Plant) -> vec4<f32> {
+    var world = plant.world;
     let t = globals.camera.w * material.params.y;
     // Bushes are stiffer than blades and flowers.
     var soft = select(1.0, 0.3, floor(v.uv.x) >= GRASS_LEAF);
@@ -3278,7 +3333,7 @@ fn grass_place(v: VertexIn, i: InstanceIn) -> vec4<f32> {
     let gust = noise(world.xz * 0.16 - vec2<f32>(t * 0.9, t * 0.55));
     let flutter = sin(t * 5.0 + fract(v.uv.x) * 40.0 + world.x) * 0.12;
     // The tip moves most, the root stays where it is.
-    let height = v.uv.y * v.uv.y;
+    let height = v.uv.y * v.uv.y * plant.grown;
     let bend = (gust * 1.3 - 0.25 + flutter) * material.params.x * height * soft;
     var pushed = 0.0;
     for (var k = 0; k < i32(globals.counts.z); k++) {
@@ -3304,11 +3359,12 @@ fn grass_place(v: VertexIn, i: InstanceIn) -> vec4<f32> {
 @vertex
 fn vs_grass(v: VertexIn, i: InstanceIn) -> Varyings {
     var out: Varyings;
-    let place = grass_place(v, i);
+    let plant = plant_place(v, i);
+    let place = grass_place(v, i, plant);
     out.clip = globals.view_proj * vec4<f32>(place.xyz, 1.0);
     out.world = place.xyz;
     out.normal = world_normal(model_matrix(i), v.normal);
-    out.uv = v.uv;
+    out.uv = plant.uv;
     out.color = vec4<f32>(i.color.rgb, place.w);
     out.origin = i.m3.xyz;
     if plant_hidden(v.uv.x) {
@@ -3323,7 +3379,7 @@ fn vs_depth_grass(v: VertexIn, i: InstanceIn) -> @builtin(position) vec4<f32> {
     if plant_hidden(v.uv.x) {
         return NOWHERE;
     }
-    return globals.view_proj * vec4<f32>(grass_place(v, i).xyz, 1.0);
+    return globals.view_proj * vec4<f32>(grass_place(v, i, plant_place(v, i)).xyz, 1.0);
 }
 
 @fragment

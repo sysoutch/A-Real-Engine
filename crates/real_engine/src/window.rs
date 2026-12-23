@@ -169,7 +169,7 @@ fn is_touch_device() -> bool {
         .is_some_and(|query| query.matches())
 }
 
-pub(crate) fn run(#[allow(unused_mut)] mut app: App) -> Result<(), EventLoopError> {
+pub(crate) fn run(mut app: App) -> Result<(), EventLoopError> {
     #[cfg(target_arch = "wasm32")]
     if is_touch_device() {
         use crate::render::{Quality, QualityLevel};
@@ -197,6 +197,7 @@ pub(crate) fn run(#[allow(unused_mut)] mut app: App) -> Result<(), EventLoopErro
     }));
     crate::show_log();
     let event_loop = EventLoop::new()?;
+    app.world.init_resource::<crate::render::Uploads>();
     // A program of its own asks again right away, and the display holds each
     // frame until it is shown. In a browser that asking is a stream of small
     // tasks, which leaves the browser too little room to draw: it showed

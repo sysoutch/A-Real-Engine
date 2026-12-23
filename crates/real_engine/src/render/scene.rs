@@ -34,6 +34,20 @@ pub struct Image {
 }
 
 impl Image {
+    /// Stands for an image that is not loaded yet. What uses it is not shown.
+    pub fn empty(nearest: bool) -> Self {
+        Self {
+            width: 0,
+            height: 0,
+            rgba: Vec::new(),
+            nearest,
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.width == 0 || self.height == 0
+    }
+
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, image::ImageError> {
         let decoded = image::load_from_memory(bytes)?.into_rgba8();
         Ok(Self {
@@ -1132,7 +1146,8 @@ pub enum QualityPart {
     Water,
     /// Bumps, cracks deep in the ice, and glitter.
     Snow,
-    /// How many of the blades of grass are drawn.
+    /// How many of the blades of grass are drawn, and from where on grass,
+    /// flowers and the leaves of bushes thin out.
     Plants,
     /// Stones that stand out of the ground, and how far away they still do.
     Ground,
@@ -1196,8 +1211,10 @@ impl QualityPart {
         match self {
             Self::Shadows => &[Off, Low, Medium, High, Ultra],
             Self::Antialiasing | Self::SoftEdges => &[Off, Low, High, Ultra],
-            Self::Ground | Self::Clouds | Self::Models => &[Low, Medium, High, Ultra],
-            Self::Resolution | Self::Water | Self::Snow | Self::Plants => &[Low, Medium, High],
+            Self::Plants | Self::Ground | Self::Clouds | Self::Models => {
+                &[Low, Medium, High, Ultra]
+            }
+            Self::Resolution | Self::Water | Self::Snow => &[Low, Medium, High],
             Self::CornerShade | Self::Glow | Self::Reflections => &[Off, High],
         }
     }
@@ -1411,6 +1428,17 @@ impl Quality {
             Detail::Off | Detail::Low => 0.4,
             Detail::Medium => 0.7,
             Detail::High | Detail::Ultra => 1.0,
+        }
+    }
+
+    /// Up to how many meters away every blade of grass stands. Behind that
+    /// they get fewer and wider.
+    pub(super) fn plants_reach(&self) -> f32 {
+        match self.part(QualityPart::Plants) {
+            Detail::Off | Detail::Low => 10.0,
+            Detail::Medium => 12.0,
+            Detail::High => 16.0,
+            Detail::Ultra => 28.0,
         }
     }
 

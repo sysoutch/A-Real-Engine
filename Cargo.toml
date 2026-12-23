@@ -51,6 +51,9 @@ gltf = { version = "1.4.1", default-features = false, features = [
 ] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 js-sys = "0.3"
+# What `image` uses itself, to unpack a few rows at a time.
+png = "0.18"
+zune-jpeg = "0.5"
 kira = "0.12.6"
 # The decoders that kira uses, for music in browsers. The same version and features.
 symphonia = { version = "0.6", default-features = false, features = ["flac", "mp3", "ogg", "pcm", "vorbis", "wav"] }
