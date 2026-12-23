@@ -43,7 +43,7 @@ pub fn only_in_models(files: &Files, parts: &Files) -> Vec<String> {
     for (name, bytes) in files {
         let is_text = !matches!(
             kind(name),
-            Some(AssetKind::Image | AssetKind::Model | AssetKind::Sound | AssetKind::Font)
+            Some(AssetKind::Image | AssetKind::Model | AssetKind::Sound | AssetKind::Font | AssetKind::Terrain)
         );
         if is_text && !find_names(&String::from_utf8_lossy(bytes), &images, &mut used) {
             return Vec::new();

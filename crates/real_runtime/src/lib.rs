@@ -10,6 +10,7 @@ mod pack;
 mod parts;
 mod project;
 mod script;
+mod terrain;
 
 pub use material::MaterialFile;
 pub use model::{add_model, full_name, low_poly_name, MeshCollider, MeshShape};
@@ -20,8 +21,9 @@ pub use pack::{
 pub use parts::{only_in_models, parts_of_models};
 pub use project::{
     add_files, open, pack_file, read_materials, AssetKind, Platform, Project, ProjectSettings,
-    CSHARP_END, MATERIAL_END, PREFAB_END, SCENE_END, SCRIPT_END, SPRITE_END,
+    CSHARP_END, MATERIAL_END, PREFAB_END, SCENE_END, SCRIPT_END, SPRITE_END, TERRAIN_END,
 };
+pub use terrain::BUILTIN_TERRAIN;
 
 use real_audio::{Sound, Synth};
 use real_engine::prelude::*;
@@ -37,6 +39,7 @@ pub fn plugin(app: &mut App) {
         .add_plugin(real_ui::plugin)
         .add_plugin(model::plugin)
         .add_plugin(script::plugin)
+        .add_plugin(terrain::plugin)
         .add_plugin(interface::plugin)
         .add_plugin(animation::plugin);
     components::register(&mut app.world.resource_mut());
@@ -44,7 +47,7 @@ pub fn plugin(app: &mut App) {
 }
 
 /// Names of the materials that come with the engine.
-pub const BUILTIN_MATERIALS: [&str; 12] = [
+pub const BUILTIN_MATERIALS: [&str; 14] = [
     "default",
     "water",
     "snow and ice",
@@ -57,6 +60,8 @@ pub const BUILTIN_MATERIALS: [&str; 12] = [
     "path bend",
     "path crossing",
     "railway",
+    "terrain",
+    "terrain with beach",
 ];
 
 /// The size of a piece of ground with a path on it.
@@ -195,6 +200,8 @@ fn builtin_material(name: &str) -> Material {
         "snow" => PathEdge::Snow.material(),
         "ice" => PathEdge::Ice.material(),
         "railway" => Material::railway(),
+        "terrain" => Material::terrain(),
+        "terrain with beach" => real_terrain::StartShape::Arch.material(),
         "path" => path(PathShape::Straight),
         "path bend" => path(PathShape::Bend),
         "path crossing" => path(PathShape::Crossing),

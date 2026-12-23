@@ -34,6 +34,7 @@ pub struct Terrain {
 impl Terrain {
     pub const GRASS_HEIGHT: f32 = 0.42;
     pub const GRASS_AMOUNT: f32 = 45.0;
+    pub const FRICTION: f32 = 0.8;
 
     pub fn new(volume: Handle<Volume>, material: Handle<Material>) -> Self {
         Self {
@@ -43,7 +44,7 @@ impl Terrain {
             grass_height: Self::GRASS_HEIGHT,
             grass_amount: Self::GRASS_AMOUNT,
             solid: true,
-            friction: 0.8,
+            friction: Self::FRICTION,
         }
     }
 

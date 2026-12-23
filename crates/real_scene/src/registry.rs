@@ -39,6 +39,8 @@ pub enum Hint {
     Image,
     Sound,
     Font,
+    /// Ground made of volume.
+    Terrain,
     Animation,
     /// The name of an icon.
     Icon,

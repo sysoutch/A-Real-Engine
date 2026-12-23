@@ -41,6 +41,7 @@ impl MaterialFile {
             Surface::SnowIce => Material::snow_ice(),
             Surface::Grass => Material::grass(),
             Surface::Ground => Material::ground(),
+            Surface::Terrain => Material::terrain(),
         };
         Self::describe(&material, &Assets::default())
     }
@@ -105,6 +106,7 @@ impl MaterialFile {
                 "Color from ground",
             ],
             Surface::Ground => ["Detail size", "Bumps", "Pebbles", "Bare patches"],
+            Surface::Terrain => ["Detail size", "Bumps", "Sand below", "Steepest grass"],
         }
     }
 
@@ -121,6 +123,8 @@ impl MaterialFile {
                 ("Light on the ground", 3.0),
                 ("Rings", 3.0),
             ],
+            // The first three are the color of earth.
+            Surface::Terrain => [("", 0.0), ("", 0.0), ("", 0.0), ("Rock layers", 1.5)],
             Surface::SnowIce => [("Trail depth", 3.0), ("", 0.0), ("", 0.0), ("", 0.0)],
             Surface::Grass => [
                 ("Hue variation", 2.0),
@@ -141,7 +145,7 @@ impl MaterialFile {
             Surface::Ground => Some(
                 "The color of the ground. Green and yellow places get turf, brown and gray ones bare earth",
             ),
-            Surface::Water | Surface::SnowIce => None,
+            Surface::Water | Surface::SnowIce | Surface::Terrain => None,
         }
     }
 }
