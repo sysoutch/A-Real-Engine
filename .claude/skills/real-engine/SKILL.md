@@ -145,6 +145,11 @@ not in the world. They have no `position` of the world.
   images, normal maps, pixel art and a prefab with animations from a model of
   the project and shows them to you. The recipe stays, so change it, or call
   `sprite_make` after the model changed, instead of editing the images.
+- If there is no model, `model_generate` makes one from words or an image with
+  URage Now, if that program runs on the user's computer. It takes minutes of
+  their graphics card, so ask first, make one at a time, and look at the picture
+  that `model_generate_status` shows. Only single things, never ground, hills,
+  beaches or water. Build larger things from several models.
 - `Shadow2d` stops the light. Without `size` it is as large as the sprite.
 - The engine pairs images by name: `x_normal.png` shapes the light on `x.png`,
   and `x_pixel.png` is shown after `style.set("pixel art")`.

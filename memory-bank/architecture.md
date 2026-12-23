@@ -97,6 +97,12 @@ that games never load. `Studio` has a renderer of its own, which
 fingerprint of recipe and model tells whether the images are up to date, and
 those of the images whether somebody painted on them (`sprites/files.rs`).
 
+Models from URage Now: `real_editor::urage` speaks HTTP with that program, on
+this computer only (`http.rs`). `work.rs` does the four steps on a thread, one
+after the other, and waits while URage Now has another job. What is finished is
+kept, so a failed step can be done again alone. `fake.rs` stands in for the
+program in tests and pictures, so nothing is ever generated there.
+
 Worlds: `real_editor::via` starts the program Via, reads its build folder
 (`via-build-1`: `manifest.json` and NumPy files; x east, y north, z up) and
 writes files into `worlds/<name>`. `program.rs` finds, installs and runs it,

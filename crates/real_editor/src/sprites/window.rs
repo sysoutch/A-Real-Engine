@@ -1510,7 +1510,7 @@ fn bottom(
             let replace = widgets::primary(ui, icons::ARROWS_CLOCKWISE, "Replace", true);
             spots.push(("replace images".into(), replace.rect));
             clicked.replace = replace.clicked();
-            status(ui, icons::WARNING, WARN, &words, &files);
+            widgets::status(ui, icons::WARNING, WARN, &words, &files);
         });
         return;
     }
@@ -1572,7 +1572,7 @@ fn bottom(
     };
     if narrow {
         ui.allocate_ui_with_layout(vec2(size.x, 26.0), row, |ui| {
-            status(ui, icon, color, &words, &words);
+            widgets::status(ui, icon, color, &words, &words);
         });
         ui.add_space(6.0);
         ui.allocate_ui_with_layout(size, right, |ui| {
@@ -1585,18 +1585,7 @@ fn bottom(
         ui.allocate_ui_with_layout(size, right, |ui| {
             buttons(ui, open, spots);
             itself(ui, open, spots);
-            status(ui, icon, color, &words, &words);
+            widgets::status(ui, icon, color, &words, &words);
         });
     }
-}
-
-/// How things are, in the room that is left.
-fn status(ui: &mut Ui, icon: &str, color: Color32, words: &str, more: &str) {
-    let width = ui.available_width();
-    let row = egui::Layout::left_to_right(egui::Align::Center);
-    ui.allocate_ui_with_layout(vec2(width, 26.0), row, |ui| {
-        ui.label(RichText::new(icon).font(solid(17.0)).color(color));
-        let label = egui::Label::new(words).truncate().selectable(false);
-        ui.add(label).on_hover_text(more);
-    });
 }

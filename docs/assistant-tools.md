@@ -209,6 +209,24 @@ Changes single settings of an object's particle effect, and leaves the others al
 - `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
 - `set`: Settings by name, as particles_get shows them, for example {"rate": 60, "lifetime": [0.5, 1.2], "gravity": [0, 2, 0], "shape": "Cone(angle: 0.3, radius: 0.2)", "color": [[0, [1, 0.6, 0.2, 1]], [1, [1, 0, 0, 0]]]}.
 
+## model_generate
+
+Makes a 3D model of one single thing from words or from a picture with URage Now, a program of its own that has to run on the user's computer: a picture, a model from it, a clean mesh, and a low-poly version. Writes models/<name>.glb and models/<name>_low.glb into the project. This keeps the user's graphics card busy for several minutes, so only do it when the user asked for a model or agreed. Answers at once; follow the work with model_generate_status. Only one is made at a time. Never use it for ground, hills, beaches or water: use world_build, or planes with a material.
+
+- `about`: What it is, how it looks and what it is made of, such as: a wooden treasure chest with iron bands, painted by hand. One thing, seen as a whole. Larger things are put together from several models.
+- `faces`: 3000 for something simple, 6000 if left out, 12000 for something with many parts.
+- `low_faces`: Of the low-poly version. A tenth of `faces` if left out.
+- `name`, needed: The name of the model.
+- `picture`: An image of the project to make it from, instead of words.
+- `replace`: Replace the model of this name that is there.
+
+## model_generate_status
+
+Says how the model that model_generate makes is coming along, and shows the picture it is made from. Look about every 30 seconds. If a step failed, says why; `again` goes on where it stopped.
+
+- `again`: Go on after something failed, without repeating what is finished.
+- `cancel`: Give it up.
+
 ## sprite_get
 
 Sprites that are made from 3D models. Each is a recipe, sprites/<name>.sprite.ron, that says how a model is photographed; the images and a prefab are made from it, again after every change. Without a name, lists the recipes and whether their images are up to date. With a name, shows the recipe with all its values, its files, and the animations of its model.

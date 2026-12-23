@@ -40,6 +40,7 @@ mod templates;
 mod tests;
 mod theme;
 mod thumbs;
+mod urage;
 mod via;
 mod widgets;
 mod workspace;

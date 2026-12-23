@@ -4,6 +4,7 @@
 
 mod animation;
 mod files;
+mod generate;
 mod interface;
 mod particles;
 mod prefabs;

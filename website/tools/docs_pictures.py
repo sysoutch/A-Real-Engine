@@ -34,7 +34,7 @@ PICTURES = {
         "mistake": ("mistake", (330, 620, 1440, 1152)),
         "mistake-csharp": ("mistake-csharp", (330, 620, 1440, 1152)),
     },
-    "models": {"models": ("models", None), "replace": ("replace", (0, 0, 1440, 900))},
+    "models": {"models": ("models", None), "new-model": ("new-model", None), "replace": ("replace", (0, 0, 1440, 900))},
     "2d": {"lights-2d": ("lights", None), "sprite-recipe": ("recipe", None)},
     "animation": {"states": ("states", [(1443, 538, 1917, 1345), (1443, 1345, 1917, 2084)]), "sheet": ("sheet", None)},
     "landscape": {"environment": ("environment", [(1443, 285, 1917, 1230), (1443, 1230, 1917, 2338)])},

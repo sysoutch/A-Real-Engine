@@ -128,6 +128,11 @@ impl Workspace {
             if widgets::entry(ui, sprite, LIME, "New sprite from a model…") {
                 self.open_sprite(None);
             }
+            let wand = icons::MAGIC_WAND;
+            if self.urage.answered && widgets::entry(ui, wand, PURPLE, "New model with URage Now…")
+            {
+                self.open_urage(None);
+            }
             if widgets::entry(ui, icons::CODE, YELLOW, "New script…") {
                 let csharp = self.uses_csharp();
                 self.dialog = Some(Dialog::NewScript("new script".into(), None, csharp));
@@ -377,6 +382,11 @@ impl Workspace {
                     if widgets::entry(ui, sprite, LIME, "Change its sprite…") {
                         self.open_sprite(Some(&file));
                     }
+                }
+                let wand = icons::MAGIC_WAND;
+                if self.urage.answered && widgets::entry(ui, wand, PURPLE, "Make a model of it…")
+                {
+                    self.open_urage(Some(name));
                 }
             }
             _ => {}

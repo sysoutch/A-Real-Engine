@@ -19,7 +19,7 @@ use real_ui::{UiState, UiText};
 use serde_json::{json, Map, Value};
 
 use super::ron_text::{merge, unknown};
-use super::{animation, interface, particles, prefabs, sight, sprites};
+use super::{animation, generate, interface, particles, prefabs, sight, sprites};
 use super::{Outcome, State, View};
 use crate::console;
 use crate::document::{Id, Node};
@@ -291,6 +291,28 @@ const TOOLS: &[Tool] = &[
         run: particles::set,
     },
     Tool {
+        name: "model_generate",
+        about: "Makes a 3D model of one single thing from words or from a picture with URage Now, a program of its own that has to run on the user's computer: a picture, a model from it, a clean mesh, and a low-poly version. Writes models/<name>.glb and models/<name>_low.glb into the project. This keeps the user's graphics card busy for several minutes, so only do it when the user asked for a model or agreed. Answers at once; follow the work with model_generate_status. Only one is made at a time. Never use it for ground, hills, beaches or water: use world_build, or planes with a material.",
+        input: r#""properties": {
+            "name": {"type": "string", "description": "The name of the model."},
+            "about": {"type": "string", "description": "What it is, how it looks and what it is made of, such as: a wooden treasure chest with iron bands, painted by hand. One thing, seen as a whole. Larger things are put together from several models."},
+            "picture": {"type": "string", "description": "An image of the project to make it from, instead of words."},
+            "faces": {"type": "integer", "description": "3000 for something simple, 6000 if left out, 12000 for something with many parts."},
+            "low_faces": {"type": "integer", "description": "Of the low-poly version. A tenth of `faces` if left out."},
+            "replace": {"type": "boolean", "description": "Replace the model of this name that is there."}
+        }, "required": ["name"]"#,
+        run: generate::start,
+    },
+    Tool {
+        name: "model_generate_status",
+        about: "Says how the model that model_generate makes is coming along, and shows the picture it is made from. Look about every 30 seconds. If a step failed, says why; `again` goes on where it stopped.",
+        input: r#""properties": {
+            "cancel": {"type": "boolean", "description": "Give it up."},
+            "again": {"type": "boolean", "description": "Go on after something failed, without repeating what is finished."}
+        }"#,
+        run: generate::status,
+    },
+    Tool {
         name: "sprite_get",
         about: "Sprites that are made from 3D models. Each is a recipe, sprites/<name>.sprite.ron, that says how a model is photographed; the images and a prefab are made from it, again after every change. Without a name, lists the recipes and whether their images are up to date. With a name, shows the recipe with all its values, its files, and the animations of its model.",
         input: r#""properties": {"sprite": {"type": "string", "description": "Such as hero, or sprites/hero.sprite.ron."}}"#,
@@ -527,6 +549,7 @@ fn dialog_name(dialog: &Dialog) -> &'static str {
         Dialog::Export => "what to export the game for",
         Dialog::Exported(_) => "what the export wrote",
         Dialog::Worlds => "the window for worlds made from text",
+        Dialog::Urage => "the window for models from URage Now",
         Dialog::Sprite => "the window for sprites made from models",
     }
 }

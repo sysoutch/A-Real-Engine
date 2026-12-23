@@ -618,6 +618,17 @@ pub fn line(ui: &Ui, text: &str, font: egui::FontId, width: f32) -> std::sync::A
     ui.painter().layout_job(job)
 }
 
+/// How things are, in the room that is left. `more` shows below the mouse.
+pub fn status(ui: &mut Ui, icon: &str, color: Color32, words: &str, more: &str) {
+    let width = ui.available_width();
+    let row = egui::Layout::left_to_right(egui::Align::Center);
+    ui.allocate_ui_with_layout(vec2(width, 26.0), row, |ui| {
+        ui.label(egui::RichText::new(icon).font(solid(17.0)).color(color));
+        let label = egui::Label::new(words).truncate().selectable(false);
+        ui.add(label).on_hover_text(more);
+    });
+}
+
 /// Says in the middle of an empty panel why it is empty.
 pub fn nothing(ui: &mut Ui, icon: &str, words: &str) {
     let room = ui.available_rect_before_wrap();

@@ -21,8 +21,7 @@ Decided on 2026-12-22, see `decisions.md`. Each block is needed by the next.
 6. **Bottlefield slice** (DEMO-4).
 7. **Networking** in Bottlefield's shape.
 
-After that, when a game needs it: impostors and baked light (REND-24), URage Now
-in the editor (ASSET-15), sprites from models (ASSET-14), phones.
+After that, when a game needs it: impostors and baked light (REND-24), phones.
 
 ## 1. Core
 
@@ -109,7 +108,7 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
 - [x] ASSET-8 Underwater look: haze, sway, light beams, surface seen from below
 - [x] ASSET-9 Ground: turf and earth detail drawn on a color picture
 - [~] ASSET-10 Trees, rocks and props for the landscape example (pine and barrel done, each with a low-poly version; boulder and leafy tree missing)
-- [ ] ASSET-15 URage Now inside the editor: pictures, models, low-poly versions and sprites, for users and LLMs
+- [x] ASSET-15 URage Now inside the editor: pictures, models, low-poly versions and sprites, for users and LLMs
 - [x] ASSET-21 Models made with URage Now, each remeshed and with a low-poly version: crate, chest, drum, domino, torch, coin, chaser and its face, both blocks, jetty, rock, leafy trees, hero, figure, kart, bush, ice block (pine and barrel before). `games/tools/fit.py` brings them to their places and gives hero and figure bones and animations. Still made in code on purpose: shore, beach, wall, flowers
 - [x] ASSET-14 2D sprites and sprite animations rendered from 3D models, smooth and in pixel art, with normal maps. In the editor it is a recipe saved in the project (`sprites/x.sprite.ron`): change the model or a value, and the pictures are made again, with a button or by itself. Works without ComfyUI (crate `real_sprites`)
 - [x] ASSET-11 Grass in the scene depth, so it gets corner shade and shore foam too
@@ -201,7 +200,7 @@ tool.
 - [x] AI-5 Clicks in the running game: on interface parts by their text, or at a point (`game_click`)
 - [x] AI-6 Tools for prefabs, animations, particles and the interface layout
 - [~] AI-7 Build and export through tools (`project_export` for Windows and the web done)
-- [ ] AI-8 URage Now through tools: pictures, models, low-poly versions (with ASSET-15)
+- [x] AI-8 URage Now through tools: pictures, models, low-poly versions (with ASSET-15)
 - [x] AI-9 Draw at full speed while an assistant works and the window is behind others
 - [ ] AI-10 Checked with assistants other than Claude Code
 - [x] AI-11 `view_look` says when something stands between the camera and what it looks at, and from where the view is free

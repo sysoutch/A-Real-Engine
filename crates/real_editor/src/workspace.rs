@@ -73,6 +73,8 @@ pub enum Dialog {
     Worlds,
     /// Pictures of a model, for 2D games.
     Sprite,
+    /// Models made by another program.
+    Urage,
 }
 
 /// Where the hierarchy's list is.
@@ -127,6 +129,7 @@ pub struct Workspace {
     pub project: Project,
     pub worlds: crate::via::Worlds,
     pub sprites: crate::sprites::Sprites,
+    pub urage: crate::urage::Urage,
     pub scene_name: String,
     setup: fn(&mut App),
     /// Play without sound, for tests and pictures.
@@ -230,6 +233,11 @@ impl Workspace {
             project,
             worlds: Default::default(),
             sprites: Default::default(),
+            urage: match silent {
+                // Tests and pictures do not look for other programs.
+                true => Default::default(),
+                false => crate::urage::Urage::new(),
+            },
             scene_name,
             setup,
             silent,

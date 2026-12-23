@@ -533,6 +533,25 @@ fn still(robot: &mut Robot) -> Done {
     robot.tool("scene_save", json!({})).map(|_| ())
 }
 
+/// The window for models from URage Now, with a stand-in for that program.
+fn new_model(robot: &mut Robot, folder: &Path) -> Done {
+    let time = std::time::Duration::from_millis(50);
+    let fake = crate::urage::Fake::start(super::painted_crate()?, time);
+    robot.urage_at(&fake)?;
+    let workspace = robot.workspace();
+    workspace.open_urage(None);
+    workspace.urage.form.about = "A wooden crate with iron corners and rivets".into();
+    workspace.urage.form.name = "iron crate".into();
+    workspace.make_model()?;
+    robot.until(|workspace| !workspace.urage.is_working())?;
+    robot.wait(SETTLE);
+    robot.save_picture(&folder.join("new-model.png"))?;
+    robot.workspace().dialog = None;
+    robot.workspace().urage = Default::default();
+    robot.wait(2);
+    Ok(())
+}
+
 fn models(robot: &mut Robot, folder: &Path) -> Done {
     robot.coin_rush(folder)?;
     let tree = find_by_name(&robot.workspace().document, "Tree").ok_or("no tree")?;
@@ -553,6 +572,8 @@ fn models(robot: &mut Robot, folder: &Path) -> Done {
     robot.save_picture(&folder.join("replace.png"))?;
     robot.point(Pos2::ZERO);
     robot.click(Pos2::new(600.0, 14.0));
+
+    new_model(robot, folder)?;
 
     // The same place on every quality.
     still(robot)?;

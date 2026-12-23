@@ -5,6 +5,14 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- Models from words or a picture inside the editor (ASSET-15, AI-8), when URage
+  Now runs on this computer: picture, model, clean mesh with QuadRemesher and
+  low-poly version, written to `models/x.glb` and `x_low.glb`. The picture can be
+  looked at first. One at a time, also when somebody else uses URage Now, with
+  progress, cancel, and going on after a failed step. One click makes a sprite of
+  it. Tools: `model_generate`, `model_generate_status`. Checked with a stand-in
+  for URage Now: tests and pictures of the window in every state from 480 to 1600
+  pixels; and reading jobs and files from the real one. Not checked: a real run with URage Now itself, macOS and Linux.
 - Sprites from 3D models inside the editor (ASSET-14): right-click a model, or
   Add → New sprite from a model. A recipe `sprites/x.sprite.ron` says which side
   is seen, how tall, still, turning or animated, and how it looks. A window shows
