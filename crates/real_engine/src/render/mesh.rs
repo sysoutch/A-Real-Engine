@@ -337,6 +337,38 @@ impl Mesh {
         mesh
     }
 
+    /// Grass blades and flowers that stand on the given places, each as tall as
+    /// its number says, where 1 is `blade_height`. One in about 45 is a flower.
+    pub fn grass_at(places: &[(Vec3, f32)], blade_height: f32) -> Self {
+        let mut mesh = Self::default();
+        for (place, size) in places {
+            // The same place always gets the same blade.
+            let seed = place.to_array().map(f32::to_bits);
+            let seed = seed[0] ^ seed[1].rotate_left(11) ^ seed[2].rotate_left(22);
+            let mut random = Random(seed | 1);
+            for _ in 0..3 {
+                random.next();
+            }
+            let height = blade_height * size;
+            if random.next() < 1.0 / 45.0 {
+                let turn = random.next() * TAU;
+                let facing = Vec3::new(turn.cos() * 0.45, 1.0, turn.sin() * 0.45).normalize();
+                let tall = height * (0.95 + 0.6 * random.next());
+                mesh.push_flower(*place, tall, facing, height * 0.17, &mut random);
+                continue;
+            }
+            let angle = random.next() * TAU;
+            let height = height * (0.6 + 0.7 * random.next());
+            let lean = height * 0.45 * random.next();
+            let shade = random.next().min(0.999);
+            let side = Vec3::new(angle.cos(), 0.0, angle.sin()) * blade_height * size * 0.055;
+            let forward = Vec3::new(-angle.sin(), 0.0, angle.cos());
+            let root = *place - Vec3::Y * blade_height * 0.09;
+            mesh.push_blade(root, side, forward, height, lean, shade);
+        }
+        mesh
+    }
+
     /// One blade of grass, `side` wide to each side, that bends `lean` over
     /// towards `forward`.
     pub(super) fn push_blade(

@@ -176,6 +176,18 @@ pub enum Surface {
     /// [`Material::with_path_edge`]. For `emissive` see
     /// [`Material::with_path`].
     Ground,
+    /// Ground made of volume, from the crate `real_terrain`: grass in `color`,
+    /// rock in `color2`, sand in `emissive` and earth in the first three
+    /// numbers of `extra`. The fourth is how much the layers of the rock
+    /// differ. `params` is the size of the detail, how bumpy it is, the height
+    /// in the world below which there is sand, and how steep grass can stand:
+    /// walls are what faces up less than this, from 0 to 1.
+    ///
+    /// `normal_texture`, `surface_texture` and `height_texture` can replace the
+    /// images of rock, sand and turf. They hold the direction of bumps in red
+    /// and green, the height in blue, and the brightness in alpha, from half to
+    /// full.
+    Terrain,
 }
 
 /// How a [`Surface::Lit`] material uses the alpha of its color and texture.
@@ -268,7 +280,7 @@ impl Material {
             Surface::Lit => !self.unlit && self.params.y < MIRROR_ROUGHEST,
             Surface::Ground => self.extra.x > 0.0,
             Surface::Water => true,
-            Surface::SnowIce | Surface::Grass => false,
+            Surface::SnowIce | Surface::Grass | Surface::Terrain => false,
         }
     }
 
@@ -355,6 +367,20 @@ impl Material {
             color2: srgb(0.42, 0.30, 0.17),
             params: Vec4::new(1.0, 1.0, 1.0, 0.5),
             extra: Vec4::new(0.0, 0.0, 0.35, 0.0),
+            ..Self::lit(Vec4::ONE)
+        }
+    }
+
+    /// Ground that players can dig in, see [`Surface::Terrain`].
+    pub fn terrain() -> Self {
+        let earth = srgb(0.43, 0.31, 0.21);
+        Self {
+            surface: Surface::Terrain,
+            color: srgb(0.37, 0.52, 0.18),
+            color2: srgb(0.70, 0.60, 0.48),
+            emissive: srgb(0.86, 0.74, 0.53).truncate(),
+            params: Vec4::new(1.0, 1.0, -100.0, 0.66),
+            extra: earth.truncate().extend(1.0),
             ..Self::lit(Vec4::ONE)
         }
     }

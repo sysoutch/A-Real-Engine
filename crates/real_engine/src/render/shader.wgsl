@@ -693,6 +693,9 @@ const DIRECT_SHADE: f32 = 0.45;
 // How much sun a place gets that lies between bumps of its own surface.
 var<private> bump_sun: f32 = 1.0;
 
+// How much of the sky a place sees. Lamps shine there all the same.
+var<private> sky_share: f32 = 1.0;
+
 fn shade(
     world: vec3<f32>, n: vec3<f32>, geometric: vec3<f32>,
     base: vec3<f32>, metallic: f32, roughness_in: f32, openness: f32,
@@ -723,7 +726,7 @@ fn shade(
     let nv = max(dot(n, v), 0.0);
     let fresnel = f0 + (max(vec3<f32>(1.0 - roughness), f0) - f0) * pow(1.0 - nv, 5.0);
     let reflected = mix(sky_color(reflect(-v, n)), irradiance, roughness);
-    color += (irradiance * base * (1.0 - metallic) + reflected * fresnel) * globals.counts.y * openness;
+    color += (irradiance * base * (1.0 - metallic) + reflected * fresnel) * globals.counts.y * openness * sky_share;
     return color;
 }
 

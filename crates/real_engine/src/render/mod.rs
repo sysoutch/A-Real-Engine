@@ -13,6 +13,7 @@ mod shadow;
 mod skin;
 mod sky;
 mod steps;
+mod terrain;
 #[cfg(test)]
 mod tests;
 mod texture;

@@ -43,6 +43,8 @@ impl Look {
         let double_sided = match material.surface {
             Surface::Water | Surface::Grass => true,
             Surface::Lit | Surface::SnowIce | Surface::Ground => material.double_sided,
+            // A closed skin, nobody sees its back.
+            Surface::Terrain => false,
         };
         Self {
             surface: material.surface,
@@ -61,7 +63,7 @@ impl Look {
     pub fn shadow(&self) -> Option<Pipeline> {
         let solid = matches!(
             self.surface,
-            Surface::Lit | Surface::SnowIce | Surface::Ground
+            Surface::Lit | Surface::SnowIce | Surface::Ground | Surface::Terrain
         );
         (solid && self.blend != Blend::Alpha).then_some(Pipeline::Shadow {
             cutout: self.blend == Blend::Cutout,
@@ -167,6 +169,7 @@ impl Pipeline {
                 Surface::SnowIce => &["fs_snow_ice_simple"],
                 Surface::Grass => &["fs_grass_simple"],
                 Surface::Water => &["fs_water_simple"],
+                Surface::Terrain => &["fs_terrain_simple"],
             },
             Self::Sky => &["fs_sky_simple"],
             _ => &[],
@@ -261,7 +264,7 @@ impl Pipelines {
             })
         };
         let may_be_refused = device.adapter_info().backend == wgpu::Backend::Gl;
-        let source = include_str!("shader.wgsl");
+        let source = concat!(include_str!("shader.wgsl"), include_str!("terrain.wgsl"));
         let source = match may_be_refused {
             true => without_relief(source).into(),
             false => source.into(),
@@ -439,6 +442,7 @@ impl Pipelines {
                     Surface::SnowIce => (mesh, "fs_snow_ice"),
                     Surface::Grass => ("vs_grass", "fs_grass"),
                     Surface::Ground => (mesh, "fs_ground"),
+                    Surface::Terrain => (mesh, "fs_terrain"),
                 };
                 let fragment = match look.view {
                     ViewMode::Material => fragment,
@@ -700,6 +704,7 @@ mod tests {
             Surface::SnowIce,
             Surface::Grass,
             Surface::Water,
+            Surface::Terrain,
         ] {
             let pipeline = Pipeline::Mesh(Look { surface, ..look });
             assert!(!pipeline.simpler().is_empty());

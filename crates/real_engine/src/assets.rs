@@ -145,6 +145,14 @@ impl<T: Send + Sync + 'static> Assets<T> {
         })
     }
 
+    /// Puts something else in the place of an asset. Unlike with
+    /// [`Self::get_mut`], the old one is never copied.
+    pub fn set(&mut self, handle: Handle<T>, value: T) {
+        if let Some(slot) = self.slots.get_mut(handle.index as usize) {
+            *slot = Slot::new(value);
+        }
+    }
+
     /// Changes whenever the asset does.
     pub fn version(&self, handle: Handle<T>) -> Option<u64> {
         self.slots
