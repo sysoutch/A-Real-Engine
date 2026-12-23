@@ -902,6 +902,9 @@ cargo run --release --example editor -- --export project dist\windows
 `.pack` file. **Export** in the window of your own editor does the same.
 [Starting a project](projects.md#exporting-a-game) says more about exports.
 
+Your own editor packs every image, also those that only a model seems to use, because
+your Rust could ask for them by name.
+
 The libraries inside of your program have licenses that ask for their texts to come
 along. The installed editor has them for the engine in `licenses.txt`. Add those of
 the libraries that you use yourself.

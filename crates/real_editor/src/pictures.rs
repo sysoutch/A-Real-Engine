@@ -886,6 +886,12 @@ fn panels_tour(robot: &mut Robot, folder: &Path, sizes: &[(u32, u32)]) -> Result
         robot.workspace().show = Some(Tab::Game);
         robot.wait(5);
         robot.save_picture(&name("5-scene-settings-and-game"))?;
+        // The project's settings are at the end of the same panel.
+        let inspector = Pos2::new(width as f32 - 150.0, height as f32 * 0.5);
+        robot.scroll(inspector, 400.0);
+        robot.wait(20);
+        robot.save_picture(&name("5-project-settings"))?;
+        robot.scroll(inspector, -400.0);
         robot.workspace().content.folder = Some(AssetKind::Sound);
         robot.workspace().start();
         robot.wait(60);

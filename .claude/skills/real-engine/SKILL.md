@@ -264,6 +264,8 @@ next, and `water.height` tells where the water's surface is, for boats.
   engine. With `target` `web` it writes a page for browsers instead, to upload to a
   website. C# scripts do not run there, so write Lua for a game that is meant for
   the web. Only when the user asks for it.
+- In a phone's browser the game fills the screen from the first touch on, without the
+  address bar. `full_screen_on_phones: false` in `project_settings` turns that off.
 - It takes the project as it is saved, so `scene_save` first. The game's icon is
   `icon` in `project_settings`, a square image of the project.
 - Pass its notes on to the user: a game with C# scripts needs .NET on the

@@ -5,6 +5,18 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- Full screen on phones (Taskitty 147): the games of the website and exported games hide
+  the browser's address bar with the first touch, and again with the next one after it was
+  left. The website's games have a button that ends it for good. For exported games it is
+  `full_screen_on_phones` in the project's settings, on unless changed. Both have a
+  `manifest.json` for the home screen, the only way on iPhones.
+  Checked in Chrome on an emulated Android phone, upright and sideways, and an exported
+  game with the option on and off. Not checked: Firefox on Android, iPhones, the home
+  screen. Automated browsers on a computer refuse full screen, so only a phone shows it.
+- Merged: prefabs can be edited (AI-12, Taskitty 89) and exports are smaller (Taskitty 88):
+  the pack of Coin rush went from 11.3 to 8.7 MB, of Glyph Mine from 1.8 to 1.4 MB.
+  Checked after the merge: all tests, the browser player built anew, an exported Glyph
+  Mine on the emulated phone, a 2D prefab opened in the editor.
 - 3D games on phones (Taskitty 133): Coin rush and the landscape stopped with "unreachable
   executed" on a phone. With WebGL a graphics driver may refuse a program, and wgpu then
   ends the game. Most likely that was the program of the ground, with 116,000 characters.

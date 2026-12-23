@@ -206,7 +206,7 @@ tool.
 - [x] AI-9 Draw at full speed while an assistant works and the window is behind others
 - [ ] AI-10 Checked with assistants other than Claude Code
 - [x] AI-11 `view_look` says when something stands between the camera and what it looks at, and from where the view is free
-- [ ] AI-12 Change a prefab's own file through tools (now: unpack, change, save as a new one)
+- [x] AI-12 Change a prefab's own file, by hand and through tools (`prefab_open`, `prefab_close`); every copy follows
 - [x] AI-13 Stop an animation at a chosen moment for a picture (`at` of `animation_play`)
 
 ## 9. Gameplay
@@ -231,7 +231,7 @@ tool.
 
 ## 10. Shipping
 
-- [x] SHIP-1 One-click Windows build with packed assets (File → "Export…", tool `project_export`; open: the game's own icon, compressing the pack)
+- [x] SHIP-1 One-click Windows build with packed assets (File → "Export…", tool `project_export`; the pack is compressed; open: the game's own icon)
 - [x] SHIP-2 Web build with one click: a page, the engine and the pack (File → "Export…", For browsers). WebGPU, with WebGL2 fallback. Open: C# scripts, a faster first start of 3D games with WebGL2
 - [~] SHIP-3 Frame profiler and performance budgets (`FrameStats` and `Renderer::time_frames` done; no panel in the editor, no time per pass on the graphics card)
 - [x] SHIP-16 Windows installer of the engine itself, built locally (`installer\build.ps1`, Inno Setup)
@@ -254,8 +254,9 @@ tool.
 - [x] SHIP-20 Website games: counters, quality and view choices, touch controls for phones
 - [x] SHIP-19 GitHub Action that builds the installer and makes a release
 - [ ] SHIP-21 3D games start on phones whose driver refuses a large shader: smaller stand-ins
-  (built and tested in Firefox and Chrome; open: a real phone)
+  (built and tested in Firefox and Chrome; the landscape runs on a real phone, open: Coin rush there)
 - [x] SHIP-22 2D games are sharp on phones
+- [x] SHIP-23 Full screen on phones, without the address bar: website games and exported games (`full_screen_on_phones`)
 
 **Production ready means SHIP-5 and SHIP-9 are done, not just the code.**
 

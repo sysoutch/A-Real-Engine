@@ -634,12 +634,15 @@ for (const [id, [name, about, alt]] of Object.entries(games)) {
 <title>${title}</title>
 <meta name="description" content="${escape(about)}">
 <link rel="canonical" href="${home}${path}">
+<link rel="manifest" href="${id}/manifest.json">
 ${share(`${name} – play it in the browser`, about, path, "website", picture)}
 ${data({ "@type": "VideoGame", name, description: about, url: `${home}${path}`, image: shared(picture), gamePlatform: "Web browser", applicationCategory: "Game", operatingSystem: "Any", isAccessibleForFree: true, offers: { "@type": "Offer", price: 0, priceCurrency: "EUR" }, author: maker })}
 `;
   const made = template.replace('<html lang="en">', `<html lang="en" data-game="${id}">`).replace(/<title>[\s\S]*?(?=<link rel="icon")/, () => head);
   if (!made.includes(`data-game="${id}"`) || !made.includes(head)) throw new Error("play/index.html has another head now");
   writeFileSync(join(site, path, "index.html"), made);
+  // On a phone's home screen the game opens without the browser around it.
+  writeFileSync(join(site, path, "manifest.json"), `${JSON.stringify({ name, start_url: "./", scope: "./", display: "fullscreen", background_color: "#14161c", theme_color: "#14161c", icons: [{ src: "../../img/icon-192.png", sizes: "192x192", type: "image/png" }] }, null, 2)}\n`);
 }
 
 // What there is to find, for search engines.

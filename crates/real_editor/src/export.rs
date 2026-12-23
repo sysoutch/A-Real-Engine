@@ -31,6 +31,11 @@ const WEB_PLAYER: &str = "web_player";
 const PAGE: &str = "index.html";
 const PAGE_ICON: &str = "icon.png";
 const PAGE_PACK: &str = "game.pack";
+/// How a phone opens the game from its home screen: without a browser around it.
+const PAGE_MANIFEST: &str = "manifest.json";
+const HOME_SCREEN: &str = r#"<link rel="manifest" href="manifest.json">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">"#;
 const WEB_PROGRAM: [&str; 2] = ["game.js", "game_bg.wasm"];
 /// How a page says that it is one of ours, and may be replaced.
 const OUR_PAGE: &str = r#"name="generator" content="A Real Engine""#;
@@ -326,15 +331,30 @@ pub fn export_web(
         let part = program.iter().find(|(known, _)| *known == name);
         part.map_or(0, |(_, bytes)| bytes.len())
     };
+    let full_screen = project.settings.full_screen_on_phones;
     let text = include_str!("web_page.html")
         .replace("{version}", &format!("{:x}", version.finish()))
         .replace("{program_size}", &size(WEB_PROGRAM[1]).to_string())
         .replace("{pack_size}", &pack.len().to_string())
+        .replace("{full_screen}", &full_screen.to_string())
+        .replace("{home_screen}", if full_screen { HOME_SCREEN } else { "" })
         // Last, because it can be any text.
         .replace("{title}", &in_page(&project.settings.name));
     let mut parts = vec![(PAGE, text.into_bytes()), (PAGE_PACK, pack)];
     parts.extend(program);
     parts.push((PAGE_ICON, icon));
+    if full_screen {
+        let manifest = serde_json::json!({
+            "name": project.settings.name,
+            "start_url": "./",
+            "scope": "./",
+            "display": "fullscreen",
+            "background_color": "#14161c",
+            "theme_color": "#14161c",
+            "icons": [{ "src": PAGE_ICON, "sizes": "any", "type": "image/png" }],
+        });
+        parts.push((PAGE_MANIFEST, manifest.to_string().into_bytes()));
+    }
     match std::fs::read(licenses) {
         Ok(text) => parts.push((LICENSES, text)),
         Err(_) => notes.push(NO_LICENSES.into()),
@@ -561,6 +581,8 @@ fn about(name: &str, packed: usize) -> (&'static str, String) {
         (icons::CODE, "the engine for browsers".into())
     } else if name == PAGE_ICON {
         (icons::IMAGE, "the icon of the page".into())
+    } else if name == PAGE_MANIFEST {
+        (icons::CODE, "for the home screen of a phone".into())
     } else {
         (icons::GAME_CONTROLLER, "starts the game".into())
     }
@@ -783,10 +805,21 @@ mod tests {
         assert!(page.contains("<title>Salt &amp; &lt;pepper&gt;</title>"));
         let pack = std::fs::read(to.join(PAGE_PACK)).unwrap();
         assert!(page.contains(&format!(r#""game.pack": {} "#, pack.len())));
-        assert!(!["{title}", "{version}", "_size}"]
+        assert!(!["{title}", "{version}", "_size}", "_screen}"]
             .iter()
             .any(|left| page.contains(left)));
         real_runtime::open_pack_bytes(&pack).unwrap();
+
+        // Phones hide the address bar, unless the project does not want it.
+        assert!(page.contains("if (true && fill") && page.contains(PAGE_MANIFEST));
+        let manifest = std::fs::read(to.join(PAGE_MANIFEST)).unwrap();
+        let manifest: serde_json::Value = serde_json::from_slice(&manifest).unwrap();
+        assert_eq!(manifest["name"], "Salt & <pepper>");
+        project.settings.full_screen_on_phones = false;
+        let plain = export_web(&project, &folder.0.join("plain"), &player, &licenses).unwrap();
+        let page = std::fs::read_to_string(plain.program()).unwrap();
+        assert!(page.contains("if (false && fill") && !page.contains(PAGE_MANIFEST));
+        assert!(!folder.0.join("plain").join(PAGE_MANIFEST).exists());
 
         // Exporting again replaces it, but never somebody else's page.
         assert!(export_web(&project, &to, &player, &licenses).is_ok());

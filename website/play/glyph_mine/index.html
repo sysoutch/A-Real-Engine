@@ -8,6 +8,7 @@
 <title>Play Glyph Mine in the browser – A Real Engine</title>
 <meta name="description" content="Everything in this dark mine is made of letters. Find the word that opens the door, right in the browser.">
 <link rel="canonical" href="https://arealengine.com/play/glyph_mine/">
+<link rel="manifest" href="glyph_mine/manifest.json">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="A Real Engine">
 <meta property="og:title" content="Glyph Mine – play it in the browser">
@@ -27,6 +28,8 @@
 <link rel="icon" href="../img/favicon.svg" sizes="any" type="image/svg+xml">
 <link rel="icon" href="../img/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="../img/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <style>
   @font-face { font-family: "Ubuntu"; src: url("../fonts/Ubuntu-Regular-web.woff2") format("woff2"); font-display: swap; }
   @font-face { font-family: "Ubuntu"; src: url("../fonts/Ubuntu-Medium-web.woff2") format("woff2"); font-weight: 500; font-display: swap; }
@@ -57,9 +60,9 @@
   #row > * { display: flex; align-items: center; gap: 6px; box-sizing: border-box; height: 32px; padding: 0 12px; border-radius: 8px; background: var(--glass); }
   #speed { gap: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; contain: layout style; }
   #speed span + span { color: var(--soft); }
-  #panel :is(#toggle, #mute, #back) { background: var(--glass); color: #fff; text-decoration: none; pointer-events: auto; }
-  #panel :is(#toggle, #mute, #back):hover { background: #33454f; }
-  #panel #mute { padding: 0 9px; }
+  #panel :is(#toggle, #mute, #full, #back) { background: var(--glass); color: #fff; text-decoration: none; pointer-events: auto; }
+  #panel :is(#toggle, #mute, #full, #back):hover { background: #33454f; }
+  #panel :is(#mute, #full) { padding: 0 9px; }
   #panel #toggle[aria-expanded="true"] { background: #2f6fbf; }
 
   #settings { box-sizing: border-box; width: min(660px, 100%); min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.3) transparent; padding: 10px 12px 12px; border-radius: 12px; background: rgb(20 32 42 / 0.94); box-shadow: 0 0 0 1px var(--edge), 0 12px 32px rgb(0 0 0 / 0.35); pointer-events: auto; }
@@ -119,13 +122,13 @@
   .ascii #panel :is(#row > *, #settings, button, select) { border-radius: 0; box-shadow: none; }
   .ascii #row > * { gap: 0; padding: 0 6px; }
   .ascii #speed { gap: 10px; }
-  .ascii #panel :is(#toggle, #mute, #back, .changed, .close, .levels button, #speed)::before, .ascii #stopped button::before { content: "["; margin-right: 1ch; color: var(--dim); }
-  .ascii #panel :is(#toggle, #mute, #back, .changed, .close, .levels button, #speed)::after, .ascii #stopped button::after { content: "]"; margin-left: 1ch; color: var(--dim); }
+  .ascii #panel :is(#toggle, #mute, #full, #back, .changed, .close, .levels button, #speed)::before, .ascii #stopped button::before { content: "["; margin-right: 1ch; color: var(--dim); }
+  .ascii #panel :is(#toggle, #mute, #full, #back, .changed, .close, .levels button, #speed)::after, .ascii #stopped button::after { content: "]"; margin-left: 1ch; color: var(--dim); }
   .ascii #speed::before, .ascii #speed::after { margin: 0 !important; }
-  .ascii #panel #mute { padding: 0 6px; }
+  .ascii #panel :is(#mute, #full) { padding: 0 6px; }
   .ascii #panel .close { display: flex; align-items: center; width: auto; padding: 0 4px; }
-  .ascii #panel :is(#toggle, #mute, #back, .changed, .close, .levels button):is(:hover, :focus-visible), .ascii #panel #toggle[aria-expanded="true"], .ascii #panel .levels button:is([aria-pressed="true"], .now) { background: var(--glass); color: var(--amber); }
-  .ascii #panel :is(#toggle, #mute, #back, .changed, .close, .levels button):is(:hover, :focus-visible, [aria-expanded="true"])::before, .ascii #panel :is(#toggle, #mute, #back, .changed, .close, .levels button):is(:hover, :focus-visible, [aria-expanded="true"])::after, .ascii #panel :is(#row, .levels) button[aria-pressed="true"]::before, .ascii #panel :is(#row, .levels) button[aria-pressed="true"]::after { color: var(--amber); }
+  .ascii #panel :is(#toggle, #mute, #full, #back, .changed, .close, .levels button):is(:hover, :focus-visible), .ascii #panel #toggle[aria-expanded="true"], .ascii #panel .levels button:is([aria-pressed="true"], .now) { background: var(--glass); color: var(--amber); }
+  .ascii #panel :is(#toggle, #mute, #full, #back, .changed, .close, .levels button):is(:hover, :focus-visible, [aria-expanded="true"])::before, .ascii #panel :is(#toggle, #mute, #full, #back, .changed, .close, .levels button):is(:hover, :focus-visible, [aria-expanded="true"])::after, .ascii #panel :is(#row, .levels) button[aria-pressed="true"]::before, .ascii #panel :is(#row, .levels) button[aria-pressed="true"]::after { color: var(--amber); }
   .ascii #panel :is(button, a, select):focus-visible, .ascii #stopped button:focus-visible { outline: 0; text-decoration: underline; }
   .ascii #settings { background: rgb(4 3 5 / 0.96); padding: 4px 10px; }
   .ascii #settings::before, .ascii #settings::after, .ascii .looks::before { content: "+----------------------------------------------------------------------------------------------------------------"; display: block; overflow: hidden; height: 16px; line-height: 16px; color: var(--dim); white-space: nowrap; }

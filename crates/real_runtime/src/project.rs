@@ -58,6 +58,9 @@ pub struct ProjectSettings {
     /// Leave out false jumps of the mouse, which browsers report now and then.
     /// Only matters in browsers.
     pub fix_mouse_jumps: bool,
+    /// Hide the address bar of a phone's browser: the game fills the screen
+    /// from the first touch on.
+    pub full_screen_on_phones: bool,
     /// What the game is made for. Projects from before this was asked are for
     /// desktop.
     pub platforms: Vec<Platform>,
@@ -72,6 +75,7 @@ impl Default for ProjectSettings {
             pixel_art: false,
             two_d: false,
             fix_mouse_jumps: true,
+            full_screen_on_phones: true,
             platforms: vec![Platform::Desktop],
         }
     }

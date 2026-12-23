@@ -105,6 +105,7 @@ This comes with the version after 0.3.1.
 | `game.pack` | The project's files in one |
 | `game.js`, `game_bg.wasm` | The engine |
 | `icon.png` | The project's icon, for the tab and for phones |
+| `manifest.json` | How a phone opens the game from its home screen |
 | `licenses.txt` | The license texts of the libraries |
 
 Browsers do not start a game from a file. **Start the game** in the message after
@@ -117,6 +118,11 @@ website. Any host for plain files works, and pages like itch.io take it as a zip
   the address to see how it looks there.
 - What scripts [save](scripting.md#saving) stays in the browser of each player.
 - On phones, the game shows [buttons for fingers](interface.md) if it has some.
+- On phones, the game fills the screen from the first touch on, without the
+  browser's address bar. After leaving that, the next touch brings it back.
+  Browsers on iPhones do not allow it: there, players choose **Add to Home Screen**
+  and start the game from its icon. To keep the address bar, turn off **Phone full
+  screen** in the project's settings.
 - The engine is about 17 MB, and about 6 MB when the website compresses it (gzip
   or Brotli). Most hosts do. `game.pack` is compressed already.
 - With WebGPU, the game is ready about a second after it is loaded. With WebGL 2 on
