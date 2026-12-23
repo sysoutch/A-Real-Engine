@@ -298,9 +298,21 @@ impl Runner {
         if self.page_shown != Some(*quality) {
             self.page_shown = Some(*quality);
             let mut now = format!("level={}", quality.level.name());
+            // A picture that got smaller by itself counts as the choice that is
+            // closest.
+            let resolution = match quality.resolution() {
+                share if share > 0.87 => Detail::High,
+                share if share > 0.62 => Detail::Medium,
+                _ => Detail::Low,
+            };
             for part in QualityPart::ALL {
-                now += &format!(";{}={}", part.name(), quality.part(part).name());
+                let detail = match part {
+                    QualityPart::Resolution => resolution,
+                    _ => quality.part(part),
+                };
+                now += &format!(";{}={}", part.name(), detail.name());
             }
+            now += &format!(";scale={:.0}", quality.resolution() * 100.0);
             let textures = ["full", "half", "quarter"][quality.texture_steps() as usize];
             now += &format!(";textures={textures}");
             let _ = page.set_attribute("data-quality-now", &now);

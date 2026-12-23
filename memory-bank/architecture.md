@@ -72,6 +72,12 @@ A mesh with a `Skin` finds its bones by name (`render/skin.rs`), and stays in th
 model's space, so picking, bounds and colliders work without knowing bones. All bone
 matrices of a frame are in one texture, because WebGL2 has no storage buffers.
 
+A 3D scene with glow or exposure is drawn into 16-bit floats that keep true light
+(`store_light` in `shader.wgsl`), and `fs_finish` makes the picture for the screen of
+it. The maps for the sun's shadows lie in `render/shadow.rs`, which also decides
+which of them have to be drawn anew. `render/tune.rs` makes the picture cheaper when
+a game is slow.
+
 Pipelines are built when a material first needs them (`render/pipelines.rs`).
 Browsers on Windows may use the old shader compiler FXC, which copies every
 function to every place that calls it and gets slow very fast. After larger

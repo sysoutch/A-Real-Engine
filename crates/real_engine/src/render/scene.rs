@@ -731,9 +731,11 @@ pub struct Environment {
     /// Strength of light coming from the sky.
     pub ambient: f32,
     pub fog_density: f32,
-    /// Half the width of the area around the camera that has shadows.
+    /// How far sharp shadows reach around the camera, in meters. With high
+    /// quality, softer ones go on to three times as far.
     pub shadow_distance: f32,
-    /// Width of the shadow picture in pixels. More is sharper and costs more.
+    /// Width of a shadow map in pixels. More is sharper and costs more. There
+    /// are several, for near and far. Only ultra quality goes above 2048.
     pub shadow_resolution: u32,
     /// How blurred the edges of shadows are, 0 to 3.
     pub shadow_softness: f32,
@@ -862,6 +864,9 @@ pub struct Culling {
     /// Triangles too small to see: models have simpler versions of themselves
     /// for when they are far away, which the engine makes while the game runs.
     pub steps: bool,
+    /// Shadows of things that stand still, which are kept from picture to
+    /// picture.
+    pub shadows: bool,
 }
 
 impl Default for Culling {
@@ -870,6 +875,7 @@ impl Default for Culling {
             hidden: true,
             pieces: true,
             steps: true,
+            shadows: true,
         }
     }
 }
@@ -1243,10 +1249,16 @@ pub struct Quality {
     /// Parts of the picture that do not go with the level, see
     /// [`Quality::set_part`].
     pub parts: QualityParts,
-    /// Steps down one level whenever the picture stays below
-    /// [`Quality::SLOWEST`] pictures a second for a few seconds. It never
-    /// steps up again by itself, so the picture does not flip back and forth.
+    /// Makes the picture cheaper whenever the game stays below
+    /// [`Quality::SLOWEST`] pictures a second. In 3D the picture first gets
+    /// smaller, and larger again when there is room, unless
+    /// [`QualityPart::Resolution`] was set. If that is not enough, the level
+    /// steps down. That never steps up again by itself.
     pub auto_tune: bool,
+    /// The share of the usual width and height that `auto_tune` draws now. It
+    /// is found out anew in every game.
+    #[serde(skip_serializing)]
+    pub auto_resolution: f32,
     /// Can be changed at any time. The images follow over the next pictures.
     pub textures: TextureSize,
 }
@@ -1257,6 +1269,7 @@ impl Default for Quality {
             level: QualityLevel::High,
             parts: QualityParts::default(),
             auto_tune: false,
+            auto_resolution: 1.0,
             textures: TextureSize::Auto,
         }
     }
@@ -1275,8 +1288,8 @@ impl Quality {
         let largest_shadows = match shadows {
             Detail::Off | Detail::Low => 1024,
             Detail::Medium => 2048,
-            Detail::High => 4096,
-            Detail::Ultra => 8192,
+            Detail::High => 2048,
+            Detail::Ultra => 4096,
         };
         allowed.shadow_resolution = allowed.shadow_resolution.min(largest_shadows);
         if shadows == Detail::Ultra {
@@ -1330,14 +1343,24 @@ impl Quality {
         }
     }
 
-    /// How large the picture is drawn, next to the window. It is stretched or
-    /// shrunk to fit.
-    pub fn render_scale(&self) -> f32 {
+    /// How much of the window's width and height is drawn now, 0 to 1.
+    pub fn resolution(&self) -> f32 {
         let share = match self.part(QualityPart::Resolution) {
             Detail::Off | Detail::Low => 0.5,
             Detail::Medium => 0.75,
             Detail::High | Detail::Ultra => 1.0,
         };
+        match self.auto_tune && self.own_part(QualityPart::Resolution).is_none() {
+            true => share * self.auto_resolution,
+            false => share,
+        }
+    }
+
+    /// How large the picture is drawn, next to the window. It is stretched or
+    /// shrunk to fit. More than [`Quality::resolution`] with the best
+    /// antialiasing.
+    pub fn render_scale(&self) -> f32 {
+        let share = self.resolution();
         match self.part(QualityPart::Antialiasing) {
             Detail::Ultra => share * 1.5,
             _ => share,
@@ -1369,43 +1392,6 @@ impl Quality {
             Detail::Medium => 0.6,
             Detail::High => 1.0,
             Detail::Ultra => 2.0,
-        }
-    }
-}
-
-/// What has been seen since the last decision: seconds, pictures, and whether
-/// the first stretch after the start is over.
-#[derive(Default)]
-pub(crate) struct Watched {
-    seconds: f32,
-    pictures: u32,
-    settled: bool,
-}
-
-/// Steps the quality down when the computer cannot keep up.
-pub(crate) fn tune_quality(
-    time: Res<crate::time::Time>,
-    mut quality: ResMut<Quality>,
-    mut watched: Local<Watched>,
-) {
-    if !quality.auto_tune {
-        *watched = Watched::default();
-        return;
-    }
-    watched.seconds += time.real_delta;
-    watched.pictures += 1;
-    if watched.seconds < Quality::PATIENCE {
-        return;
-    }
-    let rate = watched.pictures as f32 / watched.seconds;
-    // The first stretch builds programs and loads things, which says nothing
-    // about how fast the game will run.
-    let judged = std::mem::replace(&mut watched.settled, true);
-    (watched.seconds, watched.pictures) = (0.0, 0);
-    if judged && rate < Quality::SLOWEST {
-        if let Some(lower) = quality.level.lower() {
-            log::info!("{rate:.0} pictures a second: quality goes down to {lower:?}");
-            quality.level = lower;
         }
     }
 }
@@ -1537,6 +1523,13 @@ mod tests {
         assert_eq!(quality.part(QualityPart::Shadows), Detail::Ultra);
         quality.level = QualityLevel::Low;
         assert_eq!(quality.render_scale(), 0.75);
+        // Only on its own does the picture get smaller by itself.
+        quality.auto_resolution = 0.8;
+        assert_eq!(quality.render_scale(), 0.75);
+        quality.auto_tune = true;
+        assert!((quality.render_scale() - 0.6).abs() < 0.001);
+        quality.set_part(QualityPart::Resolution, Some(Detail::High));
+        assert_eq!(quality.render_scale(), 1.0);
         assert_eq!(quality.part(QualityPart::Glow), Detail::Off);
     }
 

@@ -14,7 +14,8 @@ struct FlatLight {
 struct Globals {
     view_proj: mat4x4<f32>,
     inv_view_proj: mat4x4<f32>,
-    light_view_proj: mat4x4<f32>,
+    light_view_proj: mat4x4<f32>, // into the shadow maps, in meters
+    shadow_maps: array<vec4<f32>, 4>, // middle, one by the reach (0 for none), bias
     camera: vec4<f32>,        // position, time
     sun_direction: vec4<f32>, // towards the sun, shadows on
     sun_color: vec4<f32>,
@@ -41,7 +42,7 @@ struct Globals {
     sky_glow: vec4<f32>,      // color around a low sun, strength
     sky_more: vec4<f32>,      // size of the sun, it is a moon, looks into clouds, brightness of the picture
     sky_image: vec4<f32>,     // how far the picture is turned, 0 to 1
-    detail: vec4<f32>,        // water and snow: 0 low, 1 medium, 2 high; share of the blades of grass
+    detail: vec4<f32>,        // water and snow: 0 low, 1 medium, 2 high; share of the blades of grass, the picture keeps true light
     presences: array<vec4<f32>, 8>, // position, radius
     points: array<PointLight, 8>,
     flat_light: vec4<f32>,    // light on sprites from everywhere, there is light for sprites
@@ -59,7 +60,7 @@ struct Material {
 };
 
 @group(0) @binding(0) var<uniform> globals: Globals;
-@group(0) @binding(1) var shadow_map: texture_depth_2d;
+@group(0) @binding(1) var shadow_map: texture_depth_2d_array;
 @group(0) @binding(2) var shadow_sampler: sampler_comparison;
 @group(0) @binding(3) var bone_texture: texture_2d<f32>; // three texels per bone
 // Solid things, drawn before the picture. Read as plain numbers through a
@@ -184,15 +185,58 @@ fn fbm(p: vec2<f32>) -> f32 {
     return noise(p) * 0.55 + noise(p * 2.1 + 17.0) * 0.3 + noise(p * 4.3 + 41.0) * 0.15;
 }
 
-// The picture of the sky. `finish` makes bright things paler, as film does. A
-// picture had that done to it already, so it is taken back here.
+// How film shows light: bright things get paler, and nothing gets brighter than
+// white. "ACES curve fit" by Krzysztof Narkowicz.
+fn film(light: vec3<f32>) -> vec3<f32> {
+    let x = light * 0.8;
+    return (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14);
+}
+
+// The light that `film` shows as white.
+const WHITE: f32 = 9.052;
+// The most that a picture with true light holds, as `store_light` writes it.
+const BRIGHTEST: f32 = 4.0;
+
+// The light that `film` makes this of.
+fn light_behind(shown: vec3<f32>) -> vec3<f32> {
+    let y = min(shown, vec3<f32>(1.0));
+    let a = 2.51 - 2.43 * y;
+    let b = 0.03 - 0.59 * y;
+    return (sqrt(b * b + 0.56 * a * y) - b) / (1.6 * a);
+}
+
+// Whether the picture that is being drawn keeps how bright things really are.
+// `fs_finish` turns it into one for the screen. Without that, shaders write what
+// the screen shows, and everything above white is white.
+fn keeps_light() -> bool {
+    return globals.detail.w > 0.5;
+}
+
+// Light the way pictures keep it: as film would show it, so that see-through
+// things and smooth edges look the same whether or not a picture keeps true
+// light. What is brighter than white goes on above 1, where film would stop.
+// `stored_light` gives the light back.
+fn store_light(light: vec3<f32>) -> vec3<f32> {
+    let shown = film(light);
+    if !keeps_light() {
+        return clamp(shown, vec3<f32>(0.0), vec3<f32>(1.0));
+    }
+    let above = sqrt(max(light, vec3<f32>(0.0)) / WHITE);
+    return clamp(select(shown, above, light > vec3<f32>(WHITE)), vec3<f32>(0.0), vec3<f32>(BRIGHTEST));
+}
+
+fn stored_light(stored: vec3<f32>) -> vec3<f32> {
+    let kept = clamp(stored, vec3<f32>(0.0), vec3<f32>(BRIGHTEST));
+    return select(light_behind(kept), kept * kept * WHITE, kept > vec3<f32>(1.0));
+}
+
+// The picture of the sky. It was made for the screen, so what film does to it
+// at the end is taken back here.
 fn sky_picture(direction: vec3<f32>) -> vec3<f32> {
     let around = atan2(direction.x, -direction.z) / 6.2831853 + 0.5 + globals.sky_image.x;
     let down = acos(clamp(direction.y, -1.0, 1.0)) / 3.1415927;
     let y = textureSampleLevel(sky_map, sky_sampler, vec2<f32>(around, down), 0.0).rgb;
-    let a = 2.51 - 2.43 * y;
-    let b = 0.03 - 0.59 * y;
-    return (sqrt(b * b + 0.56 * a * y) - b) / (1.6 * a) * globals.sky_more.w;
+    return light_behind(y) * globals.sky_more.w;
 }
 
 // The sky without clouds.
@@ -413,7 +457,8 @@ fn lens_depth(direction: vec3<f32>) -> f32 {
     return globals.water.x + wave * globals.water_waves.x - place.y;
 }
 
-// ACES curve fit by Krzysztof Narkowicz.
+// Adds what lies between the camera and a place, and makes the light ready for
+// the picture.
 fn finish(color: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
     let offset = world - globals.camera.xyz;
     let fog = 1.0 - exp(-length(offset) * globals.horizon.a);
@@ -421,28 +466,67 @@ fn finish(color: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
     if lens_depth(offset / max(length(offset), 0.0001)) > 0.0 {
         fogged = under_water(color, offset);
     }
-    let x = fogged * 0.8;
-    let mapped = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14);
-    return encode_target(clamp(mapped, vec3<f32>(0.0), vec3<f32>(1.0)));
+    return encode_target(store_light(fogged));
+}
+
+// From here to there, the next wider shadow map takes over, as a share of the
+// way from the middle of a map to its edge.
+const MAP_BLEND: vec2<f32> = vec2<f32>(0.8, 0.95);
+
+// Where something is in a shadow map: from -1 to 1, and its depth.
+fn in_shadow_map(world: vec3<f32>, map: i32) -> vec3<f32> {
+    let place = (globals.light_view_proj * vec4<f32>(world, 1.0)).xyz;
+    let area = globals.shadow_maps[map];
+    return vec3<f32>((place.xy - area.xy) * area.z, place.z - area.w);
+}
+
+// The sharpest shadow map that shows a place.
+fn shadow_map_at(world: vec3<f32>) -> i32 {
+    var map = 0;
+    for (; map < 3; map++) {
+        let place = in_shadow_map(world, map);
+        if max(abs(place.x), abs(place.y)) < MAP_BLEND.y || globals.shadow_maps[map + 1].z == 0.0 {
+            break;
+        }
+    }
+    return map;
 }
 
 fn shadow(world: vec3<f32>, normal: vec3<f32>) -> f32 {
-    let clip = globals.light_view_proj * vec4<f32>(world + normal * 0.04, 1.0);
-    let uv = clip.xy * vec2<f32>(0.5, -0.5) + 0.5;
     // The sampler already blends four pixels, so a spread of zero is still smooth.
     let texel = globals.shadows.x * globals.shadows.y;
+    var map = shadow_map_at(world);
     var lit = 0.0;
-    for (var y = -1; y <= 1; y++) {
-        for (var x = -1; x <= 1; x++) {
-            lit += textureSampleCompareLevel(
+    // How much is still to be found out: all of it, or what the next map adds.
+    var share = 1.0;
+    for (var turn = 0; turn < 2; turn++) {
+        // A little out of the surface, or it would shade itself.
+        let size = 2.0 * globals.shadows.x / globals.shadow_maps[map].z;
+        let clip = in_shadow_map(world + normal * (0.01 + size * max(globals.shadows.y, 1.0)), map);
+        let uv = clip.xy * vec2<f32>(0.5, -0.5) + 0.5;
+        var open = 0.0;
+        for (var k = 0; k < 9; k++) {
+            open += textureSampleCompareLevel(
                 shadow_map, shadow_sampler,
-                uv + vec2<f32>(f32(x), f32(y)) * texel, clip.z - 0.0004);
+                uv + vec2<f32>(f32(k % 3 - 1), f32(k / 3 - 1)) * texel, map, clip.z);
         }
+        open /= 9.0;
+        let edge = max(abs(clip.x), abs(clip.y));
+        if map == 3 || globals.shadow_maps[min(map + 1, 3)].z == 0.0 {
+            // Behind the last map, everything is lit.
+            lit += share * mix(open, 1.0, smoothstep(0.85, 1.0, edge));
+            break;
+        }
+        let next = smoothstep(MAP_BLEND.x, MAP_BLEND.y, edge) * share;
+        lit += (share - next) * open;
+        share = next;
+        if share <= 0.0 || turn == 1 {
+            lit += share * open;
+            break;
+        }
+        map += 1;
     }
-    let edge = max(abs(clip.x), abs(clip.y));
-    let outside = smoothstep(0.85, 1.0, edge);
-    let strength = globals.sun_direction.w * globals.shadows.z;
-    return mix(1.0, mix(lit / 9.0, 1.0, outside), strength);
+    return mix(1.0, lit, globals.sun_direction.w * globals.shadows.z);
 }
 
 // The distance from the camera that a stored depth stands for.
@@ -459,15 +543,9 @@ fn scene_distance(pixel: vec2<f32>) -> f32 {
     return view_depth(textureSampleLevel(scene_depth, depth_sampler, pixel / size, 0.0).x);
 }
 
-// A different number for every pixel that still looks even from afar.
-// "Interleaved gradient noise" by Jorge Jimenez.
-fn pixel_noise(pixel: vec2<f32>) -> f32 {
-    return fract(52.9829189 * fract(dot(pixel, vec2<f32>(0.06711056, 0.00583715))));
-}
-
 // Steps along a mirrored ray, each a little longer than the one before.
-const MIRROR_STEPS: i32 = 30;
-const MIRROR_GROWTH: f32 = 1.15;
+const MIRROR_STEPS: i32 = 45;
+const MIRROR_GROWTH: f32 = 1.095;
 // Surfaces rougher than this mirror nothing.
 const MIRROR_ROUGHEST: f32 = 0.45;
 
@@ -481,7 +559,7 @@ fn mirrors() -> bool {
 // Alpha is 0 when the ray leaves the screen or hits nothing, and the caller
 // shows the sky instead. `blur` spreads the image, for surfaces that are not
 // quite smooth. The color is finished, as the picture shows it.
-fn mirror_image(pixel: vec2<f32>, world: vec3<f32>, n: vec3<f32>, blur: f32) -> vec4<f32> {
+fn mirror_image(world: vec3<f32>, n: vec3<f32>, blur: f32) -> vec4<f32> {
     let from_camera = normalize(world - globals.camera.xyz);
     // Seen from under water the picture is too hazy for mirror images.
     if lens_depth(from_camera) > 0.0 {
@@ -494,9 +572,10 @@ fn mirror_image(pixel: vec2<f32>, world: vec3<f32>, n: vec3<f32>, blur: f32) -> 
         return vec4<f32>(0.0);
     }
     let start = world + n * 0.03;
-    var stride = 0.1 * (1.0 + distance(globals.camera.xyz, world) * 0.04);
-    // Starting at a different place in every pixel turns steps into fine grain.
-    var travelled = stride * pixel_noise(pixel);
+    var stride = 0.07 * (1.0 + distance(globals.camera.xyz, world) * 0.04);
+    // Every ray starts at the same place. If each pixel had a place of its own,
+    // one would hit a blade of grass and the next would miss it, which shows as dots.
+    var travelled = stride * 0.5;
     var before = 0.0;
     var hit = vec3<f32>(0.0, 0.0, -1.0);
     for (var k = 0; k < MIRROR_STEPS; k++) {
@@ -650,14 +729,16 @@ fn shade(
 
 // ---------------------------------------------------------------- shadows
 
-@vertex
-fn vs_shadow(v: VertexIn, i: InstanceIn) -> @builtin(position) vec4<f32> {
-    return globals.light_view_proj * model_matrix(i) * vec4<f32>(v.position, 1.0);
-}
+// The shadow maps are drawn with the programs for the scene depth below, as
+// the sun sees things.
 
-@vertex
-fn vs_shadow_skinned(v: VertexIn, i: InstanceIn, b: BonesIn) -> @builtin(position) vec4<f32> {
-    return globals.light_view_proj * skin_matrix(i, b) * vec4<f32>(v.position, 1.0);
+// Starts a shadow map with the kept shadows of still things.
+@group(0) @binding(15) var still_shadows: texture_2d_array<f32>;
+
+@fragment
+fn fs_still_shadows(in: SkyVaryings) -> @builtin(frag_depth) f32 {
+    let uv = in.ndc * vec2<f32>(0.5, -0.5) + 0.5;
+    return textureSampleLevel(still_shadows, depth_sampler, uv, i32(globals.shadows.w), 0.0).r;
 }
 
 struct CutoutVaryings {
@@ -667,27 +748,8 @@ struct CutoutVaryings {
     @location(2) @interpolate(flat) object: vec3<f32>,
 };
 
-fn cutout_shadow(v: VertexIn, i: InstanceIn, m: mat4x4<f32>) -> CutoutVaryings {
-    var out: CutoutVaryings;
-    out.clip = globals.light_view_proj * m * vec4<f32>(v.position, 1.0);
-    out.uv = v.uv;
-    out.alpha = v.color.a * i.color.a * material.color.a;
-    out.object = i.region.yzw;
-    return out;
-}
-
-@vertex
-fn vs_shadow_cutout(v: VertexIn, i: InstanceIn) -> CutoutVaryings {
-    return cutout_shadow(v, i, model_matrix(i));
-}
-
-@vertex
-fn vs_shadow_cutout_skinned(v: VertexIn, i: InstanceIn, b: BonesIn) -> CutoutVaryings {
-    return cutout_shadow(v, i, skin_matrix(i, b));
-}
-
 @fragment
-fn fs_shadow_cutout(in: CutoutVaryings) {
+fn fs_depth_cutout(in: CutoutVaryings) {
     if textureSample(color_texture, color_sampler, in.uv).a * in.alpha < material.options.x {
         discard;
     }
@@ -709,8 +771,11 @@ fn vs_depth_skinned(v: VertexIn, i: InstanceIn, b: BonesIn) -> @builtin(position
 }
 
 fn cutout_depth(v: VertexIn, i: InstanceIn, m: mat4x4<f32>) -> CutoutVaryings {
-    var out = cutout_shadow(v, i, m);
+    var out: CutoutVaryings;
     out.clip = globals.view_proj * m * vec4<f32>(v.position, 1.0);
+    out.uv = v.uv;
+    out.alpha = v.color.a * i.color.a * material.color.a;
+    out.object = i.region.yzw;
     return out;
 }
 
@@ -1290,7 +1355,10 @@ fn fs_lit(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4
     }
     if material.options.y > 0.5 {
         let plain = clamp(base.rgb + glow, vec3<f32>(0.0), vec3<f32>(1.0));
-        return vec4<f32>(encode_target(plain), alpha);
+        // It shines as bright as white paper, whatever its color would mean as
+        // light, see fs_bloom_bright.
+        let solid = material.options.x <= 0.0 && material.options.z < 0.5;
+        return vec4<f32>(encode_target(plain), select(alpha, 0.0, solid && keeps_light()));
     }
     let openness = mix(1.0, surface.r, material.params.w)
         * openness_at(in.clip.xy);
@@ -1304,7 +1372,7 @@ fn fs_lit(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4
         let v = normalize(globals.camera.xyz - in.world);
         let f0 = mix(vec3<f32>(0.04), base.rgb, metallic);
         let fresnel = f0 + (1.0 - f0) * pow(1.0 - max(dot(n, v), 0.0), 5.0);
-        let image = mirror_image(in.clip.xy, in.world, n, roughness / MIRROR_ROUGHEST);
+        let image = mirror_image(in.world, n, roughness / MIRROR_ROUGHEST);
         let amount = clamp(fresnel + material.extra.x, vec3<f32>(0.0), vec3<f32>(1.0));
         shown = mix(shown, image.rgb, amount * smoothness * image.a * openness);
     }
@@ -1551,7 +1619,7 @@ fn fs_water(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) ve
     shown = mix(below, shown, alpha);
     // Calmer than the waves are, or the image would break into shreds.
     let mirror_n = normalize(mix(vec3<f32>(0.0, 1.0, 0.0), n, 0.35));
-    let image = mirror_image(in.clip.xy, in.world, mirror_n, 0.25);
+    let image = mirror_image(in.world, mirror_n, 0.25);
     shown = mix(shown, image.rgb, fresnel * image.a * (1.0 - foam));
     return vec4<f32>(shown, 1.0);
 }
@@ -3066,7 +3134,7 @@ fn fs_ground(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) v
     if mirrors() && it.puddle > 0.0 {
         let v = normalize(globals.camera.xyz - in.world);
         let fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(it.normal, v), 0.0), 5.0);
-        let image = mirror_image(in.clip.xy, in.world, it.normal, 0.1);
+        let image = mirror_image(in.world, it.normal, 0.1);
         shown = mix(shown, image.rgb, clamp(fresnel + 0.3, 0.0, 1.0) * it.puddle * image.a);
     }
     return vec4<f32>(shown, 1.0);
@@ -3401,12 +3469,13 @@ fn vs_billboard(@builtin(vertex_index) index: u32, i: InstanceIn) -> Varyings {
 
 // One look at the shadow map, for things that are soft anyway.
 fn soft_shadow(world: vec3<f32>) -> f32 {
-    let clip = globals.light_view_proj * vec4<f32>(world, 1.0);
-    if max(abs(clip.x), abs(clip.y)) > 0.95 {
+    let map = shadow_map_at(world);
+    let clip = in_shadow_map(world, map);
+    if max(abs(clip.x), abs(clip.y)) > MAP_BLEND.y {
         return 1.0;
     }
     let lit = textureSampleCompareLevel(
-        shadow_map, shadow_sampler, clip.xy * vec2<f32>(0.5, -0.5) + 0.5, clip.z - 0.0004);
+        shadow_map, shadow_sampler, clip.xy * vec2<f32>(0.5, -0.5) + 0.5, map, clip.z);
     return mix(1.0, lit, globals.sun_direction.w * globals.shadows.z);
 }
 
@@ -3467,21 +3536,68 @@ fn picture_light(uv: vec2<f32>) -> vec3<f32> {
     return to_light(stored);
 }
 
+// Things up to this bright glow as they look. Beyond it, twice the light is
+// twice the glow, so a flame shines far more than a white wall in the sun, which
+// looks nearly as bright.
+const LAMP: f32 = 3.0;
+// The most that a single place can glow.
+const MOST_GLOW: f32 = 12.0;
+
+// How much a pixel glows in a picture that keeps true light. Its alpha says how
+// much of it is light. The rest are sprites and other things that only show
+// their own colors: white text is not a lamp.
+fn true_glow(uv: vec2<f32>) -> vec3<f32> {
+    let kept = textureSampleLevel(color_texture, color_sampler, uv, 0.0);
+    var stored = max(kept.rgb, vec3<f32>(0.0));
+    if globals.sky.a > 0.5 {
+        stored = to_light(stored);
+    }
+    let light = stored_light(stored);
+    let brightest = max(light.r, max(light.g, light.b));
+    let lamp = min(max(brightest / LAMP, 1.0), MOST_GLOW);
+    return screen_glow(min(stored, vec3<f32>(1.0))) * mix(1.0, lamp, clamp(kept.a, 0.0, 1.0));
+}
+
+// What is bright enough to glow, as the screen shows it.
+fn screen_glow(light: vec3<f32>) -> vec3<f32> {
+    let brightness = max(light.r, max(light.g, light.b));
+    let threshold = globals.look_glow.y;
+    return light * smoothstep(threshold, threshold + 0.25, brightness);
+}
+
+// Strong glow gets no stronger than this lets it, and keeps its color.
+const GLOW_KNEE: f32 = 0.7;
+
+fn soft_glow(glow: vec3<f32>) -> vec3<f32> {
+    let brightest = max(glow.r, max(glow.g, glow.b));
+    let over = max(brightest - GLOW_KNEE, 0.0);
+    return glow * (min(brightest, GLOW_KNEE) + over / (1.0 + over)) / max(brightest, 0.0001);
+}
+
 // Keeps what is bright enough to glow, at a quarter of the size.
 @fragment
 fn fs_bloom_bright(in: SkyVaryings) -> @location(0) vec4<f32> {
     let uv = in.ndc * vec2<f32>(0.5, -0.5) + 0.5;
     let texel = 1.0 / vec2<f32>(textureDimensions(color_texture));
     var light = vec3<f32>(0.0);
+    var weight = 0.0;
     for (var k = 0; k < 4; k++) {
         let corner = vec2<f32>(f32(k % 2), f32(k / 2)) * 2.0 - 1.0;
-        light += picture_light(clamp(uv + corner * texel, texel, 1.0 - texel));
+        let at = clamp(uv + corner * texel, texel, 1.0 - texel);
+        if keeps_light() {
+            let glow = true_glow(at);
+            // A single bright pixel counts less, or glitter on water would blink.
+            let share = 1.0 / (1.0 + max(glow.r, max(glow.g, glow.b)));
+            light += glow * share;
+            weight += share;
+        } else {
+            light += picture_light(at);
+        }
     }
-    light *= 0.25;
-    let brightness = max(light.r, max(light.g, light.b));
-    let threshold = globals.look_glow.y;
-    let kept = smoothstep(threshold, threshold + 0.25, brightness);
-    return vec4<f32>(light * kept, 1.0);
+    if keeps_light() {
+        return vec4<f32>(light / weight, 1.0);
+    }
+    return vec4<f32>(screen_glow(light * 0.25), 1.0);
 }
 
 // Spreads the glow along one direction. Two of these make it round.
@@ -3517,8 +3633,14 @@ fn apply_look(stored: vec3<f32>, uv: vec2<f32>, ndc: vec2<f32>, pixel: vec2<f32>
     if encoded {
         light = to_light(stored);
     }
-    light += textureSampleLevel(emissive_texture, color_sampler, uv, 0.0).rgb * globals.look_glow.x;
-    light *= globals.look.x;
+    let glow = textureSampleLevel(emissive_texture, color_sampler, uv, 0.0).rgb * globals.look_glow.x;
+    if keeps_light() {
+        // Exposure works on light, before film turns it into a picture.
+        light = clamp(film(stored_light(light) * globals.look.x), vec3<f32>(0.0), vec3<f32>(1.0))
+            + soft_glow(glow) * globals.look.x;
+    } else {
+        light = (light + glow) * globals.look.x;
+    }
     let warmth = globals.look.w * 0.3;
     light *= vec3<f32>(1.0 + warmth, 1.0, 1.0 - warmth);
     let gray = dot(light, vec3<f32>(0.2126, 0.7152, 0.0722));
