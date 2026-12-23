@@ -1,0 +1,27 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Ball"),
+            components: {
+                "Scripts": [(file: "scripts/ball.lua")],
+            },
+        ),
+        (
+            name: Some("Figure"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0, -0.85, 0)),
+                "Text2d": (text: "    ooddlo    \n  kKXXXXXXKk  \n 0XKKKKKKKKX0 \n XKKKKKKKKKKX \n KXKK0KK0KKKK \n  0KX0KK0X00  \n    dcdxcd    \n    loxd o    \n  kKXXXXXK0O  \n OXKKKKKKKXX0 \noXKKKKKKKKKKXc\n KKX0KK0K0KX0 \n  Ok0X0XKXKO  \n    looOdx    \n    ldxxdo    \n  xKKXXXXXOx  \n KXKKKKKKKKX0 \ndX0KKKK0KKKKX \n O0KK00KKKKX0 \n  d00KKKXXKk  \n    okkOxd    \n    ldxxdl    \n  OKXXXNXXXx  \n KKKKKKK0KKKx \nl00KKKKKKKKKX \n kK0K0KKKKKX0 \n  xKKXKXXXKk  \n    xxkxdl    ", size: 0.25, column: 0.5, anchor: Bottom, font: Some("monospace"), colors: "    ddbbdd    \n  c78444487c  \n b4745999444b \n b5595669954b \n a5376956832b \n  c18354081a  \n    a0220a    \n    dccc d    \n  c8747544bc  \n b7955565674c \nc776469649577d\n a3739464674a \n  a10704272a  \n    d10c1d    \n    ccbccd    \n  b8689b384c  \n 87559799897d \nd23739967944b \n 21353699537a \n  220523727d  \n    2a2a2a    \n    bd8bcd    \n  b8579b388d  \n 23834686445c \nd14369965654c \n 21356993574c \n  121243447c  \n    aaa2bc    ", palette: [(0.4678, 0.1329, 0.2747, 1), (0.5271, 0.2051, 0.314, 1), (0.624, 0.2623, 0.3185, 1), (0.6308, 0.15, 0.2122, 1), (0.7084, 0.2122, 0.2502, 1), (0.7157, 0.1845, 0.227, 1), (0.7231, 0.1144, 0.1651, 1), (0.7231, 0.2423, 0.2705, 1), (0.7379, 0.2747, 0.2961, 1), (0.7454, 0.15, 0.1946, 1), (0.7529, 0.3515, 0.3515, 1), (0.7758, 0.314, 0.314, 1), (0.8308, 0.3663, 0.3515, 1), (0.8632, 0.4125, 0.3763, 1)], backing: (0, 0, 0, 1), rows: 7),
+            },
+        ),
+        (
+            name: Some("Mark"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0, 1.5, 0.1), scale: (0, 0, 0)),
+                "Text2d": (text: "!", size: 0.25, column: 0.5, anchor: Bottom, font: Some("monospace"), colors: "0", palette: [(1, 0.7454, 0.0685, 1)], backing: (0, 0, 0, 1), unlit: true),
+            },
+        ),
+    ],
+)

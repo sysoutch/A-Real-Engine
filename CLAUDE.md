@@ -69,6 +69,10 @@ cargo fmt --check
   `cargo run -p real_demos --example coin_rush -- --tour <folder> 390x844 "low poly" fingers`.
   `--cards <folder>` makes the pictures of its choice of levels, which go smaller
   into `games/coin_rush/images/level_N.jpg`.
+- The same for Glyph Mine: `cargo run -p real_demos --example glyph_mine -- --tour
+  <folder> 390x844 fingers`. Its scenes, prefabs, sounds and images are written by
+  `python games/tools/glyph_mine/build.py` from the letters in `games/glyph_mine/art`
+  and the maps in `levels`: change those and the builder, never the files it writes.
 - Browser: `web\build.ps1 coin_rush -Package real_demos`, then the "web" server in
   `.claude/launch.json`. Add `?webgl` to the address to test WebGL2.
   `python website/tools/games.py` copies the builds of the three games into
@@ -76,7 +80,8 @@ cargo fmt --check
 - After every change to a shader: rebuild the games, start the "website" server
   and run `node web/check.mjs [address] [folder]`. It plays them in a Chrome of
   its own as a phone, with WebGPU and WebGL. Browsers refuse shaders that Windows
-  accepts, and the game is then black.
+  accepts, and the game is then black. For a build that is not on the website, start
+  the "web" server: `node web/check.mjs http://localhost:8080 <folder> glyph_mine`.
 - Speed in a browser: never trust the app's built-in browser for it, which
   slows hidden pages. Measure in a Chrome window of its own.
 - Clips on the website: `python website/tools/clips.py [name]` films them anew.

@@ -5,6 +5,23 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- Glyph Mine (DEMO-5), a second complete small game: a dark mine in which everything is
+  letters. The hero looks for the letters of a word, which opens the door. Three
+  levels: crabs and spikes, then fires against shades, then balls that roll when they
+  see somebody and break crates. Menus, settings, best times and a stick for fingers.
+  The art comes from models of this repository through the tool Image To Ascii of
+  URage Now; the game is built from saved letters and needs neither. New in the engine
+  for it (GAME-17): `Text2d`, colors for single letters, a monospace font, and the
+  kinds "Text (2D)" and "Letter picture" in the editor.
+  Checked: a bot wins all three levels in the tests (the third on its second try, 80 of
+  80 runs), pictures of all menus and levels at 1600x900, 1280x800, 1024x768 and
+  390x844, some at 2560x1080, and the browser build in Chrome as a phone with WebGPU
+  and WebGL, about 144 pictures a second on this computer. That check found that
+  letting go of the stick changed the picture quality, now fixed; `web/check.mjs` can
+  play builds that are not on the website. Not checked: a person playing it, how it
+  sounds, a real phone, Firefox, Safari. One test run ended with "illegal
+  instruction" while a level was loaded again. It never came back, and the cause is
+  not known.
 - A click on the logo opens a menu, on every page of the website and in the hub and
   the bar of the editor: eight colors, a slider for any color, and the gem as an image
   or in ASCII. The letters come from the ASCII tool of URage Now, and are drawn as real

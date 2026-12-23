@@ -13,6 +13,11 @@ pub struct Transform {
     pub scale: Vec3,
 }
 
+/// Marks what the engine makes anew while the game runs, such as the letters
+/// of a text. It is not saved, and tools do not show it.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct Generated;
+
 impl Default for Transform {
     fn default() -> Self {
         Self {

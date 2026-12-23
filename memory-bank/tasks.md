@@ -165,6 +165,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] DEMO-1 2D platformer: tiles, jumping, pickups, particles, sound
 - [x] DEMO-2 3D scene: walk around, knock over objects, shadows, particles
 - [~] DEMO-3 Stress scene for sprites, bodies and particles (models done: `cargo run --release -p real_engine --example stress`)
+- [x] DEMO-5 Glyph Mine: a small 2D game made of letters only, three levels (`games/glyph_mine`). Not on the website yet
 - [ ] DEMO-4 Bottlefield slice: list what the engine lacks for it, then one map and one drink, single player. The game stays in JavaScript, so this needs GAME-13
 
 **Milestone 1 is done when DEMO-1 and DEMO-2 are playable.**
@@ -219,6 +220,7 @@ tool.
 - [ ] GAME-15 More animation: shape keys, movement taken from the animation, feet that reach the ground
 - [x] GAME-8 Game UI: text, images, buttons, anchors, gamepad focus
 - [x] GAME-16 The same icon set for the interfaces of games
+- [x] GAME-17 Letters in the world: `Text2d`, with a color for each letter, pictures made of letters, light and shadows. `UiText` has the colors too, and the engine brings a monospace font
 - [ ] GAME-14 More game UI: text input, scrolling, fades
 - [ ] GAME-9 Navigation and pathfinding
 - [x] GAME-10 C# scripts on desktop, same script API as Lua

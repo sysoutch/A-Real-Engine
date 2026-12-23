@@ -1,15 +1,10 @@
 //! Pictures of every menu and every level, to look at after a change.
 
 use real_engine::prelude::*;
-use real_ui::UiState;
 
 use super::{bot, game, places, LEVELS};
+use crate::tour::Tour;
 use crate::{Camera, STEP};
-
-struct Tour {
-    app: App,
-    camera: Camera,
-}
 
 impl Tour {
     /// A new game. `finished` is how many levels were finished before.
@@ -36,12 +31,6 @@ impl Tour {
         self.wait(1.0);
     }
 
-    fn wait(&mut self, seconds: f32) {
-        for _ in 0..(seconds / STEP) as u32 {
-            self.app.tick(STEP);
-        }
-    }
-
     /// Lets the bot play.
     fn play(&mut self, seconds: f32) {
         for _ in 0..(seconds / STEP) as u32 {
@@ -49,32 +38,6 @@ impl Tour {
             self.app.tick(STEP);
         }
         super::steer(&mut self.app.world, Vec2::ZERO, false);
-    }
-
-    fn save(&mut self, name: &str) {
-        // Once more, so that everything is in its place.
-        self.wait(0.05);
-        self.camera.save(&mut self.app, name);
-    }
-
-    /// Clicks a button with the mouse, or taps on it.
-    fn press(&mut self, wanted: &str) {
-        let world = &mut self.app.world;
-        let mut names = world.query::<(Entity, &Name)>();
-        let state = world.resource::<UiState>();
-        let mut areas = names
-            .iter(world)
-            .filter(|(_, name)| name.as_str() == wanted)
-            .filter_map(|(entity, _)| state.area(entity));
-        let at = areas.next().expect(wanted).center();
-        for down in [true, false] {
-            let mut input = self.app.world.resource_mut::<Input>();
-            input.cursor = at;
-            input.set_mouse(MouseButton::Left, down);
-            self.wait(0.05);
-        }
-        self.app.world.resource_mut::<Input>().cursor = Vec2::ZERO;
-        self.wait(0.1);
     }
 
     /// Brings all coins to the player.

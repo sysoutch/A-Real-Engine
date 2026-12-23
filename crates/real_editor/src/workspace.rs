@@ -1302,6 +1302,7 @@ impl Workspace {
             transform,
             lines: &[],
         };
+        write_letters(world, &eye, size);
         renderer.render_eye(world, target, size, &eye);
     }
 
@@ -1347,11 +1348,19 @@ impl Workspace {
         };
         let world = &mut live.app.world;
         if view == 0 {
+            write_letters(world, &eye, size);
             renderer.render_eye(world, target, size, &eye);
         } else {
+            real_ui::write(world);
             renderer.render(world, target, size);
         }
     }
+}
+
+/// Texts in the world are painted for the camera that looks at them.
+fn write_letters(world: &mut World, eye: &Eye, size: (u32, u32)) {
+    let screen = Vec2::new(size.0 as f32, size.1 as f32);
+    real_ui::write_for(world, Some((eye.camera, eye.transform)), screen);
 }
 
 fn component_node(registry: &Registry, name: &str, text: &str) -> Node {

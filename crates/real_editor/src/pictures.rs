@@ -381,6 +381,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "phones" => phones_tour(&mut robot, folder),
         "export" => export_tour(&mut robot, folder),
         "web" => web_tour(&mut robot, folder),
+        "letters" => letters_tour(&mut robot, folder),
         "worlds" => worlds_tour(&mut robot, folder),
         "sprites" => sprites_tour(&mut robot, folder),
         "urage" => urage_tour(&mut robot, folder),
@@ -389,7 +390,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "panels large" => panels_tour(&mut robot, folder, &PANEL_SIZES[2..]),
         _ if part.starts_with("docs") => docs::tour(&mut robot, folder, part[4..].trim()),
         _ => Err(format!(
-            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, previews, phones, export, worlds, sprites, urage, panels"
+            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, previews, phones, export, worlds, sprites, urage, panels, letters"
         )),
     }
 }
@@ -880,6 +881,34 @@ fn web_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
         robot.workspace().export_to(Target::Web, &to)?;
     }
     std::fs::remove_dir_all(&made).map_err(|error| error.to_string())
+}
+
+/// A world made of letters, a figure in it, and the two kinds of new letters.
+fn letters_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
+    let project = folder.join(format!("letters-{}", std::process::id()));
+    copy_folder(Path::new("games/glyph_mine"), &project).map_err(|error| error.to_string())?;
+    robot.editor.open(&project);
+    robot.wait(5);
+    let hero = find_by_name(&robot.workspace().document, "Hero").ok_or("no hero")?;
+    robot.workspace().select(hero, false);
+    robot.workspace().run(Action::Focus);
+    robot.wait(5);
+    robot.save_picture(&folder.join("letters-game.png"))?;
+    robot.editor.create(
+        &folder.join(format!("letters-new-{}", std::process::id())),
+        &Recipe::new("Letters", Kind::TwoD, Game::Empty),
+    );
+    robot.wait(3);
+    for (kind, picture) in [
+        ("Text (2D)", "letters-text.png"),
+        ("Letter picture", "letters-picture.png"),
+    ] {
+        robot.workspace().run(Action::Create(kind, None));
+        robot.workspace().run(Action::Focus);
+        robot.wait(5);
+        robot.save_picture(&folder.join(picture))?;
+    }
+    Ok(())
 }
 
 /// How large the pictures of the presets are that the hub shows.

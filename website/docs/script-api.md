@@ -77,12 +77,13 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object.name`: The name from the editor
 - `object.opacity`: 0 to 1, for an interface element and everything inside
 - `object.parent`: The object it belongs to, or nil
+- `object.picture`: Which picture of a Text2d is shown, counted from 0, if its text holds several
 - `object.position`: The place inside its parent. Change it as a whole: writing to `position.x` only changes a copy
 - `object.right (read only)`: The direction to its right, with a length of 1
 - `object.rotation`: The rotation in degrees around X, Y and Z
 - `object.scale`: The size along X, Y and Z
 - `object.spin`: The turning speed in degrees per second around X, Y and Z
-- `object.text`: What a UiText says
+- `object.text`: What a UiText or a Text2d says
 - `object.up (read only)`: The direction above it, with a length of 1
 - `object.value`: How full a UiBar is, from 0 to 1
 - `object.velocity`: The speed in meters per second along X, Y and Z

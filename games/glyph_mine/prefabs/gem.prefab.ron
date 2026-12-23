@@ -1,0 +1,12 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Gem"),
+            components: {
+                "Text2d": (text: " o0XXOc \ncNNNX00 \n  0N0x  \n   xo   \n dXNNOc \nlMMMXK0 \n  XMKx  \n   ko   \n o0XNKl \ncNNWMWN \n  0WWO  \n   xx   \n o0XX0l \ncNNNXKK \n  0N0x  \n   xo   ", size: 0.25, column: 0.5, anchor: Bottom, font: Some("monospace"), colors: " 99bb32 \n7659310 \n  3810  \n   60   \n cddc32 \ncbcd310 \n  bc20  \n   c1   \n 99cda5 \n767aa84 \n  3a84  \n   87   \n 99bb75 \n7659322 \n  3811  \n   61   ", palette: [(0.3467, 0.3467, 0.3467, 1), (0.3968, 0.3968, 0.3968, 1), (0.4508, 0.4508, 0.4508, 1), (0.5583, 0.5583, 0.5583, 1), (0.6105, 0.6105, 0.6105, 1), (0.6172, 0.6172, 0.6172, 1), (0.624, 0.624, 0.624, 1), (0.6445, 0.6445, 0.6445, 1), (0.6867, 0.6867, 0.6867, 1), (0.7011, 0.7011, 0.7011, 1), (0.7991, 0.7991, 0.7991, 1), (0.9047, 0.9047, 0.9047, 1), (0.9387, 0.9387, 0.9387, 1), (0.9911, 0.9911, 0.9911, 1)], backing: (0, 0, 0, 1), rows: 4, unlit: true),
+                "Scripts": [(file: "scripts/gem.lua")],
+            },
+        ),
+    ],
+)

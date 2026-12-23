@@ -1,5 +1,7 @@
 //! Text, pictures, buttons and bars on the screen.
 //!
+//! [`Text2d`] is text in the world of a flat game.
+//!
 //! Elements are objects like all others. Ones inside others are their children.
 
 mod components;
@@ -7,6 +9,7 @@ mod icon_names;
 mod input;
 mod layout;
 mod text;
+mod text_2d;
 
 pub use components::{
     Align, Anchor, Created, Direction, UiBar, UiButton, UiElement, UiIcon, UiList, UiPanel, UiText,
@@ -15,9 +18,14 @@ pub use icon_names::ICONS;
 pub use input::{UiEvent, UiState};
 pub use layout::{arrange, Area};
 pub use text::Font;
+pub use text_2d::{text_area, write, write_for, Text2d};
 
 /// How many units the shorter side of the screen has.
 pub const UNITS: f32 = 720.0;
+
+/// The name of the font that comes with the engine and whose letters are all
+/// equally wide.
+pub const MONOSPACE: &str = "monospace";
 
 /// How many units wide and high the screen is.
 pub fn screen_size(window: &WindowState) -> Vec2 {
@@ -54,12 +62,20 @@ pub enum UiSet {
 pub fn plugin(app: &mut App) {
     let text = text::Text::new(&mut app.world.resource_mut());
     app.world.insert_resource(text);
+    let writer = text_2d::Writer::new(&mut app.world.resource_mut());
+    app.world.insert_resource(writer);
     app.world.init_resource::<Assets<Font>>();
+    let monospace = epaint_default_fonts::HACK_REGULAR.to_vec();
+    let monospace = Font::from_bytes(monospace).expect("the built-in font works");
+    let mut fonts = app.world.resource_mut::<Assets<Font>>();
+    fonts.add_named(MONOSPACE, monospace);
     app.world.init_resource::<UiState>();
     app.add_systems(Stage::PreUpdate, input::interact.in_set(UiSet::Input));
     app.add_systems(
         Stage::PostUpdate,
-        arrange.in_set(UiSet::Layout).after(EngineSet::Transforms),
+        (arrange, text_2d::write)
+            .in_set(UiSet::Layout)
+            .after(EngineSet::Transforms),
     );
 }
 
@@ -287,5 +303,110 @@ mod tests {
         press(&mut app, KeyCode::ArrowDown);
         press(&mut app, KeyCode::ArrowRight);
         assert_eq!(app.world.get::<UiBar>(slider).unwrap().value, 0.05);
+    }
+
+    /// The letters that are shown, as their middle, size and color.
+    fn written(app: &mut App) -> Vec<(Vec2, Vec2, Vec4)> {
+        let mut sprites = app
+            .world
+            .query_filtered::<(&Sprite, &GlobalTransform), With<Generated>>();
+        let shown = sprites
+            .iter(&app.world)
+            .filter(|(sprite, _)| sprite.size != Vec2::ZERO);
+        shown
+            .map(|(sprite, place)| {
+                let size = Vec2::new(place.0.x_axis.x, place.0.y_axis.y);
+                (place.translation().truncate(), size, sprite.color)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn letters_in_the_world_have_their_own_colors_and_places() {
+        let mut app = app();
+        app.world.spawn((
+            Camera::orthographic(7.2),
+            Transform::from_xyz(0.013, 0.0, 10.0),
+        ));
+        let fonts = app.world.resource::<Assets<Font>>();
+        let (red, blue) = (Vec4::new(1.0, 0.0, 0.0, 1.0), Vec4::new(0.0, 0.0, 1.0, 1.0));
+        let text = Text2d {
+            text: "/#\nM M\n\n#".into(),
+            colors: "01\n1".into(),
+            palette: vec![red, blue],
+            font: fonts.find(MONOSPACE),
+            column: 0.5,
+            size: 0.4,
+            rows: 2,
+            ..Default::default()
+        };
+        let entity = app.world.spawn(text).id();
+        app.tick(0.01);
+        let letters = written(&mut app);
+        let colors: Vec<Vec4> = letters.iter().map(|letter| letter.2).collect();
+        assert_eq!(colors, [red, blue, blue, Vec4::ONE]);
+        // Two lines of 40 pixels, with a letter every 20 pixels.
+        let far = letters[3].0 - letters[2].0;
+        assert!((far.x - 0.4).abs() < 1e-4 && far.y == 0.0, "{far}");
+        assert!((letters[0].0.y - letters[2].0.y - 0.4).abs() < 0.1);
+        // Their pictures begin on whole pixels of the screen.
+        for (middle, size, _) in &letters {
+            let left = (middle.x - size.x * 0.5 - 0.013) * 100.0 + 640.0;
+            assert!((left - left.round()).abs() < 0.01, "{left}");
+        }
+        assert_eq!(
+            text_area(&app.world, entity),
+            Some((Vec2::new(0.6, 0.8), Vec2::ZERO))
+        );
+
+        // The other picture has one letter, and in a mirror it is on the right.
+        let mut text = app.world.get_mut::<Text2d>(entity).unwrap();
+        text.picture = 1;
+        text.mirrored = true;
+        text.backing = Vec4::new(0.0, 0.0, 0.0, 1.0);
+        app.tick(0.01);
+        let letters = written(&mut app);
+        assert_eq!(letters.len(), 2, "the letter and what is behind it");
+        assert!(letters.iter().all(|letter| (letter.0.x - 0.2).abs() < 0.02));
+
+        // Far away from the camera, nothing is written.
+        app.world
+            .get_mut::<Transform>(entity)
+            .unwrap()
+            .translation
+            .x = 50.0;
+        app.tick(0.01);
+        assert!(written(&mut app).is_empty());
+        app.world
+            .get_mut::<Transform>(entity)
+            .unwrap()
+            .translation
+            .x = 0.0;
+        app.tick(0.01);
+        app.world.despawn(entity);
+        app.tick(0.01);
+        assert!(written(&mut app).is_empty());
+    }
+
+    #[test]
+    fn texts_on_the_screen_have_colors_for_single_letters_too() {
+        let mut app = app();
+        let gold = Vec4::new(1.0, 0.7, 0.1, 1.0);
+        app.world.spawn(UiText {
+            colors: "  0\n0".into(),
+            palette: vec![gold],
+            ..UiText::new("ab c\nd", 20.0)
+        });
+        app.tick(0.01);
+        let quads = &app.world.resource::<Overlay>().0;
+        let colors: Vec<Vec4> = quads.iter().map(|quad| quad.color).collect();
+        assert_eq!(colors, [Vec4::ONE, Vec4::ONE, Vec4::ONE, gold]);
+        app.world
+            .query::<&mut UiText>()
+            .single_mut(&mut app.world)
+            .unwrap()
+            .colors = " 0".into();
+        app.tick(0.01);
+        assert_eq!(app.world.resource::<Overlay>().0[1].color, gold);
     }
 }

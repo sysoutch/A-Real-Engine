@@ -255,8 +255,10 @@ public sealed class Entity : IEquatable<Entity>
     /// <summary>Whether an object with a CharacterController stands on something.</summary>
     public bool Grounded => Get("grounded").Bool;
 
-    /// <summary>What a UiText says.</summary>
+    /// <summary>What a UiText or a Text2d says.</summary>
     public string Text { get => Get("text").Text; set => Set("text", value ?? ""); }
+    /// <summary>Which picture of a Text2d is shown, counted from 0.</summary>
+    public int Picture { get => (int)Get("picture").Number; set => Set("picture", value); }
     /// <summary>The name of a UiIcon, such as "heart", or "" for none.</summary>
     public string Icon { get => Get("icon").Text; set => Set("icon", value ?? ""); }
     /// <summary>Whether an interface element and everything inside is shown.</summary>

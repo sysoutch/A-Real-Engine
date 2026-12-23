@@ -39,7 +39,9 @@ hierarchy.
   an image from being stretched, for frames.
 - **UiText**: lines break where the element ends if it has a width. All
   languages work that the font has letters for. Import `.ttf` or `.otf` files to
-  use other fonts.
+  use other fonts. The engine brings one in which all letters are equally wide:
+  write `monospace` as the font. `colors` and `palette` give single letters their own
+  color, see [Worlds made of letters](2d.md#worlds-made-of-letters).
 - **UiIcon**: one of 1500 icons, alone or in front of the element's UiText. Press
   its name in the inspector to search for one, or look at
   [phosphoricons.com](https://phosphoricons.com). **Filled** is easier to see on

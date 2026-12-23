@@ -1,0 +1,11 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Burst"),
+            components: {
+                "ParticleEmitter": (image: Some("images/letters.png"), settings: (flat: true, flipbook: Some((columns: 8, rows: 3, play: RandomFrame)), rate: 0, bursts: [(time: 0, count: 34)], duration: 0.2, looping: false, despawn_when_finished: true, shape: Circle(radius: 0.15), lifetime: (min: 0.6, max: 1.3), speed: (min: 0.875, max: 3.5), drag: 3, gravity: (0, 1.5, 0), size: (min: 0.2, max: 0.36), size_curve: [(0, 1), (1, 0.3)], spin: (min: -3, max: 3), color: [(0, (1, 1, 1, 1)), (0.6, (1, 1, 1, 0.9)), (1, (1, 1, 1, 0))], tints: [(0.3231, 0.147, 1, 1), (0.5841, 0.4342, 1, 1), (0.1022, 0.0356, 0.5776, 1)])),
+            },
+        ),
+    ],
+)

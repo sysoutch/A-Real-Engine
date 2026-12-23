@@ -4,27 +4,35 @@
 // this after every change to a shader.
 //   node website/tools/serve.mjs, then
 //   node web/check.mjs [address] [folder for pictures]
+// A game that is not on the website comes from web/build.ps1 and web/serve.mjs:
+//   node web/check.mjs http://localhost:8080 [folder for pictures] glyph_mine
 import { inChrome, wait } from "./chrome.mjs";
 
-const [address = "http://localhost:8090", pictures] = process.argv.slice(2);
+const [address = "http://localhost:8090", pictures, build] = process.argv.slice(2);
+
+// Games that draw their own menu, stick and button, and where those are.
+const own = {
+  coin_rush: { play: [130, 187], stick: [84, 249], button: [745, 270] },
+  glyph_mine: { play: [406, 289], stick: [76, 284], button: [745, 270] },
+};
 
 const play = (query, port) => {
   const phone = { port, name: query.replace(/\W+/g, "-"), size: [812, 375], phone: true, pictures };
+  const [game, renderer = ""] = query.split("&");
   return inChrome(phone, async ({ send, run, look, problems }) => {
     const touch = (type, ...fingers) => send("Input.dispatchTouchEvent", { type, touchPoints: fingers.map(([x, y, id]) => ({ x, y, id })) });
-    await send("Page.navigate", { url: `${address}/play/?game=${query}` });
+    await send("Page.navigate", { url: build ? `${address}/${game}/?${renderer}` : `${address}/play/?game=${query}` });
     for (let tries = 0; tries < 60 && !(await run(`!!document.querySelector("#touch button") || !!document.querySelector("canvas") && !document.querySelector("#status")`)); tries++) await wait(500);
     await wait(3000);
     const first = await look("start");
-    if (query.startsWith("coin_rush")) {
-      // The Play button at the left.
-      await touch("touchStart", [130, 187, 0]);
+    const places = own[game];
+    if (places) {
+      await touch("touchStart", [...places.play, 0]);
       await wait(150);
       await touch("touchEnd");
       await wait(1200);
     }
-    // Coin rush draws its own stick and button.
-    const [left, right] = query.startsWith("coin_rush") ? [[84, 249], [745, 270]] : await run(`[document.querySelector("#stick") ?? document.querySelector("#touch .right"), document.querySelector("#touch .jump, #touch .place")].map((part) => { const box = part.getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; })`);
+    const [left, right] = places ? [places.stick, places.button] : await run(`[document.querySelector("#stick") ?? document.querySelector("#touch .right"), document.querySelector("#touch .jump, #touch .place")].map((part) => { const box = part.getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; })`);
     await touch("touchStart", [...left, 0]);
     await touch("touchMove", [left[0], left[1] - 45, 0]);
     await wait(500);
@@ -33,10 +41,12 @@ const play = (query, port) => {
     const second = await look("play");
     await touch("touchEnd");
     if (first < 60 || second < 60) problems.add(`the picture is black (${first}, ${second})`);
-    return (await run(`document.querySelector("#speed")?.innerText`))?.replaceAll("\n", ", ");
+    // Pages without a counter say how many pictures there are in two seconds.
+    const count = `new Promise((done) => { let pictures = 0; const start = performance.now(); const next = (now) => now - start < 2000 ? (pictures++, requestAnimationFrame(next)) : done(pictures / 2 + " a second"); requestAnimationFrame(next); })`;
+    return (await run(`document.querySelector("#speed")?.innerText ?? ${count}`))?.replaceAll("\n", ", ");
   });
 };
 
-const games = ["landscape", "coin_rush", "platformer"];
+const games = build ? [build] : ["landscape", "coin_rush", "platformer"];
 const found = await Promise.all(games.flatMap((game) => [game, `${game}&webgl`]).map((query, index) => play(query, 9451 + index)));
 process.exit(found.some(Boolean) ? 1 : 0);

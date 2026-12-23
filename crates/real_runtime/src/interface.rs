@@ -1,11 +1,12 @@
-//! Connects user interfaces to scene files and scripts.
+//! Connects user interfaces, and text in the world, to scene files and scripts.
 
 use bevy_ecs::component::Mutable;
 use real_engine::prelude::*;
 use real_scene::{find, name_of, Hint, Registry};
 use real_script::{Args, Data, RunScripts, ScriptApi, ScriptEvent, ScriptEvents};
 use real_ui::{
-    Anchor, Font, UiBar, UiButton, UiElement, UiEvent, UiIcon, UiList, UiPanel, UiState, UiText,
+    Anchor, Font, Text2d, UiBar, UiButton, UiElement, UiEvent, UiIcon, UiList, UiPanel, UiState,
+    UiText,
 };
 use serde::{Deserialize, Serialize};
 
@@ -46,6 +47,8 @@ struct TextFile {
     text: String,
     size: f32,
     color: Vec4,
+    colors: String,
+    palette: Vec<Vec4>,
     align: Anchor,
     font: Option<String>,
     outline: f32,
@@ -59,10 +62,74 @@ impl Default for TextFile {
             text: text.text,
             size: text.size,
             color: text.color,
+            colors: text.colors,
+            palette: text.palette,
             align: text.align,
             font: None,
             outline: text.outline,
             outline_color: text.outline_color,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(default)]
+struct Text2dFile {
+    text: String,
+    size: f32,
+    color: Vec4,
+    colors: String,
+    palette: Vec<Vec4>,
+    font: Option<String>,
+    column: f32,
+    anchor: Anchor,
+    backing: Vec4,
+    rows: u32,
+    picture: u32,
+    mirrored: bool,
+    unlit: bool,
+}
+
+impl Default for Text2dFile {
+    fn default() -> Self {
+        Self::of(&Text2d::default(), None)
+    }
+}
+
+impl Text2dFile {
+    fn of(text: &Text2d, font: Option<String>) -> Self {
+        Self {
+            text: text.text.clone(),
+            size: text.size,
+            color: text.color,
+            colors: text.colors.clone(),
+            palette: text.palette.clone(),
+            font,
+            column: text.column,
+            anchor: text.anchor,
+            backing: text.backing,
+            rows: text.rows,
+            picture: text.picture,
+            mirrored: text.mirrored,
+            unlit: text.unlit,
+        }
+    }
+
+    fn open(self, font: Option<Handle<Font>>) -> Text2d {
+        Text2d {
+            text: self.text,
+            size: self.size,
+            color: self.color,
+            colors: self.colors,
+            palette: self.palette,
+            font,
+            column: self.column,
+            anchor: self.anchor,
+            backing: self.backing,
+            rows: self.rows,
+            picture: self.picture,
+            mirrored: self.mirrored,
+            unlit: self.unlit,
         }
     }
 }
@@ -107,6 +174,8 @@ fn register(registry: &mut Registry) {
                     text: text.text.clone(),
                     size: text.size,
                     color: text.color,
+                    colors: text.colors.clone(),
+                    palette: text.palette.clone(),
                     align: text.align,
                     font: font.transpose()?,
                     outline: text.outline,
@@ -119,6 +188,8 @@ fn register(registry: &mut Registry) {
                     text: file.text,
                     size: file.size,
                     color: file.color,
+                    colors: file.colors,
+                    palette: file.palette,
                     align: file.align,
                     font: font.transpose()?,
                     outline: file.outline,
@@ -126,6 +197,27 @@ fn register(registry: &mut Registry) {
                 })
             },
         )
+        .register_as::<Text2d, Text2dFile>(
+            "Text2d",
+            |world, text| {
+                let font = text.font.map(|font| name_of(world, font, "font"));
+                Ok(Text2dFile::of(text, font.transpose()?))
+            },
+            |world, mut file| {
+                let font = file.font.take();
+                let font = font.map(|name| find::<Font>(world, &name, "font"));
+                Ok(file.open(font.transpose()?))
+            },
+        )
+        .hint("Text2d.text", Hint::Paragraph)
+        .hint("Text2d.color", Hint::Color)
+        .hint("Text2d.colors", Hint::Paragraph)
+        .hint("Text2d.palette.*", Hint::Color)
+        .hint("Text2d.font", Hint::Font)
+        .hint("Text2d.backing", Hint::Color)
+        .hint("Text2d.column", Hint::Range(0.0, 1.0))
+        .hint("UiText.colors", Hint::Paragraph)
+        .hint("UiText.palette.*", Hint::Color)
         .hint("UiElement.opacity", Hint::Range(0.0, 1.0))
         .hint("UiPanel.color", Hint::Color)
         .hint("UiPanel.border_color", Hint::Color)
@@ -212,12 +304,30 @@ fn functions(api: &mut ScriptApi) {
             Ok(())
         },
     )
-    .get("text", "What a UiText says", |world, entity| {
+    .get("text", "What a UiText or a Text2d says", |world, entity| {
+        if let Some(text) = world.get::<Text2d>(entity) {
+            return Ok(text.text.clone());
+        }
         Ok(part::<UiText>(world, entity, "UiText")?.text.clone())
     })
     .set("text", |world, entity, args| {
         let text = as_text(args)?;
+        if let Some(mut part) = world.get_mut::<Text2d>(entity) {
+            part.text = text;
+            return Ok(());
+        }
         change::<UiText>(world, entity, "UiText", |part| part.text = text)
+    })
+    .get("picture", "Which picture of a Text2d is shown, counted from 0, if its text holds several", |world, entity| {
+        Ok(part::<Text2d>(world, entity, "Text2d")?.picture as f64)
+    })
+    .set("picture", |world, entity, args| {
+        let picture = args.number(0)?.max(0.0) as u32;
+        // The letters are only taken apart again if something changed.
+        if part::<Text2d>(world, entity, "Text2d")?.picture == picture {
+            return Ok(());
+        }
+        change::<Text2d>(world, entity, "Text2d", |part| part.picture = picture)
     })
     .get("icon", "The name of a UiIcon, such as `\"heart\"`, or `\"\"` for none", |world, entity| {
         Ok(part::<UiIcon>(world, entity, "UiIcon")?.name.clone())

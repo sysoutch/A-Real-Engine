@@ -285,7 +285,7 @@ struct Memory {
     flew: bool,
 }
 
-fn places(world: &mut World, wanted: &str) -> Vec<Vec3> {
+pub(crate) fn places(world: &mut World, wanted: &str) -> Vec<Vec3> {
     world
         .query::<(&Name, &Transform)>()
         .iter(world)
@@ -295,7 +295,7 @@ fn places(world: &mut World, wanted: &str) -> Vec<Vec3> {
 }
 
 /// Whether an element of the interface with this name is shown.
-fn shows(world: &mut World, wanted: &str) -> bool {
+pub(crate) fn shows(world: &mut World, wanted: &str) -> bool {
     let mut elements = world.query::<(&Name, &real_ui::UiElement)>();
     let mut found = elements.iter(world);
     found.any(|(name, element)| name.as_str() == wanted && element.visible)

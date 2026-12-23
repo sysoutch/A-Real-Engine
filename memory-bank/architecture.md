@@ -92,6 +92,11 @@ autosave and the live view need nothing extra. Pictures are taken after a frame
 was drawn. `real_mcp` is its own small crate because an open editor locks its
 program file, and the server must stay usable while the editor is rebuilt.
 
+Letters in the world: `Text2d` (`real_ui/src/text_2d.rs`) becomes one flat sprite
+for each letter that the camera sees, written anew for every picture into entities
+marked `Generated`. Scenes do not save those and the editor does not list them.
+Letters are painted at the size they have on the screen, so they are always sharp.
+
 Sprites from models: a `SpriteRecipe` (`real_sprites`) is a file in the project
 that games never load. `Studio` has a renderer of its own, which
 `real_editor::sprites::worker` runs on a thread, so the editor never waits. The

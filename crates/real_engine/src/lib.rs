@@ -31,7 +31,7 @@ pub mod prelude {
         SpareMaterials, Sprite, Surface, TextureSize, TrailKind, Transparency, ViewMode,
     };
     pub use crate::time::Time;
-    pub use crate::transform::{GlobalTransform, Transform};
+    pub use crate::transform::{Generated, GlobalTransform, Transform};
     pub use crate::window::{WindowConfig, WindowState};
     pub use bevy_ecs::prelude::*;
     pub use glam::{EulerRot, Mat4, Quat, Vec2, Vec3, Vec4};

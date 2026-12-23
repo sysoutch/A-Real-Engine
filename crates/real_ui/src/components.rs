@@ -168,9 +168,14 @@ pub struct UiText {
     pub size: f32,
     /// Linear color.
     pub color: Vec4,
+    /// Which color each letter has, laid out like `text`: `0` to `9` and then
+    /// `a` to `z` stand for the colors of the palette. All others get `color`.
+    pub colors: String,
+    /// Multiplied with `color`.
+    pub palette: Vec<Vec4>,
     /// Where the text is inside the element.
     pub align: Anchor,
-    /// The engine's own font if empty.
+    /// The engine's own font if empty. `"monospace"` is there as well.
     pub font: Option<Handle<Font>>,
     /// Width of a line around the letters.
     pub outline: f32,
@@ -183,6 +188,8 @@ impl Default for UiText {
             text: "Text".into(),
             size: 28.0,
             color: Vec4::ONE,
+            colors: String::new(),
+            palette: Vec::new(),
             align: Anchor::Center,
             font: None,
             outline: 0.0,

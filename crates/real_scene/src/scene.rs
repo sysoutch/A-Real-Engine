@@ -211,7 +211,7 @@ pub fn change(world: &mut World, name: &str) -> Result<SceneId, SceneError> {
     scenes.current = name.into();
     type Object = Or<(With<Transform>, With<Name>, With<SceneId>)>;
     let old: Vec<Entity> = world
-        .query_filtered::<Entity, Object>()
+        .query_filtered::<Entity, (Object, Without<Generated>)>()
         .iter(world)
         .filter(|&entity| !is_kept(world, entity))
         .collect();
@@ -359,7 +359,7 @@ fn check_parents(scene: &Scene) -> Result<(), SceneError> {
 pub fn capture(world: &mut World, id: Option<SceneId>) -> Result<Scene, SceneError> {
     let registry = world.resource::<Registry>().clone();
     let mut entities: Vec<_> = world
-        .query_filtered::<(Entity, Option<&SceneId>, Option<&FileOrder>), Without<FromPrefab>>()
+        .query_filtered::<(Entity, Option<&SceneId>, Option<&FileOrder>), (Without<FromPrefab>, Without<Generated>)>()
         .iter(world)
         .filter(|(_, member, _)| id.is_none() || member.copied() == id)
         .map(|(entity, member, order)| {

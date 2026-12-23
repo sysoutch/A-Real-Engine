@@ -128,6 +128,12 @@ impl Picker {
         if let Some(renderer) = world.get::<MeshRenderer>(entity) {
             return self.mesh_bounds(world, renderer.mesh);
         }
+        if let Some((size, middle)) = real_ui::text_area(world, entity) {
+            return Some(Bounds {
+                min: (middle - size * 0.5).extend(0.0),
+                max: (middle + size * 0.5).extend(0.0),
+            });
+        }
         let half = world.get::<Sprite>(entity)?.size.extend(0.0) * 0.5;
         Some(Bounds {
             min: -half,
@@ -197,7 +203,7 @@ impl Picker {
 /// Everything that has a place in the world, with that place.
 pub fn bodies(live: &mut Live) -> Vec<(Entity, Mat4)> {
     let world = &mut live.app.world;
-    let mut placed = world.query::<(Entity, &GlobalTransform)>();
+    let mut placed = world.query_filtered::<(Entity, &GlobalTransform), Without<Generated>>();
     let placed = placed.iter(world);
     placed.map(|(entity, place)| (entity, place.0)).collect()
 }

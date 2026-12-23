@@ -153,6 +153,13 @@ not in the world. They have no `position` of the world.
   that `model_generate_status` shows. Only single things, never ground, hills,
   beaches or water. Build larger things from several models.
 - `Shadow2d` stops the light. Without `size` it is as large as the sprite.
+- `Text2d` is text in the world, and pictures made of letters (ASCII art), with the
+  kinds "Text (2D)" and "Letter picture". For pictures set `font` to `monospace`
+  and `column` to 0.5, and lay out `colors` like the text (`0`-`9`, `a`-`z` stand for
+  the colors of the `palette`). Several pictures go below each other in one text, with
+  `rows` as the height of one; scripts show another with `entity.picture = 1` and
+  change the words with `entity.text`. A whole wall can be one object: only
+  letters in view are drawn. The game `games/glyph_mine` is made this way.
 - The engine pairs images by name: `x_normal.png` shapes the light on `x.png`,
   and `x_pixel.png` is shown after `style.set("pixel art")`.
 

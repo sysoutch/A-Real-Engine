@@ -81,6 +81,7 @@ pub fn of_component(name: &str) -> (&'static str, Color32) {
         "Presence" => (WIND, GREEN),
         "SnowTrail" => (SNOWFLAKE, CYAN),
         "EdgeBlend" => (DROP_HALF, CYAN),
+        "Text2d" => (TEXT_AA, GREEN),
         "UiElement" => (FRAME_CORNERS, PINK),
         "UiPanel" => (RECTANGLE, PINK),
         "UiButton" => (CURSOR_CLICK, PINK),
@@ -111,6 +112,7 @@ pub fn of_node(node: &Node) -> (&'static str, Color32) {
         "UiText",
         "UiIcon",
         "UiElement",
+        "Text2d",
         "Sprite",
         "MeshRenderer",
     ];
@@ -145,6 +147,7 @@ pub fn of_template(name: &str) -> (&'static str, Color32) {
         "Sound" => (SPEAKER_HIGH, PURPLE),
         "Interface" => (FRAME_CORNERS, PINK),
         "Text" => (TEXT_T, PINK),
+        "Text (2D)" | "Letter picture" => (TEXT_AA, GREEN),
         "Icon" => (SHAPES, PINK),
         "Panel" => (RECTANGLE, PINK),
         "Image" => (IMAGE, PINK),
