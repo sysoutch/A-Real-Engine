@@ -149,12 +149,13 @@ impl Editor {
             return;
         };
         workspace.shortcuts(ui);
-        let logo = self.hub.logo(ui);
+        let mut look = self.hub.look_of_logo;
         let bar = egui::Frame::new().fill(theme::BAR);
         egui::Panel::top("bar")
             .frame(bar)
             .show_separator_line(false)
-            .show(ui, |ui| workspace.top_bar(ui, logo));
+            .show(ui, |ui| workspace.top_bar(ui, &mut look));
+        self.hub.set_logo(ui, look);
         egui::Panel::bottom("status")
             .frame(bar)
             .show_separator_line(false)

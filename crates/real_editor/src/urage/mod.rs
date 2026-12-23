@@ -4,6 +4,7 @@
 
 mod fake;
 mod http;
+mod stand;
 #[cfg(test)]
 mod tests;
 mod window;
@@ -561,8 +562,15 @@ impl Workspace {
             false => self.free_name("models", &name, ".glb"),
         };
         let light = low_poly_name(&file).ok_or("This name is for low-poly versions.")?;
-        self.project.write(&file, full)?;
-        self.project.write(&light, low)?;
+        // Both by the same way, so that one can take the place of the other.
+        let way = stand::way(full);
+        let standing = |glb: &[u8]| way.and_then(|way| stand::moved(glb, way));
+        let (full, low) = match (standing(full), standing(low)) {
+            (Some(full), Some(low)) => (full, low),
+            _ => (full.to_vec(), low.to_vec()),
+        };
+        self.project.write(&file, &full)?;
+        self.project.write(&light, &low)?;
         // Two writes within one tick of the clock look like one.
         self.stamps.remove(&file);
         self.stamps.remove(&light);

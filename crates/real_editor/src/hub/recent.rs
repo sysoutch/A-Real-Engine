@@ -55,6 +55,8 @@ pub struct Settings {
     /// seconds since 1970.
     pub newest_version: String,
     pub looked: u64,
+    /// The color of the logo, and whether it is drawn in letters.
+    pub logo: crate::logo::Look,
 }
 
 impl Default for Settings {
@@ -64,6 +66,7 @@ impl Default for Settings {
             look_for_updates: true,
             newest_version: String::new(),
             looked: 0,
+            logo: Default::default(),
         }
     }
 }

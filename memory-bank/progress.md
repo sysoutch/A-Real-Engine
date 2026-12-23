@@ -5,6 +5,18 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- A click on the logo opens a menu, on every page of the website and in the hub and
+  the bar of the editor: eight colors, a slider for any color, and the gem as an image
+  or in ASCII. The letters come from the ASCII tool of URage Now, and are drawn as real
+  text in the color of the face they lie on (`crates/real_editor/src/logo.rs`,
+  `website/js/site.js`). The choice is kept, and the icon of the window or of the tab
+  takes the color. On the website the name beside the gem still leads to the first
+  page. Pictures: `real_editor -- --shot <folder> logo`. Checked: tests, both menus
+  clicked through in pictures, the page at 1440, 1000 and 390 wide in Chrome.
+- First real run of "New model" with URage Now: words to a finished model with a
+  low-poly version in five minutes. The model sank into the ground halfway, because
+  its zero point was in its middle. `urage/stand.rs` moves both versions onto it now.
+  Checked with a test, not yet with a second real run.
 - The website shows Coin rush with its five levels: new pictures in both styles, a strip
   with all levels, new text. All three games and the player for exports are built from
   the merged state, all pictures and clips of the guides are taken anew (first run of

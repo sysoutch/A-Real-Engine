@@ -376,6 +376,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "website" => website_tour(&mut robot, folder),
         "assistant" => assistant_picture(&mut robot, folder),
         "hub" => hub_tour(&mut robot, folder),
+        "logo" => logo_tour(&mut robot, folder),
         "previews" => previews_tour(&mut robot, folder),
         "phones" => phones_tour(&mut robot, folder),
         "export" => export_tour(&mut robot, folder),
@@ -1374,6 +1375,50 @@ impl Robot {
         spot.map(|rect| rect.center())
             .ok_or_else(|| format!("the hub shows no `{name}`"))
     }
+}
+
+/// The menu behind the logo, in the hub and in an open project.
+fn logo_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
+    let folder = folder.join("logo");
+    std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
+    let place = folder.join(format!("project-{}", std::process::id()));
+    for part in ["hub", "project"] {
+        if part == "project" {
+            let recipe = Recipe::new("Gem", Kind::ThreeD, Game::Empty);
+            robot.editor.create(&place, &recipe);
+            robot.wait(SETTLE);
+        }
+        let picture = |robot: &mut Robot, name: &str| {
+            robot.wait(SETTLE);
+            robot.save_picture(&folder.join(format!("{part}-{name}.png")))
+        };
+        let spot = |robot: &mut Robot, name: &str| match part {
+            "hub" => robot.hub_spot(name),
+            _ => robot.spot(name),
+        };
+        let logo = spot(robot, "logo")?;
+        robot.click(logo);
+        picture(robot, "1-open")?;
+        for (name, click) in [("2-letters", "logo ASCII"), ("3-blue", "logo Blue")] {
+            let at = spot(robot, click)?;
+            robot.click(at);
+            picture(robot, name)?;
+        }
+        let hue = spot(robot, "logo hue")?;
+        robot.click(hue);
+        if robot.editor.hub.look_of_logo.hue.abs_diff(180) > 2 {
+            return Err("a click in the middle of all colors did not choose that one".into());
+        }
+        robot.click(Pos2::new(700.0, 600.0));
+        picture(robot, "4-closed")?;
+        robot.click(logo);
+        for click in ["logo Image", "logo Gold"] {
+            let at = spot(robot, click)?;
+            robot.click(at);
+        }
+        robot.click(Pos2::new(700.0, 600.0));
+    }
+    Ok(())
 }
 
 /// Pictures of every page and state of the hub.

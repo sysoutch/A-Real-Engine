@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use egui::{pos2, vec2, Align, Layout, Rect, Sense, TextureId, Ui};
+use egui::{pos2, vec2, Align, Layout, Rect, Sense, Ui};
 use real_runtime::AssetKind;
 
 use crate::console;
@@ -25,7 +25,7 @@ const ROOMY: f32 = 1180.0;
 const MESSAGE: Duration = Duration::from_secs(5);
 
 impl Workspace {
-    pub fn top_bar(&mut self, ui: &mut Ui, logo: TextureId) {
+    pub fn top_bar(&mut self, ui: &mut Ui, look: &mut crate::logo::Look) {
         self.spots.clear();
         let mut actions = Vec::new();
         let size = vec2(ui.available_width(), MENUS + TOOLS);
@@ -34,9 +34,7 @@ impl Workspace {
             pos2(bar.left() + LOGO * 0.5, bar.center().y),
             egui::Vec2::splat(44.0),
         );
-        let whole = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
-        ui.painter()
-            .image(logo, picture, whole, egui::Color32::WHITE);
+        crate::logo::button(ui, picture, look, &mut self.spots);
 
         let row = |top: f32, height: f32, left: f32| {
             Rect::from_min_max(

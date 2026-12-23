@@ -26,6 +26,7 @@ mod icons;
 mod inspector;
 mod interface;
 mod live;
+mod logo;
 mod objects;
 mod overlay;
 mod panels;

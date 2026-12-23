@@ -37,6 +37,8 @@ struct Shell {
     gamepads: Gamepads,
     last_frame: Instant,
     title: String,
+    /// The color of the window's icon.
+    hue: u16,
     locked: bool,
     focused: bool,
     error: Option<String>,
@@ -60,6 +62,7 @@ pub fn run(setup: fn(&mut App), project: Option<&Path>) -> Result<(), String> {
         gamepads: Gamepads::default(),
         last_frame: Instant::now(),
         title: String::new(),
+        hue: crate::logo::GOLD,
         locked: false,
         focused: true,
         error: None,
@@ -72,8 +75,9 @@ pub fn run(setup: fn(&mut App), project: Option<&Path>) -> Result<(), String> {
     shell.error.map_or(Ok(()), Err)
 }
 
-fn icon(size: u32) -> Option<winit::window::Icon> {
-    let picture = crate::hub::logo_picture(size);
+fn icon(size: u32, hue: u16) -> Option<winit::window::Icon> {
+    let mut picture = crate::hub::logo_picture(size);
+    crate::logo::dye(&mut picture, hue);
     winit::window::Icon::from_rgba(picture.into_raw(), size, size).ok()
 }
 
@@ -83,12 +87,12 @@ impl Shell {
             .with_title("A Real Engine")
             .with_inner_size(winit::dpi::LogicalSize::new(1440.0, 860.0))
             .with_maximized(true)
-            .with_window_icon(icon(32));
+            .with_window_icon(icon(32, crate::logo::GOLD));
         // The bar of Windows shows a larger one.
         #[cfg(windows)]
         let attributes = {
             use winit::platform::windows::WindowAttributesExtWindows;
-            attributes.with_taskbar_icon(icon(64))
+            attributes.with_taskbar_icon(icon(64, crate::logo::GOLD))
         };
         let window = event_loop
             .create_window(attributes)
@@ -188,6 +192,17 @@ impl Shell {
         if title != self.title {
             graphics.window.set_title(&title);
             self.title = title;
+        }
+        // The window's icon has the color that the user gave the logo.
+        let hue = self.editor.hub.look_of_logo.hue;
+        if hue != self.hue {
+            graphics.window.set_window_icon(icon(32, hue));
+            #[cfg(windows)]
+            {
+                use winit::platform::windows::WindowExtWindows;
+                graphics.window.set_taskbar_icon(icon(64, hue));
+            }
+            self.hue = hue;
         }
         let lock = self.focused
             && self
