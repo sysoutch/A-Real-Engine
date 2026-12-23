@@ -373,7 +373,16 @@ fn worlds_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
         robot.wait(30);
         robot.save_picture(&folder.join(format!("{name}.png")))?;
     }
-    Ok(())
+    // The picture on the website, in the size of the others there.
+    robot.size = (1440, 860);
+    robot.scale = 1.5;
+    let environment = &mut robot.workspace().document.environment;
+    std::sync::Arc::make_mut(environment).fog_density = 0.0006;
+    let camera = &mut robot.workspace().camera;
+    camera.turn_to(f32::to_radians(-40.0), f32::to_radians(-24.0));
+    camera.look_at(Vec3::new(-8.0, 0.0, 7.0), 15.0);
+    robot.wait(120);
+    robot.save_picture(&folder.join("worlds.png"))
 }
 
 /// The File menu, and what the editor shows after an export: one that worked,

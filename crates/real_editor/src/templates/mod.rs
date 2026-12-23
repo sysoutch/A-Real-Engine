@@ -59,8 +59,11 @@ pub fn create(folder: &Path, recipe: &Recipe) -> Result<(), String> {
         return Err(format!("{} is not empty", folder.display()));
     }
     let project = Project::create(folder, settings(recipe))?;
-    for (name, text) in files {
-        project.write(&name, &text)?;
+    for (name, text) in &files {
+        project.write(name, text)?;
+    }
+    for (name, bytes) in files::models(&files) {
+        project.write(name, bytes)?;
     }
     // So that an assistant can work in it right away. The game is fine
     // without these files.

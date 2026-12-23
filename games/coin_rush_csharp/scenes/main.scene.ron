@@ -50,7 +50,7 @@
         (
             name: Some("Stones"),
             parent: Some(3),
-            prefab: Some("models/block_low.glb"),
+            prefab: Some("models/block_flat.glb"),
             components: {
                 "Transform": (translation: (0, -0.75, 0)),
             },
@@ -65,7 +65,7 @@
         (
             name: Some("Stones"),
             parent: Some(5),
-            prefab: Some("models/block_high.glb"),
+            prefab: Some("models/block_tall.glb"),
             components: {
                 "Transform": (translation: (0, -1.25, 0)),
             },
@@ -478,18 +478,18 @@
             },
         ),
         (
-            name: Some("Pine"),
-            prefab: Some("models/pine.glb"),
+            name: Some("Golden tree"),
+            prefab: Some("models/tree_gold.glb"),
             components: {
-                "Transform": (translation: (8.5, 1.598, -8.7), rotation: (0, 0.5646, 0, 0.8253), scale: (1.7, 1.7, 1.7)),
+                "Transform": (translation: (8.5, -0.06, -8.7), rotation: (0, 0.5646, 0, 0.8253), scale: (1.3, 1.3, 1.3)),
                 "MeshCollider": (),
             },
         ),
         (
-            name: Some("Pine"),
-            prefab: Some("models/pine.glb"),
+            name: Some("Tree"),
+            prefab: Some("models/tree.glb"),
             components: {
-                "Transform": (translation: (-8.9, 1.41, 3), rotation: (0, 0.7833, 0, 0.6216), scale: (1.5, 1.5, 1.5)),
+                "Transform": (translation: (-8.9, -0.06, 3), rotation: (0, 0.7833, 0, 0.6216), scale: (1.15, 1.15, 1.15)),
                 "MeshCollider": (),
             },
         ),
@@ -502,10 +502,10 @@
             },
         ),
         (
-            name: Some("Pine"),
-            prefab: Some("models/pine.glb"),
+            name: Some("Tree"),
+            prefab: Some("models/tree.glb"),
             components: {
-                "Transform": (translation: (-3.2, 1.739, -9), rotation: (0, 0.3894, 0, 0.9211), scale: (1.85, 1.85, 1.85)),
+                "Transform": (translation: (-3.2, -0.06, -9), rotation: (0, 0.3894, 0, 0.9211), scale: (1.3, 1.3, 1.3)),
                 "MeshCollider": (),
             },
         ),
@@ -518,10 +518,10 @@
             },
         ),
         (
-            name: Some("Pine"),
-            prefab: Some("models/pine.glb"),
+            name: Some("Tree"),
+            prefab: Some("models/tree.glb"),
             components: {
-                "Transform": (translation: (9, 1.551, 5.2), rotation: (0, 0.0998, 0, 0.9950), scale: (1.65, 1.65, 1.65)),
+                "Transform": (translation: (9, -0.06, 5.2), rotation: (0, 0.0998, 0, 0.9950), scale: (1.25, 1.25, 1.25)),
                 "MeshCollider": (),
             },
         ),
@@ -542,10 +542,10 @@
             },
         ),
         (
-            name: Some("Pine"),
-            prefab: Some("models/pine.glb"),
+            name: Some("Golden tree"),
+            prefab: Some("models/tree_gold.glb"),
             components: {
-                "Transform": (translation: (-8.8, 1.786, 8.8), rotation: (0, 0.1987, 0, 0.9801), scale: (1.9, 1.9, 1.9)),
+                "Transform": (translation: (-8.8, -0.06, 8.8), rotation: (0, 0.1987, 0, 0.9801), scale: (1.2, 1.2, 1.2)),
                 "MeshCollider": (),
             },
         ),

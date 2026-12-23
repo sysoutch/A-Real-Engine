@@ -195,7 +195,8 @@ fn choices(hub: &mut Hub, ui: &mut Ui) {
     match hub.refused {
         Some(("platforms", reason)) => widgets::note(ui, icons::WARNING, reason, WARNING),
         _ => {
-            let words = "This sets up the controls. Exporting a finished game is still to come.";
+            let words =
+                "This sets up the controls. Finished games can be exported for Windows so far.";
             widgets::note(ui, icons::INFO, words, WEAK);
         }
     }

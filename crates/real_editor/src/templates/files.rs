@@ -35,6 +35,36 @@ const SCRIPTS: &[(&str, &str)] = scripts![
     "walk_2d",
 ];
 
+macro_rules! models {
+    ($($name:literal),* $(,)?) => {
+        &[$((
+            concat!("models/", $name, ".glb"),
+            include_bytes!(concat!("../../templates/models/", $name, ".glb")),
+        )),*]
+    };
+}
+
+/// Each with its low-poly version, which finds its model by its name. They are
+/// made by `games/tools/fit.py`.
+const MODELS: &[(&str, &[u8])] = models![
+    "crate",
+    "crate_low",
+    "figure",
+    "figure_low",
+    "kart",
+    "kart_low",
+];
+
+/// The models that these files use, and their low-poly versions.
+pub fn models<'a>(
+    files: &'a [(String, String)],
+) -> impl Iterator<Item = (&'static str, &'static [u8])> + 'a {
+    MODELS.iter().copied().filter(|(name, _)| {
+        let full = name.replace("_low.glb", ".glb");
+        files.iter().any(|(_, text)| text.contains(&full))
+    })
+}
+
 /// The text of a script. Its name is the file's without the ending.
 pub fn script(name: &str) -> &'static str {
     let found = SCRIPTS.iter().find(|(known, _)| *known == name);

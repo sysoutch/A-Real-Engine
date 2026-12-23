@@ -90,6 +90,13 @@ Every project is small on purpose: a scene, a player, a camera and a few short
 Lua scripts in its `scripts` folder. They are starting points, so change and
 delete what you like. [Scripting](scripting.md) explains how they work.
 
+3D projects also get a `models` folder with what they use: a figure, a kart and
+a crate, each with a low-poly version (`figure_low.glb`) that is shown from far
+away and in the low-poly style. The figure has the animations Idle, Walk, Run,
+Jump, Cheer and Sit. Its **AnimationStates** pick one by how fast the player
+moves, so no script has to. To use another figure, put its model into the folder
+and choose it with **Replace with…** (see [Models](models.md)).
+
 ## Cameras
 
 Each way of looking at the game is one script on the camera:

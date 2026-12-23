@@ -56,13 +56,17 @@ struct Balls(VecDeque<Entity>);
 /// A mesh with the material it wears.
 type Look3d = (Handle<Mesh>, Handle<Material>);
 
+/// The low-poly version of each model, by the mesh of the full one.
+#[derive(Resource, Default)]
+struct LowPolyModels(Vec<(Handle<Mesh>, Look3d)>);
+
 #[derive(Resource, Clone)]
 struct Kit {
     sphere: Handle<Mesh>,
     /// The same crates in three shades of wood.
     chests: [Look3d; 3],
     crates: [Look3d; 3],
-    dominoes: [Look3d; 3],
+    domino: Look3d,
     drum: Look3d,
     ball: Handle<Material>,
     ice: Handle<Material>,
@@ -82,7 +86,10 @@ pub fn game(app: &mut App) {
             Stage::FixedUpdate,
             (walk, throw, hits, rebuild.pipe(build_again)).chain(),
         )
-        .add_systems(Stage::Update, (look, style, flicker, fade_flashes));
+        .add_systems(
+            Stage::Update,
+            (look, style, flicker, fade_flashes, add_low_poly),
+        );
 }
 
 fn setup(
@@ -99,48 +106,53 @@ fn setup(
         let parts = model.nodes.iter().filter_map(|node| {
             let mesh = model.meshes[node.mesh?].1.clone();
             let mut material = model.materials[node.material?].1.clone();
-            let picture = material.texture.map(|index| model.images[index].1.clone());
-            material.material.texture = picture.map(|picture| images.add(picture));
+            let mut picture =
+                |index: Option<usize>| index.map(|index| images.add(model.images[index].1.clone()));
+            material.material.texture = picture(material.texture);
+            material.material.normal_texture = picture(material.normal_texture);
             Some((meshes.add(mesh), materials.add(material.material)))
         });
         parts.collect()
     };
+    let mut low_poly = LowPolyModels::default();
     macro_rules! model {
-        ($path:literal) => {
-            read(include_bytes!($path))
-        };
+        ($path:literal) => {{
+            let full = read(include_bytes!(concat!($path, ".glb")))[0];
+            let low = read(include_bytes!(concat!($path, "_low.glb")))[0];
+            low_poly.0.push((full.0, low));
+            full
+        }};
     }
-    let chest = model!("../models/chest.glb")[0];
-    let cube = model!("../models/crate.glb")[0];
-    let drum = model!("../models/drum.glb")[0];
-    let dominoes = [
-        model!("../models/domino_1.glb")[0],
-        model!("../models/domino_2.glb")[0],
-        model!("../models/domino_3.glb")[0],
-    ];
-    let torch = model!("../models/torch.glb");
-    let wall = model!("../models/wall.glb");
+    let chest = model!("../models/chest");
+    let cube = model!("../models/crate");
+    let drum = model!("../models/drum");
+    // So few triangles that it needs no lighter version.
+    let domino = read(include_bytes!("../models/domino.glb"))[0];
+    let torch = model!("../models/torch");
     let trees = [
-        model!("../../../games/coin_rush/models/pine.glb"),
-        model!("../../../games/coin_rush/models/tree.glb"),
-        model!("../../../games/coin_rush/models/tree_gold.glb"),
+        model!("../../../games/coin_rush/models/pine"),
+        model!("../../../games/coin_rush/models/tree"),
+        model!("../../../games/coin_rush/models/tree_gold"),
     ];
-    let rock = model!("../../../games/coin_rush/models/rock.glb");
-    let mut woods = |(mesh, _): Look3d| {
+    let rock = model!("../../../games/coin_rush/models/rock");
+    let wall = read(include_bytes!("../models/wall.glb"));
+    commands.insert_resource(low_poly);
+    let mut woods = |(mesh, material): Look3d| {
         [
-            srgb(0.93, 0.80, 0.66),
-            srgb(0.80, 0.62, 0.48),
-            srgb(1.0, 0.93, 0.80),
+            srgb(1.0, 0.96, 0.92),
+            srgb(0.86, 0.80, 0.74),
+            srgb(1.0, 1.0, 1.0),
         ]
         .map(|tint| {
-            let wood = Material::lit(tint).metallic_roughness(0.0, 0.8);
+            let mut wood = materials.get(material).cloned().expect("just added");
+            wood.color = tint;
             (mesh, materials.add(wood))
         })
     };
     let kit = Kit {
         chests: woods(chest),
         crates: woods(cube),
-        dominoes,
+        domino,
         drum,
         sphere: meshes.add(Mesh::sphere(0.5)),
         ball: materials.add(Material::lit(srgb(0.95, 0.42, 0.08)).metallic_roughness(0.0, 0.3)),
@@ -252,7 +264,7 @@ fn setup(
         if index % 9 == 0 {
             stand(
                 &mut commands,
-                &rock,
+                &[rock],
                 place.with_scale(Vec3::splat(chance(0.8, 2.2))),
             );
             continue;
@@ -270,28 +282,40 @@ fn setup(
         };
         stand(
             &mut commands,
-            &trees[kind],
+            &[trees[kind]],
             place.with_scale(Vec3::splat(size)),
         );
     }
 
-    // Torches.
+    // Torches, each on a post.
+    let post = (
+        meshes.add(Mesh::cuboid(Vec3::new(0.42, 1.7, 0.42))),
+        materials.add(Material::lit(srgb(0.46, 0.45, 0.43)).metallic_roughness(0.0, 0.9)),
+    );
     for (index, (x, z)) in [(-7.5, -8.0), (7.5, -8.0)].into_iter().enumerate() {
-        const FIRE: f32 = 1.85;
-        stand(&mut commands, &torch, Transform::from_xyz(x, 0.0, z));
+        // Where the club ends, which leans away from its post.
+        const FIRE: f32 = 1.88;
+        let ahead = z + 0.44;
+        let looks = [
+            (post, Transform::from_xyz(x, 0.85, z - 0.5)),
+            (torch, Transform::from_xyz(x, 0.93, z + 0.15)),
+        ];
+        for (look, place) in looks {
+            stand(&mut commands, &[look], place);
+        }
         commands.spawn((
-            Transform::from_xyz(x, 0.8, z),
+            Transform::from_xyz(x, 0.8, z - 0.5),
             Collider::cuboid(Vec3::new(0.5, 1.6, 0.5)),
         ));
         for effect in [presets::fire(), presets::embers()] {
             commands.spawn((
-                Transform::from_xyz(x, FIRE, z),
+                Transform::from_xyz(x, FIRE, ahead),
                 ParticleEmitter::new(effect),
             ));
         }
         commands.spawn((
             Flicker(index as f32 * 9.0),
-            Transform::from_xyz(x, FIRE + 0.6, z),
+            Transform::from_xyz(x, FIRE + 0.6, ahead),
             PointLight {
                 color: Vec3::new(1.0, 0.55, 0.2),
                 intensity: 8.0,
@@ -336,6 +360,24 @@ fn setup(
         },
         ChildOf(camera),
     ));
+}
+
+/// Gives everything that shows a model its low-poly version too.
+fn add_low_poly(
+    mut commands: Commands,
+    known: Res<LowPolyModels>,
+    new: Query<(Entity, &MeshRenderer), Added<MeshRenderer>>,
+) {
+    for (entity, shown) in &new {
+        let version = known.0.iter().find(|(mesh, _)| *mesh == shown.mesh);
+        if let Some(&(_, (mesh, material))) = version {
+            commands.entity(entity).insert(LowPoly {
+                mesh,
+                material,
+                distance: 0.0,
+            });
+        }
+    }
 }
 
 /// Puts a model with all its parts somewhere, as something to look at only.
@@ -470,14 +512,14 @@ fn spawn_prop(
 
 fn build_props(mut commands: Commands, kit: Res<Kit>) {
     let commands = &mut commands;
-    // A wall of long crates.
-    let size = Vec3::new(0.8, 0.4, 0.4);
-    for row in 0..8 {
-        for column in 0..6 {
-            let shift = if row % 2 == 0 { 0.0 } else { 0.3 };
+    // A wall of chests.
+    let size = Vec3::new(0.6, 0.5, 0.5);
+    for row in 0..7 {
+        for column in 0..8 {
+            let shift = if row % 2 == 0 { 0.0 } else { 0.18 };
             let place = Transform::from_xyz(
-                (column as f32 - 2.5) * 0.81 + shift - 0.2,
-                0.2 + row as f32 * 0.4,
+                (column as f32 - 3.5) * 0.61 + shift - 0.09,
+                0.25 + row as f32 * 0.5,
                 -3.0,
             );
             let look = kit.chests[(row * 2 + column * 5 + row * column) % 3];
@@ -500,7 +542,7 @@ fn build_props(mut commands: Commands, kit: Res<Kit>) {
         let place = Transform::from_xyz(4.2 + (along * 0.55).sin() * 1.6, 0.5, 3.0 - along)
             .with_rotation(Quat::from_rotation_y(-((along * 0.55).cos() * 0.88).atan()));
         let shape = Collider::cuboid(Vec3::new(0.55, 1.0, 0.12)).with_density(0.5);
-        spawn_prop(commands, kit.dominoes[index % 3], shape, place);
+        spawn_prop(commands, kit.domino, shape, place);
     }
     // Ice boulders.
     for (x, z, size) in [(-3.4, 1.6, 1.0), (7.0, -4.0, 1.3)] {

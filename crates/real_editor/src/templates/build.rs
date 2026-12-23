@@ -133,7 +133,7 @@ pub struct Build<'a> {
     scenery: Vec<Object>,
     /// Uses only what comes with the engine, and so makes no files but the
     /// scene: for a new scene in a project that exists already.
-    plain: bool,
+    pub plain: bool,
 }
 
 impl<'a> Build<'a> {
@@ -381,19 +381,23 @@ impl<'a> Build<'a> {
         mark
     }
 
-    /// A wooden box, `tall` in a 3D world seen from above, with bands around
-    /// it in 3D.
+    /// The model of a crate for an object with the size of the crate.
+    pub fn crate_model(&mut self, parent: usize) {
+        let model = Object::new("Model").with_model("models/crate.glb");
+        self.scene.add(model.inside(parent));
+    }
+
+    /// A wooden box, `tall` in a 3D world seen from above.
     pub fn crate_box(&mut self, name: &str, at: [f32; 2], size: [f32; 2], tall: f32) -> usize {
-        let crate_box = self.solid(name, Look::Crate, at, size, tall);
-        if !self.flat() {
-            for height in [-0.32, 0.32] {
-                let band = Object::new("Band")
-                    .at(Vec3::Y * height)
-                    .scale(1.05, 0.16, 1.05);
-                let band = self.mesh(band, "cube", Look::Band);
-                self.scene.add(band.inside(crate_box));
-            }
+        if self.flat() {
+            return self.solid(name, Look::Crate, at, size, tall);
         }
+        let crate_box = Object::new(name)
+            .at(self.spot(at) + Vec3::Y * tall * 0.5)
+            .scale(size[0], tall, size[1])
+            .part("Collider", "()");
+        let crate_box = self.scene.add(crate_box);
+        self.crate_model(crate_box);
         crate_box
     }
 
@@ -628,7 +632,7 @@ impl<'a> Build<'a> {
             .part("Presence", "(radius: 0.9)")
             .script("walk", &[("side_only", side_only.into())]);
         let player = self.scene.add(player);
-        self.figure(player, 1.0);
+        self.figure(player, 1.0, true);
         player
     }
 
@@ -650,7 +654,7 @@ impl<'a> Build<'a> {
             .part("Collider", shape);
         let player = self.scene.add(player);
         // The figure is two meters tall.
-        self.figure(player, tall * 0.5);
+        self.figure(player, tall * 0.5, false);
         player
     }
 

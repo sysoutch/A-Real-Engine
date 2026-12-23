@@ -143,7 +143,7 @@ impl Project {
     }
 
     /// Writes a file of the project, creating its folder if needed.
-    pub fn write(&self, name: &str, text: &str) -> Result<(), String> {
+    pub fn write(&self, name: &str, content: impl AsRef<[u8]>) -> Result<(), String> {
         let path = self.path(name);
         let write = || {
             if let Some(folder) = path.parent() {
@@ -151,7 +151,7 @@ impl Project {
             }
             // Written next to it first, so a crash never leaves half a file.
             let temporary = path.with_extension("tmp");
-            std::fs::write(&temporary, text)?;
+            std::fs::write(&temporary, content.as_ref())?;
             std::fs::rename(&temporary, &path)
         };
         write().map_err(|error| format!("could not write {}: {error}", path.display()))

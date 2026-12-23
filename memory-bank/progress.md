@@ -5,6 +5,32 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- ASSET-21 Generated models everywhere: Coin rush, the knockdown demo, the
+  landscape and the 3D presets. `python games/tools/fit.py <folder>` turns and
+  scales each one, makes its pictures small, and writes it with its low-poly
+  version to where it is used. Hero and figure were made with spread arms: the
+  tool poses them, weighs their points to the 11 bones of the old hero
+  (`games/tools/moves.glb`) and carries its animations over; the figure also
+  gets "Sit" for the kart.
+- 3D presets bring `models/figure.glb`, `kart.glb`, `crate.glb` (only those they
+  use). Their player walks, runs and jumps with `AnimationStates`.
+- The walker in the landscape is that figure too, so `real_engine` uses
+  `real_animation` for its examples only.
+- The blocks of Coin rush are called `block_flat` and `block_tall` now: a name
+  with "_low" at its end means a low-poly version.
+- The knockdown demo has a wall of 56 chests, crates, 14 dominoes (one model, no
+  low-poly version: only 806 triangles) and torches on stone posts.
+- Website: all pictures and clips taken again, new clip of the skies, picture of
+  a world from text, and parts about light versions of models and quality.
+- Programs built ahead left out nothing: WebGL2 also got the one for deep ground,
+  which it never uses. Without it the first visit to the landscape there waits
+  12 seconds instead of 21 (WebGPU: about one). Later visits start at once.
+- The small Coin rush on the page has its buttons in a strip below the game.
+- Checked in Chrome: all three games at 144 pictures a second (1600x900, RTX
+  3090) on WebGPU, landscape and Coin rush on WebGL2 too; touch at phone size,
+  key hints hidden for fingers, embedded games, the page at 430 to 2560 wide.
+  Not checked: a real phone, the mouse fix with a real mouse.
+
 - ASSET-22 Worlds from text with Via (`real_editor/src/via`): the editor installs
   Via after a click, builds `worlds/<name>.toml` in the background and makes a
   prefab of it: ground in pieces with a painted picture, ponds and streams, one
@@ -12,7 +38,7 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   and those prefabs. Checked with the starter world and with Via's own example.
   Not checked: the download button itself, macOS and Linux.
 - `input.touch()` (`Input.Touch()` in C#) says whether the player uses fingers.
-  Coin rush hides its key hints then. Not yet checked in a browser.
+  Coin rush hides its key hints then.
 - Checked: the three web games at phone size, upright, on WebGPU and WebGL2 with
   every mood and sky, no errors (a crash there is fixed). No real phone.
 - Water that runs downhill no longer tints everything below its spring as if

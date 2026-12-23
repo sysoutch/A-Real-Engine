@@ -109,7 +109,7 @@ in the editor (ASSET-15), sprites from models (ASSET-14), phones.
 - [x] ASSET-9 Ground: turf and earth detail drawn on a color picture
 - [~] ASSET-10 Trees, rocks and props for the landscape example (pine and barrel done, each with a low-poly version; boulder and leafy tree missing)
 - [ ] ASSET-15 URage Now inside the editor: pictures, models, low-poly versions and sprites, for users and LLMs
-- [~] ASSET-21 Models that URage Now has not made yet (shore and beach are terrain and are not made there). Done with it: pine and barrel. Drawn by `games/tools/models.mjs`: crate, chest, drum, dominoes, torch, wall, coin, chaser and its face, both blocks, jetty, rock, shore, beach, both leafy trees. The hero is a test model with a skeleton. Figures, karts and crates of the presets, and the ice blocks, bushes and flowers of the landscape are made in code
+- [x] ASSET-21 Models made with URage Now, each remeshed and with a low-poly version: crate, chest, drum, domino, torch, coin, chaser and its face, both blocks, jetty, rock, leafy trees, hero, figure, kart, bush, ice block (pine and barrel before). `games/tools/fit.py` brings them to their places and gives hero and figure bones and animations. Still made in code on purpose: shore, beach, wall, flowers
 - [ ] ASSET-14 2D sprites and sprite animations rendered from 3D models, optionally pixelized
 - [x] ASSET-11 Grass in the scene depth, so it gets corner shade and shore foam too
 - [x] ASSET-12 Water mirrors the scene and bends what lies below it

@@ -34,9 +34,10 @@ impl Shape {
         let mut material = Material::lit(Vec4::ONE);
         if let Some(found) = node.material.map(|index| &model.materials[index].1) {
             material = found.material.clone();
-            material.texture = found
-                .texture
-                .map(|index| images.add(model.images[index].1.clone()));
+            let mut picture =
+                |index: Option<usize>| index.map(|index| images.add(model.images[index].1.clone()));
+            material.texture = picture(found.texture);
+            material.normal_texture = picture(found.normal_texture);
         }
         // Painted wood and leaves are not shiny, whatever the file says.
         material.params.x = 0.0;

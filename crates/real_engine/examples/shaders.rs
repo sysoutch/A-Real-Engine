@@ -11,8 +11,8 @@
 //! K switches between the stylized and the low-poly style. `-- --shot <folder>` saves pictures
 //! instead.
 
-use std::cell::RefCell;
-
+use real_animation::AnimationPlayer;
+use real_engine::model::Model;
 use real_engine::prelude::*;
 
 #[path = "common/props.rs"]
@@ -218,6 +218,13 @@ const CRATES: [(f32, f32, f32, f32); 4] = [
     (-9.9, 5.3, 0.0, 1.0),
 ];
 
+/// Blocks of ice in the snow: (x, z, size, turn)
+const ICE_BLOCKS: [(f32, f32, Vec3, f32); 3] = [
+    (8.6, -1.6, Vec3::new(1.7, 2.1, 1.6), 0.5),
+    (6.9, -2.7, Vec3::new(1.25, 1.35, 1.25), 1.1),
+    (9.9, -2.6, Vec3::new(1.0, 0.95, 1.0), 0.1),
+];
+
 /// Whether the widest bush would fit here without growing into a trunk, a
 /// barrel or a crate.
 fn room_for_bush(x: f32, z: f32) -> bool {
@@ -231,41 +238,125 @@ fn room_for_bush(x: f32, z: f32) -> bool {
         .all(|(px, pz, wide)| Vec2::new(x - px, z - pz).length() > BUSH + wide)
 }
 
+/// Bushes on dry meadow: (x, z, height, turn). Not where the walkers and
+/// clips pass.
+fn bushes() -> Vec<(f32, f32, f32, f32)> {
+    let mut random = 23u32;
+    let mut chance = move || {
+        random = random.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (random >> 8) as f32 / (1 << 24) as f32
+    };
+    let mut bushes: Vec<(f32, f32, f32, f32)> = Vec::new();
+    for _ in 0..90 {
+        let (x, z) = ((chance() - 0.5) * 44.0, (chance() - 0.5) * 44.0);
+        let (height, turn) = (0.75 + 0.55 * chance(), chance() * 6.3);
+        let paved = (x - FLOOR.x).abs().max((z - FLOOR.y).abs()) < FLOOR_WIDTH * 0.5 + 1.0;
+        let alone = |other: &(f32, f32, f32, f32)| {
+            Vec2::new(x - other.0, z - other.1).length() > height + other.2 * 0.5
+        };
+        if ground(x, z) > 0.5
+            && snowy(x, z) < -0.25
+            && path(x, z) < 0.25
+            && !paved
+            && room_for_bush(x, z)
+            // The walker's round.
+            && Vec2::new(x + 13.5, z - 10.5).length() > 3.4
+            && bushes.iter().all(alone)
+        {
+            bushes.push((x, z, height, turn));
+        }
+    }
+    bushes
+}
+
+/// Both versions of a model stand the same way, so the low-poly one can take
+/// the place of the full one from far away and on low quality.
+fn stand(commands: &mut Commands, (full, low_poly): (Shape, Shape), place: Transform) {
+    commands.spawn((
+        MeshRenderer {
+            mesh: full.mesh,
+            material: full.material,
+        },
+        LowPoly {
+            mesh: low_poly.mesh,
+            material: low_poly.material,
+            distance: 0.0,
+        },
+        full.transform(place),
+    ));
+}
+
 fn place_props(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<Material>>,
     mut images: ResMut<Assets<Image>>,
     mut simple: ResMut<SimpleMeshes>,
+    mut clips: ResMut<Assets<AnimationClip>>,
+    walkers: Query<Entity, With<Walker>>,
 ) {
-    let shapes = model_files().map(|(full, low_poly)| {
+    let more: [(&[u8], &[u8]); 3] = [
+        (
+            include_bytes!("../../real_demos/models/crate.glb"),
+            include_bytes!("../../real_demos/models/crate_low.glb"),
+        ),
+        (
+            include_bytes!("landscape/bush.glb"),
+            include_bytes!("landscape/bush_low.glb"),
+        ),
+        (
+            include_bytes!("landscape/ice_block.glb"),
+            include_bytes!("landscape/ice_block_low.glb"),
+        ),
+    ];
+    if let Ok(walker) = walkers.single() {
+        spawn_walker(&mut commands, walker, &mut clips, |bytes| {
+            Shape::read(bytes, &mut meshes, &mut materials, &mut images)
+        });
+    }
+    let mut read = |(full, low_poly)| {
         let mut read = |bytes| Shape::read(bytes, &mut meshes, &mut materials, &mut images);
         (read(full), read(low_poly))
-    });
-    for (_, low_poly) in shapes {
+    };
+    let shapes = model_files().map(&mut read);
+    let [crate_model, bush, ice] = more.map(read);
+    // The green of the meadow around them.
+    for shape in [bush.0, bush.1] {
+        if let Some(material) = materials.get_mut(shape.material) {
+            material.color = srgb(0.74, 0.93, 0.42);
+        }
+    }
+    if let Some(material) = materials.get_mut(ice.0.material) {
+        material.params.y = 0.12;
+    }
+    for (_, low_poly) in shapes.into_iter().chain([crate_model, bush, ice]) {
         let faceted = meshes.get(low_poly.mesh).map(Mesh::faceted);
         simple.insert(low_poly.mesh, meshes.add(faceted.unwrap_or_default()));
     }
     for (model, x, z, height, turn) in PROPS {
-        let (full, low_poly) = shapes[model];
         // A little into the ground, so nothing floats on a slope.
         let place = Transform::from_xyz(x, ground(x, z) - height * 0.04, z)
             .with_rotation(Quat::from_rotation_y(turn))
             .with_scale(Vec3::splat(height));
-        // Both versions stand the same way, so the low-poly one can take the
-        // place of the full one from far away and on low quality.
-        commands.spawn((
-            MeshRenderer {
-                mesh: full.mesh,
-                material: full.material,
-            },
-            LowPoly {
-                mesh: low_poly.mesh,
-                material: low_poly.material,
-                distance: 0.0,
-            },
-            full.transform(place),
-        ));
+        stand(&mut commands, shapes[model], place);
+    }
+    for (x, z, up, turn) in CRATES {
+        let place = Transform::from_xyz(x, ground(x, z) - 0.05 + up, z)
+            .with_rotation(Quat::from_rotation_y(turn));
+        stand(&mut commands, crate_model, place);
+    }
+    for (x, z, height, turn) in bushes() {
+        // The bush is a whole ball, so its lower third goes into the ground.
+        let place = Transform::from_xyz(x, ground(x, z) - height * 0.3, z)
+            .with_rotation(Quat::from_rotation_y(turn))
+            .with_scale(Vec3::splat(height * 1.3));
+        stand(&mut commands, bush, place);
+    }
+    for (x, z, size, turn) in ICE_BLOCKS {
+        let place = Transform::from_xyz(x, ground(x, z) - size.y * 0.12, z)
+            .with_scale(size)
+            .with_rotation(Quat::from_euler(EulerRot::YXZ, turn, 0.06, 0.05));
+        stand(&mut commands, ice, place);
     }
 }
 
@@ -324,6 +415,69 @@ struct Route {
     /// Stays at this height instead of following the ground.
     swims: bool,
 }
+
+/// Spawns the figure of the presets with its bones, walking, inside `parent`.
+/// Projects do this with a prefab; here it is done by hand, because an example
+/// of the engine alone has none.
+fn spawn_walker(
+    commands: &mut Commands,
+    parent: Entity,
+    clips: &mut Assets<AnimationClip>,
+    mut read: impl FnMut(&[u8]) -> Shape,
+) {
+    const FULL: &[u8] = include_bytes!("../../real_editor/templates/models/figure.glb");
+    const LOW: &[u8] = include_bytes!("../../real_editor/templates/models/figure_low.glb");
+    let (full, low_poly) = (read(FULL), read(LOW));
+    let model = Model::from_bytes(FULL).expect("the figure is damaged");
+    for (name, clip) in model.animations {
+        clips.add_named(format!("figure.glb#{name}"), clip);
+    }
+    let root = commands
+        .spawn((
+            AnimationPlayer {
+                clip: "Walk".into(),
+                model: "figure.glb".into(),
+                speed: 0.8,
+                ..Default::default()
+            },
+            ChildOf(parent),
+        ))
+        .id();
+    let mut nodes: Vec<Entity> = Vec::new();
+    for node in model.nodes {
+        let above = node.parent.map_or(root, |index| nodes[index]);
+        let mut part = commands.spawn((Name::new(node.name), node.transform, ChildOf(above)));
+        if node.mesh.is_some() {
+            part.insert((
+                MeshRenderer {
+                    mesh: full.mesh,
+                    material: full.material,
+                },
+                LowPoly {
+                    mesh: low_poly.mesh,
+                    material: low_poly.material,
+                    distance: 0.0,
+                },
+            ));
+        }
+        nodes.push(part.id());
+    }
+}
+
+/// Turns the walker to where it goes.
+fn face_ahead(mut walkers: Query<(&Route, &mut Transform, &mut Walker)>) {
+    for (route, mut transform, mut walker) in &mut walkers {
+        let way = transform.translation - walker.0;
+        walker.0 = transform.translation;
+        if way.x.hypot(way.z) > 1e-4 && !route.swims {
+            transform.rotation = Quat::from_rotation_y((-way.x).atan2(-way.z));
+        }
+    }
+}
+
+/// Where the walker was in the last frame.
+#[derive(Component)]
+struct Walker(Vec3);
 
 fn follow_routes(time: Res<Time>, mut movers: Query<(&Route, &mut Transform)>) {
     for (route, mut transform) in &mut movers {
@@ -449,36 +603,16 @@ fn setup(
         }
     }
 
-    // Bushes first: grass and flowers must not grow through them.
-    let middles = RefCell::new(Vec::new());
-    let thicket = |x: f32, z: f32| {
-        let y = ground(x, z);
-        let paved = (x - FLOOR.x).abs().max((z - FLOOR.y).abs()) < FLOOR_WIDTH * 0.5 + 1.0;
-        // On dry meadow only, and not where the walkers and clips pass.
-        let free =
-            y > 0.5 && snowy(x, z) < -0.25 && path(x, z) < 0.25 && !paved && room_for_bush(x, z);
-        if free {
-            middles.borrow_mut().push(Vec2::new(x, z));
-        }
-        free.then_some(y)
-    };
-    commands.spawn(MeshRenderer {
-        mesh: both(
-            &mut meshes,
-            Mesh::bushes(44.0, 60, 1.0, thicket),
-            Mesh::simple_bushes(44.0, 60, 1.0, thicket),
-        ),
-        material: materials.add(Material::bush()),
-    });
-    let middles = middles.into_inner();
+    // Grass and flowers must not grow through the bushes.
+    let bushes = bushes();
     let meadow = |x: f32, z: f32| {
         let y = ground(x, z);
         let paved = (x - FLOOR.x).abs().max((z - FLOOR.y).abs()) < FLOOR_WIDTH * 0.5 + 0.3;
         // The edge of the path needs its place too.
         let off_path = (z - path_middle(x)).abs() > PATH_SIDE + 0.2;
-        let bush = middles
+        let bush = bushes
             .iter()
-            .any(|middle| middle.distance(Vec2::new(x, z)) < 0.55);
+            .any(|bush| Vec2::new(x - bush.0, z - bush.1).length() < bush.2 * 0.55);
         (y > 0.35 && snowy(x, z) < -0.1 && off_path && !paved && !bush).then_some(y)
     };
     commands.spawn(MeshRenderer {
@@ -500,8 +634,6 @@ fn setup(
     for (mesh, x, z, scale, turn) in [
         (boulder, 7.5, 3.0, Vec3::new(1.3, 1.1, 1.2), 0.0),
         (boulder, 10.5, 0.5, Vec3::new(1.0, 1.6, 0.9), 0.6),
-        (block, 8.6, -1.6, Vec3::new(1.1, 3.4, 1.0), 0.5),
-        (block, 7.2, -2.6, Vec3::new(0.8, 2.2, 0.9), 1.1),
     ] {
         commands.spawn((
             MeshRenderer {
@@ -514,28 +646,9 @@ fn setup(
         ));
     }
 
-    let crate_model = Shape::read(
-        include_bytes!("../../real_demos/models/crate.glb"),
-        &mut meshes,
-        &mut materials,
-        &mut images,
-    );
-    // Crates in the meadow and stones in the lake, which darken the corners
-    // between them and show the light that waves throw on the lake bed.
+    // Stones in the lake, which show the light that waves throw on its bed.
     let wood = materials.add(Material::lit(srgb(0.62, 0.44, 0.26)).metallic_roughness(0.0, 0.8));
     let stone = materials.add(Material::lit(srgb(0.52, 0.52, 0.55)).metallic_roughness(0.0, 0.9));
-    for (x, z, up, turn) in CRATES {
-        commands.spawn((
-            MeshRenderer {
-                mesh: crate_model.mesh,
-                material: crate_model.material,
-            },
-            crate_model.transform(
-                Transform::from_xyz(x, ground(x, z) - 0.05 + up, z)
-                    .with_rotation(Quat::from_rotation_y(turn)),
-            ),
-        ));
-    }
     for (x, z, size) in [
         (-1.5, 5.0, 0.9),
         (0.3, 4.2, 0.6),
@@ -606,28 +719,21 @@ fn setup(
     // A walker in the meadow, a buoy in the lake, and one of every kind of
     // trail in the snow.
     let red = materials.add(Material::lit(srgb(0.85, 0.22, 0.18)).metallic_roughness(0.0, 0.5));
-    let body = both(
-        &mut meshes,
-        Mesh::capsule(0.35, 1.5),
-        Mesh::simple_capsule(0.35, 1.5),
-    );
     let ball = both(
         &mut meshes,
         Mesh::sphere(0.35),
         Mesh::icosphere(0.35, 1).faceted(),
     );
     commands.spawn((
-        MeshRenderer {
-            mesh: body,
-            material: red,
-        },
+        Walker(Vec3::ZERO),
+        Transform::default(),
         Presence { radius: 1.3 },
         Route {
             center: Vec2::new(-13.5, 10.0),
             reach: Vec2::new(2.2, 1.2),
             speed: 0.07,
             start: 0.0,
-            lift: 0.75,
+            lift: 0.97,
             on_snow: false,
             swims: false,
         },
@@ -721,10 +827,17 @@ fn fly(
 
 fn main() {
     let mut app = App::new();
-    app.add_systems(Stage::Startup, (setup, place_props));
+    app.add_systems(Stage::Startup, (setup, place_props).chain());
+    real_animation::plugin(&mut app);
     app.add_systems(
         Stage::Update,
-        (follow_routes, next_quality, next_look, next_style, next_sky),
+        (
+            (follow_routes, face_ahead).chain(),
+            next_quality,
+            next_look,
+            next_style,
+            next_sky,
+        ),
     );
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -807,7 +920,7 @@ const CLIPS: [Clip; 7] = [
     // Four things leave four kinds of trail.
     ("trails", 7.0, |t| {
         (
-            Vec3::new(11.5 + ease(t) * 2.5, 5.4, 12.8),
+            Vec3::new(11.8 - ease(t) * 2.0, 5.4, 12.6),
             Vec3::new(14.0, 1.6, 5.0),
         )
     }),
@@ -815,7 +928,7 @@ const CLIPS: [Clip; 7] = [
     ("under_water", 7.0, |t| {
         let down = ease((t * 1.6).min(1.0));
         let eye = Vec3::new(2.4 - t * 0.8, 1.5 - down * 2.4, 10.4 - t * 1.0);
-        (eye, Vec3::new(-0.8, -0.3 - down * 0.4, 5.2))
+        (eye, Vec3::new(-0.8, -0.3 + down * 0.1, 5.2))
     }),
     // Around the polished floor.
     ("mirror", 7.0, |t| {

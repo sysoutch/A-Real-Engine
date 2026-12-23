@@ -174,12 +174,12 @@ fn scripts_can_be_changed_while_the_game_runs() {
              self.entity.position = vec(0, {height}, 0) end return L"
         )
     };
-    robot.workspace().project.write(&file, &lift(50)).unwrap();
+    robot.workspace().project.write(&file, lift(50)).unwrap();
     robot.workspace().refresh();
     robot.workspace().start();
     robot.wait(5);
     assert!((height(&mut robot, "Ball") - 50.0).abs() < 1.0);
-    robot.workspace().project.write(&file, &lift(90)).unwrap();
+    robot.workspace().project.write(&file, lift(90)).unwrap();
     robot.workspace().refresh();
     robot.wait(5);
     assert!((height(&mut robot, "Ball") - 90.0).abs() < 1.0);

@@ -48,6 +48,8 @@ struct Script {
 pub struct Object {
     name: String,
     parent: Option<usize>,
+    /// A model or prefab that this object is made from.
+    prefab: Option<&'static str>,
     /// Elements of the interface have none.
     transform: Option<Transform>,
     /// Components as in a scene file. Missing fields get their defaults.
@@ -60,6 +62,7 @@ impl Object {
         Self {
             name: name.into(),
             parent: None,
+            prefab: None,
             transform: Some(Transform::default()),
             parts: Vec::new(),
             scripts: Vec::new(),
@@ -124,6 +127,12 @@ impl Object {
         let script = script.expect("the object has this script");
         script.values.retain(|(known, _)| *known != name);
         script.values.push((name, value));
+    }
+
+    /// Makes the object from a model of the project.
+    pub fn with_model(mut self, name: &'static str) -> Self {
+        self.prefab = Some(name);
+        self
     }
 
     pub fn inside(mut self, parent: usize) -> Self {
@@ -244,6 +253,9 @@ impl Scene {
             writeln!(text, "            name: Some({:?}),", object.name).ok();
             if let Some(parent) = object.parent {
                 writeln!(text, "            parent: Some({parent}),").ok();
+            }
+            if let Some(prefab) = object.prefab {
+                writeln!(text, "            prefab: Some({prefab:?}),").ok();
             }
             text += "            components: {\n";
             if let Some(transform) = &object.transform {

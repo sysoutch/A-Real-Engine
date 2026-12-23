@@ -61,7 +61,8 @@ written as in a scene file, which is RON:
   calls, not one call per object. Give `parent` to keep things in groups:
   make an Empty named "Trees" first, then put the trees inside.
 - Models and prefabs of the project are placed with `prefab`, such as
-  `models/tree.glb`. `prefab_get` lists them and shows what is in one.
+  `models/tree.glb`. 3D presets bring `models/figure.glb` (clips Idle, Walk, Run,
+  Jump, Cheer, Sit), `kart.glb` and `crate.glb`. `prefab_get` lists them and shows what is in one.
 
 ## Prefabs
 

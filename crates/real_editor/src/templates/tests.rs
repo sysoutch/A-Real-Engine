@@ -51,11 +51,15 @@ fn no_problems(recipe: &Recipe, when: &str) {
 
 /// The game of a recipe, ready to run without a window or sound.
 fn game(recipe: &Recipe) -> App {
-    let mut files: Vec<(String, Vec<u8>)> = files(recipe)
-        .expect("the recipe is valid")
-        .into_iter()
-        .map(|(name, text)| (name, text.into_bytes()))
+    let texts = files(recipe).expect("the recipe is valid");
+    let mut files: Vec<(String, Vec<u8>)> = super::files::models(&texts)
+        .map(|(name, bytes)| (name.into(), bytes.into()))
         .collect();
+    files.extend(
+        texts
+            .into_iter()
+            .map(|(name, text)| (name, text.into_bytes())),
+    );
     let project = ron::to_string(&settings(recipe)).unwrap();
     files.push(("project.ron".into(), project.into_bytes()));
     let mut app = App::new();
