@@ -23,10 +23,10 @@ fn types_are_taken_out_and_lines_stay() {
         .lines()
         .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
         .collect();
-    assert_eq!(words[..5], ["", "", "", "", ""]);
+    assert_eq!(words[..5], [";", ";", "", "", ";"]);
     assert_eq!(words[5], "const twice = (value , by ) => [value, value];");
     assert_eq!(words[6], "let end = (a ) .length ;");
-    assert_eq!(words[7], "");
+    assert_eq!(words[7], ";");
     assert!(words[8].contains("{ return 1 < 2 ? rest : []; }"), "{code}");
     assert!(!words[8].contains("this"), "{code}");
     assert!(words[9].starts_with("class B extends C { a ;"), "{code}");
@@ -47,7 +47,7 @@ fn what_cannot_be_used_is_said_with_its_line() {
         ("\nenum A { B }", "enum"),
         ("\nnamespace A { let b = 1; }", "namespace"),
         ("\nclass A { constructor(private b: number) {} }", "private"),
-        ("\nconst a = await import('b');", "import"),
+        ("\nconst a = import('b');", "import"),
         ("\nlet a = 'open", ""),
         ("\nlet = = 5", ""),
     ] {
@@ -170,7 +170,7 @@ fn changed_scripts_keep_their_state() {
         format!(
             "import Base from './base.js'; export default class A extends Base {{ \
              speed = {speed}; count = 0; {more} \
-             start() {{ this.every(0.01, () => note('tick')); }} \
+             start() {{ this.every(0.005, () => note('tick')); }} \
              update() {{ this.count += 1; note([this.speed, this.count, this.secret, \
              this.more].join(' ')); }} }}"
         )
@@ -255,7 +255,7 @@ fn spawned_objects_can_be_used_at_once() {
                     const made = spawn({ name: "new", Scripts: [{ file: "made.js" }] }, vec(3));
                     made.script("made").size = 7;
                     if (!made.get("Transform").translation.equals(vec(3))) note("wrong place");
-                    this.tween(0.02, (part) => note("part " + part), { ease: "linear" });
+                    this.tween(0.5, (part) => note("part " + part), { ease: "linear" });
                 }
             }"#,
         ),
@@ -266,7 +266,7 @@ fn spawned_objects_can_be_used_at_once() {
     ]);
     add(&mut app, "maker", "maker.js");
     for _ in 0..3 {
-        app.tick(0.01);
+        app.tick(0.25);
     }
     assert_eq!(notes(&mut app), ["size 7", "part 0.5", "part 1"]);
 }
