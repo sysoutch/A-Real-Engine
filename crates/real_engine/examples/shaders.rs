@@ -829,7 +829,14 @@ fn fly(
     let movement = camera.forward() * input.key_axis(KeyCode::KeyS, KeyCode::KeyW)
         + camera.right() * input.key_axis(KeyCode::KeyA, KeyCode::KeyD)
         + Vec3::Y * input.key_axis(KeyCode::KeyQ, KeyCode::KeyE);
-    camera.translation += movement.normalize_or_zero() * 8.0 * time.delta;
+    if movement != Vec3::ZERO {
+        let place = camera.translation + movement.normalize_or_zero() * 8.0 * time.delta;
+        // Neither into the ground nor beyond its edge.
+        let edge = GROUND * 0.5 - 2.0;
+        let (x, z) = (place.x.clamp(-edge, edge), place.z.clamp(-edge, edge));
+        let lowest = ground(x, z) + 0.6;
+        camera.translation = Vec3::new(x, place.y.clamp(lowest, lowest.max(20.0)), z);
+    }
 }
 
 fn main() {

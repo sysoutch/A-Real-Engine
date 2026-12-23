@@ -81,3 +81,7 @@ opt-level = 2
 [profile.dev]
 opt-level = 1
 debug = "line-tables-only"
+
+# With level 3, the compiler does not come to an end for browsers.
+[profile.release.package.real_demos]
+opt-level = 2

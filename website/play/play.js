@@ -5,8 +5,8 @@
 // is the color behind the picture that the visitor clicked.
 const games = {
   coin_rush: { name: "Coin rush", sky: true, size: 25664439, back: "#c3d4dd", escape: true, touch: { stick: true, jump: true } },
-  platformer: { name: "Platformer", size: 12599466, back: "#63abee", touch: { sides: true, jump: true } },
-  landscape: { name: "Landscape", size: 11981514, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
+  platformer: { name: "Platformer", size: 12639352, back: "#63abee", touch: { sides: true, jump: true } },
+  landscape: { name: "Landscape", size: 12024339, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
 };
 
 const parameters = new URLSearchParams(location.search);

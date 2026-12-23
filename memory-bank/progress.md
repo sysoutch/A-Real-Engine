@@ -5,6 +5,11 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- The website's games are built anew with everything since 0.3.1. Their build got
+  stuck for minutes: with level 3, the compiler does not come to an end on
+  `real_demos` for browsers, so that crate uses level 2 (7 seconds). In the
+  landscape, the camera no longer goes into the ground or beyond its edge.
+  Checked in Chrome as a phone, with WebGPU and WebGL.
 - Scripts can save: `save.write(name, value)` and `save.read(name)` in Lua and
   C#. Files in the user's folder on Windows, the page's storage in browsers, and
   `.editor/saves` while a game is tried out in the editor. Coin rush keeps the
