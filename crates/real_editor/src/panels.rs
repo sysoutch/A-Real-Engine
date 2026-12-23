@@ -1390,13 +1390,13 @@ impl Workspace {
                         }
                     }
                 }
-                Dialog::NewScript(name, owner, csharp) => {
-                    let language = |ui: &mut Ui| choose_language(ui, csharp);
-                    match ask_name(ui, (icons::CODE, YELLOW, "New script"), name, language) {
+                Dialog::NewScript(name, owner, language) => {
+                    let choose = |ui: &mut Ui| choose_language(ui, language);
+                    match ask_name(ui, (icons::CODE, YELLOW, "New script"), name, choose) {
                         Answer::Waiting => true,
                         Answer::Cancelled => false,
                         Answer::Name(name) => {
-                            self.new_script(&name, *owner, *csharp);
+                            self.new_script(&name, *owner, *language);
                             false
                         }
                     }

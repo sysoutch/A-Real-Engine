@@ -282,7 +282,7 @@ pub fn export_web(
     if let Some((script, _)) = files.iter().find(|(name, _)| is_csharp(name)) {
         return Err(format!(
             "C# scripts do not run in browsers yet, and this game has some, such as {script}. \
-             Lua scripts do. Export for Windows works with both."
+             Lua, JavaScript and TypeScript do. Export for Windows works with all."
         ));
     }
     let icon = icon_of(project, &files)?;

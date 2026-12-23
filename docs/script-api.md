@@ -110,3 +110,112 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object:teleport(place)`: Moves a body somewhere else without touching what is in between, and stops it
 - `object:trigger(value)`: Sets off the rules in AnimationStates that wait for this trigger, for one frame
 - `object:turn(degrees)`: Turns by an angle around its own X, Y and Z
+
+## In JavaScript and TypeScript
+
+The same functions with their types. See [JavaScript](javascript.md). `Key` and the other short names stand for
+names such as `"space"`, which code editors suggest.
+
+```ts
+find(name: string): Entity | null
+findAll(name: string): Entity[]
+platform(): "windows" | "macos" | "linux" | "android" | "ios" | "web"
+quit(): void
+spawn(what: string | ({ name?: string } & Record<string, unknown>), position?: Vector | null, rotation?: Vector | null): Entity
+audio.music(sound: string, options?: { volume?: number; fade?: number; loop?: boolean }): void
+audio.play(sound: string, options?: { volume?: number; pitch?: number; variation?: number; pan?: number; position?: Vector }): void
+audio.setVolume(group: "music" | "effects" | "voice" | "interface", volume: number): void
+audio.stopMusic(fade?: number): void
+camera.mouse(): Vector | null
+camera.ray(pixels?: Vector): { origin: Vector; direction: Vector } | null
+input.axis(negative: Key, positive: Key): number
+input.cursor(): Vector
+input.direction(): Vector
+input.dragged(): Vector
+input.fixMouseJumps(on: boolean): void
+input.key(name: Key): boolean
+input.keyPressed(name: Key): boolean
+input.keyReleased(name: Key): boolean
+input.lockMouse(locked: boolean): void
+input.mouse(button: MouseButton): boolean
+input.mouseMoved(): Vector
+input.mousePressed(button: MouseButton): boolean
+input.mouseReleased(button: MouseButton): boolean
+input.pad(button: PadButton): boolean
+input.padAxis(axis: PadAxis): number
+input.padPressed(button: PadButton): boolean
+input.scroll(): number
+input.touch(): boolean
+particles.play(effect: string, place: Vector, options?: { scale?: number }): void
+physics.at(place: Vector): Entity[]
+physics.near(place: Vector, radius: number, ignore?: Entity | null): Entity[]
+physics.raycast(origin: Vector, direction: Vector, distance?: number | null, ignore?: Entity | null): { object: Entity; point: Vector; normal: Vector; distance: number } | null
+physics.setGravity(gravity: Vector): void
+quality.auto(on: boolean): void
+quality.get(): "low" | "medium" | "high" | "ultra"
+quality.isAuto(): boolean
+quality.part(part: QualityPart): QualityDetail
+quality.resolution(): number
+quality.set(name: "low" | "medium" | "high" | "ultra"): void
+quality.setPart(part: QualityPart, name: QualityDetail | "auto"): void
+quality.textures(size: "auto" | "full" | "half" | "quarter"): void
+save.read(name: string): any
+save.write(name: string, value: unknown): void
+scene.load(name: string): void
+scene.name(): string
+scene.restart(): void
+sky.set(name: string): void
+style.get(): "stylized" | "low poly" | "pixel art"
+style.set(name: "stylized" | "low poly" | "pixel art"): void
+time.delta(): number
+time.now(): number
+time.setSpeed(speed: number): void
+ui.focus(object?: Entity | null): void
+ui.hovered(): boolean
+ui.size(): Vector
+water.height(place: Vector): number | null
+
+object.animation: string | null // read only
+object.animations: string[] // read only
+object.children: Entity[] // read only
+object.enabled: boolean
+object.forward: Vector // read only
+object.grounded: boolean // read only
+object.held: boolean // read only
+object.heldAt: Vector | null // read only
+object.hovered: boolean // read only
+object.icon: string
+object.mass: number | null // read only
+object.name: string
+object.opacity: number
+object.parent: Entity | null
+object.picture: number
+object.position: Vector
+object.right: Vector // read only
+object.rotation: Vector
+object.scale: Vector
+object.spin: Vector
+object.text: string
+object.up: Vector // read only
+object.value: number
+object.velocity: Vector
+object.visible: boolean
+object.worldPosition: Vector
+
+object.animate(value: string, number: number | boolean): void
+object.destroy(): void
+object.emit(on: boolean): void
+object.get(component: string): any
+object.keep(): void
+object.lookAt(place: Vector): void
+object.play(animation: string, options?: { fade?: number; speed?: number; loop?: boolean; restart?: boolean }): void
+object.playOver(animation: string, options?: { part?: string; fade?: number; speed?: number; loop?: boolean }): void
+object.push(impulse: Vector): void
+object.remove(component: string): void
+object.set(component: string, changes?: Record<string, unknown>): void
+object.setForce(force: Vector): void
+object.stopOver(): void
+object.teleport(place: Vector): void
+object.trigger(value: string): void
+object.turn(degrees: Vector): void
+```

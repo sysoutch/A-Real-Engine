@@ -86,9 +86,10 @@ a folder, and writes the game into it. Others can then play it without the engin
 The folder is the whole game: zip it to give it away. The game starts with the
 scene that `project.ron` names as `main_scene`, as **Play** does.
 
-- A game with Lua scripts needs nothing else. A game with C# scripts needs the
-  free .NET Runtime on the computer it is played on, and tells so when it is
-  missing. Exporting one needs the .NET SDK, as writing C# does.
+- A game with scripts in Lua, JavaScript or TypeScript needs nothing else. One
+  with C# scripts needs the free .NET Runtime on the computer it is played on,
+  and tells so when it is missing. Exporting one needs the .NET SDK, as writing
+  C# does.
 - The program shows the project's name and icon in the Explorer, the taskbar and
   the Task Manager. Choose an image of the project as the **Icon** under
   **Project**, best a square one with 256 pixels or more. Without one, the game
@@ -112,8 +113,8 @@ Browsers do not start a game from a file. **Start the game** in the message afte
 the export shows it on your own computer. For others, upload the whole folder to a
 website. Any host for plain files works, and pages like itch.io take it as a zip.
 
-- Scripts have to be written in Lua. C# scripts do not run in browsers yet, and
-  the export says so.
+- Scripts can be in Lua, JavaScript or TypeScript. C# scripts do not run in
+  browsers yet, and the export says so.
 - It plays with WebGPU, and with WebGL 2 where that is missing. Add `?webgl` to
   the address to see how it looks there.
 - What scripts [save](scripting.md#saving) stays in the browser of each player.

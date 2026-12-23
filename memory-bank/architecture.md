@@ -8,7 +8,7 @@
 | `real_animation` | Plays, blends and switches animations by moving entities; sprite animation |
 | `real_audio` | Sound effects, music, positional audio |
 | `real_scene` | Component registry, RON scenes, prefabs |
-| `real_script` | Script API, Lua, C#, the `Scripts` component |
+| `real_script` | Script API, Lua, JavaScript, C#, the `Scripts` component |
 | `real_ui` | Text, layout and input of game interfaces; writes `Overlay` every frame |
 | `real_sprites` | Turns 3D models into pictures: photos, normal maps, pixel art. Not on the web |
 | `real_runtime` | Project folders and their files; plays a project |
@@ -38,7 +38,7 @@ materials and colors, `scenery.rs` what stands around a level, and `figure.rs`
 the player and the kart.
 
 Scripts: `ScriptApi` lists every function scripts can call, with its help, and
-knows nothing about Lua, so other languages use the same list. `real_script` has
+knows nothing about the languages, so other languages use the same list. `real_script` has
 the functions for the core; `real_runtime` adds physics, sound and particles in
 `script.rs`, and the interface in `interface.rs`. `prelude.lua` holds vectors, objects, timers and reloading. Removing
 objects and changing scenes wait until all scripts have run. After changing the
@@ -53,6 +53,15 @@ only while it runs. Every world has its own copy of the scripts, so the editor a
 the playing game do not share static fields. Compiled files are kept in the user's
 cache folder and reused. Calls between languages are `Letters`, because neither
 can run inside of the other.
+
+JavaScript: `js/prelude.js` holds everything that scripts see and runs on every
+platform. Only `Host` differs: `browser.rs` lets the browser run the code,
+`quickjs.rs` has QuickJS for computers. The world is lent like to C#. `js/parse.rs`
+reads the whole language once, takes out types and turns `import` and `export`
+into calls, so that files load at once and the same everywhere, and lines stay
+where they are. Files run as functions that get the engine's names as arguments,
+so nothing of the page is replaced. `js/types.rs` has a type for every function
+and writes the `.d.ts` file; a test in `real_demos` finds missing ones.
 
 Interface: elements are entities with `UiElement`. `arrange` measures and places
 them in `PostUpdate`, and `interact` uses those places in the next `PreUpdate`.

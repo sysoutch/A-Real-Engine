@@ -20,7 +20,8 @@ pub use pack::{
 pub use parts::{only_in_models, parts_of_models};
 pub use project::{
     add_files, open, pack_file, read_materials, AssetKind, Platform, Project, ProjectSettings,
-    CSHARP_END, MATERIAL_END, PREFAB_END, SCENE_END, SCRIPT_END, SPRITE_END,
+    CSHARP_END, JAVASCRIPT_END, MATERIAL_END, PREFAB_END, SCENE_END, SCRIPT_END, SPRITE_END,
+    TYPESCRIPT_END,
 };
 
 use real_audio::{Sound, Synth};

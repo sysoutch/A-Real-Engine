@@ -3,7 +3,8 @@
 [![A meadow with tall grass, bushes, pines, crates and barrels next to a pond, and snowy hills behind, drawn by the engine](website/img/landscape.webp)](https://arealengine.com)
 
 A game engine for 2D and 3D games, written in Rust. Build scenes in the editor,
-write the game in Lua or C#, and run it on Windows or in a browser.
+write the game in Lua, JavaScript, TypeScript or C#, and run it on Windows or in
+a browser.
 
 - **Try it in the browser:** [arealengine.com](https://arealengine.com) has a
   landscape to fly through, Coin rush, Glyph Mine and a platformer. Nothing to install.
@@ -49,7 +50,8 @@ C# scripts also need the .NET SDK 10.
 - [Working with an assistant](docs/assistant.md) such as Claude, which builds
   and plays the game in the open editor while you watch, and
   [its tools](docs/assistant-tools.md)
-- [Scripting in Lua](docs/scripting.md) and [in C#](docs/csharp.md), and
+- [Scripting in Lua](docs/scripting.md),
+  [in JavaScript and TypeScript](docs/javascript.md) and [in C#](docs/csharp.md), and
   [all script functions](docs/script-api.md)
 - [Games in Rust](docs/rust.md), without the editor or together with it
 - [3D models](docs/models.md)

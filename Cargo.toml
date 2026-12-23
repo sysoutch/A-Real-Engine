@@ -50,6 +50,7 @@ gltf = { version = "1.4.1", default-features = false, features = [
     "KHR_texture_transform",
 ] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+js-sys = "0.3"
 kira = "0.12.6"
 # The decoders that kira uses, for music in browsers. The same version and features.
 symphonia = { version = "0.6", default-features = false, features = ["flac", "mp3", "ogg", "pcm", "vorbis", "wav"] }
@@ -62,11 +63,12 @@ pollster = "1.0"
 rapier2d = "0.36.1"
 rapier3d = "0.36.1"
 rfd = "0.18"
+# Runs JavaScript on computers. Browsers bring their own.
+rquickjs = { version = "0.15", default-features = false }
 ron = "0.12"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0"
 urlencoding = "2.1"
-js-sys = "0.3"
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 web-sys = { version = "0.3", features = ["Document", "Element", "MediaQueryList", "Window"] }

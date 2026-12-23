@@ -71,6 +71,13 @@ const libraries = [...used]
   .filter((one) => one.source !== null) // Not the engine's own crates.
   .sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));
 
+// Code by others inside of a library, with its texts in places of their own.
+// Of a source file, only the comment with the license is taken.
+const inside = {
+  "rquickjs-sys": ["quickjs/LICENSE", "quickjs/libunicode-table.h"],
+};
+const comment = (source) => /\/\*((?:(?!\*\/)[^])*LICENSE[^]*?)\*\//.exec(source)?.[1];
+
 const problems = [];
 const texts = new Map(); // text -> the libraries it belongs to
 const without = [];
@@ -90,11 +97,17 @@ for (const library of libraries) {
     files.push(...texts.sort().map((name) => join(inner.name, name)));
   }
   if (library.license_file && !files.includes(library.license_file)) files.push(library.license_file);
+  const parts = inside[library.name] ?? [];
+  for (const file of parts) {
+    if (!existsSync(join(folder, file))) problems.push(`${label} has no ${file} any more, which has the license of a part of it`);
+  }
   let found = false;
-  for (const file of files) {
+  for (const file of [...files, ...parts]) {
     const path = join(folder, file);
     if (!existsSync(path)) continue;
-    const text = readFileSync(path, "utf8").replaceAll("\r\n", "\n").trim();
+    let text = readFileSync(path, "utf8").replaceAll("\r\n", "\n").trim();
+    if (/\.[ch]$/.test(file)) text = comment(text)?.trim() ?? "";
+    if (!text && parts.includes(file)) problems.push(`${label}: no license was found in ${file}`);
     if (!text) continue;
     found = true;
     if (!texts.has(text)) texts.set(text, []);
