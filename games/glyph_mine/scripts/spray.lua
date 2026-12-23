@@ -22,8 +22,8 @@ local KINDS = {
 	wood = { count = 34, speed = 6.5, life = 0.8, rise = -4, signs = "#=/\\-.", colors = { { 0.66, 0.32, 0.1, 1 }, { 0.9, 0.55, 0.28, 1 } } },
 	dust = { count = 20, speed = 3.2, life = 0.6, signs = "o:,.", colors = { { 0.4, 0.37, 0.3, 1 } } },
 	fire = { count = 50, speed = 5, life = 0.9, rise = 4, signs = "@#*^:.", colors = { HOT[5], HOT[4], HOT[3] } },
-	torch = { flame = true, count = 20, wide = 0.34, high = 1.5 },
-	bowl = { flame = true, count = 34, wide = 0.72, high = 1.75 },
+	torch = { flame = true, count = 15, wide = 0.34, high = 1.5 },
+	bowl = { flame = true, count = 26, wide = 0.72, high = 1.75 },
 }
 -- What a letter of a fire is in its life, and how it glows.
 local COOLING = {
@@ -36,7 +36,7 @@ local COOLING = {
 	{ signs = "'.", color = { 0.32, 0.02, 0.01, 1 } },
 }
 local FLAME_SIZE = 0.36
-local FAR = 13 -- meters from the camera, where nobody sees a flame
+local STEP = 1 / 30 -- how often letters of a fire move, in seconds
 
 function Spray:start()
 	local kind = KINDS[self.kind]
@@ -182,15 +182,21 @@ end
 
 function Spray:update(dt)
 	if self.about.flame then
-		self.time = self.time + dt
-		local camera = find("Camera")
-		local away = camera and camera.position - self.entity.world_position
-		if away and (math.abs(away.x) > FAR or math.abs(away.y) > FAR) then
+		self.wait = (self.wait or math.random() * STEP) + dt
+		if self.wait < STEP or not self.burning then
 			return
 		end
-		if self.burning then
-			self:burn(math.min(dt, 0.1))
+		local passed = math.min(self.wait, 0.1)
+		self.wait = 0
+		self.time = self.time + passed
+		-- Nobody sees what is not on the screen.
+		local camera = find("Camera")
+		local wide, high = camera:script("camera"):view()
+		local away = camera.position - self.entity.world_position
+		if math.abs(away.x) > wide / 2 + 1 or away.y > high / 2 + 2 or away.y < -high / 2 - 0.5 then
+			return
 		end
+		self:burn(passed)
 		return
 	end
 	self.time = self.time + dt
