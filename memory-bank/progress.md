@@ -5,6 +5,18 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-23
 
+- Sprites from 3D models inside the editor (ASSET-14): right-click a model, or
+  Add → New sprite from a model. A recipe `sprites/x.sprite.ron` says which side
+  is seen, how tall, still, turning or animated, and how it looks. A window shows
+  the smooth picture, normal map and pixel art while something is changed, and
+  writes the four images and a prefab with the animations. Outdated ones are
+  marked in the assets and can be made again on their own. Images that somebody
+  painted on are never replaced without asking. Exports leave the recipe and
+  models out that only pictures were made from. Tools for assistants:
+  `sprite_get`, `sprite_set`, `sprite_make`. The photos and the pixel step (before
+  in Python) are the new crate `real_sprites`, which the demos use too. Checked:
+  tests that make real sprites, and pictures of the window in every state from
+  480 to 2560 pixels. Not checked: other graphics cards than one, macOS and Linux.
 - 2D lights and shadows (REND-13): `Light2d` (lamp, sun, surroundings) and
   `Shadow2d`, with soft shadows, normal maps found by name (`x_normal.png`) and
   light that follows the pixels in pixel art. In the editor under Create → Light,

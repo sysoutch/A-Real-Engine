@@ -205,6 +205,18 @@ impl Robot {
         std::fs::remove_file(unused).map_err(|error| error.to_string())
     }
 
+    /// Waits for the pictures of the open sprite recipe.
+    fn finish_sprite(&mut self) -> Result<(), String> {
+        for _ in 0..600 {
+            self.wait(1);
+            if !self.workspace().sprites.is_busy() {
+                return Ok(());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        Err("the pictures of the sprite are not finished".into())
+    }
+
     fn show_models(&mut self, folder: &Path) -> Result<(), String> {
         self.show_folder(AssetKind::Model, folder)
     }
@@ -352,14 +364,124 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "export" => export_tour(&mut robot, folder),
         "web" => web_tour(&mut robot, folder),
         "worlds" => worlds_tour(&mut robot, folder),
+        "sprites" => sprites_tour(&mut robot, folder),
         "panels" => panels_tour(&mut robot, folder, &PANEL_SIZES),
         "panels small" => panels_tour(&mut robot, folder, &PANEL_SIZES[..2]),
         "panels large" => panels_tour(&mut robot, folder, &PANEL_SIZES[2..]),
         _ if part.starts_with("docs") => docs::tour(&mut robot, folder, part[4..].trim()),
         _ => Err(format!(
-            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, previews, phones, export, worlds, panels"
+            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, previews, phones, export, worlds, sprites, panels"
         )),
     }
+}
+
+/// The models that sprites are made from in pictures.
+const FIGURE: &[u8] = include_bytes!("../templates/models/figure.glb");
+const CRATE: &[u8] = include_bytes!("../templates/models/crate.glb");
+const KART: &[u8] = include_bytes!("../templates/models/kart.glb");
+
+/// The window for sprites in every state, and the sprite in a scene.
+fn sprites_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
+    let mut number = 0;
+    let mut save = |robot: &mut Robot, name: &str| {
+        number += 1;
+        robot.save_picture(&folder.join(format!("{number:02}-{name}.png")))
+    };
+    let project = folder.join(format!("project-{}-sprites", std::process::id()));
+    robot
+        .editor
+        .create(&project, &Recipe::new("Sprites", Kind::TwoD, Game::Empty));
+    robot.wait(3);
+    robot.workspace().open_sprite(None);
+    robot.wait(20);
+    save(robot, "no-models")?;
+    robot.workspace().dialog = None;
+    for (name, bytes) in [("hero", FIGURE), ("crate", CRATE), ("kart", KART)] {
+        let file = format!("models/{name}.glb");
+        robot.workspace().project.write(&file, bytes)?;
+    }
+    robot.workspace().refresh();
+    robot.workspace().open_sprite(None);
+    robot.show_folder(AssetKind::Model, folder)?;
+    save(robot, "choose")?;
+    let hero = robot.spot("model models/hero.glb")?;
+    robot.click(hero);
+    save(robot, "first")?;
+    robot.finish_sprite()?;
+    robot.wait(2);
+    save(robot, "new")?;
+    let right = robot.spot("quarter 90")?;
+    robot.click(right);
+    robot.finish_sprite()?;
+    let more = robot.spot("more 0")?;
+    robot.click(more);
+    robot.wait(3);
+    save(robot, "turned")?;
+    let make = robot.spot("make images")?;
+    robot.click(make);
+    robot.wait(3);
+    save(robot, "made")?;
+    for view in ["Smooth", "Normal map", "Pixel art"] {
+        let button = robot.spot(&format!("view {view}"))?;
+        robot.click(button);
+        robot.wait(8);
+        save(robot, &view.to_lowercase().replace(' ', "-"))?;
+    }
+    let all = robot.spot("view All")?;
+    robot.click(all);
+    let turning = robot.spot("choice Turning")?;
+    robot.click(turning);
+    robot.finish_sprite()?;
+    robot.wait(3);
+    save(robot, "outdated")?;
+    // Somebody painted on it.
+    let image = image::RgbaImage::from_pixel(4, 4, image::Rgba([255, 0, 0, 255]));
+    let path = robot.workspace().project.path("images/hero.png");
+    image.save(path).map_err(|error| error.to_string())?;
+    let make = robot.spot("make images")?;
+    robot.click(make);
+    robot.wait(3);
+    save(robot, "in-the-way")?;
+    let replace = robot.spot("replace images")?;
+    robot.click(replace);
+    robot.wait(3);
+    let place = robot.spot("place sprite")?;
+    robot.click(place);
+    robot.wait(3);
+    save(robot, "placed")?;
+    let animated = robot.spot("choice Animated")?;
+    robot.click(animated);
+    robot.finish_sprite()?;
+    for (name, size) in [
+        ("laptop", (1280, 720)),
+        ("small", (800, 600)),
+        ("tiny", (480, 640)),
+        ("large", (2560, 1300)),
+    ] {
+        robot.size = size;
+        robot.wait(3);
+        save(robot, name)?;
+    }
+    robot.size = SIZE;
+    // The model disappears.
+    let model = robot.workspace().project.path("models/hero.glb");
+    std::fs::remove_file(model).map_err(|error| error.to_string())?;
+    robot.workspace().stamps.remove("models/hero.glb");
+    robot.workspace().refresh();
+    let left = robot.spot("quarter -90")?;
+    robot.click(left);
+    robot.wait(3);
+    save(robot, "failed")?;
+    robot.workspace().dialog = None;
+    robot.workspace().close_sprite();
+    let crates = robot.workspace().new_sprite("models/crate.glb", None)?;
+    robot.wait(3);
+    robot.show_folder(AssetKind::Sprite, folder)?;
+    save(robot, "assets")?;
+    let tile = robot.spot(&format!("asset {crates}"))?;
+    robot.right_click(tile);
+    robot.wait(20);
+    save(robot, "menu")
 }
 
 /// The window for worlds without and with Via, and the starter world in the

@@ -1,8 +1,6 @@
 //! Small games that show and test Real Engine.
 
 pub mod coin_rush;
-#[cfg(not(target_arch = "wasm32"))]
-pub mod cutout;
 pub mod knockdown;
 pub mod platformer;
 

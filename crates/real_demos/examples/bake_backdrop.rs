@@ -3,10 +3,10 @@
 //!
 //! `cargo run -p real_demos --example bake_backdrop -- <folder>`
 
-use real_demos::cutout::cut_out;
 use real_engine::model::Model;
 use real_engine::prelude::*;
 use real_engine::render::Renderer;
+use real_sprites::cutout::cut_out;
 
 /// A picture that repeats after this many meters.
 struct Layer {

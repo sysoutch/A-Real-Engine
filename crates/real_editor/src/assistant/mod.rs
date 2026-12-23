@@ -7,8 +7,9 @@ mod files;
 mod interface;
 mod particles;
 mod prefabs;
-mod ron_text;
+pub(crate) mod ron_text;
 mod sight;
+mod sprites;
 mod tools;
 
 #[cfg(test)]
@@ -150,6 +151,8 @@ pub enum Outcome {
     /// Answers after some time, for input that is held for a while.
     After(Duration, String),
     Picture(View, Option<(u32, u32)>),
+    /// A picture as PNG that is there already, and words about it.
+    Shown(Vec<u8>, String),
 }
 
 /// What tools change besides the editor itself.
@@ -273,6 +276,10 @@ impl Assistant {
                     self.later
                         .push((Instant::now() + time, text, request.answer));
                 }
+                Ok(Outcome::Shown(png, text)) => {
+                    note(&text);
+                    request.answer.send(with_picture(png, &text)).ok();
+                }
                 Ok(Outcome::Picture(view, size)) => {
                     self.pictures
                         .push((view, size, request.answer, Instant::now()));
@@ -328,13 +335,9 @@ impl Assistant {
                 size,
             );
             let result = match picture {
-                Ok((png, width, height)) => json!({
-                    "content": [
-                        { "type": "text", "text": format!("{width} x {height} pixels") },
-                        { "type": "image", "data": base64::encode(png), "mimeType": "image/png" },
-                    ],
-                    "isError": false,
-                }),
+                Ok((png, width, height)) => {
+                    with_picture(png, &format!("{width} x {height} pixels"))
+                }
                 Err(problem) => text_result(problem, true),
             };
             answer.send(result).ok();
@@ -346,6 +349,16 @@ impl Drop for Assistant {
     fn drop(&mut self) {
         Door::remove(self.door.process);
     }
+}
+
+fn with_picture(png: Vec<u8>, text: &str) -> Value {
+    json!({
+        "content": [
+            { "type": "text", "text": text },
+            { "type": "image", "data": base64::encode(png), "mimeType": "image/png" },
+        ],
+        "isError": false,
+    })
 }
 
 fn serve(stream: TcpStream, key: &str, requests: &Sender<Request>) {

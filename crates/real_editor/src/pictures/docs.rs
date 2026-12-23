@@ -691,7 +691,30 @@ fn animation(robot: &mut Robot, folder: &Path) -> Done {
 }
 
 /// Things from the platformer in the light of a lamp that moves.
+/// The window that makes sprites from models.
+fn sprite_recipe(robot: &mut Robot, folder: &Path) -> Done {
+    robot.make(folder, &Recipe::new("Sprites", Kind::TwoD, Game::Empty))?;
+    let hero = include_bytes!("../../templates/models/figure.glb");
+    robot.workspace().project.write("models/hero.glb", hero)?;
+    robot.tool(
+        "sprite_set",
+        json!({ "sprite": "hero", "model": "models/hero.glb", "change":
+            "(turn: -65.0, show: Animations([(animation: \"Run\", pictures: 8), (animation: \"Idle\", pictures: 6), (animation: \"Jump\", pictures: 5, looping: false)]))" }),
+    )?;
+    robot
+        .workspace()
+        .open_sprite(Some("sprites/hero.sprite.ron"));
+    robot.wait(20);
+    robot.finish_sprite()?;
+    robot.wait(4);
+    robot.save_picture(&folder.join("recipe.png"))?;
+    robot.workspace().dialog = None;
+    robot.workspace().close_sprite();
+    Ok(())
+}
+
 fn two_d(robot: &mut Robot, folder: &Path) -> Done {
+    sprite_recipe(robot, folder)?;
     robot.make(folder, &Recipe::new("Lamps", Kind::TwoD, Game::Empty))?;
     let project = folder.join(format!("projects-{}/Lamps/images", std::process::id()));
     std::fs::create_dir_all(&project).map_err(|error| error.to_string())?;

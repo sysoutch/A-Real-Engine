@@ -34,6 +34,7 @@ mod screen;
 mod scripts;
 mod serve;
 mod shell;
+mod sprites;
 mod templates;
 #[cfg(test)]
 mod tests;

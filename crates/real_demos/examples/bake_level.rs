@@ -6,10 +6,10 @@
 //! its top. `front_*` is the grass at the edge in front, which hides the feet of
 //! whoever walks behind it. `pieces.txt` says where the pictures belong.
 
-use real_demos::cutout::{cut_out, normals};
 use real_demos::platformer::{is_ground, LEVEL};
 use real_engine::prelude::*;
 use real_engine::render::{Renderer, Vertex};
+use real_sprites::cutout::{cut_out, normals};
 
 /// Pixels in one meter.
 const DENSITY: f32 = 96.0;

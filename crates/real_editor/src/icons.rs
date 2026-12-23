@@ -20,6 +20,7 @@ pub fn of_asset(kind: AssetKind) -> &'static str {
         AssetKind::Sound => SPEAKER_HIGH,
         AssetKind::Script => CODE,
         AssetKind::Font => TEXT_AA,
+        AssetKind::Sprite => CAMERA,
     }
 }
 
@@ -42,6 +43,7 @@ pub fn asset_color(kind: AssetKind) -> Color32 {
         AssetKind::Sound => PURPLE,
         AssetKind::Script => YELLOW,
         AssetKind::Font => GRAY,
+        AssetKind::Sprite => LIME,
     }
 }
 

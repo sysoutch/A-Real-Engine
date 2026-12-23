@@ -19,7 +19,7 @@ use real_ui::{UiState, UiText};
 use serde_json::{json, Map, Value};
 
 use super::ron_text::{merge, unknown};
-use super::{animation, interface, particles, prefabs, sight};
+use super::{animation, interface, particles, prefabs, sight, sprites};
 use super::{Outcome, State, View};
 use crate::console;
 use crate::document::{Id, Node};
@@ -105,7 +105,7 @@ const TOOLS: &[Tool] = &[
     Tool {
         name: "project_files",
         about: "Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts and fonts. Also looks for files that were just written, so call it after adding files to the project folder.",
-        input: r#""properties": {"kind": {"enum": ["scene", "prefab", "material", "image", "model", "sound", "script", "font"]}}"#,
+        input: r#""properties": {"kind": {"enum": ["scene", "prefab", "material", "image", "model", "sound", "script", "font", "sprite"]}}"#,
         run: project_files,
     },
     Tool {
@@ -289,6 +289,33 @@ const TOOLS: &[Tool] = &[
             "image": {"type": "string", "description": "An image of the project for the particles, such as images/leaf.png, or \"none\" for the picture in the settings."}
         }, "required": ["object"]"#,
         run: particles::set,
+    },
+    Tool {
+        name: "sprite_get",
+        about: "Sprites that are made from 3D models. Each is a recipe, sprites/<name>.sprite.ron, that says how a model is photographed; the images and a prefab are made from it, again after every change. Without a name, lists the recipes and whether their images are up to date. With a name, shows the recipe with all its values, its files, and the animations of its model.",
+        input: r#""properties": {"sprite": {"type": "string", "description": "Such as hero, or sprites/hero.sprite.ron."}}"#,
+        run: sprites::get,
+    },
+    Tool {
+        name: "sprite_set",
+        about: "Makes a sprite from a 3D model of the project for a 2D game, or changes how one is made, then takes the pictures and answers with them: the smooth ones above, pixel art below. Writes images/<name>.png and <name>_normal.png for 2D lights, <name>_pixel.png and <name>_pixel_normal.png for pixel art, and sprites/<name>.prefab.ron with the animations set up. Put it into the scene with objects_create and that prefab. A new sprite starts with the first animations of its model, seen from the front as the model was made: look at the pictures, then set `turn` so that it looks to the right.",
+        input: r#""properties": {
+            "sprite": {"type": "string", "description": "The name of the sprite. A new one is made if there is none."},
+            "model": {"type": "string", "description": "A model of the project, such as models/hero.glb. Needed for a new sprite."},
+            "change": {"type": "string", "description": "Only the fields to change. All of them: (turn: 90.0 degrees, tilt: 0.0 for how far from above, height: 1.8 meters or 0 for its own, cut: 0.0 to 0.95 missing at the bottom, tint: (1.0, 1.0, 1.0), shade: 0.0 to 1.0 of painted light, show: Still | Turn(pictures: 8, pictures_per_second: 10.0) | Animations([(animation: \"Run\", name: \"run\", pictures: 8, from: 0.0, to: 1.0, speed: 1.0, looping: true)]), looks: Both | Smooth | PixelArt, pixels_per_meter: 96, pixel_art: (pixels_per_meter: 16, colors: 28, outline: true, brightness: 0.0), by_itself: true to make the images again whenever the model changes)."},
+            "make": {"type": "boolean", "description": "Take the pictures now. True if left out."},
+            "replace": {"type": "boolean", "description": "Also replace images of the same name that the recipe did not make, or that somebody painted on. Only if the user agrees."}
+        }, "required": ["sprite"]"#,
+        run: sprites::set,
+    },
+    Tool {
+        name: "sprite_make",
+        about: "Takes the pictures of a sprite again, for example after its model changed. Without a name, does it for all sprites whose images are not up to date.",
+        input: r#""properties": {
+            "sprite": {"type": "string"},
+            "replace": {"type": "boolean", "description": "Also replace images that somebody painted on. Only if the user agrees."}
+        }"#,
+        run: sprites::make,
     },
     Tool {
         name: "animation_get",
@@ -500,6 +527,7 @@ fn dialog_name(dialog: &Dialog) -> &'static str {
         Dialog::Export => "what to export the game for",
         Dialog::Exported(_) => "what the export wrote",
         Dialog::Worlds => "the window for worlds made from text",
+        Dialog::Sprite => "the window for sprites made from models",
     }
 }
 
@@ -825,6 +853,7 @@ fn kind_name(kind: AssetKind) -> &'static str {
         AssetKind::Sound => "sound",
         AssetKind::Script => "script",
         AssetKind::Font => "font",
+        AssetKind::Sprite => "sprite",
     }
 }
 

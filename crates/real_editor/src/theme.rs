@@ -39,6 +39,7 @@ pub const AMBER: Color32 = Color32::from_rgb(214, 169, 96);
 pub const BLUE: Color32 = Color32::from_rgb(98, 172, 255);
 pub const CYAN: Color32 = Color32::from_rgb(79, 208, 214);
 pub const GREEN: Color32 = Color32::from_rgb(112, 210, 118);
+pub const LIME: Color32 = Color32::from_rgb(190, 216, 88);
 pub const YELLOW: Color32 = Color32::from_rgb(250, 208, 92);
 pub const APRICOT: Color32 = Color32::from_rgb(250, 155, 84);
 pub const PINK: Color32 = Color32::from_rgb(242, 128, 178);

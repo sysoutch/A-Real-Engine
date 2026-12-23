@@ -14,11 +14,11 @@
 use std::path::PathBuf;
 
 use real_animation::AnimationPlayer;
-use real_demos::cutout::{cut_out, normals};
 use real_engine::prelude::*;
 use real_engine::render::Renderer;
 use real_runtime::pack_file;
 use real_scene::{spawn_one, SceneEntity};
+use real_sprites::cutout::{cut_out, normals};
 
 const HELP: &str = "sprite_sheet <model> <picture> <pixels> <degrees> <animation:count>...";
 
