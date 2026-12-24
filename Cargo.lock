@@ -3510,6 +3510,7 @@ dependencies = [
  "real_script",
  "real_terrain",
  "real_ui",
+ "real_vehicles",
  "ron",
  "serde",
  "wasm-bindgen",
@@ -3585,6 +3586,17 @@ dependencies = [
  "cosmic-text",
  "epaint_default_fonts",
  "log",
+ "real_engine",
+ "serde",
+]
+
+[[package]]
+name = "real_vehicles"
+version = "0.3.1"
+dependencies = [
+ "bevy_ecs",
+ "image",
+ "pollster",
  "real_engine",
  "serde",
 ]

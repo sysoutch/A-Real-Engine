@@ -231,6 +231,60 @@ commands.spawn((
 It grows when the component is inserted, so insert it again to change it. The
 example `cargo run -p real_demos --example plants` shows many of them.
 
+## Cars and ships
+
+Cars and wooden sailing ships are built in as well, and need no model files. Add
+one with **Create > Vehicles**: a **Go-kart**, a **Small car**, a **Sports car**,
+an **Off-roader**, a **Pickup**, a **Van**, a **Pirate ship**, a **Sailing ship**
+and a **Sloop**.
+
+![Six cars and a pirate ship, in both looks](../website/img/docs/vehicles.webp "Every car and ship is made from a few numbers, here in both looks")
+
+A car is an object with the component `Car`:
+
+| Field | What it does |
+| --- | --- |
+| `kind` | `Kart`, `Small`, `Sports`, `OffRoad`, `Pickup` or `Van` |
+| `seed` | Another number gives another car of the same kind |
+| `length`, `width`, `height` | Its size, in meters |
+| `wheels` | How large the wheels are. Usual is 1 |
+| `color`, `accent` | The paint, and the color of stripes and rims |
+| `stripes` | `None`, `One` or `Two` |
+| `spoiler`, `rack` | A wing at the back, luggage on the roof |
+| `solid` | Others run into it |
+
+And a ship is one with the component `Ship`:
+
+| Field | What it does |
+| --- | --- |
+| `seed` | Other planks |
+| `length`, `width` | Its size, in meters |
+| `masts` | From 1 to 3 |
+| `cannons` | How many there are on each side |
+| `sails` | How far the sails are let down, from 0 to 1 |
+| `wood_color`, `accent`, `sail_color` | Its colors |
+| `pirate` | A black flag, and a skull on the front sail |
+| `rocking` | How much it moves with the waves. Usual is 1, and 0 keeps it still |
+| `solid` | One can walk on its decks and stairs |
+
+- Just move the object, with a script or the physics. The wheels of a car roll as
+  far as it drives, and the front ones steer into the bend, with the steering wheel.
+- Put a ship at the height of the water. It follows the waves of the water below it.
+- The front looks along -Z, as with a camera.
+- Vehicles with the same numbers share their shapes. In the low-poly style they get
+  flat facets, and far away they are drawn with fewer triangles in every style.
+
+In code, spawn a `Car` or a `Ship` from the crate `real_vehicles`:
+
+```rust
+commands.spawn((
+    Car { color: Vec3::new(0.02, 0.2, 0.6), ..Car::of(CarKind::Pickup) },
+    Transform::from_xyz(4.0, 0.0, -2.0),
+));
+```
+
+`cargo run -p real_vehicles --example vehicles` shows all of them.
+
 ## Cartoon look
 
 The surface **Toon** draws a thing like a cartoon, whatever its shape. Built in

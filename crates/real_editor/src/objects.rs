@@ -46,6 +46,9 @@ pub const PLANTS: &str = "Plants";
 /// The group of paths and roads that go along a few points on the ground.
 pub const PATHS: &str = "Paths";
 
+/// The group of cars and ships that are made from a few numbers.
+pub const VEHICLES: &str = "Vehicles";
+
 /// The group of square pieces of ground with a path on them.
 pub const PATH_TILES: &str = "Path tiles";
 
@@ -158,6 +161,26 @@ pub const TEMPLATES: &[Template] = &[
             ("MeshRenderer", r#"(mesh: "thermite launcher", material: "thermite launcher")"#),
             IN_HAND,
         ],
+    ),
+    template(VEHICLES, "Go-kart", &[("Car", "(kind: Kart)")]),
+    template(VEHICLES, "Small car", &[("Car", "(kind: Small)")]),
+    template(VEHICLES, "Sports car", &[("Car", "(kind: Sports)")]),
+    template(VEHICLES, "Off-roader", &[("Car", "(kind: OffRoad)")]),
+    template(VEHICLES, "Pickup", &[("Car", "(kind: Pickup)")]),
+    template(VEHICLES, "Van", &[("Car", "(kind: Van)")]),
+    template(VEHICLES, "Pirate ship", &[("Ship", "()")]),
+    template(
+        VEHICLES,
+        "Sailing ship",
+        &[("Ship", "(pirate: false, seed: 4, accent: (0.03, 0.10, 0.30))")],
+    ),
+    template(
+        VEHICLES,
+        "Sloop",
+        &[(
+            "Ship",
+            "(pirate: false, seed: 2, length: 9.0, width: 3.0, masts: 1, cannons: 0, accent: (0.75, 0.75, 0.72))",
+        )],
     ),
     template(PATHS, "Footpath", &[("Pathway", "()")]),
     template(

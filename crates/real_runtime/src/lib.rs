@@ -17,6 +17,7 @@ mod script;
 mod terrain;
 mod theme;
 mod ui_parts;
+mod vehicles;
 
 pub use footsteps::{Footsteps, StepGround};
 pub use material::MaterialFile;
@@ -53,6 +54,7 @@ pub fn plugin(app: &mut App) {
         .add_plugin(plants::plugin)
         .add_plugin(real_paths::plugin)
         .add_plugin(footsteps::plugin)
+        .add_plugin(vehicles::plugin)
         .add_plugin(loading::plugin)
         .add_plugin(script::plugin)
         .add_plugin(terrain::plugin)

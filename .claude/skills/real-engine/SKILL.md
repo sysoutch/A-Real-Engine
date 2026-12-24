@@ -65,6 +65,13 @@ written as in a scene file, which is RON:
   Bush, and change the component `Plant` (kind, seed, height, width, leaf_color,
   snow, blossoms and more). For rows and forests use three or four different
   `seed`s, and turn and scale each object a little.
+- Cars and sailing ships are built in too: "Go-kart", "Small car", "Sports car", "Off-roader",
+  "Pickup", "Van", "Pirate ship", "Sailing ship" and "Sloop". Change the component `Car` (kind,
+  seed, length, width, height, wheels, color, accent, stripes, spoiler, rack, solid) or `Ship`
+  (seed, length, width, masts, cannons, sails, pirate, rocking, colors, solid). Front is -Z.
+  Just move the object: wheels roll and steer by themselves, and a ship rocks on the waves of
+  the water below it. Put a ship at the height of the water. To drive a car, give it a
+  `RigidBody`; one can walk on the decks of a ship.
 - Models and prefabs of the project are placed with `prefab`, such as
   `models/chest.glb`. 3D presets bring `models/figure.glb` (clips Idle, Walk, Run,
   Jump, Cheer, Sit), `crate.glb`, and the parts of a kart: `kart_body.glb`, `kart_wheel.glb`,

@@ -5,6 +5,13 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-24
 
+- Cars and ships made from code (GAME-18, crate `real_vehicles`, Taskitty 150): the components
+  **Car** (go-kart, small, sports, off-roader, pickup, van) and **Ship** (1 to 3 masts, sails,
+  cannons, pirate or not), each with a seed and settings, for both looks, with simple shapes
+  far away. Wheels roll and steer by themselves, ships rock on the waves, one can walk on
+  their decks. In the editor under Create > Vehicles, in the guide and for assistants.
+  Checked: 5 tests, pictures of every kind in both looks and in the editor. Not checked:
+  a browser, a phone, driving one by hand.
 - Footprints and dust in the color of the ground (GAME-19, Taskitty 170): the component
   **Footsteps** in `real_runtime`. It reads what is shown below a foot: materials, paths,
   painted terrain, and sprites in 2D. Prints are children of the ground, so they ride on

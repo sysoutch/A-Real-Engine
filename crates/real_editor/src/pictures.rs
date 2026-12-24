@@ -4,6 +4,7 @@
 mod docs;
 mod ground;
 mod paths;
+mod vehicles;
 
 use std::path::Path;
 
@@ -390,6 +391,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "shaders" => shaders_tour(&mut robot, folder, &PANEL_SIZES),
         "worlds" => worlds_tour(&mut robot, folder),
         "paths" => paths::tour(&mut robot, folder),
+        "vehicles" => vehicles::tour(&mut robot, folder),
         "plants" => plants_tour(&mut robot, folder),
         "melting" => melting_tour(&mut robot, folder),
         "sprites" => sprites_tour(&mut robot, folder),

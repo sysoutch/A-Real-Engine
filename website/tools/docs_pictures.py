@@ -214,6 +214,11 @@ def views():
         run = [root / "target/release/examples/paths", "--shot", folder, "1600x900"]
         subprocess.run(run, cwd=root, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         grid("paths", 2, [("Stylized", Path(folder) / "all.png"), ("Low poly", Path(folder) / "all_low_poly.png")], (960, 540))
+    subprocess.run(["cargo", "build", "--release", "-q", "-p", "real_vehicles", "--example", "vehicles"], cwd=root, check=True)
+    with tempfile.TemporaryDirectory() as folder:
+        run = [root / "target/release/examples/vehicles", "--shot", folder, "all"]
+        subprocess.run(run, cwd=root, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        grid("vehicles", 2, [("Stylized", Path(folder) / "all.png"), ("Low poly", Path(folder) / "all_low_poly.png")], (960, 540))
     subprocess.run(["cargo", "build", "--release", "-q", "-p", "real_runtime", "--example", "footsteps"], cwd=root, check=True)
     with tempfile.TemporaryDirectory() as folder:
         run = [root / "target/release/examples/footsteps", "--shot", folder]

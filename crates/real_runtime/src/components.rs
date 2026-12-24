@@ -7,6 +7,7 @@ use real_paths::Pathway;
 use real_physics::{CharacterController, Collider, Dimension, ExternalForces, RigidBody, Velocity};
 use real_plants::Plant;
 use real_scene::{find, name_of, Hint, Registry};
+use real_vehicles::{Car, Ship};
 use serde::{Deserialize, Serialize};
 
 use crate::footsteps::Footsteps;
@@ -58,6 +59,8 @@ pub(crate) fn register(registry: &mut Registry) {
         .register::<Plant>("Plant")
         .register::<Pathway>("Pathway")
         .register::<Footsteps>("Footsteps")
+        .register::<Car>("Car")
+        .register::<Ship>("Ship")
         .register::<Dimension>("Dimension")
         .register::<Velocity>("Velocity")
         .register::<ExternalForces>("ExternalForces")
@@ -116,6 +119,21 @@ pub(crate) fn register(registry: &mut Registry) {
         .hint("Collider.restitution", Hint::Range(0.0, 1.0))
         .hint("MeshCollider.friction", Hint::Range(0.0, 2.0))
         .hint("MeshCollider.restitution", Hint::Range(0.0, 1.0))
+        .hint("Car.length", Hint::Range(1.0, 9.0))
+        .hint("Car.width", Hint::Range(0.8, 3.0))
+        .hint("Car.height", Hint::Range(0.6, 3.5))
+        .hint("Car.wheels", Hint::Range(0.7, 1.4))
+        .hint("Car.color", Hint::Color)
+        .hint("Car.accent", Hint::Color)
+        .hint("Ship.length", Hint::Range(5.0, 50.0))
+        .hint("Ship.width", Hint::Range(1.5, 15.0))
+        .hint("Ship.masts", Hint::Range(1.0, 3.0))
+        .hint("Ship.cannons", Hint::Range(0.0, 12.0))
+        .hint("Ship.wood_color", Hint::Color)
+        .hint("Ship.accent", Hint::Color)
+        .hint("Ship.sail_color", Hint::Color)
+        .hint("Ship.sails", Hint::Range(0.0, 1.0))
+        .hint("Ship.rocking", Hint::Range(0.0, 3.0))
         .hint("Footsteps.dust", Hint::Range(0.0, 2.0))
         .hint("Footsteps.size", Hint::Range(0.05, 1.0))
         .hint("Footsteps.stride", Hint::Range(0.1, 3.0))
