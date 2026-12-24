@@ -186,6 +186,8 @@ def demos():
             subprocess.run(run, cwd=root, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             for taken, name in pictures.items():
                 save(Image.open(Path(folder) / f"{taken}.png"), name)
+        subprocess.run([root / "target/release/real_editor", "--shot", folder, "paths"], cwd=root, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        save(Image.open(Path(folder) / "2-points.png"), "path-points")
         subprocess.run([root / "target/release/real_editor", "--shot", folder, "ground large"], cwd=root, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         shaped = sorted(Path(folder).glob("*-4-dig.png"), key=lambda path: int(path.name.split("-")[0]))
         save(Image.open(shaped[0]), "shape-ground")
@@ -207,6 +209,16 @@ def views():
                 run = [root / "target/release/examples" / example, "--shot", folder, "1600x900", view]
                 subprocess.run(run, cwd=root, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 save(Image.open(Path(folder) / f"{view}.png"), name)
+    subprocess.run(["cargo", "build", "--release", "-q", "-p", "real_paths", "--example", "paths"], cwd=root, check=True)
+    with tempfile.TemporaryDirectory() as folder:
+        run = [root / "target/release/examples/paths", "--shot", folder, "1600x900"]
+        subprocess.run(run, cwd=root, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        grid("paths", 2, [("Stylized", Path(folder) / "all.png"), ("Low poly", Path(folder) / "all_low_poly.png")], (960, 540))
+    subprocess.run(["cargo", "build", "--release", "-q", "-p", "real_runtime", "--example", "footsteps"], cwd=root, check=True)
+    with tempfile.TemporaryDirectory() as folder:
+        run = [root / "target/release/examples/footsteps", "--shot", folder]
+        subprocess.run(run, cwd=root, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        save(Image.open(Path(folder) / "walking.png"), "footsteps")
     return "views"
 
 

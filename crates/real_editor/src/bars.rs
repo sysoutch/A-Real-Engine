@@ -361,6 +361,9 @@ impl Workspace {
                         (None, None, _) if self.tool == crate::gizmo::Tool::Shape => {
                             "Hold the mouse button to shape. 1 to 5 change the brush, [ and ] its size."
                         }
+                        (None, None, _) if self.has_path_points() => {
+                            "Drag a point of the path, or a plus to add one. Delete takes the chosen point away."
+                        }
                         (None, None, 0) if self.camera.two_d => {
                             "Right mouse button moves the view, the wheel zooms."
                         }

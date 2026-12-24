@@ -20,6 +20,7 @@ use real_engine::prelude::*;
 #[path = "common/props.rs"]
 mod props;
 use props::{barrel_files, Shape};
+use real_paths::{PathSide, Pathway};
 use real_plants::Plant;
 
 const LAKE: Vec2 = Vec2::new(0.0, 6.0);
@@ -80,9 +81,12 @@ const PATH_EDGES: [&[(PathEdge, f32, f32)]; 2] = [
         (PathEdge::Snow, 9.0, 30.0),
     ],
 ];
-/// Between these two X there is nothing solid along the path. The edge is
-/// painted into the ground there.
-const PAINTED_EDGE: (f32, f32) = (-12.0, 1.0);
+/// What the path is made of, from one X to another. The snow covers the rest.
+const PATHS: [(f32, f32, Road, PathSide, i32); 3] = [
+    (-29.0, -11.0, Road::Earth, PathSide::None, 0),
+    (0.0, 6.0, Road::Earth, PathSide::None, 0),
+    (-12.0, 1.0, Road::Cobblestones, PathSide::Grass, 1),
+];
 
 /// How much a place belongs to a patch of dry, yellow meadow, 0 to 1.
 fn dry(x: f32, z: f32) -> f32 {
@@ -105,10 +109,7 @@ fn ground_picture() -> Image {
             let straw = Vec3::new(0.62, 0.52, 0.12);
             let earth = Vec3::new(0.42, 0.30, 0.17);
             let color = soil.lerp(straw, dry(x, z)).lerp(earth, path(x, z));
-            // Alpha says where the edge of the path is painted.
-            let inside = (x - PAINTED_EDGE.0).min(PAINTED_EDGE.1 - x);
-            let painted = (inside / 1.6 + 0.35).clamp(0.0, 1.0);
-            rgba.extend([byte(color.x), byte(color.y), byte(color.z), byte(painted)]);
+            rgba.extend([byte(color.x), byte(color.y), byte(color.z), 255]);
         }
     }
     Image {
@@ -547,8 +548,6 @@ fn setup(
         texture: Some(picture),
         color: Vec4::ONE,
         ..Material::ground()
-            .with_road(Road::Cobblestones)
-            .with_path_edge(PathEdge::Grass, 0.4)
     };
     // Some puddles, which mirror what stands around them.
     soil.extra.x = 0.55;
@@ -587,6 +586,20 @@ fn setup(
         },
         Transform::from_xyz(LAKE.x, 0.0, LAKE.y),
     ));
+    for (from, to, surface, sides, layer) in PATHS {
+        let count = (to - from) as u32;
+        let points = (0..=count).map(|step| {
+            let x = from + (to - from) * step as f32 / count as f32;
+            Vec3::new(x, 0.0, path_middle(x))
+        });
+        commands.spawn(Pathway {
+            width: PATH_SIDE * 2.0,
+            surface,
+            sides,
+            layer,
+            ..Pathway::new(points)
+        });
+    }
     for (side, pieces) in PATH_EDGES.into_iter().enumerate() {
         for &(kind, from, to) in pieces {
             let count = ((to - from) * 2.0) as u32;
@@ -860,6 +873,7 @@ fn fly(
 
 fn main() {
     let mut app = App::new();
+    app.add_plugin(real_paths::plugin);
     app.add_systems(Stage::Startup, (setup, place_props).chain());
     real_animation::plugin(&mut app);
     app.add_systems(

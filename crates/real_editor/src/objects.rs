@@ -43,8 +43,11 @@ pub const PATH_EDGES: &str = "Path edges";
 /// The group of trees and bushes.
 pub const PLANTS: &str = "Plants";
 
-/// The group of paths themselves.
+/// The group of paths and roads that go along a few points on the ground.
 pub const PATHS: &str = "Paths";
+
+/// The group of square pieces of ground with a path on them.
+pub const PATH_TILES: &str = "Path tiles";
 
 /// The group of ground that can be dug. `ground.rs` makes what is in it.
 pub const GROUND: &str = "Ground";
@@ -100,16 +103,16 @@ pub const TEMPLATES: &[Template] = &[
         "Autumn tree",
         &[("Plant", "(kind: Leafy, seed: 4, leaf_color: (0.85, 0.27, 0.02))")],
     ),
-    template(GROUND, "Flat ground", &[("Terrain", "()")]),
-    template(GROUND, "Hills", &[("Terrain", "()")]),
-    template(GROUND, "Cliffs and river", &[("Terrain", "()")]),
-    template(GROUND, "Rock arch and tunnels", &[("Terrain", "()")]),
     template(
         PLANTS,
         "Blossoming tree",
         &[("Plant", "(kind: Leafy, seed: 2, leaf_color: (0.86, 0.36, 0.46), blossoms: 0.6)")],
     ),
     template(PLANTS, "Bush", &[("Plant", "(kind: Bush)")]),
+    template(GROUND, "Flat ground", &[("Terrain", "()")]),
+    template(GROUND, "Hills", &[("Terrain", "()")]),
+    template(GROUND, "Cliffs and river", &[("Terrain", "()")]),
+    template(GROUND, "Rock arch and tunnels", &[("Terrain", "()")]),
     template(
         MELTING,
         "Meltable rock",
@@ -156,28 +159,43 @@ pub const TEMPLATES: &[Template] = &[
             IN_HAND,
         ],
     ),
+    template(PATHS, "Footpath", &[("Pathway", "()")]),
     template(
         PATHS,
+        "Cobbled path",
+        &[("Pathway", "(surface: Cobblestones, width: 2.4, sides: Stones)")],
+    ),
+    template(PATHS, "Gravel path", &[("Pathway", "(surface: Gravel, sides: Cobblestones)")]),
+    template(PATHS, "Sandy path", &[("Pathway", "(surface: Sand, sides: Stones)")]),
+    template(PATHS, "Snowy path", &[("Pathway", "(surface: Snow, sides: Snow)")]),
+    template(
+        PATHS,
+        "Road",
+        &[("Pathway", "(surface: Asphalt, width: 6.0, lines: MiddleAndSides)")],
+    ),
+    template(PATHS, "Pavement", &[("Pathway", "(surface: Concrete, width: 3.0)")]),
+    template(
+        PATH_TILES,
         "Straight path",
         &[("MeshRenderer", r#"(mesh: "ground tile", material: "path")"#)],
     ),
     template(
-        PATHS,
+        PATH_TILES,
         "Path bend",
         &[("MeshRenderer", r#"(mesh: "ground tile", material: "path bend")"#)],
     ),
     template(
-        PATHS,
+        PATH_TILES,
         "Path crossing",
         &[("MeshRenderer", r#"(mesh: "ground tile", material: "path crossing")"#)],
     ),
     template(
-        PATHS,
+        PATH_TILES,
         "Railway track",
         &[("MeshRenderer", r#"(mesh: "railway", material: "railway")"#)],
     ),
     template(
-        PATHS,
+        PATH_TILES,
         "Railway bend",
         &[("MeshRenderer", r#"(mesh: "railway bend", material: "railway")"#)],
     ),

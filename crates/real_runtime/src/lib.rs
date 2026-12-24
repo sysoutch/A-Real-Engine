@@ -3,6 +3,7 @@
 
 mod animation;
 mod components;
+pub mod footsteps;
 mod interface;
 mod loading;
 mod material;
@@ -17,6 +18,7 @@ mod terrain;
 mod theme;
 mod ui_parts;
 
+pub use footsteps::{Footsteps, StepGround};
 pub use material::MaterialFile;
 pub use melt::{Aim, MeltWeapon, MeltWeaponKind};
 pub use model::{add_model, full_name, low_poly_name, MeshCollider, MeshShape};
@@ -49,6 +51,8 @@ pub fn plugin(app: &mut App) {
         .add_plugin(real_ui::plugin)
         .add_plugin(model::plugin)
         .add_plugin(plants::plugin)
+        .add_plugin(real_paths::plugin)
+        .add_plugin(footsteps::plugin)
         .add_plugin(loading::plugin)
         .add_plugin(script::plugin)
         .add_plugin(terrain::plugin)

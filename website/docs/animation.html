@@ -72,7 +72,7 @@
 <figure data-clips style="max-width:768px"><div class="clip"><img src="../clips/docs/movements.webp" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="960" height="540" aria-label="Six figures side by side: standing, walking, running, jumping, cheering and sitting"><source src="../clips/docs/movements.mp4" type="video/mp4"></video></div><figcaption>The animations of the figure that 3D projects come with.</figcaption></figure>
 <p>Animations fit every model whose parts have the same names. So a file can hold only animations, and be used by many characters. Choose such a clip with the name of its file, such as <code>models/dance.glb#Dance</code>.</p>
 <h2 id="in-scripts">In scripts</h2>
-<pre tabindex="0"><code>self.entity:play(<span class="s">&quot;Run&quot;</span>)
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code>self.entity:play(<span class="s">&quot;Run&quot;</span>)
 self.entity:play(<span class="s">&quot;Jump&quot;</span>, { fade = 0.1, loop = <span class="k">false</span> })
 self.entity:play_over(<span class="s">&quot;Wave&quot;</span>, { part = <span class="s">&quot;Arm left&quot;</span> })  <span class="c">-- while it keeps running</span>
 self.entity:stop_over()
@@ -82,7 +82,7 @@ print(self.entity.animation, #self.entity.animations)
 	<span class="k">if</span> name == <span class="s">&quot;Jump&quot;</span> <span class="k">then</span>
 		self.entity:play(<span class="s">&quot;Idle&quot;</span>)
 	<span class="k">end</span>
-<span class="k">end</span></code></pre>
+<span class="k">end</span></code></pre></div>
 <p>These also work on an object whose model is one of its children. Calling <code>play</code> every frame is fine, because it does nothing if that animation is playing already.</p>
 <h2 id="rules-instead-of-scripts">Rules instead of scripts</h2>
 <p><strong>Animation States</strong> next to the Animation Player switches animations by rules.</p>
@@ -91,8 +91,8 @@ print(self.entity.animation, #self.entity.animations)
 <p>A condition compares a value (<strong>Above</strong>, <strong>Below</strong>) or waits for a trigger (<strong>Triggered</strong>). If the object, or one it belongs to, moves with physics, these are known already:</p>
 <div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Value</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td><code>speed</code></td><td>Meters per second along the ground</td></tr><tr><td><code>rise</code></td><td>Meters per second upwards</td></tr><tr><td><code>grounded</code></td><td>1 on the ground, 0 in the air. Only with a Character Controller</td></tr></tbody></table></div>
 <p>Scripts can add their own. A value that was never set fits no condition.</p>
-<pre tabindex="0"><code>self.entity:animate(<span class="s">&quot;tired&quot;</span>, 0.7)
-self.entity:trigger(<span class="s">&quot;attack&quot;</span>)</code></pre>
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code>self.entity:animate(<span class="s">&quot;tired&quot;</span>, 0.7)
+self.entity:trigger(<span class="s">&quot;attack&quot;</span>)</code></pre></div>
 <p>With Animation States, <code>play</code> goes to the state with that name.</p>
 <figure data-clips style="max-width:768px"><div class="clip"><img src="../clips/docs/rules.webp" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="960" height="540" aria-label="A figure goes from standing to walking, running and jumping, while a label shows its speed and state"><source src="../clips/docs/rules.mp4" type="video/mp4"></video></div><figcaption>The rules at work: only the speed of the figure changes.</figcaption></figure>
 <p><code>games/coin_rush</code> shows all of this: open it in the editor and select <code>Hero</code>.</p>

@@ -1,7 +1,7 @@
 //! Things that melt and the weapons for it: in scene files, solid, and for
 //! scripts.
 
-mod effects;
+pub(crate) mod effects;
 mod gun;
 mod weapon;
 

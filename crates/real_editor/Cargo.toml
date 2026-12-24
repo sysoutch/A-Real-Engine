@@ -23,6 +23,7 @@ real_engine.workspace = true
 real_mcp.workspace = true
 real_particles.workspace = true
 real_physics.workspace = true
+real_paths.workspace = true
 real_plants.workspace = true
 real_runtime.workspace = true
 real_scene.workspace = true

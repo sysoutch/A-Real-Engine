@@ -596,6 +596,8 @@ pub struct Renderer {
     samples: u32,
     /// Programs that are built ahead, one per frame.
     to_warm: Vec<Pipeline>,
+    /// See [`Self::is_waiting`].
+    waiting: bool,
     overlay: OverlayPass,
     /// The shadow maps, sharp ones first, as layers.
     shadow_maps: ShadowMaps,
@@ -957,6 +959,7 @@ impl Renderer {
             warmed: 0,
             samples: SAMPLES,
             to_warm: Vec::new(),
+            waiting: false,
             overlay,
             shadow_maps,
             still_shadows: None,
@@ -1000,8 +1003,38 @@ impl Renderer {
 
     /// Draws what every camera in the world sees into `target`, and the
     /// [`Overlay`] on top.
+    /// While a browser still translates what the picture needs, `target` stays as
+    /// it is and [`Self::is_waiting`] is true.
     pub fn render(&mut self, world: &mut World, target: &wgpu::TextureView, size: (u32, u32)) {
         self.render_from(world, target, size, None);
+    }
+
+    /// Whether the last picture was left out, because programs for it are not
+    /// ready. Only happens in browsers without WebGPU.
+    pub fn is_waiting(&self) -> bool {
+        self.waiting
+    }
+
+    /// Lets the browser of this canvas translate programs on the side.
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn make_programs_aside(&mut self, canvas: &wasm_bindgen::JsValue) {
+        use super::aside::Aside;
+        let aside = match self.device.adapter_info().backend {
+            wgpu::Backend::Gl => Aside::webgl(canvas),
+            _ => {
+                let device = self.device.as_webgpu();
+                device.and_then(|device| Aside::webgpu(wasm_bindgen::JsValue::from(device)))
+            }
+        };
+        if let Some(aside) = aside {
+            self.pipelines.make_aside(&self.device, aside);
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn act_like_browser(&mut self, exact: bool) {
+        let aside = super::aside::Aside { exact };
+        self.pipelines.make_aside(&self.device, aside);
     }
 
     /// Draws what `eye` sees into `target`, ignoring the world's cameras.
@@ -1024,6 +1057,8 @@ impl Renderer {
     ) {
         let started = web_time::Instant::now();
         let quality = quality_of(world);
+        self.waiting = false;
+        self.pipelines.go_on(&self.device);
         self.fit_shadows(
             allowed(world).shadow_resolution,
             shadow::count(quality.part(QualityPart::Shadows)),
@@ -1176,7 +1211,7 @@ impl Renderer {
         if let Some(pipeline) = self.to_warm.pop() {
             match self.pipelines.has_to_wait(pipeline) {
                 true => self.to_warm.insert(0, pipeline),
-                false => self.pipelines.prepare(&self.device, pipeline),
+                false => self.pipelines.warm(&self.device, pipeline),
             }
         }
         for draw in views.iter().flat_map(|view| &view.opaque) {
@@ -1276,6 +1311,15 @@ impl Renderer {
             self.pipelines.prepare(&self.device, Pipeline::Occlusion);
             self.pipelines
                 .prepare(&self.device, Pipeline::OcclusionBlur);
+        }
+        if self.pipelines.is_missing() {
+            // Half of a picture would look broken. What was already sent to the
+            // graphics card is kept, only shadows that were about to be drawn
+            // are not.
+            self.waiting = true;
+            self.kept.forget();
+            self.queue.submit([]);
+            return;
         }
 
         let bytes: &[u8] = bytemuck::cast_slice(&instances);
@@ -1858,7 +1902,7 @@ impl Renderer {
                 .into_iter()
                 .filter(|pipeline| !self.pipelines.is_made(*pipeline));
             if let Some(pipeline) = missing.next() {
-                self.pipelines.prepare(&self.device, pipeline);
+                self.pipelines.warm(&self.device, pipeline);
                 return self.light;
             }
         }
@@ -3623,6 +3667,7 @@ impl Renderer {
         }
         let sway = match material.surface {
             Surface::Lit | Surface::Toon => material.color2.w,
+            Surface::Ground => material.color2.w.min(0.0),
             _ => 0.0,
         };
         let uniform = MaterialUniform {
@@ -4490,6 +4535,10 @@ impl WindowSurface {
         };
         let view = frame.texture.create_view(&Default::default());
         paint(renderer, &view);
+        if renderer.waiting {
+            // The page keeps showing what it has.
+            return;
+        }
         renderer.queue.present(frame);
         if stale {
             self.surface.configure(&renderer.device, &self.config);

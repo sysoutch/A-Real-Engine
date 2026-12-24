@@ -109,12 +109,20 @@ const words = {
   js: "as async await break case catch class const continue default delete do else export extends false finally for from function if import in instanceof let new null of return static super switch this throw true try typeof undefined var void while yield",
   ts: "any as async await boolean break case catch class const continue default delete do else export extends false finally for from function if implements import in instanceof interface let new null number of private public readonly return static string super switch this throw true try type typeof undefined var void while yield",
   rust: "as const continue else enum false fn for if impl in let match mod move mut pub return self struct true use while",
+  wgsl: "const else false fn for if let loop override return struct true var while value image bool f32 i32 u32 vec2 vec3 vec4 vec2f vec3f vec4f mat4x4f",
+  toml: "true false",
+};
+
+// What the line above a block of code says.
+const languages = {
+  lua: "Lua", cs: "C#", js: "JavaScript", ts: "TypeScript", rust: "Rust", wgsl: "WGSL", toml: "TOML",
+  prompt: "Prompt", "": "Command",
 };
 
 function highlight(code, language) {
   if (!words[language]) return escape(code);
   const known = new Set(words[language].split(" "));
-  const note = language === "lua" ? "--[^\\n]*" : "//[^\\n]*";
+  const note = { lua: "--[^\\n]*", toml: "#[^\\n]*" }[language] ?? "//[^\\n]*";
   const parts = new RegExp(`(${note})|("(?:\\\\.|[^"\\\\\\n])*")|([A-Za-z_]\\w*)|[\\s\\S]`, "g");
   return code.replace(parts, (all, comment, string, word) => {
     const kind = comment ? "c" : string ? "s" : word && known.has(word) ? "k" : "";
@@ -124,6 +132,12 @@ function highlight(code, language) {
 
 const block = (code, language) =>
   `<pre tabindex="0"><code>${highlight(code.trimEnd(), language)}</code></pre>`;
+
+// With a line above it. website/js/site.js adds the button that copies.
+function listing(code, language) {
+  if (!languages[language]) throw new Error(`add ${language} to languages`);
+  return `<div class="listing"><div class="code-head"><span>${languages[language]}</span></div>${block(code, language)}</div>`;
+}
 
 function inline(text) {
   return text
@@ -200,7 +214,8 @@ function convert(markdown) {
       at++;
     } else if (line.startsWith("```")) {
       const end = lines.indexOf("```", at + 1);
-      out.push(block(lines.slice(at + 1, end).join("\n"), line.slice(3).replace("csharp", "cs")));
+      if (end < 0) throw new Error(`a code block is not closed: ${line}`);
+      out.push(listing(lines.slice(at + 1, end).join("\n"), line.slice(3).replace("csharp", "cs")));
       at = end + 1;
     } else if (line.startsWith("|")) {
       const head = cells(line);
@@ -215,13 +230,29 @@ function convert(markdown) {
     } else if (/^(- |\d+\. )/.test(line)) {
       const tag = line.startsWith("- ") ? "ul" : "ol";
       const items = [];
-      while (lines[at]?.trim() && (/^(- |\d+\. )/.test(lines[at]) || /^\s/.test(lines[at]))) {
-        const item = /^(?:- |\d+\. )(.*)/.exec(lines[at]);
-        if (item) items.push(item[1]);
-        else items[items.length - 1] += ` ${lines[at].trim()}`;
+      let code = false;
+      // Belongs to the list: its points, and all that is indented below them,
+      // also after an empty line.
+      const goesOn = (index) => {
+        while (index < lines.length && !lines[index].trim()) index++;
+        return /^\s/.test(lines[index] ?? "") || (index === at && /^(- |\d+\. )/.test(lines[index]));
+      };
+      while (at < lines.length && (code || goesOn(at))) {
+        const item = !code && /^(- |\d+\. )(.*)/.exec(lines[at]);
+        if (item) items.push({ indent: item[1].length, lines: [item[2]] });
+        else {
+          const { indent, lines: own } = items.at(-1);
+          own.push(lines[at].replace(new RegExp(`^\\s{0,${indent}}`), ""));
+          if (own.at(-1).startsWith("```")) code = !code;
+        }
         at++;
       }
-      out.push(`<${tag}>${items.map((item) => `<li>${inline(item)}</li>`).join("")}</${tag}>`);
+      const first = Number.parseInt(line, 10);
+      const show = ({ lines: own }) => {
+        const simple = !own.some((part) => !part.trim() || part.startsWith("```"));
+        return simple ? inline(own.map((part) => part.trim()).join(" ")) : convert(own.join("\n"));
+      };
+      out.push(`<${tag}${first > 1 ? ` start="${first}"` : ""}>${items.map((item) => `<li>${show(item)}</li>`).join("")}</${tag}>`);
     } else {
       const text = [];
       while (lines[at]?.trim() && !/^(#|```|\||- |\d+\. )/.test(lines[at])) text.push(lines[at++].trim());

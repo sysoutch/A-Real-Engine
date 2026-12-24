@@ -288,7 +288,7 @@ def main():
     x, y, z = PLACES["player"]
     player = scene.add(
         "Player", at=(x, y + 1.05, z), Collider="(shape: Capsule(radius: 0.4, height: 1.8))",
-        CharacterController="()", Presence="(radius: 0.8)", Scripts=script(("walk", ""), ("digger", "")))
+        CharacterController="()", Presence="(radius: 0.8)", Footsteps="()", Scripts=script(("walk", ""), ("digger", "")))
     scene.add("Body", player, at=(0, 0, 0))
     camera = scene.add("Camera", at=(x, y + 1.7, z), Camera="()", AudioListener="(ignore_z: false, pan_strength: 0.8)",
                        Scripts=script(("first_person", ', values: {"turn": Number(-52)}')))

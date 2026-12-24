@@ -608,6 +608,7 @@ impl<'a> Build<'a> {
                 self.skin(player, "", Look::Player)
                     .part("Collider", "()")
                     .part("CharacterController", "()")
+                    .part("Footsteps", "()")
                     .script("run", &[])
             }
             (true, Plan::Ground) => {
@@ -638,6 +639,8 @@ impl<'a> Build<'a> {
             .part("CharacterController", "()")
             // Grass bends away from the player.
             .part("Presence", "(radius: 0.9)")
+            // Prints and dust, by what the ground is made of.
+            .part("Footsteps", "()")
             .script("walk", &[("side_only", side_only.into())]);
         let player = self.scene.add(player);
         self.figure(player, 1.0, true);

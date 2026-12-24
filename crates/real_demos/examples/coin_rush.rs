@@ -3,7 +3,8 @@
 //!
 //! `--tour <folder> <size> <style> <fingers>` saves pictures of all menus and
 //! levels, such as `--tour shots 844x390 "low poly" fingers`, and
-//! `--cards <folder>` those of the levels alone.
+//! `--cards <folder>` those of the levels alone. `--steps <folder> <style>` looks
+//! at the prints and dust the hero leaves behind.
 
 use real_demos::{coin_rush, launch};
 
@@ -24,6 +25,10 @@ fn main() {
                 return;
             }
             Some("--cards") => return coin_rush::tour::cards(folder),
+            Some("--steps") => {
+                let style = argument(3).and_then(real_engine::prelude::ArtStyle::from_name);
+                return coin_rush::tour::steps(folder, style.unwrap_or_default());
+            }
             _ => {}
         }
     }

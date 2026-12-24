@@ -65,6 +65,9 @@ The files are in `worlds/<name>/`:
   solid only at its trunk.
 - Trees and bushes grow by themselves: each is a `Plant`, see
   [Landscapes](landscape.md#trees-and-bushes), in the size and color Via gives.
+- Roads, lanes and trails become paths in **Paths**, see
+  [Landscapes](landscape.md#paths-and-roads). A freeway is asphalt with white
+  lines, a street has cobblestones, a road gravel, and the rest is earth.
 - Houses and rocks are simple shapes at first. To use a better
   model, open the prefab of that kind and put your model in place of the shape.
   Every house of that kind changes, and building again keeps it.

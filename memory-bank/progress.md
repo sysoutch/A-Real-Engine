@@ -5,6 +5,22 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-24
 
+- Footprints and dust in the color of the ground (GAME-19, Taskitty 170): the component
+  **Footsteps** in `real_runtime`. It reads what is shown below a foot: materials, paths,
+  painted terrain, and sprites in 2D. Prints are children of the ground, so they ride on
+  floes. In Coin rush (all three languages), Gem digger, the platformer and new projects.
+  Checked: pictures of seven kinds of ground and of all levels of Coin rush in both looks,
+  3 tests. Not checked: a phone.
+- Paths and roads as one object (GAME-20, crate `real_paths`, Taskitty 167): **Pathway** with points,
+  eight surfaces, sides and lines. It is cut out of the ground's own triangles, so it lies
+  right in both looks. Its points are moved with the mouse. Worlds from maps use it.
+  Checked: 4 tests, one with the mouse, pictures in the editor and of the Landscape example.
+- Trunks sway with their leaves (Taskitty 168).
+- A faster first start in the browser (REND-37, Taskitty 154): the programs of the graphics
+  card are made aside while the loading picture is shown. Coin rush in Chrome with an empty
+  cache: 11.1 s to 2.2 s with WebGPU, and 1.4 s with WebGL.
+- Code blocks of the guides show their language and have a button that copies them; those
+  inside of lists were not shown as code at all (Taskitty 165, 166).
 - Rock that melts is merged into main (Taskitty 162), with its guide on the website and in the
   README. Checked in Chrome with WebGPU and WebGL: each of the four weapons fires and melts,
   "start again" makes the rock whole, about 140 frames a second while firing, and a crystal

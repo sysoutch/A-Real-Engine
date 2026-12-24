@@ -9,7 +9,6 @@ export default class Player extends Script {
 		this.home = this.entity.position;
 		this.hero = this.entity.children[0];
 		this.facing = vec(0, 0, 1);
-		this.falling = 0;
 	}
 
 	// The hero turns to where the player runs. Which animation it shows is
@@ -39,13 +38,6 @@ export default class Player extends Script {
 			}
 		}
 		entity.velocity = vec(want.x, up, -want.y);
-
-		// A puff where it lands.
-		const feet = entity.position.minus(vec(0, 0.95, 0));
-		if (entity.grounded && this.falling < -4 && feet.y > -0.3) {
-			particles.play("dust", feet, { scale: 0.6 });
-		}
-		this.falling = entity.velocity.y;
 
 		if (entity.position.y < this.deepest) this.hurt("splash");
 	}

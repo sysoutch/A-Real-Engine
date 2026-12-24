@@ -88,6 +88,8 @@ pub fn of_component(name: &str) -> (&'static str, Color32) {
         "Plant" => (TREE, GREEN),
         "ShaderValues" => (SPHERE, CYAN),
         "Terrain" => (MOUNTAINS, GREEN),
+        "Pathway" => (PATH, APRICOT),
+        "Footsteps" => (FOOTPRINTS, APRICOT),
         "Meltable" => (FIRE, APRICOT),
         "MeltWeapon" => (LIGHTNING, APRICOT),
         "Sprite" => (IMAGE, GREEN),
@@ -156,6 +158,7 @@ pub fn of_node(node: &Node) -> (&'static str, Color32) {
         "Text2d",
         "Sprite",
         "Plant",
+        "Pathway",
         "MeshRenderer",
     ];
     let has = |name: &&&str| node.components.contains_key(**name);
@@ -189,7 +192,10 @@ pub fn of_template(name: &str) -> (&'static str, Color32) {
         "Cutting laser" => (LINE_SEGMENT, PINK),
         "Plasma cannon" => (ATOM, PURPLE),
         "Thermite launcher" => (BOMB, YELLOW),
-        "Paths" | "Straight path" | "Path bend" | "Path crossing" => (PATH, APRICOT),
+        "Paths" | "Footpath" | "Sandy path" | "Snowy path" => (PATH, APRICOT),
+        "Cobbled path" | "Gravel path" => (WALL, GRAY),
+        "Road" | "Pavement" => (ROAD_HORIZON, GRAY),
+        "Path tiles" | "Straight path" | "Path bend" | "Path crossing" => (PATH, APRICOT),
         "Railway track" | "Railway bend" => (TRAIN_SIMPLE, APRICOT),
         "Path edges" | "Stones" | "Cobblestones" | "Dirt bank" => (WALL, APRICOT),
         "Snow bank" | "Ice" => (SNOWFLAKE, CYAN),

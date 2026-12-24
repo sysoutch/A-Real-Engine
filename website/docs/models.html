@@ -67,7 +67,7 @@
 <h1 id="3d-models">3D models</h1>
 <p>Models come in the glTF format: <code>.glb</code>, or <code>.gltf</code> with its other files. Blender exports it with <strong>File &gt; Export &gt; glTF 2.0</strong>, and most model shops offer it.</p>
 <p>To look at a model without a project:</p>
-<pre tabindex="0"><code>cargo run -p real_demos --example show_model -- path/to/model.glb</code></pre>
+<div class="listing"><div class="code-head"><span>Command</span></div><pre tabindex="0"><code>cargo run -p real_demos --example show_model -- path/to/model.glb</code></pre></div>
 <h2 id="in-the-editor">In the editor</h2>
 <ol><li>Drop the file onto the <strong>Assets</strong> tab, or use <strong>Import</strong>. A <code>.gltf</code> and the files it refers to become one <code>.glb</code> in the <code>models</code> folder.</li><li>Drag the model from there into the scene.</li></ol>
 <figure style="max-width:960px"><a class="zoom" href="../img/docs/models.webp"><img src="../img/docs/models.webp" srcset="../img/docs/models-small.webp 1000w, ../img/docs/models.webp 1920w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1920" height="1152" loading="lazy" alt="The editor with the models of a project below and one of them in the scene"></a><figcaption>Models in the Assets tab, with a picture of each.</figcaption></figure>
@@ -115,7 +115,7 @@
 <p>For characters, an ordinary Collider with a capsule works better.</p>
 <h2 id="in-scripts">In scripts</h2>
 <p>A model can be used like a prefab:</p>
-<pre tabindex="0"><code><span class="k">local</span> tree = spawn(<span class="s">&quot;tree&quot;</span>, vec(3, 0, 5))</code></pre>
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code><span class="k">local</span> tree = spawn(<span class="s">&quot;tree&quot;</span>, vec(3, 0, 5))</code></pre></div>
 <p><code>find(&quot;Wheel&quot;)</code> finds a part by the name it has in the modeling program.</p>
 <h2 id="what-is-read">What is read</h2>
 <p>Meshes, names, the hierarchy, bones, <a href="animation.html">animations</a>, vertex colors and materials: color, metal and roughness, bumps, shading, glow, cut-out and see-through materials. Only PNG and JPEG images work.</p>

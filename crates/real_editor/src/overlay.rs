@@ -6,6 +6,7 @@ use egui::Pos2;
 use real_audio::AudioSource;
 use real_engine::prelude::*;
 use real_particles::ParticleEmitter;
+use real_paths::{PathPart, Pathway};
 use real_physics::{Collider, ColliderShape, Dimension};
 use real_terrain::{Terrain, Volume};
 
@@ -187,6 +188,13 @@ impl Picker {
         matrix: Mat4,
         ray: &Ray,
     ) -> Option<f32> {
+        if world.get::<Pathway>(entity).is_some() {
+            // Only its surface, which is not an object of its own.
+            let parts = world.get::<Children>(entity)?.iter();
+            let on = parts.filter(|part| world.get(*part) == Some(&PathPart::Surface));
+            let hits = on.filter_map(|part| self.distance(world, part, matrix, ray));
+            return hits.min_by(f32::total_cmp);
+        }
         let bounds = self.bounds(world, entity)?;
         let inverse = matrix.inverse();
         // Keeping the length makes distances comparable between objects.

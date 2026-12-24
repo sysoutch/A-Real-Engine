@@ -226,6 +226,7 @@ impl Workspace {
 
         self.live.follow(&self.document);
         real_terrain::refresh(&mut self.live.app.world, None);
+        real_paths::refresh(&mut self.live.app.world);
         self.live.app.update_transforms();
         let two_d = self.camera.two_d;
         self.camera = EditorCamera::default();
@@ -263,6 +264,7 @@ impl Workspace {
         self.renew_recovery();
         self.live.follow(&self.document);
         real_terrain::refresh(&mut self.live.app.world, None);
+        real_paths::refresh(&mut self.live.app.world);
         self.live.app.update_transforms();
     }
 

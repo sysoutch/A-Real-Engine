@@ -55,13 +55,6 @@ function Player:fixed_update(dt)
 	end
 	entity.velocity = velocity
 
-	-- A puff where it lands.
-	local feet = entity.position - vec(0, 0.95, 0)
-	if entity.grounded and self.falling and self.falling < -4 and feet.y > -0.3 then
-		particles.play("dust", feet, { scale = 0.6 })
-	end
-	self.falling = entity.velocity.y
-
 	if entity.position.y < self.deepest then
 		self:hurt(self.lands)
 	end

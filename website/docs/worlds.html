@@ -75,22 +75,22 @@
 <h2 id="make-a-world">Make a world</h2>
 <ol><li>Open <strong>File &gt; Worlds…</strong>, type a name and press <strong>New world</strong>. It starts with a small example: a stream with a ford, a lane, a cottage and a wood.</li><li>Press <strong>Edit text</strong>. The file is <code>worlds/&lt;name&gt;.toml</code> in your project.</li><li>Press <strong>Build</strong>. The world appears in the open scene, with its middle at the point zero.</li></ol>
 <p>Change the text and build again as often as you like. The world in the scene is renewed, and everything else in the scene stays.</p>
-<pre tabindex="0"><code>[feature.stream]
-kind = &quot;beck&quot;
-authority = &quot;anchored&quot;
+<div class="listing"><div class="code-head"><span>TOML</span></div><pre tabindex="0"><code>[feature.stream]
+kind = <span class="s">&quot;beck&quot;</span>
+authority = <span class="s">&quot;anchored&quot;</span>
 path = [[95, 160], [84, 104], [102, 52], [92, 0]]
 
 [instance.cottage]
-asset = &quot;house_low&quot;
-ground = &quot;pad&quot;
+asset = <span class="s">&quot;house_low&quot;</span>
+ground = <span class="s">&quot;pad&quot;</span>
 margin = 1
-on = { ref = &quot;lane_west&quot;, t = 0.55, offset = 12 }
-face = &quot;toward&quot;</code></pre>
+on = { ref = <span class="s">&quot;lane_west&quot;</span>, t = 0.55, offset = 12 }
+face = <span class="s">&quot;toward&quot;</span></code></pre></div>
 <p>All sizes are meters. <code>x</code> goes east and <code>y</code> goes north. In the engine, north is <code>-Z</code>. Everything else that Via understands is in <a href="https://github.com/softmarshmallow/via">its own documentation</a>.</p>
 <h2 id="what-you-get">What you get</h2>
 <p>The files are in <code>worlds/&lt;name&gt;/</code>:</p>
 <div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">File</th><th scope="col">What it is</th><th scope="col">When you build again</th></tr></thead><tbody><tr><td><code>&lt;name&gt;.prefab.ron</code></td><td>The whole world</td><td>renewed</td></tr><tr><td><code>land.glb</code>, <code>ground.png</code></td><td>The ground, its water and its colors</td><td>renewed</td></tr><tr><td><code>ground.material.ron</code>, <code>water.material.ron</code></td><td>How they look</td><td>kept</td></tr><tr><td><code>tree_oak.prefab.ron</code> and others</td><td>One for each kind of thing</td><td>kept</td></tr><tr><td><code>house_small.glb</code> and others</td><td>The simple shape of each kind, except plants</td><td>renewed</td></tr></tbody></table></div>
-<ul><li>The ground is solid, and so are the things that Via calls solid. A tree is solid only at its trunk.</li><li>Trees and bushes grow by themselves: each is a <code>Plant</code>, see <a href="landscape.html#trees-and-bushes">Landscapes</a>, in the size and color Via gives.</li><li>Houses and rocks are simple shapes at first. To use a better model, open the prefab of that kind and put your model in place of the shape. Every house of that kind changes, and building again keeps it.</li><li>Points with a name become empty objects in <strong>Places</strong>. Scripts can find them, for example to know where the player starts.</li><li>One can dive in a flat pond. A stream that runs downhill has no single level, so it is only a surface.</li><li>The ground has at most 512 squares along its longer side. Larger worlds get coarser ground.</li></ul>
+<ul><li>The ground is solid, and so are the things that Via calls solid. A tree is solid only at its trunk.</li><li>Trees and bushes grow by themselves: each is a <code>Plant</code>, see <a href="landscape.html#trees-and-bushes">Landscapes</a>, in the size and color Via gives.</li><li>Roads, lanes and trails become paths in <strong>Paths</strong>, see <a href="landscape.html#paths-and-roads">Landscapes</a>. A freeway is asphalt with white lines, a street has cobblestones, a road gravel, and the rest is earth.</li><li>Houses and rocks are simple shapes at first. To use a better model, open the prefab of that kind and put your model in place of the shape. Every house of that kind changes, and building again keeps it.</li><li>Points with a name become empty objects in <strong>Places</strong>. Scripts can find them, for example to know where the player starts.</li><li>One can dive in a flat pond. A stream that runs downhill has no single level, so it is only a surface.</li><li>The ground has at most 512 squares along its longer side. Larger worlds get coarser ground.</li></ul>
 <p>Do not change the world's prefab itself, because the next build overwrites it. Put your own things next to it in the scene.</p>
 <h2 id="steps-that-run-programs">Steps that run programs</h2>
 <p>A world can bring programs of its own. Via skips those until you allow them, and the editor then tells you which ones were skipped. Read them first. To allow them, run <code>via trust worlds/&lt;name&gt;.toml</code> in a terminal. The editor and its assistant never do that for you.</p>

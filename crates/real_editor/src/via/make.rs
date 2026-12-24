@@ -12,10 +12,11 @@ use std::path::Path;
 
 use real_engine::prelude::*;
 use real_engine::render::{Mesh, PathEdge, Vertex};
+use real_paths::{Pathway, RoadLines};
 use real_runtime::{pack_file, MaterialFile, MATERIAL_END, PREFAB_END};
 use real_scene::Scene;
 
-use super::built::{Asset, Built};
+use super::built::{Asset, Built, Way};
 use super::glb::{self, Part};
 use super::shapes;
 
@@ -31,9 +32,17 @@ const DAMP: f32 = 0.02;
 const GROUND_PICTURE: u32 = 2048;
 const TURF: [f32; 3] = [73.0, 138.0, 51.0];
 const EARTH: [f32; 3] = [124.0, 98.0, 66.0];
-/// Ways that people and wagons use. Hedges and streams are not painted.
-const ROADS: [&str; 8] = [
-    "lane", "road", "trail", "street", "path", "track", "alley", "freeway",
+/// Ways that people and wagons use, and what they are made of. Hedges and
+/// streams are none.
+const ROADS: [(&str, Road); 8] = [
+    ("freeway", Road::Asphalt),
+    ("street", Road::Cobblestones),
+    ("alley", Road::Cobblestones),
+    ("road", Road::Gravel),
+    ("lane", Road::Earth),
+    ("track", Road::Earth),
+    ("trail", Road::Earth),
+    ("path", Road::Earth),
 ];
 
 /// A file for the project. Without `renew` it is left alone if it exists.
@@ -140,6 +149,15 @@ pub fn make(built: &Built, world: &str) -> Result<Made, String> {
     for index in 0..waters {
         let mesh = format!("(mesh: \"{land}#water {index}\", material: \"{water_name}\")");
         scene.add("Water", Some(root), None, &[("MeshRenderer", mesh)]);
+    }
+
+    let roads: Vec<_> = pathways(built, &origin).collect();
+    if !roads.is_empty() {
+        let group = scene.add("Paths", Some(root), None, &[]);
+        for (name, path) in roads {
+            let path = ron::to_string(&path).map_err(|error| error.to_string())?;
+            scene.add(&words(&name), Some(group), None, &[("Pathway", path)]);
+        }
     }
 
     let mut kinds = HashMap::new();
@@ -548,7 +566,72 @@ fn square(indices: &mut Vec<u32>, columns: usize, column: usize, row: usize) {
     indices.extend([a, b, c, a, c, d]);
 }
 
-/// The ground from above: grass, bare earth on its roads and under its water,
+/// Ways of the same kind that meet at their ends are one.
+fn joined(ways: &[Way]) -> Vec<Way> {
+    let meet = |a: Option<&[f64; 2]>, b: Option<&[f64; 2]>| {
+        let away = |(a, b): (&[f64; 2], &[f64; 2])| (a[0] - b[0]).hypot(a[1] - b[1]);
+        a.zip(b).is_some_and(|ends| away(ends) < 1.0)
+    };
+    let mut all: Vec<Way> = Vec::new();
+    for way in ways {
+        let same = |other: &Way| other.kind == way.kind && other.width == way.width;
+        let before =
+            |other: &&mut Way| same(other) && meet(other.points.last(), way.points.first());
+        if let Some(other) = all.iter_mut().find(before) {
+            other.points.extend(way.points.iter().skip(1));
+            continue;
+        }
+        let after = |other: &&mut Way| same(other) && meet(way.points.last(), other.points.first());
+        if let Some(other) = all.iter_mut().find(after) {
+            let rest = std::mem::replace(&mut other.points, way.points.clone());
+            other.points.extend(rest.into_iter().skip(1));
+            continue;
+        }
+        all.push(way.clone());
+    }
+    all
+}
+
+/// The roads of the world, which lie on its ground. Where a world paints its
+/// ground itself, its roads are in the paint already.
+fn pathways<'a>(
+    built: &'a Built,
+    origin: &'a Origin,
+) -> impl Iterator<Item = (String, Pathway)> + 'a {
+    let ways = joined(&built.ways).into_iter().enumerate();
+    ways.filter_map(|(index, way)| {
+        let known = ROADS.iter().find(|(kind, _)| way.kind.contains(kind));
+        let &(_, surface) = known?;
+        let painted = |[x, y]: [f64; 2]| {
+            let post = |at: f64, part: usize| {
+                let post = ((at - built.corner[part]) / built.step).round();
+                post.clamp(0.0, (built.posts[part] - 1) as f64) as usize
+            };
+            let post = post(y, 1) * built.posts[0] + post(x, 0);
+            built.paint.get(post).copied().flatten().is_some()
+        };
+        if way.points.iter().filter(|at| painted(**at)).count() * 2 > way.points.len() {
+            return None;
+        }
+        let points = way.points.iter();
+        let points = points.map(|&[x, y]| origin.place([x, y, built.height_at(x, y)]));
+        let path = Pathway {
+            width: way.width as f32,
+            surface,
+            lines: match surface {
+                Road::Asphalt => RoadLines::MiddleAndSides,
+                _ => RoadLines::None,
+            },
+            // Wide roads lie on top of small ones.
+            layer: way.width.round() as i32,
+            seed: index as u32 + 1,
+            ..Pathway::new(points)
+        };
+        Some((way.kind.clone(), path))
+    })
+}
+
+/// The ground from above: grass, bare earth under its water,
 /// or the colors that the world paints.
 fn ground_picture(built: &Built) -> Result<Vec<u8>, String> {
     let size = built.size();
@@ -557,38 +640,6 @@ fn ground_picture(built: &Built) -> Result<Vec<u8>, String> {
     let (across, down) = (size[0] / width as f64, size[1] / height as f64);
     let [wide, deep] = built.posts;
 
-    // How much of a road is at each pixel.
-    let mut roads = vec![0.0_f32; (width * height) as usize];
-    let is_road = |kind: &str| ROADS.iter().any(|road| kind.contains(road));
-    for way in built.ways.iter().filter(|way| is_road(&way.kind)) {
-        let half = way.width * 0.5;
-        for ends in way.points.windows(2) {
-            let [from, to] = [ends[0], ends[1]];
-            let reach = half + 1.0;
-            let low = |part: usize| from[part].min(to[part]) - built.corner[part] - reach;
-            let high = |part: usize| from[part].max(to[part]) - built.corner[part] + reach;
-            let columns = pixel(low(0) / across, width)..pixel(high(0) / across + 1.0, width);
-            let first = pixel((size[1] - high(1)) / down, height);
-            let last = pixel((size[1] - low(1)) / down + 1.0, height);
-            for row in first..last {
-                for column in columns.clone() {
-                    let x = built.corner[0] + (column as f64 + 0.5) * across;
-                    let y = built.corner[1] + size[1] - (row as f64 + 0.5) * down;
-                    let along = [to[0] - from[0], to[1] - from[1]];
-                    let length = (along[0] * along[0] + along[1] * along[1]).max(1e-9);
-                    let share = ((x - from[0]) * along[0] + (y - from[1]) * along[1]) / length;
-                    let share = share.clamp(0.0, 1.0);
-                    let away =
-                        (x - from[0] - along[0] * share).hypot(y - from[1] - along[1] * share);
-                    // Not drawn with a ruler.
-                    let uneven = (x * 1.7).sin() * 0.12 + (y * 2.3 + x * 0.6).sin() * 0.1;
-                    let cover = ((half + uneven - away) / 0.35 + 0.5).clamp(0.0, 1.0) as f32;
-                    let at = (row * width + column) as usize;
-                    roads[at] = roads[at].max(cover);
-                }
-            }
-        }
-    }
     let picture = image::RgbImage::from_fn(width, height, |column, row| {
         let x = (column as f64 + 0.5) * across / built.step;
         let y = (size[1] - (row as f64 + 0.5) * down) / built.step;
@@ -604,8 +655,7 @@ fn ground_picture(built: &Built) -> Result<Vec<u8>, String> {
                 let (east, north) = (x * built.step, y * built.step);
                 let shade = (east * 0.11).sin() * (north * 0.13 + east * 0.03).cos() * 0.07;
                 let turf = TURF.map(|part| part * (1.0 + shade as f32));
-                let bare = roads[(row * width + column) as usize].max(bed);
-                [0, 1, 2].map(|part| turf[part] + (EARTH[part] - turf[part]) * bare)
+                [0, 1, 2].map(|part| turf[part] + (EARTH[part] - turf[part]) * bed)
             }
         };
         image::Rgb(color.map(|part| part.clamp(0.0, 255.0) as u8))
@@ -615,10 +665,6 @@ fn ground_picture(built: &Built) -> Result<Vec<u8>, String> {
         .write_to(&mut bytes, image::ImageFormat::Png)
         .map_err(|error| error.to_string())?;
     Ok(bytes.into_inner())
-}
-
-fn pixel(at: f64, most: u32) -> u32 {
-    at.clamp(0.0, most as f64) as u32
 }
 
 /// From linear light to what a picture stores.
@@ -704,11 +750,14 @@ mod tests {
                 face: 90.0,
                 scale: 1.2,
             }],
-            ways: vec![Way {
-                kind: "lane".into(),
-                width: 4.0,
-                points: vec![[100.0, 206.0], [132.0, 206.0]],
-            }],
+            // Two that meet are one path.
+            ways: [[100.0, 116.0], [116.0, 132.0]]
+                .map(|ends| Way {
+                    kind: "lane".into(),
+                    width: 4.0,
+                    points: ends.map(|x| [x, 206.0]).to_vec(),
+                })
+                .to_vec(),
             places: vec![Place {
                 name: "start".into(),
                 at: [116.0, 216.0, 6.6],
@@ -758,7 +807,16 @@ mod tests {
         let place = tree.components["Transform"].get_ron().to_string();
         assert!(place.contains("10") && place.contains("-10"), "{place}");
 
-        // Brown on the lane, green next to it.
+        // The lane is a path, and the ground below it is green.
+        let lane = scene
+            .entities
+            .iter()
+            .find(|one| one.name.as_deref() == Some("Lane"));
+        let lane = lane.unwrap().components["Pathway"]
+            .into_rust::<Pathway>()
+            .unwrap();
+        assert_eq!((lane.width, lane.points.len()), (4.0, 3));
+        assert!((lane.points[2].x - lane.points[0].x - 32.0).abs() < 0.01);
         let picture = image::load_from_memory(&find("ground.png").bytes)
             .unwrap()
             .to_rgb8();
@@ -771,7 +829,7 @@ mod tests {
                 )
                 .0
         };
-        assert!(at(16.0, 6.0)[0] > at(16.0, 6.0)[1]);
+        assert!(at(16.0, 6.0)[1] > at(16.0, 6.0)[0]);
         assert!(at(16.0, 12.0)[1] > at(16.0, 12.0)[0]);
     }
 

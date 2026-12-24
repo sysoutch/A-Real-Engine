@@ -32,6 +32,7 @@ mod objects;
 mod overlay;
 mod panels;
 mod parts;
+mod path_points;
 mod pictures;
 mod prefab_bar;
 mod screen;

@@ -75,6 +75,7 @@ impl App {
         world.init_resource::<Quality>();
         world.init_resource::<ArtStyle>();
         world.init_resource::<SimpleMeshes>();
+        world.init_resource::<crate::render::PathPlaces>();
         world.init_resource::<PixelImages>();
         world.init_resource::<NormalImages>();
         world.init_resource::<Assets<Mesh>>();

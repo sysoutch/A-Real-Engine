@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::sync::{Arc, Mutex};
 
+use super::aside::{Aside, Started};
 use super::gpu::{Instance, LineVertex, DEPTH};
 use super::own_shader::Part;
 use super::{
@@ -344,6 +345,69 @@ enum Check {
 
 type Checked = Arc<Mutex<Check>>;
 
+/// What the entry points read their corners from.
+enum Buffers {
+    None,
+    Mesh,
+    Melt,
+    Skinned,
+    Sprite,
+    Line,
+}
+
+struct Parts<'a> {
+    layout: &'a wgpu::PipelineLayout,
+    buffers: Buffers,
+    vertex: &'static str,
+    fragment: Option<&'static str>,
+}
+
+/// A program of the graphics card. With WebGL several pipelines share one, for
+/// example with and without blending.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct Program {
+    /// Of a shader file.
+    own: Option<u64>,
+    vertex: &'static str,
+    fragment: Option<&'static str>,
+    relief: bool,
+    /// With WebGPU: the one pipeline that it is for, and its samples.
+    exact: Option<(Key, u32)>,
+}
+
+/// How far a browser is with a program, see [`Aside`].
+enum Progress {
+    /// It is the turn of others.
+    Queued,
+    Running(Started),
+    /// Keeps it alive, so that others are made from it in no time.
+    Good(wgpu::RenderPipeline),
+    Refused,
+}
+
+/// A pipeline and the kind of picture it is for.
+type Key = (Pipeline, bool);
+
+/// How many of the largest programs a browser gets at once. Each needs a lot of
+/// memory while it is translated.
+const LARGE_AT_ONCE: usize = 3;
+
+/// What is made aside.
+struct Later {
+    aside: Aside,
+    /// The same as the usual one. wgpu remembers which programs did not work,
+    /// and those that are started here never do. Not needed with WebGPU.
+    shader: Option<wgpu::ShaderModule>,
+    programs: HashMap<Program, Progress>,
+    /// What is still to be started or finished, and whether it is a large one
+    /// that something smaller stands in for.
+    open: Vec<(Program, Key, Option<&'static str>, bool)>,
+    /// Pipelines that are not made yet, or not from their best program.
+    wanted: Vec<Key>,
+    /// Something that this picture needs is not there.
+    missing: bool,
+}
+
 /// The programs of a shader file, before they are made for a material.
 struct OwnModules {
     /// Which asset it is a version of.
@@ -352,6 +416,8 @@ struct OwnModules {
     told: bool,
     picture: wgpu::ShaderModule,
     depth: wgpu::ShaderModule,
+    /// The same two once more, for [`Later`].
+    again: Option<[wgpu::ShaderModule; 2]>,
     checked: Checked,
 }
 
@@ -374,6 +440,19 @@ fn without_relief(shader: &str) -> String {
         inside &= !line.trim_start().starts_with("// }relief");
     }
     kept
+}
+
+/// All of the engine's own programs.
+fn shader_text(for_webgl: bool) -> std::borrow::Cow<'static, str> {
+    let text = concat!(
+        include_str!("shader.wgsl"),
+        include_str!("terrain.wgsl"),
+        include_str!("melt.wgsl")
+    );
+    match for_webgl {
+        true => without_relief(text).into(),
+        false => text.into(),
+    }
 }
 
 /// What a future holds that has nothing to wait for.
@@ -410,6 +489,8 @@ pub(super) struct Pipelines {
     light: bool,
     /// How many samples a pixel gets in the main picture.
     samples: u32,
+    /// Only with WebGL, whose programs take long.
+    later: Option<Later>,
 }
 
 impl Pipelines {
@@ -430,19 +511,10 @@ impl Pipelines {
             })
         };
         let may_be_refused = device.adapter_info().backend == wgpu::Backend::Gl;
-        let source = concat!(
-            include_str!("shader.wgsl"),
-            include_str!("terrain.wgsl"),
-            include_str!("melt.wgsl")
-        );
-        let source = match may_be_refused {
-            true => without_relief(source).into(),
-            false => source.into(),
-        };
         Self {
             shader: device.create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("shader.wgsl"),
-                source: wgpu::ShaderSource::Wgsl(source),
+                source: wgpu::ShaderSource::Wgsl(shader_text(may_be_refused)),
             }),
             may_be_refused,
             format,
@@ -460,6 +532,216 @@ impl Pipelines {
             unsure: HashMap::new(),
             light: false,
             samples,
+            later: None,
+        }
+    }
+
+    /// From now on programs are made aside, and simpler ones stand in for large
+    /// ones until then.
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    pub fn make_aside(&mut self, device: &wgpu::Device, aside: Aside) {
+        let shader = (!aside.is_exact()).then(|| {
+            device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("shader.wgsl"),
+                source: wgpu::ShaderSource::Wgsl(shader_text(self.may_be_refused)),
+            })
+        });
+        self.later = Some(Later {
+            aside,
+            shader,
+            programs: HashMap::new(),
+            open: Vec::new(),
+            wanted: Vec::new(),
+            missing: false,
+        });
+    }
+
+    /// Whether the picture has to wait for a program. Asks about everything
+    /// since the last time.
+    pub fn is_missing(&mut self) -> bool {
+        let later = self.later.as_mut();
+        later.is_some_and(|later| std::mem::take(&mut later.missing))
+    }
+
+    /// Looks what the browser has finished, and gives it more to do. Once per
+    /// picture.
+    pub fn go_on(&mut self, device: &wgpu::Device) {
+        let Some(mut later) = self.later.take() else {
+            return;
+        };
+        let mut news = false;
+        let open = std::mem::take(&mut later.open);
+        for (program, key, simpler, large) in open {
+            let done = match later.programs.get(&program) {
+                Some(Progress::Running(started)) => later.aside.is_done(started),
+                _ => false,
+            };
+            if !done {
+                later.open.push((program, key, simpler, large));
+                continue;
+            }
+            let Some(Progress::Running(started)) = later.programs.remove(&program) else {
+                continue;
+            };
+            news = true;
+            let guards = [wgpu::ErrorFilter::Validation, wgpu::ErrorFilter::Internal]
+                .map(|filter| device.push_error_scope(filter));
+            let mut made = None;
+            later.aside.take(started, || {
+                made = Some(self.build_from(device, self.module(key.0), key, simpler));
+            });
+            let [outer, inner] = guards;
+            // The last one that was pushed has to go first.
+            let (inner, outer) = (at_once(inner.pop()), at_once(outer.pop()));
+            let progress = match (inner.flatten().or(outer.flatten()), made) {
+                (None, Some(made)) => Progress::Good(made),
+                (error, _) => {
+                    let error = error.map(|error| error.to_string()).unwrap_or_default();
+                    self.refused(key.0, &error);
+                    Progress::Refused
+                }
+            };
+            later.programs.insert(program, progress);
+        }
+        self.start_more(device, &mut later);
+        let wanted = match news {
+            true => std::mem::take(&mut later.wanted),
+            false => Vec::new(),
+        };
+        self.later = Some(later);
+        for key in wanted {
+            self.choose(device, key);
+        }
+    }
+
+    /// Tells about a program that the driver does not take.
+    fn refused(&self, pipeline: Pipeline, error: &str) {
+        if let Some(modules) = pipeline.own().and_then(|own| self.modules.get(&own)) {
+            *lock(&modules.checked) = Check::Bad(ShaderProblem {
+                line: None,
+                message: format!("the graphics card does not take it. {error}"),
+            });
+            return;
+        }
+        log::warn!("{pipeline:?} was refused, a simpler one takes its place: {error}");
+        #[cfg(target_arch = "wasm32")]
+        crate::window::tell_page("data-refused", &format!("{pipeline:?}: {error}"));
+    }
+
+    /// Starts all small programs, and large ones once no small one is open.
+    fn start_more(&self, device: &wgpu::Device, later: &mut Later) {
+        let mut running = 0;
+        let mut small = false;
+        for (program, _, _, large) in &later.open {
+            let runs = matches!(later.programs.get(program), Some(Progress::Running(_)));
+            running += (runs && *large) as usize;
+            small |= !large;
+        }
+        for (program, key, simpler, large) in &later.open {
+            if !matches!(later.programs.get(program), Some(Progress::Queued)) {
+                continue;
+            }
+            if *large && (small || running >= LARGE_AT_ONCE) {
+                continue;
+            }
+            let module = self
+                .module_again(key.0)
+                .or(later.shader.as_ref().filter(|_| key.0.own().is_none()))
+                .unwrap_or_else(|| self.module(key.0));
+            // It is meant to go wrong.
+            let internal = device.push_error_scope(wgpu::ErrorFilter::Internal);
+            let wrong = device.push_error_scope(wgpu::ErrorFilter::Validation);
+            let started = later.aside.start(|| {
+                self.build_from(device, module, *key, *simpler);
+            });
+            let _ = (at_once(wrong.pop()), at_once(internal.pop()));
+            running += *large as usize;
+            // Without a program there is nothing to wait for, and taking it
+            // tells why.
+            let progress = started.map_or(Progress::Refused, Progress::Running);
+            later.programs.insert(*program, progress);
+            if *large {
+                // The next one with the next picture.
+                break;
+            }
+        }
+        let programs = &later.programs;
+        later
+            .open
+            .retain(|(program, ..)| !matches!(programs.get(program), Some(Progress::Refused)));
+    }
+
+    fn module_again(&self, pipeline: Pipeline) -> Option<&wgpu::ShaderModule> {
+        let modules = self.modules.get(&pipeline.own()?)?;
+        let [picture, depth] = modules.again.as_ref()?;
+        Some(match pipeline {
+            Pipeline::OwnDepth { .. } => depth,
+            _ => picture,
+        })
+    }
+
+    /// Makes a pipeline from the best program that is ready, and orders better
+    /// ones.
+    fn choose(&mut self, device: &wgpu::Device, key: Key) {
+        let Some(mut later) = self.later.take() else {
+            return;
+        };
+        let (pipeline, _) = key;
+        let sketch = matches!(pipeline, Pipeline::Mesh(look) if look.sketch);
+        let simpler = pipeline.simpler();
+        let mut wants_more = false;
+        let mut found = None;
+        let mut finished = None;
+        for choice in std::iter::once(None).chain(simpler.iter().copied().map(Some)) {
+            let parts = self.parts(pipeline);
+            let program = Program {
+                own: pipeline.own(),
+                vertex: parts.vertex,
+                fragment: choice.or(parts.fragment),
+                relief: matches!(pipeline, Pipeline::Mesh(look) if look.relief),
+                exact: later.aside.is_exact().then_some((key, self.samples)),
+            };
+            let large = choice.is_none() && !simpler.is_empty() && !sketch;
+            match later.programs.get(&program) {
+                Some(Progress::Good(made)) => {
+                    found = Some(choice);
+                    finished = program.exact.map(|_| made.clone());
+                    break;
+                }
+                Some(Progress::Refused) => continue,
+                Some(_) => {}
+                None => {
+                    later.programs.insert(program, Progress::Queued);
+                    later.open.push((program, key, choice, large));
+                }
+            }
+            wants_more = true;
+            if !large {
+                break;
+            }
+        }
+        let nothing_works = found.is_none() && !wants_more && pipeline.own().is_none();
+        if nothing_works {
+            // Lets the page tell what the driver said.
+            found = Some(simpler.last().copied());
+        }
+        if let Some(choice) = found {
+            let made = finished
+                .unwrap_or_else(|| self.build_from(device, self.module(pipeline), key, choice));
+            self.made.insert(key, made);
+        }
+        if wants_more && !later.wanted.contains(&key) {
+            later.wanted.push(key);
+        }
+        self.later = Some(later);
+    }
+
+    /// Like [`Self::prepare`], for something that no picture needs yet.
+    pub fn warm(&mut self, device: &wgpu::Device, pipeline: Pipeline) {
+        let missing = self.later.as_ref().is_some_and(|later| later.missing);
+        self.prepare(device, pipeline);
+        if let Some(later) = &mut self.later {
+            later.missing = missing;
         }
     }
 
@@ -509,6 +791,19 @@ impl Pipelines {
                 )
         });
         self.unsure.retain(|key, _| self.made.contains_key(key));
+        if let Some(later) = &mut self.later {
+            // Those that are still needed are asked for again.
+            later.wanted.clear();
+            let programs = &mut later.programs;
+            let is_queued = |state: Option<&Progress>| matches!(state, Some(Progress::Queued));
+            later.open.retain(|(program, ..)| {
+                let outdated = program.exact.is_some() && is_queued(programs.get(program));
+                if outdated {
+                    programs.remove(program);
+                }
+                !outdated
+            });
+        }
     }
 
     /// Only works after [`Self::prepare`].
@@ -527,6 +822,21 @@ impl Pipelines {
     pub fn prepare(&mut self, device: &wgpu::Device, pipeline: Pipeline) {
         let key = self.key(pipeline);
         if self.made.contains_key(&key) {
+            return;
+        }
+        if let Some(later) = &mut self.later {
+            let is_own = pipeline.own().is_some();
+            let before = later.missing;
+            later.missing |= !is_own;
+            let modules = pipeline.own().and_then(|own| self.modules.get(&own));
+            let good = modules.is_some_and(|own| matches!(*lock(&own.checked), Check::Good));
+            if (good || !is_own) && !later.wanted.contains(&key) {
+                self.choose(device, key);
+                // It may be there at once.
+                if let (true, Some(later)) = (self.made.contains_key(&key), &mut self.later) {
+                    later.missing = before;
+                }
+            }
             return;
         }
         let Some(version) = pipeline.own() else {
@@ -604,8 +914,15 @@ impl Pipelines {
             self.made.retain(|(pipeline, _), _| !is_old(pipeline));
             self.unsure.retain(|(pipeline, _), _| !is_old(pipeline));
             self.modules.retain(|version, _| !others.contains(version));
+            let twice = (self.later.as_ref()).is_some_and(|later| !later.aside.is_exact());
+            if let Some(later) = &mut self.later {
+                let is_old = |own: Option<u64>| own.is_some_and(|own| others.contains(&own));
+                later.programs.retain(|program, _| !is_old(program.own));
+                later.open.retain(|(program, ..)| !is_old(program.own));
+                later.wanted.retain(|(pipeline, _)| !is_old(pipeline.own()));
+            }
             self.modules
-                .insert(version, OwnModules::new(device, index, shader));
+                .insert(version, OwnModules::new(device, index, shader, twice));
         }
         match &*lock(&self.modules[&version].checked) {
             Check::Bad(_) => Own::Broken,
@@ -661,11 +978,178 @@ impl Pipelines {
         self.build(device, pipeline, fragment)
     }
 
+    /// The layout and the entry points of a pipeline.
+    fn parts(&self, pipeline: Pipeline) -> Parts<'_> {
+        let objects = matches!(
+            pipeline,
+            Pipeline::Depth { objects: true, .. } | Pipeline::OwnDepth { objects: true, .. }
+        );
+        let (layout, buffers, vertex, fragment) = match pipeline {
+            Pipeline::Mesh(look) if pipeline.own().is_some() => {
+                let (buffers, vertex) = match look.skinned {
+                    true => (Buffers::Skinned, "vs_own_skinned"),
+                    false => (Buffers::Mesh, "vs_own"),
+                };
+                let fragment = match look.surface {
+                    Surface::Toon => "fs_own_toon",
+                    _ => "fs_own",
+                };
+                (&self.own, buffers, vertex, Some(fragment))
+            }
+            Pipeline::OwnDepth {
+                cutout, skinned, ..
+            } => {
+                let (buffers, vertex) = match skinned {
+                    true => (Buffers::Skinned, "vs_own_skinned"),
+                    false => (Buffers::Mesh, "vs_own"),
+                };
+                let fragment = match (objects, cutout) {
+                    (true, _) => Some("fs_own_object"),
+                    (false, true) => Some("fs_own_depth"),
+                    (false, false) => None,
+                };
+                (&self.own_depth, buffers, vertex, fragment)
+            }
+            Pipeline::Mesh(look) => {
+                // Shown plain, it is a mesh like any other.
+                let shaded = look.view == ViewMode::Material;
+                let (buffers, mesh) = match look.skinned {
+                    true => (Buffers::Skinned, "vs_mesh_skinned"),
+                    false if shaded && look.surface == Surface::Rock => (Buffers::Mesh, "vs_rock"),
+                    false if shaded && look.surface == Surface::Melt => (Buffers::Melt, "vs_melt"),
+                    false => (Buffers::Mesh, "vs_mesh"),
+                };
+                let (vertex, fragment) = match look.surface {
+                    _ if look.own == Own::Broken => (mesh, "fs_broken"),
+                    Surface::Lit => (mesh, "fs_lit"),
+                    Surface::Toon => (mesh, "fs_toon"),
+                    Surface::Water => ("vs_water", "fs_water"),
+                    Surface::SnowIce => (mesh, "fs_snow_ice"),
+                    Surface::Grass => ("vs_grass", "fs_grass"),
+                    Surface::Ground => (mesh, "fs_ground"),
+                    Surface::Terrain => (mesh, "fs_terrain"),
+                    Surface::Rock | Surface::Melt => (mesh, "fs_melt"),
+                };
+                let fragment = match look.view {
+                    ViewMode::Material if look.sketch => {
+                        pipeline.simpler().first().copied().unwrap_or(fragment)
+                    }
+                    ViewMode::Material => fragment,
+                    ViewMode::Solid => "fs_solid",
+                    ViewMode::Wire => "fs_wire",
+                };
+                (&self.main, buffers, vertex, Some(fragment))
+            }
+            Pipeline::Outline { skinned, .. } => {
+                let (buffers, vertex) = match skinned {
+                    true => (Buffers::Skinned, "vs_outline_skinned"),
+                    false => (Buffers::Mesh, "vs_outline"),
+                };
+                (&self.main, buffers, vertex, Some("fs_outline"))
+            }
+            Pipeline::Sprite => (&self.main, Buffers::Sprite, "vs_sprite", Some("fs_sprite")),
+            Pipeline::Billboard { .. } => (
+                &self.main,
+                Buffers::Sprite,
+                "vs_billboard",
+                Some("fs_billboard"),
+            ),
+            Pipeline::Sky => (&self.plain, Buffers::None, "vs_sky", Some("fs_sky")),
+            Pipeline::Seams => (&self.plain, Buffers::None, "vs_sky", Some("fs_seams")),
+            Pipeline::Lines => (&self.plain, Buffers::Line, "vs_line", Some("fs_line")),
+            Pipeline::Finish => (&self.main, Buffers::None, "vs_sky", Some("fs_finish")),
+            Pipeline::Bloom(step) => (
+                &self.main,
+                Buffers::None,
+                "vs_sky",
+                Some(match step {
+                    BloomStep::Bright => "fs_bloom_bright",
+                    BloomStep::Across => "fs_bloom_across",
+                    BloomStep::Down => "fs_bloom_down",
+                }),
+            ),
+            Pipeline::StillShadows => (
+                &self.still_shadows,
+                Buffers::None,
+                "vs_sky",
+                Some("fs_still_shadows"),
+            ),
+            Pipeline::Occlusion => (
+                &self.occlusion,
+                Buffers::None,
+                "vs_sky",
+                Some("fs_occlusion"),
+            ),
+            Pipeline::OcclusionBlur => (
+                &self.occlusion_blur,
+                Buffers::None,
+                "vs_sky",
+                Some("fs_occlusion_blur"),
+            ),
+            Pipeline::Depth { grass: true, .. } => (
+                &self.shadow_cutout,
+                Buffers::Mesh,
+                "vs_depth_grass",
+                objects.then_some("fs_no_object"),
+            ),
+            Pipeline::Shadow { cutout, skinned }
+            | Pipeline::Depth {
+                cutout, skinned, ..
+            } => {
+                let buffers = match skinned {
+                    true => Buffers::Skinned,
+                    false => Buffers::Mesh,
+                };
+                let vertex = match (cutout, skinned) {
+                    (false, false) if objects => "vs_object",
+                    (false, true) if objects => "vs_object_skinned",
+                    (false, false) => "vs_depth",
+                    (false, true) => "vs_depth_skinned",
+                    (true, false) => "vs_depth_cutout",
+                    (true, true) => "vs_depth_cutout_skinned",
+                };
+                match cutout {
+                    true => (
+                        &self.shadow_cutout,
+                        buffers,
+                        vertex,
+                        Some(match objects {
+                            true => "fs_object_cutout",
+                            false => "fs_depth_cutout",
+                        }),
+                    ),
+                    false => {
+                        let fragment = objects.then_some("fs_object");
+                        (&self.shadow, buffers, vertex, fragment)
+                    }
+                }
+            }
+        };
+        Parts {
+            layout,
+            buffers,
+            vertex,
+            fragment,
+        }
+    }
+
     /// `simpler` is the program for the pixels to use instead of the usual one.
     fn build(
         &self,
         device: &wgpu::Device,
         pipeline: Pipeline,
+        simpler: Option<&str>,
+    ) -> wgpu::RenderPipeline {
+        let module = self.module(pipeline);
+        self.build_from(device, module, (pipeline, self.light), simpler)
+    }
+
+    /// The same from another module, or for the other kind of picture.
+    fn build_from(
+        &self,
+        device: &wgpu::Device,
+        module: &wgpu::ShaderModule,
+        (pipeline, light): (Pipeline, bool),
         simpler: Option<&str>,
     ) -> wgpu::RenderPipeline {
         let vertex_attributes = wgpu::vertex_attr_array![
@@ -732,150 +1216,19 @@ impl Pipelines {
             Pipeline::Depth { objects: true, .. } | Pipeline::OwnDepth { objects: true, .. }
         );
         let cutout = matches!(pipeline, Pipeline::Mesh(look) if look.blend == Blend::Cutout);
-        let (layout, buffers, vertex, fragment) = match pipeline {
-            Pipeline::Mesh(look) if pipeline.own().is_some() => {
-                let (buffers, vertex) = match look.skinned {
-                    true => (&skinned_buffers[..], "vs_own_skinned"),
-                    false => (&mesh_buffers[..], "vs_own"),
-                };
-                let fragment = match look.surface {
-                    Surface::Toon => "fs_own_toon",
-                    _ => "fs_own",
-                };
-                (&self.own, buffers, vertex, Some(fragment))
-            }
-            Pipeline::OwnDepth {
-                cutout, skinned, ..
-            } => {
-                let (buffers, vertex) = match skinned {
-                    true => (&skinned_buffers[..], "vs_own_skinned"),
-                    false => (&mesh_buffers[..], "vs_own"),
-                };
-                let fragment = match (objects, cutout) {
-                    (true, _) => Some("fs_own_object"),
-                    (false, true) => Some("fs_own_depth"),
-                    (false, false) => None,
-                };
-                (&self.own_depth, buffers, vertex, fragment)
-            }
-            Pipeline::Mesh(look) => {
-                // Shown plain, it is a mesh like any other.
-                let shaded = look.view == ViewMode::Material;
-                let (buffers, mesh) = match look.skinned {
-                    true => (&skinned_buffers[..], "vs_mesh_skinned"),
-                    false if shaded && look.surface == Surface::Rock => {
-                        (&mesh_buffers[..], "vs_rock")
-                    }
-                    false if shaded && look.surface == Surface::Melt => {
-                        (&melt_buffers[..], "vs_melt")
-                    }
-                    false => (&mesh_buffers[..], "vs_mesh"),
-                };
-                let (vertex, fragment) = match look.surface {
-                    _ if look.own == Own::Broken => (mesh, "fs_broken"),
-                    Surface::Lit => (mesh, "fs_lit"),
-                    Surface::Toon => (mesh, "fs_toon"),
-                    Surface::Water => ("vs_water", "fs_water"),
-                    Surface::SnowIce => (mesh, "fs_snow_ice"),
-                    Surface::Grass => ("vs_grass", "fs_grass"),
-                    Surface::Ground => (mesh, "fs_ground"),
-                    Surface::Terrain => (mesh, "fs_terrain"),
-                    Surface::Rock | Surface::Melt => (mesh, "fs_melt"),
-                };
-                let fragment = match look.view {
-                    ViewMode::Material if look.sketch => {
-                        pipeline.simpler().first().copied().unwrap_or(fragment)
-                    }
-                    ViewMode::Material => fragment,
-                    ViewMode::Solid => "fs_solid",
-                    ViewMode::Wire => "fs_wire",
-                };
-                (&self.main, buffers, vertex, Some(fragment))
-            }
-            Pipeline::Outline { skinned, .. } => {
-                let (buffers, vertex) = match skinned {
-                    true => (&skinned_buffers[..], "vs_outline_skinned"),
-                    false => (&mesh_buffers[..], "vs_outline"),
-                };
-                (&self.main, buffers, vertex, Some("fs_outline"))
-            }
-            Pipeline::Sprite => (
-                &self.main,
-                &sprite_buffers[..],
-                "vs_sprite",
-                Some("fs_sprite"),
-            ),
-            Pipeline::Billboard { .. } => (
-                &self.main,
-                &sprite_buffers[..],
-                "vs_billboard",
-                Some("fs_billboard"),
-            ),
-            Pipeline::Sky => (&self.plain, &[][..], "vs_sky", Some("fs_sky")),
-            Pipeline::Seams => (&self.plain, &[][..], "vs_sky", Some("fs_seams")),
-            Pipeline::Lines => (&self.plain, &line_buffers[..], "vs_line", Some("fs_line")),
-            Pipeline::Finish => (&self.main, &[][..], "vs_sky", Some("fs_finish")),
-            Pipeline::Bloom(step) => (
-                &self.main,
-                &[][..],
-                "vs_sky",
-                Some(match step {
-                    BloomStep::Bright => "fs_bloom_bright",
-                    BloomStep::Across => "fs_bloom_across",
-                    BloomStep::Down => "fs_bloom_down",
-                }),
-            ),
-            Pipeline::StillShadows => (
-                &self.still_shadows,
-                &[][..],
-                "vs_sky",
-                Some("fs_still_shadows"),
-            ),
-            Pipeline::Occlusion => (&self.occlusion, &[][..], "vs_sky", Some("fs_occlusion")),
-            Pipeline::OcclusionBlur => (
-                &self.occlusion_blur,
-                &[][..],
-                "vs_sky",
-                Some("fs_occlusion_blur"),
-            ),
-            Pipeline::Depth { grass: true, .. } => (
-                &self.shadow_cutout,
-                &mesh_buffers[..],
-                "vs_depth_grass",
-                objects.then_some("fs_no_object"),
-            ),
-            Pipeline::Shadow { cutout, skinned }
-            | Pipeline::Depth {
-                cutout, skinned, ..
-            } => {
-                let buffers = match skinned {
-                    true => &skinned_buffers[..],
-                    false => &mesh_buffers[..],
-                };
-                let vertex = match (cutout, skinned) {
-                    (false, false) if objects => "vs_object",
-                    (false, true) if objects => "vs_object_skinned",
-                    (false, false) => "vs_depth",
-                    (false, true) => "vs_depth_skinned",
-                    (true, false) => "vs_depth_cutout",
-                    (true, true) => "vs_depth_cutout_skinned",
-                };
-                match cutout {
-                    true => (
-                        &self.shadow_cutout,
-                        buffers,
-                        vertex,
-                        Some(match objects {
-                            true => "fs_object_cutout",
-                            false => "fs_depth_cutout",
-                        }),
-                    ),
-                    false => {
-                        let fragment = objects.then_some("fs_object");
-                        (&self.shadow, buffers, vertex, fragment)
-                    }
-                }
-            }
+        let Parts {
+            layout,
+            buffers,
+            vertex,
+            fragment,
+        } = self.parts(pipeline);
+        let buffers = match buffers {
+            Buffers::None => &[][..],
+            Buffers::Mesh => &mesh_buffers[..],
+            Buffers::Melt => &melt_buffers[..],
+            Buffers::Skinned => &skinned_buffers[..],
+            Buffers::Sprite => &sprite_buffers[..],
+            Buffers::Line => &line_buffers[..],
         };
         let fragment = simpler.or(fragment);
         let blend = match pipeline {
@@ -886,7 +1239,7 @@ impl Pipelines {
             }
             _ => None,
         };
-        let light = self.light && pipeline.is_in_scene();
+        let light = light && pipeline.is_in_scene();
         // What only shows its own colors takes the place of light.
         let hides_light = |blend: Option<wgpu::BlendState>| wgpu::BlendState {
             color: blend.map_or(wgpu::BlendComponent::REPLACE, |blend| blend.color),
@@ -936,7 +1289,6 @@ impl Pipelines {
         })];
         let relief = matches!(pipeline, Pipeline::Mesh(look) if look.relief);
         let constants = [("SHOWS_RELIEF", relief as u32 as f64)];
-        let module = self.module(pipeline);
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(&format!("{pipeline:?}")),
             layout: Some(layout),
@@ -1019,7 +1371,7 @@ impl Pipelines {
 }
 
 impl OwnModules {
-    fn new(device: &wgpu::Device, index: u32, shader: &Shader) -> Self {
+    fn new(device: &wgpu::Device, index: u32, shader: &Shader, twice: bool) -> Self {
         let make = |part| {
             let (text, before) = shader.program(part);
             let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
@@ -1032,6 +1384,17 @@ impl OwnModules {
         };
         let picture = make(Part::Picture);
         let depth = make(Part::Depth);
+        let again = twice.then(|| {
+            [Part::Picture, Part::Depth].map(|part| {
+                let guard = device.push_error_scope(wgpu::ErrorFilter::Validation);
+                let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some("own shader"),
+                    source: wgpu::ShaderSource::Wgsl(shader.program(part).0.into()),
+                });
+                drop(guard.pop());
+                module
+            })
+        });
         let checked = Checked::default();
         let (result, shader) = (checked.clone(), shader.clone());
         let (picture, before, info, failed) = picture;
@@ -1061,6 +1424,7 @@ impl OwnModules {
             told: false,
             picture,
             depth,
+            again,
             checked,
         }
     }

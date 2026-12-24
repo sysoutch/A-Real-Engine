@@ -5,6 +5,7 @@
 | `real_engine` | App loop, time, input, transforms, assets, renderer |
 | `real_physics` | Rapier 2D and 3D behind shared components |
 | `real_particles` | Emitters; writes `Billboards` every frame |
+| `real_paths` | Paths and roads along a few points, cut out of the ground's own triangles, for both looks |
 | `real_plants` | Trees and bushes from a few numbers; a component hook grows trunk and crown |
 | `real_animation` | Plays, blends and switches animations by moving entities; sprite animation |
 | `real_audio` | Sound effects, music, positional audio |

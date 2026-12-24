@@ -79,9 +79,9 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
   - [ ] REND-33 Baked light and shadow for things that stand still
   - [ ] REND-34 Many lamps: sort them into blocks of the view (clusters)
   - [ ] REND-35 Culling on the graphics card with indirect draws (not in WebGL2)
-  - [ ] REND-37 A quick first start with WebGL: smaller programs for the ground and the water (Taskitty 154)
-  - [ ] REND-38 2D lights that keep their result while nothing moves (Taskitty 152)
-  - [ ] REND-39 Cheaper programs for Low, for weak computers (Taskitty 161)
+  - [x] REND-37 A quick first start with WebGL: smaller programs for the ground and the water (Taskitty 154)
+  - [x] REND-38 2D lights that keep their result while nothing moves (Taskitty 152)
+  - [x] REND-39 Cheaper programs for Low, for weak computers (Taskitty 161)
   - [x] REND-36 Load models and images in the background while the game runs
 - [ ] REND-23 Mirror images of what is off screen (now the sky shows there instead)
 - [x] REND-19 Texture mipmaps
@@ -235,6 +235,8 @@ tool.
 - [x] GAME-11 C# hot reload
 - [ ] GAME-12 C# on web and mobile
 - [x] GAME-13 JavaScript and TypeScript scripts, same script API, on computers (QuickJS) and in browsers
+- [x] GAME-19 Footprints and dust that fit the ground (`Footsteps`)
+- [x] GAME-20 Paths and roads as one object (`Pathway`, crate `real_paths`)
 - [ ] GAME-18 Vehicles made from code: cars first, then a pirate ship, with settings and a seed, without ComfyUI
 
 ## 10. Shipping

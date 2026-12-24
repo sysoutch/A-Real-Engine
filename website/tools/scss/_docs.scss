@@ -31,7 +31,8 @@
 .docs h1 { font-size: 36px; margin-bottom: 24px; }
 .docs h2 { font-size: 30px; margin: 64px 0 16px; }
 .docs h3 { font-size: 20px; margin: 32px 0 8px; }
-.docs p, .docs ul, .docs ol, .docs pre, .docs .table { margin: 0 0 16px; }
+.docs p, .docs ul, .docs ol, .docs .listing, .docs .table { margin: 0 0 16px; }
+.docs li > :last-child { margin-bottom: 0; }
 .docs ul, .docs ol { padding-left: 24px; }
 .docs strong { font-weight: 500; }
 .docs li { margin-bottom: 8px; overflow-wrap: anywhere; }

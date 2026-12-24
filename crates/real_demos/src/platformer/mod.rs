@@ -129,6 +129,7 @@ struct Sounds {
 pub fn game(app: &mut App) {
     app.add_plugin(real_physics::plugin)
         .add_plugin(real_particles::plugin)
+        .add_plugin(real_runtime::footsteps::plugin)
         .add_plugin(real_audio::plugin)
         .insert_resource(PhysicsSettings {
             gravity_2d: Vec2::new(0.0, GRAVITY),
@@ -290,6 +291,8 @@ fn setup(world: &mut World) {
                             at(5.0),
                             CharacterController::default(),
                             Collider::capsule(0.36, 0.96),
+                            // Dust in the color of what it runs on.
+                            real_runtime::Footsteps::default(),
                             Dimension::D2,
                             Shadow2d {
                                 size: Some(Vec2::new(0.5, 1.0)),
@@ -501,8 +504,7 @@ fn walk(
     input: Res<Input>,
     sounds: Res<Sounds>,
     mut audio: ResMut<Audio>,
-    mut commands: Commands,
-    mut players: Query<(&mut Player, &mut Velocity, &CharacterState, &Transform)>,
+    mut players: Query<(&mut Player, &mut Velocity, &CharacterState)>,
 ) {
     let step = time.fixed_delta;
     let keys = input.key_axis(KeyCode::KeyA, KeyCode::KeyD)
@@ -512,7 +514,7 @@ fn walk(
     let pressed = input.key_pressed(KeyCode::Space) || input.pad_pressed(GamepadButton::South);
     let held = input.key(KeyCode::Space) || input.pad(GamepadButton::South);
 
-    for (mut player, mut velocity, state, transform) in &mut players {
+    for (mut player, mut velocity, state) in &mut players {
         // Turning on the ground is quick; in the air there is less control.
         let change = if state.grounded { 70.0 } else { 45.0 } * step;
         velocity.linear.x += (wanted - velocity.linear.x).clamp(-change, change);
@@ -523,7 +525,6 @@ fn walk(
         }
         if state.grounded {
             if player.since_ground > 0.15 && player.fall_speed < -5.0 {
-                puff(&mut commands, transform.translation);
                 audio.play_with(
                     sounds.land,
                     Play {
@@ -543,7 +544,6 @@ fn walk(
             velocity.linear.y = JUMP_SPEED;
             player.since_jump_press = 1.0;
             player.since_ground = 1.0;
-            puff(&mut commands, transform.translation);
             audio.play_with(
                 sounds.jump,
                 Play {

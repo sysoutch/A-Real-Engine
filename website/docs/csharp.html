@@ -72,7 +72,7 @@
 <h2 id="a-first-script">A first script</h2>
 <p>Select an object in the editor, press <strong>Add script</strong>, then <strong>New script…</strong>, and choose <strong>C#</strong>.</p>
 <figure style="max-width:640px"><a class="zoom" href="../img/docs/new-csharp.webp"><img src="../img/docs/new-csharp.webp" width="800" height="480" loading="lazy" alt="The window for a new script, with a name and the choice between Lua, JavaScript, TypeScript and C#"></a><figcaption>A new script in C#.</figcaption></figure>
-<pre tabindex="0"><code><span class="k">public</span> <span class="k">class</span> Player : Script
+<div class="listing"><div class="code-head"><span>C#</span></div><pre tabindex="0"><code><span class="k">public</span> <span class="k">class</span> Player : Script
 {
     <span class="k">public</span> <span class="k">float</span> speed = 5; <span class="c">// can be changed in the inspector</span>
     Vector home;
@@ -85,7 +85,7 @@
     {
         Entity.Position += Input.Direction() * speed * dt;
     }
-}</code></pre>
+}</code></pre></div>
 <ul><li>The class has the name of its file: <code>scripts/big enemy.cs</code> needs a class <code>BigEnemy</code>. Other files can hold whatever the scripts share.</li><li><code>Entity</code> is the object in the scene.</li><li>Public fields with a number, text, true/false or a <code>Vector</code> appear in the inspector.</li><li>An object's place is set as a whole, or changed with <code>+=</code>. <code>Entity.Position.X = 5</code> is a mistake that the compiler finds.</li><li>A class of your own named like one of the engine's, such as <code>Camera</code>, hides that one. The engine's is then still there as <code>RealEngine.Camera</code>.</li></ul>
 <h2 id="names">Names</h2>
 <p>All <a href="script-api.html">script functions</a> exist with C# names:</p>
@@ -94,7 +94,7 @@
 <p><code>Send</code> also reaches scripts in other languages, and the other way round. In Lua <code>OnHit</code> is called <code>on_hit</code>, and in JavaScript <code>onHit</code>. They are told a moment later, at the latest in the next frame. <code>Script&lt;T&gt;()</code> only finds C# scripts.</p>
 <p>Functions that a game adds <a href="rust.html">in Rust</a> are called by name: <code>Call(&quot;game.add_score&quot;, 5)</code>.</p>
 <h2 id="waiting">Waiting</h2>
-<pre tabindex="0"><code>After(2, () =&gt; Entity.Destroy());
+<div class="listing"><div class="code-head"><span>C#</span></div><pre tabindex="0"><code>After(2, () =&gt; Entity.Destroy());
 <span class="k">var</span> blinking = Every(0.5f, () =&gt; Print(<span class="s">&quot;blink&quot;</span>));
 blinking.Cancel();
 
@@ -107,11 +107,11 @@ IEnumerator Countdown()
     <span class="k">yield</span> <span class="k">return</span> <span class="k">null</span>; <span class="c">// until the next frame</span>
 }
 
-Tween(0.5f, part =&gt; Entity.Position = from.Lerp(to, part), ease: <span class="s">&quot;bounce&quot;</span>);</code></pre>
+Tween(0.5f, part =&gt; Entity.Position = from.Lerp(to, part), ease: <span class="s">&quot;bounce&quot;</span>);</code></pre></div>
 <h2 id="saving">Saving</h2>
 <p><code>Save.Write(&quot;best&quot;, points)</code> keeps a value for the next time the game is played. <code>Save.Read(&quot;best&quot;)</code> gives it back, and its <code>IsNil</code> says that there is none:</p>
-<pre tabindex="0"><code><span class="k">var</span> best = Save.Read(<span class="s">&quot;best&quot;</span>);
-<span class="k">float</span> most = best.IsNil ? 0 : best.Number;</code></pre>
+<div class="listing"><div class="code-head"><span>C#</span></div><pre tabindex="0"><code><span class="k">var</span> best = Save.Read(<span class="s">&quot;best&quot;</span>);
+<span class="k">float</span> most = best.IsNil ? 0 : best.Number;</code></pre></div>
 <p><a href="scripting.html#saving">Scripting</a> says what can be saved, and where it goes.</p>
 <h2 id="changing-scripts-while-the-game-runs">Changing scripts while the game runs</h2>
 <p>Save the file. The scripts are compiled in the background, and the game goes on with the new version a moment later. Objects and <code>static</code> fields keep their values.</p>

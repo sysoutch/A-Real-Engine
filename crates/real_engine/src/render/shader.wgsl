@@ -849,8 +849,9 @@ fn swayed(world: vec3<f32>, foot: vec3<f32>) -> vec3<f32> {
     let flutter = sin(t * 2.6 + ends) * min(length(world.xz - foot.xz), 2.0) * 0.35;
     let bend = sway * (gust + 0.35) * height * height;
     var place = world + vec3<f32>(bend * 0.85, sway * flutter, bend * 0.5);
-    // Low leaves give way to whoever walks through them.
-    let near_ground = 1.0 - smoothstep(0.8, 1.8, world.y - foot.y);
+    // Low leaves give way to whoever walks through them. Wood has no holes, only
+    // a limit so low that nothing is below it, and stays where it is.
+    let near_ground = select(0.0, 1.0 - smoothstep(0.8, 1.8, world.y - foot.y), material.options.x > 0.01);
     if near_ground > 0.0 {
         for (var k = 0u; k < u32(globals.counts.z); k++) {
             let presence = globals.presences[k];
@@ -1279,7 +1280,14 @@ fn facet(world: vec3<f32>, smooth_n: vec3<f32>) -> vec3<f32> {
 fn mesh_varyings(v: VertexIn, i: InstanceIn, m: mat4x4<f32>) -> Varyings {
     var out: Varyings;
     let world = swayed((m * vec4<f32>(v.position, 1.0)).xyz, i.m3.xyz);
-    out.clip = globals.view_proj * vec4<f32>(world, 1.0);
+    var seen = world;
+    if material.emissive.w < 0.0 {
+        // Lies on ground whose triangles get fewer from afar, see
+        // Material::over_ground. Closer to the eye it looks the same.
+        let away = distance(globals.camera.xyz, world);
+        seen = mix(world, globals.camera.xyz, 0.02 * smoothstep(4.0, 60.0, away));
+    }
+    out.clip = globals.view_proj * vec4<f32>(seen, 1.0);
     out.world = world;
     out.normal = world_normal(m, v.normal);
     out.uv = v.uv;

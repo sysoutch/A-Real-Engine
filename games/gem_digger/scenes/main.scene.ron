@@ -333,6 +333,7 @@
                 "Collider": (shape: Capsule(radius: 0.4, height: 1.8)),
                 "CharacterController": (),
                 "Presence": (radius: 0.8),
+                "Footsteps": (),
                 "Scripts": [(file: "scripts/walk.lua"), (file: "scripts/digger.lua")],
             },
         ),

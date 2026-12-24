@@ -135,3 +135,36 @@ pub fn cards(folder: &str) {
         tour.save(&format!("level_{}", number + 1));
     }
 }
+
+/// What the hero leaves behind while it runs, close up: prints and dust.
+pub fn steps(folder: &str, style: ArtStyle) {
+    let camera = Camera::new(folder, (1280, 720));
+    let mut tour = Tour {
+        app: App::new(),
+        camera,
+    };
+    for number in 0..LEVELS.len() {
+        tour.start(5, style, false);
+        tour.level(number);
+        let world = &mut tour.app.world;
+        let mut elements = world.query::<&mut real_ui::UiElement>();
+        for mut element in elements.iter_mut(world) {
+            element.visible = false;
+        }
+        for (index, seconds) in [1.6, 1.4, 1.9].into_iter().enumerate() {
+            tour.play(seconds);
+            let world = &mut tour.app.world;
+            let Some(&player) = places(world, "Player").first() else {
+                continue;
+            };
+            let mut cameras =
+                world.query_filtered::<&mut Transform, With<real_engine::prelude::Camera>>();
+            for mut place in cameras.iter_mut(world) {
+                *place = Transform::from_translation(player + Vec3::new(1.6, 2.6, 4.2))
+                    .looking_at(player - Vec3::Y * 0.7, Vec3::Y);
+            }
+            let name = format!("level_{}_{index}", number + 1);
+            tour.camera.save(&mut tour.app, &name);
+        }
+    }
+}

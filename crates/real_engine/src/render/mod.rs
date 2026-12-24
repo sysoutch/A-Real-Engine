@@ -1,12 +1,14 @@
 //! Rendering for 2D and 3D. Only uses features available in WebGL2.
 
 mod arrive;
+mod aside;
 mod culling;
 mod decode;
 mod gpu;
 mod light_2d;
 mod mesh;
 mod mood;
+mod on_ground;
 mod overlay;
 mod own_shader;
 mod path_edge;
@@ -32,6 +34,7 @@ pub use gpu::{Eye, Renderer, WindowSurface};
 pub use light_2d::{Light2d, Light2dKind, NormalImages, Shadow2d};
 pub use mesh::{Mesh, Vertex};
 pub use mood::Mood;
+pub use on_ground::{FineGround, PathPlaces, PathsNear};
 pub use overlay::{Overlay, OverlayQuad};
 pub use own_shader::{
     Shader, ShaderField, ShaderImage, ShaderKind, ShaderProblem, ShaderValue, ShaderValues,

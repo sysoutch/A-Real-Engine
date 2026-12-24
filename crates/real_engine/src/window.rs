@@ -485,7 +485,7 @@ impl Runner {
             // The page takes its loading picture away when the graphics card is
             // done with the first one.
             #[cfg(target_arch = "wasm32")]
-            if !std::mem::replace(&mut self.drew, true) {
+            if !renderer.is_waiting() && !std::mem::replace(&mut self.drew, true) {
                 let done = || tell_page("data-drawn", "yes");
                 renderer.queue().on_submitted_work_done(done);
             }
@@ -494,7 +494,15 @@ impl Runner {
 
     fn frame(&mut self, event_loop: &ActiveEventLoop) {
         match self.starting.take() {
-            Some(Ok(graphics)) => {
+            #[cfg_attr(not(target_arch = "wasm32"), allow(unused_mut))]
+            Some(Ok(mut graphics)) => {
+                #[cfg(target_arch = "wasm32")]
+                if let Some(canvas) = self.window.as_ref().and_then(|window| {
+                    use winit::platform::web::WindowExtWebSys;
+                    window.canvas()
+                }) {
+                    graphics.0.make_programs_aside(&canvas);
+                }
                 // Phones take the graphics card away from pages that ask too
                 // much of it.
                 #[cfg(target_arch = "wasm32")]
@@ -533,7 +541,16 @@ impl Runner {
             self.share_style();
             self.follow_page_quality();
         }
-        self.app.tick(delta);
+        // The game waits for the browser too, or things would happen in it before
+        // anyone sees them.
+        #[cfg(not(target_arch = "wasm32"))]
+        let waits = false;
+        #[cfg(target_arch = "wasm32")]
+        let waits =
+            !self.drew && matches!(&self.graphics, Some((renderer, _)) if renderer.is_waiting());
+        if !waits {
+            self.app.tick(delta);
+        }
         self.draw();
         self.apply_window_state();
         if self.app.should_exit() {

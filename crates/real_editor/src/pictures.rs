@@ -3,6 +3,7 @@
 
 mod docs;
 mod ground;
+mod paths;
 
 use std::path::Path;
 
@@ -184,7 +185,6 @@ impl Robot {
             .ok_or_else(|| format!("the editor shows no `{name}`"))
     }
 
-    #[cfg(test)]
     pub fn drag(&mut self, from: Pos2, to: Pos2) {
         self.point(from);
         self.button(true);
@@ -389,6 +389,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "letters" => letters_tour(&mut robot, folder),
         "shaders" => shaders_tour(&mut robot, folder, &PANEL_SIZES),
         "worlds" => worlds_tour(&mut robot, folder),
+        "paths" => paths::tour(&mut robot, folder),
         "plants" => plants_tour(&mut robot, folder),
         "melting" => melting_tour(&mut robot, folder),
         "sprites" => sprites_tour(&mut robot, folder),
@@ -405,7 +406,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "ground large" => ground::tour(&mut robot, folder, &PANEL_SIZES[2..]),
         _ if part.starts_with("docs") => docs::tour(&mut robot, folder, part[4..].trim()),
         _ => Err(format!(
-            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, previews, phones, export, worlds, ground, plants, prefab, sprites, urage, panels, parts, letters, shaders"
+            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, previews, phones, export, worlds, ground, paths, plants, prefab, sprites, urage, panels, parts, letters, shaders"
         )),
     }
 }

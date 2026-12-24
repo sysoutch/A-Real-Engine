@@ -339,6 +339,46 @@ fn surface(at: Place, look: Look) -> Look {
     assert!(darker[1] + 30 < right[1], "{darker:?} and {right:?}");
 }
 
+#[test]
+fn a_browser_shows_simple_programs_until_the_large_ones_are_ready() {
+    // As with WebGL, and as with WebGPU.
+    for exact in [false, true] {
+        shows_simple_programs_first(exact);
+    }
+}
+
+fn shows_simple_programs_first(exact: bool) {
+    let (Some(mut at_once), Some(mut aside)) = (renderer(false), renderer(false)) else {
+        return;
+    };
+    aside.act_like_browser(exact);
+    let mut app = world(Look::default());
+    app.world.spawn((
+        DirectionalLight::default(),
+        Transform::from_xyz(1.0, 2.0, 4.0).looking_at(Vec3::ZERO, Vec3::Y),
+    ));
+    // Shiny, which the simple program cannot do.
+    let mut material = Material::lit(Vec4::new(0.8, 0.5, 0.2, 1.0));
+    material.params = Vec4::new(1.0, 0.1, 0.0, 0.0);
+    square(&mut app, 3.0, material);
+    let wanted = picture(&mut at_once, &mut app);
+
+    let mut different = Vec::new();
+    let mut waited = 0;
+    for _ in 0..20 {
+        let image = picture(&mut aside, &mut app);
+        if aside.is_waiting() {
+            assert!(different.is_empty(), "a picture went away again");
+            waited += 1;
+            continue;
+        }
+        different.push(image.rgba != wanted.rgba);
+    }
+    assert!(waited > 0);
+    assert_eq!(different.first(), Some(&true), "no simple program first");
+    assert_eq!(different.last(), Some(&false), "the best one never came");
+}
+
 /// How many pixels are as wanted.
 fn count(image: &Image, wanted: impl Fn([i32; 3]) -> bool) -> usize {
     let all = (0..SIZE * SIZE).map(|at| pixel(image, at % SIZE, at / SIZE));

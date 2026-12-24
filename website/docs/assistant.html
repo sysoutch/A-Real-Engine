@@ -21,7 +21,7 @@
 <meta name="twitter:description" content="Let an assistant such as Claude build and play your game in the open editor while you watch.">
 <meta name="twitter:image" content="https://arealengine.com/img/share/docs-assistant.jpg">
 <link rel="alternate" type="text/markdown" href="assistant.md">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Working with an assistant","item":"https://arealengine.com/docs/assistant.html"}]},{"@type":"TechArticle","headline":"Make games with an AI assistant over MCP","description":"Let an assistant such as Claude build and play your game in the open editor while you watch.","url":"https://arealengine.com/docs/assistant.html","inLanguage":"en","dateModified":"2026-12-23","image":["https://arealengine.com/clips/docs/camp.webp","https://arealengine.com/img/docs/menu.webp","https://arealengine.com/img/assistant.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Working with an assistant","item":"https://arealengine.com/docs/assistant.html"}]},{"@type":"TechArticle","headline":"Make games with an AI assistant over MCP","description":"Let an assistant such as Claude build and play your game in the open editor while you watch.","url":"https://arealengine.com/docs/assistant.html","inLanguage":"en","dateModified":"2026-12-24","image":["https://arealengine.com/clips/docs/camp.webp","https://arealengine.com/img/docs/menu.webp","https://arealengine.com/img/assistant.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
 <link rel="icon" href="../favicon.ico" sizes="48x48">
 <link rel="icon" href="../img/favicon.svg" sizes="any" type="image/svg+xml">
 <link rel="icon" href="../img/icon-192.png" sizes="192x192" type="image/png">
@@ -70,7 +70,7 @@
 <p>It does this through an MCP server, the program <code>real_mcp</code>, that comes with the engine. The server has no logic of its own. It passes each call on to the editor, where the <a href="assistant-tools.html">tools</a> are.</p>
 <h2 id="a-new-project">A new project</h2>
 <p>Projects made in the hub, or by the assistant itself, have everything set up. Start your assistant in the project's folder and ask for what you want:</p>
-<pre tabindex="0"><code>Add a pond next to the house and put a few bushes around it.</code></pre>
+<div class="listing"><div class="code-head"><span>Prompt</span></div><pre tabindex="0"><code>Add a pond next to the house and put a few bushes around it.</code></pre></div>
 <p>The first time, the assistant asks whether it may use the server named <code>real-engine</code> from the project. After that it opens the editor by itself if it is not open yet.</p>
 <p>To start from nothing, start the assistant in any folder that has the server set up, for example the engine's own, and say what game you want. It makes the project from one of the editor's presets and opens it.</p>
 <h2 id="a-project-you-already-have">A project you already have</h2>
@@ -95,11 +95,11 @@
 <p>The assistant can change and save scenes and materials of the open project, and it can close the editor. It cannot leave a scene with unsaved changes without saying whether to save or discard them, and a dialog that the editor shows you stays yours to answer.</p>
 <h2 id="other-assistants">Other assistants</h2>
 <p>Any program that speaks the Model Context Protocol over standard input and output can start <code>real_mcp</code>:</p>
-<pre tabindex="0"><code>real_mcp [--project &lt;folder&gt;] [--editor &lt;program&gt;]</code></pre>
+<div class="listing"><div class="code-head"><span>Command</span></div><pre tabindex="0"><code>real_mcp [--project &lt;folder&gt;] [--editor &lt;program&gt;]</code></pre></div>
 <p>Without <code>--project</code>, the folder it is started in is the project. Without <code>--editor</code>, it starts the <code>real_editor</code> next to itself, or the program named in the environment variable <code>REAL_EDITOR</code>. A game that opens the editor from its own program, to bring its own components, names that program there.</p>
 <h2 id="adding-tools">Adding tools</h2>
 <p>Tools are plain functions. All are listed in <code>TOOLS</code> in <code>crates/real_editor/src/assistant/tools.rs</code>, where most of them are too. Those for prefabs, the interface, particles and animations have files of their own next to it. Write the function, add it to <code>TOOLS</code>, and run</p>
-<pre tabindex="0"><code>cargo run -p real_editor -- --tools docs/assistant-tools.md</code></pre>
+<div class="listing"><div class="code-head"><span>Command</span></div><pre tabindex="0"><code>cargo run -p real_editor -- --tools docs/assistant-tools.md</code></pre></div>
 <p><code>real_mcp</code> asks the editor for its tools, so it needs no change, and an assistant that is connected hears about new tools when the editor is opened again.</p>
 </article></main>
 </div>

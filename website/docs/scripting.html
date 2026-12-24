@@ -69,7 +69,7 @@
 <h2 id="a-first-script">A first script</h2>
 <p>Select an object in the editor, press <strong>Add script</strong>, then <strong>New script…</strong>. The file opens in the program your computer uses for <code>.lua</code> files.</p>
 <figure style="max-width:960px"><a class="zoom" href="../img/docs/script.webp"><img src="../img/docs/script.webp" srcset="../img/docs/script-small.webp 1000w, ../img/docs/script.webp 1920w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1920" height="1152" loading="lazy" alt="The editor with a selected object whose script shows its values in the inspector"></a><figcaption>A script on an object. The values at its top are fields in the inspector.</figcaption></figure>
-<pre tabindex="0"><code><span class="k">local</span> Player = {
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code><span class="k">local</span> Player = {
 	speed = 5, <span class="c">-- can be changed in the inspector</span>
 }
 
@@ -84,19 +84,19 @@
 	entity.position = entity.position + input.direction() * self.speed * dt
 <span class="k">end</span>
 
-<span class="k">return</span> Player</code></pre>
+<span class="k">return</span> Player</code></pre></div>
 <ul><li><code>self</code> belongs to one object. Keep your own values in it.</li><li><code>self.entity</code> is the object in the scene.</li><li>Numbers, text, true/false and <code>vec(x, y, z)</code> in the table at the top appear in the inspector. Names that start with <code>_</code> do not.</li><li>Saving the file changes the running game at once. Objects keep their values.</li></ul>
 <h2 id="when-functions-are-called">When functions are called</h2>
 <div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Function</th><th scope="col">When</th></tr></thead><tbody><tr><td><code>start()</code></td><td>Once, before the first update</td></tr><tr><td><code>update(dt)</code></td><td>Every frame</td></tr><tr><td><code>fixed_update(dt)</code></td><td>60 times a second, before each physics step. Move physics objects here</td></tr><tr><td><code>on_touch(other)</code></td><td>Something started touching this object, or entered its sensor</td></tr><tr><td><code>on_leave(other)</code></td><td>It stopped touching</td></tr><tr><td><code>on_click(button)</code></td><td>A button of the interface was pressed: this object, or one inside of it</td></tr><tr><td><code>on_animation_end(name)</code></td><td>An animation that does not repeat is over, here or on something that belongs to this object</td></tr><tr><td><code>on_change(bar, value)</code></td><td>The player moved a slider, in the same way</td></tr><tr><td><code>on_toggle(part, on)</code></td><td>The player turned a switch, a checkbox or a tab on or off</td></tr><tr><td><code>on_choose(part, index, text)</code></td><td>The player chose another option of a choice, counted from 0</td></tr><tr><td><code>on_type(field, text)</code></td><td>The player changed what is written in a text field</td></tr><tr><td><code>on_submit(field, text)</code></td><td>The player ended writing with Enter</td></tr><tr><td><code>on_close(window)</code></td><td>A window of the interface was closed</td></tr></tbody></table></div>
 <h2 id="vectors">Vectors</h2>
 <p><code>vec(1, 2, 3)</code> has <code>x</code>, <code>y</code> and <code>z</code>. Vectors can be added, subtracted, and multiplied or divided by a number. They have <code>length()</code>, <code>normalized()</code>, <code>dot(other)</code>, <code>cross(other)</code>, <code>distance(other)</code>, <code>lerp(other, part)</code>, <code>limited(longest)</code> and <code>copy()</code>.</p>
 <p>Reading <code>entity.position</code> gives a copy, so change it as a whole:</p>
-<pre tabindex="0"><code><span class="k">local</span> place = entity.position
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code><span class="k">local</span> place = entity.position
 place.y = 0
-entity.position = place</code></pre>
+entity.position = place</code></pre></div>
 <p>In 2D, <code>z</code> decides what is drawn in front.</p>
 <h2 id="waiting">Waiting</h2>
-<pre tabindex="0"><code>self:after(2, <span class="k">function</span>() self.entity:destroy() <span class="k">end</span>)
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code>self:after(2, <span class="k">function</span>() self.entity:destroy() <span class="k">end</span>)
 <span class="k">local</span> blinking = self:every(0.5, <span class="k">function</span>() print(<span class="s">&quot;blink&quot;</span>) <span class="k">end</span>)
 self:cancel(blinking)
 
@@ -104,18 +104,18 @@ self:task(<span class="k">function</span>()
 	print(<span class="s">&quot;three&quot;</span>)
 	wait(1)
 	print(<span class="s">&quot;two&quot;</span>)
-<span class="k">end</span>)</code></pre>
+<span class="k">end</span>)</code></pre></div>
 <p>To change something smoothly, use <code>tween</code>. It calls the function every frame with a number that goes from 0 to 1:</p>
-<pre tabindex="0"><code><span class="k">local</span> from, to = self.entity.position, vec(0, 5, 0)
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code><span class="k">local</span> from, to = self.entity.position, vec(0, 5, 0)
 self:tween(0.5, <span class="k">function</span>(part)
 	self.entity.position = from:lerp(to, part)
-<span class="k">end</span>, { ease = <span class="s">&quot;bounce&quot;</span>, done = <span class="k">function</span>() print(<span class="s">&quot;there&quot;</span>) <span class="k">end</span> })</code></pre>
+<span class="k">end</span>, { ease = <span class="s">&quot;bounce&quot;</span>, done = <span class="k">function</span>() print(<span class="s">&quot;there&quot;</span>) <span class="k">end</span> })</code></pre></div>
 <p><code>ease</code> can be <code>&quot;smooth&quot;</code> (the usual one), <code>&quot;linear&quot;</code>, <code>&quot;in&quot;</code>, <code>&quot;out&quot;</code>, <code>&quot;back&quot;</code> (goes a little too far) or <code>&quot;bounce&quot;</code>.</p>
 <figure data-clips style="max-width:768px"><div class="clip"><img src="../clips/docs/easing.webp" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="960" height="540" aria-label="Six balls move from side to side at the same time, each with another easing, with the name of it next to the ball"><source src="../clips/docs/easing.mp4" type="video/mp4"></video></div><figcaption>The six kinds of <code>ease</code>, started at the same moment.</figcaption></figure>
 <h2 id="loading">Loading</h2>
 <p>Before a game starts, it loads the images and models of its first scene. The others follow while it runs, so a large game starts as fast as a small one. They can be used from the start, but they are not shown until they are there. If only the low-poly version of a model is there, it stands in for the full one.</p>
 <p><code>scene.load</code> waits: this scene goes on until the other one is loaded, and then changes without a stop. To make that wait short, or to show it, tell the engine early where the player will go:</p>
-<pre tabindex="0"><code><span class="k">function</span> Door:start()
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code><span class="k">function</span> Door:start()
 	loading.start(<span class="s">&quot;cave&quot;</span>)
 <span class="k">end</span>
 
@@ -125,13 +125,13 @@ self:tween(0.5, <span class="k">function</span>(part)
 
 <span class="k">function</span> Door:on_touch(other)
 	scene.load(<span class="s">&quot;cave&quot;</span>)
-<span class="k">end</span></code></pre>
+<span class="k">end</span></code></pre></div>
 <p>The same works for a prefab, a model or an image, such as a large enemy that comes later: <code>loading.is_ready</code> says whether it would show right away. The engine finds out what a scene needs from the names in its file and in its prefabs, materials and scripts. A name that a script puts together from parts is not found: call <code>loading.start</code> for it.</p>
 <h2 id="animations">Animations</h2>
 <p><a href="animation.html">Animation</a> explains how characters and sprites move.</p>
 <h2 id="saving">Saving</h2>
 <p><code>save.write</code> keeps a value for the next time the game is played, and <code>save.read</code> gives it back, or nil when there is none:</p>
-<pre tabindex="0"><code><span class="k">function</span> Score:start()
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code><span class="k">function</span> Score:start()
 	self.best = save.read(<span class="s">&quot;best&quot;</span>) <span class="k">or</span> 0
 <span class="k">end</span>
 
@@ -139,27 +139,27 @@ self:tween(0.5, <span class="k">function</span>(part)
 	<span class="k">if</span> points &gt; self.best <span class="k">then</span>
 		save.write(<span class="s">&quot;best&quot;</span>, points)
 	<span class="k">end</span>
-<span class="k">end</span></code></pre>
+<span class="k">end</span></code></pre></div>
 <p>A value is a number, text, true or false, a vector, or a table of those, so one table can hold a whole saved game. Objects cannot be saved: keep their names or positions. <code>save.write(&quot;best&quot;, nil)</code> forgets a value.</p>
 <p>On Windows, the values are files in <code>%APPDATA%\&lt;name of the game&gt;\saves</code>. In a browser, the browser keeps them for the website. A game that is tried out in the editor has its own in <code>.editor/saves</code> of the project. Delete that folder to start fresh.</p>
 <h2 id="sounds-and-music">Sounds and music</h2>
 <p>Sound files lie in the folder <code>sounds</code> of the project, as wav, ogg, mp3 or flac. <code>audio.play(&quot;coin&quot;)</code> plays one once. Music runs in a loop until other music takes its place:</p>
-<pre tabindex="0"><code><span class="k">function</span> Game:start()
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code><span class="k">function</span> Game:start()
 	audio.music(<span class="s">&quot;music&quot;</span>, { fade = 2 })
-<span class="k">end</span></code></pre>
+<span class="k">end</span></code></pre></div>
 <p>Long files are unpacked bit by bit while they play, in browsers too, so a song takes little memory. Ogg is the best choice for music: a minute has about half a megabyte. A browser stays silent until the player clicks or presses a key, and the engine pauses the music while its tab is hidden.</p>
 <p>Give players a slider for each kind of sound, and keep what they chose:</p>
-<pre tabindex="0"><code>audio.set_volume(<span class="s">&quot;music&quot;</span>, 0.5)
-save.write(<span class="s">&quot;music&quot;</span>, 0.5)</code></pre>
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code>audio.set_volume(<span class="s">&quot;music&quot;</span>, 0.5)
+save.write(<span class="s">&quot;music&quot;</span>, 0.5)</code></pre></div>
 <p>No song yet? The <a href="https://urage.net/tools/audio/beat-maker/">Beat Maker</a> by URage makes one in the browser. Save it as a wav file and put it into <code>sounds</code>. The songs of our own games come from it, too.</p>
 <h2 id="several-scripts">Several scripts</h2>
-<pre tabindex="0"><code>other:script(<span class="s">&quot;health&quot;</span>).points       <span class="c">-- a value of another object's script</span>
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code>other:script(<span class="s">&quot;health&quot;</span>).points       <span class="c">-- a value of another object's script</span>
 other:script(<span class="s">&quot;health&quot;</span>):hurt(5)      <span class="c">-- calls one of its functions</span>
 other:send(<span class="s">&quot;hurt&quot;</span>, 5)               <span class="c">-- calls it in all scripts that have it</span>
-<span class="k">local</span> Game = require(<span class="s">&quot;game&quot;</span>)        <span class="c">-- shares scripts/game.lua between scripts</span></code></pre>
+<span class="k">local</span> Game = require(<span class="s">&quot;game&quot;</span>)        <span class="c">-- shares scripts/game.lua between scripts</span></code></pre></div>
 <h2 id="text-buttons-and-bars">Text, buttons and bars</h2>
 <p><a href="interface.html">User interfaces</a> explains how to make them.</p>
-<pre tabindex="0"><code><span class="k">function</span> Menu:on_click(button)
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code><span class="k">function</span> Menu:on_click(button)
 	<span class="k">if</span> button.name == <span class="s">&quot;Play&quot;</span> <span class="k">then</span>
 		self.entity.visible = <span class="k">false</span>
 	<span class="k">end</span>
@@ -167,17 +167,17 @@ other:send(<span class="s">&quot;hurt&quot;</span>, 5)               <span class
 
 find(<span class="s">&quot;Score&quot;</span>).text = <span class="s">&quot;Score: &quot;</span> .. score
 find(<span class="s">&quot;Health&quot;</span>).value = 0.5 <span class="c">-- half full</span>
-<span class="k">if</span> input.mouse_pressed(<span class="s">&quot;left&quot;</span>) <span class="k">and</span> <span class="k">not</span> ui.hovered() <span class="k">then</span> shoot() <span class="k">end</span></code></pre>
+<span class="k">if</span> input.mouse_pressed(<span class="s">&quot;left&quot;</span>) <span class="k">and</span> <span class="k">not</span> ui.hovered() <span class="k">then</span> shoot() <span class="k">end</span></code></pre></div>
 <h2 id="any-component">Any component</h2>
 <p>Everything in the inspector can be read and changed by its name in the scene file:</p>
-<pre tabindex="0"><code>self.entity:set(<span class="s">&quot;PointLight&quot;</span>, { intensity = 5 })
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code>self.entity:set(<span class="s">&quot;PointLight&quot;</span>, { intensity = 5 })
 print(self.entity:get(<span class="s">&quot;PointLight&quot;</span>).intensity)
-spawn({ name = <span class="s">&quot;Box&quot;</span>, MeshRenderer = {}, Collider = {}, RigidBody = {} }, vec(0, 5, 0))</code></pre>
+spawn({ name = <span class="s">&quot;Box&quot;</span>, MeshRenderer = {}, Collider = {}, RigidBody = {} }, vec(0, 5, 0))</code></pre></div>
 <h2 id="mistakes">Mistakes</h2>
 <p>A mistake is shown in the console with the file and line. That script then rests on that object until the file is fixed, and everything else goes on. Endless loops are stopped. Scripts cannot reach files or programs on the computer.</p>
 <figure style="max-width:888px"><a class="zoom" href="../img/docs/mistake.webp"><img src="../img/docs/mistake.webp" srcset="../img/docs/mistake-small.webp 1000w, ../img/docs/mistake.webp 1110w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1110" height="532" loading="lazy" alt="The console names the script, the line and what went wrong"></a><figcaption>A mistake in the console, with its file and line.</figcaption></figure>
 <h2 id="adding-functions-from-rust">Adding functions from Rust</h2>
-<pre tabindex="0"><code>app.world.resource_mut::&lt;ScriptApi&gt;().function(
+<div class="listing"><div class="code-head"><span>Rust</span></div><pre tabindex="0"><code>app.world.resource_mut::&lt;ScriptApi&gt;().function(
     <span class="s">&quot;game.add_score&quot;</span>,
     <span class="s">&quot;points&quot;</span>,
     <span class="s">&quot;Adds to the score&quot;</span>,
@@ -185,7 +185,7 @@ spawn({ name = <span class="s">&quot;Box&quot;</span>, MeshRenderer = {}, Collid
         world.resource_mut::&lt;Score&gt;().0 += args.number(0)?;
         Ok(())
     },
-);</code></pre>
+);</code></pre></div>
 <p><a href="rust.html#functions-for-scripts">Games in Rust</a> shows where this code goes.</p>
 </article></main>
 </div>

@@ -83,32 +83,32 @@
 <p>The material <strong>rock</strong> and the meshes <strong>rock</strong>, <strong>tall rock</strong> and <strong>flat rock</strong> come with the engine. Other materials melt too, and keep their colors where they were not hit.</p>
 <h2 id="in-scripts">In scripts</h2>
 <p>Heat something without a weapon, for example around a torch or a lava pool:</p>
-<pre tabindex="0"><code><span class="k">function</span> Torch:update(dt)
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code><span class="k">function</span> Torch:update(dt)
     <span class="c">-- Place, radius, and how much hotter it gets in one second.</span>
     melt.heat(self.entity.world_position, 0.5, 4 * dt)
-<span class="k">end</span></code></pre>
+<span class="k">end</span></code></pre></div>
 <p>Rock softens at a heat of 1.5, and nothing gets hotter than 3. With a second place at the end, <code>melt.heat(from, 0.2, 9 * dt, to)</code> heats along a line. An explosion cuts its crater at once:</p>
-<pre tabindex="0"><code>melt.blast(place, 1.2)</code></pre>
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code>melt.blast(place, 1.2)</code></pre></div>
 <p>Ask what happened:</p>
-<pre tabindex="0"><code><span class="k">if</span> melt.gone(find(<span class="s">&quot;Door&quot;</span>)) &gt; 0.3 <span class="k">then</span>
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code><span class="k">if</span> melt.gone(find(<span class="s">&quot;Door&quot;</span>)) &gt; 0.3 <span class="k">then</span>
     find(<span class="s">&quot;Hint&quot;</span>).text = <span class="s">&quot;The way is free&quot;</span>
-<span class="k">end</span></code></pre>
+<span class="k">end</span></code></pre></div>
 <p><code>melt.gone</code> gives how much of an object is gone, from 0 to 1. <code>melt.temperature(place)</code> says how hot it is there, <code>melt.is_hot()</code> whether anything still glows, and <code>melt.ray(origin, direction)</code> what a look through the holes meets. <code>melt.reset()</code> makes everything whole again.</p>
 <p>Weapons listen to scripts as well. This turret burns whoever comes near, and the rock in between:</p>
-<pre tabindex="0"><code><span class="k">function</span> Turret:update()
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code><span class="k">function</span> Turret:update()
     <span class="k">local</span> player = find(<span class="s">&quot;Player&quot;</span>)
     <span class="k">local</span> near = player.position:distance(self.entity.position) &lt; 12
     melt.aim(self.entity, player.position)
     melt.hold(self.entity, near)
-<span class="k">end</span></code></pre>
+<span class="k">end</span></code></pre></div>
 <p><code>melt.fire(weapon)</code> shoots once, and <code>melt.target(weapon)</code> says what it hits. For phones, give fingers a button: <code>melt.hold(weapon, button.held)</code>. In C# the same functions are in <code>Melt</code>, such as <code>Melt.Blast(place, 1.2f)</code>. In JavaScript two words are written together, as in <code>melt.isHot()</code>. All of them are in the <a href="script-api.html">script functions</a>.</p>
 <h2 id="in-rust">In Rust</h2>
 <p>The crate is <code>real_melt</code>, and the weapons are in <code>real_runtime</code>:</p>
-<pre tabindex="0"><code><span class="k">let</span> hole = real_melt::Heat { melt: 1.5, ..real_melt::Heat::ball(place, 0.6, 2.0) };
-real_melt::heat(world, &amp;hole);</code></pre>
+<div class="listing"><div class="code-head"><span>Rust</span></div><pre tabindex="0"><code><span class="k">let</span> hole = real_melt::Heat { melt: 1.5, ..real_melt::Heat::ball(place, 0.6, 2.0) };
+real_melt::heat(world, &amp;hole);</code></pre></div>
 <h2 id="meltdown">Meltdown</h2>
 <p><code>games/meltdown</code> is a small game with all of this: a quarry, five crystals locked up in rock, and all four weapons. It works with a mouse, a gamepad and fingers. Open it in the editor, or play it:</p>
-<pre tabindex="0"><code>cargo run -p real_demos --example meltdown</code></pre>
+<div class="listing"><div class="code-head"><span>Command</span></div><pre tabindex="0"><code>cargo run -p real_demos --example meltdown</code></pre></div>
 <figure style="max-width:960px"><a class="zoom" href="../img/docs/melt-quarry.webp"><img src="../img/docs/melt-quarry.webp" srcset="../img/docs/melt-quarry-small.webp 1000w, ../img/docs/melt-quarry.webp 1600w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1600" height="900" loading="lazy" alt="The quarry of Meltdown"></a><figcaption>Meltdown: the light of the crystals shows where they are</figcaption></figure>
 <h2 id="good-to-know">Good to know</h2>
 <ul><li>Rock that is cold costs nothing. While something glows, the heat takes some time of the processor, and more <strong>Detail</strong> takes more.</li><li>On the lower quality levels the rock has simpler light and fewer sparks fly. The holes stay the same.</li><li>Things that fall and roll, with a dynamic <strong>RigidBody</strong>, get holes too, but keep the shape they had for collisions.</li><li>Small pieces that lose their hold fall down. Large ones stay where they are.</li><li>Holes are not kept in saved games.</li><li>Closed meshes work best. A plane has no inside that could melt.</li><li>Ground is another matter: <a href="terrain.html">ground to dig in</a> can be dug, but does not melt.</li></ul>

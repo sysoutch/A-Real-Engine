@@ -318,7 +318,18 @@ fn vertex(point: Point) -> Point {   // optional: position, normal, local, uv, c
 
 ## Paths, roads and grass
 
-- Kinds for paths: "Straight path", "Path bend", "Path crossing", "Railway
+- Prints and dust below feet: `Footsteps` (`"()"` is enough) on whoever walks, next to
+  its `Collider` or with `below`. The color and kind come from the ground by themselves,
+  so never play "dust" in a script for steps and landings.
+- A path or road over any ground is one object with `Pathway`. Kinds: "Footpath",
+  "Cobbled path", "Gravel path", "Sandy path", "Snowy path", "Road", "Pavement".
+  Give it `points` as seen from the object (their height does not matter, it lies
+  on the ground), `width`, `surface` (Earth, Concrete, Asphalt, Cobblestones,
+  Gravel, Sand, Snow, Ice), `sides` (None, Stones, Cobblestones, Grass, Dirt,
+  Snow, Ice), `lines` (None, Middle, MiddleAndSides) and `closed: true` for a
+  loop. It looks right in both styles. Use this first. It has no collider: the
+  ground below it is what players stand on.
+- Square pieces for games on a grid: "Straight path", "Path bend", "Path crossing", "Railway
   track" and "Railway bend". Each is a square of 8 by 8 meters. Put them 8
   meters apart and turn them in steps of 90 degrees, so that they meet.
 - To change what a path is made of, copy its material with `material_set`

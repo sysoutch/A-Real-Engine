@@ -147,6 +147,44 @@ for (const stage of document.querySelectorAll(".stage")) {
 }
 
 // Shows one language at a time.
+// A button that copies the code that `find` gives.
+function copier(find) {
+  const button = make("button", { type: "button", className: "copy" });
+  const icon = make("span", { className: "icon copy-sign" });
+  const word = make("span", { className: "word", textContent: "Copy" });
+  button.setAttribute("aria-label", "Copy the code");
+  icon.setAttribute("aria-hidden", "true");
+  word.setAttribute("role", "status");
+  button.append(icon, word);
+  let timer;
+  button.addEventListener("click", async () => {
+    const code = find();
+    let copied = true;
+    try {
+      await navigator.clipboard.writeText(`${code.textContent}\n`);
+    } catch {
+      // The browser does not allow it. Then the code is at least selected.
+      copied = false;
+      getSelection().selectAllChildren(code);
+    }
+    button.classList.toggle("done", copied);
+    icon.className = `icon ${copied ? "check" : "copy-sign"}`;
+    word.textContent = copied ? "Copied" : "Selected";
+    button.setAttribute("aria-label", copied ? "Copied" : "Selected, copy it with your keyboard");
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      button.classList.remove("done");
+      icon.className = "icon copy-sign";
+      word.textContent = "Copy";
+      button.setAttribute("aria-label", "Copy the code");
+    }, 2000);
+  });
+  return button;
+}
+for (const listing of document.querySelectorAll(".listing")) {
+  listing.querySelector(".code-head").append(copier(() => listing.querySelector("pre")));
+}
+
 for (const box of document.querySelectorAll("[data-tabs]")) {
   const panels = [...box.querySelectorAll("[data-tab]")];
   const list = make("div", { className: "tabs", role: "tablist" });
@@ -176,7 +214,9 @@ for (const box of document.querySelectorAll("[data-tabs]")) {
     tabs[next].focus();
   });
   list.append(...tabs);
-  box.prepend(list);
+  const head = make("div", { className: "code-head" });
+  head.append(list, copier(() => panels.find((panel) => !panel.hidden).querySelector("pre")));
+  box.prepend(head);
   box.classList.add("tabbed");
   show(0);
 }

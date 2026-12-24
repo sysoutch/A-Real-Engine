@@ -974,6 +974,64 @@ fn projects_are_not_made_over_other_files() {
 }
 
 #[test]
+fn points_of_a_path_are_moved_added_and_deleted_with_the_mouse() {
+    let folder = Folder::new("paths");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, &empty(false));
+    robot.wait(1);
+    robot.workspace().run(Action::Create("Footpath", None));
+    robot.wait(2);
+    let id = robot.workspace().selection[0];
+    let points = |robot: &mut Robot| {
+        let node = robot.workspace().document.get(id).unwrap();
+        let text = &node.components["Pathway"];
+        text.into_rust::<real_paths::Pathway>().unwrap().points
+    };
+    let places = |robot: &mut Robot| {
+        let workspace = robot.workspace();
+        let entity = workspace.live.entity(id).unwrap();
+        let places = real_paths::places(&workspace.live.app.world, entity).unwrap();
+        let screen = workspace.camera.screen(workspace.view_rect);
+        let seen = |all: &[Vec3]| {
+            let all = all.iter().map(|place| screen.project(*place).unwrap());
+            all.collect::<Vec<_>>()
+        };
+        (seen(&places.points), seen(&places.between))
+    };
+    let camera = &mut robot.workspace().camera;
+    camera.turn_to(0.0, -0.9);
+    camera.look_at(Vec3::ZERO, 16.0);
+    robot.wait(1);
+    let before = points(&mut robot);
+    let from = places(&mut robot).0[2];
+    robot.drag(from, from + egui::vec2(0.0, 60.0));
+    let moved = points(&mut robot);
+    assert_eq!(moved.len(), before.len());
+    assert!(moved[2].z > before[2].z + 0.5, "{moved:?}");
+    assert_eq!(moved[1], before[1]);
+
+    // A plus between two points makes a new one.
+    let from = places(&mut robot).1[0];
+    robot.drag(from, from + egui::vec2(0.0, -50.0));
+    let more = points(&mut robot);
+    assert_eq!(more.len(), before.len() + 1);
+    assert_eq!((more[0], more[2]), (moved[0], moved[1]));
+
+    // Delete takes away the point and not the path. Each step can be undone.
+    let workspace = robot.workspace();
+    assert!(workspace.delete_path_point());
+    robot.wait(1);
+    assert_eq!(points(&mut robot), moved);
+    assert_eq!(robot.workspace().selection, [id]);
+    assert!(!robot.workspace().delete_path_point());
+    robot.workspace().undo();
+    robot.workspace().undo();
+    robot.workspace().undo();
+    robot.wait(1);
+    assert_eq!(points(&mut robot), before);
+}
+
+#[test]
 fn ground_is_shaped_with_a_brush_and_saved() {
     use real_terrain::Tool as Way;
     let folder = Folder::new("ground");

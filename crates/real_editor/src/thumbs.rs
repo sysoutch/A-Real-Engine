@@ -243,6 +243,7 @@ impl Workspace {
         real_animation::preview(&mut world.app.world, None);
         // Two times, because light in caves comes a little later.
         while real_terrain::refresh(&mut world.app.world, None) {}
+        real_paths::refresh(&mut world.app.world);
         world.app.update_transforms();
         let entity = world.entity(shown)?;
         let bounds = self.thumbs.picker.whole(&world.app.world, entity);

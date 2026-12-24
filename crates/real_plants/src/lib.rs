@@ -64,7 +64,7 @@ pub struct Plant {
     /// How many flowers grow between leaves, from 0 to 1. Firs have none.
     pub blossoms: f32,
     pub blossom_color: Vec3,
-    /// How far its crown sways. Usual is 1, and 0 stands still.
+    /// How far it sways. Usual is 1, and 0 stands still.
     pub wind: f32,
     /// The trunk stops what runs into it. Bushes never do.
     pub solid: bool,
@@ -248,8 +248,8 @@ struct Kept {
     crown: Grown,
 }
 
-/// Its color, and whether it is drawn like a cartoon.
-type BarkLook = (Vec3, bool);
+/// Its color, whether it is drawn like a cartoon, and how far it sways.
+type BarkLook = (Vec3, bool, f32);
 
 /// Everything that grew so far, for the next plant with the same numbers.
 #[derive(Resource, Default, Clone)]
@@ -271,6 +271,9 @@ struct LeafLook {
     wind: f32,
     toon: bool,
 }
+
+/// How far the top of a tree as tall as a house sways, in meters.
+const SWAY: f32 = 0.05;
 
 /// So many shapes or pictures are kept before unused ones are written over.
 /// Pulling a slider makes a new one with every step.
@@ -299,7 +302,7 @@ fn grow(world: &mut World, entity: Entity) {
     let plant = plant.sound();
     let mut garden = world.remove_resource::<Garden>().unwrap_or_default();
     let kept = garden.shape(world, &plant);
-    let wood = garden.wood(world, plant.wood_color, plant.toon);
+    let wood = garden.wood(world, (plant.wood_color, plant.toon, plant.wind));
     let leaves = garden.leaves(world, &plant);
     let mut materials = world.resource_mut::<Assets<Material>>();
     let plain =
@@ -419,8 +422,6 @@ impl Garden {
         let image = put(images, picture, old.as_ref().map(|old| old.2));
         /// Low, or crowns get thin from afar.
         const CUTOUT: f32 = 0.35;
-        /// How far the top of a tree as tall as a house sways, in meters.
-        const SWAY: f32 = 0.05;
         let material = Material {
             texture: Some(image),
             transparency: Transparency::Cutout(CUTOUT),
@@ -433,12 +434,9 @@ impl Garden {
         material
     }
 
-    fn wood(&mut self, world: &mut World, color: Vec3, toon: bool) -> Handle<Material> {
-        if let Some((_, material, _)) = self
-            .woods
-            .iter()
-            .find(|(known, ..)| *known == (color, toon))
-        {
+    fn wood(&mut self, world: &mut World, look: BarkLook) -> Handle<Material> {
+        let (color, toon, wind) = look;
+        if let Some((_, material, _)) = self.woods.iter().find(|(known, ..)| *known == look) {
             return *material;
         }
         let mut old = None;
@@ -451,14 +449,18 @@ impl Garden {
         let images = &mut world.resource_mut::<Assets<Image>>();
         let bark = put(images, bark, old.as_ref().map(|old| old.2[0]));
         let bumps = put(images, bumps, old.as_ref().map(|old| old.2[1]));
+        // Nothing of it is cut out, but only what could be sways in the wind. It
+        // leans as far as the crown around it.
         let material = Material {
             texture: Some(bark),
             normal_texture: Some(bumps),
+            transparency: Transparency::Cutout(0.001),
             ..matte(toon)
-        };
+        }
+        .with_sway(wind.max(0.0) * SWAY);
         let materials = &mut world.resource_mut::<Assets<Material>>();
         let material = put(materials, material, old.map(|old| old.1));
-        self.woods.push(((color, toon), material, [bark, bumps]));
+        self.woods.push((look, material, [bark, bumps]));
         material
     }
 }

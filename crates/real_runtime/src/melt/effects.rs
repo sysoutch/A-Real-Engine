@@ -35,7 +35,7 @@ const CHUNK_STEPS: usize = 10;
 struct Chunks([Handle<Material>; CHUNK_STEPS]);
 
 /// How much of the particles a computer has to draw.
-pub(super) fn share(world: &World) -> f32 {
+pub(crate) fn share(world: &World) -> f32 {
     match world.get_resource::<Quality>().map(|quality| quality.level) {
         Some(QualityLevel::Lowest) => 0.35,
         Some(QualityLevel::Low) => 0.5,

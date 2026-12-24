@@ -16,7 +16,7 @@ editor, where the [tools](assistant-tools.md) are.
 Projects made in the hub, or by the assistant itself, have everything set up.
 Start your assistant in the project's folder and ask for what you want:
 
-```
+```prompt
 Add a pond next to the house and put a few bushes around it.
 ```
 

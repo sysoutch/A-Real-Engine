@@ -70,7 +70,7 @@
 <h2 id="a-first-script">A first script</h2>
 <p>Select an object in the editor, press <strong>Add script</strong>, then <strong>New script…</strong>, and choose <strong>JavaScript</strong> or <strong>TypeScript</strong>.</p>
 <figure style="max-width:640px"><a class="zoom" href="../img/docs/new-javascript.webp"><img src="../img/docs/new-javascript.webp" width="800" height="480" loading="lazy" alt="The window for a new script, with a name and the choice between Lua, JavaScript, TypeScript and C#"></a><figcaption>A new script in JavaScript.</figcaption></figure>
-<pre tabindex="0"><code><span class="k">export</span> <span class="k">default</span> <span class="k">class</span> Player <span class="k">extends</span> Script {
+<div class="listing"><div class="code-head"><span>JavaScript</span></div><pre tabindex="0"><code><span class="k">export</span> <span class="k">default</span> <span class="k">class</span> Player <span class="k">extends</span> Script {
 	speed = 5; <span class="c">// can be changed in the inspector</span>
 
 	<span class="c">// Once, before the first update.</span>
@@ -83,7 +83,7 @@
 		<span class="k">const</span> { entity } = <span class="k">this</span>;
 		entity.position = entity.position.plus(input.direction().times(<span class="k">this</span>.speed * dt));
 	}
-}</code></pre>
+}</code></pre></div>
 <ul><li><code>this</code> belongs to one object. Keep your own values in it.</li><li><code>this.entity</code> is the object in the scene. It is there from <code>start</code> on, not yet in the fields at the top and in a constructor.</li><li>Fields with a number, text, true/false or <code>vec(x, y, z)</code> appear in the inspector. Names that start with <code>_</code> or <code>#</code> do not.</li><li>Everything of the engine is there without importing it.</li></ul>
 <h2 id="names">Names</h2>
 <p>All <a href="script-api.html">script functions</a> exist, in the way names are written in JavaScript:</p>
@@ -93,15 +93,15 @@
 <p><code>send</code> also reaches scripts in other languages, and the other way round. They are told a moment later, at the latest in the next frame. <code>script(…)</code> only finds JavaScript and TypeScript.</p>
 <h2 id="vectors">Vectors</h2>
 <p>JavaScript cannot add vectors with <code>+</code>, so they have functions for it. Each returns a new vector.</p>
-<pre tabindex="0"><code><span class="k">const</span> way = target.position.minus(<span class="k">this</span>.entity.position);
-<span class="k">this</span>.entity.position = <span class="k">this</span>.entity.position.plus(way.normalized().times(speed * dt));</code></pre>
+<div class="listing"><div class="code-head"><span>JavaScript</span></div><pre tabindex="0"><code><span class="k">const</span> way = target.position.minus(<span class="k">this</span>.entity.position);
+<span class="k">this</span>.entity.position = <span class="k">this</span>.entity.position.plus(way.normalized().times(speed * dt));</code></pre></div>
 <p><code>plus</code>, <code>minus</code>, <code>times</code> and <code>dividedBy</code> (with a number or a vector), <code>negated</code>, <code>equals</code>, <code>length</code>, <code>normalized</code>, <code>dot</code>, <code>cross</code>, <code>distance</code>, <code>lerp</code>, <code>limited</code> and <code>copy</code>. <code>a === b</code> only asks if both are the same vector in memory, so use <code>a.equals(b)</code>.</p>
 <p>Reading <code>entity.position</code> gives a copy, so change it as a whole:</p>
-<pre tabindex="0"><code><span class="k">const</span> place = <span class="k">this</span>.entity.position;
+<div class="listing"><div class="code-head"><span>JavaScript</span></div><pre tabindex="0"><code><span class="k">const</span> place = <span class="k">this</span>.entity.position;
 place.y = 0;
-<span class="k">this</span>.entity.position = place;</code></pre>
+<span class="k">this</span>.entity.position = place;</code></pre></div>
 <h2 id="waiting">Waiting</h2>
-<pre tabindex="0"><code><span class="k">this</span>.after(2, () =&gt; <span class="k">this</span>.entity.destroy());
+<div class="listing"><div class="code-head"><span>JavaScript</span></div><pre tabindex="0"><code><span class="k">this</span>.after(2, () =&gt; <span class="k">this</span>.entity.destroy());
 <span class="k">const</span> blinking = <span class="k">this</span>.every(0.5, () =&gt; print(<span class="s">&quot;blink&quot;</span>));
 <span class="k">this</span>.cancel(blinking);
 
@@ -116,26 +116,26 @@ place.y = 0;
 <span class="k">const</span> <span class="k">from</span> = <span class="k">this</span>.entity.position;
 <span class="k">this</span>.tween(0.5, (part) =&gt; {
 	<span class="k">this</span>.entity.position = <span class="k">from</span>.lerp(vec(0, 5, 0), part);
-}, { ease: <span class="s">&quot;bounce&quot;</span>, done: () =&gt; print(<span class="s">&quot;there&quot;</span>) });</code></pre>
+}, { ease: <span class="s">&quot;bounce&quot;</span>, done: () =&gt; print(<span class="s">&quot;there&quot;</span>) });</code></pre></div>
 <p><code>async</code>, <code>await</code>, promises and <code>setTimeout</code> cannot be used with the engine, because it only listens while it runs a script. Use the functions above.</p>
 <h2 id="several-files">Several files</h2>
-<pre tabindex="0"><code><span class="c">// scripts/game.js</span>
+<div class="listing"><div class="code-head"><span>JavaScript</span></div><pre tabindex="0"><code><span class="c">// scripts/game.js</span>
 <span class="k">export</span> <span class="k">const</span> game = { score: 0 };
 <span class="k">export</span> <span class="k">function</span> addPoints(points) {
 	game.score += points;
 }
 
 <span class="c">// scripts/coin.js</span>
-<span class="k">import</span> { addPoints, game } <span class="k">from</span> <span class="s">&quot;./game.js&quot;</span>;</code></pre>
+<span class="k">import</span> { addPoints, game } <span class="k">from</span> <span class="s">&quot;./game.js&quot;</span>;</code></pre></div>
 <ul><li>A file is looked for next to the one that imports it (<code>&quot;./game.js&quot;</code>), or in the project and its <code>scripts</code> folder (<code>&quot;game&quot;</code>).</li><li>All scripts share one copy of each file. So a value that changes belongs into an object, as above. Importing a <code>let</code> by its name is an error.</li><li><code>import()</code> with brackets and packages from npm do not work. A library that is one file with <code>export</code> and needs nothing from a browser or Node can be copied into the project.</li></ul>
 <h2 id="saving">Saving</h2>
 <p><code>save.write</code> keeps a value for the next time the game is played. <code>save.read</code> gives it back, or <code>null</code> when there is none:</p>
-<pre tabindex="0"><code><span class="k">const</span> best = save.read(<span class="s">&quot;best&quot;</span>) ?? 0;
-<span class="k">if</span> (points &gt; best) save.write(<span class="s">&quot;best&quot;</span>, points);</code></pre>
+<div class="listing"><div class="code-head"><span>JavaScript</span></div><pre tabindex="0"><code><span class="k">const</span> best = save.read(<span class="s">&quot;best&quot;</span>) ?? 0;
+<span class="k">if</span> (points &gt; best) save.write(<span class="s">&quot;best&quot;</span>, points);</code></pre></div>
 <p><a href="scripting.html#saving">Scripting</a> says what can be saved, and where it goes.</p>
 <h2 id="typescript">TypeScript</h2>
 <p>Files that end in <code>.ts</code> can be mixed with <code>.js</code>. Nothing has to be built: the engine takes the types out when it loads the file, and does not check them. Your code editor does that.</p>
-<pre tabindex="0"><code><span class="k">import</span> <span class="k">type</span> { Weapon } <span class="k">from</span> <span class="s">&quot;./weapons.ts&quot;</span>;
+<div class="listing"><div class="code-head"><span>TypeScript</span></div><pre tabindex="0"><code><span class="k">import</span> <span class="k">type</span> { Weapon } <span class="k">from</span> <span class="s">&quot;./weapons.ts&quot;</span>;
 
 <span class="k">export</span> <span class="k">default</span> <span class="k">class</span> Enemy <span class="k">extends</span> Script {
 	health: <span class="k">number</span> = 3;
@@ -144,7 +144,7 @@ place.y = 0;
 	onTouch(other: Entity): <span class="k">void</span> {
 		other.send(<span class="s">&quot;hurt&quot;</span>, 1);
 	}
-}</code></pre>
+}</code></pre></div>
 <p>What needs more than taking types out does not work, and the console says so:</p>
 <div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Instead of</th><th scope="col">Write</th></tr></thead><tbody><tr><td><code>enum Color { Red }</code></td><td><code>const Color = { Red: &quot;red&quot; } as const</code></td></tr><tr><td><code>constructor(private speed: number)</code></td><td>A field, and set it in the constructor</td></tr><tr><td><code>&lt;Weapon&gt;thing</code></td><td><code>thing as Weapon</code></td></tr><tr><td><code>namespace Tools { … }</code></td><td>A file of its own</td></tr><tr><td><code>import { Weapon }</code> for a type</td><td><code>import type { Weapon }</code> or <code>import { type Weapon }</code></td></tr></tbody></table></div>
 <p>Decorators do not work either.</p>

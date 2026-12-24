@@ -1,7 +1,7 @@
 //! Lets grass stand on the ground, wherever it is green.
 
 use real_engine::glam::{Vec2, Vec3, Vec4};
-use real_engine::render::{Material, Mesh};
+use real_engine::render::{Material, Mesh, PathsNear};
 
 use crate::mesher::Shape;
 use crate::noise::{fbm2, hash};
@@ -42,10 +42,10 @@ fn split(shape: &Shape, cell: f32) -> [Vec<[u32; 3]>; PATCH_COUNT] {
 }
 
 /// Where grass stands on one block. `low` is where the block is in the world,
-/// and `amount` how many blades there are for each square meter.
+/// `paths` what stays clear, and `amount` how many blades there are for each square meter.
 pub(crate) fn roots(
     shape: &Shape,
-    material: &Material,
+    (material, paths): (&Material, Option<&PathsNear>),
     low: Vec3,
     cell: f32,
     amount: f32,
@@ -81,7 +81,7 @@ pub(crate) fn roots(
                 let place = mix(places, weights);
                 let world = low + place;
                 let up = mix(normals, weights).normalize_or_zero().y;
-                if up < STEEPEST {
+                if up < STEEPEST || paths.is_some_and(|paths| paths.covers(world)) {
                     continue;
                 }
                 let sky = mix(skies, weights);

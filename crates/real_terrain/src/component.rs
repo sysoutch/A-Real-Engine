@@ -106,6 +106,8 @@ struct Shown {
     version: Option<u64>,
     settings: Terrain,
     material_version: Option<u64>,
+    /// Which paths the grass keeps clear of.
+    paths_version: u64,
     /// Where it is in the world.
     matrix: Mat4,
     parts: HashMap<usize, Part>,
@@ -193,6 +195,7 @@ fn take(world: &mut World, entity: Entity, terrain: &Terrain) -> Option<Box<Show
         version: world.resource::<Assets<Volume>>().version(terrain.volume),
         settings: *terrain,
         material_version: None,
+        paths_version: 0,
         matrix: world_matrix(world, entity),
         parts: HashMap::new(),
         changed: blocks.collect(),
@@ -266,7 +269,9 @@ impl Shown {
         let materials = world.resource::<Assets<Material>>();
         let material_version = materials.version(terrain.material);
         let matrix = world_matrix(world, entity);
+        let paths_version = world.resource::<PathPlaces>().version;
         let grows_anew = material_version != self.material_version
+            || paths_version != self.paths_version
             || matrix != self.matrix
             || (terrain.grass_height, terrain.grass_amount, terrain.grass)
                 != (
@@ -275,6 +280,7 @@ impl Shown {
                     self.settings.grass,
                 );
         self.material_version = material_version;
+        self.paths_version = paths_version;
         self.matrix = matrix;
         let before = std::mem::replace(&mut self.settings, *terrain);
         if (before.solid, before.friction, before.material)
@@ -320,6 +326,10 @@ impl Shown {
                 continue;
             }
             let shape = Arc::new(shape);
+            let fine = {
+                let shape = shape.clone();
+                FineGround::new(move || shape.mesh())
+            };
             let solid = TerrainPart {
                 shape: shape.clone(),
                 solid: self.settings.solid,
@@ -328,11 +338,13 @@ impl Shown {
             match self.parts.get_mut(&block) {
                 Some(part) => {
                     part.shape = shape;
-                    world.entity_mut(part.entity).insert(solid);
+                    world.entity_mut(part.entity).insert((solid, fine));
                 }
                 None => {
                     let place = Transform::from_translation(self.low_of(block));
-                    let part = world.spawn((Generated, solid, place, ChildOf(entity))).id();
+                    let part = world
+                        .spawn((Generated, solid, fine, place, ChildOf(entity)))
+                        .id();
                     let part = Part {
                         entity: part,
                         shape,
@@ -392,7 +404,10 @@ impl Shown {
                 let material = materials.get(material).unwrap_or(&usual);
                 let low = self.matrix.transform_point3(low);
                 let amount = grass_amount.min(400.0);
-                grass::roots(&part.shape, material, low, self.volume.cell(), amount)
+                let high = low + SIDE as f32 * self.volume.cell();
+                let paths = world.resource::<PathPlaces>().near(low, high);
+                let ground = (material, paths.as_ref());
+                grass::roots(&part.shape, ground, low, self.volume.cell(), amount)
             }
             false => Default::default(),
         };

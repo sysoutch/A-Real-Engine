@@ -37,10 +37,48 @@ with grains, cracks and pebbles.
 
 ## Paths and roads
 
+**Create > Paths** has a footpath, cobblestones, gravel, sand, snow, a road with
+white lines and a pavement. Each is one object with the component `Pathway`, and
+lies on whatever ground is below it: hills, shaped ground, a flat plane.
+
+![The same eight paths on hills, once stylized and once in low poly, with stones, grass, snow and ice along their sides](../img/docs/paths.webp "Every surface in both looks. In low poly the stones and slabs are real shapes in plain colors.")
+
+Select a path to change it in the scene view:
+
+- Drag a white point to move it. The path follows the ground.
+- Drag a plus to add a point there, or to make the path longer at its ends.
+- Click a point and press <kbd>Delete</kbd> to take it away. One undo brings it back.
+
+![The editor with a selected path: white points on it, and a plus between them and beyond both ends](../img/docs/path-points.webp "Points of a path in the scene view.")
+
+| Setting | What it does |
+| --- | --- |
+| **Surface** | Earth, concrete, asphalt, cobblestones, gravel, sand, snow or ice |
+| **Sides** | Nothing, stones, cobblestones, grass, dirt, snow or ice along both sides |
+| **Lines** | White dashes in the middle of a road, or also a line along each side |
+| **Smooth** | Round bends. Without it the path goes straight from point to point |
+| **Closed** | Leads back to its first point, for a race track or around a pond |
+| **On ground** | Without it the path stays at the height of its points, such as on a bridge |
+| **Layer** | Where two paths cross, the higher number lies on top |
+
+Grass that grows on shaped ground leaves a path free by itself. Paths are only
+something to look at: the ground below them is what players walk on. In code,
+spawn a `Pathway` from the crate `real_paths`:
+
+```rust
+commands.spawn(Pathway {
+    surface: Road::Cobblestones,
+    sides: PathSide::Stones,
+    ..Pathway::new([Vec3::ZERO, Vec3::new(8.0, 0.0, 3.0), Vec3::new(15.0, 0.0, 0.0)])
+});
+```
+
+## Paths painted into the ground
+
 Pick a **Path** on a ground material: straight, a bend or a crossing. It goes
 through the whole square, and **Path width** says how much of it the path takes
-up. Squares with the same width fit together. **Create > Paths** has ready
-pieces of 8 by 8 meters. With a **Texture** instead, every brown or gray place in
+up. Squares with the same width fit together. **Create > Path tiles** has
+ready pieces of 8 by 8 meters, which suit games on a grid. With a **Texture** instead, every brown or gray place in
 the picture is a path, and the picture's alpha says where the road is laid.
 
 Then choose two things. Every road goes with every edge:
@@ -258,6 +296,35 @@ Trails are kept in a square of the world, set in the scene's environment:
 side, so a smaller one gives finer trails: 32 units wide is fine enough for
 footprints. **Snow trail refill** lets snow cover the trails again after that
 many seconds. **Trail depth** on the material sets how strong they look.
+
+## Footprints and dust
+
+Add a `Footsteps` component to a player or anything else that walks. It leaves
+prints and dust where its feet touch the ground, and both fit what is below them:
+
+![The same steps on seven kinds of ground](../img/docs/footsteps.webp "The same steps on snow, sand, earth, grass, ice, wet stone and a snowy path")
+
+| Ground | Prints | What flies up |
+| --- | --- | --- |
+| Snow | deep and blue | white powder |
+| Sand | deep | sand in its own color |
+| Earth, ash | deep | dust in its own color |
+| Grass | pressed down | bits of grass |
+| Ice | faint | nothing |
+| Stone, wood, metal | only from wet feet | nothing |
+| Shallow water | none, but feet stay wet for a few steps | drops |
+
+There is nothing to set up on the ground: it is read from the materials, from
+paths and roads, and from what is painted on a terrain. A landing raises more than
+a step, and running more than walking. Prints ride along on a raft or an ice floe,
+and they fade after `lasts` seconds. Who only stands on something that moves leaves
+none.
+
+`dust` makes it more or less, `prints` turns the prints off, and `size`, `stride`
+and `apart` fit them to larger or smaller feet. `below` says how far under the
+object its feet are, if it has no collider. Where a `SnowTrail` presses real tracks
+into snow, those are used in place of prints. In 2D there is dust in the color of the
+sprite below, and no prints. New projects with a player who walks have it already.
 
 ## Water
 

@@ -3370,6 +3370,7 @@ dependencies = [
  "real_engine",
  "real_mcp",
  "real_particles",
+ "real_paths",
  "real_physics",
  "real_plants",
  "real_runtime",
@@ -3401,11 +3402,13 @@ dependencies = [
  "glam 0.33.12",
  "gltf",
  "image",
+ "js-sys",
  "log",
  "png",
  "pollster",
  "real_animation",
  "real_audio",
+ "real_paths",
  "real_plants",
  "serde",
  "serde_json",
@@ -3453,6 +3456,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "real_paths"
+version = "0.3.1"
+dependencies = [
+ "bevy_ecs",
+ "image",
+ "pollster",
+ "real_engine",
+ "serde",
+]
+
+[[package]]
 name = "real_physics"
 version = "0.3.1"
 dependencies = [
@@ -3483,11 +3497,13 @@ dependencies = [
  "image",
  "js-sys",
  "log",
+ "pollster",
  "real_animation",
  "real_audio",
  "real_engine",
  "real_melt",
  "real_particles",
+ "real_paths",
  "real_physics",
  "real_plants",
  "real_scene",

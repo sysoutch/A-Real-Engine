@@ -3,11 +3,13 @@
 use real_audio::{AudioListener, AudioSource, Falloff, Group, Sound};
 use real_engine::prelude::*;
 use real_particles::{EmitterSettings, ParticleEmitter};
+use real_paths::Pathway;
 use real_physics::{CharacterController, Collider, Dimension, ExternalForces, RigidBody, Velocity};
 use real_plants::Plant;
 use real_scene::{find, name_of, Hint, Registry};
 use serde::{Deserialize, Serialize};
 
+use crate::footsteps::Footsteps;
 use crate::MeshCollider;
 
 #[derive(Default, Serialize, Deserialize)]
@@ -54,6 +56,8 @@ pub(crate) fn register(registry: &mut Registry) {
         .register::<Collider>("Collider")
         .register::<MeshCollider>("MeshCollider")
         .register::<Plant>("Plant")
+        .register::<Pathway>("Pathway")
+        .register::<Footsteps>("Footsteps")
         .register::<Dimension>("Dimension")
         .register::<Velocity>("Velocity")
         .register::<ExternalForces>("ExternalForces")
@@ -112,6 +116,13 @@ pub(crate) fn register(registry: &mut Registry) {
         .hint("Collider.restitution", Hint::Range(0.0, 1.0))
         .hint("MeshCollider.friction", Hint::Range(0.0, 2.0))
         .hint("MeshCollider.restitution", Hint::Range(0.0, 1.0))
+        .hint("Footsteps.dust", Hint::Range(0.0, 2.0))
+        .hint("Footsteps.size", Hint::Range(0.05, 1.0))
+        .hint("Footsteps.stride", Hint::Range(0.1, 3.0))
+        .hint("Footsteps.lasts", Hint::Range(1.0, 120.0))
+        .hint("Pathway.width", Hint::Range(0.4, 16.0))
+        .hint("Pathway.uneven", Hint::Range(0.0, 3.0))
+        .hint("Pathway.color", Hint::Color)
         .hint("Plant.height", Hint::Range(0.3, 12.0))
         .hint("Plant.width", Hint::Range(0.3, 10.0))
         .hint("Plant.trunk", Hint::Range(0.02, 1.0))

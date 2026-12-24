@@ -3,13 +3,15 @@
 use std::f32::consts::TAU;
 
 use glam::{Quat, Vec2, Vec3, Vec4};
+use serde::{Deserialize, Serialize};
 
 use super::mesh::Random;
 use super::{srgb, Material, Mesh, Vertex};
 
 /// The kinds of edge that [`Mesh::path_edge`] makes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum PathEdge {
+    #[default]
     /// Field stones of different sizes, half in the ground.
     Stones,
     /// Two rows of cut stones, close together.

@@ -20,8 +20,26 @@
 .c { color: var(--code-note); }
 .code.tabbed { gap: 0; }
 .code.tabbed h3 { display: none; }
-.code.tabbed pre { border-radius: 0 0 var(--radius) var(--radius); }
-.tabs { display: flex; padding: 8px 8px 0; background: var(--code-back); border-bottom: 1px solid var(--code-line); border-radius: var(--radius) var(--radius) 0 0; }
+.code.tabbed pre, .listing pre { border-radius: 0 0 var(--radius) var(--radius); }
+// The line above code: its language or tabs, and the button that copies it.
+.code-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 4px 0 16px;
+  background: var(--code-back); color: var(--on-dark-soft); border-bottom: 1px solid var(--code-line); border-radius: var(--radius) var(--radius) 0 0;
+  font-size: 16px; line-height: 1.5;
+}
+.tabbed .code-head { padding: 8px 8px 0; }
+.copy {
+  flex: none; display: inline-flex; align-items: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 0 12px;
+  border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer;
+  transition: color 150ms var(--ease);
+}
+.copy .icon { width: 20px; height: 20px; }
+.copy.done { color: var(--code-note); }
+.copy:active .icon { transform: scale(0.92); }
+@include mouse { .copy:not(.done):hover { color: var(--on-dark); } }
+.code-head :focus-visible { outline-color: var(--link-dark); outline-offset: -3px; }
+@media (max-width: 479px) { .tabbed .copy .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+.tabs { display: flex; min-width: 0; }
 .tabs button {
   min-height: 44px; padding: 8px 16px; border: 0; border-bottom: 3px solid transparent; background: none;
   color: var(--on-dark-soft); font: 400 18px/1.2 var(--font); cursor: pointer;

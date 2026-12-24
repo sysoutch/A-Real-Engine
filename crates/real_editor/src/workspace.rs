@@ -196,6 +196,7 @@ pub struct Workspace {
     pub animate: bool,
     was_animated: bool,
     pub gizmo: Gizmo,
+    pub path_points: crate::path_points::PathPoints,
     pub brush: crate::ground::GroundBrush,
     pub element_drag: Option<Drag>,
     pub picker: Picker,
@@ -298,6 +299,7 @@ impl Workspace {
             animate: true,
             was_animated: false,
             gizmo: Gizmo::default(),
+            path_points: Default::default(),
             brush: Default::default(),
             element_drag: None,
             picker: Picker::default(),
@@ -334,6 +336,7 @@ impl Workspace {
         workspace.look_for_recovery();
         workspace.live.follow(&workspace.document);
         real_terrain::refresh(&mut workspace.live.app.world, None);
+        real_paths::refresh(&mut workspace.live.app.world);
         workspace.live.app.update_transforms();
         Ok(workspace)
     }
@@ -458,8 +461,13 @@ impl Workspace {
                 // what grows there or covers it should not float.
                 let on_ground = ["Plane", "Water", "Grass", "Grass tufts"].contains(&name)
                     || name == "Meltable rock"
-                    || [objects::PLANTS, objects::PATHS, objects::PATH_EDGES]
-                        .contains(&objects::find(name).group);
+                    || [
+                        objects::PLANTS,
+                        objects::PATHS,
+                        objects::PATH_TILES,
+                        objects::PATH_EDGES,
+                    ]
+                    .contains(&objects::find(name).group);
                 if on_ground && parent.is_none() {
                     self.document.edit(id, |node| {
                         let mut transform = node.transform().unwrap_or_default();
@@ -1454,6 +1462,7 @@ impl Workspace {
             if real_terrain::refresh(world, Some(eye)) {
                 context.request_repaint();
             }
+            real_paths::refresh(world);
         }
         self.live.app.update_transforms();
 
@@ -1520,6 +1529,7 @@ impl Workspace {
         self.live.follow(&self.document);
         let eye = self.camera.transform().w_axis.truncate();
         real_terrain::refresh(&mut self.live.app.world, Some(eye));
+        real_paths::refresh(&mut self.live.app.world);
         self.live.app.update_transforms();
         let world = &mut self.live.app.world;
         let mut cameras = world.query::<(&Camera, &GlobalTransform)>();

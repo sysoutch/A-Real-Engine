@@ -7,7 +7,6 @@ public class Player : Script
     Vector home;
     Entity hero;
     Vector facing = new(0, 0, 1);
-    float falling;
 
     public override void Start()
     {
@@ -45,12 +44,6 @@ public class Player : Script
             }
         }
         Entity.Velocity = new Vector(want.X, up, -want.Y);
-
-        // A puff where it lands.
-        var feet = Entity.Position - Vector.Up * 0.95f;
-        if (Entity.Grounded && falling < -4 && feet.Y > -0.3f)
-            Particles.Play("dust", feet, scale: 0.6f);
-        falling = Entity.Velocity.Y;
 
         if (Entity.Position.Y < deepest)
             Hurt("splash");

@@ -208,7 +208,7 @@ impl Workspace {
             if key(Key::F) {
                 actions.push(Action::Focus);
             }
-            if key(Key::Delete) && !self.selection.is_empty() {
+            if key(Key::Delete) && !self.selection.is_empty() && !self.delete_path_point() {
                 actions.push(Action::Delete);
             }
             if let (true, Some(&id)) = (key(Key::F2), self.selection.last()) {
@@ -401,6 +401,8 @@ impl Workspace {
         };
         let hover = response.hover_pos();
         let brushing = editing && self.brush_ground(ui, &response, &screen, navigating);
+        let brushing =
+            brushing || self.edit_path_points(ui, &response, &screen, &painter, navigating);
         if editing && !brushing {
             if response.drag_started_by(PointerButton::Primary) && !navigating {
                 if let Some(origin) = origin {

@@ -66,7 +66,7 @@
 <main id="main"><article>
 <h1 id="starting-a-project">Starting a project</h1>
 <p>The editor opens with the hub. It lists the projects you opened lately, and makes new ones from presets. On Windows, the setup from <a href="https://arealengine.com/#start">arealengine.com</a> puts A Real Engine into the Start menu. From the engine's own folder it starts with:</p>
-<pre tabindex="0"><code>cargo run -p real_editor</code></pre>
+<div class="listing"><div class="code-head"><span>Command</span></div><pre tabindex="0"><code>cargo run -p real_editor</code></pre></div>
 <p>A project is a folder with a <code>project.ron</code> in it. <strong>Open folder…</strong> opens any such folder, and the cross at the end of a line takes a project off the list. The folder stays where it is.</p>
 <p>Every project in the list shows a picture of the scene that was open last: a 3D scene as you last looked at it, a 2D scene through the game's camera. The pictures are kept with the editor's own settings, not in the project.</p>
 <figure style="max-width:960px"><a class="zoom" href="../img/docs/hub.webp"><img src="../img/docs/hub.webp" srcset="../img/docs/hub-small.webp 1000w, ../img/docs/hub.webp 1920w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1920" height="1152" loading="lazy" alt="The hub with a list of projects, each with a picture of its last scene"></a><figcaption>The hub. Each project shows the scene that was open last.</figcaption></figure>
@@ -107,12 +107,12 @@
 <figure data-clips style="max-width:768px"><div class="clip"><img src="../clips/docs/kart.webp" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="960" height="540" aria-label="A kart drives laps around an island while the camera follows behind it"><source src="../clips/docs/kart.mp4" type="video/mp4"></video></div><figcaption>The kart preset with its chase camera.</figcaption></figure>
 <h2 id="controls">Controls</h2>
 <p>All scripts ask <code>controls.lua</code> what the player wants, so keys, gamepads and fingers are in one place:</p>
-<pre tabindex="0"><code><span class="k">local</span> Controls = require(<span class="s">&quot;controls&quot;</span>)
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code><span class="k">local</span> Controls = require(<span class="s">&quot;controls&quot;</span>)
 
 <span class="k">function</span> Player:fixed_update()
 	<span class="k">local</span> want = Controls.move() <span class="c">-- x is right, y is up or forward</span>
 	self.entity.velocity = vec(want.x, 0, -want.y) * self.speed
-<span class="k">end</span></code></pre>
+<span class="k">end</span></code></pre></div>
 <p>With <strong>Mobile</strong> chosen, the scene has an object named <strong>Touch</strong> with a button for every direction. <code>touch.lua</code> tells <code>controls.lua</code> which of them are held, using <code>held</code> of a button (see <a href="interface.html">user interfaces</a>). Any number of fingers count at the same time. A finger that is dragged next to the buttons turns the view (<code>Controls.look()</code>), and in games seen from above or from the side a tap shoots or builds at that place. On a computer the buttons are hidden until someone touches the screen, unless the project is only for phones.</p>
 <figure style="max-width:960px"><a class="zoom" href="../img/docs/phone.webp"><img src="../img/docs/phone.webp" srcset="../img/docs/phone-small.webp 1000w, ../img/docs/phone.webp 1688w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1688" height="780" loading="lazy" alt="A game on a phone, with round buttons for the directions and for jumping"></a><figcaption>A project for phones comes with buttons for fingers.</figcaption></figure>
 </article></main>

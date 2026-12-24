@@ -73,11 +73,21 @@
 <p>What is in front is decided by the position's Z: higher is closer to the viewer. Sprites that move and change their picture are part of the guide about <a href="animation.html">animation</a>.</p>
 <h2 id="depth">Depth</h2>
 <p>Three things make a flat scene deep:</p>
-<ul><li><strong>Layers that move at different speeds.</strong> Mountains hardly move when the camera walks past, hills a little more, and leaves close to the viewer move faster than the ground. A script on each layer is enough:</li></ul>
-<p>```lua -- 0 moves with the level, 1 stays with the camera, and below 0 it is closer -- to the viewer than the level. local Layer = { follow = 0.7 }</p>
-<p>function Layer:start() self.home = self.entity.position end</p>
-<p>function Layer:update(dt) local moved = find(&quot;Camera&quot;).position.x * self.follow self.entity.position = self.home + vec(moved, 0, 0) end</p>
-<p>return Layer ```</p>
+<ul><li><p><strong>Layers that move at different speeds.</strong> Mountains hardly move when the camera walks past, hills a little more, and leaves close to the viewer move faster than the ground. A script on each layer is enough:</p>
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code><span class="c">-- 0 moves with the level, 1 stays with the camera, and below 0 it is closer</span>
+<span class="c">-- to the viewer than the level.</span>
+<span class="k">local</span> Layer = { follow = 0.7 }
+
+<span class="k">function</span> Layer:start()
+    self.home = self.entity.position
+<span class="k">end</span>
+
+<span class="k">function</span> Layer:update(dt)
+    <span class="k">local</span> moved = find(<span class="s">&quot;Camera&quot;</span>).position.x * self.follow
+    self.entity.position = self.home + vec(moved, 0, 0)
+<span class="k">end</span>
+
+<span class="k">return</span> Layer</code></pre></div></li></ul>
 <ul><li><strong>Air.</strong> What is far away takes on the color of the sky. Give those sprites a paler <code>color</code>.</li><li><strong>Something in front.</strong> Grass, water or dark leaves with a higher Z than the player.</li></ul>
 <h2 id="light">Light</h2>
 <p>Add one of these from <strong>Light</strong> in the menu for new objects. All three are the component <code>Light2d</code> with another <code>kind</code>:</p>
@@ -87,27 +97,27 @@
 <p>Up to 16 lights shine at the same time. If there are more, the ones that matter least in the picture are left out.</p>
 <figure style="max-width:960px"><a class="zoom" href="../img/docs/lights-2d.webp"><img src="../img/docs/lights-2d.webp" srcset="../img/docs/lights-2d-small.webp 1000w, ../img/docs/lights-2d.webp 1920w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1920" height="1152" loading="lazy" alt="The editor with a lamp selected, its range drawn as a ring, and its settings in the inspector"></a><figcaption>A lamp in the editor. The ring is its range.</figcaption></figure>
 <p>Scripts change lights like any other component:</p>
-<pre tabindex="0"><code><span class="k">local</span> Torch = { flicker = 0 }
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code><span class="k">local</span> Torch = { flicker = 0 }
 
 <span class="k">function</span> Torch:update(dt)
     self.flicker = self.flicker + dt * 9
     self.entity:set(<span class="s">&quot;Light2d&quot;</span>, { intensity = 1.4 + math.sin(self.flicker) * 0.1 })
 <span class="k">end</span>
 
-<span class="k">return</span> Torch</code></pre>
+<span class="k">return</span> Torch</code></pre></div>
 <h2 id="shadows">Shadows</h2>
 <p>Objects with the component <strong>Shadow2d</strong> stop the light. Without a <code>size</code> it is as large as the object's sprite. Give trees and figures a smaller one, or tick <code>round</code>. <strong>2D &gt; Solid block</strong> has it already.</p>
 <p>Each light decides how its shadows look: <code>shadows</code> is how dark they are, <code>softness</code> how blurred their edges get farther away, and <code>shadow_length</code> how far they reach. <code>glow_depth</code> is how deep light enters the thing itself, so that the top of the ground is lit and the inside is dark.</p>
 <figure data-clips style="max-width:768px"><div class="clip"><img src="../clips/docs/lamp-circle.webp" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="960" height="540" aria-label="A stone floor from above with a crate in the middle and a barrel, a chest and a crab around it. A lamp circles the crate, and all shadows turn with it"><source src="../clips/docs/lamp-circle.mp4" type="video/mp4"></video></div><figcaption>One lamp that circles a crate. The shadows and the lit sides turn with it.</figcaption></figure>
 <p>This lamp has <code>shadows</code> at 1, <code>softness</code> at 0.2 and a script that moves it in a circle:</p>
-<pre tabindex="0"><code><span class="k">local</span> Circle = { time = 0 }
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code><span class="k">local</span> Circle = { time = 0 }
 
 <span class="k">function</span> Circle:update(dt)
     self.time = self.time + dt
     self.entity.position = vec(math.cos(self.time) * 3.4, math.sin(self.time) * 2.6, 1)
 <span class="k">end</span>
 
-<span class="k">return</span> Circle</code></pre>
+<span class="k">return</span> Circle</code></pre></div>
 <h2 id="pictures-that-light-can-shape">Pictures that light can shape</h2>
 <p>A flat picture gets brighter as a whole. With a <strong>normal map</strong> next to it, light knows where every spot of the picture faces, and a lamp on the left lights the left side of a barrel. The engine finds it by its name:</p>
 <div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">File</th><th scope="col">What it is</th></tr></thead><tbody><tr><td><code>barrel.png</code></td><td>The colors, best without light and shadows painted in</td></tr><tr><td><code>barrel_normal.png</code></td><td>Where each spot faces</td></tr><tr><td><code>barrel_pixel.png</code></td><td>The same picture in pixel art</td></tr><tr><td><code>barrel_pixel_normal.png</code></td><td>A normal map for the pixel art. If there is none, the other one is used</td></tr></tbody></table></div>
@@ -115,8 +125,8 @@
 <h2 id="pixel-art-or-both">Pixel art, or both</h2>
 <p>If a game is only pixel art, tick <strong>Pixel art</strong> in the project's settings. All images keep their hard edges then.</p>
 <p>If it should have both looks, put a <code>_pixel</code> version next to each image. It may have any number of pixels, since the size in the scene is in meters. Then a script, such as a button in the menu, changes the look of the whole game:</p>
-<pre tabindex="0"><code>style.set(<span class="s">&quot;pixel art&quot;</span>)
-style.set(<span class="s">&quot;stylized&quot;</span>)</code></pre>
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code>style.set(<span class="s">&quot;pixel art&quot;</span>)
+style.set(<span class="s">&quot;stylized&quot;</span>)</code></pre></div>
 <figure style="max-width:960px"><a class="zoom" href="../img/docs/looks-2d.webp"><img src="../img/docs/looks-2d.webp" srcset="../img/docs/looks-2d-small.webp 1000w, ../img/docs/looks-2d.webp 1928w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1928" height="540" loading="lazy" alt="The same scene in both looks"></a><figcaption>Stylized and pixel art. Lights and shadows follow the size of the pixels.</figcaption></figure>
 <p>Images without a <code>_pixel</code> version stay as they are. On a web page the look is also the attribute <code>data-style</code> of the <code>&lt;html&gt;</code> element.</p>
 <h2 id="pictures-from-3d-models">Pictures from 3D models</h2>
@@ -135,13 +145,13 @@ style.set(<span class="s">&quot;stylized&quot;</span>)</code></pre>
 <p>Text in the world is the component <strong>Text2d</strong>. <strong>2D &gt; Text (2D)</strong> adds a line to read, such as a name over a door, and <strong>2D &gt; Letter picture</strong> a small figure to start from. The letters stay sharp however close the camera is.</p>
 <ul><li><strong>size</strong> is how high a line is, in meters.</li><li><strong>column</strong> gives every letter a place of the same width, 0.5 for half as wide as a line is high. That is what keeps the rows of a picture in order. With 0, letters are as wide as the font wants, which is easier to read.</li><li><strong>colors</strong> is laid out like the text, with a sign for each letter: <code>0</code> to <code>9</code>, then <code>a</code> to <code>z</code>, are the colors of the <strong>palette</strong>. The object's <strong>color</strong> is multiplied with them, and may be brighter than 1.</li><li><strong>backing</strong> hides what is behind the letters, so that a figure does not mix with the floor. Spaces hide nothing. A no-break space hides and draws nothing, for dark spots.</li><li><strong>unlit</strong> keeps the colors wherever the light is, for things that glow.</li></ul>
 <p>For a figure that moves, write its pictures below each other in one text. <strong>rows</strong> is how many lines one of them has, and a script chooses:</p>
-<pre tabindex="0"><code>self.entity.picture = 2
-self.entity:set(<span class="s">&quot;Text2d&quot;</span>, { mirrored = <span class="k">true</span> }) <span class="c">-- looks to the other side</span></code></pre>
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code>self.entity.picture = 2
+self.entity:set(<span class="s">&quot;Text2d&quot;</span>, { mirrored = <span class="k">true</span> }) <span class="c">-- looks to the other side</span></code></pre></div>
 <p>A whole wall, or the rock of a whole level, can be one object. Only the letters that the camera sees are drawn.</p>
 <p>Particles can be letters too: draw some in a grid on one image, and give the effect a <strong>flipbook</strong> that plays a random frame. In the interface, <strong>UiText</strong> has the same <code>colors</code> and <code>palette</code>, and the font <code>monospace</code>.</p>
 <p>Buttons and sliders can be text as well. Give <strong>UiButton</strong> colors with an alpha of 0, also its <strong>focus color</strong>, and let a script write how the button looks. <code>object.hovered</code> is true while the mouse is over it, or while keys or a gamepad chose it:</p>
-<pre tabindex="0"><code><span class="k">local</span> play = find(<span class="s">&quot;Play&quot;</span>)
-play.text = play.held <span class="k">and</span> <span class="s">&quot;. Play .&quot;</span> <span class="k">or</span> play.hovered <span class="k">and</span> <span class="s">&quot;&gt; Play &lt;&quot;</span> <span class="k">or</span> <span class="s">&quot;[ Play ]&quot;</span></code></pre>
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code><span class="k">local</span> play = find(<span class="s">&quot;Play&quot;</span>)
+play.text = play.held <span class="k">and</span> <span class="s">&quot;. Play .&quot;</span> <span class="k">or</span> play.hovered <span class="k">and</span> <span class="s">&quot;&gt; Play &lt;&quot;</span> <span class="k">or</span> <span class="s">&quot;[ Play ]&quot;</span></code></pre></div>
 <p>A <strong>UiBar</strong> hides its own look the same way, with <strong>color</strong>, <strong>knob color</strong> and <strong>focus color</strong>. <code>games/glyph_mine/scripts/ascii.lua</code> draws the frames, buttons, sliders and large words of the game, and <code>spray.lua</code> its fire and sparks.</p>
 <p>To turn an image into letters, use the tool Image To Ascii of URage Now, or any other that gives plain text. <code>games/glyph_mine/art/README.md</code> tells how the art of the game was made.</p>
 <h2 id="not-yet">Not yet</h2>

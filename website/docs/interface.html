@@ -99,7 +99,7 @@
 <p>Interfaces also work while the game is stopped with <code>time.set_speed(0)</code>.</p>
 <h2 id="scripts">Scripts</h2>
 <p>A script hears about its own element and everything inside, so one script can take care of a whole menu. See <a href="scripting.html">scripting</a>.</p>
-<pre tabindex="0"><code><span class="k">function</span> Settings:on_toggle(part, on)
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code><span class="k">function</span> Settings:on_toggle(part, on)
     <span class="k">if</span> part.name == <span class="s">&quot;Mute&quot;</span> <span class="k">then</span> audio.set_volume(<span class="s">&quot;music&quot;</span>, on <span class="k">and</span> 0 <span class="k">or</span> 1) <span class="k">end</span>
 <span class="k">end</span>
 
@@ -109,18 +109,18 @@
 
 <span class="k">function</span> Settings:on_submit(field, text)
     self.player = text
-<span class="k">end</span></code></pre>
+<span class="k">end</span></code></pre></div>
 <p><code>part.on</code>, <code>part.choice</code> (counted from 0), <code>part.scroll</code>, <code>field.text</code> and <code>field.writing</code> can be read and set, and <code>part:fade(0)</code> lets something disappear. <code>spawn(&quot;ui dialog&quot;)</code> makes a ready-made part: <code>ui </code> and its name in small letters.</p>
 <p><code>find(&quot;Heart&quot;).icon = &quot;heart-break&quot;</code> shows another icon, and <code>&quot;&quot;</code> shows none. In C#, it is <code>Find(&quot;Heart&quot;).Icon</code>.</p>
 <p><code>find(&quot;Jump&quot;).held</code> says whether the mouse or a finger holds a button or slider down right now, which is what buttons on a touch screen need. In C#, it is <code>Find(&quot;Jump&quot;).Held</code>. Several fingers can hold a button each. A finger that came down on the interface does not act as the mouse, so the next one on the game does: <code>input.mouse(&quot;left&quot;)</code> and <code>input.cursor()</code> follow that one, and <code>input.dragged()</code> says how far it was dragged, for looking around.</p>
 <p><code>find(&quot;Stick&quot;).held_at</code> says where on the button the finger is: X to the right and Y up, with 1 at the edges, and <code>nil</code> when nothing holds it. That makes a round button a stick to walk with:</p>
-<pre tabindex="0"><code><span class="k">local</span> at = find(<span class="s">&quot;Stick&quot;</span>).held_at
-<span class="k">local</span> walk = at <span class="k">and</span> at:limited(1) <span class="k">or</span> vec()</code></pre>
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code><span class="k">local</span> at = find(<span class="s">&quot;Stick&quot;</span>).held_at
+<span class="k">local</span> walk = at <span class="k">and</span> at:limited(1) <span class="k">or</span> vec()</code></pre></div>
 <p><code>ui.size()</code> is the size of the screen in units. Its shorter side always has 720, so <code>ui.size().x &lt; ui.size().y</code> is a phone held upright, and a script can put a menu below the game instead of beside it. <code>scripts/interface.lua</code> in <code>games/coin_rush</code> does all of this. In C#, they are <code>Find(&quot;Stick&quot;).HeldAt</code> and <code>Ui.Size()</code>.</p>
 <h2 id="icons-in-your-own-games">Icons in your own games</h2>
 <p>The icons are from Phosphor and free to use, also in games that you sell. Their license (MIT) asks you to include its text, for example in the credits. It is in <code>crates/real_ui/icons/LICENSE.txt</code>.</p>
 <h2 id="from-rust">From Rust</h2>
-<pre tabindex="0"><code><span class="k">let</span> menu = (UiElement::default(), UiPanel::default(), UiList::default());
+<div class="listing"><div class="code-head"><span>Rust</span></div><pre tabindex="0"><code><span class="k">let</span> menu = (UiElement::default(), UiPanel::default(), UiList::default());
 <span class="k">let</span> menu = world.spawn(menu).id();
 world.spawn((UiText::new(<span class="s">&quot;Play&quot;</span>, 30.0), UiButton::default(), ChildOf(menu)));
 
@@ -128,7 +128,7 @@ world.spawn((UiText::new(<span class="s">&quot;Play&quot;</span>, 30.0), UiButto
     <span class="k">for</span> event <span class="k">in</span> &amp;state.events {
         <span class="k">if</span> <span class="k">let</span> UiEvent::Clicked(button) = event { /* ... */ }
     }
-}</code></pre>
+}</code></pre></div>
 </article></main>
 </div>
 <footer>

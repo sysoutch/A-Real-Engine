@@ -271,7 +271,7 @@ pub enum Transparency {
 
 /// What a path on a [`Surface::Ground`] is made of, see
 /// [`Material::with_road`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Road {
     #[default]
     Earth,
@@ -305,6 +305,9 @@ impl Road {
         Self::ALL.into_iter().find(|road| road.number() == number)
     }
 }
+
+/// What [`Material::over_ground`] leaves in place of the swaying.
+pub(super) const OVER_GROUND: f32 = -1.0;
 
 #[derive(Debug, Clone)]
 pub struct Material {
@@ -449,6 +452,13 @@ impl Material {
     pub fn with_sway(mut self, meters: f32) -> Self {
         // The other surfaces have their second color there.
         self.color2.w = meters;
+        self
+    }
+
+    /// For what lies on ground that shows fewer triangles from afar, such as a
+    /// path: it stays in front of it at any distance.
+    pub fn over_ground(mut self) -> Self {
+        self.color2.w = OVER_GROUND;
         self
     }
 
