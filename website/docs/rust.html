@@ -301,6 +301,7 @@ opt-level = 2</code></pre></div>
 }</code></pre></div>
 <p>Physics takes what has the right components:</p>
 <ul><li><code>Collider</code> alone is solid and never moves: ground and walls.</li><li><code>RigidBody::dynamic()</code> with a collider falls, rolls and bounces.</li><li><code>RigidBody::kinematic()</code> moves only as you tell it, such as a platform.</li><li><code>CharacterController</code> is for figures that walk. It climbs steps and slopes.</li></ul>
+<p>Whatever stands on something that moves goes along with it, in 2D and 3D. It does not matter if the platform gets a new <code>Transform</code> or a <code>Velocity</code>, hangs on something that moves, or floats as a dynamic body. The velocity of a character is the one on the platform, and a jump keeps the speed of the platform. If something should be elsewhere at once and leave behind what is on it, add <code>Teleport</code> with the new <code>Transform</code>.</p>
 <p><a href="landscape.html">Landscapes</a> shows more of water, grass and skies, and <a href="interface.html">User interfaces</a> more of texts and buttons.</p>
 <h3 id="rolling-and-jumping">Rolling and jumping</h3>
 <div class="listing"><div class="code-head"><span>Rust</span></div><pre tabindex="0"><code><span class="k">fn</span> roll(

@@ -1424,7 +1424,8 @@ impl QualityPart {
                 &[Low, Medium, High, Ultra]
             }
             Self::Resolution | Self::Water | Self::Snow => &[Low, Medium, High],
-            Self::CornerShade | Self::Glow | Self::Reflections => &[Off, High],
+            Self::CornerShade | Self::Glow => &[Off, High],
+            Self::Reflections => &[Off, Medium, High, Ultra],
         }
     }
 

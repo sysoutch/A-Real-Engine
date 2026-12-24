@@ -49,6 +49,7 @@ struct Globals {
     flat_light: vec4<f32>,    // light on sprites from everywhere, there is light for sprites
     flat_counts: vec4<f32>,   // lights for sprites, their first row in flat_rays, own shaders can read scene_color
     flat_lights: array<FlatLight, 16>,
+    around: array<vec4<f32>, 6>, // where each side of around_map was seen from, it is there
 };
 
 struct Material {
@@ -85,6 +86,9 @@ struct Material {
 // Where the rays of the lights for sprites enter the first thing and leave it,
 // and the same for the next ray.
 @group(0) @binding(14) var flat_rays: texture_2d<f32>;
+// What is around the camera: six sides in two rows, with the distance in alpha,
+// see around.rs. One pixel when there is none.
+@group(0) @binding(16) var around_map: texture_2d<f32>;
 
 @group(1) @binding(0) var<uniform> material: Material;
 @group(1) @binding(1) var color_texture: texture_2d<f32>;
@@ -575,7 +579,7 @@ fn mirrors() -> bool {
 // Alpha is 0 when the ray leaves the screen or hits nothing, and the caller
 // shows the sky instead. `blur` spreads the image, for surfaces that are not
 // quite smooth. The color is finished, as the picture shows it.
-fn mirror_image(world: vec3<f32>, n: vec3<f32>, blur: f32) -> vec4<f32> {
+fn screen_image(world: vec3<f32>, n: vec3<f32>, blur: f32) -> vec4<f32> {
     let from_camera = normalize(world - globals.camera.xyz);
     // Seen from under water the picture is too hazy for mirror images.
     if lens_depth(from_camera) > 0.0 {
@@ -680,6 +684,166 @@ fn mirror_image(world: vec3<f32>, n: vec3<f32>, blur: f32) -> vec4<f32> {
             + textureSampleLevel(scene_color, trail_sampler, uv + vec2<f32>(spread * 0.6, -spread), 0.0).rgb) / 5.0;
     }
     return vec4<f32>(color, inside * visible * solid);
+}
+
+// Half of the distances in the alpha of around_map are nearer than this.
+const AROUND_HALF: f32 = 8.0;
+
+struct AroundPlace {
+    uv: vec2<f32>,
+    middle: vec3<f32>, // where it was seen from
+    away: f32,
+    there: f32,
+};
+
+// What the picture of the surroundings shows in one direction.
+fn look_around(direction: vec3<f32>) -> AroundPlace {
+    let a = abs(direction);
+    var side = 0;
+    var ahead = vec3<f32>(sign(direction.x), 0.0, 0.0);
+    var up = vec3<f32>(0.0, 1.0, 0.0);
+    if a.y >= a.x && a.y >= a.z {
+        side = 4;
+        ahead = vec3<f32>(0.0, sign(direction.y), 0.0);
+        up = vec3<f32>(0.0, 0.0, 1.0);
+    } else if a.z > a.x {
+        side = 2;
+        ahead = vec3<f32>(0.0, 0.0, sign(direction.z));
+    }
+    if ahead.x + ahead.y + ahead.z < 0.0 {
+        side += 1;
+    }
+    let size = vec2<f32>(textureDimensions(around_map));
+    let pixels = size.x / 3.0;
+    let right = cross(ahead, up);
+    // Each side has a rim of one pixel.
+    let at = vec2<f32>(dot(direction, right), -dot(direction, up))
+        / max(dot(direction, ahead), 0.0001) * (0.5 - 1.0 / pixels) + 0.5;
+    let corner = vec2<f32>(f32(side % 3), f32(side / 3));
+    var out: AroundPlace;
+    out.uv = (corner + at) * pixels / size;
+    // Not blended: between something and the sky there is nothing half as far.
+    let pixel = clamp(vec2<i32>(out.uv * size), vec2<i32>(0), vec2<i32>(size) - 1);
+    let seen = textureLoad(around_map, pixel, 0).a;
+    out.middle = globals.around[side].xyz;
+    out.there = globals.around[side].w;
+    out.away = AROUND_HALF * seen / max(1.0 - seen, 0.001);
+    return out;
+}
+
+// The color of a place in the picture of the surroundings, blended only with
+// pixels that are not far behind it. Alpha fades out at the edges of things,
+// which would have steps otherwise.
+fn around_color(hit: AroundPlace) -> vec4<f32> {
+    let size = vec2<i32>(textureDimensions(around_map));
+    let at = hit.uv * vec2<f32>(size) - 0.5;
+    let part = fract(at);
+    let limit = hit.away * 1.25 + 0.5;
+    let farthest = limit / (limit + AROUND_HALF);
+    var all = vec4<f32>(0.0);
+    for (var k = 0; k < 4; k++) {
+        let step = vec2<i32>(k & 1, k >> 1u);
+        let pixel = clamp(vec2<i32>(floor(at)) + step, vec2<i32>(0), size - 1);
+        let seen = textureLoad(around_map, pixel, 0);
+        let weights = mix(1.0 - part, part, vec2<f32>(step));
+        let weight = weights.x * weights.y * select(0.0, 1.0, seen.a <= farthest);
+        all += vec4<f32>(seen.rgb, 1.0) * weight;
+    }
+    return vec4<f32>(all.rgb / max(all.a, 0.0001), smoothstep(0.45, 0.95, all.a));
+}
+
+// How often a mirrored ray is compared with the surroundings, and how often the
+// place where it meets something is halved.
+const AROUND_STEPS: i32 = 28;
+const AROUND_HALVES: i32 = 5;
+
+// What a surface mirrors of the surroundings of the camera. Alpha is 0 where
+// that is only sky. The surroundings were seen from the camera and not from the
+// surface, so this follows the ray until it is behind something.
+fn around_image(world: vec3<f32>, ray: vec3<f32>) -> vec4<f32> {
+    if textureDimensions(around_map).x < 2u {
+        return vec4<f32>(0.0);
+    }
+    let start = world - globals.camera.xyz;
+    let near = max(length(start), 0.01);
+    // Even steps of the angle under which the camera sees places on the ray.
+    let whole = acos(clamp(dot(start / near, ray), -0.9999, 0.9999));
+    var middle = globals.camera.xyz;
+    var place: AroundPlace;
+    var hit: AroundPlace;
+    var deep = 0.0;
+    var low = 0.0;
+    var high = 0.0;
+    var in_front = true;
+    var halves = 0;
+    var count = 1;
+    for (var k = 0; k < AROUND_STEPS + AROUND_HALVES * 2; k++) {
+        let part = select(f32(count) / f32(AROUND_STEPS), (low + high) * 0.5, halves > 0);
+        let angle = whole * min(part, 0.998);
+        let at = world + ray * near * sin(angle) / sin(whole - angle);
+        place = look_around(normalize(at - middle));
+        middle = place.middle;
+        let behind = distance(at, middle) - place.away * 1.02 - 0.04;
+        if halves > 0 {
+            if behind > 0.0 {
+                high = part;
+                hit = place;
+                deep = behind;
+            } else {
+                low = part;
+            }
+            halves -= 1;
+            if halves > 0 {
+                continue;
+            }
+            // Far behind means that the ray passed behind something.
+            if deep < hit.away * 0.04 + 0.1 {
+                let seen = around_color(hit);
+                return vec4<f32>(seen.rgb, hit.there * seen.a);
+            }
+            in_front = false;
+        } else if behind > 0.0 && in_front {
+            high = part;
+            hit = place;
+            deep = behind;
+            halves = AROUND_HALVES;
+            continue;
+        } else {
+            in_front = behind <= 0.0;
+            low = part;
+        }
+        count += 1;
+        if count > AROUND_STEPS {
+            break;
+        }
+    }
+    return vec4<f32>(0.0);
+}
+
+// What a surface mirrors: what is on the screen as sharp as there, and the rest
+// from the small picture of the surroundings. See screen_image for the rest.
+fn mirror_image(world: vec3<f32>, n: vec3<f32>, blur: f32) -> vec4<f32> {
+    let near = screen_image(world, n, blur);
+    let from_camera = normalize(world - globals.camera.xyz);
+    if near.a >= 0.999 || lens_depth(from_camera) > 0.0 {
+        return near;
+    }
+    let other = around_image(world, reflect(from_camera, n));
+    let rest = (1.0 - near.a) * other.a;
+    let all = near.a + rest;
+    return vec4<f32>((near.rgb * near.a + other.rgb * rest) / max(all, 0.0001), all);
+}
+
+// Takes over one side of the surroundings, with the distance of everything.
+@fragment
+fn fs_around(in: SkyVaryings) -> @location(0) vec4<f32> {
+    let uv = in.ndc * vec2<f32>(0.5, -0.5) + 0.5;
+    let color = textureSampleLevel(scene_color, trail_sampler, uv, 0.0).rgb;
+    let place = scene_place(uv);
+    let away = distance(place.world, globals.camera.xyz);
+    let is_sky = textureSampleLevel(scene_depth, depth_sampler, uv, 0.0).x >= 1.0;
+    // Single glaring points would sparkle in a picture this small.
+    return vec4<f32>(min(color, vec3<f32>(8.0)), select(away / (away + AROUND_HALF), 1.0, is_sky));
 }
 
 // How open the place behind a pixel is: 1 in the open, less in corners and

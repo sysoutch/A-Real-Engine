@@ -1705,7 +1705,8 @@ fn part_words(part: QualityPart) -> (&'static str, Color32, &'static str, &'stat
             icons::FLIP_VERTICAL,
             CYAN,
             "Reflections",
-            "Mirror images on water and polished things.",
+            "Mirror images on water and polished things. Medium shows what is on the \
+             screen, High also what is around the camera, and Ultra shows that finer.",
         ),
         QualityPart::Clouds => (icons::CLOUD, BLUE, "Clouds", "How fine clouds are."),
         QualityPart::Models => (
@@ -1720,7 +1721,7 @@ fn part_words(part: QualityPart) -> (&'static str, Color32, &'static str, &'stat
 fn detail_words(part: QualityPart, detail: Detail) -> &'static str {
     match (part, detail) {
         (_, Detail::Off) => "Off",
-        (QualityPart::CornerShade | QualityPart::Glow | QualityPart::Reflections, _) => "On",
+        (QualityPart::CornerShade | QualityPart::Glow, _) => "On",
         (QualityPart::Resolution, Detail::Low) => "50 %",
         (QualityPart::Resolution, Detail::Medium) => "75 %",
         (QualityPart::Resolution, _) => "100 %",

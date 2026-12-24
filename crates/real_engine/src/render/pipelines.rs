@@ -250,6 +250,8 @@ pub(super) enum Pipeline {
     OcclusionBlur,
     /// One of the three steps that make bright places glow.
     Bloom(BloomStep),
+    /// Takes over one side of what is around the camera, see `around.rs`.
+    Around,
     /// Changes the finished picture: the look of the environment, and what
     /// being under water does.
     Finish,
@@ -289,6 +291,7 @@ impl Pipeline {
             | Self::Sky
             | Self::Lines
             | Self::Seams
+            | Self::Around
             | Self::Bloom(_) => true,
             _ => false,
         }
@@ -315,7 +318,7 @@ impl Pipeline {
     fn is_screen_pass(self) -> bool {
         matches!(
             self,
-            Self::Occlusion | Self::OcclusionBlur | Self::Bloom(_) | Self::Finish
+            Self::Occlusion | Self::OcclusionBlur | Self::Bloom(_) | Self::Around | Self::Finish
         )
     }
 }
@@ -1057,6 +1060,7 @@ impl Pipelines {
             Pipeline::Sky => (&self.plain, Buffers::None, "vs_sky", Some("fs_sky")),
             Pipeline::Seams => (&self.plain, Buffers::None, "vs_sky", Some("fs_seams")),
             Pipeline::Lines => (&self.plain, Buffers::Line, "vs_line", Some("fs_line")),
+            Pipeline::Around => (&self.plain, Buffers::None, "vs_sky", Some("fs_around")),
             Pipeline::Finish => (&self.main, Buffers::None, "vs_sky", Some("fs_finish")),
             Pipeline::Bloom(step) => (
                 &self.main,

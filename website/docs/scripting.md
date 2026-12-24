@@ -56,6 +56,29 @@ return Player
 | `on_submit(field, text)` | The player ended writing with Enter |
 | `on_close(window)` | A window of the interface was closed |
 
+## Platforms that move
+
+Give the platform a **Rigid Body** of the kind Kinematic and set its `position` or its
+`velocity` in `fixed_update`:
+
+```lua
+function Lift:fixed_update(dt)
+	self.clock = (self.clock or 0) + dt
+	self.entity.position = self.home + vec(0, math.sin(self.clock) * 2, 0)
+end
+```
+
+Characters and things on it go along, in 2D and 3D, also when an animation or another
+object moves it. A character on it also turns with it. Its `velocity` does not contain the
+speed of the platform, and a jump keeps that speed. Nothing has to be done for it in
+the script of the player.
+
+- `teleport` puts the platform somewhere else at once, and leaves behind what is on it. So
+  does a new `position` that is far away, more than half a meter off in one step.
+- Things stay on it by friction. If it starts or turns too fast, they slide, and balls roll.
+- If an animation moves only a part of a model, do not give the model a Rigid Body. A
+  **Mesh Collider** alone is enough.
+
 ## Vectors
 
 `vec(1, 2, 3)` has `x`, `y` and `z`. Vectors can be added, subtracted, and

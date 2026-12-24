@@ -99,7 +99,7 @@ const PARTS = [
   ["shadows", "Shadows", "circle-half", [["off", "Off"], ...LOW_TO_ULTRA], "How sharp shadows are"],
   ["corner shade", "Corners", "cube-focus", SWITCH, "Darker corners, where little light gets in"],
   ["water", "Water", "waves", LOW_TO_HIGH, "Ripples, foam, and the light that waves throw on the ground"],
-  ["reflections", "Reflections", "flip-vertical", SWITCH, "Mirror images on water and polished things"],
+  ["reflections", "Reflections", "flip-vertical", [["off", "Off"], ["medium", "Medium"], ["high", "High"], ["ultra", "Ultra"]], "Mirror images on water and polished things. From High on also of what is off the screen"],
   ["snow", "Snow", "snowflake", LOW_TO_HIGH, "Bumps, cracks deep in the ice, and glitter"],
   ["plants", "Grass", "plant", LOW_TO_HIGH, "How much grass is drawn"],
   ["ground", "Ground", "mountains", LOW_TO_ULTRA, "Stones that stand out of the ground"],

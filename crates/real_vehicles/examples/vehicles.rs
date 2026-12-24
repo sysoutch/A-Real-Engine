@@ -10,8 +10,8 @@ use real_vehicles::{Car, CarKind, Ship};
 const VIEWS: [(&str, Vec3, Vec3); 12] = [
     (
         "all",
-        Vec3::new(-10.4, 2.1, -6.6),
-        Vec3::new(-2.4, 1.7, 1.6),
+        Vec3::new(-10.9, 1.9, -4.3),
+        Vec3::new(-4.6, 1.75, 1.9),
     ),
     (
         "cars",

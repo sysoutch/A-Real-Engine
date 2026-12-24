@@ -5,6 +5,12 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-24
 
+- Mirror images of what is not on the screen (REND-23, Taskitty 17): `render/around.rs` keeps six
+  small sides around the camera in one image, with distances, and draws one of them every
+  third picture at most. `around_image` in `shader.wgsl` follows a mirrored ray through it.
+  The part Reflections has Off, Medium (screen only), High and Ultra. Costs 0.2 to 0.9 ms at
+  1920x1080 here. WebGL now has all of its 16 images in use: a further one needs another
+  to go. Checked: 3 tests, pictures of the Landscape example in both looks.
 - Cars and ships made from code (GAME-18, crate `real_vehicles`, Taskitty 150): the components
   **Car** (go-kart, small, sports, off-roader, pickup, van) and **Ship** (1 to 3 masts, sails,
   cannons, pirate or not), each with a seed and settings, for both looks, with simple shapes

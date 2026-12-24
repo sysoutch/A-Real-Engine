@@ -628,3 +628,63 @@ fn nobody_waits_for_images_that_could_not_be_loaded() {
     picture(&mut renderer, &mut app);
     assert!(app.world.resource_mut::<Uploads>().bring(all));
 }
+
+/// Mirrors that face the camera show what is behind it, at the right place.
+#[test]
+fn mirrors_show_what_is_not_on_the_screen() {
+    let Some(mut renderer) = renderer(false) else {
+        return;
+    };
+    let mut app = App::new();
+    let mut put = |size: Vec3, place: Vec3, material: Material| {
+        let mesh = app.world.resource_mut::<Assets<Mesh>>();
+        let mesh = mesh.into_inner().add(Mesh::cuboid(size));
+        let materials = app.world.resource_mut::<Assets<Material>>();
+        let material = materials.into_inner().add(material);
+        let transform = Transform::from_translation(place);
+        app.world
+            .spawn((MeshRenderer { mesh, material }, transform));
+    };
+    let mirror = Material::lit(Vec4::ONE).metallic_roughness(1.0, 0.05);
+    put(Vec3::new(9.0, 6.0, 0.1), Vec3::new(0.0, 0.0, -4.0), mirror);
+    // Behind the camera and to its right. Its image is 9 meters behind the glass.
+    let red = Material {
+        unlit: true,
+        ..Material::lit(Vec4::new(1.0, 0.0, 0.0, 1.0))
+    };
+    put(Vec3::new(0.8, 8.0, 0.8), Vec3::new(2.0, 0.0, 5.0), red);
+    app.world
+        .spawn((Camera::perspective(), Transform::default()));
+    app.tick(0.02);
+    let mut found = |detail: Detail| {
+        let mut quality = Quality {
+            level: QualityLevel::High,
+            auto_tune: false,
+            ..Default::default()
+        };
+        quality.set_part(QualityPart::Reflections, Some(detail));
+        app.world.insert_resource(quality);
+        let picture = renderer.capture(&mut app.world, 320, 200).unwrap();
+        if let Ok(folder) = std::env::var("REAL_PICTURES") {
+            let kind = image::ColorType::Rgba8;
+            let path = format!("{folder}/mirror-{detail:?}.png");
+            image::save_buffer(path, &picture.rgba, 320, 200, kind).unwrap();
+        }
+        let red = picture.rgba.chunks(4).enumerate().filter(|(_, pixel)| {
+            pixel[0] > 90 && pixel[0] as u32 > 2 * pixel[1] as u32 && pixel[0] > pixel[2] * 2
+        });
+        let places: Vec<usize> = red.map(|(index, _)| index % 320).collect();
+        let middle = places.iter().sum::<usize>() as f32 / places.len().max(1) as f32;
+        (places.len(), middle)
+    };
+    assert_eq!(found(Detail::Medium).0, 0);
+    let (count, middle) = found(Detail::High);
+    // As far to the right as something 13 meters ahead and 2 to the side.
+    let wanted = 160.0 + 100.0 / 30_f32.to_radians().tan() * 2.0 / 13.0;
+    println!("{count} red pixels around {middle}, wanted {wanted}");
+    assert!(count > 700, "{count}");
+    assert!(
+        (middle - wanted).abs() < 5.0,
+        "{middle} instead of {wanted}"
+    );
+}

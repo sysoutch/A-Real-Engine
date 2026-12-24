@@ -122,7 +122,22 @@ fn ground_picture() -> Image {
 
 /// Places worth looking from: a name, where the camera is and what it looks at.
 /// The number keys jump to them, and `--shot` takes a picture from each.
-const VIEWS: [(&str, Vec3, Vec3); 14] = [
+const VIEWS: [(&str, Vec3, Vec3); 17] = [
+    (
+        "floor",
+        Vec3::new(FLOOR.x + 0.6, 2.6, FLOOR.y + 3.2),
+        Vec3::new(FLOOR.x + 0.2, 0.2, FLOOR.y + 0.2),
+    ),
+    (
+        "ball",
+        Vec3::new(FLOOR.x + 1.6, 1.7, FLOOR.y + 0.4),
+        Vec3::new(FLOOR.x - 1.0, 1.4, FLOOR.y - 1.4),
+    ),
+    (
+        "pond",
+        Vec3::new(-2.0, 1.4, 6.6),
+        Vec3::new(-0.4, -0.2, 3.6),
+    ),
     (
         "bending",
         Vec3::new(-13.5, 3.4, 14.4),
@@ -1181,6 +1196,23 @@ fn time_views(mut app: App) {
                 stats.triangles,
                 stats.draws
             );
+        }
+    }
+    // What mirror images cost: none, of the screen, and of the surroundings.
+    let views = ["mirror", "water", "overview"].map(|name| VIEWS.into_iter().find(|v| v.0 == name));
+    for detail in [Detail::Off, Detail::Medium, Detail::High, Detail::Ultra] {
+        let mut quality = app.world.resource_mut::<Quality>();
+        quality.level = QualityLevel::High;
+        quality.set_part(QualityPart::Reflections, Some(detail));
+        for (name, eye, target) in views.into_iter().flatten() {
+            let mut cameras = app.world.query_filtered::<&mut Transform, With<Camera>>();
+            for mut transform in cameras.iter_mut(&mut app.world) {
+                *transform = Transform::from_translation(eye).looking_at(target, Vec3::Y);
+            }
+            app.tick(0.0);
+            let times = (0..4).map(|_| renderer.time_frames(&mut app.world, SIZE, 30));
+            let time = times.fold(f32::MAX, f32::min);
+            println!("reflections {:<8} {name:<10} {time:>8.2}", detail.name());
         }
     }
 }

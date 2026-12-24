@@ -9,6 +9,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Quat, Vec3, Vec4};
 use wgpu::util::DeviceExt;
 
+use super::around::{self, Sides};
 use super::arrive::{bytes_of, Arrived, Arriving, Key, Sorted, Work};
 use super::culling::{box_around, join, Frustum, Hidden, Occluder, Piece, MOST_RANGES};
 use super::light_2d::{KeptRays, LightUniform, Lights2d, MAX_LIGHTS, RAYS};
@@ -103,6 +104,7 @@ struct Globals {
     flat_light: Vec4,
     flat_counts: Vec4,
     flat_lights: [LightUniform; MAX_LIGHTS],
+    around: [Vec4; around::SIDES],
 }
 
 #[repr(C)]
@@ -173,6 +175,9 @@ struct Blended {
 }
 
 struct View {
+    camera: Camera,
+    /// Where the camera is.
+    place: Vec3,
     globals: Globals,
     clear: Option<Vec4>,
     sky: bool,
@@ -510,6 +515,18 @@ struct Targets {
     bloom: [(wgpu::TextureView, wgpu::BindGroup); 2],
 }
 
+/// What is around the camera, for mirror images.
+struct Around {
+    sides: Sides,
+    /// All sides next to each other, three in a row.
+    map: wgpu::TextureView,
+    pixels: u32,
+    /// What one side is drawn into.
+    targets: Targets,
+    slot: Option<ViewSlot>,
+    samples: u32,
+}
+
 struct ShadowMaps {
     size: u32,
     all: wgpu::TextureView,
@@ -639,6 +656,13 @@ pub struct Renderer {
     /// everything is sent as soon as something shows it.
     arriving: Option<Arriving>,
     views: Vec<ViewSlot>,
+    around: Option<Around>,
+    /// The camera of the last picture, if something in it shows mirror images.
+    mirrors_for: Option<(Camera, Vec3)>,
+    /// The maps of the last picture, which its surroundings use too.
+    sun_maps: Option<SunMaps>,
+    /// What drawing the surroundings cost, for the counters.
+    around_stats: FrameStats,
     instances: wgpu::Buffer,
     /// Matrices of all bones, three texels each. A texture, because WebGL2 has
     /// no other place for that many numbers.
@@ -806,6 +830,7 @@ impl Renderer {
                 texture(12, wgpu::TextureSampleType::Float { filterable: true }),
                 sampler(13, wgpu::SamplerBindingType::Filtering),
                 texture(14, wgpu::TextureSampleType::Float { filterable: false }),
+                texture(16, wgpu::TextureSampleType::Float { filterable: true }),
             ],
         );
         // For passes that only read the scene depth.
@@ -994,6 +1019,10 @@ impl Renderer {
             sprites: HashMap::new(),
             arriving: None,
             views: Vec::new(),
+            around: None,
+            mirrors_for: None,
+            sun_maps: None,
+            around_stats: FrameStats::default(),
             instances,
             bones,
             lines,
@@ -1006,6 +1035,7 @@ impl Renderer {
     /// While a browser still translates what the picture needs, `target` stays as
     /// it is and [`Self::is_waiting`] is true.
     pub fn render(&mut self, world: &mut World, target: &wgpu::TextureView, size: (u32, u32)) {
+        self.draw_around(world, false);
         self.render_from(world, target, size, None);
     }
 
@@ -1089,7 +1119,7 @@ impl Renderer {
         self.prepare_sky(world);
         let mut instances = Vec::new();
         let mut bones = Vec::new();
-        let mut views = self.collect(world, size, eye, &mut instances, &mut bones);
+        let mut views = self.collect(world, size, eye, false, &mut instances, &mut bones);
         let mode = world
             .get_resource::<ViewMode>()
             .copied()
@@ -1270,6 +1300,14 @@ impl Renderer {
         if let Some(index) = painted_edges {
             views[index].globals.look_grain.w = 1.0;
         }
+        if eye.is_none() {
+            let mirrors = |view: &&View| {
+                let perspective = matches!(view.camera.projection, Projection::Perspective { .. });
+                view.globals.shadows.w > 0.5 && !view.under_water && perspective
+            };
+            let shown = views.iter().find(mirrors);
+            self.mirrors_for = shown.map(|view| (view.camera, view.place));
+        }
         let finished = dived
             .or_else(|| {
                 // A flat world has no sky. Small pictures of single things
@@ -1388,9 +1426,9 @@ impl Renderer {
             if current != Some(targets.number) {
                 let buffer = &self.views[index].buffer;
                 let groups = Groups {
-                    main: self.make_main_group(buffer, targets, &targets.scene_color),
-                    early: self.make_main_group(buffer, targets, &self.white),
-                    last: self.make_main_group(buffer, targets, &targets.scene_color_shiny),
+                    main: self.make_main_group(buffer, targets, &targets.scene_color, true),
+                    early: self.make_main_group(buffer, targets, &self.white, false),
+                    last: self.make_main_group(buffer, targets, &targets.scene_color_shiny, true),
                     scene_depth: self.make_scene_depth_group(buffer, targets),
                 };
                 self.views[index].main = Some((targets.number, groups));
@@ -1614,9 +1652,10 @@ impl Renderer {
                 group.map(|material| &material.group)
             });
         }
+        let extra = std::mem::take(&mut self.around_stats);
         let mut stats = FrameStats {
             hidden: self.hidden.found,
-            ..Default::default()
+            ..extra
         };
         for view in &views {
             for draw in view.opaque.iter().chain(&view.blended) {
@@ -1678,6 +1717,219 @@ impl Renderer {
         self.queue.submit([encoder.finish()]);
         stats.prepare_ms = started.elapsed().as_secs_f32() * 1000.0;
         world.insert_resource(stats);
+    }
+
+    fn forget_around_slot(&mut self) {
+        if let Some(around) = &mut self.around {
+            around.slot = None;
+        }
+    }
+
+    /// Draws the side of the surroundings that needs it most, or `all` of them.
+    /// Only when the last picture had mirror images. It uses the programs of the
+    /// picture, so it waits for those that are not made yet.
+    fn draw_around(&mut self, world: &mut World, all: bool) {
+        let quality = quality_of(world);
+        let detail = quality.part(QualityPart::Reflections);
+        let is_plain = world.get_resource::<ViewMode>() == Some(&ViewMode::Wire)
+            || world.get_resource::<ViewMode>() == Some(&ViewMode::Solid);
+        if detail < Detail::High || !allowed(world).reflections {
+            if self.around.take().is_some() {
+                self.renew_groups();
+            }
+            return;
+        }
+        let Some((camera, place)) = self.mirrors_for.filter(|_| !is_plain) else {
+            return;
+        };
+        let (light, samples) = (self.light, self.samples);
+        let pixels = around::pixels(detail == Detail::Ultra);
+        let fits = |around: &Around| {
+            (around.targets.light, around.samples, around.pixels) == (light, samples, pixels)
+        };
+        if quality.samples() != samples {
+            return;
+        }
+        if !self.around.as_ref().is_some_and(fits) {
+            let format = if light { LIGHT } else { self.format };
+            let size = (pixels * 3, pixels * 2);
+            let around = Around {
+                sides: Sides::default(),
+                map: make_target(&self.device, "surroundings", size, 1, format),
+                pixels,
+                targets: self.make_targets((pixels, pixels), light),
+                slot: None,
+                samples,
+            };
+            self.around = Some(around);
+            self.renew_groups();
+        }
+        // Taken out, because the rest of the renderer is needed to draw it.
+        let Some(mut around) = self.around.take() else {
+            return;
+        };
+        let mut next = around.sides.next(place);
+        if all {
+            next = Some(0);
+        }
+        while let Some(side) = next {
+            if !self.draw_side(world, &mut around, (camera, place), side) {
+                break;
+            }
+            around.sides.set(side, place);
+            next = (all && side + 1 < around::SIDES).then_some(side + 1);
+        }
+        self.around = Some(around);
+    }
+
+    /// The groups of all views have to read other pictures from now on.
+    fn renew_groups(&mut self) {
+        for view in &mut self.views {
+            view.main = None;
+        }
+    }
+
+    /// False if programs for it are missing.
+    fn draw_side(
+        &mut self,
+        world: &mut World,
+        around: &mut Around,
+        (camera, place): (Camera, Vec3),
+        side: usize,
+    ) -> bool {
+        let (camera, transform) = around::eye(camera, place, side, around.pixels);
+        let eye = Eye {
+            camera,
+            transform,
+            lines: &[],
+        };
+        let size = (around.pixels, around.pixels);
+        let (mut instances, mut bones) = (Vec::new(), Vec::new());
+        let mut views = self.collect(world, size, Some(&eye), true, &mut instances, &mut bones);
+        let Some(mut view) = views.pop() else {
+            return false;
+        };
+        view.globals.detail.w = around.targets.light as u32 as f32;
+        let mut needed = vec![Pipeline::Sky, Pipeline::Around];
+        for draw in view.opaque.iter().chain(&view.blended) {
+            needed.push(draw.pipeline);
+            if let Pipeline::Mesh(look) = draw.pipeline {
+                needed.extend(look.depth(false));
+            }
+        }
+        let mut is_ready = true;
+        for pipeline in needed {
+            if pipeline.own().is_none() && !self.pipelines.is_made(pipeline) {
+                self.pipelines.warm(&self.device, pipeline);
+                is_ready &= self.pipelines.is_made(pipeline);
+            }
+        }
+        if !is_ready {
+            return false;
+        }
+        for draw in &view.opaque {
+            if let (Pipeline::Outline { .. }, Some(mesh)) = (draw.pipeline, draw.mesh) {
+                self.prepare_outline(world, mesh);
+            }
+        }
+        let before = self.bones.height();
+        self.upload_bones(bones);
+        if self.bones.height() != before {
+            around.slot = None;
+        }
+        let bytes: &[u8] = bytemuck::cast_slice(&instances);
+        if bytes.len() as u64 > self.instances.size() {
+            let count = instances.len().next_power_of_two();
+            self.instances = make_vertex_buffer::<Instance>(&self.device, count);
+        }
+        self.queue.write_buffer(&self.instances, 0, bytes);
+
+        let targets = &around.targets;
+        let (into, resolve_target) = match &targets.color {
+            Some(color) => (color, Some(&targets.scene_color)),
+            None => (&targets.scene_color, None),
+        };
+        let mut slot = around.slot.take().unwrap_or_else(|| self.make_view_slot());
+        if slot.main.is_none() {
+            let groups = Groups {
+                main: self.make_main_group(&slot.buffer, targets, &targets.scene_color, false),
+                early: self.make_main_group(&slot.buffer, targets, &self.white, false),
+                last: self.make_main_group(&slot.buffer, targets, &self.white, false),
+                scene_depth: self.make_scene_depth_group(&slot.buffer, targets),
+            };
+            slot.main = Some((targets.number, groups));
+        }
+        let groups = &slot.main.as_ref().expect("made above").1;
+        self.queue
+            .write_buffer(&slot.buffer, 0, bytemuck::bytes_of(&view.globals));
+        let mut encoder = self.device.create_command_encoder(&Default::default());
+        self.draw_scene_depth(&mut encoder, &view, &slot, targets);
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("surroundings"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: into,
+                    depth_slice: None,
+                    resolve_target,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &targets.depth,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.0),
+                        store: wgpu::StoreOp::Discard,
+                    }),
+                    stencil_ops: None,
+                }),
+                ..Default::default()
+            });
+            pass.set_bind_group(0, &groups.early, &[]);
+            pass.set_pipeline(self.pipelines.get(Pipeline::Sky));
+            pass.draw(0..3, 0..1);
+            for draw in view.opaque.iter().chain(&view.blended) {
+                self.draw(&mut pass, draw, draw.pipeline);
+            }
+        }
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("side of the surroundings"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &around.map,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Load,
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                ..Default::default()
+            });
+            let wide = around.pixels as f32;
+            let (x, y) = ((side % 3) as f32 * wide, (side / 3) as f32 * wide);
+            pass.set_viewport(x, y, wide, wide, 0.0, 1.0);
+            pass.set_pipeline(self.pipelines.get(Pipeline::Around));
+            pass.set_bind_group(0, &groups.main, &[]);
+            pass.draw(0..3, 0..1);
+        }
+        self.queue.submit([encoder.finish()]);
+        around.slot = Some(slot);
+
+        let stats = &mut self.around_stats;
+        stats.passes += 3;
+        for (draws, times) in [(&view.opaque, 2), (&view.blended, 1)] {
+            for draw in draws {
+                let count = draw.instances.len() as u32;
+                let mesh = draw.mesh.and_then(|mesh| self.meshes.get(&mesh));
+                let triangles = mesh.map_or(2, |mesh| mesh.triangles(&draw.ranges));
+                stats.draws += times * draw.ranges.len().max(1) as u32;
+                stats.objects += count * times;
+                stats.triangles += (triangles * count * times) as u64;
+            }
+        }
+        true
     }
 
     /// Draws what throws shadows into a shadow map, as the sun sees it.
@@ -1840,6 +2092,7 @@ impl Renderer {
             self.kept.forget();
             // They refer to the old maps.
             self.views.clear();
+            self.forget_around_slot();
         }
     }
 
@@ -2057,6 +2310,8 @@ impl Renderer {
         world: &mut World,
         size: (u32, u32),
         eye: Option<&Eye>,
+        // Draws the surroundings of the camera for mirror images, small and plain.
+        around: bool,
         instances: &mut Vec<Instance>,
         bones: &mut Vec<Vec4>,
     ) -> Vec<View> {
@@ -2126,7 +2381,9 @@ impl Renderer {
 
         let flat = Lights2d::collect(world);
         let kept = self.kept_rays.get_mut();
-        kept.expect("no one stopped halfway").next_picture();
+        if !around {
+            kept.expect("no one stopped halfway").next_picture();
+        }
         let world = &*world;
         for (index, entities) in skinned {
             place_bones(world, &mut models[index], &entities, bones);
@@ -2221,20 +2478,25 @@ impl Renderer {
         let surroundings = Surroundings { waters, presences };
         let quality = quality_of(world);
         let allowed = allowed(world);
-        let occlusion = allowed.ambient_occlusion > 0.0;
-        let reflections = allowed.reflections;
+        let occlusion = allowed.ambient_occlusion > 0.0 && !around;
+        let reflections = allowed.reflections && !around;
         // Flat facets are meant to have hard edges.
-        let blending = allowed.edge_blend > 0.0 && !low_poly_style;
+        let blending = allowed.edge_blend > 0.0 && !low_poly_style && !around;
         let has_relief = self.has_relief(world);
 
         let culling = world.get_resource::<Culling>().copied().unwrap_or_default();
         // Taken out, because the rest of the renderer is only read below.
         let mut hidden = std::mem::take(&mut self.hidden);
-        hidden.begin();
+        if !around {
+            hidden.begin();
+        }
         let mut kept = std::mem::take(&mut self.kept);
-        kept.begin();
-        let hiding = culling.hidden && !see_through && hidden.is_worth_it();
+        if !around {
+            kept.begin();
+        }
+        let hiding = !around && culling.hidden && !see_through && hidden.is_worth_it();
         let mut missing: BTreeSet<u32> = BTreeSet::new();
+        let mut sun_maps = None;
         let views = cameras
             .iter()
             .enumerate()
@@ -2244,13 +2506,21 @@ impl Renderer {
                     && quality.part(QualityPart::Shadows) != Detail::Off;
                 let position = transform.w_axis.truncate();
                 let forward = -transform.z_axis.truncate().normalize_or(Vec3::Z);
-                let maps = kept.maps(
-                    (position, forward),
-                    to_sun(sun),
-                    (allowed.shadow_distance, allowed.shadow_softness),
-                    quality.part(QualityPart::Shadows),
-                    self.shadow_maps.size,
-                );
+                // Around the camera, the shadows of the last picture do.
+                let last = self.sun_maps.clone().filter(|_| around);
+                let shadows = shadows && (!around || last.is_some());
+                let maps = last.unwrap_or_else(|| {
+                    kept.maps(
+                        (position, forward),
+                        to_sun(sun),
+                        (allowed.shadow_distance, allowed.shadow_softness),
+                        quality.part(QualityPart::Shadows),
+                        self.shadow_maps.size,
+                    )
+                });
+                if shadows && index == 0 {
+                    sun_maps = Some(maps.clone());
+                }
                 let mut globals = self.globals(
                     world,
                     size,
@@ -2259,7 +2529,11 @@ impl Renderer {
                     shadows.then_some(&maps),
                     &surroundings,
                 );
-                if index < LIT_VIEWS {
+                if around {
+                    globals.detail.x = 0.0;
+                    globals.detail.z *= 0.5;
+                    globals.plants.x *= 0.5;
+                } else if index < LIT_VIEWS {
                     self.light_sprites(&mut globals, &flat, (camera, *transform), size, index);
                 }
                 // How many pixels one unit covers, one unit away. Without
@@ -2490,7 +2764,7 @@ impl Renderer {
                     if let (true, Some(shape), false) = (in_view, shape, look.skinned) {
                         in_view = !is_hidden(matrix, shape.low, shape.high, room, shape.count / 3);
                     }
-                    if shadows && look.shadow().is_some() {
+                    if shadows && !around && look.shadow().is_some() {
                         let place = maps.place(center);
                         if (0..maps.len()).any(|map| maps.holds(map, place, radius)) {
                             let version = self.meshes.get(&full).map_or(0, |mesh| mesh.version);
@@ -2849,10 +3123,11 @@ impl Renderer {
                 let opaque: Vec<Draw> = opaque;
                 let mirrors = reflections
                     && (!surroundings.waters.is_empty() || opaque.iter().any(|draw| draw.late));
-                let glass = glass && quality.level > QualityLevel::Low;
+                let glass = glass && quality.level > QualityLevel::Low && !around;
                 let depth = camera.sky
                     && !opaque.is_empty()
                     && (occlusion
+                        || around
                         || mirrors
                         || glass
                         || blending
@@ -2868,6 +3143,8 @@ impl Renderer {
                 globals.occlusion.z = depth as u32 as f32;
                 globals.occlusion.w = (depth && occlusion) as u32 as f32;
                 View {
+                    camera: *camera,
+                    place: position,
                     split,
                     shiny_twice,
                     seams: depth && blending,
@@ -2885,9 +3162,12 @@ impl Renderer {
                 }
             })
             .collect();
-        hidden.finish();
+        if !around {
+            hidden.finish();
+        }
         self.hidden = hidden;
         self.kept = kept;
+        self.sun_maps = sun_maps;
         self.make_steps(world, &missing);
         views
     }
@@ -3112,6 +3392,10 @@ impl Renderer {
             flat_light: Vec4::ZERO,
             flat_counts: Vec4::ZERO,
             flat_lights: [LightUniform::zeroed(); MAX_LIGHTS],
+            around: match &self.around {
+                Some(around) => around.sides.uniforms(),
+                None => [Vec4::ZERO; around::SIDES],
+            },
         }
     }
 
@@ -3166,6 +3450,7 @@ impl Renderer {
             self.bones = make_bone_texture(&self.device, height.next_power_of_two());
             // They refer to the old texture.
             self.views.clear();
+            self.forget_around_slot();
         }
         self.queue.write_texture(
             self.bones.as_image_copy(),
@@ -3507,6 +3792,7 @@ impl Renderer {
         for view in &mut self.views {
             view.main = None;
         }
+        self.forget_around_slot();
     }
 
     /// Sends an image if it is new and gives its version, or nothing while it
@@ -3905,7 +4191,11 @@ impl Renderer {
         buffer: &wgpu::Buffer,
         targets: &Targets,
         scene_color: &wgpu::TextureView,
+        // Whether it can show mirror images.
+        mirrors: bool,
     ) -> wgpu::BindGroup {
+        let around = self.around.as_ref().filter(|_| mirrors);
+        let around = around.map_or(&self.white, |around| &around.map);
         let bones = self.bones.create_view(&Default::default());
         let trails = self.trails.create_view(&Default::default());
         let flat_rays = self.flat_rays.create_view(&Default::default());
@@ -3972,6 +4262,10 @@ impl Renderer {
                 wgpu::BindGroupEntry {
                     binding: 14,
                     resource: wgpu::BindingResource::TextureView(&flat_rays),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 16,
+                    resource: wgpu::BindingResource::TextureView(around),
                 },
             ],
         })
@@ -4093,6 +4387,11 @@ impl Renderer {
         });
         let view = texture.create_view(&Default::default());
         self.render(world, &view, (width, height));
+        if self.mirrors_for.is_some() && !self.waiting {
+            // A game has its surroundings after some pictures.
+            self.draw_around(world, true);
+            self.render_from(world, &view, (width, height), None);
+        }
         self.read(&texture)
     }
 

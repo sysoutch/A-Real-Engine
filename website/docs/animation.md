@@ -63,7 +63,7 @@ are known already:
 
 | Value | Meaning |
 | --- | --- |
-| `speed` | Meters per second along the ground |
+| `speed` | Meters per second along the ground. That of a platform it stands on does not count |
 | `rise` | Meters per second upwards |
 | `grounded` | 1 on the ground, 0 in the air. Only with a Character Controller |
 

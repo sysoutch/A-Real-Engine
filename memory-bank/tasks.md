@@ -83,7 +83,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
   - [x] REND-38 2D lights that keep their result while nothing moves (Taskitty 152)
   - [x] REND-39 Cheaper programs for Low, for weak computers (Taskitty 161)
   - [x] REND-36 Load models and images in the background while the game runs
-- [ ] REND-23 Mirror images of what is off screen (now the sky shows there instead)
+- [x] REND-23 Mirror images of what is off screen, from a small picture of the surroundings
 - [x] REND-19 Texture mipmaps
 
 ### Volumetrics

@@ -929,7 +929,7 @@ fn cloth(kit: &mut Kit, ship: &Ship, beam: Vec3, half: f32, drop: f32, skull: bo
         };
         let look = |row: usize, column: usize| {
             // Seams between the pieces of cloth.
-            let seam = column % 3 == 0 || row + 1 == rows;
+            let seam = column.is_multiple_of(3) || row + 1 == rows;
             let shade = if seam && kit_is_fine(columns) {
                 0.88
             } else {

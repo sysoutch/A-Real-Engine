@@ -1,5 +1,6 @@
 //! Rendering for 2D and 3D. Only uses features available in WebGL2.
 
+mod around;
 mod arrive;
 mod aside;
 mod culling;

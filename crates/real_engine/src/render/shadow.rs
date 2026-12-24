@@ -67,6 +67,7 @@ fn reaches(distance: f32, softness: f32, detail: Detail) -> Vec<f32> {
 }
 
 /// The maps of the sun for one camera.
+#[derive(Clone)]
 pub(super) struct SunMaps {
     /// Turns the world so that the light shines along Z.
     turn: Mat4,

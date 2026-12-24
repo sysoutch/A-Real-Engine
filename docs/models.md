@@ -122,7 +122,7 @@ medium, high and ultra, and `"auto"` lets the part go with the quality again.
 | `soft edges` | Colors run into each other where things touch. Low with every quality, because finer ones cost a lot, and off with Lowest |
 | `corner shade` | Darker corners, off or high |
 | `glow` | Bright things shine over their edges, off or high. Off also skips the picture that keeps true light |
-| `reflections` | Mirror images on water and polished things, off or high |
+| `reflections` | Mirror images on water and polished things: off, medium (what is on the screen), high (also what is around the camera) or ultra (the same, finer) |
 | `clouds` | How fine clouds are |
 | `models` | How far away models keep all their triangles |
 

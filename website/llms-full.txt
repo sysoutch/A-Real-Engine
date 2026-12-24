@@ -877,6 +877,29 @@ return Player
 | `on_submit(field, text)` | The player ended writing with Enter |
 | `on_close(window)` | A window of the interface was closed |
 
+## Platforms that move
+
+Give the platform a **Rigid Body** of the kind Kinematic and set its `position` or its
+`velocity` in `fixed_update`:
+
+```lua
+function Lift:fixed_update(dt)
+	self.clock = (self.clock or 0) + dt
+	self.entity.position = self.home + vec(0, math.sin(self.clock) * 2, 0)
+end
+```
+
+Characters and things on it go along, in 2D and 3D, also when an animation or another
+object moves it. A character on it also turns with it. Its `velocity` does not contain the
+speed of the platform, and a jump keeps that speed. Nothing has to be done for it in
+the script of the player.
+
+- `teleport` puts the platform somewhere else at once, and leaves behind what is on it. So
+  does a new `position` that is far away, more than half a meter off in one step.
+- Things stay on it by friction. If it starts or turns too fast, they slide, and balls roll.
+- If an animation moves only a part of a model, do not give the model a Rigid Body. A
+  **Mesh Collider** alone is enough.
+
 ## Vectors
 
 `vec(1, 2, 3)` has `x`, `y` and `z`. Vectors can be added, subtracted, and
@@ -1756,6 +1779,12 @@ Physics takes what has the right components:
 - `RigidBody::dynamic()` with a collider falls, rolls and bounces.
 - `RigidBody::kinematic()` moves only as you tell it, such as a platform.
 - `CharacterController` is for figures that walk. It climbs steps and slopes.
+
+Whatever stands on something that moves goes along with it, in 2D and 3D. It does not
+matter if the platform gets a new `Transform` or a `Velocity`, hangs on something that
+moves, or floats as a dynamic body. The velocity of a character is the one on the
+platform, and a jump keeps the speed of the platform. If something should be elsewhere
+at once and leave behind what is on it, add `Teleport` with the new `Transform`.
 
 [Landscapes](https://arealengine.com/docs/landscape.md) shows more of water, grass and skies, and
 [User interfaces](https://arealengine.com/docs/interface.md) more of texts and buttons.
@@ -2827,7 +2856,7 @@ medium, high and ultra, and `"auto"` lets the part go with the quality again.
 | `soft edges` | Colors run into each other where things touch. Low with every quality, because finer ones cost a lot, and off with Lowest |
 | `corner shade` | Darker corners, off or high |
 | `glow` | Bright things shine over their edges, off or high. Off also skips the picture that keeps true light |
-| `reflections` | Mirror images on water and polished things, off or high |
+| `reflections` | Mirror images on water and polished things: off, medium (what is on the screen), high (also what is around the camera) or ultra (the same, finer) |
 | `clouds` | How fine clouds are |
 | `models` | How far away models keep all their triangles |
 
@@ -3254,7 +3283,7 @@ are known already:
 
 | Value | Meaning |
 | --- | --- |
-| `speed` | Meters per second along the ground |
+| `speed` | Meters per second along the ground. That of a platform it stands on does not count |
 | `rise` | Meters per second upwards |
 | `grounded` | 1 on the ground, 0 in the air. Only with a Character Controller |
 
@@ -3525,6 +3554,60 @@ commands.spawn((
 It grows when the component is inserted, so insert it again to change it. The
 example `cargo run -p real_demos --example plants` shows many of them.
 
+## Cars and ships
+
+Cars and wooden sailing ships are built in as well, and need no model files. Add
+one with **Create > Vehicles**: a **Go-kart**, a **Small car**, a **Sports car**,
+an **Off-roader**, a **Pickup**, a **Van**, a **Pirate ship**, a **Sailing ship**
+and a **Sloop**.
+
+![Six cars and a pirate ship, in both looks](https://arealengine.com/img/docs/vehicles.webp "Every car and ship is made from a few numbers, here in both looks")
+
+A car is an object with the component `Car`:
+
+| Field | What it does |
+| --- | --- |
+| `kind` | `Kart`, `Small`, `Sports`, `OffRoad`, `Pickup` or `Van` |
+| `seed` | Another number gives another car of the same kind |
+| `length`, `width`, `height` | Its size, in meters |
+| `wheels` | How large the wheels are. Usual is 1 |
+| `color`, `accent` | The paint, and the color of stripes and rims |
+| `stripes` | `None`, `One` or `Two` |
+| `spoiler`, `rack` | A wing at the back, luggage on the roof |
+| `solid` | Others run into it |
+
+And a ship is one with the component `Ship`:
+
+| Field | What it does |
+| --- | --- |
+| `seed` | Other planks |
+| `length`, `width` | Its size, in meters |
+| `masts` | From 1 to 3 |
+| `cannons` | How many there are on each side |
+| `sails` | How far the sails are let down, from 0 to 1 |
+| `wood_color`, `accent`, `sail_color` | Its colors |
+| `pirate` | A black flag, and a skull on the front sail |
+| `rocking` | How much it moves with the waves. Usual is 1, and 0 keeps it still |
+| `solid` | One can walk on its decks and stairs |
+
+- Just move the object, with a script or the physics. The wheels of a car roll as
+  far as it drives, and the front ones steer into the bend, with the steering wheel.
+- Put a ship at the height of the water. It follows the waves of the water below it.
+- The front looks along -Z, as with a camera.
+- Vehicles with the same numbers share their shapes. In the low-poly style they get
+  flat facets, and far away they are drawn with fewer triangles in every style.
+
+In code, spawn a `Car` or a `Ship` from the crate `real_vehicles`:
+
+```rust
+commands.spawn((
+    Car { color: Vec3::new(0.02, 0.2, 0.6), ..Car::of(CarKind::Pickup) },
+    Transform::from_xyz(4.0, 0.0, -2.0),
+));
+```
+
+`cargo run -p real_vehicles --example vehicles` shows all of them.
+
 ## Cartoon look
 
 The surface **Toon** draws a thing like a cartoon, whatever its shape. Built in
@@ -3660,7 +3743,7 @@ end
 
 ## Mirror images
 
-Smooth things mirror what is on the screen:
+Smooth things mirror what is around them:
 
 - A normal material mirrors when its **Roughness** is below 0.45, more the
   smoother it is. **Mirror** adds to that, for polished floors that should show
@@ -3671,8 +3754,19 @@ Smooth things mirror what is on the screen:
 [![The camera moves around a polished floor that mirrors pillars and a golden ball](https://arealengine.com/clips/mirror.webp "A polished floor.")](https://arealengine.com/clips/mirror.mp4)
 
 Things that mirror show up in each other too, but without what they mirror
-themselves. Outlines of a cartoon look are not part of mirror images. Only things that are on the screen can be mirrored. Where an image would show
-something else, the sky shows instead. **Mirror images** in the scene's
+themselves. Outlines of a cartoon look are not part of mirror images.
+
+What is on the screen is mirrored sharply. For the rest, such as the top of a
+tree or what stands behind the camera, the engine keeps a small picture of
+everything around the camera and renews a part of it every few pictures. So
+things that move may lag a little in there. How much of this is done is the part
+**Reflections** of the [quality](https://arealengine.com/docs/models.md):
+
+- **Medium**: only what is on the screen. The sky shows for the rest.
+- **High**: also what is around the camera.
+- **Ultra**: the same, with finer pictures.
+
+They are off on Medium quality and below. **Mirror images** in the scene's
 environment turns all of this off, which helps on phones and old computers.
 
 ## Skies

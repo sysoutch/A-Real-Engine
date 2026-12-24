@@ -420,7 +420,7 @@ end
 
 ## Mirror images
 
-Smooth things mirror what is on the screen:
+Smooth things mirror what is around them:
 
 - A normal material mirrors when its **Roughness** is below 0.45, more the
   smoother it is. **Mirror** adds to that, for polished floors that should show
@@ -431,8 +431,19 @@ Smooth things mirror what is on the screen:
 [![The camera moves around a polished floor that mirrors pillars and a golden ball](../website/clips/mirror.webp "A polished floor.")](../website/clips/mirror.mp4)
 
 Things that mirror show up in each other too, but without what they mirror
-themselves. Outlines of a cartoon look are not part of mirror images. Only things that are on the screen can be mirrored. Where an image would show
-something else, the sky shows instead. **Mirror images** in the scene's
+themselves. Outlines of a cartoon look are not part of mirror images.
+
+What is on the screen is mirrored sharply. For the rest, such as the top of a
+tree or what stands behind the camera, the engine keeps a small picture of
+everything around the camera and renews a part of it every few pictures. So
+things that move may lag a little in there. How much of this is done is the part
+**Reflections** of the [quality](models.md):
+
+- **Medium**: only what is on the screen. The sky shows for the rest.
+- **High**: also what is around the camera.
+- **Ultra**: the same, with finer pictures.
+
+They are off on Medium quality and below. **Mirror images** in the scene's
 environment turns all of this off, which helps on phones and old computers.
 
 ## Skies

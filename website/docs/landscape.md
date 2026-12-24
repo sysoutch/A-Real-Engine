@@ -231,6 +231,60 @@ commands.spawn((
 It grows when the component is inserted, so insert it again to change it. The
 example `cargo run -p real_demos --example plants` shows many of them.
 
+## Cars and ships
+
+Cars and wooden sailing ships are built in as well, and need no model files. Add
+one with **Create > Vehicles**: a **Go-kart**, a **Small car**, a **Sports car**,
+an **Off-roader**, a **Pickup**, a **Van**, a **Pirate ship**, a **Sailing ship**
+and a **Sloop**.
+
+![Six cars and a pirate ship, in both looks](../img/docs/vehicles.webp "Every car and ship is made from a few numbers, here in both looks")
+
+A car is an object with the component `Car`:
+
+| Field | What it does |
+| --- | --- |
+| `kind` | `Kart`, `Small`, `Sports`, `OffRoad`, `Pickup` or `Van` |
+| `seed` | Another number gives another car of the same kind |
+| `length`, `width`, `height` | Its size, in meters |
+| `wheels` | How large the wheels are. Usual is 1 |
+| `color`, `accent` | The paint, and the color of stripes and rims |
+| `stripes` | `None`, `One` or `Two` |
+| `spoiler`, `rack` | A wing at the back, luggage on the roof |
+| `solid` | Others run into it |
+
+And a ship is one with the component `Ship`:
+
+| Field | What it does |
+| --- | --- |
+| `seed` | Other planks |
+| `length`, `width` | Its size, in meters |
+| `masts` | From 1 to 3 |
+| `cannons` | How many there are on each side |
+| `sails` | How far the sails are let down, from 0 to 1 |
+| `wood_color`, `accent`, `sail_color` | Its colors |
+| `pirate` | A black flag, and a skull on the front sail |
+| `rocking` | How much it moves with the waves. Usual is 1, and 0 keeps it still |
+| `solid` | One can walk on its decks and stairs |
+
+- Just move the object, with a script or the physics. The wheels of a car roll as
+  far as it drives, and the front ones steer into the bend, with the steering wheel.
+- Put a ship at the height of the water. It follows the waves of the water below it.
+- The front looks along -Z, as with a camera.
+- Vehicles with the same numbers share their shapes. In the low-poly style they get
+  flat facets, and far away they are drawn with fewer triangles in every style.
+
+In code, spawn a `Car` or a `Ship` from the crate `real_vehicles`:
+
+```rust
+commands.spawn((
+    Car { color: Vec3::new(0.02, 0.2, 0.6), ..Car::of(CarKind::Pickup) },
+    Transform::from_xyz(4.0, 0.0, -2.0),
+));
+```
+
+`cargo run -p real_vehicles --example vehicles` shows all of them.
+
 ## Cartoon look
 
 The surface **Toon** draws a thing like a cartoon, whatever its shape. Built in
@@ -366,7 +420,7 @@ end
 
 ## Mirror images
 
-Smooth things mirror what is on the screen:
+Smooth things mirror what is around them:
 
 - A normal material mirrors when its **Roughness** is below 0.45, more the
   smoother it is. **Mirror** adds to that, for polished floors that should show
@@ -377,8 +431,19 @@ Smooth things mirror what is on the screen:
 [![The camera moves around a polished floor that mirrors pillars and a golden ball](../clips/mirror.webp "A polished floor.")](../clips/mirror.mp4)
 
 Things that mirror show up in each other too, but without what they mirror
-themselves. Outlines of a cartoon look are not part of mirror images. Only things that are on the screen can be mirrored. Where an image would show
-something else, the sky shows instead. **Mirror images** in the scene's
+themselves. Outlines of a cartoon look are not part of mirror images.
+
+What is on the screen is mirrored sharply. For the rest, such as the top of a
+tree or what stands behind the camera, the engine keeps a small picture of
+everything around the camera and renews a part of it every few pictures. So
+things that move may lag a little in there. How much of this is done is the part
+**Reflections** of the [quality](models.md):
+
+- **Medium**: only what is on the screen. The sky shows for the rest.
+- **High**: also what is around the camera.
+- **Ultra**: the same, with finer pictures.
+
+They are off on Medium quality and below. **Mirror images** in the scene's
 environment turns all of this off, which helps on phones and old computers.
 
 ## Skies
