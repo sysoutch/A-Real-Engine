@@ -3423,6 +3423,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "real_melt"
+version = "0.3.1"
+dependencies = [
+ "bevy_ecs",
+ "log",
+ "real_engine",
+ "serde",
+ "web-time",
+]
+
+[[package]]
 name = "real_particles"
 version = "0.3.1"
 dependencies = [
