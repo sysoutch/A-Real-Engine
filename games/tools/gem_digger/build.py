@@ -291,7 +291,7 @@ def main():
         CharacterController="()", Presence="(radius: 0.8)", Scripts=script(("walk", ""), ("digger", "")))
     scene.add("Body", player, at=(0, 0, 0))
     camera = scene.add("Camera", at=(x, y + 1.7, z), Camera="()", AudioListener="(ignore_z: false, pan_strength: 0.8)",
-                       Scripts=script(("first_person", ', values: {"turn": Number(-68)}')))
+                       Scripts=script(("first_person", ', values: {"turn": Number(-52)}')))
     # Whoever digs into the dark brings a lamp.
     scene.add("Headlamp", camera, at=(0, 0.15, 0.1), PointLight="(color: (1, 0.86, 0.66), intensity: 3.5, range: 11)")
     hand = scene.add("Pickaxe", camera, at=(0.4, -0.34, -0.78), rotation=(-0.1, 0.13, 0.12, 0.98),

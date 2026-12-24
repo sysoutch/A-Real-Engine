@@ -141,9 +141,9 @@ public static class Physics
 
 public static class Quality
 {
-    /// <summary>How much the picture may cost on this computer: "low", "medium", "high" or "ultra".</summary>
+    /// <summary>How much the picture may cost on this computer: "lowest", "low", "medium", "high" or "ultra".</summary>
     public static string Get() => Host.Function("quality.get").Text;
-    /// <summary>Changes it to "low", "medium", "high" or "ultra", for example from a settings menu.</summary>
+    /// <summary>Changes it to "lowest", "low", "medium", "high" or "ultra", for example from a settings menu.</summary>
     public static void Set(string name) => Host.Function("quality.set", name);
     /// <summary>With true the picture gets cheaper by itself when the game stays below 50 pictures a second: first a 3D picture is drawn smaller, and larger again when there is room, then the quality steps down. It never steps up by itself.</summary>
     public static void Auto(bool on) => Host.Function("quality.auto", on);

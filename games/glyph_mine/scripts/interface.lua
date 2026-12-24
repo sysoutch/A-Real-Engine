@@ -234,8 +234,8 @@ end
 
 function Interface:show_quality()
 	local now = quality.is_auto() and "auto" or quality.get()
-	-- The game offers no more than that.
-	now = now == "ultra" and "high" or now
+	-- The game offers no more than that, because the others look the same here.
+	now = now == "ultra" and "high" or now == "lowest" and "low" or now
 	self.quality = now
 end
 

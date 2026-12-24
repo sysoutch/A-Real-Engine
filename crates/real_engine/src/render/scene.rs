@@ -960,6 +960,9 @@ impl ViewMode {
 /// asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize)]
 pub enum QualityLevel {
+    /// For computers and phones on which even [`QualityLevel::Low`] is slow: half
+    /// the width and height, no shadows, no antialiasing and no soft edges.
+    Lowest,
     /// For old laptops and phones: a smaller picture that is stretched, small
     /// shadows, no corner shade, mirror images or glow, plain water and snow,
     /// less grass, and fewer triangles.
@@ -967,8 +970,7 @@ pub enum QualityLevel {
     /// Corner shade and glow, but no mirror images, and fewer triangles from
     /// nearer on.
     Medium,
-    /// Everything the scene asks for, except soft edges, see
-    /// [`QualityPart::SoftEdges`].
+    /// Everything the scene asks for.
     #[default]
     High,
     /// The same with the largest shadows, and full models from further away.
@@ -976,11 +978,18 @@ pub enum QualityLevel {
 }
 
 impl QualityLevel {
-    pub const ALL: [Self; 4] = [Self::Low, Self::Medium, Self::High, Self::Ultra];
+    pub const ALL: [Self; 5] = [
+        Self::Lowest,
+        Self::Low,
+        Self::Medium,
+        Self::High,
+        Self::Ultra,
+    ];
 
-    /// As settings and pages write it.
+    /// As settings, scripts and pages write it.
     pub fn name(self) -> &'static str {
         match self {
+            Self::Lowest => "lowest",
             Self::Low => "low",
             Self::Medium => "medium",
             Self::High => "high",
@@ -995,6 +1004,7 @@ impl QualityLevel {
     /// The next finer one that `auto_tune` may go up to.
     pub(crate) fn higher(self) -> Option<Self> {
         match self {
+            Self::Lowest => Some(Self::Low),
             Self::Low => Some(Self::Medium),
             Self::Medium => Some(Self::High),
             Self::High | Self::Ultra => None,
@@ -1004,7 +1014,8 @@ impl QualityLevel {
     /// The next cheaper one, if there is one.
     pub fn lower(self) -> Option<Self> {
         match self {
-            Self::Low => None,
+            Self::Lowest => None,
+            Self::Low => Some(Self::Lowest),
             Self::Medium => Some(Self::Low),
             Self::High => Some(Self::Medium),
             Self::Ultra => Some(Self::High),
@@ -1186,8 +1197,8 @@ pub enum QualityPart {
     /// From how near models are drawn with fewer triangles.
     Models,
     /// Where two things touch, their colors run into each other, see
-    /// [`Environment::edge_blend`]. No level turns it on, because it costs more
-    /// than most other parts.
+    /// [`Environment::edge_blend`]. Every level but the lowest has it on low,
+    /// because finer ones cost more than most other parts.
     SoftEdges,
 }
 
@@ -1248,13 +1259,17 @@ impl QualityPart {
     /// What goes with a level.
     pub fn at(self, level: QualityLevel) -> Detail {
         let wanted = match (self, level) {
+            (Self::Resolution, QualityLevel::Lowest) => Detail::Low,
+            (Self::Antialiasing | Self::Shadows | Self::SoftEdges, QualityLevel::Lowest) => {
+                Detail::Off
+            }
             (Self::Resolution, QualityLevel::Low) => Detail::Medium,
             (Self::Antialiasing, QualityLevel::Low) => Detail::Low,
             (Self::Resolution | Self::Antialiasing, _) => Detail::High,
-            (Self::SoftEdges, _) => Detail::Off,
-            (Self::Reflections, QualityLevel::Low | QualityLevel::Medium) => Detail::Off,
-            (Self::CornerShade | Self::Glow, QualityLevel::Low) => Detail::Off,
-            (_, QualityLevel::Low) => Detail::Low,
+            (Self::SoftEdges, _) => Detail::Low,
+            (Self::Reflections, level) if level < QualityLevel::High => Detail::Off,
+            (Self::CornerShade | Self::Glow, level) if level < QualityLevel::Medium => Detail::Off,
+            (_, QualityLevel::Lowest | QualityLevel::Low) => Detail::Low,
             (_, QualityLevel::Medium) => Detail::Medium,
             (_, QualityLevel::High) => Detail::High,
             (_, QualityLevel::Ultra) => Detail::Ultra,
@@ -1311,8 +1326,8 @@ pub struct Quality {
     /// is found out anew in every game.
     #[serde(skip_serializing)]
     pub auto_resolution: f32,
-    /// For phones and tablets: with `auto_tune`, the game starts on the lowest
-    /// level with a small picture, and goes up while it stays fast. The other
+    /// For phones and tablets: with `auto_tune`, the game starts on
+    /// [`QualityLevel::Low`] with a small picture, and goes up while it stays fast. The other
     /// way round, a weak phone would stand still before anything steps down.
     #[serde(skip)]
     pub starts_low: bool,
@@ -1410,7 +1425,7 @@ impl Quality {
             (TextureSize::Full, _) => 0,
             (TextureSize::Half, _) => 1,
             (TextureSize::Quarter, _) => 2,
-            (TextureSize::Auto, QualityLevel::Low) => 2,
+            (TextureSize::Auto, QualityLevel::Lowest | QualityLevel::Low) => 2,
             (TextureSize::Auto, QualityLevel::Medium) => 1,
             (TextureSize::Auto, _) => 0,
         }
@@ -1547,22 +1562,16 @@ mod tests {
             }
             .limit(&scene)
         };
-        // Everything but soft edges, which only show when they are turned on.
-        let high = Environment {
-            edge_blend: 0.0,
-            ..scene.clone()
-        };
-        assert_eq!(at(QualityLevel::High), high);
-        let mut soft = Quality::default();
-        soft.set_part(QualityPart::SoftEdges, Some(Detail::High));
-        assert_eq!(soft.limit(&scene), scene);
+        assert_eq!(at(QualityLevel::High), scene);
         // Settings from before there were soft edges.
         let old = QualityParts::from(vec![Some(Detail::Low)]);
         assert_eq!(old.0[0], Some(Detail::Low));
         assert_eq!(old.0[QualityPart::SoftEdges as usize], None);
         let low = at(QualityLevel::Low);
         assert_eq!((low.shadow_resolution, low.ambient_occlusion), (1024, 0.0));
-        assert!(!low.reflections && low.look.bloom == 0.0 && low.edge_blend == 0.0);
+        assert!(!low.reflections && low.look.bloom == 0.0);
+        assert_eq!(low.edge_blend, scene.edge_blend);
+        assert_eq!(at(QualityLevel::Lowest).edge_blend, 0.0);
         // The colors of the look stay.
         assert_eq!(low.look.temperature, scene.look.temperature);
         assert!(!at(QualityLevel::Medium).reflections);
@@ -1590,7 +1599,11 @@ mod tests {
             assert_eq!(QualityPart::from_name(part.name()), Some(part));
             for level in QualityLevel::ALL {
                 assert!(part.choices().contains(&part.at(level)), "{part:?}");
+                assert_eq!(QualityLevel::from_name(level.name()), Some(level));
             }
+            // Each level is as fine as the one below it, or finer.
+            let details = QualityLevel::ALL.map(|level| part.at(level));
+            assert!(details.is_sorted(), "{part:?}: {details:?}");
         }
         quality.set_part(QualityPart::Shadows, Some(Detail::Low));
         // Water cannot be off.
@@ -1605,6 +1618,17 @@ mod tests {
         );
         quality.set_part(QualityPart::Shadows, None);
         assert_eq!(quality.part(QualityPart::Shadows), Detail::Ultra);
+        for level in QualityLevel::ALL {
+            quality.level = level;
+            let soft = match level {
+                QualityLevel::Lowest => Detail::Off,
+                _ => Detail::Low,
+            };
+            assert_eq!(quality.part(QualityPart::SoftEdges), soft);
+        }
+        quality.level = QualityLevel::Lowest;
+        assert_eq!(quality.render_scale(), 0.5);
+        assert_eq!(quality.part(QualityPart::Shadows), Detail::Off);
         quality.level = QualityLevel::Low;
         assert_eq!(quality.render_scale(), 0.75);
         // Only on its own does the picture get smaller by itself.

@@ -467,14 +467,14 @@ impl Workspace {
         bar.show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.set_min_height(widgets::SMALLER + 4.0);
-                let roomy = ui.available_width() >= 560.0;
+                let roomy = ui.available_width() >= 615.0;
                 let word = if roomy { "Quality" } else { "" };
                 ui.label(widgets::label(icons::GAUGE, BLUE, word))
                     .on_hover_text(
                         "How much the picture may cost. Every player sets this for their own \
                          computer, so it is not saved with the scene.",
                     );
-                if ui.available_width() >= 420.0 {
+                if ui.available_width() >= 475.0 {
                     widgets::group(ui, |ui| {
                         for level in QualityLevel::ALL {
                             let (name, hint) = quality_words(level);
@@ -525,7 +525,7 @@ impl Workspace {
                 ui.label(widgets::label(icons::IMAGE, GREEN, word))
                     .on_hover_text(
                         "How large the images on models are. Smaller ones need less memory of \
-                         the graphics card. Auto goes with the quality: a quarter on Low, half \
+                         the graphics card. Auto goes with the quality: a quarter on Low and Lowest, half \
                          on Medium.",
                     );
                 widgets::combo("texture size")
@@ -1665,8 +1665,8 @@ fn part_words(part: QualityPart) -> (&'static str, Color32, &'static str, &'stat
             icons::INTERSECT,
             GREEN,
             "Soft edges",
-            "Colors run into each other where things touch: sand climbs up a rock. Costs a lot, \
-             so no quality turns it on by itself.",
+            "Colors run into each other where things touch: sand climbs up a rock. High and \
+             Ultra cost a lot, so every quality but Lowest has it on Low.",
         ),
         QualityPart::CornerShade => (
             icons::CUBE_FOCUS,
@@ -1725,6 +1725,11 @@ fn texture_words(size: TextureSize) -> &'static str {
 /// The name of a quality, and what it leaves out.
 fn quality_words(level: QualityLevel) -> (&'static str, &'static str) {
     match level {
+        QualityLevel::Lowest => (
+            "Lowest",
+            "For computers on which Low is still slow: half the width and height, no shadows, \
+             no antialiasing and no soft edges.",
+        ),
         QualityLevel::Low => (
             "Low",
             "For old laptops and phones: a smaller picture that is stretched, small shadows, \

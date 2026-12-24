@@ -6,15 +6,15 @@ local Interface = {
 	fade_time = 0.3, -- seconds to go dark between levels
 }
 
-local QUALITY = { "Auto", "Low", "Medium", "High", "Ultra" }
+local QUALITY = { "Auto", "Lowest", "Low", "Medium", "High", "Ultra" }
 local SCREENS = { "Home", "Levels", "Settings", "Paused", "Done", "Won" }
 -- The button that is chosen first when playing without a mouse.
 local FIRST = { Home = "Play", Settings = "Volume", Paused = "Go on", Done = "Next", Won = "All levels" }
 -- What gets higher for fingers. The rows are as high as their buttons.
 local BUTTONS = {
 	"Choose level", "Options", "Quit", "Back", "Pause", "Status", "Start again", "Other level", "Pause settings",
-	"Main menu", "Again", "Done levels", "Home button", "Stylized", "Low poly", "Auto", "Low", "Medium", "High",
-	"Ultra", "Start again row", "Pause settings row", "Again row", "Quality row", "Style row",
+	"Main menu", "Again", "Done levels", "Home button", "Stylized", "Low poly", "Auto", "Lowest", "Low", "Medium",
+	"High", "Ultra", "Start again row", "Pause settings row", "Again row", "Quality row", "Style row",
 }
 local GOLD, WHITE, GRAY = { 1, 0.72, 0.15, 1 }, { 1, 1, 1, 1 }, { 0.62, 0.69, 0.80, 1 }
 

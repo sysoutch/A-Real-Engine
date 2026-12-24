@@ -363,7 +363,7 @@
                 "Transform": (translation: (-31, 0.7584, 13.21)),
                 "Camera": (),
                 "AudioListener": (ignore_z: false, pan_strength: 0.8),
-                "Scripts": [(file: "scripts/first_person.lua", values: {"turn": Number(-68)})],
+                "Scripts": [(file: "scripts/first_person.lua", values: {"turn": Number(-52)})],
             },
         ),
         (

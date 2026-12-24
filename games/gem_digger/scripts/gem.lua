@@ -5,7 +5,7 @@ local Game = require("game")
 local Gem = {
 	number = 1,
 	wall = vec(), -- where the wall in front of it is
-	near = 2.6, -- from how far the player takes it
+	near = 3.4, -- from how far the player takes it
 }
 
 function Gem:start()

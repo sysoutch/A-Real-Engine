@@ -43,11 +43,11 @@ for how to write scripts. Arguments in brackets can be left out.
 - `physics.raycast(origin, direction, [distance], [ignore])`: The first thing in a direction, or nil: a table with `object`, `point`, `normal` and `distance`
 - `physics.set_gravity(gravity)`: Normally `vec(0, -9.81, 0)`. Use `vec()` for a game seen from above
 - `quality.auto(on)`: With `true` the picture gets cheaper by itself when the game stays below 50 pictures a second: first a 3D picture is drawn smaller, and larger again when there is room, then the quality steps down. It never steps up by itself, except on phones and tablets: there it starts low and goes up while the game is fast
-- `quality.get()`: How much the picture may cost on this computer: `"low"`, `"medium"`, `"high"` or `"ultra"`
+- `quality.get()`: How much the picture may cost on this computer: `"lowest"`, `"low"`, `"medium"`, `"high"` or `"ultra"`
 - `quality.is_auto()`: Whether the quality steps down by itself
 - `quality.part(part)`: How fine one part of the picture is: `"off"`, `"low"`, `"medium"`, `"high"` or `"ultra"`. The parts are resolution, antialiasing, shadows, water, snow, plants, ground, soft edges, corner shade, glow, reflections, clouds and models
 - `quality.resolution()`: How much of the window's width and height is drawn now, 0 to 1. Texts and buttons are always drawn in full
-- `quality.set(name)`: Changes the quality to `"low"`, `"medium"`, `"high"` or `"ultra"`, for example from a settings menu
+- `quality.set(name)`: Changes the quality to `"lowest"`, `"low"`, `"medium"`, `"high"` or `"ultra"`, for example from a settings menu
 - `quality.set_part(part, name)`: Sets one part of the picture on its own, such as `"shadows"` to `"low"`. With `"auto"` it goes with the quality again
 - `quality.textures(size)`: How large the images on models are: `"full"`, `"half"`, `"quarter"`, or `"auto"` to go with the quality. Smaller ones need less memory. Can change while the game runs
 - `save.read(name)`: What save.write kept under this name, or nil
@@ -177,11 +177,11 @@ physics.near(place: Vector, radius: number, ignore?: Entity | null): Entity[]
 physics.raycast(origin: Vector, direction: Vector, distance?: number | null, ignore?: Entity | null): { object: Entity; point: Vector; normal: Vector; distance: number } | null
 physics.setGravity(gravity: Vector): void
 quality.auto(on: boolean): void
-quality.get(): "low" | "medium" | "high" | "ultra"
+quality.get(): "lowest" | "low" | "medium" | "high" | "ultra"
 quality.isAuto(): boolean
 quality.part(part: QualityPart): QualityDetail
 quality.resolution(): number
-quality.set(name: "low" | "medium" | "high" | "ultra"): void
+quality.set(name: "lowest" | "low" | "medium" | "high" | "ultra"): void
 quality.setPart(part: QualityPart, name: QualityDetail | "auto"): void
 quality.textures(size: "auto" | "full" | "half" | "quarter"): void
 save.read(name: string): any

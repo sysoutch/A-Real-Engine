@@ -38,11 +38,11 @@ function Walk:fixed_update(dt)
 	local up, speed = entity.velocity.y, self.speed
 	if under > 0.1 then
 		speed = self.swim
-		-- Floats with the eyes above the water.
-		local rise = math.max(-1.2, math.min(2.4, (under - 0.35) * 3))
+		-- Floats with the eyes above the water. The last part holds against gravity.
+		local rise = math.max(-1.2, math.min(2.4, (under - 0.3) * 3)) + 1.65
 		if Controls.rise() then
 			-- Near the surface with a jump, to get out onto a bank.
-			rise = under < 0.7 and 5 or 3.4
+			rise = under < 0.7 and 6 or 4.5
 		end
 		up = up + (rise - up) * (1 - math.exp(-dt * 6))
 	elseif self.jump_asked and entity.grounded then

@@ -115,4 +115,24 @@ mod tests {
         assert!(done, "{} are left", left(&mut app));
         println!("two crystals after {found:.1} seconds");
     }
+
+    #[test]
+    fn swimmers_look_over_the_water() {
+        let mut app = App::new();
+        app.insert_resource(real_audio::Audio::silent());
+        game(&mut app);
+        let forward: crate::Bot = |world, _| {
+            let mut input = world.resource_mut::<Input>();
+            input.set_key(KeyCode::KeyW, true);
+        };
+        let mut lowest = f32::MAX;
+        crate::play(&mut app, forward, 4.0, |app| {
+            let mut places = app.world.query::<(&Name, &GlobalTransform)>();
+            let mut places = places.iter(&app.world);
+            let camera = places.find(|(name, _)| name.as_str() == "Camera");
+            lowest = lowest.min(camera.unwrap().1 .0.w_axis.y);
+            false
+        });
+        assert!((0.2..0.6).contains(&lowest), "{lowest}");
+    }
 }

@@ -307,12 +307,12 @@ fn choice_parts(place: &str, options: &str, opens: bool) -> Vec<Component> {
         usual("UiButton"),
         (
             "UiChoice",
-            format!("(options: {options}, chosen: 1, list: {opens})"),
+            format!("(options: {options}, chosen: 2, list: {opens})"),
         ),
     ]
 }
 
-const QUALITIES: &str = r#"["Low", "Medium", "High", "Ultra"]"#;
+const QUALITIES: &str = r#"["Lowest", "Low", "Medium", "High", "Ultra"]"#;
 
 fn field(name: &str, hint: &str, picture: &str) -> Tree {
     let mut parts = vec![
