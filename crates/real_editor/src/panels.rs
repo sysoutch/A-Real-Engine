@@ -9,8 +9,7 @@ use egui::{
     RichText, Sense, Ui,
 };
 use real_engine::prelude::{
-    Detail, Entity, GlobalTransform, Quality, QualityLevel, QualityPart, Surface, TextureSize,
-    Vec2, Vec3,
+    Detail, Entity, GlobalTransform, Quality, QualityLevel, QualityPart, TextureSize, Vec2, Vec3,
 };
 use real_runtime::AssetKind;
 
@@ -1064,7 +1063,7 @@ impl Workspace {
             });
         }
         let before = file.clone();
-        if changed.surface == Surface::Lit {
+        if changed.surface.takes_shader() {
             self.shader_section(ui, name, &mut changed);
         }
         if changed != *before {

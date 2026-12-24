@@ -11,10 +11,10 @@
 // the game of letters too.
 const FLAT = ["shadows", "water", "snow", "plants", "ground", "soft edges", "corner shade", "reflections", "clouds", "models", "textures"];
 const games = {
-  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 36301933, back: "#c3d4dd", escape: true },
-  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 18412469, back: "#63abee", without: FLAT, touch: { sides: true, jump: true } },
-  glyph_mine: { name: "Glyph Mine", size: 29395552, back: "#050406", dark: true, ascii: true, escape: true, without: [...FLAT, "resolution"], parts: { resolution: "high" } },
-  landscape: { name: "Landscape", style: "low poly", size: 13334200, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
+  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 36320541, back: "#c3d4dd", escape: true },
+  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 18428122, back: "#63abee", without: FLAT, touch: { sides: true, jump: true } },
+  glyph_mine: { name: "Glyph Mine", size: 29414022, back: "#050406", dark: true, ascii: true, escape: true, without: [...FLAT, "resolution"], parts: { resolution: "high" } },
+  landscape: { name: "Landscape", style: "low poly", size: 13336536, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
 };
 
 const parameters = new URLSearchParams(location.search);

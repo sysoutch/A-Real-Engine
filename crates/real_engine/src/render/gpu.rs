@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ops::Range;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use bevy_ecs::prelude::*;
 use bytemuck::{Pod, Zeroable};
@@ -11,7 +11,7 @@ use wgpu::util::DeviceExt;
 
 use super::arrive::{bytes_of, Arrived, Arriving, Key, Sorted, Work};
 use super::culling::{box_around, join, Frustum, Hidden, Occluder, Piece, MOST_RANGES};
-use super::light_2d::{LightUniform, Lights2d, MAX_LIGHTS, RAYS};
+use super::light_2d::{KeptRays, LightUniform, Lights2d, MAX_LIGHTS, RAYS};
 use super::overlay::OverlayPass;
 use super::own_shader::MAX_VALUES;
 use super::pipelines::{
@@ -611,6 +611,7 @@ pub struct Renderer {
     sky_sampler: wgpu::Sampler,
     /// How far the lights of flat games shine, see `light_2d.rs`.
     flat_rays: wgpu::Texture,
+    kept_rays: Mutex<KeptRays>,
     /// WebGL2 takes too long to get ready for the relief of the ground.
     can_relief: bool,
     /// Reads single pixels of the scene depth.
@@ -969,6 +970,7 @@ impl Renderer {
             },
             sky_sampler,
             flat_rays,
+            kept_rays: Default::default(),
             can_relief,
             depth_sampler,
             targets_made: 0,
@@ -1132,7 +1134,7 @@ impl Renderer {
                     continue;
                 }
                 let own = learn(&mut self.pipelines, &self.device, world, material);
-                let mut look = Look::new(material, own, false, false);
+                let mut look = Look::new(material, own, false, false).sketched(&quality);
                 // Without this, WebGL2 spent 20 seconds on a program that it
                 // never uses.
                 look.relief &= has_relief;
@@ -2065,6 +2067,8 @@ impl Renderer {
         }
 
         let flat = Lights2d::collect(world);
+        let kept = self.kept_rays.get_mut();
+        kept.expect("no one stopped halfway").next_picture();
         let world = &*world;
         for (index, entities) in skinned {
             place_bones(world, &mut models[index], &entities, bones);
@@ -2294,7 +2298,8 @@ impl Renderer {
                         own,
                         matrix.determinant() < 0.0,
                         model.bones.is_some(),
-                    );
+                    )
+                    .sketched(&quality);
                     look.relief &= has_relief;
                     let full_count = self.meshes.get(&full).map_or(0, |mesh| mesh.count);
                     let mut mesh = full;
@@ -2999,6 +3004,7 @@ impl Renderer {
                 skybox.moon as u32 as f32,
                 // Looks into the clouds.
                 match quality.part(QualityPart::Clouds) {
+                    _ if quality.level == QualityLevel::Lowest => 1.0,
                     Detail::Off | Detail::Low => 3.0,
                     Detail::Medium => 5.0,
                     Detail::High => 8.0,
@@ -3063,7 +3069,8 @@ impl Renderer {
             }
         };
         let reach = half * (size.0 as f32 / size.1.max(1) as f32).hypot(1.0);
-        let shown = flat.seen_from(position.truncate(), reach);
+        let mut kept = self.kept_rays.lock().expect("no one stopped halfway");
+        let shown = flat.seen_from(position.truncate(), reach, &mut kept);
         let row = view * MAX_LIGHTS;
         globals.flat_light = shown.ambient;
         globals.flat_counts = Vec4::new(shown.count as f32, row as f32, 0.0, 0.0);
@@ -3376,7 +3383,7 @@ impl Renderer {
                 let known = world.resource::<Assets<Material>>().get(material);
                 self.materials.contains_key(&material.index)
                     || known.is_none_or(|known| {
-                        let shader = known.shader.filter(|_| known.surface == Surface::Lit);
+                        let shader = known.shader.filter(|_| known.surface.takes_shader());
                         let shader = shader
                             .and_then(|shader| world.resource::<Assets<Shader>>().get(shader))
                             .filter(|shader| shader.problem.is_none());
@@ -4106,7 +4113,7 @@ fn learn(
     material: &Material,
 ) -> Own {
     let shaders = world.resource::<Assets<Shader>>();
-    let handle = material.shader.filter(|_| material.surface == Surface::Lit);
+    let handle = material.shader.filter(|_| material.surface.takes_shader());
     let Some((handle, (shader, version))) =
         handle.and_then(|handle| Some((handle, shaders.versioned(handle.index)?)))
     else {

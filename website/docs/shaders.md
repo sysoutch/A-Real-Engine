@@ -37,8 +37,9 @@ fn surface(at: Place, look: Look) -> Look {
 ```
 
 `look` arrives with what the material has set: its color, texture, roughness and so
-on. Change what you like and give it back. Only materials with the surface **Lit** can
-have a shader file.
+on. Change what you like and give it back. Only materials with the surface **Lit** or
+**Toon** can have a shader file. On Toon, `metal` and `roughness` do nothing, and a file that
+moves corners takes away the outline.
 
 ![The editor with a material that has a shader file, and its values in the inspector](../img/docs/shaders.webp "The values of the file appear in the inspector.")
 

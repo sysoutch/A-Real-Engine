@@ -1,6 +1,8 @@
 //! Light and shadows for sprites.
 
+use std::collections::HashMap;
 use std::f32::consts::{PI, TAU};
+use std::hash::{DefaultHasher, Hash, Hasher};
 
 use bevy_ecs::prelude::*;
 use bytemuck::{Pod, Zeroable};
@@ -139,6 +141,18 @@ pub(super) struct Blocker {
     round: bool,
 }
 
+/// The rays of lights from the last pictures. Most lamps and walls stay where
+/// they are, and then there is nothing to follow again.
+#[derive(Default)]
+pub(super) struct KeptRays(HashMap<u64, (Vec<Vec4>, bool)>);
+
+impl KeptRays {
+    /// Forgets what the last picture did not need.
+    pub fn next_picture(&mut self) {
+        self.0.retain(|_, (_, used)| std::mem::replace(used, false));
+    }
+}
+
 /// Everything that lights the sprites of a scene.
 #[derive(Default)]
 pub(super) struct Lights2d {
@@ -195,7 +209,7 @@ impl Lights2d {
     }
 
     /// `reach` is half of what the camera sees.
-    pub fn seen_from(&self, camera: Vec2, reach: f32) -> Shown {
+    pub fn seen_from(&self, camera: Vec2, reach: f32, kept: &mut KeptRays) -> Shown {
         let mut shown = Shown {
             ambient: Vec4::ZERO,
             count: 0,
@@ -249,71 +263,88 @@ impl Lights2d {
                     light.glow_depth.max(0.01),
                 ),
             };
-            self.cast(sun, place.truncate(), range, way, &mut shown.rays);
+            let (place, reach) = (place.truncate(), range * 1.5);
+            let near: Vec<&Blocker> = self
+                .blockers
+                .iter()
+                .filter(|blocker| blocker.is_near(place, reach))
+                .collect();
+            let mut same = DefaultHasher::new();
+            sun.hash(&mut same);
+            for number in [place.x, place.y, range, way.x, way.y] {
+                number.to_bits().hash(&mut same);
+            }
+            for blocker in &near {
+                blocker.round.hash(&mut same);
+                bytemuck::bytes_of(&blocker.corners).hash(&mut same);
+            }
+            let (rays, used) = kept
+                .0
+                .entry(same.finish())
+                .or_insert_with(|| (cast(&near, sun, place, range, way), false));
+            *used = true;
+            shown.rays.extend_from_slice(rays);
         }
         shown
     }
+}
 
-    /// Follows the rays of one light to the first thing in their way.
-    fn cast(&self, sun: bool, place: Vec2, range: f32, way: Vec2, rows: &mut Vec<Vec4>) {
-        let far = range * 4.0;
-        // Everything a ray goes through, not in order yet.
-        let mut hits: Vec<(u16, f32, f32)> = Vec::new();
-        for blocker in &self.blockers {
-            let slots = blocker.corners.map(|corner| {
-                let offset = corner - place;
-                match sun {
-                    true => (offset.dot(way.perp()) / range * 0.5 + 0.5) * RAYS as f32,
-                    false => (offset.y.atan2(offset.x) / TAU + 0.5) * RAYS as f32,
-                }
-            });
-            let nearest = blocker.corners.map(|corner| corner.distance(place));
-            let size = blocker.corners[0].distance(blocker.corners[2]);
-            if nearest.into_iter().fold(f32::MAX, f32::min) > range * 1.5 + size {
-                continue;
+/// Follows the rays of one light to the first thing in their way.
+fn cast(blockers: &[&Blocker], sun: bool, place: Vec2, range: f32, way: Vec2) -> Vec<Vec4> {
+    let far = range * 4.0;
+    // Everything a ray goes through, not in order yet.
+    let mut hits: Vec<(u16, f32, f32)> = Vec::new();
+    for blocker in blockers {
+        let slots = blocker.corners.map(|corner| {
+            let offset = corner - place;
+            match sun {
+                true => (offset.dot(way.perp()) / range * 0.5 + 0.5) * RAYS as f32,
+                false => (offset.y.atan2(offset.x) / TAU + 0.5) * RAYS as f32,
             }
-            let low = slots.into_iter().fold(f32::MAX, f32::min);
-            let high = slots.into_iter().fold(f32::MIN, f32::max);
-            let whole = RAYS as i32;
-            // A circle reaches over the corners of nothing, but its box's
-            // corners are always outside of it, so they are enough for both.
-            let span = if sun {
-                (low.floor() as i32).max(0)..(high.ceil() as i32 + 1).min(whole)
-            } else if high - low > RAYS as f32 * 0.5 {
-                // Around the lamp, or across the place where counting starts.
-                0..whole
-            } else {
-                low.floor() as i32..high.ceil() as i32 + 1
-            };
-            for slot in span {
-                let slot = slot.rem_euclid(whole);
-                let (from, along) = ray(sun, place, range, way, slot as f32);
-                if let Some((enter, leave)) = blocker.crossed(from, along) {
-                    if leave > 0.0 && enter < far {
-                        hits.push((slot as u16, enter.max(0.0), leave));
-                    }
+        });
+        let low = slots.into_iter().fold(f32::MAX, f32::min);
+        let high = slots.into_iter().fold(f32::MIN, f32::max);
+        let whole = RAYS as i32;
+        // A circle reaches over the corners of nothing, but its box's
+        // corners are always outside of it, so they are enough for both.
+        let span = if sun {
+            (low.floor() as i32).max(0)..(high.ceil() as i32 + 1).min(whole)
+        } else if high - low > RAYS as f32 * 0.5 {
+            // Around the lamp, or across the place where counting starts.
+            0..whole
+        } else {
+            low.floor() as i32..high.ceil() as i32 + 1
+        };
+        for slot in span {
+            let slot = slot.rem_euclid(whole);
+            let (from, along) = ray(sun, place, range, way, slot as f32);
+            if let Some((enter, leave)) = blocker.crossed(from, along) {
+                if leave > 0.0 && enter < far {
+                    hits.push((slot as u16, enter.max(0.0), leave));
                 }
             }
         }
-        hits.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
-        let mut found = [Vec2::splat(far); RAYS];
-        for (slot, enter, leave) in hits {
-            let kept = &mut found[slot as usize];
-            if kept.x == far {
-                *kept = Vec2::new(enter, leave);
-            } else if enter <= kept.y + 0.02 {
-                // Tiles that touch are one thing.
-                kept.y = kept.y.max(leave);
-            }
+    }
+    hits.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    let mut found = [Vec2::splat(far); RAYS];
+    for (slot, enter, leave) in hits {
+        let kept = &mut found[slot as usize];
+        if kept.x == far {
+            *kept = Vec2::new(enter, leave);
+        } else if enter <= kept.y + 0.02 {
+            // Tiles that touch are one thing.
+            kept.y = kept.y.max(leave);
         }
-        rows.extend((0..RAYS).map(|slot| {
+    }
+    (0..RAYS)
+        .map(|slot| {
             let next = match sun {
                 true => (slot + 1).min(RAYS - 1),
                 false => (slot + 1) % RAYS,
             };
             Vec4::new(found[slot].x, found[slot].y, found[next].x, found[next].y)
-        }));
-    }
+        })
+        .collect()
 }
 
 /// Leaves the depth alone, which a flat thing may have squeezed to nothing.
@@ -335,6 +366,13 @@ fn ray(sun: bool, place: Vec2, range: f32, way: Vec2, slot: f32) -> (Vec2, Vec2)
 }
 
 impl Blocker {
+    /// Whether it can hold up light that goes this far.
+    fn is_near(&self, place: Vec2, reach: f32) -> bool {
+        let nearest = self.corners.map(|corner| corner.distance(place));
+        let size = self.corners[0].distance(self.corners[2]);
+        nearest.into_iter().fold(f32::MAX, f32::min) <= reach + size
+    }
+
     /// Where a ray enters and leaves it.
     fn crossed(&self, from: Vec2, along: Vec2) -> Option<(f32, f32)> {
         let from = self.inverse.transform_point3(from.extend(0.0)).truncate();
@@ -381,7 +419,7 @@ mod tests {
                 GlobalTransform(Mat4::from_translation(Vec3::new(x, 0.0, 0.0))),
             ));
         }
-        Lights2d::collect(&mut world).seen_from(Vec2::ZERO, 10.0)
+        Lights2d::collect(&mut world).seen_from(Vec2::ZERO, 10.0, &mut KeptRays::default())
     }
 
     #[test]
@@ -410,8 +448,36 @@ mod tests {
     }
 
     #[test]
+    fn lights_are_followed_again_only_when_something_moved() {
+        let mut world = World::new();
+        world.spawn((Light2d::default(), GlobalTransform(Mat4::IDENTITY)));
+        let place = |x| GlobalTransform(Mat4::from_translation(Vec3::new(x, 0.0, 0.0)));
+        let wall = world.spawn((Shadow2d::default(), place(3.0))).id();
+        let mut kept = KeptRays::default();
+        let mut look = |world: &mut World| {
+            kept.next_picture();
+            let shown = Lights2d::collect(world).seen_from(Vec2::ZERO, 10.0, &mut kept);
+            (
+                shown.rays[RAYS / 2].x,
+                kept.0.keys().copied().collect::<Vec<_>>(),
+            )
+        };
+        let first = look(&mut world);
+        assert_eq!(look(&mut world), first);
+        world.entity_mut(wall).insert(place(4.0));
+        let moved = look(&mut world);
+        assert!((first.0 - 2.5).abs() < 0.01 && (moved.0 - 3.5).abs() < 0.01);
+        // What is not needed any more goes with the picture after.
+        assert_eq!((moved.1.len(), look(&mut world).1.len()), (2, 1));
+    }
+
+    #[test]
     fn scenes_without_lights_stay_as_they_are() {
-        let shown = Lights2d::collect(&mut World::new()).seen_from(Vec2::ZERO, 10.0);
+        let shown = Lights2d::collect(&mut World::new()).seen_from(
+            Vec2::ZERO,
+            10.0,
+            &mut KeptRays::default(),
+        );
         assert_eq!(shown.ambient, Vec4::ZERO);
         assert_eq!(shown.count, 0);
     }

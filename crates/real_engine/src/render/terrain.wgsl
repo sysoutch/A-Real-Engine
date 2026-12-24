@@ -204,10 +204,12 @@ fn fs_terrain(in: Varyings) -> @location(0) vec4<f32> {
     return vec4<f32>(finish(color, world), 1.0);
 }
 
-// For drivers that refuse the program above. One image from one side.
+// For the quality "Lowest", and drivers that refuse the program above. One
+// image from one side.
 @fragment
 fn fs_terrain_simple(in: Varyings) -> @location(0) vec4<f32> {
-    let n = normalize(in.normal);
+    let smooth_n = normalize(in.normal);
+    let n = select(smooth_n, facet(in.world, smooth_n), low_poly());
     let kinds = terrain_kinds(in.world, n.y, in.uv, in.color, 0.0);
     let base = material.color.rgb * kinds.x + material.emissive.rgb * kinds.y
         + material.color2.rgb * kinds.z + material.extra.rgb * kinds.w;
@@ -215,14 +217,7 @@ fn fs_terrain_simple(in: Varyings) -> @location(0) vec4<f32> {
     let tone = textureSample(normal_texture, color_sampler, at).a * 2.0 - 1.0;
     let lit = max(dot(n, globals.sun_direction.xyz), 0.0) * shadow(in.world, n);
     let color = base * mix(0.72, 1.24, tone) * mix(0.12, 1.0, max(in.uv.x, lit));
-    var shown = simple_light(color, n, lit);
     // Caves are lit by lamps.
-    for (var i = 0; i < i32(globals.counts.x); i++) {
-        let light = globals.points[i];
-        let offset = light.position_range.xyz - in.world;
-        let far = max(dot(offset, offset), 0.01);
-        let window = clamp(1.0 - far / (light.position_range.w * light.position_range.w), 0.0, 1.0);
-        shown += base * light.color.rgb * window * window * max(dot(n, normalize(offset)), 0.0) * 0.318 / far;
-    }
+    let shown = simple_light(color, n, lit) + simple_lamps(base, n, in.world);
     return vec4<f32>(simple_fog(shown, in.world), 1.0);
 }

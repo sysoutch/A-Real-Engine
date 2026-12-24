@@ -1750,8 +1750,8 @@ fn shader_of(workspace: &mut Workspace, file: &MaterialFile) -> String {
     // It may have been written just now.
     workspace.refresh();
     let mut text = String::new();
-    if file.surface != Surface::Lit {
-        let _ = writeln!(text, "Only the surface Lit uses a shader file.");
+    if !file.surface.takes_shader() {
+        let _ = writeln!(text, "Only the surfaces Lit and Toon use a shader file.");
     }
     let Some(shader) = workspace.shader(name) else {
         let _ = writeln!(text, "There is no file {name} in the project.");

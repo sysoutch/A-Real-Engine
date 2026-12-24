@@ -18,9 +18,14 @@ fn surface(at: Place, look: Look) -> Look {
     let seen = behind(at, on_screen(out.normal) * -bend);
     out.behind = vec4(seen.rgb * mix(tint.rgb, tint.rgb * 0.55, rim), seen.a);
 
-    // The glass itself, over that. This is all there is with low quality.
+    // The glass itself, over that.
     out.color = tint.rgb * 0.5;
     out.alpha = mix(0.05, 0.55, rim);
+    if seen.a <= 0.0 {
+        // With low quality this is all there is, so it has to show the tint.
+        out.color = tint.rgb * tint.rgb * tint.rgb * 0.6;
+        out.alpha = mix(0.45, 0.75, rim);
+    }
     out.roughness = 0.04;
     return out;
 }

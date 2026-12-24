@@ -31,11 +31,14 @@ fn glue_forward() -> vec3<f32> {
     return normalize(vec3<f32>(m[0].w, m[1].w, m[2].w) + vec3<f32>(0.0, 0.0, 1e-9));
 }
 
-@fragment
-fn fs_own(in: GlueVaryings, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
-    glue_load();
-    let plain = Varyings(in.clip, in.world, in.normal, in.uv, in.color, in.origin, in.spot);
-    var s = lit_surface(plain, front);
+struct GlueSeen {
+    surface: LitSurface,
+    behind: vec4<f32>,
+};
+
+// Lets the file of the project change a surface.
+fn glue_change(in: GlueVaryings, front: bool, before: LitSurface) -> GlueSeen {
+    var s = before;
     var look: Look;
     look.color = s.base.rgb;
     look.alpha = s.base.a;
@@ -52,10 +55,33 @@ fn fs_own(in: GlueVaryings, @builtin(front_facing) front: bool) -> @location(0) 
     s.roughness = clamp(look.roughness, 0.0, 1.0);
     s.shading = clamp(look.shade, 0.0, 1.0);
     s.glow = look.glow;
-    let shown = lit_picture(plain, s);
-    if look.behind.a <= 0.0 {
+    return GlueSeen(s, look.behind);
+}
+
+fn glue_over(behind: vec4<f32>, shown: vec4<f32>) -> vec4<f32> {
+    if behind.a <= 0.0 {
         return shown;
     }
-    let through = encode_target(store_light(max(look.behind.rgb, vec3<f32>(0.0))));
+    let through = encode_target(store_light(max(behind.rgb, vec3<f32>(0.0))));
     return vec4<f32>(mix(through, shown.rgb, shown.a), 1.0);
+}
+
+fn glue_plain(in: GlueVaryings) -> Varyings {
+    return Varyings(in.clip, in.world, in.normal, in.uv, in.color, in.origin, in.spot);
+}
+
+@fragment
+fn fs_own(in: GlueVaryings, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    glue_load();
+    let plain = glue_plain(in);
+    let seen = glue_change(in, front, lit_surface(plain, front));
+    return glue_over(seen.behind, lit_picture(plain, seen.surface));
+}
+
+@fragment
+fn fs_own_toon(in: GlueVaryings, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    glue_load();
+    let plain = glue_plain(in);
+    let seen = glue_change(in, front, toon_surface(plain, front));
+    return glue_over(seen.behind, toon_picture(plain, front, seen.surface));
 }

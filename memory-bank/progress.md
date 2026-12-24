@@ -5,6 +5,20 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-24
 
+- "Lowest" draws with the small programs that until now only stood in where a driver refuses
+  the large ones (Taskitty 161). They know lamps, glow, shadows, sand and the low-poly look
+  now. Without a graphics card (Chrome's software drawing, 480x270), Coin rush went from 8 to
+  about 19 pictures a second. All levels: no reading of shadow maps when shadows are off or
+  the side faces away, one look instead of nine for crisp shadows, and no clouds mirrored in
+  rough things. "Low" gained little, it stays at about 4 there. Not checked: a real weak
+  computer.
+- 2D lights keep what they found out until the lamp or something near it moves (Taskitty
+  152). In four seconds of Glyph Mine in Chrome it took 640 ms before and 25 ms now, and all
+  of the game's work went from 3.8 to 2.2 seconds.
+- Shader files work on the surface Toon too: the file gives the color, the engine draws the
+  steps of the shade (Taskitty 156). Files that move corners take away the outline.
+- No foam on what the player holds into the water, and the shader demo's green glass is green
+  on low quality too (Taskitty 163).
 - Ground to dig in (REND-40, Taskitty 146), the crate `real_terrain`: ground made of volume
   with caves, arches, tunnels and overhangs, solid, with grass and flowers on it. The
   editor has a tool Shape (T) with brushes to add, dig, smooth, flatten and paint, and four

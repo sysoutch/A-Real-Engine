@@ -126,7 +126,7 @@ medium, high and ultra, and `"auto"` lets the part go with the quality again.
 | `clouds` | How fine clouds are |
 | `models` | How far away models keep all their triangles |
 
-![The same scene on Low, Medium, High and Ultra quality](../img/docs/quality.webp "The same place on four of the five levels. Lowest halves the picture and leaves out shadows.")
+![The same scene on Low, Medium, High and Ultra quality](../img/docs/quality.webp "The same place on four of the five levels. Lowest halves the picture, leaves out shadows and draws everything in a simpler way.")
 
 **Images** next to it sets how large the images on models are: full, half or a
 quarter of the width and height. A quarter needs a sixteenth of the memory. Auto
