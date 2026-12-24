@@ -71,7 +71,7 @@ need the .NET SDK 10.
 ## What if the editor or a game does not start?
 
 At its first start, the program tries the ways to your graphics card one after
-the other: Vulkan, DirectX 12 and OpenGL (new after version 0.4.0). If the driver
+the other: Vulkan, DirectX 12 and OpenGL. If the driver
 crashes with one of them, the next one is used, and what worked is remembered. If
 none works, a message says so. A newer graphics driver often helps.
 

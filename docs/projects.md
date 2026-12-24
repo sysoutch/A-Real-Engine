@@ -164,7 +164,7 @@ Jump, Cheer and Sit. Its **AnimationStates** pick one by how fast the player
 moves, so no script has to. To use another figure, put its model into the folder
 and choose it with **Replace with…** (see [Models](models.md)).
 
-In the kart game, players first choose a car (new after version 0.4.0): a kart, a small car, a sports car, an
+In the kart game, players first choose a car: a kart, a small car, a sports car, an
 off-road car, a pickup or a van, in eight colors. C, or **Change car** on the screen,
 brings the choice back. The cars are no models. The engine builds them from the
 numbers of the component **Car**, which also rolls and steers the wheels (see
