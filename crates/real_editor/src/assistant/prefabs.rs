@@ -162,7 +162,13 @@ pub(super) fn get(context: &mut Context, arguments: &Value) -> Answer {
         let names: Vec<&str> = clips.iter().map(|(name, _)| name.as_str()).collect();
         let _ = writeln!(text, "Animations: {}", names.join(", "));
     }
-    text += "To change single parts, place it and call prefab_unpack on the object.";
+    text += match AssetKind::of(&name) {
+        Some(AssetKind::Prefab) => {
+            "prefab_open changes the prefab itself, and with it every copy. prefab_unpack makes \
+             the parts of a single copy ordinary objects."
+        }
+        _ => "To change single parts, place it and call prefab_unpack on the object.",
+    };
     done(text)
 }
 
@@ -194,6 +200,114 @@ pub(super) fn make(context: &mut Context, arguments: &Value) -> Answer {
         counted(inside + 1, "object"),
         label(workspace, id)
     ))
+}
+
+/// Lists the objects of what is being edited, for the answer of a tool.
+fn list_objects(workspace: &Workspace, text: &mut String) {
+    let document = &workspace.document;
+    for &id in document.ids().iter().take(MOST) {
+        let mut depth = 0;
+        let mut inside = document.get(id).and_then(|node| node.parent);
+        while let Some(parent) = inside {
+            depth += 1;
+            inside = document.get(parent).and_then(|node| node.parent);
+        }
+        if let Some(node) = document.get(id) {
+            let line = line_of(workspace, id, node);
+            let _ = writeln!(text, "{}{line}", "  ".repeat(depth + 1));
+        }
+    }
+    let count = document.ids().len();
+    if count > MOST {
+        let _ = writeln!(text, "  … and {} more, see scene_objects", count - MOST);
+    }
+}
+
+pub(super) fn open(context: &mut Context, arguments: &Value) -> Answer {
+    let workspace = context.editing()?;
+    let name = file(workspace, need(arguments, "prefab")?)?;
+    if AssetKind::of(&name) == Some(AssetKind::Model) {
+        return Err(format!(
+            "{name} is a model, which is changed in a modeling program. To change it here, place \
+             it, unpack it with prefab_unpack if single parts have to change, and save the \
+             object with prefab_make."
+        ));
+    }
+    if workspace.prefab().is_some_and(|open| open.name == name) {
+        return done(format!("{name} is open already."));
+    }
+    workspace
+        .open_prefab(&name)
+        .map_err(|problem| format!("{problem}."))?;
+    let copies = workspace.prefab().map_or(0, |open| open.copies);
+    let mut text = format!(
+        "The prefab {name} is open for editing, and shows in {} of the scene. Its objects:\n",
+        counted(copies, "object")
+    );
+    list_objects(workspace, &mut text);
+    text += "Change them with the same tools as in a scene. New objects belong inside the first \
+             one. prefab_close with unsaved \"save\" or \"discard\" goes back.";
+    done(text)
+}
+
+pub(super) fn close(context: &mut Context, arguments: &Value) -> Answer {
+    let workspace = context.editing()?;
+    let Some(open) = workspace.prefab() else {
+        return Err("No prefab is being edited. prefab_open opens one.".into());
+    };
+    let name = open.name.clone();
+    let mut text = match (workspace.is_changed(), text(arguments, "unsaved")) {
+        (false, _) => format!("Closed {name}. Nothing was left to save.\n"),
+        (true, Some("save")) => {
+            if !workspace.save() {
+                return Err(format!(
+                    "{name} could not be saved and is still open, see console_read."
+                ));
+            }
+            format!("Saved {name}.\n")
+        }
+        (true, Some("discard")) => {
+            format!("Dropped the changes. {name} is as it was last saved.\n")
+        }
+        (true, _) => {
+            return Err(format!(
+                "{name} has unsaved changes. Say what to do with them: unsaved \"save\" or \
+                 \"discard\"."
+            ))
+        }
+    };
+    workspace.close_prefab();
+    let here = match workspace.prefab() {
+        Some(around) => format!("the prefab {}", around.name),
+        None => format!("the scene {}", workspace.scene_name),
+    };
+    let copies = workspace.copies_of(&name);
+    let _ = writeln!(
+        text,
+        "Back in {here}, which is as it was. {} made from the prefab.",
+        match copies.len() {
+            0 => "No object there is".to_string(),
+            1 => "1 object there is".to_string(),
+            count => format!("{count} objects there are"),
+        }
+    );
+    let own: Vec<_> = copies.iter().filter(|copy| !copy.own.is_empty()).collect();
+    if !own.is_empty() {
+        text += "These have components of their own, which replace the prefab's:\n";
+        for copy in own.iter().take(MOST) {
+            let _ = writeln!(
+                text,
+                "  {}: {}",
+                label(workspace, copy.id),
+                copy.own.join(", ")
+            );
+        }
+        if own.len() > MOST {
+            let _ = writeln!(text, "  … and {} more", own.len() - MOST);
+        }
+        text += "object_change with null for such a component gives the prefab's back.";
+    }
+    done(text.trim_end())
 }
 
 pub(super) fn unpack(context: &mut Context, arguments: &Value) -> Answer {
@@ -266,6 +380,9 @@ pub(super) fn replace(context: &mut Context, arguments: &Value) -> Answer {
         }
     }
     let with = file(workspace, need(arguments, "with")?)?;
+    if let Some(problem) = workspace.refusal(&with) {
+        return Err(format!("Nothing was changed. {problem}."));
+    }
     let prefabs = &workspace.live.app.world.resource::<Prefabs>().0;
     if !prefabs.contains_key(&with) {
         return Err(format!(

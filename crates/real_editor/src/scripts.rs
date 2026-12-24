@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use egui::{DragValue, RichText, Ui};
 use real_engine::prelude::{Assets, Shader};
-use real_runtime::{AssetKind, CSHARP_END, SCRIPT_END};
+use real_runtime::{AssetKind, CSHARP_END, JAVASCRIPT_END, SCRIPT_END, TYPESCRIPT_END};
 use real_scene::RawValue;
 use real_script::{dotnet, Property, Script, ScriptFiles, Scripts};
 
@@ -51,6 +51,115 @@ public class NAME : Script
 }
 ";
 
+const JAVASCRIPT: &str = "\
+export default class NAME extends Script {
+\tspeed = 5; // can be changed in the inspector
+
+\t// Once, before the first update.
+\tstart() {
+\t}
+
+\t// Every frame. `dt` is the time since the last one, in seconds.
+\tupdate(dt) {
+\t\tconst { entity } = this;
+\t\tentity.position = entity.position.plus(input.direction().times(this.speed * dt));
+\t}
+}
+";
+
+const TYPESCRIPT: &str = "\
+export default class NAME extends Script {
+\tspeed = 5; // can be changed in the inspector
+
+\t// Once, before the first update.
+\tstart(): void {
+\t}
+
+\t// Every frame. `dt` is the time since the last one, in seconds.
+\tupdate(dt: number): void {
+\t\tconst { entity } = this;
+\t\tentity.position = entity.position.plus(input.direction().times(this.speed * dt));
+\t}
+}
+";
+
+/// Tells code editors about the engine's functions, in projects with
+/// JavaScript or TypeScript. The user may change it.
+const CODE_EDITOR_FILE: &str = "tsconfig.json";
+const CODE_EDITOR: &str = r#"{
+  // For code editors only. The engine does not read this file.
+  "compilerOptions": {
+    "target": "es2023",
+    "lib": ["es2023"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "types": [],
+    "allowJs": true,
+    "strict": true,
+    "strictPropertyInitialization": false,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true
+  },
+  "include": ["**/*", ".editor/real-engine.d.ts"]
+}
+"#;
+/// In a hidden folder, because it is written anew for every version.
+const TYPES_FILE: &str = ".editor/real-engine.d.ts";
+
+/// What a new script can be written in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScriptLanguage {
+    Lua,
+    JavaScript,
+    TypeScript,
+    CSharp,
+}
+
+impl ScriptLanguage {
+    const ALL: [Self; 4] = [Self::Lua, Self::JavaScript, Self::TypeScript, Self::CSharp];
+
+    fn of(file: &str) -> Self {
+        let file = file.to_ascii_lowercase();
+        let found = Self::ALL.into_iter().find(|one| file.ends_with(one.end()));
+        found.unwrap_or(Self::Lua)
+    }
+
+    fn end(self) -> &'static str {
+        match self {
+            Self::Lua => SCRIPT_END,
+            Self::JavaScript => JAVASCRIPT_END,
+            Self::TypeScript => TYPESCRIPT_END,
+            Self::CSharp => CSHARP_END,
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Lua => "Lua",
+            Self::JavaScript => "JavaScript",
+            Self::TypeScript => "TypeScript",
+            Self::CSharp => "C#",
+        }
+    }
+
+    fn about(self) -> &'static str {
+        match self {
+            Self::Lua => "Simple, and runs everywhere",
+            Self::JavaScript => {
+                "For computers and browsers. In browsers, the browser itself runs it"
+            }
+            Self::TypeScript => "JavaScript with types, for more help from code editors",
+            Self::CSharp => "For Windows, Linux and macOS. Not in browsers and on phones yet",
+        }
+    }
+
+    fn is_javascript(self) -> bool {
+        matches!(self, Self::JavaScript | Self::TypeScript)
+    }
+}
+
 /// Scripts with these names would hide a class of the engine.
 const TAKEN: [&str; 18] = [
     "Audio",
@@ -91,18 +200,24 @@ fn class_name(name: &str) -> String {
 }
 
 fn is_csharp(name: &str) -> bool {
-    name.to_ascii_lowercase().ends_with(CSHARP_END)
+    ScriptLanguage::of(name) == ScriptLanguage::CSharp
 }
 
 /// The choice between the languages for a new script.
-pub fn choose_language(ui: &mut Ui, csharp: &mut bool) {
-    ui.horizontal(|ui| {
-        ui.radio_value(csharp, false, "Lua")
-            .on_hover_text("Simple, and runs everywhere");
-        ui.radio_value(csharp, true, "C#")
-            .on_hover_text("For Windows, Linux and macOS. Not in browsers and on phones yet");
+pub fn choose_language(ui: &mut Ui, language: &mut ScriptLanguage) {
+    ui.add_space(4.0);
+    ui.columns(ScriptLanguage::ALL.len(), |columns| {
+        for (ui, one) in columns.iter_mut().zip(ScriptLanguage::ALL) {
+            let button = egui::Button::selectable(*language == one, one.name());
+            let size = egui::vec2(ui.available_width(), 30.0);
+            if ui.add_sized(size, button).clicked() {
+                *language = one;
+            }
+        }
     });
-    if *csharp && !dotnet::can_compile() {
+    ui.add_space(2.0);
+    ui.weak(language.about());
+    if *language == ScriptLanguage::CSharp && !dotnet::can_compile() {
         let text = "C# needs the .NET SDK 10 or newer. Install it, then start the editor again.";
         ui.colored_label(ui.visuals().warn_fg_color, text);
         ui.hyperlink("https://dotnet.microsoft.com/download");
@@ -134,16 +249,68 @@ fn open(what: &Path) {
     }
 }
 
+/// Opens a script in JavaScript or TypeScript. Windows would run the first in
+/// its own way when it is opened, and takes the second for a video.
+fn open_javascript(folder: &Path, file: &Path) {
+    let paths = std::env::var_os("PATH").unwrap_or_default();
+    let names: &[&str] = match cfg!(windows) {
+        true => &["code.cmd", "codium.cmd"],
+        false => &["code", "codium"],
+    };
+    let found = names.iter().find_map(|name| {
+        let mut places = std::env::split_paths(&paths).map(|place| place.join(name));
+        places.find(|place| place.is_file())
+    });
+    let mut command = match found {
+        Some(program) => {
+            // With its folder, so that it finds the types of the engine.
+            let mut command = std::process::Command::new(program);
+            command.arg(folder).arg(file);
+            command
+        }
+        None if cfg!(windows) => {
+            let mut command = std::process::Command::new("notepad");
+            command.arg(file);
+            command
+        }
+        None if cfg!(target_os = "macos") => {
+            let mut command = std::process::Command::new("open");
+            command.arg("-t").arg(file);
+            command
+        }
+        None => return open_file(file),
+    };
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    if let Err(error) = command.spawn() {
+        log::error!("could not open {}: {error}", file.display());
+    }
+}
+
 impl Workspace {
     pub fn open_script(&self, name: &str) {
-        if !self.silent {
-            open_file(&self.project.path(name));
+        if self.silent {
+            return;
+        }
+        let path: PathBuf = self.project.path(name).components().collect();
+        match ScriptLanguage::of(name).is_javascript() {
+            true => open_javascript(&self.project.folder, &path),
+            false => open_file(&path),
         }
     }
 
     /// Creates a script file, and gives it to an object if there is one.
-    pub fn new_script(&mut self, name: &str, owner: Option<Id>, csharp: bool) -> Option<String> {
-        let (file, text) = if csharp {
+    pub fn new_script(
+        &mut self,
+        name: &str,
+        owner: Option<Id>,
+        language: ScriptLanguage,
+    ) -> Option<String> {
+        let (file, text) = if language == ScriptLanguage::CSharp {
             let taken = TAKEN.contains(&&*class_name(name));
             let name = if taken { &format!("my {name}") } else { name };
             let file = self.free_name("scripts", name, CSHARP_END);
@@ -152,17 +319,26 @@ impl Workspace {
             let class = class_name(&name.to_string_lossy());
             (file, CSHARP.replace("NAME", &class))
         } else {
-            let file = self.free_name("scripts", name, SCRIPT_END);
+            let file = self.free_name("scripts", name, language.end());
             // Names in Lua only have simple letters.
             let simple = name.replace(|c: char| !c.is_ascii(), " ");
-            (file, LUA.replace("NAME", &class_name(&simple)))
+            let mut class = class_name(&simple);
+            if language.is_javascript() && TAKEN.contains(&&*class) {
+                class.insert_str(0, "My");
+            }
+            let text = match language {
+                ScriptLanguage::JavaScript => JAVASCRIPT,
+                ScriptLanguage::TypeScript => TYPESCRIPT,
+                _ => LUA,
+            };
+            (file, text.replace("NAME", &class))
         };
         if let Err(error) = self.project.write(&file, &text) {
             log::error!("{error}");
             return None;
         }
         self.refresh();
-        self.prepare_csharp();
+        self.prepare_scripts();
         if let Some(id) = owner {
             self.add_script(id, &file);
         }
@@ -170,14 +346,52 @@ impl Workspace {
         Some(file)
     }
 
-    /// Whether the project has scripts in C#.
-    pub fn uses_csharp(&self) -> bool {
-        self.assets.iter().any(|(_, name)| is_csharp(name))
+    /// What to suggest for a new script. The presets come with Lua, so any
+    /// other language is there because the user wanted it.
+    pub fn usual_language(&self) -> ScriptLanguage {
+        let scripts = self.assets.iter();
+        let scripts = scripts.filter(|(kind, _)| *kind == AssetKind::Script);
+        let used: Vec<_> = scripts.map(|(_, name)| ScriptLanguage::of(name)).collect();
+        let mut others = ScriptLanguage::ALL.into_iter().rev();
+        others
+            .find(|language| used.contains(language))
+            .unwrap_or(ScriptLanguage::Lua)
+    }
+
+    /// Makes code editors know the engine's functions, for the languages that
+    /// the project uses.
+    pub fn prepare_scripts(&mut self) {
+        self.prepare_csharp();
+        self.prepare_javascript();
+    }
+
+    fn prepare_javascript(&self) {
+        let is_javascript = |name: &str| {
+            AssetKind::of(name) == Some(AssetKind::Script)
+                && ScriptLanguage::of(name).is_javascript()
+        };
+        if !self.assets.iter().any(|(_, name)| is_javascript(name)) {
+            return;
+        }
+        let types = real_script::type_definitions(self.live.app.world.resource());
+        let known = std::fs::read_to_string(self.project.path(TYPES_FILE));
+        let mut files = Vec::new();
+        if known.ok().as_deref() != Some(&*types) {
+            files.push((TYPES_FILE, &*types));
+        }
+        if !self.project.path(CODE_EDITOR_FILE).exists() {
+            files.push((CODE_EDITOR_FILE, CODE_EDITOR));
+        }
+        for (name, text) in files {
+            if let Err(problem) = self.project.write(name, text) {
+                log::warn!("{problem}");
+            }
+        }
     }
 
     /// Makes code editors know the engine, and compiles the scripts so that
     /// the game starts faster.
-    pub fn prepare_csharp(&mut self) {
+    fn prepare_csharp(&mut self) {
         let mut files = self.assets.iter().map(|(_, name)| name);
         let Some(file) = files.find(|name| is_csharp(name)).cloned() else {
             return;
@@ -274,7 +488,7 @@ impl Workspace {
                 self.dialog = Some(Dialog::NewScript(
                     "new script".into(),
                     Some(id),
-                    self.uses_csharp(),
+                    self.usual_language(),
                 ));
             }
         });

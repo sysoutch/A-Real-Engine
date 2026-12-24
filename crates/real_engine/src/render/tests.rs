@@ -428,9 +428,12 @@ fn surface(at: Place, look: Look) -> Look {
         };
         square(&mut app, 4.0, plain(Vec3::ONE));
         square(&mut app, 2.0, glass);
-        let mut all = app.world.query::<&mut Transform>();
-        // The last one is the glass.
-        all.iter_mut(&mut app.world).last().unwrap().translation.z = 2.0;
+        let mut all = app.world.query::<(&MeshRenderer, &mut Transform)>();
+        // The glass came last.
+        let glass = all
+            .iter_mut(&mut app.world)
+            .max_by_key(|(renderer, _)| renderer.material.index);
+        glass.unwrap().1.translation.z = 2.0;
         let image = picture(&mut renderer, &mut app);
         let seen = pixel(&image, SIZE / 2, SIZE / 2);
         // White, of which the glass lets only red through.
@@ -438,4 +441,65 @@ fn surface(at: Place, look: Look) -> Look {
         let beside = pixel(&image, SIZE / 2 + 20, SIZE / 2);
         assert!(beside[1] > 240, "{beside:?}");
     }
+}
+
+#[test]
+fn large_things_come_little_by_little_and_then_look_the_same() {
+    let Some(mut quick) = renderer(false) else {
+        return;
+    };
+    let mut slow = renderer(false).unwrap();
+    let texture = |app: &mut App, size: u32| {
+        let rgba = |at: u32| [(at % 251) as u8, 200, (at / size % 253) as u8, 255];
+        let image = Image {
+            width: size,
+            height: size,
+            rgba: (0..size * size).flat_map(rgba).collect(),
+            nearest: false,
+        };
+        app.world.resource_mut::<Assets<Image>>().add(image)
+    };
+    let mut pictures = Vec::new();
+    for (renderer, is_slow) in [(&mut quick, false), (&mut slow, true)] {
+        let mut app = world(Look::default());
+        if is_slow {
+            app.world.init_resource::<Uploads>();
+        }
+        let empty = picture(renderer, &mut app);
+        // More than one picture sends.
+        let texture = texture(&mut app, 1500);
+        let mut material = plain(Vec3::ONE);
+        material.texture = Some(texture);
+        square(&mut app, 5.0, material);
+        let mut now = picture(renderer, &mut app);
+        assert_eq!(now.rgba == empty.rgba, is_slow, "it waits only if it may");
+        for _ in 0..500 {
+            if now.rgba != empty.rgba {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            now = picture(renderer, &mut app);
+        }
+        pictures.push(now);
+    }
+    assert!(pictures[0].rgba == pictures[1].rgba, "it looks different");
+}
+
+#[test]
+fn nobody_waits_for_images_that_could_not_be_loaded() {
+    let Some(mut renderer) = renderer(false) else {
+        return;
+    };
+    let mut app = world(Look::default());
+    app.world.init_resource::<Uploads>();
+    let mut images = app.world.resource_mut::<Assets<Image>>();
+    let image = images.add(Image::empty(false));
+    let mut material = plain(Vec3::ONE);
+    material.texture = Some(image);
+    let material = app.world.resource_mut::<Assets<Material>>().add(material);
+    let all = [Upload::Picture(image), Upload::Material(material)];
+    picture(&mut renderer, &mut app);
+    assert!(!app.world.resource_mut::<Uploads>().bring(all));
+    picture(&mut renderer, &mut app);
+    assert!(app.world.resource_mut::<Uploads>().bring(all));
 }

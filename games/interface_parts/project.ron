@@ -1,0 +1,5 @@
+(
+    name: "Interface parts",
+    main_scene: "scenes/parts.scene.ron",
+    two_d: true,
+)

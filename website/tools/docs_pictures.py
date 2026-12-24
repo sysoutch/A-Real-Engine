@@ -31,6 +31,7 @@ PICTURES = {
     "scripting": {
         "script": ("script", None),
         "new-csharp": ("new-csharp", (560, 380, 1360, 860)),
+        "new-javascript": ("new-javascript", (560, 380, 1360, 860)),
         "mistake": ("mistake", (330, 620, 1440, 1152)),
         "mistake-csharp": ("mistake-csharp", (330, 620, 1440, 1152)),
     },

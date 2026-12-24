@@ -164,6 +164,13 @@ impl<T: Send + Sync + 'static> Assets<T> {
         })
     }
 
+    /// The asset itself, for work in the background, and its version.
+    pub(crate) fn shared(&self, index: u32) -> Option<(Arc<T>, u64)> {
+        self.slots
+            .get(index as usize)
+            .map(|slot| (slot.value.clone(), slot.version))
+    }
+
     pub(crate) fn versioned(&self, index: u32) -> Option<(&T, u64)> {
         self.slots
             .get(index as usize)

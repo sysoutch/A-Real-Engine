@@ -2,9 +2,11 @@
 
 use std::path::PathBuf;
 
+use real_engine::prelude::*;
 use serde_json::{json, Value};
 
 use super::{call, list, Outcome, State};
+use crate::panels::find_by_name;
 use crate::pictures::Robot;
 
 struct Folder(PathBuf);
@@ -590,6 +592,326 @@ fn prefabs_are_made_unpacked_and_replaced() {
     assert!(lamp.contains(file), "{lamp}");
 }
 
+/// A project with a street lamp that is a prefab with a bulb in it, used twice.
+/// The second copy has a renderer of its own.
+fn street(name: &str) -> (Folder, Hands) {
+    let (folder, mut hands) = empty_project(name);
+    hands.ok(
+        "objects_create",
+        json!({ "objects": [
+            { "kind": "Cube", "name": "Lamp", "position": [2, 0, 0] },
+            { "kind": "Sphere", "name": "Bulb", "parent": "Lamp", "position": [0, 3, 0] },
+        ]}),
+    );
+    hands.ok("prefab_make", json!({ "object": "Lamp" }));
+    hands.ok(
+        "objects_create",
+        json!({ "objects": [{ "prefab": LAMP, "name": "Lamp 2", "position": [5, 0, 0],
+            "components": { "MeshRenderer": "(mesh: \"cylinder\", material: \"water\")" } }] }),
+    );
+    (folder, hands)
+}
+
+const LAMP: &str = "prefabs/Lamp.prefab.ron";
+
+/// The names, meshes and places of what an object shows on screen, the parts
+/// of its prefab included.
+fn seen(hands: &mut Hands, name: &str) -> Vec<(String, String, Vec3)> {
+    let id = find_by_name(&hands.robot.workspace().document, name).unwrap();
+    let live = &hands.robot.workspace().live;
+    let world = &live.app.world;
+    let mut waiting = vec![live.entity(id).unwrap()];
+    let mut all = Vec::new();
+    while let Some(entity) = waiting.pop() {
+        waiting.extend(world.get::<Children>(entity).into_iter().flatten());
+        let mesh = world.get::<MeshRenderer>(entity);
+        let mesh = mesh.and_then(|r| world.resource::<Assets<Mesh>>().name(r.mesh));
+        all.push((
+            world
+                .get::<Name>(entity)
+                .map(Name::to_string)
+                .unwrap_or_default(),
+            mesh.unwrap_or_default().to_string(),
+            // Parts of the interface are nowhere in the world.
+            world
+                .get::<GlobalTransform>(entity)
+                .map_or(Vec3::NAN, |place| place.translation()),
+        ));
+    }
+    all
+}
+
+#[test]
+fn a_prefab_is_changed_and_its_copies_follow() {
+    let (folder, mut hands) = street("edit_prefab");
+    // An unsaved change, and a step of undo, that have to survive.
+    hands.ok(
+        "objects_create",
+        json!({ "objects": [{ "name": "Unsaved" }] }),
+    );
+    let scene = hands.ok("scene_objects", json!({}));
+    let selection = hands.robot.workspace().selection.clone();
+    let camera = hands.robot.workspace().camera.view();
+
+    let opened = hands.ok("prefab_open", json!({ "prefab": "lamp" }));
+    assert!(opened.contains("shows in 2 objects"), "{opened}");
+    assert!(opened.contains("Bulb"), "{opened}");
+    let status = hands.ok("editor_status", json!({}));
+    assert!(
+        status.contains("Editing the prefab prefabs/Lamp.prefab.ron with 2 objects."),
+        "{status}"
+    );
+    // What only a scene has is refused.
+    for (tool, arguments) in [
+        ("game_start", json!({})),
+        ("sky_set", json!({ "sky": "Night" })),
+        ("environment_set", json!({ "change": "(ambient: 1.0)" })),
+        ("world_build", json!({ "name": "x" })),
+    ] {
+        let problem = hands.run(tool, arguments).unwrap_err();
+        assert!(problem.contains("prefab_close"), "{tool}: {problem}");
+    }
+
+    // The same tools as in a scene: create, change, delete, material,
+    // particles and the interface.
+    hands.ok(
+        "material_set",
+        json!({ "material": "glass", "from": "water", "change": "(color: (1.0, 0.0, 0.0, 1.0))" }),
+    );
+    hands.ok(
+        "object_change",
+        json!({ "object": "Bulb", "position": [0, 4, 0], "components": {
+            "MeshRenderer": "(material: \"materials/glass.material.ron\")" } }),
+    );
+    hands.ok(
+        "object_change",
+        json!({ "object": "Lamp", "components": {
+            "MeshRenderer": "(mesh: \"sphere\")", "RigidBody": "()" } }),
+    );
+    // Without a parent, it still belongs to the prefab.
+    hands.ok(
+        "objects_create",
+        json!({ "objects": [{ "kind": "Cube", "name": "Foot" }, { "effect": "fire", "name": "Glow" },
+            { "kind": "Text", "name": "Sign" }, { "name": "Mistake" }] }),
+    );
+    hands.ok("objects_delete", json!({ "objects": ["Mistake"] }));
+    hands.ok(
+        "particles_set",
+        json!({ "object": "Glow", "set": { "rate": 7 } }),
+    );
+    hands.ok(
+        "interface_set",
+        json!({ "object": "Sign", "position": [11, 12] }),
+    );
+    let inside = hands.ok("scene_objects", json!({ "under": "Lamp" }));
+    assert!(inside.contains("5 objects"), "{inside}");
+
+    // It stays one object, and undo works like in a scene.
+    for (tool, arguments) in [
+        ("objects_delete", json!({ "objects": ["Lamp"] })),
+        ("objects_duplicate", json!({ "objects": ["Lamp"] })),
+    ] {
+        let problem = hands.run(tool, arguments).unwrap_err();
+        assert!(problem.contains("the prefab itself"), "{tool}: {problem}");
+    }
+    let problem = hands
+        .run(
+            "object_change",
+            json!({ "object": "Bulb", "parent": "none" }),
+        )
+        .unwrap_err();
+    assert!(problem.contains("first object"), "{problem}");
+    hands.ok("objects_delete", json!({ "objects": ["Bulb"] }));
+    hands.ok("edit_undo", json!({}));
+    hands.ok("object_get", json!({ "object": "Bulb" }));
+
+    let problem = hands.run("prefab_close", json!({})).unwrap_err();
+    assert!(problem.contains("\"save\" or \"discard\""), "{problem}");
+    let closed = hands.ok("prefab_close", json!({ "unsaved": "save" }));
+    assert!(closed.contains("2 objects there are"), "{closed}");
+    assert!(closed.contains("Lamp 2: MeshRenderer"), "{closed}");
+
+    // The scene is as it was, down to the numbers of its objects.
+    assert_eq!(hands.ok("scene_objects", json!({})), scene);
+    assert_eq!(hands.robot.workspace().selection, selection);
+    assert_eq!(hands.robot.workspace().camera.view(), camera);
+    assert!(hands.robot.workspace().is_changed());
+    hands.ok("edit_undo", json!({}));
+    assert!(hands
+        .run("object_get", json!({ "object": "Unsaved" }))
+        .is_err());
+    hands.ok("edit_redo", json!({}));
+
+    // Both copies show the change where they are, each with what is its own.
+    let place = |x, y| Vec3::new(x, y, 0.0);
+    let lamp = seen(&mut hands, "Lamp");
+    assert!(
+        lamp.contains(&("Lamp".into(), "sphere".into(), place(2.0, 0.0))),
+        "{lamp:?}"
+    );
+    assert!(
+        lamp.contains(&("Bulb".into(), "sphere".into(), place(2.0, 4.0))),
+        "{lamp:?}"
+    );
+    let second = seen(&mut hands, "Lamp 2");
+    assert!(
+        second.contains(&("Lamp 2".into(), "cylinder".into(), place(5.0, 0.0))),
+        "{second:?}"
+    );
+    assert!(second.iter().any(|part| part.0 == "Foot"), "{second:?}");
+    let named = second.iter().filter(|part| !part.0.is_empty());
+    assert_eq!(named.count(), 5, "{second:?}");
+
+    // The file has it all, with the material it uses. The scene's file has
+    // not, because the scene was not saved.
+    let text = std::fs::read_to_string(folder.0.join(LAMP)).unwrap();
+    assert!(
+        text.contains("Foot") && text.contains("RigidBody"),
+        "{text}"
+    );
+    assert!(!text.contains("environment"), "{text}");
+    assert!(folder.0.join("materials/glass.material.ron").exists());
+    let scene = std::fs::read_to_string(folder.0.join("scenes/main.scene.ron")).unwrap();
+    assert!(!scene.contains("Unsaved"));
+    hands.ok("scene_save", json!({}));
+    assert!(!hands.robot.workspace().is_any_changed());
+}
+
+#[test]
+fn changes_of_a_prefab_can_be_dropped() {
+    let (folder, mut hands) = street("drop_prefab");
+    hands.ok("scene_save", json!({}));
+    let before = std::fs::read_to_string(folder.0.join(LAMP)).unwrap();
+    let shown = seen(&mut hands, "Lamp");
+    hands.ok("prefab_open", json!({ "prefab": LAMP }));
+    hands.ok("objects_delete", json!({ "objects": ["Bulb"] }));
+    hands.ok(
+        "material_set",
+        json!({ "material": "glass", "from": "water" }),
+    );
+    let dropped = hands.ok("prefab_close", json!({ "unsaved": "discard" }));
+    assert!(dropped.contains("Dropped"), "{dropped}");
+    assert_eq!(
+        std::fs::read_to_string(folder.0.join(LAMP)).unwrap(),
+        before
+    );
+    assert_eq!(seen(&mut hands, "Lamp"), shown);
+    assert!(!hands.robot.workspace().is_any_changed());
+    assert!(!folder.0.join("materials/glass.material.ron").exists());
+    let problem = hands.run("prefab_close", json!({})).unwrap_err();
+    assert!(problem.contains("prefab_open"), "{problem}");
+
+    // Leaving for another scene from inside of a prefab asks about both.
+    hands.ok("objects_create", json!({ "objects": [{ "name": "New" }] }));
+    hands.ok("prefab_open", json!({ "prefab": LAMP }));
+    hands.ok(
+        "object_change",
+        json!({ "object": "Bulb", "name": "Light" }),
+    );
+    let problem = hands
+        .run("scene_new", json!({ "name": "two" }))
+        .unwrap_err();
+    assert!(
+        problem.contains("main") && problem.contains("Lamp"),
+        "{problem}"
+    );
+    hands.ok("scene_new", json!({ "name": "two", "unsaved": "save" }));
+    assert!(hands.robot.workspace().prefab().is_none());
+    let read = |file: &str| std::fs::read_to_string(folder.0.join(file)).unwrap();
+    assert!(read(LAMP).contains("Light"));
+    assert!(read("scenes/main.scene.ron").contains("New"));
+}
+
+#[test]
+fn prefabs_inside_prefabs_are_changed_and_never_contain_themselves() {
+    let (_folder, mut hands) = street("nested");
+    let post = "prefabs/Post.prefab.ron";
+    hands.ok(
+        "objects_create",
+        json!({ "objects": [{ "name": "Post", "position": [0, 0, 9] },
+            { "prefab": LAMP, "name": "Arm", "parent": "Post", "position": [0, 5, 0] }] }),
+    );
+    hands.ok("prefab_make", json!({ "object": "Post" }));
+    assert!(seen(&mut hands, "Post").contains(&(
+        "Bulb".into(),
+        "sphere".into(),
+        Vec3::new(0.0, 8.0, 9.0)
+    )));
+
+    // Neither directly nor through another one, and nothing is left behind.
+    hands.ok("prefab_open", json!({ "prefab": LAMP }));
+    let count = hands.robot.workspace().document.ids().len();
+    for (prefab, says) in [(LAMP, "into itself"), (post, "would contain itself")] {
+        let create = json!({ "objects": [{ "name": "Plain" }, { "prefab": prefab }] });
+        let problem = hands.run("objects_create", create).unwrap_err();
+        assert!(problem.contains(says), "{problem}");
+    }
+    assert_eq!(hands.robot.workspace().document.ids().len(), count);
+    assert!(!hands.robot.workspace().is_changed());
+    let choices = hands.robot.workspace().replacements("");
+    assert!(choices.iter().all(|(_, name)| name != LAMP && name != post));
+    // The clipboard is no way around it.
+    let text = format!("(version: 1, entities: [(prefab: Some({post:?}))])");
+    hands.robot.workspace().paste(&text);
+    assert!(!hands.robot.workspace().is_changed());
+    hands.ok("prefab_close", json!({}));
+
+    // From the outer into the inner one, and back step by step. What is
+    // unsaved in the outer one waits.
+    hands.ok("prefab_open", json!({ "prefab": post }));
+    hands.ok(
+        "objects_create",
+        json!({ "objects": [{ "name": "Outer" }] }),
+    );
+    let opened = hands.ok("prefab_open", json!({ "prefab": LAMP }));
+    assert!(opened.contains("shows in 3 objects"), "{opened}");
+    let problem = hands
+        .run("prefab_open", json!({ "prefab": post }))
+        .unwrap_err();
+    assert!(problem.contains("open already"), "{problem}");
+    let problem = hands
+        .run("objects_create", json!({ "objects": [{ "prefab": post }] }))
+        .unwrap_err();
+    assert!(problem.contains("Post contains Lamp"), "{problem}");
+    hands.ok(
+        "object_change",
+        json!({ "object": "Bulb", "position": [0, 1, 0] }),
+    );
+    let closed = hands.ok("prefab_close", json!({ "unsaved": "save" }));
+    assert!(
+        closed.contains("Back in the prefab prefabs/Post"),
+        "{closed}"
+    );
+    hands.ok("object_get", json!({ "object": "Outer" }));
+    assert!(hands.robot.workspace().is_changed());
+    hands.ok("prefab_close", json!({ "unsaved": "discard" }));
+    let parts = seen(&mut hands, "Post");
+    assert!(
+        parts.contains(&("Bulb".into(), "sphere".into(), Vec3::new(0.0, 6.0, 9.0))),
+        "{parts:?}"
+    );
+    assert!(parts.iter().all(|part| part.0 != "Outer"));
+    assert!(seen(&mut hands, "Lamp")
+        .iter()
+        .any(|part| part.2 == Vec3::new(2.0, 1.0, 0.0)));
+}
+
+#[test]
+fn models_and_unknown_names_cannot_be_opened() {
+    let (_folder, mut hands) = empty_project("open_model");
+    let problem = hands
+        .run("prefab_open", json!({ "prefab": "figure" }))
+        .unwrap_err();
+    assert!(
+        problem.contains("is a model") || problem.contains("no prefab"),
+        "{problem}"
+    );
+    let problem = hands
+        .run("prefab_open", json!({ "prefab": "banana" }))
+        .unwrap_err();
+    assert!(problem.contains("There is no prefab"), "{problem}");
+}
+
 #[test]
 fn the_interface_is_listed_and_placed_in_pixels() {
     let (_folder, mut hands) = empty_project("interface");
@@ -969,4 +1291,77 @@ fn a_world_is_built_from_text() {
     // Mistakes come back with their place in the text.
     let problem = hands.run("world_build", json!({"name": "bad", "text": "name = 3"}));
     assert!(problem.unwrap_err().contains("bad.toml"));
+}
+
+#[test]
+fn interface_parts_are_made_changed_and_themed() {
+    let (_folder, mut hands) = empty_project("parts");
+    let all = hands.ok("catalog", json!({}));
+    assert!(all.contains("Settings window"), "{all}");
+    hands.ok(
+        "objects_create",
+        json!({ "objects": [
+            { "part": "Main button", "name": "Go" },
+            { "part": "Switch", "name": "Sound" },
+            { "part": "Text field", "name": "Player name" },
+        ]}),
+    );
+    let go = hands.ok(
+        "interface_set",
+        json!({ "object": "Go", "text": "Jump \"in\"", "look": "Danger", "enabled": false }),
+    );
+    assert!(go.contains("Jump"), "{go}");
+    let go = hands.ok("object_get", json!({ "object": "Go" }));
+    assert!(
+        go.contains("look:Danger") && go.contains("enabled:false"),
+        "{go}"
+    );
+    hands.ok("interface_set", json!({ "object": "Sound", "on": false }));
+    let sound = hands.ok("object_get", json!({ "object": "Sound" }));
+    assert!(sound.contains("on:false"), "{sound}");
+
+    let theme = hands.ok(
+        "interface_theme",
+        json!({ "theme": "Candy", "change": "(corner: 3.0)" }),
+    );
+    assert!(
+        theme.contains("game's own") && theme.contains("corner: 3.0"),
+        "{theme}"
+    );
+    for (tool, wrong, says) in [
+        ("interface_theme", json!({ "theme": "Rainbow" }), "Midnight"),
+        (
+            "interface_theme",
+            json!({ "change": "(colour: 1.0)" }),
+            "colour",
+        ),
+        (
+            "interface_theme",
+            json!({ "change": "(font: Some(\"no.ttf\"))" }),
+            "no.ttf",
+        ),
+        (
+            "interface_set",
+            json!({ "object": "Go", "on": true }),
+            "UiToggle",
+        ),
+        (
+            "interface_set",
+            json!({ "object": "Go", "look": "Shiny" }),
+            "Shiny",
+        ),
+        (
+            "objects_create",
+            json!({ "objects": [{ "part": "Wheel" }] }),
+            "Wheel",
+        ),
+    ] {
+        let problem = hands.run(tool, wrong).unwrap_err();
+        assert!(problem.contains(says), "{problem}");
+    }
+    assert_eq!(
+        hands.ok("interface_theme", json!({})),
+        theme,
+        "nothing changed"
+    );
 }

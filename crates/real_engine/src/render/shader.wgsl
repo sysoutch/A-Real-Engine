@@ -42,6 +42,7 @@ struct Globals {
     sky_glow: vec4<f32>,      // color around a low sun, strength
     sky_more: vec4<f32>,      // size of the sun, it is a moon, looks into clouds, brightness of the picture
     sky_image: vec4<f32>,     // how far the picture is turned, 0 to 1
+    plants: vec4<f32>,        // how many meters away plants begin to thin out, zero if they never do
     detail: vec4<f32>,        // water and snow: 0 low, 1 medium, 2 high; share of the blades of grass, the picture keeps true light
     presences: array<vec4<f32>, 8>, // position, radius
     points: array<PointLight, 8>,
@@ -3036,13 +3037,16 @@ fn ground_surface(in: Varyings, front: bool) -> GroundSurface {
     var here: GroundLook;
     here.turf = turf;
     var top = 0.0;
+    // relief{ Left out for WebGL, see `without_relief` in pipelines.rs.
     if SHOWS_RELIEF && !plain && deep * rise > 0.0001 {
         top = relief_top(g, here);
     }
+    // }relief
     let has_relief = SHOWS_RELIEF && top > 0.4;
     var hit: GroundHit;
     hit.at = in.world.xz;
     let e = max(g.footprint, 0.006);
+    // relief{
     if has_relief {
         // At a flat angle the bumps get lower instead of the view going too
         // far, where it would meet stones that are somewhere else.
@@ -3053,6 +3057,7 @@ fn ground_surface(in: Varyings, front: bool) -> GroundSurface {
         find_near(g, middle, turf, laid);
         hit = ground_hit(in.world.xz, slide, top, geometric, rise * deep * lower, e);
     }
+    // }relief
 
     // On steep slopes the pattern from above would be drawn out into long
     // streaks. There it is laid on from the sides, too. Most of the ground is
@@ -3172,6 +3177,93 @@ fn fs_ground(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) v
     return vec4<f32>(shown, 1.0);
 }
 
+// ----------------------------------------------------------- simple stand-ins
+
+// For graphics drivers, mostly of phones, that refuse the large programs above.
+// See `simpler` in pipelines.rs. They have to stay small.
+
+@fragment
+fn fs_ground_simple(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    let geometric = normalize(in.normal) * select(-1.0, 1.0, front);
+    let p = in.world.xz / max(material.params.x, 0.05);
+    let sampled = textureSample(color_texture, color_sampler, in.uv);
+    let seen = sampled.rgb * material.color.rgb;
+    let has_image = material.options.w > 0.5;
+    let turf = turf_at(seen, fbm(p * 0.33 + 3.0), in.spot, in.world.xz, 1.0);
+    let base = select(mix(material.color2.rgb, material.color.rgb, turf), seen, has_image);
+    // Blades on turf and grains on earth, until they would flicker.
+    let near = 1.0 - smoothstep(8.0, 40.0, distance(globals.camera.xyz, in.world));
+    let grain = noise(p * mix(19.0, 33.0, turf)) * 0.6 + noise(p * 9.0) * 0.4;
+    let color = base * in.color.rgb * mix(1.0, mix(0.68, 1.22, grain), near);
+    let lit = max(dot(geometric, globals.sun_direction.xyz), 0.0) * shadow(in.world, geometric);
+    return vec4<f32>(finish(simple_light(color, geometric, lit), in.world), 1.0);
+}
+
+fn simple_light(base: vec3<f32>, n: vec3<f32>, lit: f32) -> vec3<f32> {
+    let around = mix(globals.horizon.rgb * 0.32,
+        globals.sky.rgb * 0.5 + globals.horizon.rgb * 0.5, n.y * 0.5 + 0.5);
+    return base * (globals.sun_color.rgb * lit * 0.318 + around * globals.counts.y);
+}
+
+fn simple_fog(color: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
+    let fog = 1.0 - exp(-distance(world, globals.camera.xyz) * globals.horizon.a);
+    return encode_target(store_light(mix(color, globals.horizon.rgb, fog)));
+}
+
+fn simple(in: Varyings, front: bool, base: vec3<f32>) -> vec3<f32> {
+    let n = normalize(in.normal) * select(-1.0, 1.0, front);
+    return simple_fog(simple_light(base, n, max(dot(n, globals.sun_direction.xyz), 0.0)), in.world);
+}
+
+@fragment
+fn fs_lit_simple(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    let base = textureSample(color_texture, color_sampler, in.uv) * material.color * in.color;
+    if material.options.x > 0.0 && base.a < material.options.x {
+        discard;
+    }
+    let alpha = select(1.0, base.a, material.options.z > 0.5);
+    if material.options.y > 0.5 {
+        return vec4<f32>(encode_target(clamp(base.rgb, vec3<f32>(0.0), vec3<f32>(1.0))), alpha);
+    }
+    return vec4<f32>(simple(in, front, base.rgb), alpha);
+}
+
+@fragment
+fn fs_snow_ice_simple(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    let limit = 1.0 - material.params.x;
+    let snow = smoothstep(limit - 0.07, limit + 0.07, normalize(in.normal).y);
+    let base = mix(material.color2.rgb, material.color.rgb, snow) * in.color.rgb;
+    return vec4<f32>(simple(in, front, base), 1.0);
+}
+
+@fragment
+fn fs_grass_simple(in: Varyings) -> @location(0) vec4<f32> {
+    let tip = mix(material.color2.rgb, material.color.rgb, smoothstep(0.0, 0.95, in.uv.y));
+    let flower = floor(in.uv.x + 0.0005);
+    let bloom = flower == GRASS_PETAL || flower == GRASS_HEART;
+    let base = select(tip, max(material.emissive.rgb, vec3<f32>(0.2)), bloom) * in.color.rgb;
+    let up = vec3<f32>(0.0, 1.0, 0.0);
+    let lit = max(globals.sun_direction.y, 0.0);
+    return vec4<f32>(simple_fog(simple_light(base, up, lit), in.world), 1.0);
+}
+
+@fragment
+fn fs_water_simple(in: Varyings) -> @location(0) vec4<f32> {
+    let v = normalize(globals.camera.xyz - in.world);
+    let flat_view = pow(1.0 - abs(v.y), 3.0);
+    let base = mix(mix(material.color2.rgb, material.color.rgb, 0.4),
+        globals.sky.rgb * 0.5 + globals.horizon.rgb * 0.5, flat_view * 0.7);
+    return vec4<f32>(simple_fog(base, in.world), 0.9);
+}
+
+@fragment
+fn fs_sky_simple(in: SkyVaryings) -> @location(0) vec4<f32> {
+    let far = globals.inv_view_proj * vec4<f32>(in.ndc, 1.0, 1.0);
+    let direction = normalize(far.xyz / far.w - globals.camera.xyz);
+    let color = mix(globals.horizon.rgb, globals.sky.rgb, clamp(direction.y * 2.0, 0.0, 1.0));
+    return vec4<f32>(encode_target(store_light(color)), 1.0);
+}
+
 // ------------------------------------------------------------------ grass
 
 // How much of the corner shade grass takes.
@@ -3205,9 +3297,63 @@ fn plant_hidden(uv_x: f32) -> bool {
 // A place that is never drawn, for all corners of a hidden triangle.
 const NOWHERE: vec4<f32> = vec4<f32>(2.0, 2.0, 2.0, 1.0);
 
+// How plants thin out with the distance. The processor leaves out what cannot
+// show by the same numbers, see plants.rs.
+const FLOWERS_STAY: f32 = 2.0;
+const LEAVES_STAY: f32 = 5.0;
+const FEWEST_PLANTS: f32 = 0.12;
+
+struct Plant {
+    world: vec3<f32>,
+    grown: f32, // from 0, sunk into the ground, to 1
+    uv: vec2<f32>,
+};
+
+// Where a vertex of a plant is before the wind. Every plant has a random
+// number, and the ones with a high number go first. What is left gets wider, so
+// that the ground stays as covered as it was.
+fn plant_place(v: VertexIn, i: InstanceIn) -> Plant {
+    let matrix = model_matrix(i);
+    var plant = Plant((matrix * vec4<f32>(v.position, 1.0)).xyz, 1.0, v.uv);
+    // White means that the mesh is not sorted for this.
+    if globals.plants.x <= 0.0 || all(v.color > vec4<f32>(0.99)) {
+        return plant;
+    }
+    // From the middle of the plant to this corner, and up from its root.
+    let part = (v.color.xyz * 255.0 - 127.0) / 127.0;
+    let side = (matrix * vec4<f32>(part * abs(part), 0.0)).xyz;
+    let up = matrix[1].xyz * v.color.w * v.color.w * 4.0;
+    let root = plant.world - side - up;
+    let near = globals.plants.x * length(matrix[1].xyz)
+        / max(distance(root, globals.camera.xyz), 0.01);
+    let share = globals.detail.z * max(near, FEWEST_PLANTS);
+    let kind = floor(v.uv.x);
+    let blade = kind < GRASS_STEM;
+    let stay = select(select(FLOWERS_STAY, LEAVES_STAY, kind >= GRASS_LEAF), 1.0, blade);
+    let rank = fract(v.uv.x) / stay;
+    plant.grown = clamp((share - rank) / (0.25 * rank + 0.02), 0.0, 1.0);
+    // The share of its kind that is left, compared to right here.
+    let left = clamp(select(share * stay, near, blade), FEWEST_PLANTS, 1.0);
+    // Blades only get wider. The others grow in every direction, so they need
+    // less of it. A little more than that makes up for blades on their way
+    // into the ground.
+    var wider = select(inverseSqrt(left), pow(left, -1.1), blade);
+    if !blade && kind < GRASS_LEAF {
+        // Many large flowers would turn a far meadow into confetti.
+        wider = min(wider, 1.4);
+    }
+    plant.world = root + up * plant.grown + side * plant.grown * wider;
+    // The random number also gives blades and leaves their color. Spread over
+    // what is left, it goes on showing all of them from afar.
+    if blade || kind >= GRASS_LEAF {
+        plant.uv.x = kind + min(fract(v.uv.x) / left, 0.998);
+    }
+    return plant;
+}
+
 // Where wind and passers-by put a vertex of a blade. W is how strong the gust is.
-fn grass_place(v: VertexIn, i: InstanceIn) -> vec4<f32> {
-    var world = (model_matrix(i) * vec4<f32>(v.position, 1.0)).xyz;
+fn grass_place(v: VertexIn, i: InstanceIn, plant: Plant) -> vec4<f32> {
+    var world = plant.world;
     let t = globals.camera.w * material.params.y;
     // Bushes are stiffer than blades and flowers.
     var soft = select(1.0, 0.3, floor(v.uv.x) >= GRASS_LEAF);
@@ -3219,7 +3365,7 @@ fn grass_place(v: VertexIn, i: InstanceIn) -> vec4<f32> {
     let gust = noise(world.xz * 0.16 - vec2<f32>(t * 0.9, t * 0.55));
     let flutter = sin(t * 5.0 + fract(v.uv.x) * 40.0 + world.x) * 0.12;
     // The tip moves most, the root stays where it is.
-    let height = v.uv.y * v.uv.y;
+    let height = v.uv.y * v.uv.y * plant.grown;
     let bend = (gust * 1.3 - 0.25 + flutter) * material.params.x * height * soft;
     var pushed = 0.0;
     for (var k = 0; k < i32(globals.counts.z); k++) {
@@ -3245,11 +3391,12 @@ fn grass_place(v: VertexIn, i: InstanceIn) -> vec4<f32> {
 @vertex
 fn vs_grass(v: VertexIn, i: InstanceIn) -> Varyings {
     var out: Varyings;
-    let place = grass_place(v, i);
+    let plant = plant_place(v, i);
+    let place = grass_place(v, i, plant);
     out.clip = globals.view_proj * vec4<f32>(place.xyz, 1.0);
     out.world = place.xyz;
     out.normal = world_normal(model_matrix(i), v.normal);
-    out.uv = v.uv;
+    out.uv = plant.uv;
     out.color = vec4<f32>(i.color.rgb, place.w);
     out.origin = i.m3.xyz;
     if plant_hidden(v.uv.x) {
@@ -3264,7 +3411,7 @@ fn vs_depth_grass(v: VertexIn, i: InstanceIn) -> @builtin(position) vec4<f32> {
     if plant_hidden(v.uv.x) {
         return NOWHERE;
     }
-    return globals.view_proj * vec4<f32>(grass_place(v, i).xyz, 1.0);
+    return globals.view_proj * vec4<f32>(grass_place(v, i, plant_place(v, i)).xyz, 1.0);
 }
 
 @fragment

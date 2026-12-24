@@ -8,7 +8,7 @@
 | `real_animation` | Plays, blends and switches animations by moving entities; sprite animation |
 | `real_audio` | Sound effects, music, positional audio |
 | `real_scene` | Component registry, RON scenes, prefabs |
-| `real_script` | Script API, Lua, C#, the `Scripts` component |
+| `real_script` | Script API, Lua, JavaScript, C#, the `Scripts` component |
 | `real_ui` | Text, layout and input of game interfaces; writes `Overlay` every frame |
 | `real_sprites` | Turns 3D models into pictures: photos, normal maps, pixel art. Not on the web |
 | `real_runtime` | Project folders and their files; plays a project |
@@ -38,7 +38,7 @@ materials and colors, `scenery.rs` what stands around a level, and `figure.rs`
 the player and the kart.
 
 Scripts: `ScriptApi` lists every function scripts can call, with its help, and
-knows nothing about Lua, so other languages use the same list. `real_script` has
+knows nothing about the languages, so other languages use the same list. `real_script` has
 the functions for the core; `real_runtime` adds physics, sound and particles in
 `script.rs`, and the interface in `interface.rs`. `prelude.lua` holds vectors, objects, timers and reloading. Removing
 objects and changing scenes wait until all scripts have run. After changing the
@@ -53,6 +53,15 @@ only while it runs. Every world has its own copy of the scripts, so the editor a
 the playing game do not share static fields. Compiled files are kept in the user's
 cache folder and reused. Calls between languages are `Letters`, because neither
 can run inside of the other.
+
+JavaScript: `js/prelude.js` holds everything that scripts see and runs on every
+platform. Only `Host` differs: `browser.rs` lets the browser run the code,
+`quickjs.rs` has QuickJS for computers. The world is lent like to C#. `js/parse.rs`
+reads the whole language once, takes out types and turns `import` and `export`
+into calls, so that files load at once and the same everywhere, and lines stay
+where they are. Files run as functions that get the engine's names as arguments,
+so nothing of the page is replaced. `js/types.rs` has a type for every function
+and writes the `.d.ts` file; a test in `real_demos` finds missing ones.
 
 Interface: elements are entities with `UiElement`. `arrange` measures and places
 them in `PostUpdate`, and `interact` uses those places in the next `PreUpdate`.
@@ -110,6 +119,14 @@ autosave and the live view need nothing extra. Pictures are taken after a frame
 was drawn. `real_mcp` is its own small crate because an open editor locks its
 program file, and the server must stay usable while the editor is rebuilt.
 
+Editing a prefab: `Workspace::open_prefab` (`workspace/prefab.rs`) puts the state
+of the scene (document, undo, selection, camera) on the stack `opened` and makes the
+prefab the `Document`, so every panel and tool works on it unchanged. A prefab inside
+it is one more level. `settle` keeps everything below one first object. Saving writes
+the file, gives the waiting documents the materials it needs and lets their live
+objects be made anew. `Prefabs::contains` refuses circles. The recovery file holds
+the scene and all open prefabs.
+
 Letters in the world: `Text2d` (`real_ui/src/text_2d.rs`) becomes one flat sprite
 for each letter that the camera sees, written anew for every picture into entities
 marked `Generated`. Scenes do not save those and the editor does not list them.
@@ -136,12 +153,16 @@ Exported games: `real_editor::export` copies `real_player.exe`, which lies next
 to the editor, under the game's name, and writes the project's files into a
 pack with the same name (`real_runtime::pack`). Started without a folder, the
 player opens `<its own name>.pack` next to itself. Nothing is compiled, so the
-user needs no Rust. The pack is plain and not compressed, all numbers
-little-endian: `REALPACK`, version `u32` (1), number of files `u32`, then for
-each file the length of its name `u32`, the name (its path in the project, with
-`/`), its length `u64` and its content. It holds `project.ron` and every file
-that `Project::assets` knows, a `.gltf` with its parts put into it; hidden
-folders and other files stay out. C# cannot be loaded from memory, so
+user needs no Rust. The format of the pack is described at the top of
+`real_runtime/src/pack.rs`. Version 2 has contents and a list of files that point
+to them, so what is the same is there once. Contents are compressed with deflate if
+that saves a twentieth, except images, ogg, mp3 and flac, and a checksum at the end
+finds damage. Packs of version 1 still open. A pack holds `project.ron` and every file
+that `Project::assets` knows; hidden folders and other files stay out. A `.gltf` stays
+apart from its textures and data (`parts.rs`), which are marked as parts, and
+`read_pack` puts them together. An image that only models use is a part and no file
+of its own, unless the editor was started with a game's own Rust (`run` instead of
+`run_alone`), which could ask for it. C# cannot be loaded from memory, so
 `real_script::dotnet::export` compiles the scripts into a folder `csharp` next
 to the game (`Game.dll`, `RealEngine.dll` and its settings), and
 `dotnet::use_compiled` makes the player take them from there instead of

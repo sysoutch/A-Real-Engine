@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -8,6 +8,7 @@ use ron::value::RawValue;
 use serde::{Deserialize, Serialize};
 
 use crate::registry::Registry;
+use crate::Loading;
 
 /// The file format this engine writes. Raise it when the format changes, and
 /// convert older files in [`migrate`].
@@ -97,6 +98,28 @@ struct FileOrder(usize);
 #[derive(Resource, Debug, Default)]
 pub struct Prefabs(pub HashMap<String, Scene>);
 
+impl Prefabs {
+    /// Whether `inner` is somewhere inside of `outer`, also when a prefab in
+    /// between brings it along. A prefab is not inside of itself, unless it
+    /// is damaged.
+    pub fn contains(&self, outer: &str, inner: &str) -> bool {
+        let mut known = HashSet::new();
+        let mut waiting = vec![outer];
+        while let Some(name) = waiting.pop() {
+            let parts = self.0.get(name).into_iter().flat_map(|s| &s.entities);
+            for part in parts.filter_map(|part| part.prefab.as_deref()) {
+                if part == inner {
+                    return true;
+                }
+                if known.insert(part) {
+                    waiting.push(part);
+                }
+            }
+        }
+        false
+    }
+}
+
 /// The scenes a game can switch between with [`change`].
 #[derive(Resource, Debug, Default, Clone)]
 pub struct Scenes {
@@ -165,6 +188,12 @@ fn migrate(mut scene: Scene) -> Scene {
 pub fn spawn(world: &mut World, scene: &Scene) -> Result<SceneId, SceneError> {
     static NEXT: AtomicU64 = AtomicU64::new(1);
     let id = SceneId(NEXT.fetch_add(1, Ordering::Relaxed));
+    if let Some(mut loading) = world.get_resource_mut::<Loading>() {
+        let prefabs = scene.entities.iter();
+        for name in prefabs.filter_map(|entity| entity.prefab.as_ref()) {
+            loading.hurry(name);
+        }
+    }
     let registry = world.resource::<Registry>().clone();
     let mut spawned = Vec::new();
     let result = spawn_entities(world, &registry, scene, id, 0, None, &mut spawned);
@@ -209,6 +238,7 @@ pub fn change(world: &mut World, name: &str) -> Result<SceneId, SceneError> {
         return Err(SceneError::MissingScene(name.into()));
     };
     scenes.current = name.into();
+    crate::loading::finish(world, name);
     type Object = Or<(With<Transform>, With<Name>, With<SceneId>)>;
     let old: Vec<Entity> = world
         .query_filtered::<Entity, (Object, Without<Generated>)>()
@@ -533,6 +563,33 @@ mod tests {
         assert_eq!(saved.entities.len(), 1);
         assert_eq!(saved.entities[0].prefab.as_deref(), Some("tree"));
         assert!(saved.entities[0].components.contains_key("FromTheFuture"));
+    }
+
+    #[test]
+    fn prefabs_know_what_is_inside_them() {
+        let made_from = |names: &[&str]| {
+            let parts = names
+                .iter()
+                .map(|name| format!("(prefab: Some({name:?})),"));
+            let parts: String = parts.collect();
+            Scene::from_ron(&format!("(version: 1, entities: [{parts}])")).unwrap()
+        };
+        let mut prefabs = Prefabs::default();
+        for (name, inside) in [
+            ("street", vec!["lamp", "lamp", "tree"]),
+            ("lamp", vec!["bulb"]),
+            ("bulb", vec![]),
+            // Damaged, which must not go on forever.
+            ("a", vec!["b"]),
+            ("b", vec!["a"]),
+        ] {
+            prefabs.0.insert(name.into(), made_from(&inside));
+        }
+        assert!(prefabs.contains("street", "bulb"));
+        assert!(!prefabs.contains("bulb", "street"));
+        assert!(!prefabs.contains("street", "street"));
+        assert!(prefabs.contains("a", "a"));
+        assert!(!prefabs.contains("a", "lamp"));
     }
 
     #[test]

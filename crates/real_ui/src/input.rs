@@ -1,21 +1,58 @@
-//! Mouse, touch, keyboard and gamepad.
+//! What the player does with the interface, and what comes of it.
+
+use std::collections::{HashMap, HashSet};
 
 use real_engine::prelude::*;
 
 use crate::components::*;
-use crate::layout::{Area, Placed};
-
-/// How long a direction is held before it repeats, and how fast it does.
-const REPEAT_AFTER: f32 = 0.4;
-const REPEAT_EVERY: f32 = 0.12;
-/// How far one key press moves a slider.
-const SLIDER_STEP: f32 = 0.05;
+use crate::controls::*;
+use crate::keys;
+use crate::layout::{Area, Names, Placed, Scrolled, Written};
+use crate::pointer::{self, Held};
+use crate::popup;
+use crate::theme::{Motion, UiLook, UiStyle};
+use crate::typing::{self, Editing};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum UiEvent {
     Clicked(Entity),
     /// The player moved a slider.
     Changed(Entity, f32),
+    /// A switch, checkbox or tab went on or off.
+    Toggled(Entity, bool),
+    /// Another option was chosen, counted from 0.
+    Chose(Entity, u32),
+    /// The text of a field changed.
+    Typed(Entity),
+    /// The player ended writing with Enter.
+    Submitted(Entity),
+    /// A window was closed by the player.
+    Closed(Entity),
+}
+
+/// The bubble that explains something, from 0 (gone) to 1 (there).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Hint {
+    pub entity: Entity,
+    pub shown: f32,
+}
+
+/// How full a bar looks, which follows its value.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Level {
+    pub shown: f32,
+    pub lost: f32,
+    /// How long the lost part still waits before it goes.
+    wait: f32,
+}
+
+/// An opacity on its way to another one.
+#[derive(Debug, Clone, Copy)]
+struct Fading {
+    from: f32,
+    to: f32,
+    seconds: f32,
+    passed: f32,
 }
 
 /// What the player does with the interface.
@@ -25,8 +62,6 @@ pub struct UiState {
     pub hovered: Option<Entity>,
     /// The one that the mouse holds down. See `is_held` for fingers too.
     pub pressed: Option<Entity>,
-    /// What each finger holds down, and where the finger is.
-    fingers: Vec<(u64, Entity, Vec2)>,
     /// The one chosen with keys or a gamepad.
     pub focused: Option<Entity>,
     /// Whether the mouse is over any part of the interface, so that a click is
@@ -34,17 +69,56 @@ pub struct UiState {
     pub over: bool,
     /// What happened this frame. Ready from `Update` on.
     pub events: Vec<UiEvent>,
+
+    // What was arranged last.
     pub(crate) placed: Vec<Placed>,
-    cursor: Vec2,
-    /// Held down, to the right and down.
-    direction: (i32, i32),
-    repeat_in: f32,
+    pub(crate) scrolled: Vec<Scrolled>,
+    pub(crate) written: Vec<Written>,
+    /// Only what was placed from here on can be used.
+    pub(crate) blocked: usize,
+    pub(crate) hidden: HashSet<Entity>,
+
+    // What moves.
+    pub(crate) motions: HashMap<Entity, Motion>,
+    pub(crate) fades: HashMap<Entity, f32>,
+    pub(crate) levels: HashMap<Entity, Level>,
+    pub(crate) hint: Option<Hint>,
+    fading: HashMap<Entity, Fading>,
+    /// Where scrolled things are going, in units.
+    pub(crate) targets: HashMap<Entity, f32>,
+    /// What goes on by itself after a finger let go, in units per second.
+    pub(crate) gliding: Option<(Entity, f32)>,
+
+    /// The mouse and the fingers that hold something.
+    pub(crate) held: Vec<Held>,
+    pub(crate) cursor: Vec2,
+    /// What the mouse is on, whether it can be clicked or not.
+    pub(crate) rested: Option<Entity>,
+    /// What the mouse can scroll, and the bar of it that it is over.
+    pub(crate) scroll_at: Option<Entity>,
+    pub(crate) scroll_hovered: Option<Entity>,
+    /// When and where the last click was, and how many came quickly.
+    pub(crate) clicks: (f32, Vec2, u32),
+    /// What the player rests on, for how long.
+    resting: Option<(Entity, f32)>,
+
+    pub(crate) keys: keys::Held,
+    /// Keys or a gamepad were used last, not the mouse or a finger.
+    pub(crate) by_keys: bool,
+    /// Scroll until this can be seen.
+    pub(crate) reveal: Option<Entity>,
+    /// Open windows, with what was chosen before each.
+    layers: Vec<(Entity, Option<Entity>)>,
+    pub(crate) editing: Option<Editing>,
+    /// An open list, and the choice it belongs to.
+    pub(crate) popup: Option<(Entity, Entity)>,
 }
 
 impl UiState {
     /// Where an element was drawn, in pixels from the top left.
     pub fn area(&self, entity: Entity) -> Option<Area> {
-        let placed = self.placed.iter().find(|placed| placed.entity == entity);
+        let mut placed = self.placed.iter();
+        let placed = placed.find(|placed| placed.entity == entity && !placed.shade);
         placed.map(|placed| placed.area)
     }
 
@@ -52,22 +126,21 @@ impl UiState {
     /// not.
     pub fn element_at(&self, point: Vec2) -> Option<Entity> {
         let mut placed = self.placed.iter().rev();
-        let found = placed.find(|placed| placed.area.contains(point));
+        let found = placed.find(|placed| placed.is_at(point) && !placed.shade);
         found.map(|placed| placed.entity)
     }
 
     /// Whether the mouse or a finger holds this button or slider down.
     pub fn is_held(&self, entity: Entity) -> bool {
-        self.pressed == Some(entity) || self.fingers.iter().any(|held| held.1 == entity)
+        self.held.iter().any(|held| held.control == Some(entity))
     }
 
     /// Where the mouse or the finger is that holds a button, seen from the
     /// button's middle: to the right and up, with 1 at its edges and more
     /// outside. For sticks on a touch screen.
     pub fn held_at(&self, entity: Entity) -> Option<Vec2> {
-        let mut fingers = self.fingers.iter();
-        let finger = fingers.find(|held| held.1 == entity).map(|held| held.2);
-        let at = finger.or((self.pressed == Some(entity)).then_some(self.cursor))?;
+        let mut held = self.held.iter();
+        let at = held.find(|held| held.control == Some(entity))?.at;
         let area = self.area(entity)?;
         let way = (at - area.center()) / (area.size * 0.5).max(Vec2::ONE);
         Some(Vec2::new(way.x, -way.y))
@@ -76,212 +149,410 @@ impl UiState {
     pub fn clicked(&self, entity: Entity) -> bool {
         self.events.contains(&UiEvent::Clicked(entity))
     }
+
+    /// The text field that the player writes in.
+    pub fn writing(&self) -> Option<Entity> {
+        self.editing.as_ref().map(|editing| editing.entity)
+    }
+
+    /// Opens a text field for the player, or closes it. Phones show their
+    /// keyboard only when the player touches the field.
+    pub fn write_in(&mut self, world: &mut World, field: Entity, writing: bool) {
+        if writing {
+            typing::open(world, self, field, By::Keys);
+        } else if self.writing() == Some(field) {
+            self.editing = None;
+        }
+    }
+
+    /// Forgets where something was scrolling to, for a place that a game sets.
+    pub fn stop_scrolling(&mut self, entity: Entity) {
+        self.targets.remove(&entity);
+        self.gliding = self.gliding.filter(|(moving, _)| *moving != entity);
+    }
+
+    /// Changes the opacity of an element over some time.
+    pub fn fade(&mut self, world: &mut World, entity: Entity, to: f32, seconds: f32) {
+        let Some(mut element) = world.get_mut::<UiElement>(entity) else {
+            return;
+        };
+        self.fading.remove(&entity);
+        if seconds <= 0.0 {
+            element.opacity = to;
+            return;
+        }
+        let fading = Fading {
+            from: element.opacity,
+            to,
+            seconds,
+            passed: 0.0,
+        };
+        self.fading.insert(entity, fading);
+    }
+
+    /// The part of what was arranged that can be used now.
+    pub(crate) fn usable(&self) -> &[Placed] {
+        let popup = self.popup.and_then(|(popup, _)| {
+            let mut placed = self.placed.iter();
+            placed.position(|placed| placed.entity == popup)
+        });
+        let first = popup.unwrap_or(self.blocked);
+        self.placed.get(first..).unwrap_or_default()
+    }
+
+    /// The window that nothing behind can be used of.
+    pub(crate) fn top_window(&self) -> Option<Entity> {
+        let first = self.placed.get(self.blocked)?;
+        first.shade.then_some(first.entity)
+    }
+
+    pub(crate) fn popup_of(&self, owner: Entity) -> Option<Entity> {
+        self.popup
+            .filter(|(_, of)| *of == owner)
+            .map(|(popup, _)| popup)
+    }
+
+    pub(crate) fn drags_bar(&self, entity: Entity) -> bool {
+        self.held.iter().any(|held| held.drags_bar(entity))
+    }
+
+    /// What a button or slider should look like now, before it gets there.
+    pub(crate) fn wanted_motion(&self, world: &World, entity: Entity) -> Motion {
+        let on = if let Some(toggle) = world.get::<UiToggle>(entity) {
+            toggle.on
+        } else if let Some(item) = world.get::<popup::Item>(entity) {
+            item.chosen
+        } else {
+            self.writing() == Some(entity) || self.popup_of(entity).is_some()
+        };
+        let mut held = self.held.iter();
+        let area = self.area(entity);
+        let press = held.any(|held| held.control == Some(entity) && held.presses(area));
+        // A choice is still chosen while its list is open.
+        let focused = self.focused == Some(entity) && self.writing() != Some(entity);
+        Motion {
+            hover: (self.hovered == Some(entity)) as u8 as f32,
+            press: press as u8 as f32,
+            focus: focused as u8 as f32,
+            on: on as u8 as f32,
+        }
+    }
+
+    fn forget_lost(&mut self, world: &World) {
+        let there = |entity: &Entity| world.get_entity(*entity).is_ok();
+        for one in [
+            &mut self.focused,
+            &mut self.hovered,
+            &mut self.reveal,
+            &mut self.rested,
+        ] {
+            *one = one.filter(there);
+        }
+        self.held
+            .retain(|held| held.control.as_ref().is_none_or(there));
+        self.scrolled.retain(|one| there(&one.entity));
+        self.targets.retain(|entity, _| there(entity));
+        self.motions.retain(|entity, _| there(entity));
+        self.fades.retain(|entity, _| there(entity));
+        self.levels.retain(|entity, _| there(entity));
+        self.fading.retain(|entity, _| there(entity));
+        self.layers.retain(|(entity, _)| there(entity));
+        self.gliding = self.gliding.filter(|(entity, _)| there(entity));
+        self.hint = self.hint.filter(|hint| there(&hint.entity));
+        self.resting = self.resting.filter(|(entity, _)| there(entity));
+    }
 }
 
-fn held_direction(input: &Input) -> (i32, i32) {
-    let axis = |keys: [KeyCode; 2], pads: [GamepadButton; 2], stick: f32| {
-        let forward = input.key(keys[1]) || input.pad(pads[1]) || stick > 0.5;
-        let back = input.key(keys[0]) || input.pad(pads[0]) || stick < -0.5;
-        forward as i32 - back as i32
+/// Itself and all it is inside of, from the inside out.
+pub(crate) fn above(world: &World, entity: Entity) -> impl Iterator<Item = Entity> + '_ {
+    std::iter::successors(Some(entity), |&entity| {
+        world.get::<ChildOf>(entity).map(ChildOf::parent)
+    })
+}
+
+pub(crate) fn is_button(world: &World, entity: Entity) -> bool {
+    let button = world.get::<UiButton>(entity);
+    button.is_some_and(|button| button.enabled)
+}
+
+/// A slider with a [`UiButton`] can be turned off by it.
+pub(crate) fn is_slider(world: &World, entity: Entity) -> bool {
+    let button = world.get::<UiButton>(entity);
+    world.get::<UiBar>(entity).is_some_and(|bar| bar.slider)
+        && button.is_none_or(|button| button.enabled)
+}
+
+/// Switches something on or off, and the others off if only one can be on.
+/// Returns what changed.
+pub fn set_toggle(world: &mut World, entity: Entity, on: bool) -> Vec<(Entity, bool)> {
+    let mut changed = Vec::new();
+    let mut set = |world: &mut World, entity: Entity, on: bool| {
+        if let Some(mut toggle) = world.get_mut::<UiToggle>(entity) {
+            if toggle.on != on {
+                toggle.on = on;
+                changed.push((entity, on));
+            }
+        }
     };
-    (
-        axis(
-            [KeyCode::ArrowLeft, KeyCode::ArrowRight],
-            [GamepadButton::DPadLeft, GamepadButton::DPadRight],
-            input.pad_axis(GamepadAxis::LeftStickX),
-        ),
-        axis(
-            [KeyCode::ArrowUp, KeyCode::ArrowDown],
-            [GamepadButton::DPadUp, GamepadButton::DPadDown],
-            -input.pad_axis(GamepadAxis::LeftStickY),
-        ),
-    )
+    let one = world.get::<UiToggle>(entity).is_some_and(|t| t.one_of_many);
+    let parent = world.get::<ChildOf>(entity).map(ChildOf::parent);
+    if let Some(parent) = parent.filter(|_| one && on) {
+        let all = world.get::<Children>(parent);
+        let all: Vec<Entity> = all.into_iter().flat_map(|all| all.iter()).collect();
+        for other in all {
+            let toggle = world.get::<UiToggle>(other);
+            if other != entity && toggle.is_some_and(|toggle| toggle.one_of_many) {
+                set(world, other, false);
+            }
+        }
+    }
+    set(world, entity, on);
+    changed
 }
 
-/// The control that is best reached by going in a direction. Goes on at the
-/// other end after the last one.
-fn neighbor(controls: &[(Entity, Area)], from: Area, direction: Vec2) -> Option<Entity> {
-    let score = |area: &Area| {
-        let way = area.center() - from.center();
-        let along = way.dot(direction);
-        (along, along + way.dot(direction.perp()).abs() * 2.0)
-    };
-    let ahead = controls.iter().filter(|(_, area)| score(area).0 > 1.0);
-    let behind = controls.iter().filter(|(_, area)| score(area).0 < -1.0);
-    let best = |a: &&(Entity, Area), b: &&(Entity, Area)| score(&a.1).1.total_cmp(&score(&b.1).1);
-    let found = ahead.min_by(best).or_else(|| behind.min_by(best));
-    found.map(|(entity, _)| *entity)
+/// How a button was pressed.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum By {
+    /// At this place.
+    Pointer(Vec2),
+    Keys,
+    Gamepad,
 }
 
-/// Moves a slider to where the mouse or a finger is.
-fn slide(state: &mut UiState, bars: &mut Bars, window: &WindowState, entity: Entity, at: Vec2) {
-    let area = state.area(entity);
-    let (Ok((mut bar, element)), Some(area)) = (bars.get_mut(entity), area) else {
+/// Does what a button is for.
+pub(crate) fn activate(world: &mut World, state: &mut UiState, entity: Entity, by: By) {
+    state.events.push(UiEvent::Clicked(entity));
+    if let Some(item) = world.get::<popup::Item>(entity).copied() {
+        popup::choose(world, state, item.index);
         return;
-    };
-    if bar.slider {
-        let scale = window.width.min(window.height) as f32 / crate::UNITS;
-        let padding = element.padding.x * scale;
-        let width = (area.size.x - padding * 2.0).max(1.0);
-        let value = ((at.x - area.min.x - padding) / width).clamp(0.0, 1.0);
-        if value != bar.value {
-            bar.value = value;
-            state.events.push(UiEvent::Changed(entity, value));
+    }
+    if world.get::<UiField>(entity).is_some() {
+        typing::open(world, state, entity, by);
+    }
+    if let Some(toggle) = world.get::<UiToggle>(entity) {
+        // One of several goes off only when another one goes on.
+        let on = !toggle.on || toggle.one_of_many;
+        for (entity, on) in set_toggle(world, entity, on) {
+            state.events.push(UiEvent::Toggled(entity, on));
+        }
+    }
+    if let Some(choice) = world.get::<UiChoice>(entity) {
+        if choice.list {
+            popup::toggle(world, state, entity);
+        } else {
+            let area = state.area(entity).unwrap_or_default();
+            let left = match by {
+                By::Pointer(at) => at.x < area.min.x + area.size.x * 0.35,
+                _ => false,
+            };
+            step_choice(world, state, entity, if left { -1 } else { 1 });
+        }
+    }
+    if let Some(open) = world.get::<UiOpen>(entity).cloned() {
+        if open.closes {
+            let window =
+                above(world, entity).find(|entity| world.get::<UiWindow>(*entity).is_some());
+            if let Some(window) = window {
+                close(world, state, window);
+            }
+        }
+        if !open.opens.is_empty() {
+            let names = Names::of(world, &HashSet::from([open.opens.clone()]));
+            match names.closest(world, entity, &open.opens) {
+                Some(found) => match world.get::<UiElement>(found).map(|e| e.visible) {
+                    Some(true) => close(world, state, found),
+                    Some(false) => world.get_mut::<UiElement>(found).unwrap().visible = true,
+                    None => {}
+                },
+                None => log::warn!("a button opens \"{}\", which is not there", open.opens),
+            }
         }
     }
 }
 
-type Bars<'w, 's> = Query<'w, 's, (&'static mut UiBar, &'static UiElement)>;
+/// Goes to another option, and on at the other end after the last one.
+pub(crate) fn step_choice(world: &mut World, state: &mut UiState, entity: Entity, step: i32) {
+    if let Some(mut choice) = world.get_mut::<UiChoice>(entity) {
+        let count = choice.options.len() as i32;
+        if count > 1 {
+            choice.chosen = (choice.chosen as i32 + step).rem_euclid(count) as u32;
+            state.events.push(UiEvent::Chose(entity, choice.chosen));
+        }
+    }
+}
 
-pub(crate) fn interact(
-    mut state: ResMut<UiState>,
-    mut input: ResMut<Input>,
-    window: Res<WindowState>,
-    time: Res<Time>,
-    buttons: Query<&UiButton>,
-    mut bars: Bars,
-    parents: Query<&ChildOf>,
-) {
-    let state = &mut *state;
-    state.events.clear();
-    let is_button = |entity| buttons.get(entity).is_ok_and(|button| button.enabled);
+pub(crate) fn close(world: &mut World, state: &mut UiState, window: Entity) {
+    if let Some(mut element) = world.get_mut::<UiElement>(window) {
+        if element.visible {
+            element.visible = false;
+            state.events.push(UiEvent::Closed(window));
+        }
+    }
+}
 
-    let hit_at = |state: &UiState, at: Vec2| {
-        let mut placed = state.placed.iter().rev();
-        let hit = placed.find(|placed| placed.solid && placed.area.contains(at));
-        hit.map(|placed| placed.entity)
-    };
-    // A picture inside a button is part of the button.
-    let control_of = |hit: Option<Entity>, bars: &Bars| {
-        let mut control = hit;
-        while let Some(entity) = control {
-            if is_button(entity) || bars.get(entity).is_ok_and(|(bar, _)| bar.slider) {
+/// Keeps what was chosen with keys while windows open and close.
+fn follow_windows(world: &World, state: &mut UiState) {
+    let top = state.top_window();
+    if state.layers.last().map(|(window, _)| *window) == top {
+        return;
+    }
+    if let Some(at) = top.and_then(|top| state.layers.iter().position(|one| one.0 == top)) {
+        let back = state.layers.get(at + 1).and_then(|(_, before)| *before);
+        state.layers.truncate(at + 1);
+        state.focused = back.filter(|_| state.by_keys);
+    } else if let Some(top) = top {
+        // One that replaces another keeps what was chosen before both.
+        let mut before = state.focused;
+        while let Some(&(window, chosen)) = state.layers.last() {
+            if state.area(window).is_some() {
                 break;
             }
-            control = parents.get(entity).ok().map(ChildOf::parent);
+            before = chosen;
+            state.layers.pop();
         }
-        control
-    };
-
-    // Fingers. Each holds what it came down on, and one that came down on the
-    // interface does not act as the mouse.
-    for finger in input.fingers().to_vec() {
-        if finger.began && !finger.taken {
-            if let Some(hit) = hit_at(state, finger.at) {
-                input.take_finger(finger.id);
-                state.focused = None;
-                if let Some(control) = control_of(Some(hit), &bars) {
-                    state.fingers.push((finger.id, control, finger.at));
-                }
-            }
-        }
-        let held = state.fingers.iter().position(|held| held.0 == finger.id);
-        let Some(index) = held else { continue };
-        state.fingers[index].2 = finger.at;
-        let control = state.fingers[index].1;
-        slide(state, &mut bars, &window, control, finger.at);
-        if finger.lifted {
-            state.fingers.remove(index);
-            let over = control_of(hit_at(state, finger.at), &bars);
-            if over == Some(control) && is_button(control) {
-                state.events.push(UiEvent::Clicked(control));
-            }
-        }
-    }
-    let down = input.fingers();
-    let is_down = |id| down.iter().any(|finger| finger.id == id);
-    state.fingers.retain(|held| is_down(held.0));
-
-    // Mouse.
-    let left = MouseButton::Left;
-    let (pressed, released) = (input.mouse_pressed(left), input.mouse_released(left));
-    let at = input.cursor;
-    let hit = match window.cursor_locked || input.touch {
-        true => None,
-        false => hit_at(state, at),
-    };
-    state.over = hit.is_some();
-    let control = control_of(hit, &bars);
-    if at != state.cursor || pressed {
-        state.cursor = at;
+        state.layers.push((top, before));
         state.focused = None;
-    }
-    state.hovered = control;
-    if pressed {
-        state.pressed = control;
-    }
-    if let Some(entity) = state.pressed {
-        slide(state, &mut bars, &window, entity, at);
-        if released && control == Some(entity) && is_button(entity) {
-            state.events.push(UiEvent::Clicked(entity));
+        if state.by_keys {
+            state.focused = keys::controls(world, state).first().map(|one| one.entity);
         }
-    }
-    if !input.mouse(left) {
-        state.pressed = None;
-    }
-
-    // Keyboard and gamepad.
-    let controls: Vec<(Entity, Area)> = state
-        .placed
-        .iter()
-        .filter(|placed| {
-            let button = buttons.get(placed.entity);
-            button.is_ok_and(|button| button.enabled && button.keyboard)
-                || bars.get(placed.entity).is_ok_and(|(bar, _)| bar.slider)
-        })
-        .map(|placed| (placed.entity, placed.area))
-        .collect();
-    let mut chosen = controls.iter();
-    let focused = chosen.find(|(entity, _)| Some(*entity) == state.focused);
-    state.focused = focused.map(|(entity, _)| *entity);
-
-    let direction = held_direction(&input);
-    let step = if direction != state.direction {
-        state.direction = direction;
-        state.repeat_in = REPEAT_AFTER;
-        true
+        state.held.retain(|held| held.stays);
     } else {
-        state.repeat_in -= time.real_delta;
-        let again = state.repeat_in <= 0.0;
-        if again {
-            state.repeat_in = REPEAT_EVERY;
-        }
-        again
-    };
-    let first = controls.first().map(|(entity, _)| *entity);
-    if step && direction != (0, 0) {
-        match focused {
-            None => state.focused = first,
-            Some(&(entity, area)) => match bars.get_mut(entity) {
-                Ok((mut bar, _)) if bar.slider && direction.0 != 0 => {
-                    let change = direction.0 as f32 * SLIDER_STEP;
-                    let value = (bar.value + change).clamp(0.0, 1.0);
-                    if value != bar.value {
-                        bar.value = value;
-                        state.events.push(UiEvent::Changed(entity, value));
-                    }
-                }
-                _ => {
-                    // One way at a time.
-                    let way = match direction {
-                        (x, 0) => Vec2::new(x as f32, 0.0),
-                        (_, y) => Vec2::new(0.0, y as f32),
-                    };
-                    state.focused = neighbor(&controls, area, way).or(Some(entity));
-                }
-            },
-        }
+        let back = state.layers.first().and_then(|(_, before)| *before);
+        state.layers.clear();
+        state.focused = back.filter(|_| state.by_keys);
     }
-    let confirm = input.key_pressed(KeyCode::Enter)
-        || input.key_pressed(KeyCode::NumpadEnter)
-        || input.pad_pressed(GamepadButton::South);
-    match focused {
-        Some(&(entity, _)) if confirm || input.key_pressed(KeyCode::Space) => {
-            if is_button(entity) {
-                state.events.push(UiEvent::Clicked(entity));
+}
+
+/// What is explained after the player rests on it for a moment.
+fn explain(world: &World, state: &mut UiState, delta: f32) {
+    const REST: f32 = 0.5;
+    const APPEAR: f32 = 0.12;
+    let finger = state.held.iter().find(|held| held.id.is_some());
+    let on = match finger {
+        Some(finger) => finger.over,
+        None if state.pressed.is_some() || state.editing.is_some() => None,
+        None => state.focused.or(state.held_or_hovered()),
+    };
+    let on = on.filter(|_| state.popup.is_none());
+    let on = on.and_then(|on| above(world, on).find(|one| world.get::<UiHint>(*one).is_some()));
+    state.resting = match (on, state.resting) {
+        (Some(on), Some((before, time))) if on == before => Some((on, time + delta)),
+        // Going from one to the next, there is no need to wait again.
+        (Some(on), _) => Some((on, if state.hint.is_some() { REST } else { 0.0 })),
+        _ => None,
+    };
+    let rests = state.resting.filter(|(_, time)| *time >= REST);
+    state.hint = match (rests, state.hint) {
+        (Some((entity, _)), hint) => Some(Hint {
+            entity,
+            shown: (hint.map_or(0.0, |hint| hint.shown) + delta / APPEAR).min(1.0),
+        }),
+        (None, Some(hint)) => Some(Hint {
+            shown: hint.shown - delta / APPEAR,
+            ..hint
+        })
+        .filter(|hint| hint.shown > 0.0),
+        _ => None,
+    };
+}
+
+pub(crate) fn interact(world: &mut World) {
+    world.resource_scope(|world, mut state: Mut<UiState>| {
+        let state = &mut *state;
+        state.events.clear();
+        state.forget_lost(world);
+        let delta = world.resource::<Time>().real_delta;
+        popup::follow(world, state);
+        follow_windows(world, state);
+        let wrote = typing::write(world, state, delta);
+        pointer::fingers(world, state, delta);
+        pointer::mouse(world, state, delta);
+        if !wrote {
+            keys::keys(world, state, delta);
+        }
+        pointer::scroll(world, state, delta);
+        typing::follow(world, state);
+        explain(world, state, delta);
+        let typing = state.editing.as_ref().is_some();
+        world.resource_mut::<Input>().set_typing(typing);
+    });
+}
+
+fn towards(now: f32, to: f32, step: f32) -> f32 {
+    now + (to - now).clamp(-step, step)
+}
+
+/// Moves everything that takes time a little further. Tools that do not run the
+/// game leave this out, and then everything is where it ends.
+pub(crate) fn animate(world: &mut World) {
+    world.resource_scope(|world, mut state: Mut<UiState>| {
+        let state = &mut *state;
+        state.forget_lost(world);
+        let delta = world.resource::<Time>().real_delta;
+
+        let mut controls = world.query_filtered::<Entity, Or<(With<UiButton>, With<UiBar>)>>();
+        let controls: Vec<Entity> = controls.iter(world).collect();
+        for entity in controls {
+            let seconds = crate::layout::theme_of(world, entity).motion;
+            let to = state.wanted_motion(world, entity);
+            let Some(now) = state.motions.get_mut(&entity) else {
+                state.motions.insert(entity, to);
+                continue;
+            };
+            let step = if seconds > 0.0 { delta / seconds } else { 1.0 };
+            now.hover = towards(now.hover, to.hover, step);
+            // Even a quick click is seen.
+            now.press = towards(now.press, to.press, if to.press > 0.0 { 1.0 } else { step });
+            now.focus = towards(now.focus, to.focus, step * 2.0);
+            now.on = towards(now.on, to.on, step);
+        }
+
+        let mut faded = world.query::<(Entity, &UiFade, &UiElement)>();
+        for (entity, fade, element) in faded.iter(world) {
+            let to = (element.visible && !state.hidden.contains(&entity)) as u8 as f32;
+            let now = state.fades.entry(entity).or_insert(0.0);
+            let step = match fade.seconds > 0.0 {
+                true => delta / fade.seconds,
+                false => 1.0,
+            };
+            *now = towards(*now, to, step);
+        }
+        let fades = |entity: &Entity| world.get::<UiFade>(*entity).is_some();
+        state.fades.retain(|entity, _| fades(entity));
+
+        state.fading.retain(|entity, fading| {
+            fading.passed += delta;
+            let part = (fading.passed / fading.seconds).min(1.0);
+            if let Some(mut element) = world.get_mut::<UiElement>(*entity) {
+                element.opacity = fading.from + (fading.to - fading.from) * part;
+            }
+            part < 1.0
+        });
+
+        let mut bars = world.query::<(Entity, &UiBar, &UiStyle)>();
+        for (entity, bar, style) in bars.iter(world) {
+            let value = bar.value.clamp(0.0, 1.0);
+            let level = state.levels.entry(entity).or_insert(Level {
+                shown: value,
+                lost: 0.0,
+                wait: 0.0,
+            });
+            if style.look == UiLook::Health && value < level.shown - 0.001 {
+                level.lost = level.lost.max(level.shown);
+                level.wait = 0.35;
+            }
+            let near = 1.0 - (-16.0 * delta).exp();
+            level.shown += (value - level.shown) * near;
+            if (level.shown - value).abs() < 0.001 {
+                level.shown = value;
+            }
+            level.wait -= delta;
+            if level.wait <= 0.0 {
+                level.lost = towards(level.lost, 0.0, delta * 0.7);
+                if level.lost <= level.shown {
+                    level.lost = 0.0;
+                }
             }
         }
-        None if confirm => state.focused = first,
-        _ => {}
-    }
+    });
 }

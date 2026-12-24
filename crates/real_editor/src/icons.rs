@@ -56,7 +56,20 @@ pub fn of_tab(tab: Tab) -> (&'static str, Color32) {
         Tab::Hierarchy => (TREE_STRUCTURE, APRICOT),
         Tab::Inspector => (SLIDERS_HORIZONTAL, BLUE),
         Tab::Assets => (FOLDERS, AMBER),
+        Tab::Interface => (LAYOUT, PINK),
         Tab::Console => (TERMINAL_WINDOW, PURPLE),
+    }
+}
+
+/// The groups of ready-made interface parts.
+pub fn of_part_group(name: &str) -> &'static str {
+    match name {
+        "Buttons" => CURSOR_CLICK,
+        "Settings" => TOGGLE_RIGHT,
+        "Show" => HEARTBEAT,
+        "Boxes" => APP_WINDOW,
+        "Screens" => MONITOR,
+        _ => SHAPES,
     }
 }
 
@@ -92,6 +105,15 @@ pub fn of_component(name: &str) -> (&'static str, Color32) {
         "UiList" => (LIST, PINK),
         "UiText" => (TEXT_T, PINK),
         "UiIcon" => (SHAPES, PINK),
+        "UiStyle" | "UiTheme" => (PALETTE, PINK),
+        "UiToggle" => (TOGGLE_RIGHT, PINK),
+        "UiChoice" => (CARET_CIRCLE_DOWN, PINK),
+        "UiField" => (TEXTBOX, PINK),
+        "UiScroll" => (SCROLL, PINK),
+        "UiWindow" => (APP_WINDOW, PINK),
+        "UiOpen" => (DOOR_OPEN, PINK),
+        "UiFade" => (GRADIENT, PINK),
+        "UiHint" => (CHAT_CENTERED_TEXT, PINK),
         _ => (PUZZLE_PIECE, GRAY),
     }
 }
@@ -109,11 +131,17 @@ pub fn of_node(node: &Node) -> (&'static str, Color32) {
         "Light2d",
         "ParticleEmitter",
         "AudioSource",
+        "UiWindow",
+        "UiField",
+        "UiChoice",
+        "UiToggle",
         "UiButton",
         "UiBar",
+        "UiScroll",
         "UiList",
         "UiText",
         "UiIcon",
+        "UiPanel",
         "UiElement",
         "Text2d",
         "Sprite",

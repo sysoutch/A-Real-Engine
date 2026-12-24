@@ -67,6 +67,14 @@ a folder, and writes the game into it. Others can then play it without the engin
 - The export takes the project as it is saved, so save first.
 - Only what a game uses is packed. Files of the editor, of an assistant and of
   code editors stay out.
+- Scenes, scripts, models and `.wav` sounds are compressed in the pack, which makes
+  it an eighth to a half smaller. Images, `.ogg` and `.mp3` are compressed already and stay
+  as they are. Starting a game takes as long as without it.
+- What several files have in common is packed once, such as a texture that ten
+  `.gltf` models share. If only models use an image, it is not loaded a second time as
+  an image of its own. The message after the export and the console name those.
+  An image stays when a scene, a material or a script names it, or when a script
+  puts names of images together, as in `"images/" .. name .. ".png"`.
 - An editor that was built from source has no `licenses.txt` next to it and
   says so. `node installer/licenses.mjs licenses.txt` makes one.
 
@@ -103,6 +111,7 @@ This comes with the version after 0.3.1.
 | `game.pack` | The project's files in one |
 | `game.js`, `game_bg.wasm` | The engine |
 | `icon.png` | The project's icon, for the tab and for phones |
+| `manifest.json` | How a phone opens the game from its home screen |
 | `licenses.txt` | The license texts of the libraries |
 
 Browsers do not start a game from a file. **Start the game** in the message after
@@ -115,8 +124,13 @@ website. Any host for plain files works, and pages like itch.io take it as a zip
   the address to see how it looks there.
 - What scripts [save](https://arealengine.com/docs/scripting.md#saving) stays in the browser of each player.
 - On phones, the game shows [buttons for fingers](https://arealengine.com/docs/interface.md) if it has some.
+- On phones, the game fills the screen from the first touch on, without the
+  browser's address bar. After leaving that, the next touch brings it back.
+  Browsers on iPhones do not allow it: there, players choose **Add to Home Screen**
+  and start the game from its icon. To keep the address bar, turn off **Phone full
+  screen** in the project's settings.
 - The engine is about 17 MB, and about 6 MB when the website compresses it (gzip
-  or Brotli). Most hosts do.
+  or Brotli). Most hosts do. `game.pack` is compressed already.
 - With WebGPU, the game is ready about a second after it is loaded. With WebGL 2 on
   Windows, a 3D game takes about ten seconds the first time, and a 2D game two.
 - Each material that comes with the engine takes some of that time, so a game only
@@ -276,6 +290,8 @@ anew before it changes something, so it sees what you did.
 - Add, change, copy and remove objects, many at once, with any component.
 - Save an object as a prefab, unpack one into its parts, and make objects use
   another prefab or model, also all alike at once.
+- Open a prefab and change its own file, so that all its copies follow, while
+  the scene waits as it was. See [Editing a prefab](https://arealengine.com/docs/models.md#editing-a-prefab).
 - Lay out the game's interface in pixels: where a part sticks to, how far from
   there and how large it is, and see where every part ends up on the screen.
 - Read and change the settings of a particle effect one by one.
@@ -296,8 +312,6 @@ them into the project's folder with its own means, and the editor notices.
 ## What it cannot do yet
 
 - Use the right mouse button, the wheel or a gamepad in the game.
-- Change a prefab's file after it was made. It can unpack a use of it,
-  change the parts and save them as a new prefab instead.
 - Build the game for a browser. It can export it for Windows.
 
 ## Safety
@@ -351,20 +365,20 @@ This page is written by `cargo run -p real_editor -- --tools docs/assistant-tool
 
 ## editor_status
 
-Says which project and scene the editor shows, whether the scene has unsaved changes, whether the game is running, and what is selected. Call it first.
+Says which project and scene the editor shows, whether a prefab is being edited instead of the scene, whether there are unsaved changes, whether the game is running, and what is selected. Call it first.
 
 ## editor_close
 
 Closes the editor. Only when the user asks for it, or when the editor itself has to be built again.
 
-- `unsaved`: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.
+- `unsaved`: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.
 
 ## project_open
 
 Opens a project in the editor: a folder with a project.ron in it.
 
 - `folder`, needed
-- `unsaved`: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.
+- `unsaved`: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.
 
 ## project_create
 
@@ -377,11 +391,11 @@ Makes a new project from one of the editor's presets and opens it. The folder mu
 - `kind`, needed: One of: 2D, 3D.
 - `name`: The name of the game. The folder's name if left out.
 - `platforms`: Desktop if left out. Mobile adds buttons on the screen.
-- `unsaved`: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.
+- `unsaved`: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.
 
 ## project_settings
 
-Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether it is 2D, the fix for mouse jumps in browsers, and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.
+Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether it is 2D, the fix for mouse jumps in browsers, whether a game in a phone's browser fills the screen from the first touch on (`full_screen_on_phones`), and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.
 
 - `change`: Only the fields to change, for example (name: "Racer", platforms: [Desktop, Web]).
 
@@ -424,22 +438,22 @@ Shows a component with all its fields and their usual values, as it is written i
 Opens another scene of the project.
 
 - `scene`, needed: Such as scenes/level2.scene.ron, or just level2.
-- `unsaved`: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.
+- `unsaved`: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.
 
 ## scene_new
 
 Makes a new scene with a camera and a light, saves it and opens it.
 
 - `name`, needed
-- `unsaved`: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.
+- `unsaved`: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.
 
 ## scene_save
 
-Saves the scene and the materials. Changes are only in the editor until then.
+Saves the scene and the materials. Changes are only in the editor until then. While a prefab is open for editing, saves that prefab instead, and it stays open.
 
 ## scene_objects
 
-Lists the objects of the open scene as a tree: number, name, components and position. Use the numbers in other tools.
+Lists the objects of the open scene as a tree: number, name, components and position. Use the numbers in other tools. While a prefab is open for editing, lists the prefab's own objects.
 
 - `filter`: Only objects whose name contains this.
 - `under`: An object of the scene: its number from scene_objects, or its name if only one object has it.
@@ -501,6 +515,18 @@ Saves an object with everything inside it as a prefab file, and makes the object
 
 - `name`: The name of the file, without folder and ending. The object's name if left out.
 - `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
+
+## prefab_open
+
+Opens a prefab to change its own file, and with it every object made from it, in all scenes. The editor shows the prefab's objects instead of the scene, and the tools for objects, materials, the interface, particles and undo work on them as in a scene. The scene waits as it is, unsaved changes included, until prefab_close. To change a single copy, use object_change or prefab_unpack in the scene instead. Can be called again for a prefab inside the open one.
+
+- `prefab`, needed: Such as prefabs/coin.prefab.ron, or just coin. Models cannot be opened.
+
+## prefab_close
+
+Ends editing a prefab: saves it or drops the changes since it was last saved, and goes back to the scene as it was, or to the prefab around it. After saving, says which objects of the scene show the change and which have components of their own that replace the prefab's.
+
+- `unsaved`: Whether to save or drop the changes of the prefab. Needed only if there are some. One of: save, discard.
 
 ## prefab_unpack
 
@@ -1975,6 +2001,9 @@ cargo run --release --example editor -- --export project dist\windows
 `.pack` file. **Export** in the window of your own editor does the same.
 [Starting a project](https://arealengine.com/docs/projects.md#exporting-a-game) says more about exports.
 
+Your own editor packs every image, also those that only a model seems to use, because
+your Rust could ask for them by name.
+
 The libraries inside of your program have licenses that ask for their texts to come
 along. The installed editor has them for the engine in `licenses.txt`. Add those of
 the libraries that you use yourself.
@@ -2257,7 +2286,8 @@ and flat games stay sharp. After ten fast seconds it tries a larger picture
 again, and waits longer each time that was too much. If a smaller picture is not
 enough, or does not help, the quality steps down one level. It never steps up by
 itself, except in browsers on phones and tablets: there a game starts on Low with a
-small picture, and goes up to Medium and High while it stays fast. **Details** shows how much is drawn now, and a resolution that you chose
+small picture, and goes up to Medium and High while it stays fast. 2D games start with
+the full picture there too, and only get smaller if the phone is too slow. **Details** shows how much is drawn now, and a resolution that you chose
 there stays. Quality is a setting of the player's computer, so it is not saved with
 the scene. Scripts read and change it with `quality.get()`, `quality.set(name)`,
 `quality.auto(on)` and `quality.is_auto()`, and `quality.resolution()` tells how
@@ -2335,6 +2365,28 @@ The object stays where it is, with its place in the hierarchy and the objects
 inside it. It keeps its name, unless that was the name of the old model, then
 it gets the new one. Components you added stay. Components that changed one of
 the old prefab's own are left out, so the new one shows as it was made.
+
+## Editing a prefab
+
+Double-click a prefab under Assets, or choose **Edit prefab** in the inspector
+or the right-click menu of an object made from it. The editor then shows the
+prefab instead of the scene, with a blue bar on top and a blue frame around the
+view. Everything works as in a scene, undo too.
+
+- **Save prefab** (Ctrl+S) writes the file. Every copy shows the change, in all
+  scenes.
+- **Back** returns to the scene as you left it, unsaved changes included. If the
+  prefab has unsaved changes, the editor asks first.
+- A prefab inside the prefab opens the same way. The bar shows the path, and
+  Back goes one step at a time.
+
+A copy keeps what was changed on it alone. That counts for whole components: a
+copy whose light you made red keeps its light, and follows the prefab in
+everything else. Its place, turn and size are always its own.
+
+A prefab cannot contain itself, not through another prefab either. Undo in the
+scene does not take back a saved prefab: open it again to change it back. The
+game cannot be played while a prefab is open. Models cannot be edited this way.
 
 ## Solid models
 

@@ -22,6 +22,12 @@ const LINE_HEIGHT: f32 = 1.25;
 pub struct Font(Arc<Vec<u8>>);
 
 impl Font {
+    /// The one that comes with the engine and whose letters are equally wide.
+    pub fn monospace() -> Self {
+        let bytes = epaint_default_fonts::HACK_REGULAR.to_vec();
+        Self::from_bytes(bytes).expect("the built-in font works")
+    }
+
     pub fn from_bytes(bytes: Vec<u8>) -> Result<Self, String> {
         let bytes = Arc::new(bytes);
         let mut fonts = Database::new();
@@ -67,6 +73,34 @@ struct Line {
 pub(crate) struct Laid {
     pub size: Vec2,
     lines: Vec<Line>,
+}
+
+impl Laid {
+    /// Where the player can write in the first line: the places in the text, in
+    /// bytes, and how far from the left they are.
+    pub fn stops(&self, text: &str) -> Vec<(usize, f32)> {
+        let mut stops: HashMap<usize, f32> = HashMap::new();
+        for glyph in self.lines.first().map_or(&[][..], |line| &line.glyphs) {
+            let Some(part) = text.get(glyph.start..glyph.end) else {
+                continue;
+            };
+            // Several letters can share one picture, as in "fi".
+            let count = part.chars().count().max(1) as f32;
+            let starts = part.char_indices().map(|(at, _)| glyph.start + at);
+            for (index, at) in starts.chain([glyph.end]).enumerate() {
+                let way = index as f32 / count;
+                let way = if glyph.level.is_rtl() { 1.0 - way } else { way };
+                stops.entry(at).or_insert(glyph.x + glyph.w * way);
+            }
+        }
+        let mut last = 0.0;
+        let mut ends = Vec::new();
+        for at in text.char_indices().map(|(at, _)| at).chain([text.len()]) {
+            last = stops.get(&at).copied().unwrap_or(last);
+            ends.push((at, last));
+        }
+        ends
+    }
 }
 
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -146,6 +180,8 @@ pub(crate) struct Text {
     laid: HashMap<LaidKey, (Arc<Laid>, u64)>,
     frame: u64,
 
+    /// The font of ready-made parts, which is easier to read when it is small.
+    pub medium: Option<Handle<Font>>,
     pub atlas: Handle<Image>,
     pixels: Vec<u8>,
     atlas_size: u32,
@@ -187,6 +223,7 @@ impl Text {
             painter: SwashCache::new(),
             laid: HashMap::new(),
             frame: 0,
+            medium: None,
             atlas: images.add(Image {
                 width: 1,
                 height: 1,
@@ -236,18 +273,6 @@ impl Text {
         }
     }
 
-    /// `scale` is pixels per unit, `width` in pixels is where lines break.
-    pub fn lay_out(
-        &mut self,
-        fonts: &Assets<Font>,
-        text: &UiText,
-        scale: f32,
-        width: Option<f32>,
-    ) -> Arc<Laid> {
-        let font = FontKey::of(fonts, text.font);
-        self.lay_out_with(fonts, font, &text.text, text.size * scale, width)
-    }
-
     /// Unknown icons are shown as a question mark.
     pub fn lay_out_icon(&mut self, fonts: &Assets<Font>, icon: &UiIcon, scale: f32) -> Arc<Laid> {
         let letter = crate::icon(&icon.name).or_else(|| crate::icon("question"));
@@ -260,6 +285,7 @@ impl Text {
         self.lay_out_with(fonts, font, text, icon.size * scale, None)
     }
 
+    /// `size` and `width`, where lines break, are in pixels.
     pub fn lay_out_with(
         &mut self,
         fonts: &Assets<Font>,

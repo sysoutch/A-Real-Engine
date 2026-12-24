@@ -12,6 +12,7 @@ use crate::render::{
 use crate::time::Time;
 use crate::transform::propagate_transforms;
 use crate::window::{self, WindowConfig, WindowState};
+use crate::writing::{Clipboard, Writing};
 
 /// When a system runs.
 #[derive(ScheduleLabel, Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -68,6 +69,8 @@ impl App {
         world.init_resource::<Billboards>();
         world.init_resource::<Lines>();
         world.init_resource::<Overlay>();
+        world.init_resource::<Writing>();
+        world.init_resource::<Clipboard>();
         world.init_resource::<SnowTrails>();
         world.init_resource::<Quality>();
         world.init_resource::<ArtStyle>();

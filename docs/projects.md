@@ -61,6 +61,14 @@ a folder, and writes the game into it. Others can then play it without the engin
 - The export takes the project as it is saved, so save first.
 - Only what a game uses is packed. Files of the editor, of an assistant and of
   code editors stay out.
+- Scenes, scripts, models and `.wav` sounds are compressed in the pack, which makes
+  it an eighth to a half smaller. Images, `.ogg` and `.mp3` are compressed already and stay
+  as they are. Starting a game takes as long as without it.
+- What several files have in common is packed once, such as a texture that ten
+  `.gltf` models share. If only models use an image, it is not loaded a second time as
+  an image of its own. The message after the export and the console name those.
+  An image stays when a scene, a material or a script names it, or when a script
+  puts names of images together, as in `"images/" .. name .. ".png"`.
 - An editor that was built from source has no `licenses.txt` next to it and
   says so. `node installer/licenses.mjs licenses.txt` makes one.
 
@@ -78,9 +86,10 @@ a folder, and writes the game into it. Others can then play it without the engin
 The folder is the whole game: zip it to give it away. The game starts with the
 scene that `project.ron` names as `main_scene`, as **Play** does.
 
-- A game with Lua scripts needs nothing else. A game with C# scripts needs the
-  free .NET Runtime on the computer it is played on, and tells so when it is
-  missing. Exporting one needs the .NET SDK, as writing C# does.
+- A game with scripts in Lua, JavaScript or TypeScript needs nothing else. One
+  with C# scripts needs the free .NET Runtime on the computer it is played on,
+  and tells so when it is missing. Exporting one needs the .NET SDK, as writing
+  C# does.
 - The program shows the project's name and icon in the Explorer, the taskbar and
   the Task Manager. Choose an image of the project as the **Icon** under
   **Project**, best a square one with 256 pixels or more. Without one, the game
@@ -97,20 +106,26 @@ This comes with the version after 0.3.1.
 | `game.pack` | The project's files in one |
 | `game.js`, `game_bg.wasm` | The engine |
 | `icon.png` | The project's icon, for the tab and for phones |
+| `manifest.json` | How a phone opens the game from its home screen |
 | `licenses.txt` | The license texts of the libraries |
 
 Browsers do not start a game from a file. **Start the game** in the message after
 the export shows it on your own computer. For others, upload the whole folder to a
 website. Any host for plain files works, and pages like itch.io take it as a zip.
 
-- Scripts have to be written in Lua. C# scripts do not run in browsers yet, and
-  the export says so.
+- Scripts can be in Lua, JavaScript or TypeScript. C# scripts do not run in
+  browsers yet, and the export says so.
 - It plays with WebGPU, and with WebGL 2 where that is missing. Add `?webgl` to
   the address to see how it looks there.
 - What scripts [save](scripting.md#saving) stays in the browser of each player.
 - On phones, the game shows [buttons for fingers](interface.md) if it has some.
+- On phones, the game fills the screen from the first touch on, without the
+  browser's address bar. After leaving that, the next touch brings it back.
+  Browsers on iPhones do not allow it: there, players choose **Add to Home Screen**
+  and start the game from its icon. To keep the address bar, turn off **Phone full
+  screen** in the project's settings.
 - The engine is about 17 MB, and about 6 MB when the website compresses it (gzip
-  or Brotli). Most hosts do.
+  or Brotli). Most hosts do. `game.pack` is compressed already.
 - With WebGPU, the game is ready about a second after it is loaded. With WebGL 2 on
   Windows, a 3D game takes about ten seconds the first time, and a 2D game two.
 - Each material that comes with the engine takes some of that time, so a game only
@@ -144,12 +159,18 @@ delete what you like. [Scripting](scripting.md) explains how they work.
 
 ![Six small games: a jump and run, a shooter, a kart race, blocks, an adventure and a puzzle](../website/img/docs/games.webp "What the game types make in 3D.")
 
-3D projects also get a `models` folder with what they use: a figure, a kart and
-a crate, each with a low-poly version (`figure_low.glb`) for the low-poly
-style. The figure has the animations Idle, Walk, Run,
+3D projects also get a `models` folder with what they use: a figure, the parts of
+a kart and a crate, each with a low-poly version (`figure_low.glb`) for the
+low-poly style. The figure has the animations Idle, Walk, Run,
 Jump, Cheer and Sit. Its **AnimationStates** pick one by how fast the player
 moves, so no script has to. To use another figure, put its model into the folder
 and choose it with **Replace with…** (see [Models](models.md)).
+
+The kart is put together from single models: the bodywork, a wheel that is used
+four times, the steering wheel, the seat, the engine and the spoiler. Its script
+finds what turns by name. Objects inside the kart whose names start with `Front
+wheel` or `Back wheel` roll, the front ones also steer, and so does the one named
+`Steering wheel`. To build another car, exchange the models and keep the names.
 
 ## Cameras
 

@@ -16,8 +16,8 @@ use crate::api::{Item, ScriptApi};
 use crate::data::Data;
 use crate::dotnet::{self, Build};
 use crate::{
-    describe, is_csharp, settings_from, Language, Letter, Letters, ScriptEvent, ScriptFiles,
-    Scripts, Settings,
+    describe, is_csharp, post, settings_from, Language, Letters, ScriptEvent, ScriptFiles, Scripts,
+    Settings,
 };
 
 /// [`Data`] as both sides see it in memory.
@@ -242,30 +242,12 @@ impl Lent<'_> {
             }
             (LOG, _) => log::info!("{}", text(0)),
             (SEND, [Data::Entity(target), Data::Text(name), Data::List(arguments)]) => {
-                Letter {
-                    to: Language::Lua,
-                    target: *target,
-                    name: snake_case(name),
-                    arguments: arguments.clone(),
-                }
-                .post(self.world);
+                post(self.world, Language::CSharp, *target, name, arguments);
             }
             _ => {}
         }
         Ok(Data::Nil)
     }
-}
-
-/// "OnTouch" becomes "on_touch", as Lua scripts call it.
-fn snake_case(name: &str) -> String {
-    let mut result = String::new();
-    for letter in name.chars() {
-        if letter.is_uppercase() && !result.is_empty() && !result.ends_with('_') {
-            result.push('_');
-        }
-        result.extend(letter.to_lowercase());
-    }
-    result
 }
 
 /// The C# scripts of one world.
@@ -501,7 +483,7 @@ pub(crate) fn run(world: &mut World, method: &str, delta: f32, events: &[ScriptE
         if !exists {
             return;
         }
-        let used = |scripts: &Scripts| scripts.0.iter().any(|script| is_csharp(&script.file));
+        let used = |scripts: &Scripts| scripts.use_language(Language::CSharp);
         let mut all = world.query::<&Scripts>();
         if !all.iter(world).any(used) {
             return;

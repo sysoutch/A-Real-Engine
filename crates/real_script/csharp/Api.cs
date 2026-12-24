@@ -171,9 +171,21 @@ public static class Scene
 {
     /// <summary>The name of the scene that is shown.</summary>
     public static string Name() => Host.Function("scene.name").Text;
-    /// <summary>Leaves this scene and shows another one.</summary>
+    /// <summary>Leaves this scene and shows another one. If that is not loaded yet, this scene goes on until it is.</summary>
     public static void Load(string name) => Host.Function("scene.load", name);
     public static void Restart() => Host.Function("scene.restart");
+}
+
+public static class Loading
+{
+    /// <summary>Whether a scene, a prefab, a model or an image is loaded with everything in it. Until then it can be used already, but it is not shown, or only parts of it.</summary>
+    public static bool IsReady(string name) => Host.Function("loading.is_ready", name).Bool;
+    /// <summary>Loads a scene, a prefab, a model or an image before all others, because the game needs it soon.</summary>
+    public static void Start(string name) => Host.Function("loading.start", name);
+    /// <summary>How much of a scene, a prefab, a model or an image is loaded, from 0 to 1.</summary>
+    public static float Progress(string name) => Host.Function("loading.progress", name).Number;
+    /// <summary>How much of the whole game is loaded, from 0 to 1.</summary>
+    public static float Progress() => Host.Function("loading.progress").Number;
 }
 
 public static class Sky
@@ -228,6 +240,8 @@ public static class Ui
     public static Vector Size() => Host.Function("ui.size").Vector;
     /// <summary>Chooses a button or slider for the arrow keys and gamepads, or none.</summary>
     public static void Focus(Entity entity = null) => Host.Function("ui.focus", entity);
+    /// <summary>Changes the theme of the whole interface: <c>Ui.Theme("Candy")</c>, or only some of it: <c>Ui.Theme(null, new { corner = 20 })</c>. The names are Midnight, Daylight, Candy, Terminal, Parchment and Contrast.</summary>
+    public static void Theme(string name = null, object changes = null) => Host.Function("ui.theme", name, Data.Of(changes));
 }
 
 /// <summary>An object of the game.</summary>
@@ -278,6 +292,14 @@ public sealed class Entity : IEquatable<Entity>
     public float Opacity { get => Get("opacity").Number; set => Set("opacity", value); }
     /// <summary>How full a UiBar is, from 0 to 1.</summary>
     public float Value { get => Get("value").Number; set => Set("value", value); }
+    /// <summary>Whether a UiToggle, such as a switch, a checkbox or a tab, is on.</summary>
+    public bool On { get => Get("on").Bool; set => Set("on", value); }
+    /// <summary>Which option of a UiChoice is chosen, counted from 0.</summary>
+    public int Choice { get => (int)Get("choice").Number; set => Set("choice", value); }
+    /// <summary>How many units a UiScroll was moved.</summary>
+    public float Scroll { get => Get("scroll").Number; set => Set("scroll", value); }
+    /// <summary>Whether the player writes in this UiField.</summary>
+    public bool Writing { get => Get("writing").Bool; set => Set("writing", value); }
     /// <summary>Whether the mouse is over this button or slider, or keys or a gamepad chose it. For buttons that show it in their own way.</summary>
     public bool Hovered => Get("hovered").Bool;
     /// <summary>Whether the mouse or a finger holds this button or slider down.</summary>
@@ -317,6 +339,8 @@ public sealed class Entity : IEquatable<Entity>
     public void Push(Vector impulse) => Method("push", impulse);
     /// <summary>Pushes a body all the time, until it is changed.</summary>
     public void SetForce(Vector force) => Method("set_force", force);
+    /// <summary>Changes the opacity of an interface element and everything inside over some time.</summary>
+    public void Fade(float opacity, float seconds = 0.3f) => Method("fade", opacity, seconds);
     /// <summary>Starts or stops the object's ParticleEmitter.</summary>
     public void Emit(bool on) => Method("emit", on);
 

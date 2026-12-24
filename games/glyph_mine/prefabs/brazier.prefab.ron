@@ -15,7 +15,7 @@
             parent: Some(0),
             components: {
                 "Transform": (translation: (0, 1.5, 0.05)),
-                "Text2d": (text: "", size: 0.25, column: 0.5, anchor: Bottom, font: Some("monospace"), unlit: true),
+                "Text2d": (text: "", size: 0.25, column: 0.5, anchor: Center, font: Some("monospace"), unlit: true),
                 "Scripts": [(file: "scripts/spray.lua", values: {"kind": Text("bowl"), "burning": Bool(false)})],
             },
         ),

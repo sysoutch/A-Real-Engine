@@ -7,6 +7,7 @@
 <title>{title}</title>
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
+{home_screen}
 <style>
   html, body { margin: 0; height: 100%; background: #14161c; overflow: hidden; }
   canvas { display: block; width: 100% !important; height: 100% !important; touch-action: none; outline: none; }
@@ -47,6 +48,18 @@
   // ?webgl turns WebGPU off, to test what older browsers get.
   if (new URLSearchParams(location.search).has("webgl")) {
     Object.defineProperty(navigator, "gpu", { value: undefined });
+  }
+  // Without the browser's address bar on phones. Browsers allow that only after
+  // a touch, so the first one does it, and the next one after it was left.
+  // iPhones let no page do this, only a game on the home screen.
+  const root = document.documentElement;
+  const fill = root.requestFullscreen ?? root.webkitRequestFullscreen;
+  if ({full_screen} && fill && matchMedia("(hover: none) and (pointer: coarse)").matches) {
+    for (const type of ["touchend", "click"]) {
+      window.addEventListener(type, () => {
+        if (!(document.fullscreenElement ?? document.webkitFullscreenElement)) fill.call(root, { navigationUI: "hide" })?.catch?.(() => {});
+      }, { capture: true, passive: true });
+    }
   }
   // A new export has a new version, so no browser mixes old and new files.
   const version = "?v={version}";

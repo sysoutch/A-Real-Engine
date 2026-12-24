@@ -94,7 +94,8 @@ and flat games stay sharp. After ten fast seconds it tries a larger picture
 again, and waits longer each time that was too much. If a smaller picture is not
 enough, or does not help, the quality steps down one level. It never steps up by
 itself, except in browsers on phones and tablets: there a game starts on Low with a
-small picture, and goes up to Medium and High while it stays fast. **Details** shows how much is drawn now, and a resolution that you chose
+small picture, and goes up to Medium and High while it stays fast. 2D games start with
+the full picture there too, and only get smaller if the phone is too slow. **Details** shows how much is drawn now, and a resolution that you chose
 there stays. Quality is a setting of the player's computer, so it is not saved with
 the scene. Scripts read and change it with `quality.get()`, `quality.set(name)`,
 `quality.auto(on)` and `quality.is_auto()`, and `quality.resolution()` tells how
@@ -172,6 +173,28 @@ The object stays where it is, with its place in the hierarchy and the objects
 inside it. It keeps its name, unless that was the name of the old model, then
 it gets the new one. Components you added stay. Components that changed one of
 the old prefab's own are left out, so the new one shows as it was made.
+
+## Editing a prefab
+
+Double-click a prefab under Assets, or choose **Edit prefab** in the inspector
+or the right-click menu of an object made from it. The editor then shows the
+prefab instead of the scene, with a blue bar on top and a blue frame around the
+view. Everything works as in a scene, undo too.
+
+- **Save prefab** (Ctrl+S) writes the file. Every copy shows the change, in all
+  scenes.
+- **Back** returns to the scene as you left it, unsaved changes included. If the
+  prefab has unsaved changes, the editor asks first.
+- A prefab inside the prefab opens the same way. The bar shows the path, and
+  Back goes one step at a time.
+
+A copy keeps what was changed on it alone. That counts for whole components: a
+copy whose light you made red keeps its light, and follows the prefab in
+everything else. Its place, turn and size are always its own.
+
+A prefab cannot contain itself, not through another prefab either. Undo in the
+scene does not take back a saved prefab: open it again to change it back. The
+game cannot be played while a prefab is open. Models cannot be edited this way.
 
 ## Solid models
 

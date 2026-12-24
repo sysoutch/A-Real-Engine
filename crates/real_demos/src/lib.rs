@@ -4,6 +4,7 @@ pub mod coin_rush;
 pub mod custom_shaders;
 pub mod glyph_mine;
 pub mod guide;
+pub mod interface_parts;
 pub mod knockdown;
 pub mod platformer;
 #[cfg(not(target_arch = "wasm32"))]

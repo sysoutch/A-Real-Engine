@@ -22,7 +22,7 @@ pub fn only_for_pictures(project: &Project, files: &[(String, Vec<u8>)]) -> Vec<
         return Vec::new();
     }
     let is_text = |name: &str| {
-        [".ron", ".lua", ".cs"]
+        [".ron", ".lua", ".js", ".ts", ".cs"]
             .iter()
             .any(|end| name.ends_with(end))
     };
@@ -34,9 +34,16 @@ pub fn only_for_pictures(project: &Project, files: &[(String, Vec<u8>)]) -> Vec<
     // A script that puts names of models together can mean any of them.
     let builds_names = texts.iter().any(|(name, text)| {
         !name.ends_with(".ron")
-            && ["\".gl", "'.gl", "\"models/\"", "'models/'"]
-                .iter()
-                .any(|part| text.contains(part))
+            && [
+                "\".gl",
+                "'.gl",
+                "}.gl",
+                "\"models/\"",
+                "'models/'",
+                "`models/$",
+            ]
+            .iter()
+            .any(|part| text.contains(part))
     });
     if builds_names {
         return Vec::new();

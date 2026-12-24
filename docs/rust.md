@@ -10,13 +10,13 @@ gulls.
 You should know the basics of Rust: structs, functions, borrowing. You do not need
 to know other engines.
 
-## Rust, Lua or C#?
+## Rust or a script?
 
-Most games do not need Rust. [Lua](scripting.md) and [C#](csharp.md) are the better
-choice for doors, enemies, menus and scores, because a script changes while the
-game runs, and the editor can export the game with one click.
+Most games do not need Rust. [Lua](scripting.md), [JavaScript](javascript.md)
+and [C#](csharp.md) are the better choice for doors, enemies, menus and scores,
+because a script changes while the game runs, and the editor can export the game with one click.
 
-| Take Rust for | Take Lua or C# for |
+| Take Rust for | Take a script for |
 | --- | --- |
 | Many things at once: flocks, crowds, thousands of bullets | What a single object does |
 | Work that must be fast: searching paths, making levels | What you want to try out and change often |
@@ -699,7 +699,7 @@ fn fly(
 180 birds that all look at each other are 32,400 pairs, 60 times a second. A script
 would be too slow for that, and in Rust it is hardly noticed.
 
-### Functions for Lua and C#
+### Functions for scripts
 
 ```rust
 fn add_functions(api: &mut ScriptApi) {
@@ -750,7 +750,8 @@ end
 return Horn
 ```
 
-In C#, functions of a game are called by name:
+In JavaScript it is `birds.scare(this.entity.position, this.reach)`. In C#,
+functions of a game are called by name:
 
 ```csharp
 var count = Call("birds.scare", Entity.Position, 12).Number;
@@ -901,6 +902,9 @@ cargo run --release --example editor -- --export project dist\windows
 `dist\windows` then has your program, named after the project, and the project in one
 `.pack` file. **Export** in the window of your own editor does the same.
 [Starting a project](projects.md#exporting-a-game) says more about exports.
+
+Your own editor packs every image, also those that only a model seems to use, because
+your Rust could ask for them by name.
 
 The libraries inside of your program have licenses that ask for their texts to come
 along. The installed editor has them for the engine in `licenses.txt`. Add those of

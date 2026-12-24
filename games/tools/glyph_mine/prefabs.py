@@ -9,10 +9,10 @@ NOTHING = "\u00a0"
 
 # ------------------------------------------------------------- flying letters
 
-def spray(kind, anchor="Center", **more):
+def spray(kind, **more):
     """Letters that fly, drawn by spray.lua."""
     return dict(
-        Text2d=f'(text: "", size: {number(SIZE)}, column: 0.5, anchor: {anchor}, font: Some("monospace"), unlit: true)',
+        Text2d=f'(text: "", size: {number(SIZE)}, column: 0.5, anchor: Center, font: Some("monospace"), unlit: true)',
         Scripts=script("spray", kind=kind, **more),
     )
 
@@ -108,7 +108,7 @@ def fires():
     niche = drawn([f" {NOTHING * 8} ", *[NOTHING * 10] * 7], "#000000")
     file.add("Niche", torch, Transform=at(0, 0.25, -0.005), Text2d=text_2d([niche]))
     file.add("Holder", torch, Transform=at(0, 0.4), Text2d=text_2d(read("torch")))
-    file.add("Flame", torch, Transform=at(0, 1.4, 0.05), **spray("torch", "Bottom"))
+    file.add("Flame", torch, Transform=at(0, 1.4, 0.05), **spray("torch"))
     file.add("Light", torch, Transform=at(0, -0.3), Light2d=lamp("#ff9a45", 1.7, 7.0))
     file.save("prefabs/torch.prefab.ron")
 
@@ -116,7 +116,7 @@ def fires():
     brazier = file.add(
         "Brazier", **STILL, Text2d=text_2d(read("brazier")), Collider=solid(1.0, 0.7, 0.35), Scripts=script("brazier")
     )
-    file.add("Flame", brazier, Transform=at(0, 1.5, 0.05), **spray("bowl", "Bottom", burning=False))
+    file.add("Flame", brazier, Transform=at(0, 1.5, 0.05), **spray("bowl", burning=False))
     file.add("Light", brazier, Transform=at(0, 0.8), Light2d=lamp("#ffa04c", 0, 8.0, soft=0.5))
     file.save("prefabs/brazier.prefab.ron")
 

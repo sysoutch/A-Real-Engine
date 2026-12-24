@@ -3,8 +3,58 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-24
+
+- The picture tests no longer hang (Taskitty 155). A renderer without a window opened all
+  graphics interfaces, OpenGL too, and then drew with Vulkan. Each OpenGL instance of wgpu
+  has a thread of its own. When it ended while another renderer opened or closed, NVIDIA's
+  OpenGL driver locked up: the ending thread held the lock Windows has for libraries and
+  waited for the driver, and the driver waited for threads to end. In all 7 hung
+  runs an ending thread was stuck there. `Renderer::headless` now asks Vulkan, DirectX 12 and Metal first, and
+  OpenGL only if they have no real graphics card. Windows of games open as before.
+  Checked, four test programs at a time: before, 7 of 32 runs hung; the same program with
+  OpenGL turned off, 0 of 40; with the fix, 0 of 60, and 0 of 24 with one test at a time.
+  Not shown: the hangs and the one crash seen with one test at a time. They did not come
+  back in 124 runs of the old program, so it is not proven that they have the same cause.
+- Merged four branches: the new kart from single parts (Taskitty 144), JavaScript and
+  TypeScript scripts (GAME-13, Taskitty 29), thinner far grass and loading in the
+  background (REND-27, REND-36), and the ready-made interface parts (GAME-14, Taskitty 38).
+  What no branch could know of the others was added: JavaScript and TypeScript have the
+  functions for loading, themes and interface parts with their types, and the game finds
+  models, images and materials that only a `.js` or `.ts` file names (backticks too).
+- Glyph Mine burns with loose letters again that rise, sway and cool down, all of them
+  text (Taskitty 151). The first version took 17 ms of every frame: each new size of a
+  letter was drawn anew. A `Text2d` that is scaled now only gets letters of whole pixel
+  sizes, for every game. Now the fire takes less than 1 ms in a build for tests.
+
 ## 2026-12-23
 
+- Full screen on phones (Taskitty 147): the games of the website and exported games hide
+  the browser's address bar with the first touch, and again with the next one after it was
+  left. The website's games have a button that ends it for good. For exported games it is
+  `full_screen_on_phones` in the project's settings, on unless changed. Both have a
+  `manifest.json` for the home screen, the only way on iPhones.
+  Checked in Chrome on an emulated Android phone, upright and sideways, and an exported
+  game with the option on and off. Not checked: Firefox on Android, iPhones, the home
+  screen. Automated browsers on a computer refuse full screen, so only a phone shows it.
+- Merged: prefabs can be edited (AI-12, Taskitty 89) and exports are smaller (Taskitty 88):
+  the pack of Coin rush went from 11.3 to 8.7 MB, of Glyph Mine from 1.8 to 1.4 MB.
+  Checked after the merge: all tests, the browser player built anew, an exported Glyph
+  Mine on the emulated phone, a 2D prefab opened in the editor.
+- 3D games on phones (Taskitty 133): Coin rush and the landscape stopped with "unreachable
+  executed" on a phone. With WebGL a graphics driver may refuse a program, and wgpu then
+  ends the game. Most likely that was the program of the ground, with 116,000 characters.
+  Now `Pipelines::build_or_simpler` takes a small stand-in (`fs_*_simple`) for whatever is
+  refused, the relief of the ground is left out for WebGL (`relief{` in `shader.wgsl`,
+  92,000 characters), and the page shows the engine's own error, the graphics chip and
+  the browser (`data-failed`, `data-graphics`, `data-refused`).
+  Checked in desktop Firefox set up as a phone: the same message with that program
+  refused, and with the fix both games run, also with nearly all large ones refused.
+  All four games pass `web/check.mjs` in Chrome with WebGPU and WebGL.
+  Not checked: the phone itself, so the reason there is not proven.
+- 2D games on phones are sharp (Taskitty 135): they started at half the size and never
+  grew. Flat games (`Quality::flat`, found out from the cameras) start with the full
+  picture and only get smaller when the phone is too slow.
 - Glyph Mine is text everywhere now (Taskitty 141): hearts, menus, buttons, sliders, the
   stick, the red of a hit and the dark between levels are letters on one grid, drawn by
   `ascii.lua`. Flames and sparks are letters on a grid too (`spray.lua`, no particles and

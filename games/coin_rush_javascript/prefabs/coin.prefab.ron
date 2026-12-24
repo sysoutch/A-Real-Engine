@@ -1,0 +1,18 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Coin"),
+            components: {
+                "Collider": (shape: Box(size: (1, 1, 1)), sensor: true),
+                "Scripts": [(file: "scripts/coin.ts")],
+            },
+        ),
+        (
+            name: Some("Gold"),
+            parent: Some(0),
+            prefab: Some("models/coin.glb"),
+            components: {},
+        ),
+    ],
+)

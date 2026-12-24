@@ -232,6 +232,21 @@ impl Pipeline {
         }
     }
 
+    /// Smaller programs that can stand in for this one, best first.
+    fn simpler(self) -> &'static [&'static str] {
+        match self {
+            Self::Mesh(look) if look.view == ViewMode::Material => match look.surface {
+                Surface::Lit => &["fs_lit_simple"],
+                Surface::Ground => &["fs_ground_simple", "fs_lit_simple"],
+                Surface::SnowIce => &["fs_snow_ice_simple"],
+                Surface::Grass => &["fs_grass_simple"],
+                Surface::Water => &["fs_water_simple"],
+            },
+            Self::Sky => &["fs_sky_simple"],
+            _ => &[],
+        }
+    }
+
     /// Fills the whole picture and needs no depth.
     fn is_screen_pass(self) -> bool {
         matches!(
@@ -281,8 +296,36 @@ struct OwnModules {
 /// which may have different ones.
 const KEPT_VERSIONS: usize = 3;
 
+/// The shader without the parts between `relief{` and `}relief`. WebGL never
+/// shows the relief of the ground, and phones refuse programs that are too long.
+fn without_relief(shader: &str) -> String {
+    let mut inside = false;
+    let mut kept = String::with_capacity(shader.len());
+    for line in shader.lines() {
+        inside |= line.trim_start().starts_with("// relief{");
+        if !inside {
+            kept += line;
+        }
+        // Empty lines keep the numbers in messages right.
+        kept.push('\n');
+        inside &= !line.trim_start().starts_with("// }relief");
+    }
+    kept
+}
+
+/// What a future holds that has nothing to wait for.
+fn at_once<T>(future: impl std::future::Future<Output = T>) -> Option<T> {
+    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    match std::pin::pin!(future).poll(&mut context) {
+        std::task::Poll::Ready(value) => Some(value),
+        std::task::Poll::Pending => None,
+    }
+}
+
 pub(super) struct Pipelines {
     shader: wgpu::ShaderModule,
+    /// With WebGL, the driver may refuse a program that others accept.
+    may_be_refused: bool,
     format: wgpu::TextureFormat,
     main: wgpu::PipelineLayout,
     plain: wgpu::PipelineLayout,
@@ -323,8 +366,18 @@ impl Pipelines {
                 immediate_size: 0,
             })
         };
+        let may_be_refused = device.adapter_info().backend == wgpu::Backend::Gl;
+        let source = include_str!("shader.wgsl");
+        let source = match may_be_refused {
+            true => without_relief(source).into(),
+            false => source.into(),
+        };
         Self {
-            shader: device.create_shader_module(wgpu::include_wgsl!("shader.wgsl")),
+            shader: device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("shader.wgsl"),
+                source: wgpu::ShaderSource::Wgsl(source),
+            }),
+            may_be_refused,
             format,
             main: layout(&[Some(globals), Some(material)]),
             plain: layout(&[Some(globals)]),
@@ -410,7 +463,10 @@ impl Pipelines {
             return;
         }
         let Some(version) = pipeline.own() else {
-            let made = self.build(device, pipeline);
+            let made = match self.may_be_refused {
+                true => self.build_or_simpler(device, pipeline),
+                false => self.build(device, pipeline, None),
+            };
             self.made.insert(key, made);
             return;
         };
@@ -425,7 +481,7 @@ impl Pipelines {
         let checked = Checked::default();
         let guards = [wgpu::ErrorFilter::Validation, wgpu::ErrorFilter::Internal]
             .map(|filter| device.push_error_scope(filter));
-        let made = self.build(device, pipeline);
+        let made = self.build(device, pipeline, None);
         let [outer, inner] = guards;
         // The last one that was pushed has to go first.
         let (inner, outer) = (inner.pop(), outer.pop());
@@ -517,7 +573,34 @@ impl Pipelines {
         }
     }
 
-    fn build(&self, device: &wgpu::Device, pipeline: Pipeline) -> wgpu::RenderPipeline {
+    /// Builds a program, or a smaller one that looks plainer if the driver
+    /// refuses it. Without that, one refused program would end the game.
+    fn build_or_simpler(&self, device: &wgpu::Device, pipeline: Pipeline) -> wgpu::RenderPipeline {
+        let mut fragment = None;
+        for simpler in pipeline.simpler() {
+            // What a driver refuses counts as internal.
+            let refused = device.push_error_scope(wgpu::ErrorFilter::Internal);
+            let wrong = device.push_error_scope(wgpu::ErrorFilter::Validation);
+            let made = self.build(device, pipeline, fragment);
+            let wrong = at_once(wrong.pop()).flatten();
+            let Some(error) = at_once(refused.pop()).flatten().or(wrong) else {
+                return made;
+            };
+            log::warn!("{pipeline:?} was refused, {simpler} takes its place: {error}");
+            #[cfg(target_arch = "wasm32")]
+            crate::window::tell_page("data-refused", &format!("{simpler}: {error}"));
+            fragment = Some(*simpler);
+        }
+        self.build(device, pipeline, fragment)
+    }
+
+    /// `simpler` is the program for the pixels to use instead of the usual one.
+    fn build(
+        &self,
+        device: &wgpu::Device,
+        pipeline: Pipeline,
+        simpler: Option<&str>,
+    ) -> wgpu::RenderPipeline {
         let vertex_attributes = wgpu::vertex_attr_array![
             0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 9 => Unorm8x4
         ];
@@ -695,6 +778,7 @@ impl Pipelines {
                 }
             }
         };
+        let fragment = simpler.or(fragment);
         let blend = match pipeline {
             Pipeline::Mesh(look) if look.blend == Blend::Alpha => Some(alpha),
             Pipeline::Billboard { additive: true } => Some(additive),
@@ -888,4 +972,74 @@ fn soon(work: impl Future<Output = ()> + 'static) {
     wasm_bindgen_futures::spawn_local(work);
     #[cfg(not(target_arch = "wasm32"))]
     pollster::block_on(work);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    impl Pipelines {
+        /// Builds every program that can stand in for this one. Gives what the
+        /// graphics card said about them.
+        fn problems(&self, device: &wgpu::Device, pipeline: Pipeline) -> Vec<String> {
+            let mut problems = Vec::new();
+            for simpler in pipeline.simpler() {
+                let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
+                self.build(device, pipeline, Some(simpler));
+                if let Some(error) = pollster::block_on(scope.pop()) {
+                    problems.push(format!("{simpler}: {error}"));
+                }
+            }
+            problems
+        }
+    }
+
+    #[test]
+    fn every_large_program_has_a_small_one_that_works() {
+        let Ok(renderer) = pollster::block_on(super::super::Renderer::headless(true)) else {
+            return;
+        };
+        let look = Look {
+            surface: Surface::Lit,
+            own: Own::None,
+            blend: Blend::None,
+            double_sided: false,
+            mirrored: false,
+            skinned: false,
+            relief: false,
+            picture: false,
+            view: ViewMode::Material,
+        };
+        for surface in [
+            Surface::Lit,
+            Surface::Ground,
+            Surface::SnowIce,
+            Surface::Grass,
+            Surface::Water,
+        ] {
+            let pipeline = Pipeline::Mesh(Look { surface, ..look });
+            assert!(!pipeline.simpler().is_empty());
+            let problems = renderer.pipelines().problems(renderer.device(), pipeline);
+            assert!(problems.is_empty(), "{problems:?}");
+        }
+        let problems = renderer
+            .pipelines()
+            .problems(renderer.device(), Pipeline::Sky);
+        assert!(problems.is_empty(), "{problems:?}");
+    }
+
+    #[test]
+    fn the_shader_for_browsers_carries_no_relief() {
+        let whole = include_str!("shader.wgsl");
+        let short = without_relief(whole);
+        assert_eq!(whole.lines().count(), short.lines().count());
+        for (call, there) in [
+            ("top = relief_top(", false),
+            ("hit = ground_hit(", false),
+            ("fn fs_ground(", true),
+        ] {
+            assert!(whole.contains(call));
+            assert_eq!(short.contains(call), there, "{call}");
+        }
+    }
 }

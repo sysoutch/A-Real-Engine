@@ -2,8 +2,8 @@
 //!
 //! Objects with a [`Scripts`] component run the script files named in it. The
 //! functions that scripts can call are in [`ScriptApi`], which is the same for
-//! every language. Games can add their own to it. Files ending with `.lua` and
-//! `.cs` can be mixed in one game.
+//! every language. Games can add their own to it. Files ending with `.lua`,
+//! `.js`, `.ts` and `.cs` can be mixed in one game.
 
 mod api;
 mod component;
@@ -16,6 +16,7 @@ mod csharp;
 mod data;
 #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 pub mod dotnet;
+mod js;
 mod lua;
 mod saves;
 mod shading;
@@ -28,8 +29,10 @@ use real_scene::Registry;
 use serde::{Deserialize, Serialize};
 
 pub use crate::api::{Item, Kind, ScriptApi};
+pub use crate::component::merge;
 pub use crate::core::{is_two_d, key_named, world_matrix};
 pub use crate::data::{map, Args, Data, Options};
+pub use crate::js::{signatures, type_definitions, without_types};
 pub use crate::saves::Saves;
 
 /// A setting that a script offers in the editor.
@@ -95,10 +98,10 @@ pub fn properties(world: &mut World, file: &str) -> Settings {
     if !world.resource::<ScriptFiles>().files.contains_key(file) {
         return Err("This file does not exist.".into());
     }
-    let settings = if is_csharp(file) {
-        csharp::properties(world, file)
-    } else {
-        lua::properties(world, file)
+    let settings = match Language::of(file) {
+        Language::Lua => lua::properties(world, file),
+        Language::CSharp => csharp::properties(world, file),
+        Language::JavaScript => js::properties(world, file),
     };
     // A script could have asked for something while it was loaded.
     *world.resource_mut::<core::Later>() = core::Later::default();
@@ -109,17 +112,31 @@ pub fn properties(world: &mut World, file: &str) -> Settings {
 enum Language {
     Lua,
     CSharp,
+    /// And TypeScript.
+    JavaScript,
 }
 
+impl Language {
+    const ALL: [Self; 3] = [Self::Lua, Self::CSharp, Self::JavaScript];
+
+    fn of(file: &str) -> Self {
+        let ending = file.rsplit('.').next().unwrap_or_default();
+        match ending.to_ascii_lowercase().as_str() {
+            "cs" => Self::CSharp,
+            "js" | "ts" => Self::JavaScript,
+            _ => Self::Lua,
+        }
+    }
+}
+
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 fn is_csharp(file: &str) -> bool {
-    file.to_ascii_lowercase().ends_with(".cs")
+    Language::of(file) == Language::CSharp
 }
 
 /// The scripts of an object in one language, as scripts are told about them.
 fn describe(scripts: &Scripts, language: Language) -> Data {
-    let wanted = |script: &&Script| {
-        script.enabled && is_csharp(&script.file) == (language == Language::CSharp)
-    };
+    let wanted = |script: &&Script| script.enabled && Language::of(&script.file) == language;
     let describe = |script: &Script| {
         let values = script.values.clone().into_iter();
         let values = values.map(|(name, value)| (name, value.into()));
@@ -148,14 +165,39 @@ impl Letter {
     /// Only if the object has scripts in that language.
     fn post(self, world: &mut World) {
         let scripts = world.get::<Scripts>(self.target);
-        let found = scripts.is_some_and(|scripts| {
-            let mut files = scripts.0.iter().map(|script| &script.file);
-            files.any(|file| is_csharp(file) == (self.to == Language::CSharp))
-        });
+        let found = scripts.is_some_and(|scripts| scripts.use_language(self.to));
         if found {
             world.resource_mut::<Letters>().0.push(self);
         }
     }
+}
+
+/// Tells the scripts of an object in all other languages. Names have the form
+/// `on_touch`, which each language turns into its own.
+fn post(world: &mut World, from: Language, target: Entity, name: &str, arguments: &[Data]) {
+    for to in Language::ALL {
+        if to != from {
+            let letter = Letter {
+                to,
+                target,
+                name: snake_case(name),
+                arguments: arguments.to_vec(),
+            };
+            letter.post(world);
+        }
+    }
+}
+
+/// "OnTouch" and "onTouch" become "on_touch", as Lua scripts call it.
+fn snake_case(name: &str) -> String {
+    let mut result = String::new();
+    for letter in name.chars() {
+        if letter.is_uppercase() && !result.is_empty() && !result.ends_with('_') {
+            result.push('_');
+        }
+        result.extend(letter.to_lowercase());
+    }
+    result
 }
 
 impl Letters {
@@ -175,6 +217,13 @@ impl Letters {
 #[derive(Component, Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Scripts(pub Vec<Script>);
+
+impl Scripts {
+    fn use_language(&self, language: Language) -> bool {
+        let mut files = self.0.iter().map(|script| &script.file);
+        files.any(|file| Language::of(file) == language)
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -291,6 +340,7 @@ fn update(world: &mut World) {
 fn run(world: &mut World, method: &str, delta: f32, events: &[ScriptEvent]) {
     lua::run(world, method, delta, events);
     csharp::run(world, method, delta, events);
+    js::run(world, method, delta, events);
     // Objects are removed and scenes changed when nobody is using them.
     core::finish(world);
 }

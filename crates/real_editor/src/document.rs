@@ -77,13 +77,17 @@ impl Document {
     }
 
     /// `roots` limits the scene to these entities and everything below them.
+    /// They come first, because a prefab is known by its first entity.
     pub fn to_scene(&self, roots: Option<&[Id]>) -> Scene {
-        let ids: Vec<Id> = self
+        let mut ids: Vec<Id> = self
             .order
             .iter()
             .copied()
             .filter(|&id| roots.is_none_or(|roots| self.is_within(id, roots)))
             .collect();
+        if let Some(roots) = roots {
+            ids.sort_by_key(|id| !roots.contains(id));
+        }
         let positions: HashMap<Id, usize> =
             ids.iter().enumerate().map(|(i, &id)| (id, i)).collect();
         let entities = ids.iter().map(|id| {
@@ -223,6 +227,15 @@ impl Document {
             copies.extend(self.insert(&scene, parent));
         }
         copies
+    }
+
+    /// Puts everything that is at the top level into `root`.
+    pub fn gather_below(&mut self, root: Id) {
+        let is_top = |id: &Id| *id != root && self.nodes[id].parent.is_none();
+        let tops: Vec<Id> = self.order.iter().copied().filter(is_top).collect();
+        if !tops.is_empty() {
+            self.reparent(&tops, Some(root), None);
+        }
     }
 
     pub fn world_matrix(&self, id: Id) -> Mat4 {

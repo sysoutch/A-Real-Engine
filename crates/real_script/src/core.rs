@@ -2,7 +2,7 @@
 
 use real_engine::glam::EulerRot;
 use real_engine::prelude::*;
-use real_scene::{Prefabs, Registry, SceneEntity, Scenes};
+use real_scene::{Loading, Prefabs, Registry, SceneEntity, Scenes};
 
 use crate::api::ScriptApi;
 use crate::component;
@@ -24,7 +24,7 @@ pub(crate) fn finish(world: &mut World) {
         world.try_despawn(entity).ok();
     }
     if let Some(name) = later.scene {
-        if let Err(error) = real_scene::change(world, &name) {
+        if let Err(error) = real_scene::change_when_ready(world, &name) {
             log::error!("could not show the scene: {error}");
         }
     }
@@ -185,7 +185,9 @@ fn named(world: &mut World, name: &str) -> Vec<Entity> {
 }
 
 macro_rules! names {
-    ($function:ident, $type:ident, $what:literal, [$($name:literal $value:ident),* $(,)?]) => {
+    ($function:ident, $list:ident, $type:ident, $what:literal, [$($name:literal $value:ident),* $(,)?]) => {
+        pub(crate) const $list: &[&str] = &[$($name),*];
+
         fn $function(name: &str) -> Result<$type, String> {
             Ok(match name.to_ascii_lowercase().as_str() {
                 $($name => $type::$value,)*
@@ -195,7 +197,7 @@ macro_rules! names {
     };
 }
 
-names!(key, KeyCode, "key", [
+names!(key, KEYS, KeyCode, "key", [
     "a" KeyA, "b" KeyB, "c" KeyC, "d" KeyD, "e" KeyE, "f" KeyF, "g" KeyG, "h" KeyH,
     "i" KeyI, "j" KeyJ, "k" KeyK, "l" KeyL, "m" KeyM, "n" KeyN, "o" KeyO, "p" KeyP,
     "q" KeyQ, "r" KeyR, "s" KeyS, "t" KeyT, "u" KeyU, "v" KeyV, "w" KeyW, "x" KeyX,
@@ -215,11 +217,11 @@ pub fn key_named(name: &str) -> Result<KeyCode, String> {
     key(name)
 }
 
-names!(mouse, MouseButton, "mouse button", [
+names!(mouse, MOUSE_BUTTONS, MouseButton, "mouse button", [
     "left" Left, "right" Right, "middle" Middle, "back" Back, "forward" Forward,
 ]);
 
-names!(pad, GamepadButton, "gamepad button", [
+names!(pad, PAD_BUTTONS, GamepadButton, "gamepad button", [
     "a" South, "b" East, "x" West, "y" North, "left bumper" LeftTrigger,
     "right bumper" RightTrigger, "left trigger" LeftTrigger2,
     "right trigger" RightTrigger2, "left stick" LeftThumb, "right stick" RightThumb,
@@ -227,7 +229,7 @@ names!(pad, GamepadButton, "gamepad button", [
     "right" DPadRight,
 ]);
 
-names!(pad_axis, GamepadAxis, "gamepad axis", [
+names!(pad_axis, PAD_AXES, GamepadAxis, "gamepad axis", [
     "left x" LeftStickX, "left y" LeftStickY, "right x" RightStickX, "right y" RightStickY,
 ]);
 
@@ -338,6 +340,21 @@ fn quality_name(level: QualityLevel) -> &'static str {
     }
 }
 
+/// The whole name of a scene, prefab, model or image.
+fn file(world: &World, wanted: &str) -> Result<String, String> {
+    let scenes = world.resource::<Scenes>().all.keys();
+    let prefabs = world.resource::<Prefabs>().0.keys();
+    let images = world.resource::<Assets<Image>>().names().into_iter();
+    let known: Vec<&str> = scenes
+        .chain(prefabs)
+        .map(String::as_str)
+        .chain(images)
+        .collect();
+    let name = real_scene::match_name(known.iter().copied(), wanted);
+    name.map(String::from)
+        .ok_or_else(|| format!("there is no scene, prefab, model or image named `{wanted}`"))
+}
+
 fn quality_part(name: &str) -> Result<QualityPart, String> {
     QualityPart::from_name(&name.trim().to_lowercase()).ok_or_else(|| {
         let names = QualityPart::ALL.map(QualityPart::name).join(", ");
@@ -375,7 +392,7 @@ fn game(api: &mut ScriptApi) {
         world.resource_mut::<Time>().scale = args.number(0)?.max(0.0);
         Ok(())
     })
-    .function("scene.load", "name", "Leaves this scene and shows another one", |world, args| {
+    .function("scene.load", "name", "Leaves this scene and shows another one. If that is not loaded yet, this scene goes on until it is", |world, args| {
         let name = args.text(0)?;
         let known = world.resource::<Scenes>().all.keys();
         let name = real_scene::match_name(known.map(String::as_str), name)
@@ -394,6 +411,26 @@ fn game(api: &mut ScriptApi) {
     })
     .function("scene.name", "", "The name of the scene that is shown", |world, _| {
         Ok(world.resource::<Scenes>().current.clone())
+    })
+    .function("loading.is_ready", "name", "Whether a scene, a prefab, a model or an image is loaded with everything in it. Until then it can be used already, but it is not shown, or only parts of it", |world, args| {
+        let name = file(world, args.text(0)?)?;
+        let loading = world.get_resource::<Loading>();
+        Ok(loading.is_none_or(|loading| loading.is_ready(&name)))
+    })
+    .function("loading.start", "name", "Loads a scene, a prefab, a model or an image before all others, because the game needs it soon", |world, args| {
+        let name = file(world, args.text(0)?)?;
+        if let Some(mut loading) = world.get_resource_mut::<Loading>() {
+            loading.hurry(&name);
+        }
+        Ok(())
+    })
+    .function("loading.progress", "[name]", "How much of a scene, a prefab, a model or an image is loaded, from 0 to 1. Without a name, how much of the whole game", |world, args| {
+        let name = match args.get(0) {
+            Data::Nil => None,
+            _ => Some(file(world, args.text(0)?)?),
+        };
+        let loading = world.get_resource::<Loading>();
+        Ok(loading.map_or(1.0, |loading| loading.progress(name.as_deref())))
     })
     .function("platform", "", "What the game runs on: `\"windows\"`, `\"macos\"`, `\"linux\"`, `\"android\"`, `\"ios\"` or `\"web\"`", |_, _| {
         Ok(if cfg!(target_arch = "wasm32") { "web" } else { std::env::consts::OS })

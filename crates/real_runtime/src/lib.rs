@@ -4,21 +4,31 @@
 mod animation;
 mod components;
 mod interface;
+mod loading;
 mod material;
 mod model;
 mod pack;
+mod parts;
 mod project;
 mod script;
+mod theme;
+mod ui_parts;
 
 pub use material::MaterialFile;
 pub use model::{add_model, full_name, low_poly_name, MeshCollider, MeshShape};
 pub use pack::{
-    open_pack, open_pack_bytes, pack_of_program, read_pack, write_pack, COMPILED_FOLDER, PACK_END,
+    open_pack, open_pack_bytes, pack_of_program, read_pack, write_pack, Files, COMPILED_FOLDER,
+    PACK_END,
 };
+pub use parts::{only_in_models, parts_of_models};
 pub use project::{
     add_files, open, pack_file, read_materials, AssetKind, Platform, Project, ProjectSettings,
-    CSHARP_END, MATERIAL_END, PREFAB_END, SCENE_END, SCRIPT_END, SHADER_END, SPRITE_END,
+    CSHARP_END, JAVASCRIPT_END, MATERIAL_END, PREFAB_END, SCENE_END, SCRIPT_END, SHADER_END,
+    SPRITE_END, TYPESCRIPT_END,
 };
+pub use theme::{use_theme, ThemeFile};
+pub use ui_parts::theme_sample;
+pub use ui_parts::{find_part, parts, Part};
 
 use real_audio::{Sound, Synth};
 use real_engine::prelude::*;
@@ -33,8 +43,10 @@ pub fn plugin(app: &mut App) {
         .add_plugin(real_script::plugin)
         .add_plugin(real_ui::plugin)
         .add_plugin(model::plugin)
+        .add_plugin(loading::plugin)
         .add_plugin(script::plugin)
         .add_plugin(interface::plugin)
+        .add_plugin(ui_parts::plugin)
         .add_plugin(animation::plugin);
     components::register(&mut app.world.resource_mut());
     add_builtin_assets(&mut app.world);
