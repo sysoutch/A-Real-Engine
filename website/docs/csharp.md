@@ -1,11 +1,11 @@
 # Scripting in C#
 
-C# scripts do what [Lua scripts](scripting.md) do, and both can be used in one
-game. `games/coin_rush_csharp` is a small game to look at: the first level of Coin
-rush, with a simple menu.
+C# scripts do what [Lua scripts](scripting.md) do, and all languages can be
+used in one game. `games/coin_rush_csharp` is a small game to look at: the first
+level of Coin rush, with a simple menu.
 
 C# runs on Windows. Linux and macOS are not tested yet. It does not run in browsers and on phones
-yet, so use Lua for games that go there.
+yet, so use Lua or [JavaScript](javascript.md) for games that go there.
 
 ## What you need
 
@@ -17,7 +17,7 @@ editor again after installing it. Nothing else is downloaded.
 Select an object in the editor, press **Add script**, then **New script…**, and
 choose **C#**.
 
-![The window for a new script, with a name and the choice between Lua and C#](../img/docs/new-csharp.webp "A new script in C#.")
+![The window for a new script, with a name and the choice between Lua, JavaScript, TypeScript and C#](../img/docs/new-csharp.webp "A new script in C#.")
 
 ```csharp
 public class Player : Script
@@ -63,10 +63,12 @@ All [script functions](script-api.md) exist with C# names:
 | `print(…)` | `Print(…)` or `Console.WriteLine(…)` |
 
 Functions that a script can have: `Start`, `Update`, `FixedUpdate`, `OnTouch`,
-`OnLeave`, `OnClick`, `OnChange`, `OnAnimationEnd` and `Reloaded`.
+`OnLeave`, `OnClick`, `OnChange`, `OnToggle`, `OnChoose`, `OnType`, `OnSubmit`,
+`OnClose`, `OnAnimationEnd` and `Reloaded`.
 
-`Send` also reaches Lua scripts, where `OnHit` is called `on_hit`, and the other
-way round. They are told a moment later, at the latest in the next frame.
+`Send` also reaches scripts in other languages, and the other way round. In Lua
+`OnHit` is called `on_hit`, and in JavaScript `onHit`. They are told a moment
+later, at the latest in the next frame.
 `Script<T>()` only finds C# scripts.
 
 Functions that a game adds [in Rust](rust.md) are called by name:
@@ -124,7 +126,7 @@ that object until it is changed; everything else goes on.
 - **An endless loop freezes the program**, and a function that calls itself
   forever ends it, both also in the editor. Unlike in Lua, that cannot be stopped.
 - **C# can do whatever a program can**, such as deleting files. Only play or edit
-  projects from people you trust. Lua cannot do that.
+  projects from people you trust. Lua and JavaScript cannot do that.
 - The engine can only be used while it runs a script, not from other threads.
 
 ## Code editors

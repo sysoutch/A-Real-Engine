@@ -11,10 +11,10 @@
 // the game of letters too.
 const FLAT = ["shadows", "water", "snow", "plants", "ground", "soft edges", "corner shade", "reflections", "clouds", "models", "textures"];
 const games = {
-  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 37301099, back: "#c3d4dd", escape: true },
-  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 18035392, back: "#63abee", without: FLAT, touch: { sides: true, jump: true } },
-  glyph_mine: { name: "Glyph Mine", size: 27928500, back: "#050406", dark: true, ascii: true, escape: true, without: [...FLAT, "resolution"], parts: { resolution: "high" } },
-  landscape: { name: "Landscape", style: "low poly", size: 14165175, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
+  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 37304276, back: "#c3d4dd", escape: true },
+  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 18037264, back: "#63abee", without: FLAT, touch: { sides: true, jump: true } },
+  glyph_mine: { name: "Glyph Mine", size: 27931688, back: "#050406", dark: true, ascii: true, escape: true, without: [...FLAT, "resolution"], parts: { resolution: "high" } },
+  landscape: { name: "Landscape", style: "low poly", size: 14167484, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
 };
 
 const parameters = new URLSearchParams(location.search);
@@ -87,7 +87,7 @@ function short(number) {
   return String(number);
 }
 
-const QUALITIES = [["auto", "Auto"], ["low", "Low"], ["medium", "Medium"], ["high", "High"], ["ultra", "Ultra"]];
+const QUALITIES = [["auto", "Auto"], ["lowest", "Lowest"], ["low", "Low"], ["medium", "Medium"], ["high", "High"], ["ultra", "Ultra"]];
 const LOW_TO_HIGH = [["low", "Low"], ["medium", "Medium"], ["high", "High"]];
 const LOW_TO_ULTRA = [...LOW_TO_HIGH, ["ultra", "Ultra"]];
 const SWITCH = [["off", "Off"], ["high", "On"]];
@@ -103,7 +103,7 @@ const PARTS = [
   ["snow", "Snow", "snowflake", LOW_TO_HIGH, "Bumps, cracks deep in the ice, and glitter"],
   ["plants", "Grass", "plant", LOW_TO_HIGH, "How much grass is drawn"],
   ["ground", "Ground", "mountains", LOW_TO_ULTRA, "Stones that stand out of the ground"],
-  ["soft edges", "Soft edges", "intersect", [["off", "Off"], ["low", "Low"], ["high", "High"], ["ultra", "Ultra"]], "Colors run into each other where things touch. Costs a lot, so it is off until you turn it on"],
+  ["soft edges", "Soft edges", "intersect", [["off", "Off"], ["low", "Low"], ["high", "High"], ["ultra", "Ultra"]], "Colors run into each other where things touch. High and Ultra cost a lot"],
   ["clouds", "Clouds", "cloud", LOW_TO_ULTRA, "How fine clouds are"],
   ["glow", "Glow", "sparkle", SWITCH, "What is bright shines over its edges"],
   ["models", "Models", "polygon", LOW_TO_ULTRA, "How far away models keep all their triangles"],
@@ -126,23 +126,23 @@ const remember = (name, value) => {
 // "shadows=low;glow=off", as the engine writes and reads it.
 const readParts = (text) => new Map((text ?? "").split(";").filter((part) => part.includes("=")).map((part) => part.split("=")));
 
-// The quality the visitor chose last, or what suits the device: a phone
-// starts with "auto", which starts low there and goes up while the game is fast.
+// The quality the visitor chose last, or "auto": on a phone it starts low and goes
+// up while the game is fast, on a computer it starts high and goes down.
 function quality() {
   const saved = recall("quality");
-  return QUALITIES.some(([name]) => name === saved) ? saved : fingers ? "auto" : "high";
+  return QUALITIES.some(([name]) => name === saved) ? saved : "auto";
 }
 // The game reads this from the page, see `follow_page_quality` in the engine.
 document.documentElement.dataset.quality = parameters.get("quality") ?? quality();
 // Noted while a game starts, and gone when it runs or when the visitor leaves.
 // If it is still there, the browser gave up on this game the last time.
 const gaveUp = recall("starting") === id && !parameters.has("quality");
-if (gaveUp) document.documentElement.dataset.quality = "low";
+if (gaveUp) document.documentElement.dataset.quality = "lowest";
 remember("starting", id);
 const started = () => { try { localStorage.removeItem("starting"); } catch { /* It was never written. */ } };
 window.addEventListener("pagehide", started);
 // Parts that the visitor set on their own.
-const own = readParts(gaveUp ? "resolution=low;antialiasing=off;shadows=off" : parameters.get("parts") ?? recall("qualityParts"));
+const own = readParts(gaveUp ? "" : parameters.get("parts") ?? recall("qualityParts"));
 const shareParts = () => {
   document.documentElement.dataset.qualityParts = [...new Map([...own, ...Object.entries(game.parts ?? {})])].map((part) => part.join("=")).join(";");
 };

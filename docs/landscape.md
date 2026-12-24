@@ -226,7 +226,8 @@ Smooth things mirror what is on the screen:
 
 [![The camera moves around a polished floor that mirrors pillars and a golden ball](../website/clips/mirror.webp "A polished floor.")](../website/clips/mirror.mp4)
 
-Only things that are on the screen can be mirrored. Where an image would show
+Things that mirror show up in each other too, but without what they mirror
+themselves. Only things that are on the screen can be mirrored. Where an image would show
 something else, the sky shows instead. **Mirror images** in the scene's
 environment turns all of this off, which helps on phones and old computers.
 

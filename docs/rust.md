@@ -40,11 +40,11 @@ Put this into its `Cargo.toml`, below `[package]`:
 ```toml
 [dependencies]
 bevy_ecs = "0.20"
-real_audio = { git = "https://github.com/sysoutch/arealengine" }
-real_engine = { git = "https://github.com/sysoutch/arealengine" }
-real_particles = { git = "https://github.com/sysoutch/arealengine" }
-real_physics = { git = "https://github.com/sysoutch/arealengine" }
-real_ui = { git = "https://github.com/sysoutch/arealengine" }
+real_audio = { git = "https://github.com/sysoutch/A-Real-Engine" }
+real_engine = { git = "https://github.com/sysoutch/A-Real-Engine" }
+real_particles = { git = "https://github.com/sysoutch/A-Real-Engine" }
+real_physics = { git = "https://github.com/sysoutch/A-Real-Engine" }
+real_ui = { git = "https://github.com/sysoutch/A-Real-Engine" }
 
 # Without this, physics is very slow while you develop.
 [profile.dev]
@@ -494,7 +494,7 @@ flock of gulls.
 ![A lighthouse on a small island in the evening, with gulls flying around it](../website/img/docs/lighthouse.webp "The scene comes from the editor, the gulls from Rust.")
 
 It is finished in the engine's source code, in
-[games/lighthouse](https://github.com/sysoutch/arealengine/tree/main/games/lighthouse).
+[games/lighthouse](https://github.com/sysoutch/A-Real-Engine/tree/main/games/lighthouse).
 These are its files:
 
 | File | What it is |
@@ -510,17 +510,17 @@ Start with `cargo new lighthouse`, and put this into its `Cargo.toml`:
 ```toml
 [dependencies]
 bevy_ecs = "0.20"
-real_engine = { git = "https://github.com/sysoutch/arealengine" }
-real_runtime = { git = "https://github.com/sysoutch/arealengine" }
-real_scene = { git = "https://github.com/sysoutch/arealengine" }
-real_script = { git = "https://github.com/sysoutch/arealengine" }
+real_engine = { git = "https://github.com/sysoutch/A-Real-Engine" }
+real_runtime = { git = "https://github.com/sysoutch/A-Real-Engine" }
+real_scene = { git = "https://github.com/sysoutch/A-Real-Engine" }
+real_script = { git = "https://github.com/sysoutch/A-Real-Engine" }
 serde = { version = "1", features = ["derive"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 js-sys = "0.3"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
-real_editor = { git = "https://github.com/sysoutch/arealengine" }
+real_editor = { git = "https://github.com/sysoutch/A-Real-Engine" }
 
 [profile.dev]
 opt-level = 1
@@ -934,7 +934,7 @@ wasm-bindgen --target web --no-typescript --out-dir web --out-name game target/w
 ```
 
 Then copy
-[index.html](https://github.com/sysoutch/arealengine/blob/main/web/index.html) from the
+[index.html](https://github.com/sysoutch/A-Real-Engine/blob/main/web/index.html) from the
 engine into the folder `web`. It loads the game and shows it. Upload the folder to any
 website.
 

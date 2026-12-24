@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game scripting in JavaScript and TypeScript – A Real Engine</title>
+<meta name="description" content="How a script looks in JavaScript, what TypeScript adds, vectors, waiting and several files. A guide to A Real Engine, the free game engine for 2D and 3D.">
+<link rel="canonical" href="https://arealengine.com/docs/javascript.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="A Real Engine">
+<meta property="og:title" content="Game scripting in JavaScript and TypeScript – A Real Engine">
+<meta property="og:description" content="How a script looks in JavaScript, what TypeScript adds, vectors, waiting and several files.">
+<meta property="og:url" content="https://arealengine.com/docs/javascript.html">
+<meta property="og:image" content="https://arealengine.com/img/share/docs-javascript.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Game scripting in JavaScript and TypeScript, next to a picture from this guide.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Game scripting in JavaScript and TypeScript – A Real Engine">
+<meta name="twitter:description" content="How a script looks in JavaScript, what TypeScript adds, vectors, waiting and several files.">
+<meta name="twitter:image" content="https://arealengine.com/img/share/docs-javascript.jpg">
+<link rel="alternate" type="text/markdown" href="javascript.md">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Scripting in JavaScript and TypeScript","item":"https://arealengine.com/docs/javascript.html"}]},{"@type":"TechArticle","headline":"Game scripting in JavaScript and TypeScript","description":"How a script looks in JavaScript, what TypeScript adds, vectors, waiting and several files.","url":"https://arealengine.com/docs/javascript.html","inLanguage":"en","dateModified":"2026-12-24","image":["https://arealengine.com/img/docs/new-javascript.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="icon" href="../img/favicon.svg" sizes="any" type="image/svg+xml">
+<link rel="icon" href="../img/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="../img/icon-180.png">
+<link rel="stylesheet" href="../css/site.css">
+<script src="../js/site.js" defer></script>
+</head>
+<body class="docs-page">
+<!-- Made by tools/update.mjs. Change the file in docs/ instead. -->
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <a class="name" href="../"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round"><polygon points="6,26 20,10 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="20,10 44,10 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%)"/><polygon points="20,10 32,26 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 42,26 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 58,26 42,26" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="6,26 22,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="22,26 32,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="32,26 42,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="42,26 58,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%);stroke:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%)"/></g></svg>A Real Engine</a>
+  <nav aria-label="Main">
+    <a href="../#scripts">Scripts</a>
+    <a href="../#editor">Editor</a>
+    <a href="../#platforms">Platforms</a>
+    <a href="../#start">Get started</a>
+    <a href="./">Docs</a>
+  </nav>
+</header>
+<div class="wide docs">
+<aside aria-label="Guides">
+  <a href="projects.html">Starting a project</a>
+  <a href="assistant.html">Working with an assistant</a>
+  <a href="assistant-tools.html">The assistant's tools</a>
+  <a href="scripting.html">Scripting in Lua</a>
+  <a href="javascript.html" aria-current="page">Scripting in JavaScript and TypeScript</a>
+  <a href="csharp.html">Scripting in C#</a>
+  <a href="rust.html">Games in Rust</a>
+  <a href="script-api.html">Script functions</a>
+  <a href="models.html">3D models</a>
+  <a href="2d.html">2D games</a>
+  <a href="animation.html">Animation</a>
+  <a href="landscape.html">Landscapes</a>
+  <a href="worlds.html">Worlds from text</a>
+  <a href="interface.html">User interfaces</a>
+  <a href="questions.html">Common questions</a>
+</aside>
+<main id="main"><article>
+<h1 id="scripting-in-javascript-and-typescript">Scripting in JavaScript and TypeScript</h1>
+<p>JavaScript scripts do what <a href="scripting.html">Lua scripts</a> do, and all languages can be used in one game. <code>games/coin_rush_javascript</code> is a small game to look at: the first level of Coin rush, with a simple menu.</p>
+<p>They run on computers and in browsers. In a browser, the browser itself runs them. On a computer, a small JavaScript engine inside the program does. There is nothing to install.</p>
+<h2 id="a-first-script">A first script</h2>
+<p>Select an object in the editor, press <strong>Add script</strong>, then <strong>New script…</strong>, and choose <strong>JavaScript</strong> or <strong>TypeScript</strong>.</p>
+<figure style="max-width:640px"><a class="zoom" href="../img/docs/new-javascript.webp"><img src="../img/docs/new-javascript.webp" width="800" height="480" loading="lazy" alt="The window for a new script, with a name and the choice between Lua, JavaScript, TypeScript and C#"></a><figcaption>A new script in JavaScript.</figcaption></figure>
+<pre tabindex="0"><code><span class="k">export</span> <span class="k">default</span> <span class="k">class</span> Player <span class="k">extends</span> Script {
+	speed = 5; <span class="c">// can be changed in the inspector</span>
+
+	<span class="c">// Once, before the first update.</span>
+	start() {
+		<span class="k">this</span>.home = <span class="k">this</span>.entity.position;
+	}
+
+	<span class="c">// Every frame. `dt` is the time since the last one, in seconds.</span>
+	update(dt) {
+		<span class="k">const</span> { entity } = <span class="k">this</span>;
+		entity.position = entity.position.plus(input.direction().times(<span class="k">this</span>.speed * dt));
+	}
+}</code></pre>
+<ul><li><code>this</code> belongs to one object. Keep your own values in it.</li><li><code>this.entity</code> is the object in the scene. It is there from <code>start</code> on, not yet in the fields at the top and in a constructor.</li><li>Fields with a number, text, true/false or <code>vec(x, y, z)</code> appear in the inspector. Names that start with <code>_</code> or <code>#</code> do not.</li><li>Everything of the engine is there without importing it.</li></ul>
+<h2 id="names">Names</h2>
+<p>All <a href="script-api.html">script functions</a> exist, in the way names are written in JavaScript:</p>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Lua</th><th scope="col">JavaScript</th></tr></thead><tbody><tr><td><code>input.key_pressed(&quot;space&quot;)</code></td><td><code>input.keyPressed(&quot;space&quot;)</code></td></tr><tr><td><code>entity:look_at(place)</code></td><td><code>entity.lookAt(place)</code></td></tr><tr><td><code>entity:script(&quot;health&quot;):hurt(5)</code></td><td><code>other.script(&quot;health&quot;).hurt(5)</code>, or with its class: <code>other.script(Health)</code></td></tr><tr><td><code>entity:send(&quot;on_hit&quot;, 5)</code></td><td><code>other.send(&quot;onHit&quot;, 5)</code></td></tr><tr><td><code>entity:get(&quot;PointLight&quot;).intensity</code></td><td><code>entity.get(&quot;PointLight&quot;).intensity</code></td></tr><tr><td><code>spawn({ name = &quot;Box&quot; }, vec(0, 5, 0))</code></td><td><code>spawn({ name: &quot;Box&quot; }, vec(0, 5, 0))</code></td></tr><tr><td><code>nil</code></td><td><code>null</code></td></tr></tbody></table></div>
+<p>Settings of a function keep the names that the list shows, such as <code>{ volume: 0.5 }</code>. So do the fields of components.</p>
+<p>Functions that a script can have: <code>start</code>, <code>update</code>, <code>fixedUpdate</code>, <code>onTouch</code>, <code>onLeave</code>, <code>onClick</code>, <code>onChange</code>, <code>onToggle</code>, <code>onChoose</code>, <code>onType</code>, <code>onSubmit</code>, <code>onClose</code> and <code>onAnimationEnd</code>. They are called <a href="scripting.html#when-functions-are-called">when the ones in Lua are</a>.</p>
+<p><code>send</code> also reaches scripts in other languages, and the other way round. They are told a moment later, at the latest in the next frame. <code>script(…)</code> only finds JavaScript and TypeScript.</p>
+<h2 id="vectors">Vectors</h2>
+<p>JavaScript cannot add vectors with <code>+</code>, so they have functions for it. Each returns a new vector.</p>
+<pre tabindex="0"><code><span class="k">const</span> way = target.position.minus(<span class="k">this</span>.entity.position);
+<span class="k">this</span>.entity.position = <span class="k">this</span>.entity.position.plus(way.normalized().times(speed * dt));</code></pre>
+<p><code>plus</code>, <code>minus</code>, <code>times</code> and <code>dividedBy</code> (with a number or a vector), <code>negated</code>, <code>equals</code>, <code>length</code>, <code>normalized</code>, <code>dot</code>, <code>cross</code>, <code>distance</code>, <code>lerp</code>, <code>limited</code> and <code>copy</code>. <code>a === b</code> only asks if both are the same vector in memory, so use <code>a.equals(b)</code>.</p>
+<p>Reading <code>entity.position</code> gives a copy, so change it as a whole:</p>
+<pre tabindex="0"><code><span class="k">const</span> place = <span class="k">this</span>.entity.position;
+place.y = 0;
+<span class="k">this</span>.entity.position = place;</code></pre>
+<h2 id="waiting">Waiting</h2>
+<pre tabindex="0"><code><span class="k">this</span>.after(2, () =&gt; <span class="k">this</span>.entity.destroy());
+<span class="k">const</span> blinking = <span class="k">this</span>.every(0.5, () =&gt; print(<span class="s">&quot;blink&quot;</span>));
+<span class="k">this</span>.cancel(blinking);
+
+<span class="k">this</span>.task(<span class="k">function</span>* () {
+	print(<span class="s">&quot;three&quot;</span>);
+	<span class="k">yield</span> 1; <span class="c">// seconds</span>
+	print(<span class="s">&quot;two&quot;</span>);
+	<span class="k">yield</span>; <span class="c">// until the next frame</span>
+	<span class="k">this</span>.entity.visible = <span class="k">false</span>;
+});
+
+<span class="k">const</span> <span class="k">from</span> = <span class="k">this</span>.entity.position;
+<span class="k">this</span>.tween(0.5, (part) =&gt; {
+	<span class="k">this</span>.entity.position = <span class="k">from</span>.lerp(vec(0, 5, 0), part);
+}, { ease: <span class="s">&quot;bounce&quot;</span>, done: () =&gt; print(<span class="s">&quot;there&quot;</span>) });</code></pre>
+<p><code>async</code>, <code>await</code>, promises and <code>setTimeout</code> cannot be used with the engine, because it only listens while it runs a script. Use the functions above.</p>
+<h2 id="several-files">Several files</h2>
+<pre tabindex="0"><code><span class="c">// scripts/game.js</span>
+<span class="k">export</span> <span class="k">const</span> game = { score: 0 };
+<span class="k">export</span> <span class="k">function</span> addPoints(points) {
+	game.score += points;
+}
+
+<span class="c">// scripts/coin.js</span>
+<span class="k">import</span> { addPoints, game } <span class="k">from</span> <span class="s">&quot;./game.js&quot;</span>;</code></pre>
+<ul><li>A file is looked for next to the one that imports it (<code>&quot;./game.js&quot;</code>), or in the project and its <code>scripts</code> folder (<code>&quot;game&quot;</code>).</li><li>All scripts share one copy of each file. So a value that changes belongs into an object, as above. Importing a <code>let</code> by its name is an error.</li><li><code>import()</code> with brackets and packages from npm do not work. A library that is one file with <code>export</code> and needs nothing from a browser or Node can be copied into the project.</li></ul>
+<h2 id="saving">Saving</h2>
+<p><code>save.write</code> keeps a value for the next time the game is played. <code>save.read</code> gives it back, or <code>null</code> when there is none:</p>
+<pre tabindex="0"><code><span class="k">const</span> best = save.read(<span class="s">&quot;best&quot;</span>) ?? 0;
+<span class="k">if</span> (points &gt; best) save.write(<span class="s">&quot;best&quot;</span>, points);</code></pre>
+<p><a href="scripting.html#saving">Scripting</a> says what can be saved, and where it goes.</p>
+<h2 id="typescript">TypeScript</h2>
+<p>Files that end in <code>.ts</code> can be mixed with <code>.js</code>. Nothing has to be built: the engine takes the types out when it loads the file, and does not check them. Your code editor does that.</p>
+<pre tabindex="0"><code><span class="k">import</span> <span class="k">type</span> { Weapon } <span class="k">from</span> <span class="s">&quot;./weapons.ts&quot;</span>;
+
+<span class="k">export</span> <span class="k">default</span> <span class="k">class</span> Enemy <span class="k">extends</span> Script {
+	health: <span class="k">number</span> = 3;
+	<span class="k">private</span> weapon?: Weapon;
+
+	onTouch(other: Entity): <span class="k">void</span> {
+		other.send(<span class="s">&quot;hurt&quot;</span>, 1);
+	}
+}</code></pre>
+<p>What needs more than taking types out does not work, and the console says so:</p>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Instead of</th><th scope="col">Write</th></tr></thead><tbody><tr><td><code>enum Color { Red }</code></td><td><code>const Color = { Red: &quot;red&quot; } as const</code></td></tr><tr><td><code>constructor(private speed: number)</code></td><td>A field, and set it in the constructor</td></tr><tr><td><code>&lt;Weapon&gt;thing</code></td><td><code>thing as Weapon</code></td></tr><tr><td><code>namespace Tools { … }</code></td><td>A file of its own</td></tr><tr><td><code>import { Weapon }</code> for a type</td><td><code>import type { Weapon }</code> or <code>import { type Weapon }</code></td></tr></tbody></table></div>
+<p>Decorators do not work either.</p>
+<h2 id="changing-scripts-while-the-game-runs">Changing scripts while the game runs</h2>
+<p>Save the file, and the running game goes on with the new version at once.</p>
+<ul><li>Objects keep their values, except <code>#private</code> ones, which start again. Names that start with <code>_</code> are kept and are not shown in the inspector either.</li><li>Fields that nobody changed get the value of the new version.</li><li><code>after</code>, <code>every</code>, <code>task</code> and <code>tween</code> go on, with the functions of the old version until they are started again.</li><li>Files that import the changed one are loaded again too. Values in such files outside of classes start again.</li><li>If there is a mistake, the old version goes on.</li></ul>
+<h2 id="mistakes">Mistakes</h2>
+<p>They are shown in the console with file and line. A script that fails rests on that object until it is changed; everything else goes on. A wrong name of the engine is a mistake as well, not <code>undefined</code>.</p>
+<ul><li>On a computer, endless loops are stopped, and scripts cannot reach files or programs.</li><li><strong>In a browser, an endless loop freezes the page</strong>, and scripts can do whatever a page can. Only put projects on your website that you trust.</li><li>A page with a <code>Content-Security-Policy</code> has to allow <code>'unsafe-eval'</code>, or the browser does not run scripts of a game.</li></ul>
+<h2 id="code-editors">Code editors</h2>
+<p>The editor writes <code>.editor/real-engine.d.ts</code> into projects with JavaScript or TypeScript, and <code>tsconfig.json</code> if there is none. Open the project's folder in VS Code or another code editor, and it suggests the engine's functions and explains them. The engine itself uses neither file. For mistakes in types to be shown in <code>.js</code> files too, write <code>// @ts-check</code> at the top.</p>
+</article></main>
+</div>
+<footer>
+  <div class="wide">
+    <div class="pocket" data-gems="../">
+      <p class="pocket-text" role="status">A Real Engine. As opposed to the other kind.</p>
+    </div>
+    <div class="end">
+      <div class="about">
+        <p class="name"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round"><polygon points="6,26 20,10 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="20,10 44,10 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%)"/><polygon points="20,10 32,26 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 42,26 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 58,26 42,26" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="6,26 22,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="22,26 32,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="32,26 42,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="42,26 58,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%);stroke:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%)"/></g></svg>A Real Engine</p>
+        <p>Open source under the <a href="../license.txt">MIT license</a>. Use it for anything, also for games you sell. The code is on <a href="https://github.com/sysoutch/A-Real-Engine">GitHub</a>.</p>
+      </div>
+      <nav aria-label="Guides">
+        <p class="label">Guides</p>
+        <a href="../docs/projects.html">Starting a project</a>
+        <a href="../docs/assistant.html">Working with an assistant</a>
+        <a href="../docs/assistant-tools.html">The assistant's tools</a>
+        <a href="../docs/scripting.html">Scripting in Lua</a>
+        <a href="../docs/javascript.html">Scripting in JavaScript and TypeScript</a>
+        <a href="../docs/csharp.html">Scripting in C#</a>
+        <a href="../docs/rust.html">Games in Rust</a>
+        <a href="../docs/script-api.html">Script functions</a>
+        <a href="../docs/models.html">3D models</a>
+        <a href="../docs/2d.html">2D games</a>
+        <a href="../docs/animation.html">Animation</a>
+        <a href="../docs/landscape.html">Landscapes</a>
+        <a href="../docs/worlds.html">Worlds from text</a>
+        <a href="../docs/interface.html">User interfaces</a>
+        <a href="../docs/questions.html">Common questions</a>
+      </nav>
+      <a class="maker" href="https://urage.net/">
+        <img src="../img/urage-small.webp" width="72" height="72" alt="">
+        <span><span class="label">Made by URage</span>We got angry at other engines, so we built one.</span>
+      </a>
+    </div>
+    <p class="small">All pictures and clips on this page come from the engine. The text is set in Ubuntu (<a href="../fonts/Ubuntu-license.txt">license</a>) and Hack (<a href="../fonts/Hack-Regular-license.txt">license</a>), the fonts of its editor, and the headings in Bricolage Grotesque (<a href="../fonts/BricolageGrotesque-license.txt">license</a>). The icons are from Phosphor (<a href="../icons/Phosphor-license.txt">license</a>). No gems were harmed in the making of this website.</p>
+  </div>
+</footer>
+</body>
+</html>

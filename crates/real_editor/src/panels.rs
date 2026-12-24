@@ -1727,8 +1727,8 @@ fn quality_words(level: QualityLevel) -> (&'static str, &'static str) {
     match level {
         QualityLevel::Lowest => (
             "Lowest",
-            "For computers on which Low is still slow: half the width and height, no shadows, \
-             no antialiasing and no soft edges.",
+            "For computers on which Low is still slow: half the width and height, no shadows \
+             and no soft edges.",
         ),
         QualityLevel::Low => (
             "Low",

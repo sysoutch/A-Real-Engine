@@ -961,7 +961,7 @@ impl ViewMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize)]
 pub enum QualityLevel {
     /// For computers and phones on which even [`QualityLevel::Low`] is slow: half
-    /// the width and height, no shadows, no antialiasing and no soft edges.
+    /// the width and height, no shadows and no soft edges.
     Lowest,
     /// For old laptops and phones: a smaller picture that is stretched, small
     /// shadows, no corner shade, mirror images or glow, plain water and snow,
@@ -1174,7 +1174,8 @@ pub enum QualityPart {
     Resolution,
     /// How edges lose their stairs. Low only smooths the finished picture, high
     /// takes four samples of every pixel along an edge, and ultra does both on
-    /// a picture that is drawn one and a half times as large.
+    /// a picture that is drawn one and a half times as large. It costs a lot, so
+    /// only the levels high and ultra turn it on.
     Antialiasing,
     /// How sharp shadows are.
     Shadows,
@@ -1264,7 +1265,7 @@ impl QualityPart {
                 Detail::Off
             }
             (Self::Resolution, QualityLevel::Low) => Detail::Medium,
-            (Self::Antialiasing, QualityLevel::Low) => Detail::Low,
+            (Self::Antialiasing, QualityLevel::Low | QualityLevel::Medium) => Detail::Off,
             (Self::Resolution | Self::Antialiasing, _) => Detail::High,
             (Self::SoftEdges, _) => Detail::Low,
             (Self::Reflections, level) if level < QualityLevel::High => Detail::Off,
@@ -1650,7 +1651,10 @@ mod tests {
         assert_eq!(quality.part(QualityPart::Antialiasing), Detail::Low);
         quality.level = QualityLevel::Low;
         (quality.starts_low, quality.auto_tune) = (false, false);
-        assert_eq!(quality.part(QualityPart::Antialiasing), Detail::Low);
+        assert_eq!(quality.part(QualityPart::Antialiasing), Detail::Off);
+        quality.level = QualityLevel::Medium;
+        assert_eq!(quality.samples(), 1);
+        quality.level = QualityLevel::Low;
         assert_eq!(quality.part(QualityPart::Glow), Detail::Off);
     }
 
