@@ -1137,7 +1137,8 @@ pub enum QualityPart {
     Resolution,
     /// How edges lose their stairs. Low only smooths the finished picture, high
     /// takes four samples of every pixel along an edge, and ultra does both on
-    /// a picture that is drawn one and a half times as large.
+    /// a picture that is drawn one and a half times as large. It costs a lot, so
+    /// only the levels high and ultra turn it on.
     Antialiasing,
     /// How sharp shadows are.
     Shadows,
@@ -1223,7 +1224,7 @@ impl QualityPart {
     pub fn at(self, level: QualityLevel) -> Detail {
         let wanted = match (self, level) {
             (Self::Resolution, QualityLevel::Low) => Detail::Medium,
-            (Self::Antialiasing, QualityLevel::Low) => Detail::Low,
+            (Self::Antialiasing, QualityLevel::Low | QualityLevel::Medium) => Detail::Off,
             (Self::Resolution | Self::Antialiasing, _) => Detail::High,
             (Self::SoftEdges, _) => Detail::Off,
             (Self::Reflections, QualityLevel::Low | QualityLevel::Medium) => Detail::Off,
@@ -1565,6 +1566,8 @@ mod tests {
             for level in QualityLevel::ALL {
                 assert!(part.choices().contains(&part.at(level)), "{part:?}");
             }
+            // A better level never makes a part worse.
+            assert!(QualityLevel::ALL.map(|level| part.at(level)).is_sorted());
         }
         quality.set_part(QualityPart::Shadows, Some(Detail::Low));
         // Water cannot be off.
@@ -1600,7 +1603,10 @@ mod tests {
         assert_eq!(quality.part(QualityPart::Antialiasing), Detail::Low);
         quality.level = QualityLevel::Low;
         (quality.starts_low, quality.auto_tune) = (false, false);
-        assert_eq!(quality.part(QualityPart::Antialiasing), Detail::Low);
+        assert_eq!(quality.part(QualityPart::Antialiasing), Detail::Off);
+        quality.level = QualityLevel::Medium;
+        assert_eq!(quality.samples(), 1);
+        quality.level = QualityLevel::Low;
         assert_eq!(quality.part(QualityPart::Glow), Detail::Off);
     }
 

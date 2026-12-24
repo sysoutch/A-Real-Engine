@@ -11,10 +11,10 @@
 // the game of letters too.
 const FLAT = ["shadows", "water", "snow", "plants", "ground", "soft edges", "corner shade", "reflections", "clouds", "models", "textures"];
 const games = {
-  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 37301099, back: "#c3d4dd", escape: true },
-  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 18035392, back: "#63abee", without: FLAT, touch: { sides: true, jump: true } },
-  glyph_mine: { name: "Glyph Mine", size: 27928500, back: "#050406", dark: true, ascii: true, escape: true, without: [...FLAT, "resolution"], parts: { resolution: "high" } },
-  landscape: { name: "Landscape", style: "low poly", size: 14165175, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
+  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 37304276, back: "#c3d4dd", escape: true },
+  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 18037264, back: "#63abee", without: FLAT, touch: { sides: true, jump: true } },
+  glyph_mine: { name: "Glyph Mine", size: 27931688, back: "#050406", dark: true, ascii: true, escape: true, without: [...FLAT, "resolution"], parts: { resolution: "high" } },
+  landscape: { name: "Landscape", style: "low poly", size: 14167484, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
 };
 
 const parameters = new URLSearchParams(location.search);
@@ -126,11 +126,11 @@ const remember = (name, value) => {
 // "shadows=low;glow=off", as the engine writes and reads it.
 const readParts = (text) => new Map((text ?? "").split(";").filter((part) => part.includes("=")).map((part) => part.split("=")));
 
-// The quality the visitor chose last, or what suits the device: a phone
-// starts with "auto", which starts low there and goes up while the game is fast.
+// The quality the visitor chose last, or "auto": on a phone it starts low and goes
+// up while the game is fast, on a computer it starts high and goes down.
 function quality() {
   const saved = recall("quality");
-  return QUALITIES.some(([name]) => name === saved) ? saved : fingers ? "auto" : "high";
+  return QUALITIES.some(([name]) => name === saved) ? saved : "auto";
 }
 // The game reads this from the page, see `follow_page_quality` in the engine.
 document.documentElement.dataset.quality = parameters.get("quality") ?? quality();

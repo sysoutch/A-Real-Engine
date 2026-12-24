@@ -15,6 +15,33 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   text (Taskitty 151). The first version took 17 ms of every frame: each new size of a
   letter was drawn anew. A `Text2d` that is scaled now only gets letters of whole pixel
   sizes, for every game. Now the fire takes less than 1 ms in a build for tests.
+  Fires outside the picture rest.
+- The repository on GitHub is called `A-Real-Engine` now. Links to the old name, clones and
+  the download of the installer are redirected (checked).
+- The qualities Low and Medium have no antialiasing, High and Ultra four samples (Taskitty
+  153). With Auto it stays as it is while the game plays, because changing it builds all
+  programs anew.
+- Better mirror images (Taskitty 159). Things that mirror were missing in each other: the
+  floor showed the sky where the golden ball should be. Now the first step of the picture
+  draws them too, without mirror images (`shiny_twice` in `gpu.rs`), ground as a cheap
+  sketch. The ray goes over the screen in even steps, finds the exact place where it goes
+  in, and reaches 250 meters instead of 43. That took the teeth from the rims.
+  Costs up to 0.4 ms at 1920x1080 on a fast graphics card, measured against the version
+  before.
+- Weak computers (Taskitty 161): a player had 4 to 6 pictures a second on High, 20 to 28 on
+  Low and 60 with the plain gray look, so it is the colors of the pixels that cost. The
+  website started with a fixed High on computers. Now it starts with Auto everywhere, and
+  Auto steps down without waiting below 25 pictures a second. Still to do: cheaper programs
+  for Low.
+- The website's pictures have smaller sizes for where they are shown small (Taskitty 160).
+- Checked after the merges: all tests; the four games in Chrome with WebGPU and WebGL; three
+  of them on an emulated Android phone in full screen; Coin rush in JavaScript and the
+  interface parts exported for browsers, the first also played with WebGL; the front page and
+  the guides at 1440 and 390 pixels. Not checked: a real phone, a gamepad.
+- Found, not solved (Taskitty 154): without WebGPU, the first start of Coin rush on Windows
+  takes 25 to 30 seconds, because the browser translates the shaders one after the other.
+  The ground alone takes 12. It was the same before the merges. The next starts are quick.
+- Found, not solved (Taskitty 152): in Glyph Mine the 2D lights take 2 of 9 ms per frame.
 
 ## 2026-12-23
 

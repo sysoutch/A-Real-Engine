@@ -267,14 +267,14 @@ const footer = (root) => `<footer>
     <div class="end">
       <div class="about">
         <p class="name">${logo()}</p>
-        <p>Open source under the <a href="${root}license.txt">MIT license</a>. Use it for anything, also for games you sell. The code is on <a href="https://github.com/sysoutch/arealengine">GitHub</a>.</p>
+        <p>Open source under the <a href="${root}license.txt">MIT license</a>. Use it for anything, also for games you sell. The code is on <a href="https://github.com/sysoutch/A-Real-Engine">GitHub</a>.</p>
       </div>
       <nav aria-label="Guides">
         <p class="label">Guides</p>
 ${pages.map(([id, name]) => `        <a href="${root}docs/${id}.html">${name}</a>`).join("\n")}
       </nav>
       <a class="maker" href="https://urage.net/">
-        <img src="${root}img/urage.webp" width="72" height="72" alt="">
+        <img src="${root}img/urage-small.webp" width="72" height="72" alt="">
         <span><span class="label">Made by URage</span>We got angry at other engines, so we built one.</span>
       </a>
     </div>
@@ -426,7 +426,7 @@ writeFileSync(join(site, "llms.txt"), `# A Real Engine
 > ${summary}
 
 - Website: ${home}
-- Source code: https://github.com/sysoutch/arealengine
+- Source code: https://github.com/sysoutch/A-Real-Engine
 - Games to try in a browser: ${home}play/coin_rush/, ${home}play/glyph_mine/, ${home}play/landscape/, ${home}play/platformer/
 - The engine is young. Android, Linux, macOS and iOS are planned and do not work yet. C# scripts do not run in browsers yet; Lua does.
 
@@ -456,7 +456,7 @@ try {
 // names its version and size, and download/latest.json tells the same to
 // editors that look for a newer version. Without a connection, or before the
 // first release, both stay as they are.
-const releases = "https://api.github.com/repos/sysoutch/arealengine/releases/latest";
+const releases = "https://api.github.com/repos/sysoutch/A-Real-Engine/releases/latest";
 async function newestRelease() {
   try {
     const answer = await fetch(releases, {
@@ -518,12 +518,12 @@ const homeData = (html) => {
       screenshot: [`${home}img/editor.webp`, `${home}img/hub.webp`, `${home}img/coin-rush.webp`],
       featureList: ["2D and 3D scenes", "Editor", "Lua and C# scripts", "Games in the browser with WebGPU and WebGL2", "MCP server for AI assistants", "Physics", "Animation", "2D lights and shadows", "Water, grass, snow and roads"],
       author: { "@id": maker["@id"] },
-      sameAs: "https://github.com/sysoutch/arealengine",
+      sameAs: "https://github.com/sysoutch/A-Real-Engine",
     },
     {
       "@type": "SoftwareSourceCode",
       name: "A Real Engine",
-      codeRepository: "https://github.com/sysoutch/arealengine",
+      codeRepository: "https://github.com/sysoutch/A-Real-Engine",
       programmingLanguage: ["Rust", "Lua", "C#"],
       license: "https://opensource.org/license/mit",
       targetProduct: engine,

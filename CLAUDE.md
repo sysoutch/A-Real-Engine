@@ -2,7 +2,7 @@
 
 A game engine like Unity in Rust, for 2D and 3D, meant to become production
 ready. It is for the owner's own games, and open source (MIT) for everyone else.
-Website: https://arealengine.com. Code: https://github.com/sysoutch/arealengine.
+Website: https://arealengine.com. Code: https://github.com/sysoutch/A-Real-Engine.
 
 ## Read first
 

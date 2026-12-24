@@ -181,9 +181,12 @@ struct View {
     occlusion: bool,
     /// Let things melt into each other where they touch.
     seams: bool,
-    /// Draw in steps: first what mirrors nothing, then what reads that
-    /// picture.
+    /// Draw in steps: first everything solid without mirror images, then what
+    /// reads that picture.
     split: bool,
+    /// Things that mirror are also drawn in the first step, without their mirror
+    /// images, so that they show up in each other.
+    shiny_twice: bool,
     /// There is water to draw.
     water: bool,
     under_water: bool,
@@ -356,9 +359,10 @@ struct ViewSlot {
 /// The parts of a picture, in the order they are drawn.
 #[derive(Clone, Copy, PartialEq, PartialOrd)]
 enum Stage {
-    /// The sky and solid things that mirror nothing.
+    /// The sky and solid things. Those that mirror others have no mirror images
+    /// yet, see `shiny_twice` in [`View`].
     Plain,
-    /// Solid things that mirror others.
+    /// Solid things that mirror others, with their mirror images.
     Shiny,
     /// Water and everything else that is drawn back to front.
     Blended,
@@ -366,12 +370,13 @@ enum Stage {
 
 /// What the passes of one view read.
 struct Groups {
-    /// For the shaders of the picture. Its scene color holds what mirrors
-    /// nothing.
+    /// For the shaders of the picture. Its scene color holds everything solid,
+    /// without mirror images.
     main: wgpu::BindGroup,
-    /// The same without the scene color, for the step that draws it.
+    /// The same without the scene color, for the step that draws it. The shader
+    /// knows that step by the one pixel in its place.
     early: wgpu::BindGroup,
-    /// The same with shiny solid things in the scene color too, for water.
+    /// The same with mirror images in the scene color too, for water.
     last: wgpu::BindGroup,
     /// For passes that only need the scene depth.
     scene_depth: wgpu::BindGroup,
@@ -394,9 +399,10 @@ struct Targets {
     occlusion_raw: wgpu::TextureView,
     occlusion_raw_group: wgpu::BindGroup,
     occlusion: wgpu::TextureView,
-    /// What mirrors nothing, finished, for water and shiny things to read.
+    /// Everything solid without mirror images, finished, for water and shiny
+    /// things to read.
     scene_color: wgpu::TextureView,
-    /// The same with shiny solid things, for water to read.
+    /// The same with mirror images, for water to read.
     scene_color_shiny: wgpu::TextureView,
     /// The finished picture, when something still has to change it.
     resolved: wgpu::TextureView,
@@ -1041,6 +1047,14 @@ impl Renderer {
                 }
             }
         }
+        for view in views.iter().filter(|view| view.shiny_twice) {
+            for draw in view.opaque.iter().filter(|draw| draw.late) {
+                if let Pipeline::Mesh(look) = draw.pipeline {
+                    self.pipelines
+                        .prepare(&self.device, look.mirrored_by_others());
+                }
+            }
+        }
         if views
             .iter()
             .flat_map(|view| &view.shadow_passes)
@@ -1215,11 +1229,13 @@ impl Renderer {
                 None => wgpu::LoadOp::Load,
             };
             // With mirrors the picture is drawn in steps, and each step can
-            // read what the ones before it drew: first what mirrors nothing,
-            // then shiny solid things, then water and other see-through things.
+            // read what the ones before it drew: first everything solid, then
+            // shiny things again with what they mirror, then water and other
+            // see-through things.
             // Each entry is where a step ends, and what it reads.
             let groups = groups(slot);
             let shiny = view.opaque.iter().any(|draw| draw.late);
+            let twice = view.shiny_twice;
             // Blending edges is a step too: it reads the picture of all solid
             // things, and see-through ones come on top.
             let after = view.water || view.seams;
@@ -1304,13 +1320,19 @@ impl Renderer {
                                 pass.set_pipeline(self.pipelines.get(Pipeline::Sky));
                                 pass.draw(0..3, 0..1);
                             }
-                            for draw in view.opaque.iter().filter(|draw| !draw.late) {
-                                self.draw(&mut pass, draw);
+                            for draw in &view.opaque {
+                                match (draw.late, draw.pipeline) {
+                                    (false, pipeline) => self.draw(&mut pass, draw, pipeline),
+                                    (true, Pipeline::Mesh(look)) if twice => {
+                                        self.draw(&mut pass, draw, look.mirrored_by_others());
+                                    }
+                                    _ => {}
+                                }
                             }
                         }
                         Stage::Shiny => {
                             for draw in view.opaque.iter().filter(|draw| draw.late) {
-                                self.draw(&mut pass, draw);
+                                self.draw(&mut pass, draw, draw.pipeline);
                             }
                         }
                         Stage::Blended => {
@@ -1319,7 +1341,7 @@ impl Renderer {
                                 pass.draw(0..3, 0..1);
                             }
                             for draw in &view.blended {
-                                self.draw(&mut pass, draw);
+                                self.draw(&mut pass, draw, draw.pipeline);
                             }
                             if !lines.is_empty() {
                                 pass.set_pipeline(self.pipelines.get(Pipeline::Lines));
@@ -1406,12 +1428,14 @@ impl Renderer {
                 stats.in_view += triangles * draw.instances.len() as u64;
             }
             // Solid things are drawn once for the picture and once more for
-            // the scene depth. Shadows have a list of their own.
+            // the scene depth, and those that mirror once more. Shadows have a
+            // list of their own.
             let times = 1 + view.depth as u32;
+            let twice = view.shiny_twice;
             for (draw, times) in view
                 .opaque
                 .iter()
-                .map(|draw| (draw, times))
+                .map(|draw| (draw, times + (twice && draw.late) as u32))
                 .chain(view.blended.iter().map(|draw| (draw, 1)))
                 .chain(
                     view.shadow_passes
@@ -1731,11 +1755,11 @@ impl Renderer {
         }
     }
 
-    fn draw(&self, pass: &mut wgpu::RenderPass, draw: &Draw) {
+    fn draw(&self, pass: &mut wgpu::RenderPass, draw: &Draw, pipeline: Pipeline) {
         let Some(group) = self.group(draw) else {
             return;
         };
-        pass.set_pipeline(self.pipelines.get(draw.pipeline));
+        pass.set_pipeline(self.pipelines.get(pipeline));
         pass.set_bind_group(1, &group.group, &[]);
         self.draw_geometry(pass, draw);
     }
@@ -2507,11 +2531,16 @@ impl Renderer {
                         || !surroundings.waters.is_empty()
                         || (soft && quality.level > QualityLevel::Low));
                 let split = depth && mirrors;
+                // A single thing that mirrors has no other to show up in.
+                let shiny = opaque.iter().filter(|draw| draw.late);
+                let shiny_twice =
+                    split && shiny.map(|draw| draw.instances.len()).sum::<usize>() > 1;
                 globals.shadows.w = split as u32 as f32;
                 globals.occlusion.z = depth as u32 as f32;
                 globals.occlusion.w = (depth && occlusion) as u32 as f32;
                 View {
                     split,
+                    shiny_twice,
                     seams: depth && blending,
                     water: !surroundings.waters.is_empty(),
                     occlusion: depth && occlusion,

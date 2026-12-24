@@ -21,7 +21,7 @@
 <meta name="twitter:description" content="How to write a first script, wait, react to touches and find mistakes.">
 <meta name="twitter:image" content="https://arealengine.com/img/share/docs-scripting.jpg">
 <link rel="alternate" type="text/markdown" href="scripting.md">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Scripting in Lua","item":"https://arealengine.com/docs/scripting.html"}]},{"@type":"TechArticle","headline":"Game scripting in Lua","description":"How to write a first script, wait, react to touches and find mistakes.","url":"https://arealengine.com/docs/scripting.html","inLanguage":"en","dateModified":"2026-12-23","image":["https://arealengine.com/img/docs/script.webp","https://arealengine.com/clips/docs/easing.webp","https://arealengine.com/img/docs/mistake.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Scripting in Lua","item":"https://arealengine.com/docs/scripting.html"}]},{"@type":"TechArticle","headline":"Game scripting in Lua","description":"How to write a first script, wait, react to touches and find mistakes.","url":"https://arealengine.com/docs/scripting.html","inLanguage":"en","dateModified":"2026-12-24","image":["https://arealengine.com/img/docs/script.webp","https://arealengine.com/clips/docs/easing.webp","https://arealengine.com/img/docs/mistake.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
 <link rel="icon" href="../favicon.ico" sizes="48x48">
 <link rel="icon" href="../img/favicon.svg" sizes="any" type="image/svg+xml">
 <link rel="icon" href="../img/icon-192.png" sizes="192x192" type="image/png">
@@ -48,6 +48,7 @@
   <a href="assistant.html">Working with an assistant</a>
   <a href="assistant-tools.html">The assistant's tools</a>
   <a href="scripting.html" aria-current="page">Scripting in Lua</a>
+  <a href="javascript.html">Scripting in JavaScript and TypeScript</a>
   <a href="csharp.html">Scripting in C#</a>
   <a href="rust.html">Games in Rust</a>
   <a href="script-api.html">Script functions</a>
@@ -61,7 +62,7 @@
 </aside>
 <main id="main"><article>
 <h1 id="scripting">Scripting</h1>
-<p>Scripts are written in Lua 5.4, or in <a href="csharp.html">C#</a>. This page is about Lua. Scripts are files in the project that end in <code>.lua</code>. All functions are listed in <a href="script-api.html">script functions</a>, and <code>games/coin_rush</code> is a complete small game with five levels, menus and saved progress.</p>
+<p>Scripts are written in Lua 5.4, in <a href="javascript.html">JavaScript or TypeScript</a>, or in <a href="csharp.html">C#</a>. This page is about Lua. Scripts are files in the project that end in <code>.lua</code>. All functions are listed in <a href="script-api.html">script functions</a>, and <code>games/coin_rush</code> is a complete small game with five levels, menus and saved progress.</p>
 <h2 id="a-first-script">A first script</h2>
 <p>Select an object in the editor, press <strong>Add script</strong>, then <strong>New script…</strong>. The file opens in the program your computer uses for <code>.lua</code> files.</p>
 <figure style="max-width:960px"><a class="zoom" href="../img/docs/script.webp"><img src="../img/docs/script.webp" srcset="../img/docs/script-small.webp 1000w, ../img/docs/script.webp 1920w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1920" height="1152" loading="lazy" alt="The editor with a selected object whose script shows its values in the inspector"></a><figcaption>A script on an object. The values at its top are fields in the inspector.</figcaption></figure>
@@ -83,7 +84,7 @@
 <span class="k">return</span> Player</code></pre>
 <ul><li><code>self</code> belongs to one object. Keep your own values in it.</li><li><code>self.entity</code> is the object in the scene.</li><li>Numbers, text, true/false and <code>vec(x, y, z)</code> in the table at the top appear in the inspector. Names that start with <code>_</code> do not.</li><li>Saving the file changes the running game at once. Objects keep their values.</li></ul>
 <h2 id="when-functions-are-called">When functions are called</h2>
-<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Function</th><th scope="col">When</th></tr></thead><tbody><tr><td><code>start()</code></td><td>Once, before the first update</td></tr><tr><td><code>update(dt)</code></td><td>Every frame</td></tr><tr><td><code>fixed_update(dt)</code></td><td>60 times a second, before each physics step. Move physics objects here</td></tr><tr><td><code>on_touch(other)</code></td><td>Something started touching this object, or entered its sensor</td></tr><tr><td><code>on_leave(other)</code></td><td>It stopped touching</td></tr><tr><td><code>on_click(button)</code></td><td>A button of the interface was pressed: this object, or one inside of it</td></tr><tr><td><code>on_animation_end(name)</code></td><td>An animation that does not repeat is over, here or on something that belongs to this object</td></tr><tr><td><code>on_change(bar, value)</code></td><td>The player moved a slider, in the same way</td></tr></tbody></table></div>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Function</th><th scope="col">When</th></tr></thead><tbody><tr><td><code>start()</code></td><td>Once, before the first update</td></tr><tr><td><code>update(dt)</code></td><td>Every frame</td></tr><tr><td><code>fixed_update(dt)</code></td><td>60 times a second, before each physics step. Move physics objects here</td></tr><tr><td><code>on_touch(other)</code></td><td>Something started touching this object, or entered its sensor</td></tr><tr><td><code>on_leave(other)</code></td><td>It stopped touching</td></tr><tr><td><code>on_click(button)</code></td><td>A button of the interface was pressed: this object, or one inside of it</td></tr><tr><td><code>on_animation_end(name)</code></td><td>An animation that does not repeat is over, here or on something that belongs to this object</td></tr><tr><td><code>on_change(bar, value)</code></td><td>The player moved a slider, in the same way</td></tr><tr><td><code>on_toggle(part, on)</code></td><td>The player turned a switch, a checkbox or a tab on or off</td></tr><tr><td><code>on_choose(part, index, text)</code></td><td>The player chose another option of a choice, counted from 0</td></tr><tr><td><code>on_type(field, text)</code></td><td>The player changed what is written in a text field</td></tr><tr><td><code>on_submit(field, text)</code></td><td>The player ended writing with Enter</td></tr><tr><td><code>on_close(window)</code></td><td>A window of the interface was closed</td></tr></tbody></table></div>
 <h2 id="vectors">Vectors</h2>
 <p><code>vec(1, 2, 3)</code> has <code>x</code>, <code>y</code> and <code>z</code>. Vectors can be added, subtracted, and multiplied or divided by a number. They have <code>length()</code>, <code>normalized()</code>, <code>dot(other)</code>, <code>cross(other)</code>, <code>distance(other)</code>, <code>lerp(other, part)</code>, <code>limited(longest)</code> and <code>copy()</code>.</p>
 <p>Reading <code>entity.position</code> gives a copy, so change it as a whole:</p>
@@ -108,6 +109,21 @@ self:tween(0.5, <span class="k">function</span>(part)
 <span class="k">end</span>, { ease = <span class="s">&quot;bounce&quot;</span>, done = <span class="k">function</span>() print(<span class="s">&quot;there&quot;</span>) <span class="k">end</span> })</code></pre>
 <p><code>ease</code> can be <code>&quot;smooth&quot;</code> (the usual one), <code>&quot;linear&quot;</code>, <code>&quot;in&quot;</code>, <code>&quot;out&quot;</code>, <code>&quot;back&quot;</code> (goes a little too far) or <code>&quot;bounce&quot;</code>.</p>
 <figure data-clips style="max-width:768px"><div class="clip"><img src="../clips/docs/easing.webp" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="960" height="540" aria-label="Six balls move from side to side at the same time, each with another easing, with the name of it next to the ball"><source src="../clips/docs/easing.mp4" type="video/mp4"></video></div><figcaption>The six kinds of <code>ease</code>, started at the same moment.</figcaption></figure>
+<h2 id="loading">Loading</h2>
+<p>Before a game starts, it loads the images and models of its first scene. The others follow while it runs, so a large game starts as fast as a small one. They can be used from the start, but they are not shown until they are there. If only the low-poly version of a model is there, it stands in for the full one.</p>
+<p><code>scene.load</code> waits: this scene goes on until the other one is loaded, and then changes without a stop. To make that wait short, or to show it, tell the engine early where the player will go:</p>
+<pre tabindex="0"><code><span class="k">function</span> Door:start()
+	loading.start(<span class="s">&quot;cave&quot;</span>)
+<span class="k">end</span>
+
+<span class="k">function</span> Door:update()
+	print(math.floor(loading.progress(<span class="s">&quot;cave&quot;</span>) * 100) .. <span class="s">&quot; %&quot;</span>)
+<span class="k">end</span>
+
+<span class="k">function</span> Door:on_touch(other)
+	scene.load(<span class="s">&quot;cave&quot;</span>)
+<span class="k">end</span></code></pre>
+<p>The same works for a prefab, a model or an image, such as a large enemy that comes later: <code>loading.is_ready</code> says whether it would show right away. The engine finds out what a scene needs from the names in its file and in its prefabs, materials and scripts. A name that a script puts together from parts is not found: call <code>loading.start</code> for it.</p>
 <h2 id="animations">Animations</h2>
 <p><a href="animation.html">Animation</a> explains how characters and sprites move.</p>
 <h2 id="saving">Saving</h2>
@@ -167,7 +183,7 @@ spawn({ name = <span class="s">&quot;Box&quot;</span>, MeshRenderer = {}, Collid
         Ok(())
     },
 );</code></pre>
-<p><a href="rust.html#functions-for-lua-and-c">Games in Rust</a> shows where this code goes.</p>
+<p><a href="rust.html#functions-for-scripts">Games in Rust</a> shows where this code goes.</p>
 </article></main>
 </div>
 <footer>
@@ -178,7 +194,7 @@ spawn({ name = <span class="s">&quot;Box&quot;</span>, MeshRenderer = {}, Collid
     <div class="end">
       <div class="about">
         <p class="name"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round"><polygon points="6,26 20,10 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="20,10 44,10 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%)"/><polygon points="20,10 32,26 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 42,26 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 58,26 42,26" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="6,26 22,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="22,26 32,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="32,26 42,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="42,26 58,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%);stroke:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%)"/></g></svg>A Real Engine</p>
-        <p>Open source under the <a href="../license.txt">MIT license</a>. Use it for anything, also for games you sell. The code is on <a href="https://github.com/sysoutch/arealengine">GitHub</a>.</p>
+        <p>Open source under the <a href="../license.txt">MIT license</a>. Use it for anything, also for games you sell. The code is on <a href="https://github.com/sysoutch/A-Real-Engine">GitHub</a>.</p>
       </div>
       <nav aria-label="Guides">
         <p class="label">Guides</p>
@@ -186,6 +202,7 @@ spawn({ name = <span class="s">&quot;Box&quot;</span>, MeshRenderer = {}, Collid
         <a href="../docs/assistant.html">Working with an assistant</a>
         <a href="../docs/assistant-tools.html">The assistant's tools</a>
         <a href="../docs/scripting.html">Scripting in Lua</a>
+        <a href="../docs/javascript.html">Scripting in JavaScript and TypeScript</a>
         <a href="../docs/csharp.html">Scripting in C#</a>
         <a href="../docs/rust.html">Games in Rust</a>
         <a href="../docs/script-api.html">Script functions</a>
@@ -198,7 +215,7 @@ spawn({ name = <span class="s">&quot;Box&quot;</span>, MeshRenderer = {}, Collid
         <a href="../docs/questions.html">Common questions</a>
       </nav>
       <a class="maker" href="https://urage.net/">
-        <img src="../img/urage.webp" width="72" height="72" alt="">
+        <img src="../img/urage-small.webp" width="72" height="72" alt="">
         <span><span class="label">Made by URage</span>We got angry at other engines, so we built one.</span>
       </a>
     </div>

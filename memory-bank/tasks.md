@@ -75,6 +75,9 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
   - [ ] REND-33 Baked light and shadow for things that stand still
   - [ ] REND-34 Many lamps: sort them into blocks of the view (clusters)
   - [ ] REND-35 Culling on the graphics card with indirect draws (not in WebGL2)
+  - [ ] REND-37 A quick first start with WebGL: smaller programs for the ground and the water (Taskitty 154)
+  - [ ] REND-38 2D lights that keep their result while nothing moves (Taskitty 152)
+  - [ ] REND-39 Cheaper programs for Low, for weak computers (Taskitty 161)
   - [x] REND-36 Load models and images in the background while the game runs
 - [ ] REND-23 Mirror images of what is off screen (now the sky shows there instead)
 - [x] REND-19 Texture mipmaps
@@ -251,7 +254,7 @@ tool.
 - [x] SHIP-13 Website online at arealengine.com
 - [x] SHIP-13b The first page shows working with an assistant: a request, the steps, a real picture of the editor
 - [x] SHIP-15 At launch: let search engines and assistants in (takes effect with the next `deploy.ps1 -Setup`)
-- [x] SHIP-14 Code public (done: github.com/sysoutch/arealengine), with the license texts of all libraries in finished games (the installer, and exported games get the installer's `licenses.txt`)
+- [x] SHIP-14 Code public (done: github.com/sysoutch/A-Real-Engine), with the license texts of all libraries in finished games (the installer, and exported games get the installer's `licenses.txt`)
 - [x] SHIP-20 Website games: counters, quality and view choices, touch controls for phones
 - [x] SHIP-19 GitHub Action that builds the installer and makes a release
 - [ ] SHIP-21 3D games start on phones whose driver refuses a large shader: smaller stand-ins

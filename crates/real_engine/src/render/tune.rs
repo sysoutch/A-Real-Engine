@@ -19,6 +19,8 @@ const SMALLEST: f32 = 0.5;
 const STRETCH: f32 = 1.0;
 /// Slow stretches in a row until the quality level goes down.
 const SLOW: u32 = 3;
+/// Below so many pictures a second nobody can play, and one stretch is enough.
+const HOPELESS: f32 = 25.0;
 /// The pictures a second that a smaller picture is meant to bring.
 const GOAL: f32 = 60.0;
 /// A little more than [`Quality::SLOWEST`], for what counts as fast again.
@@ -169,7 +171,7 @@ impl Watched {
             self.before.get_or_insert(rate);
             return Some(Decision::Share(smaller));
         }
-        if self.slow < SLOW {
+        if self.slow < SLOW && rate >= HOPELESS {
             return None;
         }
         // As small as it gets, and still slow. If that was for nothing, the
@@ -363,6 +365,19 @@ mod tests {
         // It found out only once that small pictures do not help.
         let smaller = decisions.len() - lowered.len();
         assert!(smaller <= 2, "{decisions:?}");
+    }
+
+    /// A weak computer that starts with 5 pictures a second.
+    #[test]
+    fn a_hopeless_start_ends_within_seconds() {
+        let decisions = play(30.0, |share, lowered| {
+            [0.2, 0.1, 0.04][lowered.min(2) as usize] * share * share
+        });
+        let lowered = decisions
+            .iter()
+            .filter(|(_, decision)| matches!(decision, Decision::Lower(_)));
+        let times: Vec<f32> = lowered.map(|(at, _)| *at).collect();
+        assert!(times.len() == 2 && times[1] < 10.0, "{decisions:?}");
     }
 
     #[test]

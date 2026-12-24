@@ -92,7 +92,8 @@ and stays below 50 pictures a second. First it draws a 3D picture smaller, down
 to 60 percent of the usual width and height, and stretches it. Texts, buttons
 and flat games stay sharp. After ten fast seconds it tries a larger picture
 again, and waits longer each time that was too much. If a smaller picture is not
-enough, or does not help, the quality steps down one level. It never steps up by
+enough, or does not help, the quality steps down one level. Below 25
+pictures a second it does not wait and steps down every few seconds. It never steps up by
 itself, except in browsers on phones and tablets: there a game starts on Low with a
 small picture, and goes up to Medium and High while it stays fast. 2D games start with
 the full picture there too, and only get smaller if the phone is too slow. **Details** shows how much is drawn now, and a resolution that you chose
@@ -111,7 +112,7 @@ medium, high and ultra, and `"auto"` lets the part go with the quality again.
 | Part | What it changes |
 | --- | --- |
 | `resolution` | How much of the width and height is drawn: 50, 75 or 100 percent. Auto lowers it only when it was not set |
-| `antialiasing` | Edges without stairs: off, a fast filter (low), four samples per pixel (high), or both and drawn larger (ultra) |
+| `antialiasing` | Edges without stairs: off, a fast filter (low), four samples per pixel (high), or both and drawn larger (ultra). The qualities Low and Medium leave it off, High and Ultra use four samples |
 | `shadows` | How sharp shadows are and how far they reach, or none |
 | `water` | Ripples, foam, and the light that waves throw on the ground |
 | `snow` | Bumps, cracks deep in the ice, and glitter |
