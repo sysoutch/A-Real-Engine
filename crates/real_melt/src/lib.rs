@@ -15,8 +15,7 @@
 //!
 //! let hole = Heat { melt: 1.5, ..Heat::ball(Vec3::X, 0.6, 2.0) };
 //! assert!(real_melt::heat(&mut app.world, &hole));
-//! app.tick(0.05);
-//! assert!(real_melt::gone(&mut app.world, rock) > 0.01);
+//! assert!(real_melt::gone(&mut app.world, rock) > 0.0);
 //! ```
 //!
 //! The heat lives in a small grid on the processor and is only worked out where

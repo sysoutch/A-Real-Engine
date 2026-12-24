@@ -4,6 +4,7 @@ use real_audio::{AudioListener, AudioSource, Falloff, Group, Sound};
 use real_engine::prelude::*;
 use real_particles::{EmitterSettings, ParticleEmitter};
 use real_physics::{CharacterController, Collider, Dimension, ExternalForces, RigidBody, Velocity};
+use real_plants::Plant;
 use real_scene::{find, name_of, Hint, Registry};
 use serde::{Deserialize, Serialize};
 
@@ -52,6 +53,7 @@ pub(crate) fn register(registry: &mut Registry) {
         .register::<RigidBody>("RigidBody")
         .register::<Collider>("Collider")
         .register::<MeshCollider>("MeshCollider")
+        .register::<Plant>("Plant")
         .register::<Dimension>("Dimension")
         .register::<Velocity>("Velocity")
         .register::<ExternalForces>("ExternalForces")
@@ -110,6 +112,18 @@ pub(crate) fn register(registry: &mut Registry) {
         .hint("Collider.restitution", Hint::Range(0.0, 1.0))
         .hint("MeshCollider.friction", Hint::Range(0.0, 2.0))
         .hint("MeshCollider.restitution", Hint::Range(0.0, 1.0))
+        .hint("Plant.height", Hint::Range(0.3, 12.0))
+        .hint("Plant.width", Hint::Range(0.3, 10.0))
+        .hint("Plant.trunk", Hint::Range(0.02, 1.0))
+        .hint("Plant.bare", Hint::Range(0.0, 0.8))
+        .hint("Plant.lean", Hint::Range(-0.4, 0.4))
+        .hint("Plant.fullness", Hint::Range(0.3, 1.6))
+        .hint("Plant.leaf_color", Hint::Color)
+        .hint("Plant.wood_color", Hint::Color)
+        .hint("Plant.snow", Hint::Range(0.0, 1.0))
+        .hint("Plant.blossoms", Hint::Range(0.0, 1.0))
+        .hint("Plant.blossom_color", Hint::Color)
+        .hint("Plant.wind", Hint::Range(0.0, 4.0))
         .hint("AudioListener.pan_strength", Hint::Range(0.0, 1.0))
         .hint("AudioSource.sound", Hint::Sound)
         .hint("AudioSource.volume", Hint::Range(0.0, 2.0))

@@ -277,8 +277,8 @@ def main():
     for index, place in enumerate(PLACES["trees"]):
         size = 1.5 + (index * 37 % 10) / 12
         x, y, z = place
-        scene.add("Pine", prefab="models/pine.glb", at=(x, y + 0.86 * size - 0.1, z), turn=index * 101 % 360,
-                  scale=size, MeshCollider="()")
+        scene.add("Fir", at=(x, y - 0.05, z), turn=index * 101 % 360, scale=size * 0.51,
+                  Plant=f"(kind: Fir, seed: {index % 4 + 1})")
     for index, place in enumerate(PLACES["rocks"]):
         size = 0.8 + (index * 53 % 10) / 12
         x, y, z = place

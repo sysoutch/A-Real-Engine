@@ -1,5 +1,5 @@
-//! The generated models that examples share: a pine tree and a barrel, each
-//! in a full and a low-poly version.
+//! The generated model that examples share: a barrel in a full and a low-poly
+//! version. Trees and bushes grow by themselves, see `real_plants`.
 
 use real_engine::model::Model;
 use real_engine::prelude::*;
@@ -61,18 +61,12 @@ impl Shape {
     }
 }
 
-/// The models of the example, each with its low-poly version. Browsers get
-/// copies whose pictures are JPEG files, at a third of the size.
-pub fn model_files() -> [(&'static [u8], &'static [u8]); 2] {
-    macro_rules! pair {
-        ($name:literal) => {{
-            let low: &[u8] = include_bytes!(concat!("../landscape/", $name, "_low.glb"));
-            #[cfg(not(target_arch = "wasm32"))]
-            let full: &[u8] = include_bytes!(concat!("../landscape/", $name, ".glb"));
-            #[cfg(target_arch = "wasm32")]
-            let full: &[u8] = include_bytes!(concat!("../landscape/", $name, "_web.glb"));
-            (full, low)
-        }};
-    }
-    [pair!("pine"), pair!("barrel")]
+/// The barrel and its low-poly version. Browsers get a copy whose pictures are
+/// JPEG files, at a third of the size.
+pub fn barrel_files() -> (&'static [u8], &'static [u8]) {
+    #[cfg(not(target_arch = "wasm32"))]
+    let full: &[u8] = include_bytes!("../landscape/barrel.glb");
+    #[cfg(target_arch = "wasm32")]
+    let full: &[u8] = include_bytes!("../landscape/barrel_web.glb");
+    (full, include_bytes!("../landscape/barrel_low.glb"))
 }

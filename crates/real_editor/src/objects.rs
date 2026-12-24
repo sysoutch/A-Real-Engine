@@ -40,6 +40,9 @@ const LETTER_PICTURE: &str = r#"(
 /// The group of what lies along paths.
 pub const PATH_EDGES: &str = "Path edges";
 
+/// The group of trees and bushes.
+pub const PLANTS: &str = "Plants";
+
 /// The group of paths themselves.
 pub const PATHS: &str = "Paths";
 
@@ -83,15 +86,24 @@ pub const TEMPLATES: &[Template] = &[
         "Grass tufts",
         &[("MeshRenderer", r#"(mesh: "grass tufts", material: "grass")"#)],
     ),
+    template(PLANTS, "Fir", &[("Plant", "(kind: Fir)")]),
+    template(PLANTS, "Snowy fir", &[("Plant", "(kind: Fir, seed: 2, snow: 0.75)")]),
+    template(PLANTS, "Tree", &[("Plant", "(kind: Leafy)")]),
     template(
-        "3D",
-        "Bush",
-        &[("MeshRenderer", r#"(mesh: "bush", material: "bush")"#)],
+        PLANTS,
+        "Autumn tree",
+        &[("Plant", "(kind: Leafy, seed: 4, leaf_color: (0.85, 0.27, 0.02))")],
     ),
     template(GROUND, "Flat ground", &[("Terrain", "()")]),
     template(GROUND, "Hills", &[("Terrain", "()")]),
     template(GROUND, "Cliffs and river", &[("Terrain", "()")]),
     template(GROUND, "Rock arch and tunnels", &[("Terrain", "()")]),
+    template(
+        PLANTS,
+        "Blossoming tree",
+        &[("Plant", "(kind: Leafy, seed: 2, leaf_color: (0.86, 0.36, 0.46), blossoms: 0.6)")],
+    ),
+    template(PLANTS, "Bush", &[("Plant", "(kind: Bush)")]),
     template(
         PATHS,
         "Straight path",

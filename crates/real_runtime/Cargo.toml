@@ -19,6 +19,7 @@ real_audio.workspace = true
 real_engine.workspace = true
 real_particles.workspace = true
 real_physics.workspace = true
+real_plants.workspace = true
 real_scene.workspace = true
 real_script.workspace = true
 real_terrain.workspace = true

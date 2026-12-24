@@ -35,6 +35,13 @@ pub struct MaterialFile {
     pub transparency: Transparency,
     pub double_sided: bool,
     pub unlit: bool,
+    /// A line around the object: color and width.
+    #[serde(skip_serializing_if = "no_outline")]
+    pub outline: Vec4,
+}
+
+fn no_outline(outline: &Vec4) -> bool {
+    outline.w <= 0.0
 }
 
 impl Default for MaterialFile {
@@ -53,6 +60,7 @@ impl MaterialFile {
             Surface::SnowIce => Material::snow_ice(),
             Surface::Grass => Material::grass(),
             Surface::Ground => Material::ground(),
+            Surface::Toon => Material::toon(srgb(0.8, 0.8, 0.8)),
             Surface::Terrain => Material::terrain(),
             Surface::Rock => Material::rock(),
         };
@@ -85,6 +93,7 @@ impl MaterialFile {
             transparency: material.transparency,
             double_sided: material.double_sided,
             unlit: material.unlit,
+            outline: material.outline,
         }
     }
 
@@ -129,6 +138,7 @@ impl MaterialFile {
             transparency: self.transparency,
             double_sided: self.double_sided,
             unlit: self.unlit,
+            outline: self.outline,
         }
     }
 
@@ -146,6 +156,7 @@ impl MaterialFile {
                 "Color from ground",
             ],
             Surface::Ground => ["Detail size", "Bumps", "Pebbles", "Bare patches"],
+            Surface::Toon => ["Steps", "Softness", "Highlight", "Rim light"],
             Surface::Terrain => ["Detail size", "Bumps", "Sand below", "Steepest grass"],
         }
     }
@@ -154,6 +165,13 @@ impl MaterialFile {
     /// sense for each. Empty ones are not used.
     pub fn extra_names(surface: Surface) -> [(&'static str, f32); 4] {
         match surface {
+            // The second is the kind of pattern, not an amount.
+            Surface::Toon => [
+                ("Amount of shade", 1.0),
+                ("", 0.0),
+                ("Pattern size", 4.0),
+                ("", 0.0),
+            ],
             Surface::Lit | Surface::Rock | Surface::Melt => {
                 [("Mirror", 1.0), ("", 0.0), ("", 0.0), ("", 0.0)]
             }
@@ -180,7 +198,9 @@ impl MaterialFile {
     /// Whether the surface uses the color image, and what it is for.
     pub fn texture_use(surface: Surface) -> Option<&'static str> {
         match surface {
-            Surface::Lit | Surface::Melt => Some("The color, multiplied with the one above"),
+            Surface::Lit | Surface::Toon | Surface::Melt => {
+                Some("The color, multiplied with the one above")
+            }
             Surface::Grass => Some(
                 "A picture of the ground seen from above. The grass takes its colors from it",
             ),
@@ -189,5 +209,22 @@ impl MaterialFile {
             ),
             Surface::Water | Surface::SnowIce | Surface::Terrain | Surface::Rock => None,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_cartoon_keeps_its_outline_and_old_files_have_none() {
+        let toon = MaterialFile::with_surface(Surface::Toon);
+        assert!(toon.outline.w > 0.0);
+        let text = ron::to_string(&toon).unwrap();
+        assert_eq!(ron::from_str::<MaterialFile>(&text).unwrap(), toon);
+
+        let old: MaterialFile = ron::from_str("(surface: Lit)").unwrap();
+        assert_eq!(old.outline.w, 0.0);
+        assert!(!ron::to_string(&old).unwrap().contains("outline"));
     }
 }

@@ -107,7 +107,7 @@ Shows one object in full: every component as it is written in the scene file, it
 
 ## objects_create
 
-Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Bush, Sun, Point light, 3D camera, Sprite, "Lamp (2D)", Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.
+Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Fir, Tree, Bush, Sun, Point light, 3D camera, Sprite, "Lamp (2D)", Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.
 
 - `objects`, needed
 
@@ -148,7 +148,7 @@ Selects objects in the editor and turns the scene view to them, so that the user
 
 Without a name, lists the prefabs and models of the project, how many objects of the scene are made from each, and which model has a low-poly version. With a name, shows the parts that prefab or model is made of.
 
-- `prefab`: Such as prefabs/coin.prefab.ron or models/tree.glb, or just coin.
+- `prefab`: Such as prefabs/coin.prefab.ron or models/chest.glb, or just coin.
 
 ## prefab_make
 
@@ -177,11 +177,11 @@ Makes the parts of an object that is made from a prefab or model ordinary object
 
 ## prefab_replace
 
-Makes objects use another prefab or model, such as the low-poly version of a tree. Each object keeps its place, its name if it was its own, the objects inside it and the components that were added to it.
+Makes objects use another prefab or model, such as the low-poly version of a chest. Each object keeps its place, its name if it was its own, the objects inside it and the components that were added to it.
 
 - `all_alike`: Also replace every other object of the scene that is made from the same prefab or model.
 - `objects`, needed
-- `with`, needed: The prefab or model to use instead, such as models/pine_low.glb. prefab_get lists them.
+- `with`, needed: The prefab or model to use instead, such as models/chest_low.glb. prefab_get lists them.
 
 ## interface_get
 
@@ -328,7 +328,7 @@ Without a name, lists the materials of the project and the built-in ones. With a
 Changes a material, or makes a new one. Only the fields that are given change. Colors are linear, not sRGB. Built-in materials cannot be changed: make a copy with `from`. For a surface with code of its own, write a file such as shaders/glass.wgsl into the project (see the real-engine skill) and name it: (shader: Some("shaders/glass.wgsl"), values: {"fill": 0.5, "tint": (0.8, 0.1, 0.1, 1.0)}, images: {"dirt": "images/dirt.png"}). Values and images that are not named stay as they are, and the answer tells mistakes in the file. Give a material to an object with object_change and the component MeshRenderer, field material.
 
 - `change`: As in a material file, for example (color: (0.8, 0.2, 0.1, 1.0), params: (0.4, 1.0, 0.0, 0.0)).
-- `from`: For a new material: the material to copy, such as water, grass, "snow and ice" or one of the project's.
+- `from`: For a new material: the material to copy, such as water, grass, "snow and ice", toon or one of the project's.
 - `material`, needed: Such as materials/rock.material.ron, or just rock.
 
 ## environment_get

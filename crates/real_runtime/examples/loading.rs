@@ -38,9 +38,9 @@ macro_rules! files {
 }
 
 const MODELS: [(&str, &[u8]); 10] = files![
-    "pine": "../../real_engine/examples/landscape/pine.glb",
+    "rock": "../../../games/coin_rush/models/rock.glb",
     "barrel": "../../real_engine/examples/landscape/barrel.glb",
-    "bush": "../../real_engine/examples/landscape/bush.glb",
+    "chest": "../../real_demos/models/chest.glb",
     "ice": "../../real_engine/examples/landscape/ice_block.glb",
     "trunk": "../../real_demos/models/trunk.glb",
     "window": "../../real_demos/models/window.glb",

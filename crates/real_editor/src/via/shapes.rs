@@ -4,6 +4,7 @@
 
 use real_engine::prelude::{Mesh, Vec2, Vec3};
 use real_engine::render::Vertex;
+use real_plants::{Plant, PlantKind};
 
 use super::built::Asset;
 
@@ -91,6 +92,36 @@ impl Shapes {
     }
 }
 
+/// What grows for a tree or a bush, in the size of the asset. Its collider is a
+/// part of its own.
+pub fn plant(asset: &Asset) -> Option<Plant> {
+    let taxon = asset.taxon.as_deref().unwrap_or_default();
+    let needles = ["fir", "pine", "spruce", "conifer", "evergreen"];
+    let kind = match taxon {
+        _ if !taxon.starts_with("plant/") => return None,
+        _ if taxon
+            .split(['/', '_', '-'])
+            .any(|word| needles.contains(&word)) =>
+        {
+            PlantKind::Fir
+        }
+        _ if taxon.starts_with("plant/tree") => PlantKind::Leafy,
+        _ if taxon.starts_with("plant/bush") => PlantKind::Bush,
+        _ => return None,
+    };
+    let [x0, y0, z0, x1, y1, z1] = asset.bounds;
+    let usual = Plant::of(kind);
+    let width = ((x1 - x0) + (y1 - y0)) * 0.5;
+    Some(Plant {
+        height: z1 - z0,
+        width,
+        trunk: usual.trunk * width / usual.width,
+        leaf_color: asset.colour.map_or(usual.leaf_color, Vec3::from),
+        solid: false,
+        ..usual
+    })
+}
+
 /// The shape of an asset, around the point it stands on. Its back is north,
 /// which is -Z in the engine.
 pub fn shape(asset: &Asset) -> Mesh {
@@ -102,32 +133,7 @@ pub fn shape(asset: &Asset) -> Mesh {
     let kind = asset.taxon.as_deref().unwrap_or_default();
     let is = |start: &str| kind == start || kind.starts_with(&format!("{start}/"));
     let mut shapes = Shapes::default();
-    if is("plant/tree") {
-        let trunk = Vec3::new(size.x * 0.11, size.y * 0.5, size.z * 0.11);
-        let bark = [0.16, 0.09, 0.045];
-        shapes.add(Mesh::cylinder(0.5, 1.0), trunk, up(0.25), bark);
-        for (x, y, z, wide, light) in [
-            (0.0, 0.62, 0.0, 0.78, 0.9),
-            (0.2, 0.5, 0.12, 0.56, 0.72),
-            (-0.21, 0.54, -0.08, 0.56, 0.8),
-            (-0.03, 0.52, 0.22, 0.5, 0.76),
-            (0.04, 0.8, -0.03, 0.5, 1.15),
-        ] {
-            let lump = Vec3::new(size.x * wide, size.y * wide * 0.72, size.z * wide);
-            let at = up(y) + Vec3::new(x * size.x, 0.0, z * size.z);
-            shapes.ball(lump, at, color.map(|part| part * light), 2);
-        }
-    } else if is("plant/bush") {
-        for (x, z, wide, light) in [
-            (0.0, 0.0, 0.8, 1.1),
-            (0.22, 0.1, 0.56, 0.85),
-            (-0.2, 0.14, 0.54, 0.95),
-            (-0.02, -0.22, 0.54, 0.8),
-        ] {
-            let at = up(wide * 0.45) + Vec3::new(x * size.x, 0.0, z * size.z);
-            shapes.ball(size * wide, at, color.map(|part| part * light), 2);
-        }
-    } else if is("building") {
+    if is("building") {
         let turned = size.z > size.x;
         let walls = Vec3::new(size.x * 0.94, size.y * 0.64, size.z * 0.94);
         shapes.cube(walls, up(0.32), color);

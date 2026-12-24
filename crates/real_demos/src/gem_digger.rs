@@ -23,8 +23,6 @@ const FILES: &[(&str, &[u8])] = project![
     "models/brazier_low.glb",
     "models/gem.glb",
     "models/pickaxe.glb",
-    "models/pine.glb",
-    "models/pine_low.glb",
     "models/rock.glb",
     "models/rock_low.glb",
     "prefabs/gem.prefab.ron",

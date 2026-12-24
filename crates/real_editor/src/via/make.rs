@@ -243,6 +243,35 @@ fn kind_files(
     notes: &mut Vec<String>,
 ) -> Result<Vec<File>, String> {
     let model = format!("{folder}/{name}.glb");
+    let mut scene = Text::default();
+    let mut parts = Vec::new();
+    if asset.solidity.as_deref() != Some("none") {
+        parts.push(("Collider", collider_text(asset)));
+    }
+    let root = scene.add(&words(name), None, None, &parts);
+    let prefab = format!("{folder}/{name}{PREFAB_END}");
+    let plant = asset
+        .model
+        .is_none()
+        .then(|| shapes::plant(asset))
+        .flatten();
+    if let Some(plant) = plant {
+        let [x0, y0, z0, x1, y1, _] = asset.bounds;
+        let foot = Vec3::new((x0 + x1) * 0.5, z0, -(y0 + y1) * 0.5);
+        let place = transform_text(&Transform::from_translation(foot));
+        let plant = ron::to_string(&plant).map_err(|error| error.to_string())?;
+        scene.add(
+            "Plant",
+            Some(root),
+            None,
+            &[("Transform", place), ("Plant", plant)],
+        );
+        return Ok(vec![File {
+            name: prefab,
+            bytes: scene.finish()?.into_bytes(),
+            renew: false,
+        }]);
+    }
     let mut turned = Transform::default();
     let bytes = match &asset.model {
         Some(path) => {
@@ -271,12 +300,6 @@ fn kind_files(
             }])
         }
     };
-    let mut scene = Text::default();
-    let mut parts = Vec::new();
-    if asset.solidity.as_deref() != Some("none") {
-        parts.push(("Collider", collider_text(asset)));
-    }
-    let root = scene.add(&words(name), None, None, &parts);
     let place = [("Transform", transform_text(&turned))];
     scene.add("Model", Some(root), Some(&model), &place);
     Ok(vec![
@@ -286,7 +309,7 @@ fn kind_files(
             renew: true,
         },
         File {
-            name: format!("{folder}/{name}{PREFAB_END}"),
+            name: prefab,
             bytes: scene.finish()?.into_bytes(),
             renew: false,
         },

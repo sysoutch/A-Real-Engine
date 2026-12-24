@@ -115,6 +115,7 @@ struct MaterialUniform {
     extra: Vec4,
     /// Cutout limit, unlit, see-through.
     options: Vec4,
+    outline: Vec4,
 }
 
 #[repr(C)]
@@ -220,6 +221,9 @@ struct GpuMesh {
     /// The edges of its triangles, for [`ViewMode::Wire`]. Made when first
     /// needed: most games never show them.
     edges: Option<(wgpu::Buffer, u32)>,
+    /// Its points for [`Pipeline::Outline`], see [`outline_vertices`]. Made
+    /// when first needed.
+    outline: Option<wgpu::Buffer>,
     center: Vec3,
     /// Opposite corners of the box around it.
     low: Vec3,
@@ -239,6 +243,42 @@ struct GpuMesh {
     /// How far the surface moves in each simpler version, once they are made.
     /// The versions are meshes of their own, see [`step_of`].
     steps: Option<Vec<f32>>,
+}
+
+/// The points of a mesh for the line around it. Points at the same place all
+/// move the same way, or the line would break open at every hard edge. How much
+/// further a corner has to move than a flat side is in `uv`.
+fn outline_vertices(vertices: &[Vertex]) -> Vec<Vertex> {
+    // Adding zero makes a negative zero an ordinary one.
+    let place = |vertex: &Vertex| vertex.position.map(|part| (part + 0.0).to_bits());
+    let mut sides: HashMap<[u32; 3], Vec<Vec3>> = HashMap::new();
+    for vertex in vertices {
+        let normal = Vec3::from(vertex.normal);
+        let known = sides.entry(place(vertex)).or_default();
+        if known.iter().all(|other| other.dot(normal) < 0.99) {
+            known.push(normal);
+        }
+    }
+    let moved = |sides: &Vec<Vec3>| {
+        let way = sides.iter().sum::<Vec3>().normalize_or(sides[0]);
+        let least = sides.iter().map(|side| side.dot(way)).fold(1.0, f32::min);
+        (way, 1.0 / least.max(0.5))
+    };
+    let moved: HashMap<_, _> = sides
+        .iter()
+        .map(|(at, sides)| (*at, moved(sides)))
+        .collect();
+    vertices
+        .iter()
+        .map(|vertex| {
+            let (way, further) = moved[&place(vertex)];
+            Vertex {
+                normal: way.into(),
+                uv: [further, 0.0],
+                ..*vertex
+            }
+        })
+        .collect()
 }
 
 /// The number of a simpler version of a mesh.
@@ -1019,6 +1059,8 @@ impl Renderer {
             .unwrap_or_default();
         if mode != ViewMode::Material {
             for view in &mut views {
+                view.opaque
+                    .retain(|draw| !matches!(draw.pipeline, Pipeline::Outline { .. }));
                 for draw in view.opaque.iter_mut().chain(&mut view.blended) {
                     if let Pipeline::Mesh(look) = &mut draw.pipeline {
                         look.view = mode;
@@ -1099,7 +1141,12 @@ impl Renderer {
                 // Without this, WebGL2 spent 20 seconds on a program that it
                 // never uses.
                 look.relief &= has_relief;
-                let all = [Some(Pipeline::Mesh(look)), look.shadow(), look.depth(false)];
+                let all = [
+                    Some(Pipeline::Mesh(look)),
+                    look.shadow(),
+                    look.depth(false),
+                    material.has_outline().then(|| look.outline()).flatten(),
+                ];
                 for pipeline in all.into_iter().flatten() {
                     if !self.pipelines.is_made(pipeline) && !self.to_warm.contains(&pipeline) {
                         self.to_warm.push(pipeline);
@@ -1128,6 +1175,11 @@ impl Renderer {
             match self.pipelines.has_to_wait(pipeline) {
                 true => self.to_warm.insert(0, pipeline),
                 false => self.pipelines.prepare(&self.device, pipeline),
+            }
+        }
+        for draw in views.iter().flat_map(|view| &view.opaque) {
+            if let (Pipeline::Outline { .. }, Some(mesh)) = (draw.pipeline, draw.mesh) {
+                self.prepare_outline(world, mesh);
             }
         }
         for draw in views.iter().flat_map(|view| {
@@ -1902,7 +1954,12 @@ impl Renderer {
                 let Some(mesh) = self.meshes.get(&mesh) else {
                     return;
                 };
-                pass.set_vertex_buffer(0, mesh.vertices.slice(..));
+                let points = match (draw.pipeline, &mesh.outline) {
+                    (Pipeline::Outline { .. }, Some(points)) => points,
+                    (Pipeline::Outline { .. }, None) => return,
+                    _ => &mesh.vertices,
+                };
+                pass.set_vertex_buffer(0, points.slice(..));
                 pass.set_vertex_buffer(1, self.instances.slice(offset..));
                 if let Some(more) = mesh.skin.as_ref().or(mesh.heat.as_ref()) {
                     pass.set_vertex_buffer(2, more.slice(..));
@@ -2264,7 +2321,7 @@ impl Renderer {
                     // Small on the screen, fewer triangles look the same. What
                     // waves or sinks in needs all its points.
                     let shape = self.meshes.get(&full);
-                    if let (true, Surface::Lit, Some(shape)) =
+                    if let (true, Surface::Lit | Surface::Toon, Some(shape)) =
                         (culling.steps && !look.bends(), material.surface, shape)
                     {
                         let scale = largest_scale(matrix);
@@ -2276,6 +2333,16 @@ impl Renderer {
                         };
                         match &shape.steps {
                             Some(errors) => {
+                                // The crisp edge of a cartoon's shade shows
+                                // every triangle. And of leaves there are
+                                // many: a little less of each leaves a tree
+                                // bare.
+                                let pixels = match (material.surface, material.transparency) {
+                                    (Surface::Toon, _) | (_, Transparency::Cutout(_)) => {
+                                        pixels * 8.0
+                                    }
+                                    _ => pixels,
+                                };
                                 let step = fitting(errors, pixels, quality.detail_reach());
                                 mesh = step.map_or(full, |step| step_of(full, step));
                             }
@@ -2488,19 +2555,42 @@ impl Renderer {
                 };
                 let opaque = batches
                     .into_iter()
-                    .filter_map(|((late, look, material, mesh, layers), batch)| {
-                        let ranges = parts(mesh, &batch, &seen, true, layers)?;
+                    .flat_map(|((late, look, material, mesh, layers), batch)| {
+                        let Some(ranges) = parts(mesh, &batch, &seen, true, layers) else {
+                            return [None, None];
+                        };
                         let start = instances.len() as u32;
                         instances.extend(batch.into_iter().map(|(instance, _)| instance));
-                        Some(Draw {
+                        let range = start..instances.len() as u32;
+                        let lined = materials
+                            .versioned(material.0)
+                            .is_some_and(|(material, _)| material.has_outline());
+                        // A simpler version gets the line of the full mesh.
+                        let whole = mesh & !(!0 << 28);
+                        let line = lined.then(|| look.outline()).flatten();
+                        let outline = line.map(|pipeline| Draw {
+                            ranges: match whole == mesh {
+                                true => ranges.clone(),
+                                false => Vec::new(),
+                            },
+                            pipeline,
+                            binding: Binding::Material(material.0, material.1),
+                            mesh: Some(whole),
+                            instances: range.clone(),
+                            // It mirrors nothing, so the first step is enough.
+                            late: false,
+                        });
+                        let draw = Draw {
                             ranges,
                             pipeline: Pipeline::Mesh(look),
                             binding: Binding::Material(material.0, material.1),
                             mesh: Some(mesh),
-                            instances: start..instances.len() as u32,
+                            instances: range,
                             late,
-                        })
+                        };
+                        [Some(draw), outline]
                     })
+                    .flatten()
                     .collect();
                 let mut shadow_passes = Vec::new();
                 for map in (0..maps.len()).filter(|_| shadows) {
@@ -2515,8 +2605,11 @@ impl Renderer {
                         // the camera is: a kept shadow stays right.
                         let steps = self.meshes.get(&caster.mesh).map(|mesh| &mesh.steps);
                         let step = match (steps, caster.look.surface) {
-                            (Some(Some(errors)), Surface::Lit) if culling.steps => {
-                                let pixels = caster.scale * maps.pixels(map);
+                            (Some(Some(errors)), Surface::Lit | Surface::Toon) if culling.steps => {
+                                let mut pixels = caster.scale * maps.pixels(map);
+                                if caster.look.blend == Blend::Cutout {
+                                    pixels *= 8.0;
+                                }
                                 fitting(errors, pixels, quality.detail_reach())
                             }
                             _ => None,
@@ -3115,6 +3208,7 @@ impl Renderer {
             let made: Vec<GpuMesh> = steps
                 .iter()
                 .map(|step| GpuMesh {
+                    outline: None,
                     version,
                     // The points are the same.
                     vertices: full.vertices.clone(),
@@ -3145,6 +3239,31 @@ impl Renderer {
             if let Some(full) = self.meshes.get_mut(&index) {
                 full.steps = Some(steps.iter().map(|step| step.error).collect());
             }
+        }
+    }
+
+    fn prepare_outline(&mut self, world: &World, index: u32) {
+        self.prepare_mesh(world, index);
+        if self
+            .meshes
+            .get(&index)
+            .is_none_or(|mesh| mesh.outline.is_some())
+        {
+            return;
+        }
+        let Some((mesh, _)) = world.resource::<Assets<Mesh>>().versioned(index) else {
+            return;
+        };
+        let points = outline_vertices(&mesh.vertices);
+        let buffer = self
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("outline"),
+                contents: bytemuck::cast_slice(&points),
+                usage: wgpu::BufferUsages::VERTEX,
+            });
+        if let Some(mesh) = self.meshes.get_mut(&index) {
+            mesh.outline = Some(buffer);
         }
     }
 
@@ -3196,6 +3315,7 @@ impl Renderer {
             indices: buffer(indices, wgpu::BufferUsages::INDEX),
             count: sorted.mesh.indices.len() as u32,
             edges: None,
+            outline: None,
             missed: 0,
             steps: None,
             skin: sorted.mesh.skin.as_ref().map(|skin| {
@@ -3494,10 +3614,14 @@ impl Renderer {
             extra.z = (shader.is_none() && material.height_texture.is_some()) as u32 as f32;
             extra.w = material.normal_texture.is_some() as u32 as f32;
         }
+        let sway = match material.surface {
+            Surface::Lit | Surface::Toon => material.color2.w,
+            _ => 0.0,
+        };
         let uniform = MaterialUniform {
             color: material.color,
             color2: material.color2,
-            emissive: material.emissive.extend(0.0),
+            emissive: material.emissive.extend(sway),
             params,
             extra,
             options: Vec4::new(
@@ -3506,6 +3630,7 @@ impl Renderer {
                 blend,
                 material.texture.is_some() as u32 as f32,
             ),
+            outline: material.outline,
         };
         let buffer = self.make_uniform(uniform);
         let [a, b, c, d, e, _] = images;
@@ -4361,6 +4486,23 @@ impl WindowSurface {
         renderer.queue.present(frame);
         if stale {
             self.surface.configure(&renderer.device, &self.config);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_line_around_a_box_has_no_gaps() {
+        let points = outline_vertices(&Mesh::cuboid(Vec3::ONE).vertices);
+        for point in &points {
+            // The three sides that meet in a corner all move it to one place,
+            // and each of them as far out as a flat side.
+            let moved = Vec3::from(point.normal) * point.uv[0];
+            let corner = Vec3::from(point.position).signum();
+            assert!(moved.distance(corner) < 1e-3, "{corner} moves by {moved}");
         }
     }
 }

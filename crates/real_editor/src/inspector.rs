@@ -688,6 +688,7 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
             .show_ui(ui, |ui| {
                 for option in [
                     Surface::Lit,
+                    Surface::Toon,
                     Surface::Water,
                     Surface::SnowIce,
                     Surface::Grass,
@@ -700,11 +701,17 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
             });
         if surface != file.surface {
             // The other numbers mean something else on every surface.
-            *file = MaterialFile {
-                texture: file.texture.take(),
-                double_sided: file.double_sided,
-                ..MaterialFile::with_surface(surface)
-            };
+            let before = std::mem::replace(file, MaterialFile::with_surface(surface));
+            file.texture = before.texture;
+            file.double_sided = before.double_sided;
+            let alike = |surface| matches!(surface, Surface::Lit | Surface::Toon);
+            if alike(before.surface) && alike(surface) {
+                file.normal_texture = before.normal_texture;
+                file.emissive_texture = before.emissive_texture;
+                file.emissive = before.emissive;
+                file.transparency = before.transparency;
+                file.color = before.color;
+            }
         }
         ui.end_row();
 
@@ -713,8 +720,16 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
             _ => "Color",
         };
         vec4_color(ui, color, &mut file.color);
+        if file.surface == Surface::Toon {
+            name(ui, "Shade color").on_hover_text("What the color is multiplied with in the shade");
+            let mut shown = file.color2.truncate().to_array();
+            if ui.color_edit_button_rgb(&mut shown).changed() {
+                file.color2 = Vec3::from(shown).extend(file.color2.w);
+            }
+            ui.end_row();
+        }
         match file.surface {
-            Surface::Lit | Surface::Melt => {
+            Surface::Lit | Surface::Toon | Surface::Melt => {
                 name(ui, "Glow");
                 let strength = file.emissive.max_element().max(1.0);
                 let mut color = (file.emissive / strength).to_array();
@@ -775,6 +790,14 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
                 continue;
             }
             let label = self::name(ui, *name);
+            if file.surface == Surface::Toon && index == 0 {
+                let mut steps = file.params.x.round().clamp(2.0, 6.0) as u32;
+                if ui.add(egui::Slider::new(&mut steps, 2..=6)).changed() {
+                    file.params.x = steps as f32;
+                }
+                ui.end_row();
+                continue;
+            }
             if file.surface == Surface::Terrain && index >= 2 {
                 let (help, low, high) = match index {
                     2 => (
@@ -791,10 +814,9 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
                 ui.end_row();
                 continue;
             }
-            let high = if file.surface == Surface::Lit {
-                1.0
-            } else {
-                3.0
+            let high = match file.surface {
+                Surface::Lit | Surface::Toon => 1.0,
+                _ => 3.0,
             };
             ui.add(egui::Slider::new(&mut file.params[index], 0.0..=high).max_decimals(2));
             ui.end_row();
@@ -858,25 +880,45 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
                 });
             ui.end_row();
         }
+        if file.surface == Surface::Toon {
+            name(ui, "Shade drawn with").on_hover_text(
+                "Dots and lines grow as it gets darker, and take the place of the steps",
+            );
+            let current = ShadePattern::from_number(file.extra.y).unwrap_or_default();
+            let name = |pattern: ShadePattern| match pattern {
+                ShadePattern::Plain => "Plain color".into(),
+                other => readable(&format!("{other:?}")),
+            };
+            widgets::combo("shade pattern")
+                .selected_text(name(current))
+                .show_ui(ui, |ui| {
+                    for option in ShadePattern::ALL {
+                        ui.selectable_value(&mut file.extra.y, option.number(), name(option));
+                    }
+                });
+            ui.end_row();
+        }
         let extra = MaterialFile::extra_names(file.surface);
         for (index, (name, high)) in extra.into_iter().enumerate() {
             // Without an edge there is nothing to be wide.
             let no_edge = file.surface == Surface::Ground && index == 2 && file.extra.y == 0.0;
-            if name.is_empty() || no_edge {
+            let no_pattern = file.surface == Surface::Toon && index == 2 && file.extra.y == 0.0;
+            if name.is_empty() || no_edge || no_pattern {
                 continue;
             }
             self::name(ui, name);
             ui.add(egui::Slider::new(&mut file.extra[index], 0.0..=high).max_decimals(2));
             ui.end_row();
         }
-        if file.surface != Surface::Lit {
+        let textured = matches!(file.surface, Surface::Lit | Surface::Toon);
+        if !textured {
             if let Some(help) = MaterialFile::texture_use(file.surface) {
                 name(ui, "Texture").on_hover_text(help);
                 texture_field(ui, "Texture", images, &mut file.texture);
                 ui.end_row();
             }
         }
-        if file.surface == Surface::Lit {
+        if textured {
             let before = (
                 file.normal_texture.is_some(),
                 file.surface_texture.is_some(),
@@ -911,23 +953,39 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
                 ),
             ] {
                 // A shader file has its own images in that place.
-                if name == "Height texture" && file.shader.is_some() {
+                let used = match name {
+                    "Surface texture" => file.surface == Surface::Lit,
+                    "Height texture" => file.surface == Surface::Lit && file.shader.is_none(),
+                    _ => true,
+                };
+                if !used {
                     continue;
                 }
                 self::name(ui, name).on_hover_text(help);
                 texture_field(ui, name, images, texture);
                 ui.end_row();
             }
-            if file.height_texture.is_some() && file.shader.is_none() {
+            if file.surface == Surface::Lit
+                && file.height_texture.is_some()
+                && file.shader.is_none()
+            {
                 name(ui, "Depth").on_hover_text("How far black lies below the surface, in meters");
                 ui.add(egui::Slider::new(&mut file.extra.y, 0.0..=0.3).max_decimals(3));
                 ui.end_row();
             }
             // Something that was just added should be visible.
-            if file.height_texture.is_some() && !before.3 && file.extra.y == 0.0 {
+            if file.surface == Surface::Lit
+                && file.height_texture.is_some()
+                && !before.3
+                && file.extra.y == 0.0
+            {
                 file.extra.y = 0.04;
             }
-            if file.normal_texture.is_some() && !before.0 && file.params.z == 0.0 {
+            if file.surface == Surface::Lit
+                && file.normal_texture.is_some()
+                && !before.0
+                && file.params.z == 0.0
+            {
                 file.params.z = 1.0;
             }
             if file.surface_texture.is_some() && !before.1 && file.params.w == 0.0 {
@@ -967,13 +1025,34 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
                 number(ui, DragValue::new(limit).range(0.0..=1.0).speed(0.01));
                 ui.end_row();
             }
-            name(ui, "Ignore light");
-            widgets::check(ui, &mut file.unlit);
+            if file.surface == Surface::Lit {
+                name(ui, "Ignore light");
+                widgets::check(ui, &mut file.unlit);
+                ui.end_row();
+            }
+        }
+        let lined = matches!(
+            file.surface,
+            Surface::Lit | Surface::Toon | Surface::SnowIce
+        );
+        if lined && file.transparency == Transparency::None {
+            name(ui, "Outline").on_hover_text(
+                "A line around the object. Its width is in pixels of a picture that is 1080 high, and 0 draws none",
+            );
+            ui.add(egui::Slider::new(&mut file.outline.w, 0.0..=12.0).max_decimals(1));
+            ui.end_row();
+        }
+        if lined && file.transparency == Transparency::None && file.outline.w > 0.0 {
+            name(ui, "Outline color");
+            let mut color = file.outline.truncate().to_array();
+            if ui.color_edit_button_rgb(&mut color).changed() {
+                file.outline = Vec3::from(color).extend(file.outline.w);
+            }
             ui.end_row();
         }
         if matches!(
             file.surface,
-            Surface::Lit | Surface::SnowIce | Surface::Ground | Surface::Rock
+            Surface::Lit | Surface::SnowIce | Surface::Ground | Surface::Toon | Surface::Rock
         ) {
             name(ui, "Show both sides");
             widgets::check(ui, &mut file.double_sided);

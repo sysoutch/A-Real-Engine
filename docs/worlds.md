@@ -59,13 +59,15 @@ The files are in `worlds/<name>/`:
 | `land.glb`, `ground.png` | The ground, its water and its colors | renewed |
 | `ground.material.ron`, `water.material.ron` | How they look | kept |
 | `tree_oak.prefab.ron` and others | One for each kind of thing | kept |
-| `tree_oak.glb` and others | The simple shape of each kind | renewed |
+| `house_small.glb` and others | The simple shape of each kind, except plants | renewed |
 
 - The ground is solid, and so are the things that Via calls solid. A tree is
   solid only at its trunk.
-- Trees, bushes, houses and rocks are simple shapes at first. To use a better
+- Trees and bushes grow by themselves: each is a `Plant`, see
+  [Landscapes](landscape.md#trees-and-bushes), in the size and color Via gives.
+- Houses and rocks are simple shapes at first. To use a better
   model, open the prefab of that kind and put your model in place of the shape.
-  Every tree in the world changes, and building again keeps it.
+  Every house of that kind changes, and building again keeps it.
 - Points with a name become empty objects in **Places**. Scripts can find them,
   for example to know where the player starts.
 - One can dive in a flat pond. A stream that runs downhill has no single level,

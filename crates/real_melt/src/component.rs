@@ -85,7 +85,7 @@ pub struct Heat {
     pub heat: f32,
     /// Share of the heat at the end of the line.
     pub end: f32,
-    /// Rock that is gone with the next step, however cold: 1 leaves a hole.
+    /// Rock that is gone at once: 1 leaves a hole.
     pub melt: f32,
 }
 

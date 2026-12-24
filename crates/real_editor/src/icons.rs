@@ -85,6 +85,7 @@ pub fn of_component(name: &str) -> (&'static str, Color32) {
         "PointLight" | "Light2d" => (LIGHTBULB, YELLOW),
         "Shadow2d" => (MOON, GRAY),
         "MeshRenderer" => (CUBE, CYAN),
+        "Plant" => (TREE, GREEN),
         "ShaderValues" => (SPHERE, CYAN),
         "Terrain" => (MOUNTAINS, GREEN),
         "Sprite" => (IMAGE, GREEN),
@@ -150,6 +151,7 @@ pub fn of_node(node: &Node) -> (&'static str, Color32) {
         "UiElement",
         "Text2d",
         "Sprite",
+        "Plant",
         "MeshRenderer",
     ];
     let has = |name: &&&str| node.components.contains_key(**name);
@@ -168,6 +170,11 @@ pub fn of_template(name: &str) -> (&'static str, Color32) {
         "Plane" => (SQUARE, CYAN),
         "Water" => (WAVES, BLUE),
         "Grass" | "Grass tufts" | "Long grass" => (GRAINS, GREEN),
+        "Plants" | "Tree" => (TREE, GREEN),
+        "Fir" => (TREE_EVERGREEN, GREEN),
+        "Snowy fir" => (TREE_EVERGREEN, CYAN),
+        "Autumn tree" => (TREE, APRICOT),
+        "Blossoming tree" => (FLOWER_TULIP, PINK),
         "Bush" => (PLANT, GREEN),
         "Ground" | "Hills" => (MOUNTAINS, GREEN),
         "Flat ground" => (SQUARE, GREEN),

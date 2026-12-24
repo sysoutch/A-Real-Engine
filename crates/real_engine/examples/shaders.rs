@@ -19,7 +19,8 @@ use real_engine::prelude::*;
 
 #[path = "common/props.rs"]
 mod props;
-use props::{model_files, Shape};
+use props::{barrel_files, Shape};
+use real_plants::Plant;
 
 const LAKE: Vec2 = Vec2::new(0.0, 6.0);
 
@@ -196,20 +197,24 @@ const VIEWS: [(&str, Vec3, Vec3); 14] = [
     ),
 ];
 
-/// (model, x, z, height, turn)
-const PROPS: [(usize, f32, f32, f32, f32); 12] = [
-    (0, -21.0, 3.0, 5.2, 0.3),
-    (0, -17.5, -1.5, 4.4, 1.9),
-    (0, -24.0, 8.5, 6.0, 4.0),
-    (0, -13.0, -5.0, 4.8, 2.6),
-    (0, -6.5, -4.5, 5.5, 5.1),
-    (0, -25.0, -3.0, 5.0, 0.9),
-    (0, -3.5, 19.0, 4.6, 3.3),
-    (0, -9.0, 21.5, 5.4, 1.2),
-    (0, 4.0, 20.0, 4.2, 5.7),
-    (1, -9.0, 7.6, 1.1, 0.4),
-    (1, -8.7, 6.3, 1.1, 2.2),
-    (1, -12.3, 5.4, 1.1, 4.4),
+/// Firs: (x, z, height, turn)
+const FIRS: [(f32, f32, f32, f32); 9] = [
+    (-21.0, 3.0, 5.2, 0.3),
+    (-17.5, -1.5, 4.4, 1.9),
+    (-24.0, 8.5, 6.0, 4.0),
+    (-13.0, -5.0, 4.8, 2.6),
+    (-6.5, -4.5, 5.5, 5.1),
+    (-25.0, -3.0, 5.0, 0.9),
+    (-3.5, 19.0, 4.6, 3.3),
+    (-9.0, 21.5, 5.4, 1.2),
+    (4.0, 20.0, 4.2, 5.7),
+];
+
+/// Barrels: (x, z, height, turn)
+const BARRELS: [(f32, f32, f32, f32); 3] = [
+    (-9.0, 7.6, 1.1, 0.4),
+    (-8.7, 6.3, 1.1, 2.2),
+    (-12.3, 5.4, 1.1, 4.4),
 ];
 
 /// Wooden crates: (x, z, height above the ground, turn)
@@ -231,9 +236,10 @@ const ICE_BLOCKS: [(f32, f32, Vec3, f32); 3] = [
 /// barrel or a crate.
 fn room_for_bush(x: f32, z: f32) -> bool {
     const BUSH: f32 = 1.25;
-    let props = PROPS
+    let props = FIRS
         .iter()
-        .map(|&(_, x, z, height, _)| (x, z, height * 0.12 + 0.35));
+        .chain(&BARRELS)
+        .map(|&(x, z, height, _)| (x, z, height * 0.12 + 0.35));
     let crates = CRATES.iter().map(|&(x, z, ..)| (x, z, 0.75));
     props
         .chain(crates)
@@ -297,14 +303,11 @@ fn place_props(
     mut clips: ResMut<Assets<AnimationClip>>,
     walkers: Query<Entity, With<Walker>>,
 ) {
-    let more: [(&[u8], &[u8]); 3] = [
+    let models: [(&[u8], &[u8]); 3] = [
+        barrel_files(),
         (
             include_bytes!("../../real_demos/models/crate.glb"),
             include_bytes!("../../real_demos/models/crate_low.glb"),
-        ),
-        (
-            include_bytes!("landscape/bush.glb"),
-            include_bytes!("landscape/bush_low.glb"),
         ),
         (
             include_bytes!("landscape/ice_block.glb"),
@@ -320,39 +323,53 @@ fn place_props(
         let mut read = |bytes| Shape::read(bytes, &mut meshes, &mut materials, &mut images);
         (read(full), read(low_poly))
     };
-    let shapes = model_files().map(&mut read);
-    let [crate_model, bush, ice] = more.map(read);
-    // The green of the meadow around them.
-    for shape in [bush.0, bush.1] {
-        if let Some(material) = materials.get_mut(shape.material) {
-            material.color = srgb(0.74, 0.93, 0.42);
-        }
-    }
+    let [barrel, crate_model, ice] = models.map(&mut read);
     if let Some(material) = materials.get_mut(ice.0.material) {
         material.params.y = 0.12;
     }
-    for (_, low_poly) in shapes.into_iter().chain([crate_model, bush, ice]) {
+    for (_, low_poly) in [barrel, crate_model, ice] {
         let faceted = meshes.get(low_poly.mesh).map(Mesh::faceted);
         simple.insert(low_poly.mesh, meshes.add(faceted.unwrap_or_default()));
     }
-    for (model, x, z, height, turn) in PROPS {
+    for (index, (x, z, height, turn)) in FIRS.into_iter().enumerate() {
+        // Three that differ, one of them slimmer.
+        let kind = index as u32 % 3;
+        let fir = Plant {
+            seed: 1 + kind,
+            height: 5.0,
+            width: [3.2, 3.0, 2.6][kind as usize],
+            trunk: 0.17,
+            ..Plant::fir()
+        };
+        // Its roots reach into the ground, also on a slope.
+        let place = Transform::from_xyz(x, ground(x, z) - 0.03, z)
+            .with_rotation(Quat::from_rotation_y(turn))
+            .with_scale(Vec3::splat(height * 1.12 / fir.height));
+        commands.spawn((fir, place));
+    }
+    for (x, z, height, turn) in BARRELS {
         // A little into the ground, so nothing floats on a slope.
         let place = Transform::from_xyz(x, ground(x, z) - height * 0.04, z)
             .with_rotation(Quat::from_rotation_y(turn))
             .with_scale(Vec3::splat(height));
-        stand(&mut commands, shapes[model], place);
+        stand(&mut commands, barrel, place);
     }
     for (x, z, up, turn) in CRATES {
         let place = Transform::from_xyz(x, ground(x, z) - 0.05 + up, z)
             .with_rotation(Quat::from_rotation_y(turn));
         stand(&mut commands, crate_model, place);
     }
-    for (x, z, height, turn) in bushes() {
-        // The bush is a whole ball, so its lower third goes into the ground.
-        let place = Transform::from_xyz(x, ground(x, z) - height * 0.3, z)
+    for (index, (x, z, height, turn)) in bushes().into_iter().enumerate() {
+        let kind = index % 3;
+        let bush = Plant {
+            seed: 1 + kind as u32,
+            blossoms: [0.0, 0.5, 0.0][kind],
+            ..Plant::bush()
+        };
+        let place = Transform::from_xyz(x, ground(x, z) - 0.04, z)
             .with_rotation(Quat::from_rotation_y(turn))
-            .with_scale(Vec3::splat(height * 1.3));
-        stand(&mut commands, bush, place);
+            .with_scale(Vec3::splat(height));
+        commands.spawn((bush, place));
     }
     for (x, z, size, turn) in ICE_BLOCKS {
         let place = Transform::from_xyz(x, ground(x, z) - size.y * 0.12, z)

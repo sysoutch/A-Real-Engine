@@ -60,13 +60,15 @@ impl Look {
     pub fn new(material: &Material, own: Own, mirrored: bool, skinned: bool) -> Self {
         let blend = match (material.surface, material.transparency) {
             _ if own == Own::Broken => Blend::None,
-            (Surface::Water, _) | (Surface::Lit, Transparency::Blend) => Blend::Alpha,
-            (Surface::Lit, Transparency::Cutout(_)) => Blend::Cutout,
+            (Surface::Water, _) | (Surface::Lit | Surface::Toon, Transparency::Blend) => {
+                Blend::Alpha
+            }
+            (Surface::Lit | Surface::Toon, Transparency::Cutout(_)) => Blend::Cutout,
             _ => Blend::None,
         };
         let double_sided = match material.surface {
             Surface::Water | Surface::Grass => true,
-            Surface::Lit | Surface::SnowIce | Surface::Ground | Surface::Rock => {
+            Surface::Lit | Surface::SnowIce | Surface::Ground | Surface::Toon | Surface::Rock => {
                 material.double_sided
             }
             // A closed skin, nobody sees its back.
@@ -78,13 +80,26 @@ impl Look {
             double_sided,
             mirrored,
             // Water and grass have movements of their own.
-            skinned: skinned && matches!(material.surface, Surface::Lit | Surface::SnowIce),
+            skinned: skinned
+                && matches!(
+                    material.surface,
+                    Surface::Lit | Surface::SnowIce | Surface::Toon
+                ),
             relief: material.surface == Surface::Ground,
             sketch: false,
             picture: material.surface == Surface::Lit && material.unlit && blend != Blend::None,
             own,
             view: ViewMode::Material,
         }
+    }
+
+    /// The program for the line around it. None if its shader file moves the
+    /// corners, because the line would stay where they were.
+    pub fn outline(&self) -> Option<Pipeline> {
+        (!self.bends()).then_some(Pipeline::Outline {
+            skinned: self.skinned,
+            mirrored: self.mirrored,
+        })
     }
 
     /// Whether its shader file moves the corners of the mesh.
@@ -108,6 +123,7 @@ impl Look {
             Surface::Lit
                 | Surface::SnowIce
                 | Surface::Ground
+                | Surface::Toon
                 | Surface::Terrain
                 | Surface::Rock
                 | Surface::Melt
@@ -171,6 +187,11 @@ impl Look {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) enum Pipeline {
     Mesh(Look),
+    /// The line around a thing: its far side, a little larger, in one color.
+    Outline {
+        skinned: bool,
+        mirrored: bool,
+    },
     Sprite,
     Billboard {
         additive: bool,
@@ -244,6 +265,7 @@ impl Pipeline {
         match self {
             Self::Mesh(look) => look.view == ViewMode::Material,
             Self::Sprite
+            | Self::Outline { .. }
             | Self::Billboard { .. }
             | Self::Sky
             | Self::Lines
@@ -257,7 +279,7 @@ impl Pipeline {
     fn simpler(self) -> &'static [&'static str] {
         match self {
             Self::Mesh(look) if look.view == ViewMode::Material => match look.surface {
-                Surface::Lit => &["fs_lit_simple"],
+                Surface::Lit | Surface::Toon => &["fs_lit_simple"],
                 Surface::Ground => &["fs_ground_simple", "fs_lit_simple"],
                 Surface::SnowIce => &["fs_snow_ice_simple"],
                 Surface::Grass => &["fs_grass_simple"],
@@ -730,6 +752,7 @@ impl Pipelines {
                 let (vertex, fragment) = match look.surface {
                     _ if look.own == Own::Broken => (mesh, "fs_broken"),
                     Surface::Lit => (mesh, "fs_lit"),
+                    Surface::Toon => (mesh, "fs_toon"),
                     Surface::Water => ("vs_water", "fs_water"),
                     Surface::SnowIce => (mesh, "fs_snow_ice"),
                     Surface::Grass => ("vs_grass", "fs_grass"),
@@ -744,6 +767,13 @@ impl Pipelines {
                     ViewMode::Wire => "fs_wire",
                 };
                 (&self.main, buffers, vertex, Some(fragment))
+            }
+            Pipeline::Outline { skinned, .. } => {
+                let (buffers, vertex) = match skinned {
+                    true => (&skinned_buffers[..], "vs_outline_skinned"),
+                    false => (&mesh_buffers[..], "vs_outline"),
+                };
+                (&self.main, buffers, vertex, Some("fs_outline"))
             }
             Pipeline::Sprite => (
                 &self.main,
@@ -861,6 +891,8 @@ impl Pipelines {
                 !look.double_sided && look.view != ViewMode::Wire,
                 look.mirrored,
             ),
+            // Its near side is what is left out.
+            Pipeline::Outline { mirrored, .. } => (true, !mirrored),
             _ => (false, false),
         };
         let targets = [Some(wgpu::ColorTargetState {
@@ -913,6 +945,7 @@ impl Pipelines {
                     // Things that mirror are drawn twice, at the same depth.
                     Pipeline::Mesh(_) if solid => wgpu::CompareFunction::LessEqual,
                     Pipeline::Mesh(_)
+                    | Pipeline::Outline { .. }
                     | Pipeline::Shadow { .. }
                     | Pipeline::Depth { .. }
                     | Pipeline::OwnDepth { .. } => wgpu::CompareFunction::Less,
@@ -1064,6 +1097,7 @@ mod tests {
             Surface::SnowIce,
             Surface::Grass,
             Surface::Water,
+            Surface::Toon,
             Surface::Terrain,
             Surface::Rock,
             Surface::Melt,
@@ -1077,6 +1111,17 @@ mod tests {
             .pipelines()
             .problems(renderer.device(), Pipeline::Sky);
         assert!(problems.is_empty(), "{problems:?}");
+    }
+
+    #[test]
+    fn a_line_never_stays_behind_moved_corners() {
+        let material = Material::lit(glam::Vec4::ONE).with_outline(glam::Vec3::ZERO, 4.0);
+        let outline = |bends| {
+            let own = Own::Shader { version: 1, bends };
+            Look::new(&material, own, false, false).outline()
+        };
+        assert!(outline(false).is_some());
+        assert!(outline(true).is_none());
     }
 
     #[test]

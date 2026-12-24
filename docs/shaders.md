@@ -129,7 +129,9 @@ fn vertex(point: Point) -> Point {
 ```
 
 `point` has `position` and `normal` in the world, `local`, `uv`, `color`, `origin` and
-`time`. The shadow moves too. A file can have `surface`, `vertex` or both.
+`time`. The shadow moves too, but an outline cannot:
+a material whose shader file has `vertex` is drawn without one. A file can have
+`surface`, `vertex` or both.
 
 A mesh only bends where it has corners: a plane with two triangles stays flat. Things
 that move more than 3 meters from their mesh may disappear at the edge of the picture.

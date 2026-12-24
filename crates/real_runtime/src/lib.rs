@@ -9,6 +9,7 @@ mod material;
 mod model;
 mod pack;
 mod parts;
+mod plants;
 mod project;
 mod script;
 mod terrain;
@@ -45,6 +46,7 @@ pub fn plugin(app: &mut App) {
         .add_plugin(real_script::plugin)
         .add_plugin(real_ui::plugin)
         .add_plugin(model::plugin)
+        .add_plugin(plants::plugin)
         .add_plugin(loading::plugin)
         .add_plugin(script::plugin)
         .add_plugin(terrain::plugin)
@@ -56,7 +58,7 @@ pub fn plugin(app: &mut App) {
 }
 
 /// Names of the materials that come with the engine.
-pub const BUILTIN_MATERIALS: [&str; 15] = [
+pub const BUILTIN_MATERIALS: [&str; 20] = [
     "default",
     "water",
     "snow and ice",
@@ -69,6 +71,11 @@ pub const BUILTIN_MATERIALS: [&str; 15] = [
     "path bend",
     "path crossing",
     "railway",
+    "toon",
+    "toon smooth",
+    "toon bands",
+    "toon dots",
+    "toon hatching",
     "terrain",
     "terrain with beach",
     "rock",
@@ -210,12 +217,18 @@ fn add_builtin_assets(world: &mut World) {
 }
 
 fn builtin_material(name: &str) -> Material {
+    let toon = Material::toon(srgb(0.95, 0.52, 0.30));
     let path = |shape| {
         Material::ground()
             .with_path(shape, 0.32)
             .with_path_edge(PathEdge::Dirt, 0.5)
     };
     match name {
+        "toon" => toon,
+        "toon smooth" => toon.with_steps(2, 0.75),
+        "toon bands" => toon.with_steps(4, 0.0),
+        "toon dots" => toon.with_shade_pattern(ShadePattern::Dots, 1.0),
+        "toon hatching" => toon.with_shade_pattern(ShadePattern::Hatching, 1.0),
         "water" => Material::water(),
         "snow and ice" => Material::snow_ice(),
         "grass" => Material::grass(),

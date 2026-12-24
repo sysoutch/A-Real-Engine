@@ -1,0 +1,11 @@
+[package]
+name = "real_plants"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Trees and bushes that grow from a few numbers, for Real Engine"
+
+[dependencies]
+bevy_ecs.workspace = true
+real_engine.workspace = true
+serde.workspace = true

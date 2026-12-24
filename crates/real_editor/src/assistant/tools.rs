@@ -176,10 +176,10 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "objects_create",
-        about: "Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Bush, Sun, Point light, 3D camera, Sprite, \"Lamp (2D)\", Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.",
+        about: "Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Fir, Tree, Bush, Sun, Point light, 3D camera, Sprite, \"Lamp (2D)\", Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.",
         input: r#""properties": {"objects": {"type": "array", "minItems": 1, "items": {"type": "object", "properties": {
             "kind": {"type": "string", "description": "A kind from catalog. Empty if left out."},
-            "prefab": {"type": "string", "description": "A prefab or model of the project, such as models/tree.glb."},
+            "prefab": {"type": "string", "description": "A prefab or model of the project, such as models/chest.glb. Trees and bushes need no model: use the kinds Fir, Tree and Bush, and change their component Plant."},
             "effect": {"type": "string", "description": "A particle effect from catalog, such as fire."},
             "part": {"type": "string", "description": "A ready-made interface part from catalog, such as Main button, Switch, Text field, Dialog or Settings window. It is made of several objects, takes its looks from the theme (see interface_theme) and works with mouse, fingers, keys and a gamepad. Prefer these to a plain Button or Panel."},
             SPEC
@@ -219,7 +219,7 @@ const TOOLS: &[Tool] = &[
     Tool {
         name: "prefab_get",
         about: "Without a name, lists the prefabs and models of the project, how many objects of the scene are made from each, and which model has a low-poly version. With a name, shows the parts that prefab or model is made of.",
-        input: r#""properties": {"prefab": {"type": "string", "description": "Such as prefabs/coin.prefab.ron or models/tree.glb, or just coin."}}"#,
+        input: r#""properties": {"prefab": {"type": "string", "description": "Such as prefabs/coin.prefab.ron or models/chest.glb, or just coin."}}"#,
         run: prefabs::get,
     },
     Tool {
@@ -251,10 +251,10 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "prefab_replace",
-        about: "Makes objects use another prefab or model, such as the low-poly version of a tree. Each object keeps its place, its name if it was its own, the objects inside it and the components that were added to it.",
+        about: "Makes objects use another prefab or model, such as the low-poly version of a chest. Each object keeps its place, its name if it was its own, the objects inside it and the components that were added to it.",
         input: r#""properties": {
             "objects": {"type": "array", "items": OBJECT, "minItems": 1},
-            "with": {"type": "string", "description": "The prefab or model to use instead, such as models/pine_low.glb. prefab_get lists them."},
+            "with": {"type": "string", "description": "The prefab or model to use instead, such as models/chest_low.glb. prefab_get lists them."},
             "all_alike": {"type": "boolean", "description": "Also replace every other object of the scene that is made from the same prefab or model."}
         }, "required": ["objects", "with"]"#,
         run: prefabs::replace,
@@ -438,7 +438,7 @@ const TOOLS: &[Tool] = &[
         about: "Changes a material, or makes a new one. Only the fields that are given change. Colors are linear, not sRGB. Built-in materials cannot be changed: make a copy with `from`. For a surface with code of its own, write a file such as shaders/glass.wgsl into the project (see the real-engine skill) and name it: (shader: Some(\"shaders/glass.wgsl\"), values: {\"fill\": 0.5, \"tint\": (0.8, 0.1, 0.1, 1.0)}, images: {\"dirt\": \"images/dirt.png\"}). Values and images that are not named stay as they are, and the answer tells mistakes in the file. Give a material to an object with object_change and the component MeshRenderer, field material.",
         input: r#""properties": {
             "material": {"type": "string", "description": "Such as materials/rock.material.ron, or just rock."},
-            "from": {"type": "string", "description": "For a new material: the material to copy, such as water, grass, \"snow and ice\" or one of the project's."},
+            "from": {"type": "string", "description": "For a new material: the material to copy, such as water, grass, \"snow and ice\", toon or one of the project's."},
             "change": {"type": "string", "description": "As in a material file, for example (color: (0.8, 0.2, 0.1, 1.0), params: (0.4, 1.0, 0.0, 0.0))."}
         }, "required": ["material"]"#,
         run: material_set,
@@ -1718,6 +1718,23 @@ fn settings_of(file: &MaterialFile) -> String {
     }
     if file.surface == Surface::Ground {
         text += &ground_kinds();
+    }
+    if file.surface == Surface::Toon {
+        let kinds = ShadePattern::ALL.map(|kind| format!("{} {kind:?}", short(kind.number())));
+        let _ = writeln!(
+            text,
+            "color2 is what the color is multiplied with in the shade. The 2nd number of extra is \
+             what draws the shade: {}. Dots and lines take the place of the steps.",
+            kinds.join(", ")
+        );
+    }
+    if matches!(
+        file.surface,
+        Surface::Lit | Surface::Toon | Surface::SnowIce
+    ) {
+        text +=
+            "outline draws a line around the object: red, green, blue, and its width in pixels \
+                 of a picture that is 1080 high (0 for none, 3 is usual).\n";
     }
     if let Some(what) = MaterialFile::texture_use(file.surface) {
         let _ = writeln!(text, "Its texture is used as: {what}");

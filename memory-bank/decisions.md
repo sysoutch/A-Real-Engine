@@ -22,6 +22,8 @@
 | Text | `cosmic-text` 0.19, with the font from `epaint_default_fonts` | Plain Rust, so it works in the browser; handles all scripts and right-to-left text |
 | Models | glTF only, a file acts as a prefab | Open format that all tools export; FBX has no good reader in plain Rust |
 | Bump textures | Directions come from neighboring pixels, not stored tangents | Works on every mesh, with less memory. Slightly less exact than tangents |
+| Trees and bushes | Grown by the engine from a few numbers (`real_plants`), trunk and crown as two parts, no models | Chosen by the user: looks better than generated models, any number of variants without files, and fewer triangles |
+| Cartoon look | A surface of its own, `Surface::Toon`, and an outline for every solid material: the far side of the mesh once more, moved out along smoothed normals | Chosen by the user to be built in. Works in WebGL, needs no picture of the edges, and costs one more draw only where it is used |
 | three.js | Not supported directly | It is its own renderer; glTF models carry over |
 | Scenes | RON text files | Readable and easy to diff |
 | Platforms | Windows, web, Android, then Linux, macOS, iOS | Consoles need licensed SDKs |

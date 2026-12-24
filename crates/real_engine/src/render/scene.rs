@@ -192,6 +192,12 @@ pub enum Surface {
     /// [`Material::with_path_edge`]. For `emissive` see
     /// [`Material::with_path`].
     Ground,
+    /// Drawn like a cartoon. `color2` is what the color is multiplied with in
+    /// the shade. `params` is the number of steps from light to shade, how
+    /// soft they are, the size of the highlight, and the light around the
+    /// rim. `extra` is how much lies in the shade, what the shade is drawn
+    /// with, see [`Material::with_shade_pattern`], and how large that is.
+    Toon,
     /// Ground made of volume, from the crate `real_terrain`: grass in `color`,
     /// rock in `color2`, sand in `emissive` and earth in the first three
     /// numbers of `extra`. The fourth is how much the layers of the rock
@@ -213,6 +219,34 @@ pub enum Surface {
     /// makes it from the material of a thing when that is hit, see
     /// [`Material::melting`]. Its meshes bring [`Mesh::heat`].
     Melt,
+}
+
+/// What draws the shade of a [`Surface::Toon`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ShadePattern {
+    /// Plain color, in steps.
+    #[default]
+    Plain,
+    /// Dots that grow as it gets darker, as in printed comics.
+    Dots,
+    Lines,
+    /// Lines, and more lines across them where it is darkest.
+    Hatching,
+}
+
+impl ShadePattern {
+    pub const ALL: [Self; 4] = [Self::Plain, Self::Dots, Self::Lines, Self::Hatching];
+
+    /// What stands for it in the numbers of a material. Also in `shader.wgsl`.
+    pub fn number(self) -> f32 {
+        self as u32 as f32
+    }
+
+    pub fn from_number(number: f32) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|pattern| pattern.number() == number)
+    }
 }
 
 /// How a [`Surface::Lit`] material uses the alpha of its color and texture.
@@ -292,6 +326,10 @@ pub struct Material {
     pub double_sided: bool,
     /// Show the plain color, without light, shadow or fog.
     pub unlit: bool,
+    /// A line around the object: its color, and its width in pixels of a
+    /// picture that is 1080 high. Zero wide for none. Only for solid materials
+    /// of [`Surface::Lit`], [`Surface::Toon`] and [`Surface::SnowIce`].
+    pub outline: Vec4,
     /// A piece of the project's own shader code. Only for [`Surface::Lit`],
     /// and without `height_texture`.
     pub shader: Option<Handle<Shader>>,
@@ -314,8 +352,58 @@ impl Material {
             }
             Surface::Ground => self.extra.x > 0.0,
             Surface::Water => true,
-            Surface::SnowIce | Surface::Grass | Surface::Terrain => false,
+            Surface::SnowIce | Surface::Grass | Surface::Toon | Surface::Terrain => false,
         }
+    }
+
+    /// Whether a line is drawn around it.
+    pub(super) fn has_outline(&self) -> bool {
+        let solid = matches!(
+            self.surface,
+            Surface::Lit | Surface::Toon | Surface::SnowIce | Surface::Rock | Surface::Melt
+        );
+        solid && self.outline.w > 0.0 && self.transparency == Transparency::None
+    }
+
+    /// Drawn like a cartoon: a light color, a colored shade with a crisp edge,
+    /// a highlight, a bright rim and an outline.
+    pub fn toon(color: Vec4) -> Self {
+        Self {
+            surface: Surface::Toon,
+            color2: Vec4::new(0.40, 0.38, 0.78, 0.0),
+            params: Vec4::new(2.0, 0.0, 0.35, 0.3),
+            extra: Vec4::new(0.5, 0.0, 1.0, 0.0),
+            outline: Vec4::new(0.016, 0.01, 0.03, 3.0),
+            ..Self::lit(color)
+        }
+    }
+
+    /// How many steps a [`Surface::Toon`] has from light to shade, from 2 to
+    /// 6, and how soft they are: 0 for crisp ones, 1 for a smooth ramp.
+    pub fn with_steps(mut self, steps: u32, softness: f32) -> Self {
+        self.params.x = steps as f32;
+        self.params.y = softness;
+        self
+    }
+
+    /// What the color of a [`Surface::Toon`] is multiplied with in the shade.
+    pub fn with_shade(mut self, tint: Vec3) -> Self {
+        self.color2 = tint.extend(self.color2.w);
+        self
+    }
+
+    /// Draws the shade of a [`Surface::Toon`] with dots or lines. A `size` of 1
+    /// is usual.
+    pub fn with_shade_pattern(mut self, pattern: ShadePattern, size: f32) -> Self {
+        self.extra.y = pattern.number();
+        self.extra.z = size;
+        self
+    }
+
+    /// Draws a line around the object, see [`Material::outline`].
+    pub fn with_outline(mut self, color: Vec3, width: f32) -> Self {
+        self.outline = color.extend(width);
+        self
     }
 
     pub fn lit(color: Vec4) -> Self {
@@ -334,6 +422,7 @@ impl Material {
             transparency: Transparency::None,
             double_sided: false,
             unlit: false,
+            outline: Vec4::ZERO,
             shader: None,
             values: BTreeMap::new(),
             images: BTreeMap::new(),
@@ -343,6 +432,15 @@ impl Material {
     pub fn metallic_roughness(mut self, metallic: f32, roughness: f32) -> Self {
         self.params.x = metallic;
         self.params.y = roughness;
+        self
+    }
+
+    /// Lets a [`Surface::Lit`] material with [`Transparency::Cutout`] sway in
+    /// the wind, such as the crown of a tree: `meters` is how far it goes four
+    /// meters above its object. The object itself stays where it is.
+    pub fn with_sway(mut self, meters: f32) -> Self {
+        // The other surfaces have their second color there.
+        self.color2.w = meters;
         self
     }
 
