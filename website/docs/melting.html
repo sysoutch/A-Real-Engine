@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rock that melts, with beams, lasers and plasma – A Real Engine</title>
+<meta name="description" content="Rock that glows, runs down and gets real holes, and four ready-made weapons that do it. A guide to A Real Engine, the free game engine for 2D and 3D.">
+<link rel="canonical" href="https://arealengine.com/docs/melting.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="A Real Engine">
+<meta property="og:title" content="Rock that melts, with beams, lasers and plasma – A Real Engine">
+<meta property="og:description" content="Rock that glows, runs down and gets real holes, and four ready-made weapons that do it.">
+<meta property="og:url" content="https://arealengine.com/docs/melting.html">
+<meta property="og:image" content="https://arealengine.com/img/share/docs-melting.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Rock that melts, with beams, lasers and plasma, next to a picture from this guide.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Rock that melts, with beams, lasers and plasma – A Real Engine">
+<meta name="twitter:description" content="Rock that glows, runs down and gets real holes, and four ready-made weapons that do it.">
+<meta name="twitter:image" content="https://arealengine.com/img/share/docs-melting.jpg">
+<link rel="alternate" type="text/markdown" href="melting.md">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Rock that melts","item":"https://arealengine.com/docs/melting.html"}]},{"@type":"TechArticle","headline":"Rock that melts, with beams, lasers and plasma","description":"Rock that glows, runs down and gets real holes, and four ready-made weapons that do it.","url":"https://arealengine.com/docs/melting.html","inLanguage":"en","dateModified":"2026-12-24","image":["https://arealengine.com/img/docs/melt-beam.webp","https://arealengine.com/img/docs/melt-states.webp","https://arealengine.com/img/docs/melt-weapons.webp","https://arealengine.com/img/docs/melt-quarry.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="icon" href="../img/favicon.svg" sizes="any" type="image/svg+xml">
+<link rel="icon" href="../img/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="../img/icon-180.png">
+<link rel="stylesheet" href="../css/site.css">
+<script src="../js/site.js" defer></script>
+</head>
+<body class="docs-page">
+<!-- Made by tools/update.mjs. Change the file in docs/ instead. -->
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <a class="name" href="../"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round"><polygon points="6,26 20,10 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="20,10 44,10 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%)"/><polygon points="20,10 32,26 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 42,26 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 58,26 42,26" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="6,26 22,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="22,26 32,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="32,26 42,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="42,26 58,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%);stroke:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%)"/></g></svg>A Real Engine</a>
+  <nav aria-label="Main">
+    <a href="../#scripts">Scripts</a>
+    <a href="../#editor">Editor</a>
+    <a href="../#platforms">Platforms</a>
+    <a href="../#start">Get started</a>
+    <a href="./">Docs</a>
+  </nav>
+</header>
+<div class="wide docs">
+<aside aria-label="Guides">
+  <a href="projects.html">Starting a project</a>
+  <a href="assistant.html">Working with an assistant</a>
+  <a href="assistant-tools.html">The assistant's tools</a>
+  <a href="scripting.html">Scripting in Lua</a>
+  <a href="javascript.html">Scripting in JavaScript and TypeScript</a>
+  <a href="csharp.html">Scripting in C#</a>
+  <a href="rust.html">Games in Rust</a>
+  <a href="script-api.html">Script functions</a>
+  <a href="models.html">3D models</a>
+  <a href="2d.html">2D games</a>
+  <a href="animation.html">Animation</a>
+  <a href="landscape.html">Landscapes</a>
+  <a href="terrain.html">Ground to dig in</a>
+  <a href="melting.html" aria-current="page">Rock that melts</a>
+  <a href="shaders.html">Shaders</a>
+  <a href="worlds.html">Worlds from text</a>
+  <a href="interface.html">User interfaces</a>
+  <a href="questions.html">Common questions</a>
+</aside>
+<main id="main"><article>
+<h1 id="rock-that-melts">Rock that melts</h1>
+<p>Rock, walls and pillars can melt while the game runs. Where they are hit, they glow, run down and get holes that one can look and walk through. Then they cool down to scorched glass. Four ready-made weapons do this, and your own scripts can.</p>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/melt-beam.webp"><img src="../img/docs/melt-beam.webp" srcset="../img/docs/melt-beam-small.webp 1000w, ../img/docs/melt-beam.webp 1600w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1600" height="900" loading="lazy" alt="A boulder that is melted open by a beam"></a><figcaption>The heat beam opens a boulder with a crystal inside</figcaption></figure>
+<h2 id="rock-and-a-weapon-in-one-minute">Rock and a weapon in one minute</h2>
+<ol><li>Choose <strong>Create &gt; Melting &gt; Meltable rock</strong>. It appears on the ground.</li><li>Choose <strong>Create &gt; Melting &gt; Heat beam</strong>. It goes into the hand of the scene's camera by itself. Any camera will do, a first-person preset is the most fun.</li><li>Press Play, look at the rock and hold the left mouse button.</li></ol>
+<p>To make something of your own melt, select it and add the component <strong>Meltable</strong>. It needs a mesh. A model works too: add it to the topmost object of the model. Things are solid if they have a <strong>Collider</strong> or a <strong>MeshCollider</strong>, and then what is solid follows the holes.</p>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/melt-states.webp"><img src="../img/docs/melt-states.webp" srcset="../img/docs/melt-states-small.webp 1000w, ../img/docs/melt-states.webp 1604w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1604" height="420" loading="lazy" alt="The states of melting rock"></a><figcaption>Cold, glowing, running down, a crater, a hole, and cooled down</figcaption></figure>
+<h2 id="the-four-weapons">The four weapons</h2>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Weapon</th><th scope="col">What it does</th></tr></thead><tbody><tr><td><strong>Heat beam</strong></td><td>A wide beam that heats rock until it runs</td></tr><tr><td><strong>Cutting laser</strong></td><td>A thin beam that cuts deep</td></tr><tr><td><strong>Plasma cannon</strong></td><td>Bolts that blast a crater at once</td></tr><tr><td><strong>Thermite launcher</strong></td><td>Charges that stick where they land and burn their way in for six seconds</td></tr></tbody></table></div>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/melt-weapons.webp"><img src="../img/docs/melt-weapons.webp" srcset="../img/docs/melt-weapons-small.webp 1000w, ../img/docs/melt-weapons.webp 1604w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1604" height="904" loading="lazy" alt="The four weapons"></a><figcaption>Heat beam, cutting laser, plasma cannon and thermite launcher</figcaption></figure>
+<p>They bring their beam, sparks, smoke, light and sounds. The component <strong>MeltWeapon</strong> has their settings:</p>
+<ul><li><strong>Kind</strong>: which of the four it is.</li><li><strong>On click</strong>: the left mouse button and the right trigger of a gamepad fire.</li><li><strong>Firing</strong>: fires all the time, for machines.</li><li><strong>Aim</strong>: at the middle of the screen, at the mouse, or forward, where the weapon itself points.</li><li><strong>Power</strong> and <strong>Size</strong>: how quickly things melt, and how large the holes get.</li><li><strong>Range</strong>, <strong>Color</strong> and <strong>Volume</strong>.</li><li><strong>Muzzle</strong>: where shots begin, if you give the weapon a model of your own.</li></ul>
+<p>How it looks in the hand is up to its <strong>Mesh renderer</strong>: choose the mesh and the material with the name of the weapon there, or your own.</p>
+<h2 id="what-melts-and-how">What melts, and how</h2>
+<p>The component <strong>Meltable</strong> has these settings:</p>
+<ul><li><strong>Detail</strong>: how fine the holes are. The longest side is divided into so many cells. 64 is right for a boulder of three meters. Give long walls more, or build them from several pieces.</li><li><strong>Hardness</strong>: harder things melt more slowly.</li><li><strong>Cooling</strong> and <strong>Spreading</strong>: how quickly it gets cold, and how quickly heat goes through it.</li><li><strong>Dripping</strong>: how much runs down.</li><li><strong>Inside</strong> and <strong>Glow</strong>: the color where it broke open, and how strong it shines.</li><li><strong>Solid</strong>: turn it off, and what is solid keeps its first shape.</li></ul>
+<p>The material <strong>rock</strong> and the meshes <strong>rock</strong>, <strong>tall rock</strong> and <strong>flat rock</strong> come with the engine. Other materials melt too, and keep their colors where they were not hit.</p>
+<h2 id="in-scripts">In scripts</h2>
+<p>Heat something without a weapon, for example around a torch or a lava pool:</p>
+<pre tabindex="0"><code><span class="k">function</span> Torch:update(dt)
+    <span class="c">-- Place, radius, and how much hotter it gets in one second.</span>
+    melt.heat(self.entity.world_position, 0.5, 4 * dt)
+<span class="k">end</span></code></pre>
+<p>Rock softens at a heat of 1.5, and nothing gets hotter than 3. With a second place at the end, <code>melt.heat(from, 0.2, 9 * dt, to)</code> heats along a line. An explosion cuts its crater at once:</p>
+<pre tabindex="0"><code>melt.blast(place, 1.2)</code></pre>
+<p>Ask what happened:</p>
+<pre tabindex="0"><code><span class="k">if</span> melt.gone(find(<span class="s">&quot;Door&quot;</span>)) &gt; 0.3 <span class="k">then</span>
+    find(<span class="s">&quot;Hint&quot;</span>).text = <span class="s">&quot;The way is free&quot;</span>
+<span class="k">end</span></code></pre>
+<p><code>melt.gone</code> gives how much of an object is gone, from 0 to 1. <code>melt.temperature(place)</code> says how hot it is there, <code>melt.is_hot()</code> whether anything still glows, and <code>melt.ray(origin, direction)</code> what a look through the holes meets. <code>melt.reset()</code> makes everything whole again.</p>
+<p>Weapons listen to scripts as well. This turret burns whoever comes near, and the rock in between:</p>
+<pre tabindex="0"><code><span class="k">function</span> Turret:update()
+    <span class="k">local</span> player = find(<span class="s">&quot;Player&quot;</span>)
+    <span class="k">local</span> near = player.position:distance(self.entity.position) &lt; 12
+    melt.aim(self.entity, player.position)
+    melt.hold(self.entity, near)
+<span class="k">end</span></code></pre>
+<p><code>melt.fire(weapon)</code> shoots once, and <code>melt.target(weapon)</code> says what it hits. For phones, give fingers a button: <code>melt.hold(weapon, button.held)</code>. In C# the same functions are in <code>Melt</code>, such as <code>Melt.Blast(place, 1.2f)</code>. In JavaScript two words are written together, as in <code>melt.isHot()</code>. All of them are in the <a href="script-api.html">script functions</a>.</p>
+<h2 id="in-rust">In Rust</h2>
+<p>The crate is <code>real_melt</code>, and the weapons are in <code>real_runtime</code>:</p>
+<pre tabindex="0"><code><span class="k">let</span> hole = real_melt::Heat { melt: 1.5, ..real_melt::Heat::ball(place, 0.6, 2.0) };
+real_melt::heat(world, &amp;hole);</code></pre>
+<h2 id="meltdown">Meltdown</h2>
+<p><code>games/meltdown</code> is a small game with all of this: a quarry, five crystals locked up in rock, and all four weapons. It works with a mouse, a gamepad and fingers. Open it in the editor, or play it:</p>
+<pre tabindex="0"><code>cargo run -p real_demos --example meltdown</code></pre>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/melt-quarry.webp"><img src="../img/docs/melt-quarry.webp" srcset="../img/docs/melt-quarry-small.webp 1000w, ../img/docs/melt-quarry.webp 1600w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1600" height="900" loading="lazy" alt="The quarry of Meltdown"></a><figcaption>Meltdown: the light of the crystals shows where they are</figcaption></figure>
+<h2 id="good-to-know">Good to know</h2>
+<ul><li>Rock that is cold costs nothing. While something glows, the heat takes some time of the processor, and more <strong>Detail</strong> takes more.</li><li>On the lower quality levels the rock has simpler light and fewer sparks fly. The holes stay the same.</li><li>Things that fall and roll, with a dynamic <strong>RigidBody</strong>, get holes too, but keep the shape they had for collisions.</li><li>Small pieces that lose their hold fall down. Large ones stay where they are.</li><li>Holes are not kept in saved games.</li><li>Closed meshes work best. A plane has no inside that could melt.</li><li>Ground is another matter: <a href="terrain.html">ground to dig in</a> can be dug, but does not melt.</li></ul>
+</article></main>
+</div>
+<footer>
+  <div class="wide">
+    <div class="pocket" data-gems="../">
+      <p class="pocket-text" role="status">A Real Engine. As opposed to the other kind.</p>
+    </div>
+    <div class="end">
+      <div class="about">
+        <p class="name"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round"><polygon points="6,26 20,10 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="20,10 44,10 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%)"/><polygon points="20,10 32,26 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 42,26 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 58,26 42,26" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="6,26 22,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="22,26 32,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="32,26 42,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="42,26 58,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%);stroke:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%)"/></g></svg>A Real Engine</p>
+        <p>Open source under the <a href="../license.txt">MIT license</a>. Use it for anything, also for games you sell. The code is on <a href="https://github.com/sysoutch/A-Real-Engine">GitHub</a>.</p>
+      </div>
+      <nav aria-label="Guides">
+        <p class="label">Guides</p>
+        <a href="../docs/projects.html">Starting a project</a>
+        <a href="../docs/assistant.html">Working with an assistant</a>
+        <a href="../docs/assistant-tools.html">The assistant's tools</a>
+        <a href="../docs/scripting.html">Scripting in Lua</a>
+        <a href="../docs/javascript.html">Scripting in JavaScript and TypeScript</a>
+        <a href="../docs/csharp.html">Scripting in C#</a>
+        <a href="../docs/rust.html">Games in Rust</a>
+        <a href="../docs/script-api.html">Script functions</a>
+        <a href="../docs/models.html">3D models</a>
+        <a href="../docs/2d.html">2D games</a>
+        <a href="../docs/animation.html">Animation</a>
+        <a href="../docs/landscape.html">Landscapes</a>
+        <a href="../docs/terrain.html">Ground to dig in</a>
+        <a href="../docs/melting.html">Rock that melts</a>
+        <a href="../docs/shaders.html">Shaders</a>
+        <a href="../docs/worlds.html">Worlds from text</a>
+        <a href="../docs/interface.html">User interfaces</a>
+        <a href="../docs/questions.html">Common questions</a>
+      </nav>
+      <a class="maker" href="https://urage.net/">
+        <img src="../img/urage-small.webp" width="72" height="72" alt="">
+        <span><span class="label">Made by URage</span>We got angry at other engines, so we built one.</span>
+      </a>
+    </div>
+    <p class="small">All pictures and clips on this page come from the engine. The text is set in Ubuntu (<a href="../fonts/Ubuntu-license.txt">license</a>) and Hack (<a href="../fonts/Hack-Regular-license.txt">license</a>), the fonts of its editor, and the headings in Bricolage Grotesque (<a href="../fonts/BricolageGrotesque-license.txt">license</a>). The icons are from Phosphor (<a href="../icons/Phosphor-license.txt">license</a>). No gems were harmed in the making of this website.</p>
+  </div>
+</footer>
+</body>
+</html>

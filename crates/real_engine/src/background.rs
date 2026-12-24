@@ -3,6 +3,7 @@
 //! On a computer a thread does it. Browsers have none for this, so there the
 //! game does a small step now and then, as it does for songs.
 
+#[cfg(not(target_arch = "wasm32"))]
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 /// Something that can be done in small steps.

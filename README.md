@@ -55,7 +55,7 @@ C# scripts also need the .NET SDK 10.
   [all script functions](docs/script-api.md)
 - [Games in Rust](docs/rust.md), without the editor or together with it
 - [3D models](docs/models.md)
-- [Landscapes](docs/landscape.md) and [ground to dig in](docs/terrain.md)
+- [Landscapes](docs/landscape.md), [ground to dig in](docs/terrain.md) and [rock that melts](docs/melting.md)
 - [Shaders](docs/shaders.md) of your own, for liquids, glass, bullet holes and more
 - [Animation](docs/animation.md)
 - [User interfaces](docs/interface.md)

@@ -598,6 +598,38 @@ Changes single settings of an object's particle effect, and leaves the others al
 - `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
 - `set`: Settings by name, as particles_get shows them, for example {"rate": 60, "lifetime": [0.5, 1.2], "gravity": [0, 2, 0], "shape": "Cone(angle: 0.3, radius: 0.2)", "color": [[0, [1, 0.6, 0.2, 1]], [1, [1, 0, 0, 0]]]}.
 
+## melt_make
+
+Lets objects with a mesh melt: hit by a weapon from melt_weapon, or by the script functions melt.heat and melt.blast, they glow, run down and get holes that one can see and fall through, and cool down to scorched glass. For rocks, walls, pillars, floors and closed models up to about 10 meters. Costs nothing until something is hot. For a new rock, use objects_create with the kind Meltable rock. For a landscape that is dug, use terrain_make.
+
+- `cooling`: How quickly it gets cold again. 1 is usual.
+- `detail`: How many cells the longest side has, 16 to 128. 64 if left out. For long walls more.
+- `dripping`: How much of it runs down. 1 is usual, 0 for none.
+- `glow`: How strong hot places shine. 1 is usual.
+- `hardness`: 1 is rock. Less melts sooner.
+- `inside`: The color where it broke open.
+- `objects`, needed: Numbers or names.
+- `solid`: false: what is solid keeps its first shape.
+- `spreading`: How quickly heat goes through it. 1 is usual.
+
+## melt_weapon
+
+Puts a weapon that melts things into a hand: `heat_beam` heats rock until it runs, `laser` cuts thin and deep, `plasma` shoots bolts that blast craters, `thermite` shoots charges that stick and burn their way in. It brings its model, beam, sparks, smoke, light and sound. For turrets, use another object as `parent`, `aim` forward and on_click false, and let a script call melt.aim and melt.hold.
+
+- `aim`: At the middle of the screen, at the mouse, or where the weapon points. view if left out. One of: view, mouse, forward.
+- `color`: Of the beam or the bolts. That of its kind if left out.
+- `kind`, needed: One of: heat_beam, laser, plasma, thermite.
+- `name`
+- `on_click`: false: only scripts fire it.
+- `parent`: What holds it: a number or a name. The 3D camera if left out.
+- `position`: Seen from its parent. A place at the lower right of the view if left out.
+- `power`: How quickly things melt. 1 is usual.
+- `range`: In meters. 80 if left out.
+- `rotation`: Degrees around x, y and z. It shoots along its negative z axis.
+- `scale`
+- `size`: How large holes get. 1 is usual.
+- `volume`: Of its sounds, 0 to 1.
+
 ## terrain_make
 
 Makes ground of volume: land that can have caves, tunnels, arches and overhangs, and that players can dig in while the game runs. It is solid, and gets rock on walls, sand on ledges near water and grass on flat tops by itself. `arch` is a river with a rock arch over it and two tunnels lit from inside, `cliffs` a river between cliffs, both with water; then `hills` and `flat`. Shape it further with terrain_shape. Take away other flat ground at the same place. For whole landscapes from a description use world_build instead.
@@ -2414,6 +2446,17 @@ for how to write scripts. Arguments in brackets can be left out.
 - `loading.start(name)`: Loads a scene, a prefab, a model or an image before all others, because the game needs it soon
 - `material.get(material, name)`: A value of a material's shader file
 - `material.set(material, name, [value])`: Changes a value of a material's shader file for everything that has the material, until the game ends: `material.set("glass", "tint", "#c2410c")`. Without a value it is as the shader file says
+- `melt.aim(weapon, [place])`: Lets a weapon shoot at a place, for enemies and machines. Without a place it aims by its own setting again
+- `melt.blast(place, radius, [power])`: Cuts a glowing crater into everything Meltable around a place at once. Gives whether anything was there
+- `melt.fire(weapon)`: Lets an object with a MeltWeapon shoot once
+- `melt.gone(object)`: How much of a Meltable object is gone, from 0 to 1
+- `melt.heat(place, radius, heat, [to])`: Heats everything Meltable around a place, or along a line to a second place. Rock softens at 1.5 and nothing gets hotter than 3. For something that goes on, multiply the heat with the seconds that passed. Gives whether anything was there
+- `melt.hold(weapon, on)`: Holds the trigger of an object with a MeltWeapon, or lets it go. The same as its setting `firing`
+- `melt.is_hot([object])`: Whether an object still glows somewhere, or anything at all
+- `melt.ray(origin, direction, [distance])`: The first Meltable thing in a direction, seen through its holes, or nil: a table with `object`, `point`, `normal` and `distance`
+- `melt.reset([object])`: Makes an object whole and cold again, or everything
+- `melt.target(weapon)`: What a weapon that fires hits right now, or nil: a table with `object`, `point`, `normal`, `distance` and `melts`, which is true for something Meltable
+- `melt.temperature(place)`: How hot a Meltable thing is at a place: 0 is cold, rock softens at 1.5, 3 is white hot
 - `particles.play(effect, place, [options])`: Shows `"fire"`, `"embers"`, `"smoke"`, `"sparks"`, `"explosion"`, `"snow"`, `"rain"`, `"splash"`, `"magic"`, `"glitter"`, `"confetti"` or `"dust"` once. Options: `scale`
 - `physics.at(place)`: A list of the objects with a collider around a point, for example under the mouse
 - `physics.near(place, radius, [ignore])`: A list of the objects with a collider that reach into a ball or circle
@@ -2552,6 +2595,17 @@ loading.progress(name?: string): number
 loading.start(name: string): void
 material.get(material: string, name: string): number | Vector | number[] | null
 material.set(material: string, name: string, value?: number | Vector | number[] | string | null): void
+melt.aim(weapon: Entity, place?: Vector | null): void
+melt.blast(place: Vector, radius: number, power?: number): boolean
+melt.fire(weapon: Entity): void
+melt.gone(object: Entity): number
+melt.heat(place: Vector, radius: number, heat: number, to?: Vector | null): boolean
+melt.hold(weapon: Entity, on: boolean): void
+melt.isHot(object?: Entity | null): boolean
+melt.ray(origin: Vector, direction: Vector, distance?: number | null): { object: Entity; point: Vector; normal: Vector; distance: number } | null
+melt.reset(object?: Entity | null): void
+melt.target(weapon: Entity): { object: Entity | null; point: Vector; normal: Vector; distance: number; melts: boolean } | null
+melt.temperature(place: Vector): number
 particles.play(effect: string, place: Vector, options?: { scale?: number }): void
 physics.at(place: Vector): Entity[]
 physics.near(place: Vector, radius: number, ignore?: Entity | null): Entity[]
@@ -3779,6 +3833,157 @@ cargo run -p real_demos --example gem_digger
 - It is dark inside of caves. Put lights there.
 - Far away, the ground is drawn with fewer triangles by itself.
 - Phones that refuse the full picture of the ground show a simpler one.
+
+---
+
+# Rock that melts
+
+Rock, walls and pillars can melt while the game runs. Where they are hit, they
+glow, run down and get holes that one can look and walk through. Then they cool
+down to scorched glass. Four ready-made weapons do this, and your own scripts can.
+
+![A boulder that is melted open by a beam](https://arealengine.com/img/docs/melt-beam.webp "The heat beam opens a boulder with a crystal inside")
+
+## Rock and a weapon in one minute
+
+1. Choose **Create > Melting > Meltable rock**. It appears on the ground.
+2. Choose **Create > Melting > Heat beam**. It goes into the hand of the scene's
+   camera by itself. Any camera will do, a first-person preset is the most fun.
+3. Press Play, look at the rock and hold the left mouse button.
+
+To make something of your own melt, select it and add the component **Meltable**.
+It needs a mesh. A model works too: add it to the topmost object of the model.
+Things are solid if they have a **Collider** or a **MeshCollider**, and then what is
+solid follows the holes.
+
+![The states of melting rock](https://arealengine.com/img/docs/melt-states.webp "Cold, glowing, running down, a crater, a hole, and cooled down")
+
+## The four weapons
+
+| Weapon | What it does |
+| --- | --- |
+| **Heat beam** | A wide beam that heats rock until it runs |
+| **Cutting laser** | A thin beam that cuts deep |
+| **Plasma cannon** | Bolts that blast a crater at once |
+| **Thermite launcher** | Charges that stick where they land and burn their way in for six seconds |
+
+![The four weapons](https://arealengine.com/img/docs/melt-weapons.webp "Heat beam, cutting laser, plasma cannon and thermite launcher")
+
+They bring their beam, sparks, smoke, light and sounds. The component
+**MeltWeapon** has their settings:
+
+- **Kind**: which of the four it is.
+- **On click**: the left mouse button and the right trigger of a gamepad fire.
+- **Firing**: fires all the time, for machines.
+- **Aim**: at the middle of the screen, at the mouse, or forward, where the weapon
+  itself points.
+- **Power** and **Size**: how quickly things melt, and how large the holes get.
+- **Range**, **Color** and **Volume**.
+- **Muzzle**: where shots begin, if you give the weapon a model of your own.
+
+How it looks in the hand is up to its **Mesh renderer**: choose the mesh and the material
+with the name of the weapon there, or your own.
+
+## What melts, and how
+
+The component **Meltable** has these settings:
+
+- **Detail**: how fine the holes are. The longest side is divided into so many
+  cells. 64 is right for a boulder of three meters. Give long walls more, or build
+  them from several pieces.
+- **Hardness**: harder things melt more slowly.
+- **Cooling** and **Spreading**: how quickly it gets cold, and how quickly heat goes
+  through it.
+- **Dripping**: how much runs down.
+- **Inside** and **Glow**: the color where it broke open, and how strong it shines.
+- **Solid**: turn it off, and what is solid keeps its first shape.
+
+The material **rock** and the meshes **rock**, **tall rock** and **flat rock** come with
+the engine. Other materials melt too, and keep their colors where they were not hit.
+
+## In scripts
+
+Heat something without a weapon, for example around a torch or a lava pool:
+
+```lua
+function Torch:update(dt)
+    -- Place, radius, and how much hotter it gets in one second.
+    melt.heat(self.entity.world_position, 0.5, 4 * dt)
+end
+```
+
+Rock softens at a heat of 1.5, and nothing gets hotter than 3. With a second place
+at the end, `melt.heat(from, 0.2, 9 * dt, to)` heats along a line. An explosion cuts
+its crater at once:
+
+```lua
+melt.blast(place, 1.2)
+```
+
+Ask what happened:
+
+```lua
+if melt.gone(find("Door")) > 0.3 then
+    find("Hint").text = "The way is free"
+end
+```
+
+`melt.gone` gives how much of an object is gone, from 0 to 1. `melt.temperature(place)`
+says how hot it is there, `melt.is_hot()` whether anything still glows, and
+`melt.ray(origin, direction)` what a look through the holes meets. `melt.reset()` makes
+everything whole again.
+
+Weapons listen to scripts as well. This turret burns whoever comes near, and the
+rock in between:
+
+```lua
+function Turret:update()
+    local player = find("Player")
+    local near = player.position:distance(self.entity.position) < 12
+    melt.aim(self.entity, player.position)
+    melt.hold(self.entity, near)
+end
+```
+
+`melt.fire(weapon)` shoots once, and `melt.target(weapon)` says what it hits. For
+phones, give fingers a button: `melt.hold(weapon, button.held)`. In C# the same
+functions are in `Melt`, such as `Melt.Blast(place, 1.2f)`. In JavaScript two words are
+written together, as in `melt.isHot()`. All of them are in the
+[script functions](https://arealengine.com/docs/script-api.md).
+
+## In Rust
+
+The crate is `real_melt`, and the weapons are in `real_runtime`:
+
+```rust
+let hole = real_melt::Heat { melt: 1.5, ..real_melt::Heat::ball(place, 0.6, 2.0) };
+real_melt::heat(world, &hole);
+```
+
+## Meltdown
+
+`games/meltdown` is a small game with all of this: a quarry, five crystals locked up
+in rock, and all four weapons. It works with a mouse, a gamepad and fingers. Open it
+in the editor, or play it:
+
+```
+cargo run -p real_demos --example meltdown
+```
+
+![The quarry of Meltdown](https://arealengine.com/img/docs/melt-quarry.webp "Meltdown: the light of the crystals shows where they are")
+
+## Good to know
+
+- Rock that is cold costs nothing. While something glows, the heat takes some time of
+  the processor, and more **Detail** takes more.
+- On the lower quality levels the rock has simpler light and fewer sparks fly. The
+  holes stay the same.
+- Things that fall and roll, with a dynamic **RigidBody**, get holes too, but keep the
+  shape they had for collisions.
+- Small pieces that lose their hold fall down. Large ones stay where they are.
+- Holes are not kept in saved games.
+- Closed meshes work best. A plane has no inside that could melt.
+- Ground is another matter: [ground to dig in](https://arealengine.com/docs/terrain.md) can be dug, but does not melt.
 
 ---
 

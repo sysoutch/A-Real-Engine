@@ -232,6 +232,38 @@ Changes single settings of an object's particle effect, and leaves the others al
 - `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
 - `set`: Settings by name, as particles_get shows them, for example {"rate": 60, "lifetime": [0.5, 1.2], "gravity": [0, 2, 0], "shape": "Cone(angle: 0.3, radius: 0.2)", "color": [[0, [1, 0.6, 0.2, 1]], [1, [1, 0, 0, 0]]]}.
 
+## melt_make
+
+Lets objects with a mesh melt: hit by a weapon from melt_weapon, or by the script functions melt.heat and melt.blast, they glow, run down and get holes that one can see and fall through, and cool down to scorched glass. For rocks, walls, pillars, floors and closed models up to about 10 meters. Costs nothing until something is hot. For a new rock, use objects_create with the kind Meltable rock. For a landscape that is dug, use terrain_make.
+
+- `cooling`: How quickly it gets cold again. 1 is usual.
+- `detail`: How many cells the longest side has, 16 to 128. 64 if left out. For long walls more.
+- `dripping`: How much of it runs down. 1 is usual, 0 for none.
+- `glow`: How strong hot places shine. 1 is usual.
+- `hardness`: 1 is rock. Less melts sooner.
+- `inside`: The color where it broke open.
+- `objects`, needed: Numbers or names.
+- `solid`: false: what is solid keeps its first shape.
+- `spreading`: How quickly heat goes through it. 1 is usual.
+
+## melt_weapon
+
+Puts a weapon that melts things into a hand: `heat_beam` heats rock until it runs, `laser` cuts thin and deep, `plasma` shoots bolts that blast craters, `thermite` shoots charges that stick and burn their way in. It brings its model, beam, sparks, smoke, light and sound. For turrets, use another object as `parent`, `aim` forward and on_click false, and let a script call melt.aim and melt.hold.
+
+- `aim`: At the middle of the screen, at the mouse, or where the weapon points. view if left out. One of: view, mouse, forward.
+- `color`: Of the beam or the bolts. That of its kind if left out.
+- `kind`, needed: One of: heat_beam, laser, plasma, thermite.
+- `name`
+- `on_click`: false: only scripts fire it.
+- `parent`: What holds it: a number or a name. The 3D camera if left out.
+- `position`: Seen from its parent. A place at the lower right of the view if left out.
+- `power`: How quickly things melt. 1 is usual.
+- `range`: In meters. 80 if left out.
+- `rotation`: Degrees around x, y and z. It shoots along its negative z axis.
+- `scale`
+- `size`: How large holes get. 1 is usual.
+- `volume`: Of its sounds, 0 to 1.
+
 ## terrain_make
 
 Makes ground of volume: land that can have caves, tunnels, arches and overhangs, and that players can dig in while the game runs. It is solid, and gets rock on walls, sand on ledges near water and grass on flat tops by itself. `arch` is a river with a rock arch over it and two tunnels lit from inside, `cliffs` a river between cliffs, both with water; then `hills` and `flat`. Shape it further with terrain_shape. Take away other flat ground at the same place. For whole landscapes from a description use world_build instead.

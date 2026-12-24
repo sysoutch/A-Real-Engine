@@ -5,6 +5,11 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-24
 
+- Rock that melts is merged into main (Taskitty 162), with its guide on the website and in the
+  README. Checked in Chrome with WebGPU and WebGL: each of the four weapons fires and melts,
+  "start again" makes the rock whole, about 140 frames a second while firing, and a crystal
+  can be melted free and taken. All 326 tests passed. Open: the Lua library crashes the demo
+  tests at times (Taskitty 164). Not checked: a real phone, and Meltdown as a whole.
 - Rock that melts (REND-41, Taskitty 162), the crate `real_melt`: the component **Meltable**
   lets any closed mesh get hot, glow, run down, get real holes and cool down to scorched
   glass. Colliders follow the holes. The heat is worked out on the processor in a small

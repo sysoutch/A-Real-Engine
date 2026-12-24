@@ -39,6 +39,17 @@ for how to write scripts. Arguments in brackets can be left out.
 - `loading.start(name)`: Loads a scene, a prefab, a model or an image before all others, because the game needs it soon
 - `material.get(material, name)`: A value of a material's shader file
 - `material.set(material, name, [value])`: Changes a value of a material's shader file for everything that has the material, until the game ends: `material.set("glass", "tint", "#c2410c")`. Without a value it is as the shader file says
+- `melt.aim(weapon, [place])`: Lets a weapon shoot at a place, for enemies and machines. Without a place it aims by its own setting again
+- `melt.blast(place, radius, [power])`: Cuts a glowing crater into everything Meltable around a place at once. Gives whether anything was there
+- `melt.fire(weapon)`: Lets an object with a MeltWeapon shoot once
+- `melt.gone(object)`: How much of a Meltable object is gone, from 0 to 1
+- `melt.heat(place, radius, heat, [to])`: Heats everything Meltable around a place, or along a line to a second place. Rock softens at 1.5 and nothing gets hotter than 3. For something that goes on, multiply the heat with the seconds that passed. Gives whether anything was there
+- `melt.hold(weapon, on)`: Holds the trigger of an object with a MeltWeapon, or lets it go. The same as its setting `firing`
+- `melt.is_hot([object])`: Whether an object still glows somewhere, or anything at all
+- `melt.ray(origin, direction, [distance])`: The first Meltable thing in a direction, seen through its holes, or nil: a table with `object`, `point`, `normal` and `distance`
+- `melt.reset([object])`: Makes an object whole and cold again, or everything
+- `melt.target(weapon)`: What a weapon that fires hits right now, or nil: a table with `object`, `point`, `normal`, `distance` and `melts`, which is true for something Meltable
+- `melt.temperature(place)`: How hot a Meltable thing is at a place: 0 is cold, rock softens at 1.5, 3 is white hot
 - `particles.play(effect, place, [options])`: Shows `"fire"`, `"embers"`, `"smoke"`, `"sparks"`, `"explosion"`, `"snow"`, `"rain"`, `"splash"`, `"magic"`, `"glitter"`, `"confetti"` or `"dust"` once. Options: `scale`
 - `physics.at(place)`: A list of the objects with a collider around a point, for example under the mouse
 - `physics.near(place, radius, [ignore])`: A list of the objects with a collider that reach into a ball or circle
@@ -177,6 +188,17 @@ loading.progress(name?: string): number
 loading.start(name: string): void
 material.get(material: string, name: string): number | Vector | number[] | null
 material.set(material: string, name: string, value?: number | Vector | number[] | string | null): void
+melt.aim(weapon: Entity, place?: Vector | null): void
+melt.blast(place: Vector, radius: number, power?: number): boolean
+melt.fire(weapon: Entity): void
+melt.gone(object: Entity): number
+melt.heat(place: Vector, radius: number, heat: number, to?: Vector | null): boolean
+melt.hold(weapon: Entity, on: boolean): void
+melt.isHot(object?: Entity | null): boolean
+melt.ray(origin: Vector, direction: Vector, distance?: number | null): { object: Entity; point: Vector; normal: Vector; distance: number } | null
+melt.reset(object?: Entity | null): void
+melt.target(weapon: Entity): { object: Entity | null; point: Vector; normal: Vector; distance: number; melts: boolean } | null
+melt.temperature(place: Vector): number
 particles.play(effect: string, place: Vector, options?: { scale?: number }): void
 physics.at(place: Vector): Entity[]
 physics.near(place: Vector, radius: number, ignore?: Entity | null): Entity[]

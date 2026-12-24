@@ -57,6 +57,7 @@
   <a href="animation.html">Animation</a>
   <a href="landscape.html">Landscapes</a>
   <a href="terrain.html">Ground to dig in</a>
+  <a href="melting.html">Rock that melts</a>
   <a href="shaders.html">Shaders</a>
   <a href="worlds.html">Worlds from text</a>
   <a href="interface.html">User interfaces</a>
@@ -158,6 +159,12 @@
 <h2 id="particles-set">particles_set</h2>
 <p>Changes single settings of an object's particle effect, and leaves the others alone. Can also start over from one of the ready-made effects, or give the particles an image of the project.</p>
 <ul><li><code>effect</code>: Replaces all settings with a ready-made effect first, such as fire or smoke. catalog lists them. Also gives an object without particles an effect.</li><li><code>image</code>: An image of the project for the particles, such as images/leaf.png, or &quot;none&quot; for the picture in the settings.</li><li><code>object</code>, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.</li><li><code>set</code>: Settings by name, as particles_get shows them, for example {&quot;rate&quot;: 60, &quot;lifetime&quot;: [0.5, 1.2], &quot;gravity&quot;: [0, 2, 0], &quot;shape&quot;: &quot;Cone(angle: 0.3, radius: 0.2)&quot;, &quot;color&quot;: [[0, [1, 0.6, 0.2, 1]], [1, [1, 0, 0, 0]]]}.</li></ul>
+<h2 id="melt-make">melt_make</h2>
+<p>Lets objects with a mesh melt: hit by a weapon from melt_weapon, or by the script functions melt.heat and melt.blast, they glow, run down and get holes that one can see and fall through, and cool down to scorched glass. For rocks, walls, pillars, floors and closed models up to about 10 meters. Costs nothing until something is hot. For a new rock, use objects_create with the kind Meltable rock. For a landscape that is dug, use terrain_make.</p>
+<ul><li><code>cooling</code>: How quickly it gets cold again. 1 is usual.</li><li><code>detail</code>: How many cells the longest side has, 16 to 128. 64 if left out. For long walls more.</li><li><code>dripping</code>: How much of it runs down. 1 is usual, 0 for none.</li><li><code>glow</code>: How strong hot places shine. 1 is usual.</li><li><code>hardness</code>: 1 is rock. Less melts sooner.</li><li><code>inside</code>: The color where it broke open.</li><li><code>objects</code>, needed: Numbers or names.</li><li><code>solid</code>: false: what is solid keeps its first shape.</li><li><code>spreading</code>: How quickly heat goes through it. 1 is usual.</li></ul>
+<h2 id="melt-weapon">melt_weapon</h2>
+<p>Puts a weapon that melts things into a hand: <code>heat_beam</code> heats rock until it runs, <code>laser</code> cuts thin and deep, <code>plasma</code> shoots bolts that blast craters, <code>thermite</code> shoots charges that stick and burn their way in. It brings its model, beam, sparks, smoke, light and sound. For turrets, use another object as <code>parent</code>, <code>aim</code> forward and on_click false, and let a script call melt.aim and melt.hold.</p>
+<ul><li><code>aim</code>: At the middle of the screen, at the mouse, or where the weapon points. view if left out. One of: view, mouse, forward.</li><li><code>color</code>: Of the beam or the bolts. That of its kind if left out.</li><li><code>kind</code>, needed: One of: heat_beam, laser, plasma, thermite.</li><li><code>name</code></li><li><code>on_click</code>: false: only scripts fire it.</li><li><code>parent</code>: What holds it: a number or a name. The 3D camera if left out.</li><li><code>position</code>: Seen from its parent. A place at the lower right of the view if left out.</li><li><code>power</code>: How quickly things melt. 1 is usual.</li><li><code>range</code>: In meters. 80 if left out.</li><li><code>rotation</code>: Degrees around x, y and z. It shoots along its negative z axis.</li><li><code>scale</code></li><li><code>size</code>: How large holes get. 1 is usual.</li><li><code>volume</code>: Of its sounds, 0 to 1.</li></ul>
 <h2 id="terrain-make">terrain_make</h2>
 <p>Makes ground of volume: land that can have caves, tunnels, arches and overhangs, and that players can dig in while the game runs. It is solid, and gets rock on walls, sand on ledges near water and grass on flat tops by itself. <code>arch</code> is a river with a rock arch over it and two tunnels lit from inside, <code>cliffs</code> a river between cliffs, both with water; then <code>hills</code> and <code>flat</code>. Shape it further with terrain_shape. Take away other flat ground at the same place. For whole landscapes from a description use world_build instead.</p>
 <ul><li><code>cell</code>: How fine it is, in meters. 0.5 if left out. Half of that needs four times the memory and time.</li><li><code>height</code>: From the lowest to the highest place it can reach, in meters. 32 if left out.</li><li><code>length</code>: Along z in meters. 96 if left out.</li><li><code>name</code></li><li><code>parent</code>: The object to put it inside of: a number or a name.</li><li><code>seed</code>: Another number gives another landscape.</li><li><code>shape</code>, needed: One of: flat, hills, cliffs, arch.</li><li><code>width</code>: Along x in meters. 96 if left out.</li></ul>
@@ -259,6 +266,7 @@
         <a href="../docs/animation.html">Animation</a>
         <a href="../docs/landscape.html">Landscapes</a>
         <a href="../docs/terrain.html">Ground to dig in</a>
+        <a href="../docs/melting.html">Rock that melts</a>
         <a href="../docs/shaders.html">Shaders</a>
         <a href="../docs/worlds.html">Worlds from text</a>
         <a href="../docs/interface.html">User interfaces</a>
