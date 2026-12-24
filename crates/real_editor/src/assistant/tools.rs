@@ -176,7 +176,7 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "objects_create",
-        about: "Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Fir, Tree, Bush, Sun, Point light, 3D camera, Sprite, \"Lamp (2D)\", Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.",
+        about: "Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Fir, Tree, Bush, Sun, Point light, Spotlight, 3D camera, Sprite, \"Lamp (2D)\", Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.",
         input: r#""properties": {"objects": {"type": "array", "minItems": 1, "items": {"type": "object", "properties": {
             "kind": {"type": "string", "description": "A kind from catalog. Empty if left out."},
             "prefab": {"type": "string", "description": "A prefab or model of the project, such as models/chest.glb. Trees and bushes need no model: use the kinds Fir, Tree and Bush, and change their component Plant. Cars and sailing ships need none either: use the kinds of the group Vehicles, and change their component Car or Ship."},

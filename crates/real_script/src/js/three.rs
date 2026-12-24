@@ -19,7 +19,10 @@ pub(super) const FILES: &[(&str, &str)] = &[
     ("engine:three/math.js", include_str!("three/math.js")),
     ("engine:three/core.js", include_str!("three/core.js")),
     ("engine:three/shapes.js", include_str!("three/shapes.js")),
-    ("engine:three/animation.js", include_str!("three/animation.js")),
+    (
+        "engine:three/animation.js",
+        include_str!("three/animation.js"),
+    ),
     ("engine:three/render.js", include_str!("three/render.js")),
     ("engine:three/loaders.js", include_str!("three/loaders.js")),
     ("engine:three/addons.js", include_str!("three/addons.js")),
@@ -160,10 +163,13 @@ fn shown(world: &mut World) -> Mut<'_, Shown> {
     world.get_resource_or_init::<Shown>()
 }
 
+/// What pages use of one kind, by its number, and what can be used again.
+type Kept<'a, T> = (&'a mut HashMap<u32, Handle<T>>, &'a mut Vec<Handle<T>>);
+
 /// A handle for something new, or one that is not in use any more.
 fn asset<T: Send + Sync + 'static>(
     world: &mut World,
-    kept: fn(&mut Shown) -> (&mut HashMap<u32, Handle<T>>, &mut Vec<Handle<T>>),
+    kept: fn(&mut Shown) -> Kept<'_, T>,
     id: u32,
     value: T,
 ) -> Handle<T> {
@@ -208,7 +214,12 @@ fn matrices(values: &[f32]) -> impl Iterator<Item = Mat4> + '_ {
 }
 
 pub(super) fn pour(world: &mut World, op: i32, lists: &[Numbers]) -> Result<Data, String> {
-    let list = |index: usize| lists.get(index).unwrap_or(&Numbers::Bytes(Vec::new())).clone();
+    let list = |index: usize| {
+        lists
+            .get(index)
+            .unwrap_or(&Numbers::Bytes(Vec::new()))
+            .clone()
+    };
     let head = list(0);
     let head = head.whole();
     let id = *head.first().ok_or("nothing was sent")?;
@@ -269,7 +280,10 @@ pub(super) fn pour(world: &mut World, op: i32, lists: &[Numbers]) -> Result<Data
         }
         BONES => {
             let places = list(1);
-            let bones = shown(world).things.get(&id).map(|thing| thing.bones.clone());
+            let bones = shown(world)
+                .things
+                .get(&id)
+                .map(|thing| thing.bones.clone());
             for (bone, matrix) in bones.into_iter().flatten().zip(matrices(places.floats())) {
                 if let Some(mut fixed) = world.get_mut::<FixedMatrix>(bone) {
                     fixed.0 = matrix;
@@ -401,12 +415,19 @@ fn place(world: &mut World, id: u32, matrix: Mat4) {
 }
 
 fn instances(world: &mut World, id: u32, places: &[f32], colors: &[f32]) {
-    let Some((holder, (renderer, shades), whole, mut entities)) = shown(world).things.get_mut(&id).map(|thing| {
-        let renderer = thing.renderer.filter(|_| thing.visible);
-        thing.places = matrices(places).collect();
-        let entities = std::mem::take(&mut thing.instances);
-        (thing.holder, (renderer, thing.shades), thing.matrix, entities)
-    }) else {
+    let Some((holder, (renderer, shades), whole, mut entities)) =
+        shown(world).things.get_mut(&id).map(|thing| {
+            let renderer = thing.renderer.filter(|_| thing.visible);
+            thing.places = matrices(places).collect();
+            let entities = std::mem::take(&mut thing.instances);
+            (
+                thing.holder,
+                (renderer, thing.shades),
+                thing.matrix,
+                entities,
+            )
+        })
+    else {
         return;
     };
     let count = places.len() / 16;
@@ -642,7 +663,9 @@ fn make_thing(world: &mut World, fields: &Fields) -> Result<(), String> {
         _ => {}
     }
     let known = shown(world);
-    let material = fields.id("material").and_then(|id| known.materials.get(&id));
+    let material = fields
+        .id("material")
+        .and_then(|id| known.materials.get(&id));
     let mesh = match known.points.get(&id) {
         Some(set) => Some(set.mesh),
         None => {
@@ -672,7 +695,12 @@ fn make_thing(world: &mut World, fields: &Fields) -> Result<(), String> {
     let entity = world.spawn(part).id();
     let bone = |at| {
         let name = Name::new(bone_name(at));
-        let part = (Generated, name, FixedMatrix(Mat4::IDENTITY), ChildOf(holder));
+        let part = (
+            Generated,
+            name,
+            FixedMatrix(Mat4::IDENTITY),
+            ChildOf(holder),
+        );
         world.spawn(part).id()
     };
     let bones = (0..bones).map(bone).collect();
@@ -831,7 +859,11 @@ fn scene(world: &mut World, fields: &Fields) {
         // What smooth things mirror.
         environment.sky = fields.vector("around").extend(1.0);
         if !fields.has("fog") {
-            let horizon = if fields.has("horizon") { "horizon" } else { "around" };
+            let horizon = if fields.has("horizon") {
+                "horizon"
+            } else {
+                "around"
+            };
             environment.horizon = fields.vector(horizon).extend(1.0);
         }
     }
@@ -848,9 +880,10 @@ fn scene(world: &mut World, fields: &Fields) {
     };
     environment.skybox.image = picture;
     let fog = match (fields.has("fog_far"), fields.flag("squared")) {
-        (true, _) => {
-            FogShape::Between(fields.number("fog_near", 0.0), fields.number("fog_far", 1.0))
-        }
+        (true, _) => FogShape::Between(
+            fields.number("fog_near", 0.0),
+            fields.number("fog_far", 1.0),
+        ),
         (_, true) => FogShape::Squared,
         _ => FogShape::Usual,
     };
@@ -906,7 +939,10 @@ fn matching<'a>(names: impl Iterator<Item = &'a str> + Clone, wanted: &str) -> O
         return Some(name);
     }
     let mut wanted = wanted.split(['?', '#']).next()?;
-    while let Some(rest) = ["./", "../", "/"].iter().find_map(|s| wanted.strip_prefix(s)) {
+    while let Some(rest) = ["./", "../", "/"]
+        .iter()
+        .find_map(|s| wanted.strip_prefix(s))
+    {
         wanted = rest;
     }
     let exact = names.clone().find(|name| *name == wanted);
@@ -951,7 +987,9 @@ fn image(world: &mut World, fields: &Fields) -> Data {
     };
     if let Some(id) = fields.id("id") {
         let (nearest, glows) = (fields.flag("nearest"), fields.flag("glows"));
-        let own = images.get(handle).filter(|image| image.nearest != nearest || glows);
+        let own = images
+            .get(handle)
+            .filter(|image| image.nearest != nearest || glows);
         match own.cloned() {
             // Others may still want the one of the project as it is.
             Some(mut image) => {
@@ -1078,7 +1116,9 @@ fn model(world: &mut World, wanted: &str) -> Result<Data, String> {
             let meshes = world.resource::<Assets<Mesh>>();
             if let Some(mesh) = meshes.name(renderer.mesh) {
                 fields.push(("mesh", mesh.into()));
-                let skin = meshes.get(renderer.mesh).and_then(|mesh| mesh.skin.as_ref());
+                let skin = meshes
+                    .get(renderer.mesh)
+                    .and_then(|mesh| mesh.skin.as_ref());
                 if let Some(skin) = skin {
                     let bones = skin.bones.iter().map(|bone| bone.name.as_str().into());
                     fields.push(("bones", Data::List(bones.collect())));
@@ -1092,13 +1132,18 @@ fn model(world: &mut World, wanted: &str) -> Result<Data, String> {
             }
             fields.push(("material", label.into()));
         }
-        let fields = fields.into_iter().map(|(name, value)| (name.to_string(), value));
+        let fields = fields
+            .into_iter()
+            .map(|(name, value)| (name.to_string(), value));
         parts.push(Data::Map(fields.collect()));
     }
     world.despawn(root);
     let clips = world.resource::<Assets<AnimationClip>>();
     let start = format!("{name}#");
-    let clips = clips.names().into_iter().filter(|clip| clip.starts_with(&start));
+    let clips = clips
+        .names()
+        .into_iter()
+        .filter(|clip| clip.starts_with(&start));
     let clips: Vec<Data> = clips
         .filter_map(|label| {
             let assets = world.resource::<Assets<AnimationClip>>();

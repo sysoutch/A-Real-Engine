@@ -31,7 +31,35 @@ export class PageEvent {
   composedPath() { return pathOf(this.target); }
   getModifierState(name) { return this[`${name.toLowerCase()}Key`] === true; }
 }
-class CustomEvent extends PageEvent {}
+/** Events that a page makes itself only reach further when it says so. */
+class OwnEvent extends PageEvent {
+  constructor(type, values) { super(type, { bubbles: false, cancelable: false, ...values }); }
+}
+class CustomEvent extends OwnEvent {
+  constructor(type, values) { super(type, { detail: null, ...values }); }
+}
+class KeyboardEvent extends OwnEvent {
+  constructor(type, values) {
+    super(type, { code: "", key: "", keyCode: 0, repeat: false, location: 0, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, ...values });
+  }
+}
+class MouseEvent extends OwnEvent {
+  constructor(type, values = {}) {
+    const { clientX: x = 0, clientY: y = 0 } = values;
+    super(type, {
+      clientX: x, clientY: y, pageX: x, pageY: y, offsetX: x, offsetY: y, screenX: x, screenY: y, movementX: 0, movementY: 0,
+      button: 0, buttons: 0, detail: 0, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, ...values,
+    });
+  }
+}
+class PointerEvent extends MouseEvent {
+  constructor(type, values) {
+    super(type, { pointerId: 0, pointerType: "", isPrimary: false, pressure: 0, width: 1, height: 1, ...values });
+  }
+}
+class WheelEvent extends MouseEvent {
+  constructor(type, values) { super(type, { deltaX: 0, deltaY: 0, deltaZ: 0, deltaMode: 0, ...values }); }
+}
 
 class Target {
   _all() {
@@ -748,8 +776,8 @@ const names = {
   Image: Img,
   Audio: Sound,
   ImageData,
-  Event: PageEvent,
-  CustomEvent,
+  Event: OwnEvent,
+  CustomEvent, KeyboardEvent, MouseEvent, PointerEvent, WheelEvent,
   HTMLElement: Element,
   HTMLCanvasElement: Canvas,
   OffscreenCanvas: Canvas,
@@ -812,7 +840,7 @@ function press(type, code) {
   const key = letter ? (more.shiftKey ? letter : letter.toLowerCase())
     : digit ?? (sign ? sign[more.shiftKey && sign.length > 1 ? 1 : 0] : code.replace(/(Left|Right)$/, (side) => (code.startsWith("Arrow") ? side : "")));
   const keyCode = letter ? letter.charCodeAt(0) : digit ? 48 + Number(digit) : codes[key] ?? 0;
-  const event = new PageEvent(type, { code, key, keyCode, which: keyCode, repeat: false, location: 0, ...more });
+  const event = new KeyboardEvent(type, { bubbles: true, cancelable: true, code, key, keyCode, which: keyCode, repeat: false, location: 0, ...more });
   (document.activeElement ?? document.body).dispatchEvent(event);
 }
 
@@ -824,9 +852,9 @@ let last = { time: -1000, x: 0, y: 0, down: null };
 function point(type, values) {
   const target = document.pointerLockElement ?? shown.canvas ?? document.body;
   const { x, y } = values;
-  const event = new PageEvent(type, {
-    clientX: x, clientY: y, pageX: x, pageY: y, offsetX: x, offsetY: y, screenX: x, screenY: y, movementX: 0, movementY: 0,
-    button: 0, buttons: 0, pointerId: 1, pointerType: "mouse", isPrimary: true, pressure: 0, width: 1, height: 1,
+  const Kind = type === "wheel" ? WheelEvent : type.startsWith("pointer") || type.includes("click") ? PointerEvent : MouseEvent;
+  const event = new Kind(type, {
+    bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 1, pointerType: "mouse", isPrimary: true,
     detail: 1, ...modifiers(), ...values,
   });
   target.dispatchEvent(event);

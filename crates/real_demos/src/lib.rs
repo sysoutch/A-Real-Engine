@@ -10,6 +10,7 @@ pub mod knockdown;
 pub mod makers;
 pub mod meltdown;
 pub mod platformer;
+pub mod sky_garden;
 #[cfg(not(target_arch = "wasm32"))]
 mod tour;
 

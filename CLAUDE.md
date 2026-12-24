@@ -103,6 +103,11 @@ cargo fmt --check
   the "web" server: `node web/check.mjs http://localhost:8080 <folder> 9451 glyph_mine`.
 - Speed in a browser: never trust the app's built-in browser for it, which
   slows hidden pages. Measure in a Chrome window of its own.
+- Scripts for three.js run in `crates/real_script/src/js/three` (JavaScript) and `three.rs`. Sky garden
+  shows it: `cargo run -p real_demos --example sky_garden -- --shot <folder>`. After changes, compare with
+  the real three.js: `cargo run -p real_demos --example three_page -- <page.js> games/coin_rush <pictures>`
+  for the pages in `games/tools/three_pages/pages`, and `node games/tools/three_pages/chrome.mjs
+  <node_modules/three> games/coin_rush <pictures>` for the same ones in Chrome.
 - Car maker and Ship maker show vehicles made from code: `cargo run -p real_demos --example
   car_maker -- --shot <folder>`, and the same with `ship_maker`. Both are in `src/makers`.
 - What the website is made of is drawn by scripts: `python website/tools/edges.py` (edges between

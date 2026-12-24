@@ -305,6 +305,8 @@ function materialOf(material) {
   }
   sent.seen = round;
   const m = material;
+  // Whatever decides which mesh it needs, and whether it is shown at all.
+  sent.entry.ways = (m.flatShading ? 1 : 0) | (m.vertexColors ? 2 : 0) | (m.wireframe ? 4 : 0) | (m.visible === false ? 8 : 0) | (m.side << 4);
   const lit = m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshStandardMaterial;
   const color = m.isShaderMaterial ? colorOfShader(m) : m.isMeshNormalMaterial ? new Color(1, 1, 1) : m.color ?? new Color(1, 1, 1);
   const glows = m.blending === AdditiveBlending;
@@ -388,10 +390,42 @@ function partsOf(object, scene) {
 
 const hasOwnHook = (object, name) => object[name] !== Object3D.prototype[name];
 
+/** Most things are what they were a moment ago, and at most somewhere else. */
+function isAsBefore(object, geometry, quick, view) {
+  const { material } = object;
+  if (quick.material !== material || quick.geometry !== geometry || view.scene.overrideMaterial) return false;
+  if (quick.shades !== (object.castShadow && view.shadows)) return false;
+  const { entry, mesh } = quick;
+  if (entry.gone || mesh.gone) return false;
+  // Many share a material and a shape, which are looked at once.
+  if (material[SENT]?.seen !== round) materialOf(material);
+  if (material[SENT].entry !== entry || entry.ways !== quick.ways) return false;
+  if (geometry[SENT]?.seen !== round) shapeOf(geometry);
+  if (geometry[SENT].stamp !== mesh.stamp) return false;
+  mesh.used = round;
+  return true;
+}
+
+function placeAt(id, { elements: e }) {
+  places.ids.push(id);
+  places.matrices.push(e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9], e[10], e[11], e[12], e[13], e[14], e[15]);
+}
+
 function showObject(object, view) {
   const { geometry } = object;
   if (!geometry?.attributes?.position) return;
   let record = records.get(object);
+  const quick = record?.quick;
+  if (quick && isAsBefore(object, geometry, quick, view)) {
+    record.seen = round;
+    if (record.moves !== object._moves || !object.matrixWorldAutoUpdate) {
+      record.moves = object._moves;
+      placeAt(quick.id, object.matrixWorld);
+    }
+    view.info.calls++;
+    view.info.triangles += quick.triangles;
+    return;
+  }
   if (!record) records.set(object, (record = { parts: [], seen: 0, hidden: false, moves: -1, bones: null }));
   if (hasOwnHook(object, "onBeforeRender")) {
     object.onBeforeRender(view.renderer, view.scene, view.camera, geometry, object.material, null);
@@ -445,8 +479,7 @@ function showObject(object, view) {
     if (isLine) linesOf(object, geometry, material, part);
     if (object.isPoints) pointsOf(geometry, material, part);
     if (moved) {
-      places.ids.push(part.id);
-      for (const value of matrixWorld.elements) places.matrices.push(value);
+      placeAt(part.id, matrixWorld);
     }
     if (object.isInstancedMesh) copiesOf(object, part);
     if (bones) poseOf(bones.skeleton, part);
@@ -457,7 +490,11 @@ function showObject(object, view) {
       flags.values.push(visible ? 1 : 0);
     }
     view.info.calls++;
-    view.info.triangles += kind === "mesh" ? (geometry.index ?? geometry.attributes.position).count / 3 : 0;
+    const triangles = kind === "mesh" ? (geometry.index ?? geometry.attributes.position).count / 3 : 0;
+    view.info.triangles += triangles;
+    const simple = kind === "mesh" && !group && !bones && !object.isInstancedMesh && !view.scene.overrideMaterial;
+    const plain = simple && !hasOwnHook(object, "onBeforeRender") && !hasOwnHook(object, "onAfterRender");
+    record.quick = plain ? { id: part.id, geometry, material, entry, mesh, ways: entry.ways, shades: casts, triangles } : null;
   });
   if (hasOwnHook(object, "onAfterRender")) {
     object.onAfterRender(view.renderer, view.scene, view.camera, geometry, object.material, null);
@@ -629,16 +666,18 @@ function sync() {
   let sky = null;
   for (const scene of scenes) {
     const view = { scene, camera, renderer, shadows, info };
+    const seen = camera.layers.mask;
     const look = (object) => {
       if (object.visible === false) return;
-      if (object.isLOD && object.autoUpdate) object.update(camera);
-      if (object.layers.test(camera.layers)) {
-        if (object.isLight) lights.push(object);
+      if (object.layers.mask & seen) {
+        if (object.isMesh && !object.isSky) showObject(object, view);
+        else if (object.isLOD) { if (object.autoUpdate) object.update(camera); }
+        else if (object.isLight) lights.push(object);
         else if (object.isSky) sky = object;
-        else if (object.isMesh || object.isLine || object.isPoints || object.isSprite) showObject(object, view);
+        else if (object.isLine || object.isPoints || object.isSprite) showObject(object, view);
       }
       const { children } = object;
-      for (let i = 0; i < children.length; i++) look(children[i]);
+      if (children.length) for (let i = 0; i < children.length; i++) look(children[i]);
     };
     look(scene);
   }

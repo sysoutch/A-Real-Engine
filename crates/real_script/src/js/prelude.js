@@ -493,7 +493,9 @@ function enter(file, code, kind) {
   traced.set(name, file);
   const own = { ...known };
   if (file.startsWith("engine:")) own.$engine = engine;
-  if (file !== PAGE && usesThree(file)) Object.assign(own, pageOf().names);
+  // What a page imports is a part of the page, also without three.js in it.
+  if (loading.some((other) => other !== PAGE && isOfPage(other))) helpers.add(file);
+  if (file !== PAGE && isOfPage(file)) Object.assign(own, pageOf().names);
   const names = Object.keys(own);
   // Two functions, so that scripts can use the engine's names for their own.
   const start = `(function(${names.join()}){return ${kind}($import,$export,$all){"use strict";`;
@@ -578,6 +580,8 @@ let host = null;
 /** What went wrong in functions of the page, to say each thing once. */
 const told = new Set();
 
+const helpers = new Set();
+const isOfPage = (file) => usesThree(file) || helpers.has(file);
 function usesThree(file) {
   if (file.startsWith("engine:")) return true;
   if (threes.has(file)) return threes.get(file);
@@ -652,7 +656,7 @@ function programOf(file) {
         if (seen.has(name) || name.startsWith("engine:")) return;
         seen.add(name);
         loaded.delete(name);
-        for (const [used, by] of users) if (by.has(name) && usesThree(used)) forget(used, seen);
+        for (const [used, by] of users) if (by.has(name) && isOfPage(used)) forget(used, seen);
       };
       forget(file, new Set());
       const { code, page: waiting, problem } = codeOf(file);

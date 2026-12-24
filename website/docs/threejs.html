@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Run three.js games on computers, phones and the web – A Real Engine</title>
+<meta name="description" content="Which scripts for three.js run in the engine, what is different, and how they use the engine as well. A guide to A Real Engine, the free game engine for 2D and 3D.">
+<link rel="canonical" href="https://arealengine.com/docs/threejs.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="A Real Engine">
+<meta property="og:title" content="Run three.js games on computers, phones and the web – A Real Engine">
+<meta property="og:description" content="Which scripts for three.js run in the engine, what is different, and how they use the engine as well.">
+<meta property="og:url" content="https://arealengine.com/docs/threejs.html">
+<meta property="og:image" content="https://arealengine.com/img/share/docs-threejs.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Run three.js games on computers, phones and the web, next to a picture from this guide.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Run three.js games on computers, phones and the web – A Real Engine">
+<meta name="twitter:description" content="Which scripts for three.js run in the engine, what is different, and how they use the engine as well.">
+<meta name="twitter:image" content="https://arealengine.com/img/share/docs-threejs.jpg">
+<link rel="alternate" type="text/markdown" href="threejs.md">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Games written for three.js","item":"https://arealengine.com/docs/threejs.html"}]},{"@type":"TechArticle","headline":"Run three.js games on computers, phones and the web","description":"Which scripts for three.js run in the engine, what is different, and how they use the engine as well.","url":"https://arealengine.com/docs/threejs.html","inLanguage":"en","dateModified":"2026-12-24","image":["https://arealengine.com/img/docs/sky-garden.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="icon" href="../img/favicon.svg" sizes="any" type="image/svg+xml">
+<link rel="icon" href="../img/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="../img/icon-180.png">
+<link rel="stylesheet" href="../css/site.css">
+<script src="../js/site.js" defer></script>
+<script src="../js/motion.js" defer></script>
+</head>
+<body class="docs-page">
+<!-- Made by tools/update.mjs. Change the file in docs/ instead. -->
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <a class="name" href="../"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round"><polygon points="6,26 20,10 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="20,10 44,10 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%)"/><polygon points="20,10 32,26 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 42,26 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 58,26 42,26" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="6,26 22,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="22,26 32,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="32,26 42,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="42,26 58,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%);stroke:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%)"/></g></svg>A Real Engine</a>
+  <nav aria-label="Main">
+    <a href="../#scripts">Scripts</a>
+    <a href="../#editor">Editor</a>
+    <a href="../#platforms">Platforms</a>
+    <a href="../#start">Get started</a>
+    <a href="./">Docs</a>
+    <a class="get" href="https://github.com/sysoutch/A-Real-Engine/releases/download/v0.4.0/a-real-engine-0.4.0-setup.exe" title="Version 0.4.0 for Windows, 38 MB"><span class="icon download" aria-hidden="true"></span>Download</a>
+  </nav>
+</header>
+<div class="wide docs">
+<aside aria-label="Guides">
+  <a href="projects.html">Starting a project</a>
+  <a href="assistant.html">Working with an assistant</a>
+  <a href="assistant-tools.html">The assistant's tools</a>
+  <a href="scripting.html">Scripting in Lua</a>
+  <a href="javascript.html">Scripting in JavaScript and TypeScript</a>
+  <a href="threejs.html" aria-current="page">Games written for three.js</a>
+  <a href="csharp.html">Scripting in C#</a>
+  <a href="unity.html">Scripts from Unity</a>
+  <a href="rust.html">Games in Rust</a>
+  <a href="script-api.html">Script functions</a>
+  <a href="models.html">3D models</a>
+  <a href="2d.html">2D games</a>
+  <a href="animation.html">Animation</a>
+  <a href="landscape.html">Landscapes</a>
+  <a href="terrain.html">Ground to dig in</a>
+  <a href="melting.html">Rock that melts</a>
+  <a href="shaders.html">Shaders</a>
+  <a href="worlds.html">Worlds from text</a>
+  <a href="interface.html">User interfaces</a>
+  <a href="questions.html">Common questions</a>
+</aside>
+<main id="main"><article>
+<h1 id="games-written-for-three-js">Games written for three.js</h1>
+<p>Scripts written for <a href="https://threejs.org">three.js</a> run in the engine. Their meshes, lights and cameras become objects of the engine, which draws them on computers, on phones and in browsers. There is no web page around it, and nothing to install.</p>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/sky-garden.webp"><img src="../img/docs/sky-garden.webp" srcset="../img/docs/sky-garden-small.webp 1000w, ../img/docs/sky-garden.webp 1600w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1600" height="900" loading="lazy" alt="A figure with a yellow cap on a floating island with trees, flowers and gold coins"></a><figcaption>Sky garden, a small game written for three.js.</figcaption></figure>
+<p><code>games/three_js</code> is the game in the picture. <code>cargo run -p real_demos --example sky_garden</code> plays it.</p>
+<h2 id="a-first-page">A first page</h2>
+<p>Make a JavaScript file in <code>scripts</code>, and put it on any object of the scene, such as an empty one named &quot;Page&quot;:</p>
+<div class="listing"><div class="code-head"><span>JavaScript</span></div><pre tabindex="0"><code><span class="k">import</span> * <span class="k">as</span> THREE <span class="k">from</span> <span class="s">&quot;three&quot;</span>;
+<span class="k">import</span> { OrbitControls } <span class="k">from</span> <span class="s">&quot;three/addons/controls/OrbitControls.js&quot;</span>;
+
+<span class="k">const</span> scene = <span class="k">new</span> THREE.Scene();
+scene.background = <span class="k">new</span> THREE.Color(<span class="s">&quot;skyblue&quot;</span>);
+<span class="k">const</span> camera = <span class="k">new</span> THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.set(3, 2, 4);
+
+<span class="k">const</span> renderer = <span class="k">new</span> THREE.WebGLRenderer({ antialias: <span class="k">true</span> });
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+<span class="k">const</span> controls = <span class="k">new</span> OrbitControls(camera, renderer.domElement);
+
+<span class="k">const</span> cube = <span class="k">new</span> THREE.Mesh(
+	<span class="k">new</span> THREE.BoxGeometry(),
+	<span class="k">new</span> THREE.MeshStandardMaterial({ color: <span class="s">&quot;tomato&quot;</span> }),
+);
+<span class="k">const</span> sun = <span class="k">new</span> THREE.DirectionalLight(0xffffff, 3);
+sun.position.set(2, 4, 3);
+scene.add(cube, sun, <span class="k">new</span> THREE.AmbientLight(0xffffff, 0.5));
+
+renderer.setAnimationLoop((time) =&gt; {
+	cube.rotation.y = time / 1000;
+	controls.update();
+	renderer.render(scene, camera);
+});</code></pre></div>
+<p>A file that imports <code>three</code> and has no <code>export default</code> is a page like this. It runs once from top to bottom when its object appears. When the object is gone, so is everything the page made. When you save the file while the game runs, the page begins anew.</p>
+<p>A file with <code>export default class … extends Script</code> stays a <a href="javascript.html">usual script</a>, and can import <code>three</code> as well, for example for its vectors.</p>
+<h2 id="what-works">What works</h2>
+<ul><li><strong>Scenes</strong>: groups, meshes, <code>InstancedMesh</code>, lines, points, sprites, LOD, fog, and a color or an image of a whole sky as the background</li><li><strong>Shapes</strong>: all ready-made ones, extruded and turned ones, tubes, and your own <code>BufferGeometry</code></li><li><strong>Materials</strong>: Basic, Lambert, Phong, Standard, Physical, Toon and Normal, with images, vertex colors and wireframes</li><li><strong>Images</strong>: files of the project, <code>DataTexture</code>, and <code>CanvasTexture</code> with rectangles, circles, paths and color gradients</li><li><strong>Light</strong>: ambient, hemisphere, directional, point and spot lights, and shadows</li><li><strong>Movement</strong>: <code>AnimationMixer</code>, clips, characters with bones, and curves</li><li><strong>Clicks and touches</strong>: <code>Raycaster</code>, and events for mouse, fingers and keys</li><li><strong>Add-ons</strong>: <code>GLTFLoader</code>, <code>SkeletonUtils</code>, <code>BufferGeometryUtils</code>, <code>RoundedBoxGeometry</code>, <code>RoomEnvironment</code>, <code>Sky</code>, <code>Octree</code>, <code>Capsule</code>, the controls Orbit, Map, Fly, FirstPerson, PointerLock and Drag, and <code>EffectComposer</code> with <code>UnrealBloomPass</code></li></ul>
+<p>Files are looked for in the project: <code>loader.load(&quot;models/hero.glb&quot;)</code> is <code>models/hero.glb</code> in its folder.</p>
+<h2 id="what-is-different">What is different</h2>
+<p>The editor's console says so when a page uses something that has no effect here.</p>
+<ul><li><strong>Text of a page</strong> is not shown, so HTML and CSS have nothing to appear on. Make menus and scores with the <a href="interface.html">interface of the engine</a>.</li><li><strong>Your own shaders</strong> do not run. A <code>ShaderMaterial</code> gets a plain color. The engine has <a href="shaders.html">shader files</a> of its own.</li><li><strong>One sun.</strong> Only one <code>DirectionalLight</code> has a direction and casts shadows. Of the lamps, the eight nearest to the camera give light, without shadows.</li><li><strong>Models</strong> are glTF files, as <code>.glb</code> or <code>.gltf</code>.</li><li><strong>Pictures drawn into a texture</strong>, skies of six images, text in a canvas and turned textures are missing. So are all effects besides bloom.</li><li><strong>Things from npm</strong> do not work, except single files that need only <code>three</code>.</li><li><code>fetch</code> and other ways into the internet do not exist.</li><li>Colors are a little different where light is very bright.</li></ul>
+<h2 id="together-with-the-engine">Together with the engine</h2>
+<p>A page can use all <a href="script-api.html">functions of the engine</a> as well: sounds, particles, saving, the interface and other objects of the scene.</p>
+<div class="listing"><div class="code-head"><span>JavaScript</span></div><pre tabindex="0"><code><span class="k">const</span> score = find(<span class="s">&quot;Score&quot;</span>); <span class="c">// an object with a UiText</span>
+
+<span class="k">function</span> collect(coin) {
+	scene.remove(coin);
+	score.text = <span class="s">&quot;1&quot;</span>;
+	audio.play(<span class="s">&quot;coin&quot;</span>);
+	particles.play(<span class="s">&quot;glitter&quot;</span>, vec(coin.position.x, coin.position.y, coin.position.z));
+}</code></pre></div>
+<p>They work at the beginning of the page, in events, in timers and in every frame. They do not work **after an <code>await</code>** and in a <code>.then(…)</code>, because the engine does not listen there. Get objects before the first <code>await</code>, or do it in the next frame:</p>
+<div class="listing"><div class="code-head"><span>JavaScript</span></div><pre tabindex="0"><code><span class="k">const</span> model = <span class="k">await</span> <span class="k">new</span> GLTFLoader().loadAsync(<span class="s">&quot;models/hero.glb&quot;</span>);
+scene.add(model.scene); <span class="c">// three.js always works</span>
+setTimeout(() =&gt; audio.play(<span class="s">&quot;coin&quot;</span>)); <span class="c">// the engine, a moment later</span></code></pre></div>
+<p>What the page makes is not a part of the scene file. It is not in the editor's list of objects, and it has no colliders of the engine. Walk on it with <code>Octree</code> and <code>Capsule</code>, as <code>games/three_js/scripts/garden.js</code> does, or give the scene colliders of its own.</p>
+<h2 id="speed">Speed</h2>
+<p>Every mesh is one object, as in three.js. A few thousand are fine. For grass, stones and trees use <code>InstancedMesh</code>, or join them with <code>mergeGeometries</code>. Share materials and shapes between meshes, which the engine then draws together.</p>
+<p>On a computer, a small JavaScript engine without a compiler of its own runs the scripts. Long calculations in every frame take longer there than in a browser.</p>
+</article></main>
+</div>
+<div class="edge gems" aria-hidden="true"></div>
+<footer>
+  <div class="wide">
+    <div class="pocket" data-gems="../">
+      <p class="pocket-text" role="status">A Real Engine. As opposed to the other kind.</p>
+    </div>
+    <div class="end">
+      <div class="about">
+        <p class="name"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round"><polygon points="6,26 20,10 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="20,10 44,10 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%)"/><polygon points="20,10 32,26 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 42,26 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 58,26 42,26" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="6,26 22,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="22,26 32,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="32,26 42,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="42,26 58,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%);stroke:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%)"/></g></svg>A Real Engine</p>
+        <p>Open source under the <a href="../license.txt">MIT license</a>. Use it for anything, also for games you sell. The code is on <a href="https://github.com/sysoutch/A-Real-Engine">GitHub</a>.</p>
+      </div>
+      <nav aria-label="Guides">
+        <p class="label">Guides</p>
+        <a href="../docs/projects.html">Starting a project</a>
+        <a href="../docs/assistant.html">Working with an assistant</a>
+        <a href="../docs/assistant-tools.html">The assistant's tools</a>
+        <a href="../docs/scripting.html">Scripting in Lua</a>
+        <a href="../docs/javascript.html">Scripting in JavaScript and TypeScript</a>
+        <a href="../docs/threejs.html">Games written for three.js</a>
+        <a href="../docs/csharp.html">Scripting in C#</a>
+        <a href="../docs/unity.html">Scripts from Unity</a>
+        <a href="../docs/rust.html">Games in Rust</a>
+        <a href="../docs/script-api.html">Script functions</a>
+        <a href="../docs/models.html">3D models</a>
+        <a href="../docs/2d.html">2D games</a>
+        <a href="../docs/animation.html">Animation</a>
+        <a href="../docs/landscape.html">Landscapes</a>
+        <a href="../docs/terrain.html">Ground to dig in</a>
+        <a href="../docs/melting.html">Rock that melts</a>
+        <a href="../docs/shaders.html">Shaders</a>
+        <a href="../docs/worlds.html">Worlds from text</a>
+        <a href="../docs/interface.html">User interfaces</a>
+        <a href="../docs/questions.html">Common questions</a>
+      </nav>
+      <a class="maker" href="https://urage.net/">
+        <img src="../img/urage-small.webp" width="72" height="72" alt="">
+        <span><span class="label">Made by URage</span>We got angry at other engines, so we built one.</span>
+      </a>
+    </div>
+    <p class="small">All pictures and clips on this page come from the engine. The text is set in Ubuntu (<a href="../fonts/Ubuntu-license.txt">license</a>) and Hack (<a href="../fonts/Hack-Regular-license.txt">license</a>), the fonts of its editor, and the headings in Bricolage Grotesque (<a href="../fonts/BricolageGrotesque-license.txt">license</a>). The icons are from Phosphor (<a href="../icons/Phosphor-license.txt">license</a>). No gems were harmed in the making of this website.</p>
+  </div>
+</footer>
+</body>
+</html>

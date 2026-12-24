@@ -53,6 +53,7 @@ C# scripts also need the .NET SDK 10.
 - [Scripting in Lua](docs/scripting.md),
   [in JavaScript and TypeScript](docs/javascript.md) and [in C#](docs/csharp.md), and
   [all script functions](docs/script-api.md)
+- [Games written for three.js](docs/threejs.md), which run in the engine
 - [Scripts from Unity](docs/unity.md), most of which work as they are
 - [Games in Rust](docs/rust.md), without the editor or together with it
 - [3D models](docs/models.md)

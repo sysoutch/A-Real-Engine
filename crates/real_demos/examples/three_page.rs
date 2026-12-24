@@ -76,7 +76,11 @@ mod native {
             }
         }
         let each = start.elapsed().as_secs_f32() / steps as f32;
-        println!("each step {:.2} ms, slowest {:.2} ms", each * 1e3, slowest * 1e3);
+        println!(
+            "each step {:.2} ms, slowest {:.2} ms",
+            each * 1e3,
+            slowest * 1e3
+        );
         let picture = renderer
             .capture(&mut app.world, width, height)
             .expect("could not read the picture back");

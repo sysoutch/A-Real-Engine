@@ -9,8 +9,7 @@ use std::time::{Duration, Instant};
 use real_engine::prelude::Vec3;
 use rquickjs::function::Args;
 use rquickjs::{
-    qjs, Array, Context, Ctx, Error, Function, Object, Persistent, Runtime, TypedArray,
-    Value,
+    qjs, Array, Context, Ctx, Error, Function, Object, Persistent, Runtime, TypedArray, Value,
 };
 
 use super::three::Numbers;

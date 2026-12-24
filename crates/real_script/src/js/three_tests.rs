@@ -2,7 +2,7 @@
 
 use real_engine::prelude::*;
 
-use crate::tests::{add, app, notes};
+use crate::tests::{add, app, notes, write};
 
 /// Shows what scripts complain about when a test fails.
 struct Said;
@@ -123,4 +123,73 @@ fn pages_wait_and_listen() {
             "clicked"
         ]
     );
+}
+
+#[test]
+fn a_page_begins_anew_when_a_file_changes() {
+    // What a page imports knows the window too, also without three.js in it.
+    let helper = |count: u32| {
+        format!(
+            "let started = 0; export const count = {count}; \
+             export function start() {{ addEventListener('resize', () => {{}}); \
+             note(`start ${{++started}} of ${{count}}`); }}"
+        )
+    };
+    let page = r#"
+        import * as THREE from "three";
+        import { count, start } from "./helper.js";
+        start();
+        const scene = new THREE.Scene();
+        const [box, blue] = [new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ color: "blue" })];
+        for (let i = 0; i < count; i++) scene.add(new THREE.Mesh(box, blue));
+        const renderer = new THREE.WebGLRenderer();
+        let frame = 0;
+        renderer.setAnimationLoop(() => {
+          // Things of which only the material, the shape or the place is new.
+          if (++frame === 3) scene.children[0].material = new THREE.MeshBasicMaterial({ color: "red" });
+          if (frame === 3) scene.children[1].geometry = new THREE.PlaneGeometry();
+          if (frame === 3) scene.children[1].position.y = 4;
+          if (frame === 5) scene.remove(scene.children[0]);
+          renderer.render(scene, new THREE.PerspectiveCamera());
+        });
+    "#;
+    let mut app = app(&[("scripts/page.js", page), ("scripts/helper.js", &helper(2))]);
+    app.world.insert_resource(Assets::<Image>::default());
+    add(&mut app, "Page", "scripts/page.js");
+    let looks = |app: &mut App| {
+        let mut things = app.world.query::<(&MeshRenderer, &FixedMatrix)>();
+        let (meshes, materials) = (
+            app.world.resource::<Assets<Mesh>>(),
+            app.world.resource::<Assets<Material>>(),
+        );
+        let mut all: Vec<_> = things
+            .iter(&app.world)
+            .map(|(renderer, place)| {
+                let corners = meshes.get(renderer.mesh).unwrap().vertices.len();
+                let red = materials.get(renderer.material).unwrap().color.x;
+                (corners, red as u32, place.0.w_axis.y as u32)
+            })
+            .collect();
+        all.sort();
+        all
+    };
+    for _ in 0..2 {
+        app.tick(0.1);
+    }
+    assert_eq!(notes(&mut app), ["start 1 of 2"]);
+    assert_eq!(looks(&mut app), [(24, 0, 0), (24, 0, 0)]);
+    for _ in 0..2 {
+        app.tick(0.1);
+    }
+    assert_eq!(looks(&mut app), [(4, 0, 4), (24, 1, 0)]);
+    for _ in 0..3 {
+        app.tick(0.1);
+    }
+    assert_eq!(looks(&mut app), [(4, 0, 4)]);
+    write(&mut app, "scripts/helper.js", &helper(3));
+    for _ in 0..2 {
+        app.tick(0.1);
+    }
+    assert_eq!(notes(&mut app), ["start 1 of 3"]);
+    assert_eq!(looks(&mut app), [(24, 0, 0); 3]);
 }

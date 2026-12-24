@@ -31,13 +31,13 @@ pub mod prelude {
     pub use crate::input::{GamepadAxis, GamepadButton, Input, KeyCode, MouseButton};
     pub use crate::render::{
         srgb, ArtStyle, Billboard, Billboards, Camera, Culling, Detail, DirectionalLight,
-        EdgeBlend, Environment, FineGround, FogShape, FrameStats, Image, Light2d, Light2dKind, Line, Lines,
-        Look, LookPreset, LowPoly, Material, Mesh, MeshRenderer, NormalImages, Overlay,
-        OverlayQuad, PathEdge, PathPlaces, PathShape, NoShadow, PixelImages, PlainLight, PointLight, Presence,
-        Projection, Quality, QualityLevel, QualityPart, Road, ShadePattern, Shader, ShaderField,
-        ShaderKind, ShaderValue, ShaderValues, Shadow2d, SimpleMeshes, SkyPreset, Skybox,
-        SnowTrail, SnowTrails, SpareMaterials, SpotCone, Sprite, Surface, TextureSize, Tint, TrailKind,
-        Transparency, Uploads, ViewMode,
+        EdgeBlend, Environment, FineGround, FogShape, FrameStats, Image, Light2d, Light2dKind,
+        Line, Lines, Look, LookPreset, LowPoly, Material, Mesh, MeshRenderer, NoShadow,
+        NormalImages, Overlay, OverlayQuad, PathEdge, PathPlaces, PathShape, PixelImages,
+        PlainLight, PointLight, Presence, Projection, Quality, QualityLevel, QualityPart, Road,
+        ShadePattern, Shader, ShaderField, ShaderKind, ShaderValue, ShaderValues, Shadow2d,
+        SimpleMeshes, SkyPreset, Skybox, SnowTrail, SnowTrails, SpareMaterials, SpotCone, Sprite,
+        Surface, TextureSize, Tint, TrailKind, Transparency, Uploads, ViewMode,
     };
     pub use crate::time::Time;
     pub use crate::transform::{FixedMatrix, Generated, GlobalTransform, Transform};

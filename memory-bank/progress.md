@@ -5,6 +5,18 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-24
 
+- Scripts written for three.js run in the engine (Taskitty 182, GAME-22). A file that imports `three` and
+  has no `export default` is a page: math, shapes, materials, animation and add-ons are JavaScript of
+  our own with the same names (`crates/real_script/src/js/three`), and `renderer.render` hands the scene to
+  the engine (`three.rs`). New in the engine for it: `FixedMatrix`, `Tint`, `PlainLight`, `NoShadow`, `SpotCone`,
+  other shapes of fog, light without the curve of film. "Spotlight" is a new kind of object in the editor.
+  `games/three_js` is a small game with it, and `docs/threejs.md` the guide. Four pages are drawn by the engine and
+  by the real three.js in Chrome for comparison (`games/tools/three_pages`): nearly the same, but very bright light
+  keeps more color, and mirrors only show a plain sky. 3000 meshes with 500 of them moving take 9 ms a step on this
+  computer in a build for development. Checked in Chrome with touch, WebGPU and WebGL: 144 pictures a second. Not
+  checked: a real phone, `PointerLockControls` with a real mouse, and the games on the website, which
+  have to be built again because the shader changed. Missing: text in canvases, pictures drawn into textures,
+  skies of six images, own shaders, HTML.
 - Programs start on computers whose graphics driver crashes (Taskitty 187, SHIP-4). Reported from a computer with
   an old Intel processor and its built-in graphics: white window, crash, and it worked at the second
   start. `real_engine::start_safely` runs the first start in a second process and tries Vulkan twice,
@@ -16,7 +28,6 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   Checked with the release programs: a fresh computer, a second start, no Vulkan, a process that dies two or
   four times, a damaged game, no graphics library, and `editor_open` of the assistant. Version 0.4.1 is ready
   with it, with a setup in `dist/installer`. Not published.
-- The unfinished three.js layer (Taskitty 182) is on the local branch `three-js`, so that `main` can be released.
 - The website's download is at the top (Taskitty 186): the first button starts it, with version and size
   below, and the bar of every page has a Download button. `update.mjs` takes all of them from the
   newest release, now 0.4.0. Checked in Chrome at six widths. Not live before the next deploy.

@@ -5,9 +5,9 @@
 
 mod lex;
 mod parse;
-mod three;
 #[cfg(test)]
 mod tests;
+mod three;
 #[cfg(test)]
 mod three_tests;
 mod types;
@@ -141,8 +141,9 @@ fn answer(op: i32, data: &[Data]) -> Result<Data, String> {
             return Ok(Data::Nil);
         }
         return Err(
-            "the engine only listens while it runs a script. Use this.after or this.task \
-             instead of setTimeout and promises"
+            "the engine does not listen after an `await` or in a promise. Use this.after or \
+             this.task instead. A script for three.js does it in its next frame: setTimeout(…) \
+             or requestAnimationFrame(…)"
                 .into(),
         );
     }

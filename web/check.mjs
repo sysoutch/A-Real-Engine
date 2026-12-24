@@ -18,6 +18,8 @@ const own = {
   custom_shaders: { play: [406, 80], stick: [250, 205], button: [430, 205] },
   // Turns first, then walks and digs.
   gem_digger: { play: [406, 187], stick: [92, 272], button: [682, 335] },
+  // Jumps first, then walks with one thumb and jumps with the other.
+  sky_garden: { play: [600, 200], stick: [150, 250], button: [600, 250] },
   // Ask for another one, look around and set off.
   car_maker: { play: [570, 330], stick: [200, 200], button: [727, 330] },
   ship_maker: { play: [570, 330], stick: [200, 200], button: [727, 330] },

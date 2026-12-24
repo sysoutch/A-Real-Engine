@@ -1,0 +1,132 @@
+# Games written for three.js
+
+Scripts written for [three.js](https://threejs.org) run in the engine. Their
+meshes, lights and cameras become objects of the engine, which draws them on
+computers, on phones and in browsers. There is no web page around it, and
+nothing to install.
+
+![A figure with a yellow cap on a floating island with trees, flowers and gold coins](../website/img/docs/sky-garden.webp "Sky garden, a small game written for three.js.")
+
+`games/three_js` is the game in the picture. `cargo run -p real_demos --example
+sky_garden` plays it.
+
+## A first page
+
+Make a JavaScript file in `scripts`, and put it on any object of the scene, such
+as an empty one named "Page":
+
+```js
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color("skyblue");
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.set(3, 2, 4);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+const controls = new OrbitControls(camera, renderer.domElement);
+
+const cube = new THREE.Mesh(
+	new THREE.BoxGeometry(),
+	new THREE.MeshStandardMaterial({ color: "tomato" }),
+);
+const sun = new THREE.DirectionalLight(0xffffff, 3);
+sun.position.set(2, 4, 3);
+scene.add(cube, sun, new THREE.AmbientLight(0xffffff, 0.5));
+
+renderer.setAnimationLoop((time) => {
+	cube.rotation.y = time / 1000;
+	controls.update();
+	renderer.render(scene, camera);
+});
+```
+
+A file that imports `three` and has no `export default` is a page like this. It
+runs once from top to bottom when its object appears. When the object is gone, so is
+everything the page made. When you save the file while the game runs, the page
+begins anew.
+
+A file with `export default class … extends Script` stays a
+[usual script](javascript.md), and can import `three` as well, for example for
+its vectors.
+
+## What works
+
+- **Scenes**: groups, meshes, `InstancedMesh`, lines, points, sprites, LOD,
+  fog, and a color or an image of a whole sky as the background
+- **Shapes**: all ready-made ones, extruded and turned ones, tubes, and your own
+  `BufferGeometry`
+- **Materials**: Basic, Lambert, Phong, Standard, Physical, Toon and Normal, with
+  images, vertex colors and wireframes
+- **Images**: files of the project, `DataTexture`, and `CanvasTexture` with
+  rectangles, circles, paths and color gradients
+- **Light**: ambient, hemisphere, directional, point and spot lights, and shadows
+- **Movement**: `AnimationMixer`, clips, characters with bones, and curves
+- **Clicks and touches**: `Raycaster`, and events for mouse, fingers and keys
+- **Add-ons**: `GLTFLoader`, `SkeletonUtils`, `BufferGeometryUtils`,
+  `RoundedBoxGeometry`, `RoomEnvironment`, `Sky`, `Octree`, `Capsule`, the
+  controls Orbit, Map, Fly, FirstPerson, PointerLock and Drag, and
+  `EffectComposer` with `UnrealBloomPass`
+
+Files are looked for in the project: `loader.load("models/hero.glb")` is
+`models/hero.glb` in its folder.
+
+## What is different
+
+The editor's console says so when a page uses something that has no effect here.
+
+- **Text of a page** is not shown, so HTML and CSS have nothing to appear on.
+  Make menus and scores with the [interface of the engine](interface.md).
+- **Your own shaders** do not run. A `ShaderMaterial` gets a plain color. The
+  engine has [shader files](shaders.md) of its own.
+- **One sun.** Only one `DirectionalLight` has a direction and casts shadows. Of
+  the lamps, the eight nearest to the camera give light, without shadows.
+- **Models** are glTF files, as `.glb` or `.gltf`.
+- **Pictures drawn into a texture**, skies of six images, text in a canvas and
+  turned textures are missing. So are all effects besides bloom.
+- **Things from npm** do not work, except single files that need only `three`.
+- `fetch` and other ways into the internet do not exist.
+- Colors are a little different where light is very bright.
+
+## Together with the engine
+
+A page can use all [functions of the engine](script-api.md) as well: sounds,
+particles, saving, the interface and other objects of the scene.
+
+```js
+const score = find("Score"); // an object with a UiText
+
+function collect(coin) {
+	scene.remove(coin);
+	score.text = "1";
+	audio.play("coin");
+	particles.play("glitter", vec(coin.position.x, coin.position.y, coin.position.z));
+}
+```
+
+They work at the beginning of the page, in events, in timers and in every frame. They
+do not work **after an `await`** and in a `.then(…)`, because the engine does not
+listen there. Get objects before the first `await`, or do it in the next frame:
+
+```js
+const model = await new GLTFLoader().loadAsync("models/hero.glb");
+scene.add(model.scene); // three.js always works
+setTimeout(() => audio.play("coin")); // the engine, a moment later
+```
+
+What the page makes is not a part of the scene file. It is not in the editor's
+list of objects, and it has no colliders of the engine. Walk on it with `Octree`
+and `Capsule`, as `games/three_js/scripts/garden.js` does, or give the scene
+colliders of its own.
+
+## Speed
+
+Every mesh is one object, as in three.js. A few thousand are fine. For grass,
+stones and trees use `InstancedMesh`, or join them with `mergeGeometries`. Share
+materials and shapes between meshes, which the engine then draws together.
+
+On a computer, a small JavaScript engine without a compiler of its own runs the
+scripts. Long calculations in every frame take longer there than in a browser.

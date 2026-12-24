@@ -281,6 +281,7 @@ export class Object3D extends EventDispatcher {
       force = true;
     }
     const { children } = this;
+    if (children.length === 0) return;
     for (let i = 0; i < children.length; i++) children[i].updateMatrixWorld(force);
   }
   updateWorldMatrix(parents, children) {
