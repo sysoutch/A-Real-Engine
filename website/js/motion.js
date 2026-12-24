@@ -32,7 +32,9 @@ for (const show of document.querySelectorAll("[data-slides]")) {
   let now = 0;
   let wanted = 0;
 
-  const name = element("a", { className: "slide-name" }, element("span"), icon("go"));
+  // It names the game in the picture, and the button beside it plays that game.
+  const name = element("span", { className: "slide-name" }, element("span"));
+  const play = show.querySelector("[data-start]");
   const steps = element("div", { className: "slide-steps", role: "group" });
   steps.setAttribute("aria-label", "Pictures from the engine");
   const buttons = slides.map((slide, index) => {
@@ -56,9 +58,10 @@ for (const show of document.querySelectorAll("[data-slides]")) {
       buttons[other].toggleAttribute("aria-current", other === index);
     });
     now = index;
-    const { name: what, to } = slides[index].dataset;
+    const { name: what, game, with: more = "" } = slides[index].dataset;
     name.firstChild.textContent = what;
-    name.href = to;
+    Object.assign(show.dataset, { game, with: more, title: what.split(",")[0] });
+    play.href = `play/${game}/${more && `?${more}`}`;
     name.classList.remove("fresh");
     void name.offsetWidth;
     name.classList.add("fresh");
@@ -80,7 +83,8 @@ for (const show of document.querySelectorAll("[data-slides]")) {
     say();
     bar.append(pause);
   }
-  show.querySelector(".opening-foot").append(bar);
+  play.before(bar);
+  bar.append(play);
 
   // A finger can push them on.
   let from = null;
@@ -106,7 +110,7 @@ if (front && head) {
 // It gets dark over the dark parts of a page. Only the line in the middle of
 // the bar counts, so the watcher needs to know how high the window is.
 if (head && "IntersectionObserver" in window) {
-  const parts = document.querySelectorAll(".opening, .editor, .assistant, .mine, .night, .why, .lost, body > footer");
+  const parts = document.querySelectorAll(".opening, .dig, .editor, .assistant, .mine, .night, .why, .lost, body > footer");
   let watcher;
   const watch = () => {
     watcher?.disconnect();

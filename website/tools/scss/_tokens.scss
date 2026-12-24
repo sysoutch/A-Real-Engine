@@ -45,17 +45,16 @@
 
   --radius: 12px;
   --round: 22px;
-  /* How round the upper corners of each part are, and how far it lies over the
-     one before. */
-  --sheet: 28px;
+  /* How high the drawn edges between the parts are. */
+  --sheet: 44px;
   --above: 72px;
-  --below: 104px;
+  --below: 116px;
   /* The height of the bar at the top with the room around it. */
   --bar: 76px;
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
   --edge: 20px;
 }
-@include from(laptop) { :root { --sheet: 44px; --above: 128px; --below: 168px; } }
+@include from(laptop) { :root { --sheet: 72px; --above: 116px; --below: 188px; } }
 
 @include from(tablet) { :root { --edge: 32px; } }
 @include from(desktop) { :root { --edge: 48px; } }
@@ -109,27 +108,21 @@ code { font-size: 16px; }
 
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .button {
-  position: relative; overflow: hidden; isolation: isolate;
-  display: inline-flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 26px 10px 22px;
-  border: 0; border-radius: var(--radius); background: var(--button); color: var(--button-text);
+  position: relative; isolation: isolate;
+  display: inline-flex; align-items: center; gap: 12px; min-height: 54px; padding: 8px 32px 12px 28px;
+  @include wood("wood-yellow"); color: var(--button-text);
   font: 500 19px/1.2 var(--font); text-decoration: none; cursor: pointer;
-  box-shadow: 0 1px 0 rgb(255 255 255 / 0.5) inset, 0 8px 22px -10px rgb(120 80 0 / 0.55);
-  transition: transform 220ms var(--ease), background-color 220ms linear, box-shadow 220ms var(--ease);
+  transition: transform 220ms var(--ease);
 }
 .button .icon { transition: transform 260ms var(--ease); }
-.button:active { transform: scale(0.97); }
+.button:active { transform: translateY(3px); }
 @include mouse {
-  .button:hover { background: var(--button-over); transform: translateY(-2px); box-shadow: 0 1px 0 rgb(255 255 255 / 0.5) inset, 0 16px 30px -12px rgb(120 80 0 / 0.6); }
+  /* A sign on two nails: it moves a little. */
+  .button:hover { border-image-source: url("../img/materials/wood-over.svg"); transform: translateY(-2px) rotate(-1.2deg); }
   .button:hover .icon { transform: scale(1.16); }
-  .button:active { transform: scale(0.97); }
-  /* Light runs over it once, like over the face of a gem. */
-  .button::after {
-    content: ""; position: absolute; z-index: -1; inset: 0; transform: translateX(-110%);
-    background: linear-gradient(105deg, transparent 32%, rgb(255 255 255 / 0.65) 50%, transparent 68%);
-  }
-  .button:hover::after { transform: translateX(110%); transition: transform 700ms var(--ease); }
+  .button:active { transform: translateY(3px); }
 }
-/* The second choice next to a blue button: light, with a fine edge. */
-.button.second { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
-@include mouse { .button.second:hover { background: #fff; box-shadow: inset 0 0 0 1.5px var(--ink-soft), 0 14px 26px -16px rgb(10 25 40 / 0.6); } }
+/* The second choice next to a yellow button: dark wood. */
+.button.second { border-image-source: url("../img/materials/wood-dark.svg"); color: #fff; }
+@include mouse { .button.second:hover { border-image-source: url("../img/materials/wood-dark-over.svg"); } }
 @media (forced-colors: active) { .button.second { border: 1px solid ButtonText; } }

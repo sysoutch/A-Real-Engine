@@ -27,7 +27,7 @@
 }
 .made { display: grid; gap: 48px; margin-top: 64px; }
 .made figure { min-width: 0; }
-.made img { width: 100%; border-radius: var(--round); }
+.made img { width: 100%; border-radius: var(--round); @include cut-out("brush"); }
 .made h3 { margin: 20px 0 4px; font: 600 24px/1.25 var(--display); letter-spacing: -0.015em; }
 /* Bars that jump while a song plays. */
 .songs .bars { display: inline-flex; align-items: end; gap: 3px; height: 16px; margin-left: 12px; vertical-align: -1px; }

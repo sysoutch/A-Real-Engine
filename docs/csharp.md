@@ -40,8 +40,7 @@ public class Player : Script
 ```
 
 - The class has the name of its file: `scripts/BigEnemy.cs` needs a class
-  `BigEnemy`. Other files can hold whatever the scripts share. Names such as
-  `big enemy.cs` or `big_enemy.cs` work for the same class.
+  `BigEnemy`. Other files can hold whatever the scripts share.
 - `Entity` is the object in the scene.
 - Public fields with a number, text, true/false or a `Vector` appear in the
   inspector.

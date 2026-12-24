@@ -3341,6 +3341,7 @@ dependencies = [
  "real_audio",
  "real_engine",
  "real_particles",
+ "real_paths",
  "real_physics",
  "real_plants",
  "real_runtime",
@@ -3349,6 +3350,7 @@ dependencies = [
  "real_sprites",
  "real_terrain",
  "real_ui",
+ "real_vehicles",
 ]
 
 [[package]]

@@ -11,6 +11,7 @@ pub mod meltdown;
 pub mod platformer;
 #[cfg(not(target_arch = "wasm32"))]
 mod tour;
+pub mod vehicle_maker;
 
 use real_engine::prelude::*;
 

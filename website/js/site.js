@@ -79,8 +79,7 @@ function styleSwitch(stage) {
 // Starts a game in the place of its picture. Only one runs at a time.
 let stop = () => {};
 
-for (const stage of document.querySelectorAll(".stage")) {
-  const button = stage.querySelector("[data-start]");
+for (const stage of document.querySelectorAll(".stage")) for (const button of stage.querySelectorAll("[data-start]")) {
   // Where the game goes: a box of its own, or the whole part of the page.
   const screen = stage.querySelector("[data-screen]") ?? stage;
   const styles = stage.querySelector("[data-other-style]") ? styleSwitch(stage) : null;
@@ -95,14 +94,16 @@ for (const stage of document.querySelectorAll(".stage")) {
     // the game on a page of its own, with buttons for fingers.
     if (matchMedia("(hover: none) and (pointer: coarse)").matches) return;
     event.preventDefault();
-    if (stage.classList.contains("playing")) {
+    // What a button leaves out is the same for its whole part of the page.
+    const { game, title, with: more } = { ...stage.dataset, ...button.dataset };
+    if (stage.classList.contains("playing") && stage.dataset.now === game) {
       stage.querySelector("iframe").focus();
       return;
     }
     stop();
 
-    const { game, title } = stage.dataset;
-    const frame = make("iframe", { src: `play/index.html?game=${game}${styles ? `&style=${encodeURIComponent(styles.chosen)}` : ""}${screen === stage ? "" : "&clear"}`, title, allow: "fullscreen; gamepad; autoplay" });
+    stage.dataset.now = game;
+    const frame = make("iframe", { src: `play/index.html?game=${game}${styles ? `&style=${encodeURIComponent(styles.chosen)}` : ""}${more ? `&${more}` : ""}${screen === stage && !stage.matches(".opening") ? "" : "&clear"}`, title, allow: "fullscreen; gamepad; autoplay" });
     const bar = make("div", { className: "playbar" });
     const end = iconButton("stop", `Stop ${title}`);
     const full = iconButton("full", "Full screen");

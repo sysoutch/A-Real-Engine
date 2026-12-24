@@ -2,7 +2,7 @@
 
 /* Effects. The labels stand under the pedestals, so they are placed in percent
    of the picture. Its empty lower part is cut off by the section. */
-.night { background: linear-gradient(var(--night-top) 40%, var(--night-floor)); color: var(--on-dark); padding: var(--above) 0 var(--sheet); display: flow-root; }
+.night { background: linear-gradient(var(--night-top) 40%, var(--night-floor)); color: var(--on-dark); padding: var(--above) 0 calc(var(--sheet) * 1.4 + 16px); display: flow-root; }
 .night .wide { position: relative; z-index: 1; }
 .night .intro p { color: var(--on-dark-soft); }
 .night code { color: var(--code-text); overflow-wrap: anywhere; }

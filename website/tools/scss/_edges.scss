@@ -1,0 +1,48 @@
+@use "mixins" as *;
+@use "sass:list";
+
+/* The edges between the parts. Each one is drawn as what the part below it is
+   about: tools/edges.py makes the pictures. An edge lies over the end of the
+   part before it, in the color with which the next one begins. A second, paler
+   one stands behind it, and the two move against each other while scrolling. */
+.edge {
+  --fade: 64px;
+  position: relative; z-index: 1; height: calc(var(--sheet) + var(--fade)); margin: calc(-1 * var(--sheet)) 0 calc(-1 * var(--fade));
+  color: var(--next); pointer-events: none; overflow-x: clip;
+  /* The next part begins in this color, whatever light drifts behind it. */
+  background: linear-gradient(var(--next) 1px, transparent) bottom / 100% var(--fade) no-repeat;
+}
+.edge::before, .edge::after {
+  content: ""; position: absolute; inset: 0 -160px var(--fade); background: var(--next);
+  mask: var(--drawing) center bottom / auto 100% repeat-x;
+}
+.edge::before { top: calc(var(--sheet) * -0.34); background: var(--behind, var(--next)); opacity: var(--pale, 0.4); mask-position: calc(50% + 310px) bottom; }
+
+/* These hang down from the part before instead. */
+.edge.hanging { margin: calc(-1 * var(--fade)) 0 calc(-1 * var(--sheet)); background: linear-gradient(transparent, var(--next) calc(100% - 1px)) top / 100% var(--fade) no-repeat; }
+.edge.hanging::before, .edge.hanging::after { inset: var(--fade) -160px 0; transform: scaleY(-1); }
+.edge.hanging::before { bottom: calc(var(--sheet) * -0.34); }
+/* Nothing hangs into a game. */
+.edge.hanging:has(+ .playing) { visibility: hidden; }
+
+// The drawing, the color of the next part, and the color and strength behind.
+$edges: (
+  grass: (var(--paper), #7fb87a, 0.85), clouds: (var(--paper), #fff, 0.5), waves: (var(--fog), #6fb4d6, 0.7), drips: (var(--fog), #ff8a3c, 0.85),
+  bushes: (#9cc79b, #4f9a5c, 0.9), fence: (var(--editor), #7a5638, 0.95), mushrooms: (var(--code-back), #b0483a, 0.7), pixels: (var(--flat-sky), #7fc470, 0.9),
+  letters: (var(--mine), #f0a13c, 0.55), smoke: (var(--night-top), #3b3f86, 0.6), bricks: (var(--fog), #c9785a, 0.8), pencils: (var(--paper), #f0a13c, 0.85),
+  pines: (var(--editor), #4d7a63, 0.75), devices: (var(--paper), #7fa9d8, 0.55), hills: (var(--fog), #9cc79b, 0.75), gems: (var(--editor), #f5b929, 0.9),
+);
+@each $name, $look in $edges {
+  .edge.#{$name} { --drawing: url("../img/edges/#{$name}.svg"); --next: #{list.nth($look, 1)}; --behind: #{list.nth($look, 2)}; --pale: #{list.nth($look, 3)}; }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .edge { view-timeline: --edge; }
+    .edge::before { animation: slide 1ms linear both; --by: 110px; }
+    .edge::after { animation: slide 1ms linear both; --by: -40px; }
+    .edge::before, .edge::after { animation-timeline: --edge; }
+    @keyframes slide { from { translate: calc(-1 * var(--by)) 0; } to { translate: var(--by) 0; } }
+  }
+}
+@media (forced-colors: active) { .edge { display: none; } }

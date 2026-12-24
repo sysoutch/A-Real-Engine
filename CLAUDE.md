@@ -89,7 +89,7 @@ cargo fmt --check
   for the games and the website, and `--new` composes others. Rebuild the games after it.
 - Browser: `web\build.ps1 coin_rush -Package real_demos`, then the "web" server in
   `.claude/launch.json`. Add `?webgl` to the address to test WebGL2.
-  `python website/tools/games.py` copies the builds of the four games into
+  `python website/tools/games.py` copies the builds of the games into
   `website/play` without the Windows user name and updates their sizes.
 - After every change to a shader: rebuild the games, start the "website" server
   and run `node web/check.mjs [address] [folder]`. It plays them in a Chrome of
@@ -98,6 +98,10 @@ cargo fmt --check
   the "web" server: `node web/check.mjs http://localhost:8080 <folder> 9451 glyph_mine`.
 - Speed in a browser: never trust the app's built-in browser for it, which
   slows hidden pages. Measure in a Chrome window of its own.
+- Vehicle maker shows cars and ships made from code: `cargo run -p real_demos --example
+  vehicle_maker -- --shot <folder>`.
+- What the website is made of is drawn by scripts: `python website/tools/edges.py` (edges between
+  its parts, shapes of pictures) and `python website/tools/materials.py` (boards, slabs, paper).
 - Clips on the website: `python website/tools/clips.py [name]` films them anew.
   Pictures and clips of the guides: `python website/tools/docs_pictures.py [guide]`.
   Pictures of the front page: `python website/tools/pictures.py [part]`. The part `hero`

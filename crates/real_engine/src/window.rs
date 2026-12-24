@@ -47,6 +47,9 @@ pub struct WindowState {
     pub focused: bool,
     pub fullscreen: bool,
     pub cursor_locked: bool,
+    /// Whether the window really holds the cursor now. Not before a browser
+    /// allows it, and not while another window is in front.
+    pub cursor_held: bool,
 }
 
 impl Default for WindowState {
@@ -58,6 +61,7 @@ impl Default for WindowState {
             focused: true,
             fullscreen: false,
             cursor_locked: false,
+            cursor_held: false,
         }
     }
 }
@@ -466,6 +470,9 @@ impl Runner {
             }
             set_cursor_lock(window, lock);
         }
+        #[cfg(target_arch = "wasm32")]
+        let lock = lock && self.browser_lock.held;
+        self.app.world.resource_mut::<WindowState>().cursor_held = lock;
     }
 
     fn draw(&mut self) {

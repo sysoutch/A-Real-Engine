@@ -93,6 +93,7 @@ def hero(to):
         ("examples/gem_digger", "--shot", to / "gems", size, *plain, "none", 5),
         ("examples/platformer", "--shot", to / "platformer", size, *plain, "Night", 0),
         ("examples/coin_rush", "--cards", to / "rush", size, 9),
+        ("examples/vehicle_maker", "--shot", to / "vehicles", size, *plain),
     )
     with ThreadPoolExecutor(3) as pool:
         list(pool.map(lambda film: run(*film), films))
@@ -119,9 +120,18 @@ def hero(to):
         ("volcano", "rush/level_5", 0.68, 0),
         # Without the row of coins.
         ("ruins", "platformer/ruins", 0.62, 0.12),
+        # Only behind the loading bar.
+        ("vehicles", "vehicles/01-car", 0.42, 0),
     )
     with ThreadPoolExecutor(6) as pool:
         list(pool.map(cut, slides))
+    # The cards of the small demos: name, picture, where the cut lies.
+    for name, path, across in (("meltdown", "melt", 0.62), ("gem_digger", "river", 0.95), ("vehicle_maker", "vehicles", 0.1)):
+        picture = Image.open(images / f"hero/{path}.webp").convert("RGB")
+        width, height = picture.size
+        left = round((width - height * 1.6) * across)
+        card = picture.crop((left, 0, left + round(height * 1.6), height))
+        card.resize((960, 600), Image.LANCZOS).save(images / f"play-{name}.webp", quality=82, method=6)
 
 
 PARTS = {part.__name__: part for part in (landscape, coin_rush, levels, demos, platformer, editor, assistant, worlds, hero)}

@@ -101,6 +101,13 @@
   .looks select { width: 108px; }
   /* Set on its own, apart from the quality. */
   .choice.own > .icon, .choice.own select { color: #ffda66; }
+  @media (hover: hover) { #panel.right { align-items: flex-end; } }
+  /* Their buttons for fingers take the whole lower edge. */
+  @media (pointer: coarse) {
+    #panel.right { inset: 12px 72px 12px 12px; flex-direction: column-reverse; align-items: flex-end; }
+    @media (orientation: portrait) { #panel.right { inset: 84px 12px 12px; align-items: flex-start; } }
+  }
+  @media (pointer: coarse) and (orientation: landscape) { #panel.half #row { max-width: 46vw; } }
   .choice option { color: #14202a; background: #fff; }
   /* Wide enough for both side by side. */
   @media (min-width: 1560px) { #panel.inside { bottom: 22px; } }

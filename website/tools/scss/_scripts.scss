@@ -1,7 +1,7 @@
 @use "mixins" as *;
 
 /* Scripts */
-.scripts { background: linear-gradient(160deg, #a6cda3, #7db18d); padding-block: var(--above) var(--below); }
+.scripts { background: linear-gradient(#9cc79b, #9cc79b 15%, #7db18d); padding-block: var(--above) var(--below); }
 .scripts a, .physics a { color: var(--ink); }
 .scripts figure { display: grid; gap: 12px; margin-block: 16px; }
 .scripts figure img { border-radius: var(--radius); }

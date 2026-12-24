@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use real_audio::{Audio, AudioSource, Falloff, Play, Sound, Synth, Wave};
+use real_audio::{Audio, AudioSource, Falloff, Play, Sound};
 use real_engine::cells::MeshPool;
 use real_engine::prelude::*;
 use real_engine::render::Vertex;
@@ -260,57 +260,6 @@ pub(super) struct Burning {
 #[derive(Resource, Default)]
 struct Beams(HashMap<[u32; 3], [Handle<Material>; 2]>);
 
-/// The sounds that come with the engine.
-pub(super) const SOUNDS: [(&str, Synth); 4] = [
-    ("heat beam", noise(3200.0, 0.16)),
-    (
-        "cutting laser",
-        Synth {
-            wave: Wave::Triangle,
-            frequency: (220.0, 220.0),
-            volume: 0.22,
-            ..noise(0.0, 0.0)
-        },
-    ),
-    (
-        "plasma shot",
-        Synth {
-            wave: Wave::Triangle,
-            seconds: 0.28,
-            frequency: (1300.0, 110.0),
-            step: None,
-            attack: 0.003,
-            decay: 1.4,
-            volume: 0.5,
-        },
-    ),
-    (
-        "thermite shot",
-        Synth {
-            wave: Wave::Boom,
-            seconds: 0.35,
-            frequency: (900.0, 160.0),
-            step: None,
-            attack: 0.003,
-            decay: 2.2,
-            volume: 0.55,
-        },
-    ),
-];
-
-/// One steady second, to be repeated.
-const fn noise(frequency: f32, volume: f32) -> Synth {
-    Synth {
-        wave: Wave::Noise,
-        seconds: 1.0,
-        frequency: (frequency, frequency),
-        step: None,
-        attack: 0.0,
-        decay: 0.0,
-        volume,
-    }
-}
-
 type Pool = MeshPool<MeltWeapon>;
 
 pub(super) fn plugin(app: &mut App) {
@@ -371,6 +320,9 @@ fn crumble(world: &mut World) {
 
 /// Whether the player holds the trigger.
 fn is_pulled(world: &World, weapon: &MeltWeapon) -> bool {
+    if world.resource::<Time>().delta == 0.0 {
+        return false; // The game stands still.
+    }
     if weapon.firing {
         return true;
     }
@@ -982,9 +934,12 @@ fn land(world: &mut World, entity: Entity, weapon: MeltWeapon, target: Target) {
         rotation: effects::turn_to(target.normal),
         ..Default::default()
     };
-    if let Some(noise) = world.resource::<Assets<Sound>>().find("heat beam") {
+    if let Some(noise) = world
+        .resource::<Assets<Sound>>()
+        .find(super::sounds::BURNING)
+    {
         let mut source = AudioSource::new(noise);
-        (source.looping, source.volume, source.pitch) = (true, weapon.volume * 0.8, 1.5);
+        (source.looping, source.volume) = (true, weapon.volume * 0.8);
         source.falloff = Some(Falloff::default());
         if weapon.volume > 0.0 {
             world.entity_mut(entity).insert(source);

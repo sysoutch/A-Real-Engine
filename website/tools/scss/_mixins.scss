@@ -18,6 +18,23 @@ $widths: (tablet: 768px, laptop: 1024px, desktop: 1280px, wide: 1440px);
   @media (hover: hover) { @content; }
 }
 
+// What a thing is made of: a drawing from img/materials, which tools/materials.py
+// makes. Its corners keep their size, and only what lies between is stretched.
+@mixin wood($name: "wood-dark") {
+  border: 1px solid transparent; border-radius: 0; background: none; box-shadow: none;
+  border-image: url("../img/materials/#{$name}.svg") 22 24 fill / 22px 24px / 3px 4px stretch;
+}
+@mixin slab($name: "slate") {
+  border: 1px solid transparent; border-radius: 0; background: none; box-shadow: none;
+  border-image: url("../img/materials/#{$name}.svg") 48 fill / 48px / 6px stretch;
+}
+
+// A drawing from img/shapes that a picture is cut out with.
+@mixin cut-out($shape) {
+  border-radius: 0;
+  mask: url("../img/shapes/#{$shape}.svg") center / 100% 100% no-repeat;
+}
+
 // For people who asked their computer for less motion.
 @mixin calm {
   @media (prefers-reduced-motion: reduce) { @content; }

@@ -1,0 +1,22 @@
+@use "mixins" as *;
+
+/* Small demos. The one that plays opens above their cards. */
+.dig { --light-1: #7a3414; --light-2: #1f4a5a; background: #1d1715; color: var(--on-dark); padding-block: calc(var(--above) + var(--sheet)) var(--below); }
+.dig .intro p, .dig .card p { color: var(--on-dark-soft); }
+.dig .screen { display: none; }
+.dig.playing .screen { display: block; margin-top: 48px; }
+.demos { list-style: none; margin: 48px 0 0; padding: 0; display: grid; gap: 20px; }
+.demos .card { display: grid; grid-template-rows: auto auto 1fr auto auto; gap: 10px; padding: 14px 14px 30px; @include slab("lava"); }
+.demos img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; transition: scale 700ms var(--ease); }
+.demos .card > :not(img) { margin-inline: 14px; }
+.demos h3 { margin-top: 12px; font: 600 26px/1.2 var(--display); letter-spacing: -0.02em; }
+.demos .actions { margin-top: 8px; }
+.demos .note a { color: var(--link-dark); }
+@include mouse { .demos .card:hover img { scale: 1.03; } }
+/* On tablets each has its picture beside it. */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .demos .card { grid-template-columns: 5fr 6fr; grid-template-rows: auto 1fr auto auto; column-gap: 12px; align-items: start; }
+  .demos img { grid-row: 1 / -1; }
+}
+@include from(laptop) { .demos { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.demos img { mask: url("../img/shapes/brush.svg") center / 100% 100% no-repeat; }

@@ -302,7 +302,8 @@ const pageIcons = (root) => `<link rel="icon" href="${root}favicon.ico" sizes="4
 const logo = () => `${gem(32)}A Real Engine`;
 
 // The same on every page. `root` leads from the page to the website's folder.
-const footer = (root) => `<footer>
+const footer = (root) => `<div class="edge gems" aria-hidden="true"></div>
+<footer>
   <div class="wide">
     <div class="pocket" data-gems="${root}">
       <p class="pocket-text" role="status">A Real Engine. As opposed to the other kind.</p>
@@ -471,7 +472,7 @@ writeFileSync(join(site, "llms.txt"), `# A Real Engine
 
 - Website: ${home}
 - Source code: https://github.com/sysoutch/A-Real-Engine
-- Games to try in a browser: ${home}play/coin_rush/, ${home}play/glyph_mine/, ${home}play/landscape/, ${home}play/platformer/
+- Games to try in a browser: ${home}play/coin_rush/, ${home}play/glyph_mine/, ${home}play/landscape/, ${home}play/platformer/, ${home}play/meltdown/, ${home}play/gem_digger/, ${home}play/vehicle_maker/
 - The engine is young. Android, Linux, macOS and iOS are planned and do not work yet. C# scripts do not run in browsers yet; Lua does.
 
 ## Guides
@@ -675,6 +676,9 @@ const games = {
   coin_rush: ["Coin rush", "Collect the coins in five levels before the red ball gets you. Runs right in the browser, on phones too.", "An island in the sea with trees, coins on blocks of stone, the hero with a yellow cap and a red ball with spikes."],
   glyph_mine: ["Glyph Mine", "Everything in this dark mine is made of letters. Find the word that opens the door, right in the browser.", "A dark mine made of colored letters: walls in the light of torches, a hero with a yellow helmet and a gem."],
   platformer: ["Platformer", "Run, jump and collect coins in a 2D level with depth, light and shadows, smooth or as pixel art.", "A 2D level in front of snowy mountains: a hut with a straw roof, a palm, coins on grassy platforms and a red crab."],
+  meltdown: ["Meltdown", "Melt glowing holes into rock with four weapons and free the crystals inside, right in the browser.", "A laser melts a hole into a rock, which glows while sparks fly."],
+  gem_digger: ["Gem digger", "Dig tunnels into cliffs with a pickaxe and find the gems inside, right in the browser.", "A pickaxe in front of a blue river between cliffs with caves and an arch of rock."],
+  vehicle_maker: ["Vehicle maker", "Choose a car or a sailing ship, move a few sliders, and the engine builds it anew, right in the browser.", "A red sports car on a road by the sea, and behind it a sailing ship, a jetty and a lighthouse."],
   landscape: ["Landscape", "Fly over grass that bends, snow with trails and water with waves, right in the browser.", "High grass on the shore of a pond, a red ball in the water and snowy hills behind it."],
 };
 const template = read(join(site, "play/index.html"));

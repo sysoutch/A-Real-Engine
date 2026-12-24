@@ -3,6 +3,7 @@
 
 pub(crate) mod effects;
 mod gun;
+mod sounds;
 mod weapon;
 
 use std::sync::Arc;
@@ -46,10 +47,8 @@ pub(crate) fn add_builtin_assets(world: &mut World) {
     world
         .resource_mut::<Assets<Material>>()
         .add_named("charge", charge);
-    for (name, synth) in weapon::SOUNDS {
-        world
-            .resource_mut::<Assets<Sound>>()
-            .add_named(name, synth.into());
+    for (name, sound) in sounds::all() {
+        world.resource_mut::<Assets<Sound>>().add_named(name, sound);
     }
 }
 

@@ -1,10 +1,6 @@
 @use "mixins" as *;
 
-/* Each part lies with round corners over the one before it, like a sheet. */
-#main > section + section, .front > footer { position: relative; margin-top: calc(-1 * var(--sheet)); border-radius: var(--sheet) var(--sheet) 0 0; }
-.front > footer { overflow: clip; }
-.docs-page > footer { border-radius: var(--sheet) var(--sheet) 0 0; }
-.lost-page > footer { position: relative; margin-top: calc(-1 * var(--sheet)); }
+.front > footer, .docs-page > footer { position: relative; overflow: clip; }
 
 /* Soft light that drifts behind the text. Each part has two colors of its own. */
 .moving { --light-1: #bfe3c0; --light-2: #b4d9ef; }
@@ -17,14 +13,15 @@
 .why { --light-1: #4b4128; --light-2: #2d4460; }
 .status { --light-1: #c5e6cf; --light-2: #d8e3f8; }
 .start { --light-1: #f4e2ae; --light-2: #a8d0e6; }
-.moving, .rush, .scripts, .editor, .assistant, .physics, .tools, .why, .status, .start {
+.moving, .rush, .dig, .scripts, .editor, .assistant, .physics, .tools, .why, .status, .start {
   position: relative; isolation: isolate; overflow: clip;
   &::before, &::after {
     content: ""; position: absolute; z-index: -1; width: max(70vw, 620px); aspect-ratio: 1; border-radius: 50%; pointer-events: none;
     background: radial-gradient(closest-side, var(--light-1), transparent); animation: drift 34s ease-in-out infinite alternate;
   }
-  &::before { top: -14vw; right: -18vw; }
-  &::after { bottom: -10vw; left: -22vw; background: radial-gradient(closest-side, var(--light-2), transparent); animation: drift-back 43s ease-in-out infinite alternate; }
+  /* They stay away from the upper and lower end, where the edges have one color. */
+  &::before { top: 4vw; right: -18vw; }
+  &::after { bottom: 4vw; left: -22vw; background: radial-gradient(closest-side, var(--light-2), transparent); animation: drift-back 43s ease-in-out infinite alternate; }
 }
 @keyframes drift { to { transform: translate(-34vw, 22vh) scale(1.25); } }
 @keyframes drift-back { to { transform: translate(38vw, -26vh) scale(0.85); } }

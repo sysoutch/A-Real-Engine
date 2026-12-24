@@ -36,6 +36,7 @@ const FILES: &[(&str, &[u8])] = project![
     "scripts/game.lua",
     "scripts/gem.lua",
     "scripts/interface.lua",
+    "scripts/pause.lua",
     "scripts/touch.lua",
     "scripts/walk.lua",
     "terrain/cliffs.terrain",

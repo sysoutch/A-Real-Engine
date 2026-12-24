@@ -174,6 +174,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] DEMO-1 2D platformer: tiles, jumping, pickups, particles, sound
 - [x] DEMO-2 3D scene: walk around, knock over objects, shadows, particles
 - [~] DEMO-3 Stress scene for sprites, bodies and particles (models done: `cargo run --release -p real_engine --example stress`)
+- [x] DEMO-6 Vehicle maker: cars and ships from sliders. On the website together with Meltdown and Gem digger
 - [x] DEMO-5 Glyph Mine: a small 2D game made of letters only, also its menus and effects, three levels (`games/glyph_mine`). In `website/play` and on the first page, online with the next deploy
 - [ ] DEMO-4 Bottlefield slice: list what the engine lacks for it, then one map and one drink, single player. The game stays in JavaScript, so this needs GAME-13
 
@@ -268,6 +269,7 @@ tool.
 - [ ] SHIP-21 3D games start on phones whose driver refuses a large shader: smaller stand-ins
   (built and tested in Firefox and Chrome; the landscape runs on a real phone, open: Coin rush there)
 - [x] SHIP-22 2D games are sharp on phones
+- [x] SHIP-25 Website made of things from the games: edges, wooden buttons, slabs and paper; the game in the opening picture plays at once
 - [x] SHIP-24 New look of the website: slides with a slow camera at the top, sections as sheets, cards, things that come in while scrolling, light and dust in the background
 - [x] SHIP-23 Full screen on phones, without the address bar: website games and exported games (`full_screen_on_phones`)
 

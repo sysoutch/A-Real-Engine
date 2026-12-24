@@ -8,7 +8,7 @@ local Touch = {
 
 function Touch:update()
 	local fingers = input.touch()
-	self.entity.visible = fingers or not self.only_on_phones
+	self.entity.visible = (fingers or not self.only_on_phones) and not Controls.paused
 	-- The list of keys helps nobody who has none.
 	local help = find("Help")
 	if help then

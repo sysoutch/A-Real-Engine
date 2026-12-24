@@ -4,7 +4,7 @@ local Game = require("game")
 local Interface = {}
 
 function Interface:on_click(button)
-	if button.name == "Refill" then
+	if button.name == "Start again" then
 		Game.refill = true
 	end
 end

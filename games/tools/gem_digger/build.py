@@ -256,6 +256,24 @@ def button(scene, parent, name, icon, anchor, at, size=96, **more):
     )
 
 
+def pause_menu(scene, screen):
+    """What scripts/pause.lua shows."""
+    veil = scene.add("Pause menu", screen, UiElement="(fill: (1, 1), visible: false)",
+                     UiPanel="(color: (0, 0.005, 0.02, 0.6))")
+    card = scene.add("Pause card", veil, UiElement="(anchor: Center, size: (340, 0), padding: (28, 26))",
+                     UiPanel="(color: (0.012, 0.018, 0.032, 0.94), corner: 24, border: 2, border_color: (1, 1, 1, 0.08))",
+                     UiList="(gap: 12, align: Stretch)")
+    scene.add("Paused", card, UiElement="(padding: (0, 6))", UiText='(text: "Paused", size: 40)')
+    gold, dark = "(1, 0.6, 0.06, 1)", "(0.055, 0.02, 0, 1)"
+    gray, white = "(0.06, 0.075, 0.11, 1)", "(1, 1, 1, 1)"
+    for name, icon, color, ink in [("Continue", "play", gold, dark), ("Start again", "arrow-counter-clockwise", gray, white),
+                                   ("Quit", "sign-out", gray, white)]:
+        scene.add(name, card, UiElement="(size: (0, 60))", UiPanel=f"(color: {color}, corner: 16)",
+                  UiText=f'(text: "{name}", size: 24, color: {ink})',
+                  UiIcon=f'(name: "{icon}", filled: true, size: 24, gap: 12, color: {ink})',
+                  UiButton="(hover_color: (1, 1, 1, 0.2), pressed_color: (0, 0, 0, 0.2))")
+
+
 def main():
     scene = Scene(ENVIRONMENT)
     scene.add("Sun", rotation=(-0.36, 0.42, 0.18, 0.81), DirectionalLight="(color: (1, 0.94, 0.84), intensity: 2.3)")
@@ -300,7 +318,7 @@ def main():
         scene.add(part.title(), hand, at=(0, 0, 0),
                   MeshRenderer=f'(mesh: "models/pickaxe.glb#{part}", material: "materials/{part}.material.ron")')
 
-    screen = scene.add("Interface", UiElement="(fill: (1, 1))", Scripts=script(("interface", "")))
+    screen = scene.add("Interface", UiElement="(fill: (1, 1))", Scripts=script(("interface", ""), ("pause", "")))
     scene.add("Crosshair", screen, UiElement="(anchor: Center)", UiIcon='(name: "plus", size: 22, outline: 2)',
               Scripts=script(("crosshair", "")))
     status = scene.add("Status", screen, UiElement="(anchor: TopLeft, position: (24, 20), padding: (16, 10))",
@@ -310,13 +328,13 @@ def main():
     scene.add("Nearest", status, UiElement="()", UiText='(text: "", size: 17, align: Left, color: (0.8, 0.86, 0.92, 1))')
     scene.add("Help", screen, UiElement="(anchor: BottomLeft, position: (24, -22))",
               UiText='(text: "Hold the left mouse button to dig, the right one to add ground\\n'
-                     'WASD to walk, Space to jump and swim up, R fills everything in again", size: 17, align: Left, outline: 2)')
+                     'WASD to walk, Space to jump and swim up, P or Esc for a pause", size: 17, align: Left, outline: 2)')
     won = scene.add("Won", screen, UiElement="(anchor: Center, position: (0, -120), padding: (30, 20), visible: false)",
                     UiPanel="(color: (0.02, 0.03, 0.05, 0.72), corner: 18)", UiList="(gap: 6)")
     scene.add("Won title", won, UiElement="()", UiIcon='(name: "trophy", filled: true, size: 34, color: (1, 0.78, 0.25, 1))',
               UiText='(text: "All crystals found", size: 32)')
     scene.add("Won text", won, UiElement="()", UiText='(text: "Dig on as you like. R hides them again.", size: 18)')
-    button(scene, screen, "Refill", "arrow-counter-clockwise", "TopRight", "(-24, 20)", 56)
+    button(scene, screen, "Pause", "pause", "TopRight", "(-24, 20)", 56)
     touch = scene.add("Touch", screen, UiElement="(fill: (1, 1))", Scripts=script(("touch", "")))
     for name, icon, anchor, at in [
         ("Left", "arrow-left", "BottomLeft", "(28, -28)"), ("Right", "arrow-right", "BottomLeft", "(244, -28)"),
@@ -325,6 +343,7 @@ def main():
         ("Add", "stack-plus", "BottomRight", "(-28, -136)"),
     ]:
         button(scene, touch, name, icon, anchor, at)
+    pause_menu(scene, screen)
     scene.write("scenes/main.scene.ron")
 
 

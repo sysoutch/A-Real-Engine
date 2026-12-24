@@ -84,6 +84,8 @@ public static class Input
     public static Vector Scroll() => Scrolled(Host.Function("input.scroll"));
     /// <summary>Hides the mouse and keeps it in the window, for looking around.</summary>
     public static void LockMouse(bool locked) => Host.Function("input.lock_mouse", locked);
+    /// <summary>Whether the game holds the mouse now. In a browser Escape takes it away without a key press, and so does another window: a good moment for a pause menu.</summary>
+    public static bool MouseLocked() => Host.Function("input.mouse_locked").Bool;
     /// <summary>Whether false jumps of the mouse are left out, which browsers report now and then. On, unless the project's settings say otherwise.</summary>
     public static void FixMouseJumps(bool on) => Host.Function("input.fix_mouse_jumps", on);
     /// <summary>Whether the player uses fingers: on a phone or tablet, or after touching the screen. For hints that name the right controls.</summary>

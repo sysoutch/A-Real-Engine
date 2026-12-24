@@ -2,7 +2,7 @@
 
 /* Glyph Mine. The page goes on in the dark of the game, so its picture needs no
    edge. Below it stand its figures, as text like in the game itself. */
-.mine { background: linear-gradient(var(--mine) 85%, var(--night-top)); color: var(--on-dark); padding-block: var(--above) var(--below); }
+.mine { background: var(--mine); color: var(--on-dark); padding-block: var(--above) var(--below); }
 .mine-text { display: grid; gap: 20px; align-content: center; justify-items: start; max-width: 560px; }
 .mine-text > p:not(.lead, .actions) { color: var(--on-dark-soft); }
 .mine:not(.playing) .screen { min-height: 0; border-radius: 0; background: none; }

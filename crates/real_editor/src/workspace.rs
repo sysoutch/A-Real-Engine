@@ -1477,6 +1477,7 @@ impl Workspace {
             let world = &mut play.live.app.world;
             let mut state = world.resource_mut::<WindowState>();
             state.focused = self.game_focus;
+            state.cursor_held = state.cursor_locked && state.focused && !play.paused;
             let step = std::mem::take(&mut play.step);
             let result = match (play.paused, step) {
                 (false, _) => play.live.tick(delta),

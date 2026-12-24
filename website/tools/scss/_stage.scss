@@ -10,7 +10,8 @@
 /* The landscape to fly through. On small screens the text stands above its
    picture. On larger ones the picture fills the part and the text gets a card. */
 .fly { display: grid; grid-template-columns: minmax(0, 1fr); background: var(--fog); overflow: clip; }
-.fly > picture { grid-area: 2 / 1; }
+/* The picture is a little larger while it comes in, and must not cover the text. */
+.fly > picture { grid-area: 2 / 1; overflow: clip; }
 .fly-text { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; padding: var(--above) var(--edge) 32px; }
 .fly .note { color: var(--ink-soft); }
 .fly:not(.playing) .view { min-height: 460px; }
@@ -19,9 +20,7 @@
   .fly { height: max(760px, min(56vw, 100svh)); }
   .fly-text {
     position: relative; z-index: 1; align-self: center; justify-self: start; justify-items: start;
-    width: 480px; gap: 20px; padding: 40px; border-radius: var(--round);
-    background: color-mix(in srgb, var(--paper) 84%, transparent); backdrop-filter: blur(22px) saturate(1.5);
-    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.55) inset, 0 30px 60px -30px rgb(10 25 40 / 0.6);
+    width: 480px; gap: 20px; padding: 40px; @include slab("paper");
     margin-inline-start: max(var(--edge), calc((100vw - 1296px) / 2 + var(--edge)));
   }
   .fly h2 { font-size: 52px; }
@@ -56,10 +55,10 @@
 .playbar { position: absolute; z-index: 2; left: 0; right: 0; bottom: 16px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; pointer-events: none; }
 .playbar > button, .toggle {
   display: inline-flex; align-items: center; gap: 8px;
-  min-height: 44px; padding: 8px 16px 8px 12px; border: 0; border-radius: var(--radius); pointer-events: auto;
-  background: var(--editor); color: var(--on-dark); font: 500 16px/1.2 var(--font); cursor: pointer;
+  min-height: 48px; padding: 6px 28px 10px 24px; @include wood; pointer-events: auto;
+  color: var(--on-dark); font: 500 16px/1.2 var(--font); cursor: pointer;
 }
-@include mouse { .playbar > button:hover, .toggle:hover { background: var(--ink); } }
+@include mouse { .playbar > button:hover, .toggle:hover { border-image-source: url("../img/materials/wood-dark-over.svg"); } }
 .playbar > button:focus-visible { outline-color: var(--ink); box-shadow: 0 0 0 3px var(--on-dark); }
 /* The next part lies over the lower edge, so the game ends above it. */
 .fly.playing { background: var(--editor); }

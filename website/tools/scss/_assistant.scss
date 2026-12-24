@@ -10,7 +10,7 @@
 .talk { display: grid; gap: 24px; min-width: 0; }
 
 /* What the user types, as a line in a chat. */
-.request { padding: 16px 20px 20px; border: 1px solid var(--code-line); border-radius: var(--radius); background: var(--editor); }
+.request { padding: 22px 26px 28px; @include slab; }
 .request figcaption, .then { display: flex; align-items: center; gap: 10px; font: 400 16px/1.5 var(--font); color: var(--on-dark-soft); }
 .request blockquote { margin: 8px 0 0; font: 600 22px/1.35 var(--display); letter-spacing: -0.01em; text-wrap: balance; }
 .then { margin-top: 8px; color: var(--assistant); }
@@ -38,7 +38,6 @@
 
 /* Three things to know. */
 .terms { display: grid; gap: 16px; margin-top: 72px; }
-.terms .card { --card-edge: var(--assistant); }
 .terms .icon { display: block; width: 32px; height: 32px; color: var(--assistant); }
 .terms h3 { margin: 16px 0 8px; }
 .terms p { font-size: 17px; }

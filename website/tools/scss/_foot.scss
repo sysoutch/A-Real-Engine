@@ -22,7 +22,7 @@ footer nav { display: grid; gap: 0 32px; justify-items: start; align-content: st
 footer nav .label { margin-bottom: 4px; }
 footer nav a { padding-block: 6px; text-decoration: none; }
 @include mouse { footer nav a:hover { text-decoration: underline; } }
-.maker { display: flex; align-items: center; gap: 16px; align-self: start; padding: 16px 20px 16px 16px; border-radius: var(--round); background: var(--code-back); text-decoration: none; color: var(--on-dark-soft); max-width: 22em; }
+.maker { display: flex; align-items: center; gap: 16px; align-self: start; padding: 20px 26px 24px 20px; @include slab; text-decoration: none; color: var(--on-dark-soft); max-width: 22em; }
 .maker img { flex: none; width: 72px; height: 72px; transition: transform 300ms var(--ease); }
 .maker .label { display: block; }
 @include mouse { .maker:hover img { transform: scale(1.08) rotate(-4deg); } .maker:hover .label { text-decoration: underline; } }

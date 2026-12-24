@@ -1,19 +1,22 @@
 @use "mixins" as *;
 
-/* Cards. A light follows the mouse over them: motion.js says where it is. */
-.card {
-  position: relative; isolation: isolate; overflow: hidden; min-width: 0; padding: 26px 24px 28px;
-  border-radius: var(--round); background: var(--card, rgb(255 255 255 / 0.045)); box-shadow: inset 0 0 0 1px var(--card-line, rgb(255 255 255 / 0.09));
-}
+/* Cards are slabs of slate, and sheets of paper in the light parts of the page.
+   A light follows the mouse over them: motion.js says where it is. */
+.card { position: relative; isolation: isolate; min-width: 0; padding: 28px 26px 30px; @include slab; transition: transform 300ms var(--ease); }
 .card::before {
-  content: ""; position: absolute; z-index: -1; inset: 0; opacity: 0; transition: opacity 400ms linear;
-  background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 0), var(--card-light, rgb(255 255 255 / 0.12)), transparent 70%);
+  content: ""; position: absolute; z-index: -1; inset: 8px; opacity: 0; transition: opacity 400ms linear;
+  background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 0), var(--card-light, rgb(255 255 255 / 0.13)), transparent 70%);
 }
-/* The same light, on the edge alone. */
-.card::after {
-  content: ""; position: absolute; inset: 0; padding: 1.5px; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 400ms linear;
-  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 0), var(--card-edge, var(--link-dark)), transparent 75%);
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+@include mouse { .card:hover::before { opacity: 1; } }
+@include from(laptop) { .card { padding: 32px 30px 34px; } }
+
+/* Paper, held by a strip of tape. */
+:is(.planned .card, .guides li) { @include slab("paper"); }
+:is(.planned .card, .guides li)::after {
+  content: ""; position: absolute; z-index: 1; top: -13px; left: 50%; width: 92px; height: 26px; margin-left: -46px; rotate: -2.5deg; pointer-events: none;
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.35), transparent 8% 92%, rgb(255 255 255 / 0.35)), rgb(255 201 60 / 0.62);
+  clip-path: polygon(0 0, 3% 14%, 0 28%, 3% 42%, 0 56%, 3% 70%, 0 84%, 2% 100%, 98% 100%, 100% 86%, 97% 72%, 100% 58%, 97% 44%, 100% 30%, 97% 16%, 100% 0);
 }
-@include mouse { .card:hover::before, .card:hover::after { opacity: 1; } }
-@include from(laptop) { .card { padding: 30px 28px 32px; } }
+:is(.planned .card, .guides li):nth-child(3n + 2)::after { left: 34%; rotate: 3deg; }
+:is(.planned .card, .guides li):nth-child(3n)::after { left: 64%; rotate: -1deg; }
+@include mouse { :is(.planned .card, .guides li):hover { transform: rotate(-0.8deg) translateY(-3px); } }

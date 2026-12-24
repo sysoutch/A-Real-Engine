@@ -4,6 +4,7 @@ the front page.
     python website/tools/games.py [name of a game ...]
 Build them first: web\\build.ps1 platformer, coin_rush, glyph_mine -Package real_demos
 and web\\build.ps1 shaders (the landscape)."""
+import gzip
 import os
 import re
 import sys
@@ -15,7 +16,8 @@ script = root / "website/play/play.js"
 text = script.read_text(encoding="utf-8")
 front = root / "website/index.html"
 page = front.read_text(encoding="utf-8")
-games = [("coin_rush", "coin_rush"), ("platformer", "platformer"), ("glyph_mine", "glyph_mine"), ("shaders", "landscape")]
+games = [("coin_rush", "coin_rush"), ("platformer", "platformer"), ("glyph_mine", "glyph_mine"), ("shaders", "landscape"),
+         ("meltdown", "meltdown"), ("gem_digger", "gem_digger"), ("vehicle_maker", "vehicle_maker")]
 for built, name in games:
     if sys.argv[1:] and name not in sys.argv[1:]:
         continue
@@ -30,7 +32,9 @@ for built, name in games:
         if file.endswith(".wasm"):
             text, found = re.subn(rf"(\n  {name}: \{{.*?\bsize: )\d+", rf"\g<1>{len(data)}", text)
             assert found == 1, f"play.js has no size for {name}"
-            page, found = re.subn(rf'(data-game="{name}".*?Loads )\d+', rf"\g<1>{round(len(data) / 1e6)}", page, count=1, flags=re.S)
+            # The first one belongs to the pictures at the top, which say no size.
+            # Servers send it compressed: that is what a visitor loads.
+            page, found = re.subn(rf'((?:<section (?!class="opening)[^>]*data-game="{name}"|data-size="{name}").*?Loads )\d+', rf"\g<1>{round(len(gzip.compress(data, 6)) / 1e6)}", page, count=1, flags=re.S)
             assert found == 1, f"the front page has no size for {name}"
             print(f"{name}: {len(data) / 1e6:.1f} MB")
 script.write_text(text, encoding="utf-8", newline="\n")

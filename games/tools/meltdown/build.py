@@ -96,6 +96,24 @@ def round_button(scene, parent, name, icon, at, size):
         UiIcon=f'(name: "{icon}", filled: true, size: {size * 0.44:.0f})', UiButton="(keyboard: false)")
 
 
+def pause_menu(scene, screen):
+    """What scripts/pause.lua shows."""
+    veil = scene.add("Pause menu", screen, UiElement="(fill: (1, 1), visible: false)",
+                     UiPanel="(color: (0, 0.005, 0.02, 0.6))")
+    card = scene.add("Pause card", veil, UiElement="(anchor: Center, size: (340, 0), padding: (28, 26))",
+                     UiPanel="(color: (0.012, 0.018, 0.032, 0.94), corner: 24, border: 2, border_color: (1, 1, 1, 0.08))",
+                     UiList="(gap: 12, align: Stretch)")
+    scene.add("Paused", card, UiElement="(padding: (0, 6))", UiText='(text: "Paused", size: 40)')
+    gold, dark = "(1, 0.6, 0.06, 1)", "(0.055, 0.02, 0, 1)"
+    gray, white = "(0.06, 0.075, 0.11, 1)", "(1, 1, 1, 1)"
+    for name, icon, color, ink in [("Continue", "play", gold, dark), ("Start again", "arrow-counter-clockwise", gray, white),
+                                   ("Quit", "sign-out", gray, white)]:
+        scene.add(name, card, UiElement="(size: (0, 60))", UiPanel=f"(color: {color}, corner: 16)",
+                  UiText=f'(text: "{name}", size: 24, color: {ink})',
+                  UiIcon=f'(name: "{icon}", filled: true, size: 24, gap: 12, color: {ink})',
+                  UiButton="(hover_color: (1, 1, 1, 0.2), pressed_color: (0, 0, 0, 0.2))")
+
+
 def main():
     scene = Scene(ENVIRONMENT)
     scene.add("Sun", rotation=(-0.2, 0.5, 0.12, 0.83), DirectionalLight="(color: (1, 0.72, 0.48), intensity: 3)")
@@ -122,18 +140,19 @@ def main():
     scene.add("Weapon", camera, at=(0.2, -0.17, -0.42),
               MeshRenderer='(mesh: "heat beam", material: "heat beam")', MeltWeapon="()", Scripts=script("weapon"))
 
-    screen = scene.add("Interface", UiElement="(fill: (1, 1))", Scripts=script("interface"))
+    screen = scene.add("Interface", UiElement="(fill: (1, 1))",
+                       Scripts='[(file: "scripts/interface.lua"), (file: "scripts/pause.lua")]')
     scene.add("Crosshair", screen, UiElement="(anchor: Center)", UiIcon='(name: "plus", size: 22, outline: 2)')
     scene.add("Count", screen, UiElement="(anchor: TopLeft, position: (24, 20), padding: (18, 12))",
               UiPanel=f"(color: {GLASS}, corner: 14)",
               UiIcon='(name: "diamonds-four", filled: true, size: 26, color: (0.3, 0.9, 1, 1))',
               UiText='(text: "0 of 5 crystals", size: 24, align: Left)')
-    scene.add("Again", screen, UiElement="(anchor: TopRight, position: (-24, 20), size: (56, 56))",
+    scene.add("Pause", screen, UiElement="(anchor: TopRight, position: (-24, 20), size: (56, 56))",
               UiPanel=f"(color: {GLASS}, corner: 28)",
-              UiIcon='(name: "arrow-counter-clockwise", size: 26)', UiButton="(keyboard: false)")
+              UiIcon='(name: "pause", filled: true, size: 24)', UiButton="(keyboard: false)")
     scene.add("Help", screen, UiElement="(anchor: BottomLeft, position: (24, -24))",
               UiText='(text: "Melt the rock to free the crystals\\nHold the left mouse button to fire\\n'
-                     'WASD to walk, Space to jump, R starts again", size: 17, align: Left, outline: 2)')
+                     'WASD to walk, Space to jump, P or Esc for a pause", size: 17, align: Left, outline: 2)')
     weapons = scene.add("Weapons", screen, UiElement="(anchor: Bottom, position: (0, -24))",
                         UiList="(gap: 10)")
     scene.add("Weapon name", weapons, UiElement="()", UiText='(text: "Heat beam", size: 22, outline: 2)')
@@ -161,6 +180,7 @@ def main():
     scene.add("Knob", stick, UiElement="(size: (84, 84))", UiPanel="(color: (0.8, 0.86, 0.95, 0.5), corner: 42)")
     round_button(scene, touch, "Fire", "fire", "(-28, -28)", 124)
     round_button(scene, touch, "Jump", "arrow-fat-up", "(-44, -172)", 92)
+    pause_menu(scene, screen)
     scene.write("scenes/main.scene.ron")
 
 

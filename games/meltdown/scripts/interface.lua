@@ -20,7 +20,7 @@ function Interface:weapon()
 end
 
 function Interface:on_click(button)
-	if button.name == "Again" then
+	if button.name == "Start again" then
 		self:again()
 	end
 	for number, name in ipairs(SLOTS) do

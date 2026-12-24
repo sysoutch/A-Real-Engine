@@ -5,6 +5,24 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-24
 
+- The website looks like the games (SHIP-25, Taskitty 174): between its parts stand grass,
+  clouds, waves, melting rock, bushes, a fence, mushrooms, firs and more, in two layers that move
+  against each other (`website/tools/edges.py`). Buttons are nailed boards, cards are slabs of
+  slate, rock or taped paper (`materials.py`), and pictures are cut out as leaves, torn
+  paper, boards or strokes of a brush. Cut and round corners were tried first and looked wrong.
+- The first page has "Get it on GitHub", and a button under the slides that plays the game in the
+  picture right there (Taskitty 175). New part "Dig, melt and build" with Meltdown, Gem digger and
+  the new demo **Vehicle maker** (`real_demos/src/vehicle_maker`, DEMO-6, Taskitty 176). Sizes on
+  the page now say what is loaded: servers send the games compressed.
+- A pause menu in Meltdown, Gem digger and Vehicle maker (Taskitty 179): P, Escape, Start on a
+  gamepad or the button at the top. It stops the game and frees the mouse. It also opens when a
+  browser or another window takes the mouse, for which scripts have the new `input.mouse_locked`.
+- New sounds for the Melt Gun (Taskitty 178, `real_runtime/src/melt/sounds.rs`). The old noise
+  jumped between random values 3,200 times a second and had a seam in every loop, which
+  crackled. Checked: a test for jumps and seams, and no gaps in Chrome while firing. Not heard by
+  a person yet.
+  Checked: the pages at 390, 768, 1024, 1440 and 2560 in Chrome, all seven games as a phone with
+  WebGPU and WebGL. Not checked: a real phone, Firefox, Safari.
 - C# scripts written for Unity work as they are (GAME-21, Taskitty 172): 17 files in
   `real_script/csharp/unity`, namespace `UnityEngine`, written from scratch. Guide `docs/unity.md`.
   Z is mirrored on the way, so forward stays forward (`decisions.md`). What is missing gives

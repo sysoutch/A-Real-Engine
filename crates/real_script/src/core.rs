@@ -341,6 +341,9 @@ fn input(api: &mut ScriptApi) {
         world.resource_mut::<WindowState>().cursor_locked = args.flag(0)? && !fingers;
         Ok(())
     })
+    .function("input.mouse_locked", "", "Whether the game holds the mouse now. In a browser Escape takes it away without a key press, and so does another window: a good moment for a pause menu", |world, _| {
+        Ok(world.resource::<WindowState>().cursor_held)
+    })
     .function("input.fix_mouse_jumps", "on", "Whether false jumps of the mouse are left out, which browsers report now and then. The project's settings say how a game starts: on, unless changed. For a setting in the game's menu", |world, args| {
         world.resource_mut::<Input>().fix_mouse_jumps = args.flag(0)?;
         Ok(())

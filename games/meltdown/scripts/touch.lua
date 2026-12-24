@@ -5,7 +5,7 @@ local Controls = require("controls")
 local Touch = {}
 
 function Touch:update()
-	local fingers = input.touch()
+	local fingers = input.touch() and not Controls.paused
 	self.entity.visible = fingers
 	for _, name in ipairs({ "Fire", "Jump" }) do
 		local held = fingers and find(name).held

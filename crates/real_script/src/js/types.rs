@@ -31,6 +31,7 @@ const FUNCTIONS: &[(&str, &str)] = &[
     ("input.key_pressed", "(name: Key): boolean"),
     ("input.key_released", "(name: Key): boolean"),
     ("input.lock_mouse", "(locked: boolean): void"),
+    ("input.mouse_locked", "(): boolean"),
     ("input.mouse", "(button: MouseButton): boolean"),
     ("input.mouse_moved", "(): Vector"),
     ("input.mouse_pressed", "(button: MouseButton): boolean"),

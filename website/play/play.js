@@ -5,7 +5,7 @@
 // `size` is that of game_bg.wasm in bytes. It only moves the loading bar. `back`
 // is the color behind the picture that the visitor clicked. `without` names
 // settings that change nothing in this game.
-// Coin rush and Glyph Mine draw their own stick for fingers. `parts` belong to
+// Most games draw their own stick for fingers. `parts` belong to
 // the game, whatever the visitor chose: letters cannot be read in a smaller
 // picture. `dark` is for a dark `back`, and `ascii` makes everything around
 // the game of letters too. `picture` is one of img/hero, behind the loading bar.
@@ -14,6 +14,9 @@ const games = {
   coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 38756315, back: "#3a1410", picture: "volcano", escape: true },
   platformer: { name: "Platformer", sky: true, style: "pixel art", size: 18855894, back: "#101a3c", picture: "ruins", without: FLAT, touch: { sides: true, jump: true } },
   glyph_mine: { name: "Glyph Mine", size: 31849964, back: "#050406", dark: true, ascii: true, escape: true, without: [...FLAT, "resolution"], parts: { resolution: "high" } },
+  meltdown: { name: "Meltdown", right: true, style: "low poly", size: 30162601, back: "#2a1a14", picture: "melt", mouse: true, sky: true, escape: true },
+  gem_digger: { name: "Gem digger", right: true, style: "low poly", size: 31334222, back: "#1d3440", picture: "river", mouse: true, sky: true, escape: true },
+  vehicle_maker: { name: "Vehicle maker", half: true, style: "low poly", size: 17587968, back: "#1d3440", picture: "vehicles", sky: true, escape: true },
   landscape: { name: "Landscape", style: "low poly", size: 13815135, back: "#3c2a44", picture: "sunset", mouse: true, sky: true, touch: { stick: true, places: 10 } },
 };
 
@@ -389,6 +392,10 @@ function showPanel(canvas) {
   // edge of the game. The panel stands above them.
   // The page's own buttons lie over the game there, unless it keeps them off.
   if (window.top !== window && !parameters.has("clear")) panel.classList.add("inside");
+  // These games say in the other corner how they are played.
+  if (game.right) panel.classList.add("right");
+  // And this one has buttons of its own on the right half.
+  if (game.half) panel.classList.add("half");
   const speed = document.createElement("div");
   speed.id = "speed";
   const parts = ["Pictures per second", "Draw calls: how often the graphics card is told to draw", "Triangles in view, of all triangles in the scene"].map((title) => {

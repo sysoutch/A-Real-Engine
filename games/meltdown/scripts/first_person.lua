@@ -1,7 +1,7 @@
 local Controls = require("controls")
 
 -- Looks through the eyes of the player. The mouse, a finger or the right stick
--- turns the view. Click to catch the mouse, press Escape to let it go.
+-- turns the view. pause.lua catches the mouse and lets it go.
 local FirstPerson = {
 	eye_height = 0.7, -- above the middle of the player
 	turn = 0, -- degrees to the left at the start
@@ -14,13 +14,6 @@ function FirstPerson:start()
 end
 
 function FirstPerson:update(dt)
-	if input.key_pressed("escape") then
-		self.free = true
-	elseif input.mouse_pressed("left") and not ui.hovered() then
-		self.free = false
-	end
-	input.lock_mouse(not self.free and not input.touch())
-
 	local moved = Controls.look() * self.mouse_speed
 	local stick = vec(input.pad_axis("right x"), -input.pad_axis("right y")) * self.stick_speed * dt
 	self.turn = self.turn - moved.x - stick.x

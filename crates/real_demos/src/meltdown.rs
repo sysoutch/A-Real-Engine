@@ -23,6 +23,7 @@ const FILES: &[(&str, &[u8])] = project![
     "scripts/first_person.lua",
     "scripts/game.lua",
     "scripts/interface.lua",
+    "scripts/pause.lua",
     "scripts/touch.lua",
     "scripts/walk.lua",
     "scripts/weapon.lua",
@@ -115,6 +116,55 @@ mod tests {
         });
         assert!(done, "{} are left", left(&mut app));
         println!("two crystals after {time:.1} seconds");
+    }
+
+    /// The menu of `pause.lua`, which Gem digger has too.
+    #[test]
+    fn a_pause_lets_go_of_the_mouse() {
+        for game in [game, crate::gem_digger::game] {
+            let mut app = App::new();
+            app.insert_resource(real_audio::Audio::silent());
+            game(&mut app);
+            // Whether the menu is seen, everything stands still, and the mouse is free.
+            let mut step = |change: &dyn Fn(&mut World)| {
+                change(&mut app.world);
+                app.tick(crate::STEP);
+                let mut elements = app.world.query::<(&Name, &real_ui::UiElement)>();
+                let menu = elements
+                    .iter(&app.world)
+                    .find(|(name, _)| name.as_str() == "Pause menu");
+                let state = [
+                    menu.unwrap().1.visible,
+                    app.world.resource::<Time>().scale == 0.0,
+                    !app.world.resource::<WindowState>().cursor_locked,
+                ];
+                assert!(state[0] == state[1] && state[1] == state[2], "{state:?}");
+                state[0]
+            };
+            fn press(world: &mut World, key: KeyCode, down: bool) {
+                world.resource_mut::<Input>().set_key(key, down);
+            }
+            fn hold(world: &mut World, held: bool) {
+                world.resource_mut::<WindowState>().cursor_held = held;
+            }
+            step(&|_| {});
+            for key in [KeyCode::KeyP, KeyCode::Escape] {
+                assert!(!step(&|world| press(world, key, false)));
+                assert!(step(&|world| press(world, key, true)));
+                assert!(step(&|world| press(world, key, false)));
+                assert!(!step(&|world| press(world, key, true)));
+                step(&|world| press(world, key, false));
+            }
+            // A browser takes the mouse, and the key arrives a little later.
+            assert!(!step(&|world| hold(world, true)));
+            assert!(step(&|world| hold(world, false)));
+            assert!(step(&|world| press(world, KeyCode::Escape, true)));
+            step(&|world| press(world, KeyCode::Escape, false));
+            for _ in 0..20 {
+                assert!(step(&|_| {}));
+            }
+            assert!(!step(&|world| press(world, KeyCode::Escape, true)));
+        }
     }
 
     /// Writes the ground of the game anew.

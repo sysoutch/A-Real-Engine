@@ -28,6 +28,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `input.key_released(name)`: Whether a key was just let go
 - `input.lock_mouse(locked)`: Hides the mouse and keeps it in the window, for looking around
 - `input.mouse(button)`: Whether a mouse button is held down: `"left"`, `"right"` or `"middle"`
+- `input.mouse_locked()`: Whether the game holds the mouse now. In a browser Escape takes it away without a key press, and so does another window: a good moment for a pause menu
 - `input.mouse_moved()`: How far the mouse moved since the last frame
 - `input.mouse_pressed(button)`: Whether a mouse button was just pressed
 - `input.mouse_released(button)`: Whether a mouse button was just let go
@@ -186,6 +187,7 @@ input.keyPressed(name: Key): boolean
 input.keyReleased(name: Key): boolean
 input.lockMouse(locked: boolean): void
 input.mouse(button: MouseButton): boolean
+input.mouseLocked(): boolean
 input.mouseMoved(): Vector
 input.mousePressed(button: MouseButton): boolean
 input.mouseReleased(button: MouseButton): boolean
