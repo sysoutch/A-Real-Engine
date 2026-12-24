@@ -90,7 +90,8 @@ GAMES = {
     "landscape": ("Landscape", "img/docs/shore", (0.5, 0.2), 1.0),
     "meltdown": ("Meltdown", "img/hero/melt", (0.8, 0.5), 1.05),
     "gem_digger": ("Gem digger", "img/hero/river", (0.9, 0.4), 1.05),
-    "vehicle_maker": ("Vehicle maker", "img/hero/vehicles", (0.0, 0.3), 1.05),
+    "car_maker": ("Car maker", "img/hero/vehicles", (0.0, 0.3), 1.05),
+    "ship_maker": ("Ship maker", "img/hero/ship", (0.0, 0.3), 1.2),
 }
 # A guide has its name on the left and a cut from one of its pictures on the
 # right: the left, upper and right edge of the cut, in parts of the picture.

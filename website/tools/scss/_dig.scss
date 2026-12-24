@@ -18,5 +18,6 @@
   .demos .card { grid-template-columns: 5fr 6fr; grid-template-rows: auto 1fr auto auto; column-gap: 12px; align-items: start; }
   .demos img { grid-row: 1 / -1; }
 }
-@include from(laptop) { .demos { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@include from(laptop) { .demos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1280px) { .demos { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .demos img { mask: url("../img/shapes/brush.svg") center / 100% 100% no-repeat; }

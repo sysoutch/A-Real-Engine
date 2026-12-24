@@ -19,7 +19,7 @@ text = script.read_text(encoding="utf-8")
 front = root / "website/index.html"
 page = front.read_text(encoding="utf-8")
 games = [("coin_rush", "coin_rush"), ("platformer", "platformer"), ("glyph_mine", "glyph_mine"), ("shaders", "landscape"),
-         ("meltdown", "meltdown"), ("gem_digger", "gem_digger"), ("vehicle_maker", "vehicle_maker")]
+         ("meltdown", "meltdown"), ("gem_digger", "gem_digger"), ("car_maker", "car_maker"), ("ship_maker", "ship_maker")]
 for built, name in games:
     if sys.argv[1:] and name not in sys.argv[1:]:
         continue

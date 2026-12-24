@@ -103,8 +103,8 @@ cargo fmt --check
   the "web" server: `node web/check.mjs http://localhost:8080 <folder> 9451 glyph_mine`.
 - Speed in a browser: never trust the app's built-in browser for it, which
   slows hidden pages. Measure in a Chrome window of its own.
-- Vehicle maker shows cars and ships made from code: `cargo run -p real_demos --example
-  vehicle_maker -- --shot <folder>`.
+- Car maker and Ship maker show vehicles made from code: `cargo run -p real_demos --example
+  car_maker -- --shot <folder>`, and the same with `ship_maker`. Both are in `src/makers`.
 - What the website is made of is drawn by scripts: `python website/tools/edges.py` (edges between
   its parts, shapes of pictures) and `python website/tools/materials.py` (boards, slabs, paper).
 - Clips on the website: `python website/tools/clips.py [name]` films them anew.

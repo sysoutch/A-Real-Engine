@@ -472,7 +472,7 @@ writeFileSync(join(site, "llms.txt"), `# A Real Engine
 
 - Website: ${home}
 - Source code: https://github.com/sysoutch/A-Real-Engine
-- Games to try in a browser: ${home}play/coin_rush/, ${home}play/glyph_mine/, ${home}play/landscape/, ${home}play/platformer/, ${home}play/meltdown/, ${home}play/gem_digger/, ${home}play/vehicle_maker/
+- Games to try in a browser: ${home}play/coin_rush/, ${home}play/glyph_mine/, ${home}play/landscape/, ${home}play/platformer/, ${home}play/meltdown/, ${home}play/gem_digger/, ${home}play/car_maker/, ${home}play/ship_maker/
 - The engine is young. Android, Linux, macOS and iOS are planned and do not work yet. C# scripts do not run in browsers yet; Lua does.
 
 ## Guides
@@ -678,7 +678,8 @@ const games = {
   platformer: ["Platformer", "Run, jump and collect coins in a 2D level with depth, light and shadows, smooth or as pixel art.", "A 2D level in front of snowy mountains: a hut with a straw roof, a palm, coins on grassy platforms and a red crab."],
   meltdown: ["Meltdown", "Melt glowing holes into rock with four weapons and free the crystals inside, right in the browser.", "A laser melts a hole into a rock, which glows while sparks fly."],
   gem_digger: ["Gem digger", "Dig tunnels into cliffs with a pickaxe and find the gems inside, right in the browser.", "A pickaxe in front of a blue river between cliffs with caves and an arch of rock."],
-  vehicle_maker: ["Vehicle maker", "Choose a car or a sailing ship, move a few sliders, and the engine builds it anew, right in the browser.", "A red sports car on a road by the sea, and behind it a sailing ship, a jetty and a lighthouse."],
+  car_maker: ["Car maker", "Choose a kart, a sports car or a van, move a few sliders, and the engine builds it anew, right in the browser.", "A red sports car on a road by the sea, and behind it a sailing ship, a jetty and a lighthouse."],
+  ship_maker: ["Ship maker", "Give a sailing ship masts, cannons and colors, and the engine builds it anew, right in the browser.", "A pirate ship with three masts on a blue sea, and a lighthouse behind it."],
   landscape: ["Landscape", "Fly over grass that bends, snow with trails and water with waves, right in the browser.", "High grass on the shore of a pond, a red ball in the water and snowy hills behind it."],
 };
 const template = read(join(site, "play/index.html"));
@@ -703,6 +704,20 @@ ${data({ "@type": "VideoGame", name, description: about, url: `${home}${path}`, 
   writeFileSync(join(site, path, "index.html"), made);
   // On a phone's home screen the game opens without the browser around it.
   writeFileSync(join(site, path, "manifest.json"), `${JSON.stringify({ name, start_url: "./", scope: "./", display: "fullscreen", background_color: "#14161c", theme_color: "#14161c", icons: [{ src: "../../img/icon-192.png", sizes: "192x192", type: "image/png" }] }, null, 2)}\n`);
+}
+
+// Pages that have another name now.
+for (const [old, now] of [["vehicle_maker", "car_maker"]]) {
+  mkdirSync(join(site, "play", old), { recursive: true });
+  writeFileSync(join(site, "play", old, "index.html"), `<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>${games[now][0]} – A Real Engine</title>
+<link rel="canonical" href="${home}play/${now}/">
+<meta http-equiv="refresh" content="0; url=../${now}/">
+<p>This demo is now called <a href="../${now}/">${games[now][0]}</a>, and ships have <a href="../ship_maker/">one of their own</a>.</p>
+</html>
+`);
 }
 
 // What there is to find, for search engines.

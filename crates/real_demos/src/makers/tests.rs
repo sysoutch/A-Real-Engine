@@ -2,10 +2,10 @@ use super::*;
 use real_ui::{UiBar, UiScroll};
 use real_vehicles::VehiclePart;
 
-fn started(size: (u32, u32)) -> App {
+fn started(size: (u32, u32), at_sea: bool) -> App {
     let mut app = App::new();
     app.insert_resource(real_audio::Audio::silent());
-    game(&mut app);
+    game(&mut app, at_sea);
     let mut window = app.world.resource_mut::<WindowState>();
     (window.width, window.height) = size;
     wait(&mut app, 0.2);
@@ -85,13 +85,16 @@ fn press(app: &mut App, wanted: Control) {
 #[test]
 fn every_control_makes_a_vehicle_on_every_screen() {
     for size in [(1280, 800), (390, 844), (844, 390)] {
-        let mut app = started(size);
         for at_sea in [false, true] {
-            press(&mut app, Control::Show(at_sea));
+            let mut app = started(size, at_sea);
             for control in controls(&mut app) {
-                if matches!(control, Control::Show(_) | Control::Fold) {
+                if matches!(control, Control::Fold) {
                     continue;
                 }
+                // A surprise could have the very length that the slider gives.
+                let usual = Maker::first(at_sea);
+                let mut maker = app.world.resource_mut::<Maker>();
+                (maker.car, maker.ship) = (usual.car, usual.ship);
                 let before = (
                     app.world.resource::<Maker>().car,
                     app.world.resource::<Maker>().ship,
@@ -104,7 +107,7 @@ fn every_control_makes_a_vehicle_on_every_screen() {
                 let no_roof = control == Control::Rack && maker.car.kind == CarKind::Kart;
                 assert!(
                     changed || was_on || no_roof,
-                    "{control:?} does nothing at {size:?}"
+                    "{control:?} does nothing at {size:?} {at_sea}"
                 );
                 let (car, ship) = (maker.car, maker.ship);
                 let mut built = app
@@ -117,23 +120,22 @@ fn every_control_makes_a_vehicle_on_every_screen() {
                 // Four wheels and two bodies.
                 assert!(children.iter().filter(is_part).count() >= 6, "{control:?}");
             }
+            press(&mut app, Control::Fold);
+            assert_eq!(controls(&mut app).len(), 3);
+            press(&mut app, Control::Fold);
+            assert!(controls(&mut app).len() > 20);
+            let mut bars = app.world.query::<&UiBar>();
+            assert!(bars
+                .iter(&app.world)
+                .all(|bar| (0.0..=1.0).contains(&bar.value)));
         }
-        press(&mut app, Control::Fold);
-        assert_eq!(controls(&mut app).len(), 3);
-        press(&mut app, Control::Fold);
-        assert!(controls(&mut app).len() > 20);
-        let mut bars = app.world.query::<&UiBar>();
-        assert!(bars
-            .iter(&app.world)
-            .all(|bar| (0.0..=1.0).contains(&bar.value)));
     }
 }
 
 #[test]
 fn vehicles_go_around_and_the_view_follows() {
-    let mut app = started((1280, 800));
     for at_sea in [false, true] {
-        press(&mut app, Control::Show(at_sea));
+        let mut app = started((1280, 800), at_sea);
         press(&mut app, Control::Drive);
         wait(&mut app, 6.0);
         let mut places = app.world.query::<(&GlobalTransform, Has<Ship>, Has<Car>)>();
@@ -178,7 +180,7 @@ fn a_menu_pauses_everything() {
     use pause::Choice;
     let paused = |app: &App| app.world.resource::<Time>().paused;
     for size in [(1280, 720), (390, 844), (812, 375)] {
-        let mut app = started(size);
+        let mut app = started(size, false);
         press(&mut app, Control::Kind(CarKind::Van));
         press(&mut app, Control::Drive);
         for (open, close) in [
@@ -229,7 +231,7 @@ fn a_menu_pauses_everything() {
         click(&mut app, Choice::Again);
         assert!(!paused(&app));
         let maker = app.world.resource::<Maker>();
-        assert_eq!(maker.car, Maker::first().car);
+        assert_eq!(maker.car, Maker::first(false).car);
         assert_eq!((maker.moving, maker.angles), ([false; 2], [0.0; 2]));
 
         press_key(&mut app, KeyCode::KeyP);

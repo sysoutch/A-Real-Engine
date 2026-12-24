@@ -44,7 +44,7 @@ PAGE = """<!DOCTYPE html>
 
 text = (play / "play.js").read_text(encoding="utf-8")
 games = dict(re.findall(r'\n  (\w+): \{ name: .*?\bwasm: "(\w+)"', text))
-assert len(games) == 7, f"play.js names versions of {len(games)} games"
+assert len(games) == 8, f"play.js names versions of {len(games)} games"
 
 
 def git(*arguments):
@@ -61,7 +61,7 @@ def is_online(game):
 
 
 def missing():
-    with ThreadPoolExecutor(7) as pool:
+    with ThreadPoolExecutor(8) as pool:
         return [game for game, there in zip(games, pool.map(is_online, games)) if not there]
 
 
@@ -92,6 +92,11 @@ def publish():
                 if old.stem not in keep:
                     old.unlink()
             print(f"{game}: {there.stat().st_size / 1e6:.1f} MB, {version}")
+    # Games that the website no longer has.
+    for old in copy.glob("*/versions.txt"):
+        if old.parent.name not in games:
+            shutil.rmtree(old.parent)
+            print(f"{old.parent.name}: removed")
     (copy / "README.md").write_text(README, encoding="utf-8", newline="\n")
     (copy / "index.html").write_text(PAGE, encoding="utf-8", newline="\n")
     (copy / ".nojekyll").write_text("")

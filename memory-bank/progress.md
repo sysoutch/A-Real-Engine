@@ -5,6 +5,12 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-24
 
+- Vehicle maker became two demos, Car maker and Ship maker (Taskitty 181), because cars and ships have a
+  builder each. Both programs are made from `real_demos/src/makers`, on the same island. Each has its
+  card, page, share and loading picture, and the old address leads to the Car maker. Checked: tests of
+  every control at three sizes, pictures, Chrome with WebGPU and WebGL as a phone and from the front
+  page. Not checked: a real phone, and their programs are not uploaded yet.
+- The deploy with games on the own server works: it serves all seven, compressed.
 - The programs of the website's games live in a repository of their own (SHIP-26, Taskitty 177),
   `sysoutch/A-Real-Engine-Games`, served by GitHub Pages. This repository no longer grows
   with every build (the old builds stay in its history), and a deploy sends 39 MB
@@ -15,7 +21,7 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   deploy `fetch_games.sh` runs there: it links what the server has, fetches new versions from GitHub,
   checks them and keeps the versions of the website before. Checked: whole deploys into a folder on
   this computer (new, repeated), a new version, a damaged file, GitHub down, and all games in Chrome
-  from either place. Not checked: the real server, until it is deployed.
+  from either place.
 - The website looks like the games (SHIP-25, Taskitty 174): between its parts stand grass,
   clouds, waves, melting rock, bushes, a fence, mushrooms, firs and more, in two layers that move
   against each other (`website/tools/edges.py`). Buttons are nailed boards, cards are slabs of

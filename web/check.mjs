@@ -3,7 +3,7 @@
 // compiler for shaders in browsers is stricter than the one on Windows, so run
 // this after every change to a shader.
 //   node website/tools/serve.mjs, then
-//   node web/check.mjs [address] [folder for pictures] [first of sixteen free ports]
+//   node web/check.mjs [address] [folder for pictures] [first of eighteen free ports]
 // A game that is not on the website comes from web/build.ps1 and web/serve.mjs:
 //   node web/check.mjs http://localhost:8080 <folder> 9451 glyph_mine
 import { inChrome, wait } from "./chrome.mjs";
@@ -18,8 +18,9 @@ const own = {
   custom_shaders: { play: [406, 80], stick: [250, 205], button: [430, 205] },
   // Turns first, then walks and digs.
   gem_digger: { play: [406, 187], stick: [92, 272], button: [682, 335] },
-  // Asks for another car, looks around and drives.
-  vehicle_maker: { play: [570, 330], stick: [200, 200], button: [727, 330] },
+  // Ask for another one, look around and set off.
+  car_maker: { play: [570, 330], stick: [200, 200], button: [727, 330] },
+  ship_maker: { play: [570, 330], stick: [200, 200], button: [727, 330] },
   // Takes the plasma cannon, then walks and fires.
   meltdown: { play: [426, 345], stick: [66, 309], button: [765, 328] },
 };
@@ -55,6 +56,6 @@ const play = (query, port) => {
   });
 };
 
-const games = build ? [build] : ["landscape", "coin_rush", "platformer", "glyph_mine", "meltdown", "gem_digger", "vehicle_maker"];
+const games = build ? [build] : ["landscape", "coin_rush", "platformer", "glyph_mine", "meltdown", "gem_digger", "car_maker", "ship_maker"];
 const found = await Promise.all(games.flatMap((game) => [game, `${game}&webgl`]).map((query, index) => play(query, Number(port) + index)));
 process.exit(found.some(Boolean) ? 1 : 0);

@@ -1,11 +1,11 @@
-//! Makes cars and sailing ships from a few settings, and lets them drive and
-//! sail around an island.
+//! Two demos: one makes cars and one makes sailing ships from a few settings.
+//! They drive and sail around the same island, each with the other in view.
 
 mod panel;
 mod pause;
 mod scene;
 
-use std::f32::consts::{FRAC_PI_2, PI, TAU};
+use std::f32::consts::{FRAC_PI_2, TAU};
 
 use bevy_ecs::prelude::*;
 use real_audio::{Audio, AudioSettings, Sound, Synth};
@@ -31,7 +31,7 @@ const REBUILD: f32 = 0.05;
 pub struct Maker {
     pub car: Car,
     pub ship: Ship,
-    /// The ship is shown, not the car.
+    /// This is the demo of the ship, not of the car.
     pub at_sea: bool,
     /// Whether the car and the ship are on their way.
     pub moving: [bool; 2],
@@ -49,8 +49,6 @@ pub struct Maker {
     pitch: f32,
     /// Smaller is closer.
     zoom: f32,
-    /// The view turns to here by itself, to show the front of a vehicle.
-    turning: Option<f32>,
     /// How fast the view still turns after it was let go.
     swing: Vec2,
     /// The visitor looked around, so the view no longer turns by itself.
@@ -67,13 +65,21 @@ struct Sounds {
     surprise: Handle<Sound>,
 }
 
-pub fn game(app: &mut App) {
+pub fn cars(app: &mut App) {
+    game(app, false);
+}
+
+pub fn ships(app: &mut App) {
+    game(app, true);
+}
+
+fn game(app: &mut App, at_sea: bool) {
     app.add_plugin(real_ui::plugin)
         .add_plugin(real_audio::plugin)
         .add_plugin(real_plants::plugin)
         .add_plugin(real_paths::plugin)
         .add_plugin(real_vehicles::plugin)
-        .insert_resource(Maker::first())
+        .insert_resource(Maker::first(at_sea))
         .add_systems(Stage::Startup, (scene::setup, setup, panel::setup).chain())
         .add_systems(
             Stage::Update,
@@ -131,7 +137,7 @@ fn setup(world: &mut World) {
 
 impl Maker {
     /// What a visitor finds.
-    fn first() -> Self {
+    fn first(at_sea: bool) -> Self {
         let mut car = Car::of(CarKind::Sports);
         (car.color, car.accent) = (
             panel::color(&panel::PAINTS, 0),
@@ -146,17 +152,16 @@ impl Maker {
         Self {
             car,
             ship,
-            at_sea: false,
+            at_sea,
             moving: [false; 2],
             angles: [0.0; 2],
             speeds: [0.0; 2],
             dice: 11,
             since_build: 0.0,
             since_surprise: 9.0,
-            yaw: FRONT[0],
+            yaw: FRONT[at_sea as usize],
             pitch: 0.24,
             zoom: 1.0,
-            turning: None,
             swing: Vec2::ZERO,
             touched: false,
             dragging: false,
@@ -234,17 +239,6 @@ impl Maker {
             rack: usual.kind != CarKind::Kart && self.chance() < 0.4,
             ..usual
         };
-    }
-
-    /// Shows the car or the ship, from its front.
-    fn show(&mut self, at_sea: bool) {
-        if self.at_sea != at_sea {
-            let side = if at_sea { -1.0 } else { 1.0 };
-            self.at_sea = at_sea;
-            // Closer to one is not closer to the other.
-            self.zoom = 1.0;
-            self.turning = Some(FRONT[at_sea as usize] + side * self.angles[at_sea as usize]);
-        }
     }
 
     /// Half of how wide and high the vehicle is, and how high its middle is.
@@ -426,7 +420,6 @@ fn look(
     maker.zoom = maker.zoom.clamp(0.55, 1.9);
     if moved != Vec2::ZERO {
         maker.touched = true;
-        maker.turning = None;
     }
     let turned = moved * 3.4 / pixels.min_element();
     if maker.dragging {
@@ -439,12 +432,7 @@ fn look(
         maker.yaw -= maker.swing.x * delta;
         maker.pitch += maker.swing.y * delta;
         maker.swing *= (-delta * 5.0).exp();
-        if let Some(wanted) = maker.turning {
-            // The shorter way around.
-            let way = (wanted - maker.yaw + PI).rem_euclid(TAU) - PI;
-            maker.yaw += way * (1.0 - (-delta * 3.2).exp());
-            maker.turning = maker.turning.filter(|_| way.abs() > 0.02);
-        } else if !maker.touched {
+        if !maker.touched {
             maker.yaw += delta * 0.09;
         }
     }
@@ -470,7 +458,7 @@ fn look(
     if maker.far == 0.0 {
         (maker.middle, maker.far) = (middle, far);
     }
-    // Close by it follows at once, and from one to the other it flies.
+    // It follows a vehicle at once, and glides when that gets another size.
     let way = middle - maker.middle;
     let near = 1.0 - (-delta * 3.2).exp();
     let flown = way * near;
@@ -494,23 +482,26 @@ fn look(
 }
 
 /// What the bot presses, and when.
-const PRESSES: [(f32, &str); 13] = [
+type Presses = [(f32, &'static str)];
+const CAR_PRESSES: [(f32, &str); 8] = [
     (1.4, "Off-road"),
     (2.6, "Van"),
     (3.8, "Kart"),
     (5.0, "Surprise me"),
     (6.4, "Surprise me"),
     (7.8, "Drive"),
-    (10.6, "Ship"),
-    (14.0, "Surprise me"),
-    (15.6, "Surprise me"),
-    (17.2, "Drive"),
-    (20.6, "Fold"),
-    (22.2, "Car"),
-    (22.6, "Fold"),
+    (10.6, "Fold"),
+    (12.0, "Fold"),
+];
+const SHIP_PRESSES: [(f32, &str); 5] = [
+    (1.6, "Surprise me"),
+    (3.2, "Surprise me"),
+    (4.8, "Drive"),
+    (8.4, "Fold"),
+    (10.0, "Fold"),
 ];
 
-pub const PICTURES: [(f32, &str); 13] = [
+pub const CAR_PICTURES: [(f32, &str); 9] = [
     (1.2, "01-car"),
     (2.4, "02-off-road"),
     (3.6, "03-van"),
@@ -518,19 +509,31 @@ pub const PICTURES: [(f32, &str); 13] = [
     (6.2, "05-surprise"),
     (7.6, "06-surprise"),
     (10.4, "07-driving"),
-    (13.8, "08-ship"),
-    (15.4, "09-surprise-ship"),
-    (17.0, "10-surprise-ship"),
-    (20.4, "11-sailing"),
-    (22.0, "12-folded"),
-    (25.4, "13-paused"),
+    (11.8, "08-folded"),
+    (13.4, "09-paused"),
+];
+pub const SHIP_PICTURES: [(f32, &str); 6] = [
+    (1.4, "01-ship"),
+    (3.0, "02-surprise"),
+    (4.6, "03-surprise"),
+    (8.2, "04-sailing"),
+    (9.8, "05-folded"),
+    (11.4, "06-paused"),
 ];
 
-/// Tries some of the buttons with the mouse.
-pub fn bot(world: &mut World, time: f32) {
-    let pause = (24.8..24.9).contains(&time);
+pub fn car_bot(world: &mut World, time: f32) {
+    bot(world, time, &CAR_PRESSES, 12.8);
+}
+
+pub fn ship_bot(world: &mut World, time: f32) {
+    bot(world, time, &SHIP_PRESSES, 10.8);
+}
+
+/// Tries some of the buttons with the mouse, and then the menu.
+fn bot(world: &mut World, time: f32, presses: &Presses, paused: f32) {
+    let pause = (paused..paused + 0.1).contains(&time);
     world.resource_mut::<Input>().set_key(KeyCode::KeyP, pause);
-    let now = (PRESSES.iter()).find(|(at, _)| (*at..at + 0.2).contains(&time));
+    let now = (presses.iter()).find(|(at, _)| (*at..at + 0.2).contains(&time));
     let mut names = world.query_filtered::<(Entity, &Name), With<UiElement>>();
     let place = now.and_then(|(_, wanted)| {
         let mut found = names

@@ -3,5 +3,6 @@ platformer d027ce94cb33d125
 glyph_mine 6f21f446b4c08816
 meltdown 6e47825a28ebc2fa
 gem_digger ef9421d695a9562e
-vehicle_maker 7ff7e881b1c7c764
+car_maker ac6029c63f438c50
+ship_maker 052e1965d4f839c3
 landscape e7fc18c2663feb18

@@ -71,8 +71,6 @@ impl Covered {
 /// What an element of the panel changes.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub(super) enum Control {
-    /// The car, or the ship.
-    Show(bool),
     Kind(CarKind),
     Slide(Amount),
     Color(Covered, usize),
@@ -88,14 +86,12 @@ pub(super) enum Control {
 }
 
 /// What the bot does when there is no interface to press.
-pub(super) const NAMED: [(&str, Control); 7] = [
+pub(super) const NAMED: [(&str, Control); 5] = [
     ("Off-road", Control::Kind(CarKind::OffRoad)),
     ("Van", Control::Kind(CarKind::Van)),
     ("Kart", Control::Kind(CarKind::Kart)),
     ("Surprise me", Control::Surprise),
     ("Drive", Control::Drive),
-    ("Ship", Control::Show(true)),
-    ("Car", Control::Show(false)),
 ];
 
 /// The number that a slider shows.
@@ -189,7 +185,6 @@ impl Control {
     pub fn press(self, maker: &mut Maker) {
         let car = maker.car;
         match self {
-            Self::Show(at_sea) => maker.show(at_sea),
             Self::Kind(kind) => {
                 maker.car = Car {
                     seed: car.seed,
@@ -220,7 +215,6 @@ impl Control {
     /// Whether it is the one of several that is in use, or switched on.
     pub fn is_on(self, maker: &mut Maker) -> bool {
         match self {
-            Self::Show(at_sea) => maker.at_sea == at_sea,
             Self::Kind(kind) => maker.car.kind == kind,
             Self::Color(covered, index) => *covered.of(maker) == color(covered.colors(), index),
             Self::Stripes(stripes) => maker.car.stripes == stripes,
@@ -236,11 +230,11 @@ impl Control {
 /// How the panel was arranged last.
 #[derive(Resource, Default)]
 pub(super) struct Layout {
-    /// The size of the window, what is shown, and whether for fingers.
-    now: Option<(u32, u32, bool, bool)>,
+    /// The size of the window, and whether for fingers.
+    now: Option<(u32, u32, bool)>,
     folded: bool,
     pub root: Option<Entity>,
-    pages: Option<(bool, Entity)>,
+    list: Option<Entity>,
     /// The part of the picture that stays free, from its top left at 0 to 1.
     pub free: (Vec2, Vec2),
 }
@@ -547,18 +541,17 @@ pub(super) fn arrange(world: &mut World) {
     // A small screen is one for fingers.
     let fingers = input.touch || input.touch_device || size.min_element() < 480.0;
     let at_sea = world.resource::<Maker>().at_sea;
-    let now = Some((width, height, fingers, at_sea));
+    let now = Some((width, height, fingers));
     let mut layout = world.resource_mut::<Layout>();
     if layout.now == now {
         return;
     }
     layout.now = now;
     let folded = layout.folded;
-    let old = (layout.root.take(), layout.pages.take());
-    let scrolled = match old.1 {
-        Some((ship, list)) if ship == at_sea => world.get::<UiScroll>(list).map(|it| it.position),
-        _ => None,
-    };
+    let old = (layout.root.take(), layout.list.take());
+    let scrolled = (old.1)
+        .and_then(|list| world.get::<UiScroll>(list))
+        .map(|it| it.position);
     if let Some(root) = old.0 {
         world.despawn(root);
     }
@@ -619,18 +612,24 @@ pub(super) fn arrange(world: &mut World) {
             ..Default::default()
         };
         let head = sheet.add(panel, "Head", element, ());
-        let tabs = UiElement {
+        let element = UiElement {
             anchor: Anchor::Left,
-            size: Vec2::new(-button - GAP, 0.0),
-            fill: Vec2::ONE,
+            position: Vec2::new(4.0, 0.0),
             ..Default::default()
         };
-        let tabs = sheet.add(head, "Tabs", tabs, ());
-        let all = [
-            (Control::Show(false), "Car", "car-profile"),
-            (Control::Show(true), "Ship", "sailboat"),
-        ];
-        sheet.buttons(tabs, 1.0, &all);
+        let (words, icon) = match at_sea {
+            true => ("Your ship", "sailboat"),
+            false => ("Your car", "car-profile"),
+        };
+        let parts = (
+            UiStyle::new(UiLook::Title),
+            sheet.words(words, 20.0, Anchor::Left),
+            UiIcon {
+                gap: 10.0 * unit,
+                ..sheet.icon(icon, 26.0)
+            },
+        );
+        sheet.add(head, "Heading", element, parts);
         fold_button(&mut sheet, head, button, upright, false);
 
         // The bar to scroll with is beside what is above and below the list.
@@ -663,7 +662,7 @@ pub(super) fn arrange(world: &mut World) {
         let row = sheet.row("Details", sheet.row);
         let all = [(Control::Details, "Other small details", "arrows-clockwise")];
         sheet.buttons(row, 1.0, &all);
-        sheet.world.resource_mut::<Layout>().pages = Some((at_sea, list));
+        sheet.world.resource_mut::<Layout>().list = Some(list);
         let room = match upright {
             true => size.y * 0.43,
             false => size.y - edge * 2.0,

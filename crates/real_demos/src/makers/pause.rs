@@ -127,11 +127,11 @@ pub(super) fn pause(world: &mut World) {
         match choice {
             Choice::Again => {
                 let maker = world.resource::<Maker>();
-                let (dice, cursor) = (maker.dice, maker.cursor);
+                let (dice, cursor, at_sea) = (maker.dice, maker.cursor, maker.at_sea);
                 world.insert_resource(Maker {
                     dice,
                     cursor,
-                    ..Maker::first()
+                    ..Maker::first(at_sea)
                 });
                 world.insert_resource(Layout::default().replaces(world.resource::<Layout>()));
             }
