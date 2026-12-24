@@ -141,9 +141,9 @@ public static class Physics
 
 public static class Quality
 {
-    /// <summary>How much the picture may cost on this computer: "low", "medium", "high" or "ultra".</summary>
+    /// <summary>How much the picture may cost on this computer: "lowest", "low", "medium", "high" or "ultra".</summary>
     public static string Get() => Host.Function("quality.get").Text;
-    /// <summary>Changes it to "low", "medium", "high" or "ultra", for example from a settings menu.</summary>
+    /// <summary>Changes it to "lowest", "low", "medium", "high" or "ultra", for example from a settings menu.</summary>
     public static void Set(string name) => Host.Function("quality.set", name);
     /// <summary>With true the picture gets cheaper by itself when the game stays below 50 pictures a second: first a 3D picture is drawn smaller, and larger again when there is room, then the quality steps down. It never steps up by itself.</summary>
     public static void Auto(bool on) => Host.Function("quality.auto", on);
@@ -220,6 +220,46 @@ public static class Save
 
     /// <summary>What Write kept under this name. IsNil says that there is nothing.</summary>
     public static Data Read(string name) => Host.Function("save.read", name);
+}
+
+/// <summary>The ground of a Terrain, which can be dug while the game runs. Kinds of ground are "auto", "grass", "sand", "rock", "earth" and "bare".</summary>
+public static class Terrain
+{
+    /// <summary>Digs a ball out of the ground. <paramref name="rough"/>, 0 to 1, makes the walls uneven. Gives how many cubic meters went away, 0 when nothing was there.</summary>
+    public static float Dig(Vector place, float radius, float? rough = null) =>
+        Host.Function("terrain.dig", place, radius, rough).Number;
+    /// <summary>Digs a round tunnel between two places. Gives how many cubic meters went away.</summary>
+    public static float Tunnel(Vector from, Vector to, float radius, float? rough = null) =>
+        Host.Function("terrain.tunnel", from, to, radius, rough).Number;
+    /// <summary>Adds a ball of ground, usually earth. Gives how many cubic meters were added.</summary>
+    public static float Add(Vector place, float radius, string kind = null, float? rough = null) =>
+        Host.Function("terrain.add", place, radius, kind, rough).Number;
+    /// <summary>Changes what the ground around a place is made of, without its shape.</summary>
+    public static void Paint(Vector place, float radius, string kind) => Host.Function("terrain.paint", place, radius, kind);
+    /// <summary>Takes bumps and edges away, as a brush does that is held there for some seconds.</summary>
+    public static void Smooth(Vector place, float radius, float? seconds = null) => Host.Function("terrain.smooth", place, radius, seconds);
+    /// <summary>Brings the ground around a place to its height, as a brush does that is held there for some seconds.</summary>
+    public static void Flatten(Vector place, float radius, float? seconds = null) => Host.Function("terrain.flatten", place, radius, seconds);
+    /// <summary>Whether a place is inside the ground.</summary>
+    public static bool IsSolid(Vector place) => Host.Function("terrain.is_solid", place).Bool;
+    /// <summary>How many meters a place is inside the ground, negative outside, or null without a Terrain.</summary>
+    public static float? Depth(Vector place) => Maybe(Host.Function("terrain.depth", place));
+    /// <summary>What the ground is painted with there, "bare" for what was dug free, or null where no ground is.</summary>
+    public static string Kind(Vector place)
+    {
+        var kind = Host.Function("terrain.kind", place);
+        return kind.IsNil ? null : kind.Text;
+    }
+    /// <summary>The height of the first floor below a place, also inside of caves, or null.</summary>
+    public static float? Floor(Vector place) => Maybe(Host.Function("terrain.floor", place));
+    /// <summary>Everything that was dug, added and painted since the scene started. Keep it with <see cref="Save.Write"/>.</summary>
+    public static string Changes() => Host.Function("terrain.changes").Text;
+    /// <summary>Brings back what <see cref="Changes"/> gave.</summary>
+    public static void Restore(string changes) => Host.Function("terrain.restore", changes);
+    /// <summary>Undoes everything that was dug, added and painted since the scene started.</summary>
+    public static void Reset() => Host.Function("terrain.reset");
+
+    static float? Maybe(Data number) => number.IsNil ? null : number.Number;
 }
 
 public static class Time

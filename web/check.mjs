@@ -16,6 +16,8 @@ const own = {
   glyph_mine: { play: [406, 254], stick: [76, 263], button: [745, 270] },
   // The wall, and two of the glasses.
   custom_shaders: { play: [406, 80], stick: [250, 205], button: [430, 205] },
+  // Turns first, then walks and digs.
+  gem_digger: { play: [406, 187], stick: [92, 272], button: [682, 335] },
 };
 
 const play = (query, port) => {

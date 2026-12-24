@@ -134,6 +134,25 @@ fords, lanes, houses along them and woods. It uses the program Via.
   steps that run programs. Those are skipped unless the user trusts them in a
   terminal. Never do either for them.
 
+## Ground to dig in
+
+`terrain_make` makes ground of volume, with caves, tunnels, arches and
+overhangs. Use it when players shall dig, or a flat floor is not enough.
+
+- Start from the nearest `shape`: flat, hills, cliffs (a river between cliffs)
+  or arch (a river, a rock arch, tunnels). Then change it with `terrain_shape`.
+- `terrain_get` says how high the ground is and what it is made of. Ask it
+  before you place things, and put them on the heights it gives.
+- Rivers lie below zero. Delete a preset's lawn that covers them.
+- Rock, sand and grass come from slope and height. Paint only the exceptions.
+  Its colors are in its material: copy "terrain" with `material_set`.
+- Caves are dark. Put a warm PointLight in each, and look at a picture.
+- Keep holes at least 1 meter in radius and walls 1 meter thick.
+- Scripts dig with `terrain.dig(place, radius, rough)`, ask with
+  `terrain.is_solid`, and keep progress with
+  `save.write("dug", terrain.changes())` and `terrain.restore`.
+- The underside is open: do not let players dig below the lowest meter.
+
 ## The game's interface
 
 Interface parts (Text, Button, Panel, Bar, Slider, List) are on the screen,

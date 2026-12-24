@@ -11,6 +11,7 @@ mod prefabs;
 pub(crate) mod ron_text;
 mod sight;
 mod sprites;
+mod terrain;
 mod tools;
 
 #[cfg(test)]

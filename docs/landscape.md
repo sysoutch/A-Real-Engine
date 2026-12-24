@@ -10,6 +10,9 @@ cargo run -p real_engine --example shaders
 Fly with WASD, Q and E and the right mouse button. The number keys jump to places
 worth seeing, such as the view from below the water.
 
+For caves, cliffs and ground that players dig in, see
+[Ground to dig in](terrain.md).
+
 In the editor, make a material with **New material** and pick its **Surface**.
 In code, start from `Material::water()`, `Material::snow_ice()`,
 `Material::grass()` or `Material::ground()`.
@@ -93,9 +96,9 @@ Where two things touch, their colors run into each other a little: a rock into
 the sand, a step into the street. **Soft edges** in the scene's environment is how
 far, in meters, and zero turns it off.
 
-They cost more than most other parts of the picture, so no quality level shows
-them by itself. Turn them on in the **Game** tab under **Details**, or in a
-script with `quality.set_part("soft edges", "high")`. The choices are off, low,
+Every quality but Lowest shows them on low. Finer ones look softer and cost more
+than most other parts of the picture. Choose them in the **Game** tab under
+**Details**, or in a script with `quality.set_part("soft edges", "high")`. The choices are off, low,
 high and ultra. The low-poly style never has them.
 
 To keep one thing hard, give it an **Edge blend** component with the amount 0. It
@@ -223,7 +226,8 @@ Smooth things mirror what is on the screen:
 
 [![The camera moves around a polished floor that mirrors pillars and a golden ball](../website/clips/mirror.webp "A polished floor.")](../website/clips/mirror.mp4)
 
-Only things that are on the screen can be mirrored. Where an image would show
+Things that mirror show up in each other too, but without what they mirror
+themselves. Only things that are on the screen can be mirrored. Where an image would show
 something else, the sky shows instead. **Mirror images** in the scene's
 environment turns all of this off, which helps on phones and old computers.
 

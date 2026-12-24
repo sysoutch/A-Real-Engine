@@ -197,7 +197,10 @@ impl Subject {
         let camera = (Camera::orthographic(1.0), Transform::default());
         let camera = world.spawn(camera).id();
         world.resource_mut::<Environment>().fog_density = 0.0;
-        world.resource_mut::<Quality>().level = QualityLevel::Ultra;
+        let mut quality = world.resource_mut::<Quality>();
+        quality.level = QualityLevel::Ultra;
+        // The parts of a character stay crisp.
+        quality.set_part(QualityPart::SoftEdges, Some(Detail::Off));
         app.update_transforms();
         Ok(Self {
             app,

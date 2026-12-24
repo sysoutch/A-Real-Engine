@@ -45,11 +45,11 @@ for how to write scripts. Arguments in brackets can be left out.
 - `physics.raycast(origin, direction, [distance], [ignore])`: The first thing in a direction, or nil: a table with `object`, `point`, `normal` and `distance`
 - `physics.set_gravity(gravity)`: Normally `vec(0, -9.81, 0)`. Use `vec()` for a game seen from above
 - `quality.auto(on)`: With `true` the picture gets cheaper by itself when the game stays below 50 pictures a second: first a 3D picture is drawn smaller, and larger again when there is room, then the quality steps down. It never steps up by itself, except on phones and tablets: there it starts low and goes up while the game is fast
-- `quality.get()`: How much the picture may cost on this computer: `"low"`, `"medium"`, `"high"` or `"ultra"`
+- `quality.get()`: How much the picture may cost on this computer: `"lowest"`, `"low"`, `"medium"`, `"high"` or `"ultra"`
 - `quality.is_auto()`: Whether the quality steps down by itself
 - `quality.part(part)`: How fine one part of the picture is: `"off"`, `"low"`, `"medium"`, `"high"` or `"ultra"`. The parts are resolution, antialiasing, shadows, water, snow, plants, ground, soft edges, corner shade, glow, reflections, clouds and models
 - `quality.resolution()`: How much of the window's width and height is drawn now, 0 to 1. Texts and buttons are always drawn in full
-- `quality.set(name)`: Changes the quality to `"low"`, `"medium"`, `"high"` or `"ultra"`, for example from a settings menu
+- `quality.set(name)`: Changes the quality to `"lowest"`, `"low"`, `"medium"`, `"high"` or `"ultra"`, for example from a settings menu
 - `quality.set_part(part, name)`: Sets one part of the picture on its own, such as `"shadows"` to `"low"`. With `"auto"` it goes with the quality again
 - `quality.textures(size)`: How large the images on models are: `"full"`, `"half"`, `"quarter"`, or `"auto"` to go with the quality. Smaller ones need less memory. Can change while the game runs
 - `save.read(name)`: What save.write kept under this name, or nil
@@ -60,6 +60,19 @@ for how to write scripts. Arguments in brackets can be left out.
 - `sky.set(name)`: Gives the game a ready-made sky and turns its sun to suit: Clear, Fair, Overcast, Storm, Golden hour, Sunset, Night, Aurora or Candy
 - `style.get()`: How the game is drawn: `"stylized"`, `"low poly"` or `"pixel art"`
 - `style.set(name)`: Draws the whole game `"stylized"`, `"low poly"` with flat facets and plain colors, or in 2D `"pixel art"` with the images whose names end with `_pixel`
+- `terrain.add(place, radius, [kind], [rough])`: Adds a ball of ground. `kind` is "auto", "grass", "sand", "rock", "earth" or "bare". Gives how many cubic meters were added
+- `terrain.changes()`: Everything that was dug, added and painted since the scene started, as text. Keep it with save.write
+- `terrain.depth(place)`: How many meters a place is inside the ground, negative outside, or nil without a Terrain. Only exact close to the surface
+- `terrain.dig(place, radius, [rough])`: Digs a ball out of the ground of a Terrain. `rough`, 0 to 1, makes the walls uneven. Gives how many cubic meters went away, 0 when nothing was there
+- `terrain.flatten(place, radius, [seconds])`: Brings the ground around a place to its height, as a brush does that is held there for some seconds (0.25)
+- `terrain.floor(place)`: The height of the first floor below a place, also inside of caves, or nil
+- `terrain.is_solid(place)`: Whether a place is inside the ground
+- `terrain.kind(place)`: What the ground is painted with there: "auto", "grass", "sand", "rock", "earth" or "bare" for what was dug free. Nil where no ground is
+- `terrain.paint(place, radius, kind)`: Changes what the ground around a place is made of, without its shape. "auto" lets height and slope decide again
+- `terrain.reset()`: Undoes everything that was dug, added and painted since the scene started
+- `terrain.restore(changes)`: Brings back what terrain.changes gave
+- `terrain.smooth(place, radius, [seconds])`: Takes bumps and edges away, as a brush does that is held there for some seconds (0.25)
+- `terrain.tunnel(from, to, radius, [rough])`: Digs a round tunnel between two places. Gives how many cubic meters went away
 - `time.delta()`: Seconds since the last frame
 - `time.now()`: Seconds since the game started
 - `time.set_speed(speed)`: 1 is normal, 0.5 is slow motion, 0 stops everything
@@ -162,19 +175,19 @@ input.touch(): boolean
 loading.isReady(name: string): boolean
 loading.progress(name?: string): number
 loading.start(name: string): void
-material.get(material: any, name: any): any
-material.set(material: any, name: any, value?: any): any
+material.get(material: string, name: string): number | Vector | number[] | null
+material.set(material: string, name: string, value?: number | Vector | number[] | string | null): void
 particles.play(effect: string, place: Vector, options?: { scale?: number }): void
 physics.at(place: Vector): Entity[]
 physics.near(place: Vector, radius: number, ignore?: Entity | null): Entity[]
 physics.raycast(origin: Vector, direction: Vector, distance?: number | null, ignore?: Entity | null): { object: Entity; point: Vector; normal: Vector; distance: number } | null
 physics.setGravity(gravity: Vector): void
 quality.auto(on: boolean): void
-quality.get(): "low" | "medium" | "high" | "ultra"
+quality.get(): "lowest" | "low" | "medium" | "high" | "ultra"
 quality.isAuto(): boolean
 quality.part(part: QualityPart): QualityDetail
 quality.resolution(): number
-quality.set(name: "low" | "medium" | "high" | "ultra"): void
+quality.set(name: "lowest" | "low" | "medium" | "high" | "ultra"): void
 quality.setPart(part: QualityPart, name: QualityDetail | "auto"): void
 quality.textures(size: "auto" | "full" | "half" | "quarter"): void
 save.read(name: string): any
@@ -185,6 +198,19 @@ scene.restart(): void
 sky.set(name: string): void
 style.get(): "stylized" | "low poly" | "pixel art"
 style.set(name: "stylized" | "low poly" | "pixel art"): void
+terrain.add(place: Vector, radius: number, kind?: "auto" | "grass" | "sand" | "rock" | "earth" | "bare", rough?: number): number
+terrain.changes(): string
+terrain.depth(place: Vector): number | null
+terrain.dig(place: Vector, radius: number, rough?: number): number
+terrain.flatten(place: Vector, radius: number, seconds?: number): void
+terrain.floor(place: Vector): number | null
+terrain.isSolid(place: Vector): boolean
+terrain.kind(place: Vector): "auto" | "grass" | "sand" | "rock" | "earth" | "bare" | null
+terrain.paint(place: Vector, radius: number, kind: "auto" | "grass" | "sand" | "rock" | "earth" | "bare"): void
+terrain.reset(): void
+terrain.restore(changes: string): void
+terrain.smooth(place: Vector, radius: number, seconds?: number): void
+terrain.tunnel(from: Vector, to: Vector, radius: number, rough?: number): number
 time.delta(): number
 time.now(): number
 time.setSpeed(speed: number): void
@@ -230,7 +256,7 @@ object.destroy(): void
 object.emit(on: boolean): void
 object.fade(opacity: number, seconds?: number): void
 object.get(component: string): any
-object.getShader(name: any): any
+object.getShader(name: string): number | Vector | number[] | null
 object.keep(): void
 object.lookAt(place: Vector): void
 object.play(animation: string, options?: { fade?: number; speed?: number; loop?: boolean; restart?: boolean }): void
@@ -239,7 +265,7 @@ object.push(impulse: Vector): void
 object.remove(component: string): void
 object.set(component: string, changes?: Record<string, unknown>): void
 object.setForce(force: Vector): void
-object.setShader(name: any, value?: any): any
+object.setShader(name: string, value?: number | Vector | number[] | string | null): void
 object.stopOver(): void
 object.teleport(place: Vector): void
 object.trigger(value: string): void

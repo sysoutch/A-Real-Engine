@@ -58,6 +58,7 @@ fn look(workspace: &mut Workspace, target: Option<Id>) -> Option<Found> {
         None => {
             // What this call changed is not in the world yet.
             live.follow(document);
+            real_terrain::refresh(&mut live.app.world, None);
             live.app.update_transforms();
             live
         }

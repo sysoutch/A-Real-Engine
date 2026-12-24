@@ -70,5 +70,5 @@ first, [play a game in the browser](https://arealengine.com/play/coin_rush/).
 
 ## Where is the source code?
 
-On [GitHub](https://github.com/sysoutch/arealengine). Mistakes and wishes are
+On [GitHub](https://github.com/sysoutch/A-Real-Engine). Mistakes and wishes are
 welcome there too.

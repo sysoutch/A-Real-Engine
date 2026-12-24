@@ -183,9 +183,12 @@ struct View {
     occlusion: bool,
     /// Let things melt into each other where they touch.
     seams: bool,
-    /// Draw in steps: first what mirrors nothing, then what reads that
-    /// picture.
+    /// Draw in steps: first everything solid without mirror images, then what
+    /// reads that picture.
     split: bool,
+    /// Things that mirror are also drawn in the first step, without their mirror
+    /// images, so that they show up in each other.
+    shiny_twice: bool,
     /// There is water to draw.
     water: bool,
     /// Something shows what is behind it, moved.
@@ -408,9 +411,10 @@ struct ViewSlot {
 /// The parts of a picture, in the order they are drawn.
 #[derive(Clone, Copy, PartialEq, PartialOrd)]
 enum Stage {
-    /// The sky and solid things that mirror nothing.
+    /// The sky and solid things. Those that mirror others have no mirror images
+    /// yet, see `shiny_twice` in [`View`].
     Plain,
-    /// Solid things that mirror others.
+    /// Solid things that mirror others, with their mirror images.
     Shiny,
     /// Water and everything else that is drawn back to front.
     Blended,
@@ -418,12 +422,13 @@ enum Stage {
 
 /// What the passes of one view read.
 struct Groups {
-    /// For the shaders of the picture. Its scene color holds what mirrors
-    /// nothing.
+    /// For the shaders of the picture. Its scene color holds everything solid,
+    /// without mirror images.
     main: wgpu::BindGroup,
-    /// The same without the scene color, for the step that draws it.
+    /// The same without the scene color, for the step that draws it. The shader
+    /// knows that step by the one pixel in its place.
     early: wgpu::BindGroup,
-    /// The same with shiny solid things in the scene color too, for water.
+    /// The same with mirror images in the scene color too, for water.
     last: wgpu::BindGroup,
     /// For passes that only need the scene depth.
     scene_depth: wgpu::BindGroup,
@@ -446,9 +451,10 @@ struct Targets {
     occlusion_raw: wgpu::TextureView,
     occlusion_raw_group: wgpu::BindGroup,
     occlusion: wgpu::TextureView,
-    /// What mirrors nothing, finished, for water and shiny things to read.
+    /// Everything solid without mirror images, finished, for water and shiny
+    /// things to read.
     scene_color: wgpu::TextureView,
-    /// The same with shiny solid things, for water to read.
+    /// The same with mirror images, for water to read.
     scene_color_shiny: wgpu::TextureView,
     /// The finished picture, when something still has to change it.
     resolved: wgpu::TextureView,
@@ -574,6 +580,8 @@ pub struct Renderer {
     smooth: wgpu::Sampler,
     nearest: wgpu::Sampler,
     white: wgpu::TextureView,
+    /// Rock, sand and turf, once ground made of volume is shown.
+    terrain: Option<[wgpu::TextureView; 3]>,
     /// A normal map without bumps.
     even: wgpu::TextureView,
     meshes: HashMap<u32, GpuMesh>,
@@ -928,6 +936,7 @@ impl Renderer {
             smooth,
             nearest,
             white,
+            terrain: None,
             even,
             meshes: HashMap::new(),
             images: HashMap::new(),
@@ -1123,6 +1132,14 @@ impl Renderer {
                 }
             }
         }
+        for view in views.iter().filter(|view| view.shiny_twice) {
+            for draw in view.opaque.iter().filter(|draw| draw.late) {
+                if let Pipeline::Mesh(look) = draw.pipeline {
+                    self.pipelines
+                        .prepare(&self.device, look.mirrored_by_others());
+                }
+            }
+        }
         if views
             .iter()
             .flat_map(|view| &view.shadow_passes)
@@ -1297,11 +1314,13 @@ impl Renderer {
                 None => wgpu::LoadOp::Load,
             };
             // With mirrors the picture is drawn in steps, and each step can
-            // read what the ones before it drew: first what mirrors nothing,
-            // then shiny solid things, then water and other see-through things.
+            // read what the ones before it drew: first everything solid, then
+            // shiny things again with what they mirror, then water and other
+            // see-through things.
             // Each entry is where a step ends, and what it reads.
             let groups = groups(slot);
             let shiny = view.opaque.iter().any(|draw| draw.late);
+            let twice = view.shiny_twice;
             // Blending edges is a step too: it reads the picture of all solid
             // things, and see-through ones come on top.
             let after = view.water || view.seams || view.glass;
@@ -1386,13 +1405,19 @@ impl Renderer {
                                 pass.set_pipeline(self.pipelines.get(Pipeline::Sky));
                                 pass.draw(0..3, 0..1);
                             }
-                            for draw in view.opaque.iter().filter(|draw| !draw.late) {
-                                self.draw(&mut pass, draw);
+                            for draw in &view.opaque {
+                                match (draw.late, draw.pipeline) {
+                                    (false, pipeline) => self.draw(&mut pass, draw, pipeline),
+                                    (true, Pipeline::Mesh(look)) if twice => {
+                                        self.draw(&mut pass, draw, look.mirrored_by_others());
+                                    }
+                                    _ => {}
+                                }
                             }
                         }
                         Stage::Shiny => {
                             for draw in view.opaque.iter().filter(|draw| draw.late) {
-                                self.draw(&mut pass, draw);
+                                self.draw(&mut pass, draw, draw.pipeline);
                             }
                         }
                         Stage::Blended => {
@@ -1401,7 +1426,7 @@ impl Renderer {
                                 pass.draw(0..3, 0..1);
                             }
                             for draw in &view.blended {
-                                self.draw(&mut pass, draw);
+                                self.draw(&mut pass, draw, draw.pipeline);
                             }
                             if !lines.is_empty() {
                                 pass.set_pipeline(self.pipelines.get(Pipeline::Lines));
@@ -1488,12 +1513,14 @@ impl Renderer {
                 stats.in_view += triangles * draw.instances.len() as u64;
             }
             // Solid things are drawn once for the picture and once more for
-            // the scene depth. Shadows have a list of their own.
+            // the scene depth, and those that mirror once more. Shadows have a
+            // list of their own.
             let times = 1 + view.depth as u32;
+            let twice = view.shiny_twice;
             for (draw, times) in view
                 .opaque
                 .iter()
-                .map(|draw| (draw, times))
+                .map(|draw| (draw, times + (twice && draw.late) as u32))
                 .chain(view.blended.iter().map(|draw| (draw, 1)))
                 .chain(
                     view.shadow_passes
@@ -1840,14 +1867,14 @@ impl Renderer {
         pipeline.own().is_none() || self.pipelines.is_made(pipeline)
     }
 
-    fn draw(&self, pass: &mut wgpu::RenderPass, draw: &Draw) {
-        let Some(group) = self.group(draw, draw.pipeline) else {
+    fn draw(&self, pass: &mut wgpu::RenderPass, draw: &Draw, pipeline: Pipeline) {
+        let Some(group) = self.group(draw, pipeline) else {
             return;
         };
-        if !self.is_ready(draw.pipeline) {
+        if !self.is_ready(pipeline) {
             return;
         }
-        pass.set_pipeline(self.pipelines.get(draw.pipeline));
+        pass.set_pipeline(self.pipelines.get(pipeline));
         pass.set_bind_group(1, group, &[]);
         self.draw_geometry(pass, draw);
     }
@@ -2670,12 +2697,17 @@ impl Renderer {
                         || !surroundings.waters.is_empty()
                         || (soft && quality.level > QualityLevel::Low));
                 let split = depth && (mirrors || glass);
+                // A single thing that mirrors has no other to show up in.
+                let shiny = opaque.iter().filter(|draw| draw.late);
+                let shiny_twice =
+                    depth && mirrors && shiny.map(|draw| draw.instances.len()).sum::<usize>() > 1;
                 globals.shadows.w = (depth && mirrors) as u32 as f32;
                 globals.flat_counts.z = (depth && glass) as u32 as f32;
                 globals.occlusion.z = depth as u32 as f32;
                 globals.occlusion.w = (depth && occlusion) as u32 as f32;
                 View {
                     split,
+                    shiny_twice,
                     seams: depth && blending,
                     water: !surroundings.waters.is_empty(),
                     glass: depth && glass,
@@ -3452,7 +3484,10 @@ impl Renderer {
         };
         let buffer = self.make_uniform(uniform);
         let [a, b, c, d, e, _] = images;
-        let group = self.make_material_group(&buffer, [a, b, c, d, e]);
+        let group = match material.surface {
+            Surface::Terrain => self.make_terrain_group(&buffer, [a, b, c, d, e]),
+            _ => self.make_material_group(&buffer, [a, b, c, d, e]),
+        };
         let inputs = shader.map(|(shader, _)| {
             let first = self.image_of(images[0]);
             let mut at = 0;
@@ -3530,6 +3565,34 @@ impl Renderer {
         let group = self.make_material_group(&self.make_uniform(uniform), images);
         self.sprites
             .insert(image, GpuMaterial::new(versions, group));
+    }
+
+    /// Ground made of volume has images of its own, unless the material brings
+    /// others.
+    fn make_terrain_group(
+        &mut self,
+        uniform: &wgpu::Buffer,
+        images: [(Option<u32>, Purpose); 5],
+    ) -> wgpu::BindGroup {
+        let maps = self.terrain.take().unwrap_or_else(|| {
+            super::terrain::images()
+                .map(|image| upload(&self.device, &self.queue, Arc::new(image), Purpose::Data, 0))
+        });
+        let own = |index: usize| {
+            let (image, purpose) = images[index];
+            Some(&self.images.get(&(image?, purpose))?.view)
+        };
+        let [rock, sand, turf] = &maps;
+        let views = [
+            None,
+            own(1).or(Some(rock)),
+            own(2).or(Some(sand)),
+            None,
+            own(4).or(Some(turf)),
+        ];
+        let group = self.make_group(uniform, views, &self.smooth);
+        self.terrain = Some(maps);
+        group
     }
 
     /// The images are color, normals, surface and emissive.
@@ -4044,20 +4107,24 @@ fn make_number_texture(device: &wgpu::Device, label: &str, size: (u32, u32)) -> 
     })
 }
 
+/// `shader.wgsl` counts on this size.
+const NOISE_SIZE: usize = 256;
+
+/// "SplitMix64" by Sebastiano Vigna.
+pub(super) fn noise_cell(x: usize, y: usize) -> u8 {
+    let cell = (y % NOISE_SIZE) * NOISE_SIZE + x % NOISE_SIZE + 1;
+    let mut state = (cell as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    state = (state ^ (state >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    state = (state ^ (state >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    (state >> 56) as u8
+}
+
 /// Random numbers for the shaders, in whole cells. Each texel also has those of
 /// the cells right of it and below, so a smooth noise takes one look at it.
 /// Working them out in the shader takes some compilers minutes.
 fn make_noise(device: &wgpu::Device, queue: &wgpu::Queue) -> wgpu::TextureView {
-    // `shader.wgsl` counts on this size.
-    const SIZE: usize = 256;
-    // "SplitMix64" by Sebastiano Vigna.
-    let random = |x: usize, y: usize| {
-        let cell = (y % SIZE) * SIZE + x % SIZE + 1;
-        let mut state = (cell as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
-        state = (state ^ (state >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-        state = (state ^ (state >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-        (state >> 56) as u8
-    };
+    const SIZE: usize = NOISE_SIZE;
+    let random = noise_cell;
     let mut texels = Vec::with_capacity(SIZE * SIZE * 4);
     for y in 0..SIZE {
         for x in 0..SIZE {

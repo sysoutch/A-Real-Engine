@@ -112,7 +112,7 @@ impl Workspace {
                 let model = self.model_of_sprite(name)?;
                 return self.thumb(context, AssetKind::Model, &model);
             }
-            AssetKind::Model | AssetKind::Prefab | AssetKind::Material => {}
+            AssetKind::Model | AssetKind::Prefab | AssetKind::Material | AssetKind::Terrain => {}
             _ => return None,
         }
         let source = self.thumb_source(kind, name);
@@ -200,10 +200,21 @@ impl Workspace {
                 "MeshRenderer".into(),
                 RawValue::from_ron(&mesh).ok()?.to_owned(),
             );
+        } else if kind == AssetKind::Terrain {
+            let ground = format!("(ground: {:?})", job.name);
+            let ground = RawValue::from_ron(&ground).ok()?.to_owned();
+            node.components.insert("Terrain".into(), ground);
         } else {
             node.prefab = Some(job.name.clone());
         }
         let mut document = Document::default();
+        if kind == AssetKind::Terrain {
+            // Whole landscapes are looked at from far away.
+            document.environment = Arc::new(Environment {
+                fog_density: 0.0,
+                ..Default::default()
+            });
+        }
         document.materials = match kind {
             // The others do not change this picture.
             AssetKind::Material => {
@@ -230,6 +241,8 @@ impl Workspace {
         world.follow(&document);
         // Sprites with pictures in rows show one of them.
         real_animation::preview(&mut world.app.world, None);
+        // Two times, because light in caves comes a little later.
+        while real_terrain::refresh(&mut world.app.world, None) {}
         world.app.update_transforms();
         let entity = world.entity(shown)?;
         let bounds = self.thumbs.picker.whole(&world.app.world, entity);

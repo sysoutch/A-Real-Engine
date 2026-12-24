@@ -9,6 +9,7 @@ use real_audio::{Audio, Sound};
 use real_engine::prelude::*;
 use real_scene::{Prefabs, Registry, SceneEntity, Scenes};
 use real_script::ScriptFiles;
+use real_terrain::Volume;
 use real_ui::{Created, Font, UiElement};
 
 use crate::document::{Document, Id, Node};
@@ -58,6 +59,7 @@ impl Live {
         to.insert_resource(from.resource::<Assets<Sound>>().clone());
         to.insert_resource(from.resource::<Assets<AnimationClip>>().clone());
         to.insert_resource(from.resource::<Assets<Font>>().clone());
+        to.insert_resource(from.resource::<Assets<Volume>>().clone());
         to.insert_resource(from.resource::<real_ui::GameTheme>().clone());
         to.insert_resource(Prefabs(from.resource::<Prefabs>().0.clone()));
         to.insert_resource(from.resource::<ScriptFiles>().clone());
@@ -149,6 +151,13 @@ impl Live {
             world
                 .resource_mut::<Assets<Material>>()
                 .add_named(name.clone(), material);
+        }
+        for (name, ground) in &document.grounds {
+            let known = self.shown.grounds.get(name);
+            if !known.is_some_and(|known| Arc::ptr_eq(known, ground)) {
+                let mut grounds = world.resource_mut::<Assets<Volume>>();
+                grounds.add_named(name.clone(), (**ground).clone());
+            }
         }
         world
             .resource_mut::<Environment>()

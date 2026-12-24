@@ -330,16 +330,6 @@ fn input(api: &mut ScriptApi) {
     });
 }
 
-/// The name scripts use for a quality.
-fn quality_name(level: QualityLevel) -> &'static str {
-    match level {
-        QualityLevel::Low => "low",
-        QualityLevel::Medium => "medium",
-        QualityLevel::High => "high",
-        QualityLevel::Ultra => "ultra",
-    }
-}
-
 /// The whole name of a scene, prefab, model or image.
 fn file(world: &World, wanted: &str) -> Result<String, String> {
     let scenes = world.resource::<Scenes>().all.keys();
@@ -435,15 +425,15 @@ fn game(api: &mut ScriptApi) {
     .function("platform", "", "What the game runs on: `\"windows\"`, `\"macos\"`, `\"linux\"`, `\"android\"`, `\"ios\"` or `\"web\"`", |_, _| {
         Ok(if cfg!(target_arch = "wasm32") { "web" } else { std::env::consts::OS })
     })
-    .function("quality.get", "", "How much the picture may cost on this computer: `\"low\"`, `\"medium\"`, `\"high\"` or `\"ultra\"`", |world, _| {
-        Ok(quality_name(world.resource::<Quality>().level))
+    .function("quality.get", "", "How much the picture may cost on this computer: `\"lowest\"`, `\"low\"`, `\"medium\"`, `\"high\"` or `\"ultra\"`", |world, _| {
+        Ok(world.resource::<Quality>().level.name())
     })
-    .function("quality.set", "name", "Changes the quality to `\"low\"`, `\"medium\"`, `\"high\"` or `\"ultra\"`, for example from a settings menu", |world, args| {
+    .function("quality.set", "name", "Changes the quality to `\"lowest\"`, `\"low\"`, `\"medium\"`, `\"high\"` or `\"ultra\"`, for example from a settings menu", |world, args| {
         let name = args.text(0)?;
         let level = QualityLevel::ALL
             .into_iter()
-            .find(|level| quality_name(*level).eq_ignore_ascii_case(name.trim()))
-            .ok_or_else(|| format!("there is no quality named `{name}`. Use low, medium, high or ultra"))?;
+            .find(|level| level.name().eq_ignore_ascii_case(name.trim()))
+            .ok_or_else(|| format!("there is no quality named `{name}`. Use lowest, low, medium, high or ultra"))?;
         world.resource_mut::<Quality>().level = level;
         Ok(())
     })

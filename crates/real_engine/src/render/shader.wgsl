@@ -544,15 +544,23 @@ fn scene_distance(pixel: vec2<f32>) -> f32 {
     return view_depth(textureSampleLevel(scene_depth, depth_sampler, pixel / size, 0.0).x);
 }
 
-// Steps along a mirrored ray, each a little longer than the one before.
-const MIRROR_STEPS: i32 = 45;
-const MIRROR_GROWTH: f32 = 1.095;
+// How often a mirrored ray is looked at on its way over the screen, how often
+// the place where it goes in is halved, and how many meters it is followed.
+const MIRROR_STEPS: i32 = 44;
+const MIRROR_HALVES: i32 = 9;
+const MIRROR_REACH: f32 = 250.0;
+// How deep things are taken to be behind what can be seen of them, in meters.
+const MIRROR_THICK: f32 = 0.25;
+// How far such images look past the rim, as a share of the screen for something
+// one meter away.
+const MIRROR_INWARDS: f32 = 0.25;
 // Surfaces rougher than this mirror nothing.
 const MIRROR_ROUGHEST: f32 = 0.45;
 
-// Whether this picture can show mirror images at all.
+// Whether this step of the picture can show mirror images. The first step draws
+// what the others read, and has only an image of one pixel in its place.
 fn mirrors() -> bool {
-    return globals.shadows.w > 0.5;
+    return globals.shadows.w > 0.5 && textureDimensions(scene_color).x > 1u;
 }
 
 // What a surface mirrors, found on the screen: follows the mirrored ray until
@@ -572,59 +580,90 @@ fn mirror_image(world: vec3<f32>, n: vec3<f32>, blur: f32) -> vec4<f32> {
     if visible <= 0.0 {
         return vec4<f32>(0.0);
     }
-    let start = world + n * 0.03;
-    var stride = 0.07 * (1.0 + distance(globals.camera.xyz, world) * 0.04);
-    // Every ray starts at the same place. If each pixel had a place of its own,
-    // one would hit a blade of grass and the next would miss it, which shows as dots.
-    var travelled = stride * 0.5;
-    var before = 0.0;
-    var hit = vec3<f32>(0.0, 0.0, -1.0);
-    for (var k = 0; k < MIRROR_STEPS; k++) {
-        let clip = globals.view_proj * vec4<f32>(start + ray * travelled, 1.0);
-        if clip.w <= 0.0 {
-            break;
-        }
-        let ndc = clip.xyz / clip.w;
-        let uv = ndc.xy * vec2<f32>(0.5, -0.5) + 0.5;
-        if any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0)) {
-            break;
-        }
-        let behind = view_depth(ndc.z)
-            - view_depth(textureSampleLevel(scene_depth, depth_sampler, uv, 0.0).x);
-        // Far behind means the ray passed behind something, not into it.
-        if behind > 0.0 && behind < stride * 1.5 + 0.25 {
-            hit = vec3<f32>(uv, travelled);
-            break;
-        }
-        before = travelled;
-        travelled += stride;
-        stride *= MIRROR_GROWTH;
+    // The ray as a straight line on the screen, up to the edge of it. Even
+    // steps there miss nothing that can be seen, however far away it is.
+    let begin = globals.view_proj * vec4<f32>(world + n * 0.03, 1.0);
+    let way = globals.view_proj * vec4<f32>(ray, 0.0);
+    var reach = MIRROR_REACH;
+    if way.w < 0.0 {
+        reach = min(reach, (begin.w - 0.1) / -way.w);
     }
-    if hit.z < 0.0 {
+    if reach <= 0.0 {
         return vec4<f32>(0.0);
     }
-    // Halve the last step a few times to find where the ray went in.
-    var near = before;
-    var far = hit.z;
-    for (var k = 0; k < 5; k++) {
-        let middle = (near + far) * 0.5;
-        let clip = globals.view_proj * vec4<f32>(start + ray * middle, 1.0);
-        let ndc = clip.xyz / clip.w;
-        let uv = ndc.xy * vec2<f32>(0.5, -0.5) + 0.5;
-        let behind = view_depth(ndc.z)
-            - view_depth(textureSampleLevel(scene_depth, depth_sampler, uv, 0.0).x);
-        if behind > 0.0 {
-            far = middle;
-            hit = vec3<f32>(uv, middle);
+    let end = begin + way * reach;
+    let first = begin.xyz / begin.w;
+    let line = end.xyz / end.w - first;
+    let room = (sign(line.xy) - first.xy) / select(line.xy, vec2<f32>(0.00001), abs(line.xy) < vec2<f32>(0.00001));
+    let longest = clamp(min(room.x, room.y), 0.0, 1.0);
+
+    var count = 1;
+    var halves = 0;
+    var near = 0.0;
+    var far = 0.0;
+    var in_front = true;
+    var hit = vec3<f32>(0.0, 0.0, -1.0);
+    for (var k = 0; k < MIRROR_STEPS + MIRROR_HALVES * 2; k++) {
+        // Closer together at the start, where things stand on the mirror.
+        let part = f32(count) / f32(MIRROR_STEPS);
+        let at = select(longest * part * sqrt(part), (near + far) * 0.5, halves > 0);
+        let place = first + line * at;
+        let uv = place.xy * vec2<f32>(0.5, -0.5) + 0.5;
+        let there = textureSampleLevel(scene_depth, depth_sampler, uv, 0.0).x;
+        // Nothing is behind the sky.
+        let behind = select(view_depth(place.z) - view_depth(there), -1.0, there >= 1.0);
+        if halves > 0 {
+            if behind > 0.0 {
+                far = at;
+                hit = vec3<f32>(uv, behind);
+            } else {
+                near = at;
+            }
+            halves -= 1;
+            if halves > 0 {
+                continue;
+            }
+            // Far behind means that the ray passed behind something, not into it.
+            if hit.z < MIRROR_THICK * 2.0 {
+                break;
+            }
+            hit.z = -1.0;
+            near = far;
+            in_front = false;
+        } else if behind > 0.0 && in_front {
+            far = at;
+            hit = vec3<f32>(uv, behind);
+            halves = MIRROR_HALVES;
+            continue;
         } else {
-            near = middle;
+            in_front = behind <= 0.0;
+            near = at;
+        }
+        count += 1;
+        if count > MIRROR_STEPS {
+            break;
         }
     }
-    let uv = hit.xy;
+    if hit.z < 0.0 || halves > 0 {
+        return vec4<f32>(0.0);
+    }
+    // Things have no back on the screen. Close behind their rim, the image goes
+    // on for a bit instead of ending there.
+    let solid = 1.0 - smoothstep(MIRROR_THICK, MIRROR_THICK * 2.0, hit.z);
+    // How many meters away the thing is, for the blur.
+    let travelled = distance(scene_place(hit.xy).world, world);
+    // Such a ray stops at the very rim, where shiny things have the color of
+    // the sky. What it would see is further in.
+    let inwards = normalize(line.xy * vec2<f32>(0.5, -0.5) + 0.000001);
+    let rim = scene_place(hit.xy).distance;
+    let further = hit.xy + inwards * MIRROR_INWARDS / max(rim, 2.0) * smoothstep(0.02, 0.06, hit.z);
+    let deeper = view_depth(textureSampleLevel(scene_depth, depth_sampler, further, 0.0).x);
+    let same_thing = deeper < rim + 0.3;
+    let uv = select(hit.xy, further, same_thing);
     // Images fade out towards the edge of the screen, where they would end.
     let edge = min(uv, 1.0 - uv);
     let inside = smoothstep(0.0, 0.07, edge.x) * smoothstep(0.0, 0.07, edge.y);
-    let spread = blur * (0.004 + 0.02 * clamp(hit.z * 0.1, 0.0, 1.0));
+    let spread = blur * (0.004 + 0.02 * clamp(travelled * 0.1, 0.0, 1.0));
     var color = textureSampleLevel(scene_color, trail_sampler, uv, 0.0).rgb;
     if spread > 0.0 {
         color = (color
@@ -633,7 +672,7 @@ fn mirror_image(world: vec3<f32>, n: vec3<f32>, blur: f32) -> vec4<f32> {
             + textureSampleLevel(scene_color, trail_sampler, uv + vec2<f32>(-spread, -spread * 0.6), 0.0).rgb
             + textureSampleLevel(scene_color, trail_sampler, uv + vec2<f32>(spread * 0.6, -spread), 0.0).rgb) / 5.0;
     }
-    return vec4<f32>(color, inside * visible);
+    return vec4<f32>(color, inside * visible * solid);
 }
 
 // How open the place behind a pixel is: 1 in the open, less in corners and
@@ -694,6 +733,9 @@ const DIRECT_SHADE: f32 = 0.45;
 // How much sun a place gets that lies between bumps of its own surface.
 var<private> bump_sun: f32 = 1.0;
 
+// How much of the sky a place sees. Lamps shine there all the same.
+var<private> sky_share: f32 = 1.0;
+
 fn shade(
     world: vec3<f32>, n: vec3<f32>, geometric: vec3<f32>,
     base: vec3<f32>, metallic: f32, roughness_in: f32, openness: f32,
@@ -724,7 +766,7 @@ fn shade(
     let nv = max(dot(n, v), 0.0);
     let fresnel = f0 + (max(vec3<f32>(1.0 - roughness), f0) - f0) * pow(1.0 - nv, 5.0);
     let reflected = mix(sky_color(reflect(-v, n)), irradiance, roughness);
-    color += (irradiance * base * (1.0 - metallic) + reflected * fresnel) * globals.counts.y * openness;
+    color += (irradiance * base * (1.0 - metallic) + reflected * fresnel) * globals.counts.y * openness * sky_share;
     return color;
 }
 
@@ -3180,7 +3222,8 @@ fn fs_ground(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) v
 // ----------------------------------------------------------- simple stand-ins
 
 // For graphics drivers, mostly of phones, that refuse the large programs above.
-// See `simpler` in pipelines.rs. They have to stay small.
+// See `simpler` in pipelines.rs. They have to stay small. The one for the ground
+// is also what other things mirror of ground with puddles.
 
 @fragment
 fn fs_ground_simple(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {

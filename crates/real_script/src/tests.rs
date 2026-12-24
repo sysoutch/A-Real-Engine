@@ -263,7 +263,7 @@ fn scripts_read_and_change_the_quality() {
         [
             "high false",
             "low true",
-            "q.lua:8: there is no quality named `best`. Use low, medium, high or ultra",
+            "q.lua:8: there is no quality named `best`. Use lowest, low, medium, high or ultra",
             "q.lua:10: argument 1 should be true or false, not text",
             "low",
             "ultra",
@@ -436,7 +436,7 @@ fn csharp_does_what_lua_does_and_both_talk_to_each_other() {
         "quality medium True",
         "style low poly",
         "there is no key named `nothing`",
-        "there is no quality named `best`. Use low, medium, high or ultra",
+        "there is no quality named `best`. Use lowest, low, medium, high or ultra",
         "waited",
         "yes 1.5",
     ];

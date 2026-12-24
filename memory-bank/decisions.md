@@ -52,7 +52,8 @@
 | Networking | WebRTC with one player as host, as Bottlefield does it, and nothing more general. After the single-player slice | Build what the game uses |
 | Export | Windows: one folder with the program, one packed file of assets, the license texts of all libraries. Web: a folder ready to upload, compressed, with the user name of the computer removed | Both were done by hand on 2026-12-22 |
 | Packing | Deflate through `flate2`, each file on its own, and not for images, ogg, mp3 and flac | It was in the engine already, is plain Rust and works in browsers. Saves about a quarter in Coin rush, half in a 3D preset. Sorting the bytes of models first made them larger, and the strongest level saves almost nothing over the usual one, but costs only export time |
-| Going public | On GitHub as `sysoutch/arealengine`. Made public on 2026-12-22, before Coin rush shipped, because the owner wanted releases built there | One launch with a playable game, the website and the code |
+| Going public | On GitHub as `sysoutch/A-Real-Engine`. Made public on 2026-12-22, before Coin rush shipped, because the owner wanted releases built there | One launch with a playable game, the website and the code |
+| Ground to dig in | Our own volume of densities with surface nets, in blocks | Heights alone cannot have caves or arches. Surface nets give smooth ground with few triangles and need no tables. No new library was needed |
 
 ## Conventions
 

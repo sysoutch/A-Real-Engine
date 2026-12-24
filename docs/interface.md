@@ -17,6 +17,8 @@ fields, windows and whole menus. Click one to add it, or drag it to its place in
 Game tab. They are also in **Create > Interface**. If a list is selected, a new part
 goes into it.
 
+![The Interface tab of the editor below the scene, with a picture of every part](../website/img/docs/parts.webp "The Interface tab. Click a part to add it.")
+
 | Group | Parts |
 | --- | --- |
 | Buttons | Main, normal, outlined, plain, danger, big, small and icon button |
@@ -39,6 +41,8 @@ A theme has the colors, corners, lines and fonts of all parts. Press **Theme** i
 Interface tab to choose one of six: Midnight, Daylight, Candy, Terminal, Parchment
 or Contrast. The colors, corners, fonts and the speed of movements below them can be
 changed, and the whole game follows at once.
+
+![The same parts in six ways, from a dark blue to a green terminal and yellow on black](../website/img/docs/themes.webp "The themes. Every game can change them.")
 
 - **UiStyle** makes any element follow the theme. **Look** says as what: `Primary`
   is the button most players want, `Panel` a box, `Note` a text that matters less.

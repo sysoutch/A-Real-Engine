@@ -21,6 +21,7 @@ mod dress;
 mod editor;
 mod export;
 mod gizmo;
+mod ground;
 mod hub;
 mod icons;
 mod inspector;

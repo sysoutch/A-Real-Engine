@@ -443,6 +443,55 @@ fn surface(at: Place, look: Look) -> Look {
     }
 }
 
+/// A mirror once showed the sky where a shiny thing stands in front of it.
+#[test]
+fn shiny_things_show_up_in_mirrors_like_dull_ones() {
+    let Some(mut renderer) = renderer(false) else {
+        return;
+    };
+    let mut red = |roughness: f32, with_mirror: bool| {
+        let mut app = world(Look::default());
+        app.world.resource_mut::<Quality>().level = QualityLevel::Ultra;
+        app.world.resource_mut::<Environment>().reflections = true;
+        let mut put = |size: Vec3, at: Transform, material: Material| {
+            let mesh = app.world.resource_mut::<Assets<Mesh>>();
+            let mesh = mesh.into_inner().add(Mesh::cuboid(size));
+            let materials = app.world.resource_mut::<Assets<Material>>();
+            let material = materials.into_inner().add(material);
+            app.world.spawn((MeshRenderer { mesh, material }, at));
+        };
+        let mirror = Material {
+            params: Vec4::new(1.0, 0.05, 0.0, 0.0),
+            extra: Vec4::new(1.0, 0.0, 0.0, 0.0),
+            ..Material::lit(Vec4::new(0.0, 0.0, 0.0, 1.0))
+        };
+        if with_mirror {
+            let wall = Transform::from_xyz(2.5, 0.0, 0.0);
+            let wall = wall.with_rotation(Quat::from_rotation_y(-1.2));
+            put(Vec3::new(9.0, 6.0, 0.1), wall, mirror);
+        }
+        let post = Material {
+            params: Vec4::new(0.0, roughness, 1.0, 1.0),
+            emissive: Vec3::new(0.6, 0.0, 0.0),
+            ..Material::lit(Vec4::new(0.8, 0.02, 0.02, 1.0))
+        };
+        put(
+            Vec3::new(0.4, 5.0, 0.4),
+            Transform::from_xyz(-1.0, 0.0, 0.0),
+            post,
+        );
+        let image = picture(&mut renderer, &mut app);
+        let all = (0..SIZE).flat_map(|y| (0..SIZE).map(move |x| (x, y)));
+        all.map(|(x, y)| pixel(&image, x, y))
+            .filter(|[r, g, _]| r - g > 60)
+            .count()
+    };
+    let alone = red(0.9, false);
+    let (dull, shiny) = (red(0.9, true) - alone, red(0.1, true) - alone);
+    println!("{alone} pixels of the post, and in the mirror {dull} dull, {shiny} shiny");
+    assert!(dull > 100 && shiny * 10 > dull * 8, "{dull} {shiny}");
+}
+
 #[test]
 fn large_things_come_little_by_little_and_then_look_the_same() {
     let Some(mut quick) = renderer(false) else {

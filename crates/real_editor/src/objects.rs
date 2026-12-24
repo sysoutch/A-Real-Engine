@@ -43,6 +43,9 @@ pub const PATH_EDGES: &str = "Path edges";
 /// The group of paths themselves.
 pub const PATHS: &str = "Paths";
 
+/// The group of ground that can be dug. `ground.rs` makes what is in it.
+pub const GROUND: &str = "Ground";
+
 pub const TEMPLATES: &[Template] = &[
     template("", "Empty", &[]),
     template(
@@ -85,6 +88,10 @@ pub const TEMPLATES: &[Template] = &[
         "Bush",
         &[("MeshRenderer", r#"(mesh: "bush", material: "bush")"#)],
     ),
+    template(GROUND, "Flat ground", &[("Terrain", "()")]),
+    template(GROUND, "Hills", &[("Terrain", "()")]),
+    template(GROUND, "Cliffs and river", &[("Terrain", "()")]),
+    template(GROUND, "Rock arch and tunnels", &[("Terrain", "()")]),
     template(
         PATHS,
         "Straight path",

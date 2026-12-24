@@ -45,6 +45,8 @@ pub(super) struct Look {
     /// Ground whose bumps hide what is behind them. Its program is a lot
     /// larger, so ground without it has one of its own.
     pub relief: bool,
+    /// Ground as other things mirror it, which is a lot cheaper to draw.
+    pub sketch: bool,
     /// See-through or with holes, and shows its color without light. Pictures
     /// that keep true light mark those pixels, see [`LIGHT`].
     pub picture: bool,
@@ -65,6 +67,8 @@ impl Look {
         let double_sided = match material.surface {
             Surface::Water | Surface::Grass => true,
             Surface::Lit | Surface::SnowIce | Surface::Ground => material.double_sided,
+            // A closed skin, nobody sees its back.
+            Surface::Terrain => false,
         };
         Self {
             surface: material.surface,
@@ -74,6 +78,7 @@ impl Look {
             // Water and grass have movements of their own.
             skinned: skinned && matches!(material.surface, Surface::Lit | Surface::SnowIce),
             relief: material.surface == Surface::Ground,
+            sketch: false,
             picture: material.surface == Surface::Lit && material.unlit && blend != Blend::None,
             own,
             view: ViewMode::Material,
@@ -85,11 +90,20 @@ impl Look {
         matches!(self.own, Own::Shader { bends: true, .. })
     }
 
+    /// The program for the first step of the picture, which other things
+    /// mirror. It is covered later, see `shiny_twice` in `gpu.rs`.
+    pub fn mirrored_by_others(self) -> Pipeline {
+        Pipeline::Mesh(Self {
+            sketch: self.surface == Surface::Ground && self.view == ViewMode::Material,
+            ..self
+        })
+    }
+
     /// The program for its shadow, if it has one.
     pub fn shadow(&self) -> Option<Pipeline> {
         let solid = matches!(
             self.surface,
-            Surface::Lit | Surface::SnowIce | Surface::Ground
+            Surface::Lit | Surface::SnowIce | Surface::Ground | Surface::Terrain
         );
         let cutout = self.blend == Blend::Cutout;
         (solid && self.blend != Blend::Alpha).then_some(match self.own {
@@ -241,6 +255,7 @@ impl Pipeline {
                 Surface::SnowIce => &["fs_snow_ice_simple"],
                 Surface::Grass => &["fs_grass_simple"],
                 Surface::Water => &["fs_water_simple"],
+                Surface::Terrain => &["fs_terrain_simple"],
             },
             Self::Sky => &["fs_sky_simple"],
             _ => &[],
@@ -367,7 +382,7 @@ impl Pipelines {
             })
         };
         let may_be_refused = device.adapter_info().backend == wgpu::Backend::Gl;
-        let source = include_str!("shader.wgsl");
+        let source = concat!(include_str!("shader.wgsl"), include_str!("terrain.wgsl"));
         let source = match may_be_refused {
             true => without_relief(source).into(),
             false => source.into(),
@@ -691,7 +706,9 @@ impl Pipelines {
                     Surface::Water => ("vs_water", "fs_water"),
                     Surface::SnowIce => (mesh, "fs_snow_ice"),
                     Surface::Grass => ("vs_grass", "fs_grass"),
+                    Surface::Ground if look.sketch => (mesh, "fs_ground_simple"),
                     Surface::Ground => (mesh, "fs_ground"),
+                    Surface::Terrain => (mesh, "fs_terrain"),
                 };
                 let fragment = match look.view {
                     ViewMode::Material => fragment,
@@ -865,6 +882,8 @@ impl Pipelines {
                 format: if shadow || still { SHADOW } else { DEPTH },
                 depth_write_enabled: Some(solid && pipeline != Pipeline::Sky),
                 depth_compare: Some(match pipeline {
+                    // Things that mirror are drawn twice, at the same depth.
+                    Pipeline::Mesh(_) if solid => wgpu::CompareFunction::LessEqual,
                     Pipeline::Mesh(_)
                     | Pipeline::Shadow { .. }
                     | Pipeline::Depth { .. }
@@ -1007,6 +1026,7 @@ mod tests {
             mirrored: false,
             skinned: false,
             relief: false,
+            sketch: false,
             picture: false,
             view: ViewMode::Material,
         };
@@ -1016,6 +1036,7 @@ mod tests {
             Surface::SnowIce,
             Surface::Grass,
             Surface::Water,
+            Surface::Terrain,
         ] {
             let pipeline = Pipeline::Mesh(Look { surface, ..look });
             assert!(!pipeline.simpler().is_empty());
