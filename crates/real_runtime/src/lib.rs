@@ -6,6 +6,7 @@ mod components;
 mod interface;
 mod loading;
 mod material;
+mod melt;
 mod model;
 mod pack;
 mod parts;
@@ -17,6 +18,7 @@ mod theme;
 mod ui_parts;
 
 pub use material::MaterialFile;
+pub use melt::{Aim, MeltWeapon, MeltWeaponKind};
 pub use model::{add_model, full_name, low_poly_name, MeshCollider, MeshShape};
 pub use pack::{
     open_pack, open_pack_bytes, pack_of_program, read_pack, write_pack, Files, COMPILED_FOLDER,
@@ -50,11 +52,13 @@ pub fn plugin(app: &mut App) {
         .add_plugin(loading::plugin)
         .add_plugin(script::plugin)
         .add_plugin(terrain::plugin)
+        .add_plugin(melt::plugin)
         .add_plugin(interface::plugin)
         .add_plugin(ui_parts::plugin)
         .add_plugin(animation::plugin);
     components::register(&mut app.world.resource_mut());
     add_builtin_assets(&mut app.world);
+    melt::add_builtin_assets(&mut app.world);
 }
 
 /// Names of the materials that come with the engine.

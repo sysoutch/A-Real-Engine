@@ -9,6 +9,7 @@ use real_engine::background::{each, Task, Worker};
 use real_engine::cells::MeshPool;
 use real_engine::prelude::*;
 use real_engine::transform::world_matrix;
+use serde::{Deserialize, Serialize};
 
 use crate::body::Body;
 use crate::heat::{Hit, Melt, Nature};
@@ -16,8 +17,9 @@ use crate::shape::{shape, Shape};
 
 /// Heat melts it. Everything that this object and those below it show takes
 /// part, except characters with bones and flat things without an inside.
-#[derive(Component, Debug, Clone, Copy, PartialEq)]
+#[derive(Component, Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[require(Transform)]
+#[serde(default)]
 pub struct Meltable {
     /// How many cells the longest side is divided into. More make finer holes
     /// and take more time.
@@ -211,11 +213,17 @@ struct IsPart;
 
 type Pool = MeshPool<Meltable>;
 
+/// In `PostUpdate`: heat spreads and shapes change. Heat that comes before it
+/// counts in the same frame.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct MeltSet;
+
 pub fn plugin(app: &mut App) {
     app.world.init_resource::<Shared>();
     app.world.init_resource::<Pool>();
     app.world.init_resource::<Crumbs>();
-    app.add_systems(Stage::PostUpdate, go_on.before(EngineSet::Transforms));
+    let step = go_on.in_set(MeltSet).before(EngineSet::Transforms);
+    app.add_systems(Stage::PostUpdate, step);
 }
 
 /// The meshes of a thing, with their objects.
@@ -758,6 +766,13 @@ pub fn ray(world: &mut World, from: Vec3, way: Vec3, far: f32) -> Option<Found> 
         }
     });
     nearest
+}
+
+/// The thing with the [`Meltable`] that an object belongs to.
+pub fn owner_of(world: &World, object: Entity) -> Option<Entity> {
+    let above = |entity: &Entity| world.get::<ChildOf>(*entity).map(ChildOf::parent);
+    let mut chain = std::iter::successors(Some(object), above);
+    chain.find(|entity| world.get::<Meltable>(*entity).is_some())
 }
 
 /// How hot things are around a place: 0 is cold, rock softens at 1.5, and 3 is

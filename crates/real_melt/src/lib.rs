@@ -32,7 +32,7 @@ mod shape;
 mod tests;
 
 pub use component::{
-    gone, heat, is_hot, plugin, ray, restore, temperature, Carved, Crumbs, Found, Heat, MeltPart,
-    Meltable,
+    gone, heat, is_hot, owner_of, plugin, ray, restore, temperature, Carved, Crumbs, Found, Heat,
+    MeltPart, MeltSet, Meltable,
 };
 pub use shape::Shape;

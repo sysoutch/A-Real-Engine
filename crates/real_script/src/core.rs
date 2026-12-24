@@ -65,7 +65,7 @@ pub fn is_two_d(world: &mut World) -> bool {
 }
 
 /// Start and direction of a ray from the camera through a point on screen.
-fn camera_ray(world: &mut World, point: Vec2) -> Option<(Vec3, Vec3)> {
+pub fn camera_ray(world: &mut World, point: Vec2) -> Option<(Vec3, Vec3)> {
     let (entity, camera) = main_camera(world)?;
     let window = world.resource::<WindowState>();
     let size = Vec2::new(window.width as f32, window.height as f32).max(Vec2::ONE);

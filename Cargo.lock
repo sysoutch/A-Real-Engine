@@ -3485,6 +3485,7 @@ dependencies = [
  "real_animation",
  "real_audio",
  "real_engine",
+ "real_melt",
  "real_particles",
  "real_physics",
  "real_plants",
