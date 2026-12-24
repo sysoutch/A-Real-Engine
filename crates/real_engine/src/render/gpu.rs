@@ -63,6 +63,7 @@ const BONES_HEIGHT: u32 = 2048;
 struct PointUniform {
     position_range: Vec4,
     color: Vec4,
+    aim: Vec4,
 }
 
 #[repr(C)]
@@ -106,6 +107,9 @@ struct Globals {
     flat_counts: Vec4,
     flat_lights: [LightUniform; MAX_LIGHTS],
     around: [Vec4; around::SIDES],
+    light_above: Vec4,
+    light_below: Vec4,
+    fog: Vec4,
 }
 
 #[repr(C)]
@@ -119,6 +123,8 @@ struct MaterialUniform {
     /// Cutout limit, unlit, see-through.
     options: Vec4,
     outline: Vec4,
+    /// How often images repeat, and how far they are moved.
+    uv: Vec4,
 }
 
 #[repr(C)]
@@ -383,6 +389,7 @@ struct Model {
     values: Option<ShaderValues>,
     variants: [u32; 2],
     matrix: Mat4,
+    tint: Vec4,
     /// Where its bones start.
     bones: Option<u32>,
     /// The number of the thing it is a part of, and how much that blends.
@@ -575,7 +582,10 @@ impl ShadowMaps {
 }
 
 /// The sun with its place, and all point lights with theirs.
-type Lights<'a> = (Option<(DirectionalLight, Mat4)>, &'a [(PointLight, Vec3)]);
+type Lights<'a> = (Option<(DirectionalLight, Mat4)>, &'a [Lamp]);
+
+/// A light with its place and, for a spotlight, where it shines.
+type Lamp = (PointLight, Vec3, Option<(Vec3, SpotCone)>);
 
 /// A body of water in the world.
 struct Water {
@@ -2359,10 +2369,14 @@ impl Renderer {
             .iter(world)
             .next()
             .map(|(light, transform)| (*light, transform.0));
-        let points: Vec<(PointLight, Vec3)> = world
-            .query::<(&PointLight, &GlobalTransform)>()
+        let points: Vec<Lamp> = world
+            .query::<(&PointLight, &GlobalTransform, Option<&SpotCone>)>()
             .iter(world)
-            .map(|(light, transform)| (*light, transform.translation()))
+            .map(|(light, transform, cone)| {
+                let ahead = -transform.0.z_axis.truncate().normalize_or(Vec3::Z);
+                let cone = cone.map(|cone| (ahead, *cone));
+                (*light, transform.translation(), cone)
+            })
             .collect();
         let mut skinned = Vec::new();
         let mut models: Vec<Model> = Vec::new();
@@ -2373,8 +2387,9 @@ impl Renderer {
             &'a GlobalTransform,
             Option<&'a BoneEntities>,
             Option<&'a ShaderValues>,
+            Option<&'a Tint>,
         );
-        for (entity, renderer, low_poly, transform, bones, values) in
+        for (entity, renderer, low_poly, transform, bones, values, tint) in
             world.query::<Shown>().iter(world)
         {
             if let Some(bones) = bones {
@@ -2386,6 +2401,7 @@ impl Renderer {
                 values: values.cloned(),
                 variants: [0; 2],
                 matrix: transform.0,
+                tint: tint.map_or(Vec4::ONE, |tint| tint.0),
                 bones: None,
                 object: object_of(world, entity, bones.is_some()),
             });
@@ -2640,7 +2656,7 @@ impl Renderer {
                     };
                     let instance = Instance {
                         model: *matrix,
-                        color: Vec4::ONE,
+                        color: model.tint,
                         region: Vec4::new(
                             model.bones.unwrap_or(0) as f32,
                             model.object.x,
@@ -3234,9 +3250,17 @@ impl Renderer {
         });
         nearest.truncate(MAX_POINTS);
         let mut uniforms = [PointUniform::zeroed(); MAX_POINTS];
-        for (uniform, (light, position)) in uniforms.iter_mut().zip(&nearest) {
+        for (uniform, (light, position, cone)) in uniforms.iter_mut().zip(&nearest) {
             uniform.position_range = position.extend(light.range.max(0.01));
-            uniform.color = (light.color * light.intensity).extend(0.0);
+            let color = light.color * light.intensity;
+            // Without a cone, every way is inside.
+            (uniform.color, uniform.aim) = match cone {
+                Some((ahead, cone)) => {
+                    let (inner, outer) = cone.cosines();
+                    (color.extend(inner), ahead.extend(outer))
+                }
+                None => (color.extend(-1.5), Vec4::new(0.0, 0.0, 0.0, -2.0)),
+            };
         }
 
         let by_distance = |a: &Vec3, b: &Vec3| {
@@ -3274,6 +3298,24 @@ impl Renderer {
             Projection::Orthographic { near, far, .. } => Vec4::new(near, far - near, 1.0, 0.0),
         };
 
+        let sky = match &self.sky.source {
+            Some(_) => self.sky.above * skybox.image_brightness,
+            None => environment.sky.truncate(),
+        };
+        let horizon = match &self.sky.source {
+            Some(_) => self.sky.around * skybox.image_brightness,
+            None => environment.horizon.truncate(),
+        };
+        let plain = world.get_resource::<PlainLight>();
+        // Light from the sky above and from the ground below.
+        let (above, below) = match plain {
+            Some(plain) => (plain.above, plain.below),
+            None => (
+                (sky + horizon) * 0.5 * environment.ambient,
+                horizon * Vec3::new(0.34, 0.32, 0.28) * environment.ambient,
+            ),
+        };
+
         Globals {
             view_proj,
             inv_view_proj: view_proj.inverse(),
@@ -3282,18 +3324,8 @@ impl Renderer {
             camera: position.extend(world.resource::<Time>().elapsed as f32),
             sun_direction: to_sun(sun).extend(shadows.is_some() as u32 as f32),
             sun_color: sun_color.extend(0.0),
-            sky: match &self.sky.source {
-                Some(_) => (self.sky.above * skybox.image_brightness).extend(0.0),
-                None => environment.sky,
-            }
-            .truncate()
-            .extend(!self.format.is_srgb() as u32 as f32),
-            horizon: match &self.sky.source {
-                Some(_) => (self.sky.around * skybox.image_brightness).extend(0.0),
-                None => environment.horizon,
-            }
-            .truncate()
-            .extend(environment.fog_density),
+            sky: sky.extend(!self.format.is_srgb() as u32 as f32),
+            horizon: horizon.extend(environment.fog_density),
             counts: Vec4::new(
                 nearest.len() as f32,
                 environment.ambient,
@@ -3426,6 +3458,15 @@ impl Renderer {
                 Some(around) => around.sides.uniforms(),
                 None => [Vec4::ZERO; around::SIDES],
             },
+            light_above: above.extend(0.0),
+            light_below: below.extend(0.0),
+            fog: match plain.map_or(FogShape::Usual, |plain| plain.fog) {
+                FogShape::Usual => Vec4::ZERO,
+                FogShape::Squared => Vec4::X,
+                // Without any width, there would be no edge.
+                FogShape::Between(near, far) => Vec4::new(2.0, near, far.max(near + 0.001), 0.0),
+            }
+            .with_w(plain.is_some() as u32 as f32),
         }
     }
 
@@ -3999,6 +4040,7 @@ impl Renderer {
                 material.texture.is_some() as u32 as f32,
             ),
             outline: material.outline,
+            uv: material.uv,
         };
         let buffer = self.make_uniform(uniform);
         let [a, b, c, d, e, _] = images;

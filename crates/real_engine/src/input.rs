@@ -208,6 +208,16 @@ impl Input {
         self.keys.edges(self.in_fixed).released.contains(&key)
     }
 
+    /// All keys that were pressed this frame, in no order.
+    pub fn keys_pressed(&self) -> impl Iterator<Item = KeyCode> + '_ {
+        self.keys.edges(self.in_fixed).pressed.iter().copied()
+    }
+
+    /// All keys that were let go this frame, in no order.
+    pub fn keys_released(&self) -> impl Iterator<Item = KeyCode> + '_ {
+        self.keys.edges(self.in_fixed).released.iter().copied()
+    }
+
     pub fn mouse(&self, button: MouseButton) -> bool {
         self.mouse.held.contains(&button)
     }
