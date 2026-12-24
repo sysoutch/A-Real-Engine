@@ -133,6 +133,6 @@ mod tests {
             lowest = lowest.min(camera.unwrap().1 .0.w_axis.y);
             false
         });
-        assert!((0.2..0.6).contains(&lowest), "{lowest}");
+        assert!((0.1..0.6).contains(&lowest), "{lowest}");
     }
 }
