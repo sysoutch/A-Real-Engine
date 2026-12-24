@@ -115,8 +115,10 @@ pub fn pictures(folder: &str, size: (u32, u32), style: ArtStyle, fingers: bool) 
 }
 
 /// Every level from above without the interface, for the choice of levels.
-pub fn cards(folder: &str) {
-    let camera = Camera::new(folder, (1280, 720));
+/// With `aside`, the camera is turned to the left by so many degrees.
+pub fn cards(folder: &str, size: (u32, u32), aside: Option<f32>) {
+    let mut camera = Camera::new(folder, size);
+    camera.aside = aside;
     let mut tour = Tour {
         app: App::new(),
         camera,

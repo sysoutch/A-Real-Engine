@@ -28,6 +28,7 @@
 <link rel="apple-touch-icon" href="../img/icon-180.png">
 <link rel="stylesheet" href="../css/site.css">
 <script src="../js/site.js" defer></script>
+<script src="../js/motion.js" defer></script>
 </head>
 <body class="docs-page">
 <!-- Made by tools/update.mjs. Change the file in docs/ instead. -->
@@ -70,7 +71,7 @@
 <p><a href="models.html">Import the model</a> and drag it into the scene. If its file has animations, the model gets an <strong>Animation Player</strong>. It starts with the animation that has &quot;idle&quot; in its name, or with the only one there is.</p>
 <div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Field</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td>Clip</td><td>The animation to play, such as <code>Run</code></td></tr><tr><td>Model</td><td>The file whose animations can be named without it</td></tr><tr><td>Speed</td><td>1 is normal, 2 is twice as fast, -1 is backwards</td></tr><tr><td>Looping</td><td>Start again at the end</td></tr><tr><td>Fade</td><td>Seconds to change from one animation to the next</td></tr><tr><td>Paused</td><td>Stand still</td></tr></tbody></table></div>
 <p>Models move while you edit. The button with the running person, at the upper right of the scene, turns that off.</p>
-<figure data-clips style="max-width:768px"><div class="clip"><img src="../clips/docs/movements.webp" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="960" height="540" aria-label="Six figures side by side: standing, walking, running, jumping, cheering and sitting"><source src="../clips/docs/movements.mp4" type="video/mp4"></video></div><figcaption>The animations of the figure that 3D projects come with.</figcaption></figure>
+<figure data-clips style="max-width:768px"><div class="clip"><img src="../clips/docs/movements.webp" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" poster="../img/clear.svg" width="960" height="540" aria-label="Six figures side by side: standing, walking, running, jumping, cheering and sitting"><source src="../clips/docs/movements.mp4" type="video/mp4"></video></div><figcaption>The animations of the figure that 3D projects come with.</figcaption></figure>
 <p>Animations fit every model whose parts have the same names. So a file can hold only animations, and be used by many characters. Choose such a clip with the name of its file, such as <code>models/dance.glb#Dance</code>.</p>
 <h2 id="in-scripts">In scripts</h2>
 <div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code>self.entity:play(<span class="s">&quot;Run&quot;</span>)
@@ -95,12 +96,12 @@ print(self.entity.animation, #self.entity.animations)
 <div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code>self.entity:animate(<span class="s">&quot;tired&quot;</span>, 0.7)
 self.entity:trigger(<span class="s">&quot;attack&quot;</span>)</code></pre></div>
 <p>With Animation States, <code>play</code> goes to the state with that name.</p>
-<figure data-clips style="max-width:768px"><div class="clip"><img src="../clips/docs/rules.webp" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="960" height="540" aria-label="A figure goes from standing to walking, running and jumping, while a label shows its speed and state"><source src="../clips/docs/rules.mp4" type="video/mp4"></video></div><figcaption>The rules at work: only the speed of the figure changes.</figcaption></figure>
+<figure data-clips style="max-width:768px"><div class="clip"><img src="../clips/docs/rules.webp" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" poster="../img/clear.svg" width="960" height="540" aria-label="A figure goes from standing to walking, running and jumping, while a label shows its speed and state"><source src="../clips/docs/rules.mp4" type="video/mp4"></video></div><figcaption>The rules at work: only the speed of the figure changes.</figcaption></figure>
 <p><code>games/coin_rush</code> shows all of this: open it in the editor and select <code>Hero</code>.</p>
 <h2 id="sprites">Sprites</h2>
 <p>Put the pictures side by side into one image, in rows of the same size. Add a <strong>Sprite Animation</strong> to an object with a Sprite, and set how many columns and rows the image has. Each clip has a name, the number of its first picture (counted from 0, row by row), how many pictures it has, and how many are shown per second.</p>
 <figure style="max-width:614px"><a class="zoom" href="../img/docs/sheet.webp"><img src="../img/docs/sheet.webp" width="768" height="96" loading="lazy" alt="Eight pictures of a turning coin in one row"></a><figcaption>One image with eight pictures: 8 columns, 1 row.</figcaption></figure>
-<figure data-clips style="max-width:960px"><div class="clip"><img src="../clips/docs/sprite.webp" width="1440" height="864" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="1440" height="864" aria-label="The editor with a coin that turns in the scene, and its Sprite Animation in the inspector"><source src="../clips/docs/sprite.mp4" type="video/mp4"></video></div><figcaption>The same image as a Sprite Animation.</figcaption></figure>
+<figure data-clips style="max-width:960px"><div class="clip"><img src="../clips/docs/sprite.webp" width="1440" height="864" loading="lazy" alt=""><video muted loop playsinline controls preload="none" poster="../img/clear.svg" width="1440" height="864" aria-label="The editor with a coin that turns in the scene, and its Sprite Animation in the inspector"><source src="../clips/docs/sprite.mp4" type="video/mp4"></video></div><figcaption>The same image as a Sprite Animation.</figcaption></figure>
 <p><code>play</code>, <code>animation</code>, <code>animations</code> and <code>on_animation_end</code> work the same way. <code>fade</code> and <code>loop</code> do not apply, because each clip has its own setting for looping.</p>
 <h2 id="not-yet">Not yet</h2>
 <p>Shape keys (often used for faces), and moving a character by the movement inside its animation. Export animations &quot;in place&quot;.</p>

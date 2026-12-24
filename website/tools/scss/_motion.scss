@@ -1,0 +1,46 @@
+@use "mixins" as *;
+
+/* What motion.js moves. Parts come in when they reach the screen and fade out
+   when they leave it. Without scripts, or for people who asked for less motion,
+   nothing here applies and everything simply stands there. */
+[data-in] {
+  transition: opacity 700ms var(--ease), translate 900ms var(--ease), scale 900ms var(--ease), filter 700ms linear, transform 220ms var(--ease);
+}
+[data-in]:not(.seen, :focus-within) { opacity: 0; }
+[data-in="up"]:not(.seen) { translate: 0 44px; }
+[data-in="left"]:not(.seen) { translate: -44px 0; }
+[data-in="right"]:not(.seen) { translate: 44px 0; }
+[data-in="zoom"]:not(.seen) { translate: 0 36px; scale: 0.93; }
+[data-in="fade"]:not(.seen) { filter: brightness(2.4) blur(6px); }
+/* Gone over the upper edge: a short way up, and quicker. */
+[data-in].past:not(.seen) { translate: 0 -26px; scale: 1; transition-duration: 380ms; }
+/* In a guide things come in once and stay: people read there. */
+.docs [data-in]:not(.seen) { translate: 0 26px; }
+.playing[data-in], .playing [data-in] { opacity: 1 !important; translate: none !important; scale: none !important; filter: none !important; }
+
+/* Headings come word by word. */
+.words > span { display: inline-block; transition: opacity 620ms var(--ease) calc(var(--n) * 55ms), translate 820ms var(--ease) calc(var(--n) * 55ms), filter 520ms linear calc(var(--n) * 55ms); }
+.words:not(.seen) > span { opacity: 0; translate: 0 0.55em; filter: blur(8px); }
+.words.past:not(.seen) > span { translate: 0 -0.3em; transition-duration: 320ms; transition-delay: 0ms; }
+
+/* Going from one page to another is a soft change instead of a flash. */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: 240ms var(--ease) both page-out; }
+::view-transition-new(root) { animation: 420ms var(--ease) both page-in; }
+@keyframes page-out { to { opacity: 0; } }
+@keyframes page-in { from { opacity: 0; transform: translateY(14px); } }
+
+/* The card of a guide lifts, and its picture comes closer. */
+.guides img { transition: transform 700ms var(--ease); }
+@include mouse { .guides li:hover img { transform: scale(1.05); } }
+
+/* The figures of the mine breathe, each at its own pace. */
+.figures pre { animation: bob 2.6s ease-in-out infinite alternate; }
+.figures li:nth-child(2) pre { animation-duration: 1.7s; }
+.figures li:nth-child(3) pre { animation-duration: 3.4s; }
+.figures li:nth-child(4) pre { animation: roll 3.2s ease-in-out infinite alternate; }
+@keyframes bob { from { transform: translateY(0); } to { transform: translateY(-9px); } }
+@keyframes roll { from { transform: translateX(-6px) rotate(-7deg); } to { transform: translateX(10px) rotate(9deg); } }
+.gems .gem-box { animation: bob 2.2s ease-in-out infinite alternate; }
+.gems button:nth-child(3n + 1) .gem-box { animation-duration: 1.8s; }
+.gems button:nth-child(3n) .gem-box { animation-duration: 2.7s; animation-delay: -1s; }

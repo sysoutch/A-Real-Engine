@@ -1149,6 +1149,63 @@ fn save_skies(
     }
 }
 
+/// For behind the text at the top of the website: a name, the sky, where the
+/// camera is and what it looks at. What matters stands at the right.
+#[cfg(not(target_arch = "wasm32"))]
+const HEROES: [(&str, SkyPreset, Vec3, Vec3); 2] = [
+    (
+        "sunset",
+        SkyPreset::Sunset,
+        Vec3::new(-12.4, 2.3, 13.2),
+        Vec3::new(-11.7, 2.9, 0.0),
+    ),
+    (
+        "aurora",
+        SkyPreset::Aurora,
+        Vec3::new(-10.0, 3.2, 16.0),
+        Vec3::new(-5.6, 5.6, 0.0),
+    ),
+];
+
+#[cfg(not(target_arch = "wasm32"))]
+fn save_heroes(
+    app: &mut App,
+    renderer: &mut real_engine::render::Renderer,
+    folder: &str,
+    (width, height): (u32, u32),
+) {
+    // Nobody walks through these pictures.
+    let mut walkers = app.world.query::<(&mut Route, &Presence)>();
+    for (mut route, _) in walkers.iter_mut(&mut app.world) {
+        if !route.swims {
+            route.center = Vec2::new(-8.0, 24.0);
+            route.reach = Vec2::ZERO;
+        }
+    }
+    for _ in 0..60 {
+        app.tick(0.05);
+    }
+    for (name, sky, eye, target) in HEROES {
+        sky.apply(&mut app.world);
+        let mut cameras = app.world.query_filtered::<&mut Transform, With<Camera>>();
+        for mut transform in cameras.iter_mut(&mut app.world) {
+            *transform = Transform::from_translation(eye).looking_at(target, Vec3::Y);
+        }
+        app.tick(0.02);
+        let picture = renderer
+            .capture(&mut app.world, width, height)
+            .expect("could not read the picture back");
+        image::save_buffer(
+            format!("{folder}/{name}.png"),
+            &picture.rgba,
+            width,
+            height,
+            image::ColorType::Rgba8,
+        )
+        .expect("could not save a picture");
+    }
+}
+
 /// What a few views cost on every quality level.
 #[cfg(not(target_arch = "wasm32"))]
 fn time_views(mut app: App) {
@@ -1222,6 +1279,10 @@ fn save_pictures(mut app: App, folder: &str, (width, height): (u32, u32), only: 
     );
     if only == Some("skies") {
         save_skies(&mut app, &mut renderer, folder, (width, height));
+        return;
+    }
+    if only == Some("hero") {
+        save_heroes(&mut app, &mut renderer, folder, (width, height));
         return;
     }
     let views = VIEWS.into_iter().chain([website]);

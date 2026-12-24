@@ -27,8 +27,9 @@
   --ink-soft: #33454f;
   --on-dark: #f3f6f8;
   --on-dark-soft: #b9c3cc;
-  --button: #2f6fbf;
-  --button-over: #275fa6;
+  --button: #ffc93c;
+  --button-over: #ffd866;
+  --button-text: #1c1503;
   --link: #174a87;
   --link-dark: #ffda66;
 
@@ -42,10 +43,19 @@
   --display: "Bricolage Grotesque", "Ubuntu", "Segoe UI", system-ui, sans-serif;
   --mono: "Hack", Consolas, monospace;
 
-  --radius: 8px;
+  --radius: 12px;
+  --round: 22px;
+  /* How round the upper corners of each part are, and how far it lies over the
+     one before. */
+  --sheet: 28px;
+  --above: 72px;
+  --below: 104px;
+  /* The height of the bar at the top with the room around it. */
+  --bar: 76px;
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
-  --edge: 16px;
+  --edge: 20px;
 }
+@include from(laptop) { :root { --sheet: 44px; --above: 128px; --below: 168px; } }
 
 @include from(tablet) { :root { --edge: 32px; } }
 @include from(desktop) { :root { --edge: 48px; } }
@@ -63,12 +73,10 @@ body {
 
 h1, h2, h3, p, figure, dl, dd, ol, pre { margin: 0; }
 h1, h2, h3 { line-height: 1.15; text-wrap: balance; overflow-wrap: break-word; }
-h1, h2 { font-family: var(--display); font-weight: 600; letter-spacing: -0.02em; font-optical-sizing: auto; }
+h1, h2 { font-family: var(--display); font-weight: 600; letter-spacing: -0.032em; font-optical-sizing: auto; }
 h3 { font-weight: 500; }
-h2 { font-size: 30px; }
+h2 { font-size: clamp(34px, 5vw, 68px); line-height: 1.04; }
 h3 { font-size: 20px; line-height: 1.3; }
-@include from(tablet) { h2 { font-size: 36px; } }
-@include from(desktop) { h2 { font-size: 48px; } }
 p { text-wrap: pretty; }
 img { display: block; max-width: 100%; height: auto; }
 a { color: var(--link); text-underline-offset: 4px; text-decoration-thickness: 1px; }
@@ -84,24 +92,44 @@ code { font-size: 16px; }
 .wide { width: 100%; max-width: 1296px; margin-inline: auto; padding-inline: var(--edge); }
 .text { max-width: 560px; display: grid; gap: 16px; }
 .text h2 { margin-bottom: 8px; }
+/* A heading at the left, and what it is about at the right. */
+@include from(laptop) {
+  .text.intro { max-width: none; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: 64px; align-items: end; }
+  .text.intro h2 { margin: 0; max-width: 13em; }
+}
 .split { display: grid; gap: 48px; }
 @include from(laptop) {
   .split { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: start; }
 }
-section { scroll-margin-top: 24px; }
+
+/* In a narrow column a heading of the full size would break into too many lines. */
+:is(.rush-text, .mine-text, .tools .text, .scripts .text, .start .text) h2 { font-size: clamp(34px, 3.9vw, 54px); }
 
 .note { font-size: 16px; line-height: 1.5; }
 
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .button {
-  display: inline-flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 24px 8px 20px;
-  border: 0; border-radius: var(--radius); background: var(--button); color: #fff;
-  font: 500 20px/1.2 var(--font); text-decoration: none; cursor: pointer;
-  transition: transform 140ms var(--ease);
+  position: relative; overflow: hidden; isolation: isolate;
+  display: inline-flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 26px 10px 22px;
+  border: 0; border-radius: var(--radius); background: var(--button); color: var(--button-text);
+  font: 500 19px/1.2 var(--font); text-decoration: none; cursor: pointer;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.5) inset, 0 8px 22px -10px rgb(120 80 0 / 0.55);
+  transition: transform 220ms var(--ease), background-color 220ms linear, box-shadow 220ms var(--ease);
 }
+.button .icon { transition: transform 260ms var(--ease); }
 .button:active { transform: scale(0.97); }
-@include mouse { .button:hover { background: var(--button-over); } }
+@include mouse {
+  .button:hover { background: var(--button-over); transform: translateY(-2px); box-shadow: 0 1px 0 rgb(255 255 255 / 0.5) inset, 0 16px 30px -12px rgb(120 80 0 / 0.6); }
+  .button:hover .icon { transform: scale(1.16); }
+  .button:active { transform: scale(0.97); }
+  /* Light runs over it once, like over the face of a gem. */
+  .button::after {
+    content: ""; position: absolute; z-index: -1; inset: 0; transform: translateX(-110%);
+    background: linear-gradient(105deg, transparent 32%, rgb(255 255 255 / 0.65) 50%, transparent 68%);
+  }
+  .button:hover::after { transform: translateX(110%); transition: transform 700ms var(--ease); }
+}
 /* The second choice next to a blue button: light, with a fine edge. */
 .button.second { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
-@include mouse { .button.second:hover { background: #f1f6f9; box-shadow: inset 0 0 0 1.5px var(--ink-soft); } }
+@include mouse { .button.second:hover { background: #fff; box-shadow: inset 0 0 0 1.5px var(--ink-soft), 0 14px 26px -16px rgb(10 25 40 / 0.6); } }
 @media (forced-colors: active) { .button.second { border: 1px solid ButtonText; } }

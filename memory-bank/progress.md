@@ -17,6 +17,17 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   a changed script in a running game, mistakes. The inspector in a picture of the editor.
   Not checked: large projects from Unity, Linux, macOS, exported games by hand. Code editors
   underline names that both sides have (`Input`, `Time`), although the game runs.
+- New look of the website (SHIP-24, Taskitty 173). The first page opens with six pictures from
+  the engine that fade into each other while the camera moves slowly (`pictures.py hero`). The
+  landscape one can fly through has a section of its own. Sections are sheets with round
+  corners, the facts are cards, and headings, cards and pictures come in while scrolling
+  (`js/motion.js`, `_motion.scss`). Dust, snow, fireflies or letters drift behind some parts.
+  Phones have a menu. Guides, 404 and the loading screens of the games follow. With reduced
+  motion nothing moves by itself, and without scripts everything is there. Clips show
+  their picture then, where Chrome used to paint them black.
+  Checked: every screen at 390, 768, 1024, 1280, 1440 and 2560 in Chrome, frame rate about the
+  same as before, all four games with WebGPU and WebGL. Not checked: a real phone, Firefox, Safari.
+
 - C# scripts are named like their class (Taskitty 171): the editor makes `BigEnemy.cs`, and the
   scripts of `coin_rush_csharp` are renamed. `big enemy.cs` still works. Checked: tests, one of
   which plays the C# game to its end.

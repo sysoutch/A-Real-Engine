@@ -1,0 +1,19 @@
+@use "mixins" as *;
+
+/* Cards. A light follows the mouse over them: motion.js says where it is. */
+.card {
+  position: relative; isolation: isolate; overflow: hidden; min-width: 0; padding: 26px 24px 28px;
+  border-radius: var(--round); background: var(--card, rgb(255 255 255 / 0.045)); box-shadow: inset 0 0 0 1px var(--card-line, rgb(255 255 255 / 0.09));
+}
+.card::before {
+  content: ""; position: absolute; z-index: -1; inset: 0; opacity: 0; transition: opacity 400ms linear;
+  background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 0), var(--card-light, rgb(255 255 255 / 0.12)), transparent 70%);
+}
+/* The same light, on the edge alone. */
+.card::after {
+  content: ""; position: absolute; inset: 0; padding: 1.5px; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 400ms linear;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 0), var(--card-edge, var(--link-dark)), transparent 75%);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+@include mouse { .card:hover::before, .card:hover::after { opacity: 1; } }
+@include from(laptop) { .card { padding: 30px 28px 32px; } }

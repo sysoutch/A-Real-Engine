@@ -188,7 +188,7 @@ function figure([, , shows, picture, caption, film]) {
   // Small windows are shown as large as they are in the editor, at most.
   const most = height > width * 0.8 ? 600 : Math.min(960, Math.round(width / 1.25));
   const inside = film
-    ? `<div class="clip">${image}<video muted loop playsinline controls preload="none" width="${width}" height="${height}" aria-label="${escape(shows)}"><source src="../${film}" type="video/mp4"></video></div>`
+    ? `<div class="clip">${image}<video muted loop playsinline controls preload="none" poster="../img/clear.svg" width="${width}" height="${height}" aria-label="${escape(shows)}"><source src="../${film}" type="video/mp4"></video></div>`
     : `<a class="zoom" href="../${picture}">${image}</a>`;
   return `<figure${film ? " data-clips" : ""} style="max-width:${most}px">${inside}<figcaption>${inline(caption)}</figcaption></figure>`;
 }
@@ -420,6 +420,7 @@ ${guideData(id, title)}
 ${pageIcons("../")}
 <link rel="stylesheet" href="../css/site.css">
 <script src="../js/site.js" defer></script>
+<script src="../js/motion.js" defer></script>
 </head>
 <body class="docs-page${id ? "" : " all-guides"}">
 <!-- Made by tools/update.mjs. Change the file in docs/ instead. -->
@@ -456,7 +457,7 @@ for (const [id, title] of pages) {
 const guide = ([id, title], index) => `<li><img src="../img/docs/guides/${id}.webp" width="640" height="360" alt=""${index > 5 ? ' loading="lazy"' : ""}><h2><a href="${id}.html">${title}</a></h2><p>${abouts[id]}</p></li>`;
 writeFileSync(
   join(site, "docs", "index.html"),
-  page("", "Docs", ["<h1>Docs</h1>", '<ul class="guides">', ...pages.map(guide), "</ul>"].join("\n")),
+  page("", "Docs", ['<div class="guides-head"><h1>Docs</h1><p>Short guides with pictures. Start with the first one, or go straight to what you need.</p></div>', '<ul class="guides">', ...pages.map(guide), "</ul>"].join("\n")),
 );
 
 // Every guide as plain Markdown, for assistants and whoever likes it better.
@@ -647,17 +648,21 @@ writeFileSync(join(site, "404.html"), `<!DOCTYPE html>
 ${pageIcons("/")}
 <link rel="stylesheet" href="/css/site.css">
 <script src="/js/site.js" defer></script>
+<script src="/js/motion.js" defer></script>
 </head>
-<body class="docs-page">
+<body class="docs-page lost-page">
 <!-- Made by tools/update.mjs. -->
 <header class="top">
   <a class="name" href="/">${logo()}</a>
   <nav aria-label="Main"><a href="/docs/">Docs</a><a href="/#start">Get started</a></nav>
 </header>
-<main class="wide lost" id="main">
+<main class="lost" id="main">
+  <picture><source media="(max-width: 767px)" srcset="/img/hero/volcano-tall.webp"><img src="/img/hero/volcano-middle.webp" srcset="/img/hero/volcano-middle.webp 1440w, /img/hero/volcano.webp 2560w" sizes="100vw" width="1440" height="810" alt=""></picture>
+  <div class="wide">
   <h1>Nothing here. Not even a loading screen.</h1>
   <p>This page does not exist, or it moved.</p>
   <p class="actions"><a class="button" href="/">To the first page</a> <a class="button second" href="/play/coin_rush/">Play Coin rush instead</a></p>
+  </div>
 </main>
 ${footer("/")}
 </body>

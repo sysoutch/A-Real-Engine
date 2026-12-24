@@ -1,21 +1,27 @@
 @use "mixins" as *;
 
 /* Platforms and plans */
-.status { background: var(--paper); padding-block: 64px; }
+.status { background: var(--paper); padding-block: var(--above) var(--below); }
 .status h2 { margin-bottom: 24px; }
-.table { overflow-x: auto; margin-bottom: 96px; }
+.table { overflow-x: auto; margin-bottom: 112px; }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 16px 24px 16px 0; text-align: left; vertical-align: top; font-weight: 400; border-bottom: 1px solid var(--line); }
 thead th { color: var(--ink-soft); font-size: 16px; padding-block: 8px; }
 .status tbody th { font-size: 20px; line-height: 1.45; font-weight: 500; white-space: nowrap; }
-.planned { display: grid; gap: 24px 48px; margin-top: 32px; }
-.planned dt { font-size: 20px; line-height: 1.45; font-weight: 500; }
-.planned dd { color: var(--ink-soft); }
+.planned { display: grid; gap: 16px; margin-top: 40px; }
+.planned .card { --card: rgb(255 255 255 / 0.6); --card-line: rgb(20 50 70 / 0.1); --card-light: #fff; --card-edge: #5f9fc4; }
+.planned dt { font: 600 22px/1.3 var(--display); letter-spacing: -0.015em; margin-bottom: 6px; }
+.planned dd { color: var(--ink-soft); font-size: 17px; }
+/* The row under the mouse. */
+.status tbody tr { transition: background-color 200ms linear; }
+.status tbody :is(th, td):first-child { padding-left: 16px; }
+.status thead th:first-child { padding-left: 16px; }
+@include mouse { .status tbody tr:hover { background: rgb(255 255 255 / 0.6); } }
 @include below(tablet) {
   .status table, .status tbody, .status tr, .status th, .status td { display: block; }
   .status thead { display: none; }
   .status tr { padding-block: 16px; border-bottom: 1px solid var(--line); }
-  .status th, .status td { padding: 0; border: 0; }
+  .status th, .status td, .status tbody :is(th, td):first-child { padding: 0; border: 0; }
 }
-@include from(tablet) { .planned { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 64px; } }
-@include from(laptop) { .status { padding-block: 96px; } }
+@include from(tablet) { .planned { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@include from(laptop) { .planned { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; } }

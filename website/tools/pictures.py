@@ -20,7 +20,7 @@ ICONS = (334, 0, 2160, 1290)
 
 
 def run(program, *arguments):
-    subprocess.run([release / program, *arguments], cwd=root, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.run([release / program, *map(str, arguments)], cwd=root, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def save(path, name, part=None, size=None, quality=86):
@@ -83,7 +83,48 @@ def worlds(to):
     save(to / "worlds.png", "worlds", quality=84)
 
 
-PARTS = {part.__name__: part for part in (landscape, coin_rush, levels, demos, platformer, editor, assistant, worlds)}
+def hero(to):
+    """The slides behind the text at the top. What matters stands at the right
+    of each, and for phones a tall part around it is cut out."""
+    size, plain = "2880x1620", ("stylized", "plain", "stylized")
+    films = (
+        ("examples/shaders", "--shot", to / "landscape", size, "hero"),
+        ("examples/meltdown", "--shot", to / "meltdown", size, *plain, "none", 17),
+        ("examples/gem_digger", "--shot", to / "gems", size, *plain, "none", 5),
+        ("examples/platformer", "--shot", to / "platformer", size, *plain, "Night", 0),
+        ("examples/coin_rush", "--cards", to / "rush", size, 9),
+    )
+    with ThreadPoolExecutor(3) as pool:
+        list(pool.map(lambda film: run(*film), films))
+    (images / "hero").mkdir(exist_ok=True)
+
+    def cut(slide):
+        name, path, middle, top = slide
+        picture = Image.open(to / f"{path}.png").convert("RGB")
+        width, height = picture.size
+        picture = picture.crop((round(width * top), round(height * top), width, height))
+        width, height = picture.size
+        picture.resize((2560, 1440), Image.LANCZOS).save(images / f"hero/{name}.webp", quality=82, method=6)
+        picture.resize((1440, 810), Image.LANCZOS).save(images / f"hero/{name}-middle.webp", quality=80, method=6)
+        left = min(width - height * 0.66, max(0, width * middle - height * 0.33))
+        tall = picture.crop((round(left), 0, round(left + height * 0.66), height))
+        tall.resize((880, 1333), Image.LANCZOS).save(images / f"hero/{name}-tall.webp", quality=78, method=6)
+
+    # Name, picture, where the middle of the tall part is, how much is cut off at the top.
+    slides = (
+        ("sunset", "landscape/sunset", 0.7, 0),
+        ("melt", "meltdown/4-laser", 0.68, 0),
+        ("aurora", "landscape/aurora", 0.62, 0),
+        ("river", "gems/river", 0.72, 0),
+        ("volcano", "rush/level_5", 0.68, 0),
+        # Without the row of coins.
+        ("ruins", "platformer/ruins", 0.62, 0.12),
+    )
+    with ThreadPoolExecutor(6) as pool:
+        list(pool.map(cut, slides))
+
+
+PARTS = {part.__name__: part for part in (landscape, coin_rush, levels, demos, platformer, editor, assistant, worlds, hero)}
 
 
 def take(name):
@@ -93,7 +134,7 @@ def take(name):
 
 
 wanted = sys.argv[1:] or list(PARTS)
-examples = [part for name in ("coin_rush", "knockdown", "platformer") for part in ("--example", name)]
+examples = [part for name in ("coin_rush", "gem_digger", "knockdown", "meltdown", "platformer") for part in ("--example", name)]
 for package in (["real_demos", *examples], ["real_engine", "--example", "shaders", "--example", "roads"], ["real_particles", "--example", "particles"], ["real_editor"]):
     subprocess.run(["cargo", "build", "--release", "-q", "-p", *package], cwd=root, check=True)
 # Three at a time: more would only wait for the graphics card.

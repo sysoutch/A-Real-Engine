@@ -7,22 +7,31 @@
 .screen { scroll-margin-block: 80px 16px; }
 .view { display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: cover; }
 
-/* On small screens the text of a large stage stands above its picture. On
-   larger ones the picture fills the part and the text gets a card on it. */
-.opening { display: grid; grid-template-columns: minmax(0, 1fr); }
-.opening > picture { grid-area: 2 / 1; }
-.opening-text { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 24px var(--edge); }
+/* The landscape to fly through. On small screens the text stands above its
+   picture. On larger ones the picture fills the part and the text gets a card. */
+.fly { display: grid; grid-template-columns: minmax(0, 1fr); background: var(--fog); overflow: clip; }
+.fly > picture { grid-area: 2 / 1; }
+.fly-text { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; padding: var(--above) var(--edge) 32px; }
+.fly .note { color: var(--ink-soft); }
+.fly:not(.playing) .view { min-height: 460px; }
+.fly.playing { min-height: max(560px, 80svh); }
 @include from(laptop) {
-  .opening { position: relative; overflow: hidden; }
-  .opening-text {
+  .fly { height: max(760px, min(56vw, 100svh)); }
+  .fly-text {
     position: relative; z-index: 1; align-self: center; justify-self: start; justify-items: start;
-    width: 448px; gap: 20px; padding: 32px; border-radius: 16px; background: var(--paper);
+    width: 480px; gap: 20px; padding: 40px; border-radius: var(--round);
+    background: color-mix(in srgb, var(--paper) 84%, transparent); backdrop-filter: blur(22px) saturate(1.5);
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.55) inset, 0 30px 60px -30px rgb(10 25 40 / 0.6);
     margin-inline-start: max(var(--edge), calc((100vw - 1296px) / 2 + var(--edge)));
   }
-  .opening > picture { grid-area: auto; position: absolute; inset: 0; }
-  .view { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; }
+  .fly h2 { font-size: 52px; }
+  .fly > picture { grid-area: auto; position: absolute; inset: 0; }
+  .fly .view { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; }
 }
-@include from(wide) { .opening-text { width: 496px; padding: 40px; } }
+@supports (animation-timeline: view()) {
+  .fly .view { animation: settle linear both; animation-timeline: view(); }
+  @keyframes settle { from { scale: 1.18; } to { scale: 1; } }
+}
 
 /* The same place in the other style lies over the first picture. */
 .stage [data-other-style] { opacity: 0; transition: opacity 260ms var(--ease); }
@@ -52,3 +61,7 @@
 }
 @include mouse { .playbar > button:hover, .toggle:hover { background: var(--ink); } }
 .playbar > button:focus-visible { outline-color: var(--ink); box-shadow: 0 0 0 3px var(--on-dark); }
+/* The next part lies over the lower edge, so the game ends above it. */
+.fly.playing { background: var(--editor); }
+.fly iframe { height: calc(100% - var(--sheet)); }
+.fly .playbar { bottom: calc(var(--sheet) + 16px); }

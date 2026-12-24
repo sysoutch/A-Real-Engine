@@ -3521,7 +3521,7 @@ Select a path to change it in the scene view:
 
 - Drag a white point to move it. The path follows the ground.
 - Drag a plus to add a point there, or to make the path longer at its ends.
-- Click a point and press <kbd>Delete</kbd> to take it away. One undo brings it back.
+- Click a point and press **Delete** to take it away. One undo brings it back.
 
 ![The editor with a selected path: white points on it, and a plus between them and beyond both ends](https://arealengine.com/img/docs/path-points.webp "Points of a path in the scene view.")
 

@@ -2,7 +2,7 @@
 
 /* Assistant. Darker than the editor above it, and blue like the line the
    editor's top bar shows while an assistant works. */
-.assistant { --assistant: #78b4ff; background: var(--code-back); color: var(--on-dark); padding-block: 64px; }
+.assistant { --assistant: #78b4ff; background-color: var(--code-back); color: var(--on-dark); padding-block: var(--above) var(--below); }
 .assistant .text p, .calls p, .terms p, .result figcaption { color: var(--on-dark-soft); }
 .assistant a { color: var(--link-dark); }
 .assistant :focus-visible { outline-color: var(--link-dark); }
@@ -36,27 +36,19 @@
 .result .bar { border: 1px solid var(--code-line); border-radius: var(--radius); }
 .result figcaption { font-size: 16px; line-height: 1.5; max-width: 34em; }
 
-/* Three things to know. On a phone the name stands beside its icon. */
-.terms { display: grid; gap: 32px; margin-top: 64px; }
-.terms > div { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 8px 12px; align-items: center; padding-top: 24px; border-top: 1px solid var(--code-line); }
-.terms .icon { width: 28px; height: 28px; color: var(--assistant); }
-.terms p { grid-column: 1 / -1; }
+/* Three things to know. */
+.terms { display: grid; gap: 16px; margin-top: 72px; }
+.terms .card { --card-edge: var(--assistant); }
+.terms .icon { display: block; width: 32px; height: 32px; color: var(--assistant); }
+.terms h3 { margin: 16px 0 8px; }
+.terms p { font-size: 17px; }
 .more { margin-top: 48px; }
 
-/* On a tablet each one is a row: its name at the left, the text beside it. */
-@include from(tablet) {
-  .terms > div { grid-template-columns: 28px 208px minmax(0, 1fr); column-gap: 16px; align-items: start; }
-  .terms p { grid-column: auto; }
-}
 @include from(laptop) {
-  .assistant { padding-block: 96px; }
   .ask { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
   /* The picture stays in view while the steps are read. */
   .result { position: sticky; top: 88px; }
-  .terms { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
-  .terms > div { display: block; }
-  .terms .icon { display: block; }
-  .terms h3 { margin: 16px 0 8px; }
+  .terms { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 }
 /* On a wide screen the picture grows toward the right edge, so that the
    editor in it can be read. The steps keep their place under the heading. */

@@ -1,7 +1,7 @@
 @use "mixins" as *;
 
 /* 2D. The sky of the picture begins in the color of the page. */
-.flat { background: var(--flat-sky); padding-top: 64px; }
+.flat { background: var(--flat-sky); padding-top: var(--above); overflow: clip; }
 .flat .screen { position: relative; height: 340px; min-height: 0; margin-top: 24px; border-radius: 0; background: none; }
 .flat .screen img {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 38% bottom;
@@ -9,7 +9,6 @@
 }
 @include from(tablet) { .flat .screen { height: auto; aspect-ratio: 2; max-height: min(960px, calc(100vh - 80px)); width: 100%; } }
 @include from(laptop) {
-  .flat { padding-top: 96px; }
   /* What it is on the left, and how to try it on the right. */
   .flat .text { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: 64px; max-width: none; align-items: start; }
   .flat .text > :is(h2, p:not(.actions)) { grid-column: 1; }

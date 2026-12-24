@@ -1,7 +1,7 @@
 @use "mixins" as *;
 
 /* Get started */
-.start { background: var(--fog); padding-block: 64px; }
+.start { background: var(--fog); padding-block: var(--above) var(--below); }
 .start .actions { margin-top: 24px; }
 .start .actions + .note { margin-top: 12px; }
 .start .note { color: var(--ink-soft); }
@@ -11,5 +11,6 @@
   content: counter(step); position: absolute; left: 0; top: -4px; width: 36px; height: 36px; border-radius: 50%;
   display: grid; place-content: center; background: var(--ink); color: var(--fog); font-size: 18px; line-height: 1;
 }
+/* A line leads from each step to the next. */
+.steps li:not(:last-child)::after { content: ""; position: absolute; left: 17px; top: 40px; bottom: -24px; width: 2px; border-radius: 1px; background: var(--line); }
 .steps pre { margin-top: 12px; font-size: 16px; }
-@include from(laptop) { .start { padding-block: 96px; } }

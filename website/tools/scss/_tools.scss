@@ -1,7 +1,7 @@
 @use "mixins" as *;
 
 /* Made with the tools of URage: songs to listen to, and two pictures */
-.tools { background: var(--paper); padding-block: 64px; }
+.tools { background: var(--paper); padding-block: var(--above) var(--below); }
 .tools .text h3 { margin-top: 16px; }
 .tools .text h2 + p { color: var(--ink-soft); }
 .songs { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
@@ -11,7 +11,7 @@
 }
 .songs button {
   grid-row: span 2; display: grid; place-content: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%;
-  background: var(--button); color: #fff; cursor: pointer; transition: transform 140ms var(--ease);
+  background: var(--button); color: var(--button-text); cursor: pointer; transition: transform 140ms var(--ease);
   /* All of the row starts the song. */
   &::after { content: ""; position: absolute; inset: 0; }
   &:active { transform: scale(0.95); }
@@ -22,14 +22,22 @@
 .songs .length { grid-column: 3; grid-row: 1 / span 2; color: var(--ink-soft); font-size: 16px; font-variant-numeric: tabular-nums; }
 /* How far the song is, on the line below it. */
 .songs li::after {
-  content: ""; position: absolute; inset: auto 0 -1px; height: 3px; background: var(--button);
+  content: ""; position: absolute; inset: auto 0 -1px; height: 3px; background: var(--link);
   transform: scaleX(var(--heard, 0)); transform-origin: left;
 }
 .made { display: grid; gap: 48px; margin-top: 64px; }
-.made img { width: 100%; border-radius: var(--radius); }
-.made h3 { margin: 20px 0 4px; }
+.made figure { min-width: 0; }
+.made img { width: 100%; border-radius: var(--round); }
+.made h3 { margin: 20px 0 4px; font: 600 24px/1.25 var(--display); letter-spacing: -0.015em; }
+/* Bars that jump while a song plays. */
+.songs .bars { display: inline-flex; align-items: end; gap: 3px; height: 16px; margin-left: 12px; vertical-align: -1px; }
+.songs .bars i { width: 3px; height: 100%; border-radius: 1px; background: var(--link); transform-origin: bottom; animation: bar 620ms ease-in-out infinite alternate; }
+.songs .bars i:nth-child(2) { animation-duration: 440ms; }
+.songs .bars i:nth-child(3) { animation-duration: 780ms; }
+.songs .bars i:nth-child(4) { animation-duration: 530ms; }
+@keyframes bar { from { transform: scaleY(0.2); } to { transform: none; } }
 .made p { color: var(--ink-soft); max-width: 34em; }
 .tools .more { margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--line); }
 @include from(tablet) { .made { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; } }
-@include from(laptop) { .tools { padding-block: 96px; } .tools .split { align-items: center; } }
+@include from(laptop) { .tools .split { align-items: center; } }
 @include from(desktop) { .made { gap: 48px; } }

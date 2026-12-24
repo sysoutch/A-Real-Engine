@@ -1,6 +1,6 @@
 @use "mixins" as *;
 
 /* Physics */
-.physics { background: var(--fog); padding-block: 64px; }
-.physics img { width: 100%; }
-@include from(laptop) { .physics { padding-block: 96px; } .physics .split { align-items: center; } }
+.physics { background: var(--fog); padding-block: var(--above) var(--below); }
+.physics img { width: 100%; border-radius: var(--round); box-shadow: 0 40px 80px -44px rgb(10 40 50 / 0.7); }
+@include from(laptop) { .physics .split { align-items: center; } }

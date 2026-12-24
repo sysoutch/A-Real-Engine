@@ -274,10 +274,15 @@ for (const list of document.querySelectorAll("[data-songs]")) {
     const button = iconButton("play", "");
     const length = row.querySelector(".length");
     const usual = length.textContent;
+    const bars = make("span", { className: "bars" });
+    bars.setAttribute("aria-hidden", "true");
+    bars.append(...Array.from({ length: 4 }, () => make("i", {})));
     row.prepend(button);
     const show = () => {
       const plays = current === row && !sound.paused;
       button.firstChild.className = `icon ${plays ? "pause" : "play"}`;
+      // Bars that jump, beside the song that plays.
+      if (plays !== bars.isConnected) plays ? row.querySelector(".song").append(bars) : bars.remove();
       button.setAttribute("aria-label", `${plays ? "Pause" : "Play"} the song of ${name}`);
       const heard = current === row && sound.duration ? sound.currentTime / sound.duration : 0;
       row.style.setProperty("--heard", heard);
