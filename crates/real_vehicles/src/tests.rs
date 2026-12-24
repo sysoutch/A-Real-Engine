@@ -154,3 +154,47 @@ fn pulling_a_slider_does_not_fill_the_memory() {
     app.world.flush();
     assert!(app.world.resource::<Garage>().known.len() <= SPARE + 1);
 }
+
+#[test]
+fn no_vehicle_loses_a_part_after_many_others() {
+    let mut app = App::new();
+    app.add_plugin(plugin);
+    let vehicle = app.world.spawn(Transform::default()).id();
+    let ship = app
+        .world
+        .spawn((Ship::default(), Transform::default()))
+        .id();
+    app.tick(0.02);
+    let shown = |world: &mut World, vehicle: Entity| -> Vec<Vec<[usize; 2]>> {
+        let parts = world.get::<Children>(vehicle).unwrap().to_vec();
+        let mut all = Vec::new();
+        for part in parts {
+            let covers = world.get::<Children>(part).unwrap().to_vec();
+            let meshes = world.resource::<Assets<Mesh>>();
+            let sizes = covers.iter().map(|cover| {
+                let full = world.get::<MeshRenderer>(*cover).unwrap().mesh;
+                let plain = world.get::<LowPoly>(*cover).unwrap().mesh;
+                [full, plain].map(|mesh| meshes.get(mesh).unwrap().indices.len())
+            });
+            all.push(sizes.collect());
+        }
+        all
+    };
+    let before = shown(&mut app.world, ship);
+    for seed in 0..60 {
+        let car = Car {
+            seed,
+            ..Car::of(CarKind::ALL[seed as usize % 6])
+        };
+        app.world.entity_mut(vehicle).insert(car);
+        app.tick(0.02);
+        // The same car in a world of its own.
+        let mut fresh = App::new();
+        fresh.add_plugin(plugin);
+        let alone = fresh.world.spawn((car, Transform::default())).id();
+        fresh.tick(0.02);
+        let wanted = shown(&mut fresh.world, alone);
+        assert_eq!(shown(&mut app.world, vehicle), wanted, "car {seed}");
+        assert_eq!(shown(&mut app.world, ship), before, "ship after {seed}");
+    }
+}

@@ -433,9 +433,11 @@ impl Garage {
                 let all = || parts.iter().flat_map(|(.., covers)| covers);
                 let is_used = all().any(|(_, [full, _])| used.contains(full));
                 if !is_used {
-                    for (_, both) in all() {
-                        self.spare.extend(both);
-                    }
+                    // The wheels of a car share theirs, which must not be given
+                    // to two parts later.
+                    let own: HashSet<Handle<Mesh>> =
+                        all().flat_map(|(_, both)| both).copied().collect();
+                    self.spare.extend(own);
                 }
                 is_used
             });
