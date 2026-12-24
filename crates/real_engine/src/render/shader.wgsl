@@ -47,7 +47,7 @@ struct Globals {
     presences: array<vec4<f32>, 8>, // position, radius
     points: array<PointLight, 8>,
     flat_light: vec4<f32>,    // light on sprites from everywhere, there is light for sprites
-    flat_counts: vec4<f32>,   // lights for sprites, their first row in flat_rays
+    flat_counts: vec4<f32>,   // lights for sprites, their first row in flat_rays, own shaders can read scene_color
     flat_lights: array<FlatLight, 16>,
 };
 
@@ -1391,8 +1391,21 @@ fn fs_wire(in: Varyings) -> @location(0) vec4<f32> {
     return vec4<f32>(mix(hue, vec3<f32>(1.0), 0.2), 1.0);
 }
 
-@fragment
-fn fs_lit(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+// What a material and its images say about a place, before any light.
+struct LitSurface {
+    base: vec4<f32>,
+    // The surface with its bumps, and without them.
+    n: vec3<f32>,
+    geometric: vec3<f32>,
+    metallic: f32,
+    roughness: f32,
+    // How open the place is.
+    shading: f32,
+    glow: vec3<f32>,
+};
+
+fn lit_surface(in: Varyings, front: bool) -> LitSurface {
+    var out: LitSurface;
     let smooth_n = normalize(in.normal) * select(-1.0, 1.0, front);
     let flat_n = facet(in.world, smooth_n);
     let geometric = select(smooth_n, flat_n, low_poly());
@@ -1408,50 +1421,69 @@ fn fs_lit(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4
         uv += hit.xy;
         bump_sun = hit.z;
     }
-    let base = textureSampleGrad(color_texture, color_sampler, uv, pixel_x, pixel_y) * material.color * in.color;
+    out.base = textureSampleGrad(color_texture, color_sampler, uv, pixel_x, pixel_y) * material.color * in.color;
     var bump = textureSampleGrad(normal_texture, color_sampler, uv, pixel_x, pixel_y).xyz * 2.0 - 1.0;
     let surface = textureSampleGrad(surface_texture, color_sampler, uv, pixel_x, pixel_y).rgb;
-    let glow = textureSampleGrad(emissive_texture, color_sampler, uv, pixel_x, pixel_y).rgb * material.emissive.rgb;
+    out.glow = textureSampleGrad(emissive_texture, color_sampler, uv, pixel_x, pixel_y).rgb * material.emissive.rgb;
     if has_height && material.extra.w < 0.5 {
         bump = bump_from_height(uv, meters, pixel_x, pixel_y);
     }
     let bumpiness = select(material.params.z, 1.0, has_height && material.extra.w < 0.5);
     let bent = bend_normal(
         geometric, in.world, in.uv, vec3<f32>(bump.xy * bumpiness, max(bump.z, 0.01)));
-    let n = select(bent, geometric, low_poly());
-    let edge = max(fwidth(base.a), 0.0001);
+    out.n = select(bent, geometric, low_poly());
+    out.geometric = geometric;
+    out.shading = mix(1.0, surface.r, material.params.w);
+    out.metallic = material.params.x * surface.b;
+    out.roughness = material.params.y * surface.g;
+    return out;
+}
 
-    var alpha = select(1.0, base.a, material.options.z > 0.5);
+// Lights a surface, for the picture.
+fn lit_picture(in: Varyings, s: LitSurface) -> vec4<f32> {
+    let edge = max(fwidth(s.base.a), 0.0001);
+    var alpha = select(1.0, s.base.a, material.options.z > 0.5);
     if material.options.x > 0.0 {
-        alpha = clamp((base.a - material.options.x) / edge + 0.5, 0.0, 1.0);
+        alpha = clamp((s.base.a - material.options.x) / edge + 0.5, 0.0, 1.0);
         if alpha <= 0.0 {
             discard;
         }
     }
     if material.options.y > 0.5 {
-        let plain = clamp(base.rgb + glow, vec3<f32>(0.0), vec3<f32>(1.0));
+        let plain = clamp(s.base.rgb + s.glow, vec3<f32>(0.0), vec3<f32>(1.0));
         // It shines as bright as white paper, whatever its color would mean as
         // light, see fs_bloom_bright.
         let solid = material.options.x <= 0.0 && material.options.z < 0.5;
         return vec4<f32>(encode_target(plain), select(alpha, 0.0, solid && keeps_light()));
     }
-    let openness = mix(1.0, surface.r, material.params.w)
-        * openness_at(in.clip.xy);
-    let metallic = material.params.x * surface.b;
-    let roughness = material.params.y * surface.g;
-    let color = shade(in.world, n, geometric, base.rgb, metallic, roughness, openness) + glow;
+    let openness = s.shading * openness_at(in.clip.xy);
+    let color = shade(in.world, s.n, s.geometric, s.base.rgb, s.metallic, s.roughness, openness) + s.glow;
     var shown = finish(color, in.world);
     // Smooth surfaces mirror what is on the screen.
-    let smoothness = 1.0 - smoothstep(0.05, MIRROR_ROUGHEST, roughness);
+    let smoothness = 1.0 - smoothstep(0.05, MIRROR_ROUGHEST, s.roughness);
     if mirrors() && smoothness > 0.0 {
         let v = normalize(globals.camera.xyz - in.world);
-        let f0 = mix(vec3<f32>(0.04), base.rgb, metallic);
-        let fresnel = f0 + (1.0 - f0) * pow(1.0 - max(dot(n, v), 0.0), 5.0);
-        let image = mirror_image(in.world, n, roughness / MIRROR_ROUGHEST);
+        let f0 = mix(vec3<f32>(0.04), s.base.rgb, s.metallic);
+        let fresnel = f0 + (1.0 - f0) * pow(1.0 - max(dot(s.n, v), 0.0), 5.0);
+        let image = mirror_image(in.world, s.n, s.roughness / MIRROR_ROUGHEST);
         let amount = clamp(fresnel + material.extra.x, vec3<f32>(0.0), vec3<f32>(1.0));
         shown = mix(shown, image.rgb, amount * smoothness * image.a * openness);
     }
     return vec4<f32>(shown, alpha);
+}
+
+@fragment
+fn fs_lit(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    return lit_picture(in, lit_surface(in, front));
+}
+
+// Stands in for a material whose own shader has a mistake: squares that nobody
+// takes for a real surface.
+@fragment
+fn fs_broken(in: Varyings) -> @location(0) vec4<f32> {
+    let square = vec2<i32>(in.clip.xy / 12.0);
+    let color = select(vec3<f32>(1.0, 0.0, 1.0), vec3<f32>(0.0), ((square.x + square.y) & 1) == 0);
+    return vec4<f32>(encode_target(color), select(1.0, 0.0, keeps_light()));
 }
 
 // ------------------------------------------------------------------- toon

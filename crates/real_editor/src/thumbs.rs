@@ -146,6 +146,14 @@ impl Workspace {
         self.thumbs.world = None;
     }
 
+    /// Makes the pictures of everything that can have a shader file again.
+    pub fn forget_thumbs(&mut self) {
+        for thumb in self.thumbs.done.values_mut() {
+            // No file is that old, and an old picture stays until then.
+            thumb.source = Source::File(Some(SystemTime::UNIX_EPOCH));
+        }
+    }
+
     /// Makes one of the pictures that are missing. `target` makes the texture.
     pub fn draw_thumb(
         &mut self,

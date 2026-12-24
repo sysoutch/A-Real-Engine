@@ -106,6 +106,18 @@ changes to `shader.wgsl`, run a demo with `WGPU_BACKEND=dx12` and
 `hash2` read a small picture, and what only some need goes behind an `override`
 like `SHOWS_RELIEF`.
 
+Shader files of a project (`Shader` in `render/own_shader.rs`) are small functions,
+`surface` and `vertex`, that the engine puts between its own code: `shader.wgsl`,
+`own_shader.wgsl`, then `own_picture.wgsl` or `own_depth.wgsl`, then what is made for
+the values and images, and the file last. Names of the author get `own_` in front and
+the engine's glue is called `glue_`, so neither can meet the other. The file is checked
+when it is loaded, on every platform, so mistakes name the author's line. What only a
+graphics card or browser refuses shows up when the program is built. Until a program is
+known to be good it is not drawn with. Values that objects have of their own
+(`ShaderValues`) become one bind group for all with the same ones, so they are still drawn
+together. A lit surface with a shader file uses 16 images, which is all that WebGL2
+allows for corners and pixels together: a new one in the engine's own group needs one of them back.
+
 Assistants: `real_editor::assistant` opens a "door", a TCP port on this computer
 only, and writes where it is and its key to `<temp>/a-real-engine/editors`.
 `real_mcp` is the MCP server an assistant starts. It finds the door of the

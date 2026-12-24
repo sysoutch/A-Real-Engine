@@ -1,0 +1,1 @@
+(surface: Lit, color: (1, 1, 1, 1), params: (0, 1, 0, 0), shader: Some("shaders/bullet_hole.wgsl"), transparency: Cutout(0.5))

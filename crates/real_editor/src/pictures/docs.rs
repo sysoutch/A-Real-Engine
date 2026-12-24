@@ -30,12 +30,13 @@ const CLIP: (u32, u32) = (1280, 720);
 
 type Part = fn(&mut Robot, &Path) -> Done;
 
-const PARTS: [(&str, Part); 9] = [
+const PARTS: [(&str, Part); 10] = [
     ("projects", projects),
     ("assistant", assistant),
     ("scripting", scripting),
     ("rust", rust),
     ("models", models),
+    ("shaders", shaders),
     ("2d", two_d),
     ("animation", animation),
     ("landscape", landscape),
@@ -582,6 +583,25 @@ fn new_model(robot: &mut Robot, folder: &Path) -> Done {
     robot.workspace().dialog = None;
     robot.workspace().urage = Default::default();
     robot.wait(2);
+    Ok(())
+}
+
+fn shaders(robot: &mut Robot, folder: &Path) -> Done {
+    // High enough for the values below the other settings.
+    robot.size = (WINDOW.0, 860);
+    let project = folder.join(format!("projects-{}/Custom shaders", std::process::id()));
+    copy_folder(Path::new("games/custom_shaders"), &project).map_err(|error| error.to_string())?;
+    robot.editor.open(&project);
+    robot.wait(3);
+    robot.workspace().camera.turn_to(0.0, -0.1);
+    robot
+        .workspace()
+        .camera
+        .look_at(Vec3::new(0.2, 1.6, 0.0), 2.6);
+    robot.workspace().material = Some("materials/liquid.material.ron".into());
+    robot.show_folder(AssetKind::Shader, folder)?;
+    robot.save_picture(&folder.join("shaders.png"))?;
+    robot.size = WINDOW;
     Ok(())
 }
 

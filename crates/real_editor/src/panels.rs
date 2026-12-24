@@ -9,7 +9,8 @@ use egui::{
     RichText, Sense, Ui,
 };
 use real_engine::prelude::{
-    Detail, Entity, GlobalTransform, Quality, QualityLevel, QualityPart, TextureSize, Vec2, Vec3,
+    Detail, Entity, GlobalTransform, Quality, QualityLevel, QualityPart, Surface, TextureSize,
+    Vec2, Vec3,
 };
 use real_runtime::AssetKind;
 
@@ -1062,7 +1063,11 @@ impl Workspace {
                 inspector::material(ui, &mut changed, &self.names.images);
             });
         }
-        if changed != **file {
+        let before = file.clone();
+        if changed.surface == Surface::Lit {
+            self.shader_section(ui, name, &mut changed);
+        }
+        if changed != *before {
             self.document
                 .materials
                 .insert(name.into(), Arc::new(changed));
@@ -1331,6 +1336,10 @@ impl Workspace {
             self.script_inspector(ui, id, text);
             return;
         }
+        if name == "ShaderValues" {
+            self.shader_values_inspector(ui, id, text);
+            return;
+        }
         let (mut value, choices) = match registry.open(name, text) {
             Ok(opened) => opened,
             Err(problem) => {
@@ -1460,6 +1469,17 @@ impl Workspace {
                         Answer::Cancelled => false,
                         Answer::Name(name) => {
                             self.new_script(&name, *owner, *language);
+                            false
+                        }
+                    }
+                }
+                Dialog::NewShader(name, material) => {
+                    let icon = icons::of_asset(AssetKind::Shader);
+                    match ask_name(ui, (icon, CYAN, "New shader"), name, |_| {}) {
+                        Answer::Waiting => true,
+                        Answer::Cancelled => false,
+                        Answer::Name(name) => {
+                            self.new_shader(&name, material.as_deref());
                             false
                         }
                     }

@@ -19,6 +19,7 @@ pub mod dotnet;
 mod js;
 mod lua;
 mod saves;
+mod shading;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -310,6 +311,7 @@ pub struct RunScripts;
 pub fn plugin(app: &mut App) {
     let mut api = ScriptApi::default();
     core::register(&mut api);
+    shading::register(&mut api);
     app.insert_resource(api)
         .insert_resource(ScriptFiles::default())
         .insert_resource(ScriptEvents::default())

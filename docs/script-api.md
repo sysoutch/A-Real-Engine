@@ -37,6 +37,8 @@ for how to write scripts. Arguments in brackets can be left out.
 - `loading.is_ready(name)`: Whether a scene, a prefab, a model or an image is loaded with everything in it. Until then it can be used already, but it is not shown, or only parts of it
 - `loading.progress([name])`: How much of a scene, a prefab, a model or an image is loaded, from 0 to 1. Without a name, how much of the whole game
 - `loading.start(name)`: Loads a scene, a prefab, a model or an image before all others, because the game needs it soon
+- `material.get(material, name)`: A value of a material's shader file
+- `material.set(material, name, [value])`: Changes a value of a material's shader file for everything that has the material, until the game ends: `material.set("glass", "tint", "#c2410c")`. Without a value it is as the shader file says
 - `particles.play(effect, place, [options])`: Shows `"fire"`, `"embers"`, `"smoke"`, `"sparks"`, `"explosion"`, `"snow"`, `"rain"`, `"splash"`, `"magic"`, `"glitter"`, `"confetti"` or `"dust"` once. Options: `scale`
 - `physics.at(place)`: A list of the objects with a collider around a point, for example under the mouse
 - `physics.near(place, radius, [ignore])`: A list of the objects with a collider that reach into a ball or circle
@@ -120,6 +122,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object:emit(on)`: Starts or stops the object's ParticleEmitter
 - `object:fade(opacity, [seconds])`: Changes the opacity of an interface element and everything inside over some time, or 0.3 seconds: `panel:fade(0)`
 - `object:get(component)`: A copy of a component's settings as a table, or nil if it has no such component
+- `object:get_shader(name)`: A value of the shader file that the object's material names
 - `object:keep()`: Keeps the object and everything inside when another scene is loaded
 - `object:look_at(place)`: Turns towards a place in the world
 - `object:play(animation, [options])`: Changes to an animation of the object or of what belongs to it. Does nothing if it is playing already. Options: `fade` in seconds, `speed`, `loop` and `restart`
@@ -128,6 +131,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object:remove(component)`: Takes a component away
 - `object:set(component, [changes])`: Changes some settings of a component, and adds it if it is missing: `object:set("PointLight", { intensity = 5 })`
 - `object:set_force(force)`: Pushes a body all the time, until it is changed
+- `object:set_shader(name, [value])`: Changes a value of the shader file that the object's material names, only for this object and everything inside it: `object:set_shader("fill", 0.5)`. Takes a number, a vector, a list of numbers, or for colors also `"#c2410c"`. Without a value it is as the material says again
 - `object:stop_over()`: Ends what `play_over` started
 - `object:teleport(place)`: Moves a body somewhere else without touching what is in between, and stops it
 - `object:trigger(value)`: Sets off the rules in AnimationStates that wait for this trigger, for one frame
@@ -171,6 +175,8 @@ input.touch(): boolean
 loading.isReady(name: string): boolean
 loading.progress(name?: string): number
 loading.start(name: string): void
+material.get(material: string, name: string): number | Vector | number[] | null
+material.set(material: string, name: string, value?: number | Vector | number[] | string | null): void
 particles.play(effect: string, place: Vector, options?: { scale?: number }): void
 physics.at(place: Vector): Entity[]
 physics.near(place: Vector, radius: number, ignore?: Entity | null): Entity[]
@@ -250,6 +256,7 @@ object.destroy(): void
 object.emit(on: boolean): void
 object.fade(opacity: number, seconds?: number): void
 object.get(component: string): any
+object.getShader(name: string): number | Vector | number[] | null
 object.keep(): void
 object.lookAt(place: Vector): void
 object.play(animation: string, options?: { fade?: number; speed?: number; loop?: boolean; restart?: boolean }): void
@@ -258,6 +265,7 @@ object.push(impulse: Vector): void
 object.remove(component: string): void
 object.set(component: string, changes?: Record<string, unknown>): void
 object.setForce(force: Vector): void
+object.setShader(name: string, value?: number | Vector | number[] | string | null): void
 object.stopOver(): void
 object.teleport(place: Vector): void
 object.trigger(value: string): void

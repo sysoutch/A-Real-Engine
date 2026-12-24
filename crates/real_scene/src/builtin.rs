@@ -115,6 +115,7 @@ pub(crate) fn register(registry: &mut Registry) {
         .register::<Presence>("Presence")
         .register::<SnowTrail>("SnowTrail")
         .register::<EdgeBlend>("EdgeBlend")
+        .register::<ShaderValues>("ShaderValues")
         .register_as::<MeshRenderer, MeshRendererFile>(
             "MeshRenderer",
             |world, renderer| {

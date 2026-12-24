@@ -201,6 +201,36 @@ fn a_project_is_made_built_and_played() {
         )
         .unwrap_err();
     assert!(problem.contains("no field `colr`"), "{problem}");
+    // A shader file, with what it offers and what is wrong with it.
+    let shader = "value fill: f32 = 0.5 in 0.0..1.0; // How full\nimage dirt;\n\
+        fn surface(at: Place, look: Look) -> Look {\n    return look;\n}\n";
+    let project = &hands.robot.workspace().project;
+    project.write("shaders/juice.wgsl", shader).unwrap();
+    let set = |change: &str| json!({ "material": "juice", "change": change });
+    let juice = hands.ok(
+        "material_set",
+        set("(shader: Some(\"shaders/juice.wgsl\"), values: {\"fill\": 0.25})"),
+    );
+    assert!(
+        juice.contains("Value fill: a number, usually 0.5, from 0 to 1. How full")
+            && juice.contains("Image dirt")
+            && juice.contains("\"fill\"")
+            && !juice.contains("MISTAKE"),
+        "{juice}"
+    );
+    let juice = hands.ok("material_set", set("(values: {\"full\": 1})"));
+    assert!(
+        juice.contains("0.25") && juice.contains("no value or image full"),
+        "{juice}"
+    );
+    let project = &hands.robot.workspace().project;
+    let broken = shader.replace("return look", "return lok");
+    project.write("shaders/juice.wgsl", broken).unwrap();
+    let juice = hands.ok("material_get", json!({ "material": "juice" }));
+    assert!(
+        juice.contains("MISTAKE") && juice.contains("line 4"),
+        "{juice}"
+    );
     // What the skill says about paths.
     for (index, kind) in [
         "Straight path",

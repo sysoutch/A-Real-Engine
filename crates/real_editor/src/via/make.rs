@@ -223,7 +223,7 @@ fn words(name: &str) -> String {
 }
 
 fn described(material: &Material) -> MaterialFile {
-    MaterialFile::describe(material, &Assets::default())
+    MaterialFile::describe(material, &Assets::default(), &Assets::default())
 }
 
 fn material(name: &str, file: &MaterialFile) -> Result<File, String> {

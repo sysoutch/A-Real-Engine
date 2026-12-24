@@ -208,6 +208,59 @@ fn scripts_can_be_changed_while_the_game_runs() {
 }
 
 #[test]
+fn shader_files_are_given_to_materials_and_mended_while_the_game_runs() {
+    let folder = Folder::new("shader");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, &empty(false));
+    robot.wait(1);
+    let file = robot.workspace().new_shader("paint", None).unwrap();
+    assert_eq!(file, "shaders/paint.wgsl");
+    assert_eq!(robot.workspace().shader(&file).unwrap().problem, None);
+
+    // Dropped onto an object, it goes into the object's material.
+    let ball = find_by_name(&robot.workspace().document, "Ball").unwrap();
+    robot.workspace().drop_shader(&file, Some(ball));
+    let material = robot.workspace().material_of(ball).unwrap();
+    let shader = robot.workspace().document.materials[&material]
+        .shader
+        .clone();
+    assert_eq!(shader.as_deref(), Some(&*file));
+    robot.wait(3);
+
+    // Both the scene and the running game get a mistake, and its cure.
+    robot.workspace().start();
+    robot.wait(2);
+    let problems = |robot: &mut Robot| {
+        let workspace = robot.workspace();
+        let editing = workspace.shader(&file).unwrap().problem.clone();
+        let world = &workspace.shown().app.world;
+        let shaders = world.resource::<Assets<Shader>>();
+        let playing = shaders.get(shaders.find(&file).unwrap()).unwrap();
+        assert_eq!(editing, playing.problem);
+        editing
+    };
+    assert_eq!(problems(&mut robot), None);
+    let start = "fn surface(at: Place, look: Look) -> Look {\n";
+    let project = &robot.workspace().project;
+    project
+        .write(&file, format!("{start}    return lok;\n}}"))
+        .unwrap();
+    robot.workspace().refresh();
+    assert_eq!(problems(&mut robot).unwrap().line, Some(2));
+    let project = &robot.workspace().project;
+    project
+        .write(&file, format!("{start}    return look;\n}}"))
+        .unwrap();
+    robot.workspace().refresh();
+    assert_eq!(problems(&mut robot), None);
+
+    // A file that is gone is a mistake too.
+    std::fs::remove_file(folder.0.join(&file)).unwrap();
+    robot.workspace().refresh();
+    assert!(problems(&mut robot).is_some());
+}
+
+#[test]
 fn new_csharp_scripts_have_a_class_of_their_own() {
     let folder = Folder::new("csharp");
     let mut robot = Robot::new(|_| {}, None);

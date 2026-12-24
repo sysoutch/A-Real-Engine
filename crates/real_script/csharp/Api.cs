@@ -194,6 +194,15 @@ public static class Sky
     public static void Set(string name) => Host.Function("sky.set", name);
 }
 
+public static class Material
+{
+    /// <summary>Changes a value of a material's shader file for everything that has the material, until the game ends: <c>Material.Set("glass", "tint", "#c2410c")</c>. A default Data makes it as the shader file says.</summary>
+    public static void Set(string material, string name, Data value) => Host.Function("material.set", material, name, value);
+
+    /// <summary>A value of a material's shader file. Two or four numbers are a List.</summary>
+    public static Data Get(string material, string name) => Host.Function("material.get", material, name);
+}
+
 public static class Water
 {
     /// <summary>How high the surface of the water at a place is right now, with its waves, or null where there is no water. For boats and swimmers.</summary>
@@ -381,6 +390,11 @@ public sealed class Entity : IEquatable<Entity>
     public void SetComponent(string component, object changes = null) => Method("set", component, Data.Of(changes));
     /// <summary>Takes a component away.</summary>
     public void RemoveComponent(string component) => Method("remove", component);
+
+    /// <summary>Changes a value of the shader file that the object's material names, only for this object and everything inside it: <c>SetShader("fill", 0.5f)</c>. Colors can be text such as <c>"#c2410c"</c>. A default Data makes it as the material says again.</summary>
+    public void SetShader(string name, Data value) => Method("set_shader", name, value);
+    /// <summary>A value of the shader file that the object's material names. Two or four numbers are a List.</summary>
+    public Data GetShader(string name) => Method("get_shader", name);
 
     /// <summary>Changes to an animation of the object or of what belongs to it. Does nothing if it is playing already.</summary>
     public void Play(string animation, float? fade = null, float? speed = null, bool? loop = null, bool? restart = null) =>

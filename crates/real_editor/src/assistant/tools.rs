@@ -104,8 +104,8 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "project_files",
-        about: "Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts and fonts. Also looks for files that were just written, so call it after adding files to the project folder.",
-        input: r#""properties": {"kind": {"enum": ["scene", "prefab", "material", "image", "model", "sound", "script", "font", "sprite", "ground"]}}"#,
+        about: "Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts, shaders and fonts. Also looks for files that were just written, so call it after adding files to the project folder.",
+        input: r#""properties": {"kind": {"enum": ["scene", "prefab", "material", "image", "model", "sound", "script", "shader", "font", "sprite", "ground"]}}"#,
         run: project_files,
     },
     Tool {
@@ -429,13 +429,13 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "material_get",
-        about: "Without a name, lists the materials of the project and the built-in ones. With a name, shows that material as it is written in its file, and what its numbered settings mean.",
+        about: "Without a name, lists the materials of the project and the built-in ones. With a name, shows that material as it is written in its file, what its numbered settings mean, and for one with a shader file the values and images that the file offers, and what is wrong with the file.",
         input: r#""properties": {"material": {"type": "string"}}"#,
         run: material_get,
     },
     Tool {
         name: "material_set",
-        about: "Changes a material, or makes a new one. Only the fields that are given change. Colors are linear, not sRGB. Built-in materials cannot be changed: make a copy with `from`. Give a material to an object with object_change and the component MeshRenderer, field material.",
+        about: "Changes a material, or makes a new one. Only the fields that are given change. Colors are linear, not sRGB. Built-in materials cannot be changed: make a copy with `from`. For a surface with code of its own, write a file such as shaders/glass.wgsl into the project (see the real-engine skill) and name it: (shader: Some(\"shaders/glass.wgsl\"), values: {\"fill\": 0.5, \"tint\": (0.8, 0.1, 0.1, 1.0)}, images: {\"dirt\": \"images/dirt.png\"}). Values and images that are not named stay as they are, and the answer tells mistakes in the file. Give a material to an object with object_change and the component MeshRenderer, field material.",
         input: r#""properties": {
             "material": {"type": "string", "description": "Such as materials/rock.material.ron, or just rock."},
             "from": {"type": "string", "description": "For a new material: the material to copy, such as water, grass, \"snow and ice\", toon or one of the project's."},
@@ -639,6 +639,7 @@ fn dialog_name(dialog: &Dialog) -> &'static str {
         Dialog::Unsaved(_) => "whether to save the changes",
         Dialog::NewScene(_) => "the name of a new scene",
         Dialog::NewScript(..) => "the name of a new script",
+        Dialog::NewShader(..) => "the name of a new shader",
         Dialog::Recover(_) => "whether to bring back unsaved work from the last time",
         Dialog::Export => "what to export the game for",
         Dialog::Exported(_) => "what the export wrote",
@@ -992,6 +993,7 @@ fn kind_name(kind: AssetKind) -> &'static str {
         AssetKind::Model => "model",
         AssetKind::Sound => "sound",
         AssetKind::Script => "script",
+        AssetKind::Shader => "shader",
         AssetKind::Font => "font",
         AssetKind::Terrain => "ground",
         AssetKind::Sprite => "sprite",
@@ -1663,7 +1665,11 @@ fn material_like(workspace: &Workspace, name: &str) -> Option<MaterialFile> {
     let world = &workspace.live.app.world;
     let materials = world.resource::<Assets<Material>>();
     let material = materials.get(materials.find(name)?)?;
-    Some(MaterialFile::describe(material, world.resource()))
+    Some(MaterialFile::describe(
+        material,
+        world.resource(),
+        world.resource(),
+    ))
 }
 
 /// The numbers that stand for the paths, roads and edges of ground.
@@ -1736,6 +1742,60 @@ fn settings_of(file: &MaterialFile) -> String {
     text
 }
 
+/// What the shader file of a material offers, and what is wrong with it.
+fn shader_of(workspace: &mut Workspace, file: &MaterialFile) -> String {
+    let Some(name) = &file.shader else {
+        return String::new();
+    };
+    // It may have been written just now.
+    workspace.refresh();
+    let mut text = String::new();
+    if file.surface != Surface::Lit {
+        let _ = writeln!(text, "Only the surface Lit uses a shader file.");
+    }
+    let Some(shader) = workspace.shader(name) else {
+        let _ = writeln!(text, "There is no file {name} in the project.");
+        return text;
+    };
+    if let Some(problem) = &shader.problem {
+        let _ = writeln!(text, "MISTAKE in {name}: {problem}");
+    }
+    for field in &shader.fields {
+        let _ = write!(text, "Value {}: ", field.name);
+        let numbers = field.usual.numbers().iter().map(|number| short(*number));
+        let numbers = numbers.collect::<Vec<_>>().join(", ");
+        let _ = match field.kind {
+            ShaderKind::Number => write!(text, "a number, usually {numbers}"),
+            ShaderKind::Vector(count) => write!(text, "{count} numbers, usually ({numbers})"),
+            ShaderKind::Color => write!(text, "a linear color with alpha, usually ({numbers})"),
+        };
+        if let Some((low, high)) = field.range {
+            let _ = write!(text, ", from {} to {}", short(low), short(high));
+        }
+        let _ = match field.help.is_empty() {
+            true => writeln!(text),
+            false => writeln!(text, ". {}", field.help),
+        };
+    }
+    for image in &shader.images {
+        let kind = if image.data { "numbers" } else { "colors" };
+        let _ = writeln!(text, "Image {}: {kind}. {}", image.name, image.help);
+    }
+    let offered = |name: &String| {
+        shader.field(name).is_some() || shader.images.iter().any(|image| image.name == *name)
+    };
+    let names = file.values.keys().chain(file.images.keys());
+    let unknown: Vec<&str> = names.filter(|name| !offered(name)).map(|s| &**s).collect();
+    if !unknown.is_empty() && shader.problem.is_none() {
+        let _ = writeln!(
+            text,
+            "The file has no value or image {}.",
+            unknown.join(", ")
+        );
+    }
+    text
+}
+
 pub(super) fn written<T: serde::Serialize>(value: &T) -> Result<String, String> {
     ron::ser::to_string_pretty(value, Default::default()).map_err(|error| error.to_string())
 }
@@ -1764,6 +1824,7 @@ fn material_get(context: &mut Context, arguments: &Value) -> Answer {
     text += &written(&file)?;
     text += "\n";
     text += &settings_of(&file);
+    text += &shader_of(workspace, &file);
     if let Some(shown) = shown {
         workspace.material = Some(shown);
     }
@@ -1799,11 +1860,13 @@ fn material_set(context: &mut Context, arguments: &Value) -> Answer {
     };
     if let Some(change) = text(arguments, "change") {
         let old = ron::to_string(&file).map_err(|error| error.to_string())?;
-        let new: MaterialFile = ron::from_str(&merge(&old, change))
+        let mut new: MaterialFile = ron::from_str(&merge(&old, change))
             .map_err(|error| format!("The change could not be read: {error}"))?;
         let missing = unknown(change, &written(&new)?);
-        // Textures that are not set are left out of the file.
-        let optional = |name: &String| name.ends_with("texture");
+        // What is not set is left out of the file.
+        let optional = |name: &String| {
+            name.ends_with("texture") || matches!(&**name, "shader" | "values" | "images")
+        };
         let missing: Vec<String> = missing.into_iter().filter(|name| !optional(name)).collect();
         if !missing.is_empty() {
             return Err(format!(
@@ -1812,10 +1875,17 @@ fn material_set(context: &mut Context, arguments: &Value) -> Answer {
                 written(&new)?
             ));
         }
+        for (name, value) in std::mem::take(&mut file.values) {
+            new.values.entry(name).or_insert(value);
+        }
+        for (name, image) in std::mem::take(&mut file.images) {
+            new.images.entry(name).or_insert(image);
+        }
         file = new;
     }
+    let of_shader = shader_of(workspace, &file);
     let text = format!(
-        "{} {name}\n{}\n{}",
+        "{} {name}\n{}\n{}{of_shader}",
         if existing.is_some() {
             "Changed"
         } else {

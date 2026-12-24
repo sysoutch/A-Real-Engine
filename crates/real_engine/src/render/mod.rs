@@ -8,6 +8,7 @@ mod light_2d;
 mod mesh;
 mod mood;
 mod overlay;
+mod own_shader;
 mod path_edge;
 mod pipelines;
 mod plants;
@@ -31,6 +32,10 @@ pub use light_2d::{Light2d, Light2dKind, NormalImages, Shadow2d};
 pub use mesh::{Mesh, Vertex};
 pub use mood::Mood;
 pub use overlay::{Overlay, OverlayQuad};
+pub use own_shader::{
+    Shader, ShaderField, ShaderImage, ShaderKind, ShaderProblem, ShaderValue, ShaderValues,
+    MAX_IMAGES, MAX_VALUES,
+};
 pub use path_edge::{PathEdge, PathShape};
 pub use scene::*;
 pub(crate) use skin::find_bones;
