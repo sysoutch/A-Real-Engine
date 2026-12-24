@@ -1,5 +1,6 @@
 """Copies the browser builds from dist/web into website/play, without the
-Windows user name in them, and writes their sizes into play.js.
+Windows user name in them, and writes their sizes into play.js and
+the front page.
     python website/tools/games.py [name of a game ...]
 Build them first: web\\build.ps1 platformer, coin_rush, glyph_mine -Package real_demos
 and web\\build.ps1 shaders (the landscape)."""
@@ -12,6 +13,8 @@ root = Path(__file__).resolve().parent.parent.parent
 user = os.environ.get("USERNAME", "").encode()
 script = root / "website/play/play.js"
 text = script.read_text(encoding="utf-8")
+front = root / "website/index.html"
+page = front.read_text(encoding="utf-8")
 games = [("coin_rush", "coin_rush"), ("platformer", "platformer"), ("glyph_mine", "glyph_mine"), ("shaders", "landscape")]
 for built, name in games:
     if sys.argv[1:] and name not in sys.argv[1:]:
@@ -27,5 +30,8 @@ for built, name in games:
         if file.endswith(".wasm"):
             text, found = re.subn(rf"(\n  {name}: \{{.*?\bsize: )\d+", rf"\g<1>{len(data)}", text)
             assert found == 1, f"play.js has no size for {name}"
+            page, found = re.subn(rf'(data-game="{name}".*?Loads )\d+', rf"\g<1>{round(len(data) / 1e6)}", page, count=1, flags=re.S)
+            assert found == 1, f"the front page has no size for {name}"
             print(f"{name}: {len(data) / 1e6:.1f} MB")
 script.write_text(text, encoding="utf-8", newline="\n")
+front.write_text(page, encoding="utf-8", newline="\n")

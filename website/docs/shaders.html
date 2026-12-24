@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Write your own shaders in WGSL – A Real Engine</title>
+<meta name="description" content="How to write your own surfaces: liquids, glass, bullet holes and cloth, with light and shadows from the engine. A guide to A Real Engine, the free game engine for 2D and 3D.">
+<link rel="canonical" href="https://arealengine.com/docs/shaders.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="A Real Engine">
+<meta property="og:title" content="Write your own shaders in WGSL – A Real Engine">
+<meta property="og:description" content="How to write your own surfaces: liquids, glass, bullet holes and cloth, with light and shadows from the engine.">
+<meta property="og:url" content="https://arealengine.com/docs/shaders.html">
+<meta property="og:image" content="https://arealengine.com/img/share/docs-shaders.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Write your own shaders in WGSL, next to a picture from this guide.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Write your own shaders in WGSL – A Real Engine">
+<meta name="twitter:description" content="How to write your own surfaces: liquids, glass, bullet holes and cloth, with light and shadows from the engine.">
+<meta name="twitter:image" content="https://arealengine.com/img/share/docs-shaders.jpg">
+<link rel="alternate" type="text/markdown" href="shaders.md">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Shaders","item":"https://arealengine.com/docs/shaders.html"}]},{"@type":"TechArticle","headline":"Write your own shaders in WGSL","description":"How to write your own surfaces: liquids, glass, bullet holes and cloth, with light and shadows from the engine.","url":"https://arealengine.com/docs/shaders.html","inLanguage":"en","dateModified":"2026-12-24","image":["https://arealengine.com/img/docs/shaders.webp","https://arealengine.com/img/docs/own-shaders.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="icon" href="../img/favicon.svg" sizes="any" type="image/svg+xml">
+<link rel="icon" href="../img/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="../img/icon-180.png">
+<link rel="stylesheet" href="../css/site.css">
+<script src="../js/site.js" defer></script>
+</head>
+<body class="docs-page">
+<!-- Made by tools/update.mjs. Change the file in docs/ instead. -->
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <a class="name" href="../"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round"><polygon points="6,26 20,10 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="20,10 44,10 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%)"/><polygon points="20,10 32,26 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 42,26 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 58,26 42,26" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="6,26 22,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="22,26 32,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="32,26 42,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="42,26 58,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%);stroke:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%)"/></g></svg>A Real Engine</a>
+  <nav aria-label="Main">
+    <a href="../#scripts">Scripts</a>
+    <a href="../#editor">Editor</a>
+    <a href="../#platforms">Platforms</a>
+    <a href="../#start">Get started</a>
+    <a href="./">Docs</a>
+  </nav>
+</header>
+<div class="wide docs">
+<aside aria-label="Guides">
+  <a href="projects.html">Starting a project</a>
+  <a href="assistant.html">Working with an assistant</a>
+  <a href="assistant-tools.html">The assistant's tools</a>
+  <a href="scripting.html">Scripting in Lua</a>
+  <a href="javascript.html">Scripting in JavaScript and TypeScript</a>
+  <a href="csharp.html">Scripting in C#</a>
+  <a href="rust.html">Games in Rust</a>
+  <a href="script-api.html">Script functions</a>
+  <a href="models.html">3D models</a>
+  <a href="2d.html">2D games</a>
+  <a href="animation.html">Animation</a>
+  <a href="landscape.html">Landscapes</a>
+  <a href="terrain.html">Ground to dig in</a>
+  <a href="shaders.html" aria-current="page">Shaders</a>
+  <a href="worlds.html">Worlds from text</a>
+  <a href="interface.html">User interfaces</a>
+  <a href="questions.html">Common questions</a>
+</aside>
+<main id="main"><article>
+<h1 id="shaders">Shaders</h1>
+<p>A shader file changes how a material looks, or where the corners of a mesh are, with a few lines of code that run on the graphics card. Light, shadows, fog, reflections and the quality levels are added by the engine. The language is <a href="https://www.w3.org/TR/WGSL/">WGSL</a>, and it works on Windows and in browsers with WebGPU and WebGL2.</p>
+<p>To see what is possible, open the project <code>games/custom_shaders</code> in the editor, or start it with:</p>
+<pre tabindex="0"><code>cargo run -p real_demos --example custom_shaders</code></pre>
+<p>Click the wall to shoot at it, or a glass to drink from it.</p>
+<h2 id="the-first-one">The first one</h2>
+<ol><li>Choose <strong>Add &gt; New shader…</strong> in the <strong>Assets</strong> tab, and give it a name. The file opens in your code editor.</li><li>Drag it from the tab onto an object. Or open a material and pick the file under <strong>Shader</strong>.</li><li>Change the file and save it. The scene shows the new version at once, also while the game runs.</li></ol>
+<pre tabindex="0"><code>value tint: color = #c2410c;            // The color of the stripes
+value stripes: f32 = 4.0 in 1.0..20.0;  // How many there are per meter
+
+fn surface(at: Place, look: Look) -&gt; Look {
+    var out = look;
+    let stripe = step(0.5, fract(at.world.y * stripes));
+    out.color = mix(look.color, tint.rgb, stripe);
+    return out;
+}</code></pre>
+<p><code>look</code> arrives with what the material has set: its color, texture, roughness and so on. Change what you like and give it back. Only materials with the surface <strong>Lit</strong> can have a shader file.</p>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/shaders.webp"><img src="../img/docs/shaders.webp" srcset="../img/docs/shaders-small.webp 1000w, ../img/docs/shaders.webp 1920w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1920" height="1376" loading="lazy" alt="The editor with a material that has a shader file, and its values in the inspector"></a><figcaption>The values of the file appear in the inspector.</figcaption></figure>
+<h2 id="what-surface-gets-and-gives">What <code>surface</code> gets and gives</h2>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col"><code>at</code></th><th scope="col"></th></tr></thead><tbody><tr><td><code>at.world</code></td><td>The place in the world, in meters</td></tr><tr><td><code>at.local</code></td><td>The place inside the mesh</td></tr><tr><td><code>at.uv</code></td><td>The place on the texture, from 0 to 1</td></tr><tr><td><code>at.normal</code></td><td>Where the surface faces</td></tr><tr><td><code>at.view</code>, <code>at.distance</code></td><td>The direction to the camera, and how far it is</td></tr><tr><td><code>at.origin</code></td><td>Where the object is. Good for making each one a little different</td></tr><tr><td><code>at.color</code></td><td>The color that is painted into the mesh</td></tr><tr><td><code>at.pixel</code></td><td>The place on the screen, in pixels</td></tr><tr><td><code>at.front</code></td><td>Whether it is seen from outside</td></tr><tr><td><code>at.time</code></td><td>Seconds since the start</td></tr></tbody></table></div>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col"><code>look</code></th><th scope="col"></th></tr></thead><tbody><tr><td><code>look.color</code></td><td>The color, as light: 0.2 looks like a middle gray</td></tr><tr><td><code>look.alpha</code></td><td>0 is see-through. The material's <strong>See-through</strong> says how it is used</td></tr><tr><td><code>look.normal</code></td><td>Where the surface faces, for the light. <code>bumped(at, direction)</code> adds a normal map or your own bumps</td></tr><tr><td><code>look.metal</code>, <code>look.roughness</code></td><td>From 0 to 1</td></tr><tr><td><code>look.shade</code></td><td>0 where nothing from around gets in, such as deep inside a hole</td></tr><tr><td><code>look.glow</code></td><td>Light of its own</td></tr><tr><td><code>look.behind</code></td><td>What shows through, from <code>behind</code>. See <a href="#glass">Glass</a></td></tr></tbody></table></div>
+<p>These functions are there too:</p>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col"></th><th scope="col"></th></tr></thead><tbody><tr><td><code>noise(place)</code></td><td>Soft random numbers from 0 to 1 for a <code>vec2</code></td></tr><tr><td><code>fbm(place)</code></td><td>The same with finer and finer detail, like clouds</td></tr><tr><td><code>hash2(place)</code></td><td>A random number that is different everywhere</td></tr><tr><td><code>bumped(at, direction)</code></td><td>The normal, turned by a direction: X to the right of the texture, Y to its top, Z out of the surface</td></tr><tr><td><code>behind(at, bend)</code></td><td>What is behind the surface, moved by a part of the picture's height</td></tr><tr><td><code>on_screen(direction)</code></td><td>How a direction in the world looks on the screen, for <code>behind</code></td></tr></tbody></table></div>
+<h2 id="values-and-images">Values and images</h2>
+<p>Values are written at the top of the file, each in one line. They appear in the inspector, and the comment behind them is their help.</p>
+<pre tabindex="0"><code>value fill: f32 = 0.7 in 0.0..1.0;   // A slider, because it has a range
+value wind: vec2 = (1, 0);           // Also vec3 and vec4
+value tint: color = #c0182a;         // tint.rgb and tint.a
+image scratches;                     // Read it with scratches(at.uv)
+image bumps: data;                   // For numbers such as normal maps</code></pre>
+<p>A file can have 16 values and 2 images, next to the textures that every material has. An image that is not chosen is white, and one with <code>data</code> is an even normal map: <code>bumped(at, bumps(at.uv).xyz * 2.0 - 1.0)</code>.</p>
+<p>There are three places for a value, and the last one that is set counts:</p>
+<ol><li>The shader file has the usual one.</li><li>A material can have its own. Names that were changed are blue, and the arrow next to them takes the usual one back.</li><li>A single object can have its own, with the component <strong>Shader values</strong>. Objects with the same material are still drawn together.</li></ol>
+<h2 id="changing-values-from-scripts">Changing values from scripts</h2>
+<pre tabindex="0"><code>self.entity:set_shader(<span class="s">&quot;fill&quot;</span>, health / 100)
+self.entity:set_shader(<span class="s">&quot;tint&quot;</span>, <span class="s">&quot;#3fae2a&quot;</span>)
+self.entity:set_shader(<span class="s">&quot;wind&quot;</span>, { 1, 0.5 })
+self.entity:set_shader(<span class="s">&quot;fill&quot;</span>)                 <span class="c">-- takes the usual one back</span>
+<span class="k">local</span> fill = self.entity:get_shader(<span class="s">&quot;fill&quot;</span>)
+
+<span class="c">-- For everything with a material:</span>
+material.set(<span class="s">&quot;materials/banner.material.ron&quot;</span>, <span class="s">&quot;wind&quot;</span>, 0.4)</code></pre>
+<p>In C#, these are <code>Entity.SetShader(&quot;fill&quot;, 0.5f)</code>, <code>Entity.GetShader(&quot;fill&quot;)</code>, <code>Material.Set(…)</code> and <code>Material.Get(…)</code>. <code>set_shader</code> also reaches everything inside the object, so it works on a model with many parts.</p>
+<h2 id="moving-corners">Moving corners</h2>
+<pre tabindex="0"><code>fn vertex(point: Point) -&gt; Point {
+    var out = point;
+    out.position.y += sin(point.position.x * 4.0 + point.time * 2.0) * 0.1;
+    return out;
+}</code></pre>
+<p><code>point</code> has <code>position</code> and <code>normal</code> in the world, <code>local</code>, <code>uv</code>, <code>color</code>, <code>origin</code> and <code>time</code>. The shadow moves too, but an outline cannot: a material whose shader file has <code>vertex</code> is drawn without one. A file can have <code>surface</code>, <code>vertex</code> or both.</p>
+<p>A mesh only bends where it has corners: a plane with two triangles stays flat. Things that move more than 3 meters from their mesh may disappear at the edge of the picture.</p>
+<h2 id="mistakes">Mistakes</h2>
+<p>A mistake is written to the console with the line in your file, such as <code>shaders/liquid.wgsl: line 12: …</code>. The material's inspector shows it too, and the file gets the mark <strong>Mistake</strong> in the <strong>Assets</strong> tab. Until it is mended, objects with the shader are pink and black. The game goes on.</p>
+<p>A shader file cannot have bindings (<code>@group</code>) or entry points (<code>@fragment</code>).</p>
+<h2 id="examples">Examples</h2>
+<p>All of these are in <code>games/custom_shaders/shaders</code>.</p>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/own-shaders.webp"><img src="../img/docs/own-shaders.webp" srcset="../img/docs/own-shaders-small.webp 1000w, ../img/docs/own-shaders.webp 1600w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1600" height="900" loading="lazy" alt="A striped banner on a wall with bullet holes, three glasses with colored liquids and a pane of green glass in front of a figure"></a><figcaption>All of the examples in one scene.</figcaption></figure>
+<h3 id="a-liquid-that-shows-a-number">A liquid that shows a number</h3>
+<p><code>liquid.wgsl</code> cuts a closed mesh off at a level. <strong>See-through</strong> is <strong>Holes</strong> with <strong>Holes below</strong> at 0.5, and <strong>Show both sides</strong> is on. Where the front is cut away, one sees the inside of the back. It is painted like the surface of the liquid:</p>
+<pre tabindex="0"><code>out.alpha = 0.5 + (level - at.world.y) * 20.0;
+if !at.front {
+    out.normal = vec3(0.0, 1.0, 0.0);
+}</code></pre>
+<p>The script <code>drink.lua</code> sets <code>fill</code> to the number, and lets the surface swing with <code>tilt</code>.</p>
+<h3 id="glass">Glass</h3>
+<p><code>glass.wgsl</code> needs <strong>See-through: Glass</strong>. <code>behind</code> gives the picture without the glass, a little moved:</p>
+<pre tabindex="0"><code>let seen = behind(at, on_screen(out.normal) * -bend);
+out.behind = vec4(seen.rgb * tint.rgb, seen.a);</code></pre>
+<p>The last number is 0 where that picture is not made, as with low quality. The glass is then blended over what is behind it with <code>color</code> and <code>alpha</code>, so set those too. Other see-through things are not seen through glass.</p>
+<h3 id="bullet-holes">Bullet holes</h3>
+<p><code>bullet_hole.wgsl</code> goes onto a small plane that a script puts where a ray hits. <code>vertex</code> lifts it a little off the wall, and <code>at.origin</code> makes every hole look different. Hundreds of them have one material, and are drawn at once.</p>
+<pre tabindex="0"><code><span class="k">local</span> ray = camera.ray()
+<span class="k">local</span> hit = physics.raycast(ray.origin, ray.direction, 100)
+<span class="k">if</span> hit <span class="k">then</span>
+	<span class="k">local</span> n = hit.normal
+	spawn(<span class="s">&quot;bullet_hole&quot;</span>, hit.point, vec(math.deg(math.acos(n.y)), math.deg(math.atan(n.x, n.z)), 0))
+<span class="k">end</span></code></pre>
+<h3 id="cloth-in-the-wind">Cloth in the wind</h3>
+<p><code>banner.wgsl</code> moves the corners of a plane that has many of them, and paints stripes with smooth edges.</p>
+<h2 id="what-it-costs">What it costs</h2>
+<p>A shader file is a program of its own, which is built when it is first seen. That takes a moment in a browser, so use one file for many materials instead of one file each. Things whose corners move, or which have holes, draw their shadow in every picture.</p>
+</article></main>
+</div>
+<footer>
+  <div class="wide">
+    <div class="pocket" data-gems="../">
+      <p class="pocket-text" role="status">A Real Engine. As opposed to the other kind.</p>
+    </div>
+    <div class="end">
+      <div class="about">
+        <p class="name"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round"><polygon points="6,26 20,10 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="20,10 44,10 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%)"/><polygon points="20,10 32,26 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 42,26 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 58,26 42,26" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="6,26 22,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="22,26 32,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="32,26 42,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="42,26 58,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%);stroke:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%)"/></g></svg>A Real Engine</p>
+        <p>Open source under the <a href="../license.txt">MIT license</a>. Use it for anything, also for games you sell. The code is on <a href="https://github.com/sysoutch/A-Real-Engine">GitHub</a>.</p>
+      </div>
+      <nav aria-label="Guides">
+        <p class="label">Guides</p>
+        <a href="../docs/projects.html">Starting a project</a>
+        <a href="../docs/assistant.html">Working with an assistant</a>
+        <a href="../docs/assistant-tools.html">The assistant's tools</a>
+        <a href="../docs/scripting.html">Scripting in Lua</a>
+        <a href="../docs/javascript.html">Scripting in JavaScript and TypeScript</a>
+        <a href="../docs/csharp.html">Scripting in C#</a>
+        <a href="../docs/rust.html">Games in Rust</a>
+        <a href="../docs/script-api.html">Script functions</a>
+        <a href="../docs/models.html">3D models</a>
+        <a href="../docs/2d.html">2D games</a>
+        <a href="../docs/animation.html">Animation</a>
+        <a href="../docs/landscape.html">Landscapes</a>
+        <a href="../docs/terrain.html">Ground to dig in</a>
+        <a href="../docs/shaders.html">Shaders</a>
+        <a href="../docs/worlds.html">Worlds from text</a>
+        <a href="../docs/interface.html">User interfaces</a>
+        <a href="../docs/questions.html">Common questions</a>
+      </nav>
+      <a class="maker" href="https://urage.net/">
+        <img src="../img/urage-small.webp" width="72" height="72" alt="">
+        <span><span class="label">Made by URage</span>We got angry at other engines, so we built one.</span>
+      </a>
+    </div>
+    <p class="small">All pictures and clips on this page come from the engine. The text is set in Ubuntu (<a href="../fonts/Ubuntu-license.txt">license</a>) and Hack (<a href="../fonts/Hack-Regular-license.txt">license</a>), the fonts of its editor, and the headings in Bricolage Grotesque (<a href="../fonts/BricolageGrotesque-license.txt">license</a>). The icons are from Phosphor (<a href="../icons/Phosphor-license.txt">license</a>). No gems were harmed in the making of this website.</p>
+  </div>
+</footer>
+</body>
+</html>

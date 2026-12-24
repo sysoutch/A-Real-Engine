@@ -86,7 +86,7 @@ the **distance** set in its **LowPoly** component, and never at zero, because it
 looks different: from afar, models get simpler versions of themselves instead.
 Both files need the same number of parts.
 
-The **Game** tab has a quality picker: Low, Medium, High and Ultra show the
+The **Game** tab has a quality picker: Lowest, Low, Medium, High and Ultra show the
 scene as a weaker or stronger computer would. **Auto** acts while the game plays
 and stays below 50 pictures a second. First it draws a 3D picture smaller, down
 to 60 percent of the usual width and height, and stretches it. Texts, buttons
@@ -95,7 +95,8 @@ again, and waits longer each time that was too much. If a smaller picture is not
 enough, or does not help, the quality steps down one level. Below 25
 pictures a second it does not wait and steps down every few seconds. It never steps up by
 itself, except in browsers on phones and tablets: there a game starts on Low with a
-small picture, and goes up to Medium and High while it stays fast. 2D games start with
+small picture, goes up to Medium and High while it stays fast, and down to Lowest if
+it must. 2D games start with
 the full picture there too, and only get smaller if the phone is too slow. **Details** shows how much is drawn now, and a resolution that you chose
 there stays. Quality is a setting of the player's computer, so it is not saved with
 the scene. Scripts read and change it with `quality.get()`, `quality.set(name)`,
@@ -118,14 +119,14 @@ medium, high and ultra, and `"auto"` lets the part go with the quality again.
 | `snow` | Bumps, cracks deep in the ice, and glitter |
 | `plants` | How much grass is drawn, and how far away it [thins out](landscape.md#large-meadows) |
 | `ground` | Stones that stand out, from high on, and from farther away with ultra |
-| `soft edges` | Colors run into each other where things touch. Off with every quality, because it costs a lot |
+| `soft edges` | Colors run into each other where things touch. Low with every quality, because finer ones cost a lot, and off with Lowest |
 | `corner shade` | Darker corners, off or high |
 | `glow` | Bright things shine over their edges, off or high. Off also skips the picture that keeps true light |
 | `reflections` | Mirror images on water and polished things, off or high |
 | `clouds` | How fine clouds are |
 | `models` | How far away models keep all their triangles |
 
-![The same scene on Low, Medium, High and Ultra quality](../img/docs/quality.webp "The same place on all four levels.")
+![The same scene on Low, Medium, High and Ultra quality](../img/docs/quality.webp "The same place on four of the five levels. Lowest halves the picture and leaves out shadows.")
 
 **Images** next to it sets how large the images on models are: full, half or a
 quarter of the width and height. A quarter needs a sixteenth of the memory. Auto
@@ -168,7 +169,7 @@ Right-click an object that was made from a model or prefab:
 - **Replace all like this…** does the same for every object in the scene that
   was made from the same one. Undo takes it back in one step.
 
-![A list of models with pictures, to choose what takes the place of an object](../img/docs/replace.webp "Replacing every tree of one kind.")
+![A list of models with pictures, to choose what takes the place of an object](../img/docs/replace.webp "Replacing every rock of one kind.")
 
 The object stays where it is, with its place in the hierarchy and the objects
 inside it. It keeps its name, unless that was the name of the old model, then

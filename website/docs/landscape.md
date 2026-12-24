@@ -10,9 +10,13 @@ cargo run -p real_engine --example shaders
 Fly with WASD, Q and E and the right mouse button. The number keys jump to places
 worth seeing, such as the view from below the water.
 
+For caves, cliffs and ground that players dig in, see
+[Ground to dig in](terrain.md).
+
 In the editor, make a material with **New material** and pick its **Surface**.
 In code, start from `Material::water()`, `Material::snow_ice()`,
-`Material::grass()` or `Material::ground()`.
+`Material::grass()` or `Material::ground()`. A surface for a [cartoon
+look](#cartoon-look) is `Material::toon(color)`.
 
 ![A meadow with tall grass, bushes and pines next to a pond, with snowy hills behind](../img/landscape.webp "All of these surfaces in one place. You can fly through it in the browser.")
 
@@ -93,9 +97,9 @@ Where two things touch, their colors run into each other a little: a rock into
 the sand, a step into the street. **Soft edges** in the scene's environment is how
 far, in meters, and zero turns it off.
 
-They cost more than most other parts of the picture, so no quality level shows
-them by itself. Turn them on in the **Game** tab under **Details**, or in a
-script with `quality.set_part("soft edges", "high")`. The choices are off, low,
+Every quality but Lowest shows them on low. Finer ones look softer and cost more
+than most other parts of the picture. Choose them in the **Game** tab under
+**Details**, or in a script with `quality.set_part("soft edges", "high")`. The choices are off, low,
 high and ultra. The low-poly style never has them.
 
 To keep one thing hard, give it an **Edge blend** component with the amount 0. It
@@ -135,18 +139,100 @@ sets it on its own.
 This is done for the camera's picture in the stylized look. The blades have to be
 in one mesh, as `Mesh::grass`, `Mesh::grass_spots` and `Mesh::bushes` make them.
 
-### Flowers and bushes
+### Flowers
 
 Every grass mesh has flowers among its blades. **Flowers** on the material says
 which share of them shows, from none to all, and **Flower color** sets their
 color. A third of them are nearly white, a third have that color and a third a
 neighbor of it, so a meadow never looks sown in rows.
 
-A **Bush** from the Add menu is a round bush of single leaves. In code,
-`Mesh::bushes` scatters many of them over an area. Bushes use a grass material
-too, so they sway in the wind, give way to anything with a `Presence`, and carry
-blossoms when **Flowers** is above zero. The material `bush` that comes with the
-engine is darker and calmer than `grass`.
+In code, `Mesh::bushes` scatters low, round bushes of single leaves over a large
+area as one mesh. They use a grass material, such as `bush`, which is darker and
+calmer than `grass`.
+
+## Trees and bushes
+
+Firs, leafy trees and bushes are built in. They need no model files: each grows
+from a few numbers, the trunk and the crown as two separate parts. Add one with
+**Create > Plants**, which has a **Fir**, a **Snowy fir**, a **Tree**, an
+**Autumn tree**, a **Blossoming tree** and a **Bush**. All of them are an object
+with the component `Plant`, and every number can be changed afterwards:
+
+| Field | What it does |
+| --- | --- |
+| `kind` | `Fir`, `Leafy` or `Bush` |
+| `seed` | Another number gives another plant of the same kind |
+| `height`, `width` | The size of the whole plant, in meters |
+| `trunk` | The radius of the trunk, in meters |
+| `bare` | The part of the height below the crown, from 0 to 1 |
+| `lean` | How far the top leans to the side |
+| `fullness` | How many boughs or leaves. Usual is 1 |
+| `leaf_color`, `wood_color` | Their colors. Shade and sunlit tips are mixed from them |
+| `snow` | How much snow lies on it, from 0 to 1 |
+| `blossoms`, `blossom_color` | Flowers between the leaves. Firs have none |
+| `wind` | How far the crown sways. Usual is 1, and 0 stands still |
+| `solid` | The trunk stops what runs into it. Bushes never do |
+| `toon` | Drawn like a cartoon, see [Cartoon look](#cartoon-look) |
+
+- What a scene file leaves out gets the usual value of that kind, so
+  `"Plant": (kind: Leafy, seed: 3)` is a whole tree.
+- Plants with the same numbers share everything. For a forest, use three or four
+  seeds, and turn and scale the objects, instead of giving each its own seed.
+- Each plant has a version with flat facets, which the low-poly style shows.
+- Bushes give way to anything with a `Presence`, like grass does.
+
+In code, spawn a `Plant` from the crate `real_plants`:
+
+```rust
+commands.spawn((
+    Plant { seed: 2, snow: 0.7, ..Plant::fir() },
+    Transform::from_xyz(4.0, 0.0, -2.0),
+));
+```
+
+It grows when the component is inserted, so insert it again to change it. The
+example `cargo run -p real_demos --example plants` shows many of them.
+
+## Cartoon look
+
+The surface **Toon** draws a thing like a cartoon, whatever its shape. Built in
+are `toon`, `toon smooth`, `toon bands`, `toon dots` and `toon hatching`: pick one
+as an object's material, or copy it to change it. To see them all, with houses,
+trees and a character, by day and by night:
+
+```
+cargo run -p real_demos --example toon
+```
+
+- **Shade color** is what the color is multiplied with in the shade. A cool violet
+  or blue looks more alive than gray. Shadows of other things get it too.
+- **Steps** is the number of colors from light to shade, from 2 to 6, and
+  **Softness** turns crisp edges into a smooth ramp.
+- **Amount of shade** moves the border of light and shade.
+- **Highlight** is the size of the bright patch, and **Rim light** the light
+  around the edge. 0 leaves them out.
+- **Shade drawn with** takes dots, lines or hatching instead of plain color. They
+  grow as it gets darker, and keep their size on the screen.
+- **Outline** draws a line around the thing, in its own color. The width is in
+  pixels of a picture that is 1080 high, and gets thinner far away. Ordinary
+  materials, and snow and ice, can have one too, but not things with holes or
+  glass.
+- Pictures for color, bumps and glow work as on ordinary materials.
+- Together with the low-poly style, every facet gets one plain step.
+
+A model keeps its own materials. To make it a cartoon, unpack it, choose **Edit
+material** on a part, make a copy and set its **Surface** to Toon. The pictures
+stay. Plants have the field `toon` for it.
+
+In code:
+
+```rust
+let blue = Material::toon(srgb(0.3, 0.7, 0.95))
+    .with_steps(3, 0.0)
+    .with_shade(Vec3::new(0.4, 0.35, 0.8))
+    .with_shade_pattern(ShadePattern::Dots, 1.0)
+    .with_outline(Vec3::ZERO, 4.0);
+```
 
 ## Snow and trails
 
@@ -224,7 +310,7 @@ Smooth things mirror what is on the screen:
 [![The camera moves around a polished floor that mirrors pillars and a golden ball](../clips/mirror.webp "A polished floor.")](../clips/mirror.mp4)
 
 Things that mirror show up in each other too, but without what they mirror
-themselves. Only things that are on the screen can be mirrored. Where an image would show
+themselves. Outlines of a cartoon look are not part of mirror images. Only things that are on the screen can be mirrored. Where an image would show
 something else, the sky shows instead. **Mirror images** in the scene's
 environment turns all of this off, which helps on phones and old computers.
 

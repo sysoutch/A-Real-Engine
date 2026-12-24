@@ -56,6 +56,8 @@
   <a href="2d.html">2D games</a>
   <a href="animation.html">Animation</a>
   <a href="landscape.html">Landscapes</a>
+  <a href="terrain.html">Ground to dig in</a>
+  <a href="shaders.html">Shaders</a>
   <a href="worlds.html">Worlds from text</a>
   <a href="interface.html">User interfaces</a>
   <a href="questions.html">Common questions</a>
@@ -79,8 +81,8 @@
 <p>Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether it is 2D, the fix for mouse jumps in browsers, whether a game in a phone's browser fills the screen from the first touch on (<code>full_screen_on_phones</code>), and the platforms. Changes them if <code>change</code> is given, and saves them. Pixel art applies when the project is opened again.</p>
 <ul><li><code>change</code>: Only the fields to change, for example (name: &quot;Racer&quot;, platforms: [Desktop, Web]).</li></ul>
 <h2 id="project-files">project_files</h2>
-<p>Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts and fonts. Also looks for files that were just written, so call it after adding files to the project folder.</p>
-<ul><li><code>kind</code>: One of: scene, prefab, material, image, model, sound, script, font, sprite.</li></ul>
+<p>Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts, shaders and fonts. Also looks for files that were just written, so call it after adding files to the project folder.</p>
+<ul><li><code>kind</code>: One of: scene, prefab, material, image, model, sound, script, shader, font, sprite, ground.</li></ul>
 <h2 id="project-export">project_export</h2>
 <p>Exports the project as a game that runs without the engine. For Windows: a program named after the game, its files in a pack, and the licenses. For the web: a page with everything it loads, to upload to a website; only games with Lua scripts, not with C#. Uses the project as it is saved, so call scene_save first. Answers with the files it wrote and with what to know before giving the game away.</p>
 <ul><li><code>folder</code>, needed: The folder to write the game into. It is created if needed.</li><li><code>target</code>: windows if left out. One of: windows, web.</li></ul>
@@ -109,7 +111,7 @@
 <p>Shows one object in full: every component as it is written in the scene file, its place in the world, and the objects inside it. While the game runs, also where it is in the game.</p>
 <ul><li><code>object</code>, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.</li></ul>
 <h2 id="objects-create">objects_create</h2>
-<p>Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Bush, Sun, Point light, 3D camera, Sprite, &quot;Lamp (2D)&quot;, Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.</p>
+<p>Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Fir, Tree, Bush, Sun, Point light, 3D camera, Sprite, &quot;Lamp (2D)&quot;, Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.</p>
 <ul><li><code>objects</code>, needed</li></ul>
 <h2 id="object-change">object_change</h2>
 <p>Changes one object: its name, its parent, where it is, its components and scripts. Only what is given changes.</p>
@@ -125,7 +127,7 @@
 <ul><li><code>look</code>: Turn the view to them. True if left out.</li><li><code>objects</code>, needed</li></ul>
 <h2 id="prefab-get">prefab_get</h2>
 <p>Without a name, lists the prefabs and models of the project, how many objects of the scene are made from each, and which model has a low-poly version. With a name, shows the parts that prefab or model is made of.</p>
-<ul><li><code>prefab</code>: Such as prefabs/coin.prefab.ron or models/tree.glb, or just coin.</li></ul>
+<ul><li><code>prefab</code>: Such as prefabs/coin.prefab.ron or models/chest.glb, or just coin.</li></ul>
 <h2 id="prefab-make">prefab_make</h2>
 <p>Saves an object with everything inside it as a prefab file, and makes the object the first use of it. Use it for things that appear many times, such as a coin or an enemy: more are placed with objects_create and <code>prefab</code>. The file is written at once.</p>
 <ul><li><code>name</code>: The name of the file, without folder and ending. The object's name if left out.</li><li><code>object</code>, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.</li></ul>
@@ -139,8 +141,8 @@
 <p>Makes the parts of an object that is made from a prefab or model ordinary objects of the scene, so that single parts can be changed, moved or removed. One level at a time: a prefab inside it stays a prefab.</p>
 <ul><li><code>object</code>, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.</li></ul>
 <h2 id="prefab-replace">prefab_replace</h2>
-<p>Makes objects use another prefab or model, such as the low-poly version of a tree. Each object keeps its place, its name if it was its own, the objects inside it and the components that were added to it.</p>
-<ul><li><code>all_alike</code>: Also replace every other object of the scene that is made from the same prefab or model.</li><li><code>objects</code>, needed</li><li><code>with</code>, needed: The prefab or model to use instead, such as models/pine_low.glb. prefab_get lists them.</li></ul>
+<p>Makes objects use another prefab or model, such as the low-poly version of a chest. Each object keeps its place, its name if it was its own, the objects inside it and the components that were added to it.</p>
+<ul><li><code>all_alike</code>: Also replace every other object of the scene that is made from the same prefab or model.</li><li><code>objects</code>, needed</li><li><code>with</code>, needed: The prefab or model to use instead, such as models/chest_low.glb. prefab_get lists them.</li></ul>
 <h2 id="interface-get">interface_get</h2>
 <p>Lists the game's interface as a tree: each part with its number, what it is, its anchor, position and size, and where it is on the screen in pixels. Parts that are hidden or outside the screen are marked. While the game runs, it shows where the parts are right now.</p>
 <ul><li><code>screen</code>: The size of the screen that places are worked out for: [width, height] in pixels. 1280 x 720 if left out. Give the size of a picture of the game to get the places in that picture.</li><li><code>under</code>: An object of the scene: its number from scene_objects, or its name if only one object has it.</li></ul>
@@ -156,6 +158,15 @@
 <h2 id="particles-set">particles_set</h2>
 <p>Changes single settings of an object's particle effect, and leaves the others alone. Can also start over from one of the ready-made effects, or give the particles an image of the project.</p>
 <ul><li><code>effect</code>: Replaces all settings with a ready-made effect first, such as fire or smoke. catalog lists them. Also gives an object without particles an effect.</li><li><code>image</code>: An image of the project for the particles, such as images/leaf.png, or &quot;none&quot; for the picture in the settings.</li><li><code>object</code>, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.</li><li><code>set</code>: Settings by name, as particles_get shows them, for example {&quot;rate&quot;: 60, &quot;lifetime&quot;: [0.5, 1.2], &quot;gravity&quot;: [0, 2, 0], &quot;shape&quot;: &quot;Cone(angle: 0.3, radius: 0.2)&quot;, &quot;color&quot;: [[0, [1, 0.6, 0.2, 1]], [1, [1, 0, 0, 0]]]}.</li></ul>
+<h2 id="terrain-make">terrain_make</h2>
+<p>Makes ground of volume: land that can have caves, tunnels, arches and overhangs, and that players can dig in while the game runs. It is solid, and gets rock on walls, sand on ledges near water and grass on flat tops by itself. <code>arch</code> is a river with a rock arch over it and two tunnels lit from inside, <code>cliffs</code> a river between cliffs, both with water; then <code>hills</code> and <code>flat</code>. Shape it further with terrain_shape. Take away other flat ground at the same place. For whole landscapes from a description use world_build instead.</p>
+<ul><li><code>cell</code>: How fine it is, in meters. 0.5 if left out. Half of that needs four times the memory and time.</li><li><code>height</code>: From the lowest to the highest place it can reach, in meters. 32 if left out.</li><li><code>length</code>: Along z in meters. 96 if left out.</li><li><code>name</code></li><li><code>parent</code>: The object to put it inside of: a number or a name.</li><li><code>seed</code>: Another number gives another landscape.</li><li><code>shape</code>, needed: One of: flat, hills, cliffs, arch.</li><li><code>width</code>: Along x in meters. 96 if left out.</li></ul>
+<h2 id="terrain-shape">terrain_shape</h2>
+<p>Digs, adds, paints, smooths and flattens ground made of volume, in the order given, as one step for undo. A ball with <code>at</code> and <code>radius</code>; with <code>to</code>, a tunnel or a ridge from one place to the other; with <code>size</code>, a box. Overhangs and arches are made by digging into a wall from the side. Lamps with a warm PointLight make tunnels look good.</p>
+<ul><li><code>object</code>: Needed only if there is more than one: its number or name.</li><li><code>steps</code>, needed</li></ul>
+<h2 id="terrain-get">terrain_get</h2>
+<p>Says how large ground made of volume is, and shows a map of its heights with marks where caves, tunnels and overhangs are. With <code>at</code>, says whether that place is inside of the ground, and all floors above and below it, for putting objects or a player there.</p>
+<ul><li><code>at</code>: x, y, z in the world.</li><li><code>object</code>: Needed only if there is more than one: its number or name.</li></ul>
 <h2 id="model-generate">model_generate</h2>
 <p>Makes a 3D model of one single thing from words or from a picture with URage Now, a program of its own that has to run on the user's computer: a picture, a model from it, a clean mesh, and a low-poly version. Writes models/&lt;name&gt;.glb and models/&lt;name&gt;_low.glb into the project. This keeps the user's graphics card busy for several minutes, so only do it when the user asked for a model or agreed. Answers at once; follow the work with model_generate_status. Only one is made at a time. Never use it for ground, hills, beaches or water: use world_build, or planes with a material.</p>
 <ul><li><code>about</code>: What it is, how it looks and what it is made of, such as: a wooden treasure chest with iron bands, painted by hand. One thing, seen as a whole. Larger things are put together from several models.</li><li><code>faces</code>: 3000 for something simple, 6000 if left out, 12000 for something with many parts.</li><li><code>low_faces</code>: Of the low-poly version. A tenth of <code>faces</code> if left out.</li><li><code>name</code>, needed: The name of the model.</li><li><code>picture</code>: An image of the project to make it from, instead of words.</li><li><code>replace</code>: Replace the model of this name that is there.</li></ul>
@@ -178,11 +189,11 @@
 <p>Plays one animation of an object in the scene view, to look at it with view_picture. This only shows it: the scene stays as it is, unless <code>keep</code> is true. Without <code>clip</code>, the object shows again what the scene says.</p>
 <ul><li><code>at</code>: Stops at this moment, in seconds from the start of the animation, so a picture shows exactly this pose. animation_get lists the lengths. Not together with <code>speed</code>, <code>looping</code> or <code>keep</code>.</li><li><code>clip</code>: The name of the animation, such as Run. animation_get lists them.</li><li><code>keep</code>: Also make it the animation the object starts with in the game. One step of undo.</li><li><code>looping</code>: Repeats. True if left out.</li><li><code>object</code>, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.</li><li><code>speed</code>: 1 is normal, 0.25 is slow enough to catch a moment in a picture.</li></ul>
 <h2 id="material-get">material_get</h2>
-<p>Without a name, lists the materials of the project and the built-in ones. With a name, shows that material as it is written in its file, and what its numbered settings mean.</p>
+<p>Without a name, lists the materials of the project and the built-in ones. With a name, shows that material as it is written in its file, what its numbered settings mean, and for one with a shader file the values and images that the file offers, and what is wrong with the file.</p>
 <ul><li><code>material</code></li></ul>
 <h2 id="material-set">material_set</h2>
-<p>Changes a material, or makes a new one. Only the fields that are given change. Colors are linear, not sRGB. Built-in materials cannot be changed: make a copy with <code>from</code>. Give a material to an object with object_change and the component MeshRenderer, field material.</p>
-<ul><li><code>change</code>: As in a material file, for example (color: (0.8, 0.2, 0.1, 1.0), params: (0.4, 1.0, 0.0, 0.0)).</li><li><code>from</code>: For a new material: the material to copy, such as water, grass, &quot;snow and ice&quot; or one of the project's.</li><li><code>material</code>, needed: Such as materials/rock.material.ron, or just rock.</li></ul>
+<p>Changes a material, or makes a new one. Only the fields that are given change. Colors are linear, not sRGB. Built-in materials cannot be changed: make a copy with <code>from</code>. For a surface with code of its own, write a file such as shaders/glass.wgsl into the project (see the real-engine skill) and name it: (shader: Some(&quot;shaders/glass.wgsl&quot;), values: {&quot;fill&quot;: 0.5, &quot;tint&quot;: (0.8, 0.1, 0.1, 1.0)}, images: {&quot;dirt&quot;: &quot;images/dirt.png&quot;}). Values and images that are not named stay as they are, and the answer tells mistakes in the file. Give a material to an object with object_change and the component MeshRenderer, field material.</p>
+<ul><li><code>change</code>: As in a material file, for example (color: (0.8, 0.2, 0.1, 1.0), params: (0.4, 1.0, 0.0, 0.0)).</li><li><code>from</code>: For a new material: the material to copy, such as water, grass, &quot;snow and ice&quot;, toon or one of the project's.</li><li><code>material</code>, needed: Such as materials/rock.material.ron, or just rock.</li></ul>
 <h2 id="environment-get">environment_get</h2>
 <p>Shows the scene's sky, clouds and stars, light from the sky, fog, shadows, ambient occlusion, reflections and the look of the finished picture.</p>
 <h2 id="environment-set">environment_set</h2>
@@ -247,6 +258,8 @@
         <a href="../docs/2d.html">2D games</a>
         <a href="../docs/animation.html">Animation</a>
         <a href="../docs/landscape.html">Landscapes</a>
+        <a href="../docs/terrain.html">Ground to dig in</a>
+        <a href="../docs/shaders.html">Shaders</a>
         <a href="../docs/worlds.html">Worlds from text</a>
         <a href="../docs/interface.html">User interfaces</a>
         <a href="../docs/questions.html">Common questions</a>

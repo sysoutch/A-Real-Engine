@@ -408,9 +408,9 @@ Shows the project's settings: name, the icon of the exported game (an image of t
 
 ## project_files
 
-Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts and fonts. Also looks for files that were just written, so call it after adding files to the project folder.
+Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts, shaders and fonts. Also looks for files that were just written, so call it after adding files to the project folder.
 
-- `kind`: One of: scene, prefab, material, image, model, sound, script, font, sprite.
+- `kind`: One of: scene, prefab, material, image, model, sound, script, shader, font, sprite, ground.
 
 ## project_export
 
@@ -473,7 +473,7 @@ Shows one object in full: every component as it is written in the scene file, it
 
 ## objects_create
 
-Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Bush, Sun, Point light, 3D camera, Sprite, "Lamp (2D)", Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.
+Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Fir, Tree, Bush, Sun, Point light, 3D camera, Sprite, "Lamp (2D)", Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.
 
 - `objects`, needed
 
@@ -514,7 +514,7 @@ Selects objects in the editor and turns the scene view to them, so that the user
 
 Without a name, lists the prefabs and models of the project, how many objects of the scene are made from each, and which model has a low-poly version. With a name, shows the parts that prefab or model is made of.
 
-- `prefab`: Such as prefabs/coin.prefab.ron or models/tree.glb, or just coin.
+- `prefab`: Such as prefabs/coin.prefab.ron or models/chest.glb, or just coin.
 
 ## prefab_make
 
@@ -543,11 +543,11 @@ Makes the parts of an object that is made from a prefab or model ordinary object
 
 ## prefab_replace
 
-Makes objects use another prefab or model, such as the low-poly version of a tree. Each object keeps its place, its name if it was its own, the objects inside it and the components that were added to it.
+Makes objects use another prefab or model, such as the low-poly version of a chest. Each object keeps its place, its name if it was its own, the objects inside it and the components that were added to it.
 
 - `all_alike`: Also replace every other object of the scene that is made from the same prefab or model.
 - `objects`, needed
-- `with`, needed: The prefab or model to use instead, such as models/pine_low.glb. prefab_get lists them.
+- `with`, needed: The prefab or model to use instead, such as models/chest_low.glb. prefab_get lists them.
 
 ## interface_get
 
@@ -597,6 +597,33 @@ Changes single settings of an object's particle effect, and leaves the others al
 - `image`: An image of the project for the particles, such as images/leaf.png, or "none" for the picture in the settings.
 - `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
 - `set`: Settings by name, as particles_get shows them, for example {"rate": 60, "lifetime": [0.5, 1.2], "gravity": [0, 2, 0], "shape": "Cone(angle: 0.3, radius: 0.2)", "color": [[0, [1, 0.6, 0.2, 1]], [1, [1, 0, 0, 0]]]}.
+
+## terrain_make
+
+Makes ground of volume: land that can have caves, tunnels, arches and overhangs, and that players can dig in while the game runs. It is solid, and gets rock on walls, sand on ledges near water and grass on flat tops by itself. `arch` is a river with a rock arch over it and two tunnels lit from inside, `cliffs` a river between cliffs, both with water; then `hills` and `flat`. Shape it further with terrain_shape. Take away other flat ground at the same place. For whole landscapes from a description use world_build instead.
+
+- `cell`: How fine it is, in meters. 0.5 if left out. Half of that needs four times the memory and time.
+- `height`: From the lowest to the highest place it can reach, in meters. 32 if left out.
+- `length`: Along z in meters. 96 if left out.
+- `name`
+- `parent`: The object to put it inside of: a number or a name.
+- `seed`: Another number gives another landscape.
+- `shape`, needed: One of: flat, hills, cliffs, arch.
+- `width`: Along x in meters. 96 if left out.
+
+## terrain_shape
+
+Digs, adds, paints, smooths and flattens ground made of volume, in the order given, as one step for undo. A ball with `at` and `radius`; with `to`, a tunnel or a ridge from one place to the other; with `size`, a box. Overhangs and arches are made by digging into a wall from the side. Lamps with a warm PointLight make tunnels look good.
+
+- `object`: Needed only if there is more than one: its number or name.
+- `steps`, needed
+
+## terrain_get
+
+Says how large ground made of volume is, and shows a map of its heights with marks where caves, tunnels and overhangs are. With `at`, says whether that place is inside of the ground, and all floors above and below it, for putting objects or a player there.
+
+- `at`: x, y, z in the world.
+- `object`: Needed only if there is more than one: its number or name.
 
 ## model_generate
 
@@ -658,16 +685,16 @@ Plays one animation of an object in the scene view, to look at it with view_pict
 
 ## material_get
 
-Without a name, lists the materials of the project and the built-in ones. With a name, shows that material as it is written in its file, and what its numbered settings mean.
+Without a name, lists the materials of the project and the built-in ones. With a name, shows that material as it is written in its file, what its numbered settings mean, and for one with a shader file the values and images that the file offers, and what is wrong with the file.
 
 - `material`
 
 ## material_set
 
-Changes a material, or makes a new one. Only the fields that are given change. Colors are linear, not sRGB. Built-in materials cannot be changed: make a copy with `from`. Give a material to an object with object_change and the component MeshRenderer, field material.
+Changes a material, or makes a new one. Only the fields that are given change. Colors are linear, not sRGB. Built-in materials cannot be changed: make a copy with `from`. For a surface with code of its own, write a file such as shaders/glass.wgsl into the project (see the real-engine skill) and name it: (shader: Some("shaders/glass.wgsl"), values: {"fill": 0.5, "tint": (0.8, 0.1, 0.1, 1.0)}, images: {"dirt": "images/dirt.png"}). Values and images that are not named stay as they are, and the answer tells mistakes in the file. Give a material to an object with object_change and the component MeshRenderer, field material.
 
 - `change`: As in a material file, for example (color: (0.8, 0.2, 0.1, 1.0), params: (0.4, 1.0, 0.0, 0.0)).
-- `from`: For a new material: the material to copy, such as water, grass, "snow and ice" or one of the project's.
+- `from`: For a new material: the material to copy, such as water, grass, "snow and ice", toon or one of the project's.
 - `material`, needed: Such as materials/rock.material.ron, or just rock.
 
 ## environment_get
@@ -2385,17 +2412,19 @@ for how to write scripts. Arguments in brackets can be left out.
 - `loading.is_ready(name)`: Whether a scene, a prefab, a model or an image is loaded with everything in it. Until then it can be used already, but it is not shown, or only parts of it
 - `loading.progress([name])`: How much of a scene, a prefab, a model or an image is loaded, from 0 to 1. Without a name, how much of the whole game
 - `loading.start(name)`: Loads a scene, a prefab, a model or an image before all others, because the game needs it soon
+- `material.get(material, name)`: A value of a material's shader file
+- `material.set(material, name, [value])`: Changes a value of a material's shader file for everything that has the material, until the game ends: `material.set("glass", "tint", "#c2410c")`. Without a value it is as the shader file says
 - `particles.play(effect, place, [options])`: Shows `"fire"`, `"embers"`, `"smoke"`, `"sparks"`, `"explosion"`, `"snow"`, `"rain"`, `"splash"`, `"magic"`, `"glitter"`, `"confetti"` or `"dust"` once. Options: `scale`
 - `physics.at(place)`: A list of the objects with a collider around a point, for example under the mouse
 - `physics.near(place, radius, [ignore])`: A list of the objects with a collider that reach into a ball or circle
 - `physics.raycast(origin, direction, [distance], [ignore])`: The first thing in a direction, or nil: a table with `object`, `point`, `normal` and `distance`
 - `physics.set_gravity(gravity)`: Normally `vec(0, -9.81, 0)`. Use `vec()` for a game seen from above
 - `quality.auto(on)`: With `true` the picture gets cheaper by itself when the game stays below 50 pictures a second: first a 3D picture is drawn smaller, and larger again when there is room, then the quality steps down. It never steps up by itself, except on phones and tablets: there it starts low and goes up while the game is fast
-- `quality.get()`: How much the picture may cost on this computer: `"low"`, `"medium"`, `"high"` or `"ultra"`
+- `quality.get()`: How much the picture may cost on this computer: `"lowest"`, `"low"`, `"medium"`, `"high"` or `"ultra"`
 - `quality.is_auto()`: Whether the quality steps down by itself
 - `quality.part(part)`: How fine one part of the picture is: `"off"`, `"low"`, `"medium"`, `"high"` or `"ultra"`. The parts are resolution, antialiasing, shadows, water, snow, plants, ground, soft edges, corner shade, glow, reflections, clouds and models
 - `quality.resolution()`: How much of the window's width and height is drawn now, 0 to 1. Texts and buttons are always drawn in full
-- `quality.set(name)`: Changes the quality to `"low"`, `"medium"`, `"high"` or `"ultra"`, for example from a settings menu
+- `quality.set(name)`: Changes the quality to `"lowest"`, `"low"`, `"medium"`, `"high"` or `"ultra"`, for example from a settings menu
 - `quality.set_part(part, name)`: Sets one part of the picture on its own, such as `"shadows"` to `"low"`. With `"auto"` it goes with the quality again
 - `quality.textures(size)`: How large the images on models are: `"full"`, `"half"`, `"quarter"`, or `"auto"` to go with the quality. Smaller ones need less memory. Can change while the game runs
 - `save.read(name)`: What save.write kept under this name, or nil
@@ -2406,6 +2435,19 @@ for how to write scripts. Arguments in brackets can be left out.
 - `sky.set(name)`: Gives the game a ready-made sky and turns its sun to suit: Clear, Fair, Overcast, Storm, Golden hour, Sunset, Night, Aurora or Candy
 - `style.get()`: How the game is drawn: `"stylized"`, `"low poly"` or `"pixel art"`
 - `style.set(name)`: Draws the whole game `"stylized"`, `"low poly"` with flat facets and plain colors, or in 2D `"pixel art"` with the images whose names end with `_pixel`
+- `terrain.add(place, radius, [kind], [rough])`: Adds a ball of ground. `kind` is "auto", "grass", "sand", "rock", "earth" or "bare". Gives how many cubic meters were added
+- `terrain.changes()`: Everything that was dug, added and painted since the scene started, as text. Keep it with save.write
+- `terrain.depth(place)`: How many meters a place is inside the ground, negative outside, or nil without a Terrain. Only exact close to the surface
+- `terrain.dig(place, radius, [rough])`: Digs a ball out of the ground of a Terrain. `rough`, 0 to 1, makes the walls uneven. Gives how many cubic meters went away, 0 when nothing was there
+- `terrain.flatten(place, radius, [seconds])`: Brings the ground around a place to its height, as a brush does that is held there for some seconds (0.25)
+- `terrain.floor(place)`: The height of the first floor below a place, also inside of caves, or nil
+- `terrain.is_solid(place)`: Whether a place is inside the ground
+- `terrain.kind(place)`: What the ground is painted with there: "auto", "grass", "sand", "rock", "earth" or "bare" for what was dug free. Nil where no ground is
+- `terrain.paint(place, radius, kind)`: Changes what the ground around a place is made of, without its shape. "auto" lets height and slope decide again
+- `terrain.reset()`: Undoes everything that was dug, added and painted since the scene started
+- `terrain.restore(changes)`: Brings back what terrain.changes gave
+- `terrain.smooth(place, radius, [seconds])`: Takes bumps and edges away, as a brush does that is held there for some seconds (0.25)
+- `terrain.tunnel(from, to, radius, [rough])`: Digs a round tunnel between two places. Gives how many cubic meters went away
 - `time.delta()`: Seconds since the last frame
 - `time.now()`: Seconds since the game started
 - `time.set_speed(speed)`: 1 is normal, 0.5 is slow motion, 0 stops everything
@@ -2455,6 +2497,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object:emit(on)`: Starts or stops the object's ParticleEmitter
 - `object:fade(opacity, [seconds])`: Changes the opacity of an interface element and everything inside over some time, or 0.3 seconds: `panel:fade(0)`
 - `object:get(component)`: A copy of a component's settings as a table, or nil if it has no such component
+- `object:get_shader(name)`: A value of the shader file that the object's material names
 - `object:keep()`: Keeps the object and everything inside when another scene is loaded
 - `object:look_at(place)`: Turns towards a place in the world
 - `object:play(animation, [options])`: Changes to an animation of the object or of what belongs to it. Does nothing if it is playing already. Options: `fade` in seconds, `speed`, `loop` and `restart`
@@ -2463,6 +2506,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object:remove(component)`: Takes a component away
 - `object:set(component, [changes])`: Changes some settings of a component, and adds it if it is missing: `object:set("PointLight", { intensity = 5 })`
 - `object:set_force(force)`: Pushes a body all the time, until it is changed
+- `object:set_shader(name, [value])`: Changes a value of the shader file that the object's material names, only for this object and everything inside it: `object:set_shader("fill", 0.5)`. Takes a number, a vector, a list of numbers, or for colors also `"#c2410c"`. Without a value it is as the material says again
 - `object:stop_over()`: Ends what `play_over` started
 - `object:teleport(place)`: Moves a body somewhere else without touching what is in between, and stops it
 - `object:trigger(value)`: Sets off the rules in AnimationStates that wait for this trigger, for one frame
@@ -2506,17 +2550,19 @@ input.touch(): boolean
 loading.isReady(name: string): boolean
 loading.progress(name?: string): number
 loading.start(name: string): void
+material.get(material: string, name: string): number | Vector | number[] | null
+material.set(material: string, name: string, value?: number | Vector | number[] | string | null): void
 particles.play(effect: string, place: Vector, options?: { scale?: number }): void
 physics.at(place: Vector): Entity[]
 physics.near(place: Vector, radius: number, ignore?: Entity | null): Entity[]
 physics.raycast(origin: Vector, direction: Vector, distance?: number | null, ignore?: Entity | null): { object: Entity; point: Vector; normal: Vector; distance: number } | null
 physics.setGravity(gravity: Vector): void
 quality.auto(on: boolean): void
-quality.get(): "low" | "medium" | "high" | "ultra"
+quality.get(): "lowest" | "low" | "medium" | "high" | "ultra"
 quality.isAuto(): boolean
 quality.part(part: QualityPart): QualityDetail
 quality.resolution(): number
-quality.set(name: "low" | "medium" | "high" | "ultra"): void
+quality.set(name: "lowest" | "low" | "medium" | "high" | "ultra"): void
 quality.setPart(part: QualityPart, name: QualityDetail | "auto"): void
 quality.textures(size: "auto" | "full" | "half" | "quarter"): void
 save.read(name: string): any
@@ -2527,6 +2573,19 @@ scene.restart(): void
 sky.set(name: string): void
 style.get(): "stylized" | "low poly" | "pixel art"
 style.set(name: "stylized" | "low poly" | "pixel art"): void
+terrain.add(place: Vector, radius: number, kind?: "auto" | "grass" | "sand" | "rock" | "earth" | "bare", rough?: number): number
+terrain.changes(): string
+terrain.depth(place: Vector): number | null
+terrain.dig(place: Vector, radius: number, rough?: number): number
+terrain.flatten(place: Vector, radius: number, seconds?: number): void
+terrain.floor(place: Vector): number | null
+terrain.isSolid(place: Vector): boolean
+terrain.kind(place: Vector): "auto" | "grass" | "sand" | "rock" | "earth" | "bare" | null
+terrain.paint(place: Vector, radius: number, kind: "auto" | "grass" | "sand" | "rock" | "earth" | "bare"): void
+terrain.reset(): void
+terrain.restore(changes: string): void
+terrain.smooth(place: Vector, radius: number, seconds?: number): void
+terrain.tunnel(from: Vector, to: Vector, radius: number, rough?: number): number
 time.delta(): number
 time.now(): number
 time.setSpeed(speed: number): void
@@ -2572,6 +2631,7 @@ object.destroy(): void
 object.emit(on: boolean): void
 object.fade(opacity: number, seconds?: number): void
 object.get(component: string): any
+object.getShader(name: string): number | Vector | number[] | null
 object.keep(): void
 object.lookAt(place: Vector): void
 object.play(animation: string, options?: { fade?: number; speed?: number; loop?: boolean; restart?: boolean }): void
@@ -2580,6 +2640,7 @@ object.push(impulse: Vector): void
 object.remove(component: string): void
 object.set(component: string, changes?: Record<string, unknown>): void
 object.setForce(force: Vector): void
+object.setShader(name: string, value?: number | Vector | number[] | string | null): void
 object.stopOver(): void
 object.teleport(place: Vector): void
 object.trigger(value: string): void
@@ -2676,7 +2737,7 @@ the **distance** set in its **LowPoly** component, and never at zero, because it
 looks different: from afar, models get simpler versions of themselves instead.
 Both files need the same number of parts.
 
-The **Game** tab has a quality picker: Low, Medium, High and Ultra show the
+The **Game** tab has a quality picker: Lowest, Low, Medium, High and Ultra show the
 scene as a weaker or stronger computer would. **Auto** acts while the game plays
 and stays below 50 pictures a second. First it draws a 3D picture smaller, down
 to 60 percent of the usual width and height, and stretches it. Texts, buttons
@@ -2685,7 +2746,8 @@ again, and waits longer each time that was too much. If a smaller picture is not
 enough, or does not help, the quality steps down one level. Below 25
 pictures a second it does not wait and steps down every few seconds. It never steps up by
 itself, except in browsers on phones and tablets: there a game starts on Low with a
-small picture, and goes up to Medium and High while it stays fast. 2D games start with
+small picture, goes up to Medium and High while it stays fast, and down to Lowest if
+it must. 2D games start with
 the full picture there too, and only get smaller if the phone is too slow. **Details** shows how much is drawn now, and a resolution that you chose
 there stays. Quality is a setting of the player's computer, so it is not saved with
 the scene. Scripts read and change it with `quality.get()`, `quality.set(name)`,
@@ -2708,14 +2770,14 @@ medium, high and ultra, and `"auto"` lets the part go with the quality again.
 | `snow` | Bumps, cracks deep in the ice, and glitter |
 | `plants` | How much grass is drawn, and how far away it [thins out](https://arealengine.com/docs/landscape.md#large-meadows) |
 | `ground` | Stones that stand out, from high on, and from farther away with ultra |
-| `soft edges` | Colors run into each other where things touch. Off with every quality, because it costs a lot |
+| `soft edges` | Colors run into each other where things touch. Low with every quality, because finer ones cost a lot, and off with Lowest |
 | `corner shade` | Darker corners, off or high |
 | `glow` | Bright things shine over their edges, off or high. Off also skips the picture that keeps true light |
 | `reflections` | Mirror images on water and polished things, off or high |
 | `clouds` | How fine clouds are |
 | `models` | How far away models keep all their triangles |
 
-![The same scene on Low, Medium, High and Ultra quality](https://arealengine.com/img/docs/quality.webp "The same place on all four levels.")
+![The same scene on Low, Medium, High and Ultra quality](https://arealengine.com/img/docs/quality.webp "The same place on four of the five levels. Lowest halves the picture and leaves out shadows.")
 
 **Images** next to it sets how large the images on models are: full, half or a
 quarter of the width and height. A quarter needs a sixteenth of the memory. Auto
@@ -2758,7 +2820,7 @@ Right-click an object that was made from a model or prefab:
 - **Replace all like this…** does the same for every object in the scene that
   was made from the same one. Undo takes it back in one step.
 
-![A list of models with pictures, to choose what takes the place of an object](https://arealengine.com/img/docs/replace.webp "Replacing every tree of one kind.")
+![A list of models with pictures, to choose what takes the place of an object](https://arealengine.com/img/docs/replace.webp "Replacing every rock of one kind.")
 
 The object stays where it is, with its place in the hierarchy and the objects
 inside it. It keeps its name, unless that was the name of the old model, then
@@ -3188,9 +3250,13 @@ cargo run -p real_engine --example shaders
 Fly with WASD, Q and E and the right mouse button. The number keys jump to places
 worth seeing, such as the view from below the water.
 
+For caves, cliffs and ground that players dig in, see
+[Ground to dig in](https://arealengine.com/docs/terrain.md).
+
 In the editor, make a material with **New material** and pick its **Surface**.
 In code, start from `Material::water()`, `Material::snow_ice()`,
-`Material::grass()` or `Material::ground()`.
+`Material::grass()` or `Material::ground()`. A surface for a [cartoon
+look](#cartoon-look) is `Material::toon(color)`.
 
 ![A meadow with tall grass, bushes and pines next to a pond, with snowy hills behind](https://arealengine.com/img/landscape.webp "All of these surfaces in one place. You can fly through it in the browser.")
 
@@ -3271,9 +3337,9 @@ Where two things touch, their colors run into each other a little: a rock into
 the sand, a step into the street. **Soft edges** in the scene's environment is how
 far, in meters, and zero turns it off.
 
-They cost more than most other parts of the picture, so no quality level shows
-them by itself. Turn them on in the **Game** tab under **Details**, or in a
-script with `quality.set_part("soft edges", "high")`. The choices are off, low,
+Every quality but Lowest shows them on low. Finer ones look softer and cost more
+than most other parts of the picture. Choose them in the **Game** tab under
+**Details**, or in a script with `quality.set_part("soft edges", "high")`. The choices are off, low,
 high and ultra. The low-poly style never has them.
 
 To keep one thing hard, give it an **Edge blend** component with the amount 0. It
@@ -3313,18 +3379,100 @@ sets it on its own.
 This is done for the camera's picture in the stylized look. The blades have to be
 in one mesh, as `Mesh::grass`, `Mesh::grass_spots` and `Mesh::bushes` make them.
 
-### Flowers and bushes
+### Flowers
 
 Every grass mesh has flowers among its blades. **Flowers** on the material says
 which share of them shows, from none to all, and **Flower color** sets their
 color. A third of them are nearly white, a third have that color and a third a
 neighbor of it, so a meadow never looks sown in rows.
 
-A **Bush** from the Add menu is a round bush of single leaves. In code,
-`Mesh::bushes` scatters many of them over an area. Bushes use a grass material
-too, so they sway in the wind, give way to anything with a `Presence`, and carry
-blossoms when **Flowers** is above zero. The material `bush` that comes with the
-engine is darker and calmer than `grass`.
+In code, `Mesh::bushes` scatters low, round bushes of single leaves over a large
+area as one mesh. They use a grass material, such as `bush`, which is darker and
+calmer than `grass`.
+
+## Trees and bushes
+
+Firs, leafy trees and bushes are built in. They need no model files: each grows
+from a few numbers, the trunk and the crown as two separate parts. Add one with
+**Create > Plants**, which has a **Fir**, a **Snowy fir**, a **Tree**, an
+**Autumn tree**, a **Blossoming tree** and a **Bush**. All of them are an object
+with the component `Plant`, and every number can be changed afterwards:
+
+| Field | What it does |
+| --- | --- |
+| `kind` | `Fir`, `Leafy` or `Bush` |
+| `seed` | Another number gives another plant of the same kind |
+| `height`, `width` | The size of the whole plant, in meters |
+| `trunk` | The radius of the trunk, in meters |
+| `bare` | The part of the height below the crown, from 0 to 1 |
+| `lean` | How far the top leans to the side |
+| `fullness` | How many boughs or leaves. Usual is 1 |
+| `leaf_color`, `wood_color` | Their colors. Shade and sunlit tips are mixed from them |
+| `snow` | How much snow lies on it, from 0 to 1 |
+| `blossoms`, `blossom_color` | Flowers between the leaves. Firs have none |
+| `wind` | How far the crown sways. Usual is 1, and 0 stands still |
+| `solid` | The trunk stops what runs into it. Bushes never do |
+| `toon` | Drawn like a cartoon, see [Cartoon look](#cartoon-look) |
+
+- What a scene file leaves out gets the usual value of that kind, so
+  `"Plant": (kind: Leafy, seed: 3)` is a whole tree.
+- Plants with the same numbers share everything. For a forest, use three or four
+  seeds, and turn and scale the objects, instead of giving each its own seed.
+- Each plant has a version with flat facets, which the low-poly style shows.
+- Bushes give way to anything with a `Presence`, like grass does.
+
+In code, spawn a `Plant` from the crate `real_plants`:
+
+```rust
+commands.spawn((
+    Plant { seed: 2, snow: 0.7, ..Plant::fir() },
+    Transform::from_xyz(4.0, 0.0, -2.0),
+));
+```
+
+It grows when the component is inserted, so insert it again to change it. The
+example `cargo run -p real_demos --example plants` shows many of them.
+
+## Cartoon look
+
+The surface **Toon** draws a thing like a cartoon, whatever its shape. Built in
+are `toon`, `toon smooth`, `toon bands`, `toon dots` and `toon hatching`: pick one
+as an object's material, or copy it to change it. To see them all, with houses,
+trees and a character, by day and by night:
+
+```
+cargo run -p real_demos --example toon
+```
+
+- **Shade color** is what the color is multiplied with in the shade. A cool violet
+  or blue looks more alive than gray. Shadows of other things get it too.
+- **Steps** is the number of colors from light to shade, from 2 to 6, and
+  **Softness** turns crisp edges into a smooth ramp.
+- **Amount of shade** moves the border of light and shade.
+- **Highlight** is the size of the bright patch, and **Rim light** the light
+  around the edge. 0 leaves them out.
+- **Shade drawn with** takes dots, lines or hatching instead of plain color. They
+  grow as it gets darker, and keep their size on the screen.
+- **Outline** draws a line around the thing, in its own color. The width is in
+  pixels of a picture that is 1080 high, and gets thinner far away. Ordinary
+  materials, and snow and ice, can have one too, but not things with holes or
+  glass.
+- Pictures for color, bumps and glow work as on ordinary materials.
+- Together with the low-poly style, every facet gets one plain step.
+
+A model keeps its own materials. To make it a cartoon, unpack it, choose **Edit
+material** on a part, make a copy and set its **Surface** to Toon. The pictures
+stay. Plants have the field `toon` for it.
+
+In code:
+
+```rust
+let blue = Material::toon(srgb(0.3, 0.7, 0.95))
+    .with_steps(3, 0.0)
+    .with_shade(Vec3::new(0.4, 0.35, 0.8))
+    .with_shade_pattern(ShadePattern::Dots, 1.0)
+    .with_outline(Vec3::ZERO, 4.0);
+```
 
 ## Snow and trails
 
@@ -3402,7 +3550,7 @@ Smooth things mirror what is on the screen:
 [![The camera moves around a polished floor that mirrors pillars and a golden ball](https://arealengine.com/clips/mirror.webp "A polished floor.")](https://arealengine.com/clips/mirror.mp4)
 
 Things that mirror show up in each other too, but without what they mirror
-themselves. Only things that are on the screen can be mirrored. Where an image would show
+themselves. Outlines of a cartoon look are not part of mirror images. Only things that are on the screen can be mirrored. Where an image would show
 something else, the sky shows instead. **Mirror images** in the scene's
 environment turns all of this off, which helps on phones and old computers.
 
@@ -3485,6 +3633,367 @@ On phones and old computers, use low shadow detail and turn corner shade off.
 
 ---
 
+# Ground to dig in
+
+Ground made of volume can have caves, tunnels, arches and overhangs, and players
+can dig in it while the game runs. It is solid, it gets rock on its walls, sand
+near water and grass on flat tops by itself, and grass and flowers stand on it.
+
+![A river between cliffs with a rock arch, a cave with a torch, and a pickaxe in the hand of the player](https://arealengine.com/img/docs/terrain.webp "Cliffs, a cave and an arch from one of the starting shapes.")
+
+## Make ground
+
+Choose one under **Create > Ground**, and it appears in the scene:
+
+- **Flat ground**: a level field with rock below.
+- **Hills**
+- **Cliffs and river**: a river between two cliffs, with ledges.
+- **Rock arch and tunnels**: a river, a rock arch over it, and tunnels
+  lit from inside.
+
+The two with a river bring their water. The ground is a file in the project's
+`terrain` folder, and appears under **Grounds** in the content. It is 96 meters
+wide and long.
+
+A new 3D project has a lawn at height zero. Where new ground reaches down below
+that, as rivers do, the lawn covers it: the editor says so, and you delete the lawn.
+
+## Shape it
+
+Press **T**, or the shovel in the bar of tools. A ring on the ground shows what
+the brush reaches.
+
+![The editor with the bar of brushes and a ring on the ground where the brush digs](https://arealengine.com/img/docs/shape-ground.webp "Digging in the editor.")
+
+| Key | Brush |
+| --- | --- |
+| **1** | Add ground |
+| **2** | Dig |
+| **3** | Smooth |
+| **4** | Flatten, to the height where you started |
+| **5** | Paint |
+
+- **[** and **]** make the brush smaller and larger.
+- Hold **Ctrl** to dig while you add, and the other way around. Hold **Shift** to
+  smooth.
+- Dig into a wall sideways for a cave, and go on to the other side for a tunnel.
+  To make an overhang, add ground to a wall high up, or dig its foot away.
+- Every stroke is one step for **Ctrl+Z**. Saving the scene saves the ground.
+
+Paint puts grass, sand, rock or earth where you want it, whatever the slope.
+**Auto** gives a place back to height and slope.
+
+## What it is made of
+
+Select the ground to change its material. **terrain** and **terrain with beach**
+are ready-made. A copy of your own has the colors of grass, rock, sand and earth,
+the size of the details, how strong the bumps are, below which height sand lies,
+how steep a place may be until rock shows, and how clear the layers in the rock
+are.
+
+Pictures are laid on from three sides, so nothing is stretched on walls.
+
+The ground also has a material for its **grass**. That one decides how high the
+blades are and which color the flowers have. Without it no blades stand there.
+
+## Dig while the game runs
+
+![A hole in a cliff with dust and sparkling crystals around it](https://arealengine.com/img/docs/digging.webp "Gem digger: the hole was dug while playing.")
+
+In Lua:
+
+```lua
+local Digger = {}
+
+function Digger:update()
+    if input.mouse_pressed("left") then
+        local camera = find("Camera")
+        local hit = physics.raycast(camera.world_position, camera.forward, 5, self.entity)
+        if hit and terrain.dig(hit.point, 1.2, 0.5) > 0 then
+            particles.play("dust", hit.point)
+        end
+    end
+end
+
+return Digger
+```
+
+The last number makes the walls uneven, from 0 for smooth to 1. `terrain.dig`
+gives how many cubic meters went away, so that a game can count what a player
+carries. `terrain.tunnel` digs from one place to another, and `terrain.add`,
+`terrain.smooth`, `terrain.flatten` and `terrain.paint` do what the brushes do.
+
+Ask what is there with `terrain.is_solid(place)`, `terrain.kind(place)`,
+`terrain.depth(place)` and `terrain.floor(place)`. In C# the same functions are in
+`Terrain`, such as `Terrain.Dig(place, 1.2f, 0.5f)`. In JavaScript two words are
+written together, as in `terrain.isSolid(place)`. All of them are in the
+[script functions](https://arealengine.com/docs/script-api.md).
+
+What is solid changes with the ground, so characters fall into holes and walk
+through new tunnels at once.
+
+## Keep what players dug
+
+A scene that starts again has its ground back as it was. To keep the changes:
+
+```lua
+save.write("dug", terrain.changes())
+
+-- When the game starts the next time:
+local dug = save.read("dug")
+if dug then
+    terrain.restore(dug)
+end
+```
+
+Only the changed parts are kept. `terrain.reset()` undoes them.
+
+## In Rust
+
+The crate is `real_terrain`:
+
+```rust
+let hole = real_terrain::Form::Ball { at: place, radius: 2.0 };
+let amount = real_terrain::dig(world, &hole, 0.5);
+```
+
+`real_terrain::make` gives one of the starting shapes. The example at the top of
+`crates/real_terrain/src/lib.rs` puts it in a game.
+
+## Gem digger
+
+`games/gem_digger` is a small game with all of this: a river with a rock arch,
+tunnels with torches, and seven crystals hidden in the rock. Open it in the editor,
+or play it:
+
+```
+cargo run -p real_demos --example gem_digger
+```
+
+## Good to know
+
+- One place of the ground is half a meter wide. Holes with a radius below one
+  meter get rough, and walls thinner than a meter may vanish.
+- The underside is open. Keep players from digging through, as `digger.lua` of Gem
+  digger does with its `lowest`.
+- It is dark inside of caves. Put lights there.
+- Far away, the ground is drawn with fewer triangles by itself.
+- Phones that refuse the full picture of the ground show a simpler one.
+
+---
+
+# Shaders
+
+A shader file changes how a material looks, or where the corners of a mesh are,
+with a few lines of code that run on the graphics card. Light, shadows, fog,
+reflections and the quality levels are added by the engine. The language is
+[WGSL](https://www.w3.org/TR/WGSL/), and it works on Windows and in browsers with
+WebGPU and WebGL2.
+
+To see what is possible, open the project `games/custom_shaders` in the editor, or
+start it with:
+
+```
+cargo run -p real_demos --example custom_shaders
+```
+
+Click the wall to shoot at it, or a glass to drink from it.
+
+## The first one
+
+1. Choose **Add > New shader…** in the **Assets** tab, and give it a name. The file
+   opens in your code editor.
+2. Drag it from the tab onto an object. Or open a material and pick the file under
+   **Shader**.
+3. Change the file and save it. The scene shows the new version at once, also while
+   the game runs.
+
+```wgsl
+value tint: color = #c2410c;            // The color of the stripes
+value stripes: f32 = 4.0 in 1.0..20.0;  // How many there are per meter
+
+fn surface(at: Place, look: Look) -> Look {
+    var out = look;
+    let stripe = step(0.5, fract(at.world.y * stripes));
+    out.color = mix(look.color, tint.rgb, stripe);
+    return out;
+}
+```
+
+`look` arrives with what the material has set: its color, texture, roughness and so
+on. Change what you like and give it back. Only materials with the surface **Lit** can
+have a shader file.
+
+![The editor with a material that has a shader file, and its values in the inspector](https://arealengine.com/img/docs/shaders.webp "The values of the file appear in the inspector.")
+
+## What `surface` gets and gives
+
+| `at` | |
+|---|---|
+| `at.world` | The place in the world, in meters |
+| `at.local` | The place inside the mesh |
+| `at.uv` | The place on the texture, from 0 to 1 |
+| `at.normal` | Where the surface faces |
+| `at.view`, `at.distance` | The direction to the camera, and how far it is |
+| `at.origin` | Where the object is. Good for making each one a little different |
+| `at.color` | The color that is painted into the mesh |
+| `at.pixel` | The place on the screen, in pixels |
+| `at.front` | Whether it is seen from outside |
+| `at.time` | Seconds since the start |
+
+| `look` | |
+|---|---|
+| `look.color` | The color, as light: 0.2 looks like a middle gray |
+| `look.alpha` | 0 is see-through. The material's **See-through** says how it is used |
+| `look.normal` | Where the surface faces, for the light. `bumped(at, direction)` adds a normal map or your own bumps |
+| `look.metal`, `look.roughness` | From 0 to 1 |
+| `look.shade` | 0 where nothing from around gets in, such as deep inside a hole |
+| `look.glow` | Light of its own |
+| `look.behind` | What shows through, from `behind`. See [Glass](#glass) |
+
+These functions are there too:
+
+| | |
+|---|---|
+| `noise(place)` | Soft random numbers from 0 to 1 for a `vec2` |
+| `fbm(place)` | The same with finer and finer detail, like clouds |
+| `hash2(place)` | A random number that is different everywhere |
+| `bumped(at, direction)` | The normal, turned by a direction: X to the right of the texture, Y to its top, Z out of the surface |
+| `behind(at, bend)` | What is behind the surface, moved by a part of the picture's height |
+| `on_screen(direction)` | How a direction in the world looks on the screen, for `behind` |
+
+## Values and images
+
+Values are written at the top of the file, each in one line. They appear in the
+inspector, and the comment behind them is their help.
+
+```wgsl
+value fill: f32 = 0.7 in 0.0..1.0;   // A slider, because it has a range
+value wind: vec2 = (1, 0);           // Also vec3 and vec4
+value tint: color = #c0182a;         // tint.rgb and tint.a
+image scratches;                     // Read it with scratches(at.uv)
+image bumps: data;                   // For numbers such as normal maps
+```
+
+A file can have 16 values and 2 images, next to the textures that every
+material has. An image that is not chosen is white, and one
+with `data` is an even normal map: `bumped(at, bumps(at.uv).xyz * 2.0 - 1.0)`.
+
+There are three places for a value, and the last one that is set counts:
+
+1. The shader file has the usual one.
+2. A material can have its own. Names that were changed are blue, and the arrow next to
+   them takes the usual one back.
+3. A single object can have its own, with the component **Shader values**. Objects with
+   the same material are still drawn together.
+
+## Changing values from scripts
+
+```lua
+self.entity:set_shader("fill", health / 100)
+self.entity:set_shader("tint", "#3fae2a")
+self.entity:set_shader("wind", { 1, 0.5 })
+self.entity:set_shader("fill")                 -- takes the usual one back
+local fill = self.entity:get_shader("fill")
+
+-- For everything with a material:
+material.set("materials/banner.material.ron", "wind", 0.4)
+```
+
+In C#, these are `Entity.SetShader("fill", 0.5f)`, `Entity.GetShader("fill")`,
+`Material.Set(…)` and `Material.Get(…)`. `set_shader` also reaches everything inside the
+object, so it works on a model with many parts.
+
+## Moving corners
+
+```wgsl
+fn vertex(point: Point) -> Point {
+    var out = point;
+    out.position.y += sin(point.position.x * 4.0 + point.time * 2.0) * 0.1;
+    return out;
+}
+```
+
+`point` has `position` and `normal` in the world, `local`, `uv`, `color`, `origin` and
+`time`. The shadow moves too, but an outline cannot:
+a material whose shader file has `vertex` is drawn without one. A file can have
+`surface`, `vertex` or both.
+
+A mesh only bends where it has corners: a plane with two triangles stays flat. Things
+that move more than 3 meters from their mesh may disappear at the edge of the picture.
+
+## Mistakes
+
+A mistake is written to the console with the line in your file, such as
+`shaders/liquid.wgsl: line 12: …`. The material's inspector shows it too, and the
+file gets the mark **Mistake** in the **Assets** tab. Until it is mended, objects with
+the shader are pink and black. The game goes on.
+
+A shader file cannot have bindings (`@group`) or entry points (`@fragment`).
+
+## Examples
+
+All of these are in `games/custom_shaders/shaders`.
+
+![A striped banner on a wall with bullet holes, three glasses with colored liquids and a pane of green glass in front of a figure](https://arealengine.com/img/docs/own-shaders.webp "All of the examples in one scene.")
+
+### A liquid that shows a number
+
+`liquid.wgsl` cuts a closed mesh off at a level. **See-through** is **Holes** with
+**Holes below** at 0.5, and **Show both sides** is on. Where the front is cut away, one sees the inside
+of the back. It is painted like the surface of the liquid:
+
+```wgsl
+out.alpha = 0.5 + (level - at.world.y) * 20.0;
+if !at.front {
+    out.normal = vec3(0.0, 1.0, 0.0);
+}
+```
+
+The script `drink.lua` sets `fill` to the number, and lets the surface swing with `tilt`.
+
+### Glass
+
+`glass.wgsl` needs **See-through: Glass**. `behind` gives the picture without the glass, a
+little moved:
+
+```wgsl
+let seen = behind(at, on_screen(out.normal) * -bend);
+out.behind = vec4(seen.rgb * tint.rgb, seen.a);
+```
+
+The last number is 0 where that picture is not made, as with low quality. The glass is
+then blended over what is behind it with `color` and `alpha`, so set those too. Other
+see-through things are not seen through glass.
+
+### Bullet holes
+
+`bullet_hole.wgsl` goes onto a small plane that a script puts where a ray hits. `vertex`
+lifts it a little off the wall, and `at.origin` makes every hole look different. Hundreds
+of them have one material, and are drawn at once.
+
+```lua
+local ray = camera.ray()
+local hit = physics.raycast(ray.origin, ray.direction, 100)
+if hit then
+	local n = hit.normal
+	spawn("bullet_hole", hit.point, vec(math.deg(math.acos(n.y)), math.deg(math.atan(n.x, n.z)), 0))
+end
+```
+
+### Cloth in the wind
+
+`banner.wgsl` moves the corners of a plane that has many of them, and paints stripes with
+smooth edges.
+
+## What it costs
+
+A shader file is a program of its own, which is built when it is first seen. That takes a
+moment in a browser, so use one file for many materials instead of one file each. Things
+whose corners move, or which have holes, draw their shadow in every picture.
+
+---
+
 # Worlds from text
 
 Write what a landscape is made of, such as a stream, a lane, a house next to it
@@ -3546,13 +4055,15 @@ The files are in `worlds/<name>/`:
 | `land.glb`, `ground.png` | The ground, its water and its colors | renewed |
 | `ground.material.ron`, `water.material.ron` | How they look | kept |
 | `tree_oak.prefab.ron` and others | One for each kind of thing | kept |
-| `tree_oak.glb` and others | The simple shape of each kind | renewed |
+| `house_small.glb` and others | The simple shape of each kind, except plants | renewed |
 
 - The ground is solid, and so are the things that Via calls solid. A tree is
   solid only at its trunk.
-- Trees, bushes, houses and rocks are simple shapes at first. To use a better
+- Trees and bushes grow by themselves: each is a `Plant`, see
+  [Landscapes](https://arealengine.com/docs/landscape.md#trees-and-bushes), in the size and color Via gives.
+- Houses and rocks are simple shapes at first. To use a better
   model, open the prefab of that kind and put your model in place of the shape.
-  Every tree in the world changes, and building again keeps it.
+  Every house of that kind changes, and building again keeps it.
 - Points with a name become empty objects in **Places**. Scripts can find them,
   for example to know where the player starts.
 - One can dive in a flat pond. A stream that runs downhill has no single level,

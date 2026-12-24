@@ -97,6 +97,7 @@ cargo fmt --check
   slows hidden pages. Measure in a Chrome window of its own.
 - Clips on the website: `python website/tools/clips.py [name]` films them anew.
   Pictures and clips of the guides: `python website/tools/docs_pictures.py [guide]`.
+  Pictures of the front page: `python website/tools/pictures.py [part]`.
   After either, or after changing a picture in `website/img`, run
   `python website/tools/small.py` for the smaller sizes, then `update.mjs`.
 - A guide's pictures are plain Markdown with a caption:

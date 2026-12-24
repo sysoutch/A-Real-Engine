@@ -169,7 +169,7 @@ Right-click an object that was made from a model or prefab:
 - **Replace all like this…** does the same for every object in the scene that
   was made from the same one. Undo takes it back in one step.
 
-![A list of models with pictures, to choose what takes the place of an object](../website/img/docs/replace.webp "Replacing every tree of one kind.")
+![A list of models with pictures, to choose what takes the place of an object](../website/img/docs/replace.webp "Replacing every rock of one kind.")
 
 The object stays where it is, with its place in the hierarchy and the objects
 inside it. It keeps its name, unless that was the name of the old model, then
