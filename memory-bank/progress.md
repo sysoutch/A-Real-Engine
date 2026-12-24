@@ -20,6 +20,8 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   slowed down to a quarter: 7, 13 and 10 ms.
   One test shoots and melts from Lua, TypeScript and C#.
   Not checked: a real phone, macOS, Linux. Not done: the pages for the website.
+  Found while testing, and not from this: the Lua library (`omnilua` 0.7.6) sometimes ends
+  the test program of `real_demos` with an access violation, in Glyph Mine's third level.
 - "Lowest" draws with the small programs that until now only stood in where a driver refuses
   the large ones (Taskitty 161). They know lamps, glow, shadows, sand and the low-poly look
   now. Without a graphics card (Chrome's software drawing, 480x270), Coin rush went from 8 to
