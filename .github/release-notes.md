@@ -1,27 +1,13 @@
-## What is new in 0.4.0
+## What is new in 0.4.1
 
-**Making worlds**
-- Ground to dig in, with caves, arches and tunnels, shaped with brushes in the editor or by scripts
-- Rock and other things that melt, and four weapons that melt them
-- Trees and bushes that the engine grows itself, paths and roads, cars and sailing ships from a few settings
-- Shaders of your own, a cartoon look with outlines, better mirror images, sharper shadows
-- Light and shadows in 2D, and a pixel art look
+**Starting on more computers**
+- If the graphics driver crashes at the first start, the editor and finished games now try again by themselves, with Vulkan, DirectX 12 and OpenGL, and remember what worked
+- If nothing works, a message says so, instead of a window that disappears
+- What happened is written to a report in `%LOCALAPPDATA%\A Real Engine\reports`. Nothing is sent by itself
+- Microsoft's runtime library (VCRUNTIME140.dll) is no longer needed. Export your games again, so that they profit too
 
-**Scripts**
-- JavaScript and TypeScript, in games for Windows and for browsers
-- C# scripts written for Unity run with few or no changes
-- Saved games
-
-**Games**
-- Export for browsers with one click, next to Windows
-- Ready-made interface parts with themes, scrolling and text fields
-- Characters ride on moving platforms, and leave footprints and dust that fit the ground
-- Each part of the picture has a quality setting of its own, and there is a "Lowest" for weak computers
-- Models and images load in the background
-
-**Editor**
-- Prefabs can be edited, sprites made from 3D models, and models made from words or a picture with URage Now
-- The assistant can use all of it
+**Kart preset**
+- Players choose one of six kinds of cars in eight colors
 
 **Known problem:** in tests on one computer, the demo Glyph Mine sometimes crashed in its third level. The cause is not found yet, and it has not come back in the last 275 test runs. If a game with Lua scripts closes by itself, please open an issue.
 

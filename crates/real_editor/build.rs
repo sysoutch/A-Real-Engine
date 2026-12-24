@@ -6,6 +6,11 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
+    // Drivers translate shaders on the thread that asks for them, and large ones
+    // need more than the 1 MB that programs on Windows usually have.
+    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+        println!("cargo:rustc-link-arg-bins=/STACK:16777216");
+    }
     let mut resource = winresource::WindowsResource::new();
     resource
         .set_icon("../../installer/icon.ico")

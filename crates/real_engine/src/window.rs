@@ -527,6 +527,8 @@ impl Runner {
             }
             Some(Err(error)) => {
                 log::error!("could not start graphics: {error}");
+                #[cfg(not(target_arch = "wasm32"))]
+                crate::starting::failed(&error);
                 #[cfg(target_arch = "wasm32")]
                 tell_page("data-failed", &format!("no graphics: {error}"));
                 event_loop.exit();

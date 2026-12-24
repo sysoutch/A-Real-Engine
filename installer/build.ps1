@@ -26,7 +26,9 @@ try {
         # kept in the user's folder. The installer is for everyone, so the
         # folder's name is replaced. Other flags mean other program files, so
         # this build has a folder of its own.
-        $env:RUSTFLAGS = "--remap-path-prefix=$env:USERPROFILE=home --remap-path-prefix=$root=engine"
+        # Windows does not have Microsoft's runtime library (VCRUNTIME140.dll)
+        # unless some other program brought it, so it goes into the programs.
+        $env:RUSTFLAGS = "-C target-feature=+crt-static --remap-path-prefix=$env:USERPROFILE=home --remap-path-prefix=$root=engine"
         try {
             cargo build --release -p real_editor -p real_runtime -p real_mcp --target-dir $target
             if ($LASTEXITCODE) { throw 'the build failed' }
@@ -43,6 +45,9 @@ try {
         if (-not (Test-Path $path)) { throw "$program is missing. Run without -SkipBuild." }
         $bytes = [IO.File]::ReadAllBytes($path)
         $plain = [Text.Encoding]::Latin1.GetString($bytes)
+        if ($plain -match '(?i)(vcruntime|msvcp|api-ms-win-crt)[\w-]*\.dll') {
+            throw "$program needs $($Matches[0]), which Windows may not have."
+        }
         $wide = [Text.Encoding]::Unicode.GetString($bytes)
         foreach ($text in $plain, $wide) {
             if ($text.IndexOf($env:USERNAME, [StringComparison]::OrdinalIgnoreCase) -ge 0) {

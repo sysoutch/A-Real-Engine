@@ -81,6 +81,16 @@ pub fn run(setup: fn(&mut App)) {
     start(setup);
 }
 
+/// Opens the window. If that is not possible, a message says why.
+fn open(setup: fn(&mut App), project: Option<&Path>) -> Result<(), String> {
+    real_engine::start_safely(env!("CARGO_PKG_VERSION"), || shell::run(setup, project)).map_err(
+        |error| {
+            let text = format!("The editor could not start.\n\n{error}");
+            real_engine::end_with("A Real Engine", &text)
+        },
+    )
+}
+
 fn start(setup: fn(&mut App)) {
     console::install();
     let arguments: Vec<String> = std::env::args().skip(1).collect();
@@ -99,8 +109,8 @@ fn start(setup: fn(&mut App)) {
                 export::export(&project, target, Path::new(folder))
             })
             .map(|export| println!("{}", export.summary())),
-        [project] => shell::run(setup, Some(Path::new(project))),
-        [] => shell::run(setup, None),
+        [project] => open(setup, Some(Path::new(project))),
+        [] => open(setup, None),
         _ => Err(
             "usage: real_editor [project folder], or real_editor --export <project folder> <folder> [web]"
                 .into(),

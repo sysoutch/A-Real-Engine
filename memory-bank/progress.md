@@ -5,6 +5,18 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-24
 
+- Programs start on computers whose graphics driver crashes (Taskitty 187, SHIP-4). Reported from a computer with
+  an old Intel processor and its built-in graphics: white window, crash, and it worked at the second
+  start. `real_engine::start_safely` runs the first start in a second process and tries Vulkan twice,
+  DirectX 12 and OpenGL, until one shows 20 pictures. The way that worked is kept per program and version.
+  Reports go to `%LOCALAPPDATA%\A Real Engine\reports`, and a message says when nothing works. The
+  programs also have 16 MB of stack, and no longer need Microsoft's runtime library, which the
+  installer did not bring. `WGPU_BACKEND` switches all of this off. Not checked: a computer with
+  Intel graphics, so it is not proven that this was the cause.
+  Checked with the release programs: a fresh computer, a second start, no Vulkan, a process that dies two or
+  four times, a damaged game, no graphics library, and `editor_open` of the assistant. Version 0.4.1 is ready
+  with it, with a setup in `dist/installer`. Not published.
+- The unfinished three.js layer (Taskitty 182) is on the local branch `three-js`, so that `main` can be released.
 - The website's download is at the top (Taskitty 186): the first button starts it, with version and size
   below, and the bar of every page has a Download button. `update.mjs` takes all of them from the
   newest release, now 0.4.0. Checked in Chrome at six widths. Not live before the next deploy.

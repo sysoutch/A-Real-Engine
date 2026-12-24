@@ -251,7 +251,7 @@ tool.
 - [x] SHIP-16 Windows installer of the engine itself, built locally (`installer\build.ps1`, Inno Setup)
 - [x] SHIP-18 The editor tells when a newer version is on the website
 - [ ] SHIP-17 Sign the installer and the programs, so Windows does not warn
-- [ ] SHIP-4 Crash reports written to disk
+- [x] SHIP-4 Crash reports written to disk (`starting.rs`: `%LOCALAPPDATA%\A Real Engine\reports`), and a message when a program cannot start
 - [ ] SHIP-5 Checks on NVIDIA, AMD and Intel GPUs
 - [ ] SHIP-6 Getting-started guide, API docs, examples
 - [x] SHIP-7 Project templates for 2D and 3D (the presets of the hub)

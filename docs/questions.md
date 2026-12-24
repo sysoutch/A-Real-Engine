@@ -68,6 +68,18 @@ no way for characters to find a path around obstacles.
 Windows 10 or 11 and a graphics card with DirectX 12 or Vulkan. C# scripts also
 need the .NET SDK 10.
 
+## What if the editor or a game does not start?
+
+At its first start, the program tries the ways to your graphics card one after
+the other: Vulkan, DirectX 12 and OpenGL (new after version 0.4.0). If the driver
+crashes with one of them, the next one is used, and what worked is remembered. If
+none works, a message says so. A newer graphics driver often helps.
+
+What happened is written to `%LOCALAPPDATA%\A Real Engine\reports`. Please add the
+report to an [issue on GitHub](https://github.com/sysoutch/A-Real-Engine/issues).
+It names your graphics card and the versions of its driver and of the program.
+Nothing is sent by itself.
+
 ## How do I start?
 
 [Download the setup](https://arealengine.com/#start), open A Real Engine, and make a

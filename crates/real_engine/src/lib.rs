@@ -9,6 +9,8 @@ pub mod input;
 mod logging;
 pub mod model;
 pub mod render;
+#[cfg(not(target_arch = "wasm32"))]
+mod starting;
 pub mod time;
 pub mod transform;
 mod window;
@@ -17,6 +19,8 @@ pub mod writing;
 pub use bevy_ecs;
 pub use glam;
 pub use logging::show_log;
+#[cfg(not(target_arch = "wasm32"))]
+pub use starting::{end_with, start_safely};
 
 pub use window::{set_cursor_lock, Gamepads};
 

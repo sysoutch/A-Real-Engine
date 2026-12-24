@@ -4818,12 +4818,26 @@ impl WindowSurface {
         srgb: bool,
     ) -> Result<(Renderer, Self), String> {
         let size = window.inner_size();
-        let instance = open_instance(wgpu::Backends::all()).await;
+        #[cfg(target_arch = "wasm32")]
+        let backends = wgpu::Backends::all();
+        #[cfg(not(target_arch = "wasm32"))]
+        let backends = crate::starting::allowed();
+        let instance = open_instance(backends).await;
         let surface = instance
             .create_surface(window)
             .map_err(|error| error.to_string())?;
         let adapter = find_adapter(&instance, Some(&surface)).await?;
+        #[cfg(not(target_arch = "wasm32"))]
+        crate::starting::note(&format!("graphics: {:?}", adapter.get_info()));
         let (device, queue) = open_device(&adapter).await?;
+        #[cfg(not(target_arch = "wasm32"))]
+        device.set_device_lost_callback(|reason, message| {
+            // Closing the program ends it too.
+            if reason != wgpu::DeviceLostReason::Destroyed {
+                log::error!("the graphics card is gone: {message}");
+                crate::starting::lost(&message);
+            }
+        });
         let mut config = surface
             .get_default_config(&adapter, size.width.max(1), size.height.max(1))
             .ok_or("this graphics card cannot draw to the window")?;
@@ -4871,6 +4885,8 @@ impl WindowSurface {
             return;
         }
         renderer.queue.present(frame);
+        #[cfg(not(target_arch = "wasm32"))]
+        crate::starting::shown();
         if stale {
             self.surface.configure(&renderer.device, &self.config);
         }

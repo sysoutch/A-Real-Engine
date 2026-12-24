@@ -318,14 +318,16 @@ mod server {
                 command.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
             }
             keep_own_pipes();
-            let child = command
+            let before: Vec<u32> = Door::all().iter().map(|door| door.process).collect();
+            command
                 .spawn()
                 .map_err(|error| format!("could not start the editor `{program}`: {error}"))?;
-            let process = child.id();
             let started = Instant::now();
             while started.elapsed() < START {
                 std::thread::sleep(Duration::from_millis(300));
-                if Door::all().iter().any(|door| door.process == process) {
+                // At its first start the editor opens in a second process.
+                let mut doors = Door::all().into_iter().map(|door| door.process);
+                if let Some(process) = doors.find(|process| !before.contains(process)) {
                     if asked.is_some() {
                         self.project = project;
                     }
