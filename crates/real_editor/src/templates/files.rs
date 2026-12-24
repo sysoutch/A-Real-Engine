@@ -19,6 +19,7 @@ const SCRIPTS: &[(&str, &str)] = scripts![
     "crosshair",
     "first_person",
     "follow",
+    "garage",
     "kart",
     "orbit",
     "pickup",
@@ -46,24 +47,7 @@ macro_rules! models {
 
 /// Each with its low-poly version, which finds its model by its name. They are
 /// made by `games/tools/fit.py`.
-const MODELS: &[(&str, &[u8])] = models![
-    "crate",
-    "crate_low",
-    "figure",
-    "figure_low",
-    "kart_body",
-    "kart_body_low",
-    "kart_engine",
-    "kart_engine_low",
-    "kart_seat",
-    "kart_seat_low",
-    "kart_spoiler",
-    "kart_spoiler_low",
-    "kart_steering_wheel",
-    "kart_steering_wheel_low",
-    "kart_wheel",
-    "kart_wheel_low",
-];
+const MODELS: &[(&str, &[u8])] = models!["crate", "crate_low", "figure", "figure_low",];
 
 /// The models that these files use, and their low-poly versions.
 pub fn models<'a>(

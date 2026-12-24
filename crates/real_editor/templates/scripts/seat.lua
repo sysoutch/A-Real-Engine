@@ -1,10 +1,10 @@
--- Looks out of a kart with the eyes of its driver, over the steering wheel. The
--- camera's `near` leaves out everything closer than the hands, like the cap.
+-- Looks ahead from a car: over the steering wheel of a kart, or over the hood.
+-- garage.lua knows where that is.
 local Seat = {
 	active = true, -- switch_view.lua turns this on and off
 	target = "Player",
-	height = 0.72, -- above the middle of the kart
-	back = 0.25, -- behind the middle of the kart
+	height = 0.77, -- above the middle of the car
+	ahead = -0.25, -- ahead of its middle, or behind it
 	down = 0.25, -- how far down it looks, in meters per meter ahead
 }
 
@@ -14,7 +14,7 @@ function Seat:update()
 		return
 	end
 	local entity, ahead = self.entity, kart.forward
-	entity.position = kart.position - ahead * self.back + vec(0, self.height, 0)
+	entity.position = kart.position + ahead * self.ahead + vec(0, self.height, 0)
 	entity:look_at(entity.position + ahead - vec(0, self.down, 0))
 end
 

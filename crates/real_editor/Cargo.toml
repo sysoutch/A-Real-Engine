@@ -38,5 +38,8 @@ serde_json.workspace = true
 wgpu.workspace = true
 winit.workspace = true
 
+[dev-dependencies]
+real_vehicles.workspace = true
+
 [build-dependencies]
 winresource.workspace = true

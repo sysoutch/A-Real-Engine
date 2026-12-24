@@ -146,7 +146,7 @@ at the end for browsers.
 | Empty | A camera, a light and boxes that fall | none |
 | Jump and run | Platforms and coins | `walk` or `run`, `pickup`, `counter` |
 | Shooter | An arena with targets | `shoot`, `bullet`, `aim` |
-| Kart | A track around an island | `kart`, `chase`, `seat` |
+| Kart | A track around an island, and six cars to choose from | `kart`, `garage`, `chase` |
 | Blocks | A grid to build on | `blocks`, `aim` |
 | Adventure | Two rooms, signs and gems | `sign`, `pickup` |
 | Puzzle | Crates to push onto marks | `step`, `puzzle` |
@@ -157,18 +157,20 @@ delete what you like. [Scripting](scripting.md) explains how they work.
 
 ![Six small games: a jump and run, a shooter, a kart race, blocks, an adventure and a puzzle](../img/docs/games.webp "What the game types make in 3D.")
 
-3D projects also get a `models` folder with what they use: a figure, the parts of
-a kart and a crate, each with a low-poly version (`figure_low.glb`) for the
+3D projects also get a `models` folder with what they use: a figure and a
+crate, each with a low-poly version (`figure_low.glb`) for the
 low-poly style. The figure has the animations Idle, Walk, Run,
 Jump, Cheer and Sit. Its **AnimationStates** pick one by how fast the player
 moves, so no script has to. To use another figure, put its model into the folder
 and choose it with **Replace with…** (see [Models](models.md)).
 
-The kart is put together from single models: the bodywork, a wheel that is used
-four times, the steering wheel, the seat, the engine and the spoiler. Its script
-finds what turns by name. Objects inside the kart whose names start with `Front
-wheel` or `Back wheel` roll, the front ones also steer, and so does the one named
-`Steering wheel`. To build another car, exchange the models and keep the names.
+In the kart game, players first choose a car (new after version 0.4.0): a kart, a small car, a sports car, an
+off-road car, a pickup or a van, in eight colors. C, or **Change car** on the screen,
+brings the choice back. The cars are no models. The engine builds them from the
+numbers of the component **Car**, which also rolls and steers the wheels (see
+[Cars and ships](landscape.md#cars-and-ships)). The table at the top of
+`scripts/garage.lua` has the size, speed and extras of each. To use a model of your
+own, put it inside **Player** in place of **Car** and delete **Garage**.
 
 ## Cameras
 
@@ -179,13 +181,13 @@ Each way of looking at the game is one script on the camera:
 | `first_person` | Looks out of the player. The mouse or the right stick turns it |
 | `orbit` | Stays behind the player and turns around them. Comes closer instead of going through walls |
 | `follow` | Keeps a fixed angle. Its **Offset** decides whether that is from the side, from above or from a corner |
-| `chase`, `seat` | Behind a kart, and on its driver's seat |
+| `chase`, `seat` | Behind a car, and out of it |
 | `switch_view` | Changes between two of them with a key |
 | `camera_2d` | Keeps the player in the picture of a 2D game |
 
 ![The same kind of game from six cameras: first person, free, from the side, isometric, from above and from a driver's seat](../img/docs/cameras.webp "Six ways of looking at a game.")
 
-[![A kart drives laps around an island while the camera follows behind it](../clips/docs/kart.webp "The kart preset with its chase camera.")](../clips/docs/kart.mp4)
+[![A player tries a van and a sports car in two colors, then drives around an island](../clips/docs/kart.webp "The kart preset: choose a car, then drive.")](../clips/docs/kart.mp4)
 
 ## Controls
 

@@ -42,12 +42,6 @@ PLACES = [
     ("ice_block", (-0.5,) * 3, (0.5,) * 3, 0, 512, 0, 0.15, LANDSCAPE),
     # A kart from its parts, in meters from the road below its middle. Wheels and
     # the steering wheel are around the point that they turn around.
-    ("kart_body", (-1.0, 0.049, -1.1), (1.0, 1.0, 1.1), 180, 1024, 0, 0.35, PRESETS),
-    ("kart_wheel", (-0.2, -0.27, -0.27), (0.2, 0.27, 0.27), 90, 512, 0, 0.7, PRESETS),
-    ("kart_steering_wheel", (-0.2, -0.2, -0.326), (0.2, 0.2, 0.029), 0, 256, 0, 0.5, PRESETS),
-    ("kart_spoiler", (-0.5, 0, -0.5), (0.5, 1.0, 0.5), 180, 256, 0, 0.35, PRESETS),
-    ("kart_seat", (-0.29, 0, -0.5), (0.29, 1.0, 0.5), 180, 512, 0, 0.75, PRESETS),
-    ("kart_engine", (-0.21, 0, -0.5), (0.21, 1.0, 0.5), -90, 512, 0.35, 0.4, PRESETS),
     ("hero", (-1.0, 0, -1.0), (1.0, 1.97, 1.0), 180, 1024, 0, 0.75, COIN_RUSH),
     ("figure", (-1.0, -1.0, -1.0), (1.0, 1.0, 1.0), 180, 512, 0, 0.75, PRESETS),
 ]

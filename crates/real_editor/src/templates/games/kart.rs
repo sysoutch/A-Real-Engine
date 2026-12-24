@@ -24,7 +24,7 @@ const GRASS: [f32; 4] = [-0.36, -0.12, 0.13, 0.37];
 const GRASS_SIZE: f32 = 7.0;
 /// How wide the line in the middle of the road is.
 const LINE: f32 = 0.25;
-/// How far behind the kart the start line is.
+/// How far behind the car the start line is.
 const START_LINE: f32 = 2.5;
 
 pub fn build(build: &mut Build) {
@@ -76,11 +76,12 @@ pub fn build(build: &mut Build) {
         [start, -START_LINE * unit],
         [(OUTER[0] - ISLAND[0]) * 0.5 * unit - thick, 0.6 * unit],
     );
-    let kart = build.kart([start, 0.0]);
-    build.camera(Rig::Kart, kart);
+    let car = build.car([start, 0.0]);
+    build.camera(Rig::Kart, car);
 
     build.help("Drive", "W and S, or up and down");
     build.help("Steer", "A and D, or left and right");
     build.status("Speed", "0 km/h", None);
     build.touch(&FOUR_WAY);
+    build.garage();
 }

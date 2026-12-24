@@ -60,7 +60,9 @@ pub(crate) fn roll(world: &mut World) {
         if moved.length() > JUMP {
             continue;
         }
-        let way = moved.dot(ahead);
+        // A car that was made smaller has smaller wheels.
+        let scale = now.z_axis.truncate().length().max(1e-4);
+        let way = moved.dot(ahead) / scale;
         rolled.way += way;
         // The way it turned tells how the front wheels must have stood.
         let old = -before.z_axis.truncate().normalize_or(Vec3::Z);

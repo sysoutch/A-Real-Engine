@@ -5,6 +5,12 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-24
 
+- The kart preset has cars from the generator instead of the kart models, and players choose one
+  of six kinds in eight colors, before driving and later with C or a button (Taskitty 184). Each
+  kind has its own speed, acceleration and turning. 2D shows the same cars from straight above.
+  Wheels of a scaled car now roll as far as they should. Checked: a test chooses and drives cars in all kart
+  presets, and pictures of all six at four screen sizes in 2D and 3D. Not checked: a real
+  phone or gamepad. After 0.4.0, so not part of that release.
 - Cars no longer lose their body after many changes (Taskitty 183). The four wheels share their
   meshes, which went four times into the pile of meshes to be used again, so a later car got one
   for its body and its wheels. Checked: a test that compares 60 cars with fresh ones, and 40 surprises in

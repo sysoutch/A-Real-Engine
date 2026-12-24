@@ -74,11 +74,11 @@ written as in a scene file, which is RON:
   `RigidBody`; one can walk on the decks of a ship.
 - Models and prefabs of the project are placed with `prefab`, such as
   `models/chest.glb`. 3D presets bring `models/figure.glb` (clips Idle, Walk, Run,
-  Jump, Cheer, Sit), `crate.glb`, and the parts of a kart: `kart_body.glb`, `kart_wheel.glb`,
-  `kart_steering_wheel.glb`, `kart_seat.glb`, `kart_engine.glb` and `kart_spoiler.glb`. `prefab_get`
-  lists them and shows what is in one.
-- `kart.lua` turns the parts by their names: `Front wheel ...` and `Back wheel ...` roll, front wheels
-  steer, and so does `Steering wheel`.
+  Jump, Cheer, Sit) and `crate.glb`. `prefab_get` lists them and shows what is in one.
+- The Kart preset lets players choose one of six cars, each a `Car` inside `Player`. Their
+  sizes, speeds and extras are the table `KINDS` in `scripts/garage.lua`, and `kart.lua` drives.
+  A script changes a car with `car:set("Car", {...})`. Give the sizes along with a new `kind`,
+  because it keeps those it had.
 
 ## Prefabs
 

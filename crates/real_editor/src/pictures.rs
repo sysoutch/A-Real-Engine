@@ -2,6 +2,7 @@
 //! it and to test it.
 
 mod docs;
+mod garage;
 mod ground;
 mod paths;
 mod vehicles;
@@ -391,6 +392,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "shaders" => shaders_tour(&mut robot, folder, &PANEL_SIZES),
         "worlds" => worlds_tour(&mut robot, folder),
         "paths" => paths::tour(&mut robot, folder),
+        "garage" => garage::tour(&mut robot, folder),
         "vehicles" => vehicles::tour(&mut robot, folder),
         "plants" => plants_tour(&mut robot, folder),
         "melting" => melting_tour(&mut robot, folder),
@@ -408,7 +410,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "ground large" => ground::tour(&mut robot, folder, &PANEL_SIZES[2..]),
         _ if part.starts_with("docs") => docs::tour(&mut robot, folder, part[4..].trim()),
         _ => Err(format!(
-            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, previews, phones, export, worlds, ground, paths, plants, prefab, sprites, urage, panels, parts, letters, shaders"
+            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, previews, phones, export, worlds, ground, paths, garage, plants, prefab, sprites, urage, panels, parts, letters, shaders"
         )),
     }
 }
@@ -416,7 +418,6 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
 /// The models that sprites are made from in pictures.
 const FIGURE: &[u8] = include_bytes!("../templates/models/figure.glb");
 const CRATE: &[u8] = include_bytes!("../templates/models/crate.glb");
-const KART: &[u8] = include_bytes!("../templates/models/kart_body.glb");
 
 /// A picture of the crate on white, as URage Now would paint it.
 pub(crate) fn painted_crate() -> Result<Vec<u8>, String> {
@@ -617,7 +618,7 @@ fn sprites_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     robot.wait(20);
     save(robot, "no-models")?;
     robot.workspace().dialog = None;
-    for (name, bytes) in [("hero", FIGURE), ("crate", CRATE), ("kart_body", KART)] {
+    for (name, bytes) in [("hero", FIGURE), ("crate", CRATE)] {
         let file = format!("models/{name}.glb");
         robot.workspace().project.write(&file, bytes)?;
     }
@@ -1260,6 +1261,7 @@ fn previews_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
             return Err(format!("{name} was not made: {problem:?}"));
         }
         robot.workspace().start();
+        robot.drive_off(&recipe);
         robot.wait(PLAY_FRAMES);
         robot.save_game(&folder.join(format!("{name}.jpg")), PREVIEW, false)?;
         robot.workspace().stop();
@@ -1294,6 +1296,9 @@ fn phones_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
         for (way, size) in [("wide", (1688, 780)), ("high", (780, 1688))] {
             let world = &mut robot.workspace().shown().app.world;
             world.resource_mut::<Input>().touch_device = true;
+            if way == "wide" {
+                robot.drive_off(&recipe);
+            }
             robot.wait(PLAY_FRAMES);
             // The interface is laid out for the size it had last.
             let world = &mut robot.workspace().shown().app.world;

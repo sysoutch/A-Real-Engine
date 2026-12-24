@@ -196,8 +196,24 @@ fn projects(robot: &mut Robot, folder: &Path) -> Done {
     robot.workspace().start();
     robot.wait(PLAY_FRAMES);
     let mut corner = 0;
-    robot.film_game(&folder.join("kart"), 210, true, |robot, _| {
-        drive(robot, &mut corner)
+    robot.film_game(&folder.join("kart"), 330, true, |robot, frame| {
+        // First through some of the cars.
+        let press = match frame {
+            25 => "Van",
+            50 => "Color 2",
+            75 => "Sports",
+            100 => "Color 6",
+            125 => "Drive",
+            _ => "",
+        };
+        if !press.is_empty() {
+            if let Err(problem) = robot.tap(press, CLIP) {
+                log::error!("{problem}");
+            }
+        }
+        if frame > 130 {
+            drive(robot, &mut corner)
+        }
     })?;
     robot.workspace().stop();
 

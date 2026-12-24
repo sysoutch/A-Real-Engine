@@ -5,6 +5,7 @@ mod build;
 mod figure;
 mod files;
 mod games;
+mod garage;
 mod looks;
 mod options;
 mod scene;

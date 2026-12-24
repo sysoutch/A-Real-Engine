@@ -46,7 +46,10 @@ fn environment_3d() -> String {
 
 /// A 2D game has no sky or shadows, only the look of the finished picture.
 fn environment_2d() -> String {
-    "(\n        look: (contrast: 1.04, saturation: 1.1, bloom: 0.2, bloom_threshold: 0.85, \
+    // White light from everywhere, for models such as cars. Sprites need none.
+    "(\n        sky: (0.13, 0.13, 0.14, 1),\n        horizon: (0.12, 0.12, 0.12, 1),\n        \
+     ambient: 1,\n        \
+     look: (contrast: 1.04, saturation: 1.1, bloom: 0.2, bloom_threshold: 0.85, \
      vignette: 0.22),\n    )"
         .into()
 }

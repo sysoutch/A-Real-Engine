@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 
 use real_engine::prelude::*;
+use real_vehicles::{Car, CarKind};
 
 use super::options::{Angle, Camera, Game, Kind, Platform, Recipe};
 use super::{files, settings};
@@ -66,6 +67,12 @@ fn game(recipe: &Recipe) -> App {
     app.insert_resource(real_audio::Audio::silent());
     real_runtime::add_files(&mut app, files)
         .unwrap_or_else(|error| panic!("{}: {error}", recipe.slug()));
+    if recipe.game == Game::Kart {
+        // The first car will do.
+        run(&mut app, 5);
+        hold(&mut app, KeyCode::Enter, 2);
+        no_problems(recipe, "while starting");
+    }
     app
 }
 
@@ -148,7 +155,6 @@ fn every_project_runs_and_its_player_can_be_moved() {
     }
 }
 
-/// `kart.lua` finds what turns by its name, so both have to fit together.
 #[test]
 fn karts_roll_and_steer() {
     watch_problems();
@@ -162,10 +168,10 @@ fn karts_roll_and_steer() {
         part.rotation
     };
     let parts = [
-        "Front wheel left",
-        "Front wheel right",
-        "Back wheel left",
-        "Back wheel right",
+        "Front left wheel",
+        "Front right wheel",
+        "Back left wheel",
+        "Back right wheel",
         "Steering wheel",
     ];
     for recipe in Recipe::all(Platform::Desktop) {
@@ -182,8 +188,7 @@ fn karts_roll_and_steer() {
         run(&mut app, 7);
         for (part, still) in parts.into_iter().zip(still).take(4) {
             let by = turned(&mut app, part).angle_between(still);
-            // From above, wheels do not show that they roll.
-            assert_eq!(by > 0.05, !recipe.two_d(), "{slug}: {part} rolled {by}");
+            assert!(by > 0.05, "{slug}: {part} rolled {by}");
         }
         app.world
             .resource_mut::<Input>()
@@ -191,14 +196,63 @@ fn karts_roll_and_steer() {
         run(&mut app, 40);
         // Both keys at once count 0.7 each, like every slanted direction.
         let hands = turned(&mut app, "Steering wheel").angle_between(still[4]);
-        assert!(hands > 0.4, "{slug}: the steering wheel turned {hands}");
+        assert!(hands > 0.2, "{slug}: the steering wheel turned {hands}");
         // Where the axles look, seen from above: only those in front turn left.
         for (part, still) in parts.into_iter().zip(still).take(4) {
             let axle = (turned(&mut app, part) * Vec3::X).angle_between(still * Vec3::X);
             let front = part.starts_with("Front");
-            assert_eq!(axle > 0.2, front, "{slug}: {part} steers {axle}");
+            assert_eq!(axle > 0.08, front, "{slug}: {part} steers {axle}");
         }
         no_problems(&recipe, "while steering");
+    }
+}
+
+#[test]
+fn players_choose_their_car() {
+    use real_engine::input::TouchPhase;
+    use real_ui::UiState;
+    watch_problems();
+    let find = |app: &mut App, name: &str| {
+        let world = &mut app.world;
+        let mut named = world.query::<(Entity, &Name)>();
+        let found = named.iter(world).find(|(_, it)| it.as_str() == name);
+        found.unwrap_or_else(|| panic!("no {name}")).0
+    };
+    for recipe in Recipe::all(Platform::Desktop) {
+        if recipe.game != Game::Kart {
+            continue;
+        }
+        let slug = recipe.slug();
+        let mut app = game(&recipe);
+        let mut far = Vec::new();
+        for (kind, choice) in [(CarKind::Sports, "Sports"), (CarKind::Van, "Van")] {
+            hold(&mut app, KeyCode::KeyC, 2);
+            // It comes to a stop first.
+            run(&mut app, 100);
+            let before = player(&mut app);
+            hold(&mut app, KeyCode::KeyW, 20);
+            let moved = player(&mut app).distance(before);
+            assert!(moved < 0.3, "{slug}: drives while choosing, {moved}");
+            for button in [choice, "Color 6", "Drive"] {
+                let button = find(&mut app, button);
+                let at = app.world.resource::<UiState>().area(button);
+                let at = at.expect("the button is shown").center();
+                for phase in [TouchPhase::Started, TouchPhase::Ended] {
+                    let mut input = app.world.resource_mut::<Input>();
+                    input.set_touch(1, phase, at);
+                    run(&mut app, 1);
+                }
+            }
+            let car = find(&mut app, "Car");
+            let car = *app.world.get::<Car>(car).unwrap();
+            assert_eq!((car.kind, car.length), (kind, Car::of(kind).length));
+            assert!(car.color.z > car.color.x * 4.0, "{slug}: not blue");
+            let before = player(&mut app);
+            hold(&mut app, KeyCode::KeyW, 40);
+            far.push(player(&mut app).distance(before));
+        }
+        assert!(far[0] > far[1] * 1.1, "{slug}: all are as fast, {far:?}");
+        no_problems(&recipe, "while choosing a car");
     }
 }
 

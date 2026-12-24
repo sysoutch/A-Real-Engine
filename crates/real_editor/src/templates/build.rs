@@ -8,10 +8,10 @@ use std::f32::consts::FRAC_PI_2;
 
 use real_engine::prelude::*;
 
-use super::figure::KART_SIZE;
+use super::figure::{CAR_SCALE_2D, CAR_SIZE};
 use super::files;
 use super::looks::{flat, Look};
-use super::options::{Angle, Camera, Game, Platform, Recipe};
+use super::options::{Angle, Camera, Platform, Recipe};
 use super::scene::{color, Object, Scene, Value};
 use super::scenery::MARGIN;
 
@@ -679,48 +679,34 @@ impl<'a> Build<'a> {
         self.scene.get(object).add_script(name, values);
     }
 
-    pub fn kart(&mut self, at: [f32; 2]) -> usize {
-        if self.flat() {
-            let kart = Object::new("Player")
-                .at(self.spot(at) + Vec3::Z * 0.5)
-                .part(
-                    "Sprite",
-                    format!(
-                        "(size: (0.46, 1.1), color: {})",
-                        color(Look::Player.color())
-                    ),
-                )
+    /// What the player drives. `garage` lets them choose another one.
+    pub fn car(&mut self, at: [f32; 2]) -> usize {
+        let flat = self.flat();
+        let car = Object::new("Player");
+        let car = if flat {
+            let [x, y] = [CAR_SIZE.x, CAR_SIZE.z].map(|side| side * CAR_SCALE_2D);
+            car.at(self.spot(at) + Vec3::Z * 0.5)
                 .part("Dimension", "D2")
                 .part(
                     "Collider",
-                    "(shape: Box(size: (0.8, 1.1, 1.0)), friction: 0.0)",
+                    format!("(shape: Box(size: ({x}, {y}, 1.0)), friction: 0.0)"),
                 )
                 .part("RigidBody", "(gravity_scale: 0.0)")
-                .script(
-                    "kart",
-                    &[
-                        ("two_d", true.into()),
-                        ("top_speed", 9.0.into()),
-                        ("turn_speed", 170.0.into()),
-                    ],
-                );
-            let kart = self.scene.add(kart);
-            self.flat_kart_parts(kart);
-            return kart;
-        }
-        let Vec3 { x, y, z } = KART_SIZE;
-        let kart = Object::new("Player")
-            .at(self.spot(at) + Vec3::Y * 0.45)
-            .part(
-                "Collider",
-                format!("(shape: Box(size: ({x}, {y}, {z})), friction: 0.0)"),
-            )
-            .part("RigidBody", "(lock_rotation: (true, false, true))")
-            .part("Presence", "(radius: 1.2)")
-            .script("kart", &[]);
-        let kart = self.scene.add(kart);
-        self.kart_parts(kart);
-        kart
+                .script("kart", &[("two_d", true.into())])
+        } else {
+            let Vec3 { x, y, z } = CAR_SIZE;
+            car.at(self.spot(at) + Vec3::Y * 0.45)
+                .part(
+                    "Collider",
+                    format!("(shape: Box(size: ({x}, {y}, {z})), friction: 0.0)"),
+                )
+                .part("RigidBody", "(lock_rotation: (true, false, true))")
+                .part("Presence", "(radius: 1.6)")
+                .script("kart", &[])
+        };
+        let car = self.scene.add(car);
+        self.car_parts(car);
+        car
     }
 
     // ------------------------------------------------------------------- camera
@@ -736,15 +722,9 @@ impl<'a> Build<'a> {
                 .part("Camera", camera)
                 .part("AudioListener", "(ignore_z: true, pan_strength: 0.8)");
         }
-        // From the seat of the kart, the driver's own cap is left out.
-        let first = matches!(self.recipe.camera, Some(Camera::FirstPerson | Camera::Both));
-        let camera = match self.recipe.game {
-            Game::Kart if first => "(projection: Perspective(near: 0.34))",
-            _ => "()",
-        };
         Object::new("Camera")
             .at(place)
-            .part("Camera", camera)
+            .part("Camera", "()")
             .part("AudioListener", "(ignore_z: false, pan_strength: 0.8)")
     }
 
@@ -802,7 +782,7 @@ impl<'a> Build<'a> {
             }
             Rig::Kart => {
                 // Where `seat.lua` starts.
-                let seat = player + Vec3::new(0.0, 0.72, 0.25);
+                let seat = player + Vec3::new(0.0, 0.77, 0.25);
                 View {
                     name: "seat",
                     values: Vec::new(),
