@@ -1,10 +1,12 @@
 """Copies the browser builds from dist/web into website/play, without the
-Windows user name in them, and writes their sizes into play.js and
-the front page.
+Windows user name in them, and writes their sizes and versions into play.js and
+the front page. Git leaves out the large files, game_bg.wasm: publish_games.py puts
+them into the repository A-Real-Engine-Games, where the website loads them.
     python website/tools/games.py [name of a game ...]
 Build them first: web\\build.ps1 platformer, coin_rush, glyph_mine -Package real_demos
 and web\\build.ps1 shaders (the landscape)."""
 import gzip
+import hashlib
 import os
 import re
 import sys
@@ -32,6 +34,9 @@ for built, name in games:
         if file.endswith(".wasm"):
             text, found = re.subn(rf"(\n  {name}: \{{.*?\bsize: )\d+", rf"\g<1>{len(data)}", text)
             assert found == 1, f"play.js has no size for {name}"
+            version = hashlib.sha256(data).hexdigest()[:16]
+            text, found = re.subn(rf'(\n  {name}: \{{.*?\bwasm: ")[^"]*', rf"\g<1>{version}", text)
+            assert found == 1, f"play.js has no version for {name}"
             # The first one belongs to the pictures at the top, which say no size.
             # Servers send it compressed: that is what a visitor loads.
             page, found = re.subn(rf'((?:<section (?!class="opening)[^>]*data-game="{name}"|data-size="{name}").*?Loads )\d+', rf"\g<1>{round(len(gzip.compress(data, 6)) / 1e6)}", page, count=1, flags=re.S)

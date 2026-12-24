@@ -21,6 +21,8 @@ $ErrorActionPreference = 'Stop'
 $site = Split-Path $PSScriptRoot
 # Files that are only needed to make the website, not to show it.
 $leftOut = @('tools')
+# The programs of the games are loaded from GitHub, see publish_games.py.
+$programs = '*.wasm'
 
 if (-not $Server) {
     throw 'Say where to: -Server name@server, or set AREALENGINE_DEPLOY (see the top of this file).'
@@ -28,11 +30,14 @@ if (-not $Server) {
 
 # Builds contain the name of whoever made them unless it was removed.
 $files = Get-ChildItem $site -Recurse -File |
-    Where-Object { $leftOut -notcontains $_.FullName.Substring($site.Length + 1).Split('\')[0] }
+    Where-Object { $leftOut -notcontains $_.FullName.Substring($site.Length + 1).Split('\')[0] -and $_.Name -notlike $programs }
 $named = $files | Where-Object { Select-String -Path $_.FullName -Pattern $env:USERNAME -SimpleMatch -Quiet }
 if ($named) {
     throw "These files contain the user name '$env:USERNAME' and must not go online:`n$($named.FullName -join "`n")"
 }
+# A page whose game is not there yet would be broken.
+python (Join-Path $PSScriptRoot 'publish_games.py') --check
+if ($LASTEXITCODE) { throw 'GitHub does not have all games yet. Run: python website/tools/publish_games.py' }
 $size = ($files | Measure-Object Length -Sum).Sum / 1MB
 '{0} files, {1:N1} MB, to {2}:{3}' -f $files.Count, $size, $Server, $Folder
 if ($Check) { return }
@@ -40,7 +45,7 @@ if ($Check) { return }
 # Sent to a folder next to the real one, which is swapped in at the end. A
 # visitor never sees a half-copied site, and the last version stays as .old.
 # Always a list: a single text would be handed to tar letter by letter.
-[string[]]$excludes = @($leftOut | ForEach-Object { "--exclude=./$_" })
+[string[]]$excludes = @($leftOut | ForEach-Object { "--exclude=./$_" }) + "--exclude=$programs"
 # With -Setup the nginx settings travel in the same upload and are taken out
 # again before the swap, which saves a connection and a password.
 $settings = '/tmp/arealengine.com.conf'

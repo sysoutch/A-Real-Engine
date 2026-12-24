@@ -5,6 +5,13 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-24
 
+- The programs of the website's games live in a repository of their own (SHIP-26, Taskitty 177),
+  `sysoutch/A-Real-Engine-Games`, served by GitHub Pages. This repository no longer grows
+  with every build (the old builds stay in its history), and a deploy sends 39 MB
+  instead of about 200. `publish_games.py` uploads them, each named after its content, and
+  `deploy.ps1` first checks that all are there. Checked: all seven games from GitHub in Chrome with
+  WebGPU and WebGL, the message when GitHub cannot be reached, and what a deploy would send. Not checked:
+  the live website, until it is deployed.
 - The website looks like the games (SHIP-25, Taskitty 174): between its parts stand grass,
   clouds, waves, melting rock, bushes, a fence, mushrooms, firs and more, in two layers that move
   against each other (`website/tools/edges.py`). Buttons are nailed boards, cards are slabs of

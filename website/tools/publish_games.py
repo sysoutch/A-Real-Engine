@@ -1,0 +1,120 @@
+"""Puts the programs of the games into the repository A-Real-Engine-Games. GitHub
+serves them from there to the website, so neither the website's server nor
+this repository has to hold them.
+    python website/tools/publish_games.py            upload what is new
+    python website/tools/publish_games.py --check    only see whether all are there
+Run games.py first, and deploy the website after it: play.js names the version
+of each game. The version before stays, because the website that is
+online still loads it. The repository only ever has one commit, or it would grow
+by all games with each upload."""
+import hashlib
+import re
+import shutil
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+root = Path(__file__).resolve().parent.parent.parent
+play = root / "website/play"
+copy = root / "dist/games"
+REPOSITORY = "https://github.com/sysoutch/A-Real-Engine-Games.git"
+SITE = "https://sysoutch.github.io/A-Real-Engine-Games"
+README = """# Games of A Real Engine
+
+The browser programs of the games on [arealengine.com](https://arealengine.com). The website
+loads them from here.
+
+They are built from the open source code of
+[A Real Engine](https://github.com/sysoutch/A-Real-Engine), where everything else is: the games
+themselves, the engine, and the place for questions and issues. Each file is named after its
+content. A script replaces the files here, so changes to this repository get lost.
+"""
+PAGE = """<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Games of A Real Engine</title>
+<meta http-equiv="refresh" content="0; url=https://arealengine.com/">
+<p>The games are on <a href="https://arealengine.com/">arealengine.com</a>.</p>
+"""
+
+text = (play / "play.js").read_text(encoding="utf-8")
+games = dict(re.findall(r'\n  (\w+): \{ name: .*?\bwasm: "(\w+)"', text))
+assert len(games) == 7, f"play.js names versions of {len(games)} games"
+
+
+def git(*arguments):
+    return subprocess.run(["git", "-C", copy, *arguments], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def is_online(game):
+    request = urllib.request.Request(f"{SITE}/{game}/{games[game]}.wasm", method="HEAD")
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            return response.status == 200
+    except (urllib.error.URLError, TimeoutError):
+        return False
+
+
+def missing():
+    with ThreadPoolExecutor(7) as pool:
+        return [game for game, there in zip(games, pool.map(is_online, games)) if not there]
+
+
+def publish():
+    if not (copy / ".git").exists():
+        subprocess.run(["git", "clone", "--quiet", REPOSITORY, copy], check=True)
+    git("fetch", "--quiet", "origin")
+    if git("branch", "--remotes"):
+        git("reset", "--quiet", "--hard", "origin/main")
+    # The same name and address as in this repository.
+    for key in ("user.name", "user.email"):
+        value = subprocess.run(["git", "-C", root, "config", key], check=True, capture_output=True, text=True).stdout.strip()
+        git("config", key, value)
+    for game, version in games.items():
+        built = play / game / "game_bg.wasm"
+        there = copy / game / f"{version}.wasm"
+        if not there.exists():
+            assert built.exists(), f"{built} is missing: build the game and run games.py"
+            assert hashlib.sha256(built.read_bytes()).hexdigest()[:16] == version, f"{game} is another version than play.js says: run games.py"
+            # What was the newest until now stays, older ones go.
+            listed = (copy / game / "versions.txt")
+            before = listed.read_text().split() if listed.exists() else []
+            there.parent.mkdir(exist_ok=True)
+            shutil.copyfile(built, there)
+            keep = [version, *before[:1]]
+            listed.write_text("\n".join(keep) + "\n", newline="\n")
+            for old in there.parent.glob("*.wasm"):
+                if old.stem not in keep:
+                    old.unlink()
+            print(f"{game}: {there.stat().st_size / 1e6:.1f} MB, {version}")
+    (copy / "README.md").write_text(README, encoding="utf-8", newline="\n")
+    (copy / "index.html").write_text(PAGE, encoding="utf-8", newline="\n")
+    (copy / ".nojekyll").write_text("")
+    (copy / ".gitattributes").write_text("*.wasm binary\n", newline="\n")
+    shutil.copyfile(root / "LICENSE", copy / "LICENSE")
+    git("add", "--all")
+    if not git("status", "--porcelain"):
+        print("nothing new")
+        return
+    # One commit without a parent, which takes the place of the last one.
+    commit = git("commit-tree", git("write-tree"), "-m", "The games on arealengine.com")
+    git("reset", "--quiet", "--soft", commit)
+    git("push", "--quiet", "--force-with-lease", "origin", "HEAD:refs/heads/main")
+    print("uploaded")
+
+
+if "--check" not in sys.argv:
+    publish()
+    # GitHub needs a minute or two to show it.
+    for _ in range(40):
+        if not missing():
+            break
+        time.sleep(6)
+left = missing()
+print(f"not online: {', '.join(left)}" if left else f"all {len(games)} games are online")
+sys.exit(bool(left))

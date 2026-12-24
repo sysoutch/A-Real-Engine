@@ -2,7 +2,8 @@
 // play/coin_rush/, and index.html?game=coin_rush plays it inside other pages.
 // Add &style=low+poly or &style=pixel+art to start in that style, and &webgl to try it without WebGPU, as in older browsers.
 
-// `size` is that of game_bg.wasm in bytes. It only moves the loading bar. `back`
+// `wasm` names the version of the game, see `program`, and `size` is its size
+// in bytes. It only moves the loading bar. `back`
 // is the color behind the picture that the visitor clicked. `without` names
 // settings that change nothing in this game.
 // Most games draw their own stick for fingers. `parts` belong to
@@ -11,13 +12,13 @@
 // the game of letters too. `picture` is one of img/hero, behind the loading bar.
 const FLAT = ["shadows", "water", "snow", "plants", "ground", "soft edges", "corner shade", "reflections", "clouds", "models", "textures"];
 const games = {
-  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 38756315, back: "#3a1410", picture: "volcano", escape: true },
-  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 18855894, back: "#101a3c", picture: "ruins", without: FLAT, touch: { sides: true, jump: true } },
-  glyph_mine: { name: "Glyph Mine", size: 31849964, back: "#050406", dark: true, ascii: true, escape: true, without: [...FLAT, "resolution"], parts: { resolution: "high" } },
-  meltdown: { name: "Meltdown", right: true, style: "low poly", size: 30162601, back: "#2a1a14", picture: "melt", mouse: true, sky: true, escape: true },
-  gem_digger: { name: "Gem digger", right: true, style: "low poly", size: 31334222, back: "#1d3440", picture: "river", mouse: true, sky: true, escape: true },
-  vehicle_maker: { name: "Vehicle maker", half: true, style: "low poly", size: 17587968, back: "#1d3440", picture: "vehicles", sky: true, escape: true },
-  landscape: { name: "Landscape", style: "low poly", size: 13815135, back: "#3c2a44", picture: "sunset", mouse: true, sky: true, touch: { stick: true, places: 10 } },
+  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 38756315, wasm: "48998e011920404e", back: "#3a1410", picture: "volcano", escape: true },
+  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 18855894, wasm: "d027ce94cb33d125", back: "#101a3c", picture: "ruins", without: FLAT, touch: { sides: true, jump: true } },
+  glyph_mine: { name: "Glyph Mine", size: 31849964, wasm: "6f21f446b4c08816", back: "#050406", dark: true, ascii: true, escape: true, without: [...FLAT, "resolution"], parts: { resolution: "high" } },
+  meltdown: { name: "Meltdown", right: true, style: "low poly", size: 30162601, wasm: "6e47825a28ebc2fa", back: "#2a1a14", picture: "melt", mouse: true, sky: true, escape: true },
+  gem_digger: { name: "Gem digger", right: true, style: "low poly", size: 31334222, wasm: "ef9421d695a9562e", back: "#1d3440", picture: "river", mouse: true, sky: true, escape: true },
+  vehicle_maker: { name: "Vehicle maker", half: true, style: "low poly", size: 17587968, wasm: "7ff7e881b1c7c764", back: "#1d3440", picture: "vehicles", sky: true, escape: true },
+  landscape: { name: "Landscape", style: "low poly", size: 13815135, wasm: "e7fc18c2663feb18", back: "#3c2a44", picture: "sunset", mouse: true, sky: true, touch: { stick: true, places: 10 } },
 };
 
 const parameters = new URLSearchParams(location.search);
@@ -554,6 +555,30 @@ function showTouch(canvas) {
   document.body.append(layer);
 }
 
+// The programs of the games are large, so they are not on the website's own
+// server. GitHub serves them from a repository of their own, where
+// website/tools/publish_games.py puts them. On the computer of whoever works on
+// the website, the file next to this page comes first. `?online` skips it.
+async function program() {
+  const local = ["localhost", "127.0.0.1"].includes(location.hostname) && !parameters.has("online");
+  if (local) {
+    const response = await fetch(`${id}/game_bg.wasm`);
+    if (response.ok) return response;
+  }
+  const address = `https://sysoutch.github.io/A-Real-Engine-Games/${id}/${game.wasm}.wasm`;
+  let problem;
+  for (let tries = 0; tries < 2; tries++) {
+    try {
+      const response = await fetch(address);
+      if (response.ok) return response;
+      problem = `${response.status}`;
+    } catch (error) {
+      problem = error.message;
+    }
+  }
+  throw Object.assign(new Error(`${address}: ${problem}`), { notLoaded: true });
+}
+
 // Passes the file on while counting how much of it has arrived.
 function counted(response) {
   let loaded = 0;
@@ -650,9 +675,8 @@ function whenStopped(canvas) {
 try {
   const [{ default: start }, response] = await Promise.all([
     import(`./${id}/game.js`),
-    fetch(`${id}/game_bg.wasm`),
+    program(),
   ]);
-  if (!response.ok) throw new Error(`game_bg.wasm: ${response.status}`);
   const { memory } = await start({ module_or_path: counted(response) });
   memoryUsed = () => memory?.buffer.byteLength ?? 0;
   const canvas = document.querySelector("canvas");
@@ -673,7 +697,10 @@ try {
   started();
   bar.remove();
   letters.remove();
+  message.classList.add("failed");
   message.textContent = location.protocol === "file:"
     ? "The game only starts from a web server, not from a file on disk."
-    : `${game.name} could not start in this browser. It needs WebGPU or WebGL2.`;
+    : error.notLoaded
+      ? `${game.name} could not be loaded. Its file comes from GitHub: check the connection and load the page again.`
+      : `${game.name} could not start in this browser. It needs WebGPU or WebGL2.`;
 }

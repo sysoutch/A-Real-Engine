@@ -4,3 +4,5 @@
 Scripts.csproj
 taskitty.json
 /shots
+# Served by the repository A-Real-Engine-Games, see website/tools/publish_games.py
+/website/play/*/game_bg.wasm

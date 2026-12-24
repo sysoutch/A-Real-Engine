@@ -12,6 +12,7 @@
 | Name | "A Real Engine", chosen by the user. Crates, folders and the C# namespace stay `real_*` and `RealEngine` | Renaming them has no use for anyone |
 | License | MIT, open source | Chosen by the user. Everyone may use it, also in games they sell |
 | Website | arealengine.com, on the user's own Vultr server | Static files only, so any web server works. Steps in `moving.md` |
+| Games on the website | Their programs are in `sysoutch/A-Real-Engine-Games` and served by GitHub Pages. That repository only ever has one commit | Chosen by the user, so that their server and this repository do not hold large builds. Limits: 1 GB in all, 100 MB a file, about 100 GB a month. Browsers of visitors contact GitHub for a game |
 | C# | .NET 10 inside the program (hostfxr), compiled with the SDK's own `csc` | No MSBuild, NuGet or network needed, and reloading takes about a second. Players will need .NET too until export brings it along (GAME-12, export) |
 | Worlds from text | Via, installed by the user with one click, not packed with the engine | It is an alpha version, needs Python and NumPy (about 35 MB), and finished games do not need it |
 | Icons | Phosphor, regular style, through `egui-phosphor` (MIT) | Chosen by the user. No emojis in the editor; new icons go through `real_editor/src/icons.rs` |

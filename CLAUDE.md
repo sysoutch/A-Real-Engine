@@ -90,7 +90,11 @@ cargo fmt --check
 - Browser: `web\build.ps1 coin_rush -Package real_demos`, then the "web" server in
   `.claude/launch.json`. Add `?webgl` to the address to test WebGL2.
   `python website/tools/games.py` copies the builds of the games into
-  `website/play` without the Windows user name and updates their sizes.
+  `website/play` without the Windows user name and updates their sizes. Git leaves
+  out the large `game_bg.wasm`: `python website/tools/publish_games.py` uploads them to the
+  public repository A-Real-Engine-Games, where the website loads them. That is a push, so
+  only when asked, and before a deploy, which stops if a game is missing there. On this
+  computer the website takes the local files; add `?online` to a game to test GitHub's.
 - After every change to a shader: rebuild the games, start the "website" server
   and run `node web/check.mjs [address] [folder]`. It plays them in a Chrome of
   its own as a phone, with WebGPU and WebGL. Browsers refuse shaders that Windows
