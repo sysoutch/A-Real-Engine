@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Use C# scripts from Unity in another engine – A Real Engine</title>
+<meta name="description" content="Which C# scripts written for Unity work as they are, what is different, and what to write instead. A guide to A Real Engine, the free game engine for 2D and 3D.">
+<link rel="canonical" href="https://arealengine.com/docs/unity.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="A Real Engine">
+<meta property="og:title" content="Use C# scripts from Unity in another engine – A Real Engine">
+<meta property="og:description" content="Which C# scripts written for Unity work as they are, what is different, and what to write instead.">
+<meta property="og:url" content="https://arealengine.com/docs/unity.html">
+<meta property="og:image" content="https://arealengine.com/img/share/docs-unity.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Use C# scripts from Unity in another engine, next to a picture from this guide.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Use C# scripts from Unity in another engine – A Real Engine">
+<meta name="twitter:description" content="Which C# scripts written for Unity work as they are, what is different, and what to write instead.">
+<meta name="twitter:image" content="https://arealengine.com/img/share/docs-unity.jpg">
+<link rel="alternate" type="text/markdown" href="unity.md">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Scripts from Unity","item":"https://arealengine.com/docs/unity.html"}]},{"@type":"TechArticle","headline":"Use C# scripts from Unity in another engine","description":"Which C# scripts written for Unity work as they are, what is different, and what to write instead.","url":"https://arealengine.com/docs/unity.html","inLanguage":"en","dateModified":"2026-12-24","image":["https://arealengine.com/img/docs/unity.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="icon" href="../img/favicon.svg" sizes="any" type="image/svg+xml">
+<link rel="icon" href="../img/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="../img/icon-180.png">
+<link rel="stylesheet" href="../css/site.css">
+<script src="../js/site.js" defer></script>
+</head>
+<body class="docs-page">
+<!-- Made by tools/update.mjs. Change the file in docs/ instead. -->
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <a class="name" href="../"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round"><polygon points="6,26 20,10 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="20,10 44,10 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%)"/><polygon points="20,10 32,26 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 42,26 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 58,26 42,26" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="6,26 22,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="22,26 32,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="32,26 42,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="42,26 58,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%);stroke:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%)"/></g></svg>A Real Engine</a>
+  <nav aria-label="Main">
+    <a href="../#scripts">Scripts</a>
+    <a href="../#editor">Editor</a>
+    <a href="../#platforms">Platforms</a>
+    <a href="../#start">Get started</a>
+    <a href="./">Docs</a>
+  </nav>
+</header>
+<div class="wide docs">
+<aside aria-label="Guides">
+  <a href="projects.html">Starting a project</a>
+  <a href="assistant.html">Working with an assistant</a>
+  <a href="assistant-tools.html">The assistant's tools</a>
+  <a href="scripting.html">Scripting in Lua</a>
+  <a href="javascript.html">Scripting in JavaScript and TypeScript</a>
+  <a href="csharp.html">Scripting in C#</a>
+  <a href="unity.html" aria-current="page">Scripts from Unity</a>
+  <a href="rust.html">Games in Rust</a>
+  <a href="script-api.html">Script functions</a>
+  <a href="models.html">3D models</a>
+  <a href="2d.html">2D games</a>
+  <a href="animation.html">Animation</a>
+  <a href="landscape.html">Landscapes</a>
+  <a href="terrain.html">Ground to dig in</a>
+  <a href="melting.html">Rock that melts</a>
+  <a href="shaders.html">Shaders</a>
+  <a href="worlds.html">Worlds from text</a>
+  <a href="interface.html">User interfaces</a>
+  <a href="questions.html">Common questions</a>
+</aside>
+<main id="main"><article>
+<h1 id="scripts-from-unity">Scripts from Unity</h1>
+<p>Many C# scripts written for Unity work here as they are. Save the file into the project's <code>scripts</code> folder, add it to an object, and play. There is no package to install: <code>using UnityEngine;</code> at the top of a file is all it takes, and scripts without that line stay as described in <a href="csharp.html">Scripting in C#</a>.</p>
+<p><strong>A Real Engine has no connection to Unity Technologies.</strong> Unity is a trademark of that company, which neither made nor checked any of this. The names are there so that you can bring your own scripts along. Behind them is this engine and code written for it, not Unity's. Assets from Unity's store have terms of their own, so read them before you use such a script or model here.</p>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/unity.webp"><img src="../img/docs/unity.webp" srcset="../img/docs/unity-small.webp 1000w, ../img/docs/unity.webp 1920w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1920" height="1152" loading="lazy" alt="The editor with a script from Unity on the ball: its private fields with SerializeField are in the inspector"></a><figcaption>A script as it was written for Unity. Its fields are in the inspector.</figcaption></figure>
+<div class="listing"><div class="code-head"><span>C#</span></div><pre tabindex="0"><code>using UnityEngine;
+
+<span class="k">public</span> <span class="k">class</span> PlayerController : MonoBehaviour
+{
+    [SerializeField] private <span class="k">float</span> speed = 5f;
+    [SerializeField] private <span class="k">float</span> jumpForce = 6f;
+    private Rigidbody rb;
+
+    private <span class="k">void</span> Awake() =&gt; rb = GetComponent&lt;Rigidbody&gt;();
+
+    private <span class="k">void</span> Update()
+    {
+        <span class="k">if</span> (Input.GetButtonDown(<span class="s">&quot;Jump&quot;</span>) &amp;&amp; Physics.Raycast(transform.position, Vector3.down, 0.6f))
+            rb.AddForce(Vector3.up * jumpForce, ForceMode.VelocityChange);
+    }
+
+    private <span class="k">void</span> FixedUpdate() =&gt;
+        rb.velocity = <span class="k">new</span> Vector3(Input.GetAxis(<span class="s">&quot;Horizontal&quot;</span>) * speed, rb.velocity.y, Input.GetAxis(<span class="s">&quot;Vertical&quot;</span>) * speed);
+}</code></pre></div>
+<p>Only scripts come along. Scenes, prefabs, materials and animations of a Unity project are made anew in the editor. Models as <code>.glb</code> or <code>.gltf</code>, images and sounds can be used again. What <a href="csharp.html#what-you-need">Scripting in C#</a> says about the .NET SDK, browsers and phones is true for these scripts as well.</p>
+<h2 id="what-works-unchanged">What works unchanged</h2>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Part</th><th scope="col">Names</th></tr></thead><tbody><tr><td><strong>Functions that are called</strong></td><td><code>Awake</code>, <code>OnEnable</code>, <code>Start</code> (also as a coroutine), <code>FixedUpdate</code>, <code>Update</code>, <code>LateUpdate</code>, <code>OnDisable</code>, <code>OnDestroy</code>, in this order, private ones too</td></tr><tr><td><strong>Touching</strong></td><td><code>OnCollisionEnter</code>, <code>Stay</code> and <code>Exit</code>, <code>OnTriggerEnter</code>, <code>Stay</code> and <code>Exit</code>, all of them also in 2D, <code>OnMouseDown</code> and the others for the mouse</td></tr><tr><td><strong>Objects</strong></td><td><code>Instantiate</code> for prefabs and objects of the scene, <code>Destroy</code> with a delay, <code>SetActive</code>, <code>Find</code>, <code>FindWithTag</code>, <code>FindObjectOfType</code>, <code>DontDestroyOnLoad</code>, <code>SendMessage</code>, <code>new GameObject</code>, <code>CreatePrimitive</code></td></tr><tr><td><strong>Components</strong></td><td><code>GetComponent</code>, <code>TryGetComponent</code>, <code>GetComponentInChildren</code>, <code>InParent</code>, <code>AddComponent</code>, <code>enabled</code>, <code>[RequireComponent]</code>, also with interfaces and your own scripts</td></tr><tr><td><strong>Places</strong></td><td><code>transform</code>: position, rotation, <code>localScale</code>, <code>eulerAngles</code>, <code>forward</code>, <code>right</code>, <code>up</code>, <code>Translate</code>, <code>Rotate</code>, <code>RotateAround</code>, <code>LookAt</code>, <code>parent</code>, <code>Find</code>, <code>GetChild</code>, <code>foreach</code>, <code>TransformPoint</code></td></tr><tr><td><strong>Time</strong></td><td><code>Time</code>, <code>timeScale</code>, coroutines with <code>WaitForSeconds</code>, <code>WaitUntil</code>, <code>WaitForFixedUpdate</code> and others, <code>Invoke</code>, <code>InvokeRepeating</code></td></tr><tr><td><strong>Physics</strong></td><td><code>Rigidbody</code>, <code>Rigidbody2D</code>, the box, sphere, capsule and circle colliders, <code>CharacterController</code>, <code>Raycast</code>, <code>RaycastAll</code>, <code>SphereCast</code>, <code>OverlapSphere</code>, <code>Physics2D.OverlapCircle</code>, <code>BoxCast</code> and others, layer masks</td></tr><tr><td><strong>Input</strong></td><td><code>GetKey</code>, <code>GetAxis</code>, <code>GetButton</code>, the mouse, <code>Cursor.lockState</code>. The axes and buttons are those of a new Unity project: <code>Horizontal</code>, <code>Vertical</code>, <code>Mouse X</code>, <code>Mouse Y</code>, <code>Mouse ScrollWheel</code>, <code>Jump</code>, <code>Fire1</code> to <code>Fire3</code>, <code>Submit</code> and <code>Cancel</code></td></tr><tr><td><strong>Numbers</strong></td><td><code>Vector2</code>, <code>Vector3</code>, <code>Quaternion</code>, <code>Color</code>, <code>Mathf</code>, <code>Random</code>, <code>Bounds</code>, <code>Rect</code>, <code>Ray</code>, <code>AnimationCurve</code></td></tr><tr><td><strong>Interface</strong></td><td><code>TextMeshProUGUI</code>, <code>Text</code>, <code>Button.onClick</code>, <code>Slider</code>, <code>Toggle</code>, <code>Image.fillAmount</code>, input fields and dropdowns, <code>CanvasGroup.alpha</code>, <code>UnityEvent</code></td></tr><tr><td><strong>The rest</strong></td><td><code>Debug.Log</code>, <code>SceneManager.LoadScene</code>, <code>PlayerPrefs</code>, <code>JsonUtility</code>, <code>AudioSource</code>, <code>Camera.main</code> with <code>ScreenPointToRay</code>, <code>Light</code>, <code>SpriteRenderer.flipX</code>, <code>ParticleSystem.Play</code>, <code>Animator.SetBool</code> and others</td></tr><tr><td><strong>The inspector</strong></td><td>Public fields and private ones with <code>[SerializeField]</code>, <code>[HideInInspector]</code>, <code>[Range]</code> and <code>[Min]</code>, lists, enums, colors, and classes with <code>[Serializable]</code>. <code>[Header]</code>, <code>[Tooltip]</code> and <code>[Space]</code> are accepted, but not shown</td></tr></tbody></table></div>
+<p>The engine's own functions are there as well. <code>gameObject.Entity</code> is the object that the <a href="script-api.html">script functions</a> are about, and scripts of both kinds can use each other in one game.</p>
+<h2 id="what-is-different">What is different</h2>
+<p><strong>Forward.</strong> In Unity, forward is +Z. In this engine it is -Z, which is also where cameras look and where models face. Scripts from Unity never notice: whatever they read or write is mirrored on the way, so <code>transform.forward</code>, <code>LookAt</code> and turns to the right do what they did. The editor and scripts of the other kind show the engine's own numbers: an object at Z = -5 in the editor is at <code>position.z == 5</code> for a script from Unity. A <code>Vector3</code> in the inspector of such a script counts as Unity does. In 2D, X, Y and turning are the same, and a larger Z is further back for the script and closer in the editor.</p>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">In Unity</th><th scope="col">Here</th></tr></thead><tbody><tr><td>A field for an object, prefab or component is filled by dragging</td><td>Write its name into the field: <code>Player</code>, <code>Body/Hand</code> or the name of a prefab. For a list, <code>Left, Right</code>. What is inside the script's own object is found first</td></tr><tr><td>Tags</td><td>The engine has none. The tag is the object's name without a number at its end, so <code>Enemy (3)</code> and <code>Enemy 3</code> have the tag <code>Enemy</code>. <code>CompareTag</code> is also true for the whole name, and scripts can set <code>tag</code></td></tr><tr><td>Layers have names</td><td>They only have numbers, those of the Collider. <code>1 &lt;&lt; 3</code> is the layer 3, and a <code>LayerMask</code> in the inspector is the sum of such numbers. An empty one (0) hits nothing in Unity; here it stands for everything but the object itself</td></tr><tr><td><code>Instantiate</code> names a copy <code>Bullet(Clone)</code></td><td>The name stays <code>Bullet</code></td></tr><tr><td>A copy of an object of the scene has all changes</td><td>It has those of its components and the fields that Unity saves. What a prefab brought along begins as in the prefab</td></tr><tr><td><code>mass</code> can be set</td><td>It comes from the Collider's size and density. <code>AddForce</code> with <code>ForceMode.Impulse</code> divides by it as usual, so use <code>VelocityChange</code> or change the density if things fly too far or not at all</td></tr><tr><td><code>CharacterController.Move</code> moves at once</td><td>It becomes the speed of the next step, so the object is there a moment later</td></tr><tr><td><code>Input.GetAxis(&quot;Mouse X&quot;)</code></td><td>About the same, but compare the speed of looking around</td></tr><tr><td><code>Light.intensity</code>, sizes of texts and <code>ParticleSystem</code></td><td>They have the engine's own measure, so set them anew in the inspector</td></tr><tr><td><code>SceneManager.LoadScene(1)</code></td><td>Scenes have names, not numbers. The number of the scene that is open works, to begin again</td></tr><tr><td><code>Cursor.visible</code></td><td>The mouse is only hidden while <code>Cursor.lockState</code> is <code>Locked</code></td></tr><tr><td><code>ScriptableObject</code> as a file</td><td>There are no such files. <code>CreateInstance</code> works in scripts</td></tr><tr><td>Changing a script while the game runs starts it again</td><td>It goes on with its values. Coroutines end, and <code>OnEnable</code> is called to start them again</td></tr></tbody></table></div>
+<h2 id="what-is-missing">What is missing</h2>
+<p>If the engine cannot do something, the script does not start, and the console names the line and what to write instead:</p>
+<p><code>scripts/Enemy.cs:14: A Real Engine has no NavMeshAgent. There is no navigation mesh. Move towards the target with Vector3.MoveTowards …</code></p>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Missing</th><th scope="col">Instead</th></tr></thead><tbody><tr><td>The Input System package (<code>InputAction</code>, <code>Keyboard.current</code>)</td><td><code>Input.GetAxis</code>, <code>Input.GetButtonDown</code>, which also know gamepads</td></tr><tr><td><code>NavMeshAgent</code></td><td><code>Vector3.MoveTowards</code> or a <code>CharacterController</code></td></tr><tr><td>Cinemachine</td><td>A script that moves the camera in <code>LateUpdate</code></td></tr><tr><td><code>material.color</code>, <code>Shader</code>, <code>Mesh</code></td><td>Other materials by name, or <code>Entity.SetShader</code> for <a href="shaders.html">your own shaders</a></td></tr><tr><td>Joints, <code>WheelCollider</code></td><td>Children of an object, or the engine's Car</td></tr><tr><td><code>LineRenderer</code>, <code>TrailRenderer</code>, <code>Tilemap</code></td><td>Thin cubes, particles, prefabs</td></tr><tr><td><code>OnGUI</code>, <code>GUILayout</code>, layout groups, <code>RectTransform</code></td><td>The engine's <a href="interface.html">interface</a></td></tr><tr><td>Several fingers, <code>Input.touches</code></td><td>The first finger acts as the mouse</td></tr><tr><td>Contact points of a collision</td><td><code>relativeVelocity</code>, or a <code>Raycast</code></td></tr><tr><td><code>LayerMask.NameToLayer</code></td><td>The layer's number</td></tr><tr><td><code>Rigidbody.centerOfMass</code>, <code>Physics.IgnoreCollision</code></td><td>The Collider's offset, and its layers</td></tr><tr><td>Scripts for Unity's editor (<code>using UnityEditor;</code>)</td><td>Leave them out, or put them between <code>#if UNITY_EDITOR</code> and <code>#endif</code></td></tr></tbody></table></div>
+<p>This list is not complete, since Unity has thousands of names. For others, the compiler says that it does not know them. An assistant can help to translate them: the engine's own functions are in the <a href="script-api.html">list of all functions</a>.</p>
+<h2 id="if-something-does-not-work">If something does not work</h2>
+<ul><li><strong>A field is empty.</strong> The console names the empty fields of the script when it fails with <code>Object reference not set to an instance of an object</code>.</li><li><strong>A name means the wrong thing.</strong> The engine and Unity share some names, such as <code>Input</code> and <code>Time</code>. In files with <code>using UnityEngine;</code> they mean Unity's, and <code>RealEngine.Input</code> is the engine's.</li><li><strong>The code editor underlines such names</strong>, although the game runs. It does not know this rule. A line such as <code>using Input = UnityEngine.Input;</code> at the top helps.</li><li><strong>The class has another name than the file.</strong> They have to be the same, as in Unity.</li></ul>
+</article></main>
+</div>
+<footer>
+  <div class="wide">
+    <div class="pocket" data-gems="../">
+      <p class="pocket-text" role="status">A Real Engine. As opposed to the other kind.</p>
+    </div>
+    <div class="end">
+      <div class="about">
+        <p class="name"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round"><polygon points="6,26 20,10 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="20,10 44,10 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%)"/><polygon points="20,10 32,26 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 42,26 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 58,26 42,26" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="6,26 22,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="22,26 32,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="32,26 42,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="42,26 58,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%);stroke:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%)"/></g></svg>A Real Engine</p>
+        <p>Open source under the <a href="../license.txt">MIT license</a>. Use it for anything, also for games you sell. The code is on <a href="https://github.com/sysoutch/A-Real-Engine">GitHub</a>.</p>
+      </div>
+      <nav aria-label="Guides">
+        <p class="label">Guides</p>
+        <a href="../docs/projects.html">Starting a project</a>
+        <a href="../docs/assistant.html">Working with an assistant</a>
+        <a href="../docs/assistant-tools.html">The assistant's tools</a>
+        <a href="../docs/scripting.html">Scripting in Lua</a>
+        <a href="../docs/javascript.html">Scripting in JavaScript and TypeScript</a>
+        <a href="../docs/csharp.html">Scripting in C#</a>
+        <a href="../docs/unity.html">Scripts from Unity</a>
+        <a href="../docs/rust.html">Games in Rust</a>
+        <a href="../docs/script-api.html">Script functions</a>
+        <a href="../docs/models.html">3D models</a>
+        <a href="../docs/2d.html">2D games</a>
+        <a href="../docs/animation.html">Animation</a>
+        <a href="../docs/landscape.html">Landscapes</a>
+        <a href="../docs/terrain.html">Ground to dig in</a>
+        <a href="../docs/melting.html">Rock that melts</a>
+        <a href="../docs/shaders.html">Shaders</a>
+        <a href="../docs/worlds.html">Worlds from text</a>
+        <a href="../docs/interface.html">User interfaces</a>
+        <a href="../docs/questions.html">Common questions</a>
+      </nav>
+      <a class="maker" href="https://urage.net/">
+        <img src="../img/urage-small.webp" width="72" height="72" alt="">
+        <span><span class="label">Made by URage</span>We got angry at other engines, so we built one.</span>
+      </a>
+    </div>
+    <p class="small">All pictures and clips on this page come from the engine. The text is set in Ubuntu (<a href="../fonts/Ubuntu-license.txt">license</a>) and Hack (<a href="../fonts/Hack-Regular-license.txt">license</a>), the fonts of its editor, and the headings in Bricolage Grotesque (<a href="../fonts/BricolageGrotesque-license.txt">license</a>). The icons are from Phosphor (<a href="../icons/Phosphor-license.txt">license</a>). No gems were harmed in the making of this website.</p>
+  </div>
+</footer>
+</body>
+</html>

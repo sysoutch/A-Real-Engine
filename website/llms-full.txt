@@ -1316,6 +1316,9 @@ C# scripts do what [Lua scripts](https://arealengine.com/docs/scripting.md) do, 
 used in one game. `games/coin_rush_csharp` is a small game to look at: the first
 level of Coin rush, with a simple menu.
 
+Scripts that were written for Unity mostly work as they are:
+[Scripts from Unity](https://arealengine.com/docs/unity.md) says what is different.
+
 C# runs on Windows. Linux and macOS are not tested yet. It does not run in browsers and on phones
 yet, so use Lua or [JavaScript](https://arealengine.com/docs/javascript.md) for games that go there.
 
@@ -1447,6 +1450,135 @@ that object until it is changed; everything else goes on.
 The editor writes `Scripts.csproj` into the project. Open the project's folder in
 Visual Studio, Rider or VS Code, and it suggests the engine's functions. The
 engine does not use this file, and does not use NuGet packages.
+
+---
+
+# Scripts from Unity
+
+Many C# scripts written for Unity work here as they are. Save the file into the
+project's `scripts` folder, add it to an object, and play. There is no package to
+install: `using UnityEngine;` at the top of a file is all it takes, and scripts
+without that line stay as described in [Scripting in C#](https://arealengine.com/docs/csharp.md).
+
+**A Real Engine has no connection to Unity Technologies.** Unity is a trademark of
+that company, which neither made nor checked any of this. The names are there so that
+you can bring your own scripts along. Behind them is this engine and code written for
+it, not Unity's. Assets from Unity's store have terms of their own, so
+read them before you use such a script or model here.
+
+![The editor with a script from Unity on the ball: its private fields with SerializeField are in the inspector](https://arealengine.com/img/docs/unity.webp "A script as it was written for Unity. Its fields are in the inspector.")
+
+```csharp
+using UnityEngine;
+
+public class PlayerController : MonoBehaviour
+{
+    [SerializeField] private float speed = 5f;
+    [SerializeField] private float jumpForce = 6f;
+    private Rigidbody rb;
+
+    private void Awake() => rb = GetComponent<Rigidbody>();
+
+    private void Update()
+    {
+        if (Input.GetButtonDown("Jump") && Physics.Raycast(transform.position, Vector3.down, 0.6f))
+            rb.AddForce(Vector3.up * jumpForce, ForceMode.VelocityChange);
+    }
+
+    private void FixedUpdate() =>
+        rb.velocity = new Vector3(Input.GetAxis("Horizontal") * speed, rb.velocity.y, Input.GetAxis("Vertical") * speed);
+}
+```
+
+Only scripts come along. Scenes, prefabs, materials and animations of a Unity project
+are made anew in the editor. Models as `.glb` or `.gltf`, images and sounds can be
+used again. What [Scripting in C#](https://arealengine.com/docs/csharp.md#what-you-need) says about the .NET SDK,
+browsers and phones is true for these scripts as well.
+
+## What works unchanged
+
+| Part | Names |
+| --- | --- |
+| **Functions that are called** | `Awake`, `OnEnable`, `Start` (also as a coroutine), `FixedUpdate`, `Update`, `LateUpdate`, `OnDisable`, `OnDestroy`, in this order, private ones too |
+| **Touching** | `OnCollisionEnter`, `Stay` and `Exit`, `OnTriggerEnter`, `Stay` and `Exit`, all of them also in 2D, `OnMouseDown` and the others for the mouse |
+| **Objects** | `Instantiate` for prefabs and objects of the scene, `Destroy` with a delay, `SetActive`, `Find`, `FindWithTag`, `FindObjectOfType`, `DontDestroyOnLoad`, `SendMessage`, `new GameObject`, `CreatePrimitive` |
+| **Components** | `GetComponent`, `TryGetComponent`, `GetComponentInChildren`, `InParent`, `AddComponent`, `enabled`, `[RequireComponent]`, also with interfaces and your own scripts |
+| **Places** | `transform`: position, rotation, `localScale`, `eulerAngles`, `forward`, `right`, `up`, `Translate`, `Rotate`, `RotateAround`, `LookAt`, `parent`, `Find`, `GetChild`, `foreach`, `TransformPoint` |
+| **Time** | `Time`, `timeScale`, coroutines with `WaitForSeconds`, `WaitUntil`, `WaitForFixedUpdate` and others, `Invoke`, `InvokeRepeating` |
+| **Physics** | `Rigidbody`, `Rigidbody2D`, the box, sphere, capsule and circle colliders, `CharacterController`, `Raycast`, `RaycastAll`, `SphereCast`, `OverlapSphere`, `Physics2D.OverlapCircle`, `BoxCast` and others, layer masks |
+| **Input** | `GetKey`, `GetAxis`, `GetButton`, the mouse, `Cursor.lockState`. The axes and buttons are those of a new Unity project: `Horizontal`, `Vertical`, `Mouse X`, `Mouse Y`, `Mouse ScrollWheel`, `Jump`, `Fire1` to `Fire3`, `Submit` and `Cancel` |
+| **Numbers** | `Vector2`, `Vector3`, `Quaternion`, `Color`, `Mathf`, `Random`, `Bounds`, `Rect`, `Ray`, `AnimationCurve` |
+| **Interface** | `TextMeshProUGUI`, `Text`, `Button.onClick`, `Slider`, `Toggle`, `Image.fillAmount`, input fields and dropdowns, `CanvasGroup.alpha`, `UnityEvent` |
+| **The rest** | `Debug.Log`, `SceneManager.LoadScene`, `PlayerPrefs`, `JsonUtility`, `AudioSource`, `Camera.main` with `ScreenPointToRay`, `Light`, `SpriteRenderer.flipX`, `ParticleSystem.Play`, `Animator.SetBool` and others |
+| **The inspector** | Public fields and private ones with `[SerializeField]`, `[HideInInspector]`, `[Range]` and `[Min]`, lists, enums, colors, and classes with `[Serializable]`. `[Header]`, `[Tooltip]` and `[Space]` are accepted, but not shown |
+
+The engine's own functions are there as well. `gameObject.Entity` is the object that
+the [script functions](https://arealengine.com/docs/script-api.md) are about, and scripts of both kinds can use
+each other in one game.
+
+## What is different
+
+**Forward.** In Unity, forward is +Z. In this engine it is -Z, which is also where
+cameras look and where models face. Scripts from Unity never notice: whatever they
+read or write is mirrored on the way, so `transform.forward`, `LookAt` and turns
+to the right do what they did. The editor and scripts of the other kind show the
+engine's own numbers: an object at Z = -5 in the editor is at `position.z == 5` for a
+script from Unity. A `Vector3` in the inspector of such a script counts as Unity
+does. In 2D, X, Y and turning are the same, and a larger Z is further back for
+the script and closer in the editor.
+
+| In Unity | Here |
+| --- | --- |
+| A field for an object, prefab or component is filled by dragging | Write its name into the field: `Player`, `Body/Hand` or the name of a prefab. For a list, `Left, Right`. What is inside the script's own object is found first |
+| Tags | The engine has none. The tag is the object's name without a number at its end, so `Enemy (3)` and `Enemy 3` have the tag `Enemy`. `CompareTag` is also true for the whole name, and scripts can set `tag` |
+| Layers have names | They only have numbers, those of the Collider. `1 << 3` is the layer 3, and a `LayerMask` in the inspector is the sum of such numbers. An empty one (0) hits nothing in Unity; here it stands for everything but the object itself |
+| `Instantiate` names a copy `Bullet(Clone)` | The name stays `Bullet` |
+| A copy of an object of the scene has all changes | It has those of its components and the fields that Unity saves. What a prefab brought along begins as in the prefab |
+| `mass` can be set | It comes from the Collider's size and density. `AddForce` with `ForceMode.Impulse` divides by it as usual, so use `VelocityChange` or change the density if things fly too far or not at all |
+| `CharacterController.Move` moves at once | It becomes the speed of the next step, so the object is there a moment later |
+| `Input.GetAxis("Mouse X")` | About the same, but compare the speed of looking around |
+| `Light.intensity`, sizes of texts and `ParticleSystem` | They have the engine's own measure, so set them anew in the inspector |
+| `SceneManager.LoadScene(1)` | Scenes have names, not numbers. The number of the scene that is open works, to begin again |
+| `Cursor.visible` | The mouse is only hidden while `Cursor.lockState` is `Locked` |
+| `ScriptableObject` as a file | There are no such files. `CreateInstance` works in scripts |
+| Changing a script while the game runs starts it again | It goes on with its values. Coroutines end, and `OnEnable` is called to start them again |
+
+## What is missing
+
+If the engine cannot do something, the script does not start, and the console names
+the line and what to write instead:
+
+`scripts/Enemy.cs:14: A Real Engine has no NavMeshAgent. There is no navigation mesh. Move towards the target with Vector3.MoveTowards …`
+
+| Missing | Instead |
+| --- | --- |
+| The Input System package (`InputAction`, `Keyboard.current`) | `Input.GetAxis`, `Input.GetButtonDown`, which also know gamepads |
+| `NavMeshAgent` | `Vector3.MoveTowards` or a `CharacterController` |
+| Cinemachine | A script that moves the camera in `LateUpdate` |
+| `material.color`, `Shader`, `Mesh` | Other materials by name, or `Entity.SetShader` for [your own shaders](https://arealengine.com/docs/shaders.md) |
+| Joints, `WheelCollider` | Children of an object, or the engine's Car |
+| `LineRenderer`, `TrailRenderer`, `Tilemap` | Thin cubes, particles, prefabs |
+| `OnGUI`, `GUILayout`, layout groups, `RectTransform` | The engine's [interface](https://arealengine.com/docs/interface.md) |
+| Several fingers, `Input.touches` | The first finger acts as the mouse |
+| Contact points of a collision | `relativeVelocity`, or a `Raycast` |
+| `LayerMask.NameToLayer` | The layer's number |
+| `Rigidbody.centerOfMass`, `Physics.IgnoreCollision` | The Collider's offset, and its layers |
+| Scripts for Unity's editor (`using UnityEditor;`) | Leave them out, or put them between `#if UNITY_EDITOR` and `#endif` |
+
+This list is not complete, since Unity has thousands of names. For others, the
+compiler says that it does not know them. An assistant can help to translate them:
+the engine's own functions are in the [list of all functions](https://arealengine.com/docs/script-api.md).
+
+## If something does not work
+
+- **A field is empty.** The console names the empty fields of the script when it
+  fails with `Object reference not set to an instance of an object`.
+- **A name means the wrong thing.** The engine and Unity share some names, such as
+  `Input` and `Time`. In files with `using UnityEngine;` they mean Unity's, and
+  `RealEngine.Input` is the engine's.
+- **The code editor underlines such names**, although the game runs. It does not know
+  this rule. A line such as `using Input = UnityEngine.Input;` at the top helps.
+- **The class has another name than the file.** They have to be the same, as in Unity.
 
 ---
 
@@ -2444,6 +2576,7 @@ for how to write scripts. Arguments in brackets can be left out.
 
 - `find(name)`: The object with this name, or nil
 - `find_all(name)`: A list of all objects with this name
+- `find_with(component)`: A list of all objects that have a component, such as `"Camera"`
 - `platform()`: What the game runs on: `"windows"`, `"macos"`, `"linux"`, `"android"`, `"ios"` or `"web"`
 - `quit()`: Ends the game
 - `spawn(what, [position], [rotation])`: Adds an object: the name of a prefab, or a table of components such as `{ name = "Box", MeshRenderer = {} }`
@@ -2452,6 +2585,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `audio.set_volume(group, volume)`: 0 to 1 for `"music"`, `"effects"`, `"voice"` or `"interface"`
 - `audio.stop_music([fade])`: Ends the music, fading out over some seconds
 - `camera.mouse()`: Where the mouse is in a 2D world
+- `camera.pixels()`: How many pixels wide and high the picture is, as X and Y. For places such as `input.cursor`
 - `camera.ray([pixels])`: What the camera sees at a place on screen, or under the mouse: a table with `origin` and `direction`
 - `input.axis(negative, positive)`: -1, 0 or 1 from two keys
 - `input.cursor()`: The mouse position in pixels from the top left
@@ -2490,8 +2624,11 @@ for how to write scripts. Arguments in brackets can be left out.
 - `particles.play(effect, place, [options])`: Shows `"fire"`, `"embers"`, `"smoke"`, `"sparks"`, `"explosion"`, `"snow"`, `"rain"`, `"splash"`, `"magic"`, `"glitter"`, `"confetti"` or `"dust"` once. Options: `scale`
 - `physics.at(place)`: A list of the objects with a collider around a point, for example under the mouse
 - `physics.near(place, radius, [ignore])`: A list of the objects with a collider that reach into a ball or circle
+- `physics.overlap(what, place, [options])`: A list of the objects with a collider that reach into a ball or a box. `what` is the radius of a ball or the size of a box. Options: `rotation`, `mask`, `sensors` and `ignore`
 - `physics.raycast(origin, direction, [distance], [ignore])`: The first thing in a direction, or nil: a table with `object`, `point`, `normal` and `distance`
+- `physics.raycast_all(origin, direction, [options])`: Everything in a direction, nearest first: a list of tables with `object`, `collider`, `point`, `normal` and `distance`. The collider is a part of the object, or the object itself. Options: `distance`, `mask` (the layers of colliders), `sensors` and `ignore`
 - `physics.set_gravity(gravity)`: Normally `vec(0, -9.81, 0)`. Use `vec()` for a game seen from above
+- `physics.sweep(what, place, direction, [options])`: Moves a ball or a box and gives the first thing it bumps into, or nil: a table as in `physics.raycast_all`. `what` is the radius of a ball or the size of a box. Options: `rotation`, `distance`, `mask`, `sensors` and `ignore`
 - `quality.auto(on)`: With `true` the picture gets cheaper by itself when the game stays below 50 pictures a second: first a 3D picture is drawn smaller, and larger again when there is room, then the quality steps down. It never steps up by itself, except on phones and tablets: there it starts low and goes up while the game is fast
 - `quality.get()`: How much the picture may cost on this computer: `"lowest"`, `"low"`, `"medium"`, `"high"` or `"ultra"`
 - `quality.is_auto()`: Whether the quality steps down by itself
@@ -2532,6 +2669,7 @@ for how to write scripts. Arguments in brackets can be left out.
 
 ## Properties of objects
 
+- `object.active`: Whether the object takes part in the game, with everything inside. If `false`, it is neither seen, heard nor touched, its scripts rest, and `find` does not find it
 - `object.animation (read only)`: The name of the animation or state that is shown, or nil
 - `object.animations (read only)`: A list of the names that `play` knows
 - `object.children (read only)`: A list of the objects that belong to it
@@ -2549,6 +2687,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object.opacity`: 0 to 1, for an interface element and everything inside
 - `object.parent`: The object it belongs to, or nil
 - `object.picture`: Which picture of a Text2d is shown, counted from 0, if its text holds several
+- `object.playing (read only)`: Whether the object's AudioSource makes a sound now
 - `object.position`: The place inside its parent. Change it as a whole: writing to `position.x` only changes a copy
 - `object.right (read only)`: The direction to its right, with a length of 1
 - `object.rotation`: The rotation in degrees around X, Y and Z
@@ -2566,6 +2705,7 @@ for how to write scripts. Arguments in brackets can be left out.
 ## Functions of objects
 
 - `object:animate(value, number)`: Sets a value that the rules in AnimationStates ask about. `speed`, `rise` and `grounded` are set by the engine if the object moves with physics
+- `object:copy([position], [rotation])`: Adds another object like this one, with everything inside, and gives it. It has no parent. Its scripts begin anew with the values from the editor
 - `object:destroy()`: Removes the object and everything that belongs to it, after all scripts have run
 - `object:emit(on)`: Starts or stops the object's ParticleEmitter
 - `object:fade(opacity, [seconds])`: Changes the opacity of an interface element and everything inside over some time, or 0.3 seconds: `panel:fade(0)`
@@ -2583,6 +2723,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object:stop_over()`: Ends what `play_over` started
 - `object:teleport(place)`: Moves a body somewhere else without touching what is in between, and stops it
 - `object:trigger(value)`: Sets off the rules in AnimationStates that wait for this trigger, for one frame
+- `object:tune(options)`: Changes how the object's AudioSource sounds while it plays. `set` would start it from the beginning. Options: `volume`, `pitch`, `pan`, `paused`, and `restart`, which does start it from the beginning
 - `object:turn(degrees)`: Turns by an angle around its own X, Y and Z
 
 ## In JavaScript and TypeScript
@@ -2593,6 +2734,7 @@ names such as `"space"`, which code editors suggest.
 ```ts
 find(name: string): Entity | null
 findAll(name: string): Entity[]
+findWith(component: string): Entity[]
 platform(): "windows" | "macos" | "linux" | "android" | "ios" | "web"
 quit(): void
 spawn(what: string | ({ name?: string } & Record<string, unknown>), position?: Vector | null, rotation?: Vector | null): Entity
@@ -2601,6 +2743,7 @@ audio.play(sound: string, options?: { volume?: number; pitch?: number; variation
 audio.setVolume(group: "music" | "effects" | "voice" | "interface", volume: number): void
 audio.stopMusic(fade?: number): void
 camera.mouse(): Vector | null
+camera.pixels(): Vector
 camera.ray(pixels?: Vector): { origin: Vector; direction: Vector } | null
 input.axis(negative: Key, positive: Key): number
 input.cursor(): Vector
@@ -2639,8 +2782,11 @@ melt.temperature(place: Vector): number
 particles.play(effect: string, place: Vector, options?: { scale?: number }): void
 physics.at(place: Vector): Entity[]
 physics.near(place: Vector, radius: number, ignore?: Entity | null): Entity[]
+physics.overlap(what: number | Vector, place: Vector, options?: { rotation?: Vector; mask?: number; sensors?: boolean; ignore?: Entity }): Entity[]
 physics.raycast(origin: Vector, direction: Vector, distance?: number | null, ignore?: Entity | null): { object: Entity; point: Vector; normal: Vector; distance: number } | null
+physics.raycastAll(origin: Vector, direction: Vector, options?: { distance?: number; mask?: number; sensors?: boolean; ignore?: Entity }): { object: Entity; collider: Entity; point: Vector; normal: Vector; distance: number }[]
 physics.setGravity(gravity: Vector): void
+physics.sweep(what: number | Vector, place: Vector, direction: Vector, options?: { rotation?: Vector; distance?: number; mask?: number; sensors?: boolean; ignore?: Entity }): { object: Entity; collider: Entity; point: Vector; normal: Vector; distance: number } | null
 quality.auto(on: boolean): void
 quality.get(): "lowest" | "low" | "medium" | "high" | "ultra"
 quality.isAuto(): boolean
@@ -2679,6 +2825,7 @@ ui.size(): Vector
 ui.theme(name?: string | null, changes?: Record<string, unknown>): void
 water.height(place: Vector): number | null
 
+object.active: boolean
 object.animation: string | null // read only
 object.animations: string[] // read only
 object.children: Entity[] // read only
@@ -2696,6 +2843,7 @@ object.on: boolean
 object.opacity: number
 object.parent: Entity | null
 object.picture: number
+object.playing: boolean // read only
 object.position: Vector
 object.right: Vector // read only
 object.rotation: Vector
@@ -2711,6 +2859,7 @@ object.worldPosition: Vector
 object.writing: boolean
 
 object.animate(value: string, number: number | boolean): void
+object.copy(position?: Vector, rotation?: Vector): Entity
 object.destroy(): void
 object.emit(on: boolean): void
 object.fade(opacity: number, seconds?: number): void
@@ -2728,6 +2877,7 @@ object.setShader(name: string, value?: number | Vector | number[] | string | nul
 object.stopOver(): void
 object.teleport(place: Vector): void
 object.trigger(value: string): void
+object.tune(options: { volume?: number; pitch?: number; pan?: number; paused?: boolean; restart?: boolean }): void
 object.turn(degrees: Vector): void
 ```
 
@@ -4699,6 +4849,13 @@ No. Games are written in [Lua](https://arealengine.com/docs/scripting.md),
 functions. But you can write a whole game in Rust if you want, or only the parts
 that have to be fast, next to scripts and scenes from the editor.
 [Games in Rust](https://arealengine.com/docs/rust.md) shows both.
+
+## Can I use my scripts from Unity?
+
+Many of them, as they are: save the C# file into the project's `scripts` folder.
+Scenes, prefabs and materials have to be made anew.
+[Scripts from Unity](https://arealengine.com/docs/unity.md) lists what works, what is different and what is
+missing. A Real Engine has no connection to Unity Technologies.
 
 ## Where do games run?
 

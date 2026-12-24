@@ -4,6 +4,9 @@ C# scripts do what [Lua scripts](scripting.md) do, and all languages can be
 used in one game. `games/coin_rush_csharp` is a small game to look at: the first
 level of Coin rush, with a simple menu.
 
+Scripts that were written for Unity mostly work as they are:
+[Scripts from Unity](unity.md) says what is different.
+
 C# runs on Windows. Linux and macOS are not tested yet. It does not run in browsers and on phones
 yet, so use Lua or [JavaScript](javascript.md) for games that go there.
 
