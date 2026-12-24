@@ -544,19 +544,41 @@ pub struct Renderer {
 /// is being resized.
 const MAX_TARGETS: usize = 3;
 
-async fn open_device(
+async fn open_instance(backends: wgpu::Backends) -> wgpu::Instance {
+    let mut options = wgpu::InstanceDescriptor::new_without_display_handle().with_env();
+    options.backends &= backends;
+    wgpu::util::new_instance_with_webgpu_detection(options).await
+}
+
+async fn find_adapter(
     instance: &wgpu::Instance,
     surface: Option<&wgpu::Surface<'_>>,
-) -> Result<(wgpu::Adapter, wgpu::Device, wgpu::Queue), String> {
-    let adapter = instance
+) -> Result<wgpu::Adapter, String> {
+    instance
         .request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::HighPerformance,
             compatible_surface: surface,
             ..Default::default()
         })
         .await
-        .map_err(|error| error.to_string())?;
-    let (device, queue) = adapter
+        .map_err(|error| error.to_string())
+}
+
+/// Looks for a graphics card without OpenGL first, and with it only if there is
+/// no other way to a real one. Every instance with OpenGL has a thread and a
+/// context of its own, used or not. When one renderer is closed while another
+/// opens, NVIDIA's OpenGL driver on Windows can lock up: the ending thread
+/// waits for the driver, and the driver for the ending thread.
+async fn find_adapter_without_window() -> Result<wgpu::Adapter, String> {
+    let modern = open_instance(wgpu::Backends::PRIMARY).await;
+    match find_adapter(&modern, None).await {
+        Ok(adapter) if adapter.get_info().device_type != wgpu::DeviceType::Cpu => Ok(adapter),
+        _ => find_adapter(&open_instance(wgpu::Backends::all()).await, None).await,
+    }
+}
+
+async fn open_device(adapter: &wgpu::Adapter) -> Result<(wgpu::Device, wgpu::Queue), String> {
+    let opened = adapter
         .request_device(&wgpu::DeviceDescriptor {
             label: Some("engine"),
             // Asking only for WebGL2 limits means that anything working on
@@ -568,18 +590,15 @@ async fn open_device(
         .await
         .map_err(|error| error.to_string())?;
     log::info!("graphics: {:?}", adapter.get_info());
-    Ok((adapter, device, queue))
+    Ok(opened)
 }
 
 impl Renderer {
     /// A renderer without a window, for tools and tests. See
     /// [`WindowSurface::open`] for `srgb`.
     pub async fn headless(srgb: bool) -> Result<Self, String> {
-        let instance = wgpu::util::new_instance_with_webgpu_detection(
-            wgpu::InstanceDescriptor::new_without_display_handle().with_env(),
-        )
-        .await;
-        let (adapter, device, queue) = open_device(&instance, None).await?;
+        let adapter = find_adapter_without_window().await?;
+        let (device, queue) = open_device(&adapter).await?;
         let format = if srgb {
             wgpu::TextureFormat::Rgba8UnormSrgb
         } else {
@@ -3812,14 +3831,12 @@ impl WindowSurface {
         srgb: bool,
     ) -> Result<(Renderer, Self), String> {
         let size = window.inner_size();
-        let instance = wgpu::util::new_instance_with_webgpu_detection(
-            wgpu::InstanceDescriptor::new_without_display_handle().with_env(),
-        )
-        .await;
+        let instance = open_instance(wgpu::Backends::all()).await;
         let surface = instance
             .create_surface(window)
             .map_err(|error| error.to_string())?;
-        let (adapter, device, queue) = open_device(&instance, Some(&surface)).await?;
+        let adapter = find_adapter(&instance, Some(&surface)).await?;
+        let (device, queue) = open_device(&adapter).await?;
         let mut config = surface
             .get_default_config(&adapter, size.width.max(1), size.height.max(1))
             .ok_or("this graphics card cannot draw to the window")?;
