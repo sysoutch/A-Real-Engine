@@ -230,6 +230,14 @@ struct Parts {
     sound: Entity,
 }
 
+/// Takes away what flies and burns, or it would melt the new rock.
+pub(super) fn stop_shots(world: &mut World) {
+    let mut shots = world.query_filtered::<Entity, Or<(With<Flying>, With<Burning>)>>();
+    for shot in shots.iter(world).collect::<Vec<_>>() {
+        world.try_despawn(shot).ok();
+    }
+}
+
 /// A shot on its way.
 #[derive(Component)]
 pub(super) struct Flying {

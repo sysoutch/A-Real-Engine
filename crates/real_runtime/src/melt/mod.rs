@@ -289,6 +289,9 @@ fn functions(api: &mut ScriptApi) {
         |world, args| {
             let entity = args.maybe_entity(0)?;
             real_melt::restore(world, entity);
+            if entity.is_none() {
+                weapon::stop_shots(world);
+            }
             Ok(())
         },
     )
@@ -479,6 +482,14 @@ mod tests {
             println!("{kind}: {:.0} % gone, then {target:?}", gone * 100.0);
             assert!(gone > 0.004, "{kind} {gone}");
 
+            // Whole again, and no shot that still burns changes that.
+            call(&mut app, "melt.fire", &[gun.into()]);
+            wait(&mut app, 0.7);
+            call(&mut app, "melt.reset", &[]);
+            wait(&mut app, 2.0);
+            let gone = call(&mut app, "melt.gone", &[rock.into()]);
+            assert_eq!(gone, 0.0.into(), "{kind}");
+
             // Nothing is left of it once the weapon is gone.
             app.world.despawn(gun);
             wait(&mut app, 14.0);
@@ -488,6 +499,92 @@ mod tests {
                 .iter(&app.world)
                 .next()
                 .is_none());
+        }
+    }
+
+    /// The same script in all languages: shoots, looks what it hits, and stops.
+    #[test]
+    #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+    fn scripts_shoot_in_every_language() {
+        use real_script::{Script, ScriptFiles, Scripts};
+        let lua = r#"
+            local Gunner = {}
+            function Gunner:start()
+                self.rock = find("Rock")
+                melt.hold(self.entity, true)
+            end
+            function Gunner:update(dt)
+                local hit = melt.target(self.entity)
+                if hit and hit.melts and hit.object == self.rock and melt.gone(self.rock) > 0.004 then
+                    melt.hold(self.entity, false)
+                    assert(melt.is_hot(self.rock) and melt.temperature(hit.point) > 0)
+                    melt.reset(self.rock)
+                    self.entity.name = "done " .. melt.gone(self.rock)
+                end
+            end
+            return Gunner
+        "#;
+        let ts = r#"
+            export default class Gunner extends Script {
+                rock: Entity | null = null;
+                start(): void {
+                    this.rock = find("Rock");
+                    melt.hold(this.entity, true);
+                }
+                update(dt: number): void {
+                    const hit = melt.target(this.entity);
+                    if (!hit || !hit.melts || hit.object !== this.rock || melt.gone(this.rock) <= 0.004) return;
+                    melt.hold(this.entity, false);
+                    if (!melt.isHot(this.rock) || melt.temperature(hit.point) <= 0) throw new Error("cold");
+                    melt.reset(this.rock);
+                    this.entity.name = "done " + melt.gone(this.rock);
+                }
+            }
+        "#;
+        let cs = r#"
+            public class Gunner : Script
+            {
+                Entity rock;
+                public override void Start()
+                {
+                    rock = Find("Rock");
+                    Melt.Hold(Entity, true);
+                }
+                public override void Update(float dt)
+                {
+                    var hit = Melt.Target(Entity);
+                    if (hit == null || !hit.Melts || hit.Object != rock || Melt.Gone(rock) <= 0.004f) return;
+                    Melt.Hold(Entity, false);
+                    if (!Melt.IsHot(rock) || Melt.Temperature(hit.Point) <= 0) throw new Exception("cold");
+                    Melt.Reset(rock);
+                    Entity.Name = "done " + Melt.Gone(rock);
+                }
+            }
+        "#;
+        for (file, text) in [("gunner.lua", lua), ("gunner.ts", ts), ("gunner.cs", cs)] {
+            if file.ends_with(".cs") && !real_script::dotnet::can_compile() {
+                eprintln!("C# skipped, because there is no .NET SDK");
+                continue;
+            }
+            let mut app = game(
+                r#"(version: 1, entities: [
+                    (name: Some("Gun"), components: {"MeltWeapon": (aim: Forward)}),
+                    (name: Some("Rock"), components: {
+                        "Transform": (translation: (0.0, 0.0, -6.0)),
+                        "MeshRenderer": (mesh: "sphere"), "Collider": (shape: Sphere(radius: 0.5)),
+                        "Meltable": (detail: 40),
+                    }),
+                ])"#,
+            );
+            let gun = named(&mut app, "Gun");
+            wait(&mut app, 0.5);
+            app.world.resource_mut::<ScriptFiles>().set(file, text);
+            let scripts = Scripts(vec![Script::new(file)]);
+            app.world.entity_mut(gun).insert(scripts);
+            wait(&mut app, 5.0);
+            // Lua writes 0.0.
+            let name = app.world.get::<Name>(gun).unwrap().as_str();
+            assert!(["done 0", "done 0.0"].contains(&name), "{file}: {name}");
         }
     }
 }

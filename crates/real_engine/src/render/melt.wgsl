@@ -198,16 +198,35 @@ fn fs_melt(in: MeltVaryings, @builtin(front_facing) front: bool) -> @location(0)
     return lit_picture(usual, s);
 }
 
-// For drivers that refuse the program above.
+// For the quality "Lowest", and drivers that refuse the program above. One
+// look at the broken stone, from one side.
 @fragment
 fn fs_melt_simple(in: MeltVaryings, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    let smooth_n = normalize(in.normal) * select(-1.0, 1.0, front);
+    let n = select(smooth_n, facet(in.world, smooth_n), low_poly());
+    let is_stone = material.extra.w > 0.5;
+    let facing = vec3<f32>(dot(n, in.way_x), dot(n, in.way_y), dot(n, in.way_z));
+    let at = surface_uv(in.at, facing) * 0.4 / select(1.0, max(material.params.w, 0.05), is_stone);
+    let stone = textureSample(height_texture, color_sampler, at);
+    let inner = clamp(in.heat.y * 2.0, 0.0, 1.0);
+    let scorch = clamp(in.heat.z * 2.0, 0.0, 1.0);
+
     var base = textureSample(color_texture, color_sampler, in.uv).rgb * material.color.rgb * in.color.rgb;
-    base = mix(base, material.color2.rgb, clamp(in.heat.y * 2.0, 0.0, 1.0));
-    base *= mix(vec3<f32>(1.0), vec3<f32>(0.34, 0.2, 0.17), clamp(in.heat.z * 2.0, 0.0, 1.0));
-    let heat = max(in.heat.x * 3.0, in.heat.w);
+    base = mix(base, material.color2.rgb, inner);
+    base *= mix(1.0, mix(0.6, 1.3, stone.a), select(max(inner, scorch), 1.0, is_stone));
+    base *= mix(vec3<f32>(1.0), vec3<f32>(0.34, 0.2, 0.17), scorch);
+
+    // Heat from below shows in the cracks.
+    let below = in.heat.w * 2.7 * mix(1.0, 0.25, smoothstep(0.0, 0.15, stone.b));
+    let heat = max(in.heat.x * 3.0, below);
     let share = clamp(heat / 2.5, 0.0, 1.0);
-    let glow = heat_color(share) * min(heat, 1.0) * smoothstep(0.1, 1.0, heat) * (0.2 + 2.0 * share);
-    let n = normalize(in.normal) * select(-1.0, 1.0, front);
-    let lit = simple_light(base * (1.0 - 0.75 * min(heat, 1.0)), n, max(dot(n, globals.sun_direction.xyz), 0.0));
-    return vec4<f32>(simple_fog(lit + glow * 5.0 * material.extra.y, in.world), 1.0);
+    let bright = min(heat, 1.0) * smoothstep(0.1, 1.0, heat) * (0.2 + 2.0 * share);
+    let glow = heat_color(share) * bright * 5.0 * material.extra.y
+        + textureSample(emissive_texture, color_sampler, in.uv).rgb * material.emissive.rgb;
+
+    base *= 1.0 - 0.75 * min(heat, 1.0);
+    let lit = max(dot(n, globals.sun_direction.xyz), 0.0) * shadow(in.world, n);
+    // Little light from outside finds its way into a hole.
+    let light = (simple_light(base, n, lit) + simple_lamps(base, n, in.world)) * mix(1.0, 0.5, inner);
+    return vec4<f32>(simple_fog(light + glow, in.world), 1.0);
 }

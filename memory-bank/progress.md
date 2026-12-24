@@ -5,6 +5,21 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-24
 
+- Rock that melts (REND-41, Taskitty 162), the crate `real_melt`: the component **Meltable**
+  lets any closed mesh get hot, glow, run down, get real holes and cool down to scorched
+  glass. Colliders follow the holes. The heat is worked out on the processor in a small
+  grid, so it runs in WebGL2 too, and the grid and its surfaces are shared with
+  `real_terrain`. **MeltWeapon** is a heat beam, a cutting laser, a plasma cannon or a
+  thermite launcher, with beam, sparks, smoke, light and sound. In the editor under
+  Create > Melting, for scripts as `melt.*`, for assistants as `melt_make` and
+  `melt_weapon`. Demo `games/meltdown`, guide `docs/melting.md`.
+  Checked: all states on High, Low and Lowest; the demo in Chrome with WebGPU and WebGL2, as
+  a phone both ways up and at 1440x900; Lowest in both; DirectX 12 with the old compiler.
+  Work of the page for each picture in Chrome on a fast computer: 1.2 ms cold, 2 to 2.5 ms
+  while firing, 1.7 ms while it glows, and as before once it has cooled. With the processor
+  slowed down to a quarter: 7, 13 and 10 ms.
+  One test shoots and melts from Lua, TypeScript and C#.
+  Not checked: a real phone, macOS, Linux. Not done: the pages for the website.
 - "Lowest" draws with the small programs that until now only stood in where a driver refuses
   the large ones (Taskitty 161). They know lamps, glow, shadows, sand and the low-poly look
   now. Without a graphics card (Chrome's software drawing, 480x270), Coin rush went from 8 to

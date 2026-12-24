@@ -101,7 +101,7 @@ impl Look {
         let sketch = quality.level == QualityLevel::Lowest
             && self.own == Own::None
             && match self.surface {
-                Surface::Lit => true,
+                Surface::Lit | Surface::Rock | Surface::Melt => true,
                 Surface::Ground | Surface::Terrain => rough(QualityPart::Ground),
                 Surface::SnowIce => rough(QualityPart::Snow),
                 Surface::Grass => rough(QualityPart::Plants),

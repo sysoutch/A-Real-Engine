@@ -81,6 +81,9 @@ cargo fmt --check
 - Gem digger shows ground made of volume: `cargo run -p real_demos --example gem_digger
   -- --shot <folder>`. `python games/tools/gem_digger/build.py` writes its scene,
   prefabs and small models. Its ground is `terrain/cliffs.terrain`, shaped in the editor.
+- Meltdown shows rock that melts: `cargo run -p real_demos --example meltdown -- --shot
+  <folder>`. `python games/tools/meltdown/build.py` writes its scene. All states of melting:
+  `cargo run -p real_melt --example states -- <folder> high`.
 - The music of the games comes from the Beat Maker of URage. `node games/tools/music.mjs
   [--new] [names]` renders the songs in `games/tools/music` (the Beat Maker opens them)
   for the games and the website, and `--new` composes others. Rebuild the games after it.

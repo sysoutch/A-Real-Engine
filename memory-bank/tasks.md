@@ -56,6 +56,8 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [ ] REND-14 Debug lines and shapes
 - [x] REND-15 Custom shaders and materials: shader files of the project, see `docs/shaders.md`
 - [x] REND-40 Ground made of volume, to dig in, see `docs/terrain.md`
+- [x] REND-41 Rock that melts, and four weapons that melt it, see `docs/melting.md` (Taskitty 162)
+  - [ ] REND-42 Melting, what is missing: holes in saved games, colliders of falling things that follow their holes, large loose pieces that fall, weapons that dig in ground made of volume
 - [x] REND-41 Trees and bushes made by the engine, and a toon look
 - [x] REND-16 Render to image, used for automated visual checks
 - [x] REND-17 Quality levels Low, Medium, High, Ultra with auto-tune (anti-aliasing is the same on all levels so far)
