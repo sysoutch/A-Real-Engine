@@ -367,6 +367,9 @@ the first scene shows is loaded before the game starts. `scene.load` goes on wit
 the old scene until the new one is loaded, so nothing after it may expect the new
 scene at once.
 
+Move platforms and lifts in `fixed_update`, with a kinematic Rigid Body. What stands on
+them goes along by itself, so never write code for that into the player's script.
+
 In JavaScript, names are written `input.keyPressed` and `entity.lookAt`, vectors
 are added with `a.plus(b)` and `a.times(2)`, and `this.task(function* () { yield
 1; })` waits, not `await`. TypeScript only has its types taken out, so no `enum`,

@@ -7,7 +7,7 @@ use real_animation::{
     SpriteAnimation, SpritePlayback,
 };
 use real_engine::prelude::*;
-use real_physics::{CharacterState, Velocity};
+use real_physics::{CharacterState, PhysicsSet, Velocity};
 use real_scene::{Hint, Registry};
 use real_script::{Data, RunScripts, ScriptApi, ScriptEvent, ScriptEvents};
 
@@ -23,6 +23,10 @@ pub(crate) fn plugin(app: &mut App) {
         .hint("AnimationStates.states.*.clips.*.clip", Hint::Animation)
         .hint("AnimationStates.transitions.*.fade", Hint::Range(0.0, 10.0));
     functions(&mut app.world.resource_mut());
+    // So that things can ride on what animations move.
+    app.world
+        .resource_mut::<Schedules>()
+        .configure_sets(Stage::PostUpdate, Animate.before(PhysicsSet::Show));
     app.add_systems(Stage::Update, report.before(RunScripts))
         .add_systems(Stage::PostUpdate, know_movement.before(Animate));
 }
@@ -40,7 +44,10 @@ fn know_movement(
             continue;
         };
         // What is left after running into a wall.
-        let moved = character.map_or(velocity.linear, |state| state.velocity);
+        // Whoever stands on something that moves does not walk.
+        let moved = character.map_or(velocity.linear, |state| {
+            state.velocity - state.ground_velocity
+        });
         playback.set("speed", moved.x.hypot(moved.z));
         playback.set("rise", moved.y);
         if let Some(character) = character {
@@ -299,5 +306,50 @@ mod tests {
             app.tick(0.1);
         }
         assert_eq!(hero(&mut app), ("Jump Jump".into(), Some("Walk".into())));
+    }
+
+    /// Something solid that an animation moves takes along what is on it.
+    #[test]
+    fn animations_carry() {
+        use real_engine::animation::{Interpolation, Keys, Track};
+        use real_physics::{CharacterController, Collider};
+
+        let mut app = App::new();
+        app.insert_resource(real_audio::Audio::silent());
+        app.add_plugin(crate::plugin);
+        let values = [0.0, 6.0, 0.0].map(|x| Vec4::new(x, 0.0, 0.0, 0.0));
+        let clip = AnimationClip::new(vec![Track {
+            node: "Lift".into(),
+            translation: Keys::new(vec![0.0, 3.0, 6.0], values.into(), Interpolation::Linear),
+            ..Default::default()
+        }]);
+        let mut clips = app.world.resource_mut::<Assets<AnimationClip>>();
+        clips.add_named("lift.glb#Go", clip);
+        let player = AnimationPlayer {
+            clip: "Go".into(),
+            model: "lift.glb".into(),
+            ..Default::default()
+        };
+        let root = app.world.spawn(player).id();
+        let floor = Collider::cuboid(Vec3::new(4.0, 1.0, 4.0));
+        let lift = (Name::new("Lift"), floor, ChildOf(root));
+        let lift = app.world.spawn(lift).id();
+        let rider = app.world.spawn((
+            Transform::from_xyz(0.0, 1.42, 0.0),
+            CharacterController::default(),
+            Collider::capsule(0.3, 1.8),
+        ));
+        let rider = rider.id();
+        let mut far = 0.0_f32;
+        for frame in 0..500 {
+            app.tick(1.0 / 77.0);
+            let place = |entity| app.world.get::<GlobalTransform>(entity).unwrap();
+            let apart = place(rider).translation() - place(lift).translation();
+            // The first steps only find out that it moves.
+            if frame > 5 {
+                far = far.max(apart.distance(Vec3::Y * 1.42));
+            }
+        }
+        assert!(far < 0.1, "{far} away");
     }
 }

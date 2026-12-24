@@ -1011,4 +1011,34 @@ mod tests {
         }
         assert!(!app.world.resource::<Progress>().won);
     }
+
+    #[test]
+    fn the_platform_takes_the_player_along() {
+        let mut app = App::new();
+        app.insert_resource(Audio::silent());
+        game(&mut app);
+        app.tick(1.0 / 60.0);
+        let mut platforms = app.world.query_filtered::<Entity, With<Platform>>();
+        let platform = platforms.iter(&app.world).next().unwrap();
+        let mut players = app.world.query_filtered::<Entity, With<Player>>();
+        let player = players.single(&app.world).unwrap();
+        let place = |app: &App, entity| app.world.get::<Transform>(entity).unwrap().translation;
+        let over = place(&app, platform) + Vec3::Y * 1.5;
+        let mut transform = app.world.get_mut::<Transform>(player).unwrap();
+        (transform.translation.x, transform.translation.y) = (over.x, over.y);
+        for _ in 0..77 {
+            app.tick(1.0 / 77.0);
+        }
+        let apart = |app: &App| (place(app, player) - place(app, platform)).truncate();
+        let (first, from) = (apart(&app), place(&app, platform).x);
+        let mut went = 0.0_f32;
+        for _ in 0..600 {
+            app.tick(1.0 / 77.0);
+            let far = apart(&app).distance(first);
+            let state = app.world.get::<CharacterState>(player).unwrap();
+            assert!(far < 0.01 && state.grounded, "{far} away, {state:?}");
+            went = went.max((place(&app, platform).x - from).abs());
+        }
+        assert!(went > 2.0, "it only went {went}");
+    }
 }

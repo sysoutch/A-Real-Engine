@@ -201,5 +201,6 @@ Several sessions may work in this folder at once:
 
 Stage order: `Startup`, then per frame `FixedUpdate` and `FixedPost` (zero or
 more times), `PreUpdate`, `Update`, `PostUpdate`, draw. Physics writes smooth
-positions in `PreUpdate`. `GlobalTransform` is written in `PostUpdate` by
+positions in `PreUpdate`, and in `PostUpdate` (`PhysicsSet::Show`, before the transforms)
+for what scripts or animations move in every frame. `GlobalTransform` is written in `PostUpdate` by
 `EngineSet::Transforms`; run after that set to read it.

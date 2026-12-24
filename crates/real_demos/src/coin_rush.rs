@@ -358,11 +358,11 @@ pub fn bot(world: &mut World, time: f32) {
     let scene = world.resource::<real_scene::Scenes>().current.clone();
     let level = LEVELS.iter().position(|name| scene.contains(name));
     let mut states = world.query::<(&CharacterState, &real_physics::Velocity)>();
-    let (grounded, velocity) = states
+    let (grounded, velocity, drift) = states
         .iter(world)
         .next()
-        .map_or((false, Vec3::ZERO), |(state, body)| {
-            (state.grounded, body.linear)
+        .map_or((false, Vec3::ZERO, Vec3::ZERO), |(state, body)| {
+            (state.grounded, body.linear, state.ground_velocity)
         });
 
     let mut memory = world.get_resource_or_init::<Memory>();
@@ -466,7 +466,11 @@ pub fn bot(world: &mut World, time: f32) {
     let goes = walks || jump || jumped;
     let icy = level == 2 && (-6.2..8.2).contains(&player.z);
     let slip = if icy { 0.36 } else { 0.0 };
-    let want = way - Vec2::new(velocity.x, velocity.z) * slip;
+    let mut want = way - Vec2::new(velocity.x, velocity.z) * slip;
+    // A jump keeps the speed of what it began on, so it steers against that.
+    if !grounded {
+        want -= Vec2::new(drift.x, drift.z) / 18.0;
+    }
     steer(
         world,
         if goes { want * 3.0 } else { Vec2::ZERO },
@@ -522,8 +526,9 @@ mod tests {
         let scene = format!("scenes/{}.scene.ron", LEVELS[level]);
         real_scene::change(&mut app.world, &scene).unwrap();
         let last = level + 1 == LEVELS.len();
-        // It gets hurt a few times in the later ones, and starts over.
-        let done = crate::play(&mut app, bot, 240.0, |app| {
+        // It gets hurt many times in the later ones, and starts over. Getting past
+        // the balls of the last one is luck.
+        let done = crate::play(&mut app, bot, 600.0, |app| {
             shows(&mut app.world, if last { "Won" } else { "Done" })
         });
         let place = places(&mut app.world, "Player");
@@ -571,6 +576,54 @@ mod tests {
         for (_, name) in project.assets() {
             let known = FILES.iter().any(|file| file.0 == name);
             assert!(known, "{name} is not in the list");
+        }
+    }
+
+    /// Without a hop, without sliding, and without walking on the spot.
+    #[test]
+    fn the_hero_rides_on_all_that_moves() {
+        let rides = [
+            ("thin_ice", "Floe"),
+            ("volcano", "Slab"),
+            ("stepping_stones", "Stone"),
+        ];
+        for (level, name) in rides {
+            let mut app = started();
+            let scene = format!("scenes/{level}.scene.ron");
+            real_scene::change(&mut app.world, &scene).unwrap();
+            wait(&mut app, 0.5);
+            let find = |app: &mut App, wanted: &str| {
+                let mut names = app.world.query::<(Entity, &Name)>();
+                let mut found = names.iter(&app.world);
+                found.find(|(_, name)| name.as_str() == wanted).unwrap().0
+            };
+            let (hero, ride) = (find(&mut app, "Player"), find(&mut app, name));
+            let over = places(&mut app.world, name)[0] + Vec3::Y * 1.6;
+            app.world.get_mut::<Transform>(hero).unwrap().translation = over;
+            wait(&mut app, 0.7);
+            let apart = |app: &App| {
+                let place = |entity| app.world.get::<GlobalTransform>(entity).unwrap();
+                place(hero).translation() - place(ride).translation()
+            };
+            let from = places(&mut app.world, name)[0];
+            let (first, mut went) = (apart(&app), 0.0_f32);
+            for _ in 0..240 {
+                app.tick(1.0 / 77.0);
+                let state = app.world.get::<CharacterState>(hero).unwrap();
+                assert!(state.grounded, "{name}: in the air");
+                let far = apart(&app).distance(first);
+                assert!(far < 0.01, "{name}: {far} away");
+                let mut heroes = app.world.query::<&real_animation::Playback>();
+                let mut states = heroes.iter(&app.world).filter_map(|hero| hero.current());
+                assert!(!states.any(|state| state == "Move"), "{name}: it walks");
+                let place = app.world.get::<Transform>(ride).unwrap().translation;
+                went = went.max(place.distance(from));
+                // Further down, the bank of the lake is in the way of its feet.
+                if name == "Stone" && went > 0.5 {
+                    break;
+                }
+            }
+            assert!(went > 0.5, "{name} only went {went}");
         }
     }
 

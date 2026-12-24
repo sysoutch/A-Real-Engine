@@ -25,18 +25,18 @@ fn meters(length: CharacterLength) -> f32 {
 }
 
 impl Walker<'_> {
-    /// Slides along obstacles and returns the distance covered. `carry` is the
-    /// movement of the ground, `None` when not standing on any.
+    /// Slides along obstacles and returns the distance covered. `grounded` is
+    /// whether it stood on something before.
     pub fn walk(
         &self,
         start: &Pose,
         wanted: Vector,
-        carry: Option<Vector>,
+        grounded: bool,
         hits: &mut Vec<CharacterCollision>,
     ) -> Vector {
         let up = self.settings.up;
         let mut done = Vector::ZERO;
-        let mut left = wanted + carry.unwrap_or_default();
+        let mut left = wanted;
         for _ in 0..MAX_SLIDES {
             let distance = left.length();
             if distance < 1.0e-5 {
@@ -80,7 +80,7 @@ impl Walker<'_> {
         }
 
         // Stay on the ground when walking downhill.
-        if let (Some(_), Some(reach)) = (carry, self.settings.snap_to_ground) {
+        if let (true, Some(reach)) = (grounded, self.settings.snap_to_ground) {
             if wanted.dot(up) <= 0.0 {
                 let place = Pose::from_translation(done) * *start;
                 if let Some((_, hit)) = self.cast(&place, -up, meters(reach)) {

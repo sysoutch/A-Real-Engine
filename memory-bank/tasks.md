@@ -139,6 +139,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] PHYS-6 Character controllers
 - [x] PHYS-7 Mesh and convex colliders
 - [ ] PHYS-8 Collider debug drawing
+- [x] PHYS-9 Characters and things ride on moving platforms, in 2D and 3D
 
 ## 4. Particles
 

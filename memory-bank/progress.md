@@ -28,6 +28,20 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   cache: 11.1 s to 2.2 s with WebGPU, and 1.4 s with WebGL.
 - Code blocks of the guides show their language and have a button that copies them; those
   inside of lists were not shown as code at all (Taskitty 165, 166).
+- Characters and things ride on moving platforms (PHYS-9), in 2D and 3D: sideways, up, down,
+  in circles, turning and tilting, moved by place, speed, a parent, an animation or as a
+  floating body. Before, a character in 3D stayed behind on a floe, went down on a lift in
+  hops, did not turn with it and lost its speed in a jump. `CharacterState` has a new
+  `ground_velocity`; `Velocity` of a character is the one on the platform. Animation States
+  do not count the speed of the platform, so the hero stands still on a floe. A dynamic body or
+  character below a parent that moves is not dragged along any more, unless the parent jumps.
+  Checked: 126 rides in 3D and 90 in 2D at 31, 60 and 144 frames a second, jumps, walls,
+  squeezing and teleports, the floe, slab and stone of Coin rush,
+  the platform of the 2D platformer, and all levels by the bots.
+  400 colliders, 300 boxes and 40 characters without platforms take as long as before.
+  The bot gets 600 seconds for the last level: it only passes its balls by luck.
+  Not checked: by hand, in a browser, pictures. Known: balls roll on platforms that speed up,
+  and an animated part of a model with a Rigid Body of its own does not carry.
 - Rock that melts is merged into main (Taskitty 162), with its guide on the website and in the
   README. Checked in Chrome with WebGPU and WebGL: each of the four weapons fires and melts,
   "start again" makes the rock whole, about 140 frames a second while firing, and a crystal
