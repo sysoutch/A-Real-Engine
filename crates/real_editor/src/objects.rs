@@ -46,6 +46,9 @@ pub const PLANTS: &str = "Plants";
 /// The group of paths themselves.
 pub const PATHS: &str = "Paths";
 
+/// The group of ground that can be dug. `ground.rs` makes what is in it.
+pub const GROUND: &str = "Ground";
+
 pub const TEMPLATES: &[Template] = &[
     template("", "Empty", &[]),
     template(
@@ -91,6 +94,10 @@ pub const TEMPLATES: &[Template] = &[
         "Autumn tree",
         &[("Plant", "(kind: Leafy, seed: 4, leaf_color: (0.85, 0.27, 0.02))")],
     ),
+    template(GROUND, "Flat ground", &[("Terrain", "()")]),
+    template(GROUND, "Hills", &[("Terrain", "()")]),
+    template(GROUND, "Cliffs and river", &[("Terrain", "()")]),
+    template(GROUND, "Rock arch and tunnels", &[("Terrain", "()")]),
     template(
         PLANTS,
         "Blossoming tree",

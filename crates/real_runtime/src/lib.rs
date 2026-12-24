@@ -12,6 +12,7 @@ mod parts;
 mod plants;
 mod project;
 mod script;
+mod terrain;
 mod theme;
 mod ui_parts;
 
@@ -25,8 +26,9 @@ pub use parts::{only_in_models, parts_of_models};
 pub use project::{
     add_files, open, pack_file, read_materials, AssetKind, Platform, Project, ProjectSettings,
     CSHARP_END, JAVASCRIPT_END, MATERIAL_END, PREFAB_END, SCENE_END, SCRIPT_END, SPRITE_END,
-    TYPESCRIPT_END,
+    TERRAIN_END, TYPESCRIPT_END,
 };
+pub use terrain::BUILTIN_TERRAIN;
 pub use theme::{use_theme, ThemeFile};
 pub use ui_parts::theme_sample;
 pub use ui_parts::{find_part, parts, Part};
@@ -47,6 +49,7 @@ pub fn plugin(app: &mut App) {
         .add_plugin(plants::plugin)
         .add_plugin(loading::plugin)
         .add_plugin(script::plugin)
+        .add_plugin(terrain::plugin)
         .add_plugin(interface::plugin)
         .add_plugin(ui_parts::plugin)
         .add_plugin(animation::plugin);
@@ -55,7 +58,7 @@ pub fn plugin(app: &mut App) {
 }
 
 /// Names of the materials that come with the engine.
-pub const BUILTIN_MATERIALS: [&str; 17] = [
+pub const BUILTIN_MATERIALS: [&str; 19] = [
     "default",
     "water",
     "snow and ice",
@@ -73,6 +76,8 @@ pub const BUILTIN_MATERIALS: [&str; 17] = [
     "toon bands",
     "toon dots",
     "toon hatching",
+    "terrain",
+    "terrain with beach",
 ];
 
 /// The size of a piece of ground with a path on it.
@@ -217,6 +222,8 @@ fn builtin_material(name: &str) -> Material {
         "snow" => PathEdge::Snow.material(),
         "ice" => PathEdge::Ice.material(),
         "railway" => Material::railway(),
+        "terrain" => Material::terrain(),
+        "terrain with beach" => real_terrain::StartShape::Arch.material(),
         "path" => path(PathShape::Straight),
         "path bend" => path(PathShape::Bend),
         "path crossing" => path(PathShape::Crossing),

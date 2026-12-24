@@ -11,10 +11,11 @@ use real_engine::prelude::*;
 use real_engine::render::{Eye, Renderer};
 use real_runtime::{
     full_name, low_poly_name, pack_file, read_materials, AssetKind, MaterialFile, Project,
-    BUILTIN_MATERIALS, MATERIAL_END, PREFAB_END, SCENE_END,
+    BUILTIN_MATERIALS, BUILTIN_TERRAIN, MATERIAL_END, PREFAB_END, SCENE_END,
 };
 use real_scene::{Prefabs, RawValue, Registry, SaveStore, Scene, Value};
 use real_script::Saves;
+use real_terrain::Volume;
 use real_ui::{Font, UiElement};
 use serde::{Deserialize, Serialize};
 use winit::event::{ElementState, WindowEvent};
@@ -22,6 +23,7 @@ use winit::event::{ElementState, WindowEvent};
 use crate::camera::EditorCamera;
 use crate::document::{Document, Id, Node};
 use crate::gizmo::{Gizmo, Snap, Tool};
+use crate::ground::shape_of;
 use crate::inspector::{Angles, Names};
 use crate::interface::{is_interface, Drag};
 use crate::live::Live;
@@ -104,6 +106,9 @@ pub struct Recovery {
     /// The prefabs that were being edited, each opened from the one before.
     #[serde(default)]
     prefabs: Vec<(String, Scene)>,
+    /// Ground that was changed, as text.
+    #[serde(default)]
+    grounds: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone)]
@@ -188,6 +193,7 @@ pub struct Workspace {
     pub animate: bool,
     was_animated: bool,
     pub gizmo: Gizmo,
+    pub brush: crate::ground::GroundBrush,
     pub element_drag: Option<Drag>,
     pub picker: Picker,
     pub lines: Vec<Line>,
@@ -239,7 +245,7 @@ impl Workspace {
             .map(|(name, file)| (name, Arc::new(file)))
             .collect();
         let scene_name = project.settings.main_scene.clone();
-        let document = if project.path(&scene_name).exists() {
+        let mut document = if project.path(&scene_name).exists() {
             let scene = Scene::read(project.path(&scene_name))
                 .map_err(|error| format!("{scene_name}: {error}"))?;
             Document::from_scene(&scene, materials)
@@ -248,6 +254,7 @@ impl Workspace {
             document.materials = materials;
             document
         };
+        document.grounds = loaded_grounds(&live.app.world);
         let mut camera = EditorCamera::default();
         camera.two_d = project.settings.two_d;
         let mut workspace = Self {
@@ -288,6 +295,7 @@ impl Workspace {
             animate: true,
             was_animated: false,
             gizmo: Gizmo::default(),
+            brush: Default::default(),
             element_drag: None,
             picker: Picker::default(),
             lines: Vec::new(),
@@ -322,6 +330,7 @@ impl Workspace {
         workspace.collect_names();
         workspace.look_for_recovery();
         workspace.live.follow(&workspace.document);
+        real_terrain::refresh(&mut workspace.live.app.world, None);
         workspace.live.app.update_transforms();
         Ok(workspace)
     }
@@ -429,6 +438,13 @@ impl Workspace {
             return;
         }
         match action {
+            Action::Create(name, parent) if shape_of(name).is_some() => {
+                let start = real_terrain::Start {
+                    shape: shape_of(name).unwrap_or_default(),
+                    ..Default::default()
+                };
+                self.make_ground(&start, parent, name);
+            }
             Action::Create(name, parent) => {
                 let node = objects::find(name).node(&self.registry());
                 let id = self.place(node, parent);
@@ -745,6 +761,13 @@ impl Workspace {
                 let text = format!("(image: Some({name:?}), size: ({aspect:?}, 1.0))");
                 component_node(&registry, "Sprite", &text)
             }
+            AssetKind::Terrain => {
+                let ground = component_node(&registry, "Terrain", &format!("(ground: {name:?})"));
+                Node {
+                    name: label.clone(),
+                    ..ground
+                }
+            }
             AssetKind::Sound => {
                 component_node(&registry, "AudioSource", &format!("(sound: {name:?})"))
             }
@@ -776,7 +799,7 @@ impl Workspace {
     }
 
     /// Makes a component use another asset.
-    fn set_name(&mut self, id: Id, component: &str, field: &str, name: &str) {
+    pub fn set_name(&mut self, id: Id, component: &str, field: &str, name: &str) {
         let registry = self.registry();
         let Some(node) = self.document.get(id) else {
             return;
@@ -860,7 +883,9 @@ impl Workspace {
                 _ => format!("{folder}/{base} {number}{end}"),
             })
             .find(|name| {
-                !self.project.path(name).exists() && !self.document.materials.contains_key(name)
+                !self.project.path(name).exists()
+                    && !self.document.materials.contains_key(name)
+                    && !self.document.grounds.contains_key(name)
             })
             .expect("numbers never run out")
     }
@@ -914,6 +939,11 @@ impl Workspace {
             if let Some(stamp) = stamp {
                 self.stamps.insert(name.clone(), stamp);
             }
+            // What is open here counts, not its file.
+            if kind == AssetKind::Terrain && self.document.grounds.contains_key(&name) {
+                self.renew_thumbs();
+                continue;
+            }
             if let Err(error) = self
                 .project
                 .load_asset(&mut self.live.app.world, kind, &name)
@@ -929,26 +959,35 @@ impl Workspace {
             if matches!(kind, AssetKind::Prefab | AssetKind::Model) {
                 self.live.forget_prefab(&name);
             }
+            if kind == AssetKind::Terrain {
+                let known = self.live.app.world.resource::<Assets<Volume>>();
+                let ground = known.find(&name).and_then(|ground| known.get(ground));
+                if let Some(ground) = ground.cloned().map(Arc::new) {
+                    self.everywhere(|document| {
+                        document.grounds.insert(name.clone(), ground.clone());
+                    });
+                }
+            }
             if kind == AssetKind::Material && !self.document.materials.contains_key(&name) {
                 let all = materials.get_or_insert_with(|| read_materials(&self.project));
                 let Some(file) = all.remove(&name).map(Arc::new) else {
                     continue;
                 };
-                // A new file is not an edit that undo should take back.
-                let others = [&mut self.document, &mut self.committed, &mut self.saved];
-                for document in others
-                    .into_iter()
-                    .chain(&mut self.undo)
-                    .chain(&mut self.redo)
-                {
+                self.everywhere(|document| {
                     document.materials.insert(name.clone(), file.clone());
-                }
-                for document in self.waiting() {
-                    document.materials.insert(name.clone(), file.clone());
-                }
+                });
             }
         }
         self.look_at_sprites();
+    }
+
+    /// Changes every state of what is open. A new file is not an edit that undo
+    /// should take back.
+    fn everywhere(&mut self, mut change: impl FnMut(&mut Document)) {
+        let others = [&mut self.document, &mut self.committed, &mut self.saved];
+        let steps = self.undo.iter_mut().chain(&mut self.redo);
+        others.into_iter().chain(steps).for_each(&mut change);
+        self.waiting().for_each(change);
     }
 
     /// Another world with the project's assets that shows this document.
@@ -969,6 +1008,9 @@ impl Workspace {
             images: names::<Image>(world),
             sounds: names::<Sound>(world),
             fonts: names::<Font>(world),
+            grounds: std::iter::once(BUILTIN_TERRAIN.to_string())
+                .chain(self.document.grounds.keys().cloned())
+                .collect(),
             animations: std::iter::once(String::new())
                 .chain(names::<AnimationClip>(world))
                 .collect(),
@@ -1000,6 +1042,7 @@ impl Workspace {
                 Some(AssetKind::Sound) => "sounds",
                 Some(AssetKind::Script) => "scripts",
                 Some(AssetKind::Font) => "fonts",
+                Some(AssetKind::Terrain) => "terrain",
                 _ => {
                     log::warn!(
                         "{full}: only models, images, sounds, fonts and scripts can be imported so far"
@@ -1063,7 +1106,27 @@ impl Workspace {
         let text = self.document.to_scene(None).to_ron();
         let text = text.map_err(|error| error.to_string())?;
         self.write_materials(&text)?;
+        self.write_grounds(&text)?;
         self.project.write(&self.scene_name, &text)
+    }
+
+    /// The same for ground, as [`Self::write_materials`].
+    fn write_grounds(&self, text: &str) -> Result<Vec<String>, String> {
+        let mut written = Vec::new();
+        for (name, ground) in &self.document.grounds {
+            let known = self.saved.grounds.get(name);
+            let is_new = !self.project.path(name).exists();
+            // One that was made and taken away again needs no file.
+            let wanted = match is_new {
+                true => text.contains(name.as_str()),
+                false => known.is_none_or(|old| !Arc::ptr_eq(old, ground) && old != ground),
+            };
+            if wanted {
+                self.project.write(name, ground.to_bytes())?;
+                written.push(name.clone());
+            }
+        }
+        Ok(written)
     }
 
     /// Writes the materials that changed, and those without a file that `text`
@@ -1142,6 +1205,7 @@ impl Workspace {
         // Materials belong to the project, but unsaved changes to them were
         // discarded together with the scene.
         self.document = Document::from_scene(scene, self.saved.materials.clone());
+        self.document.grounds = self.saved.grounds.clone();
         self.scene_name = name;
         self.committed = self.document.clone();
         self.saved = self.document.clone();
@@ -1178,6 +1242,15 @@ impl Workspace {
             }
         }
         self.document = Document::from_scene(&recovery.scene, materials);
+        self.document.grounds = self.saved.grounds.clone();
+        for (name, text) in recovery.grounds {
+            match Volume::from_text(&text) {
+                Ok(ground) => {
+                    self.document.grounds.insert(name, Arc::new(ground));
+                }
+                Err(error) => log::error!("{name}: {error}"),
+            }
+        }
         self.commit();
         for (name, scene) in recovery.prefabs {
             if let Err(problem) = self.recover_prefab(&name, scene) {
@@ -1225,7 +1298,15 @@ impl Workspace {
     pub fn write_recovery(&mut self) {
         self.autosaved = (Instant::now(), self.document.clone());
         let materials = self.document.materials.iter();
+        let is_changed = |(name, ground): &(&String, &Arc<Volume>)| {
+            let saved = self.saved.grounds.get(*name);
+            !saved.is_some_and(|saved| Arc::ptr_eq(saved, ground))
+        };
+        let grounds = self.document.grounds.iter().filter(is_changed);
         let recovery = Recovery {
+            grounds: grounds
+                .map(|(name, ground)| (name.clone(), ground.to_text()))
+                .collect(),
             scene_name: self.scene_name.clone(),
             scene: self.scene_document().to_scene(None),
             prefabs: self.open_prefabs(),
@@ -1339,6 +1420,10 @@ impl Workspace {
             }
             self.was_animated = self.animate;
             real_animation::preview(world, self.animate.then_some(delta));
+            let eye = self.camera.transform().w_axis.truncate();
+            if real_terrain::refresh(world, Some(eye)) {
+                context.request_repaint();
+            }
         }
         self.live.app.update_transforms();
 
@@ -1403,6 +1488,8 @@ impl Workspace {
         size: (u32, u32),
     ) {
         self.live.follow(&self.document);
+        let eye = self.camera.transform().w_axis.truncate();
+        real_terrain::refresh(&mut self.live.app.world, Some(eye));
         self.live.app.update_transforms();
         let world = &mut self.live.app.world;
         let mut cameras = world.query::<(&Camera, &GlobalTransform)>();
@@ -1471,6 +1558,20 @@ impl Workspace {
             renderer.render(world, target, size);
         }
     }
+}
+
+fn loaded_grounds(world: &World) -> BTreeMap<String, Arc<Volume>> {
+    let known = world.resource::<Assets<Volume>>();
+    let names = known
+        .names()
+        .into_iter()
+        .filter(|name| *name != BUILTIN_TERRAIN);
+    names
+        .filter_map(|name| {
+            let ground = known.get(known.find(name)?)?;
+            Some((name.to_string(), Arc::new(ground.clone())))
+        })
+        .collect()
 }
 
 /// Texts in the world are painted for the camera that looks at them.

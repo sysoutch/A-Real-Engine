@@ -1,0 +1,26 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Gem"),
+            components: {
+                "Scripts": [(file: "scripts/gem.lua")],
+            },
+        ),
+        (
+            name: Some("Crystal"),
+            parent: Some(0),
+            components: {
+                "MeshRenderer": (mesh: "models/gem.glb#gem", material: "materials/gem.material.ron"),
+            },
+        ),
+        (
+            name: Some("Glow"),
+            parent: Some(0),
+            components: {
+                "Transform": (translation: (0, 0.2, 0)),
+                "PointLight": (color: (0.15, 0.85, 1), intensity: 5, range: 4),
+            },
+        ),
+    ],
+)

@@ -7,6 +7,7 @@ use real_audio::AudioSource;
 use real_engine::prelude::*;
 use real_particles::ParticleEmitter;
 use real_physics::{Collider, ColliderShape, Dimension};
+use real_terrain::{Terrain, Volume};
 
 use crate::camera::{EditorCamera, Ray, Screen};
 use crate::document::Id;
@@ -130,6 +131,12 @@ impl Picker {
         if let Some(renderer) = world.get::<MeshRenderer>(entity) {
             return self.mesh_bounds(world, renderer.mesh);
         }
+        if let Some(ground) = ground(world, entity) {
+            return Some(Bounds {
+                min: ground.low(),
+                max: ground.high(),
+            });
+        }
         if let Some((size, middle)) = real_ui::text_area(world, entity) {
             return Some(Bounds {
                 min: (middle - size * 0.5).extend(0.0),
@@ -190,6 +197,12 @@ impl Picker {
         if !inverse.is_finite() || !bounds.hit(&local) {
             return None;
         }
+        if let Some(ground) = ground(world, entity) {
+            let length = local.direction.length().max(1e-9);
+            let far = bounds.max.distance(bounds.min) + local.origin.distance(bounds.min);
+            let hit = ground.ray(local.origin, local.direction / length, far);
+            return hit.map(|far| far / length);
+        }
         match world.get::<MeshRenderer>(entity) {
             Some(renderer) => world
                 .resource::<Assets<Mesh>>()
@@ -200,6 +213,11 @@ impl Picker {
                 .map(|point| (point - local.origin).length() / local.direction.length().max(1e-9)),
         }
     }
+}
+
+fn ground(world: &World, entity: Entity) -> Option<&Volume> {
+    let terrain = world.get::<Terrain>(entity)?;
+    world.resource::<Assets<Volume>>().get(terrain.volume)
 }
 
 /// Everything that has a place in the world, with that place.

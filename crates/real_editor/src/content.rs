@@ -12,7 +12,7 @@ use crate::theme::*;
 use crate::widgets::{self, Tool};
 use crate::workspace::{file_label, Action, Dialog, Next, Workspace};
 
-const FOLDERS: [(AssetKind, &str); 9] = [
+const FOLDERS: [(AssetKind, &str); 10] = [
     (AssetKind::Scene, "Scenes"),
     (AssetKind::Prefab, "Prefabs"),
     (AssetKind::Model, "Models"),
@@ -22,6 +22,7 @@ const FOLDERS: [(AssetKind, &str); 9] = [
     (AssetKind::Sound, "Sounds"),
     (AssetKind::Script, "Scripts"),
     (AssetKind::Font, "Fonts"),
+    (AssetKind::Terrain, "Grounds"),
 ];
 const TREE: f32 = 172.0;
 /// From this width on, there is room for the list of folders.
@@ -69,6 +70,7 @@ fn kind_name(kind: AssetKind) -> &'static str {
         AssetKind::Sound => "Sound",
         AssetKind::Script => "Script",
         AssetKind::Font => "Font",
+        AssetKind::Terrain => "Ground",
         AssetKind::Sprite => "Sprite from a model",
     }
 }

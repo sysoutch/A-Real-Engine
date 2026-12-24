@@ -49,6 +49,7 @@ impl MaterialFile {
             Surface::Grass => Material::grass(),
             Surface::Ground => Material::ground(),
             Surface::Toon => Material::toon(srgb(0.8, 0.8, 0.8)),
+            Surface::Terrain => Material::terrain(),
         };
         Self::describe(&material, &Assets::default())
     }
@@ -116,6 +117,7 @@ impl MaterialFile {
             ],
             Surface::Ground => ["Detail size", "Bumps", "Pebbles", "Bare patches"],
             Surface::Toon => ["Steps", "Softness", "Highlight", "Rim light"],
+            Surface::Terrain => ["Detail size", "Bumps", "Sand below", "Steepest grass"],
         }
     }
 
@@ -139,6 +141,8 @@ impl MaterialFile {
                 ("Light on the ground", 3.0),
                 ("Rings", 3.0),
             ],
+            // The first three are the color of earth.
+            Surface::Terrain => [("", 0.0), ("", 0.0), ("", 0.0), ("Rock layers", 1.5)],
             Surface::SnowIce => [("Trail depth", 3.0), ("", 0.0), ("", 0.0), ("", 0.0)],
             Surface::Grass => [
                 ("Hue variation", 2.0),
@@ -159,7 +163,7 @@ impl MaterialFile {
             Surface::Ground => Some(
                 "The color of the ground. Green and yellow places get turf, brown and gray ones bare earth",
             ),
-            Surface::Water | Surface::SnowIce => None,
+            Surface::Water | Surface::SnowIce | Surface::Terrain => None,
         }
     }
 }

@@ -22,6 +22,7 @@ real_physics.workspace = true
 real_plants.workspace = true
 real_scene.workspace = true
 real_script.workspace = true
+real_terrain.workspace = true
 real_ui.workspace = true
 ron.workspace = true
 serde.workspace = true

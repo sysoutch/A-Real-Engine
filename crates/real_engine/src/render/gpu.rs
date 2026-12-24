@@ -567,6 +567,8 @@ pub struct Renderer {
     smooth: wgpu::Sampler,
     nearest: wgpu::Sampler,
     white: wgpu::TextureView,
+    /// Rock, sand and turf, once ground made of volume is shown.
+    terrain: Option<[wgpu::TextureView; 3]>,
     /// A normal map without bumps.
     even: wgpu::TextureView,
     meshes: HashMap<u32, GpuMesh>,
@@ -896,6 +898,7 @@ impl Renderer {
             smooth,
             nearest,
             white,
+            terrain: None,
             even,
             meshes: HashMap::new(),
             images: HashMap::new(),
@@ -3376,7 +3379,10 @@ impl Renderer {
             ),
             outline: material.outline,
         };
-        let group = self.make_material_group(uniform, images);
+        let group = match material.surface {
+            Surface::Terrain => self.make_terrain_group(uniform, images),
+            _ => self.make_material_group(uniform, images),
+        };
         self.materials
             .insert(index, GpuMaterial { versions, group });
     }
@@ -3419,6 +3425,34 @@ impl Renderer {
         };
         let group = self.make_material_group(uniform, images);
         self.sprites.insert(image, GpuMaterial { versions, group });
+    }
+
+    /// Ground made of volume has images of its own, unless the material brings
+    /// others.
+    fn make_terrain_group(
+        &mut self,
+        uniform: MaterialUniform,
+        images: [(Option<u32>, Purpose); 5],
+    ) -> wgpu::BindGroup {
+        let maps = self.terrain.take().unwrap_or_else(|| {
+            super::terrain::images()
+                .map(|image| upload(&self.device, &self.queue, Arc::new(image), Purpose::Data, 0))
+        });
+        let own = |index: usize| {
+            let (image, purpose) = images[index];
+            Some(&self.images.get(&(image?, purpose))?.view)
+        };
+        let [rock, sand, turf] = &maps;
+        let views = [
+            None,
+            own(1).or(Some(rock)),
+            own(2).or(Some(sand)),
+            None,
+            own(4).or(Some(turf)),
+        ];
+        let group = self.make_group(uniform, views, &self.smooth);
+        self.terrain = Some(maps);
+        group
     }
 
     /// The images are color, normals, surface and emissive.
@@ -3832,20 +3866,24 @@ fn make_number_texture(device: &wgpu::Device, label: &str, size: (u32, u32)) -> 
     })
 }
 
+/// `shader.wgsl` counts on this size.
+const NOISE_SIZE: usize = 256;
+
+/// "SplitMix64" by Sebastiano Vigna.
+pub(super) fn noise_cell(x: usize, y: usize) -> u8 {
+    let cell = (y % NOISE_SIZE) * NOISE_SIZE + x % NOISE_SIZE + 1;
+    let mut state = (cell as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    state = (state ^ (state >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    state = (state ^ (state >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    (state >> 56) as u8
+}
+
 /// Random numbers for the shaders, in whole cells. Each texel also has those of
 /// the cells right of it and below, so a smooth noise takes one look at it.
 /// Working them out in the shader takes some compilers minutes.
 fn make_noise(device: &wgpu::Device, queue: &wgpu::Queue) -> wgpu::TextureView {
-    // `shader.wgsl` counts on this size.
-    const SIZE: usize = 256;
-    // "SplitMix64" by Sebastiano Vigna.
-    let random = |x: usize, y: usize| {
-        let cell = (y % SIZE) * SIZE + x % SIZE + 1;
-        let mut state = (cell as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
-        state = (state ^ (state >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-        state = (state ^ (state >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-        (state >> 56) as u8
-    };
+    const SIZE: usize = NOISE_SIZE;
+    let random = noise_cell;
     let mut texels = Vec::with_capacity(SIZE * SIZE * 4);
     for y in 0..SIZE {
         for x in 0..SIZE {

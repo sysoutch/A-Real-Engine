@@ -9,6 +9,7 @@ use real_engine::model::pack;
 use real_engine::prelude::*;
 use real_scene::{Prefabs, SaveStore, Scene, Scenes};
 use real_script::{Saves, ScriptFiles};
+use real_terrain::Volume;
 use real_ui::Font;
 use serde::{Deserialize, Serialize};
 
@@ -21,6 +22,8 @@ pub const SCENE_END: &str = ".scene.ron";
 pub const MATERIAL_END: &str = ".material.ron";
 pub const PREFAB_END: &str = ".prefab.ron";
 pub const SPRITE_END: &str = ".sprite.ron";
+/// Ground made of volume, see `real_terrain`.
+pub const TERRAIN_END: &str = ".terrain";
 pub const SCRIPT_END: &str = ".lua";
 pub const CSHARP_END: &str = ".cs";
 pub const JAVASCRIPT_END: &str = ".js";
@@ -102,6 +105,8 @@ pub enum AssetKind {
     Sound,
     Script,
     Font,
+    /// Ground that players can dig in.
+    Terrain,
     /// How to make the pictures of a sprite from a model. Only the editor
     /// reads it.
     Sprite,
@@ -131,6 +136,8 @@ impl AssetKind {
             Some(Self::Script)
         } else if ends(&[".ttf", ".otf"]) {
             Some(Self::Font)
+        } else if ends(&[TERRAIN_END]) {
+            Some(Self::Terrain)
         } else {
             None
         }
@@ -414,6 +421,11 @@ fn load_bytes(
         AssetKind::Font => {
             let font = Font::from_bytes(bytes)?;
             world.resource_mut::<Assets<Font>>().add_named(name, font);
+        }
+        AssetKind::Terrain => {
+            let ground = Volume::from_bytes(&bytes)?;
+            let mut known = world.resource_mut::<Assets<Volume>>();
+            known.add_named(name, ground);
         }
         AssetKind::Material | AssetKind::Sprite => {}
     }

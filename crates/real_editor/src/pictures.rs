@@ -2,6 +2,7 @@
 //! it and to test it.
 
 mod docs;
+mod ground;
 
 use std::path::Path;
 
@@ -397,9 +398,12 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "panels" => panels_tour(&mut robot, folder, &PANEL_SIZES),
         "panels small" => panels_tour(&mut robot, folder, &PANEL_SIZES[..2]),
         "panels large" => panels_tour(&mut robot, folder, &PANEL_SIZES[2..]),
+        "ground" => ground::tour(&mut robot, folder, &PANEL_SIZES),
+        "ground small" => ground::tour(&mut robot, folder, &PANEL_SIZES[1..2]),
+        "ground large" => ground::tour(&mut robot, folder, &PANEL_SIZES[2..]),
         _ if part.starts_with("docs") => docs::tour(&mut robot, folder, part[4..].trim()),
         _ => Err(format!(
-            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, previews, phones, export, worlds, plants, prefab, sprites, urage, panels, parts, letters"
+            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, previews, phones, export, worlds, ground, plants, prefab, sprites, urage, panels, parts, letters"
         )),
     }
 }

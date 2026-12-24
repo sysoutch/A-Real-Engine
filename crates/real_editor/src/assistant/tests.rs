@@ -1264,6 +1264,63 @@ fn a_world_is_built_from_text() {
 }
 
 #[test]
+fn ground_is_made_and_shaped() {
+    let folder = Folder::new("terrain");
+    let mut hands = Hands::new();
+    hands.ok(
+        "project_create",
+        json!({ "folder": folder.0, "name": "Dig", "kind": "3D", "game": "Empty" }),
+    );
+    let problem = hands.run("terrain_get", json!({})).unwrap_err();
+    assert!(problem.contains("terrain_make"), "{problem}");
+    let made = hands.ok(
+        "terrain_make",
+        json!({ "shape": "flat", "width": 32, "length": 32, "height": 16 }),
+    );
+    assert!(
+        made.contains("from (-16, -8, -16) to (16, 8, 16)"),
+        "{made}"
+    );
+    let shaped = hands.ok(
+        "terrain_shape",
+        json!({ "steps": [
+            { "do": "add", "at": [0, 0], "radius": 6, "kind": "rock" },
+            { "do": "dig", "at": [-9, 1.5, 0], "to": [9, 1.5, 0], "radius": 1.5 },
+            { "do": "paint", "at": [10, 10], "radius": 3, "kind": "sand" },
+            { "do": "flatten", "at": [-10, 10], "level": 1 },
+        ]}),
+    );
+    assert!(shaped.contains("4 changes"), "{shaped}");
+    let inside = hands.ok("terrain_get", json!({ "at": [0, 1.5, 0] }));
+    assert!(
+        inside.contains("in the air") && inside.contains("rock"),
+        "{inside}"
+    );
+    let sand = hands.ok("terrain_get", json!({ "at": [10, -2, 10] }));
+    assert!(
+        sand.contains("inside of the ground") && sand.contains("(sand)"),
+        "{sand}"
+    );
+    assert!(hands.ok("terrain_get", json!({})).contains('*'));
+    let problem = hands
+        .run(
+            "terrain_shape",
+            json!({ "steps": [{ "do": "dig", "at": [0, 7.5, 9] }] }),
+        )
+        .unwrap_err();
+    assert!(problem.contains("Nothing was changed"), "{problem}");
+    hands.ok("edit_undo", json!({}));
+    assert!(!hands.ok("terrain_get", json!({})).contains("*  "));
+    let problem = hands
+        .run(
+            "objects_create",
+            json!({ "objects": [{ "kind": "Hills" }] }),
+        )
+        .unwrap_err();
+    assert!(problem.contains("terrain_make"), "{problem}");
+}
+
+#[test]
 fn interface_parts_are_made_changed_and_themed() {
     let (_folder, mut hands) = empty_project("parts");
     let all = hands.ok("catalog", json!({}));

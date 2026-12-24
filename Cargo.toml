@@ -20,6 +20,7 @@ real_scene = { path = "crates/real_scene" }
 real_script = { path = "crates/real_script" }
 real_runtime = { path = "crates/real_runtime" }
 real_sprites = { path = "crates/real_sprites" }
+real_terrain = { path = "crates/real_terrain" }
 real_ui = { path = "crates/real_ui" }
 real_mcp = { path = "crates/real_mcp" }
 real_editor = { path = "crates/real_editor" }

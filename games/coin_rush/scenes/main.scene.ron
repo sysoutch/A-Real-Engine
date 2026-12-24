@@ -880,16 +880,26 @@
             parent: Some(90),
             components: {
                 "UiElement": (size: (0, 60)),
-                "UiList": (direction: Right, gap: 10),
+                "UiList": (direction: Right, gap: 10.4),
             },
         ),
         (
             name: Some("Auto"),
             parent: Some(100),
             components: {
-                "UiElement": (size: (108, 60)),
+                "UiElement": (size: (82, 60)),
                 "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16, border_color: (1, 0.72, 0.15, 1)),
-                "UiText": (text: "Auto", size: 23),
+                "UiText": (text: "Auto", size: 21),
+                "UiButton": (),
+            },
+        ),
+        (
+            name: Some("Lowest"),
+            parent: Some(100),
+            components: {
+                "UiElement": (size: (96, 60)),
+                "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16, border_color: (1, 0.72, 0.15, 1)),
+                "UiText": (text: "Lowest", size: 21),
                 "UiButton": (),
             },
         ),
@@ -897,9 +907,9 @@
             name: Some("Low"),
             parent: Some(100),
             components: {
-                "UiElement": (size: (108, 60)),
+                "UiElement": (size: (78, 60)),
                 "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16, border_color: (1, 0.72, 0.15, 1)),
-                "UiText": (text: "Low", size: 23),
+                "UiText": (text: "Low", size: 21),
                 "UiButton": (),
             },
         ),
@@ -909,7 +919,7 @@
             components: {
                 "UiElement": (size: (108, 60)),
                 "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16, border_color: (1, 0.72, 0.15, 1)),
-                "UiText": (text: "Medium", size: 23),
+                "UiText": (text: "Medium", size: 21),
                 "UiButton": (),
             },
         ),
@@ -917,9 +927,9 @@
             name: Some("High"),
             parent: Some(100),
             components: {
-                "UiElement": (size: (108, 60)),
+                "UiElement": (size: (82, 60)),
                 "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16, border_color: (1, 0.72, 0.15, 1)),
-                "UiText": (text: "High", size: 23),
+                "UiText": (text: "High", size: 21),
                 "UiButton": (),
             },
         ),
@@ -927,9 +937,9 @@
             name: Some("Ultra"),
             parent: Some(100),
             components: {
-                "UiElement": (size: (108, 60)),
+                "UiElement": (size: (82, 60)),
                 "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16, border_color: (1, 0.72, 0.15, 1)),
-                "UiText": (text: "Ultra", size: 23),
+                "UiText": (text: "Ultra", size: 21),
                 "UiButton": (),
             },
         ),
@@ -951,7 +961,7 @@
         ),
         (
             name: Some("Stylized"),
-            parent: Some(107),
+            parent: Some(108),
             components: {
                 "UiElement": (size: (285, 60)),
                 "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16, border_color: (1, 0.72, 0.15, 1)),
@@ -962,7 +972,7 @@
         ),
         (
             name: Some("Low poly"),
-            parent: Some(107),
+            parent: Some(108),
             components: {
                 "UiElement": (size: (285, 60)),
                 "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16, border_color: (1, 0.72, 0.15, 1)),
@@ -982,21 +992,21 @@
         ),
         (
             name: Some("Paused title"),
-            parent: Some(110),
+            parent: Some(111),
             components: {
                 "UiText": (text: "Paused", size: 52, font: Some("fonts/title.ttf"), color: (1, 0.72, 0.15, 1)),
             },
         ),
         (
             name: Some("Paused level"),
-            parent: Some(110),
+            parent: Some(111),
             components: {
                 "UiText": (text: "Level 1: Meadow", size: 24, color: (0.62, 0.69, 0.80, 1)),
             },
         ),
         (
             name: Some("Go on"),
-            parent: Some(110),
+            parent: Some(111),
             components: {
                 "UiElement": (size: (0, 76)),
                 "UiPanel": (color: (1, 0.52, 0.03, 1), corner: 20),
@@ -1007,7 +1017,7 @@
         ),
         (
             name: Some("Start again row"),
-            parent: Some(110),
+            parent: Some(111),
             components: {
                 "UiElement": (size: (0, 60)),
                 "UiList": (direction: Right, gap: 14),
@@ -1015,7 +1025,7 @@
         ),
         (
             name: Some("Start again"),
-            parent: Some(114),
+            parent: Some(115),
             components: {
                 "UiElement": (size: (223, 60)),
                 "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16),
@@ -1026,7 +1036,7 @@
         ),
         (
             name: Some("Other level"),
-            parent: Some(114),
+            parent: Some(115),
             components: {
                 "UiElement": (size: (223, 60)),
                 "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16),
@@ -1037,7 +1047,7 @@
         ),
         (
             name: Some("Pause settings row"),
-            parent: Some(110),
+            parent: Some(111),
             components: {
                 "UiElement": (size: (0, 60)),
                 "UiList": (direction: Right, gap: 14),
@@ -1045,7 +1055,7 @@
         ),
         (
             name: Some("Pause settings"),
-            parent: Some(117),
+            parent: Some(118),
             components: {
                 "UiElement": (size: (223, 60)),
                 "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16),
@@ -1056,7 +1066,7 @@
         ),
         (
             name: Some("Main menu"),
-            parent: Some(117),
+            parent: Some(118),
             components: {
                 "UiElement": (size: (223, 60)),
                 "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16),
@@ -1076,21 +1086,21 @@
         ),
         (
             name: Some("Done title"),
-            parent: Some(120),
+            parent: Some(121),
             components: {
                 "UiText": (text: "Level 1 done!", size: 52, font: Some("fonts/title.ttf"), color: (1, 0.72, 0.15, 1)),
             },
         ),
         (
             name: Some("Done help"),
-            parent: Some(120),
+            parent: Some(121),
             components: {
                 "UiText": (text: "Your first time here. Can you do it faster?", size: 24, color: (0.62, 0.69, 0.80, 1)),
             },
         ),
         (
             name: Some("Done numbers"),
-            parent: Some(120),
+            parent: Some(121),
             components: {
                 "UiElement": (size: (0, 112)),
                 "UiList": (direction: Right, gap: 14),
@@ -1098,7 +1108,7 @@
         ),
         (
             name: Some("Done time tile"),
-            parent: Some(123),
+            parent: Some(124),
             components: {
                 "UiElement": (size: (253, 112)),
                 "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 18),
@@ -1106,7 +1116,7 @@
         ),
         (
             name: Some("Done time head"),
-            parent: Some(124),
+            parent: Some(125),
             components: {
                 "UiElement": (anchor: Top, position: (0, 14)),
                 "UiText": (text: "Your time", size: 21, color: (0.62, 0.69, 0.80, 1)),
@@ -1114,7 +1124,7 @@
         ),
         (
             name: Some("Done time"),
-            parent: Some(124),
+            parent: Some(125),
             components: {
                 "UiElement": (anchor: Bottom, position: (0, -10)),
                 "UiText": (text: "0:00", size: 42, font: Some("fonts/title.ttf"), color: (1, 1, 1, 1)),
@@ -1123,7 +1133,7 @@
         ),
         (
             name: Some("Done best tile"),
-            parent: Some(123),
+            parent: Some(124),
             components: {
                 "UiElement": (size: (253, 112)),
                 "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 18),
@@ -1131,7 +1141,7 @@
         ),
         (
             name: Some("Done best head"),
-            parent: Some(127),
+            parent: Some(128),
             components: {
                 "UiElement": (anchor: Top, position: (0, 14)),
                 "UiText": (text: "Best time", size: 21, color: (0.62, 0.69, 0.80, 1)),
@@ -1139,7 +1149,7 @@
         ),
         (
             name: Some("Done best"),
-            parent: Some(127),
+            parent: Some(128),
             components: {
                 "UiElement": (anchor: Bottom, position: (0, -10)),
                 "UiText": (text: "0:00", size: 42, font: Some("fonts/title.ttf"), color: (1, 1, 1, 1)),
@@ -1148,7 +1158,7 @@
         ),
         (
             name: Some("Done record"),
-            parent: Some(120),
+            parent: Some(121),
             components: {
                 "UiText": (text: "New best time!", size: 26, font: Some("fonts/title.ttf"), color: (1, 0.72, 0.15, 1)),
                 "UiIcon": (name: "star", filled: true, size: 28, gap: 10, color: (1, 0.72, 0.15, 1)),
@@ -1156,7 +1166,7 @@
         ),
         (
             name: Some("Next"),
-            parent: Some(120),
+            parent: Some(121),
             components: {
                 "UiElement": (size: (0, 76)),
                 "UiPanel": (color: (1, 0.52, 0.03, 1), corner: 20),
@@ -1167,7 +1177,7 @@
         ),
         (
             name: Some("Again row"),
-            parent: Some(120),
+            parent: Some(121),
             components: {
                 "UiElement": (size: (0, 60)),
                 "UiList": (direction: Right, gap: 14),
@@ -1175,7 +1185,7 @@
         ),
         (
             name: Some("Again"),
-            parent: Some(132),
+            parent: Some(133),
             components: {
                 "UiElement": (size: (253, 60)),
                 "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16),
@@ -1186,7 +1196,7 @@
         ),
         (
             name: Some("Done levels"),
-            parent: Some(132),
+            parent: Some(133),
             components: {
                 "UiElement": (size: (253, 60)),
                 "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16),
@@ -1206,7 +1216,7 @@
         ),
         (
             name: Some("Won title"),
-            parent: Some(135),
+            parent: Some(136),
             components: {
                 "UiText": (text: "You did it!", size: 56, font: Some("fonts/title.ttf"), color: (1, 0.72, 0.15, 1)),
                 "UiIcon": (name: "trophy", filled: true, size: 52, gap: 16, color: (1, 0.72, 0.15, 1)),
@@ -1214,14 +1224,14 @@
         ),
         (
             name: Some("Won help"),
-            parent: Some(135),
+            parent: Some(136),
             components: {
                 "UiText": (text: "The last coin is yours.", size: 24, color: (0.62, 0.69, 0.80, 1)),
             },
         ),
         (
             name: Some("Won times"),
-            parent: Some(135),
+            parent: Some(136),
             components: {
                 "UiElement": (padding: (24, 14)),
                 "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 18),
@@ -1230,14 +1240,14 @@
         ),
         (
             name: Some("Won 1"),
-            parent: Some(138),
+            parent: Some(139),
             components: {
                 "UiElement": (size: (0, 34)),
             },
         ),
         (
             name: Some("Won name 1"),
-            parent: Some(139),
+            parent: Some(140),
             components: {
                 "UiElement": (anchor: Left),
                 "UiText": (text: "Meadow", size: 24, color: (1, 1, 1, 1)),
@@ -1246,7 +1256,7 @@
         ),
         (
             name: Some("Time 1"),
-            parent: Some(139),
+            parent: Some(140),
             components: {
                 "UiElement": (anchor: Right),
                 "UiText": (text: "0:00", size: 26, font: Some("fonts/title.ttf"), color: (1, 0.72, 0.15, 1)),
@@ -1254,14 +1264,14 @@
         ),
         (
             name: Some("Won 2"),
-            parent: Some(138),
+            parent: Some(139),
             components: {
                 "UiElement": (size: (0, 34)),
             },
         ),
         (
             name: Some("Won name 2"),
-            parent: Some(142),
+            parent: Some(143),
             components: {
                 "UiElement": (anchor: Left),
                 "UiText": (text: "Stepping stones", size: 24, color: (1, 1, 1, 1)),
@@ -1270,7 +1280,7 @@
         ),
         (
             name: Some("Time 2"),
-            parent: Some(142),
+            parent: Some(143),
             components: {
                 "UiElement": (anchor: Right),
                 "UiText": (text: "0:00", size: 26, font: Some("fonts/title.ttf"), color: (1, 0.72, 0.15, 1)),
@@ -1278,14 +1288,14 @@
         ),
         (
             name: Some("Won 3"),
-            parent: Some(138),
+            parent: Some(139),
             components: {
                 "UiElement": (size: (0, 34)),
             },
         ),
         (
             name: Some("Won name 3"),
-            parent: Some(145),
+            parent: Some(146),
             components: {
                 "UiElement": (anchor: Left),
                 "UiText": (text: "Thin ice", size: 24, color: (1, 1, 1, 1)),
@@ -1294,7 +1304,7 @@
         ),
         (
             name: Some("Time 3"),
-            parent: Some(145),
+            parent: Some(146),
             components: {
                 "UiElement": (anchor: Right),
                 "UiText": (text: "0:00", size: 26, font: Some("fonts/title.ttf"), color: (1, 0.72, 0.15, 1)),
@@ -1302,14 +1312,14 @@
         ),
         (
             name: Some("Won 4"),
-            parent: Some(138),
+            parent: Some(139),
             components: {
                 "UiElement": (size: (0, 34)),
             },
         ),
         (
             name: Some("Won name 4"),
-            parent: Some(148),
+            parent: Some(149),
             components: {
                 "UiElement": (anchor: Left),
                 "UiText": (text: "Night watch", size: 24, color: (1, 1, 1, 1)),
@@ -1318,7 +1328,7 @@
         ),
         (
             name: Some("Time 4"),
-            parent: Some(148),
+            parent: Some(149),
             components: {
                 "UiElement": (anchor: Right),
                 "UiText": (text: "0:00", size: 26, font: Some("fonts/title.ttf"), color: (1, 0.72, 0.15, 1)),
@@ -1326,14 +1336,14 @@
         ),
         (
             name: Some("Won 5"),
-            parent: Some(138),
+            parent: Some(139),
             components: {
                 "UiElement": (size: (0, 34)),
             },
         ),
         (
             name: Some("Won name 5"),
-            parent: Some(151),
+            parent: Some(152),
             components: {
                 "UiElement": (anchor: Left),
                 "UiText": (text: "Volcano", size: 24, color: (1, 1, 1, 1)),
@@ -1342,7 +1352,7 @@
         ),
         (
             name: Some("Time 5"),
-            parent: Some(151),
+            parent: Some(152),
             components: {
                 "UiElement": (anchor: Right),
                 "UiText": (text: "0:00", size: 26, font: Some("fonts/title.ttf"), color: (1, 0.72, 0.15, 1)),
@@ -1350,7 +1360,7 @@
         ),
         (
             name: Some("All levels"),
-            parent: Some(135),
+            parent: Some(136),
             components: {
                 "UiElement": (size: (0, 76)),
                 "UiPanel": (color: (1, 0.52, 0.03, 1), corner: 20),
@@ -1361,7 +1371,7 @@
         ),
         (
             name: Some("Home button"),
-            parent: Some(135),
+            parent: Some(136),
             components: {
                 "UiElement": (size: (0, 60)),
                 "UiPanel": (color: (0.05, 0.072, 0.125, 1), corner: 16),

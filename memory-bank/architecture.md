@@ -10,6 +10,7 @@
 | `real_audio` | Sound effects, music, positional audio |
 | `real_scene` | Component registry, RON scenes, prefabs |
 | `real_script` | Script API, Lua, JavaScript, C#, the `Scripts` component |
+| `real_terrain` | Ground made of volume: shape, brushes, meshes, grass on it, its files |
 | `real_ui` | Text, layout and input of game interfaces; writes `Overlay` every frame |
 | `real_sprites` | Turns 3D models into pictures: photos, normal maps, pixel art. Not on the web |
 | `real_runtime` | Project folders and their files; plays a project |
@@ -70,6 +71,15 @@ Letters and icons are drawn once into one shared image; icons are letters of two
 fonts in `real_ui/icons`, and `icon_names.rs` has their names. The renderer draws `Overlay` after
 all cameras, but not for the editor's scene view. The editor calls `arrange` for
 the scene being edited, which never runs.
+
+Ground: a `Volume` holds how deep each half meter is inside of the ground, in
+blocks of 32 along each side that copies share, so undo and playing cost little.
+Only blocks near the surface are kept. Changed blocks are meshed anew in the same frame,
+on several threads, so that no gap opens between them. In simpler meshes for the
+distance, points that a neighbor shares stay where they are. `TerrainPart`s are the meshes, and `real_runtime` makes
+collisions from them. What was dug is text (`changes`) against the asset. The images
+of rock, sand and turf are made by `render/terrain.rs`, and `terrain.wgsl` lays them
+on from three sides.
 
 Models: `real_engine::model` reads a glTF file without knowing scenes.
 `real_runtime::add_model` turns it into the prefab "models/x.glb" and assets named
