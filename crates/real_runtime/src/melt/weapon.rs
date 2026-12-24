@@ -570,7 +570,7 @@ impl Working {
 
         // The beam is a mesh in the space of the weapon.
         let eye = camera_ray(world, Vec2::ZERO).map_or(from + Vec3::Y, |(eye, _)| eye);
-        let widths = [1.0 * weapon.size.sqrt(), 4.5 * weapon.size.sqrt() * tremble];
+        let widths = [1.0 * weapon.size.sqrt(), 3.2 * weapon.size.sqrt() * tremble];
         for ((part, mesh), width) in parts.beam.iter_mut().zip(widths) {
             if self.fire <= 0.0 {
                 Pool::give_back(world, entity, mesh);
@@ -761,8 +761,9 @@ fn beam_mesh(
         let middle = from + way * along + moved * high;
         let seen = (eye - middle).normalize_or(up);
         let right = way.cross(seen).normalize_or(side);
-        // Thinner where it comes out.
-        let wide = width * (0.5 + 0.6 * (along * 10.0).min(1.0));
+        // Thinner where it comes out, which is close to the eye.
+        let start = (along * far / 1.5).min(1.0);
+        let wide = width * (0.3 + 0.7 * start * (2.0 - start));
         let normal = into.transform_vector3(seen).normalize_or(Vec3::Y);
         let first = mesh.vertices.len() as u32;
         for (place, share) in ACROSS {

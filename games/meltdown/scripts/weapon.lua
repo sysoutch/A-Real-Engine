@@ -44,7 +44,10 @@ function Weapon:update(dt)
 	local walking = find("Player").grounded and Controls.move():length() or 0
 	self.step = self.step + dt * 9 * walking
 	local swing = vec(math.cos(self.step * 0.5) * 0.008, math.sin(self.step) * 0.006) * walking
-	self.entity.position = self.rest + swing - vec(0, self.raise * self.raise * 0.25, 0)
+	-- Nearer to the middle on a phone that is held upright.
+	local screen = ui.size()
+	local rest = vec(self.rest.x * math.min(1, screen.x / screen.y), self.rest.y, self.rest.z)
+	self.entity.position = rest + swing - vec(0, self.raise * self.raise * 0.25, 0)
 end
 
 return Weapon

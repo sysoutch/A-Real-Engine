@@ -54,7 +54,7 @@ ENVIRONMENT = """    environment: Some((
         sky: (0.02, 0.05, 0.16, 1),
         horizon: (0.36, 0.24, 0.24, 1),
         skybox: (clouds: 0.45, cloud_softness: 0.7, cloud_size: 1.3),
-        ambient: 0.5,
+        ambient: 0.8,
         fog_density: 0.006,
         shadow_distance: 50,
         shadow_resolution: 4096,
@@ -98,7 +98,7 @@ def round_button(scene, parent, name, icon, at, size):
 
 def main():
     scene = Scene(ENVIRONMENT)
-    scene.add("Sun", rotation=(-0.2, 0.5, 0.12, 0.83), DirectionalLight="(color: (1, 0.72, 0.48), intensity: 2.1)")
+    scene.add("Sun", rotation=(-0.2, 0.5, 0.12, 0.83), DirectionalLight="(color: (1, 0.72, 0.48), intensity: 3)")
     scene.add("Ground", Terrain='(ground: "terrain/quarry.terrain", material: "materials/quarry.material.ron")')
     for name, mesh, at, turn, scale, detail in ROCKS:
         scene.add(name, at=at, turn=turn, scale=scale, MeshRenderer=f'(mesh: "{mesh}", material: "{STONE}")',

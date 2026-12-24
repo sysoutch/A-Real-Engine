@@ -136,10 +136,14 @@ fn make_solid(world: &mut World) {
         }
     }
 
+    let now = world.resource::<Time>().elapsed;
+    let is_old = |known: Option<&Followed>, part: &MeltPart| {
+        known.is_none_or(|known| !Arc::ptr_eq(&known.0, &part.shape) && now - known.1 >= FOLLOWS)
+    };
     let mut changed = world.query::<(Entity, &MeltPart, Option<&Followed>)>();
     let changed: Vec<(Entity, MeltPart)> = changed
         .iter(world)
-        .filter(|(_, part, known)| known.is_none_or(|known| !Arc::ptr_eq(&known.0, &part.shape)))
+        .filter(|(_, part, known)| is_old(*known, part))
         .map(|(entity, part, _)| (entity, part.clone()))
         .collect();
     for (entity, part) in changed {
@@ -148,7 +152,7 @@ fn make_solid(world: &mut World) {
         let like = before.and_then(|before| before.0.first()).cloned();
         world
             .entity_mut(entity)
-            .insert(Followed(part.shape.clone()));
+            .insert(Followed(part.shape.clone(), now));
         // What was not solid before stays so.
         let Some((_, like)) = like else {
             continue;
@@ -164,9 +168,13 @@ fn make_solid(world: &mut World) {
     }
 }
 
-/// The shape that the collider has.
+/// The shape that the collider has, and since when.
 #[derive(Component)]
-struct Followed(Arc<Shape>);
+struct Followed(Arc<Shape>, f64);
+
+/// Seconds between two colliders of a block. Making them takes longer than
+/// anything else about holes, and nobody falls that fast.
+const FOLLOWS: f64 = 0.15;
 
 /// More would stop the game for too long.
 const MOST_RADIUS: f32 = 16.0;

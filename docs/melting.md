@@ -18,7 +18,7 @@ It needs a mesh. A model works too: add it to the topmost object of the model.
 Things are solid if they have a **Collider** or a **MeshCollider**, and then what is
 solid follows the holes.
 
-![The states of melting rock](../website/img/docs/melt-states.webp "Cold, glowing, dripping, a hole, and cooled down")
+![The states of melting rock](../website/img/docs/melt-states.webp "Cold, glowing, running down, a crater, a hole, and cooled down")
 
 ## The four weapons
 

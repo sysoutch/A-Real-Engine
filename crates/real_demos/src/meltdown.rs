@@ -161,7 +161,7 @@ mod tests {
         // No grass where people dig.
         for x in -4..=4 {
             for z in -4..=4 {
-                ground.paint(v(x as f32 * 5.0, 0.0, z as f32 * 5.0), 4.5, Layer::Earth);
+                ground.paint(v(x as f32 * 5.0, 0.0, z as f32 * 5.0), 4.5, Layer::Sand);
             }
         }
         let place = concat!(
