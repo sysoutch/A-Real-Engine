@@ -10,8 +10,13 @@
 //
 // Simple values pass as they are. Others are lists that start with their kind,
 // see `KIND`. Returns what the engine calls.
-(function (compile, read, place, call, items, ops) {
+//
+// `lists` has `pour(op, lists)` and `pull(kind, name, part)`, which pass typed
+// lists, for three.js.
+(function (compile, read, place, call, items, ops, lists) {
 "use strict";
+
+const [pour, pull] = lists;
 
 const KIND = { problem: 0, vector: 4, entity: 5, list: 6, map: 7 };
 /** Lists inside lists that can be handed to the engine. */
@@ -355,12 +360,24 @@ function show(value) {
 
 const log = (level) => (...values) => void call(ops.log, [level, values.map(show).join("  ")]);
 known.print = log("info");
+const begun = new Map(); // what console.time started
+const nothing = () => {};
 known.console = Object.freeze({
   log: log("info"),
   info: log("info"),
   debug: log("info"),
+  table: log("info"),
+  dir: log("info"),
+  trace: log("info"),
+  group: log("info"),
+  groupCollapsed: log("info"),
+  groupEnd: nothing,
+  clear: nothing,
   warn: log("warn"),
   error: log("error"),
+  assert: (right, ...values) => void (right || log("error")("this is not true:", ...values)),
+  time: (name = "default") => void begun.set(name, Date.now()),
+  timeEnd: (name = "default") => log("info")(`${name}: ${Date.now() - begun.get(name)} ms`),
 });
 
 // --------------------------------------------------------------------- errors
@@ -374,7 +391,8 @@ function trace(problem) {
   for (const line of String(problem.stack ?? "").split("\n")) {
     const found = /([^\s()@]+\.[jt]s):(\d+)/i.exec(line);
     const file = found && traced.get(found[1]);
-    if (!file) continue;
+    // What the engine brings is not where the mistake is.
+    if (!file || file.startsWith("engine:")) continue;
     const name = /^\s*at (?:async )?(?:new )?([\w$.#]+) \(/.exec(line) ?? /^([\w$.#]+)@/.exec(line);
     places.push({ at: `${file}:${found[2]}`, name: name ? name[1] : "" });
   }
@@ -414,8 +432,12 @@ function guarded(state, run, ...values) {
   try {
     const result = run.apply(state.self, values);
     if (result instanceof Promise) {
-      result.catch(() => {});
-      throw new ScriptError(NO_ASYNC);
+      if (state.isPage) {
+        result.catch((problem) => fail(state, problem));
+      } else {
+        result.catch(() => {});
+        throw new ScriptError(NO_ASYNC);
+      }
     }
   } catch (problem) {
     fail(state, problem);
@@ -436,21 +458,47 @@ function placed(text) {
   return problem;
 }
 
+const codes = new Map(); // what is run for each file
+
+function codeOf(file) {
+  let known = codes.get(file);
+  if (!known) {
+    const code = call(ops.code, [file, false]);
+    known = { code };
+    if (typeof code !== "string") {
+      // Pages may wait with `await` outside of functions, scripts may not.
+      const again = call(ops.code, [file, true]);
+      known = { problem: code[1], page: typeof again === "string" ? again : null };
+    }
+    codes.set(file, known);
+  }
+  return known;
+}
+
 function load(file) {
   const done = loaded.get(file);
   if (done) return done;
   if (loading.includes(file)) {
     throw new ScriptError(`\`${file}\` imports itself, directly or through other files`);
   }
-  const code = call(ops.code, [file]);
-  if (typeof code !== "string") throw placed(code[1]);
+  const { code, problem } = codeOf(file);
+  if (problem) throw placed(problem);
+  return enter(file, code, "function").module;
+}
+
+/** Runs the code of a file. `kind` is what kind of function it becomes. */
+function enter(file, code, kind) {
   // Traces are cut into words, so names in them have no spaces.
   const name = encodeURI(file).replace(/[()@]/g, (letter) => "%" + letter.charCodeAt(0).toString(16));
   traced.set(name, file);
-  const names = Object.keys(known);
+  const own = { ...known };
+  if (file.startsWith("engine:")) own.$engine = engine;
+  if (file !== PAGE && usesThree(file)) Object.assign(own, pageOf().names);
+  const names = Object.keys(own);
   // Two functions, so that scripts can use the engine's names for their own.
-  const start = `(function(${names.join()}){return function($import,$export,$all){"use strict";`;
+  const start = `(function(${names.join()}){return ${kind}($import,$export,$all){"use strict";`;
   const module = { values: {}, changeable: new Set() };
+  let result;
   loading.push(file);
   try {
     let run;
@@ -460,7 +508,7 @@ function load(file) {
       if (problem.line) throw placed(`${file}:${problem.line}: ${problem.message}`);
       throw problem;
     }
-    run(...names.map((name) => known[name]))(
+    result = run(...names.map((name) => own[name]))(
       (wanted, list) => importFrom(file, wanted, list),
       (values, changeable) => {
         for (const [name, get] of Object.entries(values)) {
@@ -482,12 +530,17 @@ function load(file) {
     loading.pop();
   }
   loaded.set(file, module);
-  return module;
+  return { module, result };
 }
 
 function moduleOf(user, wanted) {
   const file = call(ops.find, [wanted, user]);
-  if (!file) throw new ScriptError(`there is no script named \`${wanted}\``);
+  if (!file) {
+    // Tools for pages let them import these, too.
+    const other = /\.(css|png|jpe?g|webp|gif|svg|hdr|exr|glb|gltf|mp3|ogg|wav)(\?.*)?$/i.test(wanted);
+    if (other) return { values: { default: wanted }, changeable: new Set() };
+    throw new ScriptError(`there is no script named \`${wanted}\``);
+  }
   if (!users.has(file)) users.set(file, new Set());
   users.get(file).add(user);
   return load(file);
@@ -498,6 +551,9 @@ function importFrom(user, wanted, list) {
   if (!list) return values;
   return list.map((name) => {
     if (!(name in values)) {
+      if (call(ops.find, [wanted, user])?.startsWith("engine:")) {
+        throw new ScriptError(`the three.js of this engine has no \`${name}\``);
+      }
       const what = name === "default" ? "no `export default`" : `no \`export\` named \`${name}\``;
       throw new ScriptError(`\`${wanted}\` has ${what}. If that is a type, write \`import type\``);
     }
@@ -509,6 +565,103 @@ function importFrom(user, wanted, list) {
     }
     return values[name];
   });
+}
+
+// ---------------------------------------------------------- pages, three.js
+
+const PAGE = "engine:three/page.js";
+const threes = new Map(); // which files use three.js, directly or not
+/** What stands in for a browser's page. Made when a file needs it. */
+let page = null;
+/** Whose page it is when nobody else is running. */
+let host = null;
+/** What went wrong in functions of the page, to say each thing once. */
+const told = new Set();
+
+function usesThree(file) {
+  if (file.startsWith("engine:")) return true;
+  if (threes.has(file)) return threes.get(file);
+  threes.set(file, false); // for files that import each other
+  const { code, page } = codeOf(file);
+  const imports = (code ?? page ?? "").matchAll(/\$(?:import|all)\(("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/g);
+  const uses = [...imports].some(([, wanted]) => {
+    const other = call(ops.find, [wanted.slice(1, -1), file]);
+    return other && usesThree(other);
+  });
+  threes.set(file, uses);
+  return uses;
+}
+
+/** What the files that make up three.js can use. */
+const engine = {
+  api: known,
+  vec,
+  command: (name, ...values) => ask(ops.three, [name, ...values]),
+  pour: (op, lists) => received(pour(op, lists)),
+  pull(kind, name, part) {
+    const answer = pull(kind, name, part);
+    return Array.isArray(answer) ? received(answer) : answer;
+  },
+  owner: () => current ?? host,
+  /** Calls a function of a page. As in browsers, others go on after a mistake. */
+  run(state, self, run, ...values) {
+    if (!state || state.stopped || resting.has(state.entity)) return undefined;
+    const before = current;
+    current = state;
+    let result;
+    try {
+      result = run.apply(self, values);
+      if (result instanceof Promise) result.catch((problem) => engine.report(state, problem));
+    } catch (problem) {
+      engine.report(state, problem);
+    }
+    current = before;
+    return result;
+  },
+  report(state, problem) {
+    const text = describe(problem);
+    if (told.has(text)) return;
+    told.add(text);
+    call(ops.report, [state?.file ?? "", text]);
+  },
+};
+
+function pageOf() {
+  if (!page) {
+    page = load(PAGE).values.page;
+    // Browsers have these already.
+    if (typeof innerWidth === "undefined") {
+      for (const name of ["innerWidth", "innerHeight", "devicePixelRatio"]) {
+        Object.defineProperty(globalThis, name, { get: () => page.names.window[name], configurable: true });
+      }
+    }
+  }
+  return page;
+}
+
+/** A file that is the script of a page, not a class. */
+function programOf(file) {
+  const Program = class extends Script {
+    start() {
+      const state = stateOf.get(this);
+      host = state;
+      told.clear();
+      pageOf().begin();
+      // Every start makes its world anew.
+      const forget = (name, seen) => {
+        if (seen.has(name) || name.startsWith("engine:")) return;
+        seen.add(name);
+        loaded.delete(name);
+        for (const [used, by] of users) if (by.has(name) && usesThree(used)) forget(used, seen);
+      };
+      forget(file, new Set());
+      const { code, page: waiting, problem } = codeOf(file);
+      if (!code && !waiting) throw placed(problem);
+      return enter(file, code ?? waiting, "async function").result;
+    }
+  };
+  Program.isProgram = true;
+  return Program;
 }
 
 // --------------------------------------------------------------------- timers
@@ -666,8 +819,9 @@ function classOf(file) {
   let made = null;
   try {
     if (!call(ops.find, [file, ""])) throw new ScriptError("there is no such file");
-    const { values } = load(file);
-    const found = values.default;
+    const { code, page } = codeOf(file);
+    const isClass = /^\$export\(\{(?:[^{}]*,)?"default":/.test(code ?? page ?? "");
+    const found = !isClass && usesThree(file) ? programOf(file) : load(file).values.default;
     if (typeof found !== "function" || !(found.prototype instanceof Script)) {
       throw new ScriptError("a script has to say: export default class Name extends Script { … }");
     }
@@ -790,6 +944,7 @@ function scriptsOf(object) {
   byObject.set(object, list);
   for (const { file, values } of wanted) {
     const state = { file, entity: object, values, self: null, started: false, failed: false, tasks: null };
+    state.isPage = usesThree(file);
     list.push(state);
     order.push(state);
     const type = classOf(file);
@@ -839,7 +994,10 @@ return {
 
   /** The engine stopped whatever was running. Returns where to go on. */
   blame(problem) {
-    if (current) fail(current, problem);
+    if (current) {
+      fail(current, problem);
+      current.stopped = true;
+    }
     current = null;
     adopting = null;
     loading.length = 0;
@@ -865,6 +1023,7 @@ return {
   drop(...ids) {
     const gone = new Set(ids.map(received));
     gone.forEach((object) => byObject.delete(object));
+    if (page) order.filter((state) => gone.has(state.entity)).forEach((state) => page.drop(state));
     order = order.filter((state) => !gone.has(state.entity));
   },
 
@@ -880,7 +1039,11 @@ return {
     old.forEach((file) => broken.delete(file));
     // Whatever was wrong with these may be right now.
     [...broken.keys()].forEach(mark);
-    old.forEach((file) => loaded.delete(file));
+    for (const file of old) {
+      loaded.delete(file);
+      codes.delete(file);
+    }
+    threes.clear();
     for (const file of old) {
       if (!classes.has(file)) continue;
       const previous = classes.get(file);
@@ -893,12 +1056,28 @@ return {
       }
       for (const state of order) {
         if (state.file !== file) continue;
-        state.failed = false;
-        if (state.self) renew(state, type);
+        state.failed = state.stopped = false;
+        state.isPage = usesThree(file);
+        if (state.isPage) page?.drop(state);
+        if (type.isProgram) {
+          state.started = false;
+          state.tasks = null;
+          make(state, type);
+        } else if (state.self) renew(state, type);
         else make(state, type);
       }
       call(ops.log, ["info", `${file} was loaded again`]);
     }
+  },
+
+  /** What a browser does between two pictures. Tells whether files load. */
+  page() {
+    return page ? page.frame() : false;
+  },
+
+  /** A promise ended with a mistake that nobody caught. */
+  rejected(problem) {
+    engine.report(host, problem);
   },
 
   /** What the editor offers to change. Names starting with _ are private. */

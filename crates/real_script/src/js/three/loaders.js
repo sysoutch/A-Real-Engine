@@ -1,0 +1,313 @@
+// Loaders for the files of the project, sound, and what stands in for the parts
+// of three.js that only a browser has.
+import { Color, Vector3 } from "./math.js";
+import { Material, Object3D, Texture } from "./core.js";
+import { hint, Img, later, playSound, wait } from "./page.js";
+
+const { vec } = $engine;
+
+export class LoadingManager {
+  constructor(onLoad, onProgress, onError) {
+    Object.assign(this, { onStart: undefined, onLoad, onProgress, onError });
+    this._loaded = this._all = 0;
+    this._busy = false;
+    this.itemStart = (url) => {
+      this._all++;
+      if (!this._busy) this.onStart?.(url, this._loaded, this._all);
+      this._busy = true;
+    };
+    this.itemEnd = (url) => {
+      this._loaded++;
+      this.onProgress?.(url, this._loaded, this._all);
+      if (this._loaded < this._all) return;
+      this._busy = false;
+      this.onLoad?.();
+    };
+    this.itemError = (url) => this.onError?.(url);
+    this.resolveURL = (url) => this._change?.(url) ?? url;
+  }
+  setURLModifier(change) {
+    this._change = change;
+    return this;
+  }
+  addHandler() { return this; }
+  removeHandler() { return this; }
+  getHandler() { return null; }
+}
+export const DefaultLoadingManager = new LoadingManager();
+export const Cache = { enabled: false, files: {}, add() {}, get() {}, remove() {}, clear() {} };
+
+export class Loader {
+  constructor(manager = DefaultLoadingManager) {
+    Object.assign(this, { manager, path: "", resourcePath: "", crossOrigin: "anonymous" });
+  }
+  setPath(path) {
+    this.path = path;
+    return this;
+  }
+  setResourcePath(path) {
+    this.resourcePath = path;
+    return this;
+  }
+  setCrossOrigin() { return this; }
+  setWithCredentials() { return this; }
+  setRequestHeader() { return this; }
+  loadAsync(url, onProgress) {
+    return new Promise((done, failed) => void this.load(url, done, onProgress, failed));
+  }
+  /** Asks the engine until the file is there, then makes something of it. */
+  _fetch(url, ask, make, onLoad, onError) {
+    const address = this.manager.resolveURL(/^(?:[a-z]+:)?\/\//.test(url) || url[0] === "/" ? url : this.path + url);
+    const { manager } = this;
+    manager.itemStart(address);
+    const fail = (problem) => {
+      const error = problem instanceof Error ? problem : new Error(problem ?? `there is no file named \`${address}\` in the project`);
+      if (onError) onError(error);
+      else console.error(error.message);
+      manager.itemError(address);
+      manager.itemEnd(address);
+    };
+    wait(ask(address), (about) => {
+      onLoad?.(make(about, address));
+      manager.itemEnd(address);
+    }, fail);
+  }
+}
+
+/** A picture of the project, as `texture.image`. */
+function pictureOf(about) {
+  const image = new Img(about.width, about.height);
+  Object.assign(image, { file: about.name, complete: true, naturalWidth: about.width, naturalHeight: about.height });
+  return image;
+}
+
+export class ImageLoader extends Loader {
+  load(url, onLoad, _, onError) {
+    const image = new Img();
+    this._fetch(url, (file) => ["image", { file }], (about) => Object.assign(image, pictureOf(about)), onLoad, onError);
+    return image;
+  }
+}
+export { ImageLoader as ImageBitmapLoader };
+
+export class TextureLoader extends Loader {
+  load(url, onLoad, _, onError) {
+    const texture = new Texture();
+    this._fetch(url, (file) => ["image", { file }], (about) => {
+      texture.image = pictureOf(about);
+      texture.needsUpdate = true;
+      return texture;
+    }, onLoad, onError);
+    return texture;
+  }
+}
+
+export class CubeTexture extends Texture {
+  constructor(images = []) {
+    super(images);
+    this.isCubeTexture = true;
+    this.flipY = false;
+  }
+}
+export class CubeTextureLoader extends Loader {
+  load(urls, onLoad) {
+    hint("skies of six images are not shown yet. Use one image of the whole sky with EquirectangularReflectionMapping");
+    const texture = new CubeTexture(urls);
+    texture._around = new Color(0.45, 0.6, 0.8);
+    later(() => onLoad?.(texture));
+    return texture;
+  }
+}
+
+export class FileLoader extends Loader {
+  load(url, _, __, onError) {
+    const error = new Error(`\`${url}\` cannot be read as text. Put its data into a .js file and import that`);
+    if (onError) later(() => onError(error));
+    else console.error(error.message);
+  }
+  setResponseType() { return this; }
+  setMimeType() { return this; }
+}
+
+/** Pictures of light all around. Without such a file, it is neutral light. */
+export class LightLoader extends Loader {
+  load(url, onLoad) {
+    const texture = new Texture();
+    const done = (about) => {
+      if (about) texture.image = pictureOf(about);
+      texture.needsUpdate = true;
+      onLoad?.(texture, {});
+    };
+    this._fetch(url, (file) => ["image", { file }], done, null, () => {
+      hint(`\`${url}\` cannot be shown, so its place takes even light. The engine reads .png, .jpg and .webp`);
+      texture._around = new Color(0.7, 0.72, 0.75);
+      done(null);
+    });
+    return texture;
+  }
+  setDataType() { return this; }
+}
+
+export class RenderTarget {
+  constructor(width = 1, height = 1, options = {}) {
+    Object.assign(this, { width, height, isRenderTarget: true, depthBuffer: true, samples: options.samples ?? 0 });
+    this.texture = new Texture();
+    this.textures = [this.texture];
+  }
+  setSize(width, height) { Object.assign(this, { width, height }); }
+  clone() { return new this.constructor(this.width, this.height); }
+  dispose() {}
+}
+export class WebGLRenderTarget extends RenderTarget {}
+export class WebGLCubeRenderTarget extends RenderTarget {}
+export class CubeCamera extends Object3D {
+  constructor(near, far, renderTarget) {
+    super();
+    this.renderTarget = renderTarget;
+  }
+  update() { hint("a CubeCamera has no effect. Smooth things mirror the sky of the engine"); }
+}
+
+export class PMREMGenerator {
+  fromScene(scene) {
+    const target = new RenderTarget();
+    target.texture._around = scene._around ?? (scene.background?.isColor ? scene.background.clone() : new Color(0.6, 0.6, 0.6));
+    return target;
+  }
+  fromEquirectangular(texture) { return { texture, dispose() {} }; }
+  fromCubemap(texture) { return { texture, dispose() {} }; }
+  compileEquirectangularShader() {}
+  compileCubemapShader() {}
+  dispose() {}
+}
+
+// -------------------------------------------------------------------- shaders
+
+export class ShaderMaterial extends Material {
+  constructor(values) {
+    super();
+    Object.assign(this, {
+      type: "ShaderMaterial", defines: {}, uniforms: {}, vertexShader: "", fragmentShader: "", extensions: {},
+      lights: false, clipping: false, linewidth: 1, glslVersion: null, uniformsNeedUpdate: false, flatShading: false,
+    });
+    if (values) this.setValues(values);
+  }
+}
+ShaderMaterial.prototype.isShaderMaterial = true;
+export class RawShaderMaterial extends ShaderMaterial {}
+/** Only shows shadows, which all other surfaces do here as well. */
+export class ShadowMaterial extends Material {
+  constructor(values) {
+    super();
+    this.color = new Color(0x000000);
+    this.setValues(values);
+    this.transparent = true;
+    this.visible = false;
+    hint("a ShadowMaterial is not shown. Give the ground a usual material");
+  }
+}
+export class Uniform {
+  constructor(value) { this.value = value; }
+  clone() { return new Uniform(this.value?.clone?.() ?? this.value); }
+}
+export const UniformsUtils = {
+  clone: (all) => Object.fromEntries(Object.entries(all).map(([name, { value }]) => [name, { value: value?.isTexture ? value : value?.clone?.() ?? value }])),
+  merge: (all) => Object.assign({}, ...all.map(UniformsUtils.clone)),
+};
+export const UniformsLib = { common: {}, fog: {}, lights: {} };
+export const ShaderChunk = {};
+export const ShaderLib = {};
+
+// ---------------------------------------------------------------------- sound
+
+export class AudioListener extends Object3D {
+  constructor() {
+    super();
+    this.type = "AudioListener";
+    this.context = { state: "running", currentTime: 0, resume: () => Promise.resolve(), suspend: () => Promise.resolve() };
+    this._volume = 1;
+  }
+  getInput() { return null; }
+  getMasterVolume() { return this._volume; }
+  setMasterVolume(volume) {
+    this._volume = volume;
+    return this;
+  }
+}
+export const AudioContext = { getContext: () => ({ state: "running", resume: () => Promise.resolve() }), setContext() {} };
+
+/** Sounds are not loaded into scripts. The engine plays them by their name. */
+export class AudioLoader extends Loader {
+  load(url, onLoad) {
+    const address = this.path + url;
+    this.manager.itemStart(address);
+    later(() => {
+      onLoad?.({ file: address, duration: 0 });
+      this.manager.itemEnd(address);
+    });
+  }
+}
+export class Audio extends Object3D {
+  constructor(listener) {
+    super();
+    Object.assign(this, { type: "Audio", listener, buffer: null, autoplay: false, loop: false, playbackRate: 1, isPlaying: false });
+  }
+  setBuffer(buffer) {
+    this.buffer = buffer;
+    if (this.autoplay) this.play();
+    return this;
+  }
+  play() {
+    if (!this.buffer) return console.warn("this Audio has no sound yet. Call setBuffer first");
+    this.isPlaying = this.loop;
+    later(() => playSound(this.buffer.file, { volume: this._loud(), pitch: this.playbackRate, loop: this.loop, position: this._place() }));
+    return this;
+  }
+  _loud() { return this._share * (this.listener?._volume ?? 1); }
+  get _share() { return this._level ?? 1; }
+  _place() { return undefined; }
+  stop() {
+    if (this.isPlaying) later(() => $engine.api.audio.music(null, { fade: 0.2 }));
+    this.isPlaying = false;
+    return this;
+  }
+  pause() { return this.stop(); }
+  getLoop() { return this.loop; }
+  setLoop(loop) {
+    this.loop = loop;
+    return this;
+  }
+  getVolume() { return this._share; }
+  setVolume(volume) {
+    this._level = volume;
+    return this;
+  }
+  setPlaybackRate(rate) {
+    this.playbackRate = rate;
+    return this;
+  }
+  setDetune() { return this; }
+  connect() { return this; }
+  disconnect() { return this; }
+}
+export class PositionalAudio extends Audio {
+  constructor(listener) {
+    super(listener);
+    this._near = 1;
+  }
+  _place() {
+    const at = this.getWorldPosition(new Vector3());
+    return vec(at.x, at.y, at.z);
+  }
+  setRefDistance() { return this; }
+  setRolloffFactor() { return this; }
+  setMaxDistance() { return this; }
+  setDistanceModel() { return this; }
+  setDirectionalCone() { return this; }
+}
+export class AudioAnalyser {
+  constructor() { this.data = new Uint8Array(32); }
+  getFrequencyData() { return this.data; }
+  getAverageFrequency() { return 0; }
+}
+

@@ -786,6 +786,10 @@ impl SpotCone {
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct Tint(pub Vec4);
 
+/// An object that is shown but casts no shadow.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Default)]
+pub struct NoShadow;
+
 /// Light from everywhere and fog that do not come from the [`Environment`]'s
 /// sky. For worlds with rules of their own, such as those of three.js scripts.
 /// Without this resource the sky decides.
@@ -796,6 +800,9 @@ pub struct PlainLight {
     /// Falls on what faces down.
     pub below: Vec3,
     pub fog: FogShape,
+    /// Shows bright light as film does, which never becomes plain white all at
+    /// once. Without it, light is shown as it is.
+    pub film: bool,
 }
 
 /// How fog grows with the distance. Its color is [`Environment::horizon`].

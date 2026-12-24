@@ -1322,7 +1322,7 @@ export class Color {
     this.b = screen ? toLinear(b) : b;
     return this;
   }
-  setHSL(h, s, l, space = SRGBColorSpace) {
+  setHSL(h, s, l, space = LinearSRGBColorSpace) {
     h = MathUtils.euclideanModulo(h, 1);
     s = clamp(s, 0, 1);
     l = clamp(l, 0, 1);
@@ -1376,7 +1376,7 @@ export class Color {
     return byte(r) * 65536 + byte(g) * 256 + byte(b);
   }
   getHexString(space) { return this.getHex(space).toString(16).padStart(6, "0"); }
-  getHSL(to, space = SRGBColorSpace) {
+  getHSL(to, space = LinearSRGBColorSpace) {
     const { r, g, b } = this.getRGB({}, space);
     const [high, low] = [max(r, g, b), min(r, g, b)];
     const [l, reach] = [(high + low) / 2, high - low];

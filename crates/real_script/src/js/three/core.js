@@ -101,6 +101,8 @@ export class Object3D extends EventDispatcher {
     this.userData = {};
     /** What the matrix was made from, to see whether it changed. */
     this._made = [NaN, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    /** Counts how often its place in the world was made anew. */
+    this._moves = 0;
   }
   onBeforeRender() {}
   onAfterRender() {}
@@ -273,6 +275,7 @@ export class Object3D extends EventDispatcher {
       if (this.matrixWorldAutoUpdate) {
         if (this.parent) this.matrixWorld.multiplyMatrices(this.parent.matrixWorld, this.matrix);
         else this.matrixWorld.copy(this.matrix);
+        this._moves++;
       }
       this.matrixWorldNeedsUpdate = false;
       force = true;
@@ -1065,6 +1068,11 @@ export class SkinnedMesh extends Mesh {
     }
     this.bindMatrix.copy(matrix);
     this.bindMatrixInverse.copy(matrix).invert();
+  }
+  updateMatrixWorld(force) {
+    super.updateMatrixWorld(force);
+    if (this.bindMode === "attached") this.bindMatrixInverse.copy(this.matrixWorld).invert();
+    else this.bindMatrixInverse.copy(this.bindMatrix).invert();
   }
   pose() { this.skeleton.pose(); }
   normalizeSkinWeights() {}

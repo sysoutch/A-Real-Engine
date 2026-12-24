@@ -1,6 +1,6 @@
 //! JavaScript on computers is run by QuickJS, which is part of the program.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::ffi::CString;
 use std::ptr::null_mut;
 use std::rc::Rc;
@@ -8,13 +8,19 @@ use std::time::{Duration, Instant};
 
 use real_engine::prelude::Vec3;
 use rquickjs::function::Args;
-use rquickjs::{qjs, Array, Context, Ctx, Error, Function, Object, Persistent, Runtime, Value};
+use rquickjs::{
+    qjs, Array, Context, Ctx, Error, Function, Object, Persistent, Runtime, TypedArray,
+    Value,
+};
 
+use super::three::Numbers;
 use super::{answer, halves, whole, Tag, LENT};
 use crate::data::Data;
 
 /// Much longer than a frame should take.
 const MAX_TIME: Duration = Duration::from_secs(1);
+/// For what makes a whole world at once.
+const MAX_TIME_OF_START: Duration = Duration::from_secs(10);
 /// QuickJS asks after about 10,000 jumps and calls whether to go on. A computer
 /// that is busy with other things should not stop a script that did little.
 const MIN_QUESTIONS: u32 = 20;
@@ -30,6 +36,7 @@ struct Watch {
     start: Cell<Instant>,
     questions: Cell<u32>,
     stopped: Cell<bool>,
+    patient: Cell<bool>,
 }
 
 impl Watch {
@@ -38,6 +45,7 @@ impl Watch {
             start: Cell::new(Instant::now()),
             questions: Cell::new(0),
             stopped: Cell::new(false),
+            patient: Cell::new(false),
         }
     }
 
@@ -50,8 +58,12 @@ impl Watch {
     fn stops(&self) -> bool {
         self.questions.set(self.questions.get() + 1);
         let enough = self.questions.get() >= MIN_QUESTIONS;
+        let most = match self.patient.get() {
+            true => MAX_TIME_OF_START,
+            false => MAX_TIME,
+        };
         self.stopped
-            .set(enough && self.start.get().elapsed() > MAX_TIME);
+            .set(enough && self.start.get().elapsed() > most);
         self.stopped.get()
     }
 }
@@ -62,8 +74,12 @@ pub(super) struct Host {
     engine: Persistent<Object<'static>>,
     context: Context,
     watch: Rc<Watch>,
+    /// Promises that ended with a mistake, by their address. Whoever listens to
+    /// one later takes it out again.
+    rejected: Rejected,
 }
 
+type Rejected = Rc<RefCell<Vec<(usize, Persistent<Value<'static>>)>>>;
 type Answer<T> = rquickjs::Result<T>;
 
 fn tagged<'js>(ctx: &Ctx<'js>, tag: Tag) -> Answer<Array<'js>> {
@@ -190,6 +206,48 @@ fn call<'js>(ctx: Ctx<'js>, op: i32, values: Array<'js>) -> Answer<Value<'js>> {
     give(&ctx, data.and_then(|data| answer(op, &data)))
 }
 
+fn numbers<const SIZE: usize, T>(bytes: &[u8], read: fn([u8; SIZE]) -> T) -> Vec<T> {
+    let parts = bytes.chunks_exact(SIZE);
+    let parts = parts.filter_map(|part| part.try_into().ok());
+    parts.map(read).collect()
+}
+
+/// The numbers of a typed list, if it is one that the engine reads.
+fn list_of(value: &Value) -> Option<Numbers> {
+    // Safety: no JavaScript runs while the numbers are copied.
+    unsafe {
+        if let Ok(list) = TypedArray::<f32>::from_value(value.clone()) {
+            let list = numbers(list.as_bytes()?, f32::from_ne_bytes);
+            Some(Numbers::Floats(list))
+        } else if let Ok(list) = TypedArray::<u32>::from_value(value.clone()) {
+            let list = numbers(list.as_bytes()?, u32::from_ne_bytes);
+            Some(Numbers::Whole(list))
+        } else {
+            let list = TypedArray::<u8>::from_value(value.clone()).ok()?;
+            Some(Numbers::Bytes(list.as_bytes()?.to_vec()))
+        }
+    }
+}
+
+/// Hands over many numbers at once.
+fn pour<'js>(ctx: Ctx<'js>, op: i32, values: Array<'js>) -> Answer<Value<'js>> {
+    let mut lists = Vec::with_capacity(values.len());
+    for value in values.iter::<Value>() {
+        let value = value?;
+        lists.push(list_of(&value).unwrap_or(Numbers::Bytes(Vec::new())));
+    }
+    give(&ctx, super::pour(op, &lists))
+}
+
+fn pull<'js>(ctx: Ctx<'js>, kind: String, name: String, part: u32) -> Answer<Value<'js>> {
+    Ok(match super::pull(&kind, &name, part as usize) {
+        Ok(Numbers::Floats(list)) => TypedArray::new(ctx, list)?.into_value(),
+        Ok(Numbers::Whole(list)) => TypedArray::new(ctx, list)?.into_value(),
+        Ok(Numbers::Bytes(list)) => TypedArray::new(ctx, list)?.into_value(),
+        Err(problem) => give(&ctx, Err(problem))?,
+    })
+}
+
 /// The value of an expression. `rquickjs` can only name the file of code with
 /// one more library, so this asks QuickJS itself.
 fn evaluate<'js>(ctx: &Ctx<'js>, file: &str, code: &str) -> Answer<Value<'js>> {
@@ -265,6 +323,9 @@ impl Host {
                 let start = evaluate(&ctx, "prelude", prelude)?;
                 let start = Function::from_value(start)?;
                 let [items, ops] = introduction;
+                let numbers = Array::new(ctx.clone())?;
+                numbers.set(0, Function::new(ctx.clone(), pour)?)?;
+                numbers.set(1, Function::new(ctx.clone(), pull)?)?;
                 let engine: Object = start.call((
                     Function::new(ctx.clone(), compile)?,
                     Function::new(ctx.clone(), read)?,
@@ -272,16 +333,36 @@ impl Host {
                     Function::new(ctx.clone(), call)?,
                     plain(&ctx, items)?,
                     plain(&ctx, ops)?,
+                    numbers,
                 ))?;
                 Ok(Persistent::save(&ctx, engine))
             };
             start().map_err(|problem| describe(&ctx, problem, &watch))
         })?;
+        let rejected = Rejected::default();
+        let list = rejected.clone();
+        runtime.set_host_promise_rejection_tracker(Some(Box::new(
+            move |ctx, promise, reason, is_handled| {
+                // Safety: the value is only compared, as an address.
+                let address = unsafe { qjs::JS_VALUE_GET_PTR(promise.as_raw()) } as usize;
+                let mut list = list.borrow_mut();
+                match is_handled {
+                    true => list.retain(|(known, _)| *known != address),
+                    false => list.push((address, Persistent::save(&ctx, reason))),
+                }
+            },
+        )));
         Ok(Self {
             engine,
             context,
             watch,
+            rejected,
         })
+    }
+
+    /// Lets the next calls take longer than a frame should.
+    pub fn be_patient(&mut self, patient: bool) {
+        self.watch.patient.set(patient);
     }
 
     /// Calls a function of `prelude.js`.
@@ -311,6 +392,17 @@ impl Host {
             for _ in 0..MAX_FAILED_JOBS {
                 if ctx.drain_jobs().is_ok() {
                     break;
+                }
+            }
+            let rejected = std::mem::take(&mut *self.rejected.borrow_mut());
+            for (_, reason) in rejected {
+                let tell = || {
+                    let engine = self.engine.clone().restore(&ctx)?;
+                    let run: Function = engine.get("rejected")?;
+                    run.call::<_, ()>((reason.restore(&ctx)?,))
+                };
+                if tell().is_err() {
+                    ctx.catch();
                 }
             }
             LENT.set(lent);

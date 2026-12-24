@@ -51,7 +51,7 @@ struct Globals {
     flat_counts: vec4<f32>,   // lights for sprites, their first row in extra_map, own shaders can read scene_color
     flat_lights: array<FlatLight, 16>,
     around: array<vec4<f32>, 6>, // where each side of extra_map was seen from, it is there
-    light_above: vec4<f32>,   // light from everywhere on what faces up
+    light_above: vec4<f32>,   // light from everywhere on what faces up, light is shown as it is, without the curve of film
     light_below: vec4<f32>,   // and on what faces down
     fog: vec4<f32>,           // how it grows: 0 usual, 1 squared, 2 between two distances; its numbers; the light above and below is not from the sky
 };
@@ -198,6 +198,9 @@ fn fbm(p: vec2<f32>) -> f32 {
 // How film shows light: bright things get paler, and nothing gets brighter than
 // white. "ACES curve fit" by Krzysztof Narkowicz.
 fn film(light: vec3<f32>) -> vec3<f32> {
+    if globals.light_above.w > 0.5 {
+        return light;
+    }
     let x = light * 0.8;
     return (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14);
 }
@@ -209,6 +212,9 @@ const BRIGHTEST: f32 = 4.0;
 
 // The light that `film` makes this of.
 fn light_behind(shown: vec3<f32>) -> vec3<f32> {
+    if globals.light_above.w > 0.5 {
+        return shown;
+    }
     let y = min(shown, vec3<f32>(1.0));
     let a = 2.51 - 2.43 * y;
     let b = 0.03 - 0.59 * y;
@@ -232,11 +238,17 @@ fn store_light(light: vec3<f32>) -> vec3<f32> {
         return clamp(shown, vec3<f32>(0.0), vec3<f32>(1.0));
     }
     let above = sqrt(max(light, vec3<f32>(0.0)) / WHITE);
+    if globals.light_above.w > 0.5 {
+        return clamp(light, vec3<f32>(0.0), vec3<f32>(BRIGHTEST));
+    }
     return clamp(select(shown, above, light > vec3<f32>(WHITE)), vec3<f32>(0.0), vec3<f32>(BRIGHTEST));
 }
 
 fn stored_light(stored: vec3<f32>) -> vec3<f32> {
     let kept = clamp(stored, vec3<f32>(0.0), vec3<f32>(BRIGHTEST));
+    if globals.light_above.w > 0.5 {
+        return kept;
+    }
     return select(light_behind(kept), kept * kept * WHITE, kept > vec3<f32>(1.0));
 }
 
@@ -467,8 +479,7 @@ fn lens_depth(direction: vec3<f32>) -> f32 {
     return globals.water.x + wave * globals.water_waves.x - place.y;
 }
 
-// Adds what lies between the camera and a place, and makes the light ready for
-// the picture.
+// How much of what is seen is fog.
 fn fog_share(distance: f32) -> f32 {
     if globals.fog.x > 1.5 {
         return smoothstep(globals.fog.y, globals.fog.z, distance);
@@ -483,6 +494,8 @@ fn lamp_cone(lamp: PointLight, offset: vec3<f32>) -> f32 {
     return smoothstep(lamp.aim.w, lamp.color.w, -dot(normalize(offset), lamp.aim.xyz));
 }
 
+// Adds what lies between the camera and a place, and makes the light ready for
+// the picture.
 fn finish(color: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
     let offset = world - globals.camera.xyz;
     let fog = fog_share(length(offset));
@@ -967,7 +980,9 @@ fn shade(
         let above = clouds(mirrored, 1.0);
         reflected = mix(reflected, above.rgb, above.a * clouded);
     }
-    reflected = mix(reflected * globals.counts.y, irradiance, roughness);
+    // Light that is set by hand has nothing in it to be mirrored.
+    let around = irradiance * select(1.0, globals.counts.y, globals.fog.w > 0.5);
+    reflected = mix(reflected * globals.counts.y, around, roughness);
     color += (irradiance * base * (1.0 - metallic) + reflected * fresnel) * openness * sky_share;
     return color;
 }
@@ -1431,6 +1446,7 @@ fn fs_sky(in: SkyVaryings) -> @location(0) vec4<f32> {
 struct LineVaryings {
     @builtin(position) clip: vec4<f32>,
     @location(0) color: vec4<f32>,
+    @location(1) world: vec3<f32>,
 };
 
 @vertex
@@ -1438,12 +1454,14 @@ fn vs_line(@location(0) position: vec3<f32>, @location(1) color: vec4<f32>) -> L
     var out: LineVaryings;
     out.clip = globals.view_proj * vec4<f32>(position, 1.0);
     out.color = color;
+    out.world = position;
     return out;
 }
 
 @fragment
 fn fs_line(in: LineVaryings) -> @location(0) vec4<f32> {
-    return vec4<f32>(encode_target(in.color.rgb), in.color.a);
+    let fog = select(0.0, fog_share(distance(in.world, globals.camera.xyz)), globals.fog.x > 0.5);
+    return vec4<f32>(encode_target(mix(in.color.rgb, globals.horizon.rgb, fog)), in.color.a);
 }
 
 // ---------------------------------------------------------- low-poly style

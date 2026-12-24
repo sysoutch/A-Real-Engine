@@ -8,21 +8,32 @@
 use std::collections::{BTreeMap, HashMap};
 
 use real_engine::prelude::*;
-use real_scene::{Loading, Prefabs, Registry, SceneEntity, VERSION};
+use real_engine::render::{Bone, BoneWeights, Skin, Vertex};
+use real_scene::{Loading, Prefabs, SceneEntity};
 
 use crate::data::{map, Data};
 
 /// The files that scripts can import without having them.
 pub(super) const FILES: &[(&str, &str)] = &[
-    ("three/index.js", include_str!("three/index.js")),
-    ("three/math.js", include_str!("three/math.js")),
-    ("three/core.js", include_str!("three/core.js")),
-    ("three/shapes.js", include_str!("three/shapes.js")),
-    ("three/animation.js", include_str!("three/animation.js")),
-    ("three/render.js", include_str!("three/render.js")),
-    ("three/addons.js", include_str!("three/addons.js")),
-    ("three/page.js", include_str!("three/page.js")),
+    ("engine:three/index.js", include_str!("three/index.js")),
+    ("engine:three/math.js", include_str!("three/math.js")),
+    ("engine:three/core.js", include_str!("three/core.js")),
+    ("engine:three/shapes.js", include_str!("three/shapes.js")),
+    ("engine:three/animation.js", include_str!("three/animation.js")),
+    ("engine:three/render.js", include_str!("three/render.js")),
+    ("engine:three/loaders.js", include_str!("three/loaders.js")),
+    ("engine:three/addons.js", include_str!("three/addons.js")),
+    ("engine:three/page.js", include_str!("three/page.js")),
 ];
+
+pub(super) fn is_built_in(file: &str) -> bool {
+    text(file).is_some()
+}
+
+pub(super) fn text(file: &str) -> Option<&'static str> {
+    let mut files = FILES.iter();
+    files.find(|(name, _)| *name == file).map(|(_, text)| *text)
+}
 
 /// The built-in file that a script means, by what it imports.
 pub(super) fn find(wanted: &str, user: &str) -> Option<&'static str> {
@@ -30,8 +41,8 @@ pub(super) fn find(wanted: &str, user: &str) -> Option<&'static str> {
         let mut files = FILES.iter().map(|(file, _)| *file);
         files.find(|file| *file == name)
     };
-    if user.starts_with("three/") {
-        return known(&format!("three/{}", wanted.strip_prefix("./")?));
+    if is_built_in(user) {
+        return known(&format!("engine:three/{}", wanted.strip_prefix("./")?));
     }
     // Pages often name the address of a copy on some server.
     let wanted = match wanted.split_once("://") {
@@ -46,9 +57,9 @@ pub(super) fn find(wanted: &str, user: &str) -> Option<&'static str> {
         || rest.starts_with("build/three.module")
         || rest.starts_with("build/three.webgpu");
     match whole {
-        true => known("three/index.js"),
+        true => known("engine:three/index.js"),
         false if rest.starts_with("addons/") || rest.starts_with("examples/jsm/") => {
-            known("three/addons.js")
+            known("engine:three/addons.js")
         }
         false => None,
     }
@@ -76,13 +87,6 @@ impl Numbers {
             _ => &[],
         }
     }
-
-    fn bytes(&self) -> &[u8] {
-        match self {
-            Self::Bytes(values) => values,
-            _ => &[],
-        }
-    }
 }
 
 // What `pour` can bring. Also in `three/render.js`.
@@ -92,6 +96,8 @@ const PLACES: i32 = 2;
 const INSTANCES: i32 = 3;
 const LINES: i32 = 4;
 const POINTS: i32 = 5;
+const BONES: i32 = 6;
+const VISIBLE: i32 = 7;
 
 const FLAT: u32 = 1;
 const INSIDE_OUT: u32 = 2;
@@ -104,9 +110,13 @@ struct Thing {
     renderer: Option<MeshRenderer>,
     visible: bool,
     bones: Vec<Entity>,
+    /// Casts a shadow.
+    shades: bool,
     /// Only its copies are shown, never the thing itself.
     instanced: bool,
     instances: Vec<Entity>,
+    /// Where its copies are, seen from the thing itself.
+    places: Vec<Mat4>,
     matrix: Mat4,
 }
 
@@ -129,7 +139,7 @@ struct PointSet {
 
 /// Everything that came from three.js.
 #[derive(Resource, Default)]
-struct Shown {
+pub(super) struct Shown {
     meshes: HashMap<u32, Handle<Mesh>>,
     images: HashMap<u32, Handle<Image>>,
     materials: HashMap<u32, Handle<Material>>,
@@ -208,7 +218,7 @@ pub(super) fn pour(world: &mut World, op: i32, lists: &[Numbers]) -> Result<Data
             asset(world, meshes, id, mesh);
         }
         IMAGE => {
-            let &[_, width, height, nearest] = head else {
+            let &[_, width, height, nearest, glows] = head else {
                 return Err("an image needs a size".into());
             };
             let Some(Numbers::Bytes(rgba)) = lists.get(1) else {
@@ -220,12 +230,15 @@ pub(super) fn pour(world: &mut World, op: i32, lists: &[Numbers]) -> Result<Data
                     rgba.len()
                 ));
             }
-            let image = Image {
+            let mut image = Image {
                 width,
                 height,
                 rgba: rgba.clone(),
                 nearest: nearest != 0,
             };
+            if glows != 0 {
+                clear_dark(&mut image);
+            }
             asset(world, images, id, image);
         }
         PLACES => {
@@ -254,9 +267,35 @@ pub(super) fn pour(world: &mut World, op: i32, lists: &[Numbers]) -> Result<Data
                 set.colors = vectors(colors.floats()).map(|c| c.extend(1.0)).collect();
             }
         }
+        BONES => {
+            let places = list(1);
+            let bones = shown(world).things.get(&id).map(|thing| thing.bones.clone());
+            for (bone, matrix) in bones.into_iter().flatten().zip(matrices(places.floats())) {
+                if let Some(mut fixed) = world.get_mut::<FixedMatrix>(bone) {
+                    fixed.0 = matrix;
+                }
+            }
+        }
+        VISIBLE => {
+            let flags = list(1);
+            for (id, visible) in head.iter().zip(flags.whole()) {
+                show(world, *id, *visible != 0);
+            }
+        }
         _ => return Err("unknown kind of numbers".into()),
     }
     Ok(Data::Nil)
+}
+
+/// Images that only add light have a black ground. Here black becomes clear.
+fn clear_dark(image: &mut Image) {
+    for pixel in image.rgba.chunks_exact_mut(4) {
+        let most = pixel[..3].iter().copied().max().unwrap_or(0);
+        for color in &mut pixel[..3] {
+            *color = (u32::from(*color) * 255 / u32::from(most.max(1))) as u8;
+        }
+        pixel[3] = (u32::from(pixel[3]) * u32::from(most) / 255) as u8;
+    }
 }
 
 /// Positions, normals, places on images, colors, triangles, and for characters
@@ -332,7 +371,9 @@ fn smooth_normals(mesh: &mut Mesh) {
         let [a, b, c] = [0, 1, 2].map(|at| corners[at] as usize);
         let at = |index: usize| Vec3::from(mesh.vertices[index].position);
         let normal = (at(b) - at(a)).cross(at(c) - at(a));
-        [a, b, c].map(|corner| normals[corner] += normal);
+        for corner in [a, b, c] {
+            normals[corner] += normal;
+        }
     }
     for (vertex, normal) in mesh.vertices.iter_mut().zip(normals) {
         vertex.normal = normal.normalize_or(Vec3::Y).into();
@@ -344,13 +385,15 @@ fn bone_name(index: usize) -> String {
 }
 
 fn place(world: &mut World, id: u32, matrix: Mat4) {
-    let Some(thing) = shown(world).things.get_mut(&id).map(|thing| {
-        thing.matrix = matrix;
-        (thing.entity, !thing.instanced)
-    }) else {
+    let mut shown = shown(world);
+    let Some(thing) = shown.things.get_mut(&id) else {
         return;
     };
-    if let (entity, true) = thing {
+    thing.matrix = matrix;
+    let mut all = vec![(thing.entity, matrix)];
+    let copies = thing.instances.iter().zip(&thing.places);
+    all.extend(copies.map(|(copy, place)| (*copy, matrix * *place)));
+    for (entity, matrix) in all {
         if let Some(mut fixed) = world.get_mut::<FixedMatrix>(entity) {
             fixed.0 = matrix;
         }
@@ -358,9 +401,11 @@ fn place(world: &mut World, id: u32, matrix: Mat4) {
 }
 
 fn instances(world: &mut World, id: u32, places: &[f32], colors: &[f32]) {
-    let Some((holder, renderer, mut entities)) = shown(world).things.get_mut(&id).map(|thing| {
+    let Some((holder, (renderer, shades), whole, mut entities)) = shown(world).things.get_mut(&id).map(|thing| {
         let renderer = thing.renderer.filter(|_| thing.visible);
-        (thing.holder, renderer, std::mem::take(&mut thing.instances))
+        thing.places = matrices(places).collect();
+        let entities = std::mem::take(&mut thing.instances);
+        (thing.holder, (renderer, thing.shades), thing.matrix, entities)
     }) else {
         return;
     };
@@ -369,6 +414,7 @@ fn instances(world: &mut World, id: u32, places: &[f32], colors: &[f32]) {
         world.despawn(entity);
     }
     for (at, matrix) in matrices(places).enumerate() {
+        let matrix = whole * matrix;
         let tint = colors.get(at * 3..at * 3 + 3);
         let tint = Tint(tint.map_or(Vec4::ONE, |c| Vec3::from_slice(c).extend(1.0)));
         match entities.get(at) {
@@ -381,6 +427,9 @@ fn instances(world: &mut World, id: u32, places: &[f32], colors: &[f32]) {
                 let mut made = world.spawn((Generated, FixedMatrix(matrix), tint, ChildOf(holder)));
                 if let Some(renderer) = renderer {
                     made.insert(renderer);
+                }
+                if !shades {
+                    made.insert(NoShadow);
                 }
                 entities.push(made.id());
             }
@@ -453,6 +502,7 @@ pub(super) fn command(world: &mut World, data: &[Data]) -> Result<Data, String> 
     let [Data::Text(name), values @ ..] = data else {
         return Err("this needs a name".into());
     };
+    shown(world);
     let nothing = BTreeMap::new();
     let fields = match values.first() {
         Some(Data::Map(fields)) => Fields(fields),
@@ -472,7 +522,6 @@ pub(super) fn command(world: &mut World, data: &[Data]) -> Result<Data, String> 
             world.resource_mut::<WindowState>().cursor_locked = on;
         }
         "thing" => make_thing(world, &fields)?,
-        "show" => show(world, &fields)?,
         "material" => {
             let material = material(world, &fields);
             asset(world, materials, fields.id("id").unwrap_or(0), material);
@@ -569,10 +618,7 @@ fn make_thing(world: &mut World, fields: &Fields) -> Result<(), String> {
     let id = fields.id("id").ok_or("this needs an id")?;
     let color = fields.vector("color").extend(fields.number("opacity", 1.0));
     match fields.text("kind") {
-        "lines" => {
-            shown(world).lines.entry(id).or_default().color = color;
-            return Ok(());
-        }
+        "lines" => shown(world).lines.entry(id).or_default().color = color,
         "points" => {
             let size = fields.number("size", 1.0);
             let shrinks = fields.flag("shrinks");
@@ -612,6 +658,7 @@ fn make_thing(world: &mut World, fields: &Fields) -> Result<(), String> {
     let instanced = fields.flag("instanced");
     if let Some(thing) = shown(world).things.get_mut(&id) {
         thing.renderer = renderer;
+        thing.shades = fields.flag("shades");
         let same = thing.bones.len() == bones;
         apply_renderer(world, id);
         if same {
@@ -634,9 +681,11 @@ fn make_thing(world: &mut World, fields: &Fields) -> Result<(), String> {
         entity,
         renderer,
         visible: true,
+        shades: fields.flag("shades"),
         bones,
         instanced,
         instances: Vec::new(),
+        places: Vec::new(),
         matrix,
     };
     shown(world).things.insert(id, thing);
@@ -650,6 +699,7 @@ fn apply_renderer(world: &mut World, id: u32) {
         return;
     };
     let renderer = thing.renderer.filter(|_| thing.visible);
+    let shades = thing.shades;
     let mut entities = thing.instances.clone();
     if !thing.instanced {
         entities.push(thing.entity);
@@ -662,29 +712,19 @@ fn apply_renderer(world: &mut World, id: u32) {
             Some(renderer) => entity.insert(renderer),
             None => entity.remove::<MeshRenderer>(),
         };
+        match shades {
+            true => entity.remove::<NoShadow>(),
+            false => entity.insert(NoShadow),
+        };
     }
 }
 
-/// Shows or hides a thing, or moves its bones.
-fn show(world: &mut World, fields: &Fields) -> Result<(), String> {
-    let id = fields.id("id").ok_or("this needs an id")?;
-    let mut shown = shown(world);
-    let Some(thing) = shown.things.get_mut(&id) else {
-        return Ok(());
-    };
-    if fields.has("visible") {
-        thing.visible = fields.flag("visible");
+/// Shows or hides a thing.
+fn show(world: &mut World, id: u32, visible: bool) {
+    if let Some(thing) = shown(world).things.get_mut(&id) {
+        thing.visible = visible;
         apply_renderer(world, id);
-        return Ok(());
     }
-    let bones = thing.bones.clone();
-    let places = fields.numbers("bones");
-    for (bone, matrix) in bones.into_iter().zip(matrices(&places)) {
-        if let Some(mut fixed) = world.get_mut::<FixedMatrix>(bone) {
-            fixed.0 = matrix;
-        }
-    }
-    Ok(())
 }
 
 fn forget(world: &mut World, id: u32) {
@@ -711,6 +751,12 @@ fn material(world: &mut World, fields: &Fields) -> Material {
         _ => Material::lit(color)
             .metallic_roughness(fields.number("metal", 0.0), fields.number("rough", 1.0)),
     };
+    if fields.text("kind") == "toon" {
+        // Two steps, and nothing besides the color.
+        made.outline = Vec4::ZERO;
+        (made.params.z, made.params.w) = (0.0, 0.0);
+        made.color2 = Vec4::new(0.42, 0.42, 0.42, 0.0);
+    }
     made.unlit = fields.text("kind") == "plain";
     made.emissive = fields.vector("glow");
     made.texture = image("map");
@@ -781,6 +827,14 @@ fn scene(world: &mut World, fields: &Fields) {
         environment.horizon = fields.vector("background").extend(1.0);
         environment.sky = environment.horizon;
     }
+    if fields.has("around") {
+        // What smooth things mirror.
+        environment.sky = fields.vector("around").extend(1.0);
+        if !fields.has("fog") {
+            let horizon = if fields.has("horizon") { "horizon" } else { "around" };
+            environment.horizon = fields.vector(horizon).extend(1.0);
+        }
+    }
     environment.fog_density = fields.number("density", 0.0);
     environment.ambient = fields.number("mirrored", 0.0);
     environment.ambient_occlusion = 0.0;
@@ -790,7 +844,7 @@ fn scene(world: &mut World, fields: &Fields) {
         exposure: fields.number("exposure", 1.0),
         bloom: fields.number("bloom", 0.0),
         bloom_threshold: fields.number("bloom_from", 0.8),
-        ..LookPreset::Plain.look()
+        ..Look::preset(LookPreset::Plain)
     };
     environment.skybox.image = picture;
     let fog = match (fields.has("fog_far"), fields.flag("squared")) {
@@ -804,6 +858,7 @@ fn scene(world: &mut World, fields: &Fields) {
         above: fields.vector("above"),
         below: fields.vector("below"),
         fog,
+        film: fields.flag("film"),
     });
 }
 
@@ -846,6 +901,10 @@ fn lights(world: &mut World, wanted: &[Data]) {
 
 /// Files that a page names by an address below its own are in the project.
 fn matching<'a>(names: impl Iterator<Item = &'a str> + Clone, wanted: &str) -> Option<&'a str> {
+    // Parts of models have a `#` in their names.
+    if let Some(name) = names.clone().find(|name| *name == wanted) {
+        return Some(name);
+    }
     let mut wanted = wanted.split(['?', '#']).next()?;
     while let Some(rest) = ["./", "../", "/"].iter().find_map(|s| wanted.strip_prefix(s)) {
         wanted = rest;
@@ -891,7 +950,21 @@ fn image(world: &mut World, fields: &Fields) -> Data {
         return state("loading");
     };
     if let Some(id) = fields.id("id") {
-        shown(world).images.insert(id, handle);
+        let (nearest, glows) = (fields.flag("nearest"), fields.flag("glows"));
+        let own = images.get(handle).filter(|image| image.nearest != nearest || glows);
+        match own.cloned() {
+            // Others may still want the one of the project as it is.
+            Some(mut image) => {
+                image.nearest = nearest;
+                if glows {
+                    clear_dark(&mut image);
+                }
+                asset(world, self::images, id, image);
+            }
+            None => {
+                shown(world).images.insert(id, handle);
+            }
+        }
     }
     map([
         ("state", "ready".into()),
@@ -966,7 +1039,6 @@ fn model(world: &mut World, wanted: &str) -> Result<Data, String> {
         prefab: Some(name.clone()),
         ..SceneEntity::default()
     };
-    debug_assert!(VERSION >= 1 && world.contains_resource::<Registry>());
     let root = real_scene::spawn_one(world, &description).map_err(|problem| problem.to_string())?;
     let mut parts = Vec::new();
     let mut open = vec![(root, None)];
@@ -975,7 +1047,9 @@ fn model(world: &mut World, wanted: &str) -> Result<Data, String> {
         let index = parts.len();
         let children = world.get::<Children>(entity);
         let children = children.into_iter().flatten().copied();
-        open.extend(children.map(|child| (child, Some(index))));
+        // The last one is taken first.
+        let children: Vec<Entity> = children.collect();
+        open.extend(children.into_iter().rev().map(|child| (child, Some(index))));
         let transform = world.get::<Transform>(entity).copied().unwrap_or_default();
         let mut fields = vec![
             (
@@ -1018,7 +1092,8 @@ fn model(world: &mut World, wanted: &str) -> Result<Data, String> {
             }
             fields.push(("material", label.into()));
         }
-        parts.push(map(fields));
+        let fields = fields.into_iter().map(|(name, value)| (name.to_string(), value));
+        parts.push(Data::Map(fields.collect()));
     }
     world.despawn(root);
     let clips = world.resource::<Assets<AnimationClip>>();

@@ -337,6 +337,7 @@ struct Candidate {
     radius: f32,
     /// How far anything of it is from the middle, without the room to move.
     scale: f32,
+    shades: bool,
 }
 
 /// What to draw into a shadow map, each with the version of its mesh.
@@ -390,6 +391,8 @@ struct Model {
     variants: [u32; 2],
     matrix: Mat4,
     tint: Vec4,
+    /// Casts a shadow.
+    shades: bool,
     /// Where its bones start.
     bones: Option<u32>,
     /// The number of the thing it is a part of, and how much that blends.
@@ -2388,8 +2391,9 @@ impl Renderer {
             Option<&'a BoneEntities>,
             Option<&'a ShaderValues>,
             Option<&'a Tint>,
+            Option<&'a NoShadow>,
         );
-        for (entity, renderer, low_poly, transform, bones, values, tint) in
+        for (entity, renderer, low_poly, transform, bones, values, tint, no_shadow) in
             world.query::<Shown>().iter(world)
         {
             if let Some(bones) = bones {
@@ -2402,6 +2406,7 @@ impl Renderer {
                 variants: [0; 2],
                 matrix: transform.0,
                 tint: tint.map_or(Vec4::ONE, |tint| tint.0),
+                shades: no_shadow.is_none(),
                 bones: None,
                 object: object_of(world, entity, bones.is_some()),
             });
@@ -2541,13 +2546,14 @@ impl Renderer {
             kept.begin();
         }
         let hiding = !around && culling.hidden && !see_through && hidden.is_worth_it();
+        let plain_light = world.contains_resource::<PlainLight>();
         let mut missing: BTreeSet<u32> = BTreeSet::new();
         let mut sun_maps = None;
         let views = cameras
             .iter()
             .enumerate()
             .map(|(index, (camera, transform))| {
-                let shadows = camera.sky
+                let shadows = (camera.sky || plain_light)
                     && sun.is_some_and(|(light, _)| light.shadows)
                     && quality.part(QualityPart::Shadows) != Detail::Off;
                 let position = transform.w_axis.truncate();
@@ -2771,6 +2777,7 @@ impl Renderer {
                         center,
                         radius,
                         scale,
+                        shades: model.shades,
                     });
                 }
 
@@ -2804,13 +2811,14 @@ impl Renderer {
                         center,
                         radius,
                         scale,
+                        shades,
                     } = candidate;
                     let matrix = &instance.model;
                     let shape = self.meshes.get(&mesh);
                     if let (true, Some(shape), false) = (in_view, shape, look.skinned) {
                         in_view = !is_hidden(matrix, shape.low, shape.high, room, shape.count / 3);
                     }
-                    if shadows && !around && look.shadow().is_some() {
+                    if shadows && shades && !around && look.shadow().is_some() {
                         let place = maps.place(center);
                         if (0..maps.len()).any(|map| maps.holds(map, place, radius)) {
                             let version = self.meshes.get(&full).map_or(0, |mesh| mesh.version);
@@ -3458,7 +3466,7 @@ impl Renderer {
                 Some(around) => around.sides.uniforms(),
                 None => [Vec4::ZERO; around::SIDES],
             },
-            light_above: above.extend(0.0),
+            light_above: above.extend(plain.is_some_and(|plain| !plain.film) as u32 as f32),
             light_below: below.extend(0.0),
             fog: match plain.map_or(FogShape::Usual, |plain| plain.fog) {
                 FogShape::Usual => Vec4::ZERO,

@@ -1,10 +1,11 @@
 //! JavaScript in a browser is run by the browser itself.
 
-use js_sys::{Array, Function, Reflect};
+use js_sys::{Array, Float32Array, Function, Reflect, Uint32Array, Uint8Array};
 use real_engine::prelude::{Entity, Vec3};
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::{JsCast, JsValue};
 
+use super::three::Numbers;
 use super::{answer, halves, whole, Tag};
 use crate::data::Data;
 
@@ -35,12 +36,13 @@ const COMPILE: &str = r#"(function (file, code) {
 type Read = Closure<dyn Fn(i32, f64, f64) -> JsValue>;
 type Place = Closure<dyn Fn(i32, f64, f64, f64, f64, f64) -> JsValue>;
 type Call = Closure<dyn Fn(i32, Array) -> JsValue>;
+type Pull = Closure<dyn Fn(String, String, u32) -> JsValue>;
 
 pub(super) struct Host {
     /// The functions at the end of `prelude.js`.
     engine: JsValue,
     /// JavaScript calls these as long as the scripts exist.
-    _calls: (Read, Place, Call),
+    _calls: (Read, Place, Call, Call, Pull),
 }
 
 fn number(value: f32) -> JsValue {
@@ -130,7 +132,11 @@ fn to_data(value: &JsValue) -> Result<Data, String> {
 }
 
 fn give(op: i32, data: &[Data]) -> JsValue {
-    match answer(op, data) {
+    answered(answer(op, data))
+}
+
+fn answered(answer: Result<Data, String>) -> JsValue {
+    match answer {
         Ok(data) => to_js(&data),
         Err(problem) => Array::of2(&tagged(Tag::Problem), &problem.into()).into(),
     }
@@ -192,14 +198,40 @@ impl Host {
         }
         arguments.push(&plain(items));
         arguments.push(&plain(ops));
+        let pour: Call = Closure::new(|op, values: Array| {
+            let list = |value: JsValue| {
+                if let Some(list) = value.dyn_ref::<Float32Array>() {
+                    Numbers::Floats(list.to_vec())
+                } else if let Some(list) = value.dyn_ref::<Uint32Array>() {
+                    Numbers::Whole(list.to_vec())
+                } else {
+                    let list = value.dyn_ref::<Uint8Array>();
+                    Numbers::Bytes(list.map(Uint8Array::to_vec).unwrap_or_default())
+                }
+            };
+            let lists: Vec<Numbers> = values.iter().map(list).collect();
+            answered(super::pour(op, &lists))
+        });
+        let pull: Pull = Closure::new(|kind: String, name: String, part| {
+            match super::pull(&kind, &name, part as usize) {
+                Ok(Numbers::Floats(list)) => Float32Array::from(&list[..]).into(),
+                Ok(Numbers::Whole(list)) => Uint32Array::from(&list[..]).into(),
+                Ok(Numbers::Bytes(list)) => Uint8Array::from(&list[..]).into(),
+                Err(problem) => answered(Err(problem)),
+            }
+        });
+        arguments.push(&Array::of2(pour.as_ref(), pull.as_ref()));
         let engine = start(prelude)?
             .apply(&JsValue::NULL, &arguments)
             .map_err(|problem| describe(&problem))?;
         Ok(Self {
             engine,
-            _calls: (read, place, call),
+            _calls: (read, place, call, pour, pull),
         })
     }
+
+    /// The browser itself decides how long scripts can take.
+    pub fn be_patient(&mut self, _: bool) {}
 
     /// Calls a function of `prelude.js`.
     pub fn call(&mut self, name: &str, data: &[Data]) -> Result<Data, String> {

@@ -5,8 +5,11 @@
 
 mod lex;
 mod parse;
+mod three;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod three_tests;
 mod types;
 
 #[cfg(target_arch = "wasm32")]
@@ -24,6 +27,7 @@ use bevy_ecs::query::QueryState;
 use real_engine::prelude::*;
 
 use self::host::Host;
+use self::three::{Numbers, Shown};
 use crate::api::{Item, Kind, ScriptApi};
 use crate::data::{map, Data};
 use crate::{
@@ -78,6 +82,7 @@ const SCRIPTS: i32 = -3;
 const REPORT: i32 = -4;
 const LOG: i32 = -5;
 const SEND: i32 = -6;
+const THREE: i32 = -7;
 
 /// What JavaScript is told once, before any script runs: the functions of the
 /// engine, and the numbers of the internal ones.
@@ -98,6 +103,7 @@ fn introduction(items: &[Item]) -> [Data; 2] {
         ("report", REPORT),
         ("log", LOG),
         ("send", SEND),
+        ("three", THREE),
     ];
     [
         Data::List(items.collect()),
@@ -126,6 +132,14 @@ fn answer(op: i32, data: &[Data]) -> Result<Data, String> {
             show(level, text);
             return Ok(Data::Nil);
         }
+        if let (REPORT, [Data::Text(file), Data::Text(problem)]) = (op, data) {
+            let placed = problem.contains(".js:") || problem.contains(".ts:");
+            match placed {
+                true => log::error!("{problem}"),
+                false => log::error!("{file}: {problem}"),
+            }
+            return Ok(Data::Nil);
+        }
         return Err(
             "the engine only listens while it runs a script. Use this.after or this.task \
              instead of setTimeout and promises"
@@ -139,6 +153,26 @@ fn answer(op: i32, data: &[Data]) -> Result<Data, String> {
     LENT.set(pointer);
     // The other languages say nil.
     answer.map_err(|problem| problem.replace("not nil", "not null"))
+}
+
+/// The world, for what passes many numbers at once.
+fn with_world<R>(run: impl FnOnce(&mut World) -> Result<R, String>) -> Result<R, String> {
+    let pointer = LENT.replace(null_mut());
+    if pointer.is_null() {
+        return Err("the engine only listens while it runs a script".into());
+    }
+    // Safety: as in `answer`.
+    let result = run(unsafe { &mut *pointer }.world);
+    LENT.set(pointer);
+    result
+}
+
+fn pour(op: i32, lists: &[Numbers]) -> Result<Data, String> {
+    with_world(|world| three::pour(world, op, lists))
+}
+
+fn pull(kind: &str, name: &str, part: usize) -> Result<Numbers, String> {
+    with_world(|world| three::pull(world, kind, name, part))
 }
 
 fn show(level: &str, text: &str) {
@@ -162,14 +196,26 @@ impl Lent<'_> {
         match (op, data) {
             (FIND, _) => {
                 let files = self.world.resource::<ScriptFiles>();
-                return Ok(find_file(files, text(0), text(1)).into());
+                let (wanted, user) = (text(0), text(1));
+                // Files of the project go first, also when they are called three.
+                let own = match three::is_built_in(user) {
+                    true => None,
+                    false => find_file(files, wanted, user),
+                };
+                return Ok(own
+                    .or_else(|| three::find(wanted, user).map(str::to_string))
+                    .into());
             }
             (CODE, _) => {
                 let file = text(0);
                 let files = &self.world.resource::<ScriptFiles>().files;
-                let source = files.get(file).ok_or("there is no such file")?;
+                let source = match files.get(file) {
+                    Some(source) => &*source.text,
+                    None => three::text(file).ok_or("there is no such file")?,
+                };
                 let typescript = file.to_ascii_lowercase().ends_with(".ts");
-                return parse::prepare(&source.text, typescript)
+                let waits = matches!(data.get(1), Some(Data::Bool(true)));
+                return parse::prepare(source, typescript, waits)
                     .map(Data::Text)
                     .map_err(|(line, problem)| format!("{file}:{line}: {problem}"));
             }
@@ -194,6 +240,7 @@ impl Lent<'_> {
                 }
             }
             (LOG, _) => show(text(0), text(1)),
+            (THREE, _) => return three::command(self.world, data),
             (SEND, [Data::Entity(target), Data::Text(name), arguments @ ..]) => {
                 post(self.world, Language::JavaScript, *target, name, arguments);
             }
@@ -252,6 +299,9 @@ struct Runtime {
     /// The version of [`ScriptFiles`] that is loaded.
     version: u64,
     settings: BTreeMap<String, Settings>,
+    /// Files for a three.js page are on their way, and making something of them
+    /// can take longer than a frame.
+    is_loading: bool,
 }
 
 impl Runtime {
@@ -265,6 +315,7 @@ impl Runtime {
             scripted: world.query_filtered(),
             version: world.resource::<ScriptFiles>().version,
             settings: BTreeMap::new(),
+            is_loading: false,
         })
     }
 
@@ -284,6 +335,8 @@ impl Runtime {
             }
         }
         let _before = Before(LENT.replace((&raw mut lent).cast()));
+        let starts = matches!(data.first(), Some(Data::Text(method)) if method == "start");
+        self.host.be_patient(starts || self.is_loading);
         self.host.call(name, data)
     }
 
@@ -379,7 +432,18 @@ impl Runtime {
             data.extend(arguments);
             self.try_enter(world, "deliver", &data)?;
         }
-        self.run_all(world, method, delta)
+        self.run_all(world, method, delta)?;
+        // Only if some script uses three.js.
+        if method == "update" && world.contains_resource::<Shown>() {
+            match self.enter(world, "page", &[]) {
+                Ok(loads) => self.is_loading = matches!(loads, Data::Bool(true)),
+                Err(problem) => {
+                    self.enter(world, "blame", &[problem.into()])?;
+                }
+            }
+            three::draw(world);
+        }
+        Ok(())
     }
 
     fn settings_of(&mut self, world: &mut World, file: &str) -> Settings {

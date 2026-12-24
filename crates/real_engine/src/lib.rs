@@ -33,7 +33,7 @@ pub mod prelude {
         srgb, ArtStyle, Billboard, Billboards, Camera, Culling, Detail, DirectionalLight,
         EdgeBlend, Environment, FineGround, FogShape, FrameStats, Image, Light2d, Light2dKind, Line, Lines,
         Look, LookPreset, LowPoly, Material, Mesh, MeshRenderer, NormalImages, Overlay,
-        OverlayQuad, PathEdge, PathPlaces, PathShape, PixelImages, PlainLight, PointLight, Presence,
+        OverlayQuad, PathEdge, PathPlaces, PathShape, NoShadow, PixelImages, PlainLight, PointLight, Presence,
         Projection, Quality, QualityLevel, QualityPart, Road, ShadePattern, Shader, ShaderField,
         ShaderKind, ShaderValue, ShaderValues, Shadow2d, SimpleMeshes, SkyPreset, Skybox,
         SnowTrail, SnowTrails, SpareMaterials, SpotCone, Sprite, Surface, TextureSize, Tint, TrailKind,
