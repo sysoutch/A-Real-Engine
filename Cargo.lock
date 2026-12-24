@@ -1993,7 +1993,7 @@ dependencies = [
 
 [[package]]
 name = "lighthouse"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "bevy_ecs",
  "js-sys",
@@ -3308,7 +3308,7 @@ dependencies = [
 
 [[package]]
 name = "real_animation"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "bevy_ecs",
  "log",
@@ -3318,7 +3318,7 @@ dependencies = [
 
 [[package]]
 name = "real_audio"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "bevy_ecs",
  "js-sys",
@@ -3331,7 +3331,7 @@ dependencies = [
 
 [[package]]
 name = "real_demos"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "bevy_ecs",
  "image",
@@ -3355,7 +3355,7 @@ dependencies = [
 
 [[package]]
 name = "real_editor"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "base64",
  "bevy_ecs",
@@ -3392,7 +3392,7 @@ dependencies = [
 
 [[package]]
 name = "real_engine"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "arboard",
  "base64",
@@ -3426,7 +3426,7 @@ dependencies = [
 
 [[package]]
 name = "real_mcp"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3434,7 +3434,7 @@ dependencies = [
 
 [[package]]
 name = "real_melt"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "bevy_ecs",
  "image",
@@ -3447,7 +3447,7 @@ dependencies = [
 
 [[package]]
 name = "real_particles"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "bevy_ecs",
  "image",
@@ -3459,7 +3459,7 @@ dependencies = [
 
 [[package]]
 name = "real_paths"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "bevy_ecs",
  "image",
@@ -3470,7 +3470,7 @@ dependencies = [
 
 [[package]]
 name = "real_physics"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "bevy_ecs",
  "log",
@@ -3483,7 +3483,7 @@ dependencies = [
 
 [[package]]
 name = "real_plants"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "bevy_ecs",
  "real_engine",
@@ -3492,7 +3492,7 @@ dependencies = [
 
 [[package]]
 name = "real_runtime"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "bevy_ecs",
  "flate2",
@@ -3522,7 +3522,7 @@ dependencies = [
 
 [[package]]
 name = "real_scene"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "bevy_ecs",
  "log",
@@ -3534,7 +3534,7 @@ dependencies = [
 
 [[package]]
 name = "real_script"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "bevy_ecs",
  "js-sys",
@@ -3551,7 +3551,7 @@ dependencies = [
 
 [[package]]
 name = "real_sprites"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "bevy_ecs",
  "image",
@@ -3567,7 +3567,7 @@ dependencies = [
 
 [[package]]
 name = "real_terrain"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "base64",
  "bevy_ecs",
@@ -3582,7 +3582,7 @@ dependencies = [
 
 [[package]]
 name = "real_ui"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "bevy_ecs",
  "cosmic-text",
@@ -3594,7 +3594,7 @@ dependencies = [
 
 [[package]]
 name = "real_vehicles"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "bevy_ecs",
  "image",

@@ -104,8 +104,6 @@ scene that `project.ron` names as `main_scene`, as **Play** does.
 
 ### For browsers
 
-This comes with the version after 0.3.1.
-
 | File | What it is |
 | --- | --- |
 | `index.html` | The page that shows the game, with a bar while it loads. Start here if you want to change how it looks |
@@ -4863,8 +4861,8 @@ missing. A Real Engine has no connection to Unity Technologies.
 On Windows, and in browsers with WebGPU or WebGL2. Android is next. Linux, macOS
 and iOS are planned, and nobody has built or tested them yet.
 
-The editor exports a finished game for Windows with one click, and from the
-version after 0.3.1 for [browsers](https://arealengine.com/docs/projects.md#for-browsers) too. C#
+The editor exports a finished game for Windows with one click, and for
+[browsers](https://arealengine.com/docs/projects.md#for-browsers) too. C#
 scripts do not run in browsers yet, so use Lua or JavaScript there.
 
 ## Can an AI assistant make games with it?

@@ -98,8 +98,6 @@ scene that `project.ron` names as `main_scene`, as **Play** does.
 
 ### For browsers
 
-This comes with the version after 0.3.1.
-
 | File | What it is |
 | --- | --- |
 | `index.html` | The page that shows the game, with a bar while it loads. Start here if you want to change how it looks |

@@ -1733,7 +1733,7 @@ fn hub_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     robot.wait(3);
     robot.hub_picture(folder, "01-no-projects")?;
     // A newer version is out, and the switch for looking is on.
-    robot.editor.hub.newer = Some("0.4.0".into());
+    robot.editor.hub.newer = Some("0.5.0".into());
     robot.editor.hub.looks_for_updates = true;
     robot.hub_picture(folder, "01-newer-version")?;
     let entry = robot.hub_spot("newer version")?;

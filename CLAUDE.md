@@ -130,8 +130,9 @@ cargo fmt --check
   `winget install JRSoftware.InnoSetup`). It stops if a program contains the
   Windows user name, or if a library has a license that is not on the list in
   `installer/licenses.mjs`. Look at the terms before adding one there.
-- A release on GitHub: raise the version in `Cargo.toml`, commit and push,
-  then push a tag that names it (`git tag v0.3.1`, `git push origin v0.3.1`).
+- A release on GitHub: raise the version in `Cargo.toml`, say what is new in
+  `.github/release-notes.md`, commit and push,
+  then push a tag that names it (`git tag v0.4.0`, `git push origin v0.4.0`).
   `.github/workflows/release.yml` tests, builds the installer and makes the
   release. Started by hand under Actions, it makes a draft instead. Only when
   the owner asks. After a release, `node website/tools/update.mjs` points the

@@ -5,11 +5,17 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-24
 
+- Cars no longer lose their body after many changes (Taskitty 183). The four wheels share their
+  meshes, which went four times into the pile of meshes to be used again, so a later car got one
+  for its body and its wheels. Checked: a test that compares 60 cars with fresh ones, and 40 surprises in
+  Chrome for cars and ships in both looks.
+- Version 0.4.0: everything since 0.3.1 below. The crash in Glyph Mine (Taskitty 164) is not solved
+  and is named in the release notes.
 - Vehicle maker became two demos, Car maker and Ship maker (Taskitty 181), because cars and ships have a
   builder each. Both programs are made from `real_demos/src/makers`, on the same island. Each has its
   card, page, share and loading picture, and the old address leads to the Car maker. Checked: tests of
   every control at three sizes, pictures, Chrome with WebGPU and WebGL as a phone and from the front
-  page. Not checked: a real phone, and their programs are not uploaded yet.
+  page. Not checked: a real phone.
 - The deploy with games on the own server works: it serves all seven, compressed.
 - The programs of the website's games live in a repository of their own (SHIP-26, Taskitty 177),
   `sysoutch/A-Real-Engine-Games`, served by GitHub Pages. This repository no longer grows
