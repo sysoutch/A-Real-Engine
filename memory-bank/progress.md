@@ -5,6 +5,11 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-24
 
+- The website's eight games are built again with the changed shader (Taskitty 189). Played in Chrome as a phone,
+  each with WebGPU and WebGL, and compared with the builds before: they look the same, and the landscape
+  measured alone keeps 144 pictures a second. `web/check.mjs` pressed Settings instead of Play in Glyph
+  Mine, and now plays it. Not checked: a real phone. Not uploaded: `publish_games.py` has to run before
+  the next deploy.
 - Scripts written for three.js run in the engine (Taskitty 182, GAME-22). A file that imports `three` and
   has no `export default` is a page: math, shapes, materials, animation and add-ons are JavaScript of
   our own with the same names (`crates/real_script/src/js/three`), and `renderer.render` hands the scene to
@@ -14,8 +19,7 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   by the real three.js in Chrome for comparison (`games/tools/three_pages`): nearly the same, but very bright light
   keeps more color, and mirrors only show a plain sky. 3000 meshes with 500 of them moving take 9 ms a step on this
   computer in a build for development. Checked in Chrome with touch, WebGPU and WebGL: 144 pictures a second. Not
-  checked: a real phone, `PointerLockControls` with a real mouse, and the games on the website, which
-  have to be built again because the shader changed. Missing: text in canvases, pictures drawn into textures,
+  checked: a real phone and `PointerLockControls` with a real mouse. Missing: text in canvases, pictures drawn into textures,
   skies of six images, own shaders, HTML.
 - Programs start on computers whose graphics driver crashes (Taskitty 187, SHIP-4). Reported from a computer with
   an old Intel processor and its built-in graphics: white window, crash, and it worked at the second

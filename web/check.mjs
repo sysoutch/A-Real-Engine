@@ -13,7 +13,7 @@ const [address = "http://localhost:8090", pictures, port = "9451", build] = proc
 // Games that draw their own menu, stick and button, and where those are.
 const own = {
   coin_rush: { play: [130, 187], stick: [84, 249], button: [745, 270] },
-  glyph_mine: { play: [406, 254], stick: [76, 263], button: [745, 270] },
+  glyph_mine: { play: [406, 219], stick: [76, 263], button: [745, 270] },
   // The wall, and two of the glasses.
   custom_shaders: { play: [406, 80], stick: [250, 205], button: [430, 205] },
   // Turns first, then walks and digs.
