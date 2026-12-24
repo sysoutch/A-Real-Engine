@@ -269,7 +269,7 @@ tool.
 - [ ] SHIP-21 3D games start on phones whose driver refuses a large shader: smaller stand-ins
   (built and tested in Firefox and Chrome; the landscape runs on a real phone, open: Coin rush there)
 - [x] SHIP-22 2D games are sharp on phones
-- [x] SHIP-26 The games of the website are served from a repository of their own
+- [x] SHIP-26 The games of the website are stored in a repository of their own, and the server fetches them from there
 - [x] SHIP-25 Website made of things from the games: edges, wooden buttons, slabs and paper; the game in the opening picture plays at once
 - [x] SHIP-24 New look of the website: slides with a slow camera at the top, sections as sheets, cards, things that come in while scrolling, light and dust in the background
 - [x] SHIP-23 Full screen on phones, without the address bar: website games and exported games (`full_screen_on_phones`)

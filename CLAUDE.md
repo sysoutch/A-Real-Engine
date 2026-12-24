@@ -92,9 +92,10 @@ cargo fmt --check
   `python website/tools/games.py` copies the builds of the games into
   `website/play` without the Windows user name and updates their sizes. Git leaves
   out the large `game_bg.wasm`: `python website/tools/publish_games.py` uploads them to the
-  public repository A-Real-Engine-Games, where the website loads them. That is a push, so
-  only when asked, and before a deploy, which stops if a game is missing there. On this
-  computer the website takes the local files; add `?online` to a game to test GitHub's.
+  public repository A-Real-Engine-Games. That is a push, so only when asked, and before a
+  deploy, which stops if a game is missing there. With the deploy the server fetches new ones
+  itself (`fetch_games.sh`). Pages take a game from the own server, and from GitHub only if
+  that fails. On this computer they take the local files; add `?online` to skip those.
 - After every change to a shader: rebuild the games, start the "website" server
   and run `node web/check.mjs [address] [folder]`. It plays them in a Chrome of
   its own as a phone, with WebGPU and WebGL. Browsers refuse shaders that Windows

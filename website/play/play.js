@@ -555,28 +555,25 @@ function showTouch(canvas) {
   document.body.append(layer);
 }
 
-// The programs of the games are large, so they are not on the website's own
-// server. GitHub serves them from a repository of their own, where
-// website/tools/publish_games.py puts them. On the computer of whoever works on
-// the website, the file next to this page comes first. `?online` skips it.
+// The program of a game is a large file, named after its version. The website's
+// server gets it from GitHub with each deploy, see website/tools/fetch_games.sh. Should
+// it not be there, it comes from GitHub. On the computer of whoever works on the
+// website, the file that games.py wrote comes first. `?online` skips that.
 async function program() {
   const local = ["localhost", "127.0.0.1"].includes(location.hostname) && !parameters.has("online");
-  if (local) {
-    const response = await fetch(`${id}/game_bg.wasm`);
-    if (response.ok) return response;
-  }
-  const address = `https://sysoutch.github.io/A-Real-Engine-Games/${id}/${game.wasm}.wasm`;
-  let problem;
-  for (let tries = 0; tries < 2; tries++) {
+  const file = `${id}/${game.wasm}.wasm`;
+  const addresses = [...(local ? [`${id}/game_bg.wasm`] : []), file, `https://sysoutch.github.io/A-Real-Engine-Games/${file}`];
+  const problems = [];
+  for (const address of addresses) {
     try {
       const response = await fetch(address);
       if (response.ok) return response;
-      problem = `${response.status}`;
+      problems.push(`${address}: ${response.status}`);
     } catch (error) {
-      problem = error.message;
+      problems.push(`${address}: ${error.message}`);
     }
   }
-  throw Object.assign(new Error(`${address}: ${problem}`), { notLoaded: true });
+  throw Object.assign(new Error(problems.join(", ")), { notLoaded: true });
 }
 
 // Passes the file on while counting how much of it has arrived.
@@ -701,6 +698,6 @@ try {
   message.textContent = location.protocol === "file:"
     ? "The game only starts from a web server, not from a file on disk."
     : error.notLoaded
-      ? `${game.name} could not be loaded. Its file comes from GitHub: check the connection and load the page again.`
+      ? `${game.name} could not be loaded. Check the connection and load the page again.`
       : `${game.name} could not start in this browser. It needs WebGPU or WebGL2.`;
 }

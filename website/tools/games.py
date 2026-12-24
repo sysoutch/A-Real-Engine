@@ -1,7 +1,7 @@
 """Copies the browser builds from dist/web into website/play, without the
 Windows user name in them, and writes their sizes and versions into play.js and
 the front page. Git leaves out the large files, game_bg.wasm: publish_games.py puts
-them into the repository A-Real-Engine-Games, where the website loads them.
+them into the repository A-Real-Engine-Games, where the website gets them.
     python website/tools/games.py [name of a game ...]
 Build them first: web\\build.ps1 platformer, coin_rush, glyph_mine -Package real_demos
 and web\\build.ps1 shaders (the landscape)."""

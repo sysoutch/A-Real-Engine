@@ -21,7 +21,7 @@ $ErrorActionPreference = 'Stop'
 $site = Split-Path $PSScriptRoot
 # Files that are only needed to make the website, not to show it.
 $leftOut = @('tools')
-# The programs of the games are loaded from GitHub, see publish_games.py.
+# The server gets the programs of the games from GitHub, see publish_games.py.
 $programs = '*.wasm'
 
 if (-not $Server) {
@@ -35,7 +35,7 @@ $named = $files | Where-Object { Select-String -Path $_.FullName -Pattern $env:U
 if ($named) {
     throw "These files contain the user name '$env:USERNAME' and must not go online:`n$($named.FullName -join "`n")"
 }
-# A page whose game is not there yet would be broken.
+# The server fetches the games from there.
 python (Join-Path $PSScriptRoot 'publish_games.py') --check
 if ($LASTEXITCODE) { throw 'GitHub does not have all games yet. Run: python website/tools/publish_games.py' }
 $size = ($files | Measure-Object Length -Sum).Sum / 1MB
@@ -49,14 +49,17 @@ if ($Check) { return }
 # With -Setup the nginx settings travel in the same upload and are taken out
 # again before the swap, which saves a connection and a password.
 $settings = '/tmp/arealengine.com.conf'
+# The server fetches the games that it does not have yet, see fetch_games.sh.
+$games = "sh '$Folder.new/fetch_games.sh' '$Folder.new' '$Folder'; rm '$Folder.new/fetch_games.sh'; "
 $takeOut = if ($Setup) { "mv '$Folder.new/nginx.conf' '$settings'; " } else { '' }
-$unpack = "set -e; rm -rf '$Folder.new'; mkdir -p '$Folder.new'; tar -xzf - -C '$Folder.new'; $takeOut" +
+$unpack = "set -e; rm -rf '$Folder.new'; mkdir -p '$Folder.new'; tar -xzf - -C '$Folder.new'; $takeOut$games" +
     "rm -rf '$Folder.old'; if [ -d '$Folder' ]; then mv '$Folder' '$Folder.old'; fi; mv '$Folder.new' '$Folder'"
 $archive = Join-Path ([IO.Path]::GetTempPath()) 'arealengine-site.tgz'
 # Windows' own tar, by its full path: Git brings another one that reads the
 # "C:" of a path as the name of a computer.
 $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
-[string[]]$extra = if ($Setup) { @('-C', $PSScriptRoot, 'nginx.conf') } else { @() }
+[string[]]$extra = @('-C', $PSScriptRoot, 'fetch_games.sh')
+if ($Setup) { $extra += 'nginx.conf' }
 & $tar -czf $archive -C $site $excludes . $extra
 if ($LASTEXITCODE) { throw 'could not pack the website' }
 try {

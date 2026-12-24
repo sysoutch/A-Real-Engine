@@ -682,6 +682,9 @@ const games = {
   landscape: ["Landscape", "Fly over grass that bends, snow with trails and water with waves, right in the browser.", "High grass on the shore of a pond, a red ball in the water and snowy hills behind it."],
 };
 const template = read(join(site, "play/index.html"));
+// Which version of each game belongs to this website, for tools/fetch_games.sh.
+const versions = [...read(join(site, "play/play.js")).matchAll(/\n  (\w+): \{ name: .*?\bwasm: "(\w+)"/g)];
+writeFileSync(join(site, "play/games.txt"), versions.map(([, id, version]) => `${id} ${version}\n`).join(""));
 for (const [id, [name, about, alt]] of Object.entries(games)) {
   const path = `play/${id}/`;
   const title = `Play ${name} in the browser – A Real Engine`;

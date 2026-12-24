@@ -10,8 +10,12 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   with every build (the old builds stay in its history), and a deploy sends 39 MB
   instead of about 200. `publish_games.py` uploads them, each named after its content, and
   `deploy.ps1` first checks that all are there. Checked: all seven games from GitHub in Chrome with
-  WebGPU and WebGL, the message when GitHub cannot be reached, and what a deploy would send. Not checked:
-  the live website, until it is deployed.
+  WebGPU and WebGL, the message when GitHub cannot be reached, and what a deploy would send.
+- The website's server keeps the games itself, and GitHub is the backup (Taskitty 180). With each
+  deploy `fetch_games.sh` runs there: it links what the server has, fetches new versions from GitHub,
+  checks them and keeps the versions of the website before. Checked: whole deploys into a folder on
+  this computer (new, repeated), a new version, a damaged file, GitHub down, and all games in Chrome
+  from either place. Not checked: the real server, until it is deployed.
 - The website looks like the games (SHIP-25, Taskitty 174): between its parts stand grass,
   clouds, waves, melting rock, bushes, a fence, mushrooms, firs and more, in two layers that move
   against each other (`website/tools/edges.py`). Buttons are nailed boards, cards are slabs of

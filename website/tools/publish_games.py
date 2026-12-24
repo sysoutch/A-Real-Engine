@@ -1,6 +1,6 @@
-"""Puts the programs of the games into the repository A-Real-Engine-Games. GitHub
-serves them from there to the website, so neither the website's server nor
-this repository has to hold them.
+"""Puts the programs of the games into the repository A-Real-Engine-Games, so that
+this one does not have to hold them. With each deploy the website's server gets
+them from there (fetch_games.sh), and a visitor does if the server has none.
     python website/tools/publish_games.py            upload what is new
     python website/tools/publish_games.py --check    only see whether all are there
 Run games.py first, and deploy the website after it: play.js names the version
@@ -26,7 +26,7 @@ SITE = "https://sysoutch.github.io/A-Real-Engine-Games"
 README = """# Games of A Real Engine
 
 The browser programs of the games on [arealengine.com](https://arealengine.com). The website
-loads them from here.
+gets them from here.
 
 They are built from the open source code of
 [A Real Engine](https://github.com/sysoutch/A-Real-Engine), where everything else is: the games
