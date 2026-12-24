@@ -2,10 +2,15 @@
 
 /* Docs */
 .docs-page { background: var(--paper); }
+/* Two soft lights behind the first lines. */
+.docs-page:not(.lost-page)::before {
+  content: ""; position: absolute; z-index: -1; inset: 0 0 auto; height: 760px; pointer-events: none;
+  background: radial-gradient(closest-side, #bfe3cb, transparent) -10vw -320px / 70vw 760px no-repeat, radial-gradient(closest-side, #cfdcfa, transparent) 60vw -300px / 60vw 720px no-repeat;
+}
 .docs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; padding-block: 24px 96px; }
 .docs aside { display: flex; flex-wrap: wrap; gap: 0 24px; align-self: start; padding-block: 8px; border-block: 1px solid var(--line); }
-.docs aside a { padding-block: 8px; color: var(--ink); text-decoration: none; }
-.docs aside a[aria-current] { text-decoration: underline; text-decoration-thickness: 3px; text-decoration-color: var(--button); }
+.docs aside a { padding-block: 8px; transition: color 200ms linear; color: var(--ink); text-decoration: none; }
+.docs aside a[aria-current] { text-decoration: underline; text-decoration-thickness: 3px; text-decoration-color: var(--link); }
 @include mouse { .docs aside a:hover { text-decoration: underline; } }
 .docs article { min-width: 0; }
 .docs article > * { max-width: 720px; }
@@ -16,18 +21,30 @@
 // Quieter than on the first page: a guide has several of them.
 .docs figcaption .toggle { flex: none; border: 1px solid var(--line); background: none; color: var(--ink); }
 @include mouse { .docs figcaption .toggle:hover { background: var(--fog); } }
-.docs article > .guides { max-width: none; display: grid; gap: 40px 32px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 272px), 1fr)); list-style: none; padding: 0; margin: 0; }
+.docs article > .guides { max-width: none; display: grid; gap: 24px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 272px), 1fr)); list-style: none; padding: 0; margin: 0; }
+.guides-head { display: grid; gap: 12px; margin-bottom: 48px; }
+.guides-head h1 { font-size: clamp(48px, 8vw, 112px) !important; line-height: 0.95; margin: 0 !important; letter-spacing: -0.036em; }
+.guides-head p { font-size: 20px; color: var(--ink-soft); margin: 0 !important; }
 .guides li { position: relative; margin: 0; }
-.guides img { display: block; width: 100%; height: auto; border-radius: var(--radius); }
+.guides li { overflow: hidden; border-radius: var(--round); background: rgb(255 255 255 / 0.62); box-shadow: inset 0 0 0 1px rgb(20 50 70 / 0.08); transition: transform 400ms var(--ease), box-shadow 400ms var(--ease); }
+.guides li > :not(img) { padding-inline: 20px; }
+.guides li > p { padding-bottom: 22px; }
+@include mouse { .guides li:hover { transform: translateY(-6px); box-shadow: inset 0 0 0 1px rgb(20 50 70 / 0.08), 0 30px 50px -34px rgb(10 40 60 / 0.8); } }
+.guides img { display: block; width: 100%; height: auto; }
 .docs .guides h2 { margin: 16px 0 4px; font-size: 22px; line-height: 1.3; }
 .guides h2 a { color: inherit; text-decoration: none; }
 // The whole card can be clicked.
 .guides h2 a::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius); }
 @include mouse { .guides li:hover h2 a { text-decoration: underline; } }
 .docs .guides p { margin: 0; color: var(--ink-soft); font-size: 16px; line-height: 1.5; }
-.lost { padding-block: 96px; }
-.lost h1 { max-width: 16em; font-size: 40px; }
-.lost .actions { margin-top: 32px; }
+/* The page for wrong addresses stands in lava. */
+.lost { position: relative; isolation: isolate; overflow: clip; display: grid; align-items: end; min-height: max(560px, 86svh); margin-top: calc(-1 * var(--bar)); padding-block: calc(var(--bar) + 32px) 72px; color: #fff; }
+.lost picture { position: absolute; inset: 0; z-index: -1; }
+.lost picture::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 20%, rgb(15 6 4 / 0.88)); }
+.lost img { width: 100%; height: 100%; object-fit: cover; object-position: 66% 45%; animation: ahead 24s ease-in-out infinite alternate; }
+.lost h1 { max-width: 11em; font-size: clamp(38px, 6vw, 88px); line-height: 1; margin-bottom: 20px; }
+.lost p { font-size: 20px; }
+.lost .actions { margin-top: 28px; }
 .docs h1 { font-size: 36px; margin-bottom: 24px; }
 .docs h2 { font-size: 30px; margin: 64px 0 16px; }
 .docs h3 { font-size: 20px; margin: 32px 0 8px; }
@@ -48,6 +65,7 @@
 }
 @include from(laptop) {
   .docs { grid-template-columns: 192px minmax(0, 1fr); gap: 64px; padding-top: 48px; }
-  .docs aside { position: sticky; top: 24px; flex-direction: column; border: 0; padding: 0; }
+  .docs aside { position: sticky; top: 92px; max-height: calc(100svh - 110px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; flex-flow: column nowrap; border: 0; padding: 0; }
   .docs h1 { font-size: 48px; }
 }
+@include from(laptop) { .docs aside a { padding-block: 5px; } }

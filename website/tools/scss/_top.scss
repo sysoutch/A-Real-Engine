@@ -1,13 +1,21 @@
 @use "mixins" as *;
 
-/* Top. It stays in view, with the page showing through a little. */
+/* Top. A bar of glass that floats over the page. */
 .top {
-  position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: 0 32px; padding: 8px max(var(--edge), calc((100vw - 1296px) / 2 + var(--edge)));
-  background: color-mix(in srgb, var(--fog) 84%, transparent); backdrop-filter: blur(12px) saturate(1.4);
+  position: sticky; top: 10px; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 0 32px;
+  width: min(1296px, 100% - 24px); min-height: 56px; margin: 10px auto; padding: 0 20px; border-radius: 18px;
+  background: color-mix(in srgb, var(--paper) 82%, transparent); backdrop-filter: blur(18px) saturate(1.6);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.5) inset, 0 12px 32px -18px rgb(10 25 40 / 0.55);
+  transition: background-color 400ms linear, color 400ms linear, box-shadow 400ms linear;
+  view-transition-name: top;
 }
-.docs-page .top { background: color-mix(in srgb, var(--paper) 84%, transparent); }
-.name { display: inline-flex; align-items: center; gap: 12px; font: 600 22px/1.3 var(--display); letter-spacing: -0.01em; color: inherit; text-decoration: none; }
+/* Over the pictures it has no ground of its own until the page moves. */
+.front .top.at-rest { background: transparent; box-shadow: none; backdrop-filter: none; color: #fff; }
+/* Over dark parts it is dark too: motion.js knows what lies below it. */
+.top.on-dark { background: rgb(30 33 40 / 0.72); color: var(--on-dark); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12) inset, 0 12px 32px -18px #000; }
+.top.on-dark :focus-visible, .top.at-rest :focus-visible { outline-color: var(--link-dark); }
+.front #main { margin-top: calc(-1 * var(--bar)); }
+.name { display: inline-flex; align-items: center; gap: 12px; font: 600 22px/1.3 var(--display); letter-spacing: -0.01em; color: inherit; text-decoration: none; white-space: nowrap; }
 .gem { flex: none; overflow: visible; }
 .gem polygon { transition: fill 400ms linear, stroke 400ms linear; }
 .brand { display: inline-flex; align-items: center; gap: 12px; }
@@ -44,11 +52,56 @@
 .logo-hue input::-moz-range-thumb { box-sizing: border-box; width: 24px; height: 24px; border: 3px solid #fff; border-radius: 50%; background: hsl(var(--gem-hue, 44) 88% 56%); box-shadow: 0 1px 4px rgb(0 0 0 / 0.5); }
 .logo-menu :focus-visible { outline-color: var(--link-dark); }
 /* Links from the top land below it. */
-section[id], .docs h2, .docs h3 { scroll-margin-top: 72px; }
-@media (max-width: 767px) { section[id], .docs h2, .docs h3 { scroll-margin-top: 112px; } }
-.top nav { display: flex; flex-wrap: wrap; gap: 0 min(12px, 2.6vw); }
-@include from(tablet) { .top nav { gap: 0 24px; } }
-.top nav a { padding-block: 12px; font-size: min(16px, 4.4vw); line-height: 24px; color: var(--ink); text-decoration: none; }
-@include mouse { .top nav a:hover { text-decoration: underline; } }
-/* A phone has room for five links in one row, so this one waits for more. */
-@include below(tablet) { .top nav .roomy { display: none; } }
+.docs h2, .docs h3 { scroll-margin-top: 92px; }
+section[id] { scroll-margin-top: calc(104px - var(--above)); }
+.top nav { display: flex; gap: 0 4px; }
+.top nav a { position: relative; padding: 10px 12px; border-radius: 10px; font-size: 16px; line-height: 24px; white-space: nowrap; color: inherit; text-decoration: none; transition: background-color 200ms linear; }
+/* The line under the part that is on the screen, or under the mouse. */
+.top nav a::after {
+  content: ""; position: absolute; left: 12px; right: 12px; bottom: 6px; height: 2px; border-radius: 1px; background: currentColor;
+  transform: scaleX(0); transform-origin: right; transition: transform 380ms var(--ease);
+}
+.top nav a.now::after { transform: none; transform-origin: left; }
+@include mouse { .top nav a:hover::after { transform: none; transform-origin: left; } }
+/* On a phone the links wait behind a button. Without scripts they stay. */
+.menu-button { display: none; }
+@media (max-width: 899px) {
+  .top { padding: 0 8px 0 16px; }
+  @media (scripting: enabled) {
+    .top nav { display: none; }
+    .menu-button {
+      display: grid; place-content: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: var(--radius);
+      background: none; color: inherit; cursor: pointer;
+    }
+  }
+  @media (scripting: none) {
+    .top { flex-wrap: wrap; }
+    /* Over dark parts it is dark too: motion.js knows what lies below it. */
+.top.on-dark { background: rgb(30 33 40 / 0.72); color: var(--on-dark); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12) inset, 0 12px 32px -18px #000; }
+.top.on-dark :focus-visible, .top.at-rest :focus-visible { outline-color: var(--link-dark); }
+.front #main { margin-top: 0; }
+    .top nav { flex-wrap: wrap; }
+  }
+}
+.site-menu {
+  position: fixed; inset: 76px 12px auto auto; width: min(420px, 100% - 24px); margin: 0; padding: 12px; border: 1px solid var(--code-line); border-radius: 18px;
+  background: var(--editor); color: var(--on-dark); box-shadow: 0 24px 60px rgb(10 16 22 / 0.5);
+  opacity: 0; transform: translateY(-10px) scale(0.98); transform-origin: 100% 0;
+  transition: opacity 200ms linear, transform 300ms var(--ease), display 300ms allow-discrete, overlay 300ms allow-discrete;
+}
+.site-menu:popover-open { display: grid; opacity: 1; transform: none; }
+@starting-style { .site-menu:popover-open { opacity: 0; transform: translateY(-10px) scale(0.98); } }
+.site-menu a { padding: 14px 12px; border-radius: 10px; color: inherit; font: 600 24px/1.2 var(--display); letter-spacing: -0.01em; text-decoration: none; }
+.site-menu a:active { background: var(--code-back); }
+.site-menu :focus-visible { outline-color: var(--link-dark); }
+.site-menu::backdrop { background: rgb(10 16 22 / 0.45); }
+
+/* How far a guide is read. */
+// With less motion the line would stand still and always be full, so it is not there.
+@media (prefers-reduced-motion: no-preference) { @supports (animation-timeline: scroll()) {
+  .docs-page:not(.all-guides, .lost-page) .top::after {
+    content: ""; position: absolute; left: 18px; right: 18px; bottom: 0; height: 3px; border-radius: 2px; background: var(--link);
+    transform-origin: left; animation: read linear both; animation-timeline: scroll(root);
+  }
+  @keyframes read { from { transform: scaleX(0); } }
+} }

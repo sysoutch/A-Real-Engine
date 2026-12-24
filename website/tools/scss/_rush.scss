@@ -1,10 +1,11 @@
 @use "mixins" as *;
 
 /* Coin rush: the text in one column, and the game in a box of its own. */
-.rush { background: var(--fog); padding-block: 64px; }
+.rush { background: var(--fog); padding-block: var(--above) var(--below); }
 .rush-text { max-width: 560px; display: grid; gap: 20px; align-content: center; justify-items: start; }
 .rush .styles-place { min-height: 48px; }
-.screen { position: relative; overflow: hidden; aspect-ratio: 16 / 10; min-height: 300px; width: 100%; border-radius: 16px; background: var(--ink); }
+.screen { position: relative; overflow: hidden; aspect-ratio: 16 / 10; min-height: 300px; width: 100%; border-radius: var(--round); background: var(--ink); }
+.rush .screen { box-shadow: 0 40px 80px -44px rgb(10 40 50 / 0.7); }
 .screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 /* The game keeps its size, and the buttons get a strip below it: over the game
    they would cover its menu. */
@@ -16,12 +17,12 @@
 /* Its five levels. On phones they lie side by side and slide. */
 .levels { list-style: none; margin-top: 40px; margin-bottom: 0; padding-block: 0 8px; display: grid; grid-auto-flow: column; grid-auto-columns: min(68vw, 260px); gap: 20px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: var(--edge); }
 .levels li { scroll-snap-align: start; }
-.levels img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius); background: var(--ink); }
+.levels img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 16px; background: var(--ink); transition: transform 500ms var(--ease), box-shadow 500ms var(--ease); }
+@include mouse { .levels li:hover img { transform: translateY(-8px) scale(1.03); box-shadow: 0 26px 40px -24px rgb(10 40 50 / 0.8); } }
 .levels h3 { margin: 12px 0 2px; font-size: 1.0625rem; }
 .levels p { color: var(--ink-soft); font-size: .9375rem; }
 @include from(laptop) {
   .levels { grid-auto-columns: minmax(0, 1fr); overflow: visible; margin-top: 56px; }
-  .rush { padding-block: 96px; }
   .rush .split { grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 48px; align-items: center; }
   .screen, .playing .screen iframe { min-height: 460px; }
 }

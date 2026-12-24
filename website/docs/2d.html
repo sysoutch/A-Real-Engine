@@ -28,6 +28,7 @@
 <link rel="apple-touch-icon" href="../img/icon-180.png">
 <link rel="stylesheet" href="../css/site.css">
 <script src="../js/site.js" defer></script>
+<script src="../js/motion.js" defer></script>
 </head>
 <body class="docs-page">
 <!-- Made by tools/update.mjs. Change the file in docs/ instead. -->
@@ -66,7 +67,7 @@
 <main id="main"><article>
 <h1 id="2d-games">2D games</h1>
 <p>A 2D game is made of sprites: flat pictures that face the camera. This guide is about how to give them depth, light and shadows, and how one game can have two looks, smooth and pixel art.</p>
-<figure data-clips style="max-width:768px"><div class="clip"><img src="../clips/docs/lamp.webp" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="960" height="540" aria-label="A hut, a palm and barrels at night. A lamp moves past them, and their shadows turn with it"><source src="../clips/docs/lamp.mp4" type="video/mp4"></video></div><figcaption>One lamp that moves. All shadows are made while the game runs.</figcaption></figure>
+<figure data-clips style="max-width:768px"><div class="clip"><img src="../clips/docs/lamp.webp" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" poster="../img/clear.svg" width="960" height="540" aria-label="A hut, a palm and barrels at night. A lamp moves past them, and their shadows turn with it"><source src="../clips/docs/lamp.mp4" type="video/mp4"></video></div><figcaption>One lamp that moves. All shadows are made while the game runs.</figcaption></figure>
 <p>Choose <strong>2D</strong> in the hub to start with a camera that fits. The game <strong>Platformer</strong> on the <a href="https://arealengine.com/play/platformer/">website</a> uses everything described here.</p>
 <h2 id="sprites">Sprites</h2>
 <p>Drag an image from the project into the scene, or add <strong>2D &gt; Sprite</strong> and choose its image. <code>size</code> is in meters. <code>region</code> shows only a part of an image: <code>(0, 0, 0.5, 1)</code> is its left half, and <code>(0, 0, 4, 1)</code> repeats it four times.</p>
@@ -108,7 +109,7 @@
 <h2 id="shadows">Shadows</h2>
 <p>Objects with the component <strong>Shadow2d</strong> stop the light. Without a <code>size</code> it is as large as the object's sprite. Give trees and figures a smaller one, or tick <code>round</code>. <strong>2D &gt; Solid block</strong> has it already.</p>
 <p>Each light decides how its shadows look: <code>shadows</code> is how dark they are, <code>softness</code> how blurred their edges get farther away, and <code>shadow_length</code> how far they reach. <code>glow_depth</code> is how deep light enters the thing itself, so that the top of the ground is lit and the inside is dark.</p>
-<figure data-clips style="max-width:768px"><div class="clip"><img src="../clips/docs/lamp-circle.webp" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="960" height="540" aria-label="A stone floor from above with a crate in the middle and a barrel, a chest and a crab around it. A lamp circles the crate, and all shadows turn with it"><source src="../clips/docs/lamp-circle.mp4" type="video/mp4"></video></div><figcaption>One lamp that circles a crate. The shadows and the lit sides turn with it.</figcaption></figure>
+<figure data-clips style="max-width:768px"><div class="clip"><img src="../clips/docs/lamp-circle.webp" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" poster="../img/clear.svg" width="960" height="540" aria-label="A stone floor from above with a crate in the middle and a barrel, a chest and a crab around it. A lamp circles the crate, and all shadows turn with it"><source src="../clips/docs/lamp-circle.mp4" type="video/mp4"></video></div><figcaption>One lamp that circles a crate. The shadows and the lit sides turn with it.</figcaption></figure>
 <p>This lamp has <code>shadows</code> at 1, <code>softness</code> at 0.2 and a script that moves it in a circle:</p>
 <div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code><span class="k">local</span> Circle = { time = 0 }
 

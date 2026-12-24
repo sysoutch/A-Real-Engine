@@ -21,7 +21,9 @@ pub type Bot = fn(&mut World, f32);
 /// and pictures are saved at the given times. A size like `2000x1000` may
 /// follow the folder, after it `"low poly"` for that style, and after that
 /// `plain` to leave out the interface, and after that `solid` or `wire` for
-/// that view of things, and after that a ready-made sky such as `Night`.
+/// that view of things, and after that a ready-made sky such as `Night`. A
+/// number at the end makes a picture for behind a text: without any interface,
+/// and with the camera turned aside by so many degrees.
 pub fn launch(title: &str, game: fn(&mut App), bot: Bot, pictures: &[(f32, &str)]) {
     // Problems while loading should be visible too.
     real_engine::show_log();
@@ -55,7 +57,9 @@ pub fn launch(title: &str, game: fn(&mut App), bot: Bot, pictures: &[(f32, &str)
                 .and_then(|size| size.split_once('x'))
                 .and_then(|(width, height)| Some((width.parse().ok()?, height.parse().ok()?)))
                 .unwrap_or((1280, 720));
-            save_pictures(app, bot, pictures, folder, size);
+            let mut camera = Camera::new(folder, size);
+            camera.aside = arguments.get(8).and_then(|degrees| degrees.parse().ok());
+            save_pictures(app, bot, pictures, camera);
             return;
         }
     }
@@ -99,6 +103,9 @@ pub(crate) struct Camera {
     renderer: real_engine::render::Renderer,
     folder: String,
     size: (u32, u32),
+    /// Leaves out the interface, and turns to the left by so many degrees, so
+    /// that a text has room beside what matters.
+    pub(crate) aside: Option<f32>,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -111,6 +118,7 @@ impl Camera {
             renderer,
             folder: folder.into(),
             size,
+            aside: None,
         }
     }
 
@@ -125,6 +133,19 @@ impl Camera {
     pub(crate) fn save(&mut self, app: &mut App, name: &str) {
         // The scene brings its own surroundings, so this waits until it is there.
         app.world.resource_mut::<Environment>().shadow_resolution = 8192;
+        if let Some(degrees) = self.aside {
+            let mut elements = app.world.query::<&mut real_ui::UiElement>();
+            for mut element in elements.iter_mut(&mut app.world) {
+                element.visible = false;
+            }
+            // Only for this picture: the next tick puts the camera back.
+            let mut cameras = app
+                .world
+                .query_filtered::<&mut GlobalTransform, With<real_engine::prelude::Camera>>();
+            for mut place in cameras.iter_mut(&mut app.world) {
+                place.0 *= Mat4::from_rotation_y(degrees.to_radians());
+            }
+        }
         let picture = self
             .renderer
             .capture(&mut app.world, self.size.0, self.size.1)
@@ -143,8 +164,7 @@ impl Camera {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn save_pictures(mut app: App, bot: Bot, pictures: &[(f32, &str)], folder: &str, size: (u32, u32)) {
-    let mut camera = Camera::new(folder, size);
+fn save_pictures(mut app: App, bot: Bot, pictures: &[(f32, &str)], mut camera: Camera) {
     camera.prepare(&mut app);
     let end = pictures.last().map_or(0.0, |picture| picture.0) + 1.0;
     let mut next = 0;

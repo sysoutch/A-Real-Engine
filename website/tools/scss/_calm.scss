@@ -1,8 +1,15 @@
 @use "mixins" as *;
 
-// For people who asked their computer for less motion.
+// For people who asked their computer for less motion: colors may still change,
+// but nothing travels, grows or runs by itself.
 @include calm {
   html { scroll-behavior: auto; }
-  .button, .coin, .name img, .maker img, .zoom img { transition: none; }
-  .name:hover img, .maker:hover img, .zoom:hover img, .coin:hover { transform: none; }
+  *, *::before, *::after {
+    animation: none !important;
+    transition-property: opacity, color, background-color, box-shadow, visibility !important;
+  }
+  .button:hover, .button:hover .icon, .zoom:hover img, .card:hover .zoom img, .guides li:hover img, .levels li:hover img,
+  .name:hover img, .maker:hover img, .gem-button:hover .gem-box { transform: none !important; }
+  .slide-step[aria-current] i { transform: none; }
+  @view-transition { navigation: none; }
 }

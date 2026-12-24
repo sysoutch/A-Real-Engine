@@ -32,8 +32,9 @@
 <link rel="preload" href="fonts/BricolageGrotesque-web.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/site.css">
 <script src="js/site.js" defer></script>
+<script src="js/motion.js" defer></script>
 </head>
-<body>
+<body class="front">
 <a class="skip" href="#main">Skip to the content</a>
 
 <header class="top">
@@ -50,15 +51,24 @@
 
 <main id="main">
 
-<section class="opening stage" data-game="landscape" data-title="Landscape" aria-labelledby="opening-title">
-  <div class="opening-text poster">
+<section class="opening" aria-labelledby="opening-title" data-slides>
+  <div class="slides">
+    <div class="slide shown" data-name="Landscape, at sunset" data-to="play/landscape/" style="--at: 66% 60%"><picture><source media="(max-width: 767px)" srcset="img/hero/sunset-tall.webp"><img src="img/hero/sunset.webp" srcset="img/hero/sunset-middle.webp 1440w, img/hero/sunset.webp 2560w" sizes="100vw" width="2560" height="1440" fetchpriority="high" alt="Crates and barrels in high grass at sunset, in front of pines and pink snowy hills."></picture></div>
+    <div class="slide" aria-hidden="true" data-name="Rock that melts" data-to="docs/melting.html" style="--at: 68% 40%"><picture><source media="(max-width: 767px)" data-srcset="img/hero/melt-tall.webp"><img data-src="img/hero/melt.webp" data-srcset="img/hero/melt-middle.webp 1440w, img/hero/melt.webp 2560w" sizes="100vw" width="2560" height="1440" alt="A laser melts a hole into a rock. The rock glows and sparks fly."></picture></div>
+    <div class="slide" aria-hidden="true" data-name="Landscape, under northern lights" data-to="play/landscape/" style="--at: 62% 30%"><picture><source media="(max-width: 767px)" data-srcset="img/hero/aurora-tall.webp"><img data-src="img/hero/aurora.webp" data-srcset="img/hero/aurora-middle.webp 1440w, img/hero/aurora.webp 2560w" sizes="100vw" width="2560" height="1440" alt="Green and violet northern lights over snowy hills, a pond and a dark meadow."></picture></div>
+    <div class="slide" aria-hidden="true" data-name="Ground to dig in" data-to="docs/terrain.html" style="--at: 78% 40%"><picture><source media="(max-width: 767px)" data-srcset="img/hero/river-tall.webp"><img data-src="img/hero/river.webp" data-srcset="img/hero/river-middle.webp 1440w, img/hero/river.webp 2560w" sizes="100vw" width="2560" height="1440" alt="A blue river between cliffs with caves, a rock arch over the water and a pickaxe."></picture></div>
+    <div class="slide" aria-hidden="true" data-name="Coin rush, the last level" data-to="play/coin_rush/" style="--at: 66% 45%"><picture><source media="(max-width: 767px)" data-srcset="img/hero/volcano-tall.webp"><img data-src="img/hero/volcano.webp" data-srcset="img/hero/volcano-middle.webp 1440w, img/hero/volcano.webp 2560w" sizes="100vw" width="2560" height="1440" alt="Dark columns of rock with torches stand in a sea of glowing lava, below volcanoes."></picture></div>
+    <div class="slide" aria-hidden="true" data-name="Platformer, at night" data-to="play/platformer/" style="--at: 62% 50%"><picture><source media="(max-width: 767px)" data-srcset="img/hero/ruins-tall.webp"><img data-src="img/hero/ruins.webp" data-srcset="img/hero/ruins-middle.webp 1440w, img/hero/ruins.webp 2560w" sizes="100vw" width="2560" height="1440" alt="A 2D level at night: the moon behind palms, mossy ruins and a fire that lights them."></picture></div>
+  </div>
+  <div class="wide opening-text">
     <h1 id="opening-title">A game engine for 2D and 3D</h1>
-    <p class="lead">Build scenes in the editor, write the game in Lua, JavaScript or C#, and run it on Windows or in a browser. This landscape runs in the engine, and you can fly through it right here, stylized or low poly.</p>
+    <p class="lead">Build scenes in the editor, write the game in Lua, JavaScript or C#, and run it on Windows or in a browser. The engine drew every picture you see here.</p>
     <p class="actions">
-      <a class="button" href="play/landscape/" data-start><span class="icon play" aria-hidden="true"></span>Fly through it</a>
-      <a class="button second" href="#start"><span class="icon windows" aria-hidden="true"></span>Download for Windows</a>
+      <a class="button" href="#start"><span class="icon windows" aria-hidden="true"></span>Download for Windows</a>
+      <a class="button second" href="#landscape"><span class="icon pad" aria-hidden="true"></span>Try it in the browser</a>
     </p>
-    <p class="note">Loads 14 MB. <span class="keys">Fly with WASD, jump to places with the number keys, change the style with K.</span><span class="fingers">Walk with the stick, and jump to places with the pin.</span></p>
+  </div>
+  <div class="wide opening-foot">
     <ul class="badges">
       <li><span class="icon cube" aria-hidden="true"></span>2D and 3D</li>
       <li><span class="icon code" aria-hidden="true"></span>Lua, JavaScript and C#</li>
@@ -66,32 +76,24 @@
       <li><span class="icon scales" aria-hidden="true"></span>Free and open source</li>
     </ul>
   </div>
-  <picture class="poster">
-    <source media="(max-width: 767px)" srcset="img/landscape-small.webp">
-    <img class="view" src="img/landscape.webp" srcset="img/landscape-middle.webp 1600w, img/landscape.webp 2400w" sizes="100vw" width="2400" height="1200" fetchpriority="high" alt="A meadow with tall grass, bushes, pine trees, crates and barrels next to a pond and a cobbled path. Behind it are snowy hills and blocks of ice.">
-  </picture>
-  <picture class="poster" data-other-style="low poly">
-    <source media="(max-width: 767px)" data-srcset="img/landscape-low-poly-small.webp">
-    <img class="view" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-srcset="img/landscape-low-poly-middle.webp 1600w, img/landscape-low-poly.webp 2400w" sizes="100vw" data-src="img/landscape-low-poly.webp" width="2400" height="1200" alt="">
-  </picture>
 </section>
 
 <section class="moving" aria-labelledby="moving-title">
   <div class="wide">
-    <div class="text">
+    <div class="text intro">
       <h2 id="moving-title">Water, snow, grass and ground are built in</h2>
-      <p>The grass bends in the wind, foam gathers along the shore, and snow settles on whatever faces up. Add one part to whatever walks, drives or swims, and they answer to it. These clips come from the landscape at the top.</p>
+      <p>The grass bends in the wind, foam gathers along the shore, and snow settles on whatever faces up. Add one part to whatever walks, drives or swims, and they answer to it. These clips come from a landscape that you can fly through further down.</p>
     </div>
     <ul class="clips" data-clips>
       <li class="first">
-        <div class="clip"><img src="clips/grass.webp" srcset="clips/grass-tiny.webp 400w, clips/grass.webp 960w" sizes="(min-width: 1024px) 60vw, 94vw" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="960" height="540" aria-label="A boy with a yellow cap walks through tall grass. The blades lie down around it and stand up again behind it.">
+        <div class="clip"><img src="clips/grass.webp" srcset="clips/grass-tiny.webp 400w, clips/grass.webp 960w" sizes="(min-width: 1024px) 60vw, 94vw" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" poster="img/clear.svg" width="960" height="540" aria-label="A boy with a yellow cap walks through tall grass. The blades lie down around it and stand up again behind it.">
           <source src="clips/grass.mp4" type="video/mp4">
         </video></div>
         <h3>Grass makes way</h3>
         <p>Blades lie down around anything that walks through and stand up again behind it. They take their color from the ground they grow on, so a meadow turns yellow where the soil is dry.</p>
       </li>
       <li>
-        <div class="clip"><img src="clips/trails.webp" srcset="clips/trails-tiny.webp 400w, clips/trails.webp 960w" sizes="(min-width: 1024px) 28vw, 94vw" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="960" height="540" aria-label="Four red balls roll over a snowy hill and leave footprints, a groove, two ski lines and tire treads.">
+        <div class="clip"><img src="clips/trails.webp" srcset="clips/trails-tiny.webp 400w, clips/trails.webp 960w" sizes="(min-width: 1024px) 28vw, 94vw" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" poster="img/clear.svg" width="960" height="540" aria-label="Four red balls roll over a snowy hill and leave footprints, a groove, two ski lines and tire treads.">
           <source src="clips/trails.mp4" type="video/mp4">
         </video></div>
         <h3>Snow keeps trails</h3>
@@ -103,28 +105,28 @@
         <p>Concrete between dirt, cobblestones in grass, a track through snow, or rails on gravel. The ground looks deep up close.</p>
       </li>
       <li>
-        <div class="clip"><img src="clips/under_water.webp" srcset="clips/under_water-tiny.webp 400w, clips/under_water.webp 960w" sizes="(min-width: 1024px) 28vw, 94vw" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="960" height="540" aria-label="The camera sinks slowly into a pond. The water line rises through the picture, with trees above it and stones in rippling light below, and at last light falls in from the surface.">
+        <div class="clip"><img src="clips/under_water.webp" srcset="clips/under_water-tiny.webp 400w, clips/under_water.webp 960w" sizes="(min-width: 1024px) 28vw, 94vw" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" poster="img/clear.svg" width="960" height="540" aria-label="The camera sinks slowly into a pond. The water line rises through the picture, with trees above it and stones in rippling light below, and at last light falls in from the surface.">
           <source src="clips/under_water.mp4" type="video/mp4">
         </video></div>
         <h3>The view from below</h3>
         <p>Halfway in, you see both sides of the water line, and it moves with the waves. Below, far things fade into the water and light falls in from above.</p>
       </li>
       <li>
-        <div class="clip"><img src="clips/mirror.webp" srcset="clips/mirror-tiny.webp 400w, clips/mirror.webp 960w" sizes="(min-width: 1024px) 28vw, 94vw" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="960" height="540" aria-label="The camera moves around a polished dark floor that mirrors the pillars and the golden ball standing on it.">
+        <div class="clip"><img src="clips/mirror.webp" srcset="clips/mirror-tiny.webp 400w, clips/mirror.webp 960w" sizes="(min-width: 1024px) 28vw, 94vw" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" poster="img/clear.svg" width="960" height="540" aria-label="The camera moves around a polished dark floor that mirrors the pillars and the golden ball standing on it.">
           <source src="clips/mirror.mp4" type="video/mp4">
         </video></div>
         <h3>Smooth things mirror</h3>
         <p>Polished floors, puddles and water show what stands around them. Water also bends the view of what lies below.</p>
       </li>
       <li>
-        <div class="clip"><img src="clips/looks.webp" srcset="clips/looks-tiny.webp 400w, clips/looks.webp 960w" sizes="(min-width: 1024px) 28vw, 94vw" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="960" height="540" aria-label="The same landscape in nine looks, one after the other: plain, natural, vivid, warm, cold, cinematic, dreamy, black and white, and faded.">
+        <div class="clip"><img src="clips/looks.webp" srcset="clips/looks-tiny.webp 400w, clips/looks.webp 960w" sizes="(min-width: 1024px) 28vw, 94vw" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" poster="img/clear.svg" width="960" height="540" aria-label="The same landscape in nine looks, one after the other: plain, natural, vivid, warm, cold, cinematic, dreamy, black and white, and faded.">
           <source src="clips/looks.mp4" type="video/mp4">
         </video></div>
         <h3>Nine looks</h3>
         <p>One setting changes the mood of a scene: warm, cold, cinematic, dreamy, or black and white. Each can be adjusted.</p>
       </li>
       <li class="skies">
-        <div class="clip"><img src="clips/skies.webp" srcset="clips/skies-tiny.webp 1200w, clips/skies.webp 1920w" sizes="(min-width: 1440px) 1300px, 94vw" width="1920" height="720" loading="lazy" alt=""><video muted loop playsinline controls preload="none" width="1920" height="720" aria-label="The same landscape under one sky after another: clouds at noon, a golden evening, sunset, a night with stars, and northern lights.">
+        <div class="clip"><img src="clips/skies.webp" srcset="clips/skies-tiny.webp 1200w, clips/skies.webp 1920w" sizes="(min-width: 1440px) 1300px, 94vw" width="1920" height="720" loading="lazy" alt=""><video muted loop playsinline controls preload="none" poster="img/clear.svg" width="1920" height="720" aria-label="The same landscape under one sky after another: clouds at noon, a golden evening, sunset, a night with stars, and northern lights.">
           <source src="clips/skies.mp4" type="video/mp4">
         </video></div>
         <h3>Nine skies</h3>
@@ -132,6 +134,25 @@
       </li>
     </ul>
   </div>
+</section>
+
+<section class="fly stage" id="landscape" data-game="landscape" data-title="Landscape" aria-labelledby="fly-title">
+  <div class="fly-text poster">
+    <h2 id="fly-title">Fly through it right here</h2>
+    <p class="lead">This landscape runs in the engine, in your browser. Look at it stylized or low poly, and change the sky and the quality while you fly.</p>
+    <p class="actions">
+      <a class="button" href="play/landscape/" data-start><span class="icon play" aria-hidden="true"></span>Fly through it</a>
+    </p>
+    <p class="note">Loads 14 MB. <span class="keys">Fly with WASD, jump to places with the number keys, change the style with K.</span><span class="fingers">Walk with the stick, and jump to places with the pin.</span></p>
+  </div>
+  <picture class="poster">
+    <source media="(max-width: 767px)" srcset="img/landscape-small.webp">
+    <img class="view" src="img/landscape.webp" srcset="img/landscape-middle.webp 1600w, img/landscape.webp 2400w" sizes="100vw" width="2400" height="1200" loading="lazy" alt="A meadow with tall grass, bushes, pine trees, crates and barrels next to a pond and a cobbled path. Behind it are snowy hills and blocks of ice.">
+  </picture>
+  <picture class="poster" data-other-style="low poly">
+    <source media="(max-width: 767px)" data-srcset="img/landscape-low-poly-small.webp">
+    <img class="view" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-srcset="img/landscape-low-poly-middle.webp 1600w, img/landscape-low-poly.webp 2400w" sizes="100vw" data-src="img/landscape-low-poly.webp" width="2400" height="1200" alt="">
+  </picture>
 </section>
 
 <section class="rush stage" data-game="coin_rush" data-title="Coin rush" aria-labelledby="rush-title">
@@ -253,7 +274,7 @@
       </div>
       <div class="panel" data-tab="C#">
         <h3>C#</h3>
-        <!-- code games/coin_rush_csharp/scripts/coin.cs -->
+        <!-- code games/coin_rush_csharp/scripts/Coin.cs -->
 <pre tabindex="0"><code><span class="k">public</span> <span class="k">class</span> Coin : Script
 {
     <span class="k">public</span> <span class="k">float</span> turnSpeed = 120; <span class="c">// degrees per second</span>
@@ -290,7 +311,7 @@
 
 <section class="editor" id="editor" aria-labelledby="editor-title">
   <div class="wide">
-    <div class="text">
+    <div class="text intro">
       <h2 id="editor-title">The first level, open in the editor</h2>
       <p>Move, turn and scale things in the scene, change their settings on the right, and press Play to try the game without leaving. Everything can be undone.</p>
     </div>
@@ -299,56 +320,58 @@
     <img src="img/editor.webp" srcset="img/editor-small.webp 1000w, img/editor.webp 2160w" sizes="(min-width: 1440px) 1300px, 100vw" width="2160" height="1290" loading="lazy" alt="The editor with a list of objects on the left, the level in the middle, settings on the right, and models, prefabs and materials below.">
   </a>
   <div class="wide facts">
-    <div><h3>Models</h3><p>Drop a glTF file from Blender or a model shop into the project, then drag it into the scene. Export it again and the editor shows the new version.</p></div>
-    <div><h3>Animation</h3><p>Characters blend from walking to running, and rules decide when they jump. Another animation can play on top, like the cheer in Coin rush.</p></div>
-    <div><h3>Light versions</h3><p>Put <code>tree_low.glb</code> next to <code>tree.glb</code>, and far trees use it by themselves. One click swaps an object for its light version, or every object like it.</p></div>
-    <div><h3>Weaker computers</h3><p>Five quality levels change shadows, reflections and the size of images while the game runs, or set each part on its own. On Auto, a slow 3D game first draws a smaller picture, and steps down only if that is not enough. What is hidden behind something else is not drawn.</p></div>
+    <div class="card"><span class="icon cube" aria-hidden="true"></span><h3>Models</h3><p>Drop a glTF file from Blender or a model shop into the project, then drag it into the scene. Export it again and the editor shows the new version.</p></div>
+    <div class="card"><span class="icon run" aria-hidden="true"></span><h3>Animation</h3><p>Characters blend from walking to running, and rules decide when they jump. Another animation can play on top, like the cheer in Coin rush.</p></div>
+    <div class="card"><span class="icon polygon" aria-hidden="true"></span><h3>Light versions</h3><p>Put <code>tree_low.glb</code> next to <code>tree.glb</code>, and far trees use it by themselves. One click swaps an object for its light version, or every object like it.</p></div>
+    <div class="card"><span class="icon gauge" aria-hidden="true"></span><h3>Weaker computers</h3><p>Five quality levels change shadows, reflections and the size of images while the game runs, or set each part on its own. On Auto, a slow 3D game first draws a smaller picture, and steps down only if that is not enough. What is hidden behind something else is not drawn.</p></div>
   </div>
-  <div class="wide split menus">
-    <div class="text">
-      <h3>Game menus</h3>
-      <p>Text, buttons, bars and sliders are objects in the scene too. Players can use them with a mouse, touch, a keyboard or a gamepad.</p>
-      <p>Games come with 1,530 icons, which you search by name in the editor. The coin and the pause sign in Coin rush are two of them.</p>
-    </div>
-    <a class="zoom" href="img/icon-picker.webp"><img src="img/icon-picker.webp" srcset="img/icon-picker-small.webp 1000w, img/icon-picker.webp 1826w" sizes="(min-width: 1024px) 50vw, 94vw" width="1826" height="1290" loading="lazy" alt="The menu of Coin rush in the editor. The Pause button is selected, and a list of icons with a search field is open next to its settings."></a>
-  </div>
-  <div class="wide split menus">
-    <div class="text">
-      <h3>Start from a preset</h3>
-      <p>A new project begins with a few choices: 2D or 3D, where it should run, and what kind of game it is. A jump and run, a shooter, a kart racer, blocks, an adventure or a puzzle.</p>
-      <p>Each one comes with a small level, a player you can move, a camera and a few short scripts, and it plays as soon as it is made. In 3D, the player is a figure that walks, runs and jumps, or sits at the wheel of a kart.</p>
-    </div>
-    <a class="zoom" href="img/hub.webp"><img src="img/hub.webp" srcset="img/hub-small.webp 1000w, img/hub.webp 2160w" sizes="(min-width: 1024px) 50vw, 94vw" width="2160" height="1290" loading="lazy" alt="The page for a new project. 3D, Desktop and Shooter are chosen, with a first person camera. At the right are a picture of that preset, its name, its folder and a list of what it comes with."></a>
-  </div>
-  <div class="wide split menus">
-    <div class="text">
-      <h3>Worlds from text</h3>
-      <p>Write down a stream, a lane that crosses it, a cottage next to the lane and a wood. The editor builds the ground, the water and everything on it, and builds it again when you change the text.</p>
-      <p>The free program Via does the planning. You can install it with one click in the editor, and finished games do not need it. <a href="docs/worlds.html">How worlds work</a></p>
-    </div>
-    <a class="zoom" href="img/worlds.webp"><img src="img/worlds.webp" srcset="img/worlds-small.webp 1000w, img/worlds.webp 2160w" sizes="(min-width: 1024px) 50vw, 94vw" width="2160" height="1290" loading="lazy" alt="A world in the editor that was built from text: a stream between green hills, a brown lane that crosses it, a cottage with a red roof and round trees."></a>
-  </div>
-  <div class="wide split menus">
-    <div class="text">
-      <h3>Ground to dig in</h3>
-      <p>Shape cliffs, caves, tunnels and arches with a brush in the editor. Players can dig in the same ground while the game runs, and walk into the holes they made.</p>
-      <p>It comes with the next version. <a href="docs/terrain.html">How the ground works</a></p>
-    </div>
-    <a class="zoom" href="img/docs/terrain.webp"><img src="img/docs/terrain.webp" srcset="img/docs/terrain-small.webp 1000w, img/docs/terrain.webp 1600w" sizes="(min-width: 1024px) 50vw, 94vw" width="1600" height="900" loading="lazy" alt="The game Gem digger: a river between cliffs, a rock arch over the water, a cave with a torch, and a pickaxe in the hand of the player."></a>
-  </div>
-  <div class="wide split menus">
-    <div class="text">
-      <h3>Your own shaders</h3>
-      <p>Write how a surface looks in a short WGSL file and drag it onto an object. Its values appear in the inspector, and light and shadows still come from the engine.</p>
-      <p>It comes with the next version, with a liquid, glass, bullet holes and cloth as examples. <a href="docs/shaders.html">How shaders work</a></p>
-    </div>
-    <a class="zoom" href="img/docs/own-shaders.webp"><img src="img/docs/own-shaders.webp" srcset="img/docs/own-shaders-small.webp 1000w, img/docs/own-shaders.webp 1600w" sizes="(min-width: 1024px) 50vw, 94vw" width="1600" height="900" loading="lazy" alt="A striped banner on a wall with bullet holes, three glasses with red, green and orange liquid, and a pane of green glass in front of a blue figure."></a>
+  <div class="wide bento">
+    <article class="card">
+      <a class="zoom" href="img/icon-picker.webp"><img src="img/icon-picker.webp" srcset="img/icon-picker-small.webp 1000w, img/icon-picker.webp 1826w" sizes="(min-width: 1024px) 40vw, 94vw" width="1826" height="1290" loading="lazy" alt="The menu of Coin rush in the editor. The Pause button is selected, and a list of icons with a search field is open next to its settings."></a>
+      <div class="card-text">
+        <h3>Game menus</h3>
+        <p>Text, buttons, bars and sliders are objects in the scene too. Players can use them with a mouse, touch, a keyboard or a gamepad.</p>
+        <p>Games come with 1,530 icons, which you search by name in the editor. The coin and the pause sign in Coin rush are two of them.</p>
+      </div>
+    </article>
+    <article class="card">
+      <a class="zoom" href="img/hub.webp"><img src="img/hub.webp" srcset="img/hub-small.webp 1000w, img/hub.webp 2160w" sizes="(min-width: 1024px) 40vw, 94vw" width="2160" height="1290" loading="lazy" alt="The page for a new project. 3D, Desktop and Shooter are chosen, with a first person camera. At the right are a picture of that preset, its name, its folder and a list of what it comes with."></a>
+      <div class="card-text">
+        <h3>Start from a preset</h3>
+        <p>A new project begins with a few choices: 2D or 3D, where it should run, and what kind of game it is. A jump and run, a shooter, a kart racer, blocks, an adventure or a puzzle.</p>
+        <p>Each one comes with a small level, a player you can move, a camera and a few short scripts, and it plays as soon as it is made. In 3D, the player is a figure that walks, runs and jumps, or sits at the wheel of a kart.</p>
+      </div>
+    </article>
+    <article class="card">
+      <a class="zoom" href="img/worlds.webp"><img src="img/worlds.webp" srcset="img/worlds-small.webp 1000w, img/worlds.webp 2160w" sizes="(min-width: 1024px) 40vw, 94vw" width="2160" height="1290" loading="lazy" alt="A world in the editor that was built from text: a stream between green hills, a brown lane that crosses it, a cottage with a red roof and round trees."></a>
+      <div class="card-text">
+        <h3>Worlds from text</h3>
+        <p>Write down a stream, a lane that crosses it, a cottage next to the lane and a wood. The editor builds the ground, the water and everything on it, and builds it again when you change the text.</p>
+        <p>The free program Via does the planning. You can install it with one click in the editor, and finished games do not need it. <a href="docs/worlds.html">How worlds work</a></p>
+      </div>
+    </article>
+    <article class="card">
+      <a class="zoom" href="img/docs/terrain.webp"><img src="img/docs/terrain.webp" srcset="img/docs/terrain-small.webp 1000w, img/docs/terrain.webp 1600w" sizes="(min-width: 1024px) 40vw, 94vw" width="1600" height="900" loading="lazy" alt="The game Gem digger: a river between cliffs, a rock arch over the water, a cave with a torch, and a pickaxe in the hand of the player."></a>
+      <div class="card-text">
+        <h3>Ground to dig in</h3>
+        <p>Shape cliffs, caves, tunnels and arches with a brush in the editor. Players can dig in the same ground while the game runs, and walk into the holes they made.</p>
+        <p>It comes with the next version. <a href="docs/terrain.html">How the ground works</a></p>
+      </div>
+    </article>
+    <article class="card">
+      <a class="zoom" href="img/docs/own-shaders.webp"><img src="img/docs/own-shaders.webp" srcset="img/docs/own-shaders-small.webp 1000w, img/docs/own-shaders.webp 1600w" sizes="(min-width: 1024px) 40vw, 94vw" width="1600" height="900" loading="lazy" alt="A striped banner on a wall with bullet holes, three glasses with red, green and orange liquid, and a pane of green glass in front of a blue figure."></a>
+      <div class="card-text">
+        <h3>Your own shaders</h3>
+        <p>Write how a surface looks in a short WGSL file and drag it onto an object. Its values appear in the inspector, and light and shadows still come from the engine.</p>
+        <p>It comes with the next version, with a liquid, glass, bullet holes and cloth as examples. <a href="docs/shaders.html">How shaders work</a></p>
+      </div>
+    </article>
   </div>
 </section>
 
 <section class="assistant" id="assistant" aria-labelledby="assistant-title">
   <div class="wide">
-    <div class="text">
+    <div class="text intro">
       <h2 id="assistant-title">An assistant can build in the editor while you watch</h2>
       <p>A Real Engine is made to be used with an assistant such as Claude. You say what you want in plain words. It works in your open editor, and you see each step as it happens.</p>
     </div>
@@ -374,9 +397,9 @@
     </figure>
   </div>
   <div class="wide terms">
-    <div><span class="icon undo" aria-hidden="true"></span><h3>You can take it back</h3><p>Each call that changes the scene is one step of Undo in the Edit menu, the same as your own. You can keep working in the editor at the same time.</p></div>
-    <div><span class="icon plugs" aria-hidden="true"></span><h3>What it needs</h3><p>An assistant that speaks MCP, such as Claude Code. New projects are set up for it. For a project you already have, the editor's Assistant menu does it.</p></div>
-    <div><span class="icon planned-sign" aria-hidden="true"></span><h3>What it cannot do yet</h3><p>Use the right mouse button, the wheel or a gamepad in the game. Change a prefab’s own file after it was made. Build the game for a browser; it can export it for Windows.</p></div>
+    <div class="card"><span class="icon undo" aria-hidden="true"></span><h3>You can take it back</h3><p>Each call that changes the scene is one step of Undo in the Edit menu, the same as your own. You can keep working in the editor at the same time.</p></div>
+    <div class="card"><span class="icon plugs" aria-hidden="true"></span><h3>What it needs</h3><p>An assistant that speaks MCP, such as Claude Code. New projects are set up for it. For a project you already have, the editor's Assistant menu does it.</p></div>
+    <div class="card"><span class="icon planned-sign" aria-hidden="true"></span><h3>What it cannot do yet</h3><p>Use the right mouse button, the wheel or a gamepad in the game. Change a prefab’s own file after it was made. Build the game for a browser; it can export it for Windows.</p></div>
   </div>
   <div class="wide">
     <p class="more"><a href="docs/assistant.html">Read the guide</a> or <a href="docs/assistant-tools.html">see every tool it can use</a></p>
@@ -454,7 +477,7 @@
 
 <section class="night" aria-labelledby="night-title">
   <div class="wide">
-    <div class="text">
+    <div class="text intro">
       <h2 id="night-title">Twelve effects to start with</h2>
       <p>One line in a script shows any of them: <code>particles.play("fire", place)</code>. In the editor you can change how they look or make your own.</p>
     </div>
@@ -518,17 +541,17 @@
 
 <section class="why" id="why" aria-labelledby="why-title">
   <div class="wide">
-    <div class="text">
+    <div class="text intro">
       <h2 id="why-title">Why another engine?</h2>
       <p>Fair question. There are good engines already, and this one is younger than all of them. It exists because we wanted these six things in one place for our own games.</p>
     </div>
     <ul class="reasons">
-      <li><span class="icon browsers" aria-hidden="true"></span><h3>The browser comes first</h3><p>A feature counts once it runs in a browser tab, with WebGPU or WebGL2. Desktop gets extras on top, not the other way round.</p></li>
-      <li><span class="icon scales" aria-hidden="true"></span><h3>It is yours</h3><p>MIT license. No fees, no share of your sales, no account and no logo before your game. That holds for games you sell too.</p></li>
-      <li><span class="icon book" aria-hidden="true"></span><h3>Small enough to read</h3><p>Plain Rust in small crates. When something behaves oddly, you can open the file and see why.</p></li>
-      <li><span class="icon robot" aria-hidden="true"></span><h3>An assistant is expected</h3><p>Whatever the editor learns, it gets a tool for an assistant too, and new projects bring a skill that teaches one the engine. That is part of every feature, not an add-on.</p></li>
-      <li><span class="icon code" aria-hidden="true"></span><h3>Your script language</h3><p>Lua, JavaScript, TypeScript and C# use the same script functions. You never have to learn Rust to make a game, but you can write one in it if you want.</p></li>
-      <li><span class="icon pad" aria-hidden="true"></span><h3>Built for games that ship</h3><p>Features land when one of our games needs them. The games on this page are the proof, and the list of what is missing is right below.</p></li>
+      <li class="card"><span class="icon browsers" aria-hidden="true"></span><h3>The browser comes first</h3><p>A feature counts once it runs in a browser tab, with WebGPU or WebGL2. Desktop gets extras on top, not the other way round.</p></li>
+      <li class="card"><span class="icon scales" aria-hidden="true"></span><h3>It is yours</h3><p>MIT license. No fees, no share of your sales, no account and no logo before your game. That holds for games you sell too.</p></li>
+      <li class="card"><span class="icon book" aria-hidden="true"></span><h3>Small enough to read</h3><p>Plain Rust in small crates. When something behaves oddly, you can open the file and see why.</p></li>
+      <li class="card"><span class="icon robot" aria-hidden="true"></span><h3>An assistant is expected</h3><p>Whatever the editor learns, it gets a tool for an assistant too, and new projects bring a skill that teaches one the engine. That is part of every feature, not an add-on.</p></li>
+      <li class="card"><span class="icon code" aria-hidden="true"></span><h3>Your script language</h3><p>Lua, JavaScript, TypeScript and C# use the same script functions. You never have to learn Rust to make a game, but you can write one in it if you want.</p></li>
+      <li class="card"><span class="icon pad" aria-hidden="true"></span><h3>Built for games that ship</h3><p>Features land when one of our games needs them. The games on this page are the proof, and the list of what is missing is right below.</p></li>
     </ul>
   </div>
 </section>
@@ -552,12 +575,12 @@
     <h2>Not there yet</h2>
     <p class="text">The engine is young. These things are planned, and none of them works today.</p>
     <dl class="planned">
-      <div><dt>Finished games</dt><dd>Apps for phones. Exporting for Windows works, and for browsers from the next version on.</dd></div>
-      <div><dt>Scripts</dt><dd>C# in browsers and on phones.</dd></div>
-      <div><dt>Light</dt><dd>Fog and smoke with volume, sun shafts, and ray tracing for graphics cards that can do it.</dd></div>
-      <div><dt>2D</dt><dd>Tilemaps, and making sprites from 3D models in the editor.</dd></div>
-      <div><dt>Editor</dt><dd>Editors for tilemaps, particles and animations, and a view that shows what costs time.</dd></div>
-      <div><dt>Characters</dt><dd>Finding a way around obstacles, and moving faces.</dd></div>
+      <div class="card"><dt>Finished games</dt><dd>Apps for phones. Exporting for Windows works, and for browsers from the next version on.</dd></div>
+      <div class="card"><dt>Scripts</dt><dd>C# in browsers and on phones.</dd></div>
+      <div class="card"><dt>Light</dt><dd>Fog and smoke with volume, sun shafts, and ray tracing for graphics cards that can do it.</dd></div>
+      <div class="card"><dt>2D</dt><dd>Tilemaps, and making sprites from 3D models in the editor.</dd></div>
+      <div class="card"><dt>Editor</dt><dd>Editors for tilemaps, particles and animations, and a view that shows what costs time.</dd></div>
+      <div class="card"><dt>Characters</dt><dd>Finding a way around obstacles, and moving faces.</dd></div>
     </dl>
   </div>
 </section>

@@ -1,0 +1,42 @@
+@use "mixins" as *;
+
+/* Each part lies with round corners over the one before it, like a sheet. */
+#main > section + section, .front > footer { position: relative; margin-top: calc(-1 * var(--sheet)); border-radius: var(--sheet) var(--sheet) 0 0; }
+.front > footer { overflow: clip; }
+.docs-page > footer { border-radius: var(--sheet) var(--sheet) 0 0; }
+.lost-page > footer { position: relative; margin-top: calc(-1 * var(--sheet)); }
+
+/* Soft light that drifts behind the text. Each part has two colors of its own. */
+.moving { --light-1: #bfe3c0; --light-2: #b4d9ef; }
+.rush { --light-1: #dcecc4; --light-2: #a5d7e6; }
+.scripts { --light-1: #c9e8b8; --light-2: #5fa58f; }
+.editor { --light-1: #3d4a63; --light-2: #4a4130; }
+.assistant { --light-1: #1f3b5c; --light-2: #2d2b52; }
+.physics { --light-1: #f1dcb4; --light-2: #a9d4c4; }
+.tools { --light-1: #f3d3d8; --light-2: #c9d6f7; }
+.why { --light-1: #4b4128; --light-2: #2d4460; }
+.status { --light-1: #c5e6cf; --light-2: #d8e3f8; }
+.start { --light-1: #f4e2ae; --light-2: #a8d0e6; }
+.moving, .rush, .scripts, .editor, .assistant, .physics, .tools, .why, .status, .start {
+  position: relative; isolation: isolate; overflow: clip;
+  &::before, &::after {
+    content: ""; position: absolute; z-index: -1; width: max(70vw, 620px); aspect-ratio: 1; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(closest-side, var(--light-1), transparent); animation: drift 34s ease-in-out infinite alternate;
+  }
+  &::before { top: -14vw; right: -18vw; }
+  &::after { bottom: -10vw; left: -22vw; background: radial-gradient(closest-side, var(--light-2), transparent); animation: drift-back 43s ease-in-out infinite alternate; }
+}
+@keyframes drift { to { transform: translate(-34vw, 22vh) scale(1.25); } }
+@keyframes drift-back { to { transform: translate(38vw, -26vh) scale(0.85); } }
+/* Nothing moves where nobody looks. */
+.away::before, .away::after, .away .figures pre, .away .gems .gem-box { animation-play-state: paused !important; }
+
+/* Dots behind the assistant, like on the paper of a plan. */
+.assistant { background: radial-gradient(rgb(255 255 255 / 0.07) 1.2px, transparent 1.6px) 0 0 / 26px 26px, var(--code-back); }
+
+/* Snow, sparks, letters and facets that motion.js draws. */
+.dust { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
+.mine, .night { position: relative; isolation: isolate; overflow: clip; }
+
+footer > .dust, .lost > .dust { z-index: 0; }
+footer > .wide, .lost > .wide { position: relative; z-index: 1; }

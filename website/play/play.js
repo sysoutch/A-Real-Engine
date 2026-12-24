@@ -8,13 +8,13 @@
 // Coin rush and Glyph Mine draw their own stick for fingers. `parts` belong to
 // the game, whatever the visitor chose: letters cannot be read in a smaller
 // picture. `dark` is for a dark `back`, and `ascii` makes everything around
-// the game of letters too.
+// the game of letters too. `picture` is one of img/hero, behind the loading bar.
 const FLAT = ["shadows", "water", "snow", "plants", "ground", "soft edges", "corner shade", "reflections", "clouds", "models", "textures"];
 const games = {
-  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 38756315, back: "#c3d4dd", escape: true },
-  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 18855894, back: "#63abee", without: FLAT, touch: { sides: true, jump: true } },
+  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 38756315, back: "#3a1410", picture: "volcano", escape: true },
+  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 18855894, back: "#101a3c", picture: "ruins", without: FLAT, touch: { sides: true, jump: true } },
   glyph_mine: { name: "Glyph Mine", size: 31849964, back: "#050406", dark: true, ascii: true, escape: true, without: [...FLAT, "resolution"], parts: { resolution: "high" } },
-  landscape: { name: "Landscape", style: "low poly", size: 13815135, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
+  landscape: { name: "Landscape", style: "low poly", size: 13815135, back: "#3c2a44", picture: "sunset", mouse: true, sky: true, touch: { stick: true, places: 10 } },
 };
 
 const parameters = new URLSearchParams(location.search);
@@ -35,7 +35,14 @@ const bar = document.getElementById("bar");
 document.title = `${game.name} – A Real Engine`;
 message.textContent = `Loading ${game.name}`;
 document.documentElement.style.setProperty("--back", game.back);
-if (game.dark) document.documentElement.style.setProperty("--ink", "#f3f6f8");
+if (game.dark || game.picture) document.documentElement.style.setProperty("--ink", "#f3f6f8");
+if (game.picture) {
+  const phone = matchMedia("(max-width: 767px) and (orientation: portrait)").matches;
+  const picture = Object.assign(document.createElement("img"), { alt: "", src: `../img/hero/${game.picture}-${phone ? "tall" : "middle"}.webp` });
+  // It fades in once it is there. Without it the plain color stays.
+  picture.decode().then(() => picture.classList.add("here"), () => picture.remove());
+  document.getElementById("status").prepend(picture);
+}
 // A bar of letters: [#########---------------] 38%
 const letters = Object.assign(document.createElement("p"), { id: "letters" });
 letters.setAttribute("aria-hidden", "true");
@@ -645,7 +652,10 @@ try {
   canvas?.focus();
   whenStopped(canvas);
   await firstPicture();
-  document.getElementById("status").remove();
+  // The picture fades away over the game, which already listens.
+  const loading = document.getElementById("status");
+  loading.classList.add("done");
+  setTimeout(() => loading.remove(), 600);
   setTimeout(started, 8000);
   showPanel(canvas);
   // Also on a laptop with a touch screen, once it is touched.
