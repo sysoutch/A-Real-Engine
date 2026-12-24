@@ -5,12 +5,16 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-24
 
+- C# scripts are named like their class (Taskitty 171): the editor makes `BigEnemy.cs`, and the
+  scripts of `coin_rush_csharp` are renamed. `big enemy.cs` still works. Checked: tests, one of
+  which plays the C# game to its end.
 - Mirror images of what is not on the screen (REND-23, Taskitty 17): `render/around.rs` keeps six
   small sides around the camera in one image, with distances, and draws one of them every
   third picture at most. `around_image` in `shader.wgsl` follows a mirrored ray through it.
   The part Reflections has Off, Medium (screen only), High and Ultra. Costs 0.2 to 0.9 ms at
-  1920x1080 here. WebGL now has all of its 16 images in use: a further one needs another
-  to go. Checked: 3 tests, pictures of the Landscape example in both looks.
+  1920x1080 here. WebGL has room for 16 images and all are in use, so the
+  surroundings share one (`extra_map`) with the shadows of 2D lights: with those there are none. Checked: 3 tests, pictures of the Landscape example in both looks,
+  all games in Chrome with WebGPU and WebGL. Not checked: a phone.
 - Cars and ships made from code (GAME-18, crate `real_vehicles`, Taskitty 150): the components
   **Car** (go-kart, small, sports, off-roader, pickup, van) and **Ship** (1 to 3 masts, sails,
   cannons, pirate or not), each with a seed and settings, for both looks, with simple shapes

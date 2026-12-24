@@ -7,7 +7,7 @@ namespace RealEngine;
 
 /// <summary>
 /// The base of every script. The class needs the name of its file: a script in
-/// "scripts/big enemy.cs" is called <c>BigEnemy</c>. Its public fields can be
+/// "scripts/BigEnemy.cs" is called <c>BigEnemy</c>. Its public fields can be
 /// changed in the inspector.
 /// </summary>
 public abstract class Script

@@ -409,7 +409,7 @@ public sealed unsafe class Host
         ? type
         : throw new ScriptException($"needs a class named `{ClassName(file)}` that is based on Script");
 
-    /// <summary>"scripts/big enemy.cs" becomes "BigEnemy".</summary>
+    /// <summary>"scripts/BigEnemy.cs" has "BigEnemy", and so does "scripts/big enemy.cs".</summary>
     static string ClassName(string file)
     {
         var name = new StringBuilder();

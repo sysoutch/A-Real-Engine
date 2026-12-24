@@ -47,9 +47,9 @@ struct Globals {
     presences: array<vec4<f32>, 8>, // position, radius
     points: array<PointLight, 8>,
     flat_light: vec4<f32>,    // light on sprites from everywhere, there is light for sprites
-    flat_counts: vec4<f32>,   // lights for sprites, their first row in flat_rays, own shaders can read scene_color
+    flat_counts: vec4<f32>,   // lights for sprites, their first row in extra_map, own shaders can read scene_color
     flat_lights: array<FlatLight, 16>,
-    around: array<vec4<f32>, 6>, // where each side of around_map was seen from, it is there
+    around: array<vec4<f32>, 6>, // where each side of extra_map was seen from, it is there
 };
 
 struct Material {
@@ -85,10 +85,9 @@ struct Material {
 
 // Where the rays of the lights for sprites enter the first thing and leave it,
 // and the same for the next ray.
-@group(0) @binding(14) var flat_rays: texture_2d<f32>;
-// What is around the camera: six sides in two rows, with the distance in alpha,
-// see around.rs. One pixel when there is none.
-@group(0) @binding(16) var around_map: texture_2d<f32>;
+// Without such lights, what is around the camera instead: six sides in two rows,
+// with the distance in alpha, see around.rs. Browsers have no room for both.
+@group(0) @binding(14) var extra_map: texture_2d<f32>;
 
 @group(1) @binding(0) var<uniform> material: Material;
 @group(1) @binding(1) var color_texture: texture_2d<f32>;
@@ -686,7 +685,7 @@ fn screen_image(world: vec3<f32>, n: vec3<f32>, blur: f32) -> vec4<f32> {
     return vec4<f32>(color, inside * visible * solid);
 }
 
-// Half of the distances in the alpha of around_map are nearer than this.
+// Half of the distances in the alpha of extra_map are nearer than this.
 const AROUND_HALF: f32 = 8.0;
 
 struct AroundPlace {
@@ -713,7 +712,7 @@ fn look_around(direction: vec3<f32>) -> AroundPlace {
     if ahead.x + ahead.y + ahead.z < 0.0 {
         side += 1;
     }
-    let size = vec2<f32>(textureDimensions(around_map));
+    let size = vec2<f32>(textureDimensions(extra_map));
     let pixels = size.x / 3.0;
     let right = cross(ahead, up);
     // Each side has a rim of one pixel.
@@ -724,7 +723,7 @@ fn look_around(direction: vec3<f32>) -> AroundPlace {
     out.uv = (corner + at) * pixels / size;
     // Not blended: between something and the sky there is nothing half as far.
     let pixel = clamp(vec2<i32>(out.uv * size), vec2<i32>(0), vec2<i32>(size) - 1);
-    let seen = textureLoad(around_map, pixel, 0).a;
+    let seen = textureLoad(extra_map, pixel, 0).a;
     out.middle = globals.around[side].xyz;
     out.there = globals.around[side].w;
     out.away = AROUND_HALF * seen / max(1.0 - seen, 0.001);
@@ -735,7 +734,7 @@ fn look_around(direction: vec3<f32>) -> AroundPlace {
 // pixels that are not far behind it. Alpha fades out at the edges of things,
 // which would have steps otherwise.
 fn around_color(hit: AroundPlace) -> vec4<f32> {
-    let size = vec2<i32>(textureDimensions(around_map));
+    let size = vec2<i32>(textureDimensions(extra_map));
     let at = hit.uv * vec2<f32>(size) - 0.5;
     let part = fract(at);
     let limit = hit.away * 1.25 + 0.5;
@@ -744,7 +743,7 @@ fn around_color(hit: AroundPlace) -> vec4<f32> {
     for (var k = 0; k < 4; k++) {
         let step = vec2<i32>(k & 1, k >> 1u);
         let pixel = clamp(vec2<i32>(floor(at)) + step, vec2<i32>(0), size - 1);
-        let seen = textureLoad(around_map, pixel, 0);
+        let seen = textureLoad(extra_map, pixel, 0);
         let weights = mix(1.0 - part, part, vec2<f32>(step));
         let weight = weights.x * weights.y * select(0.0, 1.0, seen.a <= farthest);
         all += vec4<f32>(seen.rgb, 1.0) * weight;
@@ -761,7 +760,8 @@ const AROUND_HALVES: i32 = 5;
 // that is only sky. The surroundings were seen from the camera and not from the
 // surface, so this follows the ray until it is behind something.
 fn around_image(world: vec3<f32>, ray: vec3<f32>) -> vec4<f32> {
-    if textureDimensions(around_map).x < 2u {
+    // The first side is the first one that is drawn.
+    if globals.around[0].w == 0.0 {
         return vec4<f32>(0.0);
     }
     let start = world - globals.camera.xyz;
@@ -4000,7 +4000,7 @@ fn sprite_corner(index: u32, i: InstanceIn) -> Varyings {
 fn flat_ray(light: FlatLight, row: i32, slot: f32, far: f32) -> f32 {
     let place = select(slot - 1024.0 * floor(slot / 1024.0), clamp(slot, 0.0, 1023.0), light.way.w > 0.5);
     let first = floor(place);
-    let rays = textureLoad(flat_rays, vec2<i32>(min(i32(first), 1023), row), 0);
+    let rays = textureLoad(extra_map, vec2<i32>(min(i32(first), 1023), row), 0);
     let into = max(vec2<f32>(far) - rays.xz, vec2<f32>(0.0));
     let behind = vec2<f32>(far) - rays.yw;
     // Light gets weaker inside of a thing, and behind it there is none.
@@ -4021,7 +4021,7 @@ fn flat_shadow(light: FlatLight, row: i32, slot: f32, far: f32) -> f32 {
     for (var i = -1; i <= 1; i++) {
         let at = slot + f32(i) * wide;
         let place = select(at - 1024.0 * floor(at / 1024.0), clamp(at, 0.0, 1023.0), sun);
-        blocked = min(blocked, textureLoad(flat_rays, vec2<i32>(min(i32(place), 1023), row), 0).y);
+        blocked = min(blocked, textureLoad(extra_map, vec2<i32>(min(i32(place), 1023), row), 0).y);
     }
     let gap = max(far - blocked, 0.0);
     let soft = clamp(select(gap / max(blocked, 0.2), gap * 0.25, sun), 0.0, 2.0) * wide + 0.75;

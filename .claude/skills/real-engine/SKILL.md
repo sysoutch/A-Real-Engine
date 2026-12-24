@@ -353,7 +353,8 @@ fn vertex(point: Point) -> Point {   // optional: position, normal, local, uv, c
 
 Scripts are files in the project's `scripts` folder, in Lua (`.lua`),
 JavaScript (`.js`), TypeScript (`.ts`) or C# (`.cs`). Use the language that the
-project already uses. C# does not run in browsers. Write them with your normal file tools. The editor notices new and
+project already uses. C# does not run in browsers. A C# file is named like
+its class: `scripts/BigEnemy.cs` has the class `BigEnemy`. Write them with your normal file tools. The editor notices new and
 changed files by itself, also while the game runs. Then give a script to an
 object with `scripts` in `objects_create` or `object_change`.
 

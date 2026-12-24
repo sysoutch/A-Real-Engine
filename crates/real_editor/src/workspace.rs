@@ -1544,6 +1544,7 @@ impl Workspace {
             camera,
             transform,
             lines: &[],
+            surroundings: false,
         };
         write_letters(world, &eye, size);
         renderer.render_eye(world, target, size, &eye);
@@ -1584,6 +1585,7 @@ impl Workspace {
             camera: self.camera.camera(),
             transform: self.camera.transform(),
             lines: &self.lines,
+            surroundings: true,
         };
         let live = match &mut self.play {
             Some(play) => &mut play.live,

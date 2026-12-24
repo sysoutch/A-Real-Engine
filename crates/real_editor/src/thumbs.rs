@@ -257,6 +257,7 @@ impl Workspace {
             camera,
             transform,
             lines: &[],
+            surroundings: false,
         };
         let view = target(renderer, (SIZE, SIZE));
         renderer.render_eye(&mut world.app.world, &view, (SIZE, SIZE), &eye);

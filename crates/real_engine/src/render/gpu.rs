@@ -5,6 +5,7 @@ use std::ops::Range;
 use std::sync::{Arc, Mutex};
 
 use bevy_ecs::prelude::*;
+use bevy_ecs::world::WorldId;
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Quat, Vec3, Vec4};
 use wgpu::util::DeviceExt;
@@ -145,6 +146,9 @@ pub struct Eye<'a> {
     pub transform: Mat4,
     /// Drawn in addition to the world's [`Lines`].
     pub lines: &'a [Line],
+    /// Also mirror what is not in the picture. It is kept for the next picture,
+    /// so this is for views that go on, and not for single small ones.
+    pub surroundings: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -517,6 +521,8 @@ struct Targets {
 
 /// What is around the camera, for mirror images.
 struct Around {
+    /// Editors draw several.
+    world: WorldId,
     sides: Sides,
     /// All sides next to each other, three in a row.
     map: wgpu::TextureView,
@@ -632,6 +638,8 @@ pub struct Renderer {
     sky_sampler: wgpu::Sampler,
     /// How far the lights of flat games shine, see `light_2d.rs`.
     flat_rays: wgpu::Texture,
+    /// Whether pictures read the surroundings, and not the rays of 2D lights.
+    shows_around: bool,
     kept_rays: Mutex<KeptRays>,
     /// WebGL2 takes too long to get ready for the relief of the ground.
     can_relief: bool,
@@ -658,7 +666,7 @@ pub struct Renderer {
     views: Vec<ViewSlot>,
     around: Option<Around>,
     /// The camera of the last picture, if something in it shows mirror images.
-    mirrors_for: Option<(Camera, Vec3)>,
+    mirrors_for: Option<(WorldId, Camera, Vec3)>,
     /// The maps of the last picture, which its surroundings use too.
     sun_maps: Option<SunMaps>,
     /// What drawing the surroundings cost, for the counters.
@@ -830,7 +838,6 @@ impl Renderer {
                 texture(12, wgpu::TextureSampleType::Float { filterable: true }),
                 sampler(13, wgpu::SamplerBindingType::Filtering),
                 texture(14, wgpu::TextureSampleType::Float { filterable: false }),
-                texture(16, wgpu::TextureSampleType::Float { filterable: true }),
             ],
         );
         // For passes that only read the scene depth.
@@ -1002,6 +1009,7 @@ impl Renderer {
             },
             sky_sampler,
             flat_rays,
+            shows_around: false,
             kept_rays: Default::default(),
             can_relief,
             depth_sampler,
@@ -1075,6 +1083,9 @@ impl Renderer {
         size: (u32, u32),
         eye: &Eye,
     ) {
+        if eye.surroundings {
+            self.draw_around(world, false);
+        }
         self.render_from(world, target, size, Some(eye));
     }
 
@@ -1300,13 +1311,27 @@ impl Renderer {
         if let Some(index) = painted_edges {
             views[index].globals.look_grain.w = 1.0;
         }
-        if eye.is_none() {
+        let full = eye.is_none_or(|eye| eye.surroundings);
+        let flat_lit = views.iter().any(|view| view.globals.flat_counts.x > 0.0);
+        if full {
             let mirrors = |view: &&View| {
                 let perspective = matches!(view.camera.projection, Projection::Perspective { .. });
-                view.globals.shadows.w > 0.5 && !view.under_water && perspective
+                let shown = view.globals.shadows.w > 0.5 && !view.under_water;
+                shown && perspective && !flat_lit
             };
             let shown = views.iter().find(mirrors);
-            self.mirrors_for = shown.map(|view| (view.camera, view.place));
+            self.mirrors_for = shown.map(|view| (world.id(), view.camera, view.place));
+        }
+        let known = |around: &Around| around.world == world.id();
+        let shows_around = full && !flat_lit && self.around.as_ref().is_some_and(known);
+        if shows_around != self.shows_around {
+            self.shows_around = shows_around;
+            self.renew_groups();
+        }
+        if !shows_around {
+            for view in &mut views {
+                view.globals.around = [Vec4::ZERO; around::SIDES];
+            }
         }
         let finished = dived
             .or_else(|| {
@@ -1739,13 +1764,15 @@ impl Renderer {
             }
             return;
         }
-        let Some((camera, place)) = self.mirrors_for.filter(|_| !is_plain) else {
+        let known = |(of, ..): &(WorldId, Camera, Vec3)| *of == world.id() && !is_plain;
+        let Some((_, camera, place)) = self.mirrors_for.filter(known) else {
             return;
         };
         let (light, samples) = (self.light, self.samples);
         let pixels = around::pixels(detail == Detail::Ultra);
         let fits = |around: &Around| {
-            (around.targets.light, around.samples, around.pixels) == (light, samples, pixels)
+            let made = (around.targets.light, around.samples, around.pixels);
+            around.world == world.id() && made == (light, samples, pixels)
         };
         if quality.samples() != samples {
             return;
@@ -1754,6 +1781,7 @@ impl Renderer {
             let format = if light { LIGHT } else { self.format };
             let size = (pixels * 3, pixels * 2);
             let around = Around {
+                world: world.id(),
                 sides: Sides::default(),
                 map: make_target(&self.device, "surroundings", size, 1, format),
                 pixels,
@@ -1802,6 +1830,7 @@ impl Renderer {
             camera,
             transform,
             lines: &[],
+            surroundings: false,
         };
         let size = (around.pixels, around.pixels);
         let (mut instances, mut bones) = (Vec::new(), Vec::new());
@@ -1810,6 +1839,7 @@ impl Renderer {
             return false;
         };
         view.globals.detail.w = around.targets.light as u32 as f32;
+        view.globals.around = [Vec4::ZERO; around::SIDES];
         let mut needed = vec![Pipeline::Sky, Pipeline::Around];
         for draw in view.opaque.iter().chain(&view.blended) {
             needed.push(draw.pipeline);
@@ -4194,11 +4224,17 @@ impl Renderer {
         // Whether it can show mirror images.
         mirrors: bool,
     ) -> wgpu::BindGroup {
-        let around = self.around.as_ref().filter(|_| mirrors);
-        let around = around.map_or(&self.white, |around| &around.map);
+        let around = self
+            .around
+            .as_ref()
+            .filter(|_| mirrors && self.shows_around);
         let bones = self.bones.create_view(&Default::default());
         let trails = self.trails.create_view(&Default::default());
-        let flat_rays = self.flat_rays.create_view(&Default::default());
+        // Browsers with WebGL have no room for both. See `extra_map`.
+        let extra = match around {
+            Some(around) => around.map.clone(),
+            None => self.flat_rays.create_view(&Default::default()),
+        };
         self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("globals"),
             layout: &self.globals_layout,
@@ -4261,11 +4297,7 @@ impl Renderer {
                 },
                 wgpu::BindGroupEntry {
                     binding: 14,
-                    resource: wgpu::BindingResource::TextureView(&flat_rays),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 16,
-                    resource: wgpu::BindingResource::TextureView(around),
+                    resource: wgpu::BindingResource::TextureView(&extra),
                 },
             ],
         })

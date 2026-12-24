@@ -303,6 +303,15 @@ impl Workspace {
         }
     }
 
+    /// Whether a file has this class for C#, as "BigEnemy.cs" or "big enemy.cs".
+    fn has_script_class(&self, class: &str) -> bool {
+        let mut files = self.assets.iter().filter(|(_, name)| is_csharp(name));
+        files.any(|(_, file)| {
+            let name = Path::new(file).file_stem().unwrap_or_default();
+            class_name(&name.to_string_lossy()).eq_ignore_ascii_case(class)
+        })
+    }
+
     /// Creates a script file, and gives it to an object if there is one.
     pub fn new_script(
         &mut self,
@@ -311,13 +320,24 @@ impl Workspace {
         language: ScriptLanguage,
     ) -> Option<String> {
         let (file, text) = if language == ScriptLanguage::CSharp {
-            let taken = TAKEN.contains(&&*class_name(name));
-            let name = if taken { &format!("my {name}") } else { name };
-            let file = self.free_name("scripts", name, CSHARP_END);
-            // Two classes cannot have the same name, so use the file's.
-            let name = Path::new(&file).file_stem().unwrap_or_default();
-            let class = class_name(&name.to_string_lossy());
-            (file, CSHARP.replace("NAME", &class))
+            // The file is named like its class, as is usual in C#.
+            let (folder, name) = match name.rsplit_once('/') {
+                Some((folder, name)) => (format!("scripts/{folder}"), name),
+                None => ("scripts".into(), name),
+            };
+            let mut class = class_name(name);
+            if TAKEN.contains(&&*class) {
+                class.insert_str(0, "My");
+            }
+            // Two classes cannot have the same name, and neither can files.
+            let mut free = class.clone();
+            let mut number = 2;
+            while self.has_script_class(&free) {
+                free = format!("{class}{number}");
+                number += 1;
+            }
+            let file = format!("{folder}/{free}{CSHARP_END}");
+            (file, CSHARP.replace("NAME", &free))
         } else {
             let file = self.free_name("scripts", name, language.end());
             // Names in Lua only have simple letters.

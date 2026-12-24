@@ -275,6 +275,7 @@ fn new_csharp_scripts_have_a_class_of_their_own() {
     let files = [create("big enemy"), create("big enemy"), create("camera")];
     let classes = ["BigEnemy", "BigEnemy2", "MyCamera"];
     for (file, class) in files.iter().zip(classes) {
+        assert_eq!(*file, format!("scripts/{class}.cs"));
         let text = std::fs::read_to_string(folder.0.join(file)).unwrap();
         let start = format!("public class {class} : Script\n");
         assert!(text.starts_with(&start), "{file}: {text}");

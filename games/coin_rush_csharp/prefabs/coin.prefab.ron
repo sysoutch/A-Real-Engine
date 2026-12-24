@@ -5,7 +5,7 @@
             name: Some("Coin"),
             components: {
                 "Collider": (shape: Box(size: (1, 1, 1)), sensor: true),
-                "Scripts": [(file: "scripts/coin.cs")],
+                "Scripts": [(file: "scripts/Coin.cs")],
             },
         ),
         (

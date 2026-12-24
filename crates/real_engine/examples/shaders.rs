@@ -122,22 +122,7 @@ fn ground_picture() -> Image {
 
 /// Places worth looking from: a name, where the camera is and what it looks at.
 /// The number keys jump to them, and `--shot` takes a picture from each.
-const VIEWS: [(&str, Vec3, Vec3); 17] = [
-    (
-        "floor",
-        Vec3::new(FLOOR.x + 0.6, 2.6, FLOOR.y + 3.2),
-        Vec3::new(FLOOR.x + 0.2, 0.2, FLOOR.y + 0.2),
-    ),
-    (
-        "ball",
-        Vec3::new(FLOOR.x + 1.6, 1.7, FLOOR.y + 0.4),
-        Vec3::new(FLOOR.x - 1.0, 1.4, FLOOR.y - 1.4),
-    ),
-    (
-        "pond",
-        Vec3::new(-2.0, 1.4, 6.6),
-        Vec3::new(-0.4, -0.2, 3.6),
-    ),
+const VIEWS: [(&str, Vec3, Vec3); 14] = [
     (
         "bending",
         Vec3::new(-13.5, 3.4, 14.4),

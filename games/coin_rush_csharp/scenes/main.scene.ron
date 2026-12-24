@@ -22,7 +22,7 @@
                 "Transform": (translation: (0, 9, 11)),
                 "Camera": (),
                 "AudioListener": (ignore_z: false, pan_strength: 0.8),
-                "Scripts": [(file: "scripts/follow.cs")],
+                "Scripts": [(file: "scripts/Follow.cs")],
             },
         ),
         (
@@ -78,7 +78,7 @@
                 "CharacterController": (),
                 "Presence": (radius: 0.9),
                 "Footsteps": (),
-                "Scripts": [(file: "scripts/player.cs")],
+                "Scripts": [(file: "scripts/Player.cs")],
             },
         ),
         (
@@ -110,7 +110,7 @@
                 "Collider": (shape: Sphere(radius: 0.5)),
                 "RigidBody": (),
                 "Presence": (radius: 0.8),
-                "Scripts": [(file: "scripts/chaser.cs", values: {"speed": Number(3.0)})],
+                "Scripts": [(file: "scripts/Chaser.cs", values: {"speed": Number(3.0)})],
             },
         ),
         (
@@ -189,7 +189,7 @@
             name: Some("Interface"),
             components: {
                 "UiElement": (fill: (1, 1)),
-                "Scripts": [(file: "scripts/interface.cs")],
+                "Scripts": [(file: "scripts/Interface.cs")],
             },
         ),
         (
