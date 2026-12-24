@@ -15,11 +15,12 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   Intel graphics, so it is not proven that this was the cause.
   Checked with the release programs: a fresh computer, a second start, no Vulkan, a process that dies two or
   four times, a damaged game, no graphics library, and `editor_open` of the assistant. Version 0.4.1 is ready
-  with it, with a setup in `dist/installer`. Not published.
+  with it, with a setup in `dist/installer`. Published as release 0.4.1 on GitHub, checksum compared. The website
+  leads to it from the next deploy on.
 - The unfinished three.js layer (Taskitty 182) is on the local branch `three-js`, so that `main` can be released.
 - The website's download is at the top (Taskitty 186): the first button starts it, with version and size
   below, and the bar of every page has a Download button. `update.mjs` takes all of them from the
-  newest release, now 0.4.0. Checked in Chrome at six widths. Not live before the next deploy.
+  newest release, now 0.4.1. Checked in Chrome at six widths. Not live before the next deploy.
 - The kart preset has cars from the generator instead of the kart models, and players choose one
   of six kinds in eight colors, before driving and later with C or a button (Taskitty 184). Each
   kind has its own speed, acceleration and turning. 2D shows the same cars from straight above.
