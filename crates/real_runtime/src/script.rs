@@ -1,6 +1,6 @@
 //! Offers physics, sound and particles to scripts.
 
-use real_audio::{Audio, AudioSettings, Falloff, Group, Music, Play, Sound};
+use real_audio::{Audio, AudioSettings, AudioSource, Falloff, Group, Music, Play, Sound};
 use real_engine::prelude::*;
 use real_particles::{presets, ParticleEmitter};
 use real_physics::{
@@ -8,7 +8,9 @@ use real_physics::{
     Physics, PhysicsFilter, PhysicsHit, PhysicsSettings, Teleport, TriggerStarted, TriggerStopped,
     Velocity,
 };
-use real_script::{map, Args, Data, RunScripts, ScriptApi, ScriptEvent, ScriptEvents};
+use real_script::{
+    from_degrees, map, Args, Data, Options, RunScripts, ScriptApi, ScriptEvent, ScriptEvents,
+};
 
 pub(crate) fn plugin(app: &mut App) {
     let mut api = app.world.resource_mut::<ScriptApi>();
@@ -27,10 +29,15 @@ fn report_touches(
     physics: Res<Physics>,
     mut events: ResMut<ScriptEvents>,
 ) {
-    let mut report = |name: &'static str, a: Entity, b: Entity| {
+    let mut report = |name: &'static str, a: Entity, b: Entity, sensor: bool| {
         for (target, other) in [(a, b), (b, a)] {
             let body = |collider| physics.body_of(collider).unwrap_or(collider);
-            let arguments = vec![Data::Entity(body(other))];
+            // Scripts from Unity ask for more than the object.
+            let arguments = vec![
+                Data::Entity(body(other)),
+                Data::Bool(sensor),
+                Data::Entity(other),
+            ];
             let mut targets = vec![target];
             if body(target) != target {
                 targets.push(body(target));
@@ -45,16 +52,16 @@ fn report_touches(
         }
     };
     for hit in collided.read() {
-        report("on_touch", hit.a, hit.b);
+        report("on_touch", hit.a, hit.b, false);
     }
     for hit in entered.read() {
-        report("on_touch", hit.sensor, hit.other);
+        report("on_touch", hit.sensor, hit.other, true);
     }
     for hit in parted.read() {
-        report("on_leave", hit.a, hit.b);
+        report("on_leave", hit.a, hit.b, false);
     }
     for hit in left.read() {
-        report("on_leave", hit.sensor, hit.other);
+        report("on_leave", hit.sensor, hit.other, true);
     }
 }
 
@@ -65,6 +72,44 @@ fn filter(args: Args, index: usize) -> Result<PhysicsFilter, String> {
         exclude: args.maybe_entity(index)?,
         ..Default::default()
     })
+}
+
+/// What the last argument of the larger questions says.
+fn filter_options(args: Args<'_>, index: usize) -> Result<(PhysicsFilter, Options<'_>), String> {
+    let options = args.options(index)?;
+    let filter = PhysicsFilter {
+        mask: options.mask("mask")?,
+        sensors: options.flag("sensors", false)?,
+        exclude: options.entity("ignore")?,
+    };
+    Ok((filter, options))
+}
+
+/// A number is the radius of a ball, a vector the size of a box.
+fn shape(args: Args) -> Result<ColliderShape, String> {
+    Ok(match args.get(0) {
+        Data::Number(radius) => ColliderShape::Sphere {
+            radius: *radius as f32,
+        },
+        Data::Vector(size) => ColliderShape::Box { size: *size },
+        other => {
+            return Err(format!(
+                "argument 1 should be the radius of a ball or the size of a box, not {}",
+                other.kind()
+            ))
+        }
+    })
+}
+
+fn describe(physics: &Physics, hit: PhysicsHit) -> Data {
+    let object = physics.body_of(hit.entity).unwrap_or(hit.entity);
+    map([
+        ("object", object.into()),
+        ("collider", hit.entity.into()),
+        ("point", hit.point.into()),
+        ("normal", hit.normal.into()),
+        ("distance", hit.distance.into()),
+    ])
 }
 
 fn bodies(physics: &Physics, colliders: impl IntoIterator<Item = Entity>) -> Vec<Entity> {
@@ -114,6 +159,57 @@ fn physics(api: &mut ScriptApi) {
                     ("distance", hit.distance.into()),
                 ])
             }))
+        },
+    )
+    .function(
+        "physics.raycast_all",
+        "origin, direction, [options]",
+        "Everything in a direction, nearest first: a list of tables with `object`, `collider`, `point`, `normal` and `distance`. The collider is a part of the object, or the object itself. Options: `distance`, `mask` (the layers of colliders), `sensors` and `ignore`",
+        |world, args| {
+            let (origin, direction) = (args.vector(0)?, args.vector(1)?);
+            let (filter, options) = filter_options(args, 2)?;
+            let distance = options.number("distance", 1000.0)?;
+            let physics = world.resource::<Physics>();
+            let hits = BOTH.into_iter().flat_map(|dimension| {
+                physics.raycast_all(dimension, origin, direction, distance, filter)
+            });
+            let mut hits: Vec<PhysicsHit> = hits.collect();
+            hits.sort_by(|a, b| a.distance.total_cmp(&b.distance));
+            Ok(hits.into_iter().map(|hit| describe(physics, hit)).collect::<Vec<Data>>())
+        },
+    )
+    .function(
+        "physics.sweep",
+        "what, place, direction, [options]",
+        "Moves a ball or a box and gives the first thing it bumps into, or nil: a table as in `physics.raycast_all`. `what` is the radius of a ball or the size of a box. Options: `rotation`, `distance`, `mask`, `sensors` and `ignore`",
+        |world, args| {
+            let shape = shape(args)?;
+            let (place, direction) = (args.vector(1)?, args.vector(2)?);
+            let (filter, options) = filter_options(args, 3)?;
+            let distance = options.number("distance", 1000.0)?;
+            let rotation = from_degrees(options.vector("rotation")?.unwrap_or_default());
+            let physics = world.resource::<Physics>();
+            let hits = BOTH.into_iter().filter_map(|dimension| {
+                physics.shape_cast(dimension, &shape, place, rotation, direction, distance, filter)
+            });
+            let hit = hits.min_by(|a, b| a.distance.total_cmp(&b.distance));
+            Ok(hit.map(|hit| describe(physics, hit)))
+        },
+    )
+    .function(
+        "physics.overlap",
+        "what, place, [options]",
+        "A list of the objects with a collider that reach into a ball or a box. `what` is the radius of a ball or the size of a box. Options: `rotation`, `mask`, `sensors` and `ignore`",
+        |world, args| {
+            let shape = shape(args)?;
+            let place = args.vector(1)?;
+            let (filter, options) = filter_options(args, 2)?;
+            let rotation = from_degrees(options.vector("rotation")?.unwrap_or_default());
+            let physics = world.resource::<Physics>();
+            let found = BOTH
+                .into_iter()
+                .flat_map(|dimension| physics.overlap(dimension, &shape, place, rotation, filter));
+            Ok(bodies(physics, found))
         },
     )
     .function(
@@ -306,6 +402,24 @@ fn effects(api: &mut ScriptApi) {
             Ok(())
         },
     )
+    .get("playing", "Whether the object's AudioSource makes a sound now", |world, entity| {
+        let source = world.get::<AudioSource>(entity);
+        Ok(source.is_some_and(|source| !source.paused && !source.finished()))
+    })
+    .method("tune", "options", "Changes how the object's AudioSource sounds while it plays. `set` would start it from the beginning. Options: `volume`, `pitch`, `pan`, `paused`, and `restart`, which does start it from the beginning", |world, entity, args| {
+        let options = args.options(0)?;
+        let mut source = world
+            .get_mut::<AudioSource>(entity)
+            .ok_or("this object has no AudioSource")?;
+        source.volume = options.number("volume", source.volume)?;
+        source.pitch = options.number("pitch", source.pitch)?;
+        source.pan = options.number("pan", source.pan)?;
+        source.paused = options.flag("paused", source.paused)?;
+        if options.flag("restart", false)? {
+            source.restart();
+        }
+        Ok(())
+    })
     .method("emit", "on", "Starts or stops the object's ParticleEmitter", |world, entity, args| {
         let on = args.flag(0)?;
         let mut emitter = world

@@ -659,6 +659,7 @@ const fileOf = new WeakMap(); // by class, also those of old versions
 const usual = new WeakMap(); // the simple fields of a new script, by class
 const byObject = new Map(); // lists of states, by object
 let order = []; // all states, oldest first
+let resting = new Set(); // objects that are not active
 
 function classOf(file) {
   if (classes.has(file)) return classes.get(file);
@@ -822,7 +823,7 @@ return {
     for (let index = from; index < order.length; index++) {
       position = index;
       const state = order[index];
-      if (!state.self || state.failed) continue;
+      if (!state.self || state.failed || resting.has(state.entity)) continue;
       if (method === "start") {
         if (!state.started) {
           state.started = true;
@@ -845,7 +846,13 @@ return {
     return position + 1;
   },
 
+  /** Scripts of objects that are not active do nothing. */
+  rest(...ids) {
+    resting = new Set(ids.map(received));
+  },
+
   deliver(target, method, ...values) {
+    if (resting.has(received(target))) return;
     const name = camel(method);
     const all = values.map(received);
     for (const state of [...(byObject.get(received(target)) ?? [])]) {

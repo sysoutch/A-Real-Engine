@@ -136,6 +136,26 @@ impl<'a> Options<'a> {
         }
     }
 
+    /// The bits of a number, or all of them. A smaller type would round them.
+    pub fn mask(&self, name: &str) -> Result<u32, String> {
+        match self.get(name) {
+            Data::Nil => Ok(u32::MAX),
+            Data::Number(value) => Ok(*value as i64 as u32),
+            other => Err(format!("`{name}` should be a number, not {}", other.kind())),
+        }
+    }
+
+    pub fn entity(&self, name: &str) -> Result<Option<Entity>, String> {
+        match self.get(name) {
+            Data::Nil => Ok(None),
+            Data::Entity(value) => Ok(Some(*value)),
+            other => Err(format!(
+                "`{name}` should be an object, not {}",
+                other.kind()
+            )),
+        }
+    }
+
     pub fn flag(&self, name: &str, usual: bool) -> Result<bool, String> {
         match self.get(name) {
             Data::Nil => Ok(usual),

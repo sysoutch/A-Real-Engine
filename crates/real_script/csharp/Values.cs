@@ -99,6 +99,7 @@ public readonly struct Data
     public static implicit operator Data(Entity value) => value is null ? default : new(Kinds.Entity, inner: value);
     public static implicit operator Data(bool? value) => value is bool some ? some : default(Data);
     public static implicit operator Data(float? value) => value is float some ? some : default(Data);
+    public static implicit operator Data(uint? value) => value is uint some ? (double)some : default(Data);
     public static implicit operator Data(Vector? value) => value is Vector some ? some : default(Data);
     public static implicit operator Data(List<Data> value) => new(Kinds.List, inner: value);
     public static implicit operator Data(Dictionary<string, Data> value) => new(Kinds.Map, inner: value);
@@ -160,6 +161,12 @@ public readonly struct Data
             case string text: return text;
             case Vector vector: return vector;
             case Entity entity: return entity;
+            case UnityEngine.GameObject thing: return thing.Entity;
+            case UnityEngine.Component part: return part.Entity;
+            case UnityEngine.Vector3 vector: return UnityEngine.Mirror.ToEngine(vector);
+            case UnityEngine.Vector2 vector: return new Vector(vector.x, vector.y);
+            case UnityEngine.Quaternion turn: return UnityEngine.Mirror.AnglesToEngine(turn);
+            case UnityEngine.Color color: return color.ToEngine();
             case Enum name: return name.ToString();
             case char letter: return letter.ToString();
             case byte or sbyte or short or ushort or int or uint or long or ulong or float or double or decimal:
@@ -199,6 +206,9 @@ public readonly struct Data
         if (type == typeof(Entity)) return Entity;
         if (type == typeof(string)) return Kind == Kinds.Number ? Value.ToString() : Text;
         if (type == typeof(bool)) return Bool;
+        if (type == typeof(UnityEngine.GameObject)) return Entity is { } thing ? new UnityEngine.GameObject(thing) : null;
+        if (type == typeof(UnityEngine.Vector3)) return UnityEngine.Mirror.ToUnity(Vector);
+        if (type == typeof(UnityEngine.Vector2)) return new UnityEngine.Vector2(Vector.X, Vector.Y);
         if (type.IsPrimitive) return Convert.ChangeType(Double, type);
         if (type == typeof(object))
             return Kind switch

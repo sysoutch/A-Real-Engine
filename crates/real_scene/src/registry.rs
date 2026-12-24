@@ -21,6 +21,7 @@ pub(crate) struct Entry {
     pub save: Arc<SaveFn>,
     pub load: Arc<LoadFn>,
     remove: fn(&mut World, Entity),
+    has: fn(&World, Entity) -> bool,
     open: Arc<OpenFn>,
     close: Arc<CloseFn>,
 }
@@ -126,6 +127,7 @@ impl Registry {
             remove: |world, entity| {
                 world.entity_mut(entity).remove::<T>();
             },
+            has: |world, entity| world.get::<T>(entity).is_some(),
             open: Arc::new(|text| {
                 let data: F = text.into_rust().map_err(|error| error.to_string())?;
                 Value::describe(&data).map_err(|error| error.to_string())
@@ -182,6 +184,11 @@ impl Registry {
         name: &str,
     ) -> Result<Option<Box<RawValue>>, LoadError> {
         (self.entry(name)?.save)(world, entity)
+    }
+
+    /// Whether an entity has the component, without reading it.
+    pub fn has(&self, world: &World, entity: Entity, name: &str) -> Result<bool, LoadError> {
+        Ok((self.entry(name)?.has)(world, entity))
     }
 
     pub fn remove(&self, world: &mut World, entity: Entity, name: &str) {

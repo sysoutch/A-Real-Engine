@@ -2,6 +2,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use bevy_ecs::entity_disabling::Disabled;
+use bevy_ecs::query::Allow;
 use real_engine::prelude::*;
 use ron::ser::PrettyConfig;
 use ron::value::RawValue;
@@ -241,7 +243,7 @@ pub fn change(world: &mut World, name: &str) -> Result<SceneId, SceneError> {
     crate::loading::finish(world, name);
     type Object = Or<(With<Transform>, With<Name>, With<SceneId>)>;
     let old: Vec<Entity> = world
-        .query_filtered::<Entity, (Object, Without<Generated>)>()
+        .query_filtered::<Entity, (Object, Without<Generated>, Allow<Disabled>)>()
         .iter(world)
         .filter(|&entity| !is_kept(world, entity))
         .collect();
@@ -274,7 +276,7 @@ pub fn match_name<'a>(
 /// Removes everything a scene added.
 pub fn unload(world: &mut World, id: SceneId) {
     let members: Vec<Entity> = world
-        .query::<(Entity, &SceneId)>()
+        .query_filtered::<(Entity, &SceneId), Allow<Disabled>>()
         .iter(world)
         .filter(|(_, member)| **member == id)
         .map(|(entity, _)| entity)
@@ -384,6 +386,76 @@ fn check_parents(scene: &Scene) -> Result<(), SceneError> {
     Ok(())
 }
 
+/// One entity as it is written in a scene, without its parent.
+fn describe(
+    world: &mut World,
+    registry: &Registry,
+    entity: Entity,
+) -> Result<SceneEntity, SceneError> {
+    let name = world.get::<Name>(entity).map(|name| name.to_string());
+    let prefab = world.get::<Prefab>(entity).map(|prefab| prefab.0.clone());
+    let mut components = world
+        .get::<UnknownComponents>(entity)
+        .map(|unknown| unknown.0.clone())
+        .unwrap_or_default();
+    for (component, entry) in &registry.entries {
+        let value = (entry.save)(world, entity).map_err(|problem| SceneError::Component {
+            entity: name.clone().unwrap_or_else(|| entity.to_string()),
+            component: component.clone(),
+            problem,
+        })?;
+        if let Some(value) = value {
+            components.insert(component.clone(), value);
+        }
+    }
+    Ok(SceneEntity {
+        name,
+        parent: None,
+        prefab,
+        components,
+    })
+}
+
+/// Adds an entity like another one, with everything inside of it as it is now.
+/// What a prefab brought along comes from the prefab again. Gives each entity
+/// that was copied with its copy, beginning with `entity`.
+pub fn copy(world: &mut World, entity: Entity) -> Result<Vec<(Entity, Entity)>, SceneError> {
+    let registry = world.resource::<Registry>().clone();
+    let mut scene = Scene {
+        version: VERSION,
+        environment: None,
+        entities: Vec::new(),
+    };
+    let mut originals = Vec::new();
+    let mut open = vec![(entity, None, false)];
+    while let Some((entity, parent, in_prefab)) = open.pop() {
+        if world.get::<Generated>(entity).is_some() {
+            continue;
+        }
+        let mut inside = (parent, in_prefab);
+        if !in_prefab || world.get::<FromPrefab>(entity).is_none() {
+            let mut description = describe(world, &registry, entity)?;
+            description.parent = parent;
+            inside = (Some(originals.len()), description.prefab.is_some());
+            originals.push(entity);
+            scene.entities.push(description);
+        }
+        let children = world.get::<Children>(entity);
+        let children = children.into_iter().flatten().rev();
+        open.extend(children.map(|child| (*child, inside.0, inside.1)));
+    }
+    let id = spawn(world, &scene)?;
+    let mut copies: Vec<(usize, Entity)> = world
+        .query_filtered::<(Entity, &SceneId, &FileOrder), Allow<Disabled>>()
+        .iter(world)
+        .filter(|(_, member, _)| **member == id)
+        .map(|(entity, _, order)| (order.0, entity))
+        .collect();
+    copies.sort();
+    let copies = copies.into_iter().map(|(_, copy)| copy);
+    Ok(originals.into_iter().zip(copies).collect())
+}
+
 /// Turns the entities of a loaded scene back into a file. Pass `None` to save
 /// every named or registered entity in the world.
 pub fn capture(world: &mut World, id: Option<SceneId>) -> Result<Scene, SceneError> {
@@ -402,32 +474,12 @@ pub fn capture(world: &mut World, id: Option<SceneId>) -> Result<Scene, SceneErr
 
     let mut kept = Vec::new();
     for (_, _, entity) in entities {
-        let name = world.get::<Name>(entity).map(|name| name.to_string());
-        let prefab = world.get::<Prefab>(entity).map(|prefab| prefab.0.clone());
-        let mut components = world
-            .get::<UnknownComponents>(entity)
-            .map(|unknown| unknown.0.clone())
-            .unwrap_or_default();
-        for (component, entry) in &registry.entries {
-            let value = (entry.save)(world, entity).map_err(|problem| SceneError::Component {
-                entity: name.clone().unwrap_or_else(|| entity.to_string()),
-                component: component.clone(),
-                problem,
-            })?;
-            if let Some(value) = value {
-                components.insert(component.clone(), value);
-            }
-        }
-        if name.is_some() || prefab.is_some() || !components.is_empty() {
-            kept.push((
-                entity,
-                SceneEntity {
-                    name,
-                    parent: None,
-                    prefab,
-                    components,
-                },
-            ));
+        let description = describe(world, &registry, entity)?;
+        if description.name.is_some()
+            || description.prefab.is_some()
+            || !description.components.is_empty()
+        {
+            kept.push((entity, description));
         }
     }
 

@@ -11,7 +11,11 @@ namespace RealEngine;
 public readonly record struct Ray(Vector Origin, Vector Direction);
 
 /// <summary>The first thing in a direction.</summary>
-public sealed record RayHit(Entity Object, Vector Point, Vector Normal, float Distance);
+public sealed record RayHit(Entity Object, Vector Point, Vector Normal, float Distance)
+{
+    /// <summary>The part of the object that was hit, or the object itself. Known after <see cref="Physics.RaycastAll"/> and <see cref="Physics.Sweep(float, Vector, Vector, float?, uint?, bool, Entity)"/>.</summary>
+    public Entity Collider { get; init; } = Object;
+}
 
 /// <summary>Can be used without its name: <c>Find("Player")</c>.</summary>
 public static class Engine
@@ -20,6 +24,8 @@ public static class Engine
     public static Entity Find(string name) => Host.Function("find", name).Entity;
     /// <summary>All objects with this name.</summary>
     public static Entity[] FindAll(string name) => Entities(Host.Function("find_all", name));
+    /// <summary>All objects that have a component, such as "Camera".</summary>
+    public static Entity[] FindWith(string component) => Entities(Host.Function("find_with", component));
     /// <summary>"windows", "macos", "linux", "android", "ios" or "web".</summary>
     public static string Platform() => Host.Function("platform").Text;
     /// <summary>Ends the game.</summary>
@@ -108,6 +114,8 @@ public static class Camera
 {
     /// <summary>Where the mouse is in a 2D world.</summary>
     public static Vector Mouse() => Host.Function("camera.mouse").Vector;
+    /// <summary>How many pixels wide and high the picture is, as X and Y. For places such as <see cref="Input.Cursor"/>.</summary>
+    public static Vector Pixels() => Host.Function("camera.pixels").Vector;
     /// <summary>What the camera sees at a place on screen in pixels, or under the mouse.</summary>
     public static Ray Ray(Vector? pixels = null)
     {
@@ -136,6 +144,28 @@ public static class Physics
     /// <summary>The objects with a collider that reach into a ball or circle.</summary>
     public static Entity[] Near(Vector place, float radius, Entity ignore = null) =>
         Engine.Entities(Host.Function("physics.near", place, radius, ignore));
+    /// <summary>Everything in a direction, nearest first. <paramref name="mask"/> says which layers of colliders count.</summary>
+    public static RayHit[] RaycastAll(Vector origin, Vector direction, float? distance = null, uint? mask = null, bool sensors = false, Entity ignore = null) =>
+        Host.Function("physics.raycast_all", origin, direction, Filter(distance, mask, sensors, ignore, null)).List.Select(Hit).ToArray();
+    /// <summary>Moves a ball and gives the first thing it bumps into, or null.</summary>
+    public static RayHit Sweep(float radius, Vector place, Vector direction, float? distance = null, uint? mask = null, bool sensors = false, Entity ignore = null) =>
+        Hit(Host.Function("physics.sweep", radius, place, direction, Filter(distance, mask, sensors, ignore, null)));
+    /// <summary>Moves a box and gives the first thing it bumps into, or null.</summary>
+    public static RayHit Sweep(Vector size, Vector place, Vector direction, float? distance = null, uint? mask = null, bool sensors = false, Entity ignore = null, Vector? rotation = null) =>
+        Hit(Host.Function("physics.sweep", size, place, direction, Filter(distance, mask, sensors, ignore, rotation)));
+    /// <summary>The objects with a collider that reach into a ball or circle. Without <paramref name="sensors"/>, only solid ones.</summary>
+    public static Entity[] Overlap(float radius, Vector place, uint? mask = null, bool sensors = false, Entity ignore = null) =>
+        Engine.Entities(Host.Function("physics.overlap", radius, place, Filter(null, mask, sensors, ignore, null)));
+    /// <summary>The objects with a collider that reach into a box.</summary>
+    public static Entity[] Overlap(Vector size, Vector place, uint? mask = null, bool sensors = false, Entity ignore = null, Vector? rotation = null) =>
+        Engine.Entities(Host.Function("physics.overlap", size, place, Filter(null, mask, sensors, ignore, rotation)));
+
+    static Data Filter(float? distance, uint? mask, bool sensors, Entity ignore, Vector? rotation) => Engine.Options(
+        ("distance", distance), ("mask", mask), ("sensors", sensors), ("ignore", ignore), ("rotation", rotation));
+
+    static RayHit Hit(Data hit) => hit.IsNil ? null
+        : new RayHit(hit["object"].Entity, hit["point"].Vector, hit["normal"].Vector, hit["distance"].Number) { Collider = hit["collider"].Entity };
+
     public static void SetGravity(Vector gravity) => Host.Function("physics.set_gravity", gravity);
 }
 
@@ -345,6 +375,8 @@ public sealed class Entity : IEquatable<Entity>
     /// <summary>In degrees around X, Y and Z.</summary>
     public Vector Rotation { get => Get("rotation").Vector; set => Set("rotation", value); }
     public Vector Scale { get => Get("scale").Vector; set => Set("scale", value); }
+    /// <summary>Whether it takes part in the game, with everything inside. If false, it is neither seen, heard nor touched, its scripts rest, and <see cref="Engine.Find"/> does not find it.</summary>
+    public bool Active { get => Get("active").Bool; set => Set("active", value); }
     /// <summary>The object it belongs to, or null.</summary>
     public Entity Parent { get => Get("parent").Entity; set => Set("parent", value); }
     public Entity[] Children => Engine.Entities(Get("children"));
@@ -423,6 +455,13 @@ public sealed class Entity : IEquatable<Entity>
     public void SetForce(Vector force) => Method("set_force", force);
     /// <summary>Changes the opacity of an interface element and everything inside over some time.</summary>
     public void Fade(float opacity, float seconds = 0.3f) => Method("fade", opacity, seconds);
+    /// <summary>Whether the object's AudioSource makes a sound now.</summary>
+    public bool Playing => Get("playing").Bool;
+    /// <summary>Changes how the object's AudioSource sounds while it plays. <see cref="SetComponent"/> would start it from the beginning, and so does <paramref name="restart"/>.</summary>
+    public void Tune(float? volume = null, float? pitch = null, float? pan = null, bool? paused = null, bool? restart = null) =>
+        Method("tune", Engine.Options(("volume", volume), ("pitch", pitch), ("pan", pan), ("paused", paused), ("restart", restart)));
+    /// <summary>Adds another object like this one, with everything inside, and gives it. It has no parent. Its scripts begin anew with the values from the editor.</summary>
+    public Entity Copy(Vector? position = null, Vector? rotation = null) => Method("copy", position, rotation).Entity;
     /// <summary>Starts or stops the object's ParticleEmitter.</summary>
     public void Emit(bool on) => Method("emit", on);
 

@@ -1,5 +1,6 @@
 //! Functions for scripts that only need the engine itself.
 
+use bevy_ecs::entity_disabling::Disabled;
 use real_engine::glam::EulerRot;
 use real_engine::prelude::*;
 use real_scene::{Loading, Prefabs, Registry, SceneEntity, Scenes};
@@ -100,7 +101,8 @@ fn read(world: &World, entity: Entity) -> Transform {
     world.get::<Transform>(entity).copied().unwrap_or_default()
 }
 
-fn from_degrees(degrees: Vec3) -> Quat {
+/// As the rotation of objects: around Z first, then X, then Y.
+pub fn from_degrees(degrees: Vec3) -> Quat {
     let angles = degrees * std::f32::consts::PI / 180.0;
     Quat::from_euler(EulerRot::YXZ, angles.y, angles.x, angles.z)
 }
@@ -122,7 +124,37 @@ fn set_parent(world: &mut World, entity: Entity, parent: Option<Entity>) -> Resu
         Some(parent) => world.entity_mut(entity).insert(ChildOf(parent)),
         None => world.entity_mut(entity).remove::<ChildOf>(),
     };
+    show_active(world, entity);
     Ok(())
+}
+
+/// Marks an object that a script took out of the game. Everything inside it is
+/// out as well.
+#[derive(Component)]
+struct Inactive;
+
+/// Gives [`Disabled`] to what is out of the game, below `entity` too. No system
+/// finds such objects, so they are neither drawn, heard nor touched.
+fn show_active(world: &mut World, entity: Entity) {
+    let parent = world.get::<ChildOf>(entity).map(ChildOf::parent);
+    let above = parent.is_some_and(|parent| is_resting(world, parent));
+    let mut open = vec![(entity, above)];
+    while let Some((entity, above)) = open.pop() {
+        let out = above || world.get::<Inactive>(entity).is_some();
+        if out != is_resting(world, entity) {
+            match out {
+                true => world.entity_mut(entity).insert(Disabled),
+                false => world.entity_mut(entity).remove::<Disabled>(),
+            };
+        }
+        let children = world.get::<Children>(entity);
+        open.extend(children.into_iter().flatten().map(|child| (*child, out)));
+    }
+}
+
+/// Whether an object is out of the game, so that its scripts rest.
+pub(crate) fn is_resting(world: &World, entity: Entity) -> bool {
+    world.get::<Disabled>(entity).is_some()
 }
 
 fn spawn(world: &mut World, args: Args) -> Result<Entity, String> {
@@ -322,6 +354,10 @@ fn input(api: &mut ScriptApi) {
             map([("origin", origin.into()), ("direction", direction.into())])
         }))
     })
+    .function("camera.pixels", "", "How many pixels wide and high the picture is, as X and Y. For places such as `input.cursor`", |world, _| {
+        let window = world.resource::<WindowState>();
+        Ok(Vec3::new(window.width as f32, window.height as f32, 0.0))
+    })
     .function("camera.mouse", "", "Where the mouse is in a 2D world", |world, _| {
         let point = world.resource::<Input>().cursor;
         Ok(camera_ray(world, point)
@@ -489,6 +525,19 @@ fn game(api: &mut ScriptApi) {
     .function("find_all", "name", "A list of all objects with this name", |world, args| {
         Ok(named(world, args.text(0)?))
     })
+    .function("find_with", "component", "A list of all objects that have a component, such as `\"Camera\"`", |world, args| {
+        let registry = world.resource::<Registry>().clone();
+        let name = args.text(0)?;
+        // Parts of an interface have no place of their own.
+        let objects: Vec<Entity> = world.query::<Entity>().iter(world).collect();
+        let mut found = Vec::new();
+        for entity in objects {
+            if registry.has(world, entity, name)? {
+                found.push(entity);
+            }
+        }
+        Ok(found)
+    })
     .function("spawn", "what, [position], [rotation]", "Adds an object: the name of a prefab, or a table of components such as `{ name = \"Box\", MeshRenderer = {} }`", spawn);
 }
 
@@ -545,6 +594,34 @@ fn objects(api: &mut ScriptApi) {
     .get("up", "The direction above it, with a length of 1", |world, entity| {
         let matrix = world_matrix(world, entity);
         Ok(matrix.transform_vector3(Vec3::Y).normalize_or_zero())
+    })
+    .method("copy", "[position], [rotation]", "Adds another object like this one, with everything inside, and gives it. It has no parent. Its scripts begin anew with the values from the editor", |world, entity, args| {
+        let copies = real_scene::copy(world, entity).map_err(|error| error.to_string())?;
+        for &(from, to) in &copies {
+            if world.get::<Inactive>(from).is_some() {
+                world.entity_mut(to).insert(Inactive);
+            }
+        }
+        let copy = copies[0].1;
+        if let Some(position) = args.maybe_vector(0)? {
+            transform(world, copy)?.translation = position;
+        }
+        if let Some(rotation) = args.maybe_vector(1)? {
+            transform(world, copy)?.rotation = from_degrees(rotation);
+        }
+        show_active(world, copy);
+        Ok(copy)
+    })
+    .get("active", "Whether the object takes part in the game, with everything inside. If `false`, it is neither seen, heard nor touched, its scripts rest, and `find` does not find it", |world, entity| {
+        Ok(world.get::<Inactive>(entity).is_none())
+    })
+    .set("active", |world, entity, args| {
+        match args.flag(0)? {
+            true => world.entity_mut(entity).remove::<Inactive>(),
+            false => world.entity_mut(entity).insert(Inactive),
+        };
+        show_active(world, entity);
+        Ok(())
     })
     .get("parent", "The object it belongs to, or nil", |world, entity| {
         Ok(world.get::<ChildOf>(entity).map(ChildOf::parent))

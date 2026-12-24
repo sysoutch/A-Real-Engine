@@ -13,11 +13,12 @@ use bevy_ecs::query::QueryState;
 use real_engine::prelude::*;
 
 use crate::api::{Item, ScriptApi};
+use crate::core::is_resting;
 use crate::data::Data;
 use crate::dotnet::{self, Build};
 use crate::{
-    describe, is_csharp, post, settings_from, Language, Letters, ScriptEvent, ScriptFiles, Scripts,
-    Settings,
+    describe, is_csharp, new_resting, post, settings_from, Language, Letters, ScriptEvent,
+    ScriptFiles, Scripts, Settings,
 };
 
 /// [`Data`] as both sides see it in memory.
@@ -52,6 +53,7 @@ enum Op {
     Run,
     Deliver,
     Properties,
+    Rest,
 }
 
 // Calls to the engine that scripts do not see.
@@ -59,6 +61,8 @@ const SCRIPTS: i32 = -1;
 const REPORT: i32 = -2;
 const LOG: i32 = -3;
 const SEND: i32 = -4;
+const RESTING: i32 = -5;
+const IS_PREFAB: i32 = -6;
 
 const COMPILING: &str = "The C# scripts are being compiled…";
 
@@ -240,6 +244,16 @@ impl Lent<'_> {
                     log::error!("{file}: {problem}");
                 }
             }
+            (RESTING, _) => {
+                let known = self.known.iter().copied();
+                let resting = known.filter(|one| is_resting(self.world, *one));
+                return Ok(resting.collect::<Vec<_>>().into());
+            }
+            (IS_PREFAB, _) => {
+                let names = self.world.resource::<real_scene::Prefabs>().0.keys();
+                let found = real_scene::match_name(names.map(String::as_str), text(0));
+                return Ok(found.is_some().into());
+            }
             (LOG, _) => log::info!("{}", text(0)),
             (SEND, [Data::Entity(target), Data::Text(name), Data::List(arguments)]) => {
                 post(self.world, Language::CSharp, *target, name, arguments);
@@ -258,6 +272,7 @@ struct Runtime {
     items: Vec<Item>,
     /// Objects whose scripts were created.
     known: HashSet<Entity>,
+    resting: Vec<Entity>,
     scripted: QueryState<Entity, With<Scripts>>,
     /// The version of [`ScriptFiles`] that was looked at.
     version: u64,
@@ -304,6 +319,7 @@ impl Runtime {
             number,
             items,
             known: HashSet::new(),
+            resting: Vec::new(),
             scripted: world.query_filtered(),
             version: u64::MAX,
             next: None,
@@ -415,6 +431,9 @@ impl Runtime {
             .collect();
         if !new.is_empty() {
             self.enter(world, Op::Create, vec![new.into()])?;
+        }
+        if let Some(resting) = new_resting(world, &self.known, &mut self.resting) {
+            self.enter(world, Op::Rest, vec![resting.into()])?;
         }
         let run = |method: &str, delta: f32| vec![method.into(), delta.into()];
         self.enter(world, Op::Run, run("start", 0.0))?;

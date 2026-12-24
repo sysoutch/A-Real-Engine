@@ -30,7 +30,7 @@ use serde::{Deserialize, Serialize};
 
 pub use crate::api::{Item, Kind, ScriptApi};
 pub use crate::component::merge;
-pub use crate::core::{camera_ray, is_two_d, key_named, world_matrix};
+pub use crate::core::{camera_ray, from_degrees, is_two_d, key_named, world_matrix};
 pub use crate::data::{map, Args, Data, Options};
 pub use crate::js::{signatures, type_definitions, without_types};
 pub use crate::saves::Saves;
@@ -87,8 +87,13 @@ fn settings_from(world: &World, file: &str, answer: Data) -> Vec<(String, Proper
         .split(|c: char| !c.is_alphanumeric() && c != '_')
         .collect();
     settings.sort_by_cached_key(|(name, _)| {
-        let place = words.iter().position(|word| word == name);
-        (place.unwrap_or(usize::MAX), name.clone())
+        // "drops.coins" is a field inside of another one.
+        let place = |part: Option<&str>| {
+            let place = words.iter().position(|word| Some(*word) == part);
+            place.unwrap_or(usize::MAX)
+        };
+        let mut parts = name.split('.');
+        (place(parts.next()), place(parts.next_back()), name.clone())
     });
     settings
 }
@@ -146,6 +151,23 @@ fn describe(scripts: &Scripts, language: Language) -> Data {
         ])
     };
     Data::List(scripts.0.iter().filter(wanted).map(describe).collect())
+}
+
+/// Which objects are not active, so that their scripts do nothing. `None` if
+/// that is as `before`.
+fn new_resting<'a>(
+    world: &World,
+    known: impl IntoIterator<Item = &'a Entity>,
+    before: &mut Vec<Entity>,
+) -> Option<Vec<Entity>> {
+    let known = known.into_iter().copied();
+    let mut resting: Vec<Entity> = known.filter(|one| core::is_resting(world, *one)).collect();
+    resting.sort_unstable();
+    if resting == *before {
+        return None;
+    }
+    before.clone_from(&resting);
+    Some(resting)
 }
 
 /// A call from a script in one language to those in another. They cannot run

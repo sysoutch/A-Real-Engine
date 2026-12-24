@@ -27,7 +27,8 @@ use self::host::Host;
 use crate::api::{Item, Kind, ScriptApi};
 use crate::data::{map, Data};
 use crate::{
-    describe, post, settings_from, Language, Letters, ScriptEvent, ScriptFiles, Scripts, Settings,
+    describe, new_resting, post, settings_from, Language, Letters, ScriptEvent, ScriptFiles,
+    Scripts, Settings,
 };
 
 pub use self::types::{signatures, type_definitions, without_types};
@@ -246,6 +247,7 @@ struct Runtime {
     items: Vec<Item>,
     /// Objects whose scripts were created.
     known: HashSet<Entity>,
+    resting: Vec<Entity>,
     scripted: QueryState<Entity, With<Scripts>>,
     /// The version of [`ScriptFiles`] that is loaded.
     version: u64,
@@ -259,6 +261,7 @@ impl Runtime {
             host: Host::new(PRELUDE, &introduction(&items))?,
             items,
             known: HashSet::new(),
+            resting: Vec::new(),
             scripted: world.query_filtered(),
             version: world.resource::<ScriptFiles>().version,
             settings: BTreeMap::new(),
@@ -365,6 +368,10 @@ impl Runtime {
         }
         if !new.is_empty() {
             self.try_enter(world, "create", &new)?;
+        }
+        if let Some(resting) = new_resting(world, &self.known, &mut self.resting) {
+            let resting: Vec<Data> = resting.into_iter().map(Data::from).collect();
+            self.try_enter(world, "rest", &resting)?;
         }
         self.run_all(world, "start", 0.0)?;
         for (target, name, arguments) in events {

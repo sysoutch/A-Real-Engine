@@ -15,7 +15,7 @@ pub use loading::{change_when_ready, show_next_scene, Loading, LoadingHooks};
 pub use registry::{Hint, LoadError, Registry};
 pub use save::{SaveError, SaveStore};
 pub use scene::{
-    capture, change, match_name, spawn, spawn_one, unload, FromPrefab, Keep, Prefab, Prefabs,
+    capture, change, copy, match_name, spawn, spawn_one, unload, FromPrefab, Keep, Prefab, Prefabs,
     Scene, SceneEntity, SceneError, SceneId, Scenes, UnknownComponents, VERSION,
 };
 pub use value::{Choices, Problem, Value};

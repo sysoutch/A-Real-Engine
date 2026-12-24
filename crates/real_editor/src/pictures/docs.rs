@@ -30,10 +30,11 @@ const CLIP: (u32, u32) = (1280, 720);
 
 type Part = fn(&mut Robot, &Path) -> Done;
 
-const PARTS: [(&str, Part); 10] = [
+const PARTS: [(&str, Part); 11] = [
     ("projects", projects),
     ("assistant", assistant),
     ("scripting", scripting),
+    ("unity", unity),
     ("rust", rust),
     ("models", models),
     ("shaders", shaders),
@@ -391,6 +392,39 @@ const WRONG_CSHARP: &str = "public class Door : Script
 }
 ";
 
+const UNITY: &str = "using UnityEngine;
+
+public class PlayerController : MonoBehaviour
+{
+    [Header(\"Movement\")]
+    [SerializeField] private float speed = 5f;
+    [SerializeField] private float jumpForce = 6f;
+    [SerializeField] private Color trailColor = Color.cyan;
+    public Transform target;
+    public bool canDoubleJump;
+
+    private Rigidbody rb;
+
+    private void Awake()
+    {
+        rb = GetComponent<Rigidbody>();
+    }
+
+    private void Update()
+    {
+        if (Input.GetKeyDown(KeyCode.Space))
+            rb.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
+    }
+
+    private void FixedUpdate()
+    {
+        float x = Input.GetAxis(\"Horizontal\");
+        float z = Input.GetAxis(\"Vertical\");
+        rb.velocity = new Vector3(x * speed, rb.velocity.y, z * speed);
+    }
+}
+";
+
 /// A plain floor and a wall behind it, so that nothing distracts from what
 /// moves in front of them.
 fn stage(robot: &mut Robot) -> Done {
@@ -541,6 +575,27 @@ fn scripting(robot: &mut Robot, folder: &Path) -> Done {
     robot.workspace().stop();
     robot.wait(2);
     Ok(())
+}
+
+/// A script from Unity, just as it is, plays in the editor.
+fn unity(robot: &mut Robot, folder: &Path) -> Done {
+    robot.make(
+        folder,
+        &Recipe::new("From Unity", Kind::ThreeD, Game::Empty),
+    )?;
+    let ball = find_by_name(&robot.workspace().document, "Ball").ok_or("no ball")?;
+    let file = "scripts/PlayerController.cs";
+    robot.write(file, UNITY)?;
+    robot.workspace().refresh();
+    robot.workspace().add_script(ball, file);
+    robot.workspace().select(ball, false);
+    robot.workspace().open_script(file);
+    // The compiler works on its own, and the inspector waits for it.
+    for _ in 0..80 {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        robot.wait(1);
+    }
+    robot.save_picture(&folder.join("unity.png"))
 }
 
 /// Puts the game's camera somewhere, looking along -Z and down by `pitch`.

@@ -13,7 +13,8 @@ use real_engine::prelude::*;
 use crate::api::{Item, Kind, ScriptApi};
 use crate::data::{map, Data};
 use crate::{
-    describe, post, settings_from, Language, Letters, ScriptEvent, ScriptFiles, Scripts, Settings,
+    describe, new_resting, post, settings_from, Language, Letters, ScriptEvent, ScriptFiles,
+    Scripts, Settings,
 };
 
 /// How much all scripts together may do in one go. Only endless loops get here,
@@ -47,6 +48,7 @@ struct Runtime {
     entity_type: Table,
     /// Objects whose scripts were created.
     known: RefCell<HashSet<Entity>>,
+    resting: Vec<Entity>,
     scripted: QueryState<Entity, With<Scripts>>,
     /// The version of [`ScriptFiles`] that is loaded.
     version: u64,
@@ -106,6 +108,7 @@ impl Runtime {
             vec_type: engine.get("vec_type")?,
             entity_type: engine.get("entity_type")?,
             known: RefCell::default(),
+            resting: Vec::new(),
             scripted: world.query_filtered(),
             version: world.resource::<ScriptFiles>().version,
             settings: BTreeMap::new(),
@@ -392,6 +395,7 @@ impl Runtime {
             .iter(world)
             .filter(|entity| !known.contains(entity))
             .collect();
+        let resting = new_resting(world, &*known, &mut self.resting);
         drop(known);
         let events = events.iter().map(|event| {
             (
@@ -411,6 +415,9 @@ impl Runtime {
             }
             if !new.is_empty() {
                 this.call_with("create", new)?;
+            }
+            if let Some(resting) = resting {
+                this.call_with("rest", resting)?;
             }
             this.run_all("start", 0.0)?;
             if !events.is_empty() {

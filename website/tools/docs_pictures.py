@@ -35,6 +35,7 @@ PICTURES = {
         "mistake": ("mistake", (330, 620, 1440, 1152)),
         "mistake-csharp": ("mistake-csharp", (330, 620, 1440, 1152)),
     },
+    "unity": {"unity": ("unity", None)},
     "rust": {"rust-editor": ("rust-editor", None)},
     "models": {"models": ("models", None), "new-model": ("new-model", None), "replace": ("replace", (0, 0, 1440, 900))},
     "shaders": {"shaders": ("shaders", None)},

@@ -5,6 +5,18 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-24
 
+- C# scripts written for Unity work as they are (GAME-21, Taskitty 172): 17 files in
+  `real_script/csharp/unity`, namespace `UnityEngine`, written from scratch. Guide `docs/unity.md`.
+  Z is mirrored on the way, so forward stays forward (`decisions.md`). What is missing gives
+  an error that says what to write instead. New for all languages, because the layer needed
+  them: `active`, `copy`, `tune`, `playing`, `find_with`, `camera.pixels`, `physics.raycast_all`,
+  `physics.sweep` and `physics.overlap`. `on_touch` and `on_leave` also give whether
+  it was a sensor, and the collider.
+  Checked: 17 tests in `real_runtime/tests/unity.rs` play ordinary scripts in scenes: player,
+  camera, pickup, spawner, 2D platformer, character, menus, order of the calls, copies,
+  a changed script in a running game, mistakes. The inspector in a picture of the editor.
+  Not checked: large projects from Unity, Linux, macOS, exported games by hand. Code editors
+  underline names that both sides have (`Input`, `Time`), although the game runs.
 - C# scripts are named like their class (Taskitty 171): the editor makes `BigEnemy.cs`, and the
   scripts of `coin_rush_csharp` are renamed. `big enemy.cs` still works. Checked: tests, one of
   which plays the C# game to its end.

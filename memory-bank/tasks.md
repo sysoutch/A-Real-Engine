@@ -234,6 +234,7 @@ tool.
 - [ ] GAME-9 Navigation and pathfinding
 - [x] GAME-10 C# scripts on desktop, same script API as Lua
 - [x] GAME-11 C# hot reload
+- [x] GAME-21 C# scripts written for Unity work as they are (`csharp/unity`, namespace `UnityEngine`)
 - [ ] GAME-12 C# on web and mobile
 - [x] GAME-13 JavaScript and TypeScript scripts, same script API, on computers (QuickJS) and in browsers
 - [x] GAME-19 Footprints and dust that fit the ground (`Footsteps`)

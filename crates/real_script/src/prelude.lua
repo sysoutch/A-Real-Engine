@@ -383,6 +383,7 @@ local classes = {} -- by file, `false` while broken
 local broken = {} -- files whose newest version does not work
 local by_object = {} -- lists of states, by object id
 local order = {} -- all states, oldest first
+local resting = {} -- objects that are not active, by id
 
 local function class_of(file)
 	if classes[file] ~= nil then
@@ -532,7 +533,7 @@ function engine.run(method, delta, from)
 	for index = from, #order do
 		position = index
 		local state = order[index]
-		if state.self and not state.failed then
+		if state.self and not state.failed and not resting[state.id] then
 			if method == "start" then
 				if not state.started then
 					state.started = true
@@ -568,7 +569,18 @@ function engine.blame(problem)
 	return position + 1
 end
 
+-- Scripts of objects that are not active do nothing.
+function engine.rest(ids)
+	resting = {}
+	for _, object in ipairs(ids) do
+		resting[object.id] = true
+	end
+end
+
 function engine.deliver(object, name, ...)
+	if resting[object.id] then
+		return
+	end
 	for _, state in ipairs(by_object[object.id] or {}) do
 		local run = state.started and not state.failed and state.self[name]
 		if run then

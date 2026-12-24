@@ -60,7 +60,9 @@ add the C# version to `real_script/csharp/Api.cs` (a test in `real_demos` finds
 what is missing).
 
 C#: `dotnet.rs` finds .NET, calls its compiler directly and starts it inside the
-program. `csharp.rs` and `csharp/Host.cs` are the two halves of the connection:
+program. `csharp/unity` is the layer for scripts from Unity; `Run.cs` in it has the order
+of its calls, `Parts.cs` the table of components, and `prefer_unity` in `dotnet.rs` lets
+names that both sides have mean Unity's. `csharp.rs` and `csharp/Host.cs` are the two halves of the connection:
 one function in each direction, and one `Raw` value type. The world is lent to C#
 only while it runs. Every world has its own copy of the scripts, so the editor and
 the playing game do not share static fields. Compiled files are kept in the user's

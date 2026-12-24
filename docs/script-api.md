@@ -7,6 +7,7 @@ for how to write scripts. Arguments in brackets can be left out.
 
 - `find(name)`: The object with this name, or nil
 - `find_all(name)`: A list of all objects with this name
+- `find_with(component)`: A list of all objects that have a component, such as `"Camera"`
 - `platform()`: What the game runs on: `"windows"`, `"macos"`, `"linux"`, `"android"`, `"ios"` or `"web"`
 - `quit()`: Ends the game
 - `spawn(what, [position], [rotation])`: Adds an object: the name of a prefab, or a table of components such as `{ name = "Box", MeshRenderer = {} }`
@@ -15,6 +16,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `audio.set_volume(group, volume)`: 0 to 1 for `"music"`, `"effects"`, `"voice"` or `"interface"`
 - `audio.stop_music([fade])`: Ends the music, fading out over some seconds
 - `camera.mouse()`: Where the mouse is in a 2D world
+- `camera.pixels()`: How many pixels wide and high the picture is, as X and Y. For places such as `input.cursor`
 - `camera.ray([pixels])`: What the camera sees at a place on screen, or under the mouse: a table with `origin` and `direction`
 - `input.axis(negative, positive)`: -1, 0 or 1 from two keys
 - `input.cursor()`: The mouse position in pixels from the top left
@@ -53,8 +55,11 @@ for how to write scripts. Arguments in brackets can be left out.
 - `particles.play(effect, place, [options])`: Shows `"fire"`, `"embers"`, `"smoke"`, `"sparks"`, `"explosion"`, `"snow"`, `"rain"`, `"splash"`, `"magic"`, `"glitter"`, `"confetti"` or `"dust"` once. Options: `scale`
 - `physics.at(place)`: A list of the objects with a collider around a point, for example under the mouse
 - `physics.near(place, radius, [ignore])`: A list of the objects with a collider that reach into a ball or circle
+- `physics.overlap(what, place, [options])`: A list of the objects with a collider that reach into a ball or a box. `what` is the radius of a ball or the size of a box. Options: `rotation`, `mask`, `sensors` and `ignore`
 - `physics.raycast(origin, direction, [distance], [ignore])`: The first thing in a direction, or nil: a table with `object`, `point`, `normal` and `distance`
+- `physics.raycast_all(origin, direction, [options])`: Everything in a direction, nearest first: a list of tables with `object`, `collider`, `point`, `normal` and `distance`. The collider is a part of the object, or the object itself. Options: `distance`, `mask` (the layers of colliders), `sensors` and `ignore`
 - `physics.set_gravity(gravity)`: Normally `vec(0, -9.81, 0)`. Use `vec()` for a game seen from above
+- `physics.sweep(what, place, direction, [options])`: Moves a ball or a box and gives the first thing it bumps into, or nil: a table as in `physics.raycast_all`. `what` is the radius of a ball or the size of a box. Options: `rotation`, `distance`, `mask`, `sensors` and `ignore`
 - `quality.auto(on)`: With `true` the picture gets cheaper by itself when the game stays below 50 pictures a second: first a 3D picture is drawn smaller, and larger again when there is room, then the quality steps down. It never steps up by itself, except on phones and tablets: there it starts low and goes up while the game is fast
 - `quality.get()`: How much the picture may cost on this computer: `"lowest"`, `"low"`, `"medium"`, `"high"` or `"ultra"`
 - `quality.is_auto()`: Whether the quality steps down by itself
@@ -95,6 +100,7 @@ for how to write scripts. Arguments in brackets can be left out.
 
 ## Properties of objects
 
+- `object.active`: Whether the object takes part in the game, with everything inside. If `false`, it is neither seen, heard nor touched, its scripts rest, and `find` does not find it
 - `object.animation (read only)`: The name of the animation or state that is shown, or nil
 - `object.animations (read only)`: A list of the names that `play` knows
 - `object.children (read only)`: A list of the objects that belong to it
@@ -112,6 +118,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object.opacity`: 0 to 1, for an interface element and everything inside
 - `object.parent`: The object it belongs to, or nil
 - `object.picture`: Which picture of a Text2d is shown, counted from 0, if its text holds several
+- `object.playing (read only)`: Whether the object's AudioSource makes a sound now
 - `object.position`: The place inside its parent. Change it as a whole: writing to `position.x` only changes a copy
 - `object.right (read only)`: The direction to its right, with a length of 1
 - `object.rotation`: The rotation in degrees around X, Y and Z
@@ -129,6 +136,7 @@ for how to write scripts. Arguments in brackets can be left out.
 ## Functions of objects
 
 - `object:animate(value, number)`: Sets a value that the rules in AnimationStates ask about. `speed`, `rise` and `grounded` are set by the engine if the object moves with physics
+- `object:copy([position], [rotation])`: Adds another object like this one, with everything inside, and gives it. It has no parent. Its scripts begin anew with the values from the editor
 - `object:destroy()`: Removes the object and everything that belongs to it, after all scripts have run
 - `object:emit(on)`: Starts or stops the object's ParticleEmitter
 - `object:fade(opacity, [seconds])`: Changes the opacity of an interface element and everything inside over some time, or 0.3 seconds: `panel:fade(0)`
@@ -146,6 +154,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object:stop_over()`: Ends what `play_over` started
 - `object:teleport(place)`: Moves a body somewhere else without touching what is in between, and stops it
 - `object:trigger(value)`: Sets off the rules in AnimationStates that wait for this trigger, for one frame
+- `object:tune(options)`: Changes how the object's AudioSource sounds while it plays. `set` would start it from the beginning. Options: `volume`, `pitch`, `pan`, `paused`, and `restart`, which does start it from the beginning
 - `object:turn(degrees)`: Turns by an angle around its own X, Y and Z
 
 ## In JavaScript and TypeScript
@@ -156,6 +165,7 @@ names such as `"space"`, which code editors suggest.
 ```ts
 find(name: string): Entity | null
 findAll(name: string): Entity[]
+findWith(component: string): Entity[]
 platform(): "windows" | "macos" | "linux" | "android" | "ios" | "web"
 quit(): void
 spawn(what: string | ({ name?: string } & Record<string, unknown>), position?: Vector | null, rotation?: Vector | null): Entity
@@ -164,6 +174,7 @@ audio.play(sound: string, options?: { volume?: number; pitch?: number; variation
 audio.setVolume(group: "music" | "effects" | "voice" | "interface", volume: number): void
 audio.stopMusic(fade?: number): void
 camera.mouse(): Vector | null
+camera.pixels(): Vector
 camera.ray(pixels?: Vector): { origin: Vector; direction: Vector } | null
 input.axis(negative: Key, positive: Key): number
 input.cursor(): Vector
@@ -202,8 +213,11 @@ melt.temperature(place: Vector): number
 particles.play(effect: string, place: Vector, options?: { scale?: number }): void
 physics.at(place: Vector): Entity[]
 physics.near(place: Vector, radius: number, ignore?: Entity | null): Entity[]
+physics.overlap(what: number | Vector, place: Vector, options?: { rotation?: Vector; mask?: number; sensors?: boolean; ignore?: Entity }): Entity[]
 physics.raycast(origin: Vector, direction: Vector, distance?: number | null, ignore?: Entity | null): { object: Entity; point: Vector; normal: Vector; distance: number } | null
+physics.raycastAll(origin: Vector, direction: Vector, options?: { distance?: number; mask?: number; sensors?: boolean; ignore?: Entity }): { object: Entity; collider: Entity; point: Vector; normal: Vector; distance: number }[]
 physics.setGravity(gravity: Vector): void
+physics.sweep(what: number | Vector, place: Vector, direction: Vector, options?: { rotation?: Vector; distance?: number; mask?: number; sensors?: boolean; ignore?: Entity }): { object: Entity; collider: Entity; point: Vector; normal: Vector; distance: number } | null
 quality.auto(on: boolean): void
 quality.get(): "lowest" | "low" | "medium" | "high" | "ultra"
 quality.isAuto(): boolean
@@ -242,6 +256,7 @@ ui.size(): Vector
 ui.theme(name?: string | null, changes?: Record<string, unknown>): void
 water.height(place: Vector): number | null
 
+object.active: boolean
 object.animation: string | null // read only
 object.animations: string[] // read only
 object.children: Entity[] // read only
@@ -259,6 +274,7 @@ object.on: boolean
 object.opacity: number
 object.parent: Entity | null
 object.picture: number
+object.playing: boolean // read only
 object.position: Vector
 object.right: Vector // read only
 object.rotation: Vector
@@ -274,6 +290,7 @@ object.worldPosition: Vector
 object.writing: boolean
 
 object.animate(value: string, number: number | boolean): void
+object.copy(position?: Vector, rotation?: Vector): Entity
 object.destroy(): void
 object.emit(on: boolean): void
 object.fade(opacity: number, seconds?: number): void
@@ -291,5 +308,6 @@ object.setShader(name: string, value?: number | Vector | number[] | string | nul
 object.stopOver(): void
 object.teleport(place: Vector): void
 object.trigger(value: string): void
+object.tune(options: { volume?: number; pitch?: number; pan?: number; paused?: boolean; restart?: boolean }): void
 object.turn(degrees: Vector): void
 ```

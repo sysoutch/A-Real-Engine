@@ -99,6 +99,7 @@ GUIDES = {
     "scripting": ("Writing scripts", "img/docs/script", (0.42, 0.13, 0.98)),
     "javascript": ("Scripts in JavaScript", "img/docs/new-javascript", (0.06, 0.0, 0.72)),
     "csharp": ("Scripts in C#", "img/docs/new-csharp", (0.06, 0.0, 0.72)),
+    "unity": ("Scripts from Unity", "img/docs/unity", (0.42, 0.13, 0.98)),
     "rust": ("Games in Rust", "img/docs/marble", (0.18, 0.0, 0.8)),
     "script-api": ("All script functions", "clips/docs/easing", (0.12, 0.0, 0.745)),
     "models": ("3D models", "img/docs/models", (0.37, 0.155, 0.68)),
