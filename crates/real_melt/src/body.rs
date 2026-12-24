@@ -1,6 +1,7 @@
 //! What a mesh is like inside: how deep every place lies below its surface, and
 //! what the surface looks like there.
 
+use real_engine::cells::crossing;
 use real_engine::glam::{IVec2, IVec3, Vec2, Vec3};
 use real_engine::render::{Mesh, Vertex};
 
@@ -163,51 +164,6 @@ fn mix(corners: [Vec3; 3], share: Vec3) -> Vec3 {
     corners[0] * share.x + corners[1] * share.y + corners[2] * share.z
 }
 
-pub(crate) const CORNERS: [IVec3; 8] = [
-    IVec3::new(0, 0, 0),
-    IVec3::new(1, 0, 0),
-    IVec3::new(0, 1, 0),
-    IVec3::new(1, 1, 0),
-    IVec3::new(0, 0, 1),
-    IVec3::new(1, 0, 1),
-    IVec3::new(0, 1, 1),
-    IVec3::new(1, 1, 1),
-];
-
-const EDGES: [(usize, usize); 12] = [
-    (0, 1),
-    (2, 3),
-    (4, 5),
-    (6, 7),
-    (0, 2),
-    (1, 3),
-    (4, 6),
-    (5, 7),
-    (0, 4),
-    (1, 5),
-    (2, 6),
-    (3, 7),
-];
-
-/// Where the surface goes through a cell, from 0 to 1 along each side. `None`
-/// if it does not.
-pub(crate) fn crossing(depths: &[f32; 8]) -> Option<Vec3> {
-    let solid = depths.iter().filter(|depth| **depth > 0.0).count();
-    if solid == 0 || solid == 8 {
-        return None;
-    }
-    let (mut sum, mut count) = (Vec3::ZERO, 0.0);
-    for (a, b) in EDGES {
-        let (from, to) = (depths[a], depths[b]);
-        if (from > 0.0) != (to > 0.0) {
-            let part = from / (from - to);
-            sum += CORNERS[a].as_vec3().lerp(CORNERS[b].as_vec3(), part);
-            count += 1.0;
-        }
-    }
-    Some(sum / count)
-}
-
 impl Body {
     /// Divides a mesh into cells, `cells` of them along its longest side.
     /// `None` when the mesh encloses nothing, such as a flat plane.
@@ -270,6 +226,65 @@ impl Body {
         };
         body.find_skin(mesh, &triangles, &near);
         Some(body)
+    }
+
+    /// The first solid place on a line, in cells, and which way it faces.
+    /// Goes through holes.
+    pub fn ray(&self, density: &[f32], from: Vec3, way: Vec3, far: f32) -> Option<(f32, Vec3)> {
+        let grid = &self.grid;
+        let (low, high) = (Vec3::ZERO, (grid.size - 1).as_vec3());
+        // Into the grid.
+        let to = 1.0 / way;
+        let (a, b) = ((low - from) * to, (high - from) * to);
+        let enters = a.min(b).max_element().max(0.0);
+        let leaves = a.max(b).min_element().min(far);
+        let mut along = enters;
+        let mut before = enters;
+        while along <= leaves {
+            let depth = grid.sample(density, from + way * along);
+            if depth > 0.0 {
+                let (mut low, mut high) = (before, along);
+                for _ in 0..6 {
+                    let middle = (low + high) * 0.5;
+                    match grid.sample(density, from + way * middle) > 0.0 {
+                        true => high = middle,
+                        false => low = middle,
+                    }
+                }
+                let at = from + way * high;
+                return Some((high, self.slope(density, at).normalize_or(-way)));
+            }
+            before = along;
+            // Distances are a little too long far away from the surface.
+            along += (-depth * 0.85).max(0.35);
+        }
+        None
+    }
+
+    /// Points out of the rock, any length.
+    pub fn slope(&self, density: &[f32], at: Vec3) -> Vec3 {
+        let grid = &self.grid;
+        let along = |axis: Vec3| grid.sample(density, at - axis) - grid.sample(density, at + axis);
+        Vec3::new(along(Vec3::X), along(Vec3::Y), along(Vec3::Z))
+    }
+
+    /// Whether some of a line, given in the space of the body, comes closer to
+    /// the rock than `radius`.
+    pub fn is_near(&self, density: &[f32], from: Vec3, to: Vec3, radius: f32) -> bool {
+        let grid = &self.grid;
+        let (from, to, radius) = (grid.cells_at(from), grid.cells_at(to), radius / grid.cell);
+        let high = (grid.size - 1).as_vec3();
+        let is_away = from.max(to) + radius;
+        if is_away.cmplt(Vec3::ZERO).any() || (from.min(to) - radius).cmpgt(high).any() {
+            return false;
+        }
+        let steps = from.distance(to).ceil().max(1.0);
+        (0..=steps as usize).any(|step| {
+            let at = from.lerp(to, step as f32 / steps);
+            let inside = at.clamp(Vec3::ZERO, high);
+            // Depths reach a few cells into the air.
+            at.distance(inside) < radius && grid.sample(density, inside) > -radius.min(2.0)
+        })
     }
 
     pub(crate) fn corners(&self, values: &[f32], cell: usize) -> [f32; 8] {

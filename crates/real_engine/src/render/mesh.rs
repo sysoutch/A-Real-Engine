@@ -34,6 +34,10 @@ pub struct Mesh {
     pub indices: Vec<u32>,
     /// For characters that move.
     pub skin: Option<Skin>,
+    /// What heat did to every vertex, for [`Surface::Melt`]. Empty otherwise.
+    ///
+    /// [`Surface::Melt`]: super::Surface::Melt
+    pub heat: Vec<[u8; 4]>,
 }
 
 impl Mesh {
@@ -150,6 +154,7 @@ impl Mesh {
             vertices: vertices.collect(),
             indices: triangles.concat(),
             skin: None,
+            heat: Vec::new(),
         }
     }
 

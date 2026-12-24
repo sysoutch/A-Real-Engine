@@ -102,8 +102,6 @@ fn a_beam_makes_a_crater_and_then_a_hole() {
     assert!(melt.heat.iter().all(|heat| *heat == 0.0));
     assert!(melt.scorch.iter().any(|scorch| *scorch > 0.5));
     assert!(melt.glass.iter().any(|glass| *glass > 0.5));
-    melt.restore();
-    assert_eq!(melt.gone(), 0.0);
 }
 
 #[test]
@@ -191,4 +189,58 @@ fn speed() {
             mesh.indices.len() / 3, blocks.len(), started.elapsed()
         );
     }
+}
+
+#[test]
+fn things_in_a_game_melt_and_come_back() {
+    use crate::{gone, heat, is_hot, ray, restore, Carved, Heat, MeltPart, Meltable};
+    use real_engine::prelude::*;
+    let mut app = App::new();
+    app.add_plugin(crate::plugin);
+    let mesh = Mesh::cuboid(Vec3::ONE);
+    let mesh = app.world.resource_mut::<Assets<Mesh>>().add(mesh);
+    let material = Material::lit(Vec4::ONE);
+    let material = app.world.resource_mut::<Assets<Material>>().add(material);
+    // Two meters wide, turned, and half of it below another object.
+    let parent = Transform::from_xyz(0.0, 1.0, 0.0).with_scale(Vec3::splat(2.0));
+    let wall = app.world.spawn((Meltable::default(), parent)).id();
+    let place = Transform::default().with_rotation(Quat::from_rotation_y(1.0));
+    let shown = MeshRenderer { mesh, material };
+    let block = app.world.spawn((shown, place, ChildOf(wall))).id();
+    app.tick(1.0 / 60.0);
+
+    let from = Vec3::new(0.0, 5.0, 0.0);
+    let found = ray(&mut app.world, from, Vec3::NEG_Y, 100.0).expect("the wall is there");
+    assert_eq!(found.entity, wall);
+    assert!((found.at.y - 2.0).abs() < 0.05, "{found:?}");
+    assert!(found.normal.y > 0.95, "{found:?}");
+    assert!(ray(&mut app.world, from + Vec3::X * 3.0, Vec3::NEG_Y, 100.0).is_none());
+    let far_away = Heat::ball(Vec3::new(9.0, 0.0, 0.0), 1.0, 3.0);
+    assert!(!heat(&mut app.world, &far_away));
+    assert_eq!(app.world.get::<MeshRenderer>(block).unwrap().mesh, mesh);
+
+    let hole = Heat {
+        to: Vec3::NEG_Y,
+        melt: 3.0,
+        ..Heat::ball(from, 0.5, 3.0)
+    };
+    assert!(heat(&mut app.world, &hole));
+    for _ in 0..20 {
+        app.tick(1.0 / 60.0);
+    }
+    let left = ray(&mut app.world, from, Vec3::NEG_Y, 100.0);
+    assert!(left.is_none(), "{left:?}");
+    let amount = gone(&mut app.world, wall);
+    assert!(amount > 0.03 && amount < 0.4, "{amount}");
+    assert!(is_hot(&mut app.world, Some(wall)));
+    assert!(app.world.get::<Carved>(wall).is_some());
+    let mut parts = app.world.query::<&MeltPart>();
+    assert!(parts.iter(&app.world).count() > 1);
+    assert_ne!(app.world.get::<MeshRenderer>(block).unwrap().mesh, mesh);
+
+    restore(&mut app.world, Some(wall));
+    app.tick(1.0 / 60.0);
+    assert_eq!(app.world.get::<MeshRenderer>(block).unwrap().mesh, mesh);
+    assert_eq!(parts.iter(&app.world).count(), 0);
+    assert!(ray(&mut app.world, from, Vec3::NEG_Y, 100.0).is_some());
 }

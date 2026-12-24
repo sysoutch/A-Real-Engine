@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use real_engine::cells::{crossing, split, CORNERS, WAYS};
 use real_engine::glam::{IVec3, Vec2, Vec3};
 use real_engine::render::{Mesh, Vertex};
 
@@ -103,32 +104,6 @@ impl Window {
     }
 }
 
-const CORNERS: [IVec3; 8] = [
-    IVec3::new(0, 0, 0),
-    IVec3::new(1, 0, 0),
-    IVec3::new(0, 0, 1),
-    IVec3::new(1, 0, 1),
-    IVec3::new(0, 1, 0),
-    IVec3::new(1, 1, 0),
-    IVec3::new(0, 1, 1),
-    IVec3::new(1, 1, 1),
-];
-
-const EDGES: [(usize, usize); 12] = [
-    (0, 1),
-    (2, 3),
-    (4, 5),
-    (6, 7),
-    (0, 2),
-    (1, 3),
-    (4, 6),
-    (5, 7),
-    (0, 4),
-    (1, 5),
-    (2, 6),
-    (3, 7),
-];
-
 /// The surface of one block. Empty when none goes through it.
 pub(crate) fn shape(volume: &Volume, block: IVec3) -> Shape {
     let Some(window) = Window::read(volume, block) else {
@@ -148,20 +123,10 @@ pub(crate) fn shape(volume: &Volume, block: IVec3) -> Shape {
     };
     for at in cells.iter() {
         let depths = CORNERS.map(|corner| window.depths[window_index(at + corner)]);
-        let solid = depths.iter().filter(|depth| **depth > 0).count();
-        if solid == 0 || solid == 8 {
+        let Some(inside) = crossing(&depths.map(|depth| depth as f32)) else {
             continue;
-        }
-        let (mut sum, mut count) = (Vec3::ZERO, 0.0);
-        for (a, b) in EDGES {
-            let (from, to) = (depths[a] as f32, depths[b] as f32);
-            if (from > 0.0) != (to > 0.0) {
-                let part = from / (from - to);
-                sum += CORNERS[a].as_vec3().lerp(CORNERS[b].as_vec3(), part);
-                count += 1.0;
-            }
-        }
-        let inside = sum / count;
+        };
+        let solid = depths.iter().filter(|depth| **depth > 0).count();
         let mut normal = Vec3::ZERO;
         // Of the solid corners: grass, sand, rock, earth, and bare.
         let mut layers = [0.0f32; 5];
@@ -194,31 +159,20 @@ pub(crate) fn shape(volume: &Volume, block: IVec3) -> Shape {
         low: IVec3::ZERO,
         high: IVec3::splat(SIDE - 1),
     };
-    // (along the edge, and the two directions to the cells around it)
-    let ways = [
-        (IVec3::X, IVec3::Y, IVec3::Z),
-        (IVec3::Y, IVec3::Z, IVec3::X),
-        (IVec3::Z, IVec3::X, IVec3::Y),
-    ];
     for at in samples.iter() {
         let here = window.depths[window_index(at)] > 0;
-        for (way, u, v) in ways {
+        for (way, u, v) in WAYS {
             if (window.depths[window_index(at + way)] > 0) == here {
                 continue;
             }
             let around = [at - u - v, at - v, at, at - u].map(|cell| points[point_index(cell)]);
             debug_assert!(!around.contains(&NONE));
-            let [a, b, c, d] = match here {
+            let around = match here {
                 true => around,
                 false => [around[3], around[2], around[1], around[0]],
             };
-            // The shorter way across bends less.
-            let place = |index: u32| Vec3::from(shape.vertices[index as usize].position);
-            let split = place(a).distance_squared(place(c)) <= place(b).distance_squared(place(d));
-            shape.indices.extend(match split {
-                true => [a, b, c, a, c, d],
-                false => [a, b, d, b, c, d],
-            });
+            let place = |index: u32| shape.vertices[index as usize].position.into();
+            shape.indices.extend(split(around, place));
         }
     }
     shape
@@ -315,6 +269,7 @@ impl Shape {
             vertices: self.vertices.clone(),
             indices: self.indices.clone(),
             skin: None,
+            heat: Vec::new(),
         }
     }
 

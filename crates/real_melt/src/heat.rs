@@ -471,9 +471,8 @@ impl Melt {
             return Vec::new();
         }
         let mut middles = vec![Vec3::ZERO; sizes.len()];
-        for index in 0..piece.len() {
+        for (index, own) in piece.into_iter().enumerate() {
             // The skin of a crumb lies between it and the places around it.
-            let own = piece[index];
             if !is_crumb(own) {
                 continue;
             }
@@ -487,68 +486,20 @@ impl Melt {
         gone.map(|number| middles[number as usize]).collect()
     }
 
-    /// The first solid place on a line, in cells, and which way it faces.
-    /// Goes through holes.
+    /// See [`Body::ray`].
+    #[cfg(test)]
     pub fn ray(&self, from: Vec3, way: Vec3, far: f32) -> Option<(f32, Vec3)> {
-        let grid = &self.body.grid;
-        let (low, high) = (Vec3::ZERO, (grid.size - 1).as_vec3());
-        // Into the grid.
-        let to = 1.0 / way;
-        let (a, b) = ((low - from) * to, (high - from) * to);
-        let enters = a.min(b).max_element().max(0.0);
-        let leaves = a.max(b).min_element().min(far);
-        let mut along = enters;
-        let mut before = enters;
-        while along <= leaves {
-            let depth = grid.sample(&self.density, from + way * along);
-            if depth > 0.0 {
-                let (mut low, mut high) = (before, along);
-                for _ in 0..6 {
-                    let middle = (low + high) * 0.5;
-                    match grid.sample(&self.density, from + way * middle) > 0.0 {
-                        true => high = middle,
-                        false => low = middle,
-                    }
-                }
-                let at = from + way * high;
-                return Some((high, self.slope(at).normalize_or(-way)));
-            }
-            before = along;
-            // Distances are a little too long far away from the surface.
-            along += (-depth * 0.85).max(0.35);
-        }
-        None
+        self.body.ray(&self.density, from, way, far)
     }
 
     /// Points out of the rock, any length.
     pub fn slope(&self, at: Vec3) -> Vec3 {
-        let grid = &self.body.grid;
-        let along = |axis: Vec3| {
-            grid.sample(&self.density, at - axis) - grid.sample(&self.density, at + axis)
-        };
-        Vec3::new(along(Vec3::X), along(Vec3::Y), along(Vec3::Z))
+        self.body.slope(&self.density, at)
     }
 
     /// Share of the rock that is gone.
     pub fn gone(&self) -> f32 {
         let left = self.density.iter().filter(|depth| **depth > 0.0).count();
         1.0 - (left as f32 / self.body.inside.max(1) as f32).min(1.0)
-    }
-
-    /// Makes the rock as it was.
-    pub fn restore(&mut self) {
-        for values in [
-            &mut self.heat,
-            &mut self.next,
-            &mut self.melt,
-            &mut self.scorch,
-            &mut self.glass,
-        ] {
-            values.fill(0.0);
-        }
-        self.density.copy_from_slice(&self.body.depth);
-        self.hot.fill(false);
-        self.is_carved = false;
-        self.changed.extend(0..self.block_count());
     }
 }

@@ -25,7 +25,7 @@ use super::texture::{upload, Levels, Purpose};
 use super::*;
 use crate::assets::{Assets, Handle};
 use crate::time::Time;
-use crate::transform::GlobalTransform;
+use crate::transform::{Generated, GlobalTransform};
 
 pub(super) const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const SAMPLES: u32 = 4;
@@ -232,6 +232,8 @@ struct GpuMesh {
     plants: Option<Plants>,
     /// For each vertex, the bones that hold it.
     skin: Option<wgpu::Buffer>,
+    /// What heat did to every vertex.
+    heat: Option<wgpu::Buffer>,
     /// In how many pictures simpler versions were missed.
     missed: u32,
     /// How far the surface moves in each simpler version, once they are made.
@@ -582,6 +584,8 @@ pub struct Renderer {
     white: wgpu::TextureView,
     /// Rock, sand and turf, once ground made of volume is shown.
     terrain: Option<[wgpu::TextureView; 3]>,
+    /// The broken stone of things that melt.
+    melt: Option<wgpu::TextureView>,
     /// A normal map without bumps.
     even: wgpu::TextureView,
     meshes: HashMap<u32, GpuMesh>,
@@ -937,6 +941,7 @@ impl Renderer {
             nearest,
             white,
             terrain: None,
+            melt: None,
             even,
             meshes: HashMap::new(),
             images: HashMap::new(),
@@ -1100,6 +1105,15 @@ impl Renderer {
                         self.to_warm.push(pipeline);
                     }
                 }
+            }
+            let melts = materials.iter().any(|(handle, material)| {
+                matches!(material.surface, Surface::Rock | Surface::Melt)
+                    && !world
+                        .get_resource::<SpareMaterials>()
+                        .is_some_and(|spare| spare.0.contains(&handle))
+            });
+            if melts {
+                self.prepare_melt();
             }
             if is_first {
                 // With the first picture, or the game stops for a moment when
@@ -1890,8 +1904,8 @@ impl Renderer {
                 };
                 pass.set_vertex_buffer(0, mesh.vertices.slice(..));
                 pass.set_vertex_buffer(1, self.instances.slice(offset..));
-                if let Some(skin) = &mesh.skin {
-                    pass.set_vertex_buffer(2, skin.slice(..));
+                if let Some(more) = mesh.skin.as_ref().or(mesh.heat.as_ref()) {
+                    pass.set_vertex_buffer(2, more.slice(..));
                 }
                 let wire =
                     matches!(draw.pipeline, Pipeline::Mesh(look) if look.view == ViewMode::Wire);
@@ -2239,7 +2253,13 @@ impl Renderer {
                         model.bones.is_some(),
                     );
                     look.relief &= has_relief;
-                    let full_count = self.meshes.get(&full).map_or(0, |mesh| mesh.count);
+                    let sent = self.meshes.get(&full);
+                    if look.surface == Surface::Melt && sent.is_none_or(|mesh| mesh.heat.is_none())
+                    {
+                        // Its program reads the heat, and this mesh has none.
+                        look.surface = Surface::Rock;
+                    }
+                    let full_count = sent.map_or(0, |mesh| mesh.count);
                     let mut mesh = full;
                     // Small on the screen, fewer triangles look the same. What
                     // waves or sinks in needs all its points.
@@ -3114,6 +3134,7 @@ impl Renderer {
                     pieces: Vec::new(),
                     plants: None,
                     skin: full.skin.clone(),
+                    heat: full.heat.clone(),
                     missed: 0,
                     steps: Some(Vec::new()),
                 })
@@ -3182,6 +3203,10 @@ impl Renderer {
                     bytemuck::cast_slice(&skin.weights),
                     wgpu::BufferUsages::VERTEX,
                 )
+            }),
+            heat: (!sorted.mesh.heat.is_empty()).then(|| {
+                let heat = bytemuck::cast_slice(&sorted.mesh.heat);
+                buffer(heat, wgpu::BufferUsages::VERTEX)
             }),
             pieces: sorted.pieces,
             plants: sorted.plants,
@@ -3486,6 +3511,7 @@ impl Renderer {
         let [a, b, c, d, e, _] = images;
         let group = match material.surface {
             Surface::Terrain => self.make_terrain_group(&buffer, [a, b, c, d, e]),
+            Surface::Rock | Surface::Melt => self.make_melt_group(&buffer, [a, b, c, d]),
             _ => self.make_material_group(&buffer, [a, b, c, d, e]),
         };
         let inputs = shader.map(|(shader, _)| {
@@ -3593,6 +3619,30 @@ impl Renderer {
         let group = self.make_group(uniform, views, &self.smooth);
         self.terrain = Some(maps);
         group
+    }
+
+    /// What melts looks as usual, with broken stone in place of heights.
+    fn make_melt_group(
+        &mut self,
+        uniform: &wgpu::Buffer,
+        images: [(Option<u32>, Purpose); 4],
+    ) -> wgpu::BindGroup {
+        self.prepare_melt();
+        let [a, b, c, d] = images.map(|image| self.image_of(image));
+        let view = |image: Option<&'_ GpuImage>| image.map(|image| image.view.clone());
+        let views = [view(a), view(b), view(c), view(d), self.melt.clone()];
+        self.make_group(
+            uniform,
+            views.each_ref().map(Option::as_ref),
+            self.sampler_for(a),
+        )
+    }
+
+    fn prepare_melt(&mut self) {
+        if self.melt.is_none() {
+            let image = Arc::new(super::terrain::broken_stone());
+            self.melt = Some(upload(&self.device, &self.queue, image, Purpose::Data, 0));
+        }
     }
 
     /// The images are color, normals, surface and emissive.
@@ -4035,6 +4085,17 @@ fn allowed(world: &World) -> Environment {
     quality_of(world).limit(world.resource::<Environment>())
 }
 
+/// Whether this is one of the blocks that show a rock while it melts.
+fn is_block(world: &World, entity: Entity) -> bool {
+    let renderer = world
+        .get::<Generated>(entity)
+        .and(world.get::<MeshRenderer>(entity));
+    renderer.is_some_and(|renderer| {
+        let material = world.resource::<Assets<Material>>().get(renderer.material);
+        material.is_some_and(|material| material.surface == Surface::Melt)
+    })
+}
+
 /// The number of the thing that `entity` is a part of, as two bytes from 0 to
 /// 1, and how much it blends into others.
 fn object_of(world: &World, entity: Entity, has_bones: bool) -> Vec3 {
@@ -4046,6 +4107,10 @@ fn object_of(world: &World, entity: Entity, has_bones: bool) -> Vec3 {
             break;
         }
         next = world.get::<ChildOf>(above).map(ChildOf::parent);
+        // The blocks of a rock that melts are one thing, without seams.
+        if let (true, Some(parent)) = (above == entity && is_block(world, entity), next) {
+            root = parent;
+        }
     }
     // Zero means nothing is there. Two things would need to be 65535 apart to
     // be taken for one.

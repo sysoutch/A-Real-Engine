@@ -693,6 +693,7 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
                     Surface::Grass,
                     Surface::Ground,
                     Surface::Terrain,
+                    Surface::Rock,
                 ] {
                     ui.selectable_value(&mut surface, option, readable(&format!("{option:?}")));
                 }
@@ -713,7 +714,7 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
         };
         vec4_color(ui, color, &mut file.color);
         match file.surface {
-            Surface::Lit => {
+            Surface::Lit | Surface::Melt => {
                 name(ui, "Glow");
                 let strength = file.emissive.max_element().max(1.0);
                 let mut color = (file.emissive / strength).to_array();
@@ -741,6 +742,7 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
                 ui.end_row();
             }
             Surface::Ground => vec4_color(ui, "Earth color", &mut file.color2),
+            Surface::Rock => {}
             Surface::Terrain => {
                 vec4_color(ui, "Rock color", &mut file.color2);
                 let mut earth = file.extra.truncate();
@@ -971,7 +973,7 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
         }
         if matches!(
             file.surface,
-            Surface::Lit | Surface::SnowIce | Surface::Ground
+            Surface::Lit | Surface::SnowIce | Surface::Ground | Surface::Rock
         ) {
             name(ui, "Show both sides");
             widgets::check(ui, &mut file.double_sided);

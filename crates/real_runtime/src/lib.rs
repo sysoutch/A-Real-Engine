@@ -56,7 +56,7 @@ pub fn plugin(app: &mut App) {
 }
 
 /// Names of the materials that come with the engine.
-pub const BUILTIN_MATERIALS: [&str; 14] = [
+pub const BUILTIN_MATERIALS: [&str; 15] = [
     "default",
     "water",
     "snow and ice",
@@ -71,6 +71,15 @@ pub const BUILTIN_MATERIALS: [&str; 14] = [
     "railway",
     "terrain",
     "terrain with beach",
+    "rock",
+];
+
+/// Boulders that come with the engine: their size and which one it is. They
+/// stand on the ground.
+const ROCKS: [(&str, Vec3, u32); 3] = [
+    ("rock", Vec3::new(1.0, 1.0, 1.0), 3),
+    ("tall rock", Vec3::new(1.0, 2.0, 1.0), 8),
+    ("flat rock", Vec3::new(2.0, 0.8, 1.6), 5),
 ];
 
 /// The size of a piece of ground with a path on it.
@@ -143,6 +152,10 @@ fn add_builtin_assets(world: &mut World) {
         meshes.add_named(name, mesh);
     }
 
+    for (name, size, seed) in ROCKS {
+        meshes.add_named(name, Mesh::rock(size, seed, 4));
+    }
+
     // What they turn into when the game is shown in the low-poly style.
     let simple = [
         ("sphere", Mesh::icosphere(0.5, 1).faceted()),
@@ -163,8 +176,10 @@ fn add_builtin_assets(world: &mut World) {
         let mesh = Mesh::simple_railway(&line, |_, _| Some(0.0));
         (name, mesh.faceted())
     });
+    let rocks = ROCKS.map(|(name, size, seed)| (name, Mesh::rock(size, seed, 2).faceted()));
     let pairs: Vec<_> = simple
         .into_iter()
+        .chain(rocks)
         .chain(edges)
         .chain(rails)
         .map(|(name, mesh)| {
@@ -210,6 +225,7 @@ fn builtin_material(name: &str) -> Material {
         "ice" => PathEdge::Ice.material(),
         "railway" => Material::railway(),
         "terrain" => Material::terrain(),
+        "rock" => Material::rock(),
         "terrain with beach" => real_terrain::StartShape::Arch.material(),
         "path" => path(PathShape::Straight),
         "path bend" => path(PathShape::Bend),

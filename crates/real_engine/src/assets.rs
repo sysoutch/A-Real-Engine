@@ -172,6 +172,11 @@ impl<T: Send + Sync + 'static> Assets<T> {
         })
     }
 
+    /// The same asset without a copy, for work in the background.
+    pub fn get_shared(&self, handle: Handle<T>) -> Option<Arc<T>> {
+        self.shared(handle.index).map(|(value, _)| value)
+    }
+
     /// The asset itself, for work in the background, and its version.
     pub(crate) fn shared(&self, index: u32) -> Option<(Arc<T>, u64)> {
         self.slots

@@ -204,6 +204,15 @@ pub enum Surface {
     /// and green, the height in blue, and the brightness in alpha, from half to
     /// full.
     Terrain,
+    /// Broken stone in `color` for things of any shape: the engine lays it on
+    /// from three sides, so the mesh needs no `uv`. It moves along with the
+    /// thing. `params.y` is the roughness, `params.z` how bumpy it is, and
+    /// `params.w` the size of the detail.
+    Rock,
+    /// A [`Surface::Lit`] that heat changes, from the crate `real_melt`, which
+    /// makes it from the material of a thing when that is hit, see
+    /// [`Material::melting`]. Its meshes bring [`Mesh::heat`].
+    Melt,
 }
 
 /// How a [`Surface::Lit`] material uses the alpha of its color and texture.
@@ -300,7 +309,9 @@ impl Material {
     /// after them.
     pub(super) fn mirrors(&self) -> bool {
         match self.surface {
-            Surface::Lit => !self.unlit && self.params.y < MIRROR_ROUGHEST,
+            Surface::Lit | Surface::Rock | Surface::Melt => {
+                !self.unlit && self.params.y < MIRROR_ROUGHEST
+            }
             Surface::Ground => self.extra.x > 0.0,
             Surface::Water => true,
             Surface::SnowIce | Surface::Grass | Surface::Terrain => false,
@@ -408,6 +419,38 @@ impl Material {
             params: Vec4::new(1.0, 1.0, -100.0, 0.66),
             extra: earth.truncate().extend(1.0),
             ..Self::lit(Vec4::ONE)
+        }
+    }
+
+    /// The same look for a thing that heat melts. `inside` is the color where it
+    /// broke open, and `glow` how strong hot places shine, usually 1.
+    pub fn melting(&self, inside: Vec4, glow: f32) -> Self {
+        Self {
+            surface: Surface::Melt,
+            color2: inside,
+            extra: Vec4::new(
+                self.extra.x,
+                glow,
+                0.0,
+                (self.surface == Surface::Rock) as u32 as f32,
+            ),
+            height_texture: None,
+            transparency: Transparency::None,
+            double_sided: false,
+            shader: None,
+            values: BTreeMap::new(),
+            images: BTreeMap::new(),
+            ..self.clone()
+        }
+    }
+
+    /// See [`Surface::Rock`]. Looks best on [`Mesh::rock`].
+    pub fn rock() -> Self {
+        Self {
+            surface: Surface::Rock,
+            params: Vec4::new(0.0, 0.92, 1.0, 1.0),
+            extra: Vec4::new(0.0, 0.0, 0.0, 1.0),
+            ..Self::lit(srgb(0.55, 0.53, 0.50))
         }
     }
 

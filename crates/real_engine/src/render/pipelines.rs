@@ -66,9 +66,11 @@ impl Look {
         };
         let double_sided = match material.surface {
             Surface::Water | Surface::Grass => true,
-            Surface::Lit | Surface::SnowIce | Surface::Ground => material.double_sided,
+            Surface::Lit | Surface::SnowIce | Surface::Ground | Surface::Rock => {
+                material.double_sided
+            }
             // A closed skin, nobody sees its back.
-            Surface::Terrain => false,
+            Surface::Terrain | Surface::Melt => false,
         };
         Self {
             surface: material.surface,
@@ -103,7 +105,12 @@ impl Look {
     pub fn shadow(&self) -> Option<Pipeline> {
         let solid = matches!(
             self.surface,
-            Surface::Lit | Surface::SnowIce | Surface::Ground | Surface::Terrain
+            Surface::Lit
+                | Surface::SnowIce
+                | Surface::Ground
+                | Surface::Terrain
+                | Surface::Rock
+                | Surface::Melt
         );
         let cutout = self.blend == Blend::Cutout;
         (solid && self.blend != Blend::Alpha).then_some(match self.own {
@@ -256,6 +263,7 @@ impl Pipeline {
                 Surface::Grass => &["fs_grass_simple"],
                 Surface::Water => &["fs_water_simple"],
                 Surface::Terrain => &["fs_terrain_simple"],
+                Surface::Rock | Surface::Melt => &["fs_melt_simple"],
             },
             Self::Sky => &["fs_sky_simple"],
             _ => &[],
@@ -382,7 +390,11 @@ impl Pipelines {
             })
         };
         let may_be_refused = device.adapter_info().backend == wgpu::Backend::Gl;
-        let source = concat!(include_str!("shader.wgsl"), include_str!("terrain.wgsl"));
+        let source = concat!(
+            include_str!("shader.wgsl"),
+            include_str!("terrain.wgsl"),
+            include_str!("melt.wgsl")
+        );
         let source = match may_be_refused {
             true => without_relief(source).into(),
             false => source.into(),
@@ -645,7 +657,14 @@ impl Pipelines {
             step_mode: wgpu::VertexStepMode::Vertex,
             attributes: &bone_attributes,
         });
+        let heat_attributes = wgpu::vertex_attr_array![10 => Unorm8x4];
+        let heat = Some(wgpu::VertexBufferLayout {
+            array_stride: size_of::<[u8; 4]>() as u64,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: &heat_attributes,
+        });
         let mesh_buffers = [vertices.clone(), instances.clone()];
+        let melt_buffers = [vertices.clone(), instances.clone(), heat];
         let skinned_buffers = [vertices, instances.clone(), bones];
         let sprite_buffers = [instances];
         let line_buffers = [lines];
@@ -696,8 +715,16 @@ impl Pipelines {
                 (&self.own_depth, buffers, vertex, fragment)
             }
             Pipeline::Mesh(look) => {
+                // Shown plain, it is a mesh like any other.
+                let shaded = look.view == ViewMode::Material;
                 let (buffers, mesh) = match look.skinned {
                     true => (&skinned_buffers[..], "vs_mesh_skinned"),
+                    false if shaded && look.surface == Surface::Rock => {
+                        (&mesh_buffers[..], "vs_rock")
+                    }
+                    false if shaded && look.surface == Surface::Melt => {
+                        (&melt_buffers[..], "vs_melt")
+                    }
                     false => (&mesh_buffers[..], "vs_mesh"),
                 };
                 let (vertex, fragment) = match look.surface {
@@ -709,6 +736,7 @@ impl Pipelines {
                     Surface::Ground if look.sketch => (mesh, "fs_ground_simple"),
                     Surface::Ground => (mesh, "fs_ground"),
                     Surface::Terrain => (mesh, "fs_terrain"),
+                    Surface::Rock | Surface::Melt => (mesh, "fs_melt"),
                 };
                 let fragment = match look.view {
                     ViewMode::Material => fragment,
@@ -1037,6 +1065,8 @@ mod tests {
             Surface::Grass,
             Surface::Water,
             Surface::Terrain,
+            Surface::Rock,
+            Surface::Melt,
         ] {
             let pipeline = Pipeline::Mesh(Look { surface, ..look });
             assert!(!pipeline.simpler().is_empty());

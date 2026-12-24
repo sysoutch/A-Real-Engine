@@ -4,7 +4,9 @@ use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
 use bevy_ecs::prelude::*;
+use real_engine::cells::MeshPool;
 use real_engine::prelude::*;
+use real_engine::transform::world_matrix;
 use web_time::{Duration, Instant};
 
 use crate::brush::{Brush, Form};
@@ -117,16 +119,11 @@ struct Shown {
 #[derive(Component)]
 struct State(Option<Box<Shown>>);
 
-/// Meshes are never taken away, so those of blocks that are gone are used again.
-#[derive(Resource, Default)]
-struct Spare {
-    free: Vec<Handle<Mesh>>,
-    used: HashMap<Entity, Vec<Handle<Mesh>>>,
-}
+type Pool = MeshPool<Terrain>;
 
 pub fn plugin(app: &mut App) {
     app.world.init_resource::<Assets<Volume>>();
-    app.world.init_resource::<Spare>();
+    app.world.init_resource::<Pool>();
     app.add_systems(Stage::PostUpdate, show.before(EngineSet::Transforms));
 }
 
@@ -164,9 +161,7 @@ pub fn refresh(world: &mut World, eye: Option<Vec3>) -> bool {
 
 /// Collects the meshes of ground that was removed.
 fn forget_gone(world: &mut World) {
-    let spare = world.resource::<Spare>();
-    let owners: Vec<Entity> = spare.used.keys().copied().collect();
-    for entity in owners {
+    for entity in world.resource::<Pool>().owners() {
         let known = world.get_entity(entity).ok();
         if known.is_some_and(|entity| entity.contains::<Terrain>()) {
             continue;
@@ -182,13 +177,7 @@ fn forget_gone(world: &mut World) {
         if let Ok(mut entity) = world.get_entity_mut(entity) {
             entity.remove::<State>();
         }
-        let used = world.resource_mut::<Spare>().used.remove(&entity);
-        for mesh in used.unwrap_or_default() {
-            world
-                .resource_mut::<Assets<Mesh>>()
-                .set(mesh, Mesh::default());
-            world.resource_mut::<Spare>().free.push(mesh);
-        }
+        Pool::release(world, entity);
     }
 }
 
@@ -213,66 +202,8 @@ fn take(world: &mut World, entity: Entity, terrain: &Terrain) -> Option<Box<Show
         start: volume.clone(),
         volume,
     };
-    world
-        .resource_mut::<Spare>()
-        .used
-        .entry(entity)
-        .or_default();
+    world.resource_mut::<Pool>().add_owner(entity);
     Some(Box::new(shown))
-}
-
-fn world_matrix(world: &World, entity: Entity) -> Mat4 {
-    let own = |entity| {
-        world
-            .get::<Transform>(entity)
-            .map_or(Mat4::IDENTITY, |own| own.matrix())
-    };
-    let mut matrix = own(entity);
-    let mut current = entity;
-    while let Some(parent) = world.get::<ChildOf>(current) {
-        current = parent.parent();
-        matrix = own(current) * matrix;
-    }
-    matrix
-}
-
-/// Puts a mesh into a place that is free or already belongs to it.
-fn put(world: &mut World, owner: Entity, place: &mut Option<Handle<Mesh>>, mesh: Mesh) {
-    if place.is_none() {
-        *place = world.resource_mut::<Spare>().free.pop();
-        if let Some(mesh) = *place {
-            keep(world, owner, mesh);
-        }
-    }
-    let mut meshes = world.resource_mut::<Assets<Mesh>>();
-    match *place {
-        Some(place) => meshes.set(place, mesh),
-        None => {
-            let made = meshes.add(mesh);
-            *place = Some(made);
-            keep(world, owner, made);
-        }
-    }
-}
-
-fn keep(world: &mut World, owner: Entity, mesh: Handle<Mesh>) {
-    let mut spare = world.resource_mut::<Spare>();
-    spare.used.entry(owner).or_default().push(mesh);
-}
-
-/// Gives back meshes that show something old, or belong to nothing any more.
-fn give_back(world: &mut World, owner: Entity, place: &mut Option<Handle<Mesh>>) {
-    let Some(mesh) = place.take() else {
-        return;
-    };
-    world
-        .resource_mut::<Assets<Mesh>>()
-        .set(mesh, Mesh::default());
-    let mut spare = world.resource_mut::<Spare>();
-    if let Some(used) = spare.used.get_mut(&owner) {
-        used.retain(|other| *other != mesh);
-    }
-    spare.free.push(mesh);
 }
 
 /// The level for something so many blocks away, when `now` is shown.
@@ -377,7 +308,7 @@ impl Shown {
         }
         let blocks: Vec<usize> = std::mem::take(&mut self.changed).into_iter().collect();
         let volume = &self.volume;
-        let shapes = crate::threads::each(blocks.len(), |index| {
+        let shapes = real_engine::background::each(blocks.len(), |index| {
             mesher::shape(volume, volume.block_at(blocks[index]))
         });
         for (block, shape) in blocks.into_iter().zip(shapes) {
@@ -426,14 +357,14 @@ impl Shown {
         };
         for level in 0..LEVELS {
             if level != part.shown {
-                give_back(world, owner, &mut part.levels[level]);
+                Pool::give_back(world, owner, &mut part.levels[level]);
             }
         }
         let mesh = match part.shown {
             0 => part.shape.mesh(),
             level => part.shape.simpler(STEP[level]),
         };
-        put(world, owner, &mut part.levels[part.shown], mesh);
+        Pool::put(world, owner, &mut part.levels[part.shown], mesh);
         if let Some(mesh) = part.levels[part.shown] {
             world
                 .entity_mut(part.entity)
@@ -473,10 +404,10 @@ impl Shown {
             }
             patch.fingerprint = fingerprint;
             if patch.is_empty {
-                give_back(world, owner, &mut patch.mesh);
+                Pool::give_back(world, owner, &mut patch.mesh);
                 continue;
             }
-            put(
+            Pool::put(
                 world,
                 owner,
                 &mut patch.mesh,
@@ -552,7 +483,7 @@ impl Shown {
                         0 => part.shape.mesh(),
                         _ => part.shape.simpler(STEP[level]),
                     };
-                    put(world, owner, &mut part.levels[level], mesh);
+                    Pool::put(world, owner, &mut part.levels[level], mesh);
                 }
                 if let Some(mesh) = part.levels[level] {
                     world
@@ -604,10 +535,10 @@ impl Shown {
 fn drop_part(world: &mut World, owner: Entity, mut part: Part) {
     world.try_despawn(part.entity).ok();
     for level in &mut part.levels {
-        give_back(world, owner, level);
+        Pool::give_back(world, owner, level);
     }
     for mesh in part.patches.iter_mut().map(|patch| &mut patch.mesh) {
-        give_back(world, owner, mesh);
+        Pool::give_back(world, owner, mesh);
     }
 }
 

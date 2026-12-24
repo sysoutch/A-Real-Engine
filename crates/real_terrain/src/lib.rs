@@ -34,7 +34,6 @@ mod noise;
 mod shapes;
 #[cfg(test)]
 mod tests;
-mod threads;
 mod volume;
 
 pub use brush::{Brush, Change, Form, Tool};

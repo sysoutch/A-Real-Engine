@@ -2,10 +2,11 @@
 //! through, joined to those of the cells around it (surface nets). Where the
 //! rock is whole, the points lie on the mesh it came from.
 
+use real_engine::cells::{crossing, split, WAYS};
 use real_engine::glam::{IVec3, Vec2, Vec3};
-use real_engine::render::Vertex;
+use real_engine::render::{Mesh, Vertex};
 
-use crate::body::{crossing, NONE};
+use crate::body::NONE;
 use crate::heat::{block_at, Melt, BLOCK, GONE, HOTTEST};
 use crate::noise::smoothstep;
 
@@ -35,6 +36,15 @@ pub struct Shape {
 impl Shape {
     pub fn is_empty(&self) -> bool {
         self.indices.is_empty()
+    }
+
+    pub(crate) fn mesh(&self) -> Mesh {
+        Mesh {
+            vertices: self.vertices.clone(),
+            indices: self.indices.clone(),
+            skin: None,
+            heat: self.heat.clone(),
+        }
     }
 
     /// Takes over the heat at every point. The shape stays.
@@ -132,12 +142,6 @@ pub(crate) fn shape(melt: &Melt, block: usize, has_image: bool) -> Shape {
         return shape;
     }
 
-    // (along the edge, and the two directions to the cells around it)
-    let ways = [
-        (IVec3::X, IVec3::Y, IVec3::Z),
-        (IVec3::Y, IVec3::Z, IVec3::X),
-        (IVec3::Z, IVec3::X, IVec3::Y),
-    ];
     let low = first.max(IVec3::ONE);
     for z in low.z..high.z {
         for y in low.y..high.y {
@@ -145,7 +149,7 @@ pub(crate) fn shape(melt: &Melt, block: usize, has_image: bool) -> Shape {
                 let at = IVec3::new(x, y, z);
                 let index = grid.index(at);
                 let here = melt.density[index] > 0.0;
-                for (axis, (_, u, v)) in ways.into_iter().enumerate() {
+                for (axis, (_, u, v)) in WAYS.into_iter().enumerate() {
                     if (melt.density[index + steps[axis]] > 0.0) == here {
                         continue;
                     }
@@ -160,15 +164,8 @@ pub(crate) fn shape(melt: &Melt, block: usize, has_image: bool) -> Shape {
                     if has_image {
                         join_image(melt, &mut shape, &mut sheets, &mut around);
                     }
-                    let [a, b, c, d] = around;
-                    // The shorter way across bends less.
-                    let place = |index: u32| Vec3::from(shape.vertices[index as usize].position);
-                    let is_short =
-                        place(a).distance_squared(place(c)) <= place(b).distance_squared(place(d));
-                    shape.indices.extend(match is_short {
-                        true => [a, b, c, a, c, d],
-                        false => [a, b, d, b, c, d],
-                    });
+                    let place = |index: u32| shape.vertices[index as usize].position.into();
+                    shape.indices.extend(split(around, place));
                 }
             }
         }

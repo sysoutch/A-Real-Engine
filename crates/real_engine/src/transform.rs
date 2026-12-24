@@ -114,3 +114,19 @@ pub(crate) fn propagate_transforms(
         }
     }
 }
+
+/// Where something is right now. [`GlobalTransform`] is as old as the last frame.
+pub fn world_matrix(world: &World, entity: Entity) -> Mat4 {
+    let own = |entity| {
+        world
+            .get::<Transform>(entity)
+            .map_or(Mat4::IDENTITY, |own| own.matrix())
+    };
+    let mut matrix = own(entity);
+    let mut current = entity;
+    while let Some(parent) = world.get::<ChildOf>(current) {
+        current = parent.parent();
+        matrix = own(current) * matrix;
+    }
+    matrix
+}

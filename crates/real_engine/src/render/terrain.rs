@@ -81,7 +81,7 @@ fn facets(at: Vec2, periods: (i32, i32), seed: u32) -> (f32, f32, f32) {
 
 /// Heights and brightness, both roughly from 0 to 1. `steep` is how high the
 /// highest place is, as a part of the width of the image.
-fn image(steep: f32, place: impl Fn(Vec2) -> (f32, f32)) -> Image {
+fn image(steep: f32, mut place: impl FnMut(Vec2) -> (f32, f32)) -> Image {
     let mut heights = Vec::with_capacity(SIZE * SIZE);
     let mut tones = Vec::with_capacity(SIZE * SIZE);
     for y in 0..SIZE {
@@ -304,6 +304,29 @@ impl Material {
     }
 }
 
+/// For `melt.wgsl`: the inside of rock that broke, with how far the next crack
+/// is where the others have their height.
+pub(super) fn broken_stone() -> Image {
+    let mut gaps = Vec::with_capacity(SIZE * SIZE);
+    let mut stone = image(0.05, |at| {
+        let bend = Vec2::new(fbm(at, 5, 3, 89), fbm(at, 5, 3, 97)) - 0.5;
+        let bent = at + bend * 0.13;
+        let (chunk, gap, number) = facets(bent, (6, 6), 101);
+        let (small, _, small_number) = facets(at + bend * 0.05, (15, 15), 103);
+        let grain = fbm(at, 12, 4, 107);
+        gaps.push(gap);
+        let crack = (1.0 - gap / 0.1).max(0.0);
+        (
+            chunk * 0.5 + number * 0.15 + small * 0.22 + grain * 0.4 - crack * 0.25,
+            grain * 1.1 + number * 0.12 + small_number * 0.1 - crack * 0.25,
+        )
+    });
+    for (pixel, gap) in stone.rgba.chunks_exact_mut(4).zip(gaps) {
+        pixel[2] = (gap.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+    }
+    stone
+}
+
 /// In the order of the numbers in `terrain.wgsl`.
 pub(super) fn images() -> [Image; 3] {
     [rock(), sand(), turf()]
@@ -315,7 +338,7 @@ mod tests {
 
     #[test]
     fn the_images_repeat_without_a_seam() {
-        for image in images() {
+        for image in images().into_iter().chain([broken_stone()]) {
             let pixel = |x: usize, y: usize| image.rgba[(y * SIZE + x) * 4 + 2] as f32;
             let step =
                 |a: (usize, usize), b: (usize, usize)| (pixel(a.0, a.1) - pixel(b.0, b.1)).abs();

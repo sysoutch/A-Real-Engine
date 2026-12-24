@@ -12,6 +12,7 @@ mod own_shader;
 mod path_edge;
 mod pipelines;
 mod plants;
+mod rock;
 mod scene;
 mod shadow;
 mod skin;

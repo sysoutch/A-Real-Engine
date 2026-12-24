@@ -47,12 +47,14 @@ impl MaterialFile {
     /// The usual look of a surface.
     pub fn with_surface(surface: Surface) -> Self {
         let material = match surface {
-            Surface::Lit => Material::lit(srgb(0.8, 0.8, 0.8)),
+            // Things only melt while a game runs, nobody picks this.
+            Surface::Lit | Surface::Melt => Material::lit(srgb(0.8, 0.8, 0.8)),
             Surface::Water => Material::water(),
             Surface::SnowIce => Material::snow_ice(),
             Surface::Grass => Material::grass(),
             Surface::Ground => Material::ground(),
             Surface::Terrain => Material::terrain(),
+            Surface::Rock => Material::rock(),
         };
         Self::describe(&material, &Assets::default(), &Assets::default())
     }
@@ -133,7 +135,8 @@ impl MaterialFile {
     /// Names of the four `params`, in order. Empty ones are not used.
     pub fn param_names(surface: Surface) -> [&'static str; 4] {
         match surface {
-            Surface::Lit => ["Metallic", "Roughness", "Bumps", "Shading"],
+            Surface::Rock => ["", "Roughness", "Bumps", "Detail size"],
+            Surface::Lit | Surface::Melt => ["Metallic", "Roughness", "Bumps", "Shading"],
             Surface::Water => ["Wave height", "Wave speed", "Wave size", "Foam"],
             Surface::SnowIce => ["Snow", "Sparkle", "Cracks", "Texture scale"],
             Surface::Grass => [
@@ -151,7 +154,9 @@ impl MaterialFile {
     /// sense for each. Empty ones are not used.
     pub fn extra_names(surface: Surface) -> [(&'static str, f32); 4] {
         match surface {
-            Surface::Lit => [("Mirror", 1.0), ("", 0.0), ("", 0.0), ("", 0.0)],
+            Surface::Lit | Surface::Rock | Surface::Melt => {
+                [("Mirror", 1.0), ("", 0.0), ("", 0.0), ("", 0.0)]
+            }
             // The other two are the kinds of path edge and road, not amounts.
             Surface::Ground => [("Puddles", 1.0), ("", 0.0), ("Edge width", 1.0), ("", 0.0)],
             Surface::Water => [
@@ -175,14 +180,14 @@ impl MaterialFile {
     /// Whether the surface uses the color image, and what it is for.
     pub fn texture_use(surface: Surface) -> Option<&'static str> {
         match surface {
-            Surface::Lit => Some("The color, multiplied with the one above"),
+            Surface::Lit | Surface::Melt => Some("The color, multiplied with the one above"),
             Surface::Grass => Some(
                 "A picture of the ground seen from above. The grass takes its colors from it",
             ),
             Surface::Ground => Some(
                 "The color of the ground. Green and yellow places get turf, brown and gray ones bare earth",
             ),
-            Surface::Water | Surface::SnowIce | Surface::Terrain => None,
+            Surface::Water | Surface::SnowIce | Surface::Terrain | Surface::Rock => None,
         }
     }
 }
