@@ -19,7 +19,7 @@ use real_ui::{UiState, UiText};
 use serde_json::{json, Map, Value};
 
 use super::ron_text::{merge, unknown};
-use super::{animation, generate, interface, particles, prefabs, sight, sprites, terrain};
+use super::{animation, generate, interface, melting, particles, prefabs, sight, sprites, terrain};
 use super::{Outcome, State, View};
 use crate::console;
 use crate::document::{Id, Node};
@@ -315,6 +315,42 @@ const TOOLS: &[Tool] = &[
             "image": {"type": "string", "description": "An image of the project for the particles, such as images/leaf.png, or \"none\" for the picture in the settings."}
         }, "required": ["object"]"#,
         run: particles::set,
+    },
+    Tool {
+        name: "melt_make",
+        about: "Lets objects with a mesh melt: hit by a weapon from melt_weapon, or by the script functions melt.heat and melt.blast, they glow, run down and get holes that one can see and fall through, and cool down to scorched glass. For rocks, walls, pillars, floors and closed models up to about 10 meters. Costs nothing until something is hot. For a new rock, use objects_create with the kind Meltable rock. For a landscape that is dug, use terrain_make.",
+        input: r#""properties": {
+            "objects": {"type": "array", "items": {"type": ["integer", "string"]}, "description": "Numbers or names."},
+            "detail": {"type": "integer", "description": "How many cells the longest side has, 16 to 128. 64 if left out. For long walls more."},
+            "hardness": {"type": "number", "description": "1 is rock. Less melts sooner."},
+            "cooling": {"type": "number", "description": "How quickly it gets cold again. 1 is usual."},
+            "spreading": {"type": "number", "description": "How quickly heat goes through it. 1 is usual."},
+            "dripping": {"type": "number", "description": "How much of it runs down. 1 is usual, 0 for none."},
+            "inside": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 4, "description": "The color where it broke open."},
+            "glow": {"type": "number", "description": "How strong hot places shine. 1 is usual."},
+            "solid": {"type": "boolean", "description": "false: what is solid keeps its first shape."}
+        }, "required": ["objects"]"#,
+        run: melting::melt_make,
+    },
+    Tool {
+        name: "melt_weapon",
+        about: "Puts a weapon that melts things into a hand: `heat_beam` heats rock until it runs, `laser` cuts thin and deep, `plasma` shoots bolts that blast craters, `thermite` shoots charges that stick and burn their way in. It brings its model, beam, sparks, smoke, light and sound. For turrets, use another object as `parent`, `aim` forward and on_click false, and let a script call melt.aim and melt.hold.",
+        input: r#""properties": {
+            "kind": {"type": "string", "enum": ["heat_beam", "laser", "plasma", "thermite"]},
+            "parent": {"description": "What holds it: a number or a name. The 3D camera if left out.", "type": ["integer", "string"]},
+            "name": {"type": "string"},
+            "position": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3, "description": "Seen from its parent. A place at the lower right of the view if left out."},
+            "rotation": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3, "description": "Degrees around x, y and z. It shoots along its negative z axis."},
+            "scale": {"type": "number"},
+            "aim": {"type": "string", "enum": ["view", "mouse", "forward"], "description": "At the middle of the screen, at the mouse, or where the weapon points. view if left out."},
+            "power": {"type": "number", "description": "How quickly things melt. 1 is usual."},
+            "size": {"type": "number", "description": "How large holes get. 1 is usual."},
+            "range": {"type": "number", "description": "In meters. 80 if left out."},
+            "color": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 4, "description": "Of the beam or the bolts. That of its kind if left out."},
+            "volume": {"type": "number", "description": "Of its sounds, 0 to 1."},
+            "on_click": {"type": "boolean", "description": "false: only scripts fire it."}
+        }, "required": ["kind"]"#,
+        run: melting::melt_weapon,
     },
     Tool {
         name: "terrain_make",
@@ -744,7 +780,7 @@ pub(super) fn find(workspace: &Workspace, value: &Value) -> Result<Id, String> {
     }
 }
 
-fn find_all(workspace: &Workspace, arguments: &Value) -> Result<Vec<Id>, String> {
+pub(super) fn find_all(workspace: &Workspace, arguments: &Value) -> Result<Vec<Id>, String> {
     let list = arguments.get("objects").and_then(Value::as_array);
     let list = list.ok_or("`objects` must be a list of numbers or names.")?;
     list.iter().map(|value| find(workspace, value)).collect()
@@ -1089,6 +1125,7 @@ fn catalog(context: &mut Context, _: &Value) -> Answer {
         let group = match group {
             "" => "Other",
             objects::GROUND => "Ground, made with terrain_make",
+            objects::MELTING => "Melting (the weapons with melt_weapon)",
             group => group,
         };
         let _ = writeln!(text, "  {group}: {}", names.join(", "));
@@ -1375,7 +1412,7 @@ pub(super) fn set_component(
 }
 
 /// Applies everything of `spec` except what makes the object.
-fn apply(workspace: &mut Workspace, id: Id, spec: &Value) -> Result<(), String> {
+pub(super) fn apply(workspace: &mut Workspace, id: Id, spec: &Value) -> Result<(), String> {
     if let Some(name) = text(spec, "name") {
         workspace.document.edit(id, |node| node.name = name.into());
     }

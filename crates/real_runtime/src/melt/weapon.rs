@@ -569,7 +569,8 @@ impl Working {
         };
 
         // The beam is a mesh in the space of the weapon.
-        let widths = [0.3 * weapon.size.sqrt(), 1.1 * weapon.size.sqrt() * tremble];
+        let eye = camera_ray(world, Vec2::ZERO).map_or(from + Vec3::Y, |(eye, _)| eye);
+        let widths = [1.0 * weapon.size.sqrt(), 4.5 * weapon.size.sqrt() * tremble];
         for ((part, mesh), width) in parts.beam.iter_mut().zip(widths) {
             if self.fire <= 0.0 {
                 Pool::give_back(world, entity, mesh);
@@ -577,11 +578,11 @@ impl Working {
                 continue;
             }
             let shape = beam_mesh(
-                from,
-                to,
+                [from, to],
                 beam.width * width * self.fire,
                 beam.wave,
                 time,
+                eye,
                 into,
             );
             let was = *mesh;
@@ -714,8 +715,8 @@ fn beam_materials(world: &mut World, color: Vec3) -> [Handle<Material>; 2] {
     }
     let mut materials = world.resource_mut::<Assets<Material>>();
     let looks = [
-        (color.lerp(Vec3::ONE, 0.65) * 5.0, 0.95),
-        (color * 3.0, 0.22),
+        (color.lerp(Vec3::ONE, 0.55) * 5.0, 0.95),
+        (color * 1.3, 0.6),
     ];
     let made = looks.map(|(light, opacity)| {
         let mut material = Material::lit(Vec4::new(0.0, 0.0, 0.0, opacity));
@@ -729,36 +730,53 @@ fn beam_materials(world: &mut World, color: Vec3) -> [Handle<Material>; 2] {
     made
 }
 
-/// A round beam that waves a little between its ends.
-fn beam_mesh(from: Vec3, to: Vec3, width: f32, wave: f32, time: f32, into: Mat4) -> Mesh {
-    const RINGS: usize = 16;
-    const SIDES: u32 = 6;
+/// A beam that waves a little between its ends: a band that is turned to the
+/// eye and fades to both sides, so that it looks round and soft.
+fn beam_mesh(
+    [from, to]: [Vec3; 2],
+    width: f32,
+    wave: f32,
+    time: f32,
+    eye: Vec3,
+    into: Mat4,
+) -> Mesh {
+    const STEPS: usize = 16;
+    /// Across: how far from the middle, and how much of it is there.
+    const ACROSS: [(f32, f32); 5] = [
+        (-0.5, 0.0),
+        (-0.22, 0.6),
+        (0.0, 1.0),
+        (0.22, 0.6),
+        (0.5, 0.0),
+    ];
     let way = to - from;
     let (side, up) = way.normalize_or(Vec3::NEG_Z).any_orthonormal_pair();
     let far = way.length();
     let mut mesh = Mesh::default();
-    for ring in 0..RINGS {
-        let along = ring as f32 / (RINGS - 1) as f32;
+    for step in 0..STEPS {
+        let along = step as f32 / (STEPS - 1) as f32;
         let high = (along * std::f32::consts::PI).sin() * wave * far.min(10.0) * 0.1;
         let moved =
             side * (along * 23.0 - time * 40.0).sin() + up * (along * 17.0 - time * 33.0).cos();
         let middle = from + way * along + moved * high;
+        let seen = (eye - middle).normalize_or(up);
+        let right = way.cross(seen).normalize_or(side);
         // Thinner where it comes out.
-        let wide = width * 0.5 * (0.5 + 0.6 * (along * 10.0).min(1.0));
-        for corner in 0..SIDES {
-            let (sin, cos) = (corner as f32 / SIDES as f32 * std::f32::consts::TAU).sin_cos();
-            let out = side * cos + up * sin;
-            let normal = into.transform_vector3(out).normalize_or(Vec3::Y);
-            let at = into.transform_point3(middle + out * wide);
-            mesh.vertices.push(Vertex::new(at, normal, Vec2::ZERO));
+        let wide = width * (0.5 + 0.6 * (along * 10.0).min(1.0));
+        let normal = into.transform_vector3(seen).normalize_or(Vec3::Y);
+        let first = mesh.vertices.len() as u32;
+        for (place, share) in ACROSS {
+            let at = into.transform_point3(middle + right * place * wide);
+            let mut vertex = Vertex::new(at, normal, Vec2::ZERO);
+            vertex.color = [255, 255, 255, (share * 255.0) as u8];
+            mesh.vertices.push(vertex);
         }
-        if ring > 0 {
-            let first = (ring as u32 - 1) * SIDES;
-            for corner in 0..SIDES {
-                let next = (corner + 1) % SIDES;
-                let [a, b] = [first + corner, first + next];
-                let [c, d] = [a + SIDES, b + SIDES];
-                mesh.indices.extend([a, b, d, a, d, c]);
+        if step > 0 {
+            let across = ACROSS.len() as u32;
+            for corner in first..first + across - 1 {
+                let before = corner - across;
+                mesh.indices
+                    .extend([before, before + 1, corner + 1, before, corner + 1, corner]);
             }
         }
     }

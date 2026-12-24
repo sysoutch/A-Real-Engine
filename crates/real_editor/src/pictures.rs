@@ -390,6 +390,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "shaders" => shaders_tour(&mut robot, folder, &PANEL_SIZES),
         "worlds" => worlds_tour(&mut robot, folder),
         "plants" => plants_tour(&mut robot, folder),
+        "melting" => melting_tour(&mut robot, folder),
         "sprites" => sprites_tour(&mut robot, folder),
         "urage" => urage_tour(&mut robot, folder),
         "prefab" => prefab_tour(&mut robot, folder, &PANEL_SIZES),
@@ -755,6 +756,36 @@ fn worlds_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     camera.look_at(Vec3::new(-8.0, 0.0, 7.0), 15.0);
     robot.wait(120);
     robot.save_picture(&folder.join("worlds.png"))
+}
+
+/// Rock that melts and the weapons for it: in the menu, in the scene, in the
+/// inspector, and in the hand while the game runs.
+fn melting_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
+    let project = folder.join(format!("project-{}-melting", std::process::id()));
+    let recipe = Recipe::new("Melting", Kind::ThreeD, Game::Empty);
+    robot.editor.create(&project, &recipe);
+    robot.wait(3);
+    robot.size = (1600, 1000);
+    robot.workspace().run(Action::Create("Meltable rock", None));
+    robot.wait(60);
+    robot.save_picture(&folder.join("1-rock.png"))?;
+    for (number, name) in [(2, "Heat beam"), (3, "Plasma cannon")] {
+        robot.workspace().run(Action::Create(name, None));
+        robot.wait(30);
+        robot.save_picture(&folder.join(format!("{number}-weapon.png")))?;
+        if number == 2 {
+            robot.workspace().start();
+            robot.wait(60);
+            robot.save_picture(&folder.join("4-game.png"))?;
+            robot.workspace().stop();
+            robot.wait(2);
+            robot.workspace().run(Action::Delete);
+        }
+    }
+    let menu = robot.spot("menu Create")?;
+    robot.click(menu);
+    robot.wait(8);
+    robot.save_picture(&folder.join("5-menu.png"))
 }
 
 /// Every plant of the menu, its settings, and the same place as a cartoon.

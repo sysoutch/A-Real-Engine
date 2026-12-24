@@ -6,6 +6,7 @@ mod animation;
 mod files;
 mod generate;
 mod interface;
+mod melting;
 mod particles;
 mod prefabs;
 pub(crate) mod ron_text;

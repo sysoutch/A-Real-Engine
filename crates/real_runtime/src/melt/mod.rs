@@ -35,7 +35,7 @@ pub(crate) fn add_builtin_assets(world: &mut World) {
             .add_named(kind.name(), mesh);
         let mut material = Material::lit(Vec4::ONE);
         material.params = Vec4::new(0.35, 0.42, 1.0, 0.0);
-        material.emissive = kind.color().truncate() * 3.0;
+        material.emissive = kind.color().truncate() * 1.7;
         material.emissive_texture = Some(image);
         world
             .resource_mut::<Assets<Material>>()
@@ -401,6 +401,43 @@ mod tests {
         wait(&mut app, 0.1);
         assert!(app.world.get::<Collider>(floor).is_some());
         assert_eq!(call(&mut app, "melt.gone", &[floor.into()]), 0.0.into());
+    }
+
+    #[test]
+    fn colliders_made_from_meshes_follow_too() {
+        let mut app = game(
+            r#"(version: 1, entities: [(name: Some("Rock"), components: {
+                "MeshRenderer": (mesh: "rock"), "MeshCollider": (), "Meltable": (),
+            })])"#,
+        );
+        let rock = named(&mut app, "Rock");
+        wait(&mut app, 0.1);
+        assert!(app.world.get::<Collider>(rock).is_some());
+        let place = Vec3::new(0.0, 0.7, 0.0);
+        let was_there = call(&mut app, "melt.blast", &[place.into(), 0.5.into()]);
+        assert_eq!(was_there, Data::Bool(true));
+        let count = |app: &mut App| {
+            app.world
+                .query_filtered::<&Collider, Without<RigidBody>>()
+                .iter(&app.world)
+                .count()
+        };
+        // Shapes are made by other threads, which a test must not outrun.
+        for _ in 0..200 {
+            wait(&mut app, 0.1);
+            if app.world.get::<Carved>(rock).is_some() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        wait(&mut app, 0.1);
+        // Not one for the whole rock next to those of its parts.
+        assert!(app.world.get::<Collider>(rock).is_none());
+        assert!(count(&mut app) > 0);
+        call(&mut app, "melt.reset", &[rock.into()]);
+        wait(&mut app, 0.1);
+        assert!(app.world.get::<Collider>(rock).is_some());
+        assert_eq!(count(&mut app), 1);
     }
 
     #[test]

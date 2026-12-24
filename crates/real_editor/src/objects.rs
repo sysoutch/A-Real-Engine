@@ -49,6 +49,12 @@ pub const PATHS: &str = "Paths";
 /// The group of ground that can be dug. `ground.rs` makes what is in it.
 pub const GROUND: &str = "Ground";
 
+/// The group of rock that melts and the weapons for it.
+pub const MELTING: &str = "Melting";
+
+/// Where a weapon is, seen from the camera that holds it.
+const IN_HAND: (&str, &str) = ("Transform", "(translation: (0.2, -0.17, -0.42))");
+
 pub const TEMPLATES: &[Template] = &[
     template("", "Empty", &[]),
     template(
@@ -104,6 +110,52 @@ pub const TEMPLATES: &[Template] = &[
         &[("Plant", "(kind: Leafy, seed: 2, leaf_color: (0.86, 0.36, 0.46), blossoms: 0.6)")],
     ),
     template(PLANTS, "Bush", &[("Plant", "(kind: Bush)")]),
+    template(
+        MELTING,
+        "Meltable rock",
+        &[
+            ("MeshRenderer", r#"(mesh: "rock", material: "rock")"#),
+            ("MeshCollider", "()"),
+            ("Meltable", "()"),
+            ("Transform", "(scale: (2.0, 2.0, 2.0))"),
+        ],
+    ),
+    template(
+        MELTING,
+        "Heat beam",
+        &[
+            ("MeltWeapon", "(kind: HeatBeam)"),
+            ("MeshRenderer", r#"(mesh: "heat beam", material: "heat beam")"#),
+            IN_HAND,
+        ],
+    ),
+    template(
+        MELTING,
+        "Cutting laser",
+        &[
+            ("MeltWeapon", "(kind: Laser)"),
+            ("MeshRenderer", r#"(mesh: "cutting laser", material: "cutting laser")"#),
+            IN_HAND,
+        ],
+    ),
+    template(
+        MELTING,
+        "Plasma cannon",
+        &[
+            ("MeltWeapon", "(kind: Plasma)"),
+            ("MeshRenderer", r#"(mesh: "plasma cannon", material: "plasma cannon")"#),
+            IN_HAND,
+        ],
+    ),
+    template(
+        MELTING,
+        "Thermite launcher",
+        &[
+            ("MeltWeapon", "(kind: Thermite)"),
+            ("MeshRenderer", r#"(mesh: "thermite launcher", material: "thermite launcher")"#),
+            IN_HAND,
+        ],
+    ),
     template(
         PATHS,
         "Straight path",

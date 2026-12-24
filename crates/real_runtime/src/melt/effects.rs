@@ -353,7 +353,7 @@ pub(super) fn chunks(world: &mut World, at: Vec3, way: Vec3, size: f32, count: f
         let wide = size * luck.between(0.5, 1.4);
         let scale = Vec3::new(1.0, luck.between(0.5, 1.0), luck.between(0.6, 1.2)) * wide;
         let speed = way.length().max(0.5);
-        let way = (way / speed + luck.ball() * 0.9).normalize_or(Vec3::Y);
+        let way = (way / speed + Vec3::Y * 0.7 + luck.ball() * 0.9).normalize_or(Vec3::Y);
         let place = Transform {
             translation: at + luck.ball() * 0.1,
             rotation: Quat::from_scaled_axis(luck.ball() * 3.0),
@@ -388,7 +388,7 @@ fn chunk_materials(world: &mut World) -> [Handle<Material>; CHUNK_STEPS] {
     let made = std::array::from_fn(|step| {
         let heat = 1.0 - step as f32 / (CHUNK_STEPS - 1) as f32;
         let mut material = Material::lit(srgb(0.24, 0.22, 0.21));
-        let glow = Vec3::new(0.3, 0.004, 0.0).lerp(Vec3::new(5.0, 1.3, 0.25), heat * heat);
+        let glow = Vec3::new(0.3, 0.004, 0.0).lerp(Vec3::new(3.2, 0.8, 0.12), heat * heat);
         material.emissive = glow * heat;
         world.resource_mut::<Assets<Material>>().add(material)
     });

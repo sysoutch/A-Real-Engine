@@ -18,6 +18,8 @@ const own = {
   custom_shaders: { play: [406, 80], stick: [250, 205], button: [430, 205] },
   // Turns first, then walks and digs.
   gem_digger: { play: [406, 187], stick: [92, 272], button: [682, 335] },
+  // Takes the plasma cannon, then walks and fires.
+  meltdown: { play: [426, 345], stick: [66, 309], button: [765, 328] },
 };
 
 const play = (query, port) => {

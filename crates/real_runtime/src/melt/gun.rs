@@ -8,9 +8,9 @@ use real_engine::render::Vertex;
 
 use super::weapon::MeltWeaponKind;
 
-const BODY: Vec3 = Vec3::new(0.055, 0.058, 0.066);
-const DARK: Vec3 = Vec3::new(0.014, 0.015, 0.018);
-const STEEL: Vec3 = Vec3::new(0.19, 0.20, 0.22);
+const BODY: Vec3 = Vec3::new(0.17, 0.18, 0.20);
+const DARK: Vec3 = Vec3::new(0.035, 0.037, 0.043);
+const STEEL: Vec3 = Vec3::new(0.40, 0.42, 0.45);
 const YELLOW: Vec3 = Vec3::new(0.62, 0.30, 0.02);
 
 /// What a face is made of.

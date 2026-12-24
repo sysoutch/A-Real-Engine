@@ -7,6 +7,7 @@ pub mod glyph_mine;
 pub mod guide;
 pub mod interface_parts;
 pub mod knockdown;
+pub mod meltdown;
 pub mod platformer;
 #[cfg(not(target_arch = "wasm32"))]
 mod tour;

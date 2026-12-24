@@ -1351,6 +1351,33 @@ fn ground_is_made_and_shaped() {
 }
 
 #[test]
+fn things_are_made_to_melt() {
+    let (_folder, mut hands) = empty_project("melting");
+    let made = hands.ok(
+        "melt_weapon",
+        json!({ "kind": "laser", "aim": "mouse", "color": [0, 1, 0] }),
+    );
+    assert!(made.contains("melt_make"), "{made}");
+    hands.ok(
+        "objects_create",
+        json!({ "objects": [{ "name": "Wall", "kind": "Cube" }, { "name": "Pillar", "kind": "Cylinder" },
+            { "name": "Boulder", "kind": "Meltable rock" }, { "name": "Nothing" }] }),
+    );
+    let problem = hands.run("melt_make", json!({ "objects": ["Wall", "Nothing"] }));
+    assert!(problem.unwrap_err().contains("no mesh"));
+    let made = hands.ok(
+        "melt_make",
+        json!({ "objects": ["Wall", "Pillar"], "hardness": 0.5, "inside": [0.4, 0.2, 0.1] }),
+    );
+    // Only what was not solid yet.
+    assert_eq!(made.matches("MeshCollider").count(), 1, "{made}");
+    let gun = hands.ok("object_get", json!({ "object": "Cutting laser" }));
+    assert!(gun.contains("Mouse") && gun.contains("Some("), "{gun}");
+    let wall = hands.ok("object_get", json!({ "object": "Wall" }));
+    assert!(wall.contains("0.5") && wall.contains("Meltable"), "{wall}");
+}
+
+#[test]
 fn interface_parts_are_made_changed_and_themed() {
     let (_folder, mut hands) = empty_project("parts");
     let all = hands.ok("catalog", json!({}));

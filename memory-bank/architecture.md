@@ -11,6 +11,7 @@
 | `real_scene` | Component registry, RON scenes, prefabs |
 | `real_script` | Script API, Lua, JavaScript, C#, the `Scripts` component |
 | `real_terrain` | Ground made of volume: shape, brushes, meshes, grass on it, its files |
+| `real_melt` | Things that melt: heat in a small grid, the meshes of craters and holes |
 | `real_ui` | Text, layout and input of game interfaces; writes `Overlay` every frame |
 | `real_sprites` | Turns 3D models into pictures: photos, normal maps, pixel art. Not on the web |
 | `real_runtime` | Project folders and their files; plays a project |
@@ -28,6 +29,14 @@ saved and undone. `Live` is a world that follows it, so systems never write back
 Undo keeps whole documents, which share unchanged parts. Playing uses a second
 `Live` that is thrown away on stop. The inspector is built from the component
 registry, so a registered component needs no editor code.
+
+Melting: `real_melt` keeps heat and rock in a grid per object (`heat.rs`, `body.rs`),
+only made at the first hit, and works on blocks that are hot. Until rock is gone the
+object keeps its mesh and gets heat per corner (`Mesh::heat`). Then its mesh is
+swapped for blocks (`shape.rs`, surface nets) on `Generated` objects below it, with the
+surface `Melt` (`render/melt.wgsl`). Handing meshes over (`cells.rs`) is shared with
+the ground made of volume. `real_runtime/src/melt` has what needs several crates: the
+four weapons and their effects, colliders from the blocks, and `melt.*` for scripts.
 
 Hub: `real_editor/src/hub` is shown while no project is open. It only decides
 what to open or make; `Editor` does it. Its colors and widgets are in

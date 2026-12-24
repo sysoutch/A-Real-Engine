@@ -158,6 +158,28 @@ overhangs. Use it when players shall dig, or a flat floor is not enough.
   `save.write("dug", terrain.changes())` and `terrain.restore`.
 - The underside is open: do not let players dig below the lowest meter.
 
+## Rock that melts
+
+`melt_make` lets objects melt, `melt_weapon` puts one of four weapons for it
+into the hand of the camera: heat beam, cutting laser, plasma cannon and
+thermite launcher.
+
+- For single things: boulders, walls, pillars, doors, closed models. Ground
+  that is dug is `terrain_make`, and the weapons do not change it.
+- Large things need more `detail`: a cell should be about 5 cm. Better split
+  a wall of 20 meters into some pieces.
+- It costs nothing until something is hot, and rests again when it is cold.
+- Things fall into the holes and walk through them. Dynamic bodies are the
+  exception: they keep the shape that they had for collisions.
+- Without a weapon: `melt.heat(place, radius, heat)` every frame, with the
+  heat times `dt`, or `melt.blast(place, radius)` once.
+- `melt.gone(object)` says how much is gone, for doors that open or goals.
+  `melt.reset()` makes everything whole again. Saves do not keep holes.
+- Several weapons in one hand are one object that changes:
+  `weapon:set("MeltWeapon", { kind = "Laser" })` and
+  `weapon:set("MeshRenderer", { mesh = "cutting laser", material = "cutting laser" })`.
+- Fingers look around, so give them a button: `melt.hold(weapon, button.held)`.
+
 ## The game's interface
 
 Interface parts (Text, Button, Panel, Bar, Slider, List) are on the screen,
