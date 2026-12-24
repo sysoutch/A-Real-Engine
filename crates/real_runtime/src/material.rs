@@ -23,7 +23,8 @@ pub struct MaterialFile {
     pub emissive_texture: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub height_texture: Option<String>,
-    /// A shader file of the project. Only for [`Surface::Lit`].
+    /// A shader file of the project. Only for [`Surface::Lit`] and
+    /// [`Surface::Toon`].
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shader: Option<String>,
     /// What it says about the values and images of its shader file. It keeps

@@ -5,6 +5,37 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-24
 
+- "Lowest" draws with the small programs that until now only stood in where a driver refuses
+  the large ones (Taskitty 161). They know lamps, glow, shadows, sand and the low-poly look
+  now. Without a graphics card (Chrome's software drawing, 480x270), Coin rush went from 8 to
+  about 19 pictures a second. All levels: no reading of shadow maps when shadows are off or
+  the side faces away, one look instead of nine for crisp shadows, and no clouds mirrored in
+  rough things. "Low" gained little, it stays at about 4 there. Not checked: a real weak
+  computer.
+- 2D lights keep what they found out until the lamp or something near it moves (Taskitty
+  152). In four seconds of Glyph Mine in Chrome it took 640 ms before and 25 ms now, and all
+  of the game's work went from 3.8 to 2.2 seconds.
+- Shader files work on the surface Toon too: the file gives the color, the engine draws the
+  steps of the shade (Taskitty 156). Files that move corners take away the outline.
+- No foam on what the player holds into the water, and the shader demo's green glass is green
+  on low quality too (Taskitty 163).
+- Ground to dig in (REND-40, Taskitty 146), the crate `real_terrain`: ground made of volume
+  with caves, arches, tunnels and overhangs, solid, with grass and flowers on it. The
+  editor has a tool Shape (T) with brushes to add, dig, smooth, flatten and paint, and four
+  starting shapes under Create > Ground. Scripts have `terrain.*`, assistants
+  `terrain_make`, `terrain_shape` and `terrain_get`. Demo `games/gem_digger`, guide
+  `docs/terrain.md`.
+- A quality "Lowest" (Taskitty 158): half the width and height, no shadows, antialiasing or
+  soft edges. Soft edges are on low in all others. Auto can go down to it.
+- New trees and bushes (Taskitty 145): plants made by the engine (component **Plant** with
+  kind, seed, height, colors, snow and blossoms) instead of the old models, everywhere, and
+  a toon look for materials (Taskitty 149).
+- Merged and built once for all of it: the four games of the website and the web player.
+  The pictures of the front page have a script now, `website/tools/pictures.py`. All
+  pictures and clips of the website and its guides are new, with the guides "Shaders" and
+  "Ground to dig in" and a part on the front page for each.
+  Checked: the four games in Chrome with WebGPU and WebGL, "Lowest" in Coin rush, and the
+  website at 1440 and 390 pixels. Not checked: real phones, macOS, Linux.
 - Custom shaders (REND-15, Taskitty 30). A material can name a `.wgsl` file of the project
   that sets the surface and moves corners. The engine adds light, shadows, fog and quality.
   Up to 16 values and 2 images, in the inspector per material and per object, and from Lua,
@@ -15,7 +46,6 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   Checked after merging: all 304 tests; the example, Coin rush and Gem digger in Chrome
   with WebGPU and WebGL2; the example also at desktop size; the editor in pictures. Not
   checked: C# and JavaScript with shader values in a running game, real phones.
-  Still to do: the guide on the website, and the website's games and the web player anew.
 - The picture tests no longer hang (Taskitty 155). A renderer without a window opened all
   graphics interfaces, OpenGL too, and then drew with Vulkan. Each OpenGL instance of wgpu
   has a thread of its own. When it ended while another renderer opened or closed, NVIDIA's

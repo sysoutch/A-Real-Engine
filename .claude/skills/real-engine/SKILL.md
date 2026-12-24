@@ -309,7 +309,8 @@ fn vertex(point: Point) -> Point {   // optional: position, normal, local, uv, c
   `behind(at, bend)` and `on_screen(direction)`. No `@group`, no entry points.
 - Give it to a material with `material_set`: `shader: Some("shaders/x.wgsl")`, `values`
   and `images`. The answer lists what the file offers, and mistakes with their line. An
-  object with a mistake is pink and black.
+  object with a mistake is pink and black. The surfaces Lit and Toon can have one. On
+  Toon, metal and roughness do nothing, and moved corners take away the outline.
 - Holes need `transparency: Cutout(0.5)`, glass needs `transparency: Blend`.
 - One object gets values of its own with the component `ShaderValues`:
   `{"fill": 0.4}`. Scripts use `self.entity:set_shader("fill", 0.4)` for an object and

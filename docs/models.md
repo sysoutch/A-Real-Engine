@@ -126,7 +126,7 @@ medium, high and ultra, and `"auto"` lets the part go with the quality again.
 | `clouds` | How fine clouds are |
 | `models` | How far away models keep all their triangles |
 
-![The same scene on Low, Medium, High and Ultra quality](../website/img/docs/quality.webp "The same place on four of the five levels. Lowest halves the picture and leaves out shadows.")
+![The same scene on Low, Medium, High and Ultra quality](../website/img/docs/quality.webp "The same place on four of the five levels. Lowest halves the picture, leaves out shadows and draws everything in a simpler way.")
 
 **Images** next to it sets how large the images on models are: full, half or a
 quarter of the width and height. A quarter needs a sixteenth of the memory. Auto
@@ -169,7 +169,7 @@ Right-click an object that was made from a model or prefab:
 - **Replace all like this…** does the same for every object in the scene that
   was made from the same one. Undo takes it back in one step.
 
-![A list of models with pictures, to choose what takes the place of an object](../website/img/docs/replace.webp "Replacing every tree of one kind.")
+![A list of models with pictures, to choose what takes the place of an object](../website/img/docs/replace.webp "Replacing every rock of one kind.")
 
 The object stays where it is, with its place in the hierarchy and the objects
 inside it. It keeps its name, unless that was the name of the old model, then

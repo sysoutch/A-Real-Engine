@@ -221,6 +221,14 @@ pub enum Surface {
     Melt,
 }
 
+impl Surface {
+    /// Whether materials with it can have a shader file, see
+    /// [`Material::shader`].
+    pub fn takes_shader(self) -> bool {
+        matches!(self, Self::Lit | Self::Toon)
+    }
+}
+
 /// What draws the shade of a [`Surface::Toon`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ShadePattern {
@@ -330,8 +338,8 @@ pub struct Material {
     /// picture that is 1080 high. Zero wide for none. Only for solid materials
     /// of [`Surface::Lit`], [`Surface::Toon`] and [`Surface::SnowIce`].
     pub outline: Vec4,
-    /// A piece of the project's own shader code. Only for [`Surface::Lit`],
-    /// and without `height_texture`.
+    /// A piece of the project's own shader code. Only for [`Surface::Lit`]
+    /// and [`Surface::Toon`], and without `height_texture`.
     pub shader: Option<Handle<Shader>>,
     /// Values and images of that shader, by the names in its file. What is not
     /// here is as the file says.

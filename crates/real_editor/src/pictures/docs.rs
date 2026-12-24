@@ -607,17 +607,17 @@ fn shaders(robot: &mut Robot, folder: &Path) -> Done {
 
 fn models(robot: &mut Robot, folder: &Path) -> Done {
     robot.coin_rush(folder)?;
-    let tree = find_by_name(&robot.workspace().document, "Tree").ok_or("no tree")?;
-    robot.workspace().select(tree, false);
+    // One of several that are made from the same model.
+    let rock = find_by_name(&robot.workspace().document, "Rock").ok_or("no rock")?;
+    robot.workspace().select(rock, false);
     robot.tool(
         "view_look",
-        json!({ "object": tree, "distance": 9.0, "yaw": 250.0, "pitch": -14.0 }),
+        json!({ "object": rock, "distance": 7.0, "yaw": 250.0, "pitch": -14.0 }),
     )?;
-    robot.workspace().content.search = "tree".into();
     robot.show_models(folder)?;
     robot.save_picture(&folder.join("models.png"))?;
 
-    let row = robot.spot("row Tree")?;
+    let row = robot.spot("row Rock")?;
     robot.right_click(row);
     let with = robot.spot("Replace all like this")?;
     robot.point(with);

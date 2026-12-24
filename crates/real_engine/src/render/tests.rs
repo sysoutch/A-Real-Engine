@@ -303,6 +303,42 @@ fn is_magenta(color: [i32; 3]) -> bool {
     color[0] > 200 && color[1] < 60 && color[2] > 200
 }
 
+#[test]
+fn shader_files_color_cartoons_and_leave_the_shade_to_them() {
+    let Some(mut renderer) = renderer(false) else {
+        return;
+    };
+    let half_green = "\
+fn surface(at: Place, look: Look) -> Look {
+    var out = look;
+    out.color = select(look.color, vec3(0.0, 1.0, 0.0), at.world.x > 0.0);
+    return out;
+}
+";
+    let shown = |renderer: &mut Renderer, shade: f32| {
+        let mut app = world(Look::default());
+        let bright = Vec4::new(1.0, 1.0, 1.0, 0.0);
+        app.world.resource_mut::<Environment>().sky = bright;
+        app.world.resource_mut::<Environment>().horizon = bright;
+        let shader = own(&mut app, half_green).shader;
+        let red = Vec4::new(1.0, 0.0, 0.0, 1.0);
+        let mut material = Material::toon(red);
+        material.shader = shader;
+        // Everything lies in the shade, as dark as this.
+        material.extra.x = 1.0;
+        material.color2 = Vec4::new(shade, shade, shade, 0.0);
+        square(&mut app, 3.0, material);
+        let image = picture(renderer, &mut app);
+        let (left, right) = (SIZE / 2 - 12, SIZE / 2 + 12);
+        [left, right].map(|x| pixel(&image, x, SIZE / 2))
+    };
+    let [left, right] = shown(&mut renderer, 1.0);
+    assert!(left[0] > left[1] + 60, "{left:?}");
+    assert!(right[1] > right[0] + 60, "{right:?}");
+    let darker = shown(&mut renderer, 0.2)[1];
+    assert!(darker[1] + 30 < right[1], "{darker:?} and {right:?}");
+}
+
 /// How many pixels are as wanted.
 fn count(image: &Image, wanted: impl Fn([i32; 3]) -> bool) -> usize {
     let all = (0..SIZE * SIZE).map(|at| pixel(image, at % SIZE, at / SIZE));

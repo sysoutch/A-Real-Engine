@@ -7,7 +7,8 @@ use std::sync::{Arc, Mutex};
 use super::gpu::{Instance, LineVertex, DEPTH};
 use super::own_shader::Part;
 use super::{
-    BoneWeights, Material, Shader, ShaderProblem, Surface, Transparency, Vertex, ViewMode,
+    BoneWeights, Detail, Material, Quality, QualityLevel, QualityPart, Shader, ShaderProblem,
+    Surface, Transparency, Vertex, ViewMode,
 };
 
 /// A shader file that a material brings.
@@ -45,7 +46,8 @@ pub(super) struct Look {
     /// Ground whose bumps hide what is behind them. Its program is a lot
     /// larger, so ground without it has one of its own.
     pub relief: bool,
-    /// Ground as other things mirror it, which is a lot cheaper to draw.
+    /// Drawn with the small programs that stand in for the usual ones: with the
+    /// quality "Lowest", and for ground as other things mirror it.
     pub sketch: bool,
     /// See-through or with holes, and shows its color without light. Pictures
     /// that keep true light mark those pixels, see [`LIGHT`].
@@ -93,6 +95,21 @@ impl Look {
         }
     }
 
+    /// Which surfaces the quality draws with small programs.
+    pub fn sketched(self, quality: &Quality) -> Self {
+        let rough = |part| quality.part(part) <= Detail::Low;
+        let sketch = quality.level == QualityLevel::Lowest
+            && self.own == Own::None
+            && match self.surface {
+                Surface::Lit => true,
+                Surface::Ground | Surface::Terrain => rough(QualityPart::Ground),
+                Surface::SnowIce => rough(QualityPart::Snow),
+                Surface::Grass => rough(QualityPart::Plants),
+                Surface::Water | Surface::Toon => false,
+            };
+        Self { sketch, ..self }
+    }
+
     /// The program for the line around it. None if its shader file moves the
     /// corners, because the line would stay where they were.
     pub fn outline(&self) -> Option<Pipeline> {
@@ -111,7 +128,8 @@ impl Look {
     /// mirror. It is covered later, see `shiny_twice` in `gpu.rs`.
     pub fn mirrored_by_others(self) -> Pipeline {
         Pipeline::Mesh(Self {
-            sketch: self.surface == Surface::Ground && self.view == ViewMode::Material,
+            sketch: self.sketch
+                || self.surface == Surface::Ground && self.view == ViewMode::Material,
             ..self
         })
     }
@@ -720,7 +738,11 @@ impl Pipelines {
                     true => (&skinned_buffers[..], "vs_own_skinned"),
                     false => (&mesh_buffers[..], "vs_own"),
                 };
-                (&self.own, buffers, vertex, Some("fs_own"))
+                let fragment = match look.surface {
+                    Surface::Toon => "fs_own_toon",
+                    _ => "fs_own",
+                };
+                (&self.own, buffers, vertex, Some(fragment))
             }
             Pipeline::OwnDepth {
                 cutout, skinned, ..
@@ -756,12 +778,14 @@ impl Pipelines {
                     Surface::Water => ("vs_water", "fs_water"),
                     Surface::SnowIce => (mesh, "fs_snow_ice"),
                     Surface::Grass => ("vs_grass", "fs_grass"),
-                    Surface::Ground if look.sketch => (mesh, "fs_ground_simple"),
                     Surface::Ground => (mesh, "fs_ground"),
                     Surface::Terrain => (mesh, "fs_terrain"),
                     Surface::Rock | Surface::Melt => (mesh, "fs_melt"),
                 };
                 let fragment = match look.view {
+                    ViewMode::Material if look.sketch => {
+                        pipeline.simpler().first().copied().unwrap_or(fragment)
+                    }
                     ViewMode::Material => fragment,
                     ViewMode::Solid => "fs_solid",
                     ViewMode::Wire => "fs_wire",

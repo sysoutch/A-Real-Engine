@@ -21,6 +21,8 @@
 - [2D games](https://arealengine.com/docs/2d.md): Depth, lights and shadows for flat pictures, and one game in two looks.
 - [Animation](https://arealengine.com/docs/animation.md): How characters and sprites move, and how rules switch between animations.
 - [Landscapes](https://arealengine.com/docs/landscape.md): Water, snow, grass and ground, mirror images, looks, shadows and quality.
+- [Ground to dig in](https://arealengine.com/docs/terrain.md): Ground with caves, tunnels and arches that players can dig in while the game runs.
+- [Shaders](https://arealengine.com/docs/shaders.md): How to write your own surfaces: liquids, glass, bullet holes and cloth, with light and shadows from the engine.
 - [Worlds from text](https://arealengine.com/docs/worlds.md): Describe streams, roads, houses and woods in a text file and build the landscape with Via.
 - [User interfaces](https://arealengine.com/docs/interface.md): How to make menus, scores, health bars and sliders.
 - [Common questions](https://arealengine.com/docs/questions.md): What it costs, where games run, what an AI assistant can do, and what is missing.

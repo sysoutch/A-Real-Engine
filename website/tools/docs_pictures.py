@@ -37,6 +37,7 @@ PICTURES = {
     },
     "rust": {"rust-editor": ("rust-editor", None)},
     "models": {"models": ("models", None), "new-model": ("new-model", None), "replace": ("replace", (0, 0, 1440, 900))},
+    "shaders": {"shaders": ("shaders", None)},
     "2d": {"lights-2d": ("lights", None), "sprite-recipe": ("recipe", None)},
     "animation": {"states": ("states", [(1443, 538, 1917, 1345), (1443, 1345, 1917, 2084)]), "sheet": ("sheet", None)},
     "landscape": {"environment": ("environment", [(1443, 285, 1917, 1230), (1443, 1230, 1917, 2338)])},
@@ -170,6 +171,27 @@ def take(guide):
     return guide
 
 
+def demos():
+    """Pictures from demos, and the editor's brushes for ground."""
+    # Example: {name of its picture: name on the website}
+    wanted = {
+        "gem_digger": {"river": "terrain", "digging": "digging"},
+        "custom_shaders": {"shaders-drink": "own-shaders"},
+    }
+    names = [part for example in wanted for part in ("--example", example)]
+    subprocess.run(["cargo", "build", "--release", "-q", "-p", "real_demos", *names], cwd=root, check=True)
+    with tempfile.TemporaryDirectory() as folder:
+        for example, pictures in wanted.items():
+            run = [root / "target/release/examples" / example, "--shot", folder, "1600x900"]
+            subprocess.run(run, cwd=root, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            for taken, name in pictures.items():
+                save(Image.open(Path(folder) / f"{taken}.png"), name)
+        subprocess.run([root / "target/release/real_editor", "--shot", folder, "ground large"], cwd=root, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        shaped = sorted(Path(folder).glob("*-4-dig.png"), key=lambda path: int(path.name.split("-")[0]))
+        save(Image.open(shaped[0]), "shape-ground")
+    return "demos"
+
+
 def views():
     """Places in the engine's examples that show one thing each."""
     # Example: {name of its view: name of the picture}
@@ -192,12 +214,13 @@ images.mkdir(parents=True, exist_ok=True)
 clips.mkdir(parents=True, exist_ok=True)
 if not shutil.which("ffmpeg"):
     sys.exit("ffmpeg is missing")
-wanted = sys.argv[1:] or [*PICTURES, "views"]
+wanted = sys.argv[1:] or [*PICTURES, "views", "demos"]
 subprocess.run(["cargo", "build", "--release", "-q", "-p", "real_editor"], cwd=root, check=True)
 if "rust" in wanted:
     games = ["-p", "lighthouse", "--example", "editor", "-p", "real_demos", "--example", "guide_pictures"]
     subprocess.run(["cargo", "build", "--release", "-q", *games], cwd=root, check=True)
 # Three at a time: more would only wait for the graphics card.
 with ThreadPoolExecutor(3) as pool:
-    for name in pool.map(lambda name: views() if name == "views" else take(name), wanted):
+    apart = {"views": views, "demos": demos}
+    for name in pool.map(lambda name: apart[name]() if name in apart else take(name), wanted):
         print("done:", name, flush=True)

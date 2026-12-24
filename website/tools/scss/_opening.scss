@@ -6,9 +6,11 @@
 .lead { font-size: 20px; line-height: 1.5; max-width: 30em; }
 .opening .note { color: var(--ink-soft); }
 .badges { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, max-content); gap: 8px 24px; font-size: 16px; color: var(--ink-soft); }
-@media (max-width: 379px) { .badges { grid-template-columns: 1fr; } }
+@media (max-width: 439px) { .badges { grid-template-columns: 1fr; } }
 .badges li { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .badges .icon { width: 20px; height: 20px; }
+/* The narrow card on small laptops. */
+@media (min-width: 1024px) and (max-width: 1439px) { .badges { gap: 8px 12px; font-size: 15px; } .badges li { gap: 6px; } }
 @include from(tablet) {
   .opening h1 { font-size: 60px; line-height: 1.05; }
 }
@@ -18,3 +20,6 @@
   .opening h1 { font-size: 52px; }
 }
 @include from(wide) { .opening h1 { font-size: 60px; } }
+/* How to play: with keys, or on a phone. */
+.fingers { display: none; }
+@media (hover: none) and (pointer: coarse) { .keys { display: none; } .fingers { display: inline; } }
