@@ -5,6 +5,9 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-24
 
+- The website's download is at the top (Taskitty 186): the first button starts it, with version and size
+  below, and the bar of every page has a Download button. `update.mjs` takes all of them from the
+  newest release, now 0.4.0. Checked in Chrome at six widths. Not live before the next deploy.
 - The kart preset has cars from the generator instead of the kart models, and players choose one
   of six kinds in eight colors, before driving and later with C or a button (Taskitty 184). Each
   kind has its own speed, acceleration and turning. 2D shows the same cars from straight above.

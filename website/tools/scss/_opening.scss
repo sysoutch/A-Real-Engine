@@ -29,6 +29,8 @@
 .opening h1 { max-width: 8em; font-size: clamp(44px, 7.4vw, 124px); line-height: 0.96; letter-spacing: -0.034em; text-wrap: balance; }
 .lead { font-size: clamp(18px, 1.5vw, 22px); line-height: 1.5; max-width: 30em; }
 .opening .actions { margin-top: 8px; }
+.setup { font-size: 16px; color: rgb(255 255 255 / 0.86); }
+.setup a { color: inherit; text-underline-offset: 3px; }
 .opening :focus-visible { outline-color: var(--link-dark); }
 .opening-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; }
 .badges { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 15px; color: rgb(255 255 255 / 0.86); }
@@ -85,9 +87,10 @@
   .opening .opening-text .button { min-height: 58px; padding-inline: 26px 30px; font-size: 20px; }
 }
 /* The text comes in line by line, and goes when the page moves on. */
-.opening :is(h1, .lead, .actions, .opening-foot) { animation: rise 1100ms var(--ease) both; }
+.opening :is(h1, .lead, .actions, .setup, .opening-foot) { animation: rise 1100ms var(--ease) both; }
 .opening .lead { animation-delay: 130ms; }
 .opening .actions { animation-delay: 240ms; }
+.opening .setup { animation-delay: 310ms; }
 .opening .opening-foot { animation-delay: 380ms; }
 @keyframes rise { from { opacity: 0; transform: translateY(34px); } }
 @supports (animation-timeline: scroll()) {

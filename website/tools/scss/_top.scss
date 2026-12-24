@@ -63,6 +63,15 @@ section[id] { scroll-margin-top: calc(104px - var(--above)); }
 }
 .top nav a.now::after { transform: none; transform-origin: left; }
 @include mouse { .top nav a:hover::after { transform: none; transform-origin: left; } }
+/* The download is always at hand. */
+.top nav .get { display: inline-flex; align-items: center; gap: 8px; margin-left: 8px; padding-inline: 14px 16px; background: var(--ink); color: #fff; font-weight: 600; }
+.top.on-dark nav .get { background: #fff; color: #17202a; }
+.top.at-rest nav .get { background: rgb(255 255 255 / 0.18); color: #fff; }
+.top nav .get::after { content: none; }
+.top nav .get .icon { width: 20px; height: 20px; transition: transform 260ms var(--ease); }
+@include mouse { .top nav .get:hover .icon { transform: translateY(2px); } }
+/* On a small tablet there is no room for all of them. */
+@media (min-width: 900px) and (max-width: 1040px) { .top nav .roomy { display: none; } }
 /* On a phone the links wait behind a button. Without scripts they stay. */
 .menu-button { display: none; }
 @media (max-width: 899px) {
@@ -92,6 +101,9 @@ section[id] { scroll-margin-top: calc(104px - var(--above)); }
 .site-menu:popover-open { display: grid; opacity: 1; transform: none; }
 @starting-style { .site-menu:popover-open { opacity: 0; transform: translateY(-10px) scale(0.98); } }
 .site-menu a { padding: 14px 12px; border-radius: 10px; color: inherit; font: 600 24px/1.2 var(--display); letter-spacing: -0.01em; text-decoration: none; }
+.site-menu .get { display: flex; align-items: center; gap: 12px; margin-top: 8px; background: #fff; color: #17202a; }
+.site-menu .get .icon { width: 26px; height: 26px; }
+.site-menu .get:active { background: var(--on-dark-soft); }
 .site-menu a:active { background: var(--code-back); }
 .site-menu :focus-visible { outline-color: var(--link-dark); }
 .site-menu::backdrop { background: rgb(10 16 22 / 0.45); }

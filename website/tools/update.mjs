@@ -408,6 +408,46 @@ function guideData(id, title) {
 const plain = (markdown) =>
   markdown.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[`*]/g, "").replace(/\s+/g, " ").trim();
 
+// The setup is on GitHub, as the newest release. The page links to it and
+// names its version and size, and download/latest.json tells the same to
+// editors that look for a newer version. Without a connection, or before the
+// first release, both stay as they are.
+const releases = "https://api.github.com/repos/sysoutch/A-Real-Engine/releases/latest";
+async function newestRelease() {
+  try {
+    const answer = await fetch(releases, {
+      headers: { Accept: "application/vnd.github+json", "User-Agent": "arealengine-website" },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!answer.ok) throw new Error(`GitHub answered ${answer.status}`);
+    const found = await answer.json();
+    const setup = found.assets.find((asset) => /^a-real-engine-[\d.]+-setup\.exe$/.test(asset.name));
+    const version = found.tag_name.replace(/^v/, "");
+    if (!setup || !/^\d+(\.\d+)*$/.test(version)) throw new Error("the newest release has no setup");
+    return { version, bytes: setup.size, address: setup.browser_download_url };
+  } catch (error) {
+    console.error(`The download button was left as it was: ${error.message}`);
+    return null;
+  }
+}
+const release = await newestRelease();
+if (release) {
+  mkdirSync(join(site, "download"), { recursive: true });
+  const latest = { version: release.version, bytes: release.bytes };
+  writeFileSync(join(site, "download", "latest.json"), JSON.stringify(latest, null, 2) + "\n");
+}
+
+// The setup that the pages lead to. Without a connection, the one they knew.
+const known = JSON.parse(read(site, "download", "latest.json"));
+const setup = {
+  version: known.version,
+  size: `${Math.round(known.bytes / 1e6)} MB`,
+  address: `https://github.com/sysoutch/A-Real-Engine/releases/download/v${known.version}/a-real-engine-${known.version}-setup.exe`,
+};
+const setupButton = `<a class="button" href="${setup.address}"><span class="icon windows" aria-hidden="true"></span>Download for Windows</a>`;
+/** In the bar at the top of every page. */
+const setupLink = `<a class="get" href="${setup.address}" title="Version ${setup.version} for Windows, ${setup.size}"><span class="icon download" aria-hidden="true"></span>Download</a>`;
+
 const page = (id, title, body) => `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -434,6 +474,7 @@ ${pageIcons("../")}
     <a href="../#platforms">Platforms</a>
     <a href="../#start">Get started</a>
     <a href="./">Docs</a>
+    ${setupLink}
   </nav>
 </header>
 <div class="wide docs">
@@ -497,35 +538,6 @@ try {
   console.error(`The styles were not built, and css/site.css stays as it was: ${error.message}`);
 }
 
-// The setup is on GitHub, as the newest release. The page links to it and
-// names its version and size, and download/latest.json tells the same to
-// editors that look for a newer version. Without a connection, or before the
-// first release, both stay as they are.
-const releases = "https://api.github.com/repos/sysoutch/A-Real-Engine/releases/latest";
-async function newestRelease() {
-  try {
-    const answer = await fetch(releases, {
-      headers: { Accept: "application/vnd.github+json", "User-Agent": "arealengine-website" },
-      signal: AbortSignal.timeout(10000),
-    });
-    if (!answer.ok) throw new Error(`GitHub answered ${answer.status}`);
-    const found = await answer.json();
-    const setup = found.assets.find((asset) => /^a-real-engine-[\d.]+-setup\.exe$/.test(asset.name));
-    const version = found.tag_name.replace(/^v/, "");
-    if (!setup || !/^\d+(\.\d+)*$/.test(version)) throw new Error("the newest release has no setup");
-    return { version, bytes: setup.size, address: setup.browser_download_url };
-  } catch (error) {
-    console.error(`The download button was left as it was: ${error.message}`);
-    return null;
-  }
-}
-const release = await newestRelease();
-if (release) {
-  mkdirSync(join(site, "download"), { recursive: true });
-  const latest = { version: release.version, bytes: release.bytes };
-  writeFileSync(join(site, "download", "latest.json"), JSON.stringify(latest, null, 2) + "\n");
-}
-
 writeFileSync(join(site, "img", "gem.svg"), gem(64, 'xmlns="http://www.w3.org/2000/svg"') + "\n");
 writeFileSync(join(site, "img", "favicon.svg"), pageIcon() + "\n");
 
@@ -555,7 +567,7 @@ const homeData = (html) => {
       applicationCategory: "DeveloperApplication",
       applicationSubCategory: "Game engine",
       operatingSystem: "Windows 10, Windows 11",
-      ...(known && { softwareVersion: known.version, fileSize: `${Math.round(known.bytes / 1e6)} MB`, downloadUrl: html.match(/href="([^"]+-setup\.exe)"/)?.[1] }),
+      ...(known && { softwareVersion: known.version, fileSize: `${Math.round(known.bytes / 1e6)} MB`, downloadUrl: setup.address }),
       offers: { "@type": "Offer", price: 0, priceCurrency: "EUR" },
       isAccessibleForFree: true,
       license: "https://opensource.org/license/mit",
@@ -618,17 +630,17 @@ writeFileSync(
     .replace(/(<!-- letters (\S+) -->)[\s\S]*?(<!-- end letters -->)/g, (_, start, path, end) => `${start}${letters(path)}${end}`)
     .replace(/<!-- footer -->[\s\S]*?<!-- end footer -->/, `<!-- footer -->\n${footer("")}\n<!-- end footer -->`)
     .replace(/<!-- logo -->[\s\S]*?<!-- end logo -->/, `<!-- logo -->${logo()}<!-- end logo -->`)
-    .replace(/<!-- download -->[\s\S]*?<!-- end download -->/, (all) => {
-      if (!release) return all;
-      const { version, bytes, address } = release;
-      const size = (bytes / 1e6).toFixed(0);
-      return `<!-- download -->
+    .replace(/<!-- get -->[\s\S]*?<!-- end get -->/, `<!-- get -->${setupLink}<!-- end get -->`)
+    .replace(/<!-- download first -->[\s\S]*?<!-- end download first -->/, `<!-- download first -->
+      ${setupButton}
+      <!-- end download first -->`)
+    .replace(/<!-- setup -->[\s\S]*?<!-- end setup -->/, `<!-- setup -->Version ${setup.version}, ${setup.size}, for Windows 10 and 11.<!-- end setup -->`)
+    .replace(/<!-- download -->[\s\S]*?<!-- end download -->/, `<!-- download -->
       <p class="actions">
-        <a class="button" href="${address}"><span class="icon windows" aria-hidden="true"></span>Download for Windows</a>
+        ${setupButton}
       </p>
-      <p class="note">Version ${version}, ${size} MB, for Windows 10 and 11. Installs for you alone, without an administrator.</p>
-      <!-- end download -->`;
-    })
+      <p class="note">Version ${setup.version}, ${setup.size}, for Windows 10 and 11. Installs for you alone, without an administrator.</p>
+      <!-- end download -->`)
     .replace(/<!-- share -->[\s\S]*?<!-- end share -->/, (all) => {
       const page = read(first);
       const title = page.match(/<title>([^<]*)<\/title>/)[1];
@@ -655,7 +667,7 @@ ${pageIcons("/")}
 <!-- Made by tools/update.mjs. -->
 <header class="top">
   <a class="name" href="/">${logo()}</a>
-  <nav aria-label="Main"><a href="/docs/">Docs</a><a href="/#start">Get started</a></nav>
+  <nav aria-label="Main"><a href="/docs/">Docs</a><a href="/#start">Get started</a>${setupLink}</nav>
 </header>
 <main class="lost" id="main">
   <picture><source media="(max-width: 767px)" srcset="/img/hero/volcano-tall.webp"><img src="/img/hero/volcano-middle.webp" srcset="/img/hero/volcano-middle.webp 1440w, /img/hero/volcano.webp 2560w" sizes="100vw" width="1440" height="810" alt=""></picture>
