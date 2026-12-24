@@ -329,6 +329,12 @@ Physics takes what has the right components:
 - `RigidBody::kinematic()` moves only as you tell it, such as a platform.
 - `CharacterController` is for figures that walk. It climbs steps and slopes.
 
+Whatever stands on something that moves goes along with it, in 2D and 3D. It does not
+matter if the platform gets a new `Transform` or a `Velocity`, hangs on something that
+moves, or floats as a dynamic body. The velocity of a character is the one on the
+platform, and a jump keeps the speed of the platform. If something should be elsewhere
+at once and leave behind what is on it, add `Teleport` with the new `Transform`.
+
 [Landscapes](landscape.md) shows more of water, grass and skies, and
 [User interfaces](interface.md) more of texts and buttons.
 

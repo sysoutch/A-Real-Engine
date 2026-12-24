@@ -7,9 +7,12 @@ mod backend;
 pub(crate) use backend::Simulation;
 
 use rapier3d as rapier;
-use rapier3d::control::{CharacterCollision, KinematicCharacterController};
+use rapier3d::control::{CharacterCollision, CharacterLength, KinematicCharacterController};
 use rapier3d::math::{Pose, Pose3, Rotation, Vector};
-use rapier3d::prelude::{LockedAxes, QueryPipeline, Shape, SharedShape, TriMeshFlags};
+use rapier3d::parry::bounding_volume::BoundingVolume;
+use rapier3d::prelude::{
+    Aabb, LockedAxes, QueryPipeline, RigidBodySet, Shape, SharedShape, TriMeshFlags,
+};
 use real_engine::glam::{Quat, Vec3};
 
 use crate::components::Dimension;
@@ -47,35 +50,62 @@ fn joint_rotation(axis: Vec3, _hinge: bool) -> Rotation {
     Quat::from_rotation_arc(Vec3::X, axis.normalize_or(Vec3::X))
 }
 
-/// Moves a character and returns the distance covered. `carry` is the movement of
-/// the ground. Rapier only follows ground that the character bumps into during
-/// the step, which leaves it behind on some, so what is missing is added here.
-#[allow(clippy::too_many_arguments)]
+/// The part of a turn that also turns a character: the one about its own axis.
+fn turn_about(turn: Rotation, up: Vec3) -> Quat {
+    let along = up * turn.xyz().dot(up);
+    let twist = Quat::from_xyzw(along.x, along.y, along.z, turn.w);
+    if twist.length_squared() > 1.0e-6 {
+        twist.normalize()
+    } else {
+        Quat::IDENTITY
+    }
+}
+
+/// Moves a character and returns the distance covered. Rapier also follows
+/// kinematic ground that the character bumps into, but by how it moved in the
+/// step before, and gets stuck on it. Here it is already where it will be, so if
+/// there is some, Rapier does not get to know what kinds of bodies there are.
 fn walk(
     settings: &KinematicCharacterController,
-    dt: f32,
     queries: &QueryPipeline,
     shape: &dyn Shape,
     start: &Pose,
     wanted: Vector,
-    carry: Option<Vector>,
+    _grounded: bool,
     hits: &mut Vec<CharacterCollision>,
 ) -> Vector {
-    let walked = settings
-        .move_shape(dt, queries, shape, start, wanted, |hit| hits.push(hit))
-        .translation;
-    let carry = carry.unwrap_or_default();
-    let along = carry - settings.up * carry.dot(settings.up);
-    let length = along.length();
-    if length < 1.0e-6 {
-        return walked;
+    let mut settings = *settings;
+    let step = settings.autostep.map_or(Default::default(), |step| {
+        settings.up * meters(step.max_height)
+    });
+    let reach = Vector::splat(meters(settings.offset) + 0.05);
+    let area = shape.compute_aabb(start);
+    let area = area.merged(&shape.compute_aabb(&(Pose::from_translation(wanted + step) * *start)));
+    let area = Aabb::new(area.mins - reach, area.maxs + reach);
+    let (mut moving, mut loose) = (false, false);
+    for (_, collider) in queries.intersect_aabb_conservative(area) {
+        let body = collider.parent().and_then(|body| queries.bodies.get(body));
+        moving |= body.is_some_and(|body| body.is_kinematic());
+        loose |= body.is_some_and(|body| body.is_dynamic());
     }
-    let way = along / length;
-    let missing = (length - (walked - wanted).dot(way)).clamp(0.0, length);
-    let place = Pose::from_translation(walked) * *start;
-    // A move of its own, so that walls in the way still count.
-    let rest = settings.move_shape(dt, queries, shape, &place, way * missing, |_| {});
-    walked + rest.translation
+    let nothing = RigidBodySet::new();
+    let mut queries = *queries;
+    if moving {
+        queries.bodies = &nothing;
+        if loose {
+            // It could not tell crates from steps.
+            settings.autostep = None;
+        }
+    }
+    settings
+        .move_shape(0.0, &queries, shape, start, wanted, |hit| hits.push(hit))
+        .translation
+}
+
+fn meters(length: CharacterLength) -> f32 {
+    match length {
+        CharacterLength::Absolute(length) | CharacterLength::Relative(length) => length,
+    }
 }
 
 fn cuboid(half: Vec3) -> SharedShape {

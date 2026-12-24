@@ -30,9 +30,14 @@ pub enum BodyKind {
 
 /// Makes an entity a physics body.
 ///
-/// Changing `Transform` teleports dynamic and fixed bodies. Kinematic bodies
-/// sweep to the new position within one step, so they push and carry things;
-/// add [`Teleport`] to jump instead.
+/// Changing `Transform` teleports dynamic bodies. Others sweep to the new position
+/// within one step, so they push and carry things; add [`Teleport`] to jump
+/// instead. Moves that are suddenly faster than 30 meters per second are taken for
+/// a jump too. If the game moves a body in every frame and not in fixed steps, it
+/// is drawn a moment later, so that it does so evenly together with what is on it.
+///
+/// When its parent moves a bit, a dynamic body or a character stays where it is, as
+/// physics moves it already. If the parent jumps, it goes along.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[require(Transform, Velocity, Dimension)]
 #[serde(default)]

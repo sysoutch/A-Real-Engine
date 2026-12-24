@@ -29,7 +29,8 @@
 //! # When to read and write `Transform`
 //!
 //! In `FixedUpdate` it is the simulated pose. In `Update` it is the smooth pose
-//! that is drawn, which is what a following camera needs. Move kinematic bodies in `FixedUpdate`.
+//! that is drawn, which is what a following camera needs. Move kinematic bodies
+//! in `FixedUpdate`. In `Update` works too, but they are then drawn a moment later.
 
 mod character;
 mod components;
@@ -64,6 +65,9 @@ pub enum PhysicsSet {
     Step,
     /// In `PreUpdate`: moves `Transform` to the pose that is drawn.
     Interpolate,
+    /// In `PostUpdate`, before transforms: does the same for what the game moves
+    /// in every frame. Whatever moves bodies in `PostUpdate` has to come before.
+    Show,
 }
 
 pub fn plugin(app: &mut App) {
@@ -81,6 +85,11 @@ pub fn plugin(app: &mut App) {
     );
     app.add_systems(
         Stage::PostUpdate,
-        systems::restore.after(EngineSet::Transforms),
+        (
+            systems::show
+                .in_set(PhysicsSet::Show)
+                .before(EngineSet::Transforms),
+            systems::restore.after(EngineSet::Transforms),
+        ),
     );
 }

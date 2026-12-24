@@ -56,6 +56,9 @@ pub struct CharacterState {
     pub ground: Option<Entity>,
     /// Zero while not grounded.
     pub ground_normal: Vec3,
-    /// The velocity left after collisions.
+    /// The velocity left after collisions, together with that of the ground.
     pub velocity: Vec3,
+    /// How fast the ground goes that it stands on. In the air, the speed it kept
+    /// from a platform. Take it from `velocity` to know how fast it walks.
+    pub ground_velocity: Vec3,
 }

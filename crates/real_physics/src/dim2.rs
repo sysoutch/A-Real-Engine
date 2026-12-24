@@ -61,17 +61,19 @@ fn joint_rotation(axis: Vec3, hinge: bool) -> Rotation {
     }
 }
 
-/// Moves a character and returns the distance covered. `carry` is the movement of
-/// the ground, `None` when not standing on any.
-#[allow(clippy::too_many_arguments)]
+/// The part of a turn that also turns a character. In 2D there is none.
+fn turn_about(_: Rotation, _: Vec3) -> Quat {
+    Quat::IDENTITY
+}
+
+/// Moves a character and returns the distance covered.
 fn walk(
     settings: &KinematicCharacterController,
-    _dt: f32,
     queries: &QueryPipeline,
     shape: &dyn Shape,
     start: &Pose,
     wanted: Vector,
-    carry: Option<Vector>,
+    grounded: bool,
     hits: &mut Vec<CharacterCollision>,
 ) -> Vector {
     let walker = Walker {
@@ -79,7 +81,7 @@ fn walk(
         queries,
         shape,
     };
-    walker.walk(start, wanted, carry, hits)
+    walker.walk(start, wanted, grounded, hits)
 }
 
 fn cuboid(half: Vec3) -> SharedShape {

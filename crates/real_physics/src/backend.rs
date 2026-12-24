@@ -6,26 +6,28 @@ use std::sync::Mutex;
 
 use bevy_ecs::change_detection::DetectChanges;
 use bevy_ecs::entity::{Entity, EntityHashMap};
+use bevy_ecs::hierarchy::ChildOf;
 use real_engine::glam::{Mat4, Quat, Vec3};
 use real_engine::transform::Transform;
 
 use super::rapier::control::{CharacterAutostep, CharacterLength, KinematicCharacterController};
 use super::rapier::math::{Pose, Pose3, Rotation, Vector};
+use super::rapier::parry::bounding_volume::BoundingVolume;
 use super::rapier::parry::query::{
     DefaultQueryDispatcher, PersistentQueryDispatcher, ShapeCastOptions,
 };
 use super::rapier::prelude::{
-    ActiveCollisionTypes, ActiveEvents, Collider as RapierCollider, ColliderBuilder,
+    ActiveCollisionTypes, ActiveEvents, ActiveHooks, Collider as RapierCollider, ColliderBuilder,
     ColliderHandle, ColliderSet, CollisionEvent, ContactManifold, ContactPair, EventHandler,
     GenericJoint, GenericJointBuilder, Group, ImpulseJointHandle, InteractionGroups,
     InteractionTestMode, JointAxesMask, JointAxis, LockedAxes, MotorModel, PhysicsWorld,
-    QueryFilter, QueryPipeline, Ray, RigidBody as RapierBody, RigidBodyActivation,
-    RigidBodyBuilder, RigidBodyHandle, RigidBodySet, RigidBodyType, Shape, SharedShape,
-    SoftBodySet, SoftBodyTearEvent,
+    QueryFilter, QueryFilterFlags, QueryPipeline, Ray, RigidBody as RapierBody,
+    RigidBodyActivation, RigidBodyBuilder, RigidBodyHandle, RigidBodySet, RigidBodyType, Shape,
+    SharedShape, SoftBodySet, SoftBodyTearEvent,
 };
 use super::{
-    angular, angular3, cuboid, joint_rotation, mesh, pose, pose3, vector, vector3, walk, DIMENSION,
-    VALID_AXES,
+    angular, angular3, cuboid, joint_rotation, mesh, pose, pose3, turn_about, vector, vector3,
+    walk, DIMENSION, VALID_AXES,
 };
 use crate::components::{BodyKind, Collider, ColliderShape, Dimension, RigidBody, Velocity};
 use crate::events::{CollisionStarted, CollisionStopped, Contact, TriggerStarted, TriggerStopped};
@@ -37,6 +39,12 @@ use crate::systems::{Ecs, Placement};
 const MAX_DISTANCE: f32 = 1.0e6;
 /// How far beyond its skin a character still counts as standing on something.
 const GROUND_REACH: f32 = 0.03;
+/// Things that change their speed by more than this in one step, in meters and
+/// radians per second, were put somewhere else and did not move there.
+const LEAP_SPEED: f32 = 30.0;
+const LEAP_TURN: f32 = 60.0;
+/// More than the margin in the query tree of Rapier, which is 0.04.
+const TREE_MARGIN: f32 = 0.05;
 
 struct BodyEntry {
     handle: RigidBodyHandle,
@@ -59,11 +67,76 @@ struct BodyEntry {
     additional_mass: f32,
     /// A kinematic body that got a target pose this step.
     driven: bool,
+    /// A fixed body that the game moves. It is kinematic from then on.
+    moves: bool,
+    /// How far the game moved and turned it in the last step.
+    pace: (Vec3, Vec3),
+    /// The game moves it once per frame, and not in fixed steps.
+    by_frame: bool,
+    goal: Option<Goal>,
+    /// Its place for the game while `Transform` holds the one that is drawn.
+    hidden: Option<(Vec3, Quat)>,
+    /// `Transform` has to be written although the pose is the same.
+    stale: bool,
+    above: Option<Entity>,
+    /// What a character stands on.
+    ground: Option<ColliderHandle>,
+    /// The speed a character in the air has from what it stood on.
+    drift: Vec3,
     /// The step this entry was last found in the ECS.
     seen: u64,
 }
 
+/// Where the game wants a body that it moves once per frame.
+#[derive(Clone, Copy)]
+struct Goal {
+    place: Pose3,
+    /// How many seconds of movement are left until there. Spreading them over the
+    /// steps keeps the speed even, however many frames there are.
+    behind: f32,
+}
+
 impl BodyEntry {
+    /// Moved by physics and not by the game.
+    fn simulated(&self) -> bool {
+        self.kind == BodyKind::Dynamic || self.character
+    }
+
+    fn start_moving(&mut self, body: &mut RapierBody) {
+        self.moves = true;
+        self.kind = BodyKind::Kinematic;
+        body.set_body_type(body_type(self.kind), true);
+    }
+
+    /// `from` with the parts that the game changed.
+    fn edited(&self, from: Pose3, placement: &Placement, edits: (bool, bool)) -> Pose3 {
+        let mut place = from;
+        if edits.0 {
+            place.translation = placement.pose.translation;
+        }
+        if edits.1 {
+            place.rotation = placement.pose.rotation;
+        }
+        place
+    }
+
+    /// Whether nothing changed but that its parent moved a bit. What physics
+    /// moves does not go along then: the ground takes it along already.
+    fn only_dragged(
+        &self,
+        placement: &Placement,
+        above: Option<Entity>,
+        target: &Pose3,
+        dt: f32,
+    ) -> bool {
+        self.simulated()
+            && above.is_some()
+            && above == self.above
+            && placement.local.translation == self.local.translation
+            && placement.local.rotation == self.local.rotation
+            && !is_leap(motion(&self.current, target), Default::default(), dt)
+    }
+
     /// Whether the game changed the translation and rotation.
     fn edits(&self, local: &Transform, parent: Option<Mat4>) -> (bool, bool) {
         let parent_moved = parent != self.parent;
@@ -120,6 +193,7 @@ pub(crate) struct Simulation {
     /// Bodies whose mass may have changed.
     reweigh: Vec<Entity>,
     writes: Vec<PendingWrite>,
+    riders: Vec<Rider>,
     stamp: u64,
 }
 
@@ -128,6 +202,29 @@ struct PendingWrite {
     entity: Entity,
     translation: bool,
     rotation: bool,
+}
+
+impl PendingWrite {
+    fn both(depth: u32, entity: Entity) -> Self {
+        Self {
+            depth,
+            entity,
+            translation: true,
+            rotation: true,
+        }
+    }
+}
+
+/// A character on something that physics moves.
+struct Rider {
+    entity: Entity,
+    ground: RigidBodyHandle,
+    /// Where the ground was before the step.
+    now: Pose,
+    feet: Vector,
+    /// How far the character was taken along in advance.
+    carry: Vector,
+    skin: f32,
 }
 
 #[derive(Default)]
@@ -161,8 +258,8 @@ impl EventHandler for Collector {
 impl Simulation {
     pub fn step(&mut self, ecs: &mut Ecs, gravity: Vec3, dt: f32, send: &mut impl FnMut(Contact)) {
         self.stamp += 1;
-        self.sync_bodies(ecs);
-        self.sync_colliders(ecs);
+        self.sync_bodies(ecs, dt);
+        self.sync_colliders(ecs, dt);
         self.remove_stale();
         if self.bodies.is_empty() && self.removed.is_empty() {
             return;
@@ -171,6 +268,7 @@ impl Simulation {
         self.update_masses();
         self.refresh_query_tree();
         self.sync_motion(ecs, dt);
+        self.watch_turns();
         self.move_characters(ecs, gravity, dt);
 
         let gravity = vector(gravity);
@@ -190,19 +288,28 @@ impl Simulation {
         for handle in self.removed.drain(..) {
             self.owners.remove(&handle);
         }
+        self.stay_on_circles(gravity);
+        self.correct_riders();
         self.read_back(ecs);
         self.write_transforms(ecs, 1.0);
     }
 
-    fn sync_bodies(&mut self, ecs: &Ecs) {
+    fn sync_bodies(&mut self, ecs: &Ecs, dt: f32) {
         for (entity, body, dimension) in &ecs.bodies {
             if *dimension == DIMENSION {
-                self.sync_body(entity, *body, body.is_changed(), ecs);
+                self.sync_body(entity, *body, body.is_changed(), ecs, dt);
             }
         }
     }
 
-    fn sync_body(&mut self, entity: Entity, settings: RigidBody, changed: bool, ecs: &Ecs) {
+    fn sync_body(
+        &mut self,
+        entity: Entity,
+        settings: RigidBody,
+        changed: bool,
+        ecs: &Ecs,
+        dt: f32,
+    ) {
         let character = ecs.characters.contains(entity);
         let kind = if character {
             BodyKind::Kinematic
@@ -210,21 +317,30 @@ impl Simulation {
             settings.kind
         };
         let placement = ecs.placement(entity);
+        let above = ecs.parents.get(entity).ok().map(ChildOf::parent);
 
         let Some(entry) = self.bodies.get_mut(&entity) else {
             if let Some(placement) = placement {
-                self.add_body(entity, settings, kind, character, placement);
+                self.add_body(entity, settings, kind, character, placement, above);
             }
             return;
         };
         entry.seen = self.stamp;
         entry.previous = entry.current;
         entry.driven = false;
+        let pace = std::mem::take(&mut entry.pace);
 
+        let kind = if entry.moves && kind == BodyKind::Fixed {
+            BodyKind::Kinematic
+        } else {
+            kind
+        };
         if changed || entry.kind != kind || entry.settings != settings {
             apply_body_settings(&mut self.world.bodies[entry.handle], &settings, kind);
             if entry.kind != kind {
                 entry.velocity = None;
+                entry.by_frame = false;
+                entry.goal = None;
             }
             entry.settings = settings;
             entry.kind = kind;
@@ -235,37 +351,74 @@ impl Simulation {
         // An unusable transform leaves the body where it was.
         let Some(placement) = placement else { return };
         let (moved, turned) = entry.edits(&placement.local, placement.parent);
-        if !moved && !turned {
+        let teleport = ecs.teleports.contains(entity);
+        let (target, steps) = if moved || turned {
+            // The untouched half may hold an interpolated value, so take that from
+            // the simulation.
+            let target = entry.edited(entry.current, &placement, (moved, turned));
+            if !teleport && entry.only_dragged(&placement, above, &target, dt) {
+                entry.parent = placement.parent;
+                entry.stale = true;
+                return;
+            }
+            entry.local = placement.local;
+            entry.parent = placement.parent;
+            entry.written = target;
+            entry.above = above;
+            entry.goal = None;
+            entry.by_frame = false;
+            (target, 1.0)
+        } else if let Some(goal) = entry.goal {
+            (goal.place, (goal.behind / dt).max(1.0))
+        } else {
             return;
+        };
+
+        // The same turn can be written in two ways, and Rapier takes the way from
+        // one to the other for a full turn.
+        let mut target = target;
+        if target.rotation.dot(entry.current.rotation) < 0.0 {
+            target.rotation = -target.rotation;
         }
-        // The untouched half may hold an interpolated value, so take that from
-        // the simulation.
-        let mut target = entry.current;
-        if moved {
-            target.translation = placement.pose.translation;
-        }
-        if turned {
-            target.rotation = placement.pose.rotation;
-        }
-        entry.local = placement.local;
-        entry.parent = placement.parent;
-        entry.written = target;
 
         let body = &mut self.world.bodies[entry.handle];
-        if kind == BodyKind::Kinematic && !character && !ecs.teleports.contains(entity) {
-            body.set_next_kinematic_position(pose(target));
-            entry.driven = true;
-        } else {
+        let (shift, turn) = motion(&entry.current, &target);
+        let step = (shift / steps, turn / steps);
+        let leaps = teleport || is_leap(step, pace, dt);
+        if entry.simulated() || leaps {
             body.set_position(pose(target), true);
             entry.current = target;
-            if moved {
+            entry.goal = None;
+            if shift != Vec3::ZERO {
                 entry.previous.translation = target.translation;
             }
-            if turned {
+            if turn != Vec3::ZERO {
                 entry.previous.rotation = target.rotation;
             }
+            if leaps {
+                entry.ground = None;
+                entry.drift = Vec3::ZERO;
+                entry.pace = if teleport { Default::default() } else { step };
+            }
             self.moved_bodies.push(entry.handle);
+            return;
         }
+        if entry.kind == BodyKind::Fixed {
+            entry.start_moving(body);
+        }
+        let next = match &mut entry.goal {
+            Some(goal) if steps > 1.0 => {
+                goal.behind -= dt;
+                between(&entry.current, &target, 1.0 / steps)
+            }
+            _ => {
+                entry.goal = None;
+                target
+            }
+        };
+        body.set_next_kinematic_position(pose(next));
+        entry.driven = true;
+        entry.pace = step;
     }
 
     fn add_body(
@@ -275,6 +428,7 @@ impl Simulation {
         kind: BodyKind,
         character: bool,
         placement: Placement,
+        above: Option<Entity>,
     ) {
         let mut body = RigidBodyBuilder::new(body_type(kind))
             .pose(pose(placement.pose))
@@ -299,12 +453,21 @@ impl Simulation {
                 torque: Vec3::ZERO,
                 additional_mass: 0.0,
                 driven: false,
+                moves: false,
+                pace: Default::default(),
+                by_frame: false,
+                goal: None,
+                hidden: None,
+                stale: false,
+                above,
+                ground: None,
+                drift: Vec3::ZERO,
                 seen: self.stamp,
             },
         );
     }
 
-    fn sync_colliders(&mut self, ecs: &Ecs) {
+    fn sync_colliders(&mut self, ecs: &Ecs, dt: f32) {
         for (entity, collider, dimension) in &ecs.colliders {
             let body = ecs.body_above(entity);
             if body.map_or(*dimension, |(_, dimension)| dimension) != DIMENSION {
@@ -312,7 +475,7 @@ impl Simulation {
             }
             // Without a body it is level geometry, which gets a fixed one.
             let body = body.map(|(body, _)| body).unwrap_or_else(|| {
-                self.sync_body(entity, RigidBody::fixed(), false, ecs);
+                self.sync_body(entity, RigidBody::fixed(), false, ecs, dt);
                 entity
             });
             let Some(body_handle) = self.bodies.get(&body).map(|entry| entry.handle) else {
@@ -532,21 +695,14 @@ impl Simulation {
             }
         }
         for handle in self.moved_colliders.drain(..) {
-            let Some(collider) = world.colliders.get(handle) else {
-                continue;
-            };
-            let aabb =
-                collider.compute_broad_phase_aabb(&world.integration_parameters, &world.bodies);
-            if aabb.mins.is_finite() && aabb.maxs.is_finite() {
-                world
-                    .broad_phase
-                    .set_aabb(&world.integration_parameters, handle, aabb);
-            }
+            update_tree(world, handle);
         }
     }
 
     /// Hands velocities and forces set by the game to Rapier.
     fn sync_motion(&mut self, ecs: &mut Ecs, dt: f32) {
+        // Bodies that move by their velocity, with where they go.
+        let mut pushed: Vec<(Entity, Pose3, Pose3)> = Vec::new();
         for (&entity, entry) in &mut self.bodies {
             if entry.kind == BodyKind::Fixed || entry.character {
                 continue;
@@ -554,13 +710,19 @@ impl Simulation {
             let velocity = ecs.velocities.get(entity).copied().unwrap_or_default();
             if entry.kind == BodyKind::Kinematic {
                 let still = velocity == Velocity::default();
-                if !entry.driven && !still && velocity.is_finite() {
+                let own = entry.settings.kind == BodyKind::Kinematic;
+                if own && !entry.driven && !still && velocity.is_finite() {
                     let turn = Quat::from_scaled_axis(velocity.angular * dt);
                     let target = Pose3::from_parts(
                         entry.current.translation + velocity.linear * dt,
                         (turn * entry.current.rotation).normalize(),
                     );
                     self.world.bodies[entry.handle].set_next_kinematic_position(pose(target));
+                    pushed.push((entity, entry.current, target));
+                    entry.driven = true;
+                    entry.stale |= entry.by_frame;
+                    entry.by_frame = false;
+                    entry.goal = None;
                 }
                 continue;
             }
@@ -597,18 +759,369 @@ impl Simulation {
                 }
             }
         }
+        if !pushed.is_empty() {
+            self.take_along(ecs, &pushed);
+        }
     }
 
+    /// Bodies of their own below one that moves by its velocity go along.
+    fn take_along(&mut self, ecs: &Ecs, pushed: &[(Entity, Pose3, Pose3)]) {
+        for (&entity, entry) in &mut self.bodies {
+            if entry.simulated() || entry.driven || entry.above.is_none() {
+                continue;
+            }
+            let mut above = ecs.parents.iter_ancestors(entity);
+            let Some((_, from, to)) =
+                above.find_map(|above| pushed.iter().find(|(entity, ..)| *entity == above))
+            else {
+                continue;
+            };
+            let mut target = *to * (from.inverse() * entry.current);
+            target.rotation = target.rotation.normalize();
+            let body = &mut self.world.bodies[entry.handle];
+            if entry.kind == BodyKind::Fixed {
+                entry.start_moving(body);
+            }
+            body.set_next_kinematic_position(pose(target));
+            entry.driven = true;
+        }
+    }
+
+    /// Everything that the game moves is already where it will be after this
+    /// step while characters move, so that they stand on it exactly.
     fn move_characters(&mut self, ecs: &mut Ecs, gravity: Vec3, dt: f32) {
-        for (entity, settings, mut state) in &mut ecs.characters {
-            let Some(entry) = self.bodies.get_mut(&entity) else {
+        let mut order: Vec<(f32, Entity)> = Vec::new();
+        for (entity, settings, _) in &ecs.characters {
+            if let Some(entry) = self.bodies.get(&entity) {
+                order.push((entry.current.translation.dot(settings.up), entity));
+            }
+        }
+        if order.is_empty() {
+            return;
+        }
+        // The lowest first, because others may stand on it.
+        order.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+
+        let mut ahead: Vec<RigidBodyHandle> = Vec::new();
+        for entry in self.bodies.values() {
+            if entry.kind == BodyKind::Kinematic && !entry.character {
+                ahead.push(entry.handle);
+            }
+        }
+        ahead.retain(|handle| look_ahead(&mut self.world, *handle));
+        let several = order.len() > 1;
+        for (_, entity) in order {
+            let moved = self.move_character(ecs, entity, gravity, dt);
+            if let (Some(handle), true) = (moved, several) {
+                if look_ahead(&mut self.world, handle) {
+                    ahead.push(handle);
+                }
+            }
+        }
+        for handle in ahead {
+            let now = *self.world.bodies[handle].position();
+            place_colliders(&mut self.world, handle, &now);
+        }
+    }
+
+    fn move_character(
+        &mut self,
+        ecs: &mut Ecs,
+        entity: Entity,
+        gravity: Vec3,
+        dt: f32,
+    ) -> Option<RigidBodyHandle> {
+        let (_, settings, mut state) = ecs.characters.get_mut(entity).ok()?;
+        let entry = self.bodies.get_mut(&entity)?;
+        let mut velocity = ecs.velocities.get_mut(entity).ok()?;
+        let world = &mut self.world;
+        let body = &world.bodies[entry.handle];
+        let collider = body
+            .colliders()
+            .iter()
+            .filter_map(|handle| world.colliders.get(*handle))
+            .find(|collider| !collider.is_sensor())?;
+        let shape = collider.shared_shape().clone();
+        let start = *collider.position();
+        let filter = QueryFilter::new()
+            .exclude_rigid_body(entry.handle)
+            .exclude_sensors()
+            .groups(collider.collision_groups());
+
+        let up = settings.up.normalize_or(Vec3::Y);
+        let skin = settings.skin.max(0.001);
+        let controller = KinematicCharacterController {
+            up: vector(up),
+            offset: CharacterLength::Absolute(skin),
+            autostep: (settings.step_height > 0.0).then_some(CharacterAutostep {
+                max_height: CharacterLength::Absolute(settings.step_height),
+                min_width: CharacterLength::Absolute(settings.step_width),
+                include_dynamic_bodies: false,
+            }),
+            max_slope_climb_angle: settings.max_slope,
+            min_slope_slide_angle: settings.max_slope,
+            snap_to_ground: (settings.snap_distance > 0.0)
+                .then_some(CharacterLength::Absolute(settings.snap_distance)),
+            ..Default::default()
+        };
+
+        let mut wanted = if velocity.linear.is_finite() {
+            velocity.linear
+        } else {
+            Vec3::ZERO
+        };
+        wanted += gravity * entry.settings.gravity_scale * dt;
+        let rising = wanted.dot(up) > 0.0;
+
+        // Go along with what it stands on.
+        let half = shape.compute_aabb(&start).half_extents();
+        let feet = start.translation - vector(up) * half.dot(vector(up.abs()));
+        let below = entry.ground.and_then(|ground| {
+            let handle = world.colliders.get(ground)?.parent()?;
+            world.bodies.contains(handle).then_some(handle)
+        });
+        let ride = below.and_then(|handle| {
+            let body = &world.bodies[handle];
+            let (now, next) = (*body.position(), coming(body, dt)?);
+            Some((handle, now, next))
+        });
+        let queries = world.query_pipeline_with_filter(filter);
+        let (mut carry, mut carried) = (Vector::ZERO, Vector::ZERO);
+        let mut turn = Quat::IDENTITY;
+        if let Some((handle, now, next)) = &ride {
+            carry = shift_at(now, next, feet);
+            turn = turn_about(next.rotation * now.rotation.inverse(), up);
+            carried = shove(&queries, *handle, &*shape, &start, carry, skin);
+        }
+        let ground_velocity = vector3(carry) / dt;
+
+        let from = Pose::from_translation(carried) * start;
+        let flattest = settings.max_slope.cos();
+        let freed = unstick(&queries, &*shape, &from, vector(up), flattest, skin);
+        let from = Pose::from_translation(freed) * from;
+
+        let mut hits = Vec::new();
+        let walked = walk(
+            &controller,
+            &queries,
+            &*shape,
+            &from,
+            vector((wanted + entry.drift) * dt),
+            below.is_some(),
+            &mut hits,
+        );
+        let end = Pose::from_translation(walked) * from;
+        // Rapier also calls steep slopes ground, so look for footing here.
+        let ground = if rising {
+            None
+        } else {
+            let reach = skin + GROUND_REACH;
+            let slope = settings.max_slope;
+            find_ground(&queries, &*shape, &end, vector(up), reach, slope)
+        };
+
+        if settings.push_mass > 0.0 && !hits.is_empty() {
+            // Things on the same platform already move as fast as it does.
+            for hit in &mut hits {
+                hit.translation_remaining += carry;
+            }
+            controller.solve_character_collision_impulses(
+                dt,
+                &mut world.broad_phase.as_query_pipeline_mut(
+                    world.narrow_phase.query_dispatcher(),
+                    &mut world.bodies,
+                    &mut world.colliders,
+                    filter,
+                ),
+                &*shape,
+                settings.push_mass,
+                &hits,
+            );
+        }
+
+        let translation = vector3(carried + freed + walked);
+        let mut target = entry.current;
+        target.translation += translation;
+        target.rotation = (turn * target.rotation).normalize();
+        world.bodies[entry.handle].set_next_kinematic_position(pose(target));
+
+        let climbed = vector3(walked).dot(up) / dt;
+        // Rounding the edge of a step has no footing for a moment.
+        let climbing = state.grounded && !rising && climbed > 0.01;
+        let grounded = ground.is_some() || climbing;
+        // Lose the speed that went into a floor, ceiling or steep slope,
+        // but never gain any from being lifted over a step.
+        let vertical = match (grounded, rising) {
+            (true, _) => 0.0,
+            (_, true) => wanted.dot(up).min(climbed).max(0.0),
+            (_, false) => {
+                let (before, after) = (velocity.linear.dot(up), wanted.dot(up));
+                let passed = (climbed / after.min(-1.0e-6)).clamp(0.0, 1.0);
+                if passed < 0.25 {
+                    after * passed
+                } else {
+                    // Sliding: only as much of gravity as the slope lets through.
+                    before + (after - before) * passed
+                }
+            }
+        };
+        let mut result = wanted - up * wanted.dot(up) + up * vertical;
+        if grounded {
+            entry.drift = Vec3::ZERO;
+        } else if below.is_some() {
+            // Whoever leaves a platform keeps its speed. One that sinks makes no
+            // jump lower.
+            let lift = ground_velocity.dot(up);
+            entry.drift = ground_velocity - up * lift;
+            result += up * if rising { lift.max(0.0) } else { lift };
+        } else {
+            for hit in &hits {
+                let normal = vector3(hit.hit.normal1);
+                let into = entry.drift.dot(normal).min(0.0);
+                entry.drift -= normal * into;
+                entry.drift -= up * entry.drift.dot(up);
+            }
+        }
+        if velocity.linear != result {
+            velocity.linear = result;
+        }
+        state.velocity = translation / dt;
+        state.grounded = grounded;
+        state.ground_velocity = if grounded {
+            ground_velocity
+        } else {
+            entry.drift
+        };
+        if let Some((handle, normal)) = ground {
+            state.ground = self.owners.get(&handle).map(|owner| owner.entity);
+            state.ground_normal = vector3(normal);
+            entry.ground = Some(handle);
+        } else if !grounded {
+            state.ground = None;
+            state.ground_normal = Vec3::ZERO;
+            entry.ground = None;
+        }
+        if let Some((ground, now, _)) = ride.filter(|_| grounded) {
+            if world.bodies[ground].is_dynamic() {
+                self.riders.push(Rider {
+                    entity,
+                    ground,
+                    now,
+                    feet,
+                    carry,
+                    skin,
+                });
+            }
+        }
+        Some(entry.handle)
+    }
+
+    /// Rapier keeps contacts for a while when both sides hardly move against each
+    /// other, but in world space. On something that turns, they would soon be in
+    /// the wrong place, and what stands there would creep to the edge. It never
+    /// keeps those with hooks, even if the hooks do nothing.
+    fn watch_turns(&mut self) {
+        for entry in self.bodies.values() {
+            if entry.kind != BodyKind::Kinematic || entry.character {
                 continue;
-            };
-            let Ok(mut velocity) = ecs.velocities.get_mut(entity) else {
+            }
+            let body = &self.world.bodies[entry.handle];
+            if body.next_position().rotation == body.position().rotation {
                 continue;
-            };
+            }
+            for handle in body.colliders() {
+                let colliders = &mut self.world.colliders;
+                let known = colliders
+                    .get(*handle)
+                    .is_none_or(|collider| !collider.active_hooks().is_empty());
+                if let (false, Some(collider)) = (known, colliders.get_mut(*handle)) {
+                    collider.set_active_hooks(ActiveHooks::MODIFY_SOLVER_CONTACTS);
+                }
+            }
+        }
+    }
+
+    /// In a step, things only move straight ahead. What stands on something that
+    /// turns would get a bit farther from its middle every time.
+    fn stay_on_circles(&mut self, gravity: Vector) {
+        if DIMENSION == Dimension::D2 {
+            return;
+        }
+        let down = gravity.normalize_or_zero();
+        let world = &mut self.world;
+        for entry in self.bodies.values() {
+            if entry.kind != BodyKind::Kinematic || entry.character {
+                continue;
+            }
+            let (now, next) = (entry.current, *world.bodies[entry.handle].position());
+            let (_, turn) = motion(&now, &pose3(&next));
+            let upright = vector(turn).dot(down).abs();
+            if turn == Vec3::ZERO || upright < 0.7 * turn.length() {
+                continue;
+            }
+            // What stands on it, and what stands on that.
+            let mut found = vec![entry.handle];
+            let mut done = 0;
+            while let Some(handle) = found.get(done).copied() {
+                done += 1;
+                let colliders = world.bodies[handle].colliders().to_vec();
+                let pairs = colliders.iter().flat_map(|collider| {
+                    let pairs = world.narrow_phase.contact_pairs_with(*collider);
+                    pairs.map(move |pair| (*collider, pair))
+                });
+                let mut near = Vec::new();
+                for (collider, pair) in pairs {
+                    let other = if pair.collider1 == collider {
+                        pair.collider2
+                    } else {
+                        pair.collider1
+                    };
+                    if pair.has_any_active_contact() {
+                        near.extend(self.owners.get(&other).map(|owner| owner.body));
+                    }
+                }
+                for entity in near {
+                    let Some(rider) = self.bodies.get(&entity) else {
+                        continue;
+                    };
+                    let body = &mut world.bodies[rider.handle];
+                    if !body.is_dynamic() || found.contains(&rider.handle) {
+                        continue;
+                    }
+                    let before = vector(rider.current.translation);
+                    let went = body.position().translation - before;
+                    let missing = shift_at(&pose(now), &next, before) - went;
+                    let missing = missing - down * missing.dot(down);
+                    let arm = before - next.translation;
+                    let arm = (arm - down * arm.dot(down)).length();
+                    // Whatever slides or rolls on it goes its own way.
+                    if missing.length() < arm * upright * upright + 1.0e-5 {
+                        let place = Pose::from_translation(missing) * *body.position();
+                        body.set_position(place, false);
+                        found.push(rider.handle);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Where a floating thing goes is only known after the step. Moves those who
+    /// stand on one by what was guessed wrong.
+    fn correct_riders(&mut self) {
+        for rider in std::mem::take(&mut self.riders) {
             let world = &mut self.world;
+            let (Some(entry), Some(ground)) = (
+                self.bodies.get(&rider.entity),
+                world.bodies.get(rider.ground),
+            ) else {
+                continue;
+            };
+            let missing = shift_at(&rider.now, ground.position(), rider.feet) - rider.carry;
+            if missing.length_squared() < 1.0e-12 {
+                continue;
+            }
             let body = &world.bodies[entry.handle];
+            let place = *body.position();
             let Some(collider) = body
                 .colliders()
                 .iter()
@@ -617,137 +1130,17 @@ impl Simulation {
             else {
                 continue;
             };
-            let shape = collider.shared_shape().clone();
-            let start = *collider.position();
             let filter = QueryFilter::new()
                 .exclude_rigid_body(entry.handle)
                 .exclude_sensors()
                 .groups(collider.collision_groups());
-
-            let up = settings.up.normalize_or(Vec3::Y);
-            let skin = settings.skin.max(0.001);
-            let controller = KinematicCharacterController {
-                up: vector(up),
-                offset: CharacterLength::Absolute(skin),
-                autostep: (settings.step_height > 0.0).then_some(CharacterAutostep {
-                    max_height: CharacterLength::Absolute(settings.step_height),
-                    min_width: CharacterLength::Absolute(settings.step_width),
-                    include_dynamic_bodies: false,
-                }),
-                max_slope_climb_angle: settings.max_slope,
-                min_slope_slide_angle: settings.max_slope,
-                snap_to_ground: (settings.snap_distance > 0.0)
-                    .then_some(CharacterLength::Absolute(settings.snap_distance)),
-                ..Default::default()
-            };
-
-            let mut wanted = if velocity.linear.is_finite() {
-                velocity.linear
-            } else {
-                Vec3::ZERO
-            };
-            wanted += gravity * entry.settings.gravity_scale * dt;
-            let rising = wanted.dot(up) > 0.0;
-
-            let mut hits = Vec::new();
             let queries = world.query_pipeline_with_filter(filter);
-            // Not moving at all is how Rapier is asked to fix overlaps.
-            let settle = KinematicCharacterController {
-                snap_to_ground: None,
-                ..controller
-            };
-            let freed = settle
-                .move_shape(dt, &queries, &*shape, &start, Vector::ZERO, |_| {})
-                .translation;
-            let from = Pose::from_translation(freed) * start;
-
-            let footing = |place: &Pose| {
-                let reach = skin + GROUND_REACH;
-                find_ground(
-                    &queries,
-                    &*shape,
-                    place,
-                    vector(up),
-                    reach,
-                    settings.max_slope,
-                )
-            };
-            let carry = footing(&from).map(|(handle, _)| {
-                world.colliders[handle]
-                    .parent()
-                    .and_then(|body| world.bodies.get(body))
-                    .filter(|body| body.is_kinematic())
-                    .map_or(Vector::ZERO, |body| {
-                        body.velocity_at_point(from.translation) * dt
-                    })
-            });
-            let walked = walk(
-                &controller,
-                dt,
-                &queries,
-                &*shape,
-                &from,
-                vector(wanted * dt),
-                carry,
-                &mut hits,
-            );
-            let end = Pose::from_translation(walked) * from;
-            // Rapier also calls steep slopes ground, so look for footing here.
-            let ground = if rising { None } else { footing(&end) };
-
-            if settings.push_mass > 0.0 && !hits.is_empty() {
-                controller.solve_character_collision_impulses(
-                    dt,
-                    &mut world.broad_phase.as_query_pipeline_mut(
-                        world.narrow_phase.query_dispatcher(),
-                        &mut world.bodies,
-                        &mut world.colliders,
-                        filter,
-                    ),
-                    &*shape,
-                    settings.push_mass,
-                    &hits,
-                );
-            }
-
-            let translation = vector3(freed + walked);
-            let mut target = entry.current;
-            target.translation += translation;
-            world.bodies[entry.handle].set_next_kinematic_position(pose(target));
-
-            let actual = translation / dt;
-            // Rounding the edge of a step has no footing for a moment.
-            let climbing = state.grounded && !rising && actual.dot(up) > 0.01;
-            let grounded = ground.is_some() || climbing;
-            // Lose the speed that went into a floor, ceiling or steep slope,
-            // but never gain any from being lifted over a step.
-            let vertical = match (grounded, rising) {
-                (true, _) => 0.0,
-                (_, true) => wanted.dot(up).min(actual.dot(up)).max(0.0),
-                (_, false) => {
-                    let (before, after) = (velocity.linear.dot(up), wanted.dot(up));
-                    let passed = (actual.dot(up) / after.min(-1.0e-6)).clamp(0.0, 1.0);
-                    if passed < 0.25 {
-                        after * passed
-                    } else {
-                        // Sliding: only as much of gravity as the slope lets through.
-                        before + (after - before) * passed
-                    }
-                }
-            };
-            let result = wanted - up * wanted.dot(up) + up * vertical;
-            if velocity.linear != result {
-                velocity.linear = result;
-            }
-            state.velocity = actual;
-            state.grounded = grounded;
-            if let Some((handle, normal)) = ground {
-                state.ground = self.owners.get(&handle).map(|owner| owner.entity);
-                state.ground_normal = vector3(normal);
-            } else if !grounded {
-                state.ground = None;
-                state.ground_normal = Vec3::ZERO;
-            }
+            let shape = collider.shape();
+            let start = collider.position();
+            let way = shove(&queries, rider.ground, shape, start, missing, rider.skin);
+            let place = Pose::from_translation(way) * place;
+            world.bodies[entry.handle].set_position(place, false);
+            self.moved_bodies.push(entry.handle);
         }
     }
 
@@ -798,12 +1191,98 @@ impl Simulation {
         }
     }
 
+    /// Before drawing: takes note of what the game moved in this frame, and
+    /// shows it between its last two simulated poses like everything else, so
+    /// that things and what rides on them stay together in the picture.
+    /// [`Simulation::restore`] puts the places of the game back.
+    pub fn show(&mut self, ecs: &mut Ecs, delta: f32, alpha: f32, dt: f32) {
+        let mut writes = std::mem::take(&mut self.writes);
+        let mut free = Vec::new();
+        for (&entity, entry) in &mut self.bodies {
+            let simulated = entry.simulated();
+            if entry.kind == BodyKind::Fixed || (simulated && entry.above.is_none()) {
+                continue;
+            }
+            // While the game is paused, what it moves is shown at once.
+            if !simulated && delta <= 0.0 {
+                continue;
+            }
+            let Some(placement) = ecs.placement(entity) else {
+                continue;
+            };
+            let edits = entry.edits(&placement.local, placement.parent);
+            let edited = edits.0 || edits.1;
+            if simulated {
+                let above = ecs.parents.get(entity).ok().map(ChildOf::parent);
+                let target = entry.edited(entry.current, &placement, edits);
+                if edited && entry.only_dragged(&placement, above, &target, dt) {
+                    entry.parent = placement.parent;
+                    entry.stale = true;
+                    writes.push(PendingWrite::both(ecs.parent_matrix(entity).1, entity));
+                }
+            } else if edited && !ecs.teleports.contains(entity) {
+                free.push((entity, placement, edits));
+            } else if entry.by_frame && !edited {
+                writes.push(PendingWrite::both(ecs.parent_matrix(entity).1, entity));
+            }
+        }
+        for (entity, placement, edits) in free {
+            // What hangs on something that physics moves is written every frame.
+            if self.hangs_on_body(ecs, entity) {
+                continue;
+            }
+            let Some(entry) = self.bodies.get_mut(&entity) else {
+                continue;
+            };
+            let (from, behind) = entry
+                .goal
+                .map_or((entry.current, 0.0), |goal| (goal.place, goal.behind));
+            entry.goal = Some(Goal {
+                place: entry.edited(from, &placement, edits),
+                behind: behind + delta,
+            });
+            entry.by_frame = true;
+            entry.local = placement.local;
+            entry.parent = placement.parent;
+            entry.above = ecs.parents.get(entity).ok().map(ChildOf::parent);
+            writes.push(PendingWrite::both(ecs.parent_matrix(entity).1, entity));
+        }
+        self.write(ecs, alpha, writes);
+    }
+
+    /// Puts back what [`Simulation::show`] and [`Simulation::write_transforms`]
+    /// changed for the picture.
+    pub fn restore(&mut self, ecs: &mut Ecs) {
+        for (&entity, entry) in &mut self.bodies {
+            let Some((translation, rotation)) = entry.hidden.take() else {
+                continue;
+            };
+            if let Ok(mut transform) = ecs.transforms.get_mut(entity) {
+                transform.translation = translation;
+                transform.rotation = rotation;
+            }
+        }
+        self.write_transforms(ecs, 1.0);
+    }
+
+    /// Whether something above moves by physics and not by the game.
+    fn hangs_on_body(&self, ecs: &Ecs, entity: Entity) -> bool {
+        ecs.parents.iter_ancestors(entity).any(|above| {
+            let entry = self.bodies.get(&above);
+            entry.is_some_and(|entry| entry.kind != BodyKind::Fixed && !entry.by_frame)
+        })
+    }
+
     /// Writes poses between the last two steps to `Transform`. Leaves alone
     /// what the game has changed since the last write.
     pub fn write_transforms(&mut self, ecs: &mut Ecs, alpha: f32) {
         // Find all changes first: writing a parent also moves its children.
         let mut writes = std::mem::take(&mut self.writes);
         for (&entity, entry) in &self.bodies {
+            // Code that moves it a bit every frame has to find it where it left it.
+            if entry.by_frame {
+                continue;
+            }
             let (parent, depth) = ecs.parent_matrix(entity);
             if depth == 0 && entry.kind == BodyKind::Fixed {
                 continue;
@@ -821,6 +1300,10 @@ impl Simulation {
                 });
             }
         }
+        self.write(ecs, alpha, writes);
+    }
+
+    fn write(&mut self, ecs: &mut Ecs, alpha: f32, mut writes: Vec<PendingWrite>) {
         writes.sort_unstable_by_key(|write| write.depth);
 
         for write in writes.drain(..) {
@@ -828,13 +1311,7 @@ impl Simulation {
                 continue;
             };
             let shown = if entry.settings.interpolate && entry.previous != entry.current {
-                Pose3::from_parts(
-                    entry
-                        .previous
-                        .translation
-                        .lerp(entry.current.translation, alpha),
-                    entry.previous.rotation.slerp(entry.current.rotation, alpha),
-                )
+                between(&entry.previous, &entry.current, alpha)
             } else {
                 entry.current
             };
@@ -843,7 +1320,8 @@ impl Simulation {
             } else {
                 None
             };
-            if shown == entry.written && parent == entry.parent {
+            let same = shown == entry.written && parent == entry.parent;
+            if same && !entry.stale && !entry.by_frame {
                 continue;
             }
             let Ok(mut transform) = ecs.transforms.get_mut(write.entity) else {
@@ -863,6 +1341,12 @@ impl Simulation {
             if DIMENSION == Dimension::D2 {
                 translation.z = transform.translation.z;
             }
+            if entry.by_frame {
+                entry.hidden = Some((transform.translation, transform.rotation));
+                transform.translation = translation;
+                transform.rotation = rotation;
+                continue;
+            }
             if write.translation {
                 transform.translation = translation;
                 entry.local.translation = translation;
@@ -871,6 +1355,7 @@ impl Simulation {
                 transform.rotation = rotation;
                 entry.local.rotation = rotation;
             }
+            entry.stale = false;
             entry.parent = parent;
             entry.written = shown;
         }
@@ -1188,6 +1673,218 @@ fn drive(
             .motor_max_force(axis, motor.max_force);
     }
     builder
+}
+
+/// Between two poses.
+fn between(from: &Pose3, to: &Pose3, part: f32) -> Pose3 {
+    Pose3::from_parts(
+        from.translation.lerp(to.translation, part),
+        from.rotation.slerp(to.rotation, part),
+    )
+}
+
+/// How far it is from one pose to the other, and the turn as an axis with the
+/// angle as its length.
+fn motion(from: &Pose3, to: &Pose3) -> (Vec3, Vec3) {
+    let shift = to.translation - from.translation;
+    if to.rotation == from.rotation {
+        return (shift, Vec3::ZERO);
+    }
+    let turn = to.rotation * from.rotation.inverse();
+    let turn = if turn.w < 0.0 { -turn } else { turn };
+    (shift, turn.to_scaled_axis())
+}
+
+/// Whether a step is so different from the one before that nothing moves like
+/// that, and it was put somewhere else instead.
+fn is_leap(step: (Vec3, Vec3), before: (Vec3, Vec3), dt: f32) -> bool {
+    step.0.distance(before.0) > LEAP_SPEED * dt || step.1.distance(before.1) > LEAP_TURN * dt
+}
+
+/// Where a body is after this step, `None` if it stays.
+fn coming(body: &RapierBody, dt: f32) -> Option<Pose> {
+    if body.is_kinematic() {
+        return (body.next_position() != body.position()).then(|| *body.next_position());
+    }
+    let awake = body.is_dynamic() && !body.is_sleeping();
+    awake.then(|| body.predict_position_using_velocity(dt))
+}
+
+/// How a point on a body moves when the body goes from one pose to the other.
+fn shift_at(from: &Pose, to: &Pose, point: Vector) -> Vector {
+    let shift = to.translation - from.translation;
+    if to.rotation == from.rotation {
+        return shift;
+    }
+    let arm = point - from.translation;
+    shift + to.rotation * (from.rotation.inverse() * arm) - arm
+}
+
+/// Puts the colliders of a body where they are after this step. False if they
+/// stay where they are.
+fn look_ahead(world: &mut PhysicsWorld, handle: RigidBodyHandle) -> bool {
+    let body = &world.bodies[handle];
+    let next = *body.next_position();
+    let moves = next != *body.position();
+    if moves {
+        place_colliders(world, handle, &next);
+    }
+    moves
+}
+
+fn place_colliders(world: &mut PhysicsWorld, handle: RigidBodyHandle, place: &Pose) {
+    let mut next = 0;
+    while let Some(handle) = world.bodies[handle].colliders().get(next).copied() {
+        next += 1;
+        let Some(collider) = world.colliders.get_mut(handle) else {
+            continue;
+        };
+        let local = collider.position_wrt_parent().copied().unwrap_or_default();
+        collider.set_position(*place * local);
+        update_tree(world, handle);
+    }
+}
+
+/// Tells the query tree where a collider is now.
+fn update_tree(world: &mut PhysicsWorld, handle: ColliderHandle) {
+    let Some(collider) = world.colliders.get(handle) else {
+        return;
+    };
+    let aabb = collider.compute_broad_phase_aabb(&world.integration_parameters, &world.bodies);
+    // Boxes in the tree have a margin, so that not every move changes them, but
+    // the boxes around those are made without it. Things are then not found after
+    // moves within the margin, so this adds one that is larger.
+    let aabb = aabb.loosened(TREE_MARGIN);
+    if aabb.mins.is_finite() && aabb.maxs.is_finite() {
+        world
+            .broad_phase
+            .set_aabb(&world.integration_parameters, handle, aabb);
+    }
+}
+
+/// Moves a character along with something, or out of it. What stands in the way
+/// stops it, except for the thing itself and what can be pushed.
+fn shove(
+    queries: &QueryPipeline,
+    by: RigidBodyHandle,
+    shape: &dyn Shape,
+    start: &Pose,
+    way: Vector,
+    skin: f32,
+) -> Vector {
+    let others = |_: ColliderHandle, collider: &RapierCollider| collider.parent() != Some(by);
+    let mut filter = queries.filter.predicate(&others);
+    filter.flags |= QueryFilterFlags::EXCLUDE_DYNAMIC;
+    let queries = queries.with_filter(filter);
+    let mut done = Vector::ZERO;
+    let mut left = way;
+    for _ in 0..4 {
+        let distance = left.length();
+        if distance < 1.0e-6 {
+            break;
+        }
+        let direction = left / distance;
+        let place = Pose::from_translation(done) * *start;
+        let options = ShapeCastOptions {
+            target_distance: skin,
+            stop_at_penetration: false,
+            max_time_of_impact: distance,
+            compute_impact_geometry_on_penetration: true,
+        };
+        let Some((_, hit)) = queries.cast_shape(&place, direction, shape, options) else {
+            done += left;
+            break;
+        };
+        let covered = direction * hit.time_of_impact;
+        done += covered;
+        left -= covered;
+        left -= hit.normal1 * left.dot(hit.normal1).min(0.0);
+        // A bit away from it, or the next cast would hit it again at once.
+        left += hit.normal1 * 1.0e-4;
+    }
+    // Casts that begin very close to something can miss it.
+    let end = Pose::from_translation(done) * *start;
+    if done != Vector::ZERO
+        && is_inside(&queries, shape, &end)
+        && !is_inside(&queries, shape, start)
+    {
+        return Vector::ZERO;
+    }
+    done
+}
+
+fn is_inside(queries: &QueryPipeline, shape: &dyn Shape, place: &Pose) -> bool {
+    let near = queries.intersect_aabb_conservative(shape.compute_aabb(place));
+    near.into_iter().any(|(_, collider)| {
+        let relative = place.inv_mul(collider.position());
+        let contact = queries
+            .dispatcher
+            .contact(&relative, shape, collider.shape(), 0.0);
+        matches!(contact, Ok(Some(contact)) if contact.dist < -1.0e-3)
+    })
+}
+
+/// The way out of everything that a character is inside of, and away from what
+/// moves towards it.
+fn unstick(
+    queries: &QueryPipeline,
+    shape: &dyn Shape,
+    start: &Pose,
+    up: Vector,
+    flattest: f32,
+    skin: f32,
+) -> Vector {
+    let mut done = Vector::ZERO;
+    let mut most = shape.compute_aabb(start).half_extents().dot(up.abs()) * 0.5;
+    // Several times, because the way out of one thing may lead into another.
+    for _ in 0..4 {
+        let mut freed = false;
+        let place = Pose::from_translation(done) * *start;
+        let aabb = shape.compute_aabb(&place).loosened(skin);
+        for (_, collider) in queries.intersect_aabb_conservative(aabb) {
+            let Some((handle, body)) = collider
+                .parent()
+                .and_then(|handle| Some((handle, queries.bodies.get(handle)?)))
+            else {
+                continue;
+            };
+            // Physics moves those out of the way.
+            if body.is_dynamic() {
+                continue;
+            }
+            let moves = body.is_kinematic() && body.next_position() != body.position();
+            let gap = if moves { skin - 1.0e-4 } else { -1.0e-5 };
+            let place = Pose::from_translation(done) * *start;
+            let relative = place.inv_mul(collider.position());
+            let contact = queries
+                .dispatcher
+                .contact(&relative, shape, collider.shape(), skin);
+            let Ok(Some(contact)) = contact else { continue };
+            if contact.dist >= gap {
+                continue;
+            }
+            let normal = -(place.rotation * contact.normal1);
+            let push = (skin - contact.dist).min(most);
+            // Straight up from the ground, or it would creep down slopes.
+            let steep = normal.dot(up);
+            let way = if steep >= flattest.max(0.1) {
+                up * (push / steep)
+            } else {
+                normal * push
+            };
+            let way = shove(queries, handle, shape, &place, way, skin);
+            let length = way.length();
+            if length > 1.0e-6 {
+                most -= length;
+                done += way;
+                freed = true;
+            }
+        }
+        if !freed || most <= 0.0 {
+            break;
+        }
+    }
+    done
 }
 
 /// The flattest surface under a character that it can stand on.

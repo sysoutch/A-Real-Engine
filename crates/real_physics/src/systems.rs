@@ -213,9 +213,16 @@ pub(crate) fn interpolate(mut physics: ResMut<Physics>, time: Res<Time>, mut ecs
     physics.d3.write_transforms(&mut ecs, alpha);
 }
 
+/// Shows what the game moved in this frame between simulated poses too.
+pub(crate) fn show(mut physics: ResMut<Physics>, time: Res<Time>, mut ecs: Ecs) {
+    let (delta, alpha, dt) = (time.delta, time.fixed_alpha(), time.fixed_delta);
+    physics.d2.show(&mut ecs, delta, alpha, dt);
+    physics.d3.show(&mut ecs, delta, alpha, dt);
+}
+
 /// Puts the simulated poses back once `GlobalTransform` holds the interpolated
 /// ones, so that `FixedUpdate` works with the real state.
 pub(crate) fn restore(mut physics: ResMut<Physics>, mut ecs: Ecs) {
-    physics.d2.write_transforms(&mut ecs, 1.0);
-    physics.d3.write_transforms(&mut ecs, 1.0);
+    physics.d2.restore(&mut ecs);
+    physics.d3.restore(&mut ecs);
 }
