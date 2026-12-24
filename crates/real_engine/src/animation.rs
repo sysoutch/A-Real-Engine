@@ -42,6 +42,19 @@ impl Keys {
         })
     }
 
+    pub fn times(&self) -> &[f32] {
+        &self.times
+    }
+
+    /// Three for each time with [`Interpolation::Smooth`], otherwise one.
+    pub fn values(&self) -> &[Vec4] {
+        &self.values
+    }
+
+    pub fn interpolation(&self) -> Interpolation {
+        self.interpolation
+    }
+
     fn at(&self, time: f32, mix: impl Fn(Vec4, Vec4, f32) -> Vec4) -> Vec4 {
         let smooth = self.interpolation == Interpolation::Smooth;
         let value = |index: usize| match smooth {

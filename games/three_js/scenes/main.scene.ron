@@ -1,0 +1,37 @@
+(
+    version: 1,
+    entities: [
+        (
+            name: Some("Page"),
+            components: {
+                "Transform": (),
+                "Scripts": [(file: "scripts/garden.js")],
+            },
+        ),
+        (
+            name: Some("Interface"),
+            components: {
+                "UiElement": (fill: (1, 1)),
+            },
+        ),
+        (
+            name: Some("Coins"),
+            parent: Some(1),
+            components: {
+                "UiElement": (anchor: TopLeft, position: (24, 20), size: (0, 56), padding: (22, 0)),
+                "UiPanel": (color: (0.012, 0.022, 0.05, 0.78), corner: 28),
+                "UiText": (text: "0 / 12", size: 30, font: Some("fonts/title.ttf"), color: (1, 0.72, 0.15, 1)),
+                "UiIcon": (name: "coin", filled: true, size: 34, gap: 10, color: (1, 0.72, 0.15, 1)),
+            },
+        ),
+        (
+            name: Some("Help"),
+            parent: Some(1),
+            components: {
+                "UiElement": (anchor: Bottom, position: (0, -24), size: (0, 48), padding: (22, 0)),
+                "UiPanel": (color: (0.012, 0.022, 0.05, 0.62), corner: 24),
+                "UiText": (text: "WASD to walk, Space to jump, drag to look around", size: 20),
+            },
+        ),
+    ],
+)

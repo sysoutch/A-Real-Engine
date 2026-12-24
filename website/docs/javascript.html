@@ -51,6 +51,7 @@
   <a href="assistant-tools.html">The assistant's tools</a>
   <a href="scripting.html">Scripting in Lua</a>
   <a href="javascript.html" aria-current="page">Scripting in JavaScript and TypeScript</a>
+  <a href="threejs.html">Games written for three.js</a>
   <a href="csharp.html">Scripting in C#</a>
   <a href="unity.html">Scripts from Unity</a>
   <a href="rust.html">Games in Rust</a>
@@ -120,7 +121,7 @@ place.y = 0;
 <span class="k">this</span>.tween(0.5, (part) =&gt; {
 	<span class="k">this</span>.entity.position = <span class="k">from</span>.lerp(vec(0, 5, 0), part);
 }, { ease: <span class="s">&quot;bounce&quot;</span>, done: () =&gt; print(<span class="s">&quot;there&quot;</span>) });</code></pre></div>
-<p><code>async</code>, <code>await</code>, promises and <code>setTimeout</code> cannot be used with the engine, because it only listens while it runs a script. Use the functions above.</p>
+<p><code>async</code>, <code>await</code>, promises and <code>setTimeout</code> cannot be used with the engine, because it only listens while it runs a script. Use the functions above. (Pages for <a href="threejs.html">three.js</a> can wait with them.)</p>
 <h2 id="several-files">Several files</h2>
 <div class="listing"><div class="code-head"><span>JavaScript</span></div><pre tabindex="0"><code><span class="c">// scripts/game.js</span>
 <span class="k">export</span> <span class="k">const</span> game = { score: 0 };
@@ -130,7 +131,7 @@ place.y = 0;
 
 <span class="c">// scripts/coin.js</span>
 <span class="k">import</span> { addPoints, game } <span class="k">from</span> <span class="s">&quot;./game.js&quot;</span>;</code></pre></div>
-<ul><li>A file is looked for next to the one that imports it (<code>&quot;./game.js&quot;</code>), or in the project and its <code>scripts</code> folder (<code>&quot;game&quot;</code>).</li><li>All scripts share one copy of each file. So a value that changes belongs into an object, as above. Importing a <code>let</code> by its name is an error.</li><li><code>import()</code> with brackets and packages from npm do not work. A library that is one file with <code>export</code> and needs nothing from a browser or Node can be copied into the project.</li></ul>
+<ul><li>A file is looked for next to the one that imports it (<code>&quot;./game.js&quot;</code>), or in the project and its <code>scripts</code> folder (<code>&quot;game&quot;</code>).</li><li>All scripts share one copy of each file. So a value that changes belongs into an object, as above. Importing a <code>let</code> by its name is an error.</li><li><code>import … from &quot;three&quot;</code> is built in: <a href="threejs.html">games written for three.js</a> run in the engine.</li><li><code>import()</code> with brackets and other packages from npm do not work. A library that is one file with <code>export</code> and needs nothing from a browser or Node can be copied into the project.</li></ul>
 <h2 id="saving">Saving</h2>
 <p><code>save.write</code> keeps a value for the next time the game is played. <code>save.read</code> gives it back, or <code>null</code> when there is none:</p>
 <div class="listing"><div class="code-head"><span>JavaScript</span></div><pre tabindex="0"><code><span class="k">const</span> best = save.read(<span class="s">&quot;best&quot;</span>) ?? 0;
@@ -179,6 +180,7 @@ place.y = 0;
         <a href="../docs/assistant-tools.html">The assistant's tools</a>
         <a href="../docs/scripting.html">Scripting in Lua</a>
         <a href="../docs/javascript.html">Scripting in JavaScript and TypeScript</a>
+        <a href="../docs/threejs.html">Games written for three.js</a>
         <a href="../docs/csharp.html">Scripting in C#</a>
         <a href="../docs/unity.html">Scripts from Unity</a>
         <a href="../docs/rust.html">Games in Rust</a>

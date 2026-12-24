@@ -1,0 +1,812 @@
+// Sends what a scene of three.js shows to the engine, and afterwards only what
+// changed. The numbers of the commands are also in `three.rs`.
+import { Color, LinearSRGBColorSpace, Matrix4, NoColorSpace, Vector2, Vector3, Vector4 } from "./math.js";
+import {
+  AdditiveBlending, BackSide, DoubleSide, EquirectangularReflectionMapping, EquirectangularRefractionMapping,
+  NearestFilter, NoToneMapping, Object3D, PCFShadowMap,
+} from "./core.js";
+import { edges } from "./shapes.js";
+import { Canvas, colors, hint, page, shown } from "./page.js";
+
+const { command, pour, vec } = $engine;
+const { window } = page.names;
+const [MESH, IMAGE, PLACES, INSTANCES, LINES, POINTS, BONES, VISIBLE] = [0, 1, 2, 3, 4, 5, 6, 7];
+const [FLAT, INSIDE_OUT] = [1, 2];
+
+/** Pictures after which what is not shown any more is forgotten. */
+const FORGET_THINGS = 600;
+const FORGET_REST = 3600;
+
+colors.read = (name) => {
+  const hex = Color.NAMES[name.toLowerCase()];
+  return hex === undefined ? null : [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
+};
+
+const flat = (color, times = 1) => vec(color.r * times, color.g * times, color.b * times);
+
+// ------------------------------------------------------- what the engine has
+
+let ids = 0;
+let round = 0;
+/** Goes up when everything was forgotten, because another page began. */
+let world = 0;
+/** What was sent of each kind: number, and when it was last needed. */
+let kept = { meshes: new Set(), images: new Set(), materials: new Set() };
+/** Objects and what is shown for each of them. */
+let records = new Map();
+/** What the page drew since the last picture. */
+let drawn = null;
+let boss = null;
+let last = { lights: "", scene: "" };
+
+const SENT = Symbol("sent");
+/** What is known about something of the page. Copies of it start anew. */
+function sentOf(object, make) {
+  const known = object[SENT];
+  if (known?.world === world) return known;
+  const value = make();
+  value.world = world;
+  Object.defineProperty(object, SENT, { value, writable: true, configurable: true });
+  return value;
+}
+
+/** Something new in the engine, of one of the kinds above. */
+function keep(kind, disposed) {
+  const one = { id: ++ids, used: round, gone: false, disposed };
+  kept[kind].add(one);
+  return one;
+}
+
+function sweep() {
+  for (const [object, record] of records) {
+    if (round - record.seen < FORGET_THINGS) continue;
+    forgetParts(record);
+    records.delete(object);
+  }
+  for (const [kind, all] of Object.entries(kept)) {
+    const old = [...all].filter((one) => round - one.used > (one.disposed?.() ? 2 : FORGET_REST));
+    if (!old.length) continue;
+    command(`forget ${kind}`, ...old.map((one) => one.id));
+    for (const one of old) {
+      one.gone = true;
+      all.delete(one);
+    }
+  }
+}
+
+function forgetParts(record) {
+  if (record.parts.length) command("forget things", ...record.parts.map((part) => part.id));
+  record.parts = [];
+}
+
+// -------------------------------------------------------------------- shapes
+
+const USED = ["position", "normal", "uv", "color", "skinIndex", "skinWeight"];
+
+/** Whether a shape is still what it was when it was looked at last. */
+function shapeOf(geometry) {
+  const sent = sentOf(geometry, () => {
+    geometry.addEventListener?.("dispose", () => { if (geometry[SENT]) geometry[SENT].disposed = true; });
+    return { stamp: 0, seen: -1, was: [], variants: new Map(), disposed: false };
+  });
+  if (sent.seen === round) return sent;
+  sent.seen = round;
+  sent.disposed = false;
+  const { attributes, index, drawRange } = geometry;
+  const { was } = sent;
+  let at = 0;
+  let same = true;
+  const note = (value) => {
+    if (was[at] !== value) {
+      was[at] = value;
+      same = false;
+    }
+    at++;
+  };
+  note(index);
+  note(index?.version);
+  note(drawRange.start);
+  note(drawRange.count);
+  for (const name of USED) {
+    note(attributes[name]);
+    note(attributes[name]?.version);
+  }
+  if (!same) sent.stamp++;
+  return sent;
+}
+
+const none = new Float32Array(0);
+/** All numbers of a part of a shape, as many for each point as wanted. */
+function floats(attribute, size, fill = 0) {
+  if (!attribute) return none;
+  const { array, itemSize, count, normalized } = attribute;
+  if (itemSize === size && !normalized) return array instanceof Float32Array ? array : Float32Array.from(array);
+  const all = new Float32Array(count * size).fill(fill);
+  for (let i = 0; i < count; i++) {
+    for (let k = 0; k < Math.min(size, itemSize); k++) all[i * size + k] = attribute.getComponent(i, k);
+  }
+  return all;
+}
+
+function cornersOf(geometry, group) {
+  const { index, attributes: { position }, drawRange } = geometry;
+  const total = index ? index.count : position.count;
+  const start = Math.max(drawRange.start, group?.start ?? 0);
+  const end = Math.min(total, drawRange.start + drawRange.count, group ? group.start + group.count : Infinity);
+  if (index) return Uint32Array.from(index.array.subarray(start, Math.max(start, end)));
+  const all = new Uint32Array(Math.max(0, end - start));
+  for (let i = 0; i < all.length; i++) all[i] = start + i;
+  return all;
+}
+
+/** Colors from the ways a surface faces, for MeshNormalMaterial. */
+function normalColors(geometry) {
+  if (!geometry.attributes.normal) geometry.computeVertexNormals();
+  const normal = geometry.attributes.normal;
+  const all = new Float32Array(normal.count * 4);
+  for (let i = 0; i < normal.count; i++) {
+    for (let k = 0; k < 3; k++) all[i * 4 + k] = (normal.getComponent(i, k) * 0.5 + 0.5) ** 2.2;
+    all[i * 4 + 3] = 1;
+  }
+  return all;
+}
+
+/** The mesh of the engine for a shape, or a part of it, used in one way. */
+function meshOf(geometry, material, group, bones) {
+  const shape = shapeOf(geometry);
+  const flags = (material.flatShading ? FLAT : 0) | (material.side === BackSide ? INSIDE_OUT : 0);
+  const painted = material.isMeshNormalMaterial ? "normals" : material.vertexColors && geometry.attributes.color ? "colors" : "";
+  const key = `${flags}/${painted}/${group ? `${group.start}-${group.count}` : ""}/${bones?.key ?? ""}`;
+  let mesh = shape.variants.get(key);
+  if (!mesh || mesh.gone) {
+    mesh = keep("meshes", () => shape.disposed);
+    shape.variants.set(key, mesh);
+  }
+  mesh.used = round;
+  if (mesh.stamp === shape.stamp) return mesh;
+  mesh.stamp = shape.stamp;
+  const { position, normal, uv, skinIndex, skinWeight } = geometry.attributes;
+  const paint = painted === "normals" ? normalColors(geometry) : painted ? floats(geometry.attributes.color, 4, 1) : none;
+  const lists = [
+    Uint32Array.of(mesh.id, flags), floats(position, 3), floats(normal, 3), floats(uv, 2), paint, cornersOf(geometry, group),
+  ];
+  if (bones && skinIndex && skinWeight) {
+    lists.push(Uint32Array.from(floats(skinIndex, 4)), floats(skinWeight, 4), bones.binds);
+  }
+  pour(MESH, lists);
+  return mesh;
+}
+
+/** The lines of a shape as pairs of points, each time it changes. */
+function linesOf(object, geometry, material, thing) {
+  const shape = shapeOf(geometry);
+  const painted = material.vertexColors && geometry.attributes.color;
+  const key = `${shape.stamp}/${material.wireframe ? 1 : 0}/${painted ? 1 : 0}`;
+  if (thing.lines === key) return;
+  thing.lines = key;
+  let points;
+  let paint = none;
+  if (object.isLine) {
+    const pairs = object._pieces();
+    const from = geometry.attributes.position;
+    points = new Float32Array(pairs.length * 3);
+    pairs.forEach((k, i) => points.set([from.getX(k), from.getY(k), from.getZ(k)], i * 3));
+    if (painted) {
+      paint = new Float32Array(pairs.length * 3);
+      pairs.forEach((k, i) => paint.set([painted.getX(k), painted.getY(k), painted.getZ(k)], i * 3));
+    }
+  } else {
+    if (shape.lines?.stamp !== shape.stamp) shape.lines = { stamp: shape.stamp, points: Float32Array.from(edges(geometry, 2)) };
+    points = shape.lines.points;
+  }
+  pour(LINES, [Uint32Array.of(thing.id), points, paint]);
+}
+
+// -------------------------------------------------------------------- images
+
+const half = (value) => {
+  const [sign, power, rest] = [value & 0x8000 ? -1 : 1, (value >> 10) & 31, value & 1023];
+  if (power === 0) return sign * 2 ** -14 * (rest / 1024);
+  return power === 31 ? sign * 65504 : sign * 2 ** (power - 15) * (1 + rest / 1024);
+};
+const toScreen = (c) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
+
+/** Four bytes for each pixel, whatever the page wrote. */
+function pixelsOf({ data, width, height }, isColor, space) {
+  const bytes = data.BYTES_PER_ELEMENT === 1;
+  const light = isColor && space !== "srgb" && (!bytes || space === LinearSRGBColorSpace || space === NoColorSpace);
+  const parts = Math.max(1, Math.round(data.length / (width * height)));
+  if (bytes && !light && parts === 4) return new Uint8Array(data.buffer, data.byteOffset, data.length);
+  const read = data instanceof Uint16Array ? (i) => half(data[i]) : bytes ? (i) => data[i] / 255 : (i) => data[i];
+  const all = new Uint8ClampedArray(width * height * 4);
+  for (let i = 0; i < width * height; i++) {
+    for (let k = 0; k < 4; k++) {
+      const value = k === 3 ? (parts === 4 ? read(i * 4 + 3) : 1) : k < parts || parts < 3 ? read(i * parts + (parts < 3 ? 0 : k)) : 0;
+      all[i * 4 + k] = (light && k < 3 ? toScreen(value) : value) * 255;
+    }
+  }
+  return new Uint8Array(all.buffer);
+}
+
+/** The number of an image, or none while its file is loading. */
+function imageOf(texture, isColor, glows = false) {
+  if (!texture) return undefined;
+  const { image } = texture;
+  if (!image) return undefined;
+  const sent = sentOf(texture, () => {
+    texture.addEventListener?.("dispose", () => { if (texture[SENT]) texture[SENT].disposed = true; });
+    return { variants: new Map(), disposed: false };
+  });
+  sent.disposed = false;
+  const nearest = texture.magFilter === NearestFilter;
+  const key = `${nearest}${glows}${isColor}`;
+  let known = sent.variants.get(key);
+  if (!known || known.gone) {
+    known = keep("images", () => sent.disposed);
+    known.version = undefined;
+    sent.variants.set(key, known);
+  }
+  known.used = round;
+  if (image.file !== undefined && image.file !== null) {
+    if (known.file !== image.file) {
+      const about = command("image", { file: image.file, id: known.id, nearest, glows });
+      if (about.state === "ready") known.file = image.file;
+    }
+    return known.file ? known.id : undefined;
+  }
+  if (known.version !== texture.version && texture.version > 0) {
+    const from = image instanceof Canvas ? { data: image.pixels, width: image.width, height: image.height } : image;
+    const canvas = !texture.isDataTexture;
+    if (!from.data?.length || !from.width || !from.height) return known.version === undefined ? undefined : known.id;
+    known.version = texture.version;
+    const pixels = pixelsOf(from, isColor, canvas ? "srgb" : texture.colorSpace);
+    pour(IMAGE, [Uint32Array.of(known.id, from.width, from.height, nearest ? 1 : 0, glows ? 1 : 0), pixels]);
+  }
+  return known.version === undefined ? undefined : known.id;
+}
+
+/** How often an image repeats, and where it begins. */
+function uvOf(texture) {
+  if (!texture) return [1, 1, 0, 0];
+  if (texture.matrixAutoUpdate) texture.updateMatrix();
+  if (texture.rotation) hint("textures cannot be turned with `rotation` yet. Turn the image, or the uv of the shape");
+  const e = texture.matrix.elements;
+  return texture.flipY ? [e[0], -e[4], e[6], 1 - e[7]] : [e[0], e[4], e[6], e[7]];
+}
+
+// ----------------------------------------------------------------- materials
+
+const UNKNOWN = {
+  alphaMap: "Put it into the fourth color of `map`",
+  bumpMap: "Use a `normalMap`",
+  displacementMap: "Move the points of the shape instead",
+  lightMap: "Multiply it into `map`",
+};
+
+/** Colors of shaders that pages write themselves, if one can be recognized. */
+function colorOfShader(material) {
+  hint(`${material.type}: shaders written for three.js do not run here, so it gets a plain color. The engine has shader files of its own`);
+  const values = Object.values(material.uniforms ?? {}).map((uniform) => uniform?.value);
+  return values.find((value) => value?.isColor) ?? new Color(0xcccccc);
+}
+
+function materialOf(material) {
+  const sent = sentOf(material, () => {
+    material.addEventListener?.("dispose", () => { if (material[SENT]) material[SENT].disposed = true; });
+    return { entry: null, seen: -1, was: "", disposed: false };
+  });
+  sent.disposed = false;
+  if (sent.entry && !sent.entry.gone) {
+    sent.entry.used = round;
+    if (sent.seen === round) return sent.entry;
+  } else {
+    sent.entry = keep("materials", () => sent.disposed);
+    sent.was = "";
+  }
+  sent.seen = round;
+  const m = material;
+  // Whatever decides which mesh it needs, and whether it is shown at all.
+  sent.entry.ways = (m.flatShading ? 1 : 0) | (m.vertexColors ? 2 : 0) | (m.wireframe ? 4 : 0) | (m.visible === false ? 8 : 0) | (m.side << 4);
+  const lit = m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshStandardMaterial;
+  const color = m.isShaderMaterial ? colorOfShader(m) : m.isMeshNormalMaterial ? new Color(1, 1, 1) : m.color ?? new Color(1, 1, 1);
+  const glows = m.blending === AdditiveBlending;
+  const clear = m.transmission > 0;
+  for (const name in UNKNOWN) if (m[name]) hint(`\`${name}\` of materials is not shown. ${UNKNOWN[name]}`);
+  if (m.depthTest === false) hint("`depthTest: false` has no effect: what is behind something stays hidden");
+
+  let [metal, rough] = [0, 1];
+  if (m.isMeshStandardMaterial) {
+    [metal, rough] = [m.metalness, m.roughness];
+    if (m.clearcoat > 0) rough += (m.clearcoatRoughness - rough) * 0.6 * m.clearcoat;
+  } else if (m.isMeshPhongMaterial) {
+    rough = (2 / (Math.max(m.shininess, 0) + 2)) ** 0.25;
+  }
+  const map = m.map ?? m.matcap;
+  const fields = {
+    kind: lit ? "lit" : m.isMeshToonMaterial ? "toon" : "plain",
+    opacity: clear ? m.opacity * (1 - m.transmission * 0.8) : m.transparent ? m.opacity : 1,
+    metal,
+    rough,
+    map: imageOf(map, true, glows),
+    bump_strength: m.normalScale?.x ?? 1,
+    both_sides: m.side === DoubleSide,
+    holes: m.alphaTest > 0 ? m.alphaTest : m.alphaHash ? 0.5 : 0,
+    blend: m.transparent || glows || clear,
+    uv: uvOf(map ?? m.normalMap ?? m.roughnessMap ?? m.emissiveMap ?? m.aoMap),
+  };
+  let glow = null;
+  if (lit || m.isMeshToonMaterial) {
+    fields.bumps = imageOf(m.normalMap, false);
+    fields.glow_map = imageOf(m.emissiveMap, true);
+    glow = m.emissive;
+    const own = [m.aoMap, m.roughnessMap, m.metalnessMap].map((texture) => imageOf(texture, false));
+    if (own.some((id) => id !== undefined)) {
+      const key = own.join();
+      if (sent.surface?.key !== key || sent.surface.entry.gone) {
+        sent.surface = { key, entry: keep("images", () => sent.disposed) };
+        const [shading, rough, metal] = own;
+        command("surface", { id: sent.surface.entry.id, shading, rough, metal });
+      }
+      sent.surface.entry.used = round;
+      fields.surface = sent.surface.entry.id;
+    }
+  }
+  const strength = glow ? m.emissiveIntensity : 0;
+  const now = `${Object.values(fields).join()}|${color.r},${color.g},${color.b}|${strength ? `${glow.r * strength},${glow.g * strength},${glow.b * strength}` : ""}`;
+  if (now !== sent.was) {
+    sent.was = now;
+    command("material", { id: sent.entry.id, color: flat(color), glow: strength ? flat(glow, strength) : vec(), ...fields });
+  }
+  return sent.entry;
+}
+
+// ------------------------------------------------------------------- objects
+
+const seenFrom = new Matrix4();
+const point = new Vector3();
+const places = { ids: [], matrices: [] };
+const flags = { ids: [], values: [] };
+
+/** Bones of a character, with where each began. */
+function bonesOf(object, record) {
+  const { skeleton, bindMatrix } = object;
+  if (!skeleton) return null;
+  if (record.bones?.skeleton === skeleton) return record.bones;
+  const { bones, boneInverses } = skeleton;
+  const binds = new Float32Array(bones.length * 16);
+  boneInverses.forEach((inverse, i) => new Matrix4().multiplyMatrices(inverse, bindMatrix).toArray(binds, i * 16));
+  // Characters of the same kind share a mesh.
+  let number = 7;
+  for (const value of binds) number = (Math.imul(number, 31) + Math.round(value * 4096)) | 0;
+  return (record.bones = { skeleton, binds, key: `${bones.length}:${number}` });
+}
+
+function partsOf(object, scene) {
+  const { geometry } = object;
+  const material = scene.overrideMaterial && object.isMesh ? scene.overrideMaterial : object.material;
+  if (!Array.isArray(material)) return material ? [{ material, group: null }] : [];
+  return geometry.groups.map((group) => ({ material: material[group.materialIndex], group })).filter((part) => part.material);
+}
+
+const hasOwnHook = (object, name) => object[name] !== Object3D.prototype[name];
+
+/** Most things are what they were a moment ago, and at most somewhere else. */
+function isAsBefore(object, geometry, quick, view) {
+  const { material } = object;
+  if (quick.material !== material || quick.geometry !== geometry || view.scene.overrideMaterial) return false;
+  if (quick.shades !== (object.castShadow && view.shadows)) return false;
+  const { entry, mesh } = quick;
+  if (entry.gone || mesh.gone) return false;
+  // Many share a material and a shape, which are looked at once.
+  if (material[SENT]?.seen !== round) materialOf(material);
+  if (material[SENT].entry !== entry || entry.ways !== quick.ways) return false;
+  if (geometry[SENT]?.seen !== round) shapeOf(geometry);
+  if (geometry[SENT].stamp !== mesh.stamp) return false;
+  mesh.used = round;
+  return true;
+}
+
+function placeAt(id, { elements: e }) {
+  places.ids.push(id);
+  places.matrices.push(e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9], e[10], e[11], e[12], e[13], e[14], e[15]);
+}
+
+function showObject(object, view) {
+  const { geometry } = object;
+  if (!geometry?.attributes?.position) return;
+  let record = records.get(object);
+  const quick = record?.quick;
+  if (quick && isAsBefore(object, geometry, quick, view)) {
+    record.seen = round;
+    if (record.moves !== object._moves || !object.matrixWorldAutoUpdate) {
+      record.moves = object._moves;
+      placeAt(quick.id, object.matrixWorld);
+    }
+    view.info.calls++;
+    view.info.triangles += quick.triangles;
+    return;
+  }
+  if (!record) records.set(object, (record = { parts: [], seen: 0, hidden: false, moves: -1, bones: null }));
+  if (hasOwnHook(object, "onBeforeRender")) {
+    object.onBeforeRender(view.renderer, view.scene, view.camera, geometry, object.material, null);
+  }
+  record.seen = round;
+  const bones = object.isSkinnedMesh ? bonesOf(object, record) : null;
+  const wanted = partsOf(object, view.scene);
+  if (wanted.length < record.parts.length) {
+    command("forget things", ...record.parts.splice(wanted.length).map((part) => part.id));
+  }
+  // Some objects always look at the camera, others are placed by the page.
+  let { matrixWorld } = object;
+  let moved = record.moves !== object._moves || !object.matrixWorldAutoUpdate;
+  record.moves = object._moves;
+  if (object.isSprite) {
+    matrixWorld = object._facing(view.camera, seenFrom);
+    if (object.material.sizeAttenuation === false && view.camera.isPerspectiveCamera) {
+      point.setFromMatrixPosition(matrixWorld).applyMatrix4(view.camera.matrixWorldInverse);
+      const e = matrixWorld.elements;
+      for (let i = 0; i < 12; i++) e[i] *= -point.z;
+    }
+    moved = true;
+  }
+
+  wanted.forEach(({ material, group }, at) => {
+    let part = record.parts[at];
+    if (!part) {
+      record.parts[at] = part = { id: ++ids, was: "", lines: "", hidden: false };
+      moved = true;
+    }
+    const isLine = object.isLine || (object.isMesh && material.wireframe);
+    const kind = isLine ? "lines" : object.isPoints ? "points" : "mesh";
+    const entry = isLine ? null : materialOf(material);
+    const mesh = kind === "mesh" ? meshOf(geometry, material, group, bones) : null;
+    const { color = new Color(1, 1, 1) } = material;
+    const own = isLine ? `${color.r},${color.g},${color.b},${material.transparent ? material.opacity : 1}` : "";
+    const size = object.isPoints ? `${material.size}${material.sizeAttenuation}` : "";
+    const casts = object.castShadow && view.shadows;
+    const now = `${kind}/${mesh?.id}/${entry?.id}/${bones?.key}/${own}/${size}/${casts}`;
+    if (now !== part.was) {
+      if (part.was && part.was.split("/")[0] !== kind) command("forget things", part.id);
+      part.was = now;
+      command("thing", {
+        id: part.id, kind, mesh: mesh?.id, material: entry?.id, bones: bones ? bones.skeleton.bones.length : 0,
+        instanced: object.isInstancedMesh === true, matrix: matrixWorld.elements,
+        color: isLine ? flat(color) : vec(1, 1, 1), opacity: isLine && material.transparent ? material.opacity : 1,
+        size: material.size, shrinks: material.sizeAttenuation !== false, shades: casts,
+      });
+      part.poses = undefined;
+    }
+    if (isLine) linesOf(object, geometry, material, part);
+    if (object.isPoints) pointsOf(geometry, material, part);
+    if (moved) {
+      placeAt(part.id, matrixWorld);
+    }
+    if (object.isInstancedMesh) copiesOf(object, part);
+    if (bones) poseOf(bones.skeleton, part);
+    const visible = material.visible !== false;
+    if (part.hidden === visible) {
+      part.hidden = !visible;
+      flags.ids.push(part.id);
+      flags.values.push(visible ? 1 : 0);
+    }
+    view.info.calls++;
+    const triangles = kind === "mesh" ? (geometry.index ?? geometry.attributes.position).count / 3 : 0;
+    view.info.triangles += triangles;
+    const simple = kind === "mesh" && !group && !bones && !object.isInstancedMesh && !view.scene.overrideMaterial;
+    const plain = simple && !hasOwnHook(object, "onBeforeRender") && !hasOwnHook(object, "onAfterRender");
+    record.quick = plain ? { id: part.id, geometry, material, entry, mesh, ways: entry.ways, shades: casts, triangles } : null;
+  });
+  if (hasOwnHook(object, "onAfterRender")) {
+    object.onAfterRender(view.renderer, view.scene, view.camera, geometry, object.material, null);
+  }
+}
+
+function pointsOf(geometry, material, part) {
+  const shape = shapeOf(geometry);
+  const { position, color } = geometry.attributes;
+  const key = `${shape.stamp}/${material.vertexColors}`;
+  if (part.lines === key) return;
+  part.lines = key;
+  const { start, count } = geometry.drawRange;
+  const cut = (all) => all.subarray(start * 3, Math.min(all.length, (start + count) * 3));
+  pour(POINTS, [Uint32Array.of(part.id), cut(floats(position, 3)), material.vertexColors && color ? cut(floats(color, 3)) : none]);
+}
+
+function copiesOf(object, part) {
+  const { instanceMatrix, instanceColor, count } = object;
+  const now = [instanceMatrix, instanceMatrix.version, instanceColor, instanceColor?.version, count];
+  if (part.copies?.every((value, i) => value === now[i])) return;
+  part.copies = now;
+  const most = Math.min(count, instanceMatrix.count);
+  const tints = instanceColor ? instanceColor.array.subarray(0, most * 3) : none;
+  pour(INSTANCES, [Uint32Array.of(part.id), instanceMatrix.array.subarray(0, most * 16), tints]);
+}
+
+function poseOf(skeleton, part) {
+  const { bones } = skeleton;
+  let moves = 0;
+  for (const bone of bones) moves += bone._moves;
+  if (part.poses === moves) return;
+  part.poses = moves;
+  const all = (skeleton._poured ??= new Float32Array(bones.length * 16));
+  bones.forEach((bone, i) => all.set(bone.matrixWorld.elements, i * 16));
+  pour(BONES, [Uint32Array.of(part.id), all]);
+}
+
+// ----------------------------------------------------------- lights and scene
+
+const [from, to] = [new Vector3(), new Vector3()];
+
+function lightsOf(lights, view) {
+  const [above, below] = [new Color(0, 0, 0), new Color(0, 0, 0)];
+  const all = [];
+  let sun = null;
+  const suns = lights.filter((light) => light.isDirectionalLight && light.intensity > 0);
+  const main = suns.find((light) => light.castShadow) ?? suns.toSorted((a, b) => b.intensity - a.intensity)[0];
+  for (const light of lights) {
+    const { color, intensity } = light;
+    if (light.isAmbientLight || light.isHemisphereLight || light.isLightProbe) {
+      const share = intensity / Math.PI;
+      above.add(new Color().copy(color).multiplyScalar(share));
+      below.add(new Color().copy(light.groundColor ?? color).multiplyScalar(share));
+      continue;
+    }
+    if (intensity <= 0) continue;
+    from.setFromMatrixPosition(light.matrixWorld);
+    const matrix = new Matrix4();
+    if (light.target) {
+      to.setFromMatrixPosition(light.target.matrixWorld);
+      matrix.lookAt(from, to, Object3D.DEFAULT_UP);
+    }
+    matrix.setPosition(from);
+    if (light.isDirectionalLight) {
+      if (light !== main) {
+        // The engine has one sun. Others become light from their side.
+        hint("only one DirectionalLight casts light from a direction. The others light everything a little");
+        const height = from.clone().sub(to).normalize().y;
+        above.add(new Color().copy(color).multiplyScalar((intensity / Math.PI) * Math.max(0.15, height) * 0.7));
+        below.add(new Color().copy(color).multiplyScalar((intensity / Math.PI) * Math.max(0.15, -height) * 0.7));
+        continue;
+      }
+      const { camera } = light.shadow;
+      sun = { far: Math.max(Math.abs(camera.right - camera.left), Math.abs(camera.top - camera.bottom)), to: to.clone() };
+      all.push({ kind: "sun", matrix, color, strength: intensity, shadows: view.shadows && light.castShadow });
+      continue;
+    }
+    const strength = light.isRectAreaLight ? (intensity * light.width * light.height) / 2 : intensity;
+    const range = light.distance > 0 ? light.distance : Math.min(200, Math.max(4, Math.sqrt(strength * 100)));
+    const one = { kind: light.isSpotLight ? "spot" : "point", matrix, color, strength, shadows: false, range };
+    if (light.isSpotLight) Object.assign(one, { angle: light.angle, softness: light.penumbra });
+    all.push(one);
+  }
+  const now = all.map((one) => Object.values(one).map((v) => (v.isColor ? v.toArray() : v.elements ?? v)).join()).join("|");
+  if (now !== last.lights) {
+    last.lights = now;
+    command("lights", ...all.map((one) => ({ ...one, matrix: one.matrix.elements, color: flat(one.color) })));
+  }
+  return { above, below, sun };
+}
+
+const isPanorama = (texture) => texture?.isTexture
+  && [EquirectangularReflectionMapping, EquirectangularRefractionMapping].includes(texture.mapping);
+
+function sendScene(view, light) {
+  const { scene, camera, renderer } = view;
+  const { background, environment, fog } = scene;
+  const { above, below, sun } = light;
+  let back = renderer._clear;
+  let picture;
+  if (background?.isColor) back = background;
+  else if (isPanorama(background) && background.image?.file) picture = background.image.file;
+  else if (background?._around) back = background._around;
+  else if (background?.isTexture && !isPanorama(background)) {
+    hint("a flat image or a cube cannot be the background yet. An image of a whole sky can, with `texture.mapping = THREE.EquirectangularReflectionMapping`");
+  }
+  let around;
+  let edge;
+  if (environment) {
+    // Surroundings also light everything from all sides.
+    around = new Color().copy(environment._around ?? new Color(0.55, 0.6, 0.68)).multiplyScalar(scene.environmentIntensity);
+    above.add(around);
+    below.add(new Color().copy(around).multiplyScalar(0.8));
+    // Mirrors show that the light comes from above.
+    edge = new Color().copy(around).multiplyScalar(0.45);
+  }
+  camera.updateWorldMatrix(true, false);
+  const shot = camera._shown ?? {};
+  const matrix = camera.matrixWorld.clone();
+  const fields = { near: shot.near, far: shot.far };
+  if (camera.isOrthographicCamera) {
+    fields.height = shot.height;
+    matrix.multiply(new Matrix4().makeTranslation(shot.x, shot.y, 0));
+  } else {
+    fields.fov = 2 * Math.atan(Math.tan(((shot.fov ?? 50) * Math.PI) / 360) / (shot.zoom ?? 1));
+  }
+  if (sun) {
+    const away = point.setFromMatrixPosition(camera.matrixWorld).distanceTo(sun.to);
+    fields.shadow_distance = Math.round(Math.min(300, Math.max(8, camera.isOrthographicCamera ? (shot.far ?? 100) : Math.min(away, 100) + sun.far * 0.7)));
+  }
+  Object.assign(fields, {
+    sky: picture !== undefined || view.sky !== null, background: flat(back), picture,
+    exposure: renderer.toneMapping === NoToneMapping ? 1 : renderer.toneMappingExposure,
+    film: renderer.toneMapping !== NoToneMapping, mirrored: environment ? 1 : 0, around: around && flat(around), horizon: edge && flat(edge), above: flat(above), below: flat(below),
+    ...renderer._effects,
+  });
+  if (view.sky) {
+    // Blue at noon, orange close to the horizon, dark below it.
+    const height = view.sky.material.uniforms.sunPosition.value.clone().normalize().y;
+    const day = Math.min(1, Math.max(0, height * 4 + 0.25));
+    const low = Math.max(0, 1 - Math.abs(height) * 5);
+    const above = new Color(0.02, 0.03, 0.07).lerp(new Color(0.16, 0.36, 0.78), day);
+    edge = new Color(0.03, 0.04, 0.08).lerp(new Color(0.62, 0.76, 0.92), day).lerp(new Color(1, 0.5, 0.22), low * 0.8);
+    Object.assign(fields, { around: flat(above), horizon: flat(edge) });
+  }
+  if (fog?.isFogExp2) Object.assign(fields, { fog: flat(fog.color), density: fog.density, squared: true });
+  else if (fog) Object.assign(fields, { fog: flat(fog.color), fog_near: fog.near, fog_far: fog.far });
+  const now = `${Object.values(fields).join()}|${matrix.elements.join()}`;
+  if (now === last.scene) return;
+  last.scene = now;
+  command("scene", { ...fields, camera: matrix.elements });
+}
+
+// ------------------------------------------------------------------- picture
+
+function sync() {
+  if (!drawn) {
+    if (last.scene) round++;
+    return;
+  }
+  const { scenes, camera, renderer } = drawn;
+  drawn = null;
+  round++;
+  boss ??= renderer._owner;
+  const shadows = renderer.shadowMap.enabled;
+  const info = { calls: 0, triangles: 0 };
+  const lights = [];
+  let sky = null;
+  for (const scene of scenes) {
+    const view = { scene, camera, renderer, shadows, info };
+    const seen = camera.layers.mask;
+    const look = (object) => {
+      if (object.visible === false) return;
+      if (object.layers.mask & seen) {
+        if (object.isMesh && !object.isSky) showObject(object, view);
+        else if (object.isLOD) { if (object.autoUpdate) object.update(camera); }
+        else if (object.isLight) lights.push(object);
+        else if (object.isSky) sky = object;
+        else if (object.isLine || object.isPoints || object.isSprite) showObject(object, view);
+      }
+      const { children } = object;
+      if (children.length) for (let i = 0; i < children.length; i++) look(children[i]);
+    };
+    look(scene);
+  }
+  const view = { scene: scenes[0], camera, renderer, shadows, info, sky };
+  sendScene(view, lightsOf(lights, view));
+
+  for (const record of records.values()) {
+    const hidden = record.seen !== round;
+    if (hidden === record.hidden) continue;
+    record.hidden = hidden;
+    for (const part of record.parts) {
+      flags.ids.push(part.id);
+      flags.values.push(hidden || part.hidden ? 0 : 1);
+    }
+  }
+  if (places.ids.length) pour(PLACES, [Uint32Array.from(places.ids), Float32Array.from(places.matrices)]);
+  if (flags.ids.length) pour(VISIBLE, [Uint32Array.from(flags.ids), Uint32Array.from(flags.values)]);
+  for (const list of [places.ids, places.matrices, flags.ids, flags.values]) list.length = 0;
+  Object.assign(renderer.info.render, { ...info, frame: round });
+  renderer.info.memory.geometries = kept.meshes.size;
+  renderer.info.memory.textures = kept.images.size;
+  if (round % 120 === 0) sweep();
+}
+
+page.draw = sync;
+page.leave = (owner) => {
+  if (boss && owner !== boss) return;
+  world++;
+  records = new Map();
+  kept = { meshes: new Set(), images: new Set(), materials: new Set() };
+  last = { lights: "", scene: "" };
+  drawn = boss = null;
+  shown.canvas = null;
+  command("leave");
+};
+
+export class WebGLRenderer {
+  constructor(options = {}) {
+    this.isWebGLRenderer = true;
+    this.domElement = options.canvas ?? new Canvas(window.innerWidth, window.innerHeight);
+    this._owner = $engine.owner();
+    this._size = new Vector2(window.innerWidth, window.innerHeight);
+    this._ratio = 1;
+    this._clear = new Color(0x000000);
+    this._alpha = options.alpha ? 0 : 1;
+    /** Bloom, from the passes of an EffectComposer. */
+    this._effects = {};
+    this._target = null;
+    this.shadowMap = { enabled: false, type: PCFShadowMap, autoUpdate: true, needsUpdate: false };
+    this.toneMapping = NoToneMapping;
+    this.toneMappingExposure = 1;
+    this.outputColorSpace = "srgb";
+    this.autoClear = this.autoClearColor = this.autoClearDepth = this.autoClearStencil = true;
+    this.sortObjects = true;
+    this.localClippingEnabled = false;
+    this.clippingPlanes = [];
+    this.info = { autoReset: true, render: { calls: 0, triangles: 0, frame: 0, points: 0, lines: 0 }, memory: { geometries: 0, textures: 0 }, programs: [], reset() {} };
+    this.capabilities = {
+      isWebGL2: true, maxTextures: 16, maxTextureSize: 8192, precision: "highp", getMaxAnisotropy: () => 16,
+    };
+    this.extensions = { has: () => false, get: () => null };
+    this.debug = { checkShaderErrors: false };
+    this.xr = { enabled: false, isPresenting: false, addEventListener() {}, setAnimationLoop() {}, getController: () => new Object3D() };
+    shown.canvas = this.domElement;
+  }
+  render(scene, camera) {
+    if (this._target) return hint("pictures that are drawn into a texture are not shown yet");
+    if (scene.matrixWorldAutoUpdate !== false) scene.updateMatrixWorld();
+    if (!camera.parent && camera.matrixWorldAutoUpdate) camera.updateMatrixWorld();
+    if (!drawn) drawn = { scenes: [scene], camera, renderer: this };
+    else if (drawn.scenes.includes(scene)) drawn.camera = camera;
+    else if (drawn.camera === camera) drawn.scenes.push(scene);
+    else hint("a second scene with a camera of its own is not shown. Add its objects to the first camera, and that camera to the scene");
+  }
+  async renderAsync(scene, camera) { this.render(scene, camera); }
+  async init() { return this; }
+  compile() {}
+  async compileAsync() {}
+  setAnimationLoop(run) {
+    const { cancelAnimationFrame, requestAnimationFrame } = page.names;
+    cancelAnimationFrame(this._loop);
+    if (!run) return;
+    const step = (time) => {
+      this._loop = requestAnimationFrame(step);
+      run(time);
+    };
+    this._loop = requestAnimationFrame(step);
+  }
+  setSize(width, height) { this._size.set(width, height); }
+  getSize(to) { return to.copy(this._size); }
+  getDrawingBufferSize(to) { return to.copy(this._size).multiplyScalar(this._ratio).floor(); }
+  setDrawingBufferSize(width, height, ratio) {
+    this._size.set(width, height);
+    this._ratio = ratio;
+  }
+  setPixelRatio(ratio) { this._ratio = ratio ?? this._ratio; }
+  getPixelRatio() { return this._ratio; }
+  setViewport() {}
+  getViewport(to) { return to.set(0, 0, this._size.x, this._size.y); }
+  getCurrentViewport(to) { return to.set(0, 0, this._size.x * this._ratio, this._size.y * this._ratio); }
+  setScissor() {}
+  setScissorTest() {}
+  setClearColor(color, alpha = 1) {
+    this._clear.set(color);
+    this._alpha = alpha;
+  }
+  getClearColor(to) { return to.copy(this._clear); }
+  setClearAlpha(alpha) { this._alpha = alpha; }
+  getClearAlpha() { return this._alpha; }
+  clear() {}
+  clearColor() {}
+  clearDepth() {}
+  clearStencil() {}
+  setRenderTarget(target = null) { this._target = target; }
+  getRenderTarget() { return this._target; }
+  readRenderTargetPixels() {}
+  copyFramebufferToTexture() {}
+  initTexture() {}
+  resetState() {}
+  getContext() { return { getExtension: () => null, getParameter: () => 0, isContextLost: () => false }; }
+  getContextAttributes() { return { alpha: this._alpha < 1 }; }
+  forceContextLoss() {}
+  dispose() { this.setAnimationLoop(null); }
+}
+export class WebGPURenderer extends WebGLRenderer {
+  constructor(options) {
+    super(options);
+    this.isWebGLRenderer = false;
+    this.isWebGPURenderer = true;
+  }
+}
+

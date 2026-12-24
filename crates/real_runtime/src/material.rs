@@ -128,6 +128,7 @@ impl MaterialFile {
             normal_texture: image(&self.normal_texture),
             surface_texture: image(&self.surface_texture),
             emissive_texture: image(&self.emissive_texture),
+            uv: Vec4::new(1.0, 1.0, 0.0, 0.0),
             height_texture: image(&self.height_texture),
             shader,
             values: self.values.clone(),

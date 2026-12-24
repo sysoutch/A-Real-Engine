@@ -239,6 +239,8 @@ tool.
 - [x] GAME-21 C# scripts written for Unity work as they are (`csharp/unity`, namespace `UnityEngine`)
 - [ ] GAME-12 C# on web and mobile
 - [x] GAME-13 JavaScript and TypeScript scripts, same script API, on computers (QuickJS) and in browsers
+- [x] GAME-22 Scripts written for three.js run in the engine (`docs/threejs.md`, `games/three_js`)
+- [ ] GAME-23 three.js, what is left: text and lines in canvases, pictures drawn into textures, skies of six images, turned textures, `depthTest: false`
 - [x] GAME-19 Footprints and dust that fit the ground (`Footsteps`)
 - [x] GAME-20 Paths and roads as one object (`Pathway`, crate `real_paths`)
 - [x] GAME-18 Vehicles made from code: cars first, then a pirate ship, with settings and a seed, without ComfyUI

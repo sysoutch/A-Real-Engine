@@ -110,7 +110,8 @@ this.tween(0.5, (part) => {
 ```
 
 `async`, `await`, promises and `setTimeout` cannot be used with the engine,
-because it only listens while it runs a script. Use the functions above.
+because it only listens while it runs a script. Use the functions above. (Pages for
+[three.js](threejs.md) can wait with them.)
 
 ## Several files
 
@@ -129,7 +130,9 @@ import { addPoints, game } from "./game.js";
   the project and its `scripts` folder (`"game"`).
 - All scripts share one copy of each file. So a value that changes belongs into
   an object, as above. Importing a `let` by its name is an error.
-- `import()` with brackets and packages from npm do not work. A library that is
+- `import … from "three"` is built in: [games written for three.js](threejs.md)
+  run in the engine.
+- `import()` with brackets and other packages from npm do not work. A library that is
   one file with `export` and needs nothing from a browser or Node can be copied
   into the project.
 

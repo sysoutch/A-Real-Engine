@@ -102,6 +102,7 @@ GUIDES = {
     "assistant-tools": ("The tools of the assistant", "clips/docs/camp", (0.38, 0.13, 0.7)),
     "scripting": ("Writing scripts", "img/docs/script", (0.42, 0.13, 0.98)),
     "javascript": ("Scripts in JavaScript", "img/docs/new-javascript", (0.06, 0.0, 0.72)),
+    "threejs": ("Games written for three.js", "img/docs/sky-garden", (0.2, 0.0, 0.82)),
     "csharp": ("Scripts in C#", "img/docs/new-csharp", (0.06, 0.0, 0.72)),
     "unity": ("Scripts from Unity", "img/docs/unity", (0.42, 0.13, 0.98)),
     "rust": ("Games in Rust", "img/docs/marble", (0.18, 0.0, 0.8)),

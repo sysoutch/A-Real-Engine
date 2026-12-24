@@ -348,6 +348,9 @@ pub struct Material {
     /// here is as the file says.
     pub values: BTreeMap<String, ShaderValue>,
     pub images: BTreeMap<String, Handle<Image>>,
+    /// How often its images repeat across and down, and how far they are
+    /// moved, as shares of their size.
+    pub uv: Vec4,
 }
 
 /// Surfaces rougher than this mirror nothing. Also in `shader.wgsl`.
@@ -437,6 +440,7 @@ impl Material {
             shader: None,
             values: BTreeMap::new(),
             images: BTreeMap::new(),
+            uv: Vec4::new(1.0, 1.0, 0.0, 0.0),
         }
     }
 
@@ -745,6 +749,72 @@ impl Default for PointLight {
             range: 10.0,
         }
     }
+}
+
+/// Makes the [`PointLight`] of the same object a spotlight, which shines along
+/// the transform's forward direction. It casts no shadows.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SpotCone {
+    /// From the middle of the cone to its edge, in radians.
+    pub angle: f32,
+    /// How much of the cone fades towards its edge, 0 to 1.
+    pub softness: f32,
+}
+
+impl Default for SpotCone {
+    fn default() -> Self {
+        Self {
+            angle: 0.5,
+            softness: 0.3,
+        }
+    }
+}
+
+impl SpotCone {
+    /// Where the light begins to fade and where it ends.
+    pub(super) fn cosines(self) -> (f32, f32) {
+        let angle = self.angle.clamp(0.01, std::f32::consts::FRAC_PI_2);
+        let inner = (angle * (1.0 - self.softness.clamp(0.0, 1.0))).cos();
+        // They must differ, or the edge would have no width at all.
+        (inner.max(angle.cos() + 0.0005), angle.cos())
+    }
+}
+
+/// Multiplies the color of one object's [`MeshRenderer`], so that many can share
+/// a material and still differ. They are drawn together all the same.
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+pub struct Tint(pub Vec4);
+
+/// An object that is shown but casts no shadow.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Default)]
+pub struct NoShadow;
+
+/// Light from everywhere and fog that do not come from the [`Environment`]'s
+/// sky. For worlds with rules of their own, such as those of three.js scripts.
+/// Without this resource the sky decides.
+#[derive(Resource, Debug, Clone, Copy, PartialEq)]
+pub struct PlainLight {
+    /// Falls on what faces up.
+    pub above: Vec3,
+    /// Falls on what faces down.
+    pub below: Vec3,
+    pub fog: FogShape,
+    /// Shows bright light as film does, which never becomes plain white all at
+    /// once. Without it, light is shown as it is.
+    pub film: bool,
+}
+
+/// How fog grows with the distance. Its color is [`Environment::horizon`].
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum FogShape {
+    /// As [`Environment::fog_density`] says.
+    #[default]
+    Usual,
+    /// The same, but thinner close by and thicker far away.
+    Squared,
+    /// From none at the first distance to nothing else at the second.
+    Between(f32, f32),
 }
 
 /// Changes to the finished picture that give a scene its mood. Start from

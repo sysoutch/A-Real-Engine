@@ -177,6 +177,7 @@ def demos():
     # Example: {name of its picture: name on the website}
     wanted = {
         "gem_digger": {"river": "terrain", "digging": "digging"},
+        "sky_garden": {"1-islands": "sky-garden"},
         "custom_shaders": {"shaders-drink": "own-shaders"},
     }
     names = [part for example in wanted for part in ("--example", example)]

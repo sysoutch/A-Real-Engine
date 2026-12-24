@@ -1,6 +1,7 @@
 struct PointLight {
     position_range: vec4<f32>,
-    color: vec4<f32>,
+    color: vec4<f32>,         // color, where the cone of a spotlight begins to fade
+    aim: vec4<f32>,           // where a spotlight shines, where its cone ends, as cosines
 };
 
 // Shines on sprites, see light_2d.rs.
@@ -50,6 +51,9 @@ struct Globals {
     flat_counts: vec4<f32>,   // lights for sprites, their first row in extra_map, own shaders can read scene_color
     flat_lights: array<FlatLight, 16>,
     around: array<vec4<f32>, 6>, // where each side of extra_map was seen from, it is there
+    light_above: vec4<f32>,   // light from everywhere on what faces up, light is shown as it is, without the curve of film
+    light_below: vec4<f32>,   // and on what faces down
+    fog: vec4<f32>,           // how it grows: 0 usual, 1 squared, 2 between two distances; its numbers; the light above and below is not from the sky
 };
 
 struct Material {
@@ -60,6 +64,7 @@ struct Material {
     extra: vec4<f32>,
     options: vec4<f32>,       // cutout limit, unlit, see-through, has a color image
     outline: vec4<f32>,       // color, width
+    uv: vec4<f32>,            // how often images repeat, how far they are moved
 };
 
 @group(0) @binding(0) var<uniform> globals: Globals;
@@ -193,6 +198,9 @@ fn fbm(p: vec2<f32>) -> f32 {
 // How film shows light: bright things get paler, and nothing gets brighter than
 // white. "ACES curve fit" by Krzysztof Narkowicz.
 fn film(light: vec3<f32>) -> vec3<f32> {
+    if globals.light_above.w > 0.5 {
+        return light;
+    }
     let x = light * 0.8;
     return (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14);
 }
@@ -204,6 +212,9 @@ const BRIGHTEST: f32 = 4.0;
 
 // The light that `film` makes this of.
 fn light_behind(shown: vec3<f32>) -> vec3<f32> {
+    if globals.light_above.w > 0.5 {
+        return shown;
+    }
     let y = min(shown, vec3<f32>(1.0));
     let a = 2.51 - 2.43 * y;
     let b = 0.03 - 0.59 * y;
@@ -227,11 +238,17 @@ fn store_light(light: vec3<f32>) -> vec3<f32> {
         return clamp(shown, vec3<f32>(0.0), vec3<f32>(1.0));
     }
     let above = sqrt(max(light, vec3<f32>(0.0)) / WHITE);
+    if globals.light_above.w > 0.5 {
+        return clamp(light, vec3<f32>(0.0), vec3<f32>(BRIGHTEST));
+    }
     return clamp(select(shown, above, light > vec3<f32>(WHITE)), vec3<f32>(0.0), vec3<f32>(BRIGHTEST));
 }
 
 fn stored_light(stored: vec3<f32>) -> vec3<f32> {
     let kept = clamp(stored, vec3<f32>(0.0), vec3<f32>(BRIGHTEST));
+    if globals.light_above.w > 0.5 {
+        return kept;
+    }
     return select(light_behind(kept), kept * kept * WHITE, kept > vec3<f32>(1.0));
 }
 
@@ -462,11 +479,26 @@ fn lens_depth(direction: vec3<f32>) -> f32 {
     return globals.water.x + wave * globals.water_waves.x - place.y;
 }
 
+// How much of what is seen is fog.
+fn fog_share(distance: f32) -> f32 {
+    if globals.fog.x > 1.5 {
+        return smoothstep(globals.fog.y, globals.fog.z, distance);
+    }
+    let thick = distance * globals.horizon.a;
+    return 1.0 - exp(-select(thick, thick * thick, globals.fog.x > 0.5));
+}
+
+// How much of a lamp's light goes this way: all of it, or what is inside the
+// cone of a spotlight.
+fn lamp_cone(lamp: PointLight, offset: vec3<f32>) -> f32 {
+    return smoothstep(lamp.aim.w, lamp.color.w, -dot(normalize(offset), lamp.aim.xyz));
+}
+
 // Adds what lies between the camera and a place, and makes the light ready for
 // the picture.
 fn finish(color: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
     let offset = world - globals.camera.xyz;
-    let fog = 1.0 - exp(-length(offset) * globals.horizon.a);
+    let fog = fog_share(length(offset));
     var fogged = mix(color, globals.horizon.rgb, fog);
     if lens_depth(offset / max(length(offset), 0.0001)) > 0.0 {
         fogged = under_water(color, offset);
@@ -927,7 +959,7 @@ fn shade(
         let ratio = distance2 / (light.position_range.w * light.position_range.w);
         let window = clamp(1.0 - ratio * ratio, 0.0, 1.0);
         color += light_term(n, v, normalize(offset), base, metallic, roughness)
-            * light.color.rgb * window * window / distance2;
+            * light.color.rgb * window * window * lamp_cone(light, offset) / distance2;
     }
 
     // Corners also get a little less direct light. That is not how light
@@ -935,8 +967,7 @@ fn shade(
     color *= mix(1.0, openness, DIRECT_SHADE);
 
     // Light from the sky above and the ground below.
-    let ground = globals.horizon.rgb * vec3<f32>(0.34, 0.32, 0.28);
-    let irradiance = mix(ground, globals.sky.rgb * 0.5 + globals.horizon.rgb * 0.5, n.y * 0.5 + 0.5);
+    let irradiance = mix(globals.light_below.rgb, globals.light_above.rgb, n.y * 0.5 + 0.5);
     let f0 = mix(vec3<f32>(0.04), base, metallic);
     let nv = max(dot(n, v), 0.0);
     let fresnel = f0 + (max(vec3<f32>(1.0 - roughness), f0) - f0) * pow(1.0 - nv, 5.0);
@@ -949,8 +980,10 @@ fn shade(
         let above = clouds(mirrored, 1.0);
         reflected = mix(reflected, above.rgb, above.a * clouded);
     }
-    reflected = mix(reflected, irradiance, roughness);
-    color += (irradiance * base * (1.0 - metallic) + reflected * fresnel) * globals.counts.y * openness * sky_share;
+    // Light that is set by hand has nothing in it to be mirrored.
+    let around = irradiance * select(1.0, globals.counts.y, globals.fog.w > 0.5);
+    reflected = mix(reflected * globals.counts.y, around, roughness);
+    color += (irradiance * base * (1.0 - metallic) + reflected * fresnel) * openness * sky_share;
     return color;
 }
 
@@ -1028,11 +1061,16 @@ fn swayed(world: vec3<f32>, foot: vec3<f32>) -> vec3<f32> {
     return place;
 }
 
+// Where a point is on the images of its material.
+fn shown_uv(uv: vec2<f32>) -> vec2<f32> {
+    return uv * material.uv.xy + material.uv.zw;
+}
+
 fn cutout_depth(v: VertexIn, i: InstanceIn, m: mat4x4<f32>) -> CutoutVaryings {
     var out: CutoutVaryings;
     let world = swayed((m * vec4<f32>(v.position, 1.0)).xyz, i.m3.xyz);
     out.clip = globals.view_proj * vec4<f32>(world, 1.0);
-    out.uv = v.uv;
+    out.uv = shown_uv(v.uv);
     out.alpha = v.color.a * i.color.a * material.color.a;
     out.object = i.region.yzw;
     return out;
@@ -1408,6 +1446,7 @@ fn fs_sky(in: SkyVaryings) -> @location(0) vec4<f32> {
 struct LineVaryings {
     @builtin(position) clip: vec4<f32>,
     @location(0) color: vec4<f32>,
+    @location(1) world: vec3<f32>,
 };
 
 @vertex
@@ -1415,12 +1454,14 @@ fn vs_line(@location(0) position: vec3<f32>, @location(1) color: vec4<f32>) -> L
     var out: LineVaryings;
     out.clip = globals.view_proj * vec4<f32>(position, 1.0);
     out.color = color;
+    out.world = position;
     return out;
 }
 
 @fragment
 fn fs_line(in: LineVaryings) -> @location(0) vec4<f32> {
-    return vec4<f32>(encode_target(in.color.rgb), in.color.a);
+    let fog = select(0.0, fog_share(distance(in.world, globals.camera.xyz)), globals.fog.x > 0.5);
+    return vec4<f32>(encode_target(mix(in.color.rgb, globals.horizon.rgb, fog)), in.color.a);
 }
 
 // ---------------------------------------------------------- low-poly style
@@ -1454,7 +1495,7 @@ fn mesh_varyings(v: VertexIn, i: InstanceIn, m: mat4x4<f32>) -> Varyings {
     out.clip = globals.view_proj * vec4<f32>(seen, 1.0);
     out.world = world;
     out.normal = world_normal(m, v.normal);
-    out.uv = v.uv;
+    out.uv = shown_uv(v.uv);
     out.spot = out.uv;
     out.color = i.color * v.color;
     out.origin = i.m3.xyz;
@@ -1645,7 +1686,10 @@ fn lit_picture(in: Varyings, s: LitSurface) -> vec4<f32> {
         // It shines as bright as white paper, whatever its color would mean as
         // light, see fs_bloom_bright.
         let solid = material.options.x <= 0.0 && material.options.z < 0.5;
-        return vec4<f32>(encode_target(plain), select(alpha, 0.0, solid && keeps_light()));
+        // The fog of the engine leaves it alone, other kinds do not.
+        let fog = select(0.0, fog_share(distance(in.world, globals.camera.xyz)), globals.fog.x > 0.5);
+        let shown = mix(plain, globals.horizon.rgb, fog);
+        return vec4<f32>(encode_target(shown), select(alpha, 0.0, solid && keeps_light()));
     }
     let openness = s.shading * openness_at(in.clip.xy);
     let color = shade(in.world, s.n, s.geometric, s.base.rgb, s.metallic, s.roughness, openness) + s.glow;
@@ -1682,7 +1726,8 @@ fn fs_broken(in: Varyings) -> @location(0) vec4<f32> {
 // The full light on a flat side, the same all around a thing.
 fn toon_light() -> vec3<f32> {
     let around = globals.sky.rgb * 0.4 + globals.horizon.rgb * 0.45;
-    return globals.sun_color.rgb * 0.37 + around * globals.counts.y;
+    let own = (globals.light_above.rgb + globals.light_below.rgb) * 0.5;
+    return globals.sun_color.rgb * 0.37 + select(around * globals.counts.y, own, globals.fog.w > 0.5);
 }
 
 // Turns a smooth change from 0 to 1 into steps. `middle` is where the middle
@@ -1786,7 +1831,7 @@ fn toon_picture(in: Varyings, front: bool, s: LitSurface) -> vec4<f32> {
         let ratio = distance2 / (lamp.position_range.w * lamp.position_range.w);
         let window = clamp(1.0 - ratio * ratio, 0.0, 1.0);
         let most = max(max(lamp.color.r, lamp.color.g), max(lamp.color.b, 0.001));
-        let bright = most * window * window / distance2 * 0.31;
+        let bright = most * window * window * lamp_cone(lamp, offset) / distance2 * 0.31;
         let turned = smoothstep(-0.02, 0.04 + material.params.y * 0.6, dot(n, normalize(offset)));
         // Three steps, wherever the lamp is as bright as they are.
         let level = bright / (bright + 0.6) * 4.0;
@@ -3660,13 +3705,12 @@ fn fs_ground_simple(in: Varyings, @builtin(front_facing) front: bool) -> @locati
 }
 
 fn simple_light(base: vec3<f32>, n: vec3<f32>, lit: f32) -> vec3<f32> {
-    let around = mix(globals.horizon.rgb * 0.32,
-        globals.sky.rgb * 0.5 + globals.horizon.rgb * 0.5, n.y * 0.5 + 0.5);
-    return base * (globals.sun_color.rgb * lit * 0.318 + around * globals.counts.y);
+    let around = mix(globals.light_below.rgb, globals.light_above.rgb, n.y * 0.5 + 0.5);
+    return base * (globals.sun_color.rgb * lit * 0.318 + around);
 }
 
 fn simple_fog(color: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
-    let fog = 1.0 - exp(-distance(world, globals.camera.xyz) * globals.horizon.a);
+    let fog = fog_share(distance(world, globals.camera.xyz));
     return encode_target(store_light(mix(color, globals.horizon.rgb, fog)));
 }
 
@@ -3679,7 +3723,7 @@ fn simple_lamps(base: vec3<f32>, n: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
         let far = max(dot(offset, offset), 0.01);
         let ratio = far / (light.position_range.w * light.position_range.w);
         let window = clamp(1.0 - ratio * ratio, 0.0, 1.0);
-        sum += light.color.rgb * window * window * max(dot(n, normalize(offset)), 0.0) / far;
+        sum += light.color.rgb * window * window * lamp_cone(light, offset) * max(dot(n, normalize(offset)), 0.0) / far;
     }
     return base * sum * 0.318;
 }
@@ -4150,7 +4194,7 @@ fn cloud_light(world: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
         let ratio = distance2 / (lamp.position_range.w * lamp.position_range.w);
         let window = clamp(1.0 - ratio * ratio, 0.0, 1.0);
         let side = dot(n, offset / sqrt(distance2)) * 0.5 + 0.5;
-        light += lamp.color.rgb * side * window * window / distance2 / 3.14159;
+        light += lamp.color.rgb * side * window * window * lamp_cone(lamp, offset) / distance2 / 3.14159;
     }
     let sky = mix(globals.horizon.rgb * 0.4, globals.sky.rgb * 0.5 + globals.horizon.rgb * 0.5, n.y * 0.5 + 0.5);
     return light + sky * globals.counts.y;

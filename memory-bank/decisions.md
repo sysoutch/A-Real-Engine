@@ -25,7 +25,7 @@
 | Bump textures | Directions come from neighboring pixels, not stored tangents | Works on every mesh, with less memory. Slightly less exact than tangents |
 | Trees and bushes | Grown by the engine from a few numbers (`real_plants`), trunk and crown as two parts, no models | Chosen by the user: looks better than generated models, any number of variants without files, and fewer triangles |
 | Cartoon look | A surface of its own, `Surface::Toon`, and an outline for every solid material: the far side of the mesh once more, moved out along smoothed normals | Chosen by the user to be built in. Works in WebGL, needs no picture of the edges, and costs one more draw only where it is used |
-| three.js | Not supported directly | It is its own renderer; glTF models carry over |
+| three.js | A layer of our own with its names: math and shapes in JavaScript, and `renderer.render` hands the scene to the engine (`crates/real_script/src/js/three`) | Players can bring their pages, and Bottlefield can be tried step by step. The real three.js needs WebGL, which computers without a browser do not have, and would draw beside the engine. Shaders in GLSL, HTML and the DOM stay out |
 | Scenes | RON text files | Readable and easy to diff |
 | Platforms | Windows, web, Android, then Linux, macOS, iOS | Consoles need licensed SDKs |
 | Web graphics | WebGPU, with WebGL2 fallback | No compute or storage buffers in core rendering, so both work |

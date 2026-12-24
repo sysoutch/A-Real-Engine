@@ -88,6 +88,12 @@ impl Transform {
 #[derive(Component, Debug, Clone, Copy, PartialEq, Default)]
 pub struct GlobalTransform(pub Mat4);
 
+/// Places an object by a matrix instead of its [`Transform`], for what works out
+/// places on its own. It can also be slanted.
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+#[require(Transform)]
+pub struct FixedMatrix(pub Mat4);
+
 impl GlobalTransform {
     pub fn translation(&self) -> Vec3 {
         self.0.w_axis.truncate()
@@ -96,16 +102,16 @@ impl GlobalTransform {
 
 pub(crate) fn propagate_transforms(
     roots: Query<(Entity, &Transform), Without<ChildOf>>,
-    nodes: Query<(&Transform, Option<&Children>)>,
+    nodes: Query<(&Transform, Option<&FixedMatrix>, Option<&Children>)>,
     mut globals: Query<&mut GlobalTransform>,
     mut stack: Local<Vec<(Entity, Mat4)>>,
 ) {
     stack.extend(roots.iter().map(|(entity, _)| (entity, Mat4::IDENTITY)));
     while let Some((entity, parent)) = stack.pop() {
-        let Ok((transform, children)) = nodes.get(entity) else {
+        let Ok((transform, fixed, children)) = nodes.get(entity) else {
             continue;
         };
-        let world = parent * transform.matrix();
+        let world = parent * fixed.map_or_else(|| transform.matrix(), |fixed| fixed.0);
         if let Ok(mut global) = globals.get_mut(entity) {
             global.set_if_neq(GlobalTransform(world));
         }
@@ -118,6 +124,9 @@ pub(crate) fn propagate_transforms(
 /// Where something is right now. [`GlobalTransform`] is as old as the last frame.
 pub fn world_matrix(world: &World, entity: Entity) -> Mat4 {
     let own = |entity| {
+        if let Some(fixed) = world.get::<FixedMatrix>(entity) {
+            return fixed.0;
+        }
         world
             .get::<Transform>(entity)
             .map_or(Mat4::IDENTITY, |own| own.matrix())

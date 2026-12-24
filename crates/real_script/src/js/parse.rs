@@ -59,7 +59,12 @@ struct Mark {
 const TS_ONLY: &str = "is only possible in TypeScript, in a file that ends in .ts";
 
 /// Returns the finished code. Problems come with their line, starting at 1.
-pub(super) fn prepare(text: &str, typescript: bool) -> Result<String, (usize, String)> {
+/// `waits` allows `await` outside of functions.
+pub(super) fn prepare(
+    text: &str,
+    typescript: bool,
+    waits: bool,
+) -> Result<String, (usize, String)> {
     let line = |problem: Problem| {
         let before = &text.as_bytes()[..problem.at.min(text.len())];
         let line = before.iter().filter(|byte| **byte == b'\n').count() + 1;
@@ -78,7 +83,7 @@ pub(super) fn prepare(text: &str, typescript: bool) -> Result<String, (usize, St
         before: 0,
         edits: Vec::new(),
         not_arrows: HashSet::new(),
-        in_async: false,
+        in_async: waits,
         in_generator: false,
         no_in: false,
         in_choice: false,

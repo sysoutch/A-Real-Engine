@@ -4,7 +4,7 @@ use crate::tests::{add, app, notes, write, x};
 use crate::{properties, Property};
 
 fn plain(text: &str) -> String {
-    prepare(text, true).unwrap()
+    prepare(text, true, false).unwrap()
 }
 
 #[test]
@@ -37,12 +37,12 @@ fn types_are_taken_out_and_lines_stay() {
 
     // In JavaScript these are comparisons, texts and patterns, not types.
     let text = "let a = b < c > (d); let s = `x${ { y: '}' }.y }: number`; let r = /[/`]: x/g; let q = a / b / c;";
-    assert_eq!(prepare(text, false).unwrap(), text);
+    assert_eq!(prepare(text, false, false).unwrap(), text);
 }
 
 #[test]
 fn what_cannot_be_used_is_said_with_its_line() {
-    let line = |text: &str| prepare(text, true).unwrap_err();
+    let line = |text: &str| prepare(text, true, false).unwrap_err();
     for (text, words) in [
         ("\nenum A { B }", "enum"),
         ("\nnamespace A { let b = 1; }", "namespace"),

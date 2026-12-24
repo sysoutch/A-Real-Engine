@@ -1,0 +1,7 @@
+(
+    name: "Sky garden in three.js",
+    main_scene: "scenes/main.scene.ron",
+    pixel_art: false,
+    two_d: false,
+    platforms: [Desktop, Web, Mobile],
+)
