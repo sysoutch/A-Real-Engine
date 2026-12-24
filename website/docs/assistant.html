@@ -48,6 +48,7 @@
   <a href="assistant.html" aria-current="page">Working with an assistant</a>
   <a href="assistant-tools.html">The assistant's tools</a>
   <a href="scripting.html">Scripting in Lua</a>
+  <a href="javascript.html">Scripting in JavaScript and TypeScript</a>
   <a href="csharp.html">Scripting in C#</a>
   <a href="rust.html">Games in Rust</a>
   <a href="script-api.html">Script functions</a>
@@ -81,11 +82,11 @@
 <p>While the assistant works, the editor draws at full speed, also when its window is behind the one you type in. A few seconds after the last step it goes back to saving power.</p>
 <p>You can work in the editor at the same time. The assistant reads the scene anew before it changes something, so it sees what you did.</p>
 <h2 id="what-it-can-do">What it can do</h2>
-<ul><li>Make and open projects, scenes and saves.</li><li>Add, change, copy and remove objects, many at once, with any component.</li><li>Save an object as a prefab, unpack one into its parts, and make objects use another prefab or model, also all alike at once.</li><li>Lay out the game's interface in pixels: where a part sticks to, how far from there and how large it is, and see where every part ends up on the screen.</li><li>Read and change the settings of a particle effect one by one.</li><li>See which animations a model has, and play one in the scene view.</li><li>Change materials and make new ones, and set the sky, fog, shadows and look.</li><li>Turn the scene view, and take pictures of the scene, the game and the whole editor to check its own work. If a tree stands in front of the camera, the editor says so and names a direction with a free view.</li><li>Start and stop the game, hold keys, click its buttons, read what the interface shows and where objects are, and read the console.</li><li>Export the game for Windows, as a folder that runs without the engine.</li></ul>
+<ul><li>Make and open projects, scenes and saves.</li><li>Add, change, copy and remove objects, many at once, with any component.</li><li>Save an object as a prefab, unpack one into its parts, and make objects use another prefab or model, also all alike at once.</li><li>Open a prefab and change its own file, so that all its copies follow, while the scene waits as it was. See <a href="models.html#editing-a-prefab">Editing a prefab</a>.</li><li>Lay out the game's interface in pixels: where a part sticks to, how far from there and how large it is, and see where every part ends up on the screen.</li><li>Read and change the settings of a particle effect one by one.</li><li>See which animations a model has, and play one in the scene view.</li><li>Change materials and make new ones, and set the sky, fog, shadows and look.</li><li>Turn the scene view, and take pictures of the scene, the game and the whole editor to check its own work. If a tree stands in front of the camera, the editor says so and names a direction with a free view.</li><li>Start and stop the game, hold keys, click its buttons, read what the interface shows and where objects are, and read the console.</li><li>Export the game for Windows, as a folder that runs without the engine.</li></ul>
 <p><a href="assistant-tools.html">The assistant's tools</a> lists every tool.</p>
 <p>Scripts, models, images and sounds are ordinary files. The assistant writes them into the project's folder with its own means, and the editor notices.</p>
 <h2 id="what-it-cannot-do-yet">What it cannot do yet</h2>
-<ul><li>Use the right mouse button, the wheel or a gamepad in the game.</li><li>Change a prefab's file after it was made. It can unpack a use of it, change the parts and save them as a new prefab instead.</li><li>Build the game for a browser. It can export it for Windows.</li></ul>
+<ul><li>Use the right mouse button, the wheel or a gamepad in the game.</li><li>Build the game for a browser. It can export it for Windows.</li></ul>
 <h2 id="safety">Safety</h2>
 <p>The editor listens on your own computer only, on a port that changes with every start. A program needs a key to use it, which is in a file in your temporary folder that only programs running as you can read. Nothing is sent anywhere.</p>
 <p>The assistant can change and save scenes and materials of the open project, and it can close the editor. It cannot leave a scene with unsaved changes without saying whether to save or discard them, and a dialog that the editor shows you stays yours to answer.</p>
@@ -107,7 +108,7 @@
     <div class="end">
       <div class="about">
         <p class="name"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round"><polygon points="6,26 20,10 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="20,10 44,10 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%)"/><polygon points="20,10 32,26 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 42,26 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 58,26 42,26" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="6,26 22,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="22,26 32,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="32,26 42,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="42,26 58,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%);stroke:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%)"/></g></svg>A Real Engine</p>
-        <p>Open source under the <a href="../license.txt">MIT license</a>. Use it for anything, also for games you sell. The code is on <a href="https://github.com/sysoutch/arealengine">GitHub</a>.</p>
+        <p>Open source under the <a href="../license.txt">MIT license</a>. Use it for anything, also for games you sell. The code is on <a href="https://github.com/sysoutch/A-Real-Engine">GitHub</a>.</p>
       </div>
       <nav aria-label="Guides">
         <p class="label">Guides</p>
@@ -115,6 +116,7 @@
         <a href="../docs/assistant.html">Working with an assistant</a>
         <a href="../docs/assistant-tools.html">The assistant's tools</a>
         <a href="../docs/scripting.html">Scripting in Lua</a>
+        <a href="../docs/javascript.html">Scripting in JavaScript and TypeScript</a>
         <a href="../docs/csharp.html">Scripting in C#</a>
         <a href="../docs/rust.html">Games in Rust</a>
         <a href="../docs/script-api.html">Script functions</a>
@@ -127,7 +129,7 @@
         <a href="../docs/questions.html">Common questions</a>
       </nav>
       <a class="maker" href="https://urage.net/">
-        <img src="../img/urage.webp" width="72" height="72" alt="">
+        <img src="../img/urage-small.webp" width="72" height="72" alt="">
         <span><span class="label">Made by URage</span>We got angry at other engines, so we built one.</span>
       </a>
     </div>

@@ -3,7 +3,7 @@
 > A free, open source game engine for 2D and 3D games. It has an editor for Windows, scripts in Lua and C#, and games that run on Windows and in browsers (WebGPU or WebGL2). It is written in Rust under the MIT license. An AI assistant can build and play games in the open editor through its MCP server.
 
 - Website: https://arealengine.com/
-- Source code: https://github.com/sysoutch/arealengine
+- Source code: https://github.com/sysoutch/A-Real-Engine
 - Games to try in a browser: https://arealengine.com/play/coin_rush/, https://arealengine.com/play/glyph_mine/, https://arealengine.com/play/landscape/, https://arealengine.com/play/platformer/
 - The engine is young. Android, Linux, macOS and iOS are planned and do not work yet. C# scripts do not run in browsers yet; Lua does.
 
@@ -13,8 +13,9 @@
 - [Working with an assistant](https://arealengine.com/docs/assistant.md): Let an assistant such as Claude build and play your game in the open editor while you watch.
 - [The assistant's tools](https://arealengine.com/docs/assistant-tools.md): Everything an assistant can do in the editor, tool by tool.
 - [Scripting in Lua](https://arealengine.com/docs/scripting.md): How to write a first script, wait, react to touches and find mistakes.
+- [Scripting in JavaScript and TypeScript](https://arealengine.com/docs/javascript.md): How a script looks in JavaScript, what TypeScript adds, vectors, waiting and several files.
 - [Scripting in C#](https://arealengine.com/docs/csharp.md): What is different in C#, what you need for it, and the names of the functions.
-- [Games in Rust](https://arealengine.com/docs/rust.md): A small game from an empty folder, and Rust together with the editor, Lua and C#.
+- [Games in Rust](https://arealengine.com/docs/rust.md): A small game from an empty folder, and Rust together with the editor and scripts.
 - [Script functions](https://arealengine.com/docs/script-api.md): Every function and property that scripts can use, in one list.
 - [3D models](https://arealengine.com/docs/models.md): How to bring in glTF models, make them solid and use them in scripts.
 - [2D games](https://arealengine.com/docs/2d.md): Depth, lights and shadows for flat pictures, and one game in two looks.

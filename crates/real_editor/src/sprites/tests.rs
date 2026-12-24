@@ -103,6 +103,12 @@ fn a_sprite_follows_its_model_and_spares_the_work_of_others() {
     test.robot.wait(2);
     assert!(test.robot.workspace().document.get(id).is_some());
 
+    // Never into the prefab it is itself.
+    let workspace = test.robot.workspace();
+    workspace.open_prefab(&super::prefab_of(FILE)).unwrap();
+    assert!(workspace.place_sprite(FILE, None).is_none());
+    workspace.close_prefab();
+
     // What somebody added to the prefab stays.
     let prefab = test.folder.join("sprites/hero.prefab.ron");
     let text = std::fs::read_to_string(&prefab).unwrap();

@@ -14,6 +14,7 @@ glam.workspace = true
 gltf.workspace = true
 image.workspace = true
 log.workspace = true
+png.workspace = true
 pollster.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -21,6 +22,7 @@ urlencoding.workspace = true
 web-time.workspace = true
 wgpu.workspace = true
 winit.workspace = true
+zune-jpeg.workspace = true
 
 [dev-dependencies]
 # For the walker in the example `shaders`.
@@ -30,9 +32,13 @@ real_plants.workspace = true
 # For its music.
 real_audio.workspace = true
 
+[target.'cfg(any(windows, target_os = "macos", target_os = "linux"))'.dependencies]
+arboard.workspace = true
+
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 console_error_panic_hook.workspace = true
 console_log.workspace = true
+wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
 web-sys.workspace = true
 wgpu = { workspace = true, features = ["webgl"] }

@@ -7,11 +7,12 @@ use std::collections::HashMap;
 use std::fmt::Write;
 
 use real_engine::prelude::*;
+use real_runtime::ThemeFile;
 use real_ui::{Anchor, Area, UNITS};
 use serde_json::Value;
 
-use super::ron_text::fields;
-use super::tools::{done, find, label, short, text, Answer, Context};
+use super::ron_text::{fields, merge, unknown};
+use super::tools::{done, find, label, set_component, short, text, written, Answer, Context};
 use crate::document::{Id, Node};
 use crate::workspace::Workspace;
 
@@ -78,8 +79,33 @@ fn pair_text(pair: Vec2) -> String {
 fn kinds(node: &Node) -> String {
     let mut kinds = Vec::new();
     let has = |name: &str| node.components.contains_key(name);
-    if has("UiButton") {
-        kinds.push("Button".to_string());
+    let field = |component: &str, field: &str| -> String {
+        let text = node.components.get(component);
+        let all = text.and_then(|text| fields(text.get_ron()));
+        let all = all.unwrap_or_default();
+        let found = all.iter().find(|(name, _)| *name == field);
+        found.map_or(String::new(), |(_, text)| text.trim().to_string())
+    };
+    if has("UiWindow") {
+        kinds.push("Window".to_string());
+    }
+    if has("UiToggle") {
+        let on = field("UiToggle", "on") == "true";
+        let kind = match field("UiToggle", "one_of_many") == "true" {
+            true => "One of many",
+            false => "Switch",
+        };
+        kinds.push(format!("{kind}, {}", if on { "on" } else { "off" }));
+    } else if has("UiChoice") {
+        let (options, chosen) = (field("UiChoice", "options"), field("UiChoice", "chosen"));
+        kinds.push(format!("Choice {chosen} of {options}"));
+    } else if has("UiField") {
+        kinds.push("Text field".into());
+    } else if has("UiButton") {
+        kinds.push("Button".into());
+    }
+    if field("UiButton", "enabled") == "false" {
+        kinds.push("disabled".into());
     }
     if let Some(words) = node.components.get("UiText") {
         let all = fields(words.get_ron()).unwrap_or_default();
@@ -96,8 +122,14 @@ fn kinds(node: &Node) -> String {
     if has("UiBar") {
         kinds.push("Bar".into());
     }
+    if has("UiScroll") {
+        kinds.push("Scrolls".into());
+    }
     if has("UiList") {
         kinds.push("List".into());
+    }
+    if has("UiStyle") {
+        kinds.push(format!("look {}", field("UiStyle", "look")));
     }
     if has("UiPanel") && kinds.is_empty() {
         kinds.push("Panel".into());
@@ -235,8 +267,8 @@ pub(super) fn get(context: &mut Context, arguments: &Value) -> Answer {
     }
     if lines.is_empty() {
         return done(
-            "There is no interface here yet. objects_create makes its parts: Text, Button, \
-             Panel, Bar, Slider and List.",
+            "There is no interface here yet. objects_create makes its parts: give it a `part` \
+             from catalog, such as Main button, Switch, Dialog or Main menu.",
         );
     }
     let now = if workspace.play.is_some() {
@@ -325,12 +357,110 @@ fn change(
     Ok(())
 }
 
+/// The object with the words of a part: itself, or a label inside it.
+fn words_of(workspace: &Workspace, id: Id) -> Option<Id> {
+    let tree = workspace.document.tree();
+    let mut open = std::collections::VecDeque::from([id]);
+    while let Some(id) = open.pop_front() {
+        let node = workspace.document.get(id)?;
+        if node.components.contains_key("UiText") {
+            return Some(id);
+        }
+        open.extend(tree.get(&Some(id)).into_iter().flatten().copied());
+    }
+    None
+}
+
+/// What it says, looks like and does, if that is wanted.
+fn change_part(workspace: &mut Workspace, id: Id, arguments: &Value) -> Result<(), String> {
+    if let Some(words) = text(arguments, "text") {
+        let target = words_of(workspace, id).unwrap_or(id);
+        set_component(workspace, target, "UiText", &format!("(text: {words:?})"))?;
+    }
+    if let Some(look) = text(arguments, "look") {
+        set_component(workspace, id, "UiStyle", &format!("(look: {look})"))?;
+    }
+    let has = |workspace: &Workspace, name: &str| {
+        let node = workspace.document.get(id);
+        node.is_some_and(|node| node.components.contains_key(name))
+    };
+    if let Some(on) = arguments.get("on").and_then(Value::as_bool) {
+        if !has(workspace, "UiToggle") {
+            return Err("it has no UiToggle, so it cannot be on or off.".into());
+        }
+        let one_of_many = |workspace: &Workspace, id: Id| {
+            let node = workspace.document.get(id);
+            let toggle = node.and_then(|node| node.components.get("UiToggle"));
+            let toggle = toggle.and_then(|text| text.into_rust::<real_ui::UiToggle>().ok());
+            toggle.is_some_and(|toggle| toggle.one_of_many)
+        };
+        if on && one_of_many(workspace, id) {
+            // Only one of them can be on.
+            let parent = workspace.document.get(id).and_then(|node| node.parent);
+            let tree = workspace.document.tree();
+            for &other in tree.get(&parent).into_iter().flatten() {
+                if other != id && one_of_many(workspace, other) {
+                    set_component(workspace, other, "UiToggle", "(on: false)")?;
+                }
+            }
+        }
+        set_component(workspace, id, "UiToggle", &format!("(on: {on})"))?;
+    }
+    if let Some(enabled) = arguments.get("enabled").and_then(Value::as_bool) {
+        if !has(workspace, "UiButton") {
+            return Err("it has no UiButton, so players cannot use it anyway.".into());
+        }
+        set_component(workspace, id, "UiButton", &format!("(enabled: {enabled})"))?;
+    }
+    Ok(())
+}
+
+pub(super) fn theme(context: &mut Context, arguments: &Value) -> Answer {
+    let name = text(arguments, "theme");
+    let change = text(arguments, "change");
+    let workspace = match name.is_some() || change.is_some() {
+        true => context.editing()?,
+        false => context.workspace()?,
+    };
+    let mut theme = workspace.project.settings.theme.clone();
+    if let Some(name) = name {
+        theme = ThemeFile::ready_made(name).ok_or_else(|| {
+            let names = real_ui::THEMES.join(", ");
+            format!("There is no theme `{name}`. It is one of: {names}.")
+        })?;
+    }
+    if let Some(change) = change {
+        let old = written(&theme)?;
+        theme = ron::from_str(&merge(&old, change))
+            .map_err(|error| format!("The change could not be read: {error}"))?;
+        let missing = unknown(change, &written(&theme)?);
+        if !missing.is_empty() {
+            return Err(format!(
+                "A theme has no field `{}`. It is written like this:\n{old}",
+                missing.join("`, `")
+            ));
+        }
+        // Fonts that are not there.
+        theme.open(&workspace.live.app.world)?;
+    }
+    workspace.set_theme(theme);
+    workspace.save_theme();
+    let theme = &workspace.project.settings.theme;
+    let name = theme.name().unwrap_or("one of the game's own");
+    done(format!(
+        "The theme of the interface is {name}:\n{}\nThe ready-made ones are {}.",
+        written(theme)?,
+        real_ui::THEMES.join(", ")
+    ))
+}
+
 pub(super) fn set(context: &mut Context, arguments: &Value) -> Answer {
     let workspace = context.editing()?;
     let screen = screen_of(arguments)?;
     let id = find(workspace, arguments.get("object").unwrap_or(&Value::Null))?;
     let before = workspace.document.clone();
-    if let Err(problem) = change(workspace, id, arguments, screen) {
+    let changed = change_part(workspace, id, arguments);
+    if let Err(problem) = changed.and_then(|()| change(workspace, id, arguments, screen)) {
         workspace.document = before;
         return Err(format!("Nothing was changed. {problem}"));
     }

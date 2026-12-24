@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Write a game in Rust, step by step – A Real Engine</title>
-<meta name="description" content="A small game from an empty folder, and Rust together with the editor, Lua and C#. A guide to A Real Engine, the free game engine for 2D and 3D.">
+<meta name="description" content="A small game from an empty folder, and Rust together with the editor and scripts. A guide to A Real Engine, the free game engine for 2D and 3D.">
 <link rel="canonical" href="https://arealengine.com/docs/rust.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="A Real Engine">
 <meta property="og:title" content="Write a game in Rust, step by step – A Real Engine">
-<meta property="og:description" content="A small game from an empty folder, and Rust together with the editor, Lua and C#.">
+<meta property="og:description" content="A small game from an empty folder, and Rust together with the editor and scripts.">
 <meta property="og:url" content="https://arealengine.com/docs/rust.html">
 <meta property="og:image" content="https://arealengine.com/img/share/docs-rust.jpg">
 <meta property="og:image:type" content="image/jpeg">
@@ -18,10 +18,10 @@
 <meta property="og:image:alt" content="Write a game in Rust, step by step, next to a picture from this guide.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Write a game in Rust, step by step – A Real Engine">
-<meta name="twitter:description" content="A small game from an empty folder, and Rust together with the editor, Lua and C#.">
+<meta name="twitter:description" content="A small game from an empty folder, and Rust together with the editor and scripts.">
 <meta name="twitter:image" content="https://arealengine.com/img/share/docs-rust.jpg">
 <link rel="alternate" type="text/markdown" href="rust.md">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Games in Rust","item":"https://arealengine.com/docs/rust.html"}]},{"@type":"TechArticle","headline":"Write a game in Rust, step by step","description":"A small game from an empty folder, and Rust together with the editor, Lua and C#.","url":"https://arealengine.com/docs/rust.html","inLanguage":"en","dateModified":"2026-12-23","image":["https://arealengine.com/img/docs/marble.webp","https://arealengine.com/img/docs/lighthouse.webp","https://arealengine.com/img/docs/rust-editor.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Games in Rust","item":"https://arealengine.com/docs/rust.html"}]},{"@type":"TechArticle","headline":"Write a game in Rust, step by step","description":"A small game from an empty folder, and Rust together with the editor and scripts.","url":"https://arealengine.com/docs/rust.html","inLanguage":"en","dateModified":"2026-12-24","image":["https://arealengine.com/img/docs/marble.webp","https://arealengine.com/img/docs/lighthouse.webp","https://arealengine.com/img/docs/rust-editor.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
 <link rel="icon" href="../favicon.ico" sizes="48x48">
 <link rel="icon" href="../img/favicon.svg" sizes="any" type="image/svg+xml">
 <link rel="icon" href="../img/icon-192.png" sizes="192x192" type="image/png">
@@ -48,6 +48,7 @@
   <a href="assistant.html">Working with an assistant</a>
   <a href="assistant-tools.html">The assistant's tools</a>
   <a href="scripting.html">Scripting in Lua</a>
+  <a href="javascript.html">Scripting in JavaScript and TypeScript</a>
   <a href="csharp.html">Scripting in C#</a>
   <a href="rust.html" aria-current="page">Games in Rust</a>
   <a href="script-api.html">Script functions</a>
@@ -64,9 +65,9 @@
 <p>The engine is a Rust library. A game can be a Rust program of its own, without the editor, or a project of the editor with some Rust in it. This guide shows both: first a small game from an empty folder, then an island with a flock of gulls.</p>
 <figure style="max-width:960px"><a class="zoom" href="../img/docs/marble.webp"><img src="../img/docs/marble.webp" srcset="../img/docs/marble-small.webp 1000w, ../img/docs/marble.webp 1600w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1600" height="900" loading="lazy" alt="A red marble on a small island with grass, coins around it and a pile of crates"></a><figcaption>The game that you write in the first half of this guide.</figcaption></figure>
 <p>You should know the basics of Rust: structs, functions, borrowing. You do not need to know other engines.</p>
-<h2 id="rust-lua-or-c">Rust, Lua or C#?</h2>
-<p>Most games do not need Rust. <a href="scripting.html">Lua</a> and <a href="csharp.html">C#</a> are the better choice for doors, enemies, menus and scores, because a script changes while the game runs, and the editor can export the game with one click.</p>
-<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Take Rust for</th><th scope="col">Take Lua or C# for</th></tr></thead><tbody><tr><td>Many things at once: flocks, crowds, thousands of bullets</td><td>What a single object does</td></tr><tr><td>Work that must be fast: searching paths, making levels</td><td>What you want to try out and change often</td></tr><tr><td>Something that the engine does not have yet</td><td>Games that people without Rust work on too</td></tr><tr><td>A game that is only code, without the editor</td><td>Games that are ready to export from the installed editor</td></tr></tbody></table></div>
+<h2 id="rust-or-a-script">Rust or a script?</h2>
+<p>Most games do not need Rust. <a href="scripting.html">Lua</a>, <a href="javascript.html">JavaScript</a> and <a href="csharp.html">C#</a> are the better choice for doors, enemies, menus and scores, because a script changes while the game runs, and the editor can export the game with one click.</p>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Take Rust for</th><th scope="col">Take a script for</th></tr></thead><tbody><tr><td>Many things at once: flocks, crowds, thousands of bullets</td><td>What a single object does</td></tr><tr><td>Work that must be fast: searching paths, making levels</td><td>What you want to try out and change often</td></tr><tr><td>Something that the engine does not have yet</td><td>Games that people without Rust work on too</td></tr><tr><td>A game that is only code, without the editor</td><td>Games that are ready to export from the installed editor</td></tr></tbody></table></div>
 <p>You can mix them. In the second half of this guide, Rust moves the birds and a Lua script scares them.</p>
 <h2 id="a-new-game">A new game</h2>
 <p>Install Rust from <a href="https://rustup.rs">https://rustup.rs</a>, then make a crate:</p>
@@ -75,11 +76,11 @@ cd marble</code></pre>
 <p>Put this into its <code>Cargo.toml</code>, below <code>[package]</code>:</p>
 <pre tabindex="0"><code>[dependencies]
 bevy_ecs = &quot;0.20&quot;
-real_audio = { git = &quot;https://github.com/sysoutch/arealengine&quot; }
-real_engine = { git = &quot;https://github.com/sysoutch/arealengine&quot; }
-real_particles = { git = &quot;https://github.com/sysoutch/arealengine&quot; }
-real_physics = { git = &quot;https://github.com/sysoutch/arealengine&quot; }
-real_ui = { git = &quot;https://github.com/sysoutch/arealengine&quot; }
+real_audio = { git = &quot;https://github.com/sysoutch/A-Real-Engine&quot; }
+real_engine = { git = &quot;https://github.com/sysoutch/A-Real-Engine&quot; }
+real_particles = { git = &quot;https://github.com/sysoutch/A-Real-Engine&quot; }
+real_physics = { git = &quot;https://github.com/sysoutch/A-Real-Engine&quot; }
+real_ui = { git = &quot;https://github.com/sysoutch/A-Real-Engine&quot; }
 
 # Without this, physics is very slow while you develop.
 [profile.dev]
@@ -421,22 +422,22 @@ opt-level = 2</code></pre>
 <h2 id="together-with-the-editor">Together with the editor</h2>
 <p>The second game is a project of the editor: the island, the lighthouse, the models and the prefabs are made by hand there. Rust adds what the engine does not have, a flock of gulls.</p>
 <figure style="max-width:960px"><a class="zoom" href="../img/docs/lighthouse.webp"><img src="../img/docs/lighthouse.webp" srcset="../img/docs/lighthouse-small.webp 1000w, ../img/docs/lighthouse.webp 1600w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1600" height="900" loading="lazy" alt="A lighthouse on a small island in the evening, with gulls flying around it"></a><figcaption>The scene comes from the editor, the gulls from Rust.</figcaption></figure>
-<p>It is finished in the engine's source code, in <a href="https://github.com/sysoutch/arealengine/tree/main/games/lighthouse">games/lighthouse</a>. These are its files:</p>
+<p>It is finished in the engine's source code, in <a href="https://github.com/sysoutch/A-Real-Engine/tree/main/games/lighthouse">games/lighthouse</a>. These are its files:</p>
 <div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">File</th><th scope="col">What it is</th></tr></thead><tbody><tr><td><code>project</code></td><td>A project like any other. Make yours with the installed editor</td></tr><tr><td><code>src/lib.rs</code></td><td>What Rust adds to the game</td></tr><tr><td><code>src/main.rs</code></td><td>The program that plays it</td></tr><tr><td><code>examples/editor.rs</code></td><td>The editor, with the game's own Rust in it</td></tr><tr><td><code>Cargo.toml</code></td><td>The parts of the engine that it uses</td></tr></tbody></table></div>
 <p>Start with <code>cargo new lighthouse</code>, and put this into its <code>Cargo.toml</code>:</p>
 <pre tabindex="0"><code>[dependencies]
 bevy_ecs = &quot;0.20&quot;
-real_engine = { git = &quot;https://github.com/sysoutch/arealengine&quot; }
-real_runtime = { git = &quot;https://github.com/sysoutch/arealengine&quot; }
-real_scene = { git = &quot;https://github.com/sysoutch/arealengine&quot; }
-real_script = { git = &quot;https://github.com/sysoutch/arealengine&quot; }
+real_engine = { git = &quot;https://github.com/sysoutch/A-Real-Engine&quot; }
+real_runtime = { git = &quot;https://github.com/sysoutch/A-Real-Engine&quot; }
+real_scene = { git = &quot;https://github.com/sysoutch/A-Real-Engine&quot; }
+real_script = { git = &quot;https://github.com/sysoutch/A-Real-Engine&quot; }
 serde = { version = &quot;1&quot;, features = [&quot;derive&quot;] }
 
 [target.'cfg(target_arch = &quot;wasm32&quot;)'.dependencies]
 js-sys = &quot;0.3&quot;
 
 [target.'cfg(not(target_arch = &quot;wasm32&quot;))'.dev-dependencies]
-real_editor = { git = &quot;https://github.com/sysoutch/arealengine&quot; }
+real_editor = { git = &quot;https://github.com/sysoutch/A-Real-Engine&quot; }
 
 [profile.dev]
 opt-level = 1
@@ -586,7 +587,7 @@ opt-level = 2</code></pre>
     }
 }</code></pre>
 <p>180 birds that all look at each other are 32,400 pairs, 60 times a second. A script would be too slow for that, and in Rust it is hardly noticed.</p>
-<h3 id="functions-for-lua-and-c">Functions for Lua and C#</h3>
+<h3 id="functions-for-scripts">Functions for scripts</h3>
 <pre tabindex="0"><code><span class="k">fn</span> add_functions(api: &amp;<span class="k">mut</span> ScriptApi) {
     api.function(
         <span class="s">&quot;birds.scare&quot;</span>,
@@ -624,7 +625,7 @@ opt-level = 2</code></pre>
 <span class="k">end</span>
 
 <span class="k">return</span> Horn</code></pre>
-<p>In C#, functions of a game are called by name:</p>
+<p>In JavaScript it is <code>birds.scare(this.entity.position, this.reach)</code>. In C#, functions of a game are called by name:</p>
 <pre tabindex="0"><code><span class="k">var</span> count = Call(<span class="s">&quot;birds.scare&quot;</span>, Entity.Position, 12).Number;</code></pre>
 <h3 id="prefabs-from-rust">Prefabs from Rust</h3>
 <p>Prefabs and <a href="models.html">models</a> of the project have the names of their files. <code>spawn_one</code> makes an object from one of them.</p>
@@ -712,6 +713,7 @@ cargo build --release --example editor
 copy target\release\lighthouse.exe target\release\examples\real_player.exe
 cargo run --release --example editor -- --export project dist\windows</code></pre>
 <p><code>dist\windows</code> then has your program, named after the project, and the project in one <code>.pack</code> file. <strong>Export</strong> in the window of your own editor does the same. <a href="projects.html#exporting-a-game">Starting a project</a> says more about exports.</p>
+<p>Your own editor packs every image, also those that only a model seems to use, because your Rust could ask for them by name.</p>
 <p>The libraries inside of your program have licenses that ask for their texts to come along. The installed editor has them for the engine in <code>licenses.txt</code>. Add those of the libraries that you use yourself.</p>
 <h2 id="for-browsers">For browsers</h2>
 <p>A browser needs another build, and a small program that connects it with the page:</p>
@@ -722,7 +724,7 @@ cargo tree --target wasm32-unknown-unknown -i wasm-bindgen --depth 0</code></pre
 <pre tabindex="0"><code>cargo install wasm-bindgen-cli --version 0.2.130</code></pre>
 <p>For the marble:</p>
 <pre tabindex="0"><code>wasm-bindgen --target web --no-typescript --out-dir web --out-name game target/wasm32-unknown-unknown/release/marble.wasm</code></pre>
-<p>Then copy <a href="https://github.com/sysoutch/arealengine/blob/main/web/index.html">index.html</a> from the engine into the folder <code>web</code>. It loads the game and shows it. Upload the folder to any website.</p>
+<p>Then copy <a href="https://github.com/sysoutch/A-Real-Engine/blob/main/web/index.html">index.html</a> from the engine into the folder <code>web</code>. It loads the game and shows it. Upload the folder to any website.</p>
 <p>For a project, the export makes the page. Like above, it needs your own player, this time in <code>dist/web_player</code>:</p>
 <pre tabindex="0"><code>wasm-bindgen --target web --no-typescript --out-dir dist/web_player --out-name game target/wasm32-unknown-unknown/release/lighthouse.wasm
 cargo run --release --example editor -- --export project dist/web web</code></pre>
@@ -743,7 +745,7 @@ node web/serve.mjs</code></pre>
     <div class="end">
       <div class="about">
         <p class="name"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round"><polygon points="6,26 20,10 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="20,10 44,10 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%)"/><polygon points="20,10 32,26 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 42,26 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 58,26 42,26" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="6,26 22,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="22,26 32,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="32,26 42,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="42,26 58,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%);stroke:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%)"/></g></svg>A Real Engine</p>
-        <p>Open source under the <a href="../license.txt">MIT license</a>. Use it for anything, also for games you sell. The code is on <a href="https://github.com/sysoutch/arealengine">GitHub</a>.</p>
+        <p>Open source under the <a href="../license.txt">MIT license</a>. Use it for anything, also for games you sell. The code is on <a href="https://github.com/sysoutch/A-Real-Engine">GitHub</a>.</p>
       </div>
       <nav aria-label="Guides">
         <p class="label">Guides</p>
@@ -751,6 +753,7 @@ node web/serve.mjs</code></pre>
         <a href="../docs/assistant.html">Working with an assistant</a>
         <a href="../docs/assistant-tools.html">The assistant's tools</a>
         <a href="../docs/scripting.html">Scripting in Lua</a>
+        <a href="../docs/javascript.html">Scripting in JavaScript and TypeScript</a>
         <a href="../docs/csharp.html">Scripting in C#</a>
         <a href="../docs/rust.html">Games in Rust</a>
         <a href="../docs/script-api.html">Script functions</a>
@@ -763,7 +766,7 @@ node web/serve.mjs</code></pre>
         <a href="../docs/questions.html">Common questions</a>
       </nav>
       <a class="maker" href="https://urage.net/">
-        <img src="../img/urage.webp" width="72" height="72" alt="">
+        <img src="../img/urage-small.webp" width="72" height="72" alt="">
         <span><span class="label">Made by URage</span>We got angry at other engines, so we built one.</span>
       </a>
     </div>

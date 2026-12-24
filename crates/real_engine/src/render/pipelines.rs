@@ -25,6 +25,8 @@ pub(super) struct Look {
     /// Ground whose bumps hide what is behind them. Its program is a lot
     /// larger, so ground without it has one of its own.
     pub relief: bool,
+    /// Ground as other things mirror it, which is a lot cheaper to draw.
+    pub sketch: bool,
     /// See-through or with holes, and shows its color without light. Pictures
     /// that keep true light mark those pixels, see [`LIGHT`].
     pub picture: bool,
@@ -60,6 +62,7 @@ impl Look {
                     Surface::Lit | Surface::SnowIce | Surface::Toon
                 ),
             relief: material.surface == Surface::Ground,
+            sketch: false,
             picture: material.surface == Surface::Lit && material.unlit && blend != Blend::None,
             view: ViewMode::Material,
         }
@@ -71,6 +74,15 @@ impl Look {
             skinned: self.skinned,
             mirrored: self.mirrored,
         }
+    }
+
+    /// The program for the first step of the picture, which other things
+    /// mirror. It is covered later, see `shiny_twice` in `gpu.rs`.
+    pub fn mirrored_by_others(self) -> Pipeline {
+        Pipeline::Mesh(Self {
+            sketch: self.surface == Surface::Ground && self.view == ViewMode::Material,
+            ..self
+        })
     }
 
     /// The program for its shadow, if it has one.
@@ -461,6 +473,7 @@ impl Pipelines {
                     Surface::Water => ("vs_water", "fs_water"),
                     Surface::SnowIce => (mesh, "fs_snow_ice"),
                     Surface::Grass => ("vs_grass", "fs_grass"),
+                    Surface::Ground if look.sketch => (mesh, "fs_ground_simple"),
                     Surface::Ground => (mesh, "fs_ground"),
                 };
                 let fragment = match look.view {
@@ -643,6 +656,8 @@ impl Pipelines {
                 format: if shadow || still { SHADOW } else { DEPTH },
                 depth_write_enabled: Some(solid && pipeline != Pipeline::Sky),
                 depth_compare: Some(match pipeline {
+                    // Things that mirror are drawn twice, at the same depth.
+                    Pipeline::Mesh(_) if solid => wgpu::CompareFunction::LessEqual,
                     Pipeline::Mesh(_)
                     | Pipeline::Outline { .. }
                     | Pipeline::Shadow { .. }
@@ -724,6 +739,7 @@ mod tests {
             mirrored: false,
             skinned: false,
             relief: false,
+            sketch: false,
             picture: false,
             view: ViewMode::Material,
         };

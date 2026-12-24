@@ -10,7 +10,7 @@ use crate::panels::DraggedAsset;
 use crate::sprites::State;
 use crate::theme::*;
 use crate::widgets::{self, Tool};
-use crate::workspace::{file_label, Dialog, Next, Workspace};
+use crate::workspace::{file_label, Action, Dialog, Next, Workspace};
 
 const FOLDERS: [(AssetKind, &str); 9] = [
     (AssetKind::Scene, "Scenes"),
@@ -134,8 +134,8 @@ impl Workspace {
                 self.open_urage(None);
             }
             if widgets::entry(ui, icons::CODE, YELLOW, "New script…") {
-                let csharp = self.uses_csharp();
-                self.dialog = Some(Dialog::NewScript("new script".into(), None, csharp));
+                let language = self.usual_language();
+                self.dialog = Some(Dialog::NewScript("new script".into(), None, language));
             }
             if widgets::entry(ui, icons::FILM_SLATE, APRICOT, "New scene…") {
                 self.dialog = Some(Dialog::NewScene("scene".into()));
@@ -153,7 +153,7 @@ impl Workspace {
                     "Models, images, sounds, fonts and scripts",
                     &[
                         "glb", "gltf", "png", "jpg", "jpeg", "wav", "ogg", "mp3", "flac", "ttf",
-                        "otf", "lua", "cs",
+                        "otf", "lua", "js", "ts", "cs",
                     ],
                 )
                 .pick_files();
@@ -293,7 +293,7 @@ impl Workspace {
         let (rect, response) = ui.allocate_exact_size(tile, Sense::click_and_drag());
         self.spots.push((format!("asset {name}"), rect));
         if ui.is_rect_visible(rect) {
-            let is_open = kind == AssetKind::Scene && self.scene_name == name;
+            let is_open = self.open_name() == name;
             let chosen = match kind {
                 AssetKind::Material => self.material.as_deref() == Some(name),
                 _ => self.content.picked.as_deref() == Some(name),
@@ -331,8 +331,9 @@ impl Workspace {
         }
         let hint = match kind {
             AssetKind::Scene | AssetKind::Script => "\nDouble-click opens it",
+            AssetKind::Model => "\nDrag it into the scene",
+            AssetKind::Prefab => "\nDrag it into the scene, or double-click to change it",
             AssetKind::Sprite => "\nDouble-click changes it. Drag it into the scene",
-            AssetKind::Model | AssetKind::Prefab => "\nDrag it into the scene",
             AssetKind::Material => "\nDrag it onto an object, or click to change it",
             _ => "\nDrag it onto an object or into the scene",
         };
@@ -353,6 +354,7 @@ impl Workspace {
         match kind {
             AssetKind::Scene => self.go(Next::Scene(name.into())),
             AssetKind::Script => self.open_script(name),
+            AssetKind::Prefab => self.run(Action::EditPrefab(name.into())),
             AssetKind::Sprite => self.open_sprite(Some(name)),
             _ => {}
         }
@@ -388,6 +390,12 @@ impl Workspace {
                 {
                     self.open_urage(Some(name));
                 }
+            }
+            AssetKind::Prefab
+                if self.open_name() != name
+                    && widgets::entry(ui, icons::PENCIL_SIMPLE, BLUE, "Edit prefab") =>
+            {
+                self.open_asset(kind, name);
             }
             _ => {}
         }

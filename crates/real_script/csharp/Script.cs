@@ -30,6 +30,16 @@ public abstract class Script
     public virtual void OnClick(Entity button) { }
     /// <summary>The player moved a slider.</summary>
     public virtual void OnChange(Entity bar, float value) { }
+    /// <summary>The player turned a switch, a checkbox or a tab on or off.</summary>
+    public virtual void OnToggle(Entity part, bool on) { }
+    /// <summary>The player chose another option, counted from 0.</summary>
+    public virtual void OnChoose(Entity part, int index, string text) { }
+    /// <summary>The player changed the text of a field.</summary>
+    public virtual void OnType(Entity field, string text) { }
+    /// <summary>The player ended writing with Enter.</summary>
+    public virtual void OnSubmit(Entity field, string text) { }
+    /// <summary>The player closed a window.</summary>
+    public virtual void OnClose(Entity window) { }
     /// <summary>An animation that does not repeat is over.</summary>
     public virtual void OnAnimationEnd(string name) { }
     /// <summary>The script was changed while the game runs. Its timers have ended, so start them again here.</summary>

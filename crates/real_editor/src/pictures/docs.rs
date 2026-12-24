@@ -14,6 +14,7 @@ use super::{copy_folder, Robot, PLAY_FRAMES, SETTLE};
 use crate::assistant::{call, note, Outcome, State};
 use crate::export::Target;
 use crate::panels::find_by_name;
+use crate::scripts::ScriptLanguage;
 use crate::templates::{Angle, Camera, Game, Kind, Platform, Recipe};
 use crate::workspace::{Action, Dialog, Next, Tab};
 
@@ -446,19 +447,28 @@ fn labels(robot: &mut Robot, texts: &[(&str, [f32; 3])]) -> Done {
 fn scripting(robot: &mut Robot, folder: &Path) -> Done {
     robot.make(folder, &Recipe::new("Boxes", Kind::ThreeD, Game::Empty))?;
     let ball = find_by_name(&robot.workspace().document, "Ball").ok_or("no ball")?;
-    let script = robot.workspace().new_script("jumper", Some(ball), false);
+    let script = robot
+        .workspace()
+        .new_script("jumper", Some(ball), ScriptLanguage::Lua);
     robot.write(&script.ok_or("no script")?, JUMPER)?;
     robot.workspace().select(ball, false);
     robot.wait(5);
     robot.save_picture(&folder.join("script.png"))?;
 
-    robot.workspace().dialog = Some(Dialog::NewScript("door".into(), None, true));
-    robot.wait(SETTLE);
-    robot.save_picture(&folder.join("new-csharp.png"))?;
+    for (language, picture) in [
+        (ScriptLanguage::CSharp, "new-csharp.png"),
+        (ScriptLanguage::JavaScript, "new-javascript.png"),
+    ] {
+        robot.workspace().dialog = Some(Dialog::NewScript("door".into(), None, language));
+        robot.wait(SETTLE);
+        robot.save_picture(&folder.join(picture))?;
+    }
     robot.workspace().dialog = None;
 
     let door = find_by_name(&robot.workspace().document, "Box").ok_or("no box")?;
-    let script = robot.workspace().new_script("door", Some(door), false);
+    let script = robot
+        .workspace()
+        .new_script("door", Some(door), ScriptLanguage::Lua);
     robot.write(&script.ok_or("no script")?, WRONG)?;
     crate::console::clear();
     robot.workspace().start();
@@ -514,7 +524,9 @@ fn scripting(robot: &mut Robot, folder: &Path) -> Done {
     // The same mistake in C#, which the compiler finds.
     robot.make(folder, &Recipe::new("Boxes C", Kind::ThreeD, Game::Empty))?;
     let door = find_by_name(&robot.workspace().document, "Box").ok_or("no box")?;
-    let script = robot.workspace().new_script("Door", Some(door), true);
+    let script = robot
+        .workspace()
+        .new_script("Door", Some(door), ScriptLanguage::CSharp);
     robot.write(&script.ok_or("no script")?, WRONG_CSHARP)?;
     crate::console::clear();
     robot.workspace().start();

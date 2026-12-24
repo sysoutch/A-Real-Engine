@@ -1,6 +1,8 @@
 //! Rendering for 2D and 3D. Only uses features available in WebGL2.
 
+mod arrive;
 mod culling;
+mod decode;
 mod gpu;
 mod light_2d;
 mod mesh;
@@ -8,6 +10,7 @@ mod mood;
 mod overlay;
 mod path_edge;
 mod pipelines;
+mod plants;
 mod scene;
 mod shadow;
 mod skin;
@@ -20,6 +23,8 @@ mod trail;
 mod tune;
 mod water;
 
+pub use arrive::{Upload, Uploads};
+pub use decode::ImageReader;
 pub use gpu::{Eye, Renderer, WindowSurface};
 pub use light_2d::{Light2d, Light2dKind, NormalImages, Shadow2d};
 pub use mesh::{Mesh, Vertex};

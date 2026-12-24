@@ -31,6 +31,7 @@ PICTURES = {
     "scripting": {
         "script": ("script", None),
         "new-csharp": ("new-csharp", (560, 380, 1360, 860)),
+        "new-javascript": ("new-javascript", (560, 380, 1360, 860)),
         "mistake": ("mistake", (330, 620, 1440, 1152)),
         "mistake-csharp": ("mistake-csharp", (330, 620, 1440, 1152)),
     },
@@ -65,6 +66,10 @@ CAMERAS = [
     ("Third person, sidescroller", "3d-jump-and-run-third-person-sidescroller"),
     ("Third person, isometric", "3d-jump-and-run-third-person-isometric"),
     ("Third person, top down", "3d-adventure-third-person-top-down"), ("On the driver's seat", "3d-kart-first-person"),
+]
+THEMES = [
+    ("Midnight", "settings"), ("Daylight", "states"), ("Candy", "settings"),
+    ("Parchment", "buttons"), ("Terminal", "show"), ("Contrast", "states"),
 ]
 LOOKS = ["Plain", "Natural", "Vivid", "Warm", "Cold", "Cinematic", "Dreamy", "Noir", "Retro"]
 SKIES = ["Clear", "Fair", "Overcast", "Storm", "Golden hour", "Sunset", "Night", "Aurora", "Candy"]
@@ -145,6 +150,12 @@ def take(guide):
         if guide == "projects":
             grid("games", 3, [(label, previews / f"{file}.jpg") for label, file in GAMES])
             grid("cameras", 3, [(label, previews / f"{file}.jpg") for label, file in CAMERAS])
+        if guide == "interface":
+            run = [root / "target/release/examples/interface_parts", "--tour", folder, "1280x720"]
+            subprocess.run(run, cwd=root, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            grid("themes", 2, [(name, Path(folder) / ("settings-0.png" if name == "Midnight" else f"{name}-{page}.png".lower())) for name, page in THEMES], (800, 450))
+            subprocess.run([root / "target/release/real_editor", "--shot", folder, "parts"], cwd=root, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            save(Image.open(Path(folder) / "all-1600.png"), "parts")
         if guide == "2d":
             save(Image.open(taken / "maps.png"), "maps-2d")
             grid("looks-2d", 2, [(label, taken / f"{file}.png") for label, file in [("Stylized", "stylized"), ("Pixel art", "pixels")]], (960, 540))

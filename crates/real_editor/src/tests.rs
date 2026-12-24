@@ -7,6 +7,7 @@ use real_engine::prelude::*;
 
 use crate::panels::find_by_name;
 use crate::pictures::Robot;
+use crate::scripts::ScriptLanguage;
 use crate::templates::{Game, Kind, Recipe};
 use crate::workspace::{Action, Dialog, Next};
 
@@ -183,7 +184,7 @@ fn scripts_can_be_changed_while_the_game_runs() {
     let ball = find_by_name(&robot.workspace().document, "Ball").unwrap();
     let file = robot
         .workspace()
-        .new_script("big lift", Some(ball), false)
+        .new_script("big lift", Some(ball), ScriptLanguage::Lua)
         .unwrap();
     assert_eq!(file, "scripts/big lift.lua");
     let text = std::fs::read_to_string(folder.0.join(&file)).unwrap();
@@ -212,7 +213,12 @@ fn new_csharp_scripts_have_a_class_of_their_own() {
     let mut robot = Robot::new(|_| {}, None);
     robot.editor.create(&folder.0, &empty(false));
     robot.wait(1);
-    let mut create = |name: &str| robot.workspace().new_script(name, None, true).unwrap();
+    let mut create = |name: &str| {
+        robot
+            .workspace()
+            .new_script(name, None, ScriptLanguage::CSharp)
+            .unwrap()
+    };
     let files = [create("big enemy"), create("big enemy"), create("camera")];
     let classes = ["BigEnemy", "BigEnemy2", "MyCamera"];
     for (file, class) in files.iter().zip(classes) {
@@ -232,6 +238,49 @@ fn new_csharp_scripts_have_a_class_of_their_own() {
             Err(problem) if started.elapsed().as_secs() > 60 => panic!("{problem}"),
             Err(_) => std::thread::sleep(std::time::Duration::from_millis(20)),
         }
+    }
+}
+
+#[test]
+fn javascript_and_typescript_come_with_help_for_code_editors() {
+    let folder = Folder::new("javascript");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, &empty(false));
+    robot.wait(1);
+    let read = |file: &str| std::fs::read_to_string(folder.0.join(file)).ok();
+    let workspace = robot.workspace();
+    assert_eq!(workspace.usual_language(), ScriptLanguage::Lua);
+    assert_eq!(read("tsconfig.json"), None);
+    let mut create = |name: &str, language| workspace.new_script(name, None, language).unwrap();
+    let files = [
+        create("big enemy", ScriptLanguage::JavaScript),
+        create("big enemy", ScriptLanguage::TypeScript),
+        create("camera", ScriptLanguage::TypeScript),
+    ];
+    let names = [
+        "scripts/big enemy.js",
+        "scripts/big enemy.ts",
+        "scripts/camera.ts",
+    ];
+    assert_eq!(files, names);
+    for (file, class) in files.iter().zip(["BigEnemy", "BigEnemy", "MyCamera"]) {
+        let text = read(file).unwrap();
+        let start = format!("export default class {class} extends Script {{\n");
+        assert!(text.starts_with(&start), "{file}: {text}");
+    }
+    assert_eq!(workspace.usual_language(), ScriptLanguage::TypeScript);
+    assert!(read(".editor/real-engine.d.ts")
+        .unwrap()
+        .contains("class Script"));
+    // What the user changed in it stays.
+    workspace.project.write("tsconfig.json", "{}").unwrap();
+    workspace.refresh();
+    workspace.prepare_scripts();
+    assert_eq!(read("tsconfig.json").unwrap(), "{}");
+    // The inspector shows the settings of all of them.
+    for file in &files {
+        let world = &mut workspace.live.app.world;
+        assert_eq!(real_script::properties(world, file).unwrap().len(), 1);
     }
 }
 
@@ -576,6 +625,157 @@ fn prefabs_keep_what_they_were_made_from() {
     }
 }
 
+/// A project where the ball is a prefab, and a second scene object is one too.
+fn with_a_prefab(folder: &Folder) -> Robot {
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, &empty(false));
+    robot.wait(2);
+    let ball = find_by_name(&robot.workspace().document, "Ball").unwrap();
+    robot.workspace().run(Action::MakePrefab(ball));
+    robot.workspace().save();
+    robot.workspace().select(ball, false);
+    robot.wait(2);
+    robot
+}
+
+const BALL: &str = "prefabs/Ball.prefab.ron";
+
+#[test]
+fn a_prefab_is_edited_by_hand_and_left_again() {
+    let folder = Folder::new("prefab_hand");
+    let mut robot = with_a_prefab(&folder);
+    let scene = robot.workspace().document.clone();
+
+    // The button in the inspector opens it, and the bar has the way back.
+    assert!(robot.workspace().spot("leave prefab").is_none());
+    let edit = robot.spot("edit prefab").unwrap();
+    robot.click(edit);
+    robot.wait(2);
+    assert_eq!(robot.workspace().open_name(), BALL);
+    let root = robot.workspace().selection[0];
+    assert!(robot.workspace().is_root(root));
+    // The hub's picture is of the scene.
+    robot.workspace().is_drawn = true;
+    assert!(!robot.workspace().wants_last_portrait());
+    robot.workspace().is_drawn = false;
+    robot.workspace().start();
+    assert!(robot.workspace().play.is_none());
+
+    // The first object can be neither removed nor dragged out.
+    robot.workspace().run(Action::SelectAll);
+    robot.workspace().run(Action::Delete);
+    assert_eq!(robot.workspace().document.ids(), [root]);
+    robot.workspace().document.remove(&[root]);
+    robot.wait(1);
+    assert_eq!(robot.workspace().document.ids(), [root]);
+
+    // Something new keeps its place in the world and gets inside.
+    robot.workspace().run(Action::Create("Cube", None));
+    let cube = robot.workspace().selection[0];
+    robot.wait(2);
+    let node = robot.workspace().document.get(cube).cloned().unwrap();
+    assert_eq!(node.parent, Some(root));
+    robot.workspace().undo();
+    robot.wait(1);
+    assert!(!robot.workspace().is_changed());
+    robot.workspace().redo();
+    robot.wait(1);
+
+    // Leaving asks. Without saving, the scene is back and nothing happened.
+    let back = robot.spot("leave prefab").unwrap();
+    robot.click(back);
+    let Some(Dialog::Unsaved(next)) = robot.workspace().dialog.take() else {
+        panic!("nobody was asked");
+    };
+    assert_eq!(next, Next::Back);
+    robot.workspace().go_without_saving(next);
+    robot.wait(1);
+    assert!(robot.workspace().prefab().is_none());
+    assert!(robot.workspace().document.is_same(&scene));
+
+    // Double-clicking the file opens it too. Saving with the bar's button
+    // stays in the prefab.
+    robot.workspace().content.folder = Some(real_runtime::AssetKind::Prefab);
+    // Long after the last click, or these would count as three.
+    robot.wait(60);
+    let tile = robot.spot(&format!("asset {BALL}")).unwrap();
+    robot.click(tile);
+    robot.click(tile);
+    robot.wait(2);
+    assert_eq!(robot.workspace().open_name(), BALL);
+    robot.workspace().run(Action::Create("Cube", None));
+    robot.wait(2);
+    let save = robot.spot("save prefab").unwrap();
+    robot.click(save);
+    assert!(!robot.workspace().is_changed());
+    assert_eq!(robot.workspace().open_name(), BALL);
+    let back = robot.spot("leave prefab").unwrap();
+    robot.click(back);
+    robot.wait(1);
+    assert!(robot.workspace().document.is_same(&scene));
+    let text = std::fs::read_to_string(folder.0.join(BALL)).unwrap();
+    assert!(text.contains("Cube"), "{text}");
+}
+
+#[test]
+fn closing_asks_about_the_prefab_and_then_about_the_scene() {
+    let folder = Folder::new("prefab_close");
+    let mut robot = with_a_prefab(&folder);
+    robot.workspace().run(Action::Create("Sphere", None));
+    robot.wait(1);
+    robot.workspace().open_prefab(BALL).unwrap();
+    robot.workspace().run(Action::Create("Cube", None));
+    robot.wait(1);
+    assert!(robot.editor.title().contains('*'));
+    robot.editor.close();
+    let Some(Dialog::Unsaved(next)) = robot.workspace().dialog.take() else {
+        panic!("not asked about the prefab");
+    };
+    assert_eq!(robot.workspace().open_name(), BALL);
+    robot.workspace().go_without_saving(next);
+    let Some(Dialog::Unsaved(next)) = robot.workspace().dialog.take() else {
+        panic!("not asked about the scene");
+    };
+    assert!(robot.workspace().prefab().is_none() && !robot.editor.quit);
+    robot.workspace().go_without_saving(next);
+    robot.wait(1);
+    assert!(robot.editor.quit);
+}
+
+#[test]
+fn unsaved_work_on_a_prefab_and_its_scene_can_be_recovered() {
+    let folder = Folder::new("prefab_recover");
+    let mut robot = with_a_prefab(&folder);
+    robot.workspace().run(Action::Create("Sphere", None));
+    robot.wait(1);
+    robot.workspace().open_prefab(BALL).unwrap();
+    robot.workspace().run(Action::Create("Cube", None));
+    robot.wait(1);
+    robot.workspace().write_recovery();
+
+    // As after a crash.
+    robot.editor.open(&folder.0);
+    robot.wait(1);
+    let workspace = robot.workspace();
+    let Some(Dialog::Recover(recovery)) = workspace.dialog.take() else {
+        panic!("nothing to recover");
+    };
+    workspace.recover(*recovery);
+    robot.wait(1);
+    let workspace = robot.workspace();
+    assert_eq!(workspace.open_name(), BALL);
+    assert!(find_by_name(&workspace.document, "Cube").is_some());
+    assert!(workspace.is_changed());
+    // Saving the prefab keeps the copy of the scene, which is not saved yet.
+    assert!(workspace.save());
+    let recovery = folder.0.join(".editor/recovery.ron");
+    assert!(recovery.exists());
+    workspace.go(Next::Back);
+    assert!(find_by_name(&workspace.document, "Sphere").is_some());
+    assert!(workspace.save());
+    assert!(!recovery.exists());
+}
+
 #[test]
 fn models_move_while_editing_and_playing() {
     let folder = Folder::new("animation");
@@ -718,4 +918,54 @@ fn projects_are_not_made_over_other_files() {
     assert!(robot.editor.workspace.is_none());
     assert!(robot.editor.hub.problem.is_some());
     assert!(!folder.0.join("project.ron").exists());
+}
+
+#[test]
+fn parts_of_the_interface_are_placed_undone_and_put_into_lists() {
+    let folder = Folder::new("parts");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, &empty(false));
+    robot.wait(1);
+    let count = |robot: &mut Robot| robot.workspace().document.ids().len();
+    let before = count(&mut robot);
+    // Every one of them opens, and is on the screen.
+    for part in real_runtime::parts() {
+        let id = robot.workspace().place_part(part.name, None, None);
+        let id = id.unwrap_or_else(|| panic!("{} is not there", part.name));
+        robot.wait(2);
+        let area = robot.workspace().element_area(id);
+        assert!(
+            area.is_some_and(|area| area.size.min_element() > 0.0),
+            "{}",
+            part.name
+        );
+        assert_eq!(
+            count(&mut robot),
+            before + part.objects.len(),
+            "{}",
+            part.name
+        );
+        robot.workspace().undo();
+        robot.wait(1);
+        assert_eq!(count(&mut robot), before, "{} is undone", part.name);
+    }
+
+    // Dropped onto something in a list, it belongs to the list.
+    let list = robot.workspace().place_part("Panel", None, None);
+    let workspace = robot.workspace();
+    assert_eq!(workspace.list_around(list), list, "a panel is a list");
+    workspace.drop_part("Slider", Vec2::ZERO, list);
+    let slider = workspace.selection[0];
+    assert_eq!(workspace.document.get(slider).unwrap().parent, list);
+    // A window is in front of everything, whatever it was dropped onto.
+    workspace.drop_part("Dialog", Vec2::ZERO, Some(slider));
+    let dialog = workspace.selection[0];
+    assert_eq!(workspace.document.get(dialog).unwrap().parent, None);
+
+    // The theme changes everything at once and is kept.
+    let candy = real_runtime::ThemeFile::ready_made("Candy").unwrap();
+    robot.workspace().set_theme(candy.clone());
+    robot.wait(2);
+    let project = real_runtime::Project::load(&folder.0).unwrap();
+    assert!(project.settings.theme == candy);
 }

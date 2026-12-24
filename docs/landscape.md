@@ -124,6 +124,18 @@ Use it with a mesh of blades from `Mesh::grass`.
 For grass in some places only, use **Create > 3D > Grass tufts**, or
 `Mesh::grass_spots` in code.
 
+### Large meadows
+
+Far away, fewer plants stand, and each of them is wider. The meadow looks as full
+as before, it does not end at a line, and it costs a fraction of the triangles.
+Plants sink into the ground on the way, so none of them jumps up when you walk
+towards it. There is nothing to set up. The distance goes with the quality: on
+Low it starts nearer than on Ultra. In a menu, `quality.set_part("plants", "low")`
+sets it on its own.
+
+This is done for the camera's picture in the stylized look. The blades have to be
+in one mesh, as `Mesh::grass`, `Mesh::grass_spots` and `Mesh::bushes` make them.
+
 ### Flowers
 
 Every grass mesh has flowers among its blades. **Flowers** on the material says
@@ -294,7 +306,8 @@ Smooth things mirror what is on the screen:
 
 [![The camera moves around a polished floor that mirrors pillars and a golden ball](../website/clips/mirror.webp "A polished floor.")](../website/clips/mirror.mp4)
 
-Only things that are on the screen can be mirrored. Where an image would show
+Things that mirror show up in each other too, but without what they mirror
+themselves. Outlines of a cartoon look are not part of mirror images. Only things that are on the screen can be mirrored. Where an image would show
 something else, the sky shows instead. **Mirror images** in the scene's
 environment turns all of this off, which helps on phones and old computers.
 

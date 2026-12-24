@@ -5,10 +5,13 @@ use real_engine::prelude::*;
 use real_scene::{find, name_of, Hint, Registry};
 use real_script::{Args, Data, RunScripts, ScriptApi, ScriptEvent, ScriptEvents};
 use real_ui::{
-    Anchor, Font, Text2d, UiBar, UiButton, UiElement, UiEvent, UiIcon, UiList, UiPanel, UiState,
-    UiText,
+    Anchor, Font, Text2d, UiBar, UiButton, UiChoice, UiElement, UiEvent, UiFade, UiField, UiHint,
+    UiIcon, UiList, UiOpen, UiPanel, UiScroll, UiState, UiStyle, UiText, UiToggle, UiWindow,
+    THEMES,
 };
 use serde::{Deserialize, Serialize};
+
+use crate::theme::{change_theme, ThemeFile};
 
 pub(crate) fn plugin(app: &mut App) {
     register(&mut app.world.resource_mut());
@@ -135,6 +138,20 @@ impl Text2dFile {
 }
 
 fn register(registry: &mut Registry) {
+    crate::theme::register(registry);
+    registry
+        .register::<UiStyle>("UiStyle")
+        .register::<UiToggle>("UiToggle")
+        .register::<UiChoice>("UiChoice")
+        .register::<UiField>("UiField")
+        .register::<UiScroll>("UiScroll")
+        .register::<UiWindow>("UiWindow")
+        .register::<UiOpen>("UiOpen")
+        .register::<UiFade>("UiFade")
+        .register::<UiHint>("UiHint")
+        .hint("UiHint.text", Hint::Paragraph)
+        .hint("UiWindow.shade", Hint::Color)
+        .hint("UiFade.seconds", Hint::Range(0.0, 2.0));
     registry
         .register::<UiElement>("UiElement")
         .register::<UiList>("UiList")
@@ -240,14 +257,37 @@ fn register(registry: &mut Registry) {
 
 /// Tells an element and everything it is inside of, so that one script can
 /// take care of a whole menu.
-fn report(state: Res<UiState>, parents: Query<&ChildOf>, mut events: ResMut<ScriptEvents>) {
+fn report(
+    state: Res<UiState>,
+    parents: Query<&ChildOf>,
+    texts: Query<&UiText>,
+    choices: Query<&UiChoice>,
+    mut events: ResMut<ScriptEvents>,
+) {
+    let written = |entity| {
+        let text = texts.get(entity).map(|text| text.text.clone());
+        text.unwrap_or_default()
+    };
     for event in &state.events {
-        let (name, entity, arguments) = match *event {
-            UiEvent::Clicked(entity) => ("on_click", entity, vec![entity.into()]),
-            UiEvent::Changed(entity, value) => {
-                ("on_change", entity, vec![entity.into(), value.into()])
+        let (name, entity, more) = match *event {
+            UiEvent::Clicked(entity) => ("on_click", entity, vec![]),
+            UiEvent::Changed(entity, value) => ("on_change", entity, vec![value.into()]),
+            UiEvent::Toggled(entity, on) => ("on_toggle", entity, vec![on.into()]),
+            UiEvent::Chose(entity, index) => {
+                let text = choices.get(entity).map(|choice| choice.text().to_string());
+                let text = text.unwrap_or_default();
+                (
+                    "on_choose",
+                    entity,
+                    vec![(index as f64).into(), text.into()],
+                )
             }
+            UiEvent::Typed(entity) => ("on_type", entity, vec![written(entity).into()]),
+            UiEvent::Submitted(entity) => ("on_submit", entity, vec![written(entity).into()]),
+            UiEvent::Closed(entity) => ("on_close", entity, vec![]),
         };
+        let mut arguments = vec![entity.into()];
+        arguments.extend(more);
         for target in std::iter::once(entity).chain(parents.iter_ancestors(entity)) {
             events.0.push(ScriptEvent {
                 target,
@@ -307,6 +347,32 @@ fn functions(api: &mut ScriptApi) {
             Ok(())
         },
     )
+    .function(
+        "ui.theme",
+        "[name], [changes]",
+        "Changes the theme of the whole interface: `ui.theme(\"Candy\")`, or only some of it: `ui.theme(nil, { corner = 20 })`. The names are Midnight, Daylight, Candy, Terminal, Parchment and Contrast, and the fields those of a UiTheme",
+        |world, args| {
+            let theme = match args.get(0) {
+                Data::Nil => {
+                    let theme = &world.resource::<real_ui::GameTheme>().0;
+                    ThemeFile::of(world, theme)?
+                }
+                _ => {
+                    let name = args.text(0)?;
+                    let theme = ThemeFile::ready_made(name);
+                    theme.ok_or_else(|| {
+                        format!("there is no theme `{name}`, only {}", THEMES.join(", "))
+                    })?
+                }
+            };
+            let nothing = Data::Map(Default::default());
+            let changes = match args.get(1) {
+                Data::Nil => &nothing,
+                changes => changes,
+            };
+            change_theme(world, theme, changes)
+        },
+    )
     .get("text", "What a UiText or a Text2d says", |world, entity| {
         if let Some(text) = world.get::<Text2d>(entity) {
             return Ok(text.text.clone());
@@ -363,6 +429,53 @@ fn functions(api: &mut ScriptApi) {
         let value = args.number(0)?.clamp(0.0, 1.0);
         change::<UiBar>(world, entity, "UiBar", |part| part.value = value)
     })
+    .get("on", "Whether a UiToggle, such as a switch, a checkbox or a tab, is on", |world, entity| {
+        Ok(part::<UiToggle>(world, entity, "UiToggle")?.on)
+    })
+    .set("on", |world, entity, args| {
+        let on = args.flag(0)?;
+        part::<UiToggle>(world, entity, "UiToggle")?;
+        real_ui::set_toggle(world, entity, on);
+        Ok(())
+    })
+    .get("choice", "Which option of a UiChoice is chosen, counted from 0", |world, entity| {
+        Ok(part::<UiChoice>(world, entity, "UiChoice")?.chosen as f64)
+    })
+    .set("choice", |world, entity, args| {
+        let chosen = args.number(0)?.max(0.0) as u32;
+        let count = part::<UiChoice>(world, entity, "UiChoice")?.options.len() as u32;
+        if chosen >= count {
+            return Err(format!("it has {count} options, counted from 0, and so no {chosen}"));
+        }
+        change::<UiChoice>(world, entity, "UiChoice", |part| part.chosen = chosen)
+    })
+    .get("scroll", "How many units a UiScroll was moved", |world, entity| {
+        Ok(part::<UiScroll>(world, entity, "UiScroll")?.position)
+    })
+    .set("scroll", |world, entity, args| {
+        let position = args.number(0)?.max(0.0);
+        world.resource_mut::<UiState>().stop_scrolling(entity);
+        change::<UiScroll>(world, entity, "UiScroll", |part| part.position = position)
+    })
+    .get("writing", "Whether the player writes in this UiField", |world, entity| {
+        Ok(world.resource::<UiState>().writing() == Some(entity))
+    })
+    .set("writing", |world, entity, args| {
+        let writing = args.flag(0)?;
+        part::<UiField>(world, entity, "UiField")?;
+        world.resource_scope(|world, mut state: Mut<UiState>| {
+            state.write_in(world, entity, writing);
+        });
+        Ok(())
+    })
+    .method("fade", "opacity, [seconds]", "Changes the opacity of an interface element and everything inside over some time, or 0.3 seconds: `panel:fade(0)`", |world, entity, args| {
+        let (opacity, seconds) = (args.number(0)?.clamp(0.0, 1.0), args.maybe_number(1)?);
+        part::<UiElement>(world, entity, "UiElement")?;
+        world.resource_scope(|world, mut state: Mut<UiState>| {
+            state.fade(world, entity, opacity, seconds.unwrap_or(0.3));
+        });
+        Ok(())
+    })
     .get("hovered", "Whether the mouse is over this button or slider, or keys or a gamepad chose it. For buttons that show it in their own way", |world, entity| {
         let state = world.resource::<UiState>();
         Ok(state.hovered == Some(entity) || state.focused == Some(entity))
@@ -387,6 +500,78 @@ fn functions(api: &mut ScriptApi) {
 mod tests {
     use super::*;
     use real_script::{Script, ScriptFiles, Scripts};
+
+    /// Everything that ready-made parts tell a script, and the other way round.
+    #[test]
+    fn scripts_use_ready_made_parts() {
+        let mut app = App::new();
+        app.insert_resource(real_audio::Audio::silent());
+        app.add_plugin(crate::plugin);
+        let text = r#"
+            local Menu = {}
+            local heard = {}
+            local function add(...) heard[#heard + 1] = table.concat({...}, " ") end
+            function Menu:start()
+                self.switch = spawn("ui switch", vec(0, 0))
+                self.switch.parent = self.entity
+                self.choice = spawn("ui stepper")
+                self.choice.parent = self.entity
+                self.choice:set("UiElement", { position = vec(0, 100) })
+                self.choice:set("UiChoice", { options = { "Red", "Green" } })
+                self.choice.choice = 0
+                self.field = spawn("ui text field")
+                self.field.parent = self.entity
+                self.field:set("UiElement", { position = vec(0, 200) })
+                assert(not pcall(function() self.choice.choice = 2 end))
+                ui.theme("candy", { corner = 3 })
+                ui.theme(nil, { depth = 1 })
+                assert(not pcall(ui.theme, "nonsense"))
+                self.switch.on = false
+                ui.focus(self.switch)
+                self.entity:fade(0.5, 0)
+            end
+            function Menu:on_toggle(part, on) add("toggle", tostring(on)) end
+            function Menu:on_choose(part, index, text) add("choose", index, text) end
+            function Menu:on_type(part, text) add("type", text) end
+            function Menu:on_submit(part, text)
+                add("submit", text)
+                self.entity.name = table.concat(heard, ", ")
+            end
+            function Menu:on_click(part)
+                if part == self.choice then self.field.writing = true end
+            end
+            return Menu
+        "#;
+        app.world
+            .resource_mut::<ScriptFiles>()
+            .set("menu.lua", text);
+        let scripts = Scripts(vec![Script::new("menu.lua")]);
+        let menu = app.world.spawn((UiElement::default(), scripts)).id();
+        app.tick(0.01);
+        app.tick(0.01);
+        for key in [KeyCode::Enter, KeyCode::ArrowDown, KeyCode::Enter] {
+            app.world.resource_mut::<Input>().set_key(key, true);
+            app.tick(0.01);
+            app.world.resource_mut::<Input>().set_key(key, false);
+            app.tick(0.01);
+        }
+        app.world.resource_mut::<Input>().type_text("Ada");
+        app.tick(0.01);
+        let enter = real_engine::input::Typed::Key {
+            key: KeyCode::Enter,
+            shift: false,
+            command: false,
+        };
+        app.world.resource_mut::<Input>().typed.push(enter);
+        app.tick(0.01);
+        let heard = app.world.get::<Name>(menu).map(|name| name.as_str());
+        let all = "toggle true, choose 1.0 Green, type Ada, submit Ada";
+        assert_eq!(heard, Some(all));
+        assert_eq!(app.world.get::<UiElement>(menu).unwrap().opacity, 0.5);
+        let theme = &app.world.resource::<real_ui::GameTheme>().0;
+        assert_eq!((theme.corner, theme.depth), (3.0, 1.0));
+        assert_eq!(theme.motion, 0.09, "the rest is from Candy");
+    }
 
     /// One script on a menu hears about the buttons inside.
     #[test]

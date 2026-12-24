@@ -74,8 +74,8 @@ the game runs, and shows one as soon as its surface differs by less than about a
 pixel. There is nothing to set up. In a test with 1600 trees and barrels, this
 left out seven of ten triangles, and the picture stayed the same to the eye.
 
-Water, snow, grass and ground keep all their points, because waves and trails
-move them. A low-poly version made by hand still helps: it can be much simpler,
+Water, snow and ground keep all their points, because waves and trails move them.
+Grass [thins out](landscape.md#large-meadows) instead. A low-poly version made by hand still helps: it can be much simpler,
 and it gives a game its low-poly style.
 
 ## Low-poly versions and quality
@@ -92,7 +92,8 @@ and stays below 50 pictures a second. First it draws a 3D picture smaller, down
 to 60 percent of the usual width and height, and stretches it. Texts, buttons
 and flat games stay sharp. After ten fast seconds it tries a larger picture
 again, and waits longer each time that was too much. If a smaller picture is not
-enough, or does not help, the quality steps down one level. It never steps up by
+enough, or does not help, the quality steps down one level. Below 25
+pictures a second it does not wait and steps down every few seconds. It never steps up by
 itself, except in browsers on phones and tablets: there a game starts on Low with a
 small picture, and goes up to Medium and High while it stays fast. 2D games start with
 the full picture there too, and only get smaller if the phone is too slow. **Details** shows how much is drawn now, and a resolution that you chose
@@ -111,11 +112,11 @@ medium, high and ultra, and `"auto"` lets the part go with the quality again.
 | Part | What it changes |
 | --- | --- |
 | `resolution` | How much of the width and height is drawn: 50, 75 or 100 percent. Auto lowers it only when it was not set |
-| `antialiasing` | Edges without stairs: off, a fast filter (low), four samples per pixel (high), or both and drawn larger (ultra) |
+| `antialiasing` | Edges without stairs: off, a fast filter (low), four samples per pixel (high), or both and drawn larger (ultra). The qualities Low and Medium leave it off, High and Ultra use four samples |
 | `shadows` | How sharp shadows are and how far they reach, or none |
 | `water` | Ripples, foam, and the light that waves throw on the ground |
 | `snow` | Bumps, cracks deep in the ice, and glitter |
-| `plants` | How much grass is drawn |
+| `plants` | How much grass is drawn, and how far away it [thins out](landscape.md#large-meadows) |
 | `ground` | Stones that stand out, from high on, and from farther away with ultra |
 | `soft edges` | Colors run into each other where things touch. Off with every quality, because it costs a lot |
 | `corner shade` | Darker corners, off or high |
@@ -173,6 +174,28 @@ The object stays where it is, with its place in the hierarchy and the objects
 inside it. It keeps its name, unless that was the name of the old model, then
 it gets the new one. Components you added stay. Components that changed one of
 the old prefab's own are left out, so the new one shows as it was made.
+
+## Editing a prefab
+
+Double-click a prefab under Assets, or choose **Edit prefab** in the inspector
+or the right-click menu of an object made from it. The editor then shows the
+prefab instead of the scene, with a blue bar on top and a blue frame around the
+view. Everything works as in a scene, undo too.
+
+- **Save prefab** (Ctrl+S) writes the file. Every copy shows the change, in all
+  scenes.
+- **Back** returns to the scene as you left it, unsaved changes included. If the
+  prefab has unsaved changes, the editor asks first.
+- A prefab inside the prefab opens the same way. The bar shows the path, and
+  Back goes one step at a time.
+
+A copy keeps what was changed on it alone. That counts for whole components: a
+copy whose light you made red keeps its light, and follows the prefab in
+everything else. Its place, turn and size are always its own.
+
+A prefab cannot contain itself, not through another prefab either. Undo in the
+scene does not take back a saved prefab: open it again to change it back. The
+game cannot be played while a prefab is open. Models cannot be edited this way.
 
 ## Solid models
 

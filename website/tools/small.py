@@ -20,17 +20,27 @@ def small(path, into, width):
 
 
 for path in [*images.glob("*.webp"), *images.glob("docs/*.webp")]:
-    if path.stem.endswith(("-small", "-middle")):
+    if path.stem.endswith(("-small", "-middle", "-tiny")):
         continue
     small(path, path.with_name(f"{path.stem}-small.webp"), 1000)
 
 small(images / "landscape.webp", images / "landscape-middle.webp", 1600)
 small(images / "landscape-low-poly.webp", images / "landscape-low-poly-middle.webp", 1600)
 
+small(images / "platformer.webp", images / "platformer-middle.webp", 1440)
+
+# Pictures that computers show in a third of the page or less.
+for path in [*site.glob("clips/*.webp"), *images.glob("level-*.webp"), images / "roads.webp"]:
+    if path.stem.endswith(("-small", "-tiny")):
+        continue
+    width = 1200 if path.stem == "skies" else 400
+    small(path, path.with_name(f"{path.stem}-tiny.webp"), width)
+
 # One picture for each guide on the page that lists them.
 THUMBNAILS = {
     "projects": "img/docs/games", "assistant": "img/assistant", "assistant-tools": "clips/docs/camp",
-    "scripting": "img/docs/script", "csharp": "img/docs/new-csharp", "rust": "img/docs/marble", "script-api": "clips/docs/easing",
+    "scripting": "img/docs/script", "csharp": "img/docs/new-csharp",
+    "javascript": "img/docs/new-javascript", "rust": "img/docs/marble", "script-api": "clips/docs/easing",
     "models": "img/docs/models", "animation": "clips/docs/movements", "2d": "clips/docs/lamp", "landscape": "img/landscape",
     "worlds": "img/worlds", "interface": "clips/docs/menu", "questions": "img/share",
 }

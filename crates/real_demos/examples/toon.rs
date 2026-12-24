@@ -11,7 +11,7 @@ use real_scene::{spawn_one, SceneEntity};
 struct Spins;
 
 /// Where the pictures are taken from, and what they look at.
-const VIEWS: [(&str, Vec3, Vec3); 6] = [
+const VIEWS: [(&str, Vec3, Vec3); 7] = [
     ("all", Vec3::new(-1.0, 4.4, 17.0), Vec3::new(-1.0, 1.7, 0.0)),
     ("looks", Vec3::new(0.0, 2.1, 8.2), Vec3::new(0.0, 1.15, 0.0)),
     (
@@ -25,6 +25,12 @@ const VIEWS: [(&str, Vec3, Vec3); 6] = [
         Vec3::new(0.0, 1.4, -4.0),
     ),
     ("far", Vec3::new(0.0, 16.0, 46.0), Vec3::new(0.0, 1.0, 0.0)),
+    // A polished floor with toon things, and shiny ones that have an outline.
+    (
+        "mirror",
+        Vec3::new(19.0, 1.7, 7.4),
+        Vec3::new(19.0, 0.6, 0.0),
+    ),
     // At night, with lamps.
     (
         "night",
@@ -104,6 +110,18 @@ fn game(app: &mut App) {
                 .with_rotation(Quat::from_rotation_y(0.6));
             place(mesh, look.clone(), transform, mesh == "cube");
         }
+    }
+    let floor = Material::lit(srgb(0.30, 0.34, 0.42)).metallic_roughness(0.0, 0.05);
+    let at = Transform::from_xyz(19.0, 0.02, 0.0).with_scale(Vec3::new(9.0, 0.04, 7.0));
+    place("cube", floor, at, false);
+    let shiny = Material::lit(srgb(0.95, 0.75, 0.35)).metallic_roughness(1.0, 0.1);
+    for (x, mesh, material) in [
+        (16.6, "sphere", Material::toon(srgb(0.96, 0.45, 0.30))),
+        (18.2, "cube", Material::toon(srgb(0.30, 0.68, 0.95))),
+        (19.8, "sphere", shiny.clone().with_outline(Vec3::ZERO, 4.0)),
+        (21.4, "sphere", shiny),
+    ] {
+        place(mesh, material, Transform::from_xyz(x, 0.6, 0.0), false);
     }
     // A street of plain houses.
     let walls = [

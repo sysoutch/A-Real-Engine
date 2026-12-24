@@ -11,10 +11,10 @@
 // the game of letters too.
 const FLAT = ["shadows", "water", "snow", "plants", "ground", "soft edges", "corner shade", "reflections", "clouds", "models", "textures"];
 const games = {
-  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 35386018, back: "#c3d4dd", escape: true },
-  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 17904622, back: "#63abee", without: FLAT, touch: { sides: true, jump: true } },
-  glyph_mine: { name: "Glyph Mine", size: 26013256, back: "#050406", dark: true, ascii: true, escape: true, without: [...FLAT, "resolution"], parts: { resolution: "high" } },
-  landscape: { name: "Landscape", style: "low poly", size: 14007231, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
+  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 37304276, back: "#c3d4dd", escape: true },
+  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 18037264, back: "#63abee", without: FLAT, touch: { sides: true, jump: true } },
+  glyph_mine: { name: "Glyph Mine", size: 27931688, back: "#050406", dark: true, ascii: true, escape: true, without: [...FLAT, "resolution"], parts: { resolution: "high" } },
+  landscape: { name: "Landscape", style: "low poly", size: 14167484, back: "#9abbdb", mouse: true, sky: true, touch: { stick: true, places: 10 } },
 };
 
 const parameters = new URLSearchParams(location.search);
@@ -126,11 +126,11 @@ const remember = (name, value) => {
 // "shadows=low;glow=off", as the engine writes and reads it.
 const readParts = (text) => new Map((text ?? "").split(";").filter((part) => part.includes("=")).map((part) => part.split("=")));
 
-// The quality the visitor chose last, or what suits the device: a phone
-// starts with "auto", which starts low there and goes up while the game is fast.
+// The quality the visitor chose last, or "auto": on a phone it starts low and goes
+// up while the game is fast, on a computer it starts high and goes down.
 function quality() {
   const saved = recall("quality");
-  return QUALITIES.some(([name]) => name === saved) ? saved : fingers ? "auto" : "high";
+  return QUALITIES.some(([name]) => name === saved) ? saved : "auto";
 }
 // The game reads this from the page, see `follow_page_quality` in the engine.
 document.documentElement.dataset.quality = parameters.get("quality") ?? quality();
@@ -194,6 +194,46 @@ function mute(yes) {
   silence.title = yes ? "Turn the sound on" : "Turn the sound off";
 }
 mute(muted);
+
+// Full screen, without the browser's address bar. Browsers allow that only
+// after a touch or a click, so a phone goes there with the first touch, and
+// again with the next one after the screen was left. The button ends that for
+// good. iPhones let no page do this: there it takes "Add to Home Screen".
+const root = document.documentElement;
+const fill = root.requestFullscreen ?? root.webkitRequestFullscreen;
+const isFull = () => !!(document.fullscreenElement ?? document.webkitFullscreenElement);
+const wholeScreen = Object.assign(document.createElement("button"), { id: "full", type: "button" });
+let wantsFull = fingers && recall("full") !== "no";
+function goFull() {
+  // Some browsers answer with a promise. One may refuse: the game goes on.
+  if (!isFull()) fill.call(root, { navigationUI: "hide" })?.catch?.(() => {});
+}
+function showFull() {
+  const full = isFull();
+  wholeScreen.replaceChildren(icon(full ? "corners-in" : "corners-out"), ...inLetters("Full screen"));
+  wholeScreen.setAttribute("aria-label", "Full screen");
+  wholeScreen.setAttribute("aria-pressed", String(full));
+  wholeScreen.title = full ? "Leave the full screen" : "Full screen";
+}
+// Inside the website's page, the page has a button of its own for this.
+const canFill = window.top === window && !!fill && (document.fullscreenEnabled ?? document.webkitFullscreenEnabled);
+if (canFill) {
+  showFull();
+  for (const type of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(type, showFull);
+  wholeScreen.addEventListener("click", () => {
+    wantsFull = !isFull() && fingers;
+    if (fingers) remember("full", wantsFull ? "yes" : "no");
+    if (isFull()) (document.exitFullscreen ?? document.webkitExitFullscreen).call(document);
+    else goFull();
+  });
+  // Before the game, which may keep the touch to itself. Not on what opens a
+  // list or leads away.
+  for (const type of ["touchend", "click"]) {
+    window.addEventListener(type, (event) => {
+      if (wantsFull && !event.target.closest?.("#full, a, select")) goFull();
+    }, { capture: true, passive: true });
+  }
+}
 
 // The window with all settings, folded away behind a button.
 function showSettings(canvas) {
@@ -380,11 +420,12 @@ function showPanel(canvas) {
     mute(!muted);
     if (event.detail > 0) canvas?.focus();
   });
-  for (const part of [settings, toggle, silence]) {
+  for (const part of [settings, toggle, silence, wholeScreen]) {
     for (const type of ["keydown", "keyup"]) part.addEventListener(type, (event) => event.stopPropagation());
   }
   const row = Object.assign(document.createElement("div"), { id: "row" });
   row.append(speed, toggle, silence);
+  if (canFill) row.append(wholeScreen);
   // On a page of its own, a way back to the website.
   if (window.top === window) {
     const back = Object.assign(document.createElement("a"), { id: "back", href: "../" });

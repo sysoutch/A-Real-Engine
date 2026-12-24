@@ -32,7 +32,9 @@ impl Tour {
             .iter(world)
             .filter(|(_, name)| name.as_str() == wanted)
             .filter_map(|(entity, _)| state.area(entity));
-        areas.next().expect(wanted).center()
+        let area = areas.next();
+        area.unwrap_or_else(|| panic!("{wanted} is not on the screen"))
+            .center()
     }
 
     /// Moves the mouse over a button.

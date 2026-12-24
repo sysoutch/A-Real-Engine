@@ -1,6 +1,7 @@
 # Scripting
 
-Scripts are written in Lua 5.4, or in [C#](csharp.md). This page is about Lua.
+Scripts are written in Lua 5.4, in [JavaScript or TypeScript](javascript.md), or
+in [C#](csharp.md). This page is about Lua.
 Scripts are files in the project that end in `.lua`. All functions are listed in [script functions](script-api.md), and
 `games/coin_rush` is a complete small game with five levels, menus and saved
 progress.
@@ -49,6 +50,11 @@ return Player
 | `on_click(button)` | A button of the interface was pressed: this object, or one inside of it |
 | `on_animation_end(name)` | An animation that does not repeat is over, here or on something that belongs to this object |
 | `on_change(bar, value)` | The player moved a slider, in the same way |
+| `on_toggle(part, on)` | The player turned a switch, a checkbox or a tab on or off |
+| `on_choose(part, index, text)` | The player chose another option of a choice, counted from 0 |
+| `on_type(field, text)` | The player changed what is written in a text field |
+| `on_submit(field, text)` | The player ended writing with Enter |
+| `on_close(window)` | A window of the interface was closed |
 
 ## Vectors
 
@@ -95,6 +101,36 @@ end, { ease = "bounce", done = function() print("there") end })
 (goes a little too far) or `"bounce"`.
 
 [![Six balls move from side to side at the same time, each with another easing, with the name of it next to the ball](../clips/docs/easing.webp "The six kinds of `ease`, started at the same moment.")](../clips/docs/easing.mp4)
+
+## Loading
+
+Before a game starts, it loads the images and models of its first scene. The
+others follow while it runs, so a large game starts as fast as a small one. They
+can be used from the start, but they are not shown until they are there. If only
+the low-poly version of a model is there, it stands in for the full one.
+
+`scene.load` waits: this scene goes on until the other one is loaded, and then
+changes without a stop. To make that wait short, or to show it, tell the engine
+early where the player will go:
+
+```lua
+function Door:start()
+	loading.start("cave")
+end
+
+function Door:update()
+	print(math.floor(loading.progress("cave") * 100) .. " %")
+end
+
+function Door:on_touch(other)
+	scene.load("cave")
+end
+```
+
+The same works for a prefab, a model or an image, such as a large enemy that
+comes later: `loading.is_ready` says whether it would show right away. The engine finds out what a scene needs from the names in its file
+and in its prefabs, materials and scripts. A name that a script puts together
+from parts is not found: call `loading.start` for it.
 
 ## Animations
 
@@ -212,4 +248,4 @@ app.world.resource_mut::<ScriptApi>().function(
 );
 ```
 
-[Games in Rust](rust.md#functions-for-lua-and-c) shows where this code goes.
+[Games in Rust](rust.md#functions-for-scripts) shows where this code goes.

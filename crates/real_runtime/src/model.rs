@@ -12,7 +12,38 @@ use serde::{Deserialize, Serialize};
 /// Makes a model usable: as the prefab `name`, and its parts as the assets
 /// "name#part". Doing it again replaces them.
 pub fn add_model(world: &mut World, name: &str, bytes: &[u8]) -> Result<(), String> {
-    let model = Model::from_bytes(bytes)?;
+    insert_model(world, name, ReadModel::new(Model::from_bytes(bytes)?))
+}
+
+/// A model with all that takes time done, so that only its parts have to be
+/// put in their places.
+pub(crate) struct ReadModel {
+    model: Model,
+    /// For some meshes, how they look in the low-poly style. Painted corners
+    /// blend into each other, which that does not want: there every triangle
+    /// gets one color.
+    flat: Vec<Option<Mesh>>,
+}
+
+impl ReadModel {
+    pub fn new(model: Model) -> Self {
+        let flat = model.meshes.iter().enumerate().map(|(index, (_, mesh))| {
+            let has_picture = model.nodes.iter().any(|node| {
+                let material = node.material.filter(|_| node.mesh == Some(index));
+                material.is_some_and(|material| model.materials[material].1.texture.is_some())
+            });
+            (!has_picture && mesh.has_blended_colors()).then(|| mesh.faceted())
+        });
+        Self {
+            flat: flat.collect(),
+            model,
+        }
+    }
+}
+
+/// Does what [`add_model`] says.
+pub(crate) fn insert_model(world: &mut World, name: &str, read: ReadModel) -> Result<(), String> {
+    let ReadModel { model, flat } = read;
     let full = |part: &str| format!("{name}#{part}");
 
     let mut images = world.resource_mut::<Assets<Image>>();
@@ -22,9 +53,7 @@ pub fn add_model(world: &mut World, name: &str, bytes: &[u8]) -> Result<(), Stri
     }
     let mut materials = world.resource_mut::<Assets<Material>>();
     let mut material_names = Vec::new();
-    let mut textured = Vec::new();
     for (part, read) in model.materials {
-        textured.push(read.texture.is_some());
         let image = |index: Option<usize>| index.map(|index| handles[index]);
         let material = Material {
             texture: image(read.texture),
@@ -38,15 +67,9 @@ pub fn add_model(world: &mut World, name: &str, bytes: &[u8]) -> Result<(), Stri
     }
     let mut meshes = world.resource_mut::<Assets<Mesh>>();
     let mut mesh_names = Vec::new();
-    // Painted corners blend into each other, which the low-poly style does not
-    // want: there every triangle gets one color.
     let mut flat_meshes = Vec::new();
-    for (index, (part, mesh)) in model.meshes.into_iter().enumerate() {
-        let has_picture = model.nodes.iter().any(|node| {
-            let material = node.material.filter(|_| node.mesh == Some(index));
-            material.is_some_and(|material| textured[material])
-        });
-        let flat = (!has_picture && mesh.has_blended_colors()).then(|| meshes.add(mesh.faceted()));
+    for ((part, mesh), flat) in model.meshes.into_iter().zip(flat) {
+        let flat = flat.map(|flat| meshes.add(flat));
         flat_meshes.push((meshes.add_named(full(&part), mesh), flat));
         mesh_names.push(full(&part));
     }
@@ -221,6 +244,12 @@ impl Default for MeshCollider {
 #[derive(Component)]
 struct Made;
 
+/// Some meshes of a [`MeshCollider`] are not loaded yet.
+#[derive(Component)]
+struct Unfinished;
+
+type IsToDo = Or<(Changed<MeshCollider>, With<Unfinished>)>;
+
 /// Colliders that were added by hand stay as they are.
 type CanBeSolid = Or<(Without<Collider>, With<Made>)>;
 
@@ -230,17 +259,27 @@ pub(crate) fn plugin(app: &mut App) {
 
 fn make_solid(
     mut commands: Commands,
-    changed: Query<(Entity, &MeshCollider), Changed<MeshCollider>>,
+    changed: Query<(Entity, Ref<MeshCollider>), IsToDo>,
     children: Query<&Children>,
-    shown: Query<&MeshRenderer, CanBeSolid>,
+    shown: Query<(&MeshRenderer, Has<Made>), CanBeSolid>,
     meshes: Res<Assets<Mesh>>,
 ) {
     for (root, settings) in &changed {
+        let mut unfinished = false;
         for entity in std::iter::once(root).chain(children.iter_descendants(root)) {
-            let mesh = shown.get(entity).ok();
-            let Some(mesh) = mesh.and_then(|renderer| meshes.get(renderer.mesh)) else {
+            let Ok((renderer, is_made)) = shown.get(entity) else {
                 continue;
             };
+            let Some(mesh) = meshes.get(renderer.mesh) else {
+                continue;
+            };
+            if mesh.indices.is_empty() {
+                unfinished = true;
+                continue;
+            }
+            if is_made && !settings.is_changed() {
+                continue;
+            }
             let points = mesh.vertices.iter().map(|vertex| vertex.position.into());
             let points: Vec<Vec3> = points.collect();
             let shape = match settings.shape {
@@ -256,6 +295,10 @@ fn make_solid(
             collider.sensor = settings.sensor;
             commands.entity(entity).insert((collider, Made));
         }
+        match unfinished {
+            true => commands.entity(root).insert(Unfinished),
+            false => commands.entity(root).remove::<Unfinished>(),
+        };
     }
 }
 

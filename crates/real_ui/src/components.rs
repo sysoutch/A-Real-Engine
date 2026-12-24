@@ -120,6 +120,9 @@ pub struct UiList {
     pub gap: f32,
     /// Across the direction.
     pub align: Align,
+    /// Starts a new row where there is no more room to the right. The list needs
+    /// a width for that.
+    pub wrap: bool,
 }
 
 impl Default for UiList {
@@ -128,6 +131,7 @@ impl Default for UiList {
             direction: Direction::Down,
             gap: 12.0,
             align: Align::Center,
+            wrap: false,
         }
     }
 }

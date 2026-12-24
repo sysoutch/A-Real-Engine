@@ -1,0 +1,288 @@
+//! Brings large meshes and images to the graphics card while the game runs.
+//! What has to be worked out for them happens in the background, and the bytes
+//! are spread over several pictures, so no picture takes longer than others.
+
+use std::collections::{HashSet, VecDeque};
+use std::sync::Arc;
+
+use bevy_ecs::prelude::Resource;
+use glam::Vec3;
+
+use super::culling::{cut, Piece};
+use super::plants::Plants;
+use super::texture::{Levels, Purpose, Sending};
+use super::{Image, Material, Mesh, Vertex};
+use crate::assets::Handle;
+use crate::background::{Task, Worker};
+
+/// How long the work itself may take in each picture, in milliseconds. Only
+/// browsers do it between pictures.
+const WORK_FOR: f32 = 3.0;
+/// How many bytes are sent with each picture.
+const BYTES_PER_PICTURE: usize = 4 << 20;
+/// Meshes and images with fewer bytes are sent right away, as long as all of
+/// them in one picture have fewer than that.
+const SMALL: usize = 200_000;
+const SMALL_TOGETHER: usize = 1 << 20;
+/// Flat pictures have no smaller copies to make, so only sending them counts.
+const SMALL_PICTURE: usize = BYTES_PER_PICTURE;
+
+/// Something that can be brought to the graphics card.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Upload {
+    Mesh(Handle<Mesh>),
+    /// Together with its images.
+    Material(Handle<Material>),
+    /// For sprites and the interface.
+    Picture(Handle<Image>),
+}
+
+/// Games with a window have this. In them, large things that are new come to
+/// the graphics card little by little and show once they are there. Only the
+/// first picture waits for everything.
+#[derive(Resource, Debug, Default)]
+pub struct Uploads {
+    pub(super) wanted: Vec<Upload>,
+    pub(super) there: HashSet<Upload>,
+}
+
+impl Uploads {
+    /// Brings things to the graphics card before anything shows them. Gives
+    /// whether all of them are there. Ask again after the next picture. Their
+    /// files have to be loaded: nobody waits for an image that is still empty.
+    pub fn bring(&mut self, all: impl IntoIterator<Item = Upload>) -> bool {
+        self.wanted = all.into_iter().collect();
+        self.wanted.retain(|upload| !self.there.contains(upload));
+        self.wanted.is_empty()
+    }
+}
+
+/// What is on its way: a mesh by the number the renderer has for it, or an
+/// image and what it is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(super) enum Key {
+    Mesh(u32),
+    Image(u32, Purpose),
+}
+
+/// A mesh with its triangles in the order that suits the renderer.
+pub(super) struct Sorted {
+    pub mesh: Arc<Mesh>,
+    /// In place of those of the mesh.
+    pub vertices: Option<Vec<Vertex>>,
+    pub indices: Option<Vec<u32>>,
+    pub pieces: Vec<Piece>,
+    pub plants: Option<Plants>,
+    /// Opposite corners of the box around it.
+    pub low: Vec3,
+    pub high: Vec3,
+}
+
+impl Sorted {
+    /// `thins` is for plants that thin out with the distance.
+    pub fn new(mesh: Arc<Mesh>, thins: bool) -> Self {
+        let corners = mesh.vertices.iter();
+        let corners = corners.map(|vertex| Vec3::from(vertex.position));
+        let mut sorted = Self {
+            low: corners.clone().reduce(Vec3::min).unwrap_or_default(),
+            high: corners.reduce(Vec3::max).unwrap_or_default(),
+            vertices: None,
+            indices: None,
+            pieces: Vec::new(),
+            plants: None,
+            mesh,
+        };
+        if thins {
+            let (plants, vertices, indices) = Plants::new(&sorted.mesh);
+            sorted.plants = Some(plants);
+            (sorted.vertices, sorted.indices) = (Some(vertices), Some(indices));
+        } else if let Some((indices, pieces)) = cut(&sorted.mesh) {
+            (sorted.indices, sorted.pieces) = (Some(indices), pieces);
+        }
+        sorted
+    }
+
+    pub fn vertices(&self) -> &[Vertex] {
+        self.vertices.as_ref().unwrap_or(&self.mesh.vertices)
+    }
+
+    pub fn indices(&self) -> &[u32] {
+        self.indices.as_ref().unwrap_or(&self.mesh.indices)
+    }
+}
+
+pub(super) fn bytes_of(mesh: &Mesh) -> usize {
+    size_of_val(&mesh.vertices[..]) + size_of_val(&mesh.indices[..])
+}
+
+pub(super) enum Work {
+    Mesh {
+        mesh: Arc<Mesh>,
+        thins: bool,
+        sorted: Option<Sorted>,
+    },
+    Image {
+        levels: Box<Levels>,
+        /// How many times it is halved to save memory.
+        steps: u32,
+        nearest: bool,
+    },
+}
+
+pub(super) struct Making {
+    pub key: Key,
+    pub version: u64,
+    pub work: Work,
+}
+
+impl Task for Making {
+    fn step(&mut self) -> bool {
+        match &mut self.work {
+            Work::Mesh {
+                mesh,
+                thins,
+                sorted,
+            } => {
+                *sorted = Some(Sorted::new(mesh.clone(), *thins));
+                true
+            }
+            Work::Image { levels, .. } => levels.step(),
+        }
+    }
+}
+
+/// Something that is complete on the graphics card, or a mesh that can be sent
+/// in one go.
+pub(super) enum Arrived {
+    Mesh {
+        number: u32,
+        version: u64,
+        sorted: Sorted,
+    },
+    Image {
+        key: (u32, Purpose),
+        version: u64,
+        steps: u32,
+        nearest: bool,
+        view: wgpu::TextureView,
+    },
+}
+
+/// An image that is being sent.
+struct Travelling {
+    key: (u32, Purpose),
+    version: u64,
+    steps: u32,
+    nearest: bool,
+    sending: Sending,
+}
+
+#[derive(Default)]
+pub(super) struct Arriving {
+    worker: Worker<Making>,
+    made: VecDeque<Making>,
+    travelling: Option<Travelling>,
+    coming: HashSet<Key>,
+    /// Could not be made, so nobody should wait for them.
+    broken: HashSet<Key>,
+    /// Bytes of small things that this picture sent right away.
+    small: usize,
+}
+
+impl Arriving {
+    /// Whether something new can be sent right away. If not, it has to be
+    /// [`added`](Self::add).
+    pub fn is_small(&mut self, key: Key, bytes: usize) -> bool {
+        let limit = match key {
+            Key::Image(_, Purpose::Picture) => SMALL_PICTURE,
+            _ => SMALL,
+        };
+        if self.coming.contains(&key) || bytes > limit {
+            return false;
+        }
+        // One always fits, or it would never be sent.
+        if self.small > 0 && self.small + bytes > SMALL_TOGETHER {
+            return false;
+        }
+        self.small += bytes;
+        true
+    }
+
+    /// `work` is only asked for if it is not on its way already.
+    pub fn add(&mut self, key: Key, version: u64, work: impl FnOnce() -> Work) {
+        if self.coming.insert(key) {
+            let work = work();
+            self.worker.add(Making { key, version, work });
+        }
+    }
+
+    pub fn is_broken(&self, key: Key) -> bool {
+        self.broken.contains(&key)
+    }
+
+    /// Goes on with everything. Call it once before each picture.
+    pub fn go_on(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) -> Vec<Arrived> {
+        self.small = 0;
+        for end in self.worker.collect(WORK_FOR) {
+            if end.broken {
+                log::error!("could not prepare {:?} for the graphics card", end.task.key);
+                self.broken.insert(end.task.key);
+            } else {
+                self.made.push_back(end.task);
+            }
+        }
+        let mut arrived = Vec::new();
+        let mut room = BYTES_PER_PICTURE;
+        while room > 0 {
+            if let Some(mut image) = self.travelling.take() {
+                room = room.saturating_sub(image.sending.go_on(queue, room));
+                if !image.sending.is_done() {
+                    self.travelling = Some(image);
+                    continue;
+                }
+                self.coming.remove(&Key::Image(image.key.0, image.key.1));
+                arrived.push(Arrived::Image {
+                    key: image.key,
+                    version: image.version,
+                    steps: image.steps,
+                    nearest: image.nearest,
+                    view: image.sending.texture.create_view(&Default::default()),
+                });
+                continue;
+            }
+            let Some(Making { key, version, work }) = self.made.pop_front() else {
+                break;
+            };
+            match (key, work) {
+                (Key::Mesh(number), Work::Mesh { sorted, .. }) => {
+                    self.coming.remove(&key);
+                    let Some(sorted) = sorted else { continue };
+                    room = room.saturating_sub(bytes_of(&sorted.mesh));
+                    arrived.push(Arrived::Mesh {
+                        number,
+                        version,
+                        sorted,
+                    });
+                }
+                (
+                    Key::Image(index, purpose),
+                    Work::Image {
+                        levels,
+                        steps,
+                        nearest,
+                    },
+                ) => {
+                    self.travelling = Some(Travelling {
+                        key: (index, purpose),
+                        version,
+                        steps,
+                        nearest,
+                        sending: Sending::new(device, *levels),
+                    });
+                }
+                _ => {}
+            }
+        }
+        arrived
+    }
+}

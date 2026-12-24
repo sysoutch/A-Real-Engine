@@ -1,0 +1,347 @@
+//! Describes the functions of the engine to code editors, in TypeScript's
+//! `.d.ts` format. The types are listed here, everything else comes from
+//! [`ScriptApi`]. A test in `real_demos` finds functions without types.
+
+use std::collections::BTreeMap;
+use std::fmt::Write;
+
+use real_engine::prelude::*;
+
+use crate::api::{Item, Kind, ScriptApi};
+use crate::core;
+
+/// What everything in `ScriptApi` takes and gives, under its name there.
+const FUNCTIONS: &[(&str, &str)] = &[
+    ("audio.music", "(sound: string, options?: { volume?: number; fade?: number; loop?: boolean }): void"),
+    ("audio.play", "(sound: string, options?: { volume?: number; pitch?: number; variation?: number; pan?: number; position?: Vector }): void"),
+    ("audio.set_volume", "(group: \"music\" | \"effects\" | \"voice\" | \"interface\", volume: number): void"),
+    ("audio.stop_music", "(fade?: number): void"),
+    ("camera.mouse", "(): Vector | null"),
+    ("camera.ray", "(pixels?: Vector): { origin: Vector; direction: Vector } | null"),
+    ("find", "(name: string): Entity | null"),
+    ("find_all", "(name: string): Entity[]"),
+    ("input.axis", "(negative: Key, positive: Key): number"),
+    ("input.cursor", "(): Vector"),
+    ("input.direction", "(): Vector"),
+    ("input.dragged", "(): Vector"),
+    ("input.fix_mouse_jumps", "(on: boolean): void"),
+    ("input.key", "(name: Key): boolean"),
+    ("input.key_pressed", "(name: Key): boolean"),
+    ("input.key_released", "(name: Key): boolean"),
+    ("input.lock_mouse", "(locked: boolean): void"),
+    ("input.mouse", "(button: MouseButton): boolean"),
+    ("input.mouse_moved", "(): Vector"),
+    ("input.mouse_pressed", "(button: MouseButton): boolean"),
+    ("input.mouse_released", "(button: MouseButton): boolean"),
+    ("input.pad", "(button: PadButton): boolean"),
+    ("input.pad_axis", "(axis: PadAxis): number"),
+    ("input.pad_pressed", "(button: PadButton): boolean"),
+    ("input.scroll", "(): number"),
+    ("input.touch", "(): boolean"),
+    ("loading.is_ready", "(name: string): boolean"),
+    ("loading.progress", "(name?: string): number"),
+    ("loading.start", "(name: string): void"),
+    ("particles.play", "(effect: string, place: Vector, options?: { scale?: number }): void"),
+    ("physics.at", "(place: Vector): Entity[]"),
+    ("physics.near", "(place: Vector, radius: number, ignore?: Entity | null): Entity[]"),
+    ("physics.raycast", "(origin: Vector, direction: Vector, distance?: number | null, ignore?: Entity | null): { object: Entity; point: Vector; normal: Vector; distance: number } | null"),
+    ("physics.set_gravity", "(gravity: Vector): void"),
+    ("platform", "(): \"windows\" | \"macos\" | \"linux\" | \"android\" | \"ios\" | \"web\""),
+    ("quality.auto", "(on: boolean): void"),
+    ("quality.get", "(): \"low\" | \"medium\" | \"high\" | \"ultra\""),
+    ("quality.is_auto", "(): boolean"),
+    ("quality.part", "(part: QualityPart): QualityDetail"),
+    ("quality.resolution", "(): number"),
+    ("quality.set", "(name: \"low\" | \"medium\" | \"high\" | \"ultra\"): void"),
+    ("quality.set_part", "(part: QualityPart, name: QualityDetail | \"auto\"): void"),
+    ("quality.textures", "(size: \"auto\" | \"full\" | \"half\" | \"quarter\"): void"),
+    ("quit", "(): void"),
+    ("save.read", "(name: string): any"),
+    ("save.write", "(name: string, value: unknown): void"),
+    ("scene.load", "(name: string): void"),
+    ("scene.name", "(): string"),
+    ("scene.restart", "(): void"),
+    ("sky.set", "(name: string): void"),
+    ("spawn", "(what: string | ({ name?: string } & Record<string, unknown>), position?: Vector | null, rotation?: Vector | null): Entity"),
+    ("style.get", "(): \"stylized\" | \"low poly\" | \"pixel art\""),
+    ("style.set", "(name: \"stylized\" | \"low poly\" | \"pixel art\"): void"),
+    ("time.delta", "(): number"),
+    ("time.now", "(): number"),
+    ("time.set_speed", "(speed: number): void"),
+    ("ui.focus", "(object?: Entity | null): void"),
+    ("ui.hovered", "(): boolean"),
+    ("ui.size", "(): Vector"),
+    ("ui.theme", "(name?: string | null, changes?: Record<string, unknown>): void"),
+    ("water.height", "(place: Vector): number | null"),
+];
+
+const PROPERTIES: &[(&str, &str)] = &[
+    ("animation", "string | null"),
+    ("animations", "string[]"),
+    ("children", "Entity[]"),
+    ("choice", "number"),
+    ("enabled", "boolean"),
+    ("forward", "Vector"),
+    ("grounded", "boolean"),
+    ("held", "boolean"),
+    ("held_at", "Vector | null"),
+    ("hovered", "boolean"),
+    ("icon", "string"),
+    ("mass", "number | null"),
+    ("name", "string"),
+    ("on", "boolean"),
+    ("opacity", "number"),
+    ("parent", "Entity | null"),
+    ("picture", "number"),
+    ("position", "Vector"),
+    ("right", "Vector"),
+    ("rotation", "Vector"),
+    ("scale", "Vector"),
+    ("scroll", "number"),
+    ("spin", "Vector"),
+    ("text", "string"),
+    ("up", "Vector"),
+    ("value", "number"),
+    ("velocity", "Vector"),
+    ("visible", "boolean"),
+    ("world_position", "Vector"),
+    ("writing", "boolean"),
+];
+
+const METHODS: &[(&str, &str)] = &[
+    ("animate", "(value: string, number: number | boolean): void"),
+    ("destroy", "(): void"),
+    ("emit", "(on: boolean): void"),
+    ("fade", "(opacity: number, seconds?: number): void"),
+    ("keep", "(): void"),
+    ("look_at", "(place: Vector): void"),
+    ("play", "(animation: string, options?: { fade?: number; speed?: number; loop?: boolean; restart?: boolean }): void"),
+    ("play_over", "(animation: string, options?: { part?: string; fade?: number; speed?: number; loop?: boolean }): void"),
+    ("push", "(impulse: Vector): void"),
+    ("set_force", "(force: Vector): void"),
+    ("stop_over", "(): void"),
+    ("teleport", "(place: Vector): void"),
+    ("trigger", "(value: string): void"),
+    ("turn", "(degrees: Vector): void"),
+    ("get", "(component: string): any"),
+    ("set", "(component: string, changes?: Record<string, unknown>): void"),
+    ("remove", "(component: string): void"),
+];
+
+/// "key_pressed" is `keyPressed` in JavaScript.
+fn camel_case(name: &str) -> String {
+    let mut parts = name.split('_');
+    let mut result = parts.next().unwrap_or_default().to_string();
+    for part in parts {
+        let mut letters = part.chars();
+        if let Some(first) = letters.next() {
+            result.extend(first.to_uppercase());
+            result += letters.as_str();
+        }
+    }
+    result
+}
+
+fn table(kind: Kind) -> &'static [(&'static str, &'static str)] {
+    match kind {
+        Kind::Function => FUNCTIONS,
+        Kind::Method => METHODS,
+        Kind::Get | Kind::Set => PROPERTIES,
+    }
+}
+
+fn known_type(item: &Item) -> Option<&'static str> {
+    let mut table = table(item.kind).iter();
+    table
+        .find(|(name, _)| *name == item.name)
+        .map(|(_, signature)| *signature)
+}
+
+/// The type of an item. Functions that a game adds have none in the list, and
+/// take anything.
+fn type_of(item: &Item) -> String {
+    if let Some(known) = known_type(item) {
+        return known.into();
+    }
+    if item.kind == Kind::Get {
+        return "any".into();
+    }
+    let parameters = item.parameters.split(',').map(str::trim);
+    let parameters = parameters.filter(|name| !name.is_empty()).map(|name| {
+        let bare = name.trim_matches(['[', ']']);
+        let bare = bare.replace(|c: char| !c.is_ascii_alphanumeric(), "_");
+        let optional = if name.starts_with('[') { "?" } else { "" };
+        format!("{bare}{optional}: any")
+    });
+    format!("({}): any", parameters.collect::<Vec<_>>().join(", "))
+}
+
+/// The help of an item, with the names that things have in JavaScript.
+fn help(item: &Item) -> String {
+    match (item.kind, item.name) {
+        (Kind::Function, "spawn") => {
+            return "Adds an object: the name of a prefab, or its components, such as \
+                    `spawn({ name: \"Box\", MeshRenderer: {} }, vec(0, 5, 0))`"
+                .into()
+        }
+        (Kind::Method, "set") => {
+            return "Changes some settings of a component, and adds it if it is missing: \
+                    `object.set(\"PointLight\", { intensity: 5 })`"
+                .into()
+        }
+        _ => {}
+    }
+    let text = item
+        .help
+        .replace("nil", "null")
+        .replace("a table with", "something with")
+        .replace("as a table", "as an object of JavaScript")
+        .replace("*/", "* /");
+    // Names of functions are in ` `, and so are values such as `"left x"`.
+    let parts = text.split('`').enumerate().map(|(index, part)| {
+        let is_name = index % 2 == 1 && !part.contains(['"', ' ']);
+        if is_name {
+            camel_case(part)
+        } else {
+            part.to_string()
+        }
+    });
+    parts.collect::<Vec<_>>().join("`")
+}
+
+/// Whether the engine's own list has a type for everything. For tests.
+pub fn without_types(api: &ScriptApi) -> Vec<&'static str> {
+    let unknown = |item: &&Item| known_type(item).is_none();
+    api.items()
+        .iter()
+        .filter(unknown)
+        .map(|item| item.name)
+        .collect()
+}
+
+fn choices(text: &mut String, name: &str, about: &str, names: &[&str]) {
+    let names: Vec<String> = names.iter().map(|name| format!("{name:?}")).collect();
+    let names = names.join(" | ");
+    writeln!(text, "/** {about} */\ndeclare type {name} = {names};\n").expect(NEVER_FAILS);
+}
+
+const NEVER_FAILS: &str = "writing to text never fails";
+
+fn sorted(api: &ScriptApi, kind: Kind) -> Vec<&Item> {
+    let mut items: Vec<&Item> = api
+        .items()
+        .iter()
+        .filter(|item| item.kind == kind)
+        .collect();
+    items.sort_by_key(|item| item.name);
+    items
+}
+
+fn is_writable(api: &ScriptApi, name: &str) -> bool {
+    let mut items = api.items().iter();
+    items.any(|item| item.kind == Kind::Set && item.name == name)
+}
+
+/// What a code editor has to know to suggest the engine's functions in
+/// JavaScript and TypeScript, as the content of a `.d.ts` file.
+pub fn type_definitions(api: &ScriptApi) -> String {
+    let mut text = String::from(
+        "// The functions of A Real Engine for JavaScript and TypeScript. Code editors read\n\
+         // this file, the engine does not. It is written anew by the engine's editor.\n\n",
+    );
+    choices(&mut text, "Key", "A key of the keyboard.", core::KEYS);
+    choices(
+        &mut text,
+        "MouseButton",
+        "A mouse button.",
+        core::MOUSE_BUTTONS,
+    );
+    choices(
+        &mut text,
+        "PadButton",
+        "A button of a gamepad.",
+        core::PAD_BUTTONS,
+    );
+    choices(
+        &mut text,
+        "PadAxis",
+        "A stick of a gamepad.",
+        core::PAD_AXES,
+    );
+    let parts = QualityPart::ALL.map(QualityPart::name);
+    choices(&mut text, "QualityPart", "A part of the picture.", &parts);
+    let details = ["off", "low", "medium", "high", "ultra"];
+    choices(&mut text, "QualityDetail", "How fine a part is.", &details);
+    text += include_str!("../../javascript/base.d.ts");
+
+    text += "\n/** An object of the game. */\ndeclare class Entity {\n  private constructor();\n";
+    for item in sorted(api, Kind::Get) {
+        let read_only = match is_writable(api, item.name) {
+            true => "",
+            false => "readonly ",
+        };
+        let (name, kind) = (camel_case(item.name), type_of(item));
+        writeln!(
+            text,
+            "  /** {} */\n  {read_only}{name}: {kind};",
+            help(item)
+        )
+        .expect(NEVER_FAILS);
+    }
+    for item in sorted(api, Kind::Method) {
+        let (name, kind) = (camel_case(item.name), type_of(item));
+        writeln!(text, "  /** {} */\n  {name}{kind};", help(item)).expect(NEVER_FAILS);
+    }
+    text += include_str!("../../javascript/entity.d.ts");
+    text += "}\n";
+
+    let mut groups: BTreeMap<&str, Vec<&Item>> = BTreeMap::new();
+    for item in sorted(api, Kind::Function) {
+        match item.name.split_once('.') {
+            Some((group, _)) => groups.entry(group).or_default().push(item),
+            None => {
+                let (name, kind) = (camel_case(item.name), type_of(item));
+                writeln!(
+                    text,
+                    "\n/** {} */\ndeclare function {name}{kind};",
+                    help(item)
+                )
+                .expect(NEVER_FAILS);
+            }
+        }
+    }
+    for (group, items) in groups {
+        writeln!(text, "\ndeclare const {}: {{", camel_case(group)).expect(NEVER_FAILS);
+        for item in items {
+            let name = item.name.split_once('.').map_or("", |(_, name)| name);
+            let (name, kind) = (camel_case(name), type_of(item));
+            writeln!(text, "  /** {} */\n  {name}{kind};", help(item)).expect(NEVER_FAILS);
+        }
+        text += "};\n";
+    }
+    text
+}
+
+/// Every function with its types, without explanations. For the documentation.
+pub fn signatures(api: &ScriptApi) -> String {
+    let mut text = String::new();
+    let mut functions = sorted(api, Kind::Function);
+    functions.sort_by_key(|item| (item.name.contains('.'), item.name));
+    for item in functions {
+        writeln!(text, "{}{}", camel_case(item.name), type_of(item)).expect(NEVER_FAILS);
+    }
+    text.push('\n');
+    for item in sorted(api, Kind::Get) {
+        let note = match is_writable(api, item.name) {
+            true => "",
+            false => " // read only",
+        };
+        let (name, kind) = (camel_case(item.name), type_of(item));
+        writeln!(text, "object.{name}: {kind}{note}").expect(NEVER_FAILS);
+    }
+    text.push('\n');
+    for item in sorted(api, Kind::Method) {
+        writeln!(text, "object.{}{}", camel_case(item.name), type_of(item)).expect(NEVER_FAILS);
+    }
+    text
+}

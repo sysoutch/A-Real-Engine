@@ -42,6 +42,7 @@ struct Globals {
     sky_glow: vec4<f32>,      // color around a low sun, strength
     sky_more: vec4<f32>,      // size of the sun, it is a moon, looks into clouds, brightness of the picture
     sky_image: vec4<f32>,     // how far the picture is turned, 0 to 1
+    plants: vec4<f32>,        // how many meters away plants begin to thin out, zero if they never do
     detail: vec4<f32>,        // water and snow: 0 low, 1 medium, 2 high; share of the blades of grass, the picture keeps true light
     presences: array<vec4<f32>, 8>, // position, radius
     points: array<PointLight, 8>,
@@ -544,15 +545,23 @@ fn scene_distance(pixel: vec2<f32>) -> f32 {
     return view_depth(textureSampleLevel(scene_depth, depth_sampler, pixel / size, 0.0).x);
 }
 
-// Steps along a mirrored ray, each a little longer than the one before.
-const MIRROR_STEPS: i32 = 45;
-const MIRROR_GROWTH: f32 = 1.095;
+// How often a mirrored ray is looked at on its way over the screen, how often
+// the place where it goes in is halved, and how many meters it is followed.
+const MIRROR_STEPS: i32 = 44;
+const MIRROR_HALVES: i32 = 9;
+const MIRROR_REACH: f32 = 250.0;
+// How deep things are taken to be behind what can be seen of them, in meters.
+const MIRROR_THICK: f32 = 0.25;
+// How far such images look past the rim, as a share of the screen for something
+// one meter away.
+const MIRROR_INWARDS: f32 = 0.25;
 // Surfaces rougher than this mirror nothing.
 const MIRROR_ROUGHEST: f32 = 0.45;
 
-// Whether this picture can show mirror images at all.
+// Whether this step of the picture can show mirror images. The first step draws
+// what the others read, and has only an image of one pixel in its place.
 fn mirrors() -> bool {
-    return globals.shadows.w > 0.5;
+    return globals.shadows.w > 0.5 && textureDimensions(scene_color).x > 1u;
 }
 
 // What a surface mirrors, found on the screen: follows the mirrored ray until
@@ -572,59 +581,90 @@ fn mirror_image(world: vec3<f32>, n: vec3<f32>, blur: f32) -> vec4<f32> {
     if visible <= 0.0 {
         return vec4<f32>(0.0);
     }
-    let start = world + n * 0.03;
-    var stride = 0.07 * (1.0 + distance(globals.camera.xyz, world) * 0.04);
-    // Every ray starts at the same place. If each pixel had a place of its own,
-    // one would hit a blade of grass and the next would miss it, which shows as dots.
-    var travelled = stride * 0.5;
-    var before = 0.0;
-    var hit = vec3<f32>(0.0, 0.0, -1.0);
-    for (var k = 0; k < MIRROR_STEPS; k++) {
-        let clip = globals.view_proj * vec4<f32>(start + ray * travelled, 1.0);
-        if clip.w <= 0.0 {
-            break;
-        }
-        let ndc = clip.xyz / clip.w;
-        let uv = ndc.xy * vec2<f32>(0.5, -0.5) + 0.5;
-        if any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0)) {
-            break;
-        }
-        let behind = view_depth(ndc.z)
-            - view_depth(textureSampleLevel(scene_depth, depth_sampler, uv, 0.0).x);
-        // Far behind means the ray passed behind something, not into it.
-        if behind > 0.0 && behind < stride * 1.5 + 0.25 {
-            hit = vec3<f32>(uv, travelled);
-            break;
-        }
-        before = travelled;
-        travelled += stride;
-        stride *= MIRROR_GROWTH;
+    // The ray as a straight line on the screen, up to the edge of it. Even
+    // steps there miss nothing that can be seen, however far away it is.
+    let begin = globals.view_proj * vec4<f32>(world + n * 0.03, 1.0);
+    let way = globals.view_proj * vec4<f32>(ray, 0.0);
+    var reach = MIRROR_REACH;
+    if way.w < 0.0 {
+        reach = min(reach, (begin.w - 0.1) / -way.w);
     }
-    if hit.z < 0.0 {
+    if reach <= 0.0 {
         return vec4<f32>(0.0);
     }
-    // Halve the last step a few times to find where the ray went in.
-    var near = before;
-    var far = hit.z;
-    for (var k = 0; k < 5; k++) {
-        let middle = (near + far) * 0.5;
-        let clip = globals.view_proj * vec4<f32>(start + ray * middle, 1.0);
-        let ndc = clip.xyz / clip.w;
-        let uv = ndc.xy * vec2<f32>(0.5, -0.5) + 0.5;
-        let behind = view_depth(ndc.z)
-            - view_depth(textureSampleLevel(scene_depth, depth_sampler, uv, 0.0).x);
-        if behind > 0.0 {
-            far = middle;
-            hit = vec3<f32>(uv, middle);
+    let end = begin + way * reach;
+    let first = begin.xyz / begin.w;
+    let line = end.xyz / end.w - first;
+    let room = (sign(line.xy) - first.xy) / select(line.xy, vec2<f32>(0.00001), abs(line.xy) < vec2<f32>(0.00001));
+    let longest = clamp(min(room.x, room.y), 0.0, 1.0);
+
+    var count = 1;
+    var halves = 0;
+    var near = 0.0;
+    var far = 0.0;
+    var in_front = true;
+    var hit = vec3<f32>(0.0, 0.0, -1.0);
+    for (var k = 0; k < MIRROR_STEPS + MIRROR_HALVES * 2; k++) {
+        // Closer together at the start, where things stand on the mirror.
+        let part = f32(count) / f32(MIRROR_STEPS);
+        let at = select(longest * part * sqrt(part), (near + far) * 0.5, halves > 0);
+        let place = first + line * at;
+        let uv = place.xy * vec2<f32>(0.5, -0.5) + 0.5;
+        let there = textureSampleLevel(scene_depth, depth_sampler, uv, 0.0).x;
+        // Nothing is behind the sky.
+        let behind = select(view_depth(place.z) - view_depth(there), -1.0, there >= 1.0);
+        if halves > 0 {
+            if behind > 0.0 {
+                far = at;
+                hit = vec3<f32>(uv, behind);
+            } else {
+                near = at;
+            }
+            halves -= 1;
+            if halves > 0 {
+                continue;
+            }
+            // Far behind means that the ray passed behind something, not into it.
+            if hit.z < MIRROR_THICK * 2.0 {
+                break;
+            }
+            hit.z = -1.0;
+            near = far;
+            in_front = false;
+        } else if behind > 0.0 && in_front {
+            far = at;
+            hit = vec3<f32>(uv, behind);
+            halves = MIRROR_HALVES;
+            continue;
         } else {
-            near = middle;
+            in_front = behind <= 0.0;
+            near = at;
+        }
+        count += 1;
+        if count > MIRROR_STEPS {
+            break;
         }
     }
-    let uv = hit.xy;
+    if hit.z < 0.0 || halves > 0 {
+        return vec4<f32>(0.0);
+    }
+    // Things have no back on the screen. Close behind their rim, the image goes
+    // on for a bit instead of ending there.
+    let solid = 1.0 - smoothstep(MIRROR_THICK, MIRROR_THICK * 2.0, hit.z);
+    // How many meters away the thing is, for the blur.
+    let travelled = distance(scene_place(hit.xy).world, world);
+    // Such a ray stops at the very rim, where shiny things have the color of
+    // the sky. What it would see is further in.
+    let inwards = normalize(line.xy * vec2<f32>(0.5, -0.5) + 0.000001);
+    let rim = scene_place(hit.xy).distance;
+    let further = hit.xy + inwards * MIRROR_INWARDS / max(rim, 2.0) * smoothstep(0.02, 0.06, hit.z);
+    let deeper = view_depth(textureSampleLevel(scene_depth, depth_sampler, further, 0.0).x);
+    let same_thing = deeper < rim + 0.3;
+    let uv = select(hit.xy, further, same_thing);
     // Images fade out towards the edge of the screen, where they would end.
     let edge = min(uv, 1.0 - uv);
     let inside = smoothstep(0.0, 0.07, edge.x) * smoothstep(0.0, 0.07, edge.y);
-    let spread = blur * (0.004 + 0.02 * clamp(hit.z * 0.1, 0.0, 1.0));
+    let spread = blur * (0.004 + 0.02 * clamp(travelled * 0.1, 0.0, 1.0));
     var color = textureSampleLevel(scene_color, trail_sampler, uv, 0.0).rgb;
     if spread > 0.0 {
         color = (color
@@ -633,7 +673,7 @@ fn mirror_image(world: vec3<f32>, n: vec3<f32>, blur: f32) -> vec4<f32> {
             + textureSampleLevel(scene_color, trail_sampler, uv + vec2<f32>(-spread, -spread * 0.6), 0.0).rgb
             + textureSampleLevel(scene_color, trail_sampler, uv + vec2<f32>(spread * 0.6, -spread), 0.0).rgb) / 5.0;
     }
-    return vec4<f32>(color, inside * visible);
+    return vec4<f32>(color, inside * visible * solid);
 }
 
 // How open the place behind a pixel is: 1 in the open, less in corners and
@@ -3351,7 +3391,8 @@ fn fs_ground(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) v
 // ----------------------------------------------------------- simple stand-ins
 
 // For graphics drivers, mostly of phones, that refuse the large programs above.
-// See `simpler` in pipelines.rs. They have to stay small.
+// See `simpler` in pipelines.rs. They have to stay small. The one for the ground
+// is also what other things mirror of ground with puddles.
 
 @fragment
 fn fs_ground_simple(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
@@ -3468,9 +3509,63 @@ fn plant_hidden(uv_x: f32) -> bool {
 // A place that is never drawn, for all corners of a hidden triangle.
 const NOWHERE: vec4<f32> = vec4<f32>(2.0, 2.0, 2.0, 1.0);
 
+// How plants thin out with the distance. The processor leaves out what cannot
+// show by the same numbers, see plants.rs.
+const FLOWERS_STAY: f32 = 2.0;
+const LEAVES_STAY: f32 = 5.0;
+const FEWEST_PLANTS: f32 = 0.12;
+
+struct Plant {
+    world: vec3<f32>,
+    grown: f32, // from 0, sunk into the ground, to 1
+    uv: vec2<f32>,
+};
+
+// Where a vertex of a plant is before the wind. Every plant has a random
+// number, and the ones with a high number go first. What is left gets wider, so
+// that the ground stays as covered as it was.
+fn plant_place(v: VertexIn, i: InstanceIn) -> Plant {
+    let matrix = model_matrix(i);
+    var plant = Plant((matrix * vec4<f32>(v.position, 1.0)).xyz, 1.0, v.uv);
+    // White means that the mesh is not sorted for this.
+    if globals.plants.x <= 0.0 || all(v.color > vec4<f32>(0.99)) {
+        return plant;
+    }
+    // From the middle of the plant to this corner, and up from its root.
+    let part = (v.color.xyz * 255.0 - 127.0) / 127.0;
+    let side = (matrix * vec4<f32>(part * abs(part), 0.0)).xyz;
+    let up = matrix[1].xyz * v.color.w * v.color.w * 4.0;
+    let root = plant.world - side - up;
+    let near = globals.plants.x * length(matrix[1].xyz)
+        / max(distance(root, globals.camera.xyz), 0.01);
+    let share = globals.detail.z * max(near, FEWEST_PLANTS);
+    let kind = floor(v.uv.x);
+    let blade = kind < GRASS_STEM;
+    let stay = select(select(FLOWERS_STAY, LEAVES_STAY, kind >= GRASS_LEAF), 1.0, blade);
+    let rank = fract(v.uv.x) / stay;
+    plant.grown = clamp((share - rank) / (0.25 * rank + 0.02), 0.0, 1.0);
+    // The share of its kind that is left, compared to right here.
+    let left = clamp(select(share * stay, near, blade), FEWEST_PLANTS, 1.0);
+    // Blades only get wider. The others grow in every direction, so they need
+    // less of it. A little more than that makes up for blades on their way
+    // into the ground.
+    var wider = select(inverseSqrt(left), pow(left, -1.1), blade);
+    if !blade && kind < GRASS_LEAF {
+        // Many large flowers would turn a far meadow into confetti.
+        wider = min(wider, 1.4);
+    }
+    plant.world = root + up * plant.grown + side * plant.grown * wider;
+    // The random number also gives blades and leaves their color. Spread over
+    // what is left, it goes on showing all of them from afar.
+    if blade || kind >= GRASS_LEAF {
+        plant.uv.x = kind + min(fract(v.uv.x) / left, 0.998);
+    }
+    return plant;
+}
+
 // Where wind and passers-by put a vertex of a blade. W is how strong the gust is.
-fn grass_place(v: VertexIn, i: InstanceIn) -> vec4<f32> {
-    var world = (model_matrix(i) * vec4<f32>(v.position, 1.0)).xyz;
+fn grass_place(v: VertexIn, i: InstanceIn, plant: Plant) -> vec4<f32> {
+    var world = plant.world;
     let t = globals.camera.w * material.params.y;
     // Bushes are stiffer than blades and flowers.
     var soft = select(1.0, 0.3, floor(v.uv.x) >= GRASS_LEAF);
@@ -3482,7 +3577,7 @@ fn grass_place(v: VertexIn, i: InstanceIn) -> vec4<f32> {
     let gust = noise(world.xz * 0.16 - vec2<f32>(t * 0.9, t * 0.55));
     let flutter = sin(t * 5.0 + fract(v.uv.x) * 40.0 + world.x) * 0.12;
     // The tip moves most, the root stays where it is.
-    let height = v.uv.y * v.uv.y;
+    let height = v.uv.y * v.uv.y * plant.grown;
     let bend = (gust * 1.3 - 0.25 + flutter) * material.params.x * height * soft;
     var pushed = 0.0;
     for (var k = 0; k < i32(globals.counts.z); k++) {
@@ -3508,11 +3603,12 @@ fn grass_place(v: VertexIn, i: InstanceIn) -> vec4<f32> {
 @vertex
 fn vs_grass(v: VertexIn, i: InstanceIn) -> Varyings {
     var out: Varyings;
-    let place = grass_place(v, i);
+    let plant = plant_place(v, i);
+    let place = grass_place(v, i, plant);
     out.clip = globals.view_proj * vec4<f32>(place.xyz, 1.0);
     out.world = place.xyz;
     out.normal = world_normal(model_matrix(i), v.normal);
-    out.uv = v.uv;
+    out.uv = plant.uv;
     out.color = vec4<f32>(i.color.rgb, place.w);
     out.origin = i.m3.xyz;
     if plant_hidden(v.uv.x) {
@@ -3527,7 +3623,7 @@ fn vs_depth_grass(v: VertexIn, i: InstanceIn) -> @builtin(position) vec4<f32> {
     if plant_hidden(v.uv.x) {
         return NOWHERE;
     }
-    return globals.view_proj * vec4<f32>(grass_place(v, i).xyz, 1.0);
+    return globals.view_proj * vec4<f32>(grass_place(v, i, plant_place(v, i)).xyz, 1.0);
 }
 
 @fragment

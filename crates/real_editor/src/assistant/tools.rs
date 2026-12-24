@@ -60,12 +60,12 @@ const SPEC: &str = r#"
 
 const SCREEN: &str = r#""screen": {"description": "The size of the screen that places are worked out for: [width, height] in pixels. 1280 x 720 if left out. Give the size of a picture of the game to get the places in that picture.", "type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2}"#;
 
-const UNSAVED: &str = r#""unsaved": {"description": "What to do with unsaved changes of the open scene. Needed only if there are some.", "enum": ["save", "discard"]}"#;
+const UNSAVED: &str = r#""unsaved": {"description": "What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some.", "enum": ["save", "discard"]}"#;
 
 const TOOLS: &[Tool] = &[
     Tool {
         name: "editor_status",
-        about: "Says which project and scene the editor shows, whether the scene has unsaved changes, whether the game is running, and what is selected. Call it first.",
+        about: "Says which project and scene the editor shows, whether a prefab is being edited instead of the scene, whether there are unsaved changes, whether the game is running, and what is selected. Call it first.",
         input: r#""properties": {}"#,
         run: status,
     },
@@ -98,7 +98,7 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "project_settings",
-        about: "Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether it is 2D, the fix for mouse jumps in browsers, and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.",
+        about: "Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether it is 2D, the fix for mouse jumps in browsers, whether a game in a phone's browser fills the screen from the first touch on (`full_screen_on_phones`), and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.",
         input: r#""properties": {"change": {"type": "string", "description": "Only the fields to change, for example (name: \"Racer\", platforms: [Desktop, Web])."}}"#,
         run: project_settings,
     },
@@ -155,13 +155,13 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "scene_save",
-        about: "Saves the scene and the materials. Changes are only in the editor until then.",
+        about: "Saves the scene and the materials. Changes are only in the editor until then. While a prefab is open for editing, saves that prefab instead, and it stays open.",
         input: r#""properties": {}"#,
         run: scene_save,
     },
     Tool {
         name: "scene_objects",
-        about: "Lists the objects of the open scene as a tree: number, name, components and position. Use the numbers in other tools.",
+        about: "Lists the objects of the open scene as a tree: number, name, components and position. Use the numbers in other tools. While a prefab is open for editing, lists the prefab's own objects.",
         input: r#""properties": {
             "filter": {"type": "string", "description": "Only objects whose name contains this."},
             "under": OBJECT
@@ -181,6 +181,7 @@ const TOOLS: &[Tool] = &[
             "kind": {"type": "string", "description": "A kind from catalog. Empty if left out."},
             "prefab": {"type": "string", "description": "A prefab or model of the project, such as models/chest.glb. Trees and bushes need no model: use the kinds Fir, Tree and Bush, and change their component Plant."},
             "effect": {"type": "string", "description": "A particle effect from catalog, such as fire."},
+            "part": {"type": "string", "description": "A ready-made interface part from catalog, such as Main button, Switch, Text field, Dialog or Settings window. It is made of several objects, takes its looks from the theme (see interface_theme) and works with mouse, fingers, keys and a gamepad. Prefer these to a plain Button or Panel."},
             SPEC
         }}}}, "required": ["objects"]"#,
         run: objects_create,
@@ -231,6 +232,18 @@ const TOOLS: &[Tool] = &[
         run: prefabs::make,
     },
     Tool {
+        name: "prefab_open",
+        about: "Opens a prefab to change its own file, and with it every object made from it, in all scenes. The editor shows the prefab's objects instead of the scene, and the tools for objects, materials, the interface, particles and undo work on them as in a scene. The scene waits as it is, unsaved changes included, until prefab_close. To change a single copy, use object_change or prefab_unpack in the scene instead. Can be called again for a prefab inside the open one.",
+        input: r#""properties": {"prefab": {"type": "string", "description": "Such as prefabs/coin.prefab.ron, or just coin. Models cannot be opened."}}, "required": ["prefab"]"#,
+        run: prefabs::open,
+    },
+    Tool {
+        name: "prefab_close",
+        about: "Ends editing a prefab: saves it or drops the changes since it was last saved, and goes back to the scene as it was, or to the prefab around it. After saving, says which objects of the scene show the change and which have components of their own that replace the prefab's.",
+        input: r#""properties": {"unsaved": {"description": "Whether to save or drop the changes of the prefab. Needed only if there are some.", "enum": ["save", "discard"]}}"#,
+        run: prefabs::close,
+    },
+    Tool {
         name: "prefab_unpack",
         about: "Makes the parts of an object that is made from a prefab or model ordinary objects of the scene, so that single parts can be changed, moved or removed. One level at a time: a prefab inside it stays a prefab.",
         input: r#""properties": {"object": OBJECT}, "required": ["object"]"#,
@@ -257,7 +270,7 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "interface_set",
-        about: "Places one part of the interface: the corner or side it sticks to, how far from there, and how large it is, in pixels. Only what is given changes. Answers with where the part is on the screen afterwards.",
+        about: "Changes one part of the interface: the corner or side it sticks to, how far from there, and how large it is, in pixels, and also its words, its look and whether it is on. Only what is given changes. Answers with where the part is on the screen afterwards.",
         input: r#""properties": {
             "object": OBJECT,
             "anchor": {"enum": ["TopLeft", "Top", "TopRight", "Left", "Center", "Right", "BottomLeft", "Bottom", "BottomRight"], "description": "The place of the screen, or of the part it is inside of, that it sticks to. A score sticks to a corner, a menu to the center."},
@@ -266,12 +279,25 @@ const TOOLS: &[Tool] = &[
             "size": {"description": "Width and height: [w, h]. 0 is as large as the content.", "type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
             "fill": {"description": "Adds a part of the surrounding width and height: [1, 0] is as wide as the screen or the part it is inside of.", "type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
             "padding": {"description": "Empty space inside its edges: [left and right, top and bottom].", "type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+            "text": {"description": "Its words. For a part whose words are in a label inside it, such as a switch, that label is changed.", "type": "string"},
+            "look": {"enum": ["Text", "Title", "Note", "Panel", "Window", "Inset", "Primary", "Secondary", "Outlined", "Plain", "Danger", "Tab", "Item", "Field", "Box", "Switch", "Knob", "Mark", "Bar", "Health", "Slider"], "description": "What it is for, which decides its colors in the theme. Gives it a UiStyle."},
+            "on": {"type": "boolean", "description": "Whether a switch, a checkbox, a tab or a row is on."},
+            "enabled": {"type": "boolean", "description": "Whether it can be used. If not, it is pale."},
             "visible": {"type": "boolean"},
             "opacity": {"type": "number", "description": "From 0 to 1. Also applies to everything inside."},
             "order": {"type": "integer", "description": "Higher ones are on top, and come later in lists."},
             SCREEN
         }, "required": ["object"]"#,
         run: interface::set,
+    },
+    Tool {
+        name: "interface_theme",
+        about: "Shows the theme of the game's interface: the colors, corners and fonts of all ready-made parts and of everything with a UiStyle. Changes the whole game's at once if `theme` or `change` is given, and saves it with the project. For another look of one window and what is inside it, give that object a UiTheme component instead.",
+        input: r#""properties": {
+            "theme": {"enum": THEMES, "description": "Starts from one of the ready-made themes."},
+            "change": {"type": "string", "description": "Only what is different, for example (accent: (1.0, 0.4, 0.05, 1.0), corner: 20.0, font: Some(\"fonts/title.ttf\")). Colors are linear, not sRGB."}
+        }"#,
+        run: interface::theme,
     },
     Tool {
         name: "particles_get",
@@ -490,6 +516,7 @@ pub fn list() -> Value {
             .replace("OBJECT", OBJECT)
             .replace("SPEC", SPEC)
             .replace("UNSAVED", UNSAVED)
+            .replace("THEMES", &json!(real_ui::THEMES).to_string())
             .replace("SCREEN", SCREEN);
         let schema: Value = serde_json::from_str(&format!(r#"{{"type": "object", {input}}}"#))
             .unwrap_or_else(|error| panic!("the arguments of {}: {error}", tool.name));
@@ -537,6 +564,30 @@ impl Context<'_> {
             ));
         }
         Ok(workspace)
+    }
+
+    /// Like [`Self::editing`], for what only a scene has.
+    fn in_scene(&mut self) -> Result<&mut Workspace, String> {
+        let workspace = self.editing()?;
+        if let Some(open) = workspace.prefab() {
+            return Err(format!(
+                "Only a scene has this, and the prefab {} is being edited. Call prefab_close first.",
+                open.name
+            ));
+        }
+        Ok(workspace)
+    }
+}
+
+/// Refuses to remove, copy or move the object that a prefab is.
+fn spare_root(workspace: &Workspace, ids: &[Id]) -> Result<(), String> {
+    match ids.iter().find(|&&id| workspace.is_root(id)) {
+        Some(&id) => Err(format!(
+            "Nothing was changed. {} is the prefab itself, which has to stay one object at the \
+             top. Change its components, or the objects inside it.",
+            label(workspace, id)
+        )),
+        None => Ok(()),
     }
 }
 
@@ -669,10 +720,21 @@ fn from_degrees(angles: Vec3) -> Quat {
     )
 }
 
-/// What to do before leaving a scene that has unsaved changes.
+/// What to do before leaving a scene that has unsaved changes, and the
+/// prefabs that are open on top of it.
 fn leave(workspace: &mut Workspace, arguments: &Value) -> Result<(), String> {
-    if !workspace.is_changed() {
+    if !workspace.is_any_changed() {
         return Ok(());
+    }
+    if workspace.prefab().is_some() && text(arguments, "unsaved").is_some() {
+        let save = text(arguments, "unsaved") == Some("save");
+        while workspace.prefab().is_some() {
+            if save && workspace.is_changed() && !workspace.save() {
+                return Err("The prefab could not be saved, see console_read.".into());
+            }
+            workspace.close_prefab();
+        }
+        return leave(workspace, arguments);
     }
     match text(arguments, "unsaved") {
         Some("save") if workspace.save() => Ok(()),
@@ -684,7 +746,7 @@ fn leave(workspace: &mut Workspace, arguments: &Value) -> Result<(), String> {
         }
         _ => Err(format!(
             "{} has unsaved changes. Say what to do with them: unsaved \"save\" or \"discard\".",
-            workspace.scene_name
+            workspace.open_names().join(" or ")
         )),
     }
 }
@@ -733,11 +795,23 @@ fn status(context: &mut Context, _: &Value) -> Answer {
         ""
     };
     let count = workspace.document.ids().len();
-    let _ = writeln!(
-        text,
-        "Scene: {} with {count} objects{changed}",
-        workspace.scene_name
-    );
+    match workspace.prefab() {
+        Some(open) => {
+            let mut waiting = workspace.open_names();
+            waiting.pop();
+            let _ = writeln!(
+                text,
+                "Editing the prefab {} with {count} objects{changed}. prefab_close goes back. \
+                 Waiting below it: {}",
+                open.name,
+                waiting.join(", ")
+            );
+        }
+        None => {
+            let name = &workspace.scene_name;
+            let _ = writeln!(text, "Scene: {name} with {count} objects{changed}");
+        }
+    }
     let game = match &workspace.play {
         Some(play) if play.paused => "paused",
         Some(_) => "running",
@@ -918,7 +992,7 @@ fn project_export(context: &mut Context, arguments: &Value) -> Answer {
 const WORLD_WAIT: Duration = Duration::from_secs(30);
 
 fn world_build(context: &mut Context, arguments: &Value) -> Answer {
-    let workspace = context.editing()?;
+    let workspace = context.in_scene()?;
     let name = need(arguments, "name")?;
     if !crate::via::is_installed() {
         return Err(
@@ -968,6 +1042,15 @@ fn catalog(context: &mut Context, _: &Value) -> Answer {
     for (group, names) in groups {
         let group = if group.is_empty() { "Other" } else { group };
         let _ = writeln!(text, "  {group}: {}", names.join(", "));
+    }
+    text += "Interface parts, for objects_create as `part`:\n";
+    for group in crate::parts::groups() {
+        let own = real_runtime::parts().iter();
+        let names = own.filter(|part| part.group == group);
+        let names: Vec<String> = names
+            .map(|part| format!("{} ({})", part.name, part.about))
+            .collect();
+        let _ = writeln!(text, "  {group}: {}", names.join("; "));
     }
     let effects: Vec<&str> = real_particles::presets::ALL
         .iter()
@@ -1053,6 +1136,10 @@ fn scene_save(context: &mut Context, _: &Value) -> Answer {
         return Err("The game is running. Call game_stop first.".into());
     }
     match workspace.save() {
+        true if workspace.prefab().is_some() => done(format!(
+            "Saved the prefab {}. It is still open. prefab_close goes back to the scene.",
+            workspace.open_name()
+        )),
         true => done(format!("Saved {}.", workspace.scene_name)),
         false => Err("Could not save, see console_read.".into()),
     }
@@ -1124,7 +1211,7 @@ fn scene_objects(context: &mut Context, arguments: &Value) -> Answer {
             ));
         }
     }
-    let mut text = format!("{}: {total} objects", workspace.scene_name);
+    let mut text = format!("{}: {total} objects", workspace.open_name());
     text += match (&filter, top) {
         (Some(_), _) => " with that name\n",
         (None, Some(_)) => " there\n",
@@ -1307,6 +1394,13 @@ fn make(workspace: &mut Workspace, spec: &Value) -> Result<Id, String> {
         Some(value) => Some(find(workspace, value)?),
         None => None,
     };
+    if let Some(part) = text(spec, "part") {
+        let id = workspace
+            .place_part(part, parent, None)
+            .ok_or_else(|| format!("There is no interface part `{part}`. catalog lists them."))?;
+        apply(workspace, id, spec)?;
+        return Ok(id);
+    }
     let node = if let Some(prefab) = text(spec, "prefab") {
         let fits = |asset: &(AssetKind, String)| {
             matches!(asset.0, AssetKind::Prefab | AssetKind::Model) && asset.1 == prefab
@@ -1318,6 +1412,9 @@ fn make(workspace: &mut Workspace, spec: &Value) -> Result<Id, String> {
             return Err(format!(
                 "There is no prefab or model `{prefab}`. project_files lists them."
             ));
+        }
+        if let Some(problem) = workspace.refusal(prefab) {
+            return Err(format!("{problem}."));
         }
         Node {
             name: file_label(prefab),
@@ -1395,6 +1492,13 @@ fn object_change(context: &mut Context, arguments: &Value) -> Answer {
                 .as_str()
                 .is_some_and(|name| name.eq_ignore_ascii_case("none"));
             let parent = if top {
+                if workspace.prefab().is_some() {
+                    return Err(
+                        "Everything in a prefab is inside of its first object, so nothing else \
+                         can be at the top level."
+                            .into(),
+                    );
+                }
                 None
             } else {
                 Some(find(workspace, parent)?)
@@ -1418,6 +1522,7 @@ fn object_change(context: &mut Context, arguments: &Value) -> Answer {
 fn objects_delete(context: &mut Context, arguments: &Value) -> Answer {
     let workspace = context.editing()?;
     let ids = find_all(workspace, arguments)?;
+    spare_root(workspace, &ids)?;
     let names: Vec<String> = ids.iter().map(|&id| label(workspace, id)).collect();
     let before = workspace.document.ids().len();
     workspace.document.remove(&ids);
@@ -1433,6 +1538,7 @@ fn objects_delete(context: &mut Context, arguments: &Value) -> Answer {
 fn objects_duplicate(context: &mut Context, arguments: &Value) -> Answer {
     let workspace = context.editing()?;
     let ids = find_all(workspace, arguments)?;
+    spare_root(workspace, &ids)?;
     let offset = vector(arguments, "offset")?;
     let copies = workspace.document.duplicate(&ids);
     if let Some(offset) = offset {
@@ -1579,7 +1685,7 @@ fn settings_of(file: &MaterialFile) -> String {
     text
 }
 
-fn written<T: serde::Serialize>(value: &T) -> Result<String, String> {
+pub(super) fn written<T: serde::Serialize>(value: &T) -> Result<String, String> {
     ron::ser::to_string_pretty(value, Default::default()).map_err(|error| error.to_string())
 }
 
@@ -1681,7 +1787,7 @@ fn environment_get(context: &mut Context, _: &Value) -> Answer {
 }
 
 fn sky_set(context: &mut Context, arguments: &Value) -> Answer {
-    let workspace = context.editing()?;
+    let workspace = context.in_scene()?;
     let name = need(arguments, "sky")?;
     let sky = SkyPreset::from_name(name).ok_or_else(|| {
         let names = SkyPreset::ALL.map(SkyPreset::name).join(", ");
@@ -1726,11 +1832,12 @@ fn project_settings(context: &mut Context, arguments: &Value) -> Answer {
         workspace.project.settings = before;
         return Err(error);
     }
+    workspace.show_theme();
     done(format!("The settings are now:\n{text}"))
 }
 
 fn environment_set(context: &mut Context, arguments: &Value) -> Answer {
-    let workspace = context.editing()?;
+    let workspace = context.in_scene()?;
     let change = need(arguments, "change")?;
     let old =
         ron::to_string(&*workspace.document.environment).map_err(|error| error.to_string())?;
@@ -1814,6 +1921,12 @@ fn game_start(context: &mut Context, _: &Value) -> Answer {
     let workspace = context.workspace()?;
     if workspace.play.is_some() {
         return done("The game is running already.");
+    }
+    if let Some(open) = workspace.prefab() {
+        return Err(format!(
+            "The prefab {} is being edited. Call prefab_close first, then the scene can be played.",
+            open.name
+        ));
     }
     if let Some(dialog) = &workspace.dialog {
         return Err(format!(
@@ -2014,8 +2127,9 @@ fn edit_undo(context: &mut Context, arguments: &Value) -> Answer {
         taken += 1;
     }
     done(format!(
-        "Took back {}. The scene has {} now.",
+        "Took back {}. {} has {} now.",
         counted(taken as usize, "step"),
+        workspace.open_name(),
         counted(workspace.document.ids().len(), "object"),
     ))
 }
@@ -2029,8 +2143,9 @@ fn edit_redo(context: &mut Context, arguments: &Value) -> Answer {
         done_again += 1;
     }
     done(format!(
-        "Did {} again. The scene has {} now.",
+        "Did {} again. {} has {} now.",
         counted(done_again as usize, "step"),
+        workspace.open_name(),
         counted(workspace.document.ids().len(), "object"),
     ))
 }

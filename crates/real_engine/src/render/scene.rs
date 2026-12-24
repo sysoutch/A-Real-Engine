@@ -34,6 +34,20 @@ pub struct Image {
 }
 
 impl Image {
+    /// Stands for an image that is not loaded yet. What uses it is not shown.
+    pub fn empty(nearest: bool) -> Self {
+        Self {
+            width: 0,
+            height: 0,
+            rgba: Vec::new(),
+            nearest,
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.width == 0 || self.height == 0
+    }
+
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, image::ImageError> {
         let decoded = image::load_from_memory(bytes)?.into_rgba8();
         Ok(Self {
@@ -1221,7 +1235,8 @@ pub enum QualityPart {
     Resolution,
     /// How edges lose their stairs. Low only smooths the finished picture, high
     /// takes four samples of every pixel along an edge, and ultra does both on
-    /// a picture that is drawn one and a half times as large.
+    /// a picture that is drawn one and a half times as large. It costs a lot, so
+    /// only the levels high and ultra turn it on.
     Antialiasing,
     /// How sharp shadows are.
     Shadows,
@@ -1230,7 +1245,8 @@ pub enum QualityPart {
     Water,
     /// Bumps, cracks deep in the ice, and glitter.
     Snow,
-    /// How many of the blades of grass are drawn.
+    /// How many of the blades of grass are drawn, and from where on grass,
+    /// flowers and the leaves of bushes thin out.
     Plants,
     /// Stones that stand out of the ground, and how far away they still do.
     Ground,
@@ -1294,8 +1310,10 @@ impl QualityPart {
         match self {
             Self::Shadows => &[Off, Low, Medium, High, Ultra],
             Self::Antialiasing | Self::SoftEdges => &[Off, Low, High, Ultra],
-            Self::Ground | Self::Clouds | Self::Models => &[Low, Medium, High, Ultra],
-            Self::Resolution | Self::Water | Self::Snow | Self::Plants => &[Low, Medium, High],
+            Self::Plants | Self::Ground | Self::Clouds | Self::Models => {
+                &[Low, Medium, High, Ultra]
+            }
+            Self::Resolution | Self::Water | Self::Snow => &[Low, Medium, High],
             Self::CornerShade | Self::Glow | Self::Reflections => &[Off, High],
         }
     }
@@ -1304,7 +1322,7 @@ impl QualityPart {
     pub fn at(self, level: QualityLevel) -> Detail {
         let wanted = match (self, level) {
             (Self::Resolution, QualityLevel::Low) => Detail::Medium,
-            (Self::Antialiasing, QualityLevel::Low) => Detail::Low,
+            (Self::Antialiasing, QualityLevel::Low | QualityLevel::Medium) => Detail::Off,
             (Self::Resolution | Self::Antialiasing, _) => Detail::High,
             (Self::SoftEdges, _) => Detail::Off,
             (Self::Reflections, QualityLevel::Low | QualityLevel::Medium) => Detail::Off,
@@ -1512,6 +1530,17 @@ impl Quality {
         }
     }
 
+    /// Up to how many meters away every blade of grass stands. Behind that
+    /// they get fewer and wider.
+    pub(super) fn plants_reach(&self) -> f32 {
+        match self.part(QualityPart::Plants) {
+            Detail::Off | Detail::Low => 10.0,
+            Detail::Medium => 12.0,
+            Detail::High => 16.0,
+            Detail::Ultra => 28.0,
+        }
+    }
+
     /// How much further or nearer than usual models are drawn with fewer
     /// triangles.
     pub fn detail_reach(&self) -> f32 {
@@ -1635,6 +1664,8 @@ mod tests {
             for level in QualityLevel::ALL {
                 assert!(part.choices().contains(&part.at(level)), "{part:?}");
             }
+            // A better level never makes a part worse.
+            assert!(QualityLevel::ALL.map(|level| part.at(level)).is_sorted());
         }
         quality.set_part(QualityPart::Shadows, Some(Detail::Low));
         // Water cannot be off.
@@ -1670,7 +1701,10 @@ mod tests {
         assert_eq!(quality.part(QualityPart::Antialiasing), Detail::Low);
         quality.level = QualityLevel::Low;
         (quality.starts_low, quality.auto_tune) = (false, false);
-        assert_eq!(quality.part(QualityPart::Antialiasing), Detail::Low);
+        assert_eq!(quality.part(QualityPart::Antialiasing), Detail::Off);
+        quality.level = QualityLevel::Medium;
+        assert_eq!(quality.samples(), 1);
+        quality.level = QualityLevel::Low;
         assert_eq!(quality.part(QualityPart::Glow), Detail::Off);
     }
 

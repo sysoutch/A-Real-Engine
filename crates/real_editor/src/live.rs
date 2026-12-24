@@ -59,6 +59,7 @@ impl Live {
         to.insert_resource(from.resource::<Assets<Font>>().clone());
         // The shapes of plants that grew already, by those same handles.
         to.insert_resource(from.resource::<real_plants::Garden>().clone());
+        to.insert_resource(from.resource::<real_ui::GameTheme>().clone());
         to.insert_resource(Prefabs(from.resource::<Prefabs>().0.clone()));
         to.insert_resource(from.resource::<ScriptFiles>().clone());
         let mut scenes = from.resource::<Scenes>().clone();
@@ -97,11 +98,42 @@ impl Live {
     }
 
     /// Makes entities that use this prefab appear again, after it changed.
+    /// Also those that only have it inside of theirs.
     pub fn forget_prefab(&mut self, name: &str) {
+        let prefabs = self.app.world.resource::<Prefabs>();
+        let mut outdated: HashMap<&str, bool> = HashMap::new();
+        let mut entities = Vec::new();
         for (&id, &entity) in &self.entities {
-            let uses = self.shown.get(id).and_then(|node| node.prefab.as_deref()) == Some(name);
-            if uses {
-                self.app.world.entity_mut(entity).insert(Outdated);
+            let Some(used) = self.shown.get(id).and_then(|node| node.prefab.as_deref()) else {
+                continue;
+            };
+            let shows = || used == name || prefabs.contains(used, name);
+            if *outdated.entry(used).or_insert_with(shows) {
+                entities.push(entity);
+            }
+        }
+        for entity in entities {
+            self.app.world.entity_mut(entity).insert(Outdated);
+        }
+    }
+
+    /// Lights what is shown with a sun of the editor's own, as long as it is
+    /// `wanted` and there is no other. A prefab alone would be in the dark.
+    pub fn light(&mut self, wanted: bool) {
+        let world = &mut self.app.world;
+        let mut suns = world.query_filtered::<(), (With<DirectionalLight>, Without<Stage>)>();
+        let wanted = wanted && suns.iter(world).next().is_none();
+        let mut own = world.query_filtered::<Entity, With<Stage>>();
+        let own: Vec<Entity> = own.iter(world).collect();
+        if wanted && own.is_empty() {
+            let place = Transform {
+                rotation: STAGE_SUN.normalize(),
+                ..Transform::default()
+            };
+            world.spawn((Stage, DirectionalLight::default(), place));
+        } else if !wanted {
+            for entity in own {
+                world.despawn(entity);
             }
         }
     }
@@ -268,6 +300,13 @@ impl Live {
     }
 }
 
+/// Belongs to the editor and not to what is edited.
+#[derive(Component)]
+pub struct Stage;
+
+/// From the front left, and high.
+const STAGE_SUN: Quat = Quat::from_xyzw(-0.42, 0.34, 0.17, 0.82);
+
 /// The entity's prefab changed.
 #[derive(Component)]
 struct Outdated;
@@ -280,9 +319,11 @@ fn spawn(world: &mut World, node: &Node) -> Entity {
         };
         match real_scene::spawn_one(world, &description) {
             Ok(entity) => {
+                // A prefab that is only a group may come without a place.
                 world
                     .entity_mut(entity)
-                    .insert(Name::new(node.name.clone()));
+                    .insert(Name::new(node.name.clone()))
+                    .insert_if_new(Transform::default());
                 return entity;
             }
             Err(error) => log::error!("{}: {error}", node.name),

@@ -6,20 +6,20 @@ This page is written by `cargo run -p real_editor -- --tools docs/assistant-tool
 
 ## editor_status
 
-Says which project and scene the editor shows, whether the scene has unsaved changes, whether the game is running, and what is selected. Call it first.
+Says which project and scene the editor shows, whether a prefab is being edited instead of the scene, whether there are unsaved changes, whether the game is running, and what is selected. Call it first.
 
 ## editor_close
 
 Closes the editor. Only when the user asks for it, or when the editor itself has to be built again.
 
-- `unsaved`: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.
+- `unsaved`: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.
 
 ## project_open
 
 Opens a project in the editor: a folder with a project.ron in it.
 
 - `folder`, needed
-- `unsaved`: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.
+- `unsaved`: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.
 
 ## project_create
 
@@ -32,11 +32,11 @@ Makes a new project from one of the editor's presets and opens it. The folder mu
 - `kind`, needed: One of: 2D, 3D.
 - `name`: The name of the game. The folder's name if left out.
 - `platforms`: Desktop if left out. Mobile adds buttons on the screen.
-- `unsaved`: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.
+- `unsaved`: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.
 
 ## project_settings
 
-Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether it is 2D, the fix for mouse jumps in browsers, and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.
+Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether it is 2D, the fix for mouse jumps in browsers, whether a game in a phone's browser fills the screen from the first touch on (`full_screen_on_phones`), and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.
 
 - `change`: Only the fields to change, for example (name: "Racer", platforms: [Desktop, Web]).
 
@@ -79,22 +79,22 @@ Shows a component with all its fields and their usual values, as it is written i
 Opens another scene of the project.
 
 - `scene`, needed: Such as scenes/level2.scene.ron, or just level2.
-- `unsaved`: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.
+- `unsaved`: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.
 
 ## scene_new
 
 Makes a new scene with a camera and a light, saves it and opens it.
 
 - `name`, needed
-- `unsaved`: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.
+- `unsaved`: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.
 
 ## scene_save
 
-Saves the scene and the materials. Changes are only in the editor until then.
+Saves the scene and the materials. Changes are only in the editor until then. While a prefab is open for editing, saves that prefab instead, and it stays open.
 
 ## scene_objects
 
-Lists the objects of the open scene as a tree: number, name, components and position. Use the numbers in other tools.
+Lists the objects of the open scene as a tree: number, name, components and position. Use the numbers in other tools. While a prefab is open for editing, lists the prefab's own objects.
 
 - `filter`: Only objects whose name contains this.
 - `under`: An object of the scene: its number from scene_objects, or its name if only one object has it.
@@ -157,6 +157,18 @@ Saves an object with everything inside it as a prefab file, and makes the object
 - `name`: The name of the file, without folder and ending. The object's name if left out.
 - `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
 
+## prefab_open
+
+Opens a prefab to change its own file, and with it every object made from it, in all scenes. The editor shows the prefab's objects instead of the scene, and the tools for objects, materials, the interface, particles and undo work on them as in a scene. The scene waits as it is, unsaved changes included, until prefab_close. To change a single copy, use object_change or prefab_unpack in the scene instead. Can be called again for a prefab inside the open one.
+
+- `prefab`, needed: Such as prefabs/coin.prefab.ron, or just coin. Models cannot be opened.
+
+## prefab_close
+
+Ends editing a prefab: saves it or drops the changes since it was last saved, and goes back to the scene as it was, or to the prefab around it. After saving, says which objects of the scene show the change and which have components of their own that replace the prefab's.
+
+- `unsaved`: Whether to save or drop the changes of the prefab. Needed only if there are some. One of: save, discard.
+
 ## prefab_unpack
 
 Makes the parts of an object that is made from a prefab or model ordinary objects of the scene, so that single parts can be changed, moved or removed. One level at a time: a prefab inside it stays a prefab.
@@ -180,19 +192,30 @@ Lists the game's interface as a tree: each part with its number, what it is, its
 
 ## interface_set
 
-Places one part of the interface: the corner or side it sticks to, how far from there, and how large it is, in pixels. Only what is given changes. Answers with where the part is on the screen afterwards.
+Changes one part of the interface: the corner or side it sticks to, how far from there, and how large it is, in pixels, and also its words, its look and whether it is on. Only what is given changes. Answers with where the part is on the screen afterwards.
 
 - `anchor`: The place of the screen, or of the part it is inside of, that it sticks to. A score sticks to a corner, a menu to the center. One of: TopLeft, Top, TopRight, Left, Center, Right, BottomLeft, Bottom, BottomRight.
 - `at`: Instead of position: where its left top corner is on the screen, [x, y] from the screen's left top corner. The position is worked out from that.
+- `enabled`: Whether it can be used. If not, it is pale.
 - `fill`: Adds a part of the surrounding width and height: [1, 0] is as wide as the screen or the part it is inside of.
+- `look`: What it is for, which decides its colors in the theme. Gives it a UiStyle. One of: Text, Title, Note, Panel, Window, Inset, Primary, Secondary, Outlined, Plain, Danger, Tab, Item, Field, Box, Switch, Knob, Mark, Bar, Health, Slider.
 - `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
+- `on`: Whether a switch, a checkbox, a tab or a row is on.
 - `opacity`: From 0 to 1. Also applies to everything inside.
 - `order`: Higher ones are on top, and come later in lists.
 - `padding`: Empty space inside its edges: [left and right, top and bottom].
 - `position`: How far from the anchor, to the right and down: [x, y]. Negative goes left and up.
 - `screen`: The size of the screen that places are worked out for: [width, height] in pixels. 1280 x 720 if left out. Give the size of a picture of the game to get the places in that picture.
 - `size`: Width and height: [w, h]. 0 is as large as the content.
+- `text`: Its words. For a part whose words are in a label inside it, such as a switch, that label is changed.
 - `visible`
+
+## interface_theme
+
+Shows the theme of the game's interface: the colors, corners and fonts of all ready-made parts and of everything with a UiStyle. Changes the whole game's at once if `theme` or `change` is given, and saves it with the project. For another look of one window and what is inside it, give that object a UiTheme component instead.
+
+- `change`: Only what is different, for example (accent: (1.0, 0.4, 0.05, 1.0), corner: 20.0, font: Some("fonts/title.ttf")). Colors are linear, not sRGB.
+- `theme`: Starts from one of the ready-made themes. One of: Midnight, Daylight, Candy, Terminal, Parchment, Contrast.
 
 ## particles_get
 

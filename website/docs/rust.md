@@ -10,13 +10,13 @@ gulls.
 You should know the basics of Rust: structs, functions, borrowing. You do not need
 to know other engines.
 
-## Rust, Lua or C#?
+## Rust or a script?
 
-Most games do not need Rust. [Lua](scripting.md) and [C#](csharp.md) are the better
-choice for doors, enemies, menus and scores, because a script changes while the
-game runs, and the editor can export the game with one click.
+Most games do not need Rust. [Lua](scripting.md), [JavaScript](javascript.md)
+and [C#](csharp.md) are the better choice for doors, enemies, menus and scores,
+because a script changes while the game runs, and the editor can export the game with one click.
 
-| Take Rust for | Take Lua or C# for |
+| Take Rust for | Take a script for |
 | --- | --- |
 | Many things at once: flocks, crowds, thousands of bullets | What a single object does |
 | Work that must be fast: searching paths, making levels | What you want to try out and change often |
@@ -40,11 +40,11 @@ Put this into its `Cargo.toml`, below `[package]`:
 ```toml
 [dependencies]
 bevy_ecs = "0.20"
-real_audio = { git = "https://github.com/sysoutch/arealengine" }
-real_engine = { git = "https://github.com/sysoutch/arealengine" }
-real_particles = { git = "https://github.com/sysoutch/arealengine" }
-real_physics = { git = "https://github.com/sysoutch/arealengine" }
-real_ui = { git = "https://github.com/sysoutch/arealengine" }
+real_audio = { git = "https://github.com/sysoutch/A-Real-Engine" }
+real_engine = { git = "https://github.com/sysoutch/A-Real-Engine" }
+real_particles = { git = "https://github.com/sysoutch/A-Real-Engine" }
+real_physics = { git = "https://github.com/sysoutch/A-Real-Engine" }
+real_ui = { git = "https://github.com/sysoutch/A-Real-Engine" }
 
 # Without this, physics is very slow while you develop.
 [profile.dev]
@@ -494,7 +494,7 @@ flock of gulls.
 ![A lighthouse on a small island in the evening, with gulls flying around it](../img/docs/lighthouse.webp "The scene comes from the editor, the gulls from Rust.")
 
 It is finished in the engine's source code, in
-[games/lighthouse](https://github.com/sysoutch/arealengine/tree/main/games/lighthouse).
+[games/lighthouse](https://github.com/sysoutch/A-Real-Engine/tree/main/games/lighthouse).
 These are its files:
 
 | File | What it is |
@@ -510,17 +510,17 @@ Start with `cargo new lighthouse`, and put this into its `Cargo.toml`:
 ```toml
 [dependencies]
 bevy_ecs = "0.20"
-real_engine = { git = "https://github.com/sysoutch/arealengine" }
-real_runtime = { git = "https://github.com/sysoutch/arealengine" }
-real_scene = { git = "https://github.com/sysoutch/arealengine" }
-real_script = { git = "https://github.com/sysoutch/arealengine" }
+real_engine = { git = "https://github.com/sysoutch/A-Real-Engine" }
+real_runtime = { git = "https://github.com/sysoutch/A-Real-Engine" }
+real_scene = { git = "https://github.com/sysoutch/A-Real-Engine" }
+real_script = { git = "https://github.com/sysoutch/A-Real-Engine" }
 serde = { version = "1", features = ["derive"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 js-sys = "0.3"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
-real_editor = { git = "https://github.com/sysoutch/arealengine" }
+real_editor = { git = "https://github.com/sysoutch/A-Real-Engine" }
 
 [profile.dev]
 opt-level = 1
@@ -699,7 +699,7 @@ fn fly(
 180 birds that all look at each other are 32,400 pairs, 60 times a second. A script
 would be too slow for that, and in Rust it is hardly noticed.
 
-### Functions for Lua and C#
+### Functions for scripts
 
 ```rust
 fn add_functions(api: &mut ScriptApi) {
@@ -750,7 +750,8 @@ end
 return Horn
 ```
 
-In C#, functions of a game are called by name:
+In JavaScript it is `birds.scare(this.entity.position, this.reach)`. In C#,
+functions of a game are called by name:
 
 ```csharp
 var count = Call("birds.scare", Entity.Position, 12).Number;
@@ -902,6 +903,9 @@ cargo run --release --example editor -- --export project dist\windows
 `.pack` file. **Export** in the window of your own editor does the same.
 [Starting a project](projects.md#exporting-a-game) says more about exports.
 
+Your own editor packs every image, also those that only a model seems to use, because
+your Rust could ask for them by name.
+
 The libraries inside of your program have licenses that ask for their texts to come
 along. The installed editor has them for the engine in `licenses.txt`. Add those of
 the libraries that you use yourself.
@@ -930,7 +934,7 @@ wasm-bindgen --target web --no-typescript --out-dir web --out-name game target/w
 ```
 
 Then copy
-[index.html](https://github.com/sysoutch/arealengine/blob/main/web/index.html) from the
+[index.html](https://github.com/sysoutch/A-Real-Engine/blob/main/web/index.html) from the
 engine into the folder `web`. It loads the game and shows it. Upload the folder to any
 website.
 

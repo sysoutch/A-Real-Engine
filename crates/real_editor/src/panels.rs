@@ -20,6 +20,7 @@ use crate::icons;
 use crate::inspector::{self, readable, Fields};
 use crate::objects::TEMPLATES;
 use crate::overlay;
+use crate::parts::{DraggedPart, Shown};
 use crate::scripts::choose_language;
 use crate::templates;
 use crate::theme::*;
@@ -50,6 +51,7 @@ impl egui_dock::TabViewer for Workspace {
             Tab::Hierarchy => self.hierarchy_tab(ui),
             Tab::Inspector => self.inspector_tab(ui),
             Tab::Assets => self.assets_tab(ui),
+            Tab::Interface => self.parts_tab(ui),
             Tab::Console => console::ui(ui),
         }
     }
@@ -67,6 +69,22 @@ fn command(key: Key) -> KeyboardShortcut {
     KeyboardShortcut::new(Modifiers::COMMAND, key)
 }
 
+/// The ready-made parts of interfaces, one menu for each group.
+fn part_menus(ui: &mut Ui, parent: Option<Id>, actions: &mut Vec<Action>) {
+    for group in crate::parts::groups() {
+        let icon = icons::of_part_group(group);
+        widgets::submenu(ui, icon, PINK, group, |ui| {
+            let parts = real_runtime::parts().iter();
+            for part in parts.filter(|part| part.group == group) {
+                let icon = crate::parts::icon_of(part);
+                if widgets::entry(ui, &icon, PINK, part.name) {
+                    actions.push(Action::Part(part.name, parent));
+                }
+            }
+        });
+    }
+}
+
 pub fn create_menu(ui: &mut Ui, parent: Option<Id>, actions: &mut Vec<Action>) {
     ui.set_min_width(170.0);
     let mut groups: Vec<&str> = TEMPLATES.iter().map(|template| template.group).collect();
@@ -74,6 +92,12 @@ pub fn create_menu(ui: &mut Ui, parent: Option<Id>, actions: &mut Vec<Action>) {
     for group in groups {
         let mut items = |ui: &mut Ui| {
             ui.set_min_width(170.0);
+            if group == "Interface" {
+                part_menus(ui, parent, actions);
+                ui.separator();
+                let words = egui::RichText::new("Without a theme").size(12.0);
+                ui.label(words.color(WEAK));
+            }
             for template in TEMPLATES.iter().filter(|template| template.group == group) {
                 let (icon, color) = icons::of_template(template.name);
                 if widgets::entry(ui, icon, color, template.name) {
@@ -412,6 +436,7 @@ impl Workspace {
             compass(&painter, rect, self.camera.transform());
         }
         self.scene_toolbar(ui, rect);
+        self.prefab_frame(ui, rect);
     }
 
     /// Shows the scene as a weaker or stronger computer would.
@@ -525,6 +550,13 @@ impl Workspace {
                 let at = self.dropped_at(rect, at);
                 self.drop_on_interface(asset.0, &asset.1, at, onto);
             }
+            let dropped = response.dnd_release_payload::<DraggedPart>();
+            if let (Some(part), Some(at)) = (dropped, response.hover_pos().or(pointer)) {
+                let place = (at - rect.min) * ui.pixels_per_point();
+                let onto = self.element_at(Vec2::new(place.x, place.y));
+                let at = self.dropped_at(rect, at);
+                self.drop_part(part.0, at, onto);
+            }
             self.edit_interface(ui, &response, rect);
         }
         let world = &mut self.shown().app.world;
@@ -532,11 +564,21 @@ impl Workspace {
             .query::<&real_engine::render::Camera>()
             .iter(world)
             .count();
-        if cameras == 0 {
+        // A prefab gets its camera from the scene. Only its interface shows here.
+        let nothing = match self.prefab() {
+            Some(_) => {
+                let mut ids = self.document.ids().iter();
+                let interface = ids.any(|&id| self.is_interface(id));
+                (!interface).then_some("This prefab has no interface. See it in the Scene view.")
+            }
+            None => Some("The scene has no camera. Add one with Create > Camera."),
+        };
+        self.prefab_frame(ui, rect);
+        if let (0, Some(words)) = (cameras, nothing) {
             ui.painter().text(
                 rect.center(),
                 Align2::CENTER_CENTER,
-                "The scene has no camera. Add one with Create > Camera.",
+                words,
                 FontId::proportional(15.0),
                 Color32::GRAY,
             );
@@ -755,6 +797,10 @@ impl Workspace {
             ui.separator();
             match &node.prefab {
                 Some(prefab) => {
+                    if AssetKind::of(prefab) == Some(AssetKind::Prefab) {
+                        let edit = Action::EditPrefab(prefab.clone());
+                        item(ui, icons::PENCIL_SIMPLE, "Edit prefab", "", edit);
+                    }
                     let unpack = Action::Unpack(id);
                     item(ui, icons::PACKAGE, "Unpack into parts", "", unpack);
                     self.replace_menu(ui, id, prefab, actions);
@@ -1003,7 +1049,40 @@ impl Workspace {
         }
     }
 
+    /// What stands for the scene's settings while a prefab is edited, which
+    /// has no sky of its own.
+    fn prefab_inspector(&mut self, ui: &mut Ui) {
+        let name = self.open_name().to_string();
+        let picture = self.thumb(ui.ctx(), AssetKind::Prefab, &name);
+        head(ui, (icons::PACKAGE, BLUE), picture, |ui| {
+            ui.label(RichText::new(file_label(&name)).font(medium(HEADING)));
+            let words = "Select an object to see its settings.";
+            let words = RichText::new(words).size(11.5).color(WEAK);
+            ui.add(egui::Label::new(words).truncate());
+        });
+        widgets::settings(ui, |ui| {
+            ui.label(
+                "You are editing this prefab. Its copies change when you save it, in every \
+                 scene, and keep what was changed on them alone.",
+            );
+            ui.add_space(4.0);
+            ui.weak("The light and the sky here are only for editing.");
+        });
+    }
+
     fn scene_inspector(&mut self, ui: &mut Ui) {
+        match self.prefab() {
+            Some(_) => self.prefab_inspector(ui),
+            None => self.sky_inspector(ui),
+        }
+        let id = egui::Id::unique("project section");
+        let (open, _) = widgets::section(ui, id, icons::GEAR_SIX, GRAY, "Project", false);
+        if open {
+            widgets::settings(ui, |ui| self.project_settings(ui));
+        }
+    }
+
+    fn sky_inspector(&mut self, ui: &mut Ui) {
         head(ui, (icons::FILM_SLATE, APRICOT), None, |ui| {
             ui.label(RichText::new(file_label(&self.scene_name)).font(medium(HEADING)));
             let words = "Select an object to see its settings.";
@@ -1017,11 +1096,6 @@ impl Workspace {
         }
         if let Some(sky) = sky {
             self.document.set_sky(sky);
-        }
-        let id = egui::Id::unique("project section");
-        let (open, _) = widgets::section(ui, id, icons::GEAR_SIX, GRAY, "Project", false);
-        if open {
-            widgets::settings(ui, |ui| self.project_settings(ui));
         }
     }
 
@@ -1060,6 +1134,15 @@ impl Workspace {
                     }
                 });
             ui.end_row();
+            inspector::name(ui, "Interface theme");
+            let theme = settings.theme.name().unwrap_or("Your own");
+            let hint = "Colors, corners and fonts of all ready-made interface parts";
+            let button = Button::new(icons::PALETTE, hint).text(theme).color(PINK);
+            if button.raised().show(ui).clicked() {
+                self.parts.shown = Shown::Theme;
+                self.show = Some(Tab::Interface);
+            }
+            ui.end_row();
             inspector::name(ui, "2D game");
             widgets::check(ui, &mut settings.two_d);
             ui.end_row();
@@ -1092,6 +1175,11 @@ impl Workspace {
             inspector::name(ui, "Fix mouse jumps");
             widgets::check(ui, &mut settings.fix_mouse_jumps).on_hover_text(
                 "Browsers sometimes report a mouse movement that never happened, and the view snaps around. This leaves such jumps out. Only matters for games in a browser.",
+            );
+            ui.end_row();
+            inspector::name(ui, "Phone full screen");
+            widgets::check(ui, &mut settings.full_screen_on_phones).on_hover_text(
+                "Hides the address bar of a phone's browser: the exported game fills the screen from the first touch on. iPhones only do that for games on the home screen.",
             );
             ui.end_row();
         });
@@ -1146,6 +1234,10 @@ impl Workspace {
             self.document.edit(id, |node| node.name = name);
         }
 
+        if let Some(prefab) = &node.prefab {
+            self.prefab_note(ui, prefab);
+        }
+
         let registry = self.registry();
         let mut names: Vec<&String> = node.components.keys().collect();
         names.sort_by_key(|name| {
@@ -1183,6 +1275,26 @@ impl Workspace {
                 .color(GOOD)
                 .raised();
             button.menu(ui, |ui| self.component_menu(ui, id, &node, &registry));
+        });
+    }
+
+    /// Says what changes here do, and leads to the prefab itself.
+    fn prefab_note(&mut self, ui: &mut Ui, prefab: &str) {
+        if AssetKind::of(prefab) != Some(AssetKind::Prefab) {
+            return;
+        }
+        widgets::settings(ui, |ui| {
+            ui.horizontal(|ui| {
+                let edit =
+                    Button::new(icons::PENCIL_SIMPLE, "Change the prefab and all its copies");
+                let edit = edit.text("Edit prefab").color(BLUE).raised().show(ui);
+                self.spots.push(("edit prefab".into(), edit.rect));
+                if edit.clicked() {
+                    self.run(Action::EditPrefab(prefab.into()));
+                }
+                let words = RichText::new("Changes below are only for this copy.");
+                ui.add(egui::Label::new(words.size(12.0).color(WEAK)).wrap());
+            });
         });
     }
 
@@ -1284,20 +1396,24 @@ impl Workspace {
             match &mut dialog {
                 Dialog::Unsaved(next) => {
                     widgets::title(ui, icons::FLOPPY_DISK, BLUE, "Save your changes?");
-                    ui.label(format!(
-                        "{} has unsaved changes.",
-                        file_label(&self.scene_name)
-                    ));
+                    let name = file_label(self.open_name());
+                    ui.label(match self.prefab() {
+                        Some(_) => format!(
+                            "The prefab {name} has unsaved changes. Saving changes all of its \
+                             copies."
+                        ),
+                        None => format!("{name} has unsaved changes."),
+                    });
                     ui.add_space(14.0);
                     ui.horizontal(|ui| {
                         if widgets::primary(ui, icons::FLOPPY_DISK, "Save", true).clicked() {
                             if self.save() {
-                                self.go_now(next.clone());
+                                self.go(next.clone());
                             }
                             return false;
                         }
                         if widgets::secondary(ui, "", "Don't save").clicked() {
-                            self.go_now(next.clone());
+                            self.go_without_saving(next.clone());
                             return false;
                         }
                         !widgets::secondary(ui, "", "Cancel").clicked()
@@ -1314,13 +1430,13 @@ impl Workspace {
                         }
                     }
                 }
-                Dialog::NewScript(name, owner, csharp) => {
-                    let language = |ui: &mut Ui| choose_language(ui, csharp);
-                    match ask_name(ui, (icons::CODE, YELLOW, "New script"), name, language) {
+                Dialog::NewScript(name, owner, language) => {
+                    let choose = |ui: &mut Ui| choose_language(ui, language);
+                    match ask_name(ui, (icons::CODE, YELLOW, "New script"), name, choose) {
                         Answer::Waiting => true,
                         Answer::Cancelled => false,
                         Answer::Name(name) => {
-                            self.new_script(&name, *owner, *csharp);
+                            self.new_script(&name, *owner, *language);
                             false
                         }
                     }
@@ -1510,7 +1626,12 @@ fn part_words(part: QualityPart) -> (&'static str, Color32, &'static str, &'stat
             "Snow",
             "Bumps, cracks deep in the ice, and glitter.",
         ),
-        QualityPart::Plants => (icons::PLANT, GREEN, "Plants", "How much grass is drawn."),
+        QualityPart::Plants => (
+            icons::PLANT,
+            GREEN,
+            "Plants",
+            "How much grass is drawn, and how far away it thins out.",
+        ),
         QualityPart::Ground => (
             icons::MOUNTAINS,
             GREEN,

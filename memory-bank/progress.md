@@ -3,8 +3,60 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-24
+
+- Merged four branches: the new kart from single parts (Taskitty 144), JavaScript and
+  TypeScript scripts (GAME-13, Taskitty 29), thinner far grass and loading in the
+  background (REND-27, REND-36), and the ready-made interface parts (GAME-14, Taskitty 38).
+  What no branch could know of the others was added: JavaScript and TypeScript have the
+  functions for loading, themes and interface parts with their types, and the game finds
+  models, images and materials that only a `.js` or `.ts` file names (backticks too).
+- Glyph Mine burns with loose letters again that rise, sway and cool down, all of them
+  text (Taskitty 151). The first version took 17 ms of every frame: each new size of a
+  letter was drawn anew. A `Text2d` that is scaled now only gets letters of whole pixel
+  sizes, for every game. Now the fire takes less than 1 ms in a build for tests.
+  Fires outside the picture rest.
+- The repository on GitHub is called `A-Real-Engine` now. Links to the old name, clones and
+  the download of the installer are redirected (checked).
+- The qualities Low and Medium have no antialiasing, High and Ultra four samples (Taskitty
+  153). With Auto it stays as it is while the game plays, because changing it builds all
+  programs anew.
+- Better mirror images (Taskitty 159). Things that mirror were missing in each other: the
+  floor showed the sky where the golden ball should be. Now the first step of the picture
+  draws them too, without mirror images (`shiny_twice` in `gpu.rs`), ground as a cheap
+  sketch. The ray goes over the screen in even steps, finds the exact place where it goes
+  in, and reaches 250 meters instead of 43. That took the teeth from the rims.
+  Costs up to 0.4 ms at 1920x1080 on a fast graphics card, measured against the version
+  before.
+- Weak computers (Taskitty 161): a player had 4 to 6 pictures a second on High, 20 to 28 on
+  Low and 60 with the plain gray look, so it is the colors of the pixels that cost. The
+  website started with a fixed High on computers. Now it starts with Auto everywhere, and
+  Auto steps down without waiting below 25 pictures a second. Still to do: cheaper programs
+  for Low.
+- The website's pictures have smaller sizes for where they are shown small (Taskitty 160).
+- Checked after the merges: all tests; the four games in Chrome with WebGPU and WebGL; three
+  of them on an emulated Android phone in full screen; Coin rush in JavaScript and the
+  interface parts exported for browsers, the first also played with WebGL; the front page and
+  the guides at 1440 and 390 pixels. Not checked: a real phone, a gamepad.
+- Found, not solved (Taskitty 154): without WebGPU, the first start of Coin rush on Windows
+  takes 25 to 30 seconds, because the browser translates the shaders one after the other.
+  The ground alone takes 12. It was the same before the merges. The next starts are quick.
+- Found, not solved (Taskitty 152): in Glyph Mine the 2D lights take 2 of 9 ms per frame.
+
 ## 2026-12-23
 
+- Full screen on phones (Taskitty 147): the games of the website and exported games hide
+  the browser's address bar with the first touch, and again with the next one after it was
+  left. The website's games have a button that ends it for good. For exported games it is
+  `full_screen_on_phones` in the project's settings, on unless changed. Both have a
+  `manifest.json` for the home screen, the only way on iPhones.
+  Checked in Chrome on an emulated Android phone, upright and sideways, and an exported
+  game with the option on and off. Not checked: Firefox on Android, iPhones, the home
+  screen. Automated browsers on a computer refuse full screen, so only a phone shows it.
+- Merged: prefabs can be edited (AI-12, Taskitty 89) and exports are smaller (Taskitty 88):
+  the pack of Coin rush went from 11.3 to 8.7 MB, of Glyph Mine from 1.8 to 1.4 MB.
+  Checked after the merge: all tests, the browser player built anew, an exported Glyph
+  Mine on the emulated phone, a 2D prefab opened in the editor.
 - 3D games on phones (Taskitty 133): Coin rush and the landscape stopped with "unreachable
   executed" on a phone. With WebGL a graphics driver may refuse a program, and wgpu then
   ends the game. Most likely that was the program of the ground, with 116,000 characters.

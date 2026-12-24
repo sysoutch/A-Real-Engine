@@ -6,7 +6,7 @@ members = ["crates/*", "games/lighthouse"]
 version = "0.3.1"
 edition = "2021"
 license = "MIT"
-repository = "https://github.com/sysoutch/arealengine"
+repository = "https://github.com/sysoutch/A-Real-Engine"
 homepage = "https://arealengine.com"
 
 [workspace.dependencies]
@@ -23,6 +23,8 @@ real_sprites = { path = "crates/real_sprites" }
 real_ui = { path = "crates/real_ui" }
 real_mcp = { path = "crates/real_mcp" }
 real_editor = { path = "crates/real_editor" }
+# The clipboard, for text fields. The editor's library uses it too.
+arboard = { version = "3", default-features = false }
 # "debug" puts system and resource names in error messages.
 base64 = "0.13"
 bevy_ecs = { version = "0.20.1", features = ["debug"] }
@@ -36,6 +38,8 @@ egui_dock = "0.23"
 egui-phosphor = { version = "0.15", features = ["fill"] }
 # The font that is used when a game brings none.
 epaint_default_fonts = "0.38.1"
+# Compresses the files of exported games. Plain Rust, so it runs in browsers.
+flate2 = "1.1"
 gilrs = "0.11.2"
 # Must match the version rapier uses.
 glam = { version = "0.33", features = ["bytemuck", "serde"] }
@@ -49,6 +53,10 @@ gltf = { version = "1.4.1", default-features = false, features = [
     "KHR_texture_transform",
 ] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+js-sys = "0.3"
+# What `image` uses itself, to unpack a few rows at a time.
+png = "0.18"
+zune-jpeg = "0.5"
 kira = "0.12.6"
 # The decoders that kira uses, for music in browsers. The same version and features.
 symphonia = { version = "0.6", default-features = false, features = ["flac", "mp3", "ogg", "pcm", "vorbis", "wav"] }
@@ -61,14 +69,15 @@ pollster = "1.0"
 rapier2d = "0.36.1"
 rapier3d = "0.36.1"
 rfd = "0.18"
+# Runs JavaScript on computers. Browsers bring their own.
+rquickjs = { version = "0.15", default-features = false }
 ron = "0.12"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0"
 urlencoding = "2.1"
-js-sys = "0.3"
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
-web-sys = { version = "0.3", features = ["Document", "Element", "MediaQueryList", "Window"] }
+web-sys = { version = "0.3", features = ["AddEventListenerOptions", "Document", "DomRect", "Element", "Event", "EventTarget", "HtmlElement", "HtmlInputElement", "KeyboardEvent", "MediaQueryList", "MouseEvent", "PointerEvent", "Window"] }
 console_error_panic_hook = "0.1"
 console_log = "1.0"
 web-time = "1.1"

@@ -30,7 +30,7 @@ fn layout() -> DockState<Tab> {
     let tree = dock.main_surface_mut();
     let [middle, _] = tree.split_right(NodeIndex::root(), 0.77, vec![Tab::Inspector]);
     let [middle, _] = tree.split_left(middle, 0.2, vec![Tab::Hierarchy]);
-    tree.split_below(middle, 0.7, vec![Tab::Assets, Tab::Console]);
+    tree.split_below(middle, 0.7, vec![Tab::Assets, Tab::Interface, Tab::Console]);
     dock
 }
 
@@ -124,7 +124,7 @@ impl Editor {
     pub fn title(&self) -> String {
         match &self.workspace {
             Some(workspace) => {
-                let star = if workspace.is_changed() { "*" } else { "" };
+                let star = if workspace.is_any_changed() { "*" } else { "" };
                 format!("{}{star} - A Real Engine", workspace.project.settings.name)
             }
             None => "A Real Engine".into(),
@@ -156,6 +156,12 @@ impl Editor {
             .show_separator_line(false)
             .show(ui, |ui| workspace.top_bar(ui, &mut look));
         self.hub.set_logo(ui, look);
+        if workspace.prefab().is_some() {
+            egui::Panel::top("prefab")
+                .frame(egui::Frame::new())
+                .show_separator_line(false)
+                .show(ui, |ui| workspace.prefab_bar(ui));
+        }
         egui::Panel::bottom("status")
             .frame(bar)
             .show_separator_line(false)

@@ -6,8 +6,8 @@ use std::time::SystemTime;
 
 use egui::{ColorImage, Context, TextureHandle, TextureId};
 use real_engine::prelude::*;
-use real_engine::render::{Eye, Renderer};
-use real_runtime::{AssetKind, MaterialFile};
+use real_engine::render::{Eye, Overlay, Renderer};
+use real_runtime::{AssetKind, MaterialFile, ThemeFile};
 use real_scene::RawValue;
 
 use crate::document::{Document, Node};
@@ -18,6 +18,8 @@ use crate::workspace::Workspace;
 
 /// Pixels from side to side.
 pub const SIZE: u32 = 224;
+/// Pictures of interface parts, which are wider than high.
+pub const PART: (u32, u32) = (448, 280);
 const FOV: f32 = 0.5;
 /// How often a picture is made. Making one takes a few milliseconds.
 const EVERY: u32 = 2;
@@ -27,6 +29,16 @@ const EVERY: u32 = 2;
 enum Source {
     File(Option<SystemTime>),
     Material(Arc<MaterialFile>),
+    /// An interface part, in this theme.
+    Theme(Box<ThemeFile>),
+}
+
+/// What there should be a picture of.
+enum Wanted {
+    Asset(AssetKind, String),
+    Part(&'static str),
+    /// A few parts in one of the ready-made themes.
+    Theme(&'static str),
 }
 
 impl Source {
@@ -34,6 +46,7 @@ impl Source {
         match (self, other) {
             (Self::File(a), Self::File(b)) => a == b,
             (Self::Material(a), Self::Material(b)) => Arc::ptr_eq(a, b),
+            (Self::Theme(a), Self::Theme(b)) => a == b,
             _ => false,
         }
     }
@@ -51,11 +64,23 @@ pub struct Thumbs {
     /// Pictures of image files are made without the renderer.
     images: HashMap<String, (Option<u64>, TextureHandle)>,
     /// What was on screen without a picture in the last frame.
-    wanted: Vec<(AssetKind, String)>,
+    wanted: Vec<Wanted>,
     /// A small world of its own, with the project's assets.
     world: Option<Live>,
     picker: Picker,
     frame: u32,
+}
+
+impl Thumbs {
+    /// Makes the pictures of these files again, and shows the old ones until
+    /// then.
+    pub fn outdated(&mut self, names: &[String]) {
+        for name in names {
+            if let Some(thumb) = self.done.get_mut(name) {
+                thumb.source = Source::File(None);
+            }
+        }
+    }
 }
 
 /// A picture that the renderer has to make.
@@ -93,7 +118,7 @@ impl Workspace {
         let source = self.thumb_source(kind, name);
         let known = self.thumbs.done.get(name);
         if !known.is_some_and(|known| known.source.is(&source)) {
-            self.thumbs.wanted.push((kind, name.into()));
+            self.thumbs.wanted.push(Wanted::Asset(kind, name.into()));
         }
         // An old picture is better than none while the new one is made.
         self.thumbs.done.get(name).and_then(|known| known.texture)
@@ -133,7 +158,19 @@ impl Workspace {
         if self.play.is_some() || !self.thumbs.frame.is_multiple_of(EVERY) {
             return None;
         }
-        let (kind, name) = wanted.into_iter().next()?;
+        let (kind, name) = match wanted.into_iter().next()? {
+            Wanted::Asset(kind, name) => (kind, name),
+            Wanted::Part(name) => {
+                let objects = real_runtime::find_part(name)?.objects.clone();
+                let theme = self.project.settings.theme.clone();
+                return self.draw_part(renderer, target, part_key(name), objects, theme);
+            }
+            Wanted::Theme(name) => {
+                let theme = ThemeFile::ready_made(name)?;
+                let objects = real_runtime::theme_sample(name);
+                return self.draw_part(renderer, target, theme_key(name), objects, theme);
+            }
+        };
         let source = self.thumb_source(kind, &name);
         let before = self.thumbs.done.get(&name).and_then(|done| done.texture);
         let job = Job {
@@ -204,12 +241,117 @@ impl Workspace {
         Some((job, view))
     }
 
+    /// The picture of a ready-made interface part in the project's theme.
+    pub fn part_thumb(&mut self, name: &'static str) -> Option<TextureId> {
+        let source = Source::Theme(Box::new(self.project.settings.theme.clone()));
+        self.interface_thumb(part_key(name), source, Wanted::Part(name))
+    }
+
+    /// The picture of a ready-made theme.
+    pub fn theme_thumb(&mut self, name: &'static str) -> Option<TextureId> {
+        let source = Source::Theme(Box::new(ThemeFile::ready_made(name)?));
+        self.interface_thumb(theme_key(name), source, Wanted::Theme(name))
+    }
+
+    fn interface_thumb(
+        &mut self,
+        key: String,
+        source: Source,
+        wanted: Wanted,
+    ) -> Option<TextureId> {
+        let known = self.thumbs.done.get(&key);
+        if !known.is_some_and(|known| known.source.is(&source)) {
+            self.thumbs.wanted.push(wanted);
+        }
+        known.and_then(|known| known.texture)
+    }
+
+    fn draw_part(
+        &mut self,
+        renderer: &mut Renderer,
+        target: fn(&Renderer, (u32, u32)) -> wgpu::TextureView,
+        name: String,
+        objects: Vec<real_scene::SceneEntity>,
+        theme: ThemeFile,
+    ) -> Option<(Job, wgpu::TextureView)> {
+        let before = self.thumbs.done.get(&name).and_then(|done| done.texture);
+        let mut document = Document::default();
+        let scene = real_scene::Scene {
+            version: real_scene::VERSION,
+            environment: None,
+            entities: objects,
+        };
+        let shown = *document.insert(&scene, None).first()?;
+        // On the ground it is made for. Windows lie on something darker.
+        let ground = theme.surface;
+        let camera = format!(
+            "(sky: false, clear: Some(({:?}, {:?}, {:?}, 1.0)))",
+            ground.x, ground.y, ground.z
+        );
+        let mut eye = Node::default();
+        eye.components.insert(
+            "Camera".into(),
+            RawValue::from_ron(&camera).ok()?.to_owned(),
+        );
+        document.add(eye);
+        if self.thumbs.world.is_none() {
+            self.thumbs.world = Some(self.new_thumb_world());
+        }
+        let live = self.thumbs.world.as_mut()?;
+        real_runtime::use_theme(&mut live.app.world, &theme);
+        live.follow(&document);
+        live.app.update_transforms();
+        let entity = live.entity(shown)?;
+        let world = &mut live.app.world;
+        // First as large as it is, to see how much it has to shrink.
+        let picture = Vec2::new(PART.0 as f32, PART.1 as f32);
+        let units = real_ui::UNITS;
+        let mut lay_out = |scale: f32| {
+            let wide = units * picture.x / picture.y;
+            let mut state = world.resource_mut::<WindowState>();
+            state.width = (wide * scale).round() as u32;
+            state.height = (units * scale).round() as u32;
+            state.scale_factor = 1.0;
+            real_ui::arrange(world);
+            world.resource::<real_ui::UiState>().area(entity)
+        };
+        let whole = lay_out(1.0)?.size;
+        let room = picture * Vec2::new(0.86, 0.8);
+        let scale = (room / whole.max(Vec2::ONE)).min_element();
+        let scale = scale.clamp(picture.y / units, 1.25);
+        let area = lay_out(scale)?;
+        let away = (picture * 0.5 - (area.min + area.size * 0.5)).round();
+        for quad in &mut world.resource_mut::<Overlay>().0 {
+            quad.min += away;
+            quad.clip += Vec4::new(away.x, away.y, away.x, away.y);
+        }
+        let view = target(renderer, PART);
+        renderer.render(world, &view, PART);
+        // The other pictures have no interface in front of them.
+        world.resource_mut::<Overlay>().0.clear();
+        let source = Source::Theme(Box::new(theme));
+        let job = Job {
+            name,
+            source,
+            before,
+        };
+        Some((job, view))
+    }
+
     fn new_thumb_world(&self) -> Live {
         let mut world = self.live_for(&Document::default());
         let mut environment = world.app.world.resource_mut::<Environment>();
         environment.ambient = 1.1;
         world
     }
+}
+
+fn part_key(name: &str) -> String {
+    format!("part {name}")
+}
+
+fn theme_key(name: &str) -> String {
+    format!("theme {name}")
 }
 
 impl Job {

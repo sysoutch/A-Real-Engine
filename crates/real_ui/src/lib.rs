@@ -5,20 +5,30 @@
 //! Elements are objects like all others. Ones inside others are their children.
 
 mod components;
+mod controls;
 mod icon_names;
 mod input;
+mod keys;
 mod layout;
+mod pointer;
+mod popup;
 mod text;
 mod text_2d;
+mod theme;
+mod typing;
 
 pub use components::{
     Align, Anchor, Created, Direction, UiBar, UiButton, UiElement, UiIcon, UiList, UiPanel, UiText,
 };
+pub use controls::{
+    FieldKind, UiChoice, UiFade, UiField, UiHint, UiOpen, UiScroll, UiToggle, UiWindow,
+};
 pub use icon_names::ICONS;
-pub use input::{UiEvent, UiState};
-pub use layout::{arrange, Area};
+pub use input::{set_toggle, UiEvent, UiState};
+pub use layout::{arrange, theme_of, Area};
 pub use text::Font;
 pub use text_2d::{text_area, write, write_for, Text2d};
+pub use theme::{contrast, ink_on, GameTheme, Showing, UiLook, UiStyle, UiTheme, THEMES};
 
 /// How many units the shorter side of the screen has.
 pub const UNITS: f32 = 720.0;
@@ -26,6 +36,10 @@ pub const UNITS: f32 = 720.0;
 /// The name of the font that comes with the engine and whose letters are all
 /// equally wide.
 pub const MONOSPACE: &str = "monospace";
+
+/// The name of the font of ready-made parts. It is heavier than the engine's
+/// usual one, and so easier to read on buttons.
+pub const MEDIUM: &str = "medium";
 
 /// How many units wide and high the screen is.
 pub fn screen_size(window: &WindowState) -> Vec2 {
@@ -65,19 +79,26 @@ pub fn plugin(app: &mut App) {
     let writer = text_2d::Writer::new(&mut app.world.resource_mut());
     app.world.insert_resource(writer);
     app.world.init_resource::<Assets<Font>>();
-    let monospace = epaint_default_fonts::HACK_REGULAR.to_vec();
-    let monospace = Font::from_bytes(monospace).expect("the built-in font works");
     let mut fonts = app.world.resource_mut::<Assets<Font>>();
-    fonts.add_named(MONOSPACE, monospace);
+    fonts.add_named(MONOSPACE, Font::monospace());
+    let medium = include_bytes!("../fonts/Ubuntu-Medium.ttf").to_vec();
+    let medium = Font::from_bytes(medium).expect("the built-in font works");
+    let medium = fonts.add_named(MEDIUM, medium);
+    app.world.resource_mut::<text::Text>().medium = Some(medium);
+    app.world.init_resource::<GameTheme>();
     app.world.init_resource::<UiState>();
     app.add_systems(Stage::PreUpdate, input::interact.in_set(UiSet::Input));
     app.add_systems(
         Stage::PostUpdate,
-        (arrange, text_2d::write)
+        ((input::animate, arrange).chain(), text_2d::write)
             .in_set(UiSet::Layout)
             .after(EngineSet::Transforms),
     );
 }
+
+#[cfg(test)]
+#[path = "tests.rs"]
+mod parts_tests;
 
 #[cfg(test)]
 mod tests {

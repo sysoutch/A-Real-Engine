@@ -10,7 +10,9 @@ use gltf::mesh::Mode;
 use serde_json::{json, Value};
 
 use crate::animation::{AnimationClip, Interpolation, Keys, Track};
-use crate::render::{Bone, BoneWeights, Image, Material, Mesh, Skin, Transparency, Vertex};
+use crate::render::{
+    Bone, BoneWeights, Image, ImageReader, Material, Mesh, Skin, Transparency, Vertex,
+};
 use crate::transform::Transform;
 
 /// Everything in a model file. Names are unique within their list.
@@ -53,11 +55,74 @@ impl Model {
     ///
     /// Shape keys, lights and cameras are left out.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, String> {
-        let bytes = pack(bytes, &|_| None)?;
-        // The library trusts some numbers that a damaged file can have wrong.
-        catch_unwind(AssertUnwindSafe(|| read(&bytes)))
-            .unwrap_or_else(|_| Err("the file is damaged".into()))
+        read(&open(bytes)?, HashMap::new(), false)
     }
+}
+
+/// Reads a model a little at a time.
+pub struct ModelReader {
+    file: gltf::Gltf,
+    /// The images that are not unpacked yet, by their numbers in the file.
+    left: Vec<usize>,
+    unpacking: Option<(usize, ImageReader)>,
+    images: HashMap<usize, Result<Image, String>>,
+}
+
+impl ModelReader {
+    /// Takes the same files as [`Model::from_bytes`].
+    pub fn new(bytes: &[u8]) -> Result<Self, String> {
+        let file = open(bytes)?;
+        Ok(Self {
+            left: file.images().map(|image| image.index()).collect(),
+            unpacking: None,
+            images: HashMap::new(),
+            file,
+        })
+    }
+
+    /// The model with everything but its meshes and images, which are empty.
+    /// This is quick.
+    pub fn outline(&self) -> Result<Model, String> {
+        read(&self.file, HashMap::new(), true)
+    }
+
+    /// Goes on for a few milliseconds. Gives the model once it is complete.
+    pub fn step(&mut self) -> Option<Result<Model, String>> {
+        if let Some((index, reader)) = &mut self.unpacking {
+            if let Some(image) = reader.step() {
+                self.images.insert(*index, image);
+                self.unpacking = None;
+            }
+            return None;
+        }
+        if let Some(index) = self.left.pop() {
+            let image = self.file.images().nth(index);
+            let bytes = image.and_then(|image| image_bytes(&self.file, &image));
+            self.unpacking = bytes.map(|bytes| (index, ImageReader::new(bytes.to_vec())));
+            return None;
+        }
+        Some(read(&self.file, std::mem::take(&mut self.images), false))
+    }
+}
+
+fn open(bytes: &[u8]) -> Result<gltf::Gltf, String> {
+    let bytes = pack(bytes, &|_| None)?;
+    // The library trusts some numbers that a damaged file can have wrong.
+    catch_unwind(AssertUnwindSafe(|| gltf::Gltf::from_slice(&bytes)))
+        .map_err(|_| DAMAGED.to_string())?
+        .map_err(|error| explain(&bytes, error))
+}
+
+const DAMAGED: &str = "the file is damaged";
+
+/// The file of an image. Missing files were reported while packing.
+fn image_bytes<'a>(file: &'a gltf::Gltf, image: &gltf::Image) -> Option<&'a [u8]> {
+    let Source::View { view, .. } = image.source() else {
+        return None;
+    };
+    let data = file.blob.as_deref().unwrap_or_default();
+    let bytes = data.get(view.offset()..view.offset() + view.length());
+    Some(bytes.unwrap_or_default())
 }
 
 /// Turns a `.gltf` file and the files it refers to into a single `.glb` file.
@@ -192,11 +257,26 @@ fn explain(bytes: &[u8], error: gltf::Error) -> String {
     }
 }
 
-fn read(bytes: &[u8]) -> Result<Model, String> {
-    let file = gltf::Gltf::from_slice(bytes).map_err(|error| explain(bytes, error))?;
-    let data = file.blob.as_deref().unwrap_or_default();
+/// `unpacked` are images that are ready already, the others are unpacked here.
+fn read(
+    file: &gltf::Gltf,
+    unpacked: HashMap<usize, Result<Image, String>>,
+    outline: bool,
+) -> Result<Model, String> {
+    catch_unwind(AssertUnwindSafe(|| read_all(file, unpacked, outline)))
+        .unwrap_or_else(|_| Err(DAMAGED.into()))
+}
+
+fn read_all(
+    file: &gltf::Gltf,
+    unpacked: HashMap<usize, Result<Image, String>>,
+    outline: bool,
+) -> Result<Model, String> {
     let mut reader = Reader {
-        data,
+        file,
+        data: file.blob.as_deref().unwrap_or_default(),
+        unpacked,
+        outline,
         model: Model::default(),
         images: HashMap::new(),
         merged: HashMap::new(),
@@ -228,7 +308,11 @@ fn read(bytes: &[u8]) -> Result<Model, String> {
 }
 
 struct Reader<'a> {
+    file: &'a gltf::Gltf,
     data: &'a [u8],
+    unpacked: HashMap<usize, Result<Image, String>>,
+    /// Leave out what is in the meshes and images.
+    outline: bool,
     model: Model,
     /// From the file's numbers to the model's. `None` for unusable images.
     images: HashMap<usize, Option<usize>>,
@@ -354,6 +438,14 @@ impl<'a> Reader<'a> {
     }
 
     fn read_mesh(&self, part: &gltf::Primitive, skin: Option<&gltf::Skin>) -> Option<Mesh> {
+        if self.outline {
+            let triangles = matches!(
+                part.mode(),
+                Mode::Triangles | Mode::TriangleStrip | Mode::TriangleFan
+            );
+            let places = part.get(&gltf::Semantic::Positions);
+            return places.filter(|_| triangles).map(|_| Mesh::default());
+        }
         let reader = part.reader(|_| Some(self.data));
         let positions: Vec<Vec3> = reader.read_positions()?.map(Vec3::from).collect();
         let info = main_texture(&part.material());
@@ -703,22 +795,19 @@ impl<'a> Reader<'a> {
         self.model.images.len() - 1
     }
 
-    fn decode(&self, texture: &gltf::Texture) -> Option<Image> {
+    fn decode(&mut self, texture: &gltf::Texture) -> Option<Image> {
         let source = texture.source();
-        // Missing files were reported while packing.
-        let Source::View { view, .. } = source.source() else {
-            return None;
-        };
-        let bytes = self
-            .data
-            .get(view.offset()..view.offset() + view.length())
-            .unwrap_or_default();
-        match Image::from_bytes(bytes) {
-            Ok(mut image) => {
-                let filter = texture.sampler().mag_filter();
-                image.nearest = filter == Some(gltf::texture::MagFilter::Nearest);
-                Some(image)
-            }
+        let bytes = image_bytes(self.file, &source)?;
+        let filter = texture.sampler().mag_filter();
+        let nearest = filter == Some(gltf::texture::MagFilter::Nearest);
+        if self.outline {
+            return Some(Image::empty(nearest));
+        }
+        let ready = self.unpacked.remove(&source.index());
+        let image =
+            ready.unwrap_or_else(|| Image::from_bytes(bytes).map_err(|error| error.to_string()));
+        match image {
+            Ok(image) => Some(Image { nearest, ..image }),
             Err(error) => {
                 let index = source.index() + 1;
                 log::warn!("image {index} in the model cannot be used: {error}");

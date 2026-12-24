@@ -21,7 +21,7 @@
 <meta name="twitter:description" content="Everything an assistant can do in the editor, tool by tool.">
 <meta name="twitter:image" content="https://arealengine.com/img/share/docs-assistant-tools.jpg">
 <link rel="alternate" type="text/markdown" href="assistant-tools.md">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"The assistant's tools","item":"https://arealengine.com/docs/assistant-tools.html"}]},{"@type":"TechArticle","headline":"All MCP tools of the game editor","description":"Everything an assistant can do in the editor, tool by tool.","url":"https://arealengine.com/docs/assistant-tools.html","inLanguage":"en","dateModified":"2026-12-23","image":"https://arealengine.com/img/share/docs-assistant-tools.jpg","author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"The assistant's tools","item":"https://arealengine.com/docs/assistant-tools.html"}]},{"@type":"TechArticle","headline":"All MCP tools of the game editor","description":"Everything an assistant can do in the editor, tool by tool.","url":"https://arealengine.com/docs/assistant-tools.html","inLanguage":"en","dateModified":"2026-12-24","image":"https://arealengine.com/img/share/docs-assistant-tools.jpg","author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
 <link rel="icon" href="../favicon.ico" sizes="48x48">
 <link rel="icon" href="../img/favicon.svg" sizes="any" type="image/svg+xml">
 <link rel="icon" href="../img/icon-192.png" sizes="192x192" type="image/png">
@@ -48,6 +48,7 @@
   <a href="assistant.html">Working with an assistant</a>
   <a href="assistant-tools.html" aria-current="page">The assistant's tools</a>
   <a href="scripting.html">Scripting in Lua</a>
+  <a href="javascript.html">Scripting in JavaScript and TypeScript</a>
   <a href="csharp.html">Scripting in C#</a>
   <a href="rust.html">Games in Rust</a>
   <a href="script-api.html">Script functions</a>
@@ -64,18 +65,18 @@
 <p>What an assistant can do in the open editor, through the <code>real-engine</code> MCP server. <a href="assistant.html">Working with an assistant</a> says how to set it up.</p>
 <p>This page is written by <code>cargo run -p real_editor -- --tools docs/assistant-tools.md</code>.</p>
 <h2 id="editor-status">editor_status</h2>
-<p>Says which project and scene the editor shows, whether the scene has unsaved changes, whether the game is running, and what is selected. Call it first.</p>
+<p>Says which project and scene the editor shows, whether a prefab is being edited instead of the scene, whether there are unsaved changes, whether the game is running, and what is selected. Call it first.</p>
 <h2 id="editor-close">editor_close</h2>
 <p>Closes the editor. Only when the user asks for it, or when the editor itself has to be built again.</p>
-<ul><li><code>unsaved</code>: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.</li></ul>
+<ul><li><code>unsaved</code>: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.</li></ul>
 <h2 id="project-open">project_open</h2>
 <p>Opens a project in the editor: a folder with a project.ron in it.</p>
-<ul><li><code>folder</code>, needed</li><li><code>unsaved</code>: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.</li></ul>
+<ul><li><code>folder</code>, needed</li><li><code>unsaved</code>: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.</li></ul>
 <h2 id="project-create">project_create</h2>
 <p>Makes a new project from one of the editor's presets and opens it. The folder must be empty or not exist yet. The preset brings a scene, a player, a camera and scripts that can be played at once. It also writes the files an assistant needs: .mcp.json, the real-engine skill and AGENTS.md.</p>
-<ul><li><code>angle</code>: Where a camera that is not in the player's head looks from. The usual one if left out. One of: Free, Side, Top down, Isometric.</li><li><code>camera</code>: 3D only. The usual one of the game if left out. One of: First person, Third person, Both.</li><li><code>folder</code>, needed: The full path of the new project's folder.</li><li><code>game</code>, needed: Empty has a camera, a light and falling boxes, and no scripts. One of: Empty, Jump and run, Shooter, Kart, Blocks, Adventure, Puzzle.</li><li><code>kind</code>, needed: One of: 2D, 3D.</li><li><code>name</code>: The name of the game. The folder's name if left out.</li><li><code>platforms</code>: Desktop if left out. Mobile adds buttons on the screen.</li><li><code>unsaved</code>: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.</li></ul>
+<ul><li><code>angle</code>: Where a camera that is not in the player's head looks from. The usual one if left out. One of: Free, Side, Top down, Isometric.</li><li><code>camera</code>: 3D only. The usual one of the game if left out. One of: First person, Third person, Both.</li><li><code>folder</code>, needed: The full path of the new project's folder.</li><li><code>game</code>, needed: Empty has a camera, a light and falling boxes, and no scripts. One of: Empty, Jump and run, Shooter, Kart, Blocks, Adventure, Puzzle.</li><li><code>kind</code>, needed: One of: 2D, 3D.</li><li><code>name</code>: The name of the game. The folder's name if left out.</li><li><code>platforms</code>: Desktop if left out. Mobile adds buttons on the screen.</li><li><code>unsaved</code>: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.</li></ul>
 <h2 id="project-settings">project_settings</h2>
-<p>Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether it is 2D, the fix for mouse jumps in browsers, and the platforms. Changes them if <code>change</code> is given, and saves them. Pixel art applies when the project is opened again.</p>
+<p>Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether it is 2D, the fix for mouse jumps in browsers, whether a game in a phone's browser fills the screen from the first touch on (<code>full_screen_on_phones</code>), and the platforms. Changes them if <code>change</code> is given, and saves them. Pixel art applies when the project is opened again.</p>
 <ul><li><code>change</code>: Only the fields to change, for example (name: &quot;Racer&quot;, platforms: [Desktop, Web]).</li></ul>
 <h2 id="project-files">project_files</h2>
 <p>Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts and fonts. Also looks for files that were just written, so call it after adding files to the project folder.</p>
@@ -95,14 +96,14 @@
 <ul><li><code>name</code>, needed: Such as MeshRenderer, Collider, RigidBody, Camera, UiText.</li></ul>
 <h2 id="scene-open">scene_open</h2>
 <p>Opens another scene of the project.</p>
-<ul><li><code>scene</code>, needed: Such as scenes/level2.scene.ron, or just level2.</li><li><code>unsaved</code>: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.</li></ul>
+<ul><li><code>scene</code>, needed: Such as scenes/level2.scene.ron, or just level2.</li><li><code>unsaved</code>: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.</li></ul>
 <h2 id="scene-new">scene_new</h2>
 <p>Makes a new scene with a camera and a light, saves it and opens it.</p>
-<ul><li><code>name</code>, needed</li><li><code>unsaved</code>: What to do with unsaved changes of the open scene. Needed only if there are some. One of: save, discard.</li></ul>
+<ul><li><code>name</code>, needed</li><li><code>unsaved</code>: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.</li></ul>
 <h2 id="scene-save">scene_save</h2>
-<p>Saves the scene and the materials. Changes are only in the editor until then.</p>
+<p>Saves the scene and the materials. Changes are only in the editor until then. While a prefab is open for editing, saves that prefab instead, and it stays open.</p>
 <h2 id="scene-objects">scene_objects</h2>
-<p>Lists the objects of the open scene as a tree: number, name, components and position. Use the numbers in other tools.</p>
+<p>Lists the objects of the open scene as a tree: number, name, components and position. Use the numbers in other tools. While a prefab is open for editing, lists the prefab's own objects.</p>
 <ul><li><code>filter</code>: Only objects whose name contains this.</li><li><code>under</code>: An object of the scene: its number from scene_objects, or its name if only one object has it.</li></ul>
 <h2 id="object-get">object_get</h2>
 <p>Shows one object in full: every component as it is written in the scene file, its place in the world, and the objects inside it. While the game runs, also where it is in the game.</p>
@@ -128,6 +129,12 @@
 <h2 id="prefab-make">prefab_make</h2>
 <p>Saves an object with everything inside it as a prefab file, and makes the object the first use of it. Use it for things that appear many times, such as a coin or an enemy: more are placed with objects_create and <code>prefab</code>. The file is written at once.</p>
 <ul><li><code>name</code>: The name of the file, without folder and ending. The object's name if left out.</li><li><code>object</code>, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.</li></ul>
+<h2 id="prefab-open">prefab_open</h2>
+<p>Opens a prefab to change its own file, and with it every object made from it, in all scenes. The editor shows the prefab's objects instead of the scene, and the tools for objects, materials, the interface, particles and undo work on them as in a scene. The scene waits as it is, unsaved changes included, until prefab_close. To change a single copy, use object_change or prefab_unpack in the scene instead. Can be called again for a prefab inside the open one.</p>
+<ul><li><code>prefab</code>, needed: Such as prefabs/coin.prefab.ron, or just coin. Models cannot be opened.</li></ul>
+<h2 id="prefab-close">prefab_close</h2>
+<p>Ends editing a prefab: saves it or drops the changes since it was last saved, and goes back to the scene as it was, or to the prefab around it. After saving, says which objects of the scene show the change and which have components of their own that replace the prefab's.</p>
+<ul><li><code>unsaved</code>: Whether to save or drop the changes of the prefab. Needed only if there are some. One of: save, discard.</li></ul>
 <h2 id="prefab-unpack">prefab_unpack</h2>
 <p>Makes the parts of an object that is made from a prefab or model ordinary objects of the scene, so that single parts can be changed, moved or removed. One level at a time: a prefab inside it stays a prefab.</p>
 <ul><li><code>object</code>, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.</li></ul>
@@ -138,8 +145,11 @@
 <p>Lists the game's interface as a tree: each part with its number, what it is, its anchor, position and size, and where it is on the screen in pixels. Parts that are hidden or outside the screen are marked. While the game runs, it shows where the parts are right now.</p>
 <ul><li><code>screen</code>: The size of the screen that places are worked out for: [width, height] in pixels. 1280 x 720 if left out. Give the size of a picture of the game to get the places in that picture.</li><li><code>under</code>: An object of the scene: its number from scene_objects, or its name if only one object has it.</li></ul>
 <h2 id="interface-set">interface_set</h2>
-<p>Places one part of the interface: the corner or side it sticks to, how far from there, and how large it is, in pixels. Only what is given changes. Answers with where the part is on the screen afterwards.</p>
-<ul><li><code>anchor</code>: The place of the screen, or of the part it is inside of, that it sticks to. A score sticks to a corner, a menu to the center. One of: TopLeft, Top, TopRight, Left, Center, Right, BottomLeft, Bottom, BottomRight.</li><li><code>at</code>: Instead of position: where its left top corner is on the screen, [x, y] from the screen's left top corner. The position is worked out from that.</li><li><code>fill</code>: Adds a part of the surrounding width and height: [1, 0] is as wide as the screen or the part it is inside of.</li><li><code>object</code>, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.</li><li><code>opacity</code>: From 0 to 1. Also applies to everything inside.</li><li><code>order</code>: Higher ones are on top, and come later in lists.</li><li><code>padding</code>: Empty space inside its edges: [left and right, top and bottom].</li><li><code>position</code>: How far from the anchor, to the right and down: [x, y]. Negative goes left and up.</li><li><code>screen</code>: The size of the screen that places are worked out for: [width, height] in pixels. 1280 x 720 if left out. Give the size of a picture of the game to get the places in that picture.</li><li><code>size</code>: Width and height: [w, h]. 0 is as large as the content.</li><li><code>visible</code></li></ul>
+<p>Changes one part of the interface: the corner or side it sticks to, how far from there, and how large it is, in pixels, and also its words, its look and whether it is on. Only what is given changes. Answers with where the part is on the screen afterwards.</p>
+<ul><li><code>anchor</code>: The place of the screen, or of the part it is inside of, that it sticks to. A score sticks to a corner, a menu to the center. One of: TopLeft, Top, TopRight, Left, Center, Right, BottomLeft, Bottom, BottomRight.</li><li><code>at</code>: Instead of position: where its left top corner is on the screen, [x, y] from the screen's left top corner. The position is worked out from that.</li><li><code>enabled</code>: Whether it can be used. If not, it is pale.</li><li><code>fill</code>: Adds a part of the surrounding width and height: [1, 0] is as wide as the screen or the part it is inside of.</li><li><code>look</code>: What it is for, which decides its colors in the theme. Gives it a UiStyle. One of: Text, Title, Note, Panel, Window, Inset, Primary, Secondary, Outlined, Plain, Danger, Tab, Item, Field, Box, Switch, Knob, Mark, Bar, Health, Slider.</li><li><code>object</code>, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.</li><li><code>on</code>: Whether a switch, a checkbox, a tab or a row is on.</li><li><code>opacity</code>: From 0 to 1. Also applies to everything inside.</li><li><code>order</code>: Higher ones are on top, and come later in lists.</li><li><code>padding</code>: Empty space inside its edges: [left and right, top and bottom].</li><li><code>position</code>: How far from the anchor, to the right and down: [x, y]. Negative goes left and up.</li><li><code>screen</code>: The size of the screen that places are worked out for: [width, height] in pixels. 1280 x 720 if left out. Give the size of a picture of the game to get the places in that picture.</li><li><code>size</code>: Width and height: [w, h]. 0 is as large as the content.</li><li><code>text</code>: Its words. For a part whose words are in a label inside it, such as a switch, that label is changed.</li><li><code>visible</code></li></ul>
+<h2 id="interface-theme">interface_theme</h2>
+<p>Shows the theme of the game's interface: the colors, corners and fonts of all ready-made parts and of everything with a UiStyle. Changes the whole game's at once if <code>theme</code> or <code>change</code> is given, and saves it with the project. For another look of one window and what is inside it, give that object a UiTheme component instead.</p>
+<ul><li><code>change</code>: Only what is different, for example (accent: (1.0, 0.4, 0.05, 1.0), corner: 20.0, font: Some(&quot;fonts/title.ttf&quot;)). Colors are linear, not sRGB.</li><li><code>theme</code>: Starts from one of the ready-made themes. One of: Midnight, Daylight, Candy, Terminal, Parchment, Contrast.</li></ul>
 <h2 id="particles-get">particles_get</h2>
 <p>Shows the settings of an object's particle effect, one per line with what it means, and how many particles are alive in the editor right now. The values are written as particles_set takes them.</p>
 <ul><li><code>object</code>, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.</li></ul>
@@ -221,7 +231,7 @@
     <div class="end">
       <div class="about">
         <p class="name"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round"><polygon points="6,26 20,10 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="20,10 44,10 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%)"/><polygon points="20,10 32,26 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 42,26 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 58,26 42,26" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="6,26 22,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="22,26 32,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="32,26 42,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="42,26 58,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%);stroke:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%)"/></g></svg>A Real Engine</p>
-        <p>Open source under the <a href="../license.txt">MIT license</a>. Use it for anything, also for games you sell. The code is on <a href="https://github.com/sysoutch/arealengine">GitHub</a>.</p>
+        <p>Open source under the <a href="../license.txt">MIT license</a>. Use it for anything, also for games you sell. The code is on <a href="https://github.com/sysoutch/A-Real-Engine">GitHub</a>.</p>
       </div>
       <nav aria-label="Guides">
         <p class="label">Guides</p>
@@ -229,6 +239,7 @@
         <a href="../docs/assistant.html">Working with an assistant</a>
         <a href="../docs/assistant-tools.html">The assistant's tools</a>
         <a href="../docs/scripting.html">Scripting in Lua</a>
+        <a href="../docs/javascript.html">Scripting in JavaScript and TypeScript</a>
         <a href="../docs/csharp.html">Scripting in C#</a>
         <a href="../docs/rust.html">Games in Rust</a>
         <a href="../docs/script-api.html">Script functions</a>
@@ -241,7 +252,7 @@
         <a href="../docs/questions.html">Common questions</a>
       </nav>
       <a class="maker" href="https://urage.net/">
-        <img src="../img/urage.webp" width="72" height="72" alt="">
+        <img src="../img/urage-small.webp" width="72" height="72" alt="">
         <span><span class="label">Made by URage</span>We got angry at other engines, so we built one.</span>
       </a>
     </div>
