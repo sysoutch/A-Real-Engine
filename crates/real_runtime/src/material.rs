@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use real_engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -21,6 +23,15 @@ pub struct MaterialFile {
     pub emissive_texture: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub height_texture: Option<String>,
+    /// A shader file of the project. Only for [`Surface::Lit`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shader: Option<String>,
+    /// What it says about the values and images of its shader file. It keeps
+    /// those that the file does not have, which may be about to come back.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub values: BTreeMap<String, ShaderValue>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub images: BTreeMap<String, String>,
     pub transparency: Transparency,
     pub double_sided: bool,
     pub unlit: bool,
@@ -41,11 +52,15 @@ impl MaterialFile {
             Surface::SnowIce => Material::snow_ice(),
             Surface::Grass => Material::grass(),
             Surface::Ground => Material::ground(),
+            Surface::Terrain => Material::terrain(),
         };
-        Self::describe(&material, &Assets::default())
+        Self::describe(&material, &Assets::default(), &Assets::default())
     }
 
-    pub fn describe(material: &Material, images: &Assets<Image>) -> Self {
+    pub fn describe(material: &Material, images: &Assets<Image>, shaders: &Assets<Shader>) -> Self {
+        let of_shader = material.images.iter();
+        let of_shader =
+            of_shader.filter_map(|(slot, image)| Some((slot.clone(), images.name(*image)?.into())));
         let name = |image: Option<Handle<Image>>| images.name(image?).map(String::from);
         Self {
             surface: material.surface,
@@ -59,13 +74,29 @@ impl MaterialFile {
             surface_texture: name(material.surface_texture),
             emissive_texture: name(material.emissive_texture),
             height_texture: name(material.height_texture),
+            shader: material
+                .shader
+                .and_then(|shader| shaders.name(shader))
+                .map(String::from),
+            values: material.values.clone(),
+            images: of_shader.collect(),
             transparency: material.transparency,
             double_sided: material.double_sided,
             unlit: material.unlit,
         }
     }
 
-    pub fn to_material(&self, images: &Assets<Image>) -> Material {
+    /// Also makes a place for a shader file that is not there yet, so that the
+    /// material shows it as soon as it is.
+    pub fn to_material(&self, world: &mut World) -> Material {
+        let shader = self.shader.as_ref().map(|name| {
+            let mut shaders = world.resource_mut::<Assets<Shader>>();
+            shaders.find(name).unwrap_or_else(|| {
+                log::error!("a material uses the shader `{name}`, which does not exist");
+                shaders.add_named(name, Shader::missing(name))
+            })
+        });
+        let images = world.resource::<Assets<Image>>();
         let image = |name: &Option<String>| {
             let name = name.as_ref()?;
             let found = images.find(name);
@@ -86,6 +117,13 @@ impl MaterialFile {
             surface_texture: image(&self.surface_texture),
             emissive_texture: image(&self.emissive_texture),
             height_texture: image(&self.height_texture),
+            shader,
+            values: self.values.clone(),
+            images: self
+                .images
+                .iter()
+                .filter_map(|(slot, name)| Some((slot.clone(), image(&Some(name.clone()))?)))
+                .collect(),
             transparency: self.transparency,
             double_sided: self.double_sided,
             unlit: self.unlit,
@@ -105,6 +143,7 @@ impl MaterialFile {
                 "Color from ground",
             ],
             Surface::Ground => ["Detail size", "Bumps", "Pebbles", "Bare patches"],
+            Surface::Terrain => ["Detail size", "Bumps", "Sand below", "Steepest grass"],
         }
     }
 
@@ -121,6 +160,8 @@ impl MaterialFile {
                 ("Light on the ground", 3.0),
                 ("Rings", 3.0),
             ],
+            // The first three are the color of earth.
+            Surface::Terrain => [("", 0.0), ("", 0.0), ("", 0.0), ("Rock layers", 1.5)],
             Surface::SnowIce => [("Trail depth", 3.0), ("", 0.0), ("", 0.0), ("", 0.0)],
             Surface::Grass => [
                 ("Hue variation", 2.0),
@@ -141,7 +182,7 @@ impl MaterialFile {
             Surface::Ground => Some(
                 "The color of the ground. Green and yellow places get turf, brown and gray ones bare earth",
             ),
-            Surface::Water | Surface::SnowIce => None,
+            Surface::Water | Surface::SnowIce | Surface::Terrain => None,
         }
     }
 }

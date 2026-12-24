@@ -103,6 +103,8 @@
     .looks { grid-template-columns: 1fr; }
     .looks select { width: 150px; }
   }
+  /* Six levels fit on the smallest phones without the picture. */
+  @media (max-width: 360px) { .levels .icon { display: none; } }
 
   /* Around a game made of letters, everything is made of letters too. */
   #letters { white-space: pre; }

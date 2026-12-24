@@ -42,9 +42,9 @@ Shows the project's settings: name, the icon of the exported game (an image of t
 
 ## project_files
 
-Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts and fonts. Also looks for files that were just written, so call it after adding files to the project folder.
+Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts, shaders and fonts. Also looks for files that were just written, so call it after adding files to the project folder.
 
-- `kind`: One of: scene, prefab, material, image, model, sound, script, font, sprite.
+- `kind`: One of: scene, prefab, material, image, model, sound, script, shader, font, sprite, ground.
 
 ## project_export
 
@@ -232,6 +232,33 @@ Changes single settings of an object's particle effect, and leaves the others al
 - `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
 - `set`: Settings by name, as particles_get shows them, for example {"rate": 60, "lifetime": [0.5, 1.2], "gravity": [0, 2, 0], "shape": "Cone(angle: 0.3, radius: 0.2)", "color": [[0, [1, 0.6, 0.2, 1]], [1, [1, 0, 0, 0]]]}.
 
+## terrain_make
+
+Makes ground of volume: land that can have caves, tunnels, arches and overhangs, and that players can dig in while the game runs. It is solid, and gets rock on walls, sand on ledges near water and grass on flat tops by itself. `arch` is a river with a rock arch over it and two tunnels lit from inside, `cliffs` a river between cliffs, both with water; then `hills` and `flat`. Shape it further with terrain_shape. Take away other flat ground at the same place. For whole landscapes from a description use world_build instead.
+
+- `cell`: How fine it is, in meters. 0.5 if left out. Half of that needs four times the memory and time.
+- `height`: From the lowest to the highest place it can reach, in meters. 32 if left out.
+- `length`: Along z in meters. 96 if left out.
+- `name`
+- `parent`: The object to put it inside of: a number or a name.
+- `seed`: Another number gives another landscape.
+- `shape`, needed: One of: flat, hills, cliffs, arch.
+- `width`: Along x in meters. 96 if left out.
+
+## terrain_shape
+
+Digs, adds, paints, smooths and flattens ground made of volume, in the order given, as one step for undo. A ball with `at` and `radius`; with `to`, a tunnel or a ridge from one place to the other; with `size`, a box. Overhangs and arches are made by digging into a wall from the side. Lamps with a warm PointLight make tunnels look good.
+
+- `object`: Needed only if there is more than one: its number or name.
+- `steps`, needed
+
+## terrain_get
+
+Says how large ground made of volume is, and shows a map of its heights with marks where caves, tunnels and overhangs are. With `at`, says whether that place is inside of the ground, and all floors above and below it, for putting objects or a player there.
+
+- `at`: x, y, z in the world.
+- `object`: Needed only if there is more than one: its number or name.
+
 ## model_generate
 
 Makes a 3D model of one single thing from words or from a picture with URage Now, a program of its own that has to run on the user's computer: a picture, a model from it, a clean mesh, and a low-poly version. Writes models/<name>.glb and models/<name>_low.glb into the project. This keeps the user's graphics card busy for several minutes, so only do it when the user asked for a model or agreed. Answers at once; follow the work with model_generate_status. Only one is made at a time. Never use it for ground, hills, beaches or water: use world_build, or planes with a material.
@@ -292,13 +319,13 @@ Plays one animation of an object in the scene view, to look at it with view_pict
 
 ## material_get
 
-Without a name, lists the materials of the project and the built-in ones. With a name, shows that material as it is written in its file, and what its numbered settings mean.
+Without a name, lists the materials of the project and the built-in ones. With a name, shows that material as it is written in its file, what its numbered settings mean, and for one with a shader file the values and images that the file offers, and what is wrong with the file.
 
 - `material`
 
 ## material_set
 
-Changes a material, or makes a new one. Only the fields that are given change. Colors are linear, not sRGB. Built-in materials cannot be changed: make a copy with `from`. Give a material to an object with object_change and the component MeshRenderer, field material.
+Changes a material, or makes a new one. Only the fields that are given change. Colors are linear, not sRGB. Built-in materials cannot be changed: make a copy with `from`. For a surface with code of its own, write a file such as shaders/glass.wgsl into the project (see the real-engine skill) and name it: (shader: Some("shaders/glass.wgsl"), values: {"fill": 0.5, "tint": (0.8, 0.1, 0.1, 1.0)}, images: {"dirt": "images/dirt.png"}). Values and images that are not named stay as they are, and the answer tells mistakes in the file. Give a material to an object with object_change and the component MeshRenderer, field material.
 
 - `change`: As in a material file, for example (color: (0.8, 0.2, 0.1, 1.0), params: (0.4, 1.0, 0.0, 0.0)).
 - `from`: For a new material: the material to copy, such as water, grass, "snow and ice" or one of the project's.

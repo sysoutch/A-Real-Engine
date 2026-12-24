@@ -9,6 +9,7 @@
 | `real_audio` | Sound effects, music, positional audio |
 | `real_scene` | Component registry, RON scenes, prefabs |
 | `real_script` | Script API, Lua, JavaScript, C#, the `Scripts` component |
+| `real_terrain` | Ground made of volume: shape, brushes, meshes, grass on it, its files |
 | `real_ui` | Text, layout and input of game interfaces; writes `Overlay` every frame |
 | `real_sprites` | Turns 3D models into pictures: photos, normal maps, pixel art. Not on the web |
 | `real_runtime` | Project folders and their files; plays a project |
@@ -70,6 +71,15 @@ fonts in `real_ui/icons`, and `icon_names.rs` has their names. The renderer draw
 all cameras, but not for the editor's scene view. The editor calls `arrange` for
 the scene being edited, which never runs.
 
+Ground: a `Volume` holds how deep each half meter is inside of the ground, in
+blocks of 32 along each side that copies share, so undo and playing cost little.
+Only blocks near the surface are kept. Changed blocks are meshed anew in the same frame,
+on several threads, so that no gap opens between them. In simpler meshes for the
+distance, points that a neighbor shares stay where they are. `TerrainPart`s are the meshes, and `real_runtime` makes
+collisions from them. What was dug is text (`changes`) against the asset. The images
+of rock, sand and turf are made by `render/terrain.rs`, and `terrain.wgsl` lays them
+on from three sides.
+
 Models: `real_engine::model` reads a glTF file without knowing scenes.
 `real_runtime::add_model` turns it into the prefab "models/x.glb" and assets named
 "models/x.glb#part", so scenes, scripts and the editor need no code of their own
@@ -94,6 +104,18 @@ changes to `shader.wgsl`, run a demo with `WGPU_BACKEND=dx12` and
 `WGPU_DX12_COMPILER=fxc`: it should start within a few seconds. `noise` and
 `hash2` read a small picture, and what only some need goes behind an `override`
 like `SHOWS_RELIEF`.
+
+Shader files of a project (`Shader` in `render/own_shader.rs`) are small functions,
+`surface` and `vertex`, that the engine puts between its own code: `shader.wgsl`,
+`own_shader.wgsl`, then `own_picture.wgsl` or `own_depth.wgsl`, then what is made for
+the values and images, and the file last. Names of the author get `own_` in front and
+the engine's glue is called `glue_`, so neither can meet the other. The file is checked
+when it is loaded, on every platform, so mistakes name the author's line. What only a
+graphics card or browser refuses shows up when the program is built. Until a program is
+known to be good it is not drawn with. Values that objects have of their own
+(`ShaderValues`) become one bind group for all with the same ones, so they are still drawn
+together. A lit surface with a shader file uses 16 images, which is all that WebGL2
+allows for corners and pixels together: a new one in the engine's own group needs one of them back.
 
 Assistants: `real_editor::assistant` opens a "door", a TCP port on this computer
 only, and writes where it is and its key to `<temp>/a-real-engine/editors`.

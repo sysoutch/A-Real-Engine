@@ -8,6 +8,7 @@ use std::sync::Arc;
 use real_engine::prelude::*;
 use real_runtime::MaterialFile;
 use real_scene::{RawValue, Scene, SceneEntity, VERSION};
+use real_terrain::Volume;
 
 /// Stays the same through undo and redo, unlike an `Entity`.
 pub type Id = u64;
@@ -48,6 +49,8 @@ pub struct Document {
     order: Arc<Vec<Id>>,
     pub environment: Arc<Environment>,
     pub materials: BTreeMap<String, Arc<MaterialFile>>,
+    /// Ground made of volume, by its file. Copies share what is the same.
+    pub grounds: BTreeMap<String, Arc<Volume>>,
 }
 
 fn same<T: PartialEq>(a: &Arc<T>, b: &Arc<T>) -> bool {
@@ -64,6 +67,7 @@ impl Document {
             && same(&self.environment, &other.environment)
             && same_maps(&self.nodes, &other.nodes)
             && same_maps(&self.materials, &other.materials)
+            && same_maps(&self.grounds, &other.grounds)
     }
 
     pub fn from_scene(scene: &Scene, materials: BTreeMap<String, Arc<MaterialFile>>) -> Self {

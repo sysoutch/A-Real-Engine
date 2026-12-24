@@ -48,10 +48,12 @@
 | URage Now | Optional add-on. The editor's panel only shows when a server answers | The engine must be complete without it |
 | HTML interfaces | The engine's own interface is the standard. On web a game may also lay an HTML page over the game and talk to scripts | Bottlefield's interface is 49,000 lines of HTML and CSS |
 | Custom shaders | A small piece of shader code that plugs into the built-in lighting, before the Bottlefield slice | Liquid level, glass and bullet holes need it |
+| Shader files | WGSL functions with `value` and `image` lines above them, only for the surface Lit. No bindings, no entry points, no node editor | Light, shadows, fog and quality levels stay the engine's work, and a file goes on working when those change |
 | Networking | WebRTC with one player as host, as Bottlefield does it, and nothing more general. After the single-player slice | Build what the game uses |
 | Export | Windows: one folder with the program, one packed file of assets, the license texts of all libraries. Web: a folder ready to upload, compressed, with the user name of the computer removed | Both were done by hand on 2026-12-22 |
 | Packing | Deflate through `flate2`, each file on its own, and not for images, ogg, mp3 and flac | It was in the engine already, is plain Rust and works in browsers. Saves about a quarter in Coin rush, half in a 3D preset. Sorting the bytes of models first made them larger, and the strongest level saves almost nothing over the usual one, but costs only export time |
 | Going public | On GitHub as `sysoutch/A-Real-Engine`. Made public on 2026-12-22, before Coin rush shipped, because the owner wanted releases built there | One launch with a playable game, the website and the code |
+| Ground to dig in | Our own volume of densities with surface nets, in blocks | Heights alone cannot have caves or arches. Surface nets give smooth ground with few triangles and need no tables. No new library was needed |
 
 ## Conventions
 

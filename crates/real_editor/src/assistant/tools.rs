@@ -19,7 +19,7 @@ use real_ui::{UiState, UiText};
 use serde_json::{json, Map, Value};
 
 use super::ron_text::{merge, unknown};
-use super::{animation, generate, interface, particles, prefabs, sight, sprites};
+use super::{animation, generate, interface, particles, prefabs, sight, sprites, terrain};
 use super::{Outcome, State, View};
 use crate::console;
 use crate::document::{Id, Node};
@@ -104,8 +104,8 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "project_files",
-        about: "Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts and fonts. Also looks for files that were just written, so call it after adding files to the project folder.",
-        input: r#""properties": {"kind": {"enum": ["scene", "prefab", "material", "image", "model", "sound", "script", "font", "sprite"]}}"#,
+        about: "Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts, shaders and fonts. Also looks for files that were just written, so call it after adding files to the project folder.",
+        input: r#""properties": {"kind": {"enum": ["scene", "prefab", "material", "image", "model", "sound", "script", "shader", "font", "sprite", "ground"]}}"#,
         run: project_files,
     },
     Tool {
@@ -317,6 +317,49 @@ const TOOLS: &[Tool] = &[
         run: particles::set,
     },
     Tool {
+        name: "terrain_make",
+        about: "Makes ground of volume: land that can have caves, tunnels, arches and overhangs, and that players can dig in while the game runs. It is solid, and gets rock on walls, sand on ledges near water and grass on flat tops by itself. `arch` is a river with a rock arch over it and two tunnels lit from inside, `cliffs` a river between cliffs, both with water; then `hills` and `flat`. Shape it further with terrain_shape. Take away other flat ground at the same place. For whole landscapes from a description use world_build instead.",
+        input: r#""properties": {
+            "shape": {"type": "string", "enum": ["flat", "hills", "cliffs", "arch"]},
+            "name": {"type": "string"},
+            "width": {"type": "number", "description": "Along x in meters. 96 if left out."},
+            "length": {"type": "number", "description": "Along z in meters. 96 if left out."},
+            "height": {"type": "number", "description": "From the lowest to the highest place it can reach, in meters. 32 if left out."},
+            "cell": {"type": "number", "description": "How fine it is, in meters. 0.5 if left out. Half of that needs four times the memory and time."},
+            "seed": {"type": "integer", "description": "Another number gives another landscape."},
+            "parent": {"description": "The object to put it inside of: a number or a name.", "type": ["integer", "string"]}
+        }, "required": ["shape"]"#,
+        run: terrain::make,
+    },
+    Tool {
+        name: "terrain_shape",
+        about: "Digs, adds, paints, smooths and flattens ground made of volume, in the order given, as one step for undo. A ball with `at` and `radius`; with `to`, a tunnel or a ridge from one place to the other; with `size`, a box. Overhangs and arches are made by digging into a wall from the side. Lamps with a warm PointLight make tunnels look good.",
+        input: r#""properties": {
+            "object": {"description": "Needed only if there is more than one: its number or name.", "type": ["integer", "string"]},
+            "steps": {"type": "array", "items": {"type": "object", "properties": {
+                "do": {"type": "string", "enum": ["dig", "add", "paint", "smooth", "flatten"]},
+                "at": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 3, "description": "[x, y, z] in the world, or [x, z] for the surface seen from above."},
+                "to": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 3, "description": "The other end, for dig, add and paint."},
+                "radius": {"type": "number", "description": "In meters. 2 if left out."},
+                "size": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3, "description": "A box instead of a ball: its full size."},
+                "kind": {"type": "string", "enum": ["auto", "grass", "sand", "rock", "earth", "bare"], "description": "What it is made of, for add and paint. auto: by itself, from slope and height."},
+                "rough": {"type": "number", "description": "0 for clean walls, 1 for broken rock. 0.5 if left out. For dig and add."},
+                "level": {"type": "number", "description": "The height that flatten goes to. That of `at` if left out."},
+                "strength": {"type": "number", "description": "0 to 1, for smooth and flatten."}
+            }, "required": ["do", "at"]}}
+        }, "required": ["steps"]"#,
+        run: terrain::shape_it,
+    },
+    Tool {
+        name: "terrain_get",
+        about: "Says how large ground made of volume is, and shows a map of its heights with marks where caves, tunnels and overhangs are. With `at`, says whether that place is inside of the ground, and all floors above and below it, for putting objects or a player there.",
+        input: r#""properties": {
+            "object": {"description": "Needed only if there is more than one: its number or name.", "type": ["integer", "string"]},
+            "at": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3, "description": "x, y, z in the world."}
+        }"#,
+        run: terrain::get,
+    },
+    Tool {
         name: "model_generate",
         about: "Makes a 3D model of one single thing from words or from a picture with URage Now, a program of its own that has to run on the user's computer: a picture, a model from it, a clean mesh, and a low-poly version. Writes models/<name>.glb and models/<name>_low.glb into the project. This keeps the user's graphics card busy for several minutes, so only do it when the user asked for a model or agreed. Answers at once; follow the work with model_generate_status. Only one is made at a time. Never use it for ground, hills, beaches or water: use world_build, or planes with a material.",
         input: r#""properties": {
@@ -386,13 +429,13 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "material_get",
-        about: "Without a name, lists the materials of the project and the built-in ones. With a name, shows that material as it is written in its file, and what its numbered settings mean.",
+        about: "Without a name, lists the materials of the project and the built-in ones. With a name, shows that material as it is written in its file, what its numbered settings mean, and for one with a shader file the values and images that the file offers, and what is wrong with the file.",
         input: r#""properties": {"material": {"type": "string"}}"#,
         run: material_get,
     },
     Tool {
         name: "material_set",
-        about: "Changes a material, or makes a new one. Only the fields that are given change. Colors are linear, not sRGB. Built-in materials cannot be changed: make a copy with `from`. Give a material to an object with object_change and the component MeshRenderer, field material.",
+        about: "Changes a material, or makes a new one. Only the fields that are given change. Colors are linear, not sRGB. Built-in materials cannot be changed: make a copy with `from`. For a surface with code of its own, write a file such as shaders/glass.wgsl into the project (see the real-engine skill) and name it: (shader: Some(\"shaders/glass.wgsl\"), values: {\"fill\": 0.5, \"tint\": (0.8, 0.1, 0.1, 1.0)}, images: {\"dirt\": \"images/dirt.png\"}). Values and images that are not named stay as they are, and the answer tells mistakes in the file. Give a material to an object with object_change and the component MeshRenderer, field material.",
         input: r#""properties": {
             "material": {"type": "string", "description": "Such as materials/rock.material.ron, or just rock."},
             "from": {"type": "string", "description": "For a new material: the material to copy, such as water, grass, \"snow and ice\" or one of the project's."},
@@ -596,6 +639,7 @@ fn dialog_name(dialog: &Dialog) -> &'static str {
         Dialog::Unsaved(_) => "whether to save the changes",
         Dialog::NewScene(_) => "the name of a new scene",
         Dialog::NewScript(..) => "the name of a new script",
+        Dialog::NewShader(..) => "the name of a new shader",
         Dialog::Recover(_) => "whether to bring back unsaved work from the last time",
         Dialog::Export => "what to export the game for",
         Dialog::Exported(_) => "what the export wrote",
@@ -949,7 +993,9 @@ fn kind_name(kind: AssetKind) -> &'static str {
         AssetKind::Model => "model",
         AssetKind::Sound => "sound",
         AssetKind::Script => "script",
+        AssetKind::Shader => "shader",
         AssetKind::Font => "font",
+        AssetKind::Terrain => "ground",
         AssetKind::Sprite => "sprite",
     }
 }
@@ -1040,7 +1086,11 @@ fn catalog(context: &mut Context, _: &Value) -> Answer {
         }
     }
     for (group, names) in groups {
-        let group = if group.is_empty() { "Other" } else { group };
+        let group = match group {
+            "" => "Other",
+            objects::GROUND => "Ground, made with terrain_make",
+            group => group,
+        };
         let _ = writeln!(text, "  {group}: {}", names.join(", "));
     }
     text += "Interface parts, for objects_create as `part`:\n";
@@ -1427,6 +1477,9 @@ fn make(workspace: &mut Workspace, spec: &Value) -> Result<Id, String> {
             .ok_or_else(|| format!("There is no particle effect `{effect}`. See catalog."))?
     } else {
         let kind = text(spec, "kind").unwrap_or("Empty");
+        if crate::ground::shape_of(kind).is_some() {
+            return Err(format!("{kind} is made with terrain_make."));
+        }
         let same = |template: &&objects::Template| template.name.eq_ignore_ascii_case(kind);
         let template = TEMPLATES.iter().find(same).ok_or_else(|| {
             format!("There is no kind of object named `{kind}`. catalog lists the kinds.")
@@ -1612,7 +1665,11 @@ fn material_like(workspace: &Workspace, name: &str) -> Option<MaterialFile> {
     let world = &workspace.live.app.world;
     let materials = world.resource::<Assets<Material>>();
     let material = materials.get(materials.find(name)?)?;
-    Some(MaterialFile::describe(material, world.resource()))
+    Some(MaterialFile::describe(
+        material,
+        world.resource(),
+        world.resource(),
+    ))
 }
 
 /// The numbers that stand for the paths, roads and edges of ground.
@@ -1668,6 +1725,60 @@ fn settings_of(file: &MaterialFile) -> String {
     text
 }
 
+/// What the shader file of a material offers, and what is wrong with it.
+fn shader_of(workspace: &mut Workspace, file: &MaterialFile) -> String {
+    let Some(name) = &file.shader else {
+        return String::new();
+    };
+    // It may have been written just now.
+    workspace.refresh();
+    let mut text = String::new();
+    if file.surface != Surface::Lit {
+        let _ = writeln!(text, "Only the surface Lit uses a shader file.");
+    }
+    let Some(shader) = workspace.shader(name) else {
+        let _ = writeln!(text, "There is no file {name} in the project.");
+        return text;
+    };
+    if let Some(problem) = &shader.problem {
+        let _ = writeln!(text, "MISTAKE in {name}: {problem}");
+    }
+    for field in &shader.fields {
+        let _ = write!(text, "Value {}: ", field.name);
+        let numbers = field.usual.numbers().iter().map(|number| short(*number));
+        let numbers = numbers.collect::<Vec<_>>().join(", ");
+        let _ = match field.kind {
+            ShaderKind::Number => write!(text, "a number, usually {numbers}"),
+            ShaderKind::Vector(count) => write!(text, "{count} numbers, usually ({numbers})"),
+            ShaderKind::Color => write!(text, "a linear color with alpha, usually ({numbers})"),
+        };
+        if let Some((low, high)) = field.range {
+            let _ = write!(text, ", from {} to {}", short(low), short(high));
+        }
+        let _ = match field.help.is_empty() {
+            true => writeln!(text),
+            false => writeln!(text, ". {}", field.help),
+        };
+    }
+    for image in &shader.images {
+        let kind = if image.data { "numbers" } else { "colors" };
+        let _ = writeln!(text, "Image {}: {kind}. {}", image.name, image.help);
+    }
+    let offered = |name: &String| {
+        shader.field(name).is_some() || shader.images.iter().any(|image| image.name == *name)
+    };
+    let names = file.values.keys().chain(file.images.keys());
+    let unknown: Vec<&str> = names.filter(|name| !offered(name)).map(|s| &**s).collect();
+    if !unknown.is_empty() && shader.problem.is_none() {
+        let _ = writeln!(
+            text,
+            "The file has no value or image {}.",
+            unknown.join(", ")
+        );
+    }
+    text
+}
+
 pub(super) fn written<T: serde::Serialize>(value: &T) -> Result<String, String> {
     ron::ser::to_string_pretty(value, Default::default()).map_err(|error| error.to_string())
 }
@@ -1696,6 +1807,7 @@ fn material_get(context: &mut Context, arguments: &Value) -> Answer {
     text += &written(&file)?;
     text += "\n";
     text += &settings_of(&file);
+    text += &shader_of(workspace, &file);
     if let Some(shown) = shown {
         workspace.material = Some(shown);
     }
@@ -1731,11 +1843,13 @@ fn material_set(context: &mut Context, arguments: &Value) -> Answer {
     };
     if let Some(change) = text(arguments, "change") {
         let old = ron::to_string(&file).map_err(|error| error.to_string())?;
-        let new: MaterialFile = ron::from_str(&merge(&old, change))
+        let mut new: MaterialFile = ron::from_str(&merge(&old, change))
             .map_err(|error| format!("The change could not be read: {error}"))?;
         let missing = unknown(change, &written(&new)?);
-        // Textures that are not set are left out of the file.
-        let optional = |name: &String| name.ends_with("texture");
+        // What is not set is left out of the file.
+        let optional = |name: &String| {
+            name.ends_with("texture") || matches!(&**name, "shader" | "values" | "images")
+        };
         let missing: Vec<String> = missing.into_iter().filter(|name| !optional(name)).collect();
         if !missing.is_empty() {
             return Err(format!(
@@ -1744,10 +1858,17 @@ fn material_set(context: &mut Context, arguments: &Value) -> Answer {
                 written(&new)?
             ));
         }
+        for (name, value) in std::mem::take(&mut file.values) {
+            new.values.entry(name).or_insert(value);
+        }
+        for (name, image) in std::mem::take(&mut file.images) {
+            new.images.entry(name).or_insert(image);
+        }
         file = new;
     }
+    let of_shader = shader_of(workspace, &file);
     let text = format!(
-        "{} {name}\n{}\n{}",
+        "{} {name}\n{}\n{}{of_shader}",
         if existing.is_some() {
             "Changed"
         } else {

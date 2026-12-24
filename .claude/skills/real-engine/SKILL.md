@@ -134,6 +134,25 @@ fords, lanes, houses along them and woods. It uses the program Via.
   steps that run programs. Those are skipped unless the user trusts them in a
   terminal. Never do either for them.
 
+## Ground to dig in
+
+`terrain_make` makes ground of volume, with caves, tunnels, arches and
+overhangs. Use it when players shall dig, or a flat floor is not enough.
+
+- Start from the nearest `shape`: flat, hills, cliffs (a river between cliffs)
+  or arch (a river, a rock arch, tunnels). Then change it with `terrain_shape`.
+- `terrain_get` says how high the ground is and what it is made of. Ask it
+  before you place things, and put them on the heights it gives.
+- Rivers lie below zero. Delete a preset's lawn that covers them.
+- Rock, sand and grass come from slope and height. Paint only the exceptions.
+  Its colors are in its material: copy "terrain" with `material_set`.
+- Caves are dark. Put a warm PointLight in each, and look at a picture.
+- Keep holes at least 1 meter in radius and walls 1 meter thick.
+- Scripts dig with `terrain.dig(place, radius, rough)`, ask with
+  `terrain.is_solid`, and keep progress with
+  `save.write("dug", terrain.changes())` and `terrain.restore`.
+- The underside is open: do not let players dig below the lowest meter.
+
 ## The game's interface
 
 Interface parts (Text, Button, Panel, Bar, Slider, List) are on the screen,
@@ -231,6 +250,40 @@ not in the world. They have no `position` of the world.
   stars, northern lights and a panorama image.
 - `environment_get` and `environment_set` are for the sky, fog, shadows,
   ambient occlusion, reflections and the look of the finished picture.
+
+## Shader files
+
+For a surface that the settings of a material cannot make (a liquid in a glass, glass
+that bends what is behind it, bullet holes, cloth, force fields), write a `.wgsl` file
+into the project's `shaders` folder. Light, shadows and fog are added by the engine.
+`docs/shaders.md` has all of it. In short:
+
+```wgsl
+value fill: f32 = 0.7 in 0.0..1.0;   // Help for the inspector
+value tint: color = #c0182a;         // also vec2, vec3, vec4: = (0, 1)
+image scratches;                     // scratches(at.uv); `: data` for normal maps
+
+fn surface(at: Place, look: Look) -> Look {
+    var out = look;                  // color, alpha, normal, metal, roughness, shade, glow, behind
+    out.color = mix(look.color, tint.rgb, step(at.world.y, fill));
+    return out;
+}
+
+fn vertex(point: Point) -> Point {   // optional: position, normal, local, uv, color, origin, time
+    return point;
+}
+```
+
+- `at` has world, local, normal, uv, view, distance, origin, color, pixel, front and
+  time. There are `noise(vec2)`, `fbm(vec2)`, `hash2(vec2)`, `bumped(at, direction)`,
+  `behind(at, bend)` and `on_screen(direction)`. No `@group`, no entry points.
+- Give it to a material with `material_set`: `shader: Some("shaders/x.wgsl")`, `values`
+  and `images`. The answer lists what the file offers, and mistakes with their line. An
+  object with a mistake is pink and black.
+- Holes need `transparency: Cutout(0.5)`, glass needs `transparency: Blend`.
+- One object gets values of its own with the component `ShaderValues`:
+  `{"fill": 0.4}`. Scripts use `self.entity:set_shader("fill", 0.4)` for an object and
+  `material.set(material, "fill", 0.4)` for everything with that material.
 
 ## Paths, roads and grass
 

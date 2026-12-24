@@ -208,6 +208,59 @@ fn scripts_can_be_changed_while_the_game_runs() {
 }
 
 #[test]
+fn shader_files_are_given_to_materials_and_mended_while_the_game_runs() {
+    let folder = Folder::new("shader");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, &empty(false));
+    robot.wait(1);
+    let file = robot.workspace().new_shader("paint", None).unwrap();
+    assert_eq!(file, "shaders/paint.wgsl");
+    assert_eq!(robot.workspace().shader(&file).unwrap().problem, None);
+
+    // Dropped onto an object, it goes into the object's material.
+    let ball = find_by_name(&robot.workspace().document, "Ball").unwrap();
+    robot.workspace().drop_shader(&file, Some(ball));
+    let material = robot.workspace().material_of(ball).unwrap();
+    let shader = robot.workspace().document.materials[&material]
+        .shader
+        .clone();
+    assert_eq!(shader.as_deref(), Some(&*file));
+    robot.wait(3);
+
+    // Both the scene and the running game get a mistake, and its cure.
+    robot.workspace().start();
+    robot.wait(2);
+    let problems = |robot: &mut Robot| {
+        let workspace = robot.workspace();
+        let editing = workspace.shader(&file).unwrap().problem.clone();
+        let world = &workspace.shown().app.world;
+        let shaders = world.resource::<Assets<Shader>>();
+        let playing = shaders.get(shaders.find(&file).unwrap()).unwrap();
+        assert_eq!(editing, playing.problem);
+        editing
+    };
+    assert_eq!(problems(&mut robot), None);
+    let start = "fn surface(at: Place, look: Look) -> Look {\n";
+    let project = &robot.workspace().project;
+    project
+        .write(&file, format!("{start}    return lok;\n}}"))
+        .unwrap();
+    robot.workspace().refresh();
+    assert_eq!(problems(&mut robot).unwrap().line, Some(2));
+    let project = &robot.workspace().project;
+    project
+        .write(&file, format!("{start}    return look;\n}}"))
+        .unwrap();
+    robot.workspace().refresh();
+    assert_eq!(problems(&mut robot), None);
+
+    // A file that is gone is a mistake too.
+    std::fs::remove_file(folder.0.join(&file)).unwrap();
+    robot.workspace().refresh();
+    assert!(problems(&mut robot).is_some());
+}
+
+#[test]
 fn new_csharp_scripts_have_a_class_of_their_own() {
     let folder = Folder::new("csharp");
     let mut robot = Robot::new(|_| {}, None);
@@ -918,6 +971,65 @@ fn projects_are_not_made_over_other_files() {
     assert!(robot.editor.workspace.is_none());
     assert!(robot.editor.hub.problem.is_some());
     assert!(!folder.0.join("project.ron").exists());
+}
+
+#[test]
+fn ground_is_shaped_with_a_brush_and_saved() {
+    use real_terrain::Tool as Way;
+    let folder = Folder::new("ground");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, &empty(false));
+    robot.wait(1);
+    robot.workspace().run(Action::Create("Hills", None));
+    robot.wait(2);
+    let workspace = robot.workspace();
+    let (_, name) = workspace.grounds()[0].clone();
+    assert_eq!(name, "terrain/Hills.terrain");
+    assert!(workspace.save());
+    assert!(!workspace.is_changed());
+    let before = workspace.volume(&name).unwrap();
+    let size = || std::fs::metadata(folder.0.join(&name)).unwrap().len();
+    assert!(size() < 400_000, "{}", size());
+
+    // A stroke with the mouse digs, and one undo takes all of it back.
+    workspace.tool = crate::gizmo::Tool::Shape;
+    workspace.brush.way = Way::Dig;
+    let selected = workspace.selection.clone();
+    let middle = workspace.view_rect.center();
+    robot.drag(middle, middle + egui::vec2(80.0, 10.0));
+    let workspace = robot.workspace();
+    let dug = workspace.volume(&name).unwrap();
+    assert!(*dug != *before && workspace.is_changed());
+    assert_eq!(workspace.selection, selected);
+    workspace.undo();
+    assert!(*workspace.volume(&name).unwrap() == *before && !workspace.is_changed());
+    workspace.redo();
+    assert!(*workspace.volume(&name).unwrap() == *dug);
+    assert!(workspace.save());
+
+    // The game digs in a copy.
+    workspace.start();
+    robot.wait(3);
+    let world = &mut robot.workspace().shown().app.world;
+    let ball = real_terrain::Form::Ball {
+        at: Vec3::ZERO,
+        radius: 4.0,
+    };
+    assert!(real_terrain::dig(world, &ball, 0.0) > 1.0);
+    robot.workspace().stop();
+    robot.wait(1);
+    assert!(!robot.workspace().is_changed());
+
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.open(&folder.0);
+    robot.wait(1);
+    let workspace = robot.workspace();
+    assert!(*workspace.volume(&name).unwrap() == *dug);
+    // What comes with the engine is copied before it is changed.
+    let id = workspace.document.duplicate(&[workspace.grounds()[0].0])[0];
+    workspace.set_name(id, "Terrain", "ground", real_runtime::BUILTIN_TERRAIN);
+    let own = workspace.own_ground(id).unwrap();
+    assert_eq!(own, "terrain/Hills 2.terrain");
 }
 
 #[test]

@@ -1,0 +1,61 @@
+// ------------------------------- the picture of a surface with its own shader
+
+// How much nearer than the glass something can be and still show, in meters.
+const GLUE_NEARER: f32 = 0.6;
+
+// What is behind a see-through surface, as light, and moved a little: `bend` is
+// in heights of the picture. The last number is 0 where that is not known, such
+// as with low quality. Then the surface is blended over the picture instead.
+fn behind(at: Place, bend: vec2<f32>) -> vec4<f32> {
+    if globals.flat_counts.z < 0.5 || material.options.z < 0.5 {
+        return vec4<f32>(0.0);
+    }
+    let size = vec2<f32>(textureDimensions(scene_color));
+    let own = dot(at.world - globals.camera.xyz, glue_forward());
+    let edge = size - 0.5;
+    let moved = bend * size.y;
+    let there = clamp(at.pixel + moved, vec2<f32>(0.5), edge);
+    // Things in front of the glass are not seen through it. This fades out, for
+    // what is inside of a bottle can be nearer than the glass at its side.
+    let nearer = own - scene_distance(there);
+    let kept = 1.0 - smoothstep(GLUE_NEARER * 0.5, GLUE_NEARER, nearer);
+    let pixel = clamp(at.pixel + moved * kept, vec2<f32>(0.5), edge);
+    let seen = textureSampleLevel(scene_color, trail_sampler, pixel / size, 0.0).rgb;
+    let stored = select(seen, to_light(seen), globals.sky.a > 0.5);
+    return vec4<f32>(stored_light(stored), 1.0);
+}
+
+// Where the camera looks.
+fn glue_forward() -> vec3<f32> {
+    let m = globals.view_proj;
+    return normalize(vec3<f32>(m[0].w, m[1].w, m[2].w) + vec3<f32>(0.0, 0.0, 1e-9));
+}
+
+@fragment
+fn fs_own(in: GlueVaryings, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    glue_load();
+    let plain = Varyings(in.clip, in.world, in.normal, in.uv, in.color, in.origin, in.spot);
+    var s = lit_surface(plain, front);
+    var look: Look;
+    look.color = s.base.rgb;
+    look.alpha = s.base.a;
+    look.normal = s.n;
+    look.metal = s.metallic;
+    look.roughness = s.roughness;
+    look.shade = s.shading;
+    look.glow = s.glow;
+    look.behind = vec4<f32>(0.0);
+    look = glue_surface(glue_place(in, front), look);
+    s.base = vec4<f32>(max(look.color, vec3<f32>(0.0)), clamp(look.alpha, 0.0, 1.0));
+    s.n = normalize(look.normal);
+    s.metallic = clamp(look.metal, 0.0, 1.0);
+    s.roughness = clamp(look.roughness, 0.0, 1.0);
+    s.shading = clamp(look.shade, 0.0, 1.0);
+    s.glow = look.glow;
+    let shown = lit_picture(plain, s);
+    if look.behind.a <= 0.0 {
+        return shown;
+    }
+    let through = encode_target(store_light(max(look.behind.rgb, vec3<f32>(0.0))));
+    return vec4<f32>(mix(through, shown.rgb, shown.a), 1.0);
+}

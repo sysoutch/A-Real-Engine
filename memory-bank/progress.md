@@ -5,6 +5,28 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-24
 
+- Custom shaders (REND-15, Taskitty 30). A material can name a `.wgsl` file of the project
+  that sets the surface and moves corners. The engine adds light, shadows, fog and quality.
+  Up to 16 values and 2 images, in the inspector per material and per object, and from Lua,
+  C# and JavaScript. Files reload when saved. A mistake names its line, and the object
+  turns pink and black. Example `custom_shaders`: a liquid, glass, bullet holes, cloth.
+  WebGL2 has room for 16 images in a program, and all are used now: a test fails if one
+  more is added.
+  Checked after merging: all 304 tests; the example, Coin rush and Gem digger in Chrome
+  with WebGPU and WebGL2; the example also at desktop size; the editor in pictures. Not
+  checked: C# and JavaScript with shader values in a running game, real phones.
+  Still to do: the guide on the website, and the website's games and the web player anew.
+- The picture tests no longer hang (Taskitty 155). A renderer without a window opened all
+  graphics interfaces, OpenGL too, and then drew with Vulkan. Each OpenGL instance of wgpu
+  has a thread of its own. When it ended while another renderer opened or closed, NVIDIA's
+  OpenGL driver locked up: the ending thread held the lock Windows has for libraries and
+  waited for the driver, and the driver waited for threads to end. In all 7 hung
+  runs an ending thread was stuck there. `Renderer::headless` now asks Vulkan, DirectX 12 and Metal first, and
+  OpenGL only if they have no real graphics card. Windows of games open as before.
+  Checked, four test programs at a time: before, 7 of 32 runs hung; the same program with
+  OpenGL turned off, 0 of 40; with the fix, 0 of 60, and 0 of 24 with one test at a time.
+  Not shown: the hangs and the one crash seen with one test at a time. They did not come
+  back in 124 runs of the old program, so it is not proven that they have the same cause.
 - Merged four branches: the new kart from single parts (Taskitty 144), JavaScript and
   TypeScript scripts (GAME-13, Taskitty 29), thinner far grass and loading in the
   background (REND-27, REND-36), and the ready-made interface parts (GAME-14, Taskitty 38).

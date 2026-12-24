@@ -2,6 +2,7 @@
 //! it and to test it.
 
 mod docs;
+mod ground;
 
 use std::path::Path;
 
@@ -386,6 +387,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "export" => export_tour(&mut robot, folder),
         "web" => web_tour(&mut robot, folder),
         "letters" => letters_tour(&mut robot, folder),
+        "shaders" => shaders_tour(&mut robot, folder, &PANEL_SIZES),
         "worlds" => worlds_tour(&mut robot, folder),
         "sprites" => sprites_tour(&mut robot, folder),
         "urage" => urage_tour(&mut robot, folder),
@@ -396,9 +398,12 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "panels" => panels_tour(&mut robot, folder, &PANEL_SIZES),
         "panels small" => panels_tour(&mut robot, folder, &PANEL_SIZES[..2]),
         "panels large" => panels_tour(&mut robot, folder, &PANEL_SIZES[2..]),
+        "ground" => ground::tour(&mut robot, folder, &PANEL_SIZES),
+        "ground small" => ground::tour(&mut robot, folder, &PANEL_SIZES[1..2]),
+        "ground large" => ground::tour(&mut robot, folder, &PANEL_SIZES[2..]),
         _ if part.starts_with("docs") => docs::tour(&mut robot, folder, part[4..].trim()),
         _ => Err(format!(
-            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, previews, phones, export, worlds, prefab, sprites, urage, panels, parts, letters"
+            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, previews, phones, export, worlds, ground, prefab, sprites, urage, panels, parts, letters, shaders"
         )),
     }
 }
@@ -930,6 +935,64 @@ fn panels_tour(robot: &mut Robot, folder: &Path, sizes: &[(u32, u32)]) -> Result
             robot.click(at);
             robot.wait(3);
         }
+    }
+    Ok(())
+}
+
+/// Everything about shader files: the material with one, without one and with a
+/// broken one, values of a single object, the files, and the window for a new one.
+fn shaders_tour(robot: &mut Robot, folder: &Path, sizes: &[(u32, u32)]) -> Result<(), String> {
+    let project = folder.join(format!("project-{}-shaders", std::process::id()));
+    copy_folder(Path::new("games/custom_shaders"), &project).map_err(|error| error.to_string())?;
+    robot.editor.open(&project);
+    robot.wait(3);
+    let glass = "shaders/glass.wgsl";
+    let good = std::fs::read_to_string(project.join(glass)).map_err(|error| error.to_string())?;
+    for &(width, height) in sizes {
+        robot.size = (width, height);
+        robot.editor.open(&project);
+        robot.wait(3);
+        let name = |what: &str| folder.join(format!("{width}-{what}.png"));
+        robot.workspace().show = Some(Tab::Scene);
+        robot.workspace().camera.turn_to(0.0, -0.1);
+        let middle = Vec3::new(0.2, 1.6, 0.0);
+        robot.workspace().camera.look_at(middle, 2.6);
+        robot.show_folder(AssetKind::Shader, folder)?;
+        for (number, material) in [(1, "liquid"), (2, "rippled_glass"), (3, "wood")] {
+            robot.workspace().material = Some(format!("materials/{material}.material.ron"));
+            robot.wait(5);
+            robot.save_picture(&name(&format!("{number}-{material}")))?;
+        }
+        robot.workspace().material = None;
+        let liquid = find_by_name(&robot.workspace().document, "Liquid").ok_or("no liquid")?;
+        robot.workspace().select(liquid, false);
+        let values = r#"{"fill": 0.3, "liquid": (0.1, 0.3, 0.9, 1.0)}"#;
+        let values = ron::value::RawValue::from_ron(values).map_err(|error| error.to_string())?;
+        robot.workspace().document.edit(liquid, |node| {
+            node.components
+                .insert("ShaderValues".into(), values.to_owned());
+        });
+        robot.wait(5);
+        robot.save_picture(&name("4-object"))?;
+        // The mistake shows in the scene, the inspector, the files and the console.
+        let broken = good.replace("out.alpha", "out.alhpa");
+        robot.workspace().project.write(glass, broken)?;
+        robot.workspace().refresh();
+        robot.workspace().material = Some("materials/rippled_glass.material.ron".into());
+        robot.show_folder(AssetKind::Shader, folder)?;
+        robot.save_picture(&name("5-mistake"))?;
+        robot.workspace().show = Some(Tab::Console);
+        robot.wait(5);
+        robot.save_picture(&name("6-console"))?;
+        robot.workspace().show = Some(Tab::Assets);
+        robot.workspace().project.write(glass, &good)?;
+        robot.workspace().refresh();
+        robot.workspace().dialog = Some(Dialog::NewShader("new shader".into(), None));
+        robot.wait(SETTLE);
+        robot.save_picture(&name("7-dialog"))?;
+        robot.workspace().dialog = None;
+        robot.show_folder(AssetKind::Material, folder)?;
+        robot.save_picture(&name("8-materials"))?;
     }
     Ok(())
 }

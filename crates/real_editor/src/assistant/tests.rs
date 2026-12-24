@@ -201,6 +201,36 @@ fn a_project_is_made_built_and_played() {
         )
         .unwrap_err();
     assert!(problem.contains("no field `colr`"), "{problem}");
+    // A shader file, with what it offers and what is wrong with it.
+    let shader = "value fill: f32 = 0.5 in 0.0..1.0; // How full\nimage dirt;\n\
+        fn surface(at: Place, look: Look) -> Look {\n    return look;\n}\n";
+    let project = &hands.robot.workspace().project;
+    project.write("shaders/juice.wgsl", shader).unwrap();
+    let set = |change: &str| json!({ "material": "juice", "change": change });
+    let juice = hands.ok(
+        "material_set",
+        set("(shader: Some(\"shaders/juice.wgsl\"), values: {\"fill\": 0.25})"),
+    );
+    assert!(
+        juice.contains("Value fill: a number, usually 0.5, from 0 to 1. How full")
+            && juice.contains("Image dirt")
+            && juice.contains("\"fill\"")
+            && !juice.contains("MISTAKE"),
+        "{juice}"
+    );
+    let juice = hands.ok("material_set", set("(values: {\"full\": 1})"));
+    assert!(
+        juice.contains("0.25") && juice.contains("no value or image full"),
+        "{juice}"
+    );
+    let project = &hands.robot.workspace().project;
+    let broken = shader.replace("return look", "return lok");
+    project.write("shaders/juice.wgsl", broken).unwrap();
+    let juice = hands.ok("material_get", json!({ "material": "juice" }));
+    assert!(
+        juice.contains("MISTAKE") && juice.contains("line 4"),
+        "{juice}"
+    );
     // What the skill says about paths.
     for (index, kind) in [
         "Straight path",
@@ -1261,6 +1291,63 @@ fn a_world_is_built_from_text() {
     // Mistakes come back with their place in the text.
     let problem = hands.run("world_build", json!({"name": "bad", "text": "name = 3"}));
     assert!(problem.unwrap_err().contains("bad.toml"));
+}
+
+#[test]
+fn ground_is_made_and_shaped() {
+    let folder = Folder::new("terrain");
+    let mut hands = Hands::new();
+    hands.ok(
+        "project_create",
+        json!({ "folder": folder.0, "name": "Dig", "kind": "3D", "game": "Empty" }),
+    );
+    let problem = hands.run("terrain_get", json!({})).unwrap_err();
+    assert!(problem.contains("terrain_make"), "{problem}");
+    let made = hands.ok(
+        "terrain_make",
+        json!({ "shape": "flat", "width": 32, "length": 32, "height": 16 }),
+    );
+    assert!(
+        made.contains("from (-16, -8, -16) to (16, 8, 16)"),
+        "{made}"
+    );
+    let shaped = hands.ok(
+        "terrain_shape",
+        json!({ "steps": [
+            { "do": "add", "at": [0, 0], "radius": 6, "kind": "rock" },
+            { "do": "dig", "at": [-9, 1.5, 0], "to": [9, 1.5, 0], "radius": 1.5 },
+            { "do": "paint", "at": [10, 10], "radius": 3, "kind": "sand" },
+            { "do": "flatten", "at": [-10, 10], "level": 1 },
+        ]}),
+    );
+    assert!(shaped.contains("4 changes"), "{shaped}");
+    let inside = hands.ok("terrain_get", json!({ "at": [0, 1.5, 0] }));
+    assert!(
+        inside.contains("in the air") && inside.contains("rock"),
+        "{inside}"
+    );
+    let sand = hands.ok("terrain_get", json!({ "at": [10, -2, 10] }));
+    assert!(
+        sand.contains("inside of the ground") && sand.contains("(sand)"),
+        "{sand}"
+    );
+    assert!(hands.ok("terrain_get", json!({})).contains('*'));
+    let problem = hands
+        .run(
+            "terrain_shape",
+            json!({ "steps": [{ "do": "dig", "at": [0, 7.5, 9] }] }),
+        )
+        .unwrap_err();
+    assert!(problem.contains("Nothing was changed"), "{problem}");
+    hands.ok("edit_undo", json!({}));
+    assert!(!hands.ok("terrain_get", json!({})).contains("*  "));
+    let problem = hands
+        .run(
+            "objects_create",
+            json!({ "objects": [{ "kind": "Hills" }] }),
+        )
+        .unwrap_err();
+    assert!(problem.contains("terrain_make"), "{problem}");
 }
 
 #[test]

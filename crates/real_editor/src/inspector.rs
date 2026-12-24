@@ -17,6 +17,7 @@ pub struct Names {
     pub images: Vec<String>,
     pub sounds: Vec<String>,
     pub fonts: Vec<String>,
+    pub grounds: Vec<String>,
     /// The first one is empty, for none.
     pub animations: Vec<String>,
 }
@@ -348,6 +349,7 @@ impl Fields<'_> {
             Hint::Image => Some(&self.names.images),
             Hint::Sound => Some(&self.names.sounds),
             Hint::Font => Some(&self.names.fonts),
+            Hint::Terrain => Some(&self.names.grounds),
             Hint::Animation => Some(&self.names.animations),
             _ => None,
         }
@@ -659,7 +661,7 @@ fn vec4_color(ui: &mut Ui, label: &str, color: &mut Vec4) {
     ui.end_row();
 }
 
-fn texture_field(ui: &mut Ui, id: &str, images: &[String], texture: &mut Option<String>) {
+pub fn texture_field(ui: &mut Ui, id: &str, images: &[String], texture: &mut Option<String>) {
     ui.horizontal(|ui| {
         let mut on = texture.is_some();
         let usable = on || !images.is_empty();
@@ -690,6 +692,7 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
                     Surface::SnowIce,
                     Surface::Grass,
                     Surface::Ground,
+                    Surface::Terrain,
                 ] {
                     ui.selectable_value(&mut surface, option, readable(&format!("{option:?}")));
                 }
@@ -704,7 +707,11 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
         }
         ui.end_row();
 
-        vec4_color(ui, "Color", &mut file.color);
+        let color = match file.surface {
+            Surface::Terrain => "Grass color",
+            _ => "Color",
+        };
+        vec4_color(ui, color, &mut file.color);
         match file.surface {
             Surface::Lit => {
                 name(ui, "Glow");
@@ -734,6 +741,22 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
                 ui.end_row();
             }
             Surface::Ground => vec4_color(ui, "Earth color", &mut file.color2),
+            Surface::Terrain => {
+                vec4_color(ui, "Rock color", &mut file.color2);
+                let mut earth = file.extra.truncate();
+                for (label, color) in [
+                    ("Sand color", &mut file.emissive),
+                    ("Earth color", &mut earth),
+                ] {
+                    name(ui, label);
+                    let mut shown = color.to_array();
+                    if ui.color_edit_button_rgb(&mut shown).changed() {
+                        *color = shown.into();
+                    }
+                    ui.end_row();
+                }
+                file.extra = earth.extend(file.extra.w);
+            }
         }
         for (index, name) in MaterialFile::param_names(file.surface).iter().enumerate() {
             let used = file.surface != Surface::Lit
@@ -749,7 +772,23 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
             if name.is_empty() || !used || told {
                 continue;
             }
-            self::name(ui, *name);
+            let label = self::name(ui, *name);
+            if file.surface == Surface::Terrain && index >= 2 {
+                let (help, low, high) = match index {
+                    2 => (
+                        "Below this height in the world there is sand",
+                        -100.0,
+                        100.0,
+                    ),
+                    _ => ("Walls that face up less than this are rock", 0.1, 0.95),
+                };
+                label.on_hover_text(help);
+                let field = DragValue::new(&mut file.params[index]).range(low..=high);
+                let field = field.max_decimals(2).speed((high - low) * 0.002);
+                ui.add(field.suffix(if index == 2 { " m" } else { "" }));
+                ui.end_row();
+                continue;
+            }
             let high = if file.surface == Surface::Lit {
                 1.0
             } else {
@@ -869,11 +908,15 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
                     &mut file.emissive_texture,
                 ),
             ] {
+                // A shader file has its own images in that place.
+                if name == "Height texture" && file.shader.is_some() {
+                    continue;
+                }
                 self::name(ui, name).on_hover_text(help);
                 texture_field(ui, name, images, texture);
                 ui.end_row();
             }
-            if file.height_texture.is_some() {
+            if file.height_texture.is_some() && file.shader.is_none() {
                 name(ui, "Depth").on_hover_text("How far black lies below the surface, in meters");
                 ui.add(egui::Slider::new(&mut file.extra.y, 0.0..=0.3).max_decimals(3));
                 ui.end_row();
@@ -914,11 +957,14 @@ pub fn material(ui: &mut Ui, file: &mut MaterialFile, images: &[String]) {
                         file.transparency = option;
                     }
                 }
-                if let Transparency::Cutout(limit) = &mut file.transparency {
-                    ui.add(DragValue::new(limit).range(0.0..=1.0).speed(0.01));
-                }
             });
             ui.end_row();
+            if let Transparency::Cutout(limit) = &mut file.transparency {
+                name(ui, "Holes below")
+                    .on_hover_text("Where alpha is lower than this, there is a hole");
+                number(ui, DragValue::new(limit).range(0.0..=1.0).speed(0.01));
+                ui.end_row();
+            }
             name(ui, "Ignore light");
             widgets::check(ui, &mut file.unlit);
             ui.end_row();

@@ -13,8 +13,9 @@ use super::arrive::{bytes_of, Arrived, Arriving, Key, Sorted, Work};
 use super::culling::{box_around, join, Frustum, Hidden, Occluder, Piece, MOST_RANGES};
 use super::light_2d::{LightUniform, Lights2d, MAX_LIGHTS, RAYS};
 use super::overlay::OverlayPass;
+use super::own_shader::MAX_VALUES;
 use super::pipelines::{
-    Blend, BloomStep, Look, Pipeline, Pipelines, LIGHT, OBJECTS, OCCLUSION, SHADOW,
+    Blend, BloomStep, Look, Own, Pipeline, Pipelines, LIGHT, OBJECTS, OCCLUSION, SHADOW,
 };
 use super::plants::{layers_at, Plants};
 use super::shadow::{self, mix, number_of, Kept, Redraw, SunMaps, MAX_CASCADES};
@@ -145,7 +146,8 @@ pub struct Eye<'a> {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Binding {
-    Material(u32),
+    /// And which [`Variant`] of it.
+    Material(u32, u32),
     Image(Option<u32>),
 }
 
@@ -189,6 +191,8 @@ struct View {
     shiny_twice: bool,
     /// There is water to draw.
     water: bool,
+    /// Something shows what is behind it, moved.
+    glass: bool,
     under_water: bool,
     opaque: Vec<Draw>,
     blended: Vec<Draw>,
@@ -263,6 +267,7 @@ impl GpuMesh {
 struct Candidate {
     look: Look,
     material: u32,
+    variant: u32,
     mesh: u32,
     instance: Instance,
     late: bool,
@@ -284,6 +289,7 @@ type Casting<'a> = Vec<(u32, &'a Caster)>;
 struct Caster {
     look: Look,
     material: u32,
+    variant: u32,
     mesh: u32,
     instance: Instance,
     room: f32,
@@ -295,6 +301,10 @@ struct Caster {
     number: u64,
     still: bool,
 }
+
+/// Whether it comes late, its look, its material with the variant of that, its
+/// mesh and how many layers of plants show.
+type BatchKey = (bool, Look, (u32, u32), u32, u8);
 
 /// Copies of a mesh, each with its [`Candidate::room`].
 type Batch = Vec<(Instance, f32)>;
@@ -317,6 +327,10 @@ struct Model {
     renderer: MeshRenderer,
     /// Its lighter version, if it has one.
     low_poly: Option<LowPoly>,
+    /// Values for the shader files of its materials, and which [`Variant`] they
+    /// make of the material and of the lighter one.
+    values: Option<ShaderValues>,
+    variants: [u32; 2],
     matrix: Mat4,
     /// Where its bones start.
     bones: Option<u32>,
@@ -342,8 +356,46 @@ struct SkyImage {
 }
 
 struct GpuMaterial {
-    /// Of the material and its images.
-    versions: [u64; 6],
+    /// Of the material, its images and its shader file.
+    versions: [u64; 8],
+    group: wgpu::BindGroup,
+    own: Own,
+    /// What its shader file reads.
+    inputs: Option<OwnInputs>,
+}
+
+impl GpuMaterial {
+    fn new(versions: [u64; 8], group: wgpu::BindGroup) -> Self {
+        Self {
+            versions,
+            group,
+            own: Own::None,
+            inputs: None,
+        }
+    }
+}
+
+/// What the shader file of a material reads.
+struct OwnInputs {
+    material: wgpu::Buffer,
+    images: [wgpu::TextureView; 6],
+    sampler: wgpu::Sampler,
+    /// Shows what is behind it.
+    looks_behind: bool,
+    /// Its roughness can be anything.
+    sets_roughness: bool,
+    /// The first has the values of the material itself. The others are for
+    /// objects with values of their own, in this picture.
+    variants: Vec<Variant>,
+    used: usize,
+    /// Objects with the same values share one, so they are drawn together.
+    by_values: HashMap<[u32; MAX_VALUES * 4], u32>,
+}
+
+/// A material with one set of values for its shader file.
+struct Variant {
+    values: [Vec4; MAX_VALUES],
+    buffer: wgpu::Buffer,
     group: wgpu::BindGroup,
 }
 
@@ -487,6 +539,7 @@ pub struct Renderer {
     shadow_layout: wgpu::BindGroupLayout,
     scene_depth_layout: wgpu::BindGroupLayout,
     material_layout: wgpu::BindGroupLayout,
+    own_layout: wgpu::BindGroupLayout,
     pipelines: Pipelines,
     hidden: Hidden,
     /// The mesh that gets simpler versions now, and its version.
@@ -527,6 +580,8 @@ pub struct Renderer {
     smooth: wgpu::Sampler,
     nearest: wgpu::Sampler,
     white: wgpu::TextureView,
+    /// Rock, sand and turf, once ground made of volume is shown.
+    terrain: Option<[wgpu::TextureView; 3]>,
     /// A normal map without bumps.
     even: wgpu::TextureView,
     meshes: HashMap<u32, GpuMesh>,
@@ -550,19 +605,41 @@ pub struct Renderer {
 /// is being resized.
 const MAX_TARGETS: usize = 3;
 
-async fn open_device(
+async fn open_instance(backends: wgpu::Backends) -> wgpu::Instance {
+    let mut options = wgpu::InstanceDescriptor::new_without_display_handle().with_env();
+    options.backends &= backends;
+    wgpu::util::new_instance_with_webgpu_detection(options).await
+}
+
+async fn find_adapter(
     instance: &wgpu::Instance,
     surface: Option<&wgpu::Surface<'_>>,
-) -> Result<(wgpu::Adapter, wgpu::Device, wgpu::Queue), String> {
-    let adapter = instance
+) -> Result<wgpu::Adapter, String> {
+    instance
         .request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::HighPerformance,
             compatible_surface: surface,
             ..Default::default()
         })
         .await
-        .map_err(|error| error.to_string())?;
-    let (device, queue) = adapter
+        .map_err(|error| error.to_string())
+}
+
+/// Looks for a graphics card without OpenGL first, and with it only if there is
+/// no other way to a real one. Every instance with OpenGL has a thread and a
+/// context of its own, used or not. When one renderer is closed while another
+/// opens, NVIDIA's OpenGL driver on Windows can lock up: the ending thread
+/// waits for the driver, and the driver for the ending thread.
+async fn find_adapter_without_window() -> Result<wgpu::Adapter, String> {
+    let modern = open_instance(wgpu::Backends::PRIMARY).await;
+    match find_adapter(&modern, None).await {
+        Ok(adapter) if adapter.get_info().device_type != wgpu::DeviceType::Cpu => Ok(adapter),
+        _ => find_adapter(&open_instance(wgpu::Backends::all()).await, None).await,
+    }
+}
+
+async fn open_device(adapter: &wgpu::Adapter) -> Result<(wgpu::Device, wgpu::Queue), String> {
+    let opened = adapter
         .request_device(&wgpu::DeviceDescriptor {
             label: Some("engine"),
             // Asking only for WebGL2 limits means that anything working on
@@ -574,18 +651,15 @@ async fn open_device(
         .await
         .map_err(|error| error.to_string())?;
     log::info!("graphics: {:?}", adapter.get_info());
-    Ok((adapter, device, queue))
+    Ok(opened)
 }
 
 impl Renderer {
     /// A renderer without a window, for tools and tests. See
     /// [`WindowSurface::open`] for `srgb`.
     pub async fn headless(srgb: bool) -> Result<Self, String> {
-        let instance = wgpu::util::new_instance_with_webgpu_detection(
-            wgpu::InstanceDescriptor::new_without_display_handle().with_env(),
-        )
-        .await;
-        let (adapter, device, queue) = open_device(&instance, None).await?;
+        let adapter = find_adapter_without_window().await?;
+        let (device, queue) = open_device(&adapter).await?;
         let format = if srgb {
             wgpu::TextureFormat::Rgba8UnormSrgb
         } else {
@@ -707,18 +781,23 @@ impl Renderer {
             ],
         );
         let screen_layout = layout("screen", &[uniform(0)]);
-        let material_layout = layout(
-            "material",
-            &[
-                uniform(0),
-                texture(1, wgpu::TextureSampleType::Float { filterable: true }),
-                sampler(2, wgpu::SamplerBindingType::Filtering),
-                texture(3, wgpu::TextureSampleType::Float { filterable: true }),
-                texture(4, wgpu::TextureSampleType::Float { filterable: true }),
-                texture(5, wgpu::TextureSampleType::Float { filterable: true }),
-                texture(6, wgpu::TextureSampleType::Float { filterable: true }),
-            ],
-        );
+        let picture =
+            |binding| texture(binding, wgpu::TextureSampleType::Float { filterable: true });
+        let of_material = [
+            uniform(0),
+            picture(1),
+            sampler(2, wgpu::SamplerBindingType::Filtering),
+            picture(3),
+            picture(4),
+            picture(5),
+            picture(6),
+        ];
+        let material_layout = layout("material", &of_material);
+        // With a shader file there is one more image and the values. With the
+        // images above, these are all that WebGL2 can read in one program.
+        let mut of_own = of_material.to_vec();
+        of_own.extend([picture(7), uniform(9)]);
+        let own_layout = layout("material with its own shader", &of_own);
 
         let pipelines = Pipelines::new(
             &device,
@@ -726,7 +805,7 @@ impl Renderer {
             &globals_layout,
             [&shadow_layout, &still_layout],
             &scene_depth_layout,
-            &material_layout,
+            [&material_layout, &own_layout],
             SAMPLES,
         );
 
@@ -824,6 +903,7 @@ impl Renderer {
             shadow_layout,
             scene_depth_layout,
             material_layout,
+            own_layout,
             pipelines,
             hidden: Hidden::default(),
             simplifying: None,
@@ -856,6 +936,7 @@ impl Renderer {
             smooth,
             nearest,
             white,
+            terrain: None,
             even,
             meshes: HashMap::new(),
             images: HashMap::new(),
@@ -1008,7 +1089,8 @@ impl Renderer {
                 if spare.contains(&handle) {
                     continue;
                 }
-                let mut look = Look::new(material, false, false);
+                let own = learn(&mut self.pipelines, &self.device, world, material);
+                let mut look = Look::new(material, own, false, false);
                 // Without this, WebGL2 spent 20 seconds on a program that it
                 // never uses.
                 look.relief &= has_relief;
@@ -1029,7 +1111,10 @@ impl Renderer {
             self.arriving = Some(Arriving::default());
         }
         if let Some(pipeline) = self.to_warm.pop() {
-            self.pipelines.prepare(&self.device, pipeline);
+            match self.pipelines.has_to_wait(pipeline) {
+                true => self.to_warm.insert(0, pipeline),
+                false => self.pipelines.prepare(&self.device, pipeline),
+            }
         }
         for draw in views.iter().flat_map(|view| {
             let casters = view.shadow_passes.iter().flat_map(|pass| &pass.casters);
@@ -1238,7 +1323,7 @@ impl Renderer {
             let twice = view.shiny_twice;
             // Blending edges is a step too: it reads the picture of all solid
             // things, and see-through ones come on top.
-            let after = view.water || view.seams;
+            let after = view.water || view.seams || view.glass;
             let steps: &[(Stage, &wgpu::BindGroup)] = match (view.split, shiny, after) {
                 (false, ..) if view.seams => &[
                     (Stage::Shiny, &groups.early),
@@ -1451,7 +1536,7 @@ impl Renderer {
                 stats.objects += count * times;
                 stats.triangles += (triangles * count * times) as u64;
             }
-            let steps = match (view.split, view.water || view.seams) {
+            let steps = match (view.split, view.water || view.seams || view.glass) {
                 (false, _) => 1 + view.seams as u32,
                 (true, true) if view.opaque.iter().any(|draw| draw.late) => 3,
                 (true, _) => 2,
@@ -1518,12 +1603,18 @@ impl Renderer {
             let Pipeline::Mesh(look) = draw.pipeline else {
                 continue;
             };
-            let (Some(material), Some(pipeline)) = (self.group(draw), look.shadow()) else {
+            let Some(pipeline) = look.shadow() else {
                 continue;
             };
+            let Some(material) = self.group(draw, pipeline) else {
+                continue;
+            };
+            if !self.is_ready(pipeline) {
+                continue;
+            }
             pass.set_pipeline(self.pipelines.get(pipeline));
-            if look.blend == Blend::Cutout {
-                pass.set_bind_group(1, &material.group, &[]);
+            if look.blend == Blend::Cutout || pipeline.own().is_some() {
+                pass.set_bind_group(1, material, &[]);
             }
             self.draw_geometry(&mut pass, draw);
         }
@@ -1567,13 +1658,18 @@ impl Renderer {
             let Pipeline::Mesh(look) = draw.pipeline else {
                 continue;
             };
-            let (Some(material), Some(pipeline)) = (self.group(draw), look.depth(view.seams))
-            else {
+            let Some(pipeline) = look.depth(view.seams) else {
                 continue;
             };
+            let Some(material) = self.group(draw, pipeline) else {
+                continue;
+            };
+            if !self.is_ready(pipeline) {
+                continue;
+            }
             pass.set_pipeline(self.pipelines.get(pipeline));
             if look.depth_reads_material() {
-                pass.set_bind_group(1, &material.group, &[]);
+                pass.set_bind_group(1, material, &[]);
             }
             self.draw_geometry(&mut pass, draw);
         }
@@ -1705,6 +1801,7 @@ impl Renderer {
     }
 
     fn make_targets(&mut self, size: (u32, u32), light: bool) -> Targets {
+        let nothing = self.make_uniform(MaterialUniform::zeroed());
         self.targets_made += 1;
         let format = if light { LIGHT } else { self.format };
         let resolved = make_target(&self.device, "resolved", size, 1, format);
@@ -1716,7 +1813,7 @@ impl Renderer {
             size,
             light,
             occlusion_raw_group: self.make_group(
-                MaterialUniform::zeroed(),
+                &nothing,
                 [Some(&occlusion_raw), None, None, None, None],
                 &self.smooth,
             ),
@@ -1730,37 +1827,55 @@ impl Renderer {
             scene_depth: make_target(&self.device, "scene depth", size, 1, DEPTH),
             objects: make_target(&self.device, "objects", size, 1, OBJECTS),
             resolved_group: self.make_group(
-                MaterialUniform::zeroed(),
+                &nothing,
                 [Some(&resolved), None, None, Some(&bloom[0]), None],
                 &self.smooth,
             ),
             resolved_alone: self.make_group(
-                MaterialUniform::zeroed(),
+                &nothing,
                 [Some(&resolved), None, None, None, None],
                 &self.smooth,
             ),
             bloom: bloom.map(|view| {
                 let images = [Some(&view), None, None, None, None];
-                let group = self.make_group(MaterialUniform::zeroed(), images, &self.smooth);
+                let group = self.make_group(&nothing, images, &self.smooth);
                 (view, group)
             }),
             resolved,
         }
     }
 
-    fn group(&self, draw: &Draw) -> Option<&GpuMaterial> {
+    /// What a program reads of the material or image that something has.
+    fn group(&self, draw: &Draw, pipeline: Pipeline) -> Option<&wgpu::BindGroup> {
         match draw.binding {
-            Binding::Material(index) => self.materials.get(&index),
-            Binding::Image(index) => self.sprites.get(&index),
+            Binding::Material(index, variant) => {
+                let material = self.materials.get(&index)?;
+                match (pipeline.own(), &material.inputs) {
+                    (Some(_), Some(own)) => Some(&own.variants.get(variant as usize)?.group),
+                    (Some(_), None) => None,
+                    (None, _) => Some(&material.group),
+                }
+            }
+            Binding::Image(index) => Some(&self.sprites.get(&index)?.group),
         }
     }
 
+    /// Browsers take a moment to look at a shader file. Until then, what it
+    /// belongs to is left out: a program that turns out to be wrong would make
+    /// the whole picture black.
+    fn is_ready(&self, pipeline: Pipeline) -> bool {
+        pipeline.own().is_none() || self.pipelines.is_made(pipeline)
+    }
+
     fn draw(&self, pass: &mut wgpu::RenderPass, draw: &Draw, pipeline: Pipeline) {
-        let Some(group) = self.group(draw) else {
+        let Some(group) = self.group(draw, pipeline) else {
             return;
         };
+        if !self.is_ready(pipeline) {
+            return;
+        }
         pass.set_pipeline(self.pipelines.get(pipeline));
-        pass.set_bind_group(1, &group.group, &[]);
+        pass.set_bind_group(1, group, &[]);
         self.draw_geometry(pass, draw);
     }
 
@@ -1855,14 +1970,19 @@ impl Renderer {
             Option<&'a LowPoly>,
             &'a GlobalTransform,
             Option<&'a BoneEntities>,
+            Option<&'a ShaderValues>,
         );
-        for (entity, renderer, low_poly, transform, bones) in world.query::<Shown>().iter(world) {
+        for (entity, renderer, low_poly, transform, bones, values) in
+            world.query::<Shown>().iter(world)
+        {
             if let Some(bones) = bones {
                 skinned.push((models.len(), bones.entities.clone()));
             }
             models.push(Model {
                 renderer: *renderer,
                 low_poly: low_poly.copied(),
+                values: values.cloned(),
+                variants: [0; 2],
                 matrix: transform.0,
                 bones: None,
                 object: object_of(world, entity, bones.is_some()),
@@ -1911,16 +2031,29 @@ impl Renderer {
                 false => renderer.mesh.index,
             }
         };
-        for model in &models {
+        for inputs in self.materials.values_mut().flat_map(|m| &mut m.inputs) {
+            inputs.used = 1;
+            inputs.by_values.clear();
+        }
+        // Many objects share a material, so each is looked at once.
+        let mut ready: BTreeSet<u32> = BTreeSet::new();
+        for model in &mut models {
             self.prepare_mesh(world, mesh_of(&model.renderer));
-            self.prepare_material(world, model.renderer.material.index);
+            let values = model.values.as_ref();
+            let index = model.renderer.material.index;
+            if ready.insert(index) || values.is_some() {
+                model.variants[0] = self.prepare_material(world, index, values);
+            }
             if let Some(low_poly) = model.low_poly {
                 let low_poly = MeshRenderer {
                     mesh: low_poly.mesh,
                     material: low_poly.material,
                 };
                 self.prepare_mesh(world, mesh_of(&low_poly));
-                self.prepare_material(world, low_poly.material.index);
+                let index = low_poly.material.index;
+                if ready.insert(index) || values.is_some() {
+                    model.variants[1] = self.prepare_material(world, index, values);
+                }
             }
             if low_poly_style {
                 let meshes = [
@@ -2033,11 +2166,12 @@ impl Renderer {
 
                 // Those that show mirror images come last. The last number is
                 // for plants, how many layers show.
-                let mut batches: BTreeMap<(bool, Look, u32, u32, u8), Batch> = BTreeMap::new();
+                let mut batches: BTreeMap<BatchKey, Batch> = BTreeMap::new();
                 let mut casters: Vec<Caster> = Vec::new();
                 let mut candidates: Vec<Candidate> = Vec::with_capacity(models.len());
                 let mut occluders: Vec<Occluder> = Vec::new();
                 let mut blended = Vec::new();
+                let mut glass = false;
                 // What the camera cannot see is left out.
                 let seen = Frustum::new(globals.view_proj);
                 for model in &models {
@@ -2045,6 +2179,7 @@ impl Renderer {
                     // In the low-poly style, and from where it is asked for,
                     // the lighter version takes the place of the full one.
                     let mut renderer = model.renderer;
+                    let mut variant = model.variants[0];
                     let is_there = |renderer: &MeshRenderer| {
                         self.meshes.contains_key(&mesh_of(renderer))
                             && self.materials.contains_key(&renderer.material.index)
@@ -2057,12 +2192,15 @@ impl Renderer {
                             mesh: low_poly.mesh,
                             material: low_poly.material,
                         };
+                        let mut other_variant = model.variants[1];
                         if low_poly_style || low_poly.shown(distance, &quality) {
                             std::mem::swap(&mut renderer, &mut other);
+                            std::mem::swap(&mut variant, &mut other_variant);
                         }
                         // One stands in for the other while that is loaded.
                         if !is_there(&renderer) && is_there(&other) {
                             renderer = other;
+                            variant = other_variant;
                         }
                     }
                     if low_poly_style {
@@ -2090,13 +2228,24 @@ impl Renderer {
                         ),
                     };
                     let (material_index, full) = (renderer.material.index, mesh_of(renderer));
+                    let prepared = self.materials.get(&material_index);
+                    let own = prepared.map_or(Own::None, |material| material.own);
+                    let inputs = prepared.and_then(|material| material.inputs.as_ref());
+                    let inputs = inputs.filter(|_| matches!(own, Own::Shader { .. }));
+                    let mut look = Look::new(
+                        material,
+                        own,
+                        matrix.determinant() < 0.0,
+                        model.bones.is_some(),
+                    );
+                    look.relief &= has_relief;
                     let full_count = self.meshes.get(&full).map_or(0, |mesh| mesh.count);
                     let mut mesh = full;
                     // Small on the screen, fewer triangles look the same. What
                     // waves or sinks in needs all its points.
                     let shape = self.meshes.get(&full);
                     if let (true, Surface::Lit, Some(shape)) =
-                        (culling.steps, material.surface, shape)
+                        (culling.steps && !look.bends(), material.surface, shape)
                     {
                         let scale = largest_scale(matrix);
                         let center = matrix.transform_point3(shape.center);
@@ -2116,9 +2265,6 @@ impl Renderer {
                             None => {}
                         }
                     }
-                    let mut look =
-                        Look::new(material, matrix.determinant() < 0.0, model.bones.is_some());
-                    look.relief &= has_relief;
                     // A ball around the mesh, as large as its largest scale
                     // makes it. Bones, wind and waves move things out of
                     // their mesh, so those get room.
@@ -2129,6 +2275,7 @@ impl Renderer {
                             let room = match (model.bones.is_some(), material.surface) {
                                 (true, _) => MOVING_ROOM * 2.0,
                                 (_, Surface::Grass | Surface::Water) => MOVING_ROOM,
+                                _ if look.bends() => MOVING_ROOM,
                                 _ => 1.0,
                             };
                             let radius = shape.radius * scale * room + MOVING_MARGIN * (room - 1.0);
@@ -2137,6 +2284,7 @@ impl Renderer {
                             // through hides nothing.
                             let solid = look.blend == Blend::None
                                 && look.surface != Surface::Grass
+                                && !look.bends()
                                 && !look.skinned;
                             let occluder = Occluder {
                                 mesh: full,
@@ -2155,9 +2303,12 @@ impl Renderer {
                     candidates.push(Candidate {
                         look,
                         material: material_index,
+                        variant,
                         mesh,
                         instance,
-                        late: reflections && material.mirrors(),
+                        late: reflections
+                            && (material.mirrors()
+                                || inputs.is_some_and(|own| own.sets_roughness && !material.unlit)),
                         room,
                         in_view,
                         full,
@@ -2187,6 +2338,7 @@ impl Renderer {
                     let Candidate {
                         look,
                         material: material_index,
+                        variant,
                         mesh,
                         instance,
                         late,
@@ -2207,7 +2359,7 @@ impl Renderer {
                         if (0..maps.len()).any(|map| maps.holds(map, place, radius)) {
                             let version = self.meshes.get(&full).map_or(0, |mesh| mesh.version);
                             let group = self.materials.get(&material_index);
-                            let versions = group.map_or([0; 6], |group| group.versions);
+                            let versions = group.map_or([0; 8], |group| group.versions);
                             let number = [full as u64, version, material_index as u64]
                                 .into_iter()
                                 .chain(versions)
@@ -2215,6 +2367,7 @@ impl Renderer {
                             casters.push(Caster {
                                 look,
                                 material: material_index,
+                                variant,
                                 mesh: full,
                                 instance,
                                 room,
@@ -2222,7 +2375,12 @@ impl Renderer {
                                 radius,
                                 scale,
                                 number,
-                                still: culling.shadows && !look.skinned && kept.is_still(number),
+                                // What a shader file does can change all the
+                                // time.
+                                still: culling.shadows
+                                    && !look.skinned
+                                    && look.shadow().is_none_or(|shadow| shadow.own().is_none())
+                                    && kept.is_still(number),
                             });
                         }
                     }
@@ -2230,12 +2388,16 @@ impl Renderer {
                         continue;
                     }
                     if look.blend == Blend::Alpha {
+                        let inputs = self.materials.get(&material_index);
+                        let inputs = inputs.and_then(|material| material.inputs.as_ref());
+                        glass |=
+                            look.own != Own::None && inputs.is_some_and(|own| own.looks_behind);
                         let center = self.meshes.get(&mesh).map(|mesh| mesh.center);
                         let center = matrix.transform_point3(center.unwrap_or_default());
                         blended.push(Blended {
                             depth: (center - position).dot(forward),
                             pipeline: Pipeline::Mesh(look),
-                            binding: Binding::Material(material_index),
+                            binding: Binding::Material(material_index, variant),
                             mesh: Some(mesh),
                             instance,
                         });
@@ -2244,7 +2406,7 @@ impl Renderer {
                         let layers =
                             plants.map_or(0, |shape| layers(matrix, shape.low, shape.high));
                         batches
-                            .entry((late, look, material_index, mesh, layers))
+                            .entry((late, look, (material_index, variant), mesh, layers))
                             .or_default()
                             .push((instance, room));
                     }
@@ -2313,7 +2475,7 @@ impl Renderer {
                         Some(Draw {
                             ranges,
                             pipeline: Pipeline::Mesh(look),
-                            binding: Binding::Material(material),
+                            binding: Binding::Material(material.0, material.1),
                             mesh: Some(mesh),
                             instances: start..instances.len() as u32,
                             late,
@@ -2366,10 +2528,10 @@ impl Renderer {
                     }
                     let lit = Frustum::new(matrix);
                     for (keep, from_kept, casters) in passes {
-                        let mut casting: BTreeMap<(Look, u32, u32), Batch> = BTreeMap::new();
+                        let mut casting: BTreeMap<(Look, (u32, u32), u32), Batch> = BTreeMap::new();
                         for (mesh, caster) in casters {
                             casting
-                                .entry((caster.look, caster.material, mesh))
+                                .entry((caster.look, (caster.material, caster.variant), mesh))
                                 .or_default()
                                 .push((caster.instance, caster.room));
                         }
@@ -2382,7 +2544,7 @@ impl Renderer {
                                 Some(Draw {
                                     ranges,
                                     pipeline: Pipeline::Mesh(look),
-                                    binding: Binding::Material(material),
+                                    binding: Binding::Material(material.0, material.1),
                                     mesh: Some(mesh),
                                     instances: start..instances.len() as u32,
                                     late: false,
@@ -2486,8 +2648,10 @@ impl Renderer {
                         _ => 3,
                     };
                     let image = match item.binding {
-                        Binding::Image(image) => image.map_or(0, |image| image as u64 + 1),
-                        Binding::Material(material) => material as u64 + (1 << 32),
+                        Binding::Image(image) => (image.map_or(0, |image| image as u64 + 1), 0),
+                        Binding::Material(material, variant) => {
+                            (material as u64 + (1 << 32), variant)
+                        }
                     };
                     (kind, image, item.mesh)
                 };
@@ -2523,19 +2687,22 @@ impl Renderer {
                 let opaque: Vec<Draw> = opaque;
                 let mirrors = reflections
                     && (!surroundings.waters.is_empty() || opaque.iter().any(|draw| draw.late));
+                let glass = glass && quality.level > QualityLevel::Low;
                 let depth = camera.sky
                     && !opaque.is_empty()
                     && (occlusion
                         || mirrors
+                        || glass
                         || blending
                         || !surroundings.waters.is_empty()
                         || (soft && quality.level > QualityLevel::Low));
-                let split = depth && mirrors;
+                let split = depth && (mirrors || glass);
                 // A single thing that mirrors has no other to show up in.
                 let shiny = opaque.iter().filter(|draw| draw.late);
                 let shiny_twice =
-                    split && shiny.map(|draw| draw.instances.len()).sum::<usize>() > 1;
-                globals.shadows.w = split as u32 as f32;
+                    depth && mirrors && shiny.map(|draw| draw.instances.len()).sum::<usize>() > 1;
+                globals.shadows.w = (depth && mirrors) as u32 as f32;
+                globals.flat_counts.z = (depth && glass) as u32 as f32;
                 globals.occlusion.z = depth as u32 as f32;
                 globals.occlusion.w = (depth && occlusion) as u32 as f32;
                 View {
@@ -2543,6 +2710,7 @@ impl Renderer {
                     shiny_twice,
                     seams: depth && blending,
                     water: !surroundings.waters.is_empty(),
+                    glass: depth && glass,
                     occlusion: depth && occlusion,
                     under_water: camera.sky && globals.counts.w > 0.5,
                     globals,
@@ -3084,15 +3252,22 @@ impl Renderer {
                     || is_broken(self, Key::Mesh(mesh.index))
             }
             Upload::Material(material) => {
-                self.prepare_material(world, material.index);
+                self.prepare_material(world, material.index, None);
                 let known = world.resource::<Assets<Material>>().get(material);
                 self.materials.contains_key(&material.index)
                     || known.is_none_or(|known| {
-                        images_of(known).into_iter().any(|(image, purpose)| {
-                            image.is_some_and(|image| {
-                                is_empty(image) || is_broken(self, Key::Image(image.index, purpose))
+                        let shader = known.shader.filter(|_| known.surface == Surface::Lit);
+                        let shader = shader
+                            .and_then(|shader| world.resource::<Assets<Shader>>().get(shader))
+                            .filter(|shader| shader.problem.is_none());
+                        images_of(known, shader)
+                            .into_iter()
+                            .any(|(image, purpose)| {
+                                image.is_some_and(|image| {
+                                    is_empty(image)
+                                        || is_broken(self, Key::Image(image.index, purpose))
+                                })
                             })
-                        })
                     })
             }
             Upload::Picture(image) => {
@@ -3206,21 +3381,77 @@ impl Renderer {
         Some(version * 8 + steps as u64)
     }
 
-    fn prepare_material(&mut self, world: &World, index: u32) {
-        let Some((material, version)) = world.resource::<Assets<Material>>().versioned(index)
-        else {
-            return;
+    /// Sends a material if it is new. Returns the [`Variant`] of it that has
+    /// these values for its shader file.
+    fn prepare_material(
+        &mut self,
+        world: &World,
+        index: u32,
+        values: Option<&ShaderValues>,
+    ) -> u32 {
+        let materials = world.resource::<Assets<Material>>();
+        let Some((material, version)) = materials.versioned(index) else {
+            return 0;
         };
-        let images = images_of(material);
-        let images = images.map(|(image, purpose)| (image.map(|image| image.index), purpose));
+        let own = learn(&mut self.pipelines, &self.device, world, material);
+        let shaders = world.resource::<Assets<Shader>>();
+        let shader = match (own, material.shader) {
+            (Own::Shader { .. }, Some(handle)) => shaders.versioned(handle.index),
+            _ => None,
+        };
+        let changed = self.prepare_images_of(world, index, (material, version), shader, own);
+        let (Some((shader, _)), Some(material_of_gpu)) = (shader, self.materials.get_mut(&index))
+        else {
+            return 0;
+        };
+        let Some(inputs) = &mut material_of_gpu.inputs else {
+            return 0;
+        };
+        if changed {
+            let packed = shader.pack(&material.values, None);
+            inputs.set(&self.device, &self.queue, &self.own_layout, 0, packed);
+        }
+        let Some(values) = values.filter(|values| !values.0.is_empty()) else {
+            return 0;
+        };
+        let packed = shader.pack(&material.values, Some(values));
+        if packed == inputs.variants[0].values {
+            return 0;
+        }
+        let key: [u32; MAX_VALUES * 4] = bytemuck::cast(packed);
+        if let Some(&known) = inputs.by_values.get(&key) {
+            return known;
+        }
+        let variant = inputs.used;
+        inputs.used += 1;
+        inputs.by_values.insert(key, variant as u32);
+        inputs.set(&self.device, &self.queue, &self.own_layout, variant, packed);
+        variant as u32
+    }
+
+    /// Whether anything had to be sent.
+    fn prepare_images_of(
+        &mut self,
+        world: &World,
+        index: u32,
+        (material, version): (&Material, u64),
+        shader: Option<(&Shader, u64)>,
+        own: Own,
+    ) -> bool {
+        let images = images_of(material, shader.map(|(shader, _)| shader))
+            .map(|(image, purpose)| (image.map(|image| image.index), purpose));
         // All of them at once, so that they arrive together.
         let known = images.map(|(image, purpose)| self.prepare_image(world, image, purpose));
-        let [Some(a), Some(b), Some(c), Some(d), Some(e)] = known else {
-            return;
+        let [Some(a), Some(b), Some(c), Some(d), Some(e), Some(f)] = known else {
+            return false;
         };
-        let versions = [version, a, b, c, d, e];
-        if self.materials.get(&index).map(|m| m.versions) == Some(versions) {
-            return;
+        let of_shader = shader.map_or(0, |(_, version)| version);
+        let versions = [version, a, b, c, d, e, f, of_shader];
+        if let Some(known) = self.materials.get_mut(&index) {
+            if known.versions == versions {
+                known.own = own;
+                return false;
+            }
         }
         let (cutout, blend) = match material.transparency {
             Transparency::None => (0.0, 0.0),
@@ -3235,7 +3466,7 @@ impl Renderer {
         }
         let mut extra = material.extra;
         if material.surface == Surface::Lit {
-            extra.z = material.height_texture.is_some() as u32 as f32;
+            extra.z = (shader.is_none() && material.height_texture.is_some()) as u32 as f32;
             extra.w = material.normal_texture.is_some() as u32 as f32;
         }
         let uniform = MaterialUniform {
@@ -3251,9 +3482,46 @@ impl Renderer {
                 material.texture.is_some() as u32 as f32,
             ),
         };
-        let group = self.make_material_group(uniform, images);
-        self.materials
-            .insert(index, GpuMaterial { versions, group });
+        let buffer = self.make_uniform(uniform);
+        let [a, b, c, d, e, _] = images;
+        let group = match material.surface {
+            Surface::Terrain => self.make_terrain_group(&buffer, [a, b, c, d, e]),
+            _ => self.make_material_group(&buffer, [a, b, c, d, e]),
+        };
+        let inputs = shader.map(|(shader, _)| {
+            let first = self.image_of(images[0]);
+            let mut at = 0;
+            let views = images.map(|image| {
+                let usual = match at {
+                    1 => &self.even,
+                    // Even too, if it is one with directions in it.
+                    4.. if image.1 == Purpose::Data => &self.even,
+                    _ => &self.white,
+                };
+                at += 1;
+                self.image_of(image)
+                    .map_or(usual, |image| &image.view)
+                    .clone()
+            });
+            OwnInputs {
+                material: buffer,
+                images: views,
+                sampler: self.sampler_for(first).clone(),
+                looks_behind: shader.looks_behind,
+                sets_roughness: shader.sets_roughness,
+                variants: Vec::new(),
+                used: 1,
+                by_values: HashMap::new(),
+            }
+        });
+        let mut made = GpuMaterial::new(versions, group);
+        (made.own, made.inputs) = (own, inputs);
+        self.materials.insert(index, made);
+        true
+    }
+
+    fn image_of(&self, (index, purpose): (Option<u32>, Purpose)) -> Option<&GpuImage> {
+        self.images.get(&(index?, purpose))
     }
 
     fn prepare_sprite(&mut self, world: &World, image: Option<u32>) {
@@ -3269,6 +3537,8 @@ impl Renderer {
             version,
             bumps,
             normals.map_or(0, |index| index as u64 + 1),
+            0,
+            0,
             0,
             0,
             0,
@@ -3292,42 +3562,76 @@ impl Renderer {
             ),
             ..MaterialUniform::zeroed()
         };
-        let group = self.make_material_group(uniform, images);
-        self.sprites.insert(image, GpuMaterial { versions, group });
+        let group = self.make_material_group(&self.make_uniform(uniform), images);
+        self.sprites
+            .insert(image, GpuMaterial::new(versions, group));
+    }
+
+    /// Ground made of volume has images of its own, unless the material brings
+    /// others.
+    fn make_terrain_group(
+        &mut self,
+        uniform: &wgpu::Buffer,
+        images: [(Option<u32>, Purpose); 5],
+    ) -> wgpu::BindGroup {
+        let maps = self.terrain.take().unwrap_or_else(|| {
+            super::terrain::images()
+                .map(|image| upload(&self.device, &self.queue, Arc::new(image), Purpose::Data, 0))
+        });
+        let own = |index: usize| {
+            let (image, purpose) = images[index];
+            Some(&self.images.get(&(image?, purpose))?.view)
+        };
+        let [rock, sand, turf] = &maps;
+        let views = [
+            None,
+            own(1).or(Some(rock)),
+            own(2).or(Some(sand)),
+            None,
+            own(4).or(Some(turf)),
+        ];
+        let group = self.make_group(uniform, views, &self.smooth);
+        self.terrain = Some(maps);
+        group
     }
 
     /// The images are color, normals, surface and emissive.
     fn make_material_group(
         &self,
-        uniform: MaterialUniform,
+        uniform: &wgpu::Buffer,
         images: [(Option<u32>, Purpose); 5],
     ) -> wgpu::BindGroup {
-        let images = images.map(|(index, purpose)| self.images.get(&(index?, purpose)));
-        let sampler = match images[0] {
-            Some(image) if image.nearest => &self.nearest,
-            _ => &self.smooth,
-        };
+        let images = images.map(|image| self.image_of(image));
         self.make_group(
             uniform,
             images.map(|image| image.map(|image| &image.view)),
-            sampler,
+            self.sampler_for(images[0]),
         )
+    }
+
+    fn sampler_for(&self, image: Option<&GpuImage>) -> &wgpu::Sampler {
+        match image {
+            Some(image) if image.nearest => &self.nearest,
+            _ => &self.smooth,
+        }
+    }
+
+    fn make_uniform(&self, uniform: MaterialUniform) -> wgpu::Buffer {
+        self.device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("material"),
+                contents: bytemuck::bytes_of(&uniform),
+                usage: wgpu::BufferUsages::UNIFORM,
+            })
     }
 
     /// Missing images are replaced by ones that change nothing.
     fn make_group(
         &self,
-        uniform: MaterialUniform,
+        uniform: &wgpu::Buffer,
         images: [Option<&wgpu::TextureView>; 5],
         sampler: &wgpu::Sampler,
     ) -> wgpu::BindGroup {
-        let buffer = self
-            .device
-            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("material"),
-                contents: bytemuck::bytes_of(&uniform),
-                usage: wgpu::BufferUsages::UNIFORM,
-            });
         let view = |index: usize, other| {
             wgpu::BindingResource::TextureView(images[index].unwrap_or(other))
         };
@@ -3337,7 +3641,7 @@ impl Renderer {
             entries: &[
                 wgpu::BindGroupEntry {
                     binding: 0,
-                    resource: buffer.as_entire_binding(),
+                    resource: uniform.as_entire_binding(),
                 },
                 wgpu::BindGroupEntry {
                     binding: 1,
@@ -3614,15 +3918,111 @@ impl Renderer {
 
 /// The quality in use. Worlds made without an app have none, and get the
 /// usual one.
+impl OwnInputs {
+    /// Gives a variant its values.
+    fn set(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        layout: &wgpu::BindGroupLayout,
+        variant: usize,
+        values: [Vec4; MAX_VALUES],
+    ) {
+        if let Some(known) = self.variants.get_mut(variant) {
+            if known.values != values {
+                known.values = values;
+                queue.write_buffer(&known.buffer, 0, bytemuck::cast_slice(&values));
+            }
+            return;
+        }
+        let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("values of a shader file"),
+            contents: bytemuck::cast_slice(&values),
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        });
+        let mut entries = vec![
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: self.material.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 2,
+                resource: wgpu::BindingResource::Sampler(&self.sampler),
+            },
+            wgpu::BindGroupEntry {
+                binding: 9,
+                resource: buffer.as_entire_binding(),
+            },
+        ];
+        let images = self.images.iter().zip([1, 3, 4, 5, 6, 7]);
+        entries.extend(images.map(|(image, binding)| wgpu::BindGroupEntry {
+            binding,
+            resource: wgpu::BindingResource::TextureView(image),
+        }));
+        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("material with its own shader"),
+            layout,
+            entries: &entries,
+        });
+        self.variants.push(Variant {
+            values,
+            buffer,
+            group,
+        });
+    }
+}
+
+/// Which shader file a material is drawn with, and gets that ready. What a
+/// graphics card or a browser finds wrong with it goes to the console.
+fn learn(
+    pipelines: &mut Pipelines,
+    device: &wgpu::Device,
+    world: &World,
+    material: &Material,
+) -> Own {
+    let shaders = world.resource::<Assets<Shader>>();
+    let handle = material.shader.filter(|_| material.surface == Surface::Lit);
+    let Some((handle, (shader, version))) =
+        handle.and_then(|handle| Some((handle, shaders.versioned(handle.index)?)))
+    else {
+        return Own::None;
+    };
+    let own = pipelines.learn(device, (handle.index, version), shader);
+    if own == Own::Broken {
+        if let Some(problem) = pipelines.new_problem(version) {
+            let name = shaders.name(handle).unwrap_or("a shader");
+            log::error!("{name}: {problem}");
+        }
+    }
+    own
+}
+
 /// The images of a material and what they are for: color, normals, surface,
-/// glow and height.
-fn images_of(material: &Material) -> [(Option<Handle<Image>>, Purpose); 5] {
+/// glow, and height or the two that a shader file names.
+fn images_of(
+    material: &Material,
+    shader: Option<&Shader>,
+) -> [(Option<Handle<Image>>, Purpose); 6] {
+    let named = |at: usize| {
+        let Some(image) = shader.and_then(|shader| shader.images.get(at)) else {
+            return (None, Purpose::Data);
+        };
+        let purpose = match image.data {
+            true => Purpose::Data,
+            false => Purpose::Color,
+        };
+        (material.images.get(&image.name).copied(), purpose)
+    };
     [
         (material.texture, Purpose::Color),
         (material.normal_texture, Purpose::Data),
         (material.surface_texture, Purpose::Data),
         (material.emissive_texture, Purpose::Color),
-        (material.height_texture, Purpose::Data),
+        match shader {
+            Some(_) => named(0),
+            None => (material.height_texture, Purpose::Data),
+        },
+        named(1),
     ]
 }
 
@@ -3707,20 +4107,24 @@ fn make_number_texture(device: &wgpu::Device, label: &str, size: (u32, u32)) -> 
     })
 }
 
+/// `shader.wgsl` counts on this size.
+const NOISE_SIZE: usize = 256;
+
+/// "SplitMix64" by Sebastiano Vigna.
+pub(super) fn noise_cell(x: usize, y: usize) -> u8 {
+    let cell = (y % NOISE_SIZE) * NOISE_SIZE + x % NOISE_SIZE + 1;
+    let mut state = (cell as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    state = (state ^ (state >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    state = (state ^ (state >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    (state >> 56) as u8
+}
+
 /// Random numbers for the shaders, in whole cells. Each texel also has those of
 /// the cells right of it and below, so a smooth noise takes one look at it.
 /// Working them out in the shader takes some compilers minutes.
 fn make_noise(device: &wgpu::Device, queue: &wgpu::Queue) -> wgpu::TextureView {
-    // `shader.wgsl` counts on this size.
-    const SIZE: usize = 256;
-    // "SplitMix64" by Sebastiano Vigna.
-    let random = |x: usize, y: usize| {
-        let cell = (y % SIZE) * SIZE + x % SIZE + 1;
-        let mut state = (cell as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
-        state = (state ^ (state >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-        state = (state ^ (state >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-        (state >> 56) as u8
-    };
+    const SIZE: usize = NOISE_SIZE;
+    let random = noise_cell;
     let mut texels = Vec::with_capacity(SIZE * SIZE * 4);
     for y in 0..SIZE {
         for x in 0..SIZE {
@@ -3841,14 +4245,12 @@ impl WindowSurface {
         srgb: bool,
     ) -> Result<(Renderer, Self), String> {
         let size = window.inner_size();
-        let instance = wgpu::util::new_instance_with_webgpu_detection(
-            wgpu::InstanceDescriptor::new_without_display_handle().with_env(),
-        )
-        .await;
+        let instance = open_instance(wgpu::Backends::all()).await;
         let surface = instance
             .create_surface(window)
             .map_err(|error| error.to_string())?;
-        let (adapter, device, queue) = open_device(&instance, Some(&surface)).await?;
+        let adapter = find_adapter(&instance, Some(&surface)).await?;
+        let (device, queue) = open_device(&adapter).await?;
         let mut config = surface
             .get_default_config(&adapter, size.width.max(1), size.height.max(1))
             .ok_or("this graphics card cannot draw to the window")?;

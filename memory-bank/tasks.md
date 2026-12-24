@@ -17,7 +17,7 @@ Decided on 2026-12-22, see `decisions.md`. Each block is needed by the next.
 3. **Coin rush shipped** as a complete game (SHIP-9), website online (SHIP-13),
    code public (SHIP-14).
 4. **JavaScript and TypeScript scripts** (GAME-13), done.
-5. **Custom shaders** (REND-15).
+5. **Custom shaders** (REND-15), done.
 6. **Bottlefield slice** (DEMO-4).
 7. **Networking** in Bottlefield's shape.
 
@@ -54,7 +54,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [ ] REND-12 Tilemaps
 - [x] REND-13 2D lights and shadows: lamps, sun and surroundings, soft shadows, normal maps, in stylized and pixel art
 - [ ] REND-14 Debug lines and shapes
-- [ ] REND-15 Custom shaders and materials
+- [x] REND-15 Custom shaders and materials: shader files of the project, see `docs/shaders.md`
 - [x] REND-16 Render to image, used for automated visual checks
 - [x] REND-17 Quality levels Low, Medium, High, Ultra with auto-tune (anti-aliasing is the same on all levels so far)
 

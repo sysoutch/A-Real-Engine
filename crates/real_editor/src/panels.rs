@@ -9,7 +9,8 @@ use egui::{
     RichText, Sense, Ui,
 };
 use real_engine::prelude::{
-    Detail, Entity, GlobalTransform, Quality, QualityLevel, QualityPart, TextureSize, Vec2, Vec3,
+    Detail, Entity, GlobalTransform, Quality, QualityLevel, QualityPart, Surface, TextureSize,
+    Vec2, Vec3,
 };
 use real_runtime::AssetKind;
 
@@ -198,11 +199,13 @@ impl Workspace {
                 (Key::W, Tool::Move),
                 (Key::E, Tool::Rotate),
                 (Key::R, Tool::Scale),
+                (Key::T, Tool::Shape),
             ] {
                 if key(shortcut) {
                     self.tool = tool;
                 }
             }
+            self.brush_keys(key);
             if key(Key::F) {
                 actions.push(Action::Focus);
             }
@@ -243,14 +246,23 @@ impl Workspace {
         let used = ui.scope_builder(left, |ui| {
             ui.set_clip_rect(view);
             widgets::floating(ui, "tools", |ui| {
-                for (tool, hint) in [
+                let tools = [
                     (Tool::Select, "Select (Q)"),
                     (Tool::Move, "Move (W)"),
                     (Tool::Rotate, "Rotate (E)"),
                     (Tool::Scale, "Scale (R)"),
-                ] {
+                    (
+                        Tool::Shape,
+                        "Shape ground: add, dig, smooth, flatten and paint (T)",
+                    ),
+                ];
+                // Flat games have no ground to dig in.
+                let count = tools.len() - self.camera.two_d as usize;
+                for (tool, hint) in tools.into_iter().take(count) {
                     let button = Button::new(icons::of_tool(tool), hint);
-                    if button.on(self.tool == tool).show(ui).clicked() {
+                    let button = button.on(self.tool == tool).show(ui);
+                    self.spots.push((format!("tool {tool:?}"), button.rect));
+                    if button.clicked() {
                         self.tool = tool;
                     }
                 }
@@ -389,7 +401,8 @@ impl Workspace {
             selection: &selection,
         };
         let hover = response.hover_pos();
-        if editing {
+        let brushing = editing && self.brush_ground(ui, &response, &screen, navigating);
+        if editing && !brushing {
             if response.drag_started_by(PointerButton::Primary) && !navigating {
                 if let Some(origin) = origin {
                     self.gizmo.grab(&setup, &self.document, origin);
@@ -404,9 +417,14 @@ impl Workspace {
             }
         }
 
-        if let (true, Some(at)) = (response.clicked(), response.interact_pointer_pos()) {
+        let clicked = response.clicked() && !brushing;
+        if let (true, Some(at)) = (clicked, response.interact_pointer_pos()) {
             let on_handle = editing && self.gizmo.is_over(&setup, &self.document, at);
             if !on_handle {
+                let live = match &mut self.play {
+                    Some(play) => &mut play.live,
+                    None => &mut self.live,
+                };
                 match self.picker.pick(live, &screen, at) {
                     Some(id) => self.select(id, add),
                     None if !add => {
@@ -425,8 +443,10 @@ impl Workspace {
                 let onto = self.picker.pick(&mut self.live, &screen, at);
                 let ray = screen.ray(at);
                 let normal = if self.camera.two_d { Vec3::Z } else { Vec3::Y };
-                let place = ray
-                    .plane(Vec3::ZERO, normal)
+                let ground = self.ground_at(&ray).map(|(_, place, _)| place);
+                let plane = || ray.plane(Vec3::ZERO, normal);
+                let place = ground
+                    .or_else(plane)
                     .filter(|place| place.distance(screen.eye) < 200.0 || self.camera.two_d)
                     .unwrap_or_else(|| self.camera.focus());
                 self.drop_asset(asset.0, &asset.1, place, onto);
@@ -436,6 +456,7 @@ impl Workspace {
             compass(&painter, rect, self.camera.transform());
         }
         self.scene_toolbar(ui, rect);
+        self.brush_panel(ui, rect, rect.top() + 8.0 + widgets::SMALLER + 6.0);
         self.prefab_frame(ui, rect);
     }
 
@@ -447,14 +468,14 @@ impl Workspace {
         bar.show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.set_min_height(widgets::SMALLER + 4.0);
-                let roomy = ui.available_width() >= 560.0;
+                let roomy = ui.available_width() >= 615.0;
                 let word = if roomy { "Quality" } else { "" };
                 ui.label(widgets::label(icons::GAUGE, BLUE, word))
                     .on_hover_text(
                         "How much the picture may cost. Every player sets this for their own \
                          computer, so it is not saved with the scene.",
                     );
-                if ui.available_width() >= 420.0 {
+                if ui.available_width() >= 475.0 {
                     widgets::group(ui, |ui| {
                         for level in QualityLevel::ALL {
                             let (name, hint) = quality_words(level);
@@ -505,7 +526,7 @@ impl Workspace {
                 ui.label(widgets::label(icons::IMAGE, GREEN, word))
                     .on_hover_text(
                         "How large the images on models are. Smaller ones need less memory of \
-                         the graphics card. Auto goes with the quality: a quarter on Low, half \
+                         the graphics card. Auto goes with the quality: a quarter on Low and Lowest, half \
                          on Medium.",
                     );
                 widgets::combo("texture size")
@@ -1042,7 +1063,11 @@ impl Workspace {
                 inspector::material(ui, &mut changed, &self.names.images);
             });
         }
-        if changed != **file {
+        let before = file.clone();
+        if changed.surface == Surface::Lit {
+            self.shader_section(ui, name, &mut changed);
+        }
+        if changed != *before {
             self.document
                 .materials
                 .insert(name.into(), Arc::new(changed));
@@ -1311,6 +1336,10 @@ impl Workspace {
             self.script_inspector(ui, id, text);
             return;
         }
+        if name == "ShaderValues" {
+            self.shader_values_inspector(ui, id, text);
+            return;
+        }
         let (mut value, choices) = match registry.open(name, text) {
             Ok(opened) => opened,
             Err(problem) => {
@@ -1332,8 +1361,10 @@ impl Workspace {
                 Err(problem) => log::error!("`{name}`: {problem}"),
             }
         }
-        if name == "MeshRenderer" {
-            self.material_link(ui, id);
+        match name {
+            "MeshRenderer" => self.material_link(ui, id, name),
+            "Terrain" => self.ground_links(ui, id),
+            _ => {}
         }
     }
 
@@ -1360,10 +1391,11 @@ impl Workspace {
         });
     }
 
-    fn material_link(&mut self, ui: &mut Ui, id: Id) {
+    /// Leads to the material that a component of an object uses.
+    pub fn material_link(&mut self, ui: &mut Ui, id: Id, component: &str) {
         let renderer = self.document.get(id).and_then(|node| {
-            let text = node.components.get("MeshRenderer")?;
-            self.registry().open("MeshRenderer", text).ok()
+            let text = node.components.get(component)?;
+            self.registry().open(component, text).ok()
         });
         let Some((real_scene::Value::Struct(_, fields), _)) = renderer else {
             return;
@@ -1437,6 +1469,17 @@ impl Workspace {
                         Answer::Cancelled => false,
                         Answer::Name(name) => {
                             self.new_script(&name, *owner, *language);
+                            false
+                        }
+                    }
+                }
+                Dialog::NewShader(name, material) => {
+                    let icon = icons::of_asset(AssetKind::Shader);
+                    match ask_name(ui, (icon, CYAN, "New shader"), name, |_| {}) {
+                        Answer::Waiting => true,
+                        Answer::Cancelled => false,
+                        Answer::Name(name) => {
+                            self.new_shader(&name, material.as_deref());
                             false
                         }
                     }
@@ -1642,8 +1685,8 @@ fn part_words(part: QualityPart) -> (&'static str, Color32, &'static str, &'stat
             icons::INTERSECT,
             GREEN,
             "Soft edges",
-            "Colors run into each other where things touch: sand climbs up a rock. Costs a lot, \
-             so no quality turns it on by itself.",
+            "Colors run into each other where things touch: sand climbs up a rock. High and \
+             Ultra cost a lot, so every quality but Lowest has it on Low.",
         ),
         QualityPart::CornerShade => (
             icons::CUBE_FOCUS,
@@ -1702,6 +1745,11 @@ fn texture_words(size: TextureSize) -> &'static str {
 /// The name of a quality, and what it leaves out.
 fn quality_words(level: QualityLevel) -> (&'static str, &'static str) {
     match level {
+        QualityLevel::Lowest => (
+            "Lowest",
+            "For computers on which Low is still slow: half the width and height, no shadows \
+             and no soft edges.",
+        ),
         QualityLevel::Low => (
             "Low",
             "For old laptops and phones: a smaller picture that is stretched, small shadows, \

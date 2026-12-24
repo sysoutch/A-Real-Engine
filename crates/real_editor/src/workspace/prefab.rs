@@ -69,6 +69,7 @@ fn as_tree(mut scene: Scene, name: &str) -> Result<Scene, String> {
 /// bright and dark things can be told apart.
 fn on_stage(scene: &Scene, before: &Document) -> Document {
     let mut document = Document::from_scene(scene, before.materials.clone());
+    document.grounds = before.grounds.clone();
     let mut stage = Environment {
         sky: srgb(0.2, 0.23, 0.3),
         horizon: srgb(0.3, 0.34, 0.42),
@@ -224,6 +225,7 @@ impl Workspace {
         self.renew_recovery();
 
         self.live.follow(&self.document);
+        real_terrain::refresh(&mut self.live.app.world, None);
         self.live.app.update_transforms();
         let two_d = self.camera.two_d;
         self.camera = EditorCamera::default();
@@ -260,6 +262,7 @@ impl Workspace {
         self.let_go();
         self.renew_recovery();
         self.live.follow(&self.document);
+        real_terrain::refresh(&mut self.live.app.world, None);
         self.live.app.update_transforms();
     }
 
@@ -306,6 +309,7 @@ impl Workspace {
         let scene = self.document.to_scene(Some(&[root]));
         let text = scene.to_ron().map_err(|error| error.to_string())?;
         let materials = self.write_materials(&text)?;
+        let grounds = self.write_grounds(&text)?;
         self.project.write(name, &text)?;
 
         // What is in a file now is no unsaved change of the scene any more,
@@ -314,6 +318,12 @@ impl Workspace {
             let file = self.document.materials[&material].clone();
             for document in self.waiting() {
                 document.materials.insert(material.clone(), file.clone());
+            }
+        }
+        for name in grounds {
+            let ground = self.document.grounds[&name].clone();
+            for document in self.waiting() {
+                document.grounds.insert(name.clone(), ground.clone());
             }
         }
         let world = &mut self.live.app.world;

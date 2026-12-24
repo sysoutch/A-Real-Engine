@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use egui::{DragValue, RichText, Ui};
+use real_engine::prelude::{Assets, Shader};
 use real_runtime::{AssetKind, CSHARP_END, JAVASCRIPT_END, SCRIPT_END, TYPESCRIPT_END};
 use real_scene::RawValue;
 use real_script::{dotnet, Property, Script, ScriptFiles, Scripts};
@@ -160,13 +161,14 @@ impl ScriptLanguage {
 }
 
 /// Scripts with these names would hide a class of the engine.
-const TAKEN: [&str; 17] = [
+const TAKEN: [&str; 18] = [
     "Audio",
     "Camera",
     "Data",
     "Engine",
     "Entity",
     "Input",
+    "Material",
     "Particles",
     "Physics",
     "Random",
@@ -407,21 +409,32 @@ impl Workspace {
     }
 
     /// Removes scripts whose files are gone. In C#, a class would exist twice
-    /// after its file got another name.
+    /// after its file got another name. What names a shader file that is gone
+    /// shows that it is missing.
     pub fn forget_scripts(&mut self) {
         let known = |name: &str| self.assets.iter().any(|(_, asset)| asset == name);
-        let is_script = |name: &str| AssetKind::of(name) == Some(AssetKind::Script);
+        let is_code = |name: &str| {
+            matches!(
+                AssetKind::of(name),
+                Some(AssetKind::Script | AssetKind::Shader)
+            )
+        };
         let names = self.stamps.keys();
         let gone: Vec<String> = names
-            .filter(|name| is_script(name) && !known(name))
+            .filter(|name| is_code(name) && !known(name))
             .cloned()
             .collect();
         for name in gone {
             self.stamps.remove(&name);
             let play = self.play.as_mut().map(|play| &mut play.live);
             for live in play.into_iter().chain([&mut self.live]) {
-                let mut files = live.app.world.resource_mut::<ScriptFiles>();
-                files.remove(&name);
+                let world = &mut live.app.world;
+                if AssetKind::of(&name) == Some(AssetKind::Shader) {
+                    let mut shaders = world.resource_mut::<Assets<Shader>>();
+                    shaders.add_named(&*name, Shader::missing(&name));
+                } else {
+                    world.resource_mut::<ScriptFiles>().remove(&name);
+                }
             }
         }
     }

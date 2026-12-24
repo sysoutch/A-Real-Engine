@@ -87,7 +87,7 @@ function short(number) {
   return String(number);
 }
 
-const QUALITIES = [["auto", "Auto"], ["low", "Low"], ["medium", "Medium"], ["high", "High"], ["ultra", "Ultra"]];
+const QUALITIES = [["auto", "Auto"], ["lowest", "Lowest"], ["low", "Low"], ["medium", "Medium"], ["high", "High"], ["ultra", "Ultra"]];
 const LOW_TO_HIGH = [["low", "Low"], ["medium", "Medium"], ["high", "High"]];
 const LOW_TO_ULTRA = [...LOW_TO_HIGH, ["ultra", "Ultra"]];
 const SWITCH = [["off", "Off"], ["high", "On"]];
@@ -103,7 +103,7 @@ const PARTS = [
   ["snow", "Snow", "snowflake", LOW_TO_HIGH, "Bumps, cracks deep in the ice, and glitter"],
   ["plants", "Grass", "plant", LOW_TO_HIGH, "How much grass is drawn"],
   ["ground", "Ground", "mountains", LOW_TO_ULTRA, "Stones that stand out of the ground"],
-  ["soft edges", "Soft edges", "intersect", [["off", "Off"], ["low", "Low"], ["high", "High"], ["ultra", "Ultra"]], "Colors run into each other where things touch. Costs a lot, so it is off until you turn it on"],
+  ["soft edges", "Soft edges", "intersect", [["off", "Off"], ["low", "Low"], ["high", "High"], ["ultra", "Ultra"]], "Colors run into each other where things touch. High and Ultra cost a lot"],
   ["clouds", "Clouds", "cloud", LOW_TO_ULTRA, "How fine clouds are"],
   ["glow", "Glow", "sparkle", SWITCH, "What is bright shines over its edges"],
   ["models", "Models", "polygon", LOW_TO_ULTRA, "How far away models keep all their triangles"],
@@ -137,12 +137,12 @@ document.documentElement.dataset.quality = parameters.get("quality") ?? quality(
 // Noted while a game starts, and gone when it runs or when the visitor leaves.
 // If it is still there, the browser gave up on this game the last time.
 const gaveUp = recall("starting") === id && !parameters.has("quality");
-if (gaveUp) document.documentElement.dataset.quality = "low";
+if (gaveUp) document.documentElement.dataset.quality = "lowest";
 remember("starting", id);
 const started = () => { try { localStorage.removeItem("starting"); } catch { /* It was never written. */ } };
 window.addEventListener("pagehide", started);
 // Parts that the visitor set on their own.
-const own = readParts(gaveUp ? "resolution=low;antialiasing=off;shadows=off" : parameters.get("parts") ?? recall("qualityParts"));
+const own = readParts(gaveUp ? "" : parameters.get("parts") ?? recall("qualityParts"));
 const shareParts = () => {
   document.documentElement.dataset.qualityParts = [...new Map([...own, ...Object.entries(game.parts ?? {})])].map((part) => part.join("=")).join(";");
 };

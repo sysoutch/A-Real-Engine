@@ -9,6 +9,7 @@ use real_engine::model::pack;
 use real_engine::prelude::*;
 use real_scene::{Prefabs, SaveStore, Scene, Scenes};
 use real_script::{Saves, ScriptFiles};
+use real_terrain::Volume;
 use real_ui::Font;
 use serde::{Deserialize, Serialize};
 
@@ -21,6 +22,9 @@ pub const SCENE_END: &str = ".scene.ron";
 pub const MATERIAL_END: &str = ".material.ron";
 pub const PREFAB_END: &str = ".prefab.ron";
 pub const SPRITE_END: &str = ".sprite.ron";
+pub const SHADER_END: &str = ".wgsl";
+/// Ground made of volume, see `real_terrain`.
+pub const TERRAIN_END: &str = ".terrain";
 pub const SCRIPT_END: &str = ".lua";
 pub const CSHARP_END: &str = ".cs";
 pub const JAVASCRIPT_END: &str = ".js";
@@ -101,7 +105,11 @@ pub enum AssetKind {
     Model,
     Sound,
     Script,
+    /// How the materials that name it look, see [`Shader`].
+    Shader,
     Font,
+    /// Ground that players can dig in.
+    Terrain,
     /// How to make the pictures of a sprite from a model. Only the editor
     /// reads it.
     Sprite,
@@ -129,8 +137,12 @@ impl AssetKind {
             None
         } else if ends(&[SCRIPT_END, CSHARP_END, JAVASCRIPT_END, TYPESCRIPT_END]) {
             Some(Self::Script)
+        } else if ends(&[SHADER_END]) {
+            Some(Self::Shader)
         } else if ends(&[".ttf", ".otf"]) {
             Some(Self::Font)
+        } else if ends(&[TERRAIN_END]) {
+            Some(Self::Terrain)
         } else {
             None
         }
@@ -411,9 +423,23 @@ fn load_bytes(
             let text = text(bytes)?;
             world.resource_mut::<ScriptFiles>().set(name, text);
         }
+        AssetKind::Shader => {
+            let shader = Shader::new(&text(bytes)?);
+            let problem = shader.problem.clone();
+            let mut shaders = world.resource_mut::<Assets<Shader>>();
+            shaders.add_named(name, shader);
+            if let Some(problem) = problem {
+                return Err(problem.to_string());
+            }
+        }
         AssetKind::Font => {
             let font = Font::from_bytes(bytes)?;
             world.resource_mut::<Assets<Font>>().add_named(name, font);
+        }
+        AssetKind::Terrain => {
+            let ground = Volume::from_bytes(&bytes)?;
+            let mut known = world.resource_mut::<Assets<Volume>>();
+            known.add_named(name, ground);
         }
         AssetKind::Material | AssetKind::Sprite => {}
     }
@@ -533,7 +559,7 @@ pub fn add_files(app: &mut App, mut files: Files) -> Result<(), String> {
     use_theme(&mut app.world, &settings.theme);
     // Only now, because they can use any image.
     for (name, file) in materials {
-        let material = file.to_material(app.world.resource());
+        let material = file.to_material(&mut app.world);
         app.world
             .resource_mut::<Assets<Material>>()
             .add_named(name, material);
@@ -565,6 +591,56 @@ mod tests {
         let waits = |name| spare.contains(&materials.find(name).unwrap());
         assert!(!waits("water") && !waits("ice"));
         assert!(waits("snow") && waits("grass"));
+    }
+
+    #[test]
+    fn materials_find_their_shader_files_and_say_what_is_wrong() {
+        let text = |name: &str, text: &str| (name.to_string(), text.as_bytes().to_vec());
+        let mut app = App::new();
+        let glass = "(shader: Some(\"shaders/glass.wgsl\"), \
+             values: {\"fill\": 0.5, \"way\": (1, 2.5)}, images: {\"dirt\": \"none.png\"})";
+        let files = vec![
+            text(SETTINGS, "(main_scene: \"a.scene.ron\")"),
+            text("a.scene.ron", "(version: 1, entities: [])"),
+            text("glass.material.ron", glass),
+            text("gone.material.ron", "(shader: Some(\"shaders/gone.wgsl\"))"),
+            text(
+                "shaders/glass.wgsl",
+                "value fill: f32;\nfn surface(at: Place, look: Look) -> Look { return look; }",
+            ),
+        ];
+        add_files(&mut app, files).unwrap();
+        let world = &mut app.world;
+        let shader_of = |world: &World, name: &str| {
+            let materials = world.resource::<Assets<Material>>();
+            let material = materials.get(materials.find(name).unwrap()).unwrap();
+            let shaders = world.resource::<Assets<Shader>>();
+            shaders.get(material.shader.unwrap()).unwrap().clone()
+        };
+        assert_eq!(shader_of(world, "glass.material.ron").problem, None);
+        let gone = shader_of(world, "gone.material.ron").problem.unwrap();
+        assert!(gone.to_string().contains("shaders/gone.wgsl"));
+
+        // What is written is what was read, with the image that is not there
+        // left out.
+        let materials = world.resource::<Assets<Material>>();
+        let material = materials.get(materials.find("glass.material.ron").unwrap());
+        let file = MaterialFile::describe(material.unwrap(), world.resource(), world.resource());
+        assert_eq!(file.shader.as_deref(), Some("shaders/glass.wgsl"));
+        assert_eq!(file.values["way"].numbers(), [1.0, 2.5]);
+        let written = ron::to_string(&file).unwrap();
+        assert_eq!(ron::from_str::<MaterialFile>(&written).unwrap(), file);
+
+        // A mistake replaces it, for every material that uses it.
+        let settings = ProjectSettings::default();
+        let name = "shaders/glass.wgsl";
+        let broken = b"\nfn surface(at: Place, look: Look) -> Look { return lok; }".to_vec();
+        let error = load_bytes(world, &settings, AssetKind::Shader, name, broken).unwrap_err();
+        assert!(
+            error.starts_with("line 2: ") && error.contains("lok"),
+            "{error}"
+        );
+        assert!(shader_of(world, "glass.material.ron").problem.is_some());
     }
 
     #[test]
