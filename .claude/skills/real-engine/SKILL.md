@@ -93,7 +93,7 @@ written as in a scene file, which is RON:
   `models/chest.glb`. `prefab_get` lists them and shows what is in one.
 - Things for games are built in and need no model file: "Crate", "Chest", "Barrel", "Metal drum", "Rock",
   "Grass block", "Snow block", "Earth platform", "Stone platform", "Wooden platform", "Ice block", "Coin", "Torch", "Fire bowl", "Door", "Window", "Spikes", "Ruin", "Bare tree", "Raft",
-  "Jetty" and "Domino". Look there before making a model. Change the component `Prop` (kind, seed, size,
+  "Jetty" and "Domino". Look there before building a model. Change the component `Prop` (kind, seed, size,
   color, accent, parts, bands, metal, wear, moss, broken, open, filled, solid); a wrong kind of thing is
   worse than a changed color, and `parts` counts boards, bricks or logs. They stand on the ground at their
   object and look to negative Z. Lids, doors, shutters and spikes move by themselves when a script sets `open`:
@@ -114,6 +114,50 @@ written as in a scene file, which is RON:
   sizes, `CarPhysics` and extras are the table `KINDS` in `scripts/garage.lua`, and `kart.lua` drives.
   A script changes a car with `car:set("Car", {...})`. Give the sizes along with a new `kind`,
   because it keeps those it had.
+
+## Models from parts
+
+`model_build` makes a model from shapes with measurements, and shows it from four sides. It
+is the usual way to anything that is not built in: a lamp, a robot, a bird house, furniture,
+a weapon, a machine. The user's window "New model" copies a request for it. Ground and
+landscapes are made with `terrain_make` and `world_build` instead.
+
+1. Look at the picture, if there is one (also with your own tools for reading images). Note the
+   outline, the proportions (how many times as tall as wide, where each part begins), the colors
+   and materials, and think of what the picture hides. Without a picture, decide these first.
+2. Call it with `model`, `about`, `picture`, named `colors` and all `parts`, the large ones first.
+   Sizes are in meters, Y is up, it stands on y = 0, and its front looks to -Z.
+3. Compare the pictures with the original, which is shown beside them. Name what is off, and send
+   only that with `change` (parts by `name`) and `remove`. Do at least three rounds: proportions,
+   then shapes, then small parts and colors. The first try is never good enough.
+4. Look closely with `turn` and `tilt`, and once with `low_poly: true`.
+
+What makes it look good:
+
+- Few large shapes that are right, before many small ones. Exaggerate a little: thick edges, wide feet.
+- Let parts go into each other by a centimeter or two. Surfaces in the same place flicker, and
+  gaps look broken. What is hidden inside is taken out by itself.
+- `turned` for vases, feet, bells, wheels and barrels, `tube` with `smooth` for handles, hoses and
+  bent iron, `outline` for boards with a curve, gears, leaves, blades and walls with windows.
+- `mirror` and `copies` instead of the same part many times: spokes, planks, rivets, legs.
+- `uneven` 0.2 to 0.5 for what is made by hand, 0 for machines. `round` larger for toys.
+- Three to five colors, one of them bright and small. `skin` for the material, `lamp` for what shines.
+- Rivets, seams and thin lines get `fine_only: true`.
+- What a game moves is a group with `at` on its hinge or axle. A script finds it by its name.
+- Do not copy a design that belongs to somebody else, such as a figure from a film.
+
+```json
+{"model": "stool", "about": "A three-legged stool with a cushion",
+ "colors": {"wood": "#8a5a2b", "red": "#b5382e"},
+ "parts": [
+  {"name": "Seat", "shape": "round", "height": 0.05, "radius": 0.19, "at": [0, 0.42, 0], "color": "wood", "skin": "wood"},
+  {"name": "Cushion", "shape": "ball", "size": [0.36, 0.1, 0.36], "at": [0, 0.46, 0], "color": "red", "skin": "soft"},
+  {"name": "Leg", "shape": "round", "height": 0.44, "radius": 0.018, "top": 0.026, "at": [0, 0.21, -0.14], "turn": [12, 0, 0],
+   "color": "wood", "skin": "wood", "copies": [{"count": 3, "around": "y", "angle": 360}]}]}
+```
+
+Then, for example, `{"model": "stool", "change": [{"name": "Seat", "radius": 0.22}]}`. The parts
+are kept in `models/stool.parts.json`: read that file before you change a model of an earlier day.
 
 ## Prefabs
 
@@ -319,14 +363,14 @@ not in the world. They have no `position` of the world.
   games from above use `directions: Eight` and `tilt: 40.0`, and
   `self.entity:play_toward("run", x, y)` in the script. Give all sprites of a pixel art
   game the same `palette` and pixels per meter.
-- If there is no model, `model_generate` makes one from words or an image with
-  URage Now, if that program runs on the user's computer. It takes minutes of
-  their graphics card, so ask first, make one at a time, and look at the picture
-  that `model_generate_status` shows. Only single things, never ground, hills,
-  beaches or water. Build larger things from several models.
-  Before the first one, tell the user that the license of the AI model in URage Now
-  decides where a game with the result may be released: Hunyuan3D leaves out the
-  European Union, the United Kingdom and South Korea.
+- If there is no model and nothing built in fits, build one with `model_build`, see "Models
+  from parts".
+- `model_generate` makes a model with an AI model in URage Now, if that program runs on the
+  user's computer. Only when the user asks for this way: the license of the AI model decides
+  where a game with the result may be released, and Hunyuan3D leaves out the European Union,
+  the United Kingdom and South Korea. Say so before the first one. It takes minutes of
+  their graphics card, so make one at a time, and look at the picture that
+  `model_generate_status` shows. Only single things, never ground, hills, beaches or water.
 - `model_clean_up` takes out faces that nobody sees and makes one mesh for each
   material. Use it on things built from many shapes, and first with
   `only_look: true`, which changes nothing and gives the numbers. Parts with a

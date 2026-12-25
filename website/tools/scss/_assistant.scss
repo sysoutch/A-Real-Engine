@@ -36,6 +36,9 @@
 .result .bar { border: 1px solid var(--code-line); border-radius: var(--radius); }
 .result figcaption { font-size: 16px; line-height: 1.5; max-width: 34em; }
 
+.models .zoom { overflow: hidden; border: 1px solid var(--code-line); }
+.models img { width: 100%; height: auto; }
+
 /* Three things to know. */
 .terms { display: grid; gap: 16px; margin-top: 72px; }
 .terms .icon { display: block; width: 32px; height: 32px; color: var(--assistant); }

@@ -34,3 +34,10 @@
 .clips li:nth-child(3n + 1) > :is(.clip, img) { @include cut-out("leaves"); }
 .clips li:nth-child(3n + 2) > :is(.clip, img) { @include cut-out("torn"); }
 .clips li:nth-child(3n) > :is(.clip, img) { @include cut-out("brush"); }
+
+/* A clip beside its text, below the main thing of a part. */
+.split:is(.nodes, .ways, .models) { margin-top: 72px; align-items: center; row-gap: 28px; }
+.split:is(.nodes, .ways) .clip :is(img, video) { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+.split:is(.nodes, .ways) .clip video { height: 100%; }
+.split:is(.nodes, .ways) .toggle { justify-self: start; }
+.split:is(.nodes, .ways, .models) h3 { font: 600 28px/1.2 var(--display); letter-spacing: -0.02em; }

@@ -208,6 +208,18 @@ names and leaves out what no picture shows: new components of that kind go into
 its list `LEFT_OUT`. An export leaves out what only recipes use
 (`sprites/export.rs`).
 
+Models from parts: `real_props::recipe` turns a list of shapes with measurements
+into a model and its low-poly version, with cut-outs (`cut.rs`), without hidden
+faces and with darker corners. `real_editor::built` writes `models/x.glb`,
+`models/x_low.glb` and the list `models/x.parts.json`, and keeps pictures to
+build after in `.references`; exports contain neither of the last two. The tool
+`model_build` (`assistant/building.rs`) shows the result from four sides beside
+the original.
+
+The window "New model" (`real_editor::new_model`) has three ways: what is built
+in (`kinds.rs` finds it by words), a request for the assistant (`request.rs`), and
+URage Now. Words, picture and name are shared and kept in `urage::Form`.
+
 Models from URage Now: `real_editor::urage` speaks HTTP with that program, on
 this computer only (`http.rs`). `work.rs` does the four steps on a thread, one
 after the other, and waits while URage Now has another job. What is finished is

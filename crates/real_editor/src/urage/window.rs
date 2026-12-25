@@ -127,7 +127,8 @@ fn missing(ui: &mut Ui, workspace: &mut Workspace) {
         .inner_margin(12);
     frame.show(ui, |ui| {
         ui.set_width(ui.available_width());
-        let words = "URage Now is a free program that paints pictures and makes models on your own graphics \
+        let words =
+            "URage Now is a program that paints pictures and makes models on your own graphics \
                      card, and it does not answer. Start it, or look at another address:";
         ui.add(egui::Label::new(words).wrap());
         ui.add_space(6.0);
@@ -700,7 +701,7 @@ fn bottom(ui: &mut Ui, workspace: &mut Workspace, narrow: bool, clicked: &mut Cl
                 } else {
                     let go_on = widgets::primary(ui, icons::CUBE, "Make the model", on);
                     clicked.go_on = button("go on", go_on);
-                    let use_it = widgets::secondary(ui, icon, "For my assistant");
+                    let use_it = small(ui, icon, "For my assistant");
                     clicked.assistant = button("for assistant", use_it.on_hover_text(hint));
                 }
                 let another = small(ui, icons::ARROWS_CLOCKWISE, "Another picture");

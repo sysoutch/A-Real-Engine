@@ -250,7 +250,7 @@ for (const list of document.querySelectorAll("[data-clips]")) {
   }
   // A clip in a guide has the button in the line below it.
   const line = list.querySelector(":scope > figcaption");
-  const what = line ? "the clip" : "the clips";
+  const what = clips.length === 1 ? "the clip" : "the clips";
   const toggle = iconButton("pause", `Pause ${what}`);
   toggle.className = "toggle";
   toggle.addEventListener("click", () => {
@@ -258,7 +258,9 @@ for (const list of document.querySelectorAll("[data-clips]")) {
     toggle.replaceChildren(...iconButton(paused ? "play" : "pause", `${paused ? "Play" : "Pause"} ${what}`).childNodes);
     update();
   });
-  if (line) line.append(toggle);
+  // One beside a text has it below that text.
+  const beside = list.querySelector(":scope > .text");
+  if (line ?? beside) (line ?? beside).append(toggle);
   else list.before(toggle);
 }
 

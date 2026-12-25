@@ -39,20 +39,10 @@ fn click(robot: &mut Robot, spot: &str) -> Done {
     Ok(())
 }
 
-/// What an assistant sends for the lamp, each time with a longer arm.
-fn lamp(round: u32) -> serde_json::Value {
-    let arm = 0.4 + 0.2 * round as f32;
-    json!({
-        "model": "old street lamp",
-        "picture": ".references/old street lamp.png",
-        "parts": [
-            { "name": "Foot", "shape": "turned", "sides": 8, "line": [[0.26, 0], [0.26, 0.06], [0.2, 0.1], [0.18, 0.32], [0.1, 0.5]], "color": "#2f3b40", "skin": "iron" },
-            { "name": "Pole", "shape": "round", "radius": 0.05, "height": 2.5, "at": [0, 1.7, 0], "color": "#2f3b40", "skin": "iron" },
-            { "name": "Arm", "shape": "tube", "smooth": true, "points": [[0, 2.9, 0], [0.12, 3.15, 0], [arm, 3.2, 0]], "radius": 0.03, "color": "#2f3b40", "skin": "iron" },
-            { "name": "Glass", "shape": "ball", "size": [0.26, 0.34, 0.26], "at": [arm, 2.95, 0], "color": "#ffd27a", "skin": "lamp" },
-            { "name": "Roof", "shape": "round", "radius": 0.24, "top": 0.03, "height": 0.16, "at": [arm, 3.16, 0], "color": "#46565c", "skin": "iron" }
-        ]
-    })
+/// What an assistant sends for the lamp.
+pub fn lamp() -> serde_json::Value {
+    let text = include_str!("street_lamp.json");
+    serde_json::from_str(text).unwrap_or_default()
 }
 
 /// The ways that need no other program.
@@ -93,6 +83,7 @@ pub fn tour(robot: &mut Robot, folder: &Path) -> Done {
     }
     robot.workspace().urage.form.about = WORDS.into();
     click(robot, "my own height")?;
+    robot.workspace().urage.form.name = "street lamp".into();
     robot.workspace().new_model.height = 3.3;
     robot.workspace().new_model.moves = "the glass door of the lamp".into();
     let photo = folder.join("lamp photo.png");
@@ -109,14 +100,21 @@ pub fn tour(robot: &mut Robot, folder: &Path) -> Done {
     let asked = asked.ok_or("nothing was asked for")?;
     std::fs::write(folder.join("request.txt"), &asked.text).map_err(|error| error.to_string())?;
     crate::assistant::note("Looked at the picture of the lamp");
-    robot.tool("model_build", lamp(0))?;
-    robot.wait(60);
+    robot.tool("model_build", lamp())?;
+    for _ in 0..20 {
+        robot.save_picture(&folder.join("10-built.png"))?;
+    }
     all_sizes(robot, folder, "10-built")?;
-    robot.tool("model_build", lamp(2))?;
-    robot.wait(60);
-    robot.save_picture(&folder.join("11-built-again.png"))?;
+    robot.tool(
+        "model_build",
+        json!({ "model": "street lamp", "change": [{ "name": "Pole", "color": "#8a2f2a" }] }),
+    )?;
+    // The small pictures are only taken while the window is drawn.
+    for _ in 0..20 {
+        robot.save_picture(&folder.join("11-built-again.png"))?;
+    }
     robot.workspace().dialog = None;
-    robot.tool("model_build", lamp(1))?;
+    robot.tool("model_build", lamp())?;
     robot.wait(10);
     robot.save_picture(&folder.join("12-ready.png"))?;
     click(robot, "urage")?;

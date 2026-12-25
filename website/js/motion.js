@@ -160,7 +160,7 @@ if (front && links) {
 // from where. The later ones of a row wait a moment for the first.
 const MOVING = {
   up: ".intro > :not(h2), .text > :not(h2), .rush-text > :not(h2), .mine-text > :not(h2), .levels > li, .facts > *, .terms > *, .figures > li, .reasons > li, .planned > *, .status h2 + .text, .status > .wide > h2 ~ p, .more, .pocket, .end > *",
-  zoom: ".clips > li, .bento > *, .made > *, .physics .split > img, .screen, .fly-text",
+  zoom: ".clips > li, .bento > *, .made > *, .physics .split > img, .split > .clip, .models > .zoom, .screen, .fly-text",
   left: ".request, .then, .calls > li, .status tbody tr",
   right: ".result, .split > .code, .songs > li, .steps > li",
   fade: ".effects",

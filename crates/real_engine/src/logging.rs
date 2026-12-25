@@ -28,8 +28,10 @@ impl log::Log for Terminal {
     }
 
     fn log(&self, record: &log::Record) {
+        use std::io::Write;
         if self.enabled(record.metadata()) {
-            eprintln!("{}: {}", record.level(), record.args());
+            // Whoever started this may not listen any more, which `eprintln` takes badly.
+            writeln!(std::io::stderr(), "{}: {}", record.level(), record.args()).ok();
         }
     }
 

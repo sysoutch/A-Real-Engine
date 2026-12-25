@@ -1,5 +1,6 @@
 //! Shows log messages from the editor and the game.
 
+use std::io::Write;
 use std::sync::Mutex;
 
 use egui::{Color32, RichText, Ui};
@@ -37,7 +38,8 @@ impl log::Log for Logger {
             return;
         }
         let text = record.args().to_string();
-        eprintln!("{}: {text}", record.level());
+        // Whoever started this may not listen any more, which `eprintln` takes badly.
+        writeln!(std::io::stderr(), "{}: {text}", record.level()).ok();
         let mut messages = MESSAGES.lock().unwrap_or_else(|error| error.into_inner());
         match messages.last_mut() {
             Some(last) if last.text == text && last.level == record.level() => last.count += 1,

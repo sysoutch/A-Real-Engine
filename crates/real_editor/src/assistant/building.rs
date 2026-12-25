@@ -382,6 +382,15 @@ mod tests {
         }
         let (_, said) = build(json!({ "model": "stool", "low_poly": true })).unwrap();
         assert!(said.contains("#c33") && !said.contains("secret"), "{said}");
+        // The example that assistants learn from.
+        let skill = crate::assistant::files::SKILL;
+        let example = skill
+            .split("```json")
+            .find(|text| text.contains("\"shape\""));
+        let example = example.and_then(|text| text.split("```").next()).unwrap();
+        let mut example: serde_json::Value = serde_json::from_str(example).unwrap();
+        example["model"] = "example".into();
+        build(example).unwrap();
         // Models from elsewhere are not replaced by the way.
         std::fs::copy(
             folder.join("models/stool.glb"),

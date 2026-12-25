@@ -27,6 +27,8 @@ const DETAILS: [(&str, &str, u32); 3] = [
     ("Usual", "A barrel, a lamp, furniture", 5000),
     ("Fine", "A house, a machine, a figure", 15000),
 ];
+/// How high the picture is shown beside the finished model.
+const ORIGINAL: f32 = 190.0;
 const HIGHEST: f32 = 100.0;
 
 /// The ways to a new model.
@@ -614,6 +616,13 @@ fn connection(ui: &mut Ui, workspace: &mut Workspace) {
     });
 }
 
+/// A line at the bottom of a picture.
+fn caption(ui: &Ui, room: Rect, words: &str) {
+    let at = room.center_bottom();
+    ui.painter()
+        .text(at, egui::Align2::CENTER_BOTTOM, words, font(SMALL), WEAK);
+}
+
 /// After the request was copied: the model as far as it is.
 fn waiting(ui: &mut Ui, workspace: &mut Workspace, narrow: bool, asked: &Asked) -> bool {
     let (above, below) = split(ui, narrow);
@@ -642,10 +651,7 @@ fn waiting(ui: &mut Ui, workspace: &mut Workspace, narrow: bool, asked: &Asked) 
                 Some((_, bytes)) => {
                     let place = inside.with_max_y(inside.bottom() - 22.0);
                     urage::paint_picture(ui, &mut workspace.urage, &bytes, place);
-                    let at = inside.center_bottom();
-                    let words = "What it is built after";
-                    let painter = ui.painter();
-                    painter.text(at, egui::Align2::CENTER_BOTTOM, words, font(SMALL), WEAK);
+                    caption(ui, inside, "What it is built after");
                 }
                 None => {
                     ui.scope_builder(egui::UiBuilder::new().max_rect(inside), |ui| {
@@ -677,6 +683,16 @@ fn waiting(ui: &mut Ui, workspace: &mut Workspace, narrow: bool, asked: &Asked) 
                 };
                 ui.add(egui::Label::new(words).wrap());
                 ui.add_space(8.0);
+                if let (true, Some((_, png))) = (is_there, workspace.urage.form.picture.clone()) {
+                    let size = vec2(ui.available_width(), ORIGINAL);
+                    let (place, _) = ui.allocate_exact_size(size, Sense::hover());
+                    ui.painter().rect_filled(place, RADIUS, INPUT);
+                    let inside = place.shrink(6.0);
+                    let picture = inside.with_max_y(inside.bottom() - 20.0);
+                    urage::paint_picture(ui, &mut workspace.urage, &png, picture);
+                    caption(ui, inside, "What it is built after");
+                    ui.add_space(8.0);
+                }
                 let title = if workspace.new_model.reads {
                     "Hide the request"
                 } else {

@@ -353,6 +353,9 @@ impl ModelPart {
 
 impl ModelRecipe {
     fn color(&self, wanted: &str) -> Result<Vec3, String> {
+        if wanted.is_empty() {
+            return Err("it has no `color`. Write one such as #8a5a2b".into());
+        }
         let text = self.colors.get(wanted).map_or(wanted, String::as_str);
         hex(text).ok_or_else(|| {
             let known: Vec<&str> = self.colors.keys().map(String::as_str).collect();
@@ -449,7 +452,7 @@ impl ModelRecipe {
                     "the model has more than {MOST_TRIANGLES} triangles here. Use fewer copies or sides"
                 )));
             }
-            let mut dice = real_engine::dice::Dice::new(self.seed ^ (index as u32 + 1) * 7919);
+            let mut dice = real_engine::dice::Dice::new(self.seed ^ ((index as u32 + 1) * 7919));
             for place in places {
                 let mut one = raw.clone();
                 let light = one.shake(part.uneven.clamp(0.0, 1.0) * UNEVEN, &mut dice);

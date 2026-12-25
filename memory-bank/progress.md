@@ -5,6 +5,16 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-25
 
+- The window "New model" has three ways (Taskitty 218): what is built in, found by words and put into the scene with a click; a request for the
+  user's assistant, with a picture, height, detail and moving parts; and URage Now last, which can also paint the picture for the assistant. It is always there now,
+  not only while URage Now runs. While an assistant builds, the window shows the model and its low-poly version grow beside the picture.
+- New tool `model_build`: models from boxes, cylinders, balls, turned shapes, tubes and outlines, with cut-outs, copies, mirrored parts and groups
+  that move. Writes `.glb`, `_low.glb` and the list of parts `.parts.json`, and shows the result from four sides beside the original. Skill, guide and
+  tool list tell how to use it; a test builds the skill's example.
+- The editor and games stopped when the program that started them closed the pipe for messages. Fixed.
+  Checked: all states in five window sizes in pictures; a real editor over MCP that made a project, built and changed a stool and placed it, also with Vulkan
+  and DirectX 12. Seen once each, and not again in 8 more starts: "Device is lost" with Vulkan, and "not enough memory" from the shader compiler of
+  DirectX 12, with 160 GB free. The cause is not known. Not checked: a real assistant that copies a difficult picture, and real URage Now with the new window.
 - Things and figures are made from numbers (Taskitty 214, new crate `real_props`): 18 kinds of things and people, a crab and a spiky ball, with
   settings, seeds, low-poly versions, colliders, lids, doors and bones. In the editor under Create, Things and Figures, with pictures; "Save as model"
   writes a `.glb`, "Replace with…" puts a model in their place; tools and skill for assistants, a guide `docs/objects.md`. All 25 models of Hunyuan3D are

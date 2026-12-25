@@ -134,7 +134,8 @@ fn start(setup: fn(&mut App)) {
         ),
     };
     if let Err(error) = result {
-        eprintln!("{error}");
+        use std::io::Write;
+        writeln!(std::io::stderr(), "{error}").ok();
         std::process::exit(1);
     }
 }

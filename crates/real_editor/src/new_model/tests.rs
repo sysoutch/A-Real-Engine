@@ -52,7 +52,7 @@ fn an_assistant_is_asked_and_its_model_shows() {
     assert!(!workspace.new_model.is_ready());
 
     // The open window is in nobody's way, and counts what is built.
-    let parts = json!([{ "size": [0.2, 0.4, 0.2], "at": [0, 0.2, 0] }]);
+    let parts = json!([{ "size": [0.2, 0.4, 0.2], "at": [0, 0.2, 0], "color": "#8a5a2b" }]);
     let arguments = json!({ "model": "old lamp", "parts": parts });
     let state = &mut Default::default();
     let answer = call(&mut robot.editor, state, "model_build", &arguments);

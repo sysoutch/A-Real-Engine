@@ -30,18 +30,55 @@ part's material.
 
 ## Models from words or a picture
 
-URage Now is a program of its own that makes pictures and 3D models on your
-computer with ComfyUI. The engine works without it. When it runs, the editor
-finds it and shows **New model** at the top right, also under **File** and
-**Add**.
+**New model** at the top right, also under **File** and **Add**, offers three ways:
 
-![The window for a new model, with the painted picture and the steps next to it](../img/docs/new-model.webp "The picture comes first, so you can take another one before the model is made.")
+1. **Built in**: things, people, plants and vehicles that the engine makes from numbers.
+   Type what you need, and click a picture to put it into the scene.
+2. **Built by your assistant**: an AI such as Claude Code builds the model from parts.
+   This is the usual way for everything that is not built in.
+3. **AI model in URage Now**: a program on your computer makes it from a picture.
+   Read [what the licenses say](#before-you-release-a-game) first.
+
+![The window for a new model, with a street lamp that an assistant built, beside its low-poly version](../img/docs/new-model.webp "An assistant built this lamp from parts. It can be changed at any time.")
+
+### Built by your assistant
+
+1. Say what it is. A picture helps a lot: one from your computer, or an image of the
+   project, where a right-click offers **Make a model of it…**. If URage Now runs,
+   **Paint one from the words** makes one with Qwen-Image.
+2. Choose how much detail it needs, how tall it is, and what shall move by itself, such
+   as a lid or a wheel.
+3. Click **Copy the request** and paste it to your assistant, which works in the open
+   editor. If the project is not set up for one, the window does that with a click. See
+   [Working with an assistant](assistant.md).
+4. The window shows the model as soon as it is built, and again after every change. Tell
+   your assistant what should be different, then choose **Put into the scene** or **Turn
+   into 2D**.
+
+The assistant uses the tool `model_build`: boxes with round edges, cylinders, balls,
+turned shapes, tubes, outlines with holes, and cut-outs, each with its measurements,
+color and material. It gets pictures from several sides next to yours, and corrects
+what is off.
+
+Three files are written into `models`: `lamp.glb`, `lamp_low.glb` for weak computers and
+things far away, and `lamp.parts.json`, the list of its parts. Keep that one: with it, a
+part can be changed months later. Pictures to build after are kept in the folder
+`.references`. Neither the list nor the pictures get into an exported game.
+
+What moves by itself is an object of its own inside the model. A script finds it by its
+name, and turns it around its hinge or axle.
+
+### With an AI model in URage Now
+
+URage Now is a program of its own that makes pictures and 3D models on your
+computer with ComfyUI. The engine works without it.
 
 1. Describe one thing, or choose a picture of it on a plain background. An image
    of the project works too: right-click it and choose **Make a model of it…**.
 2. Give it a name and choose how much detail it needs.
 3. Choose **Paint the picture**, look at it, then **Make the model**, or
-   **Another picture** if it is not right.
+   **Another picture** if it is not right. **For my assistant** gives the picture to your
+   assistant instead, which builds the model from parts.
 
 URage Now paints the picture, builds the model and takes the light out of its
 colors, makes a clean mesh with fewer faces, and a low-poly version. This takes
@@ -92,7 +129,8 @@ What to look at:
 - A script that writes down all points and faces of a model, and builds it again from them,
   makes a copy. The license of the model stays.
 - What does make a new model: a script with steps and measurements of its own, such as a box,
-  six planks on each side, iron corners. An assistant can write one from words or a picture.
+  six planks on each side, iron corners. This is what [your assistant](#built-by-your-assistant) builds. Do not
+  have it copy a design that belongs to somebody else.
 - Models that you make yourself or buy follow their own license. The trees, cars,
   planes, ships, grounds and shapes that the engine makes from numbers have no such limits.
 - Read again before a release: licenses change with new versions. This is how we

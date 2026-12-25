@@ -664,21 +664,23 @@ fn still(robot: &mut Robot) -> Done {
     robot.tool("scene_save", json!({})).map(|_| ())
 }
 
-/// The window for models from URage Now, with a stand-in for that program.
+/// The window for new models, with a lamp that an assistant built.
 fn new_model(robot: &mut Robot, folder: &Path) -> Done {
-    let time = std::time::Duration::from_millis(50);
-    let fake = crate::urage::Fake::start(super::painted_crate()?, time);
-    robot.urage_at(&fake)?;
     let workspace = robot.workspace();
-    workspace.open_urage(None);
-    workspace.urage.form.about = "A wooden crate with iron corners and rivets".into();
-    workspace.urage.form.name = "iron crate".into();
-    workspace.make_model()?;
-    robot.until(|workspace| !workspace.urage.is_working())?;
+    workspace.open_new_model(None);
+    workspace.new_model.way = crate::new_model::Way::Assistant;
+    workspace.urage.form.about = "An old street lamp of cast iron with a lantern".into();
+    workspace.urage.form.name = "street lamp".into();
+    workspace.ask_assistant()?;
+    crate::assistant::note("Built the model street lamp");
+    robot.tool("model_build", super::new_model::lamp())?;
+    robot.show_folder(real_runtime::AssetKind::Model, folder)?;
     robot.wait(SETTLE);
     robot.save_picture(&folder.join("new-model.png"))?;
-    robot.workspace().dialog = None;
-    robot.workspace().urage = Default::default();
+    let workspace = robot.workspace();
+    workspace.dialog = None;
+    workspace.new_model = Default::default();
+    workspace.urage = Default::default();
     robot.wait(2);
     Ok(())
 }

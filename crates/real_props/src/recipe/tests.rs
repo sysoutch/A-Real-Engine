@@ -66,7 +66,7 @@ fn every_shape_is_closed_and_as_large_as_it_should_be() {
     );
     is_about(
         volume(r#""shape": "round", "height": 3, "radius": 1, "top": 0"#),
-        3.14,
+        std::f32::consts::PI,
         0.2,
     );
     is_about(volume(r#""shape": "ball", "size": [1, 1, 1]"#), 0.52, 0.35);
@@ -76,7 +76,7 @@ fn every_shape_is_closed_and_as_large_as_it_should_be() {
     // From the top to the bottom is as good.
     is_about(
         volume(r#""shape": "turned", "line": [[1, 1], [1, 0]]"#),
-        3.14,
+        std::f32::consts::PI,
         0.2,
     );
     let tire =

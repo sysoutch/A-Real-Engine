@@ -321,7 +321,7 @@ fn let_come_forward(child: &Child) {
 /// Shows why a program could not start in a window, because one that was
 /// started with a double click has no console to write it to. Then ends it.
 pub fn end_with(title: &str, problem: &str) -> ! {
-    eprintln!("{problem}");
+    writeln!(std::io::stderr(), "{problem}").ok();
     #[cfg(windows)]
     {
         use std::ffi::c_void;

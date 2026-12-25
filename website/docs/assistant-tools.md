@@ -451,6 +451,24 @@ Says what the tiles of an image are and do, or makes a new tileset of an image o
 - `tiles`
 - `tileset`, needed: Its file or its name. A new name makes a new one, which needs `image`.
 
+## model_build
+
+Builds a 3D model from parts with measurements and colors: boxes with round edges, cylinders and cones, balls, turned shapes such as a vase, tubes along points, outlines with holes, and cut-outs. This is the usual way to a new model: look at the user's picture or think of one, note its proportions, and write its parts from the large ones to the small ones. Look first whether a built-in thing fits (catalog, objects_create). Writes models/<name>.glb, a low-poly version beside it, and the list of parts, and answers with a picture from four sides, next to the original if there is one. Compare, then call it again with `change` until it is right: usually three to six rounds. Meters, Y is up, the front looks to -Z as everywhere in the engine, so its own right side is +X, and it stands on the ground at 0. The model belongs to whoever designed it: never copy points out of somebody's model. With only `model`, shows the list and the picture.
+
+- `about`: What it is, for whoever changes it later.
+- `change`: Later calls: parts by `name` with only the fields that change, null takes one away. New names are added.
+- `colors`: Colors with a name for the parts, such as {"wood": "#8a5a2b"}. Later calls add to them.
+- `groups`: What a game moves by itself, such as a lid, a door or a wheel. Each becomes an object of its own that scripts find by its name.
+- `low_poly`: Show the low-poly version.
+- `model`, needed: Its name, such as street lamp.
+- `parts`: All parts. Replaces the ones that are there.
+- `picture`: An image inside the project that it shall look like, such as .references/street lamp.png. It is shown next to the model.
+- `remove`: Later calls: names of parts that go.
+- `replace`: Replace a model of this name that was not built from parts.
+- `seed`: Another number moves uneven parts another way.
+- `tilt`: For one large picture: how far from above, in degrees.
+- `turn`: For one large picture instead of four: from which side, in degrees. 0 is the front, 90 its own right side (+X), -90 its left one, 180 the back.
+
 ## model_generate
 
 Makes a 3D model of one single thing from words or from a picture with URage Now, a program of its own that has to run on the user's computer: a picture, a model from it, a clean mesh, and a low-poly version. Writes models/<name>.glb and models/<name>_low.glb into the project. This keeps the user's graphics card busy for several minutes, so only do it when the user asked for a model or agreed. Tell them before the first one that the license of the AI model in URage Now decides where a game with the result may be released: Hunyuan3D leaves out the European Union, the United Kingdom and South Korea. Answers at once; follow the work with model_generate_status. Only one is made at a time. Never use it for ground, hills, beaches or water: use world_build, or planes with a material.
