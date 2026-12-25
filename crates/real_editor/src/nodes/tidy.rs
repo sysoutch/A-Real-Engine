@@ -15,7 +15,9 @@ const DOWN: f32 = 20.0;
 /// Between things that begin on their own, with room for the title of a frame.
 const GROUPS: f32 = 90.0;
 const ROWS: f32 = 40.0;
+/// Values stand a little lower than what happens, and below its wires.
 const BELOW_FLOW: f32 = 30.0;
+const BELOW_WIRE: f32 = 16.0;
 
 type Known = BTreeMap<NodeId, Arc<Definition>>;
 
@@ -255,6 +257,20 @@ pub fn tidy(
             full.insert(column, end);
             bottom = bottom.max(end - DOWN);
         }
+        // How far down white wires pass through each column.
+        let mut wires: BTreeMap<usize, f32> = BTreeMap::new();
+        for id in here.iter().filter(|id| tidy.acts(**id)) {
+            let ways = known.get(id).into_iter().flat_map(|known| &known.flows);
+            for (way, at) in ways.zip(&shapes[id].flows) {
+                let next = graph.nodes[id].then.get(way);
+                let next = next.filter(|next| tidy.rows.get(next) == Some(&row));
+                let end = next.map_or(0, |next| tidy.columns[next]);
+                for column in tidy.columns[id] + 1..end {
+                    let low = wires.entry(column).or_insert(top);
+                    *low = low.max(places[id].y + at.y + BELOW_WIRE);
+                }
+            }
+        }
         let mut wanted: Vec<(usize, f32, NodeId)> = Vec::new();
         let mut columns: Vec<usize> = here.iter().map(|id| tidy.columns[id]).collect();
         columns.sort_unstable();
@@ -282,8 +298,8 @@ pub fn tidy(
             }
             wanted.sort_by(|a, b| a.1.total_cmp(&b.1).then(a.2.cmp(&b.2)));
             for (column, y, id) in &wanted {
-                // Below the white wires, which run along the top.
                 let least = if has_flow { top + BELOW_FLOW } else { top };
+                let least = least.max(wires.get(column).copied().unwrap_or(top));
                 let from = full.get(column).copied().unwrap_or(top).max(*y).max(least);
                 places.insert(*id, Vec2::new(left_of(group, *column), from));
                 let end = from + shapes[id].size.y + DOWN;

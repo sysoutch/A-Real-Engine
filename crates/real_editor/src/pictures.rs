@@ -1,6 +1,7 @@
 //! Runs the editor without a window, driven by made-up input. Used to look at
 //! it and to test it.
 
+mod by_mouse;
 mod docs;
 mod flying;
 mod garage;
@@ -411,11 +412,12 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "panels large" => panels_tour(&mut robot, folder, &PANEL_SIZES[2..]),
         "ground" => ground::tour(&mut robot, folder, &PANEL_SIZES),
         "nodes" => nodes::tour(&mut robot, folder),
+        "nodes game" => by_mouse::tour(&mut robot, folder),
         "ground small" => ground::tour(&mut robot, folder, &PANEL_SIZES[1..2]),
         "ground large" => ground::tour(&mut robot, folder, &PANEL_SIZES[2..]),
         _ if part.starts_with("docs") => docs::tour(&mut robot, folder, part[4..].trim()),
         _ => Err(format!(
-            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, previews, phones, export, worlds, ground, paths, garage, flying, plants, prefab, sprites, urage, panels, parts, letters, shaders"
+            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, previews, phones, export, worlds, ground, nodes, nodes game, paths, garage, flying, plants, prefab, sprites, urage, panels, parts, letters, shaders"
         )),
     }
 }

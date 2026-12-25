@@ -92,6 +92,11 @@ fn row(ui: &mut Ui, look: &Look) -> (Row, Rect) {
     (answer, rect)
 }
 
+/// Says that the next name is of something new, and can be typed at once.
+fn new_name() -> egui::Id {
+    egui::Id::unique("a new name")
+}
+
 /// A name that only counts once it is finished, because others follow it.
 fn name_field(ui: &mut Ui, id: egui::Id, name: &str) -> Option<String> {
     let mut text: String = ui.data(|data| data.get_temp(id)).unwrap_or(name.into());
@@ -99,6 +104,11 @@ fn name_field(ui: &mut Ui, id: egui::Id, name: &str) -> Option<String> {
         .id(id.with("field"))
         .desired_width(ui.available_width());
     let response = ui.add(field);
+    let is_new = ui.data_mut(|data| data.remove_temp::<bool>(new_name()));
+    if is_new == Some(true) {
+        response.request_focus();
+        super::canvas::select_all(ui, response.id, text.chars().count());
+    }
     if response.has_focus() {
         ui.data_mut(|data| data.insert_temp(id, text));
         return None;
@@ -410,6 +420,7 @@ impl Nodes {
                     page.graph.variables.push(variable);
                     page.chosen = Some((false, name));
                     page.touch();
+                    ui.data_mut(|data| data.insert_temp(new_name(), true));
                 }
                 for index in 0..page.graph.variables.len() {
                     let Some(variable) = page.graph.variables.get(index).cloned() else {
@@ -466,6 +477,7 @@ impl Nodes {
                     page.show_later(begin);
                     page.chosen = Some((true, name));
                     page.touch();
+                    ui.data_mut(|data| data.insert_temp(new_name(), true));
                 }
                 for index in 0..page.graph.functions.len() {
                     let Some(function) = page.graph.functions.get(index).cloned() else {

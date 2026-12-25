@@ -3,6 +3,7 @@
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
 
+use bevy_ecs::prelude::World;
 use egui::epaint::CubicBezierShape;
 use egui::{
     pos2, vec2, Align2, Color32, CursorIcon, Id, PointerButton, Pos2, Rect, Response, Sense,
@@ -10,7 +11,6 @@ use egui::{
 };
 use real_engine::prelude::Time;
 use real_runtime::AssetKind;
-use bevy_ecs::prelude::World;
 use real_script::nodes::{
     write_value, Catalogue, Definition, Frame, Input, Kind, Node, NodeId, NodeWatch, Variable,
     Wire, CALL, CHANGE, FUNCTION, GET, SET, THEN,
@@ -1192,7 +1192,8 @@ impl Nodes {
         let place = Rect::from_min_size(corner, vec2(160.0, widgets::SMALLER + 6.0));
         ui.scope_builder(egui::UiBuilder::new().max_rect(place), |ui| {
             widgets::floating(ui, "zoom", |ui| {
-                let less = Tool::new(icons::MAGNIFYING_GLASS_MINUS, "Smaller (mouse wheel)").enabled(page.zoom > 0);
+                let less = Tool::new(icons::MAGNIFYING_GLASS_MINUS, "Smaller (mouse wheel)")
+                    .enabled(page.zoom > 0);
                 if less.show(ui).clicked() {
                     page.zoom -= 1;
                 }
@@ -1388,7 +1389,7 @@ fn frames(
     }
 }
 
-fn select_all(ui: &Ui, id: Id, length: usize) {
+pub(super) fn select_all(ui: &Ui, id: Id, length: usize) {
     let mut state = egui::TextEdit::load_state(ui.ctx(), id).unwrap_or_default();
     let ends = [0, length].map(egui::text::CCursor::new);
     let all = egui::text::CCursorRange::two(ends[0], ends[1]);
@@ -1666,7 +1667,13 @@ fn node_ui(
     } else {
         // From far away words are too small. The sign still says what it is.
         let size = (place.height() * 0.6).clamp(5.0, 14.0);
-        painter.text(place.center(), Align2::CENTER_CENTER, icon, solid(size), color);
+        painter.text(
+            place.center(),
+            Align2::CENTER_CENTER,
+            icon,
+            solid(size),
+            color,
+        );
     }
 
     // Selecting, moving and the menu.

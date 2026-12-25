@@ -13,7 +13,7 @@ use crate::scripts::ScriptLanguage;
 use crate::templates::{Game, Kind, Recipe};
 use crate::workspace::Tab;
 
-type Done = Result<(), String>;
+pub(super) type Done = Result<(), String>;
 
 impl Robot {
     pub(super) fn write_text(&mut self, text: &str) {
@@ -35,7 +35,7 @@ impl Robot {
         self.frame(vec![Event::ModifiersChanged(Modifiers::NONE)], None);
     }
 
-    fn command(&mut self, key: Key) {
+    pub(super) fn command(&mut self, key: Key) {
         self.press(key, Modifiers::COMMAND | Modifiers::CTRL);
     }
 
@@ -48,7 +48,7 @@ impl Robot {
         self.choose(words)
     }
 
-    fn choose(&mut self, words: &str) -> Result<u32, String> {
+    pub(super) fn choose(&mut self, words: &str) -> Result<u32, String> {
         self.spot("node search")?;
         self.write_text(words);
         self.press(Key::Enter, Modifiers::NONE);
@@ -62,14 +62,14 @@ impl Robot {
         world.resource_mut::<Input>().set_key(key, down);
     }
 
-    fn connect(&mut self, from: &str, to: &str) -> Done {
+    pub(super) fn connect(&mut self, from: &str, to: &str) -> Done {
         let (from, to) = (self.spot(from)?, self.spot(to)?);
         self.drag(from, to);
         Ok(())
     }
 
     /// Types something into the field of a socket.
-    fn fill(&mut self, socket: &str, text: &str) -> Done {
+    pub(super) fn fill(&mut self, socket: &str, text: &str) -> Done {
         let field = self.spot(&format!("field {socket}"))?;
         self.click(field);
         self.command(Key::A);
@@ -81,7 +81,7 @@ impl Robot {
 }
 
 /// A new script with nothing in it.
-fn empty_script(robot: &mut Robot, name: &str, owner: &str) -> Done {
+pub(super) fn empty_script(robot: &mut Robot, name: &str, owner: &str) -> Done {
     let owner = find_by_name(&robot.workspace().document, owner);
     robot
         .workspace()
@@ -188,12 +188,10 @@ fn failing(robot: &mut Robot, folder: &Path) -> Done {
         .workspace()
         .new_script("broken", cube, ScriptLanguage::Nodes)
         .ok_or("no script")?;
-    robot
-        .workspace()
-        .change_nodes(&file, |graph| {
-            *graph = real_script::nodes::Graph::read(text)?;
-            Ok(())
-        })?;
+    robot.workspace().change_nodes(&file, |graph| {
+        *graph = real_script::nodes::Graph::read(text)?;
+        Ok(())
+    })?;
     robot.workspace().start();
     robot.wait(10);
     robot.workspace().show = Some(Tab::Nodes);
@@ -277,7 +275,10 @@ fn large(robot: &mut Robot, folder: &Path) -> Done {
             })
             .collect();
         times.sort_by(f64::total_cmp);
-        println!("{what}: {:.2} ms in the middle, {:.2} ms at worst", times[30], times[59]);
+        println!(
+            "{what}: {:.2} ms in the middle, {:.2} ms at worst",
+            times[30], times[59]
+        );
     };
     measure(robot, "504 nodes, some in view");
     let graph = robot.spot("graph")?;
@@ -300,7 +301,10 @@ fn large(robot: &mut Robot, folder: &Path) -> Done {
     println!("504 nodes, one is dragged: {worst:.2} ms at worst");
     let begin = std::time::Instant::now();
     robot.wait(1);
-    println!("  and written: {:.2} ms", begin.elapsed().as_secs_f64() * 1000.0);
+    println!(
+        "  and written: {:.2} ms",
+        begin.elapsed().as_secs_f64() * 1000.0
+    );
     robot.workspace().show = Some(Tab::Scene);
     robot.wait(5);
     measure(robot, "the scene instead");
