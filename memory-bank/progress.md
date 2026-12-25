@@ -5,6 +5,22 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-25
 
+- Pathfinding (Taskitty 200, GAME-9). The new crate `real_nav` works out from everything solid where a figure of a radius,
+  height, step and slope can walk: on several floors, ramps, dug ground, and in 2D from above. `NavAgent` walks to a place or
+  after an object, goes around others, and works without a body, with a RigidBody or with a CharacterController.
+  Doors, crates, tunnels and melted rock only renew the tiles around them, in the background. `NavLink` leads over gaps and
+  up ladders, `NavObstacle` changes how a thing is in the way. Scripts of all languages have `walk_to`, `on_arrive`, `nav.path` and
+  more, and scripts from Unity have `NavMeshAgent`, `NavMeshObstacle` and `NavMesh`. The editor shows walkable ground in blue and ways in
+  yellow, has Create > Walking, and the assistant has `nav_agent`, `nav_link`, `nav_show` and `nav_path`. The Adventure preset has a
+  slime that hunts the player around walls. Guide: `docs/walking.md`.
+  Rapier no longer looks for things to push once per hit when there is nothing loose near a character.
+  Measured (`--example walkers -- --measure`, a hundred figures, a whole step without drawing, while other builds ran):
+  0.5 ms without bodies, 0.7 to 1.4 ms with kinematic ones, 3 to 5 ms with CharacterControllers. With those, single steps took
+  8 to 10 ms in quiet moments and up to 40 ms while the computer was busy; not measured on a quiet one.
+  Checked: tests for corners, ramps, two floors, doors, digging, links and crowds; pictures of the editor in 3D and 2D; the slime in
+  the editor and exported in Chrome with WebGPU and WebGL, in 3D and 2D (144 pictures a second); the exported game for Windows
+  starts and shows its picture; the crowd in Chrome with both. Not checked: weak computers, a real phone,
+  a person playing, and the slime's hunt in the Windows export. Not made: jump and run games seen from the side, and kinds of ground with a cost of their own.
 - Many lamps (Taskitty 196, REND-34): 256 shine in one picture instead of the 8 nearest, and those out of sight do not count.
   `render/lamps.rs` cuts the space around the camera into 40 slices along each axis; each slice has a bit for every lamp that
   reaches into it, and a place only looks at lamps that are in all three of its slices. All of it fits into one buffer of
