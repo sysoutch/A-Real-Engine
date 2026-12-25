@@ -167,12 +167,15 @@ type SolidThing = (
     Option<&'static NavObstacle>,
 );
 
+type MaySolid = Or<(With<Collider>, With<TerrainPart>, With<NavObstacle>)>;
+type Walks = Or<(With<NavAgent>, With<CharacterController>)>;
+
 #[derive(SystemParam)]
 pub(crate) struct Solids<'w, 's> {
-    all: Query<'w, 's, SolidThing, Or<(With<Collider>, With<TerrainPart>, With<NavObstacle>)>>,
+    all: Query<'w, 's, SolidThing, MaySolid>,
     parents: Query<'w, 's, &'static ChildOf>,
     bodies: Query<'w, 's, (&'static RigidBody, Option<&'static Dimension>)>,
-    walkers: Query<'w, 's, (), Or<(With<NavAgent>, With<CharacterController>)>>,
+    walkers: Query<'w, 's, (), Walks>,
     agents: Query<'w, 's, (), With<NavAgent>>,
     obstacles: Query<'w, 's, &'static NavObstacle>,
     places: Query<'w, 's, (&'static GlobalTransform, Option<&'static Dimension>)>,

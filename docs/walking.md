@@ -5,7 +5,7 @@ bridges and through open doors, and make room for each other. You say where to, 
 nothing has to be prepared: the engine works out by itself where they can walk, and
 again where something changes.
 
-![Two crowds change places through a yard with walls, a door and a bridge](../website/clips/docs/crowd.mp4 "A hundred figures change places. The red door opens and closes.")
+[![Two crowds change places through a yard with walls, a door and a bridge](../website/clips/docs/crowd.webp "A hundred figures change places. The red door opens and closes.")](../website/clips/docs/crowd.mp4)
 
 ## A follower in one minute
 
@@ -128,7 +128,7 @@ Where there is no ground between, a **NavLink** leads across. Choose **Create >
 Walking > Jump** or **Ladder**, and put it on the ground where it begins. **To** is where it
 ends, seen from there. Both ends must be on blue ground.
 
-- **Kind**: *Jump* goes in an arc, *Climb* straight up, *Walk* straight ahead.
+- **Kind**: `Jump` goes in an arc, `Climb` straight up, `Walk` straight ahead.
 - **Both ways**: turn it off for ledges that one only jumps down from.
 - **Height**: how high a jump goes above its higher end.
 - **Cost**: how many meters longer it counts. With a large number, figures only take
@@ -170,6 +170,8 @@ cargo run -p real_demos --example walkers
 - They walk everywhere at the same cost. There are no kinds of ground that they would rather
   avoid, apart from NavObstacle.
 - Trunks of a **Plant** are solid while the game runs. The layer shows them only then.
+- A hundred figures at once are no trouble. In a crowd, a **RigidBody** of the kind Kinematic costs about a third of a
+  **CharacterController**, and no body at all even less.
 - At a goal that is taken, the others stand around it.
 - When a figure does not come: turn on the layer. If its goal is not on blue ground, the way
   ends as close as it gets, and `walk_state().reachable` is false.

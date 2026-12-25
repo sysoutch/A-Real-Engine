@@ -521,6 +521,13 @@ fn a_slime_finds_the_player_behind_a_wall() {
     for kind in Kind::ALL {
         let recipe = Recipe::new("Test", kind, Game::Adventure);
         let mut app = game(&recipe);
+        // The test is faster than any game, so it waits for the ground.
+        let run = |app: &mut App, frames: u32| {
+            for _ in 0..frames {
+                run(app, 1);
+                app.world.resource_mut::<real_nav::Nav>().finish();
+            }
+        };
         run(&mut app, 30);
         let flat = kind == Kind::TwoD;
         let on_floor = |x: f32, away: f32| match flat {

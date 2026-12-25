@@ -159,7 +159,7 @@ mod tests {
         let scale = Vec3::new(2.0, -1.0, 1.0);
         for (collider, wanted, flat) in [
             (Collider::cuboid(Vec3::new(1.0, 2.0, 3.0)), 12.0, 4.0),
-            (Collider::sphere(0.5), 4.19, 3.14),
+            (Collider::sphere(0.5), 4.19, std::f32::consts::PI),
             (Collider::capsule(0.25, 2.0), 1.31, 1.79),
             (Collider::convex(corners.clone()), 0.33, 1.0),
             (

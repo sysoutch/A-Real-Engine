@@ -5,6 +5,7 @@
 
 use real_demos::launch;
 use real_engine::prelude::*;
+use real_engine::render::{Look as PictureLook, LookPreset};
 use real_nav::{Goal, NavAgent, NavState};
 use real_physics::{BodyKind, CharacterController, Collider, ColliderShape, RigidBody};
 
@@ -33,6 +34,7 @@ struct Round {
 
 /// What kind of body the figures have.
 #[derive(Resource, Clone, Copy, PartialEq, Debug)]
+#[cfg_attr(target_arch = "wasm32", expect(dead_code))]
 enum Bodies {
     None,
     Kinematic,
@@ -68,7 +70,7 @@ fn measure() {
         game(&mut app);
         let mut times = Vec::new();
         let mut furthest = 0;
-        for _ in 0..60 * 40 {
+        for _ in 0..60 * 25 {
             let start = std::time::Instant::now();
             app.tick(1.0 / 60.0);
             times.push(start.elapsed().as_secs_f32() * 1000.0);
@@ -199,7 +201,7 @@ fn build(
         meshes: &meshes,
         materials: &mut materials,
     };
-    let floor = build.paint(srgb(0.56, 0.62, 0.52));
+    let floor = build.paint(srgb(0.50, 0.60, 0.42));
     let wall = build.paint(srgb(0.82, 0.76, 0.66));
     let wood = build.paint(srgb(0.60, 0.42, 0.26));
     let red = build.paint(srgb(0.86, 0.28, 0.22));
@@ -262,9 +264,22 @@ fn build(
         }
     }
 
+    commands.insert_resource(Environment {
+        sky: srgb(0.20, 0.46, 0.84),
+        horizon: srgb(0.92, 0.86, 0.72),
+        ambient: 0.45,
+        fog_density: 0.0,
+        shadow_distance: 60.0,
+        look: PictureLook {
+            saturation: 1.1,
+            contrast: 1.12,
+            ..PictureLook::preset(LookPreset::Natural)
+        },
+        ..Default::default()
+    });
     commands.spawn((
         DirectionalLight::default(),
-        Transform::from_rotation(Quat::from_euler(EulerRot::YXZ, 0.6, -0.95, 0.0)),
+        Transform::default().with_rotation(Quat::from_euler(EulerRot::YXZ, 0.6, -0.95, 0.0)),
     ));
     commands.spawn((Camera::default(), Transform::default()));
 }

@@ -21,7 +21,7 @@
 <meta name="twitter:description" content="How a script looks in JavaScript, what TypeScript adds, vectors, waiting and several files.">
 <meta name="twitter:image" content="https://arealengine.com/img/share/docs-javascript.jpg">
 <link rel="alternate" type="text/markdown" href="javascript.md">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Scripting in JavaScript and TypeScript","item":"https://arealengine.com/docs/javascript.html"}]},{"@type":"TechArticle","headline":"Game scripting in JavaScript and TypeScript","description":"How a script looks in JavaScript, what TypeScript adds, vectors, waiting and several files.","url":"https://arealengine.com/docs/javascript.html","inLanguage":"en","dateModified":"2026-12-24","image":["https://arealengine.com/img/docs/new-javascript.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Scripting in JavaScript and TypeScript","item":"https://arealengine.com/docs/javascript.html"}]},{"@type":"TechArticle","headline":"Game scripting in JavaScript and TypeScript","description":"How a script looks in JavaScript, what TypeScript adds, vectors, waiting and several files.","url":"https://arealengine.com/docs/javascript.html","inLanguage":"en","dateModified":"2026-12-25","image":["https://arealengine.com/img/docs/new-javascript.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
 <link rel="icon" href="../favicon.ico" sizes="48x48">
 <link rel="icon" href="../img/favicon.svg" sizes="any" type="image/svg+xml">
 <link rel="icon" href="../img/icon-192.png" sizes="192x192" type="image/png">
@@ -62,6 +62,7 @@
   <a href="landscape.html">Landscapes</a>
   <a href="terrain.html">Ground to dig in</a>
   <a href="melting.html">Rock that melts</a>
+  <a href="walking.html">Figures that find their way</a>
   <a href="shaders.html">Shaders</a>
   <a href="worlds.html">Worlds from text</a>
   <a href="interface.html">User interfaces</a>
@@ -93,7 +94,7 @@
 <p>All <a href="script-api.html">script functions</a> exist, in the way names are written in JavaScript:</p>
 <div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Lua</th><th scope="col">JavaScript</th></tr></thead><tbody><tr><td><code>input.key_pressed(&quot;space&quot;)</code></td><td><code>input.keyPressed(&quot;space&quot;)</code></td></tr><tr><td><code>entity:look_at(place)</code></td><td><code>entity.lookAt(place)</code></td></tr><tr><td><code>entity:script(&quot;health&quot;):hurt(5)</code></td><td><code>other.script(&quot;health&quot;).hurt(5)</code>, or with its class: <code>other.script(Health)</code></td></tr><tr><td><code>entity:send(&quot;on_hit&quot;, 5)</code></td><td><code>other.send(&quot;onHit&quot;, 5)</code></td></tr><tr><td><code>entity:get(&quot;PointLight&quot;).intensity</code></td><td><code>entity.get(&quot;PointLight&quot;).intensity</code></td></tr><tr><td><code>spawn({ name = &quot;Box&quot; }, vec(0, 5, 0))</code></td><td><code>spawn({ name: &quot;Box&quot; }, vec(0, 5, 0))</code></td></tr><tr><td><code>nil</code></td><td><code>null</code></td></tr></tbody></table></div>
 <p>Settings of a function keep the names that the list shows, such as <code>{ volume: 0.5 }</code>. So do the fields of components.</p>
-<p>Functions that a script can have: <code>start</code>, <code>update</code>, <code>fixedUpdate</code>, <code>onTouch</code>, <code>onLeave</code>, <code>onClick</code>, <code>onChange</code>, <code>onToggle</code>, <code>onChoose</code>, <code>onType</code>, <code>onSubmit</code>, <code>onClose</code> and <code>onAnimationEnd</code>. They are called <a href="scripting.html#when-functions-are-called">when the ones in Lua are</a>.</p>
+<p>Functions that a script can have: <code>start</code>, <code>update</code>, <code>fixedUpdate</code>, <code>onTouch</code>, <code>onLeave</code>, <code>onArrive</code>, <code>onClick</code>, <code>onChange</code>, <code>onToggle</code>, <code>onChoose</code>, <code>onType</code>, <code>onSubmit</code>, <code>onClose</code> and <code>onAnimationEnd</code>. They are called <a href="scripting.html#when-functions-are-called">when the ones in Lua are</a>.</p>
 <p><code>send</code> also reaches scripts in other languages, and the other way round. They are told a moment later, at the latest in the next frame. <code>script(…)</code> only finds JavaScript and TypeScript.</p>
 <h2 id="vectors">Vectors</h2>
 <p>JavaScript cannot add vectors with <code>+</code>, so they have functions for it. Each returns a new vector.</p>
@@ -191,6 +192,7 @@ place.y = 0;
         <a href="../docs/landscape.html">Landscapes</a>
         <a href="../docs/terrain.html">Ground to dig in</a>
         <a href="../docs/melting.html">Rock that melts</a>
+        <a href="../docs/walking.html">Figures that find their way</a>
         <a href="../docs/shaders.html">Shaders</a>
         <a href="../docs/worlds.html">Worlds from text</a>
         <a href="../docs/interface.html">User interfaces</a>

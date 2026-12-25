@@ -61,7 +61,7 @@ pub(super) fn course(robot: &mut Robot) {
     block(robot, "Wall", [0.0, 1.0, 2.5], [0.4, 2.0, 7.0], 0.0);
     block(robot, "Wall", [5.0, 1.0, 0.5], [0.4, 2.0, 9.0], 0.0);
     for (x, z) in [(2.0, 1.0), (3.2, 5.0), (8.0, 2.0), (-5.0, 4.0)] {
-        block(robot, "Pillar", [x, 1.0, z], [0.8, 2.0, 0.8], 0.4);
+        block(robot, "Pillar", [x, 1.0, z], [0.8, 2.0, 0.8], 0.0);
     }
     block(robot, "Island", [16.5, -0.5, 0.0], [5.0, 1.0, 8.0], 0.0);
     let at = |x: f32, y: f32, z: f32| Transform::from_xyz(x, y, z);

@@ -33,18 +33,16 @@ function Slime:update(dt)
 	self:hop(dt)
 	if self.said > 0 then
 		self.said = self.said - dt
-		if self.said <= 0 then
-			find("Message").visible = false
-		end
+		-- Signs use the same box, and hide it when one leaves them.
+		local message = find("Message")
+		message.text = "The slime got you! It loses you if you run."
+		message.visible = self.said > 0
 	end
 end
 
 function Slime:catch()
 	audio.play("jump", { pitch = 0.4 })
 	self.player:teleport(self.beginning)
-	local message = find("Message")
-	message.text = "The slime got you! It loses you if you run."
-	message.visible = true
 	self.said = 3
 	self:go_home()
 end

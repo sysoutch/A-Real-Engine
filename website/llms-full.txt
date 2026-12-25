@@ -155,7 +155,7 @@ at the end for browsers.
 | Kart | A track around an island, and six cars to choose from | `kart`, `garage`, `chase` |
 | Flying | A runway by the sea, rings between islands, and four planes | `plane`, `hangar`, `fly_camera` |
 | Blocks | A grid to build on | `blocks`, `aim` |
-| Adventure | Two rooms, signs and gems | `sign`, `pickup` |
+| Adventure | Two rooms, signs, gems, and a slime that [finds its way](https://arealengine.com/docs/walking.md) to the player | `sign`, `pickup`, `slime` |
 | Puzzle | Crates to push onto marks | `step`, `puzzle` |
 
 Every project is small on purpose: a scene, a player, a camera and a few short
@@ -610,6 +610,49 @@ Changes single settings of an object's particle effect, and leaves the others al
 - `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
 - `set`: Settings by name, as particles_get shows them, for example {"rate": 60, "lifetime": [0.5, 1.2], "gravity": [0, 2, 0], "shape": "Cone(angle: 0.3, radius: 0.2)", "color": [[0, [1, 0.6, 0.2, 1]], [1, [1, 0, 0, 0]]]}.
 
+## nav_agent
+
+Lets objects find their way around walls, up ramps and stairs, through doors, and past each other: enemies, helpers, crowds. Gives them the component NavAgent or changes it. With `follow` they walk after an object at once and without a script; otherwise scripts send them with walk_to. Where they can walk comes from everything solid by itself, and is worked out again where something changes. Not for 2D games seen from the side.
+
+- `acceleration`
+- `avoid`: Whether it steps aside for others.
+- `follow`: The name of the object to walk after. Empty for none.
+- `height`: How low ceilings may be, in meters.
+- `objects`, needed: Numbers or names.
+- `radius`: How much room it needs to each side, in meters. 0.4 for a new one.
+- `slope`: The steepest slope it walks up, in degrees.
+- `speed`: In meters per second. 3.5 for a new one.
+- `step`: The highest step it walks up, in meters.
+- `stop_distance`: How far before the goal it stops, in meters. 0.2 for a new one.
+- `turning`: How quickly it turns to where it walks, in degrees per second. 0 leaves its rotation alone, as in 2D.
+
+## nav_link
+
+Leads figures with a NavAgent where there is no ground between: over a gap, down from a ledge, up a ladder. Both ends have to be on ground where they can stand. Agents take it by themselves when it is the shorter way.
+
+- `both_ways`: false: only from the beginning to the end, for jumping down. true if left out.
+- `cost`: How many meters longer it counts than it is. More makes agents walk around if they can.
+- `from`, needed: Where it begins, on the ground.
+- `height`: How high a jump goes above its higher end, in meters.
+- `kind`: In an arc, straight up like on a ladder, or straight ahead. jump if left out. One of: jump, climb, walk.
+- `name`
+- `to`, needed: Where it ends, on the ground.
+
+## nav_show
+
+Shows in the scene view where figures can walk, as a blue layer with lines around it, together with links and the ways of agents, and says how much ground that is. Look at it with a screenshot when an agent does not get somewhere. Also while the game runs.
+
+- `agent`: For a figure of its size: a number or a name. That of the first agent if left out.
+- `on`: false hides it. true if left out.
+
+## nav_path
+
+Asks for the way between two places: whether there is one, how long it is and around which corners it goes. The scene view shows it. For testing a level: is the key within reach, does the door block the way. Also while the game runs.
+
+- `agent`: For a figure of its size: a number or a name. That of the first agent if left out.
+- `from`, needed: An object, by number or name, or a place [x, y, z].
+- `to`, needed: An object, by number or name, or a place [x, y, z].
+
 ## melt_make
 
 Lets objects with a mesh melt: hit by a weapon from melt_weapon, or by the script functions melt.heat and melt.blast, they glow, run down and get holes that one can see and fall through, and cool down to scorched glass. For rocks, walls, pillars, floors and closed models up to about 10 meters. Costs nothing until something is hot. For a new rock, use objects_create with the kind Meltable rock. For a landscape that is dug, use terrain_make.
@@ -880,6 +923,7 @@ return Player
 | `fixed_update(dt)` | 60 times a second, before each physics step. Move physics objects here |
 | `on_touch(other)` | Something started touching this object, or entered its sensor |
 | `on_leave(other)` | It stopped touching |
+| `on_arrive()` | It came to the goal of [`walk_to`](https://arealengine.com/docs/walking.md), or to what its NavAgent follows |
 | `on_click(button)` | A button of the interface was pressed: this object, or one inside of it |
 | `on_animation_end(name)` | An animation that does not repeat is over, here or on something that belongs to this object |
 | `on_change(bar, value)` | The player moved a slider, in the same way |
@@ -1167,7 +1211,7 @@ Settings of a function keep the names that the list shows, such as
 `{ volume: 0.5 }`. So do the fields of components.
 
 Functions that a script can have: `start`, `update`, `fixedUpdate`, `onTouch`,
-`onLeave`, `onClick`, `onChange`, `onToggle`, `onChoose`, `onType`, `onSubmit`,
+`onLeave`, `onArrive`, `onClick`, `onChange`, `onToggle`, `onChoose`, `onType`, `onSubmit`,
 `onClose` and `onAnimationEnd`. They are called
 [when the ones in Lua are](https://arealengine.com/docs/scripting.md#when-functions-are-called).
 
@@ -1561,7 +1605,7 @@ All [script functions](https://arealengine.com/docs/script-api.md) exist with C#
 | `print(…)` | `Print(…)` or `Console.WriteLine(…)` |
 
 Functions that a script can have: `Start`, `Update`, `FixedUpdate`, `OnTouch`,
-`OnLeave`, `OnClick`, `OnChange`, `OnToggle`, `OnChoose`, `OnType`, `OnSubmit`,
+`OnLeave`, `OnArrive`, `OnClick`, `OnChange`, `OnToggle`, `OnChoose`, `OnType`, `OnSubmit`,
 `OnClose`, `OnAnimationEnd` and `Reloaded`.
 
 `Send` also reaches scripts in other languages, and the other way round. In Lua
@@ -1688,6 +1732,7 @@ browsers and phones is true for these scripts as well.
 | **Places** | `transform`: position, rotation, `localScale`, `eulerAngles`, `forward`, `right`, `up`, `Translate`, `Rotate`, `RotateAround`, `LookAt`, `parent`, `Find`, `GetChild`, `foreach`, `TransformPoint` |
 | **Time** | `Time`, `timeScale`, coroutines with `WaitForSeconds`, `WaitUntil`, `WaitForFixedUpdate` and others, `Invoke`, `InvokeRepeating` |
 | **Physics** | `Rigidbody`, `Rigidbody2D`, the box, sphere, capsule and circle colliders, `CharacterController`, `Raycast`, `RaycastAll`, `SphereCast`, `OverlapSphere`, `Physics2D.OverlapCircle`, `BoxCast` and others, layer masks |
+| **Finding ways** | `NavMeshAgent` with `SetDestination`, `remainingDistance`, `isStopped`, `velocity`, `Warp` and others, `NavMesh.SamplePosition`, `CalculatePath` and `Raycast`, `NavMeshObstacle`. [Nothing has to be baked](https://arealengine.com/docs/walking.md) |
 | **Input** | `GetKey`, `GetAxis`, `GetButton`, the mouse, `Cursor.lockState`. The axes and buttons are those of a new Unity project: `Horizontal`, `Vertical`, `Mouse X`, `Mouse Y`, `Mouse ScrollWheel`, `Jump`, `Fire1` to `Fire3`, `Submit` and `Cancel` |
 | **Numbers** | `Vector2`, `Vector3`, `Quaternion`, `Color`, `Mathf`, `Random`, `Bounds`, `Rect`, `Ray`, `AnimationCurve` |
 | **Interface** | `TextMeshProUGUI`, `Text`, `Button.onClick`, `Slider`, `Toggle`, `Image.fillAmount`, input fields and dropdowns, `CanvasGroup.alpha`, `UnityEvent` |
@@ -1730,12 +1775,14 @@ the script and closer in the editor.
 If the engine cannot do something, the script does not start, and the console names
 the line and what to write instead:
 
-`scripts/Enemy.cs:14: A Real Engine has no NavMeshAgent. There is no navigation mesh. Move towards the target with Vector3.MoveTowards …`
+`scripts/Enemy.cs:14: A Real Engine has no NavMeshSurface. Where agents can walk is worked out by itself …`
 
 | Missing | Instead |
 | --- | --- |
 | The Input System package (`InputAction`, `Keyboard.current`) | `Input.GetAxis`, `Input.GetButtonDown`, which also know gamepads |
-| `NavMeshAgent` | `Vector3.MoveTowards` or a `CharacterController` |
+| `NavMeshSurface`, baking | Nothing to do: [where agents can walk](https://arealengine.com/docs/walking.md) is worked out by itself |
+| `OffMeshLink`, `NavMeshLink` | The component [NavLink](https://arealengine.com/docs/walking.md#jumps-and-ladders) |
+| Areas and costs of a `NavMeshAgent`, `avoidancePriority` | `NavMeshObstacle` keeps agents away from a place |
 | Cinemachine | A script that moves the camera in `LateUpdate` |
 | `material.color`, `Shader`, `Mesh` | Other materials by name, or `Entity.SetShader` for [your own shaders](https://arealengine.com/docs/shaders.md) |
 | Joints | Children of an object |
@@ -2805,6 +2852,11 @@ for how to write scripts. Arguments in brackets can be left out.
 - `melt.reset([object])`: Makes an object whole and cold again, or everything
 - `melt.target(weapon)`: What a weapon that fires hits right now, or nil: a table with `object`, `point`, `normal`, `distance` and `melts`, which is true for something Meltable
 - `melt.temperature(place)`: How hot a Meltable thing is at a place: 0 is cold, rock softens at 1.5, 3 is white hot
+- `nav.nearest(place, [distance], [options])`: The closest place where a figure can stand, at most `distance` (5) meters away, or nil. The options are those of nav.path
+- `nav.path(from, to, [options])`: The way from one place to another around everything solid, or nil if there is no ground close to one of them: a table with `points`, the corners from start to end, `length` in meters, and `complete`, which is false when the way ends as close as one gets. Options say for whom: `agent`, an object with a NavAgent, or `radius`, `height` and `step`. Without them, it is for the first NavAgent of the scene
+- `nav.random(place, [distance], [options])`: Some place that can be reached from another one, at most `distance` (10) meters away, or nil. For figures that wander about. The options are those of nav.path
+- `nav.ray(from, to, [options])`: Walks straight from one place towards another and gives where a wall or an edge stops it, or nil if nothing does. The options are those of nav.path
+- `nav.ready()`: Whether everything is worked out. After changes, that takes a moment, and until then figures walk by what was there before
 - `particles.play(effect, place, [options])`: Shows `"fire"`, `"embers"`, `"smoke"`, `"sparks"`, `"explosion"`, `"snow"`, `"rain"`, `"splash"`, `"magic"`, `"glitter"`, `"confetti"` or `"dust"` once. Options: `scale`
 - `physics.at(place)`: A list of the objects with a collider around a point, for example under the mouse
 - `physics.near(place, radius, [ignore])`: A list of the objects with a collider that reach into a ball or circle
@@ -2857,6 +2909,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object.air_speed (read only)`: How fast an object with PlanePhysics flies, in meters per second
 - `object.animation (read only)`: The name of the animation or state that is shown, or nil
 - `object.animations (read only)`: A list of the names that `play` knows
+- `object.arrived (read only)`: Whether an object with a NavAgent came to its goal
 - `object.bank (read only)`: How far an object with PlanePhysics leans to the right, in degrees
 - `object.car_speed (read only)`: How fast an object with CarPhysics drives, in meters per second. Below zero when it backs up
 - `object.children (read only)`: A list of the objects that belong to it
@@ -2889,6 +2942,8 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object.value`: How full a UiBar is, from 0 to 1
 - `object.velocity`: The speed in meters per second along X, Y and Z
 - `object.visible`: Whether an interface element and everything inside is shown
+- `object.walking (read only)`: Whether an object with a NavAgent is on its way to a goal
+- `object.way_left (read only)`: How many meters an object with a NavAgent still has to walk
 - `object.world_position`: The place in the world, whatever its parent is
 - `object.writing`: Whether the player writes in this UiField
 
@@ -2905,6 +2960,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object:get_shader(name)`: A value of the shader file that the object's material names
 - `object:keep()`: Keeps the object and everything inside when another scene is loaded
 - `object:look_at(place)`: Turns towards a place in the world
+- `object:pause_walking(on)`: Stands still, or walks on to the same goal
 - `object:play(animation, [options])`: Changes to an animation of the object or of what belongs to it. Does nothing if it is playing already. Options: `fade` in seconds, `speed`, `loop` and `restart`
 - `object:play_over(animation, [options])`: Plays an animation on top of the current one, such as waving while walking. Options: `part` (only move this part of the model and what hangs on it), `fade`, `speed` and `loop`
 - `object:push(impulse)`: Gives a body a single push. Heavier ones move less
@@ -2913,10 +2969,13 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object:set_force(force)`: Pushes a body all the time, until it is changed
 - `object:set_shader(name, [value])`: Changes a value of the shader file that the object's material names, only for this object and everything inside it: `object:set_shader("fill", 0.5)`. Takes a number, a vector, a list of numbers, or for colors also `"#c2410c"`. Without a value it is as the material says again
 - `object:stop_over()`: Ends what `play_over` started
+- `object:stop_walking()`: Ends what walk_to began, and what its NavAgent follows
 - `object:teleport(place)`: Moves a body somewhere else without touching what is in between, and stops it
 - `object:trigger(value)`: Sets off the rules in AnimationStates that wait for this trigger, for one frame
 - `object:tune(options)`: Changes how the object's AudioSource sounds while it plays. `set` would start it from the beginning. Options: `volume`, `pitch`, `pan`, `paused`, and `restart`, which does start it from the beginning
 - `object:turn(degrees)`: Turns by an angle around its own X, Y and Z
+- `object:walk_state()`: All about an object that walks, or nil without a NavAgent: a table with `walking`, `arrived`, `searching` while its way is worked out, `reachable`, `paused`, `crossing` while it is on a link, `goal`, the place it goes to, `left` in meters, `velocity`, and `points`, the corners that are still ahead
+- `object:walk_to(target, [distance])`: Walks to a place or after an object, around walls and other figures, and stops `distance` meters before it. Then `on_arrive` is called. Uses the object's NavAgent, or gives it one
 
 ## In JavaScript and TypeScript
 
@@ -2972,6 +3031,11 @@ melt.ray(origin: Vector, direction: Vector, distance?: number | null): { object:
 melt.reset(object?: Entity | null): void
 melt.target(weapon: Entity): { object: Entity | null; point: Vector; normal: Vector; distance: number; melts: boolean } | null
 melt.temperature(place: Vector): number
+nav.nearest(place: Vector, distance?: number | null, options?: { agent?: Entity; radius?: number; height?: number; step?: number }): Vector | null
+nav.path(from: Vector, to: Vector, options?: { agent?: Entity; radius?: number; height?: number; step?: number }): { points: Vector[]; length: number; complete: boolean } | null
+nav.random(place: Vector, distance?: number | null, options?: { agent?: Entity; radius?: number; height?: number; step?: number }): Vector | null
+nav.ray(from: Vector, to: Vector, options?: { agent?: Entity; radius?: number; height?: number; step?: number }): Vector | null
+nav.ready(): boolean
 particles.play(effect: string, place: Vector, options?: { scale?: number }): void
 physics.at(place: Vector): Entity[]
 physics.near(place: Vector, radius: number, ignore?: Entity | null): Entity[]
@@ -3022,6 +3086,7 @@ object.active: boolean
 object.airSpeed: number // read only
 object.animation: string | null // read only
 object.animations: string[] // read only
+object.arrived: boolean // read only
 object.bank: number // read only
 object.carSpeed: number // read only
 object.children: Entity[] // read only
@@ -3054,6 +3119,8 @@ object.up: Vector // read only
 object.value: number
 object.velocity: Vector
 object.visible: boolean
+object.walking: boolean // read only
+object.wayLeft: number // read only
 object.worldPosition: Vector
 object.writing: boolean
 
@@ -3068,6 +3135,7 @@ object.get(component: string): any
 object.getShader(name: string): number | Vector | number[] | null
 object.keep(): void
 object.lookAt(place: Vector): void
+object.pauseWalking(on: boolean): void
 object.play(animation: string, options?: { fade?: number; speed?: number; loop?: boolean; restart?: boolean }): void
 object.playOver(animation: string, options?: { part?: string; fade?: number; speed?: number; loop?: boolean }): void
 object.push(impulse: Vector): void
@@ -3076,10 +3144,13 @@ object.set(component: string, changes?: Record<string, unknown>): void
 object.setForce(force: Vector): void
 object.setShader(name: string, value?: number | Vector | number[] | string | null): void
 object.stopOver(): void
+object.stopWalking(): void
 object.teleport(place: Vector): void
 object.trigger(value: string): void
 object.tune(options: { volume?: number; pitch?: number; pan?: number; paused?: boolean; restart?: boolean }): void
 object.turn(degrees: Vector): void
+object.walkState(): { walking: boolean; arrived: boolean; searching: boolean; reachable: boolean; paused: boolean; crossing: boolean; goal: Vector | null; left: number; velocity: Vector; points: Vector[] } | null
+object.walkTo(target: Vector | Entity, distance?: number): void
 ```
 
 ---
@@ -4642,6 +4713,186 @@ cargo run -p real_demos --example meltdown
 - Holes are not kept in saved games.
 - Closed meshes work best. A plane has no inside that could melt.
 - Ground is another matter: [ground to dig in](https://arealengine.com/docs/terrain.md) can be dug, but does not melt.
+
+---
+
+# Figures that find their way
+
+Enemies, helpers and whole crowds walk around walls, up ramps and stairs, over
+bridges and through open doors, and make room for each other. You say where to, and
+nothing has to be prepared: the engine works out by itself where they can walk, and
+again where something changes.
+
+[![Two crowds change places through a yard with walls, a door and a bridge](https://arealengine.com/clips/docs/crowd.webp "A hundred figures change places. The red door opens and closes.")](https://arealengine.com/clips/docs/crowd.mp4)
+
+## A follower in one minute
+
+1. Choose **Create > Walking > Walking figure**, or select an object of your own and
+   add the component **NavAgent**.
+2. Write the name of an object into **Follow**, such as `Player`.
+3. Press Play. The figure comes after it, whatever is in between.
+
+A new project of the type **Adventure** has a slime that does this. It sleeps behind
+a wall until the player is near. Its script is `scripts/slime.lua`.
+
+## See where they can walk
+
+Press the button with the walker at the top right of the scene view. Everything blue is
+ground that figures can stand on, and the lines are where it ends.
+
+![The scene view with blue ground on two floors, a ramp, a ladder and a jump](https://arealengine.com/img/docs/walkable.webp "Blue ground on two floors. Pink are a ladder and a jump over the gap.")
+
+The layer keeps a distance to walls, because the middle of a figure cannot get closer.
+It is worked out for the selected NavAgent, or for the first one in the scene: a wide
+figure does not fit through a narrow door. While the game runs, yellow lines show the way that
+each figure takes. A red one ends where it cannot get any further.
+
+Blue ground is wherever something solid is: a **Collider**, a **MeshCollider** or
+[ground to dig in](https://arealengine.com/docs/terrain.md).
+
+## The settings of a NavAgent
+
+- **Speed** and **Acceleration**: how fast it walks, and how quickly it gets there.
+- **Turning**: how quickly it turns to where it walks. 0 leaves its rotation alone.
+- **Stop distance**: how far before the goal it stops.
+- **Follow**: the name of an object that it walks after. Leave it empty if a script says where to.
+- **Avoid**: whether it steps aside for others.
+- **Radius** and **Height**: how much room it needs.
+- **Step** and **Slope**: the highest step and the steepest slope that it walks up.
+
+With a **CharacterController** it falls, stands on things and pushes them. A **RigidBody**
+works too, and in 2D it needs a **Gravity scale** of 0. Without either it is
+moved along the ground.
+
+Give figures that are alike the same radius, height, step and slope. For every other
+size the engine works out ground of its own.
+
+## In scripts
+
+```lua
+local Guard = { sight = 8 }
+
+function Guard:start()
+    self.home = self.entity.position
+end
+
+function Guard:update()
+    local player = find("Player")
+    local near = player.position:distance(self.entity.position) < self.sight
+    if near and not self.hunting then
+        self.entity:walk_to(player)
+    elseif self.hunting and not near then
+        self.entity:walk_to(self.home)
+    end
+    self.hunting = near
+end
+
+function Guard:on_arrive()
+    print("I am there")
+end
+
+return Guard
+```
+
+`walk_to` takes an object or a place. An object is followed, and `on_arrive()` is called whenever
+the figure has caught up with it. It works on any object: one without a NavAgent gets
+one. A second value is how far before the goal to stop.
+
+| On an object | What it does |
+| --- | --- |
+| `walk_to(target, distance)` | Walks to a place, or after an object |
+| `stop_walking()` | Forgets the goal |
+| `pause_walking(on)` | Stands still, and later goes on to the same goal |
+| `walking`, `arrived`, `way_left` | Whether it is on its way, whether it is there, and how many meters are left |
+| `walk_state()` | All of that at once, and whether the goal can be reached |
+
+These ask about the ground, without anybody walking:
+
+| Function | What it gives |
+| --- | --- |
+| `nav.path(from, to)` | The `points`, the `length` and whether it is `complete`. If it is not, it ends as close as one gets |
+| `nav.nearest(place, distance)` | The closest place to stand, for example to put a new enemy there |
+| `nav.random(place, distance)` | Some place that can be reached from there, for figures that wander about |
+| `nav.ray(from, to)` | Where a wall or an edge is on the straight line, or nothing if the way is free |
+
+They count for a figure of the size of the scene's first NavAgent. For another one, add
+`{ agent = object }`.
+
+In C# they are `Entity.WalkTo`, `OnArrive` and `Nav.Path`, and in JavaScript
+`entity.walkTo`, `onArrive` and `nav.path`. All of them are in the
+[script functions](https://arealengine.com/docs/script-api.md). Scripts from Unity with a `NavMeshAgent`
+[work as they are](https://arealengine.com/docs/unity.md).
+
+## Doors, crates and dug tunnels
+
+Whatever stands still for a moment is a wall, and ways lead around it. When a door
+opens, a crate is pushed aside, a player digs a tunnel or rock melts away, only the ground
+around it is worked out again. That happens in the background, so the game does not
+stutter, and figures on their way look for a better one.
+
+While something moves, figures step aside for it. The component **NavObstacle**
+changes how an object is in the way:
+
+- **Wall**: ways lead around it when it stands still, as without the component.
+- **Avoid**: ways lead through it, and figures step aside. For what moves all the time.
+- **Nothing**: figures walk as if it was not there, for curtains and things that give way.
+
+With a **Size** it needs no Collider. **Create > Walking > No-go area** is such a box: it keeps
+figures out, but not the player.
+
+## Jumps and ladders
+
+Where there is no ground between, a **NavLink** leads across. Choose **Create >
+Walking > Jump** or **Ladder**, and put it on the ground where it begins. **To** is where it
+ends, seen from there. Both ends must be on blue ground.
+
+- **Kind**: `Jump` goes in an arc, `Climb` straight up, `Walk` straight ahead.
+- **Both ways**: turn it off for ledges that one only jumps down from.
+- **Height**: how high a jump goes above its higher end.
+- **Cost**: how many meters longer it counts. With a large number, figures only take
+  it if everything else is a long way round.
+
+The link brings no picture. Put your own ladder there. While a figure is on a link,
+`walk_state().crossing` is true, for its animation.
+
+## In 2D
+
+Games that are seen from above work in the same way: ways lead around everything that has a
+**Collider** and the **Dimension** D2. Set **Turning** to 0 if the picture should not turn.
+
+Games seen from the side, such as a jump and run, have no ground in this sense. Let
+their enemies walk to and fro between two places, or fly straight.
+
+## In Rust
+
+The crate is `real_nav`:
+
+```rust
+fn hunt(mut hunters: Query<&mut NavState>, player: Single<Entity, With<Player>>) {
+    for mut hunter in &mut hunters {
+        hunter.walk_to(Goal::Object(*player));
+    }
+}
+```
+
+`Nav` answers questions about ways: `nav.way(&figure, from, to)`. The yard above is an
+example, and `--measure` says how long it takes on your computer:
+
+```
+cargo run -p real_demos --example walkers
+```
+
+## Good to know
+
+- Figures cannot walk onto a platform that is moving. Once it stands still, they can.
+- They walk everywhere at the same cost. There are no kinds of ground that they would rather
+  avoid, apart from NavObstacle.
+- Trunks of a **Plant** are solid while the game runs. The layer shows them only then.
+- A hundred figures at once are no trouble. In a crowd, a **RigidBody** of the kind Kinematic costs about a third of a
+  **CharacterController**, and no body at all even less.
+- At a goal that is taken, the others stand around it.
+- When a figure does not come: turn on the layer. If its goal is not on blue ground, the way
+  ends as close as it gets, and `walk_state().reachable` is false.
 
 ---
 

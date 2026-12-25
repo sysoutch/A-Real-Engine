@@ -59,6 +59,9 @@
 | Scripts from Unity | A layer in the namespace `UnityEngine` inside the engine's own library, written from scratch. Only files that say `using UnityEngine;` see it. What is missing stays as a name whose error says what to write instead | No package to install, and scripts without that line do not change. A script that compiles and does nothing would be worse than an error |
 | Forward in scripts from Unity | Unity is left-handed with forward +Z, the engine right-handed with forward -Z. The layer mirrors Z wherever a script reads or writes: places and directions (x, y, -z), turns (-x, -y, z), sizes not | Both kinds of numbers stay right in their own world: `transform.forward` is where a model faces, and no script needs a changed sign. Not mirroring would have made every model walk backwards |
 | Ground to dig in | Our own volume of densities with surface nets, in blocks | Heights alone cannot have caves or arches. Surface nets give smooth ground with few triangles and need no tables. No new library was needed |
+| Pathfinding | Our own layered grid in tiles of 32 cells, turned into rectangles with openings between them. A* over the rectangles, then the shortest line through the openings. Others are avoided with reciprocal velocities (ORCA) | No new library. A tile is worked out alone, so a door or a tunnel only costs the tiles around it, in the background. Rectangles are simpler than polygons, and the line through the openings hides that they are straight |
+| Ground for each size of figure | One mesh for each radius, height, step and slope, made around where agents are and want to go | The distance to walls is already in it, so ways need no checks for width. Games have few sizes |
+| Games from the side | No pathfinding for them | They need jumps worked out from the figure's strength, which is another problem |
 
 ## Conventions
 
