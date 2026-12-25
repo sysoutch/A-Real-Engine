@@ -10,21 +10,23 @@
 // the game, whatever the visitor chose: letters cannot be read in a smaller
 // picture. `dark` is for a dark `back`, and `ascii` makes everything around
 // the game of letters too. `picture` is one of img/hero, behind the loading bar.
+// `away` takes a game off the website: its page then says that it comes back, and neither the server
+// nor GitHub gets its program. Take the word out, run update.mjs, and the game is back everywhere.
 const FLAT = ["shadows", "water", "snow", "plants", "ground", "soft edges", "corner shade", "reflections", "clouds", "models", "textures"];
 const games = {
-  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 41073192, wasm: "5249f1d74c1adf44", back: "#3a1410", picture: "volcano", escape: true },
-  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 19167133, wasm: "f6c938bc3e47c347", back: "#101a3c", picture: "ruins", without: FLAT, touch: { sides: true, jump: true } },
+  coin_rush: { away: true, name: "Coin rush", sky: true, style: "low poly", size: 41073192, wasm: "5249f1d74c1adf44", back: "#3a1410", picture: "volcano", escape: true },
+  platformer: { away: true, name: "Platformer", sky: true, style: "pixel art", size: 19167133, wasm: "f6c938bc3e47c347", back: "#101a3c", picture: "ruins", without: FLAT, touch: { sides: true, jump: true } },
   glyph_mine: { name: "Glyph Mine", size: 34172545, wasm: "c5f6be2391445e03", back: "#050406", dark: true, ascii: true, escape: true, without: [...FLAT, "resolution"], parts: { resolution: "high" } },
   meltdown: { name: "Meltdown", right: true, style: "low poly", size: 32276074, wasm: "525e009c00f3bfc8", back: "#2a1a14", picture: "melt", mouse: true, sky: true, escape: true },
-  gem_digger: { name: "Gem digger", right: true, style: "low poly", size: 33448248, wasm: "3af58f5d851fd98e", back: "#1d3440", picture: "river", mouse: true, sky: true, escape: true },
-  car_maker: { name: "Car maker", half: true, style: "low poly", size: 24540110, wasm: "521d0f565f4a2030", back: "#1d3440", picture: "vehicles", sky: true, escape: true },
-  ship_maker: { name: "Ship maker", half: true, style: "low poly", size: 24533676, wasm: "fe71cb99c635457a", back: "#1d3440", picture: "ship", sky: true, escape: true },
-  landscape: { name: "Landscape", style: "low poly", size: 13974809, wasm: "abb9fc1c966c5159", back: "#3c2a44", picture: "sunset", mouse: true, sky: true, touch: { stick: true, places: 10 } },
+  gem_digger: { away: true, name: "Gem digger", right: true, style: "low poly", size: 33448248, wasm: "3af58f5d851fd98e", back: "#1d3440", picture: "river", mouse: true, sky: true, escape: true },
+  car_maker: { away: true, name: "Car maker", half: true, style: "low poly", size: 24540110, wasm: "521d0f565f4a2030", back: "#1d3440", picture: "vehicles", sky: true, escape: true },
+  ship_maker: { away: true, name: "Ship maker", half: true, style: "low poly", size: 24533676, wasm: "fe71cb99c635457a", back: "#1d3440", picture: "ship", sky: true, escape: true },
+  landscape: { away: true, name: "Landscape", style: "low poly", size: 13974809, wasm: "abb9fc1c966c5159", back: "#3c2a44", picture: "sunset", mouse: true, sky: true, touch: { stick: true, places: 10 } },
 };
 
 const parameters = new URLSearchParams(location.search);
 const wanted = document.documentElement.dataset.game ?? parameters.get("game") ?? "";
-const id = Object.hasOwn(games, wanted) ? wanted : "coin_rush";
+const id = Object.hasOwn(games, wanted) ? wanted : "glyph_mine";
 // Older links lead to the page of the game, so that whoever copies the address
 // shares the one that shows the game.
 if (id === wanted && !document.documentElement.dataset.game && window.top === window) {
@@ -47,6 +49,18 @@ if (game.picture) {
   // It fades in once it is there. Without it the plain color stays.
   picture.decode().then(() => picture.classList.add("here"), () => picture.remove());
   document.getElementById("status").prepend(picture);
+}
+if (game.away) {
+  document.title = `${game.name} is coming back soon – A Real Engine`;
+  message.textContent = `${game.name} is coming back soon`;
+  bar.remove();
+  const others = Object.entries(games).filter(([, other]) => !other.away);
+  const links = others.map(([other, { name }]) => Object.assign(document.createElement("a"), { href: `${other}/`, target: "_top", textContent: `Play ${name}` }));
+  const row = Object.assign(document.createElement("p"), { id: "others" });
+  row.append(...links, Object.assign(document.createElement("a"), { href: "../", target: "_top", textContent: "To the first page" }));
+  message.after(Object.assign(document.createElement("p"), { textContent: "It is getting new 3D models. Until then, try one of these:" }), row);
+  // Nothing below this line runs: there is no program to load.
+  await new Promise(() => {});
 }
 // A bar of letters: [#########---------------] 38%
 const letters = Object.assign(document.createElement("p"), { id: "letters" });

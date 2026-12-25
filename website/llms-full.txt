@@ -3391,7 +3391,7 @@ looks, smooth and pixel art.
 [![A hut, a palm and barrels at night. A lamp moves past them, and their shadows turn with it](https://arealengine.com/clips/docs/lamp.webp "One lamp that moves. All shadows are made while the game runs.")](https://arealengine.com/clips/docs/lamp.mp4)
 
 Choose **2D** in the hub to start with a camera that fits. The game
-**Platformer** on the [website](https://arealengine.com/play/platformer/)
+**Platformer** in [`crates/real_demos`](https://github.com/sysoutch/A-Real-Engine/tree/main/crates/real_demos)
 uses everything described here.
 
 ## Sprites
@@ -5324,7 +5324,7 @@ Nothing is sent by itself.
 [Download the setup](https://arealengine.com/#start), open A Real Engine, and make a
 project from a preset. It can be played at once.
 [Starting a project](https://arealengine.com/docs/projects.md) shows each step. To see what the engine can do
-first, [play a game in the browser](https://arealengine.com/play/coin_rush/).
+first, [play a game in the browser](https://arealengine.com/play/glyph_mine/).
 
 ## Where is the source code?
 

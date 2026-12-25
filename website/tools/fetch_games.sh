@@ -2,7 +2,8 @@
 # Runs on the server during a deploy: fetch_games.sh <new website> <website that is online>
 # Gives the new website the programs of its games. play/games.txt names their versions, which
 # are the start of each file's SHA-256. What the server has is linked, the rest comes
-# from GitHub. The versions of the website before stay too, for pages that are still open.
+# from GitHub. The versions of the website before stay too, for pages that are still open,
+# except of games that the new website has taken away.
 # A game that cannot be fetched stops nothing: visitors then load it from GitHub.
 new=$1 online=$2
 source=https://sysoutch.github.io/A-Real-Engine-Games
@@ -37,7 +38,7 @@ while read -r game version; do
 done < "$new/play/games.txt"
 if [ -f "$online/play/games.txt" ]; then
     while read -r game version; do
-        [ -n "$version" ] && [ -d "$new/play/$game" ] && take "$game" "$version" kept
+        [ -n "$version" ] && grep -q "^$game " "$new/play/games.txt" && take "$game" "$version" kept
     done < "$online/play/games.txt"
 fi
 exit 0

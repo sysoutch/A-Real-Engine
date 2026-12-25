@@ -85,7 +85,7 @@ Nothing is sent by itself.
 [Download the setup](https://arealengine.com/#start), open A Real Engine, and make a
 project from a preset. It can be played at once.
 [Starting a project](projects.md) shows each step. To see what the engine can do
-first, [play a game in the browser](https://arealengine.com/play/coin_rush/).
+first, [play a game in the browser](https://arealengine.com/play/glyph_mine/).
 
 ## Where is the source code?
 

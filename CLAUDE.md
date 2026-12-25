@@ -96,6 +96,8 @@ cargo fmt --check
   deploy, which stops if a game is missing there. With the deploy the server fetches new ones
   itself (`fetch_games.sh`). Pages take a game from the own server, and from GitHub only if
   that fails. On this computer they take the local files; add `?online` to skip those.
+- A game goes off the website with `away: true` in `website/play/play.js`, and `update.mjs`: its page says that it comes back,
+  and neither the server nor GitHub keeps its program. Taking the word out brings it back. Then `publish_games.py`, and a deploy.
 - After every change to a shader: rebuild the games, start the "website" server
   and run `node web/check.mjs [address] [folder]`. It plays them in a Chrome of
   its own as a phone, with WebGPU and WebGL. Browsers refuse shaders that Windows

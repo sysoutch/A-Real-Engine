@@ -32,6 +32,13 @@
   @keyframes settle { from { scale: 1.18; } to { scale: 1; } }
 }
 
+/* A game that is not on the website for now, see `away` in play/play.js: a sign stands
+   in the place of its button, and nothing says how to play it. */
+.soon { display: none; align-items: center; gap: 10px; min-height: 54px; font-weight: 500; }
+[data-start][data-away] { display: none; }
+[data-start][data-away] + .soon { display: inline-flex; }
+[data-start][data-away] ~ .note, .actions:has([data-away]) ~ .note:not([data-size]), .actions:has([data-away]) ~ .note .load { display: none; }
+
 /* The same place in the other style lies over the first picture. */
 .stage [data-other-style] { opacity: 0; transition: opacity 260ms var(--ease); }
 .stage.other-style [data-other-style] { opacity: 1; }

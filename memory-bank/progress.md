@@ -5,6 +5,10 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-25
 
+- Six games with models of Hunyuan3D are off the website until the new objects are in (Taskitty 219): Coin rush, Platformer, Gem digger, Landscape,
+  Car maker and Ship maker (these two have its crates and drums at the pier). One word in `play/play.js`, `away: true`, does it for the front page, the
+  page of the game, the sitemap, the server and the public repository of the games. Meltdown and Glyph Mine stay. Glyph Mine holds no models, but the letters of
+  its hero, chest and crates were made from pictures of them: draw these anew too. Not yet uploaded. Pictures and clips still show the old models.
 - Only one game at a time (Taskitty 216): `web/check.mjs` and the scripts for pictures and clips go one after the other, and Chromes of
   several checks on one computer take turns (`web/chrome.mjs`). All 16 games good in 3 minutes, at 100 to 142 pictures a second.
 - The window "New model" says before anything is made that the license of the AI model decides where a game may be released (Taskitty 215):

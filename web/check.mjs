@@ -62,7 +62,8 @@ const play = (query, port) => {
   });
 };
 
-const games = build ? [build] : ["landscape", "coin_rush", "platformer", "glyph_mine", "meltdown", "gem_digger", "car_maker", "ship_maker"];
+// The website says which games it has now.
+const games = build ? [build] : (await (await fetch(`${address}/play/games.txt`)).text()).trim().split("\n").map((line) => line.split(" ")[0]);
 // One after the other: several games at once slow the computer down, and what
 // they say about their speed is worth nothing.
 let bad = false;
