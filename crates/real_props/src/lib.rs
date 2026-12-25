@@ -5,6 +5,8 @@
 //! parts of their own and move when [`Prop::open`] changes. Everything has a
 //! version for the low-poly look, and things with the same numbers share it.
 
+mod body;
+mod boxes;
 mod build;
 mod figure;
 mod grown;
@@ -26,10 +28,11 @@ use real_engine::model::{Model, ModelNode};
 use real_engine::prelude::*;
 use serde::{Deserialize, Deserializer, Serialize};
 
+pub use body::Body;
 pub use build::{Motion, Solid};
-pub use figure::{Figure, FigureKind, FigurePart, Hair, Hat};
+pub use figure::{Bag, Figure, FigureKind, FigurePart, Hair, Hat};
 use shape::{Skin, SKINS};
-pub use topping::Topping;
+pub use topping::{Litter, Topping};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum PropKind {
@@ -47,8 +50,9 @@ pub enum PropKind {
     /// A bare old tree.
     Trunk,
     Rock,
-    /// Bricks with grass on top.
+    /// To stand on: of bricks, stone, earth, wood or ice, with a topping.
     Block,
+    /// A block of ice, with snow on top.
     IceBlock,
     /// A broken column.
     Ruin,
@@ -99,7 +103,7 @@ impl PropKind {
             Self::Jetty => "Jetty",
             Self::Trunk => "Bare tree",
             Self::Rock => "Rock",
-            Self::Block => "Grass block",
+            Self::Block => "Platform",
             Self::IceBlock => "Ice block",
             Self::Ruin => "Ruin",
             Self::Brazier => "Fire bowl",
@@ -152,14 +156,22 @@ pub struct Prop {
     /// Gold in a chest, water in a barrel, embers in a fire bowl, flowers at a
     /// window.
     pub filled: bool,
-    /// What a block has on top. Its color is `accent`.
+    /// What a block is made of. `color` is its color.
+    pub body: Body,
+    /// What lies on top of things to stand on: blocks, rocks, jetties, rafts and the
+    /// foot of a ruin.
     pub top: Topping,
+    pub top_color: Vec3,
     /// How thick that is, in meters.
     pub thick: f32,
     /// How far it hangs down over the edges, from 0 to 1.
     pub hang: f32,
+    /// How different the lengths of what hangs down are, from 0 to 1.
+    pub uneven: f32,
     /// How much grows or lies on it, from 0 to 1.
     pub tufts: f32,
+    /// What that is.
+    pub litter: Litter,
     /// Without an edge on this side, where another block goes on: at negative X.
     pub join_left: bool,
     /// The same at positive X.
@@ -202,13 +214,21 @@ struct PropFile {
     #[serde(deserialize_with = "given")]
     filled: Option<bool>,
     #[serde(deserialize_with = "given")]
+    body: Option<Body>,
+    #[serde(deserialize_with = "given")]
     top: Option<Topping>,
+    #[serde(deserialize_with = "given")]
+    top_color: Option<Vec3>,
     #[serde(deserialize_with = "given")]
     thick: Option<f32>,
     #[serde(deserialize_with = "given")]
     hang: Option<f32>,
     #[serde(deserialize_with = "given")]
+    uneven: Option<f32>,
+    #[serde(deserialize_with = "given")]
     tufts: Option<f32>,
+    #[serde(deserialize_with = "given")]
+    litter: Option<Litter>,
     #[serde(deserialize_with = "given")]
     join_left: Option<bool>,
     #[serde(deserialize_with = "given")]
@@ -229,23 +249,28 @@ fn given<'de, T: Deserialize<'de>, D: Deserializer<'de>>(value: D) -> Result<Opt
 impl From<PropFile> for Prop {
     fn from(file: PropFile) -> Self {
         let mut usual = Self::of(file.kind);
-        if let (PropKind::Block, Some(top)) = (file.kind, file.top) {
+        if let Some(top) = file.top {
             usual = usual.topped(top);
         }
+        if let (PropKind::Block, Some(body)) = (file.kind, file.body) {
+            usual = usual.bodied(body);
+        }
+        // A script or an assistant that changes only the topping or the body leaves
+        // the usual color of the one before.
+        let own = |color: Option<Vec3>, usual: Vec3, stock: &[Vec3]| match color {
+            Some(color) if !stock.iter().any(|one| color.abs_diff_eq(*one, 1e-3)) => color,
+            _ => usual,
+        };
+        let bodies: &[Vec3] = match file.kind {
+            PropKind::Block => &Body::ALL.map(Body::color),
+            _ => &[],
+        };
         Self {
             kind: file.kind,
             seed: file.seed.unwrap_or(usual.seed),
             size: file.size.unwrap_or(usual.size),
-            color: file.color.unwrap_or(usual.color),
-            accent: file.accent.map_or(usual.accent, |color| {
-                // A script or an assistant that changes only the topping leaves the
-                // color of the one before.
-                let is_of_another = |top: &Topping| color.abs_diff_eq(top.color(), 1e-3);
-                match file.kind == PropKind::Block && Topping::ALL.iter().any(is_of_another) {
-                    true => usual.accent,
-                    false => color,
-                }
-            }),
+            color: own(file.color, usual.color, bodies),
+            accent: file.accent.unwrap_or(usual.accent),
             parts: file.parts.unwrap_or(usual.parts),
             bands: file.bands.unwrap_or(usual.bands),
             metal: file.metal.unwrap_or(usual.metal),
@@ -254,10 +279,18 @@ impl From<PropFile> for Prop {
             broken: file.broken.unwrap_or(usual.broken),
             open: file.open.unwrap_or(usual.open),
             filled: file.filled.unwrap_or(usual.filled),
-            top: file.top.unwrap_or(usual.top),
+            body: file.body.unwrap_or(usual.body),
+            top: usual.top,
+            top_color: own(
+                file.top_color,
+                usual.top_color,
+                &Topping::ALL.map(Topping::color),
+            ),
             thick: file.thick.unwrap_or(usual.thick),
             hang: file.hang.unwrap_or(usual.hang),
+            uneven: file.uneven.unwrap_or(usual.uneven),
             tufts: file.tufts.unwrap_or(usual.tufts),
+            litter: file.litter.unwrap_or(usual.litter),
             join_left: file.join_left.unwrap_or(usual.join_left),
             join_right: file.join_right.unwrap_or(usual.join_right),
             join_front: file.join_front.unwrap_or(usual.join_front),
@@ -283,26 +316,26 @@ impl Prop {
         let (size, color, accent, [parts, bands]): Usual = match kind {
             PropKind::Crate => (
                 [1.0, 1.0, 1.0],
-                [0.62, 0.33, 0.085],
-                [0.34, 0.125, 0.035],
-                [5, 1],
+                [0.050, 0.185, 0.20],
+                [0.56, 0.36, 0.175],
+                [5, 2],
             ),
             PropKind::Chest => (
                 [1.1, 0.9, 0.8],
-                [0.52, 0.20, 0.035],
-                [0.17, 0.21, 0.27],
-                [3, 2],
+                [0.105, 0.045, 0.125],
+                [0.55, 0.30, 0.06],
+                [4, 3],
             ),
             PropKind::Barrel => (
                 [0.8, 1.0, 0.8],
-                [0.50, 0.19, 0.04],
-                [0.055, 0.06, 0.07],
-                [14, 2],
+                [0.33, 0.185, 0.085],
+                [0.25, 0.105, 0.045],
+                [14, 4],
             ),
             PropKind::Drum => (
                 [0.6, 0.9, 0.6],
-                [0.58, 0.022, 0.018],
-                [0.80, 0.74, 0.62],
+                [0.020, 0.170, 0.36],
+                [0.74, 0.68, 0.55],
                 [1, 2],
             ),
             PropKind::Raft => (
@@ -331,26 +364,26 @@ impl Prop {
             ),
             PropKind::Block => (
                 [3.2, 1.6, 3.2],
-                [0.46, 0.47, 0.52],
-                [0.17, 0.46, 0.025],
+                Body::Bricks.color().to_array(),
+                MOSS.to_array(),
                 [0, 0],
             ),
             PropKind::IceBlock => (
                 [1.0, 1.0, 1.0],
                 [0.10, 0.50, 0.80],
-                [0.86, 0.93, 1.0],
-                [5, 0],
+                [0.75, 0.93, 1.0],
+                [0, 0],
             ),
             PropKind::Ruin => (
                 [1.4, 2.4, 1.6],
-                [0.45, 0.55, 0.55],
+                [0.52, 0.44, 0.34],
                 [0.13, 0.32, 0.04],
-                [3, 3],
+                [4, 3],
             ),
             PropKind::Brazier => (
                 [1.0, 1.4, 1.0],
-                [0.42, 0.42, 0.45],
-                [0.05, 0.055, 0.065],
+                [0.36, 0.34, 0.36],
+                [0.42, 0.155, 0.055],
                 [3, 2],
             ),
             PropKind::Torch => (
@@ -361,21 +394,21 @@ impl Prop {
             ),
             PropKind::Door => (
                 [1.8, 2.4, 0.55],
-                [0.46, 0.025, 0.018],
-                [0.47, 0.48, 0.52],
+                [0.040, 0.165, 0.130],
+                [0.52, 0.45, 0.37],
                 [5, 11],
             ),
             PropKind::Window => (
                 [1.9, 1.7, 0.9],
-                [0.27, 0.075, 0.025],
-                [0.035, 0.30, 0.46],
+                [0.62, 0.52, 0.38],
+                [0.60, 0.29, 0.030],
                 [3, 2],
             ),
             PropKind::Spikes => (
                 [2.0, 1.0, 0.5],
-                [0.46, 0.19, 0.045],
-                [0.75, 0.42, 0.03],
-                [5, 1],
+                [0.30, 0.16, 0.07],
+                [0.78, 0.20, 0.025],
+                [6, 2],
             ),
             PropKind::Domino => (
                 [0.56, 1.0, 0.14],
@@ -386,8 +419,8 @@ impl Prop {
             PropKind::Coin => (
                 [0.9, 0.9, 0.14],
                 [1.0, 0.44, 0.022],
-                [1.0, 0.56, 0.05],
-                [5, 1],
+                [1.0, 0.30, 0.030],
+                [6, 12],
             ),
         };
         let (wear, moss) = match kind {
@@ -397,6 +430,11 @@ impl Prop {
             PropKind::Block | PropKind::Brazier | PropKind::Trunk => (0.4, 0.5),
             PropKind::Rock | PropKind::Door => (0.4, 0.35),
             _ => (0.4, 0.0),
+        };
+        let top = match kind {
+            PropKind::Block => Topping::Grass,
+            PropKind::IceBlock => Topping::Snow,
+            _ => Topping::Bare,
         };
         Self {
             kind,
@@ -413,10 +451,17 @@ impl Prop {
             // Shutters are usually open.
             open: if kind == PropKind::Window { 1.0 } else { 0.0 },
             filled: !matches!(kind, PropKind::Barrel),
-            top: Topping::Grass,
-            thick: 0.26,
+            body: match kind {
+                PropKind::IceBlock => Body::Ice,
+                _ => Body::Bricks,
+            },
+            top,
+            top_color: top.color(),
+            thick: if kind == PropKind::Block { 0.26 } else { 0.12 },
             hang: 0.5,
-            tufts: 0.6,
+            uneven: 0.6,
+            tufts: if kind == PropKind::IceBlock { 0.0 } else { 0.6 },
+            litter: Litter::Usual,
             join_left: false,
             join_right: false,
             join_front: false,
@@ -429,9 +474,31 @@ impl Prop {
     pub fn topped(self, top: Topping) -> Self {
         Self {
             top,
-            accent: top.color(),
+            top_color: top.color(),
             ..self
         }
+    }
+
+    /// The same made of something else, in its usual color.
+    pub fn bodied(self, body: Body) -> Self {
+        Self {
+            body,
+            color: body.color(),
+            ..self
+        }
+    }
+
+    /// Whether something can lie on a thing of this kind.
+    pub fn takes_topping(kind: PropKind) -> bool {
+        matches!(
+            kind,
+            PropKind::Block
+                | PropKind::IceBlock
+                | PropKind::Rock
+                | PropKind::Jetty
+                | PropKind::Raft
+                | PropKind::Ruin
+        )
     }
 
     /// Whether [`Self::open`] moves anything.
@@ -453,6 +520,9 @@ impl Prop {
         let size = self.size.to_array().map(|part| number(part, 1.0));
         self.size = Vec3::from(size).clamp(Vec3::splat(0.04), Vec3::splat(60.0));
         self.thick = number(self.thick, 0.26);
+        if self.kind == PropKind::IceBlock {
+            self.body = Body::Ice;
+        }
         self.parts = self.parts.min(60);
         self.bands = self.bands.min(60);
         for part in [
@@ -461,6 +531,7 @@ impl Prop {
             &mut self.broken,
             &mut self.open,
             &mut self.hang,
+            &mut self.uneven,
             &mut self.tufts,
         ] {
             *part = number(*part, 0.0).clamp(0.0, 1.0);
@@ -703,6 +774,25 @@ fn built(mut world: DeferredWorld, context: HookContext) {
         .queue(move |world: &mut World| build_entity(world, entity));
 }
 
+/// Which skin a mesh of a thing shows.
+#[derive(Component, Clone, Copy)]
+struct Covered(shape::Skin);
+
+/// What one stands on where a mesh below a [`Prop`] is seen: its topping, or what
+/// the thing is made of. `Bare` is hard. `None` is no part of a thing.
+pub fn ground_of(world: &World, mesh: Entity) -> Option<Topping> {
+    let Covered(skin) = *world.get::<Covered>(mesh)?;
+    let part = world.get::<ChildOf>(mesh)?.parent();
+    let prop = world.get::<Prop>(world.get::<ChildOf>(part)?.parent())?;
+    let is_block = matches!(prop.kind, PropKind::Block | PropKind::IceBlock);
+    Some(match skin {
+        skin if prop.top.skin() == Some(skin) => prop.top,
+        shape::Skin::Soft if is_block && prop.body == Body::Earth => Topping::Earth,
+        shape::Skin::Ice => Topping::Ice,
+        _ => Topping::Bare,
+    })
+}
+
 fn build_entity(world: &mut World, entity: Entity) {
     let Some(prop) = world.get::<Prop>(entity).map(|prop| prop.sound()) else {
         return;
@@ -766,6 +856,7 @@ fn build_entity(world: &mut World, entity: Entity) {
             };
             world.spawn((
                 Name::new(format!("{skin:?}")),
+                Covered(skin),
                 MeshRenderer {
                     mesh: full,
                     material: look,

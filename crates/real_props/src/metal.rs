@@ -1,6 +1,6 @@
 //! Turned, cast and forged things: drums, dominoes, coins, torches and spikes.
 
-use std::f32::consts::{FRAC_PI_2, PI, TAU};
+use std::f32::consts::{FRAC_PI_2, TAU};
 
 use real_engine::prelude::*;
 
@@ -275,33 +275,58 @@ pub fn coin(prop: &Prop) -> Vec<Piece> {
             _ => prop.color,
         };
         shape.lathe(&line, sides, Skin::Gold, color, |up, out| {
-            Vec3::new(out.x, out.y, -up) * half
+            // Its edge has waves like a flower.
+            let wave = match out.length() > 0.94 {
+                true => 1.0 - 0.028 * (0.5 - 0.5 * (out.y.atan2(out.x) * 14.0).cos()),
+                false => 1.0,
+            };
+            Vec3::new(out.x * wave, out.y * wave, -up) * half
         });
         let points = prop.parts.clamp(3, 12) as usize;
         for sign in [-1.0, 1.0] {
-            // A star with sharp edges.
-            let mut star = Shape::new(true, 0);
-            let at = |step: usize, out: f32, up: f32| {
-                let turn = step as f32 / points as f32 * PI + FRAC_PI_2;
+            // A cut gem, seen from above.
+            let mut gem = Shape::new(true, 0);
+            let at = |step: f32, out: f32, up: f32| {
+                let turn = step / points as f32 * TAU + FRAC_PI_2;
                 Vec3::new(turn.cos() * out * sign, turn.sin() * out, sign * up) * half
             };
-            for step in 0..points * 2 {
-                let far = |step: usize| if step.is_multiple_of(2) { 0.60 } else { 0.29 };
-                let next = step + 1;
-                let (a, b) = (at(step, far(step), 0.62), at(next, far(next), 0.62));
-                let (low_a, low_b) = (
-                    at(step, far(step) * 1.06, 0.4),
-                    at(next, far(next) * 1.06, 0.4),
+            let light = |step: usize| 0.82 + 0.30 * ((step * 7 + 2) % 5) as f32 / 4.0;
+            for step in 0..points {
+                let own = step as f32;
+                let (outer, next) = (at(own, 0.58, 0.60), at(own + 1.0, 0.58, 0.60));
+                let (table, after) = (at(own + 0.5, 0.34, 1.05), at(own + 1.5, 0.34, 1.05));
+                let color = |step: usize| prop.accent * light(step);
+                gem.triangle(Skin::Gold, [outer, next, table], color(step));
+                gem.triangle(Skin::Gold, [table, next, after], color(step + 2));
+                gem.triangle(
+                    Skin::Gold,
+                    [at(0.0, 0.0, 1.05), table, after],
+                    prop.accent * 1.1,
                 );
-                star.triangle(Skin::Gold, [at(0, 0.0, 1.12), a, b], prop.accent);
-                star.triangle(Skin::Gold, [a, low_a, low_b], prop.color * 0.6);
-                star.triangle(Skin::Gold, [a, low_b, b], prop.color * 0.6);
+                let low = |step: f32| at(step, 0.60, 0.40);
+                let side = prop.color * 0.6;
+                gem.triangle(Skin::Gold, [outer, low(own), low(own + 1.0)], side);
+                gem.triangle(Skin::Gold, [outer, low(own + 1.0), next], side);
             }
             append(
                 &mut shape,
-                star.meshes[Skin::Gold as usize].faceted(),
+                gem.meshes[Skin::Gold as usize].faceted(),
                 Skin::Gold,
             );
+            // Pearls between it and the edge.
+            let pearls = prop.bands.min(32);
+            for pearl in 0..pearls {
+                let turn = (pearl as f32 + 0.5) / pearls as f32 * TAU;
+                let out = Vec3::new(turn.cos() * 0.685, turn.sin() * 0.685, sign * 0.45);
+                let large = half.x * 0.042;
+                shape.nail(
+                    out * half,
+                    Vec3::Z * sign,
+                    large,
+                    Skin::Gold,
+                    prop.color * 1.1,
+                );
+            }
         }
         shape.done(None)
     };
@@ -511,64 +536,75 @@ pub fn torch(prop: &Prop) -> Vec<Piece> {
     vec![Piece::still("Body", build(true), build(false)).solid(vec![solid])]
 }
 
+/// A plate with slots, out of which blades come in rows.
 pub fn spikes(prop: &Prop) -> Vec<Piece> {
     let size = prop.size;
     let half = size * 0.5;
-    let tall = size.y * 0.30;
+    let tall = size.y * 0.20;
     let points = prop.parts.clamp(1, 40) as usize;
-    let cap = (size.x * 0.10).min(size.z * 0.6);
-    let gap = (size.x - cap * 2.0) / points as f32;
+    let rows = prop.bands.clamp(1, 2) as usize;
+    let gap = size.x * 0.90 / points as f32;
+    let place = |point: usize| {
+        let z = match rows {
+            1 => 0.0,
+            _ => half.z * if point.is_multiple_of(2) { -0.36 } else { 0.36 },
+        };
+        Vec3::new(gap * (point as f32 + 0.5) - size.x * 0.45, 0.0, z)
+    };
+    let wide = (gap * 0.42).min(half.z * if rows == 1 { 0.62 } else { 0.42 });
+    let steel = Vec3::new(0.17, 0.19, 0.23);
     let beam = |fine: bool| {
         let mut shape = Shape::new(fine, prop.seed);
-        let long = Vec3::new(size.x - cap * 0.5, tall * 0.90, size.z * 0.86);
-        let wood = prop.wood(prop.color, 1.0);
-        let boards = 3;
-        for board in 0..boards {
-            let wide = long.z / boards as f32;
-            let z = wide * (board as f32 - 1.0);
-            let light = [0.95, 1.12, 0.86][board];
-            let one = Vec3::new(long.x, long.y, wide * 0.97);
-            shape.plank(
-                Vec3::new(0.0, tall * 0.47, z),
-                one,
-                Quat::IDENTITY,
-                wood.lit(light),
-            );
-        }
-        let steel = Vec3::new(0.10, 0.11, 0.13);
+        // Two beams lie below it, across.
+        let sleeper = Vec3::new(size.z, tall * 0.55, size.x * 0.10);
         for sign in [-1.0, 1.0] {
-            let middle = Vec3::new((half.x - cap * 0.5) * sign, tall * 0.5, 0.0);
-            let tone = Tone::new(Skin::Paint, prop.accent).edge(0.45);
-            let one = Vec3::new(cap, tall, size.z);
-            shape.board(one, 1, tone, |at| middle + at);
-            for front in [-1.0, 1.0] {
-                for up in [-0.24, 0.24] {
-                    let at = middle + Vec3::new(0.0, tall * up, half.z * front);
-                    shape.nail(at, Vec3::Z * front, cap * 0.15, Skin::Iron, steel * 2.2);
+            let at = Vec3::new(sign * half.x * 0.74, sleeper.y * 0.5, 0.0);
+            let turn = Quat::from_rotation_y(FRAC_PI_2);
+            shape.plank(at, sleeper, turn, prop.wood(prop.color, 1.0));
+        }
+        let plate = Vec3::new(size.x, tall * 0.50, size.z * 0.88);
+        let middle = UP * (tall - plate.y * 0.5);
+        shape.board(plate, 1, prop.iron(steel * 0.75), |at| {
+            // Its long sides slope down.
+            let slope = 1.0 - 0.10 * (at.y / plate.y + 0.5);
+            middle + at * Vec3::new(1.0 - (1.0 - slope) * 0.3, 1.0, slope)
+        });
+        // Painted strokes warn along both edges.
+        let strokes = shape.many(11, 7);
+        let paint = Tone::new(Skin::Paint, prop.accent).edge(0.2);
+        for stroke in 0..strokes {
+            for sign in [-1.0, 1.0] {
+                let one = size.x * 0.94 / strokes as f32;
+                let x = one * (stroke as f32 + 0.5) - size.x * 0.47;
+                let bar = Vec3::new(one * 0.42, plate.y * 0.92, size.z * 0.014);
+                let at = Vec3::new(x, middle.y, sign * size.z * 0.418);
+                shape.board(bar, 1, paint, |local| {
+                    at + Vec3::new(
+                        local.x + local.y * 0.7,
+                        local.y,
+                        local.z - sign * local.y / plate.y * size.z * 0.044,
+                    )
+                });
+            }
+        }
+        for point in 0..points {
+            let foot = place(point) + UP * tall;
+            let rim = Vec3::new(wide * 2.25, tall * 0.10, wide * 2.25);
+            let turn = Quat::from_rotation_y(FRAC_PI_2 * 0.5);
+            let dark = Tone::new(Skin::Paint, Vec3::splat(0.012)).edge(0.0);
+            shape.board(rim, 1, prop.iron(steel * 1.15), |at| {
+                foot + turn * at * 0.78
+            });
+            let hole = Vec3::new(wide * 1.45, tall * 0.13, wide * 1.45);
+            shape.board(hole, 1, dark, |at| foot + turn * at * 0.78);
+        }
+        if prop.metal {
+            for x in [-1.0, 1.0] {
+                for z in [-1.0, 1.0] {
+                    let at = Vec3::new(x * half.x * 0.94, tall, z * half.z * 0.66);
+                    shape.nail(at, UP, size.z * 0.045, Skin::Iron, steel * 2.0);
                 }
             }
-            // Bands around the beam.
-            if prop.bands > 0 && prop.metal {
-                let middle = Vec3::new(size.x * 0.22 * sign, tall * 0.48, 0.0);
-                let band = Vec3::new(cap * 0.42, tall * 0.99, size.z * 0.93);
-                shape.board(band, 1, prop.iron(steel), |at| middle + at);
-            }
-        }
-        // A collar around each hole.
-        for point in 0..points {
-            let x = -half.x + cap + gap * (point as f32 + 0.5);
-            let wide = (gap * 0.5).min(size.z * 0.42) * 0.52;
-            let line = [
-                (0.0, wide),
-                (tall * 0.10, wide * 0.94),
-                (tall * 0.13, wide * 0.7),
-                (0.0, wide * 0.6),
-            ];
-            let sides = shape.many(14, 6);
-            let foot = Vec3::new(x, tall * 0.92, 0.0);
-            shape.turned(foot, Quat::IDENTITY, &line, sides, Skin::Iron, |_, _| {
-                steel * 1.5
-            });
         }
         shape.done(Some(0.0))
     };
@@ -576,43 +612,32 @@ pub fn spikes(prop: &Prop) -> Vec<Piece> {
     let build = |fine: bool| {
         let mut shape = Shape::new(fine, prop.seed ^ 0x77);
         for point in 0..points {
-            let x = -half.x + cap + gap * (point as f32 + 0.5);
-            let wide = (gap * 0.5).min(size.z * 0.42) * 0.42;
-            let own = if points > 1 {
-                shape.dice.between(0.93, 1.0)
-            } else {
-                1.0
+            let own = match points {
+                1 => 1.0,
+                _ => shape.dice.between(0.90, 1.0),
             };
+            // Four sharp sides, with a waist below the head and a painted tip.
             let line = [
                 (0.0, 0.0),
-                (0.0, 0.74),
-                (0.44, 0.72),
-                (0.47, 1.12),
-                (0.50, 1.20),
-                (0.74, 0.66),
+                (0.0, 0.86),
+                (0.34, 0.66),
+                (0.46, 0.90),
+                (0.76, 0.40),
                 (1.0, 0.0),
             ];
             let line = line.map(|(up, out)| (up * rise * own, out * wide));
-            let foot = Vec3::new(x, tall * 0.6, 0.0);
-            let turn = Quat::from_rotation_y(shape.dice.about(0.4));
-            let steel = Vec3::new(0.24, 0.26, 0.30);
-            // Eight flat sides.
-            let mut one = Shape::new(true, point as u32);
-            one.turned(foot, turn, &line, 8, Skin::Iron, |row, side| {
-                steel * [0.6, 0.6, 1.5, 1.9, 1.0, 1.35][row] * [1.0, 0.86][side % 2]
-            });
-            append(
-                &mut shape,
-                one.meshes[Skin::Iron as usize].faceted(),
-                Skin::Iron,
-            );
-            // Thorns below its head.
-            for thorn in 0..shape.many(6, 3) {
-                let around = thorn as f32 * 2.1;
-                let out = Vec3::new(around.cos(), 0.25, around.sin()).normalize();
-                let at = foot + UP * rise * (0.22 + 0.07 * (thorn % 3) as f32) + out * wide * 0.55;
-                let line = [(at, wide * 0.24), (at + out * wide * 0.72, wide * 0.01)];
-                shape.tube(&line, 4, Skin::Iron, |_| steel * 1.5);
+            let foot = place(point) + UP * tall * 0.6;
+            let turn = Quat::from_rotation_y(shape.dice.about(0.12));
+            for (skin, from, to) in [(Skin::Iron, 0, 5), (Skin::Paint, 4, 6)] {
+                let mut one = Shape::new(true, point as u32);
+                one.turned(foot, turn, &line[from..to], 4, skin, |row, side| {
+                    let light = [1.0, 0.72][side % 2];
+                    match skin {
+                        Skin::Paint => prop.accent * light,
+                        _ => steel * [0.6, 1.1, 1.8, 1.5][row] * light,
+                    }
+                });
+                append(&mut shape, one.meshes[skin as usize].faceted(), skin);
             }
         }
         let rust = prop.wear;
@@ -624,7 +649,12 @@ pub fn spikes(prop: &Prop) -> Vec<Piece> {
         shape.done(None)
     };
     let beam_size = Vec3::new(size.x, tall, size.z);
-    let points_size = Vec3::new(size.x - cap * 2.0, rise, size.z * 0.4);
+    let points_size = Vec3::new(
+        size.x * 0.92,
+        rise,
+        size.z * if rows == 1 { 0.4 } else { 0.7 },
+    );
+    let middle = UP * (tall * 0.6 + rise * 0.5);
     vec![
         Piece::still("Beam", beam(true), beam(false))
             .solid(vec![Solid::Box(beam_size, UP * tall * 0.5)]),
@@ -632,9 +662,6 @@ pub fn spikes(prop: &Prop) -> Vec<Piece> {
             motion: Motion::Slide(Vec3::NEG_Y * (rise + tall * 0.1)),
             ..Piece::still("Points", build(true), build(false))
         }
-        .solid(vec![Solid::Box(
-            points_size,
-            UP * (tall * 0.6 + rise * 0.5),
-        )]),
+        .solid(vec![Solid::Box(points_size, middle)]),
     ]
 }

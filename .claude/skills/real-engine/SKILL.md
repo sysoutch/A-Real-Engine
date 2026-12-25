@@ -92,19 +92,21 @@ written as in a scene file, which is RON:
 - Models and prefabs of the project are placed with `prefab`, such as
   `models/chest.glb`. `prefab_get` lists them and shows what is in one.
 - Things for games are built in and need no model file: "Crate", "Chest", "Barrel", "Metal drum", "Rock",
-  "Grass block", "Ice block", "Coin", "Torch", "Fire bowl", "Door", "Window", "Spikes", "Ruin", "Bare tree", "Raft",
+  "Grass block", "Snow block", "Earth platform", "Stone platform", "Wooden platform", "Ice block", "Coin", "Torch", "Fire bowl", "Door", "Window", "Spikes", "Ruin", "Bare tree", "Raft",
   "Jetty" and "Domino". Look there before making a model. Change the component `Prop` (kind, seed, size,
   color, accent, parts, bands, metal, wear, moss, broken, open, filled, solid); a wrong kind of thing is
   worse than a changed color, and `parts` counts boards, bricks or logs. They stand on the ground at their
   object and look to negative Z. Lids, doors, shutters and spikes move by themselves when a script sets `open`:
   `door:set("Prop", { open = 1 })`. They bring their own collision, which an object with a `Collider` of
-  its own does not get. Platforms are the kind Block: set `top` (Bare, Grass, Snow, Sand, Earth, Moss, Slabs, Planks,
-  Ice, Lava), `thick`, `hang`, `tufts` and `accent` for its color, change `size` and never the scale, and set
+  its own does not get. Platforms are the kind Block: set `body` (Bricks, Stone, Earth, Wood, Ice)
+  and `top` (Bare, Grass, Snow, Sand, Earth, Moss, Slabs, Planks, Ice, Lava, Leaves), `top_color`, `thick`, `hang`, `uneven`,
+  `litter` (Usual, Grass, Flowers, Pebbles, Leaves, Mushrooms, Icicles, Crystals) and `tufts` for how much of it. The same
+  toppings lie on Rock, Jetty, Raft, Ruin and IceBlock, and footsteps know them. Change `size` and never the scale, and set
   `join_left`, `join_right`, `join_front` or `join_back` where another block goes on side by side. Give a `RigidBody` to let one fall. Embers have no flame: add a fire effect and a light.
-- People and enemies: "Person", "Hiker", "Farmer", "Wizard", "Strong person", "Child", "Crab" and "Spiky ball".
+- People and enemies: "Person", "Explorer", "Hiker", "Farmer", "Wizard", "Strong person", "Child", "Crab" and "Spiky ball".
   Change the component `Figure` (kind Person, Crab or Chaser, height, width, head, color, accent, hair
-  None/Short/Long/Tail/Curly, hair_color, hat None/Cap/Straw/Pointed, hat_color, shirt, sleeves, trousers,
-  shoes, backpack). They bring their movements: an `AnimationPlayer` or `AnimationStates` on the same object
+  None/Short/Long/Tail/Curly, hair_color, hat None/Cap/Straw/Pointed/Goggles, hat_color, shirt, sleeves, trousers,
+  shoes, boots, vest, vest_color, scarf, scarf_color, bag None/Backpack/Satchel, bag_color, eyes, freckles). They bring their movements: an `AnimationPlayer` or `AnimationStates` on the same object
   has `model: "Person"` (Idle, Walk, Run, Jump, Cheer, Sit, Wave) or `model: "Crab"` (Idle, Walk, Snap).
   They have no collision of their own. 3D presets use a Person called `Figure` inside `Player`.
 - `model_save` writes a thing or figure as a `.glb`, only for people who want the file.

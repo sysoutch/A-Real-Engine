@@ -135,8 +135,7 @@ fn things() -> Vec<Thing> {
             "hero",
             Made::Figure(Figure {
                 height: 1.97,
-                backpack: true,
-                ..Figure::default()
+                ..Figure::default().explorer()
             }),
             [[-1.0, 0.0, -1.0], [1.0, 1.97, 1.0]],
             &coins,

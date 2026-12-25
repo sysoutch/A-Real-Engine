@@ -8,7 +8,7 @@ use real_engine::prelude::*;
 
 use super::body::{between, only, rise, Body, Part, Shares};
 use super::field::{ball, cut, egg, join, limb, slab, touch};
-use super::{Figure, Hair, Hat};
+use super::{wear, Bag, Figure, Hair, Hat};
 use crate::shape::{noise, Shape, Skin};
 
 /// How tall the description is, up to the top of a cap.
@@ -41,8 +41,8 @@ pub const PARENTS: [Option<usize>; 11] = [
     Some(9),
 ];
 
-const SHOULDER: Vec3 = Vec3::new(0.190, 1.120, 0.0);
-const ELBOW: Vec3 = Vec3::new(0.262, 0.885, 0.0);
+pub const SHOULDER: Vec3 = Vec3::new(0.190, 1.120, 0.0);
+pub const ELBOW: Vec3 = Vec3::new(0.262, 0.885, 0.0);
 const WRIST: Vec3 = Vec3::new(0.322, 0.680, -0.012);
 const HIP: Vec3 = Vec3::new(0.092, 0.690, 0.0);
 const KNEE: Vec3 = Vec3::new(0.100, 0.385, -0.004);
@@ -69,7 +69,7 @@ pub fn joints(figure: &Figure) -> [Vec3; 11] {
 }
 
 /// How wide the body is. Usual is 1.
-fn wide(figure: &Figure) -> f32 {
+pub fn wide(figure: &Figure) -> f32 {
     figure.width
 }
 
@@ -77,7 +77,7 @@ fn head_weights(at: Vec3) -> Shares {
     between(1, 2, rise(at.y, HEAD.y - 0.03, HEAD.y + 0.06))
 }
 
-fn trunk_weights(at: Vec3) -> Shares {
+pub fn trunk_weights(at: Vec3) -> Shares {
     let chest = rise(at.y, 0.74, 0.94);
     // Its shoulders go along with the arms a little.
     let arm = rise(at.x.abs(), 0.15, 0.30) * rise(at.y, 0.90, 1.02) * 0.65;
@@ -119,7 +119,7 @@ fn leg_weights(at: Vec3) -> Shares {
 }
 
 /// Both sides are alike.
-fn mirrored(at: Vec3) -> Vec3 {
+pub fn mirrored(at: Vec3) -> Vec3 {
     Vec3::new(at.x.abs(), at.y, at.z)
 }
 
@@ -128,15 +128,22 @@ fn skull(at: Vec3) -> f32 {
     let mut far = egg(
         at,
         Vec3::new(0.0, 1.560, 0.004),
-        Vec3::new(0.262, 0.272, 0.250),
+        Vec3::new(0.258, 0.278, 0.250),
     );
     far = join(
         far,
         ball(side, Vec3::new(0.100, 1.440, -0.108), 0.128),
         0.12,
     );
-    far = join(far, ball(at, Vec3::new(0.0, 1.392, -0.112), 0.106), 0.09);
-    far
+    // A broad jaw with a chin.
+    let jaw = egg(
+        at,
+        Vec3::new(0.0, 1.400, -0.080),
+        Vec3::new(0.150, 0.098, 0.130),
+    );
+    far = join(far, jaw, 0.08);
+    let chin = ball(at, Vec3::new(0.0, 1.345, -0.168), 0.040);
+    join(far, chin, 0.07)
 }
 
 fn head(at: Vec3) -> f32 {
@@ -144,20 +151,20 @@ fn head(at: Vec3) -> f32 {
     let mut far = skull(at);
     let nose = egg(
         at,
-        Vec3::new(0.0, 1.492, -0.268),
-        Vec3::new(0.043, 0.038, 0.046),
+        Vec3::new(0.0, 1.488, -0.262),
+        Vec3::new(0.034, 0.026, 0.040),
     );
     far = join(far, nose, 0.022);
     // Ears with a dent.
     let ear = egg(
         side,
-        Vec3::new(0.276, 1.505, 0.016),
-        Vec3::new(0.034, 0.074, 0.056),
+        Vec3::new(0.266, 1.512, 0.020),
+        Vec3::new(0.028, 0.058, 0.044),
     );
     let dent = egg(
         side,
-        Vec3::new(0.310, 1.507, -0.008),
-        Vec3::new(0.022, 0.046, 0.034),
+        Vec3::new(0.294, 1.514, 0.002),
+        Vec3::new(0.018, 0.036, 0.027),
     );
     far = join(far, cut(ear, dent, 0.014), 0.022);
     let neck = limb(
@@ -169,7 +176,7 @@ fn head(at: Vec3) -> f32 {
 }
 
 /// The chest and the belly, below the shirt.
-fn trunk(at: Vec3, wide: f32) -> f32 {
+pub fn trunk(at: Vec3, wide: f32) -> f32 {
     // Flatter than wide.
     let at = Vec3::new(at.x / wide.sqrt(), at.y, at.z / (0.80 * wide));
     let side = mirrored(at);
@@ -201,16 +208,42 @@ pub fn build(figure: &Figure, fine: bool) -> Body {
     clothes(&mut body, figure);
     arms(&mut body, figure);
     legs(&mut body, figure);
-    if figure.backpack {
-        backpack(&mut body, figure);
+    if figure.vest {
+        wear::vest(&mut body, figure);
+    }
+    if figure.scarf {
+        wear::scarf(&mut body, figure);
+    }
+    if figure.boots {
+        wear::boots(&mut body, figure);
+    }
+    match figure.bag {
+        Bag::None => {}
+        Bag::Backpack => backpack(&mut body, figure),
+        Bag::Satchel => wear::satchel(&mut body, figure),
     }
     body
 }
 
 /// Cloth is not quite even.
-fn cloth(color: Vec3, at: Vec3) -> Vec3 {
+pub fn cloth(color: Vec3, at: Vec3) -> Vec3 {
     color * (1.0 + 0.045 * noise(at * 16.0) + 0.05 * noise(at * 5.0))
 }
+
+/// Where the small spots on cheeks and nose are.
+const FRECKLES: [(f32, f32); 11] = [
+    (-0.158, 1.478),
+    (-0.128, 1.462),
+    (-0.098, 1.476),
+    (-0.142, 1.440),
+    (-0.108, 1.436),
+    (0.100, 1.472),
+    (0.130, 1.480),
+    (0.160, 1.466),
+    (0.118, 1.442),
+    (0.150, 1.436),
+    (0.030, 1.520),
+];
 
 fn face(body: &mut Body, figure: &Figure) {
     let skin = figure.color;
@@ -218,7 +251,7 @@ fn face(body: &mut Body, figure: &Figure) {
         skin: Skin::Soft,
         low: Vec3::new(-0.32, 1.13, -0.32),
         high: Vec3::new(0.32, 1.84, 0.27),
-        cell: body.cell(0.024, 0.072),
+        cell: body.cell(if figure.freckles { 0.013 } else { 0.024 }, 0.072),
         distance: head,
         color: |at: Vec3, _: Vec3| {
             let side = mirrored(at);
@@ -226,8 +259,18 @@ fn face(body: &mut Body, figure: &Figure) {
             let cheek = glow(Vec3::new(0.150, 1.440, -0.200), 0.105);
             let nose = glow(Vec3::new(0.0, 1.490, -0.310), 0.060);
             let ear = glow(Vec3::new(0.300, 1.505, 0.0), 0.075);
-            let warm = skin * Vec3::new(1.02, 0.60, 0.52);
-            skin.lerp(warm, (cheek * 0.85 + nose * 0.75 + ear * 0.6).min(0.8))
+            let warm = (cheek * 0.70 + nose * 0.22 + ear * 0.5).min(0.7);
+            let spots = if figure.freckles && at.z < 0.0 {
+                let near = |(x, y): &(f32, f32)| {
+                    let far = Vec2::new(at.x - x, at.y - y).length();
+                    (1.0 - far / 0.015).max(0.0)
+                };
+                FRECKLES.iter().map(near).fold(0.0, f32::max)
+            } else {
+                0.0
+            };
+            let color = skin.lerp(skin * Vec3::new(1.02, 0.60, 0.52), warm);
+            color * Vec3::ONE.lerp(Vec3::new(0.62, 0.42, 0.34), (spots * 1.6).min(1.0))
         },
         weigh: head_weights,
     });
@@ -258,20 +301,27 @@ fn face(body: &mut Body, figure: &Figure) {
         };
         eye(
             Vec3::Z * 0.004,
-            Vec3::new(0.056, 0.074, 0.026),
+            Vec3::new(0.060, 0.066, 0.026),
             white,
             detail,
         );
         let dark = Vec3::new(0.018, 0.012, 0.012);
-        let inward = -sign * 0.010;
+        let inward = -sign * 0.008;
         let ahead = if body.fine { 0.0 } else { 0.004 };
+        // A colored ring around a pupil.
+        let iris = Vec3::new(inward, -0.006, -0.012 - ahead);
+        let edge = figure.eyes * 0.30;
+        eye(iris, Vec3::new(0.0395, 0.0500, 0.0165), edge, detail);
+        let inner = iris + Vec3::new(0.0, -0.002, -0.0030);
         eye(
-            Vec3::new(inward, -0.004, -0.013 - ahead),
-            Vec3::new(0.034, 0.047, 0.0165),
-            dark,
+            inner,
+            Vec3::new(0.0335, 0.0435, 0.0158),
+            figure.eyes,
             detail,
         );
-        let glint = Vec3::new(inward - 0.011, 0.016, -0.027 - ahead);
+        let pupil = iris + Vec3::new(0.0, 0.002, -0.0062);
+        eye(pupil, Vec3::new(0.0195, 0.0265, 0.0140), dark, detail);
+        let glint = Vec3::new(inward - 0.013, 0.014, -0.0285 - ahead);
         let small = detail.min(6);
         eye(
             glint,
@@ -293,9 +343,9 @@ fn face(body: &mut Body, figure: &Figure) {
         let line: Vec<(Vec3, f32)> = (0..=steps)
             .map(|step| {
                 let part = step as f32 / steps as f32;
-                let x = sign * (0.042 + 0.108 * part);
-                let y = 1.652 + 0.024 * (part * PI * 0.85).sin() - 0.004 * part;
-                let thick = 0.0155 * (1.0 - 0.55 * (part * 2.0 - 1.0).abs().powi(3));
+                let x = sign * (0.048 + 0.104 * part);
+                let y = 1.650 + 0.020 * (part * PI * 0.85).sin() - 0.004 * part;
+                let thick = 0.0190 * (1.0 - 0.55 * (part * 2.0 - 1.0).abs().powi(3));
                 (front(x, y) + Vec3::NEG_Z * 0.002, thick)
             })
             .collect();
@@ -306,9 +356,9 @@ fn face(body: &mut Body, figure: &Figure) {
     let mouth: Vec<(Vec3, f32)> = (0..=steps)
         .map(|step| {
             let part = step as f32 / steps as f32 * 2.0 - 1.0;
-            let y = 1.392 + 0.030 * part * part + 0.004 * part;
+            let y = 1.396 + 0.032 * part * part + 0.009 * part;
             let thick = 0.0082 * (1.0 - 0.5 * part.abs().powi(4));
-            (front(part * 0.074, y), thick)
+            (front(part * 0.088, y), thick)
         })
         .collect();
     let lips = skin * Vec3::new(0.32, 0.10, 0.09);
@@ -317,7 +367,7 @@ fn face(body: &mut Body, figure: &Figure) {
 }
 
 /// Where hair grows, before anything is taken away.
-fn scalp(at: Vec3) -> f32 {
+pub fn scalp(at: Vec3) -> f32 {
     egg(
         at,
         Vec3::new(0.0, 1.580, 0.020),
@@ -329,7 +379,7 @@ fn hair(body: &mut Body, figure: &Figure) {
     if figure.hair == Hair::None {
         return;
     }
-    let has_hat = figure.hat != Hat::None;
+    let has_hat = !matches!(figure.hat, Hat::None | Hat::Goggles);
     let seed = figure.seed as f32 * 3.7;
     // Locks that fall over the forehead.
     let mut dice = real_engine::dice::Dice::new(figure.seed ^ 0x4A1);
@@ -342,6 +392,19 @@ fn hair(body: &mut Body, figure: &Figure) {
             let end = Vec3::new(turn.sin() * 0.262, 0.0, -turn.cos() * 0.250);
             let down = 1.700 - 0.055 * part.abs() - dice.between(0.0, 0.035);
             [(from, 0.050), (end.with_y(down), 0.030)]
+        })
+        .collect();
+    // Some stand up at the top and the back.
+    let tufts: Vec<[(Vec3, f32); 2]> = (0..9)
+        .map(|tuft| {
+            let turn = tuft as f32 * 2.399_963 + 0.6;
+            let out = 0.05 + 0.021 * tuft as f32;
+            let flat = Vec3::new(turn.sin() * out, 0.0, 0.05 + turn.cos() * out);
+            let up = 1.580 + 0.262 * (1.0 - (out / 0.284).powi(2)).max(0.0).sqrt();
+            let lean = Vec3::new(turn.sin() * 0.7 + part_at * 4.0, 1.0, 0.9).normalize();
+            let long = dice.between(0.055, 0.095);
+            let foot = flat.with_y(up);
+            [(foot, 0.046), (foot + lean * long, 0.010)]
         })
         .collect();
     // Balls all over the head for curls.
@@ -381,6 +444,9 @@ fn hair(body: &mut Body, figure: &Figure) {
                 if !has_hat {
                     for [from, to] in &locks {
                         far = join(far, limb(at, *from, *to), 0.022);
+                    }
+                    for [from, to] in &tufts {
+                        far = join(far, limb(at, *from, *to), 0.030);
                     }
                 }
             }
@@ -492,6 +558,7 @@ fn hat(body: &mut Body, figure: &Figure) {
     };
     match figure.hat {
         Hat::None => return,
+        Hat::Goggles => return wear::goggles(body, figure),
         Hat::Cap => {
             const THICK: f32 = 0.0085;
             let edge = |z: f32| LOW - z * TILT - 0.004;
@@ -672,7 +739,7 @@ fn clothes(body: &mut Body, figure: &Figure) {
         far = -join(-far, -(0.772 - at.y), 0.026);
         far = join(far, sleeve(at), 0.035);
         // Room for the neck.
-        cut(far, ball(at, Vec3::new(0.0, 1.300, -0.02), 0.112), 0.02)
+        cut(far, ball(at, Vec3::new(0.0, 1.300, -0.042), 0.110), 0.02)
     };
     let high = Vec3::new(shoulder.x + 0.26, 1.28, 0.24 * wide.max(1.0));
     body.soft(Part {
@@ -707,7 +774,8 @@ fn clothes(body: &mut Body, figure: &Figure) {
     });
     // The collar: two flaps that are open at the front.
     let mut shape = Shape::new(body.fine, figure.seed);
-    for sign in [-1.0, 1.0] {
+    let collar: &[f32] = if figure.scarf { &[] } else { &[-1.0, 1.0] };
+    for &sign in collar {
         let flap = |u: f32, v: f32| {
             let u = if sign > 0.0 { u } else { 1.0 - u };
             let from = 0.10 + v * 0.40;
@@ -725,7 +793,7 @@ fn clothes(body: &mut Body, figure: &Figure) {
     let front =
         |x: f32, y: f32| touch(Vec3::new(x, y, -0.6), Vec3::Z, |at| trunk(at, wide) - 0.012);
     let pale = Vec3::new(0.85, 0.85, 0.80);
-    if !figure.backpack || body.fine {
+    if figure.bag != Bag::Backpack || body.fine {
         for button in 0..3 {
             let at = front(0.0, 1.130 - button as f32 * 0.075);
             shape.nail(at + Vec3::Z * 0.002, Vec3::NEG_Z, 0.0125, Skin::Paint, pale);
@@ -885,18 +953,20 @@ fn legs(body: &mut Body, figure: &Figure) {
     for sign in [-1.0, 1.0] {
         let bone = if sign < 0.0 { 8 } else { 10 };
         let middle = Vec3::new(ankle.x * sign, 0.0, 0.0);
-        body.soft(Part {
-            skin: Skin::Soft,
-            low: middle + Vec3::new(-0.11, 0.13, -0.11),
-            high: middle + Vec3::new(0.11, 0.24, 0.11),
-            cell: body.cell(0.022, 0.066),
-            distance: |at: Vec3| {
-                let out = Vec2::new(at.x - middle.x, at.z).length() - 0.095;
-                -join(-out, -((at.y - 0.187).abs() - 0.029), 0.016)
-            },
-            color: |at: Vec3, _: Vec3| cloth(cuff, at),
-            weigh: |_| only(bone),
-        });
+        if !figure.boots {
+            body.soft(Part {
+                skin: Skin::Soft,
+                low: middle + Vec3::new(-0.11, 0.13, -0.11),
+                high: middle + Vec3::new(0.11, 0.24, 0.11),
+                cell: body.cell(0.022, 0.066),
+                distance: |at: Vec3| {
+                    let out = Vec2::new(at.x - middle.x, at.z).length() - 0.095;
+                    -join(-out, -((at.y - 0.187).abs() - 0.029), 0.016)
+                },
+                color: |at: Vec3, _: Vec3| cloth(cuff, at),
+                weigh: |_| only(bone),
+            });
+        }
         let foot = |at: Vec3| {
             let shaft = limb(
                 at,
@@ -920,7 +990,7 @@ fn legs(body: &mut Body, figure: &Figure) {
             skin: Skin::Soft,
             low: middle + Vec3::new(-0.125, 0.0, -0.25),
             high: middle + Vec3::new(0.125, 0.22, 0.13),
-            cell: body.cell(0.022, 0.066),
+            cell: body.cell(0.016, 0.066),
             distance: |at: Vec3| {
                 // The sole stands out a little.
                 let sole = foot(at.with_y(at.y.max(0.040))) - thick;
@@ -928,13 +998,18 @@ fn legs(body: &mut Body, figure: &Figure) {
                 let boot = foot(at);
                 -join(-join(boot, sole, 0.004), -(-at.y), 0.016)
             },
-            color: |at: Vec3, _: Vec3| match at.y < 0.034 {
-                true => leather * 0.34,
-                false => leather * (1.0 + 0.10 * noise(at * 22.0) + 0.18 * rise(-at.z, 0.12, 0.20)),
+            color: |at: Vec3, _: Vec3| {
+                // Shoes have pale soles, and boots dark ones.
+                let sole = match figure.boots {
+                    true => leather * 0.34,
+                    false => Vec3::new(0.62, 0.58, 0.50),
+                };
+                let light = 1.0 + 0.10 * noise(at * 22.0) + 0.18 * rise(-at.z, 0.12, 0.20);
+                sole.lerp(leather * light, rise(at.y, 0.024, 0.042))
             },
             weigh: |_| only(bone),
         });
-        if body.fine {
+        if body.fine && !figure.boots {
             let mut shape = Shape::new(true, figure.seed);
             for lace in 0..3 {
                 let part = lace as f32 / 2.0;
@@ -956,8 +1031,8 @@ fn legs(body: &mut Body, figure: &Figure) {
 
 fn backpack(body: &mut Body, figure: &Figure) {
     let wide = wide(figure);
-    let canvas = figure.shoes * Vec3::new(1.05, 0.95, 0.85);
-    let leather = figure.shoes * 0.62;
+    let canvas = figure.bag_color;
+    let leather = figure.shoes * 0.75;
     let back = 0.135 * wide;
     let at_back = |x: f32, y: f32, z: f32| Vec3::new(x, y, back + z);
     let pack = |at: Vec3| {
@@ -1005,7 +1080,7 @@ fn backpack(body: &mut Body, figure: &Figure) {
         weigh: |_| only(1),
     });
     // A rolled blanket on top.
-    let roll = figure.hat_color.lerp(Vec3::new(0.35, 0.10, 0.06), 0.55);
+    let roll = canvas.lerp(Vec3::new(0.62, 0.20, 0.05), 0.75);
     let (left, right) = (at_back(-0.175, 1.228, 0.075), at_back(0.175, 1.228, 0.075));
     body.soft(Part {
         skin: Skin::Soft,

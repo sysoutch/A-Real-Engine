@@ -291,6 +291,7 @@ fn look(world: &mut World, tires: &mut Tires, car: &Car, wheel: &WheelState, tra
         color: Vec3::splat(0.2),
         point: wheel.point,
         normal: wheel.normal,
+        deep: false,
     }));
 }
 

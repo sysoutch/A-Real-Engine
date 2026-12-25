@@ -1671,6 +1671,11 @@ fn a_thing_from_numbers_is_changed_and_written_as_a_model() {
     let door: real_props::Prop = door.unwrap().into_rust().unwrap();
     assert_eq!(door, real_props::Prop::of(real_props::PropKind::Door));
     assert!(of("(kind: Chest)", "(kind: Chest, open: 1.0)").is_none());
+    // So do another topping and another body.
+    let snow = of("(kind: Block)", "(kind: Block, body: Earth, top: Snow)");
+    let snow: real_props::Prop = snow.unwrap().into_rust().unwrap();
+    assert_eq!(snow.top_color, real_props::Topping::Snow.color());
+    assert_eq!(snow.body, real_props::Body::Earth);
 }
 
 #[test]

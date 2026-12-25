@@ -11,7 +11,7 @@ use std::path::Path;
 
 use real_engine::model::Model;
 use real_engine::prelude::Vec3;
-use real_props::{Figure, FigureKind, Hair, Hat, Prop, PropKind, Topping};
+use real_props::{Bag, Body, Figure, FigureKind, Hair, Hat, Litter, Prop, PropKind, Topping};
 
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
@@ -68,6 +68,36 @@ fn main() {
             prop.model(low)
         });
     }
+    for body in Body::ALL {
+        let prop = block.bodied(body);
+        write(format!("body_{body:?}").to_lowercase(), &|low| {
+            prop.model(low)
+        });
+    }
+    for litter in Litter::ALL {
+        let prop = Prop { litter, ..block };
+        write(format!("litter_{litter:?}").to_lowercase(), &|low| {
+            prop.model(low)
+        });
+    }
+    // Toppings on other things than blocks.
+    for kind in [
+        PropKind::Rock,
+        PropKind::Jetty,
+        PropKind::Raft,
+        PropKind::Ruin,
+        PropKind::IceBlock,
+    ] {
+        for top in [
+            Topping::Grass,
+            Topping::Snow,
+            Topping::Sand,
+            Topping::Leaves,
+        ] {
+            let prop = Prop::of(kind).topped(top);
+            write(format!("{kind:?}_{top:?}"), &|low| prop.model(low));
+        }
+    }
     // A long one, a small one, and two that go on in each other.
     let sized = |x: f32, y: f32, z: f32| Prop {
         size: Vec3::new(x, y, z),
@@ -112,6 +142,8 @@ fn main() {
         (Hair::Curly, Hat::None, dark, black, green, false, 1.1),
         (Hair::Long, Hat::Pointed, pale, cream, plum, true, 1.0),
     ];
+    let hero = usual.explorer();
+    write("hero".into(), &|low| hero.model(low));
     for (index, (hair, hat, color, hair_color, shirt, sleeves, width)) in
         looks.into_iter().enumerate()
     {
@@ -120,7 +152,7 @@ fn main() {
         } else {
             Vec3::new(0.80, 0.56, 0.20)
         };
-        let backpack = index % 2 == 1;
+        let bag = [Bag::None, Bag::Backpack, Bag::Satchel][index % 3];
         let figure = Figure {
             hair,
             hat,
@@ -130,7 +162,12 @@ fn main() {
             shirt,
             sleeves,
             width,
-            backpack,
+            bag,
+            boots: index % 2 == 1,
+            vest: index % 3 == 2,
+            scarf: index == 4,
+            eyes: [usual.eyes, green * 1.5, plum][index % 3],
+            freckles: index == 2,
             ..usual
         };
         write(format!("person_{}", index + 1), &|low| figure.model(low));

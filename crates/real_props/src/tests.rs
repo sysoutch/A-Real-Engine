@@ -38,6 +38,12 @@ fn every_thing_is_as_large_as_asked_for() {
 
 fn check(kind: PropKind) {
     let usual = Prop::of(kind);
+    let covered = Prop {
+        size: usual.size * Vec3::new(3.0, 1.0, 0.7),
+        join_left: true,
+        litter: Litter::Icicles,
+        ..usual.topped(Topping::Leaves)
+    };
     let old = Prop {
         broken: 1.0,
         wear: 1.0,
@@ -61,7 +67,9 @@ fn check(kind: PropKind) {
         open: 9.0,
         ..usual
     };
-    for prop in [usual, old, odd, many] {
+    let bodies = Body::ALL.map(|body| usual.bodied(body));
+    let bodies = bodies.into_iter().filter(|_| kind == PropKind::Block);
+    for prop in [usual, old, odd, many, covered].into_iter().chain(bodies) {
         let [full, low] = [false, true].map(|low| prop.model(low));
         let names = |model: &Model| -> Vec<String> {
             model.nodes.iter().map(|node| node.name.clone()).collect()
@@ -96,7 +104,7 @@ fn check(kind: PropKind) {
 
 #[test]
 fn figures_have_bones_and_movements() {
-    let hats = [Hat::None, Hat::Cap, Hat::Straw, Hat::Pointed, Hat::None];
+    let hats = [Hat::Goggles, Hat::Cap, Hat::Straw, Hat::Pointed, Hat::None];
     let hair = [Hair::None, Hair::Short, Hair::Long, Hair::Tail, Hair::Curly];
     let person = Figure::of(FigureKind::Person);
     let people = hats
@@ -107,7 +115,11 @@ fn figures_have_bones_and_movements() {
             hat,
             hair,
             width: 0.7 + index as f32 * 0.25,
-            backpack: index % 2 == 0,
+            bag: [Bag::Backpack, Bag::Satchel, Bag::None][index % 3],
+            boots: index % 2 == 0,
+            vest: index % 3 != 1,
+            scarf: index % 2 == 1,
+            freckles: index % 2 == 1,
             sleeves: index % 2 == 1,
             ..person
         });

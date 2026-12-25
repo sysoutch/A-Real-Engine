@@ -13,29 +13,31 @@ impl Prop {
             ("size", _) => "Size",
             ("solid", _) => "Solid",
 
-            ("color", Crate) => "Frame color",
+            ("color", Crate) => "Batten color",
             ("color", Chest | Barrel | Torch | Door | Window | Spikes) => "Wood color",
             ("color", Drum) => "Paint color",
             ("color", Raft) => "Log color",
             ("color", Jetty) => "Board color",
             ("color", Trunk) => "Bark color",
-            ("color", Rock | Block | Ruin | Brazier) => "Stone color",
+            ("color", Block) => "Platform color",
+            ("color", Rock | Ruin | Brazier) => "Stone color",
             ("color", IceBlock) => "Ice color",
             ("color", Domino | Coin) => "Color",
 
             ("accent", Crate | Raft) => "Board color",
-            ("accent", Chest | Brazier | Spikes) => "Metal color",
+            ("accent", Chest | Brazier) => "Metal color",
+            ("accent", Spikes) => "Tip color",
             ("accent", Barrel) => "Hoop color",
             ("accent", Drum) => "Stripe color",
             ("accent", Jetty) => "Post color",
             ("accent", Trunk | Rock | Ruin) => "Moss color",
-            ("accent", Block) => "Topping color",
+            ("accent", Block) => "Moss color",
             ("accent", IceBlock) => "Frost color",
             ("accent", Torch) => "Rope color",
             ("accent", Door) => "Stone color",
             ("accent", Window) => "Shutter color",
             ("accent", Domino) => "Dot color",
-            ("accent", Coin) => "Star color",
+            ("accent", Coin) => "Gem color",
 
             ("parts", Crate | Chest | Jetty | Door) => "Boards",
             ("parts", Barrel) => "Staves",
@@ -43,26 +45,29 @@ impl Prop {
             ("parts", Raft) => "Logs",
             ("parts", Trunk) => "Branches",
             ("parts", Rock) => "Faces",
-            ("parts", Block | Brazier) => "Brick rows",
-            ("parts", Ruin) => "Column parts",
+            ("parts", Block) => "Rows",
+            ("parts", Brazier) => "Legs",
+            ("parts", Ruin) => "Pillar stones",
             ("parts", Torch) => "Prongs",
             ("parts", Window) => "Panes across",
             ("parts", Spikes) => "Spikes",
             ("parts", Domino) => "Upper dots",
-            ("parts", Coin) => "Star points",
+            ("parts", Coin) => "Gem corners",
 
-            ("bands", Crate) => "Crossbars",
+            ("bands", Crate) => "Battens",
             ("bands", Chest) => "Metal strips",
             ("bands", Barrel) => "Hoops",
             ("bands", Drum) => "Ribs",
             ("bands", Raft) => "Crossbars",
             ("bands", Jetty) => "Posts",
-            ("bands", Block | Brazier) => "Bricks per row",
+            ("bands", Block) => "Pieces per row",
+            ("bands", Brazier) => "Steps",
             ("bands", Ruin) => "Fallen stones",
             ("bands", Torch) => "Metal rings",
             ("bands", Door) => "Arch stones",
             ("bands", Window) => "Panes up",
-            ("bands", Spikes) => "Plates",
+            ("bands", Spikes) => "Rows",
+            ("bands", Coin) => "Pearls",
             ("bands", Domino) => "Lower dots",
 
             ("metal", Crate | Chest | Door | Spikes) => "Metal fittings",
@@ -80,14 +85,18 @@ impl Prop {
             ("open", Spikes) => "Lowered",
             ("open", _) => "Lid open",
 
-            ("top", Block) => "Topping",
-            ("thick", Block) => "Thickness",
-            ("hang", Block) => "Overhang",
-            ("tufts", Block) => "Tufts and stones",
-            ("join_left", Block) => "Goes on left",
-            ("join_right", Block) => "Goes on right",
-            ("join_front", Block) => "Goes on in front",
-            ("join_back", Block) => "Goes on behind",
+            ("body", Block) => "Made of",
+            ("top", _) if Self::takes_topping(kind) => "Topping",
+            ("top_color", _) if Self::takes_topping(kind) => "Topping color",
+            ("thick", _) if Self::takes_topping(kind) => "Thickness",
+            ("hang", _) if Self::takes_topping(kind) => "Overhang",
+            ("uneven", _) if Self::takes_topping(kind) => "Uneven edge",
+            ("tufts", _) if Self::takes_topping(kind) => "How much on it",
+            ("litter", _) if Self::takes_topping(kind) => "What is on it",
+            ("join_left", Block | IceBlock | Jetty) => "Goes on left",
+            ("join_right", Block | IceBlock | Jetty) => "Goes on right",
+            ("join_front", Block | IceBlock | Jetty) => "Goes on in front",
+            ("join_back", Block | IceBlock | Jetty) => "Goes on behind",
 
             ("filled", Chest) => "Gold",
             ("filled", Barrel) => "Water",
@@ -101,7 +110,8 @@ impl Prop {
     pub fn range(kind: PropKind, field: &str) -> Option<[u32; 2]> {
         use PropKind::*;
         Some(match (field, kind) {
-            ("parts", Crate | Ruin | Brazier | Trunk) => [1, 12],
+            ("parts", Crate | Ruin | Trunk) => [1, 12],
+            ("parts", Brazier) => [3, 8],
             ("parts", Chest | Window) => [1, 8],
             ("parts", Barrel) => [6, 32],
             ("parts", Drum) => [0, 1],
@@ -115,7 +125,8 @@ impl Prop {
             ("parts", Domino) => [0, 6],
             ("parts", Coin) => [3, 12],
 
-            ("bands", Crate | Torch) => [0, 2],
+            ("bands", Crate) => [0, 4],
+            ("bands", Torch) => [0, 2],
             ("bands", Chest) => [2, 6],
             ("bands", Barrel | Domino) => [0, 6],
             ("bands", Drum) => [0, 8],
@@ -125,7 +136,8 @@ impl Prop {
             ("bands", Ruin) => [0, 16],
             ("bands", Brazier | Window) => [1, 8],
             ("bands", Door) => [3, 40],
-            ("bands", Spikes) => [0, 1],
+            ("bands", Spikes) => [1, 2],
+            ("bands", Coin) => [0, 32],
             _ => return None,
         })
     }
@@ -156,7 +168,15 @@ impl Figure {
             ("sleeves", Person) => "Long sleeves",
             ("trousers", Person) => "Trouser color",
             ("shoes", Person) => "Shoe color",
-            ("backpack", Person) => "Backpack",
+            ("boots", Person) => "Tall boots",
+            ("vest", Person) => "Vest",
+            ("vest_color", Person) => "Vest color",
+            ("scarf", Person) => "Scarf",
+            ("scarf_color", Person) => "Scarf color",
+            ("bag", Person) => "Bag",
+            ("bag_color", Person) => "Bag color",
+            ("eyes", Person) => "Eye color",
+            ("freckles", Person) => "Freckles",
             _ => return None,
         })
     }
@@ -200,7 +220,14 @@ mod tests {
         let usual = Prop {
             moss: 0.5,
             wear: 0.4,
+            hang: 0.4,
+            tufts: 0.5,
             ..Prop::of(kind)
+        };
+        // Its settings need one.
+        let usual = match Prop::takes_topping(kind) {
+            true => usual.topped(crate::Topping::Grass),
+            false => usual,
         };
         let before = shape(&usual.model(true));
         let most = Prop::range(kind, "bands").map_or(9, |[_, most]| most);
@@ -256,7 +283,35 @@ mod tests {
             (
                 "tufts",
                 Prop {
-                    tufts: 0.1,
+                    tufts: 1.0,
+                    ..usual
+                },
+            ),
+            (
+                "top_color",
+                Prop {
+                    top_color: Vec3::splat(0.3),
+                    ..usual
+                },
+            ),
+            (
+                "uneven",
+                Prop {
+                    uneven: 0.0,
+                    ..usual
+                },
+            ),
+            (
+                "litter",
+                Prop {
+                    litter: crate::Litter::Pebbles,
+                    ..usual
+                },
+            ),
+            (
+                "body",
+                Prop {
+                    body: crate::Body::Earth,
                     ..usual
                 },
             ),

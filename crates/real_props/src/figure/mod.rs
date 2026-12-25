@@ -6,6 +6,7 @@ mod crab;
 mod field;
 mod moves;
 mod person;
+mod wear;
 
 use bevy_ecs::lifecycle::HookContext;
 use bevy_ecs::prelude::*;
@@ -60,6 +61,18 @@ pub enum Hat {
     Straw,
     /// Of a wizard.
     Pointed,
+    /// Pushed up over the forehead. Its color is the one of the glasses.
+    Goggles,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum Bag {
+    #[default]
+    None,
+    /// With a rolled blanket on top.
+    Backpack,
+    /// At the hip, on a strap over the shoulder.
+    Satchel,
 }
 
 /// A figure with bones, which stands on the ground where its entity is and looks
@@ -97,9 +110,18 @@ pub struct Figure {
     /// Long ones.
     pub sleeves: bool,
     pub trousers: Vec3,
-    /// Also for the belt and the backpack.
+    /// Also for belts and straps.
     pub shoes: Vec3,
-    pub backpack: bool,
+    /// Up to below the knees.
+    pub boots: bool,
+    pub vest: bool,
+    pub vest_color: Vec3,
+    pub scarf: bool,
+    pub scarf_color: Vec3,
+    pub bag: Bag,
+    pub bag_color: Vec3,
+    pub eyes: Vec3,
+    pub freckles: bool,
 }
 
 /// How a figure is read: what is missing depends on its kind.
@@ -136,7 +158,23 @@ struct FigureFile {
     #[serde(deserialize_with = "given")]
     shoes: Option<Vec3>,
     #[serde(deserialize_with = "given")]
-    backpack: Option<bool>,
+    boots: Option<bool>,
+    #[serde(deserialize_with = "given")]
+    vest: Option<bool>,
+    #[serde(deserialize_with = "given")]
+    vest_color: Option<Vec3>,
+    #[serde(deserialize_with = "given")]
+    scarf: Option<bool>,
+    #[serde(deserialize_with = "given")]
+    scarf_color: Option<Vec3>,
+    #[serde(deserialize_with = "given")]
+    bag: Option<Bag>,
+    #[serde(deserialize_with = "given")]
+    bag_color: Option<Vec3>,
+    #[serde(deserialize_with = "given")]
+    eyes: Option<Vec3>,
+    #[serde(deserialize_with = "given")]
+    freckles: Option<bool>,
 }
 
 impl From<FigureFile> for Figure {
@@ -158,7 +196,15 @@ impl From<FigureFile> for Figure {
             sleeves: file.sleeves.unwrap_or(usual.sleeves),
             trousers: file.trousers.unwrap_or(usual.trousers),
             shoes: file.shoes.unwrap_or(usual.shoes),
-            backpack: file.backpack.unwrap_or(usual.backpack),
+            boots: file.boots.unwrap_or(usual.boots),
+            vest: file.vest.unwrap_or(usual.vest),
+            vest_color: file.vest_color.unwrap_or(usual.vest_color),
+            scarf: file.scarf.unwrap_or(usual.scarf),
+            scarf_color: file.scarf_color.unwrap_or(usual.scarf_color),
+            bag: file.bag.unwrap_or(usual.bag),
+            bag_color: file.bag_color.unwrap_or(usual.bag_color),
+            eyes: file.eyes.unwrap_or(usual.eyes),
+            freckles: file.freckles.unwrap_or(usual.freckles),
         }
     }
 }
@@ -175,7 +221,7 @@ impl Figure {
         let (height, color, accent) = match kind {
             FigureKind::Person => (1.8, [0.80, 0.46, 0.30], [0.80, 0.46, 0.30]),
             FigureKind::Crab => (0.8, [0.62, 0.040, 0.022], [0.86, 0.60, 0.36]),
-            FigureKind::Chaser => (1.1, [0.34, 0.012, 0.022], [0.84, 0.77, 0.64]),
+            FigureKind::Chaser => (1.1, [0.115, 0.030, 0.190], [0.95, 0.30, 0.025]),
         };
         Self {
             kind,
@@ -186,17 +232,47 @@ impl Figure {
             color: color.into(),
             accent: accent.into(),
             hair: Hair::Short,
-            hair_color: Vec3::new(0.085, 0.030, 0.014),
-            hat: match kind {
-                FigureKind::Person => Hat::Cap,
-                _ => Hat::None,
-            },
-            hat_color: Vec3::new(0.86, 0.52, 0.035),
-            shirt: Vec3::new(0.030, 0.26, 0.66),
-            sleeves: false,
-            trousers: Vec3::new(0.022, 0.048, 0.150),
-            shoes: Vec3::new(0.165, 0.062, 0.028),
-            backpack: false,
+            hair_color: Vec3::new(0.070, 0.026, 0.016),
+            hat: Hat::None,
+            hat_color: Vec3::new(0.030, 0.30, 0.34),
+            shirt: Vec3::new(0.66, 0.110, 0.070),
+            sleeves: true,
+            trousers: Vec3::new(0.075, 0.085, 0.105),
+            shoes: Vec3::new(0.060, 0.075, 0.095),
+            boots: false,
+            vest: false,
+            vest_color: Vec3::new(0.070, 0.180, 0.110),
+            scarf: false,
+            scarf_color: Vec3::new(0.86, 0.34, 0.030),
+            bag: Bag::None,
+            bag_color: Vec3::new(0.180, 0.200, 0.070),
+            eyes: Vec3::new(0.210, 0.090, 0.025),
+            freckles: false,
+        }
+    }
+
+    /// The same person dressed to go far: with goggles, a vest, a scarf, tall boots and a
+    /// satchel. This is the hero of the demos.
+    pub fn explorer(self) -> Self {
+        Self {
+            hair: Hair::Short,
+            hair_color: Vec3::new(0.42, 0.115, 0.020),
+            hat: Hat::Goggles,
+            hat_color: Vec3::new(0.030, 0.30, 0.34),
+            shirt: Vec3::new(0.66, 0.58, 0.44),
+            sleeves: true,
+            vest: true,
+            vest_color: Vec3::new(0.170, 0.035, 0.150),
+            scarf: true,
+            scarf_color: Vec3::new(0.86, 0.34, 0.030),
+            trousers: Vec3::new(0.030, 0.130, 0.135),
+            shoes: Vec3::new(0.110, 0.055, 0.035),
+            boots: true,
+            bag: Bag::Satchel,
+            bag_color: Vec3::new(0.330, 0.150, 0.055),
+            eyes: Vec3::new(0.045, 0.250, 0.085),
+            freckles: true,
+            ..self
         }
     }
 

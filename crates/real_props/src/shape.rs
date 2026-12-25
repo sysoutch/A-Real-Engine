@@ -789,18 +789,24 @@ impl Shape {
         }
     }
 
-    /// Makes everything as large as a box, with its lowest point in the middle
-    /// of the bottom of that.
-    pub fn fill(&mut self, size: Vec3) {
+    /// The foot of everything that was built so far, in the middle of its box, and how
+    /// many times larger [`Self::fill`] would make it.
+    pub fn room(&self, size: Vec3) -> (Vec3, Vec3) {
         let points = || self.meshes.iter().flat_map(|mesh| &mesh.vertices);
         let points = || points().map(|vertex| Vec3::from(vertex.position));
         let low = points().fold(Vec3::INFINITY, Vec3::min);
         let high = points().fold(Vec3::NEG_INFINITY, Vec3::max);
         if !low.is_finite() {
-            return;
+            return (Vec3::ZERO, Vec3::ONE);
         }
         let scale = size / (high - low).max(Vec3::splat(1e-4));
-        let foot = ((low + high) * 0.5).with_y(low.y);
+        (((low + high) * 0.5).with_y(low.y), scale)
+    }
+
+    /// Makes everything as large as a box, with its lowest point in the middle
+    /// of the bottom of that.
+    pub fn fill(&mut self, size: Vec3) {
+        let (foot, scale) = self.room(size);
         self.place_all(|at| (at - foot) * scale, |normal| normal / scale);
     }
 

@@ -93,8 +93,9 @@ pub fn of_new_kind(component: &str, before: &RawValue, after: &RawValue) -> Opti
             let (before, after) = (before?, after?);
             let made = match before.kind == after.kind {
                 false => Prop::of(after.kind),
-                // Another topping starts with its own color.
+                // Another topping or body starts with its own color.
                 true if before.top != after.top => after.topped(after.top),
+                true if before.body != after.body => after.bodied(after.body),
                 true => return None,
             };
             RawValue::from_rust(&made)

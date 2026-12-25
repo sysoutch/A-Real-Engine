@@ -18,11 +18,7 @@ fn model(name: &str) -> Model {
     let prop = |kind| Prop::of(kind).model(false);
     let figure = |kind| Figure::of(kind);
     match name {
-        "hero" => Figure {
-            backpack: true,
-            ..Figure::default()
-        }
-        .model(false),
+        "hero" => Figure::default().explorer().model(false),
         "ball" => figure(FigureKind::Chaser).part("Ball", false),
         "crab" => figure(FigureKind::Crab).model(false),
         "chest" => prop(PropKind::Chest),

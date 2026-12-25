@@ -12,20 +12,6 @@ pub fn rough(at: Vec3) -> f32 {
     noise(at) * 0.68 + noise(at * 2.7 + Vec3::splat(5.3)) * 0.42
 }
 
-/// How a cover hangs over the edges of a block.
-pub struct Cap {
-    /// What it lies on: its middle, its width and its depth.
-    pub at: Vec3,
-    pub wide: Vec2,
-    pub thick: f32,
-    /// How far it hangs down, at least and at most.
-    pub hangs: [f32; 2],
-    /// How many times it hangs down around the block.
-    pub drops: usize,
-    /// How square it is. 2 is round.
-    pub square: f32,
-}
-
 impl Shape {
     /// Where the next vertex of a skin will be, for [`Self::tint`].
     pub fn mark(&self, skin: Skin) -> usize {
@@ -110,97 +96,6 @@ impl Shape {
             |_, _| color,
             |up, out| surface(Vec2::new(out.x, out.y * flip) * outline(out), up),
         );
-    }
-
-    /// Grass or snow on top of a block, which hangs over its edges.
-    pub fn cap(&mut self, cap: Cap, skin: Skin, color: impl Fn(Vec3) -> Vec3) {
-        let Cap {
-            at,
-            wide,
-            thick,
-            hangs,
-            drops,
-            square,
-        } = cap;
-        let drops = self.many(drops, drops * 3 / 5).max(3);
-        let lengths: Vec<f32> = (0..drops).map(|_| self.dice.roll()).collect();
-        let start = self.dice.between(0.0, 40.0);
-        // The low-poly one is square, with a corner of its mesh at each of its own.
-        let sides = self.many(drops * 4, (drops * 2).next_multiple_of(8));
-        let square = if self.fine { square } else { 60.0 };
-        let round = thick.min(wide.min_element() * 0.12);
-        // Down to the edge, around it and along the side.
-        let rows: &[(f32, f32)] = if self.fine {
-            &[
-                (0.0, 0.0),
-                (0.16, 0.0),
-                (0.32, 0.0),
-                (0.48, 0.0),
-                (0.64, 0.0),
-                (0.78, 0.0),
-                (0.89, 0.0),
-                (0.96, 0.0),
-                (1.0, 0.12),
-                (1.0, 0.45),
-                (1.0, 0.80),
-                (1.0, 1.0),
-                (0.985, 1.05),
-            ]
-        } else {
-            &[(0.0, 0.0), (0.55, 0.0), (1.0, 0.0), (1.0, 1.0)]
-        };
-        let line: Vec<(f32, f32)> = (0..rows.len())
-            .rev()
-            .map(|row| (row as f32, if row == 0 { 0.0 } else { 1.0 }))
-            .collect();
-        let mark = self.mark(skin);
-        let is_fine = self.fine;
-        self.lathe(
-            &line,
-            sides,
-            skin,
-            |_, _| Vec3::ONE,
-            |row, out| {
-                let (part, down) = rows[row as usize];
-                if part == 0.0 {
-                    return at + Vec3::Y * thick * 1.02;
-                }
-                let turn = out.y.atan2(out.x).rem_euclid(TAU);
-                let corner =
-                    (out.x.abs().powf(square) + out.y.abs().powf(square)).powf(-1.0 / square);
-                let out = out * corner;
-                // Each drop is round at its end.
-                let place = turn / TAU * drops as f32;
-                let (own, across) = (place.floor() as usize % drops, place.fract() * 2.0 - 1.0);
-                let tip = (1.0 - across * across).max(0.0).sqrt();
-                let far = hangs[0] + (hangs[1] - hangs[0]) * lengths[own] * tip;
-                let half = wide * 0.5;
-                let bump = noise(
-                    Vec3::new(out.x * half.x * part, start, out.y * half.y * part) * 1.7
-                        / thick.max(0.15)
-                        * 0.15,
-                );
-                let up = match is_fine {
-                    true => thick * (1.0 + 0.10 * bump),
-                    false => thick,
-                };
-                let swell = if is_fine {
-                    round * (down * 2.6).min(1.0).sqrt()
-                } else {
-                    round * 0.6
-                };
-                let inward = if down > 1.0 { round * 1.1 } else { 0.0 };
-                let half = half
-                    + Vec2::splat(if down > 0.0 || part >= 1.0 {
-                        swell - inward
-                    } else {
-                        0.0
-                    });
-                let flat = Vec3::new(out.x * half.x * part, 0.0, out.y * half.y * part);
-                at + flat + Vec3::Y * (up * (1.0 - down * 0.35) - down * far)
-            },
-        );
-        self.tint(skin, mark, |place, _, _| color(place));
     }
 
     /// A few blades of grass.

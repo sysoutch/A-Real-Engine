@@ -30,6 +30,38 @@ pub enum Topping {
     Ice,
     /// Glows under its dark crust.
     Lava,
+    /// Fallen ones, in the colors of autumn.
+    Leaves,
+}
+
+/// What grows or lies on a topping.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum Litter {
+    /// What fits the topping: blades on grass, stones on sand.
+    #[default]
+    Usual,
+    Grass,
+    /// Between blades of grass.
+    Flowers,
+    Pebbles,
+    Leaves,
+    Mushrooms,
+    /// They hang from its edges.
+    Icicles,
+    Crystals,
+}
+
+impl Litter {
+    pub const ALL: [Self; 8] = [
+        Self::Usual,
+        Self::Grass,
+        Self::Flowers,
+        Self::Pebbles,
+        Self::Leaves,
+        Self::Mushrooms,
+        Self::Icicles,
+        Self::Crystals,
+    ];
 }
 
 /// How something soft lies there.
@@ -48,7 +80,7 @@ struct Way {
 }
 
 impl Topping {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Bare,
         Self::Grass,
         Self::Snow,
@@ -59,6 +91,7 @@ impl Topping {
         Self::Planks,
         Self::Ice,
         Self::Lava,
+        Self::Leaves,
     ];
 
     /// Its usual color.
@@ -74,7 +107,13 @@ impl Topping {
             Self::Planks => [0.50, 0.24, 0.07],
             Self::Ice => [0.42, 0.78, 0.95],
             Self::Lava => [1.0, 0.27, 0.03],
+            Self::Leaves => [0.230, 0.085, 0.025],
         })
+    }
+
+    /// What soft toppings are made of.
+    pub(crate) fn skin(self) -> Option<Skin> {
+        self.way().map(|way| way.skin)
     }
 
     fn way(self) -> Option<Way> {
@@ -88,13 +127,14 @@ impl Topping {
         };
         Some(match self {
             Self::Bare | Self::Slabs | Self::Planks => return None,
-            Self::Grass => way(Skin::Soft, [0.26, 0.42, 0.16, 0.55, 0.6]),
-            Self::Snow => way(Skin::Soft, [0.52, 0.46, 0.42, 0.8, 0.5]),
+            Self::Grass => way(Skin::Soft, [0.30, 0.86, 0.20, 0.55, 0.62]),
+            Self::Snow => way(Skin::Soft, [0.50, 0.70, 0.42, 0.8, 0.5]),
             Self::Sand => way(Skin::Soft, [0.62, 0.26, 0.20, 0.8, 0.9]),
-            Self::Earth => way(Skin::Soft, [0.34, 0.30, 0.24, 0.32, 0.6]),
-            Self::Moss => way(Skin::Soft, [0.30, 0.34, 0.34, 0.26, 0.5]),
+            Self::Earth => way(Skin::Soft, [0.36, 0.46, 0.24, 0.32, 0.6]),
+            Self::Moss => way(Skin::Soft, [0.22, 0.74, 0.34, 0.26, 0.5]),
             Self::Ice => way(Skin::Ice, [0.17, 0.80, 0.08, 0.9, 1.7]),
             Self::Lava => way(Skin::Glow, [0.40, 0.85, 0.12, 0.5, 0.8]),
+            Self::Leaves => way(Skin::Soft, [0.22, 0.30, 0.55, 0.30, 0.8]),
         })
     }
 }
@@ -137,9 +177,21 @@ struct Edge {
 
 pub fn cover(shape: &mut Shape, prop: &Prop) {
     match prop.top.way() {
-        Some(way) => soft(shape, prop, way),
+        Some(way) => return soft(shape, prop, way),
         None if prop.top == Topping::Planks => planks(shape, prop),
         None => slabs(shape, prop),
+    }
+    let half = Vec2::new(prop.size.x, prop.size.z) * 0.5;
+    scatter(shape, prop, half * 0.9, |_| Some(prop.size.y));
+    if prop.litter == Litter::Icicles {
+        let steps = ((half.x + half.y) * 24.0) as usize;
+        let edge = half - Vec2::splat(set_back(prop));
+        let ends = (0..steps.max(4)).map(|step| {
+            crate::stone::around(edge, step as f32 / steps.max(4) as f32)
+                + UP * (prop.size.y - thick(prop))
+        });
+        let ends: Vec<Vec3> = ends.collect();
+        icicles(shape, prop, &ends);
     }
 }
 
@@ -207,15 +259,27 @@ fn soft(shape: &mut Shape, prop: &Prop, way: Way) {
         let out = [-Vec2::X, Vec2::X, -Vec2::Y, Vec2::Y][side];
         let long = node(0).distance(node(steps));
         let drops = ((long / way.drop).round() as usize).max(1);
+        let uneven = prop.uneven.clamp(0.0, 1.0);
         let lengths: Vec<f32> = (0..drops)
-            .map(|_| shape.dice.between(0.12, 1.0).powf(way.point.max(0.7)))
+            .map(|_| {
+                let own = shape.dice.between(0.02, 1.0).powf(way.point.max(0.7));
+                0.6 + (own - 0.6) * uneven
+            })
             .collect();
+        // Some are wide and some narrow. Where each of them ends:
+        let mut ends = vec![0.0];
+        for _ in 0..drops {
+            let wide = 1.0 + shape.dice.about(0.62) * uneven;
+            ends.push(ends[ends.len() - 1] + wide);
+        }
+        let all = ends[drops];
         let mut run: Vec<Edge> = (0..=steps)
             .map(|step| {
                 let part = step as f32 / steps as f32;
-                let drop = part * drops as f32;
-                let own = (drop as usize).min(drops - 1);
-                let across = ((drop - own as f32) * 2.0 - 1.0).abs();
+                let drop = part * all;
+                let own = ends.partition_point(|end| *end <= drop).clamp(1, drops) - 1;
+                let across = (drop - ends[own]) / (ends[own + 1] - ends[own]);
+                let across = (across * 2.0 - 1.0).abs().min(1.0);
                 let tip = (1.0 - across * across).max(0.0).powf(way.point);
                 // At a joint both blocks hang down as little.
                 let mut near = 1.0f32;
@@ -384,7 +448,7 @@ fn shape_step(fine: bool, area: f32) -> f32 {
 
 fn painter(prop: &Prop, start: f32, reach: f32) -> impl Fn(Vec3) -> Vec3 {
     let prop = *prop;
-    let color = prop.accent;
+    let color = prop.top_color;
     let shift = Vec3::splat(start);
     move |at: Vec3| {
         let steady = away_from_joints(&prop, at);
@@ -412,6 +476,10 @@ fn painter(prop: &Prop, start: f32, reach: f32) -> impl Fn(Vec3) -> Vec3 {
                 let cushions = 1.0 + 0.34 * noise(at * 3.8 + shift) * steady;
                 color * cushions * shade * Vec3::new(1.0 + 0.25 * broad, 1.0, 1.0)
             }
+            Topping::Leaves => {
+                let red = Vec3::new(1.25, 0.72, 0.7);
+                color * (1.0 + (light - 1.0) * 1.8) * shade * Vec3::ONE.lerp(red, broad.max(0.0))
+            }
             Topping::Lava => {
                 // Brightest where it is thick and runs down.
                 color
@@ -425,58 +493,105 @@ fn painter(prop: &Prop, start: f32, reach: f32) -> impl Fn(Vec3) -> Vec3 {
     }
 }
 
-/// What grows or lies on something soft.
-fn grow(
-    shape: &mut Shape,
-    prop: &Prop,
-    edges: &[Vec<Edge>],
-    point: impl Fn(&Edge, usize) -> Vec3,
-    level: impl Fn(Vec2) -> f32,
-) {
-    let much = prop.tufts.clamp(0.0, 1.0);
-    let color = prop.accent;
-    let size = prop.size;
-    let thick = thick(prop);
-    let half = Vec2::new(size.x, size.z) * 0.5 - Vec2::splat(thick.min(size.x * 0.2) * 0.7);
-    let area = size.x * size.z;
-    let (dense, most) = match prop.top {
-        Topping::Grass => (17.0, 230.0),
-        Topping::Moss => (3.0, 50.0),
-        Topping::Earth | Topping::Sand => (1.7, 34.0),
-        Topping::Ice | Topping::Lava | Topping::Snow => (1.1, 24.0),
-        _ => (0.0, 0.0),
-    };
-    let count = (area * dense).min(most) * much;
-    let count = if shape.fine { count } else { count * 0.35 };
-    // At least one, also on a small block.
-    let count = count.max(if much > 0.0 { 1.0 } else { 0.0 }) as usize;
-    let tall = (thick * 0.8).clamp(0.05, 0.22);
-    for one in 0..count {
-        let at = Vec2::new(shape.dice.about(half.x), shape.dice.about(half.y));
-        let at = Vec3::new(at.x, level(at) - 0.01, at.y);
+/// One thing that lies or grows somewhere.
+#[derive(Clone, Copy)]
+enum Item {
+    Tuft { tall: f32, color: Vec3 },
+    Flower,
+    Stone { wide: f32, color: Vec3 },
+    Leaf,
+    Mushroom,
+    Crystal { color: Vec3 },
+}
+
+/// The colors of leaves in autumn.
+const AUTUMN: [Vec3; 4] = [
+    Vec3::new(0.62, 0.075, 0.018),
+    Vec3::new(0.80, 0.26, 0.022),
+    Vec3::new(0.84, 0.48, 0.035),
+    Vec3::new(0.34, 0.12, 0.030),
+];
+
+impl Item {
+    fn put(self, shape: &mut Shape, at: Vec3, tall: f32) {
         let light = shape.dice.between(0.85, 1.25);
-        let stone = |shape: &mut Shape, wide: f32, color: Vec3, skin: Skin| {
-            let wide = wide * shape.dice.between(0.6, 1.2);
-            let size = Vec3::new(wide, wide * 0.7, wide * 0.8);
-            let cuts = shape.block_cuts(size, 0.3, 5);
-            let turn = Quat::from_rotation_y(shape.dice.about(3.0));
-            let detail = shape.many(3, 1);
-            let paint = |_: Vec3, _: Vec3, near: f32| color * (1.0 + near * 0.4);
-            shape.stone(size, &cuts, wide * 0.1, detail, skin, paint, |place| {
-                at + turn * place
-            });
-        };
-        match prop.top {
-            Topping::Grass => shape.tuft(at, tall * light, color * 1.45),
-            Topping::Moss => shape.tuft(at, tall * 0.8 * light, color * 1.6),
-            Topping::Earth if one % 3 == 0 => shape.tuft(at, tall * light, MOSS * 1.2),
-            Topping::Earth => stone(shape, 0.13, prop.color * 0.9, Skin::Stone),
-            Topping::Sand if one % 2 == 0 => {
-                shape.tuft(at, tall * 1.3 * light, Vec3::new(0.50, 0.44, 0.10));
+        match self {
+            Self::Tuft { tall: more, color } => shape.tuft(at, tall * more * light, color),
+            Self::Stone { wide, color } => {
+                let wide = wide * shape.dice.between(0.6, 1.2);
+                let size = Vec3::new(wide, wide * 0.7, wide * 0.8);
+                let cuts = shape.block_cuts(size, 0.3, 5);
+                let turn = Quat::from_rotation_y(shape.dice.about(3.0));
+                let detail = shape.many(3, 1);
+                let paint = |_: Vec3, _: Vec3, near: f32| color * (1.0 + near * 0.4);
+                shape.stone(
+                    size,
+                    &cuts,
+                    wide * 0.1,
+                    detail,
+                    Skin::Stone,
+                    paint,
+                    |place| at + turn * place,
+                );
             }
-            Topping::Sand => stone(shape, 0.10, color * 0.85, Skin::Stone),
-            Topping::Snow => shape.tuft(at, tall * 1.2 * light, Vec3::new(0.42, 0.34, 0.16)),
-            Topping::Ice => {
+            Self::Flower => {
+                let stem = Vec3::new(0.10, 0.30, 0.03);
+                let top = at + UP * tall * 1.25 * light;
+                shape.tube(&[(at, 0.008), (top, 0.006)], 4, Skin::Soft, |_| stem);
+                let colors = [
+                    Vec3::new(0.90, 0.86, 0.80),
+                    Vec3::new(0.88, 0.60, 0.05),
+                    Vec3::new(0.46, 0.16, 0.72),
+                    Vec3::new(0.86, 0.16, 0.26),
+                ];
+                let color = colors[(shape.dice.roll() * 3.99) as usize];
+                let out = Vec3::new(shape.dice.about(0.5), 1.0, shape.dice.about(0.5));
+                shape.blossom(top, out, tall * 0.42 * light, color);
+            }
+            Self::Leaf => {
+                let color = AUTUMN[(shape.dice.roll() * 3.99) as usize] * light;
+                let long = (tall * 0.75).min(0.105) * shape.dice.between(0.75, 1.3);
+                let turn = Quat::from_rotation_y(shape.dice.about(3.1))
+                    * Quat::from_rotation_x(shape.dice.about(0.35));
+                let up = 0.012 + shape.dice.roll() * 0.012;
+                // Folded along its middle, with a point at each end.
+                let place = |x: f32, y: f32, z: f32| at + UP * up + turn * Vec3::new(x, y, z);
+                let (stem, tip) = (place(0.0, 0.0, -long), place(0.0, 0.004, long));
+                let wide = long * 0.52;
+                let (left, right) = (place(-wide, 0.016, -0.01), place(wide, 0.016, -0.01));
+                shape.triangle(Skin::Soft, [stem, left, tip], color);
+                shape.triangle(Skin::Soft, [stem, tip, right], color * 0.8);
+            }
+            Self::Mushroom => {
+                let tall = tall * 0.75 * light;
+                let lean = Vec3::new(shape.dice.about(0.2), 1.0, shape.dice.about(0.2));
+                let top = at + lean * tall;
+                let pale = Vec3::new(0.78, 0.68, 0.52);
+                let sides = shape.many(9, 5);
+                shape.tube(
+                    &[(at, tall * 0.18), (top, tall * 0.13)],
+                    sides,
+                    Skin::Soft,
+                    |_| pale,
+                );
+                let cap = [
+                    (0.0, 0.0),
+                    (-0.04, 0.50),
+                    (0.04, 0.60),
+                    (0.26, 0.48),
+                    (0.42, 0.22),
+                    (0.46, 0.0),
+                ];
+                let cap = cap.map(|(up, out)| (up * tall, out * tall));
+                let color = Vec3::new(0.66, 0.24, 0.05) * light;
+                let sides = shape.many(14, 6);
+                let turn = Quat::from_rotation_arc(UP, lean.normalize());
+                shape.turned(top, turn, &cap, sides, Skin::Soft, |row, _| match row {
+                    0 => pale * 0.7,
+                    _ => color,
+                });
+            }
+            Self::Crystal { color } => {
                 let long = tall * shape.dice.between(1.0, 2.2);
                 let lean = Vec3::new(shape.dice.about(0.4), 1.0, shape.dice.about(0.4));
                 let wide = long * 0.24;
@@ -490,11 +605,133 @@ fn grow(
                     color * [1.5, 2.0][row.min(1)] * light
                 });
             }
-            _ => stone(shape, 0.17, Vec3::new(0.05, 0.036, 0.034), Skin::Stone),
         }
     }
+}
+
+/// How many things lie on a square meter, how many at most, and which one is next.
+type Litters = (f32, f32, Box<dyn Fn(usize) -> Item>);
+
+fn litters(prop: &Prop) -> Option<Litters> {
+    let (color, stone) = (prop.top_color, prop.color);
+    let green = match prop.top {
+        Topping::Grass => color * 1.45,
+        _ => MOSS * 1.5,
+    };
+    let tuft = move |tall: f32, color: Vec3| Item::Tuft { tall, color };
+    let gray = Vec3::new(0.36, 0.35, 0.35);
+    let pebble = |wide: f32, color: Vec3| Item::Stone { wide, color };
+    let crystal = Vec3::new(0.42, 0.78, 0.95);
+    let same = |one: Item| -> Box<dyn Fn(usize) -> Item> { Box::new(move |_| one) };
+    Some(match prop.litter {
+        Litter::Icicles => return None,
+        Litter::Grass => (17.0, 230.0, same(tuft(1.0, green))),
+        Litter::Flowers => (
+            13.0,
+            190.0,
+            Box::new(move |one| match one % 3 {
+                0 => Item::Flower,
+                _ => tuft(0.9, green),
+            }),
+        ),
+        Litter::Pebbles => (3.4, 70.0, same(pebble(0.12, gray))),
+        Litter::Leaves => (26.0, 340.0, same(Item::Leaf)),
+        Litter::Mushrooms => (2.6, 40.0, same(Item::Mushroom)),
+        Litter::Crystals => (1.6, 34.0, same(Item::Crystal { color: crystal })),
+        Litter::Usual => match prop.top {
+            Topping::Grass => (17.0, 230.0, same(tuft(1.0, green))),
+            Topping::Moss => (3.0, 50.0, same(tuft(0.8, color * 1.6))),
+            Topping::Earth => (
+                1.7,
+                34.0,
+                Box::new(move |one| match one % 3 {
+                    0 => tuft(1.0, MOSS * 1.2),
+                    _ => pebble(0.13, stone * 0.9),
+                }),
+            ),
+            Topping::Sand => (
+                1.7,
+                34.0,
+                Box::new(move |one| match one % 2 {
+                    0 => tuft(1.3, Vec3::new(0.50, 0.44, 0.10)),
+                    _ => pebble(0.10, color * 0.85),
+                }),
+            ),
+            Topping::Snow => (1.1, 24.0, same(tuft(1.2, Vec3::new(0.42, 0.34, 0.16)))),
+            Topping::Ice => (1.1, 24.0, same(Item::Crystal { color })),
+            Topping::Lava => (1.1, 24.0, same(pebble(0.17, Vec3::new(0.05, 0.036, 0.034)))),
+            Topping::Leaves => (95.0, 900.0, same(Item::Leaf)),
+            // Green grows in their gaps.
+            Topping::Bare | Topping::Slabs | Topping::Planks => return None,
+        },
+    })
+}
+
+/// Puts things on a topping that is as high as `level` says.
+fn scatter(shape: &mut Shape, prop: &Prop, half: Vec2, level: impl Fn(Vec2) -> Option<f32>) {
+    let much = prop.tufts.clamp(0.0, 1.0);
+    let Some((dense, most, item)) = litters(prop) else {
+        return;
+    };
+    let count = (half.element_product() * 4.0 * dense).min(most) * much;
+    let count = if shape.fine { count } else { count * 0.35 };
+    // At least one, also on a small block.
+    let count = count.max(if much > 0.0 { 1.0 } else { 0.0 }) as usize;
+    let tall = (thick(prop) * 0.8).clamp(0.05, 0.22);
+    for one in 0..count {
+        let at = Vec2::new(shape.dice.about(half.x), shape.dice.about(half.y));
+        let Some(up) = level(at) else {
+            continue;
+        };
+        item(one).put(shape, Vec3::new(at.x, up - 0.01, at.y), tall);
+    }
+}
+
+/// Icicles below the edges, each from where the topping ends.
+fn icicles(shape: &mut Shape, prop: &Prop, from: &[Vec3]) {
+    let count = (from.len() as f32 * prop.tufts * 0.5).min(150.0) as usize;
+    let count = if shape.fine { count } else { count / 2 };
+    for _ in 0..count {
+        let at = from[(shape.dice.roll() * from.len() as f32) as usize % from.len()];
+        let long = shape.dice.between(0.25, 1.0).powi(2) * (prop.size.y * 0.5).min(0.42);
+        let wide = 0.012 + long * 0.075;
+        let line = [
+            (at + UP * 0.03, wide),
+            (at - UP * long * 0.35, wide * 0.72),
+            (at - UP * long, wide * 0.04),
+        ];
+        let sides = shape.many(7, 4);
+        let light = shape.dice.between(0.9, 1.3);
+        shape.tube(&line, sides, Skin::Ice, |_| {
+            Vec3::new(0.55, 0.84, 0.98) * light
+        });
+    }
+}
+
+/// What grows or lies on something soft.
+fn grow(
+    shape: &mut Shape,
+    prop: &Prop,
+    edges: &[Vec<Edge>],
+    point: impl Fn(&Edge, usize) -> Vec3,
+    level: impl Fn(Vec2) -> f32,
+) {
+    let much = prop.tufts.clamp(0.0, 1.0);
+    let color = prop.top_color;
+    let size = prop.size;
+    let thick = thick(prop);
+    let half = Vec2::new(size.x, size.z) * 0.5 - Vec2::splat(thick.min(size.x * 0.2) * 0.7);
+    scatter(shape, prop, half, |at| Some(level(at)));
     if prop.top == Topping::Lava {
         crust(shape, prop, &level);
+    }
+    if prop.litter == Litter::Icicles {
+        let last = if shape.fine { 10 } else { 2 };
+        let ends = edges.iter().flatten().map(|edge| point(edge, last));
+        let ends: Vec<Vec3> = ends.collect();
+        if !ends.is_empty() {
+            icicles(shape, prop, &ends);
+        }
     }
     if prop.top != Topping::Grass || much <= 0.0 {
         return;
@@ -529,6 +766,108 @@ fn grow(
             color * light * [1.15, 0.9][row.min(1)]
         });
     }
+}
+
+/// The topping of a part of a thing: a box of a size whose upper side is at `at`.
+pub fn cover_part(shape: &mut Shape, prop: &Prop, size: Vec3, at: Vec3) {
+    if prop.top == Topping::Bare {
+        return;
+    }
+    let goes_on = prop.kind == crate::PropKind::Jetty;
+    let part = Prop {
+        size,
+        join_left: goes_on && prop.join_left,
+        join_right: goes_on && prop.join_right,
+        join_front: goes_on && prop.join_front,
+        join_back: goes_on && prop.join_back,
+        ..*prop
+    };
+    let mut own = Shape::new(shape.fine, prop.seed ^ 0x7093);
+    cover(&mut own, &part);
+    own.place_all(|local| at + local - UP * size.y, |normal| normal);
+    for (skin, mesh) in crate::shape::ALL.into_iter().zip(own.meshes) {
+        crate::wood::append(shape, mesh, skin);
+    }
+}
+
+/// The topping of something round and uneven, such as a rock. `height` is where it
+/// ends above a place, if it is there, and `far` how far out it goes that way
+/// before it gets steep.
+pub fn drape(
+    shape: &mut Shape,
+    prop: &Prop,
+    height: impl Fn(Vec2) -> Option<f32>,
+    far: impl Fn(Vec2) -> f32,
+) {
+    if prop.top == Topping::Bare {
+        return;
+    }
+    let thick = prop.thick.clamp(0.02, prop.size.min_element() * 0.3);
+    // Nothing goes on beside it.
+    let prop = &Prop {
+        join_left: false,
+        join_right: false,
+        join_front: false,
+        join_back: false,
+        ..*prop
+    };
+    let start = shape.dice.between(0.0, 40.0);
+    let skin = match prop.top.way() {
+        Some(way) => way.skin,
+        None if prop.top == Topping::Planks => Skin::Wood,
+        None => Skin::Stone,
+    };
+    let sides = shape.many(72, 18);
+    let rings = shape.many(12, 4);
+    // How far it reaches in each direction, in tongues of different lengths.
+    let uneven = 0.10 + 0.5 * prop.uneven;
+    let reaches: Vec<f32> = (0..sides)
+        .map(|side| {
+            let turn = side as f32 / sides as f32 * std::f32::consts::TAU;
+            let way = Vec2::from_angle(turn);
+            let wave = noise(Vec3::new(way.x * 2.6, start, way.y * 2.6))
+                + 0.5 * noise(Vec3::new(way.x * 6.0, start, way.y * 6.0));
+            let most = far(way);
+            most * (0.62 + 0.38 * prop.hang + 0.34 * uneven * wave).clamp(0.25, 1.0)
+        })
+        .collect();
+    let line: Vec<(f32, f32)> = (0..=rings)
+        .rev()
+        .map(|ring| (ring as f32, if ring == 0 { 0.0 } else { 1.0 }))
+        .collect();
+    let mark = shape.mark(skin);
+    let on = |at: Vec2| height(at).unwrap_or(0.0);
+    let fine = shape.fine;
+    let lift = |part: f32| match fine {
+        true => (1.0 - part.powi(6)).max(0.0).sqrt(),
+        false => 1.0 - part.powi(4),
+    };
+    let place = |ring: f32, out: Vec2| {
+        let part = ring / rings as f32;
+        let turn = out.y.atan2(out.x).rem_euclid(std::f32::consts::TAU);
+        let side = (turn / std::f32::consts::TAU * sides as f32).round() as usize % sides;
+        let at = out * reaches[side] * part;
+        let bump = 1.0 + 0.25 * noise(Vec3::new(at.x, start, at.y) * 4.0);
+        // Its edge goes a little into the stone, so nothing looks in below it.
+        let up = thick * bump * lift(part) - 0.02 * part.powi(8);
+        Vec3::new(at.x, on(at) + up, at.y)
+    };
+    shape.lathe(&line, sides, skin, |_, _| Vec3::ONE, place);
+    let paint = painter(prop, start, thick * 4.0);
+    let size = prop.size;
+    shape.tint(skin, mark, |at, _, _| {
+        // The painter wants the top at the height of the thing.
+        let top = on(Vec2::new(at.x, at.z)) + thick;
+        paint(at.with_y(size.y - (top - at.y).max(0.0) * 2.0))
+    });
+    let half = Vec2::new(size.x, size.z) * 0.36;
+    scatter(shape, prop, half, |at| {
+        let way = at.normalize_or(Vec2::X);
+        let is_on = at.length() < far(way) * 0.62;
+        is_on
+            .then(|| height(at).map(|up| up + thick * 0.85))
+            .flatten()
+    });
 }
 
 /// Dark plates that swim on lava, with the glow between them.
@@ -604,7 +943,7 @@ fn bed(shape: &mut Shape, prop: &Prop, color: Vec3) {
 fn slabs(shape: &mut Shape, prop: &Prop) {
     let thick = thick(prop);
     let is_bare = prop.top == Topping::Bare;
-    let color = if is_bare { prop.color } else { prop.accent };
+    let color = if is_bare { prop.color } else { prop.top_color };
     bed(shape, prop, color * 0.2);
     let (low, high) = room(prop);
     let [left, right, front, back] = joined(prop);
@@ -658,7 +997,7 @@ fn slabs(shape: &mut Shape, prop: &Prop) {
 
 fn planks(shape: &mut Shape, prop: &Prop) {
     let thick = thick(prop);
-    bed(shape, prop, prop.accent * 0.16);
+    bed(shape, prop, prop.top_color * 0.16);
     let (low, high) = room(prop);
     let [left, right, front, back] = joined(prop);
     let wanted = 0.24f32.max((high - low).max_element() / 44.0);
@@ -684,7 +1023,7 @@ fn planks(shape: &mut Shape, prop: &Prop) {
             x[1] -= set_back(prop) * 0.3;
         }
         let light = shape.dice.between(0.78, 1.18);
-        let mut tone = Tone::new(Skin::Wood, prop.accent * light);
+        let mut tone = Tone::new(Skin::Wood, prop.top_color * light);
         tone.edge = 0.18 + prop.wear * 0.3;
         tone.end = 0.3;
         let sink = shape.dice.roll() * deep * 0.12;
@@ -722,14 +1061,14 @@ mod tests {
     fn another_topping_brings_its_color() {
         let read = |text: &str| -> Prop { ron::from_str(text).unwrap() };
         assert_eq!(
-            read("(kind: Block, top: Snow)").accent,
+            read("(kind: Block, top: Snow)").top_color,
             Topping::Snow.color()
         );
-        let grass = "accent: (0.17, 0.46, 0.025)";
+        let grass = "top_color: (0.17, 0.46, 0.025)";
         let changed = read(&format!("(kind: Block, top: Sand, {grass})"));
-        assert_eq!(changed.accent, Topping::Sand.color());
-        let own = read("(kind: Block, top: Sand, accent: (0.9, 0.2, 0.7))");
-        assert_eq!(own.accent, Vec3::new(0.9, 0.2, 0.7));
+        assert_eq!(changed.top_color, Topping::Sand.color());
+        let own = read("(kind: Block, top: Sand, top_color: (0.9, 0.2, 0.7))");
+        assert_eq!(own.top_color, Vec3::new(0.9, 0.2, 0.7));
     }
 
     /// It fills the block's box, whatever its size, and never stands out where

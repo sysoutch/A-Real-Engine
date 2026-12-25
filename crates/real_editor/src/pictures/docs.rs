@@ -834,15 +834,33 @@ fn objects(robot: &mut Robot, folder: &Path) -> Done {
             json!({ "Prop": format!("(kind: Block, {text})") }),
         )
     };
-    let size = "size: (2.1, 1.2, 2.1)";
+    let size = "size: (2.0, 1.1, 2.0)";
     let mut objects = Vec::new();
-    for (index, top) in ["Snow", "Sand", "Earth", "Moss"].into_iter().enumerate() {
-        let x = index as f32 * 2.9 - 4.35;
-        objects.push(block([x, 0.0, -3.4], &format!("{size}, top: {top}")));
+    for (index, top) in ["Snow", "Sand", "Earth", "Moss", "Leaves"]
+        .into_iter()
+        .enumerate()
+    {
+        let x = index as f32 * 2.6 - 5.2;
+        objects.push(block([x, 0.0, -5.0], &format!("{size}, top: {top}")));
     }
-    for (index, top) in ["Slabs", "Planks", "Ice", "Lava"].into_iter().enumerate() {
-        let x = index as f32 * 2.9 - 4.35;
-        objects.push(block([x, 0.0, -0.4], &format!("{size}, top: {top}")));
+    for (index, top) in ["Slabs", "Planks", "Ice", "Lava", "Bare"]
+        .into_iter()
+        .enumerate()
+    {
+        let x = index as f32 * 2.6 - 5.2;
+        objects.push(block([x, 0.0, -2.4], &format!("{size}, top: {top}")));
+    }
+    for (index, made) in [
+        "body: Stone, top: Moss, litter: Mushrooms",
+        "body: Earth, litter: Flowers",
+        "body: Wood, top: Grass",
+        "body: Ice, top: Snow, litter: Icicles",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let x = index as f32 * 2.6 - 3.9;
+        objects.push(block([x, 0.0, 0.3], &format!("{size}, {made}")));
     }
     // One platform out of three, whose left is on the right here.
     for (index, joins) in [
@@ -855,10 +873,10 @@ fn objects(robot: &mut Robot, folder: &Path) -> Done {
     {
         let x = index as f32 * 2.4 - 2.4;
         let text = format!("size: (2.4, 0.9, 1.7), {joins}, seed: {}", index as u32 + 2);
-        objects.push(block([x, 0.0, 2.6], &text));
+        objects.push(block([x, 0.0, 3.0], &text));
     }
     robot.tool("objects_create", json!({ "objects": objects }))?;
-    look_from(robot, [0.0, 5.6, 6.9], -36.0)?;
+    look_from(robot, [0.0, 6.6, 7.6], -38.0)?;
     robot.workspace().start();
     robot.wait(30);
     robot.save_game(&folder.join("toppings.png"), CLIP, false)?;
@@ -878,6 +896,7 @@ fn objects(robot: &mut Robot, folder: &Path) -> Done {
         )
     };
     let objects = [
+        moving("Explorer", -5.6, -24.0, "Run"),
         moving("Hiker", -4.2, -20.0, "Walk"),
         moving("Farmer", -2.6, -12.0, "Idle"),
         moving("Wizard", -1.0, -4.0, "Cheer"),
@@ -887,7 +906,7 @@ fn objects(robot: &mut Robot, folder: &Path) -> Done {
         turned("Spiky ball", [5.3, 0.0, -0.4], 24.0, usual()),
     ];
     robot.tool("objects_create", json!({ "objects": objects }))?;
-    look_from(robot, [0.55, 1.5, 5.3], -6.0)?;
+    look_from(robot, [-0.15, 1.55, 6.0], -6.0)?;
     robot.workspace().start();
     robot.wait(48);
     robot.save_game(&folder.join("figures.png"), CLIP, false)?;

@@ -7,6 +7,7 @@ use real_engine::render::{Road, Surface};
 use real_engine::transform::{world_matrix, Generated};
 use real_paths::{plain_color, PathPart, Pathway};
 use real_physics::{Dimension, Physics, PhysicsFilter};
+use real_props::Topping;
 use real_terrain::Layer;
 
 use super::Print;
@@ -32,6 +33,8 @@ pub(crate) struct Below {
     pub color: Vec3,
     pub point: Vec3,
     pub normal: Vec3,
+    /// Snow that trails can be pressed into.
+    pub deep: bool,
 }
 
 /// How far above and below the foot the ground may be.
@@ -200,6 +203,7 @@ pub(crate) fn below(
             color,
             point: foot.with_y(level),
             normal: Vec3::Y,
+            deep: false,
         });
     }
     let hit = best.filter(|hit| hit.normal.y > 0.4)?;
@@ -212,6 +216,9 @@ pub(crate) fn below(
         }
         None => what(world, &hit, point)?,
     };
+    let materials = world.resource::<Assets<Material>>();
+    let material = materials.get(hit.material);
+    let deep = material.is_some_and(|material| material.surface == Surface::SnowIce);
     // What the engine makes anew all the time holds no prints for long.
     let entity = match world.get::<Generated>(hit.entity) {
         Some(_) => world.get::<ChildOf>(hit.entity).map(ChildOf::parent),
@@ -223,6 +230,7 @@ pub(crate) fn below(
         color,
         point,
         normal: hit.normal,
+        deep,
     })
 }
 
@@ -236,6 +244,17 @@ fn of_road(road: Road) -> StepGround {
     }
 }
 
+fn of_topping(topping: Topping) -> StepGround {
+    match topping {
+        Topping::Grass | Topping::Moss => StepGround::Grass,
+        Topping::Snow => StepGround::Snow,
+        Topping::Sand => StepGround::Sand,
+        Topping::Earth | Topping::Leaves => StepGround::Earth,
+        Topping::Ice => StepGround::Ice,
+        Topping::Bare | Topping::Slabs | Topping::Planks | Topping::Lava => StepGround::Hard,
+    }
+}
+
 fn what(world: &mut World, hit: &Hit, point: Vec3) -> Option<(StepGround, Vec3)> {
     let material = world.resource::<Assets<Material>>().get(hit.material)?;
     let images = world.resource::<Assets<Image>>();
@@ -243,6 +262,9 @@ fn what(world: &mut World, hit: &Hit, point: Vec3) -> Option<(StepGround, Vec3)>
     let picture = picture.and_then(|image| pixel(image, hit.uv));
     let color = material.color.truncate();
     let seen = color * hit.tint * picture.map_or(Vec3::ONE, |pixel| pixel.truncate());
+    if let Some(topping) = real_props::ground_of(world, hit.entity) {
+        return Some((of_topping(topping), seen));
+    }
     Some(match material.surface {
         // Little snow on it is ice with some white in it.
         Surface::SnowIce if material.params.x < 0.35 => {
@@ -299,8 +321,12 @@ fn what(world: &mut World, hit: &Hit, point: Vec3) -> Option<(StepGround, Vec3)>
         _ => {
             let is_rough = material.params.y > 0.8 && material.params.x < 0.1;
             let is_plain = picture.is_none() && material.normal_texture.is_none();
+            // As the toppings of things that were saved as models.
             let kind = match loose(seen) {
-                StepGround::Sand if is_rough && is_plain => StepGround::Sand,
+                _ if !(is_rough && is_plain) => StepGround::Hard,
+                StepGround::Sand => StepGround::Sand,
+                _ if seen.y > seen.x * 1.3 && seen.y > seen.z * 2.0 => StepGround::Grass,
+                _ if seen.min_element() > 0.45 && seen.z > seen.x * 1.05 => StepGround::Snow,
                 _ => StepGround::Hard,
             };
             (kind, seen)
@@ -391,5 +417,6 @@ pub(super) fn below_2d(world: &mut World, foot: Vec3, walker: Entity) -> Option<
         color,
         point: hit.point.with_z(foot.z),
         normal: Vec3::Y,
+        deep: false,
     })
 }

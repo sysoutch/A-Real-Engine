@@ -39,7 +39,7 @@ const STATES: &str = "(
 /// name, look, middle and size.
 const FLAT_FIGURE: [(&str, Look, [f32; 2], [f32; 2]); 6] = [
     ("Head", Look::Skin, [0.0, 0.2], [0.84, 0.4]),
-    ("Cap", Look::Accent, [0.0, 0.42], [1.0, 0.16]),
+    ("Hair", Look::Band, [0.0, 0.42], [0.92, 0.18]),
     ("Eye", Look::Dark, [-0.2, 0.2], [0.13, 0.13]),
     ("Eye", Look::Dark, [0.2, 0.2], [0.13, 0.13]),
     ("Belt", Look::Trousers, [0.0, -0.22], [1.0, 0.08]),

@@ -127,3 +127,155 @@ fn flat_ground_gives_its_color_to_the_dust() {
     let (prints, puffs) = walk(&mut app, walker, 6.0);
     assert!(prints == 0 && puffs > 3, "{puffs}");
 }
+
+#[test]
+fn toppings_are_the_ground_that_they_show() {
+    use real_props::{Body, Prop, PropKind, Topping};
+    for low in [false, true] {
+        let mut app = app();
+        app.add_plugin(real_props::plugin);
+        if low {
+            app.world.insert_resource(ArtStyle::LowPoly);
+        }
+        let mut wrong = Vec::new();
+        for (kind, body, top, wanted) in [
+            (
+                PropKind::Block,
+                Body::Bricks,
+                Topping::Grass,
+                StepGround::Grass,
+            ),
+            (
+                PropKind::Block,
+                Body::Bricks,
+                Topping::Moss,
+                StepGround::Grass,
+            ),
+            (
+                PropKind::Block,
+                Body::Earth,
+                Topping::Snow,
+                StepGround::Snow,
+            ),
+            (
+                PropKind::Block,
+                Body::Bricks,
+                Topping::Sand,
+                StepGround::Sand,
+            ),
+            (
+                PropKind::Block,
+                Body::Bricks,
+                Topping::Earth,
+                StepGround::Earth,
+            ),
+            (
+                PropKind::Block,
+                Body::Bricks,
+                Topping::Leaves,
+                StepGround::Earth,
+            ),
+            (PropKind::Block, Body::Wood, Topping::Ice, StepGround::Ice),
+            (
+                PropKind::Block,
+                Body::Bricks,
+                Topping::Lava,
+                StepGround::Hard,
+            ),
+            (
+                PropKind::Block,
+                Body::Bricks,
+                Topping::Slabs,
+                StepGround::Hard,
+            ),
+            (
+                PropKind::Block,
+                Body::Bricks,
+                Topping::Planks,
+                StepGround::Hard,
+            ),
+            (
+                PropKind::Block,
+                Body::Stone,
+                Topping::Bare,
+                StepGround::Hard,
+            ),
+            (
+                PropKind::Block,
+                Body::Earth,
+                Topping::Bare,
+                StepGround::Earth,
+            ),
+            (
+                PropKind::IceBlock,
+                Body::Ice,
+                Topping::Bare,
+                StepGround::Ice,
+            ),
+            (
+                PropKind::Rock,
+                Body::Bricks,
+                Topping::Snow,
+                StepGround::Snow,
+            ),
+            (
+                PropKind::Jetty,
+                Body::Bricks,
+                Topping::Bare,
+                StepGround::Hard,
+            ),
+            (
+                PropKind::Jetty,
+                Body::Bricks,
+                Topping::Sand,
+                StepGround::Sand,
+            ),
+            (
+                PropKind::Raft,
+                Body::Bricks,
+                Topping::Grass,
+                StepGround::Grass,
+            ),
+        ] {
+            let usual = Prop::of(kind);
+            let prop = Prop {
+                body,
+                tufts: 0.0,
+                ..usual.topped(top)
+            };
+            let thing = app.world.spawn((prop, Transform::default())).id();
+            app.world.flush();
+            let foot = Vec3::new(0.03, prop.size.y, 0.05);
+            let found = ground::below(
+                &mut app.world,
+                &mut Boxes::default(),
+                foot,
+                Entity::PLACEHOLDER,
+            );
+            let found = found.map(|found| found.kind);
+            if found != Some(wanted) {
+                wrong.push(format!("{kind:?} {body:?} {top:?}: {found:?}"));
+            }
+            app.world.despawn(thing);
+        }
+        assert!(wrong.is_empty(), "low {low}: {wrong:#?}");
+    }
+    // The same saved as a model.
+    for (top, wanted) in [
+        (Topping::Grass, StepGround::Grass),
+        (Topping::Snow, StepGround::Snow),
+        (Topping::Sand, StepGround::Sand),
+    ] {
+        let mut app = app();
+        let color = top.color().extend(1.0);
+        let saved = Material::lit(color).metallic_roughness(0.0, 0.92);
+        ground(&mut app, saved);
+        let found = ground::below(
+            &mut app.world,
+            &mut Boxes::default(),
+            Vec3::new(1.0, 0.0, 1.0),
+            Entity::PLACEHOLDER,
+        );
+        assert_eq!(found.unwrap().kind, wanted, "{top:?}");
+    }
+}

@@ -252,7 +252,7 @@ fn step(world: &mut World, state: &mut Steps, entity: Entity, steps: &Footsteps,
     let presses = world
         .get::<SnowTrail>(entity)
         .is_some_and(|trail| trail.active);
-    if !(presses && below.kind == StepGround::Snow) {
+    if !(presses && below.deep && below.kind == StepGround::Snow) {
         print(world, state, &below, steps, way, left, wet);
     }
 }

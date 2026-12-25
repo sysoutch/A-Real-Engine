@@ -3,7 +3,7 @@
 use real_engine::prelude::*;
 
 use crate::shape::SKINS;
-use crate::{metal, stone, wood, Prop, PropKind};
+use crate::{boxes, metal, stone, wood, Prop, PropKind};
 
 /// How a piece moves when its thing opens.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -70,8 +70,8 @@ impl Piece {
 /// Everything of a thing, closed.
 pub fn pieces(prop: &Prop) -> Vec<Piece> {
     match prop.kind {
-        PropKind::Crate => wood::crate_box(prop),
-        PropKind::Chest => wood::chest(prop),
+        PropKind::Crate => boxes::crate_box(prop),
+        PropKind::Chest => boxes::chest(prop),
         PropKind::Barrel => wood::barrel(prop),
         PropKind::Drum => metal::drum(prop),
         PropKind::Domino => metal::domino(prop),
@@ -86,7 +86,6 @@ pub fn pieces(prop: &Prop) -> Vec<Piece> {
         PropKind::Door => stone::door(prop),
         PropKind::Window => stone::window(prop),
         PropKind::Rock => stone::rock(prop),
-        PropKind::Block => stone::block(prop),
-        PropKind::IceBlock => stone::ice_block(prop),
+        PropKind::Block | PropKind::IceBlock => stone::block(prop),
     }
 }

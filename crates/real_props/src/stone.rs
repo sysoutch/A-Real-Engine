@@ -5,12 +5,13 @@ use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use real_engine::prelude::*;
 
+use crate::body::{self, Body};
 use crate::build::{Motion, Piece, Solid};
-use crate::grown::{rough, Cap};
+use crate::grown::rough;
 use crate::metal::coals;
 use crate::shape::{noise, Shape, Skin, Tone};
 use crate::topping::{self, Topping};
-use crate::wood::{deep, upright};
+use crate::wood::{append, deep, upright};
 use crate::{Prop, MOSS};
 
 const UP: Vec3 = Vec3::Y;
@@ -47,16 +48,16 @@ pub fn brick(
 }
 
 /// Tufts of grass around the foot of something.
-fn weeds(shape: &mut Shape, count: usize, tall: f32, at: impl Fn(f32) -> Vec3) {
+fn weeds(shape: &mut Shape, count: usize, tall: f32, color: Vec3, at: impl Fn(f32) -> Vec3) {
     for _ in 0..count {
         let part = shape.dice.roll();
         let tall = tall * shape.dice.between(0.6, 1.1);
-        shape.tuft(at(part), tall, MOSS * 1.15);
+        shape.tuft(at(part), tall, color * 1.15);
     }
 }
 
 /// Around a rectangle, from 0 to 1.
-fn around(half: Vec2, part: f32) -> Vec3 {
+pub fn around(half: Vec2, part: f32) -> Vec3 {
     let (long, wide) = (half.x * 2.0, half.y * 2.0);
     let far = part.rem_euclid(1.0) * (long + wide) * 2.0;
     let place = match far {
@@ -69,19 +70,24 @@ fn around(half: Vec2, part: f32) -> Vec3 {
 }
 
 /// Courses of bricks around a dark middle.
-struct Wall {
-    size: Vec3,
-    courses: usize,
+pub struct Wall {
+    pub size: Vec3,
+    pub courses: usize,
     /// On the longer side of each course.
-    bricks: usize,
+    pub bricks: usize,
+    /// Broken stones instead of hewn ones.
+    pub raw: bool,
 }
 
-fn wall(shape: &mut Shape, prop: &Prop, wall: Wall, color: Vec3) {
+pub fn wall(shape: &mut Shape, prop: &Prop, wall: Wall, color: Vec3) {
     let Wall {
         size,
         courses,
         bricks,
+        raw,
     } = wall;
+    let skin = if raw { Skin::Rock } else { Skin::Stone };
+    let uneven = if raw { 0.24 } else { 0.16 };
     let tall = size.y / courses as f32;
     let deep = (size.x.min(size.z) * 0.32).min(tall * 0.8);
     let joint = (tall * 0.055).min(0.03);
@@ -105,7 +111,7 @@ fn wall(shape: &mut Shape, prop: &Prop, wall: Wall, color: Vec3) {
             let mut cuts = vec![from];
             for cut in 1..count {
                 let wide = (to - from) / count as f32;
-                cuts.push(from + wide * cut as f32 + shape.dice.about(wide * 0.16));
+                cuts.push(from + wide * cut as f32 + shape.dice.about(wide * uneven));
             }
             cuts.push(to);
             for pair in cuts.windows(2) {
@@ -113,10 +119,14 @@ fn wall(shape: &mut Shape, prop: &Prop, wall: Wall, color: Vec3) {
                 let one = Vec3::new(pair[1] - pair[0] - joint, tall - joint, deep);
                 let middle = Vec3::new((pair[0] + pair[1]) * 0.5, y, -far + deep * 0.5 - out);
                 // The gap at the corners is as wide as the others.
-                let first = shape.meshes[Skin::Stone as usize].indices.len();
-                brick(shape, prop, one, color, |at| turn * (middle + at));
+                let first = shape.meshes[skin as usize].indices.len();
+                let place = |at: Vec3| turn * (middle + at);
+                match raw {
+                    true => raw_stone(shape, prop, one, color, place),
+                    false => brick(shape, prop, one, color, place),
+                }
                 // Nobody sees their backs.
-                let mesh = &mut shape.meshes[Skin::Stone as usize];
+                let mesh = &mut shape.meshes[skin as usize];
                 let is_back = |index: &u32| {
                     let at = Vec3::from(mesh.vertices[*index as usize].position);
                     (turn.inverse() * at).z > middle.z + one.z * 0.2
@@ -132,6 +142,35 @@ fn wall(shape: &mut Shape, prop: &Prop, wall: Wall, color: Vec3) {
     }
 }
 
+/// A stone as it broke, a little too large, so that it meets the others.
+fn raw_stone(
+    shape: &mut Shape,
+    prop: &Prop,
+    size: Vec3,
+    color: Vec3,
+    place: impl Fn(Vec3) -> Vec3,
+) {
+    // Deeper than it is, for the gaps at the corners.
+    let inward = Vec3::Z * size.z * 0.10;
+    let size = size * Vec3::new(1.07, 1.07, 1.20);
+    let cuts = shape.block_cuts(size, 0.07, 9 + (prop.wear * 5.0) as usize);
+    let light = shape.dice.between(0.78, 1.22);
+    let warm = shape.dice.about(0.05);
+    let color = color * light * Vec3::new(1.0 + warm, 1.0, 1.0 - warm);
+    let edge = 0.12 + prop.wear * 0.5;
+    let detail = shape.many(6, 2);
+    let soft = (size.min_element() * 0.22).min(0.09);
+    shape.stone(
+        size,
+        &cuts,
+        soft,
+        detail,
+        Skin::Rock,
+        |_, _, near| color * (1.0 + near * edge),
+        |at| place(at + inward),
+    );
+}
+
 pub fn block(prop: &Prop) -> Vec<Piece> {
     let size = prop.size;
     let back = topping::set_back(prop);
@@ -139,143 +178,79 @@ pub fn block(prop: &Prop) -> Vec<Piece> {
         topping::joined(prop).map(|joined| if joined { 0.0 } else { back });
     let build = |fine: bool| {
         let mut shape = Shape::new(fine, prop.seed);
-        // 0 is as many as fit.
-        let fitting = |length: f32, one: f32| (length / one).round().clamp(1.0, 60.0) as usize;
-        let courses = match prop.parts {
-            0 => fitting(size.y, 0.4).min(40),
-            count => count.min(40) as usize,
-        };
         let sunk = match prop.top {
+            Topping::Bare if prop.body != Body::Bricks => 0.0,
             Topping::Bare | Topping::Slabs | Topping::Planks => 0.95,
             _ => 0.6,
         };
         let below = size - Vec3::new(left + right, topping::thick(prop) * sunk, front + rear);
-        let bricks = match prop.bands {
-            0 => fitting(size.x.max(size.z), (size.y / courses as f32 * 2.0).max(0.3)),
-            count => count as usize,
-        };
-        // Nobody waits for thousands.
-        let bricks = bricks.min(500 / courses);
-        wall(
-            &mut shape,
-            prop,
-            Wall {
-                size: below,
-                courses,
-                bricks,
-            },
-            prop.color,
-        );
+        body::fill(&mut shape, prop, below);
         let shift = Vec3::new(left - right, 0.0, front - rear) * 0.5;
         shape.place_all(|at| at + shift, |normal| normal);
-        shape.grow_moss(
-            Skin::Stone,
-            0,
-            prop.moss * 0.72,
-            MOSS,
-            size.max_element() * 0.5,
-        );
-        topping::cover(&mut shape, prop);
-        let count = (prop.moss * 14.0) as usize;
+        // Green only where it can grow.
+        let green = if prop.body == Body::Ice {
+            0.0
+        } else {
+            prop.moss
+        };
+        for skin in [Skin::Stone, Skin::Rock, Skin::Soft, Skin::Wood] {
+            let less = if skin == Skin::Soft { 0.5 } else { 0.72 };
+            shape.grow_moss(skin, 0, green * less, prop.accent, size.max_element() * 0.5);
+        }
+        // Bricks without a topping end in slabs, and the others as they are.
+        if prop.top != Topping::Bare || prop.body == Body::Bricks {
+            topping::cover(&mut shape, prop);
+        }
+        let count = (green * 14.0) as usize;
         let count = if fine { count } else { count / 2 };
         let half = Vec2::new(size.x - back, size.z - back) * 0.5;
         let tall = (size.y * 0.27).clamp(0.05, 0.42);
-        weeds(&mut shape, count, tall, |part| around(half, part));
+        weeds(&mut shape, count, tall, prop.accent, |part| {
+            around(half, part)
+        });
+        if prop.body == Body::Ice {
+            drifts(&mut shape, prop);
+        }
         shape.done(Some(0.0))
     };
     let solid = Solid::Box(size, UP * size.y * 0.5);
     vec![Piece::still("Body", build(true), build(false)).solid(vec![solid])]
 }
 
-pub fn ice_block(prop: &Prop) -> Vec<Piece> {
-    let size = prop.size;
-    let half = size * 0.5;
-    let build = |fine: bool| {
-        let mut shape = Shape::new(fine, prop.seed);
-        let least = size.min_element();
-        let snow = least * 0.075;
-        let body = size - Vec3::new(snow * 0.9, snow * 0.6, snow * 0.9);
-        let cuts = shape.block_cuts(body, 0.012, 7);
-        let color = prop.color;
-        let detail = shape.many(10, 3);
-        let middle = UP * body.y * 0.5;
-        // The picture brings the cracks, and the mesh the light.
-        shape.stone(
-            body,
-            &cuts,
-            least * 0.06,
-            detail,
-            Skin::Ice,
-            |at, normal, near| {
-                let up = 0.90 + 0.16 * normal.y + 0.45 * (at.y / size.y);
-                let bright = color * if fine { 2.3 } else { 1.0 };
-                let plate = if fine {
-                    0.0
-                } else {
-                    0.35 * noise(at * 4.0 / least)
-                };
-                (bright * (up + plate)).lerp(Vec3::new(0.75, 0.93, 1.0), near * 0.55)
+/// Snow that the wind left against the foot of ice, if there is snow on it.
+fn drifts(shape: &mut Shape, prop: &Prop) {
+    if prop.top != Topping::Snow {
+        return;
+    }
+    let least = prop.size.min_element();
+    let half = Vec2::new(prop.size.x, prop.size.z) * 0.5;
+    let white = prop.top_color;
+    let count = ((half.x + half.y) * 1.6 / least).clamp(3.0, 14.0) as usize;
+    for drift in 0..count {
+        let part = (drift as f32 + shape.dice.between(0.2, 0.8)) / count as f32;
+        let at = around(half - Vec2::splat(least * 0.03), part);
+        let wide = least * shape.dice.between(0.10, 0.19);
+        let tall = wide * shape.dice.between(0.5, 0.9);
+        let line = [
+            (0.0, 1.0),
+            (0.30, 0.90),
+            (0.66, 0.62),
+            (0.92, 0.28),
+            (1.0, 0.0),
+        ];
+        let line = line.map(|(up, out)| (up * tall, out * wide));
+        let sides = shape.many(16, 7);
+        shape.lathe(
+            &line,
+            sides,
+            Skin::Soft,
+            |row, _| white * [0.80, 0.90, 0.97, 1.0][row],
+            |up, out| {
+                let out = (Vec2::new(at.x, at.z) + out).clamp(-half, half);
+                Vec3::new(out.x, up, out.y)
             },
-            |at| middle + at,
         );
-        let white = prop.accent;
-        let shaded = |at: Vec3, low: f32| {
-            let blue = Vec3::new(0.80, 0.90, 1.0);
-            white
-                * Vec3::ONE.lerp(blue, low.clamp(0.0, 1.0))
-                * (0.97 + 0.05 * noise(at * 6.0 / least))
-        };
-        let cap = Cap {
-            at: UP * (size.y - snow),
-            wide: Vec2::new(size.x, size.z) - Vec2::splat(snow * 2.0),
-            thick: snow,
-            hangs: [snow * 0.6, least * 0.34],
-            drops: 17,
-            square: 10.0,
-        };
-        shape.cap(cap, Skin::Soft, |at| {
-            shaded(at, (size.y - at.y) / (least * 0.4))
-        });
-        // Snow that lies around its foot.
-        for corner in 0..4 {
-            let turn = corner as f32 * FRAC_PI_2 + PI * 0.25;
-            let to = Vec2::new(turn.cos().signum(), turn.sin().signum());
-            let at = Vec3::new(
-                to.x * (half.x - snow * 1.25),
-                0.0,
-                to.y * (half.z - snow * 1.25),
-            );
-            let (wide, tall) = (
-                least * shape.dice.between(0.13, 0.19),
-                least * shape.dice.between(0.12, 0.26),
-            );
-            let line = [
-                (0.0, 1.0),
-                (0.25, 0.98),
-                (0.55, 0.78),
-                (0.82, 0.50),
-                (1.0, 0.0),
-            ];
-            let sides = shape.many(18, 7);
-            let line = line.map(|(up, out)| (up * tall, out * wide));
-            let mark = shape.mark(Skin::Soft);
-            let limit = Vec2::new(half.x, half.z);
-            shape.lathe(
-                &line,
-                sides,
-                Skin::Soft,
-                |_, _| Vec3::ONE,
-                |up, out| {
-                    let out = (Vec2::new(at.x, at.z) + out * 1.15).clamp(-limit, limit);
-                    Vec3::new(out.x, up, out.y)
-                },
-            );
-            shape.tint(Skin::Soft, mark, |at, _, _| shaded(at, 0.5 - at.y / tall));
-        }
-        shape.done(Some(0.0))
-    };
-    let solid = Solid::Box(size, UP * half.y);
-    vec![Piece::still("Body", build(true), build(false)).solid(vec![solid])]
+    }
 }
 
 /// Directions all around, spread evenly but not regularly.
@@ -337,13 +312,45 @@ pub fn rock(prop: &Prop) -> Vec<Piece> {
             },
             |at| at,
         );
+        let (low, scale) = shape.room(size);
         shape.fill(size);
+        // How high it is above a place, worked out from its flat sides.
+        let height = |at: Vec2| {
+            let at = Vec2::new(at.x / scale.x + low.x, at.y / scale.z + low.z);
+            let mut most = f32::MAX;
+            for (way, limit) in &cuts {
+                let rest = limit - way.x * at.x - way.z * at.y;
+                match way.y {
+                    up if up > 1e-3 => most = most.min(rest / up),
+                    up if up < -1e-3 => {}
+                    _ if rest < 0.0 => return None,
+                    _ => {}
+                }
+            }
+            let is_in =
+                |(way, limit): &(Vec3, f32)| way.dot(Vec3::new(at.x, most, at.y)) <= limit + 1e-3;
+            cuts.iter().all(is_in).then(|| (most - low.y) * scale.y)
+        };
+        let top = height(Vec2::ZERO).unwrap_or(size.y);
+        // As far as it does not get too steep.
+        let far = |way: Vec2| {
+            let step = least * 0.02;
+            let (mut out, mut before) = (0.0, top);
+            while let Some(up) = height(way * (out + step)) {
+                if before - up > step * 1.5 || up < top * 0.42 {
+                    break;
+                }
+                (out, before) = (out + step, up);
+            }
+            out.max(step * 4.0)
+        };
         let low = |at: Vec3| 0.72 + 0.28 * (at.y / size.y * 2.2).min(1.0);
         shape.tint(Skin::Rock, 0, |at, _, color| color * low(at));
         shape.grow_moss(Skin::Rock, 0, prop.moss, prop.accent, least * 0.9);
+        topping::drape(&mut shape, prop, height, far);
         let count = (prop.moss * 7.0) as usize;
         let count = if fine { count } else { count / 2 };
-        weeds(&mut shape, count, least * 0.16, |part| {
+        weeds(&mut shape, count, least * 0.16, MOSS, |part| {
             let turn = part * TAU;
             Vec3::new(turn.cos() * size.x * 0.40, 0.0, turn.sin() * size.z * 0.40)
         });
@@ -355,141 +362,71 @@ pub fn rock(prop: &Prop) -> Vec<Piece> {
     vec![Piece::still("Body", build(true), plain).solid(vec![Solid::Hull(points)])]
 }
 
+/// A pillar of square stones that carries a broken ring.
 pub fn ruin(prop: &Prop) -> Vec<Piece> {
     let size = prop.size;
     let wide = size.x.min(size.z);
-    let radius = wide * 0.225;
+    let step = size.y * 0.065;
+    let foot = step * 2.0;
+    let has_ring = prop.broken < 0.95;
+    let ring_out = (size.y * 0.225).min(size.x * 0.46);
+    let shaft_top = match has_ring {
+        true => size.y - ring_out * 1.86,
+        false => size.y,
+    };
+    let thick = wide * 0.40;
     let build = |fine: bool| {
         let mut shape = Shape::new(fine, prop.seed);
         let color = prop.color;
-        // The foot: two slabs, with grass around.
-        let slab = Vec3::new(wide * 0.72, size.y * 0.075, wide * 0.72);
-        for (up, share) in [(0.0, 1.0), (1.0, 0.80)] {
-            let one = Vec3::new(slab.x * share, slab.y, slab.z * share);
-            let turn = Quat::from_rotation_y(shape.dice.about(0.05));
-            brick(&mut shape, prop, one, color, |at| {
-                UP * slab.y * (up + 0.5) + turn * at
+        for (up, share) in [(0.0, 0.86), (1.0, 0.64)] {
+            let one = Vec3::new(size.x * share, step, size.z * share);
+            let turn = Quat::from_rotation_y(shape.dice.about(0.04));
+            brick(&mut shape, prop, one, color * 0.92, |at| {
+                UP * step * (up + 0.5) + turn * at
             });
         }
-        let foot = slab.y * 2.0;
-        // Rings between the foot and the shaft.
-        let has_top = prop.broken < 0.5;
-        let top = if has_top { size.y * 0.82 } else { size.y };
-        let sides = shape.many(48, 12);
-        let ring = |shape: &mut Shape, at: Vec3, tall: f32, far: f32| {
-            let line = [
-                (0.0, 0.0),
-                (0.0, 0.92),
-                (0.2, 1.0),
-                (0.8, 1.0),
-                (1.0, 0.92),
-                (1.0, 0.0),
-            ];
-            let line = line.map(|(up, out)| (up * tall, out * far));
-            let sides = shape.many(28, 12);
-            shape.turned(at, Quat::IDENTITY, &line, sides, Skin::Stone, |row, _| {
-                color * [0.8, 1.2, 1.0, 1.2, 0.9][row]
-            });
-        };
-        ring(&mut shape, UP * foot, size.y * 0.035, radius * 1.32);
-        let foot = foot + size.y * 0.035;
-        // The shaft: drums with grooves, each a little out of place.
-        let drums = prop.parts.clamp(1, 12) as usize;
-        let tall = (top - foot) / drums as f32;
-        for drum in 0..drums {
-            let part = drum as f32 / drums as f32;
-            let off =
-                Vec3::new(shape.dice.about(1.0), 0.0, shape.dice.about(1.0)) * radius * 0.10 * part;
-            let spin = shape.dice.about(0.2);
-            let light = shape.dice.between(0.88, 1.12);
-            let last = drum + 1 == drums && !has_top;
-            let (slant, notch) = (shape.dice.between(0.35, 0.6), shape.dice.between(0.0, TAU));
-            let far = radius * (1.0 - 0.10 * part);
-            let gap = tall * 0.018;
-            let line = [
-                (gap, 0.0),
-                (gap, 0.93),
-                (tall * 0.035, 1.0),
-                (tall * 0.25, 1.0),
-                (tall * 0.5, 1.0),
-                (tall * 0.75, 1.0),
-                (tall * 0.965, 1.0),
-                (tall - gap, 0.93),
-                (tall - gap, 0.5),
-                (tall - gap, 0.0),
-            ];
-            let mark = shape.mark(Skin::Stone);
-            shape.lathe(
-                &line,
-                sides,
-                Skin::Stone,
-                |row, side| {
-                    let groove = if fine && side % 4 >= 2 { 0.74 } else { 1.05 };
-                    color
-                        * light
-                        * match row {
-                            0 | 8 => 0.85,
-                            1 | 6 => 1.18,
-                            7 => 1.0,
-                            _ => groove,
-                        }
-                },
-                |up, out| {
-                    let turn = out.y.atan2(out.x);
-                    let groove = match fine {
-                        true => {
-                            1.0 - 0.085
-                                * (0.5 - 0.5 * (turn * 12.0).cos()).powf(0.7)
-                                * (out.length() > 0.9) as u8 as f32
-                        }
-                        false => 1.0,
-                    };
-                    let part = up / tall;
-                    // The highest one ends where it broke.
-                    let cut = if last {
-                        let ragged = 0.13 * noise(Vec3::new(out.x * 3.0, notch, out.y * 3.0));
-                        1.0 - part.powi(2)
-                            * (slant * (0.5 + 0.5 * out.dot(Vec2::from_angle(notch))) + ragged)
-                    } else {
-                        1.0
-                    };
-                    let turned = Quat::from_rotation_y(spin) * Vec3::new(out.x, 0.0, out.y);
-                    UP * (foot + tall * drum as f32 + up * cut) + off + turned * far * groove
-                },
-            );
-            let start = shape.dice.between(0.0, 60.0);
-            shape.tint(Skin::Stone, mark, |at, _, color| {
-                color * (1.0 + 0.2 * rough(at * 4.0 / wide + Vec3::splat(start)))
-            });
+        // Each stone is turned a little against the one below.
+        let count = prop.parts.clamp(1, 12) as usize;
+        let tall = (shaft_top - foot) / count as f32;
+        for stone in 0..count {
+            let part = stone as f32 / count as f32;
+            let narrow = thick * (1.0 - 0.22 * part);
+            let turn = Quat::from_rotation_y(shape.dice.about(0.13));
+            let off = Vec3::new(shape.dice.about(1.0), 0.0, shape.dice.about(1.0));
+            let middle = UP * (foot + tall * (stone as f32 + 0.5)) + off * thick * 0.04;
+            let one = Vec3::new(narrow, tall * 0.985, narrow);
+            brick(&mut shape, prop, one, color, |at| middle + turn * at);
+            // A band with a cut line on every other one.
+            if stone % 2 == 1 {
+                let band = Vec3::new(narrow * 1.12, tall * 0.20, narrow * 1.12);
+                brick(&mut shape, prop, band, color * 1.10, |at| {
+                    middle + turn * at
+                });
+            }
         }
-        if has_top {
-            let far = radius * 0.92;
-            let rows = [
-                (0.0, 0.0),
-                (0.0, 1.08),
-                (0.10, 1.16),
-                (0.20, 1.10),
-                (0.24, 1.0),
-                (0.52, 1.12),
-                (0.80, 1.52),
-                (0.80, 0.0),
-            ];
-            let high = size.y - top;
-            let line = rows.map(|(up, out)| (up * high * 0.80, out * far));
-            let sides = shape.many(28, 12);
-            shape.turned(
-                UP * top,
-                Quat::IDENTITY,
-                &line,
-                sides,
-                Skin::Stone,
-                |row, _| color * [0.8, 1.1, 1.2, 0.8, 0.95, 1.1, 0.9][row],
-            );
-            let plate = Vec3::new(far * 3.35, high * 0.36, far * 3.35);
-            let turn = Quat::from_rotation_y(0.06);
-            brick(&mut shape, prop, plate, color, |at| {
-                UP * (size.y - plate.y * 0.5) + turn * at
-            });
+        if has_ring {
+            // The ring stands on the pillar and faces the front.
+            let middle = UP * (size.y - ring_out);
+            let (stones, broad) = (11, ring_out * 0.36);
+            let gone = 2.0 + prop.broken * 6.0;
+            let far = ring_out - broad * 0.5;
+            let step = TAU / stones as f32;
+            for stone in 0..stones {
+                // The first one lies on the pillar, and it broke at its upper right.
+                if (stone as f32 - 7.5).abs() < gone * 0.5 {
+                    continue;
+                }
+                let turn = step * stone as f32 - FRAC_PI_2;
+                let deep = wide * 0.24 * shape.dice.between(0.90, 1.08);
+                let long = step * far * 0.97;
+                let one = Vec3::new(long, broad * shape.dice.between(0.94, 1.0), deep);
+                let light = if stone % 3 == 1 { 1.12 } else { 0.98 };
+                brick(&mut shape, prop, one, color * light, |at| {
+                    let bent = turn + at.x / far;
+                    let out = far + at.y;
+                    middle + Vec3::new(bent.cos() * out, bent.sin() * out, at.z)
+                });
+            }
         }
         // What fell down lies around it.
         for fallen in 0..prop.bands.min(16) {
@@ -509,185 +446,242 @@ pub fn ruin(prop: &Prop) -> Vec<Piece> {
             });
         }
         shape.grow_moss(Skin::Stone, 0, prop.moss, prop.accent, wide * 0.8);
-        if prop.moss > 0.2 {
-            // A cushion on top, which hangs over the edge.
-            if has_top {
-                let side = radius * 0.92 * 3.35;
-                let cap = Cap {
-                    at: UP * (size.y - size.y * 0.012),
-                    wide: Vec2::splat(side * 0.94),
-                    thick: size.y * 0.02,
-                    hangs: [0.0, size.y * 0.075 * prop.moss],
-                    drops: 15,
-                    square: 7.0,
-                };
-                let moss = prop.accent;
-                shape.cap(cap, Skin::Soft, |at| moss * (1.1 + 0.3 * noise(at * 9.0)));
-            }
-            let count = shape.many((prop.moss * 16.0) as usize, (prop.moss * 7.0) as usize);
-            let accent = prop.accent;
-            for _ in 0..count {
-                let (turn, out) = (shape.dice.between(0.0, TAU), shape.dice.between(0.55, 0.92));
-                let at = Vec3::new(
-                    turn.cos() * size.x * 0.5 * out,
-                    0.0,
-                    turn.sin() * size.z * 0.5 * out,
+        // Ivy climbs up one side of it.
+        let vines = shape.many((prop.moss * 4.0) as usize, (prop.moss * 2.0) as usize);
+        for _ in 0..vines {
+            let start = shape.dice.between(0.0, 30.0);
+            let turn = shape.dice.between(0.0, TAU);
+            let high = shape.dice.between(0.35, 0.95) * shaft_top;
+            let steps = shape.many(12, 5);
+            let on = |part: f32| {
+                let turn = turn + 0.8 * noise(Vec3::new(start, part * 2.2, 0.0));
+                let way = Vec2::from_angle(turn);
+                let far = thick * (0.52 - 0.10 * part) / way.abs().max_element();
+                Vec3::new(
+                    way.x * far,
+                    foot * 0.8 + (high - foot * 0.8) * part,
+                    way.y * far,
+                )
+            };
+            let line: Vec<(Vec3, f32)> = (0..=steps)
+                .map(|step| (on(step as f32 / steps as f32), wide * 0.011))
+                .collect();
+            shape.tube(&line, 4, Skin::Soft, |_| prop.accent * 0.55);
+            for leaf in 0..steps * 2 {
+                let part = (leaf as f32 + 0.5) / (steps * 2) as f32;
+                let at = on(part);
+                let out = Vec3::new(at.x, 0.0, at.z).normalize_or(Vec3::X);
+                let aside = out.cross(UP) * if leaf % 2 == 0 { 1.0 } else { -1.0 };
+                let large = wide * shape.dice.between(0.035, 0.06);
+                let light = shape.dice.between(0.9, 1.7);
+                let detail = shape.many(4, 3);
+                let turn = Quat::from_rotation_arc(Vec3::Z, out);
+                let place = at + out * large * 0.25 + aside * large * 0.9;
+                let line = [(-0.18, 0.0), (0.0, 1.0), (0.18, 0.0)];
+                shape.lathe(
+                    &line,
+                    detail + 2,
+                    Skin::Soft,
+                    |_, _| prop.accent * light,
+                    |up, flat| place + turn * (Vec3::new(flat.x, flat.y, up) * large),
                 );
-                let tall = size.y * shape.dice.between(0.045, 0.085);
-                shape.tuft(at, tall, accent * 1.2);
             }
         }
-        shape.done(Some(0.0))
-    };
-    let tall = Solid::Box(
-        Vec3::new(radius * 2.0, size.y, radius * 2.0),
-        UP * size.y * 0.5,
-    );
-    let foot = Vec3::new(wide * 0.72, size.y * 0.15, wide * 0.72);
-    let foot = Solid::Box(foot, UP * foot.y * 0.5);
-    vec![Piece::still("Body", build(true), build(false)).solid(vec![tall, foot])]
-}
-
-pub fn brazier(prop: &Prop) -> Vec<Piece> {
-    let size = prop.size;
-    let half = size * 0.5;
-    let least = size.x.min(size.z);
-    let pillar = size.y * 0.60;
-    let build = |fine: bool| {
-        let mut shape = Shape::new(fine, prop.seed);
-        let cap = pillar * 0.22;
-        let below = Vec3::new(size.x * 0.76, pillar - cap, size.z * 0.76);
-        wall(
+        let count = shape.many((prop.moss * 14.0) as usize, (prop.moss * 6.0) as usize);
+        for _ in 0..count {
+            let (turn, out) = (shape.dice.between(0.0, TAU), shape.dice.between(0.55, 0.92));
+            let at = Vec3::new(
+                turn.cos() * size.x * 0.5 * out,
+                0.0,
+                turn.sin() * size.z * 0.5 * out,
+            );
+            let tall = size.y * shape.dice.between(0.045, 0.085);
+            shape.tuft(at, tall, prop.accent * 1.2);
+        }
+        let covered = Vec3::new(size.x * 0.86, step * 3.0, size.z * 0.86);
+        topping::cover_part(
             &mut shape,
             prop,
-            Wall {
-                size: below,
-                courses: prop.parts.clamp(1, 12) as usize,
-                bricks: prop.bands.clamp(1, 8) as usize,
-            },
-            prop.color,
+            covered,
+            UP * (step + topping::thick(prop) * 0.4),
         );
-        // Four slabs on top, wider than the pillar.
-        for x in [-1.0, 1.0] {
-            for z in [-1.0, 1.0] {
-                let one = Vec3::new(size.x * 0.475, cap * 0.96, size.z * 0.475);
-                let at = Vec3::new(x * size.x * 0.24, pillar - cap * 0.5, z * size.z * 0.24);
-                brick(&mut shape, prop, one, prop.color * 1.08, |local| at + local);
-            }
-        }
-        shape.grow_moss(Skin::Stone, 0, prop.moss * 0.8, MOSS, least * 0.8);
-        // Moss hangs from some corners.
-        let patches = (prop.moss * 9.0) as usize;
-        for _ in 0..patches {
-            let part = shape.dice.roll();
-            let edge = Vec2::new(size.x, size.z) * 0.478;
-            let at = around(edge, part);
-            let out = around(edge, part)
-                * Vec3::new(
-                    (at.x.abs() > edge.x * 0.99) as u8 as f32,
-                    0.0,
-                    (at.z.abs() > edge.y * 0.99) as u8 as f32,
+        shape.done(Some(0.0))
+    };
+    let base = Vec3::new(size.x * 0.75, foot, size.z * 0.75);
+    let shaft = Vec3::new(thick, shaft_top - foot, thick);
+    let mut solid = vec![
+        Solid::Box(base, UP * foot * 0.5),
+        Solid::Box(shaft, UP * (foot + shaft_top) * 0.5),
+    ];
+    if has_ring {
+        let ring = Vec3::new(ring_out * 1.9, ring_out * 1.9, wide * 0.24);
+        solid.push(Solid::Box(ring, UP * (size.y - ring_out)));
+    }
+    vec![Piece::still("Body", build(true), build(false)).solid(solid)]
+}
+
+/// A bowl of hammered metal on bent legs, which stand on round steps of stone.
+pub fn brazier(prop: &Prop) -> Vec<Piece> {
+    let size = prop.size;
+    let least = size.x.min(size.z);
+    let steps = prop.bands.clamp(1, 8) as usize;
+    let step = size.y * 0.085;
+    let base = step * steps as f32;
+    let (below, above) = (base + (size.y - base) * 0.46, size.y * 0.90);
+    let build = |fine: bool| {
+        let mut shape = Shape::new(fine, prop.seed);
+        // Steps of stones that lie in a circle.
+        for ring in 0..steps {
+            let far = 1.0 - 0.24 * ring as f32 / steps as f32 * 1.6;
+            let stones = 9 - ring.min(3);
+            let start = shape.dice.between(0.0, TAU);
+            let one = TAU / stones as f32;
+            for stone in 0..stones {
+                let middle = start + one * stone as f32;
+                let deep = 0.62;
+                let block = Vec3::new(one * 0.97, step * 0.97, deep);
+                brick(
+                    &mut shape,
+                    prop,
+                    block * Vec3::new(least * 0.4, 1.0, least * 0.5),
+                    prop.color,
+                    |at| {
+                        let turn = middle + at.x / (least * 0.4);
+                        let out = (far - deep * 0.5) + at.z / (least * 0.5);
+                        Vec3::new(
+                            turn.cos() * out * size.x * 0.5,
+                            step * (ring as f32 + 0.5) + at.y,
+                            turn.sin() * out * size.z * 0.5,
+                        )
+                    },
                 );
-            let out = out.normalize_or(Vec3::NEG_Z);
-            let along = out.cross(UP);
-            let (wide, tall) = (
-                least * shape.dice.between(0.08, 0.15),
-                least * shape.dice.between(0.09, 0.17),
+            }
+            let far = far - 0.3;
+            let line = [(0.0, far), (step * 0.96, far), (step * 0.96, 0.0)];
+            let sides = shape.many(18, 8);
+            shape.lathe(
+                &line,
+                sides,
+                Skin::Stone,
+                |_, _| prop.color * 0.8,
+                |up, out| {
+                    Vec3::new(
+                        out.x * size.x * 0.5,
+                        step * ring as f32 + up,
+                        out.y * size.z * 0.5,
+                    )
+                },
             );
-            let detail = shape.many(16, 7);
-            let light = shape.dice.between(0.9, 1.25);
-            // From the top over the edge and down the side.
-            shape.patch(0.4, detail, Skin::Soft, MOSS * light, |local, high| {
-                let down = local.y * tall + tall * 0.2;
-                let lift = least * 0.022 * high;
-                let base = at + along * local.x * wide + UP * pillar;
-                match down {
-                    down if down < 0.0 => base + out * down + UP * lift,
-                    down => {
-                        base - UP * down + out * lift + UP * lift * (1.0 - down / tall).max(0.0)
-                    }
-                }
-            });
         }
-        let edge = Vec2::new(size.x, size.z) * 0.41;
-        let count = (prop.moss * 14.0) as usize;
+        shape.grow_moss(Skin::Stone, 0, prop.moss * 0.7, MOSS, least * 0.8);
+        let count = (prop.moss * 12.0) as usize;
         let count = if fine { count } else { count / 2 };
-        weeds(&mut shape, count, least * 0.15, |part| around(edge, part));
-        // The bowl stands on a ring.
-        let iron = prop.accent;
+        weeds(&mut shape, count, least * 0.12, MOSS, |part| {
+            let turn = part * TAU;
+            Vec3::new(turn.cos() * size.x * 0.48, 0.0, turn.sin() * size.z * 0.48)
+        });
+        let metal = prop.accent;
+        let mark = shape.mark(Skin::Iron);
         let far = least * 0.5;
-        let high = size.y * 0.90 - pillar;
+        // Legs that bend out, in, and out again to their feet.
+        let legs = prop.parts.clamp(3, 8) as usize;
+        for leg in 0..legs {
+            let turn = leg as f32 / legs as f32 * TAU - FRAC_PI_2;
+            let out = Vec3::new(turn.cos(), 0.0, turn.sin());
+            let at = |away: f32, up: f32| out * far * away + UP * (base + (above - base) * up);
+            let line = [
+                (at(0.66, 0.02), 0.075),
+                (at(0.54, 0.03), 0.060),
+                (at(0.42, 0.16), 0.052),
+                (at(0.44, 0.34), 0.052),
+                (at(0.66, 0.56), 0.055),
+                (at(0.92, 0.80), 0.058),
+                (at(1.02, 1.00), 0.050),
+                (at(0.94, 1.10), 0.030),
+            ];
+            let line = line.map(|(at, thick)| (at, thick * far));
+            let sides = shape.many(8, 4);
+            shape.tube(&line, sides, Skin::Iron, |_| metal * 0.42);
+        }
+        // A ring holds them together.
+        let rounds = shape.many(26, 10);
+        let ring: Vec<(Vec3, f32)> = (0..=rounds)
+            .map(|step| {
+                let (sin, cos) = (step as f32 / rounds as f32 * TAU).sin_cos();
+                let up = base + (above - base) * 0.20;
+                (
+                    Vec3::new(cos * 0.40, 0.0, sin * 0.40) * far + UP * up,
+                    far * 0.04,
+                )
+            })
+            .collect();
+        let sides = shape.many(6, 4);
+        shape.tube(&ring, sides, Skin::Iron, |_| metal * 0.42);
+        let high = above - below;
         let line = [
             (0.0, 0.0),
-            (0.0, 0.50),
-            (0.10, 0.52),
-            (0.14, 0.42),
-            (0.22, 0.52),
-            (0.40, 0.78),
-            (0.62, 0.92),
-            (0.86, 0.975),
-            (0.88, 1.0),
-            (0.98, 1.0),
-            (1.0, 0.98),
-            (1.0, 0.90),
-            (0.80, 0.86),
-            (0.62, 0.72),
-            (0.60, 0.0),
+            (0.02, 0.26),
+            (0.10, 0.44),
+            (0.26, 0.62),
+            (0.50, 0.78),
+            (0.80, 0.87),
+            (0.90, 0.90),
+            (0.95, 0.99),
+            (1.00, 0.985),
+            (0.99, 0.86),
+            (0.72, 0.76),
+            (0.70, 0.0),
         ];
-        let plain: Vec<(f32, f32)> = [0, 1, 3, 5, 7, 9, 11, 13, 14].map(|at| line[at]).into();
+        let plain: Vec<(f32, f32)> = [0, 2, 4, 6, 7, 8, 9, 10, 11].map(|at| line[at]).into();
         let line: Vec<(f32, f32)> = if fine { line.into() } else { plain };
         let line: Vec<(f32, f32)> = line
             .iter()
             .map(|(up, out)| (up * high, out * far))
             .collect();
         let sides = shape.many(36, 12);
-        let mark = shape.mark(Skin::Iron);
         shape.turned(
-            UP * pillar,
+            UP * below,
             Quat::IDENTITY,
             &line,
             sides,
             Skin::Iron,
-            |_, _| iron,
+            |row, _| metal * if row + 5 > line.len() { 0.7 } else { 1.0 },
         );
-        let (wear, bottom) = (prop.wear, pillar);
+        let wear = prop.wear;
         shape.tint(Skin::Iron, mark, |at, _, color| {
-            let part = (at.y - bottom) / high;
-            let rim = ((part - 0.84) * 9.0).clamp(0.0, 1.0);
-            let rust = Vec3::new(0.15, 0.055, 0.022);
-            let spots = (rough(at * 6.0 / least) * 1.6 - 0.2).clamp(0.0, 1.0) * wear;
-            (color * (1.0 + rim * 1.1)).lerp(rust, spots)
+            // Copper turns green where rain runs down.
+            let green = Vec3::new(0.10, 0.30, 0.22);
+            let spots = (rough(at * 6.0 / least) * 1.7 - 0.25).clamp(0.0, 1.0) * wear;
+            color.lerp(green, spots * 0.8)
         });
-        for rivet in 0..shape.many(12, 6) {
-            let turn = rivet as f32 / if fine { 12.0 } else { 6.0 } * TAU;
+        for rivet in 0..shape.many(16, 8) {
+            let turn = rivet as f32 / if fine { 16.0 } else { 8.0 } * TAU;
             let out = Vec3::new(turn.cos(), 0.0, turn.sin());
-            let at = UP * (pillar + high * 0.93) + out * far * 0.99;
-            shape.nail(at, out, far * 0.05, Skin::Iron, iron * 3.0);
+            let at = UP * (below + high * 0.84) + out * far * 0.875;
+            shape.nail(at, out, far * 0.035, Skin::Iron, metal * 1.8);
         }
-        let bowl = UP * (pillar + high * 0.78);
         if prop.filled {
-            coals(&mut shape, bowl, far * 0.86, size.y - bowl.y);
+            let bowl = UP * (below + high * 0.72);
+            coals(&mut shape, bowl, far * 0.80, size.y - bowl.y);
         }
         shape.done(Some(0.0))
     };
-    let pillar_size = Vec3::new(size.x * 0.95, pillar, size.z * 0.95);
-    let bowl: Vec<Vec3> = [(0.60, 0.4), (0.75, 0.92), (0.9, 1.0)]
-        .into_iter()
-        .flat_map(|(up, out)| {
+    let round = |line: &[(f32, f32)]| {
+        let points = line.iter().flat_map(|&(up, out)| {
             (0..10).map(move |side| {
                 let turn = side as f32 / 10.0 * TAU;
                 Vec3::new(
                     turn.cos() * least * 0.5 * out,
-                    up * size.y,
+                    up,
                     turn.sin() * least * 0.5 * out,
                 )
             })
-        })
-        .collect();
-    let _ = half;
+        });
+        Solid::Hull(points.collect())
+    };
     vec![Piece::still("Body", build(true), build(false)).solid(vec![
-        Solid::Box(pillar_size, UP * pillar * 0.5),
-        Solid::Hull(bowl),
+        round(&[(0.0, 1.0), (base, 0.9)]),
+        round(&[(base, 0.6), (below, 0.6), (above, 1.0)]),
     ])]
 }
 
@@ -751,6 +745,33 @@ pub fn door(prop: &Prop) -> Vec<Piece> {
                 };
             let one = Vec3::new(step * far - joint, jamb, deep);
             let light = if key { 1.12 } else { 1.0 };
+            if key {
+                // A gem of stone stands out of it.
+                let (large, out) = (jamb * 0.36, half.z * 0.99);
+                let at = on_arch(middle, far);
+                for sign in [-1.0, 1.0] {
+                    let gem = [
+                        (0.0, large),
+                        (large * 0.34, large * 0.55),
+                        (large * 0.34, 0.0),
+                    ];
+                    let turn = Quat::from_rotation_arc(UP, Vec3::Z * sign);
+                    let mut own = Shape::new(true, 0);
+                    own.turned(
+                        at + Vec3::Z * sign * out,
+                        turn,
+                        &gem,
+                        6,
+                        Skin::Paint,
+                        |row, side| {
+                            let light = [0.8, 1.5][row] * [1.0, 0.7, 1.3][side % 3];
+                            Vec3::new(0.03, 0.30, 0.30) * light
+                        },
+                    );
+                    let mesh = own.meshes[Skin::Paint as usize].faceted();
+                    append(&mut shape, mesh, Skin::Paint);
+                }
+            }
             brick(&mut shape, prop, one, prop.accent * light, |at| {
                 let place = on_arch(middle + at.x / far, far + at.y);
                 place + Vec3::Z * at.z
@@ -762,7 +783,7 @@ pub fn door(prop: &Prop) -> Vec<Piece> {
         shape.grow_moss(Skin::Stone, 0, prop.moss * 0.8, MOSS, size.x * 0.6);
         let count = (prop.moss * 12.0) as usize;
         let count = if fine { count } else { count / 2 };
-        weeds(&mut shape, count, size.y * 0.06, |part| {
+        weeds(&mut shape, count, size.y * 0.06, MOSS, |part| {
             let sign = if part < 0.5 { -1.0 } else { 1.0 };
             let part = (part * 2.0).fract() * 2.0 - 1.0;
             Vec3::new(
@@ -806,67 +827,72 @@ pub fn door(prop: &Prop) -> Vec<Piece> {
             let turn = Quat::from_rotation_x(FRAC_PI_2);
             shape.plank(at, one, turn, wood.lit(0.8));
         }
-        let iron = Vec3::new(0.045, 0.05, 0.06);
-        if prop.metal {
-            for up in [0.17, 0.62] {
-                for sign in [-1.0, 1.0] {
-                    let long = reach * 1.32;
-                    let tall = size.y * 0.052;
-                    let at = Vec3::new(reach - long * 0.5, size.y * up, sign * thick * 0.60);
-                    let steps = shape.many(12, 4);
-                    let band = Vec3::new(long, tall, thick * 0.22);
-                    // It ends in a leaf.
-                    shape.board(band, steps, prop.iron(iron), |local| {
-                        let part = 0.5 - local.x / long;
-                        let shape = match part {
-                            part if part < 0.72 => 1.0 - part * 0.35,
-                            part => {
-                                0.75 + 1.25 * ((part - 0.72) / 0.28 * PI).sin().max(0.0)
-                                    - (part - 0.72) * 2.4
-                            }
-                        };
-                        at + Vec3::new(local.x, local.y * shape.max(0.05), local.z)
-                    });
-                    for nail in 0..3 {
-                        let x = reach - long * (0.12 + 0.27 * nail as f32);
-                        let at = Vec3::new(x, size.y * up, sign * thick * 0.70);
-                        shape.nail(at, Vec3::Z * sign, tall * 0.26, Skin::Iron, iron * 4.5);
-                    }
+        let iron = Vec3::new(0.10, 0.085, 0.075);
+        for sign in [-1.0, 1.0] {
+            // A board across from corner to corner.
+            let (from, to) = (
+                Vec3::new(reach * 0.80, size.y * 0.20, 0.0),
+                Vec3::new(-reach * 0.80, size.y * 0.50, 0.0),
+            );
+            let way = to - from;
+            let turn = Quat::from_rotation_arc(Vec3::X, way.normalize());
+            let one = Vec3::new(way.length(), size.y * 0.06, thick * 0.45);
+            let at = (from + to) * 0.5 + Vec3::Z * sign * thick * 0.62;
+            shape.plank(at, one, turn, wood.lit(1.45));
+            for up in [0.17, 0.53] {
+                let one = Vec3::new(reach * 1.84, size.y * 0.062, thick * 0.45);
+                let at = Vec3::new(0.0, size.y * up, sign * thick * 0.68);
+                shape.plank(at, one, Quat::IDENTITY, wood.lit(1.55));
+                if !prop.metal {
+                    continue;
+                }
+                for x in [-0.82, 0.0, 0.82] {
+                    let at = Vec3::new(x * reach, size.y * up, sign * thick * 0.90);
+                    shape.nail(at, Vec3::Z * sign, size.y * 0.015, Skin::Iron, iron * 3.0);
                 }
             }
-        }
-        // A golden ring on a plate, on both sides.
-        for sign in [-1.0, 1.0] {
-            let gold = Vec3::new(0.92, 0.55, 0.08);
-            let at = Vec3::new(-reach * 0.62, size.y * 0.43, sign * thick * 0.55);
-            let out = Vec3::Z * sign;
-            let turn = Quat::from_rotation_arc(UP, out);
-            let large = size.x * 0.052;
-            let plate = [
-                (0.0, 1.0),
-                (0.18, 0.95),
-                (0.26, 0.75),
-                (0.24, 0.45),
-                (0.62, 0.34),
-                (0.70, 0.0),
-            ];
-            let plate = plate.map(|(up, out)| (up * large, out * large));
-            let sides = shape.many(20, 8);
-            shape.turned(at, turn, &plate, sides, Skin::Gold, |_, _| gold);
-            let count = shape.many(20, 8);
+            // A round window with a cross, and light behind it.
+            let middle = Vec3::new(0.0, size.y * 0.70, sign * thick * 0.52);
+            let large = reach * 0.40;
+            let turn = Quat::from_rotation_arc(UP, Vec3::Z * sign);
+            let glass = [(0.0, large), (thick * 0.10, large), (thick * 0.10, 0.0)];
+            let sides = shape.many(26, 10);
+            shape.turned(middle, turn, &glass, sides, Skin::Lamp, |_, _| {
+                Vec3::new(1.0, 0.72, 0.25)
+            });
+            for turn in [0.0, FRAC_PI_2] {
+                let bar = Vec3::new(large * 2.0, large * 0.13, thick * 0.30);
+                let turn = Quat::from_rotation_z(turn);
+                shape.board(bar, 1, prop.iron(iron), |at| {
+                    middle + Vec3::Z * sign * thick * 0.14 + turn * at
+                });
+            }
+            let count = shape.many(28, 10);
             let ring: Vec<(Vec3, f32)> = (0..=count)
                 .map(|step| {
                     let (sin, cos) = (step as f32 / count as f32 * TAU).sin_cos();
-                    let place =
-                        Vec3::new(sin * large * 0.86, cos * large * 0.86 - large * 0.72, 0.0);
-                    (
-                        at + out * large * (0.48 - 0.10 * (1.0 - cos)) + place,
-                        large * 0.15,
-                    )
+                    let place = Vec3::new(sin, cos, 0.0) * large * 1.04;
+                    (middle + place + Vec3::Z * sign * thick * 0.08, large * 0.13)
                 })
                 .collect();
-            let around = shape.many(7, 4);
-            shape.tube(&ring, around, Skin::Gold, |_| gold * 1.05);
+            let around = shape.many(8, 4);
+            shape.tube(&ring, around, Skin::Iron, |_| iron);
+            // A handle on a plate that stands on a corner.
+            let brass = Vec3::new(0.80, 0.46, 0.08);
+            let at = Vec3::new(-reach * 0.66, size.y * 0.355, sign * thick * 0.55);
+            let large = size.x * 0.042;
+            let plate = Vec3::new(large * 1.7, large * 1.7, thick * 0.22);
+            let turn = Quat::from_rotation_z(FRAC_PI_2 * 0.5);
+            let tone = Tone::new(Skin::Gold, brass);
+            shape.board(plate, 1, tone, |local| at + turn * local);
+            let bar = [
+                (at + UP * large * 1.3, 0.16),
+                (at + UP * large * 1.0 + Vec3::Z * sign * large * 0.85, 0.20),
+                (at - UP * large * 1.0 + Vec3::Z * sign * large * 0.85, 0.20),
+                (at - UP * large * 1.3, 0.16),
+            ];
+            let bar = bar.map(|(at, wide)| (at, wide * large));
+            shape.tube(&bar, around, Skin::Gold, |_| brass * 1.1);
         }
         shape.place_all(|at| at - hinge.with_z(0.0), |normal| normal);
         shape.done(None)
@@ -992,7 +1018,8 @@ pub fn window(prop: &Prop) -> Vec<Piece> {
                 let tilt = Quat::from_rotation_x(-(slope.y / slope.x).atan() + 0.10);
                 let one = Vec3::new(long, beam * 0.36, across * 0.95);
                 let light = shape.dice.between(0.80, 1.25);
-                shape.plank(at, one, tilt * deep(), prop.wood(prop.color * 1.45, light));
+                let slate = Vec3::new(0.075, 0.098, 0.150);
+                shape.plank(at, one, tilt * deep(), prop.wood(slate, light));
             }
         }
         if prop.filled {
@@ -1021,10 +1048,10 @@ pub fn window(prop: &Prop) -> Vec<Piece> {
             shape.board(soil, 1, earth, |local| at + local);
             let blossoms = shape.many(9, 6);
             let colors = [
-                Vec3::new(0.80, 0.03, 0.03),
-                Vec3::new(0.95, 0.55, 0.03),
-                Vec3::new(0.85, 0.12, 0.35),
-                Vec3::new(0.90, 0.85, 0.80),
+                Vec3::new(0.40, 0.14, 0.70),
+                Vec3::new(0.90, 0.88, 0.84),
+                Vec3::new(0.14, 0.22, 0.78),
+                Vec3::new(0.78, 0.30, 0.62),
             ];
             for index in 0..blossoms {
                 let part = (index as f32 + 0.5) / blossoms as f32 * 2.0 - 1.0;
@@ -1084,7 +1111,17 @@ pub fn window(prop: &Prop) -> Vec<Piece> {
             let light = [1.0, 0.82, 1.15][board];
             shape.plank(Vec3::new(x, 0.0, 0.0), one, upright(), paint.lit(light));
         }
-        for up in [-0.32, 0.32] {
+        // A gem in the middle of each side.
+        for side in [-1.0, 1.0] {
+            let at = Vec3::new(-sign * shutter * 0.5, 0.0, side * thick * 0.55);
+            let large = shutter * 0.42;
+            let one = Vec3::new(large, large, thick * 0.6);
+            let turn = Quat::from_rotation_z(FRAC_PI_2 * 0.5);
+            shape.board(one, 1, prop.wood(prop.color, 1.15), |local| {
+                at + turn * local
+            });
+        }
+        for up in [-0.38, 0.38] {
             for side in [-1.0, 1.0] {
                 let at = Vec3::new(-sign * shutter * 0.5, tall * up, side * thick * 0.75);
                 let one = Vec3::new(shutter * 0.92, beam * 0.95, thick * 0.6);
