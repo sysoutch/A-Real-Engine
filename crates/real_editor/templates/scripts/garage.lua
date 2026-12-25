@@ -12,23 +12,29 @@ local Garage = {
 	color = 1,
 }
 
--- Sizes in meters, speeds as in kart.lua. `eyes` is where the camera is in first
+-- Sizes in meters. `physics` changes the component "CarPhysics" of the player, whose
+-- fields are explained in the editor. `eyes` is where the camera is in first
 -- person, above the ground and ahead of the middle: over the steering wheel of a
 -- kart, and over the hood of the others.
 local KINDS = {
 	Kart = { size = vec(1.35, 1.05, 2), eyes = vec(0, 1.07, -0.25), open = true, stripes = "One", spoiler = true,
-		top_speed = 16, acceleration = 12, turn_speed = 120 },
+		physics = { top_speed = 19, acceleration = 11, grip = 2, stiffness = 2.6, travel = 0.09, lean = 0.12 } },
 	Small = { size = vec(1.65, 1.48, 3.4), eyes = vec(0, 1.25, 0.95), rack = true,
-		top_speed = 15, acceleration = 11, turn_speed = 112 },
+		physics = { top_speed = 18, acceleration = 9, grip = 1.7, lean = 0.35, driven = "Front" } },
 	Sports = { size = vec(1.92, 1.2, 4.3), eyes = vec(0, 1.12, 0.6), stripes = "Two", spoiler = true,
-		top_speed = 20, acceleration = 13, turn_speed = 116 },
+		physics = { top_speed = 25, acceleration = 13, grip = 1.95, stiffness = 2.2, travel = 0.1, lean = 0.2 } },
 	["Off-road"] = { kind = "OffRoad", size = vec(1.85, 1.9, 3.9), eyes = vec(0, 1.55, 0.95), rack = true,
-		top_speed = 14, acceleration = 14, turn_speed = 104 },
+		physics = { top_speed = 17, acceleration = 12, grip = 1.6, travel = 0.24, stiffness = 1.2, lean = 0.4, driven = "All" } },
 	Pickup = { size = vec(1.95, 1.8, 5), eyes = vec(0, 1.45, 1.5),
-		top_speed = 17, acceleration = 9, turn_speed = 92 },
+		physics = { top_speed = 20, acceleration = 8, grip = 1.45, travel = 0.18, stiffness = 1.3, drift = 0.3 } },
 	Van = { size = vec(1.9, 2.15, 4.6), eyes = vec(0, 1.6, 2),
-		top_speed = 14, acceleration = 8, turn_speed = 88 },
+		physics = { top_speed = 16, acceleration = 6, grip = 1.45, travel = 0.16, stiffness = 1.2, lean = 0.5, driven = "Front" } },
 }
+
+-- What a kind does not say.
+local USUAL = { stiffness = 1.5, travel = 0.14, lean = 0.35, drift = 0.4, steering = 34, driven = "Back" }
+-- A 2D track is smaller, so everything on it is slower.
+local SLOWER_2D = { top_speed = 0.56, acceleration = 0.56, grip = 0.8, steering = 0.6 }
 
 -- As a color picker shows them: red, green and blue.
 local COLORS = {
@@ -39,9 +45,9 @@ local LIGHT, DARK = { 240, 236, 226 }, { 36, 40, 46 }
 
 -- The bars go from the slowest to the fastest car.
 local BARS = {
-	{ "Speed bar", "top_speed", 10, 20 },
-	{ "Acceleration bar", "acceleration", 5, 14 },
-	{ "Turning bar", "turn_speed", 70, 120 },
+	{ "Speed bar", "top_speed", 12, 25 },
+	{ "Acceleration bar", "acceleration", 3, 13 },
+	{ "Grip bar", "grip", 1.1, 2 },
 }
 
 -- Components store light, which is not what a color picker shows.
@@ -114,21 +120,22 @@ function Garage:build()
 	box.size = self.two_d and vec(kind.size.x * self.size, long, 1) or vec(kind.size.x, box.size.y, long)
 	self.player:set("Collider", { shape = box })
 
-	local kart = self.player:script("kart")
-	for _, name in ipairs({ "top_speed", "acceleration", "turn_speed" }) do
-		kart[name] = kind[name]
+	local physics = {}
+	for name, value in pairs(USUAL) do
+		physics[name] = value
 	end
-	if self.two_d then
-		-- The track is smaller, and its corners tighter.
-		kart.top_speed, kart.turn_speed = kind.top_speed * 0.56, kind.turn_speed * 1.4
+	for name, value in pairs(kind.physics) do
+		local slower = self.two_d and SLOWER_2D[name]
+		physics[name] = slower and value * slower or value
 	end
+	self.player:set("CarPhysics", physics)
 	local seat = self.camera:script("seat")
 	if seat then
 		seat.height, seat.ahead = kind.eyes.y + self.car.position.y, kind.eyes.z
 	end
 
 	for _, bar in ipairs(BARS) do
-		local name, value, low, high = bar[1], kind[bar[2]], bar[3], bar[4]
+		local name, value, low, high = bar[1], kind.physics[bar[2]], bar[3], bar[4]
 		find(name).value = (value - low) / (high - low)
 	end
 	for name in pairs(KINDS) do

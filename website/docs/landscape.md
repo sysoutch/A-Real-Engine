@@ -267,7 +267,7 @@ And a ship is one with the component `Ship`:
 | `rocking` | How much it moves with the waves. Usual is 1, and 0 keeps it still |
 | `solid` | One can walk on its decks and stairs |
 
-- Just move the object, with a script or the physics. The wheels of a car roll as
+- Just move the object, with a script, or [let the car drive](#driving). The wheels of a car roll as
   far as it drives, and the front ones steer into the bend, with the steering wheel.
 - Put a ship at the height of the water. It follows the waves of the water below it.
 - The front looks along -Z, as with a camera.
@@ -284,6 +284,62 @@ commands.spawn((
 ```
 
 `cargo run -p real_vehicles --example vehicles` shows all of them.
+
+## Driving
+
+`CarPhysics` lets a car drive: springs hold it over its four wheels, it leans in corners,
+jumps over ramps, slides when it is too fast and drifts with the handbrake. Add three
+components to a car from **Create > Vehicles**:
+
+1. **CarPhysics**. It brings a `RigidBody` along.
+2. **TireMarks**, for black marks and smoke on a road, and tracks and dust on snow, sand, earth and grass.
+3. A script that says what the driver does:
+
+```lua
+local Drive = {}
+
+function Drive:fixed_update()
+	local way = input.direction()
+	self.entity:drive(way.y, way.x, input.key("space"))
+end
+
+return Drive
+```
+
+`entity:drive(throttle, steer, handbrake)` takes a throttle from -1 to 1, which brakes while the
+car still goes the other way, and steering from -1, left, to 1, right. The car keeps doing that until it is told
+something else. `entity.car_speed` is how fast it drives in meters per second, `entity.sliding` how much
+the tires slide, from 0 to 1, and `entity.grounded` whether it is on its wheels. All of these work in C#,
+JavaScript and TypeScript too: `Entity.Drive`, `CarSpeed`, `Sliding`.
+
+These settings change the most:
+
+| Field | What it does |
+| --- | --- |
+| `top_speed`, `acceleration`, `braking` | How it gets faster and slower, in meters per second |
+| `grip` | How well the tires hold. About 1 is a real car, 2 a game |
+| `slide` | The part of the grip that is left once a tire slides. Low is like ice |
+| `drift` | The part of the grip that the back wheels keep with the handbrake on |
+| `help` | How much it steers against a slide by itself. 0 is hard to drive |
+| `driven` | Which wheels push: `Front` is calm, `Back` lively, `All` best on hills |
+| `steering` | How far the front wheels turn. When fast, they turn only as far as the grip allows |
+| `stiffness`, `damping`, `travel` | The springs. Low stiffness and much travel are an off-road car |
+| `lean` | How much the body leans in corners. With too much of it, a high car falls over |
+| `downforce` | Presses the car onto the road when it is fast |
+
+- A `Car` made by the engine shows its wheels where the springs hold them. It may also be inside of
+  the object that drives.
+- For a model of your own, put it inside an object with a `Collider`, and set `wheel_base`, `wheel_gap`,
+  `wheel_radius` and `ride_height`. The collider is only the body: it has to end above the ground.
+- A car turns upright in the air, and jumps back onto its wheels when it lies on its roof.
+- It works in 2D games seen from above as well. Set `Dimension` to `D2` and the `gravity_scale` of the `RigidBody` to 0.
+  The car then drives to where Y points, and there are no springs.
+- The [Kart preset](projects.md#game-types) is a small game with all of this.
+
+![A blue sports car slides around a corner and leaves black marks and smoke](../img/docs/driving.webp "A drift with the handbrake, in the Kart preset")
+
+There is no motor and no gears inside. The idea of a car that is simple to tune and fun to
+drive comes from [ArcadeCarPhysics](https://github.com/SergeyMakeev/ArcadeCarPhysics) by Sergey Makeev.
 
 ## Cartoon look
 

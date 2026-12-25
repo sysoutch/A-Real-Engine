@@ -24,7 +24,7 @@ const COLORS: [[u8; 3]; 8] = [
     [232, 112, 156],
     [36, 40, 46],
 ];
-const STATS: [&str; 3] = ["Speed", "Acceleration", "Turning"];
+const STATS: [&str; 3] = ["Speed", "Acceleration", "Grip"];
 
 impl Build<'_> {
     pub fn garage(&mut self) {

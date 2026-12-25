@@ -10,11 +10,10 @@ use super::build::{sprite, Build};
 use super::looks::Look;
 use super::scene::Object;
 
-/// The road lies this high on the ground that the car's collider stands on.
-const ROAD: f32 = 0.05;
-/// The box that the car bumps into things with. `garage.lua` makes it as long
-/// and wide as the car that is chosen.
-pub(super) const CAR_SIZE: Vec3 = Vec3::new(1.35, 0.7, 2.0);
+/// The box that the car bumps into things with, without its wheels, and how high
+/// its middle is. `garage.lua` makes it as long and wide as the chosen car.
+pub(super) const CAR_SIZE: Vec3 = Vec3::new(1.35, 0.5, 2.0);
+pub(super) const CAR_MIDDLE: f32 = 0.5;
 /// How large cars are in 2D, where the track is smaller too.
 pub(super) const CAR_SCALE_2D: f32 = 0.5;
 /// Where someone sits in a kart, seen from the road below its middle.
@@ -94,7 +93,7 @@ impl Build<'_> {
                 CAR_SCALE_2D,
                 CAR_SCALE_2D,
             ),
-            false => car.at(Vec3::Y * (ROAD - CAR_SIZE.y * 0.5)),
+            false => car.at(Vec3::NEG_Y * CAR_MIDDLE),
         };
         if self.flat() {
             // Sprites need no light, but a car does.

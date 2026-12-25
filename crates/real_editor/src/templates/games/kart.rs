@@ -2,7 +2,7 @@
 
 use real_engine::prelude::*;
 
-use crate::templates::build::{Build, Plan, Rig, FOUR_WAY};
+use crate::templates::build::{Build, Button, Plan, Rig};
 use crate::templates::looks::Look;
 
 /// Width and height of the outer wall and of the island, in 3D.
@@ -22,6 +22,8 @@ const BUSHES: [([f32; 2], f32); 5] = [
 /// Where patches of grass lie along the island, as parts of its width.
 const GRASS: [f32; 4] = [-0.36, -0.12, 0.13, 0.37];
 const GRASS_SIZE: f32 = 7.0;
+/// Where the ramp is, how long and wide, and how high.
+const RAMP: ([f32; 2], [f32; 2], f32) = ([-5.0, 17.4], [4.5, 3.6], 0.7);
 /// How wide the line in the middle of the road is.
 const LINE: f32 = 0.25;
 /// How far behind the car the start line is.
@@ -36,7 +38,8 @@ pub fn build(build: &mut Build) {
     build.plants(width + 4.0 * unit, height + 4.0 * unit);
     build.hills();
     // The road lies on the grass, from wall to wall.
-    build.plate("Road", Look::Road, [0.0, 0.0], [width, height]);
+    let road = build.plate("Road", Look::Road, [0.0, 0.0], [width, height]);
+    build.harden(road);
     // A line along the middle of the road, halfway between wall and island.
     let [around, across] = [0, 1].map(|side| (OUTER[side] + ISLAND[side]) * 0.5 * unit);
     let line = LINE * unit;
@@ -76,12 +79,22 @@ pub fn build(build: &mut Build) {
         [start, -START_LINE * unit],
         [(OUTER[0] - ISLAND[0]) * 0.5 * unit - thick, 0.6 * unit],
     );
+    // One can jump over it, or drive around it.
+    build.ramp(RAMP.0, RAMP.1, RAMP.2);
     let car = build.car([start, 0.0]);
     build.camera(Rig::Kart, car);
 
     build.help("Drive", "W and S, or up and down");
     build.help("Steer", "A and D, or left and right");
     build.status("Speed", "0 km/h", None);
-    build.touch(&FOUR_WAY);
+    build.help("Drift", "Space");
+    build.help("Start again", "R");
+    build.touch(&[
+        Button::Left,
+        Button::Right,
+        Button::Up,
+        Button::Down,
+        Button::Handbrake,
+    ]);
     build.garage();
 }

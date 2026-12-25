@@ -4,14 +4,16 @@ use real_audio::{AudioListener, AudioSource, Falloff, Group, Sound};
 use real_engine::prelude::*;
 use real_particles::{EmitterSettings, ParticleEmitter};
 use real_paths::Pathway;
-use real_physics::{CharacterController, Collider, Dimension, ExternalForces, RigidBody, Velocity};
+use real_physics::{
+    CarPhysics, CharacterController, Collider, Dimension, ExternalForces, RigidBody, Velocity,
+};
 use real_plants::Plant;
 use real_scene::{find, name_of, Hint, Registry};
 use real_vehicles::{Car, Ship};
 use serde::{Deserialize, Serialize};
 
 use crate::footsteps::Footsteps;
-use crate::MeshCollider;
+use crate::{MeshCollider, TireMarks};
 
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -59,6 +61,8 @@ pub(crate) fn register(registry: &mut Registry) {
         .register::<Plant>("Plant")
         .register::<Pathway>("Pathway")
         .register::<Footsteps>("Footsteps")
+        .register::<TireMarks>("TireMarks")
+        .register::<CarPhysics>("CarPhysics")
         .register::<Car>("Car")
         .register::<Ship>("Ship")
         .register::<Dimension>("Dimension")
@@ -134,6 +138,23 @@ pub(crate) fn register(registry: &mut Registry) {
         .hint("Ship.sail_color", Hint::Color)
         .hint("Ship.sails", Hint::Range(0.0, 1.0))
         .hint("Ship.rocking", Hint::Range(0.0, 3.0))
+        .hint("CarPhysics.top_speed", Hint::Range(1.0, 80.0))
+        .hint("CarPhysics.reverse_speed", Hint::Range(0.0, 30.0))
+        .hint("CarPhysics.acceleration", Hint::Range(1.0, 30.0))
+        .hint("CarPhysics.braking", Hint::Range(1.0, 40.0))
+        .hint("CarPhysics.steering", Hint::Angle)
+        .hint("CarPhysics.grip", Hint::Range(0.2, 4.0))
+        .hint("CarPhysics.slide", Hint::Range(0.1, 1.0))
+        .hint("CarPhysics.drift", Hint::Range(0.05, 1.0))
+        .hint("CarPhysics.help", Hint::Range(0.0, 1.0))
+        .hint("CarPhysics.downforce", Hint::Range(0.0, 20.0))
+        .hint("CarPhysics.travel", Hint::Range(0.02, 0.6))
+        .hint("CarPhysics.stiffness", Hint::Range(0.5, 5.0))
+        .hint("CarPhysics.damping", Hint::Range(0.1, 2.0))
+        .hint("CarPhysics.lean", Hint::Range(0.0, 1.0))
+        .hint("TireMarks.dust", Hint::Range(0.0, 2.0))
+        .hint("TireMarks.width", Hint::Range(0.05, 1.0))
+        .hint("TireMarks.lasts", Hint::Range(1.0, 120.0))
         .hint("Footsteps.dust", Hint::Range(0.0, 2.0))
         .hint("Footsteps.size", Hint::Range(0.05, 1.0))
         .hint("Footsteps.stride", Hint::Range(0.1, 3.0))

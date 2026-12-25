@@ -104,11 +104,12 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object.active`: Whether the object takes part in the game, with everything inside. If `false`, it is neither seen, heard nor touched, its scripts rest, and `find` does not find it
 - `object.animation (read only)`: The name of the animation or state that is shown, or nil
 - `object.animations (read only)`: A list of the names that `play` knows
+- `object.car_speed (read only)`: How fast an object with CarPhysics drives, in meters per second. Below zero when it backs up
 - `object.children (read only)`: A list of the objects that belong to it
 - `object.choice`: Which option of a UiChoice is chosen, counted from 0
 - `object.enabled`: Whether a UiButton can be pressed
 - `object.forward (read only)`: Where it looks, with a length of 1
-- `object.grounded (read only)`: Whether an object with a CharacterController stands on something
+- `object.grounded (read only)`: Whether an object with a CharacterController stands on something, or one with CarPhysics on its wheels
 - `object.held (read only)`: Whether the mouse or a finger holds this button or slider down
 - `object.held_at (read only)`: Where the finger or the mouse is that holds this button, seen from its middle: X to the right and Y up, with 1 at its edges and more outside, or nil when nothing holds it. For a stick on a touch screen
 - `object.hovered (read only)`: Whether the mouse is over this button or slider, or keys or a gamepad chose it. For buttons that show it in their own way
@@ -125,6 +126,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object.rotation`: The rotation in degrees around X, Y and Z
 - `object.scale`: The size along X, Y and Z
 - `object.scroll`: How many units a UiScroll was moved
+- `object.sliding (read only)`: How much the tires of an object with CarPhysics slide, from 0 to 1
 - `object.spin`: The turning speed in degrees per second around X, Y and Z
 - `object.text`: What a UiText or a Text2d says
 - `object.up (read only)`: The direction above it, with a length of 1
@@ -139,6 +141,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object:animate(value, number)`: Sets a value that the rules in AnimationStates ask about. `speed`, `rise` and `grounded` are set by the engine if the object moves with physics
 - `object:copy([position], [rotation])`: Adds another object like this one, with everything inside, and gives it. It has no parent. Its scripts begin anew with the values from the editor
 - `object:destroy()`: Removes the object and everything that belongs to it, after all scripts have run
+- `object:drive(throttle, steer, [handbrake])`: Drives an object with CarPhysics until it is told otherwise. The throttle goes from -1, brake and back, to 1, and the steering from -1, left, to 1, right
 - `object:emit(on)`: Starts or stops the object's ParticleEmitter
 - `object:fade(opacity, [seconds])`: Changes the opacity of an interface element and everything inside over some time, or 0.3 seconds: `panel:fade(0)`
 - `object:get(component)`: A copy of a component's settings as a table, or nil if it has no such component
@@ -261,6 +264,7 @@ water.height(place: Vector): number | null
 object.active: boolean
 object.animation: string | null // read only
 object.animations: string[] // read only
+object.carSpeed: number // read only
 object.children: Entity[] // read only
 object.choice: number
 object.enabled: boolean
@@ -282,6 +286,7 @@ object.right: Vector // read only
 object.rotation: Vector
 object.scale: Vector
 object.scroll: number
+object.sliding: number // read only
 object.spin: Vector
 object.text: string
 object.up: Vector // read only
@@ -294,6 +299,7 @@ object.writing: boolean
 object.animate(value: string, number: number | boolean): void
 object.copy(position?: Vector, rotation?: Vector): Entity
 object.destroy(): void
+object.drive(throttle: number, steer: number, handbrake?: boolean): void
 object.emit(on: boolean): void
 object.fade(opacity: number, seconds?: number): void
 object.get(component: string): any

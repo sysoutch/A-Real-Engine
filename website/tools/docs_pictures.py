@@ -47,7 +47,7 @@ PICTURES = {
 # Clip: (its folder, size, strength of compression, moment of its picture, and
 # the part of it to show if not all: width, height, left, top)
 CLIPS = {
-    "projects": {"kart": ("kart", (960, 540), 28, 0.42)},
+    "projects": {"kart": ("kart", (960, 540), 28, 0.63)},
     "assistant": {"camp": ("camp", (1440, 864), 25, 0.99)},
     "scripting": {"easing": ("easing", (960, 540), 25, 0.17)},
     "2d": {"lamp": ("lamp", (960, 540), 25, 0.2), "lamp-circle": ("lamp-circle", (960, 540), 25, 0.75)},
@@ -58,6 +58,8 @@ CLIPS = {
     },
     "interface": {"menu": ("menu", (960, 540), 26, 0.48)},
 }
+# This frame of the clip with the kart shows a drift.
+DRIFT = 341
 GAMES = [
     ("Jump and run", "3d-jump-and-run-third-person-free"), ("Shooter", "3d-shooter-first-person"),
     ("Kart", "3d-kart-third-person-free"), ("Blocks", "3d-blocks-third-person-free"),
@@ -150,6 +152,8 @@ def take(guide):
             for name in ("marble", "lighthouse"):
                 save(Image.open(Path(folder) / f"{name}.png"), name)
         if guide == "projects":
+            # A drift, for the guide about driving.
+            save(Image.open(sorted((taken / "kart").iterdir())[DRIFT]), "driving")
             grid("games", 3, [(label, previews / f"{file}.jpg") for label, file in GAMES])
             grid("cameras", 3, [(label, previews / f"{file}.jpg") for label, file in CAMERAS])
         if guide == "interface":

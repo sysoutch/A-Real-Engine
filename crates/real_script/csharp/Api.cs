@@ -393,8 +393,12 @@ public sealed class Entity : IEquatable<Entity>
     public Vector Spin { get => Get("spin").Vector; set => Set("spin", value); }
     /// <summary>In kilograms, or null without a RigidBody.</summary>
     public float? Mass => Get("mass") is { IsNil: false } mass ? mass.Number : null;
-    /// <summary>Whether an object with a CharacterController stands on something.</summary>
+    /// <summary>Whether an object with a CharacterController stands on something, or one with CarPhysics on its wheels.</summary>
     public bool Grounded => Get("grounded").Bool;
+    /// <summary>How fast an object with CarPhysics drives, in meters per second. Below zero when it backs up.</summary>
+    public float CarSpeed => Get("car_speed").Number;
+    /// <summary>How much the tires of an object with CarPhysics slide, from 0 to 1.</summary>
+    public float Sliding => Get("sliding").Number;
 
     /// <summary>What a UiText or a Text2d says.</summary>
     public string Text { get => Get("text").Text; set => Set("text", value ?? ""); }
@@ -451,6 +455,8 @@ public sealed class Entity : IEquatable<Entity>
     public void Turn(Vector degrees) => Method("turn", degrees);
     /// <summary>Moves a body somewhere else without touching what is in between, and stops it.</summary>
     public void Teleport(Vector place) => Method("teleport", place);
+    /// <summary>Drives an object with CarPhysics until it is told otherwise. <paramref name="throttle"/> goes from -1, brake and back, to 1, and <paramref name="steer"/> from -1, left, to 1, right.</summary>
+    public void Drive(float throttle, float steer, bool handbrake = false) => Method("drive", throttle, steer, handbrake);
     /// <summary>Gives a body a single push. Heavier ones move less.</summary>
     public void Push(Vector impulse) => Method("push", impulse);
     /// <summary>Pushes a body all the time, until it is changed.</summary>

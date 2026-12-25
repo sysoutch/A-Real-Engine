@@ -15,6 +15,24 @@ pub(crate) fn wheel_turn(left: bool, steered: f32, rolled: f32) -> Quat {
     Quat::from_rotation_y(steered) * Quat::from_rotation_x(-rolled) * Quat::from_rotation_y(outward)
 }
 
+/// How the wheels of a [`Car`] stand, for cars that something else drives. Without
+/// it they follow how the car moves.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Default)]
+pub struct Driven {
+    /// How far the front wheels are turned to the left, in radians.
+    pub steered: f32,
+    /// Front left, front right, back left, back right.
+    pub wheels: [DrivenWheel; 4],
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct DrivenWheel {
+    /// How far it is above its usual place, in the size of the car.
+    pub lift: f32,
+    /// How far it has rolled, in radians.
+    pub rolled: f32,
+}
+
 /// How a car went on since the last picture.
 #[derive(Component, Default)]
 pub(crate) struct Rolled {
@@ -47,6 +65,7 @@ pub(crate) fn roll(world: &mut World) {
             VehiclePart::Wheel { base, .. } => Some(*base),
             _ => None,
         });
+        let driven = world.get::<Driven>(car).copied();
         let mut entity = world.entity_mut(car);
         if !entity.contains::<Rolled>() {
             entity.insert(Rolled::default());
@@ -76,7 +95,8 @@ pub(crate) fn roll(world: &mut World) {
         };
         let wanted = wanted.clamp(-MOST_STEERED, MOST_STEERED);
         rolled.steered += (wanted - rolled.steered) * (1.0 - (-delta * 10.0).exp());
-        let (way, steered) = (rolled.way, rolled.steered);
+        let way = rolled.way;
+        let steered = driven.map_or(rolled.steered, |driven| driven.steered);
         for (part, kind) in parts {
             let Some(mut place) = world.get_mut::<Transform>(part) else {
                 continue;
@@ -89,7 +109,12 @@ pub(crate) fn roll(world: &mut World) {
                     ..
                 } => {
                     let steered = if front { steered } else { 0.0 };
-                    let turns = (way / radius) % (PI * 2.0);
+                    let mut turns = (way / radius) % (PI * 2.0);
+                    if let Some(driven) = driven {
+                        let wheel = driven.wheels[!front as usize * 2 + !left as usize];
+                        place.translation.y = radius + wheel.lift;
+                        turns = wheel.rolled;
+                    }
                     place.rotation = wheel_turn(left, steered, turns);
                 }
                 VehiclePart::Steering => {

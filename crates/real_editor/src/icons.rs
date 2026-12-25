@@ -91,6 +91,8 @@ pub fn of_component(name: &str) -> (&'static str, Color32) {
         "Pathway" => (PATH, APRICOT),
         "Car" => (CAR, PINK),
         "Ship" => (SAILBOAT, BLUE),
+        "CarPhysics" => (STEERING_WHEEL, GREEN),
+        "TireMarks" => (TIRE, APRICOT),
         "Footsteps" => (FOOTPRINTS, APRICOT),
         "Meltable" => (FIRE, APRICOT),
         "MeltWeapon" => (LIGHTNING, APRICOT),

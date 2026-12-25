@@ -8,12 +8,12 @@ pub(crate) use backend::Simulation;
 
 use rapier3d as rapier;
 use rapier3d::control::{CharacterCollision, CharacterLength, KinematicCharacterController};
-use rapier3d::math::{Pose, Pose3, Rotation, Vector};
+use rapier3d::math::{AngularInertia, Pose, Pose3, Rotation, Vector};
 use rapier3d::parry::bounding_volume::BoundingVolume;
 use rapier3d::prelude::{
     Aabb, LockedAxes, QueryPipeline, RigidBodySet, Shape, SharedShape, TriMeshFlags,
 };
-use real_engine::glam::{Quat, Vec3};
+use real_engine::glam::{Mat3, Quat, Vec3};
 
 use crate::components::Dimension;
 
@@ -35,6 +35,14 @@ fn angular(v: Vec3) -> Vec3 {
 
 fn angular3(v: Vec3) -> Vec3 {
     v
+}
+
+fn inertia(inverse: &AngularInertia) -> Mat3 {
+    Mat3::from_cols(
+        Vec3::new(inverse.m11, inverse.m12, inverse.m13),
+        Vec3::new(inverse.m12, inverse.m22, inverse.m23),
+        Vec3::new(inverse.m13, inverse.m23, inverse.m33),
+    )
 }
 
 fn pose(p: Pose3) -> Pose {

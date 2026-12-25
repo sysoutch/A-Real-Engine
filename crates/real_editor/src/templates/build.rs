@@ -8,7 +8,7 @@ use std::f32::consts::FRAC_PI_2;
 
 use real_engine::prelude::*;
 
-use super::figure::{CAR_SCALE_2D, CAR_SIZE};
+use super::figure::{CAR_MIDDLE, CAR_SCALE_2D, CAR_SIZE};
 use super::files;
 use super::looks::{flat, Look};
 use super::options::{Angle, Camera, Platform, Recipe};
@@ -51,6 +51,8 @@ const VERGE: f32 = 1.2;
 /// next one lies.
 const PLATE: f32 = 0.04;
 const PLATE_STEP: f32 = 0.004;
+/// How thick the boards of a ramp are.
+const RAMP: f32 = 0.16;
 
 /// How much of a block to build with shows, in 3D.
 const BRICK: f32 = 0.94;
@@ -96,6 +98,7 @@ pub enum Button {
     Shoot,
     Build,
     Take,
+    Handbrake,
 }
 
 pub const TWO_WAY: [Button; 2] = [Button::Left, Button::Right];
@@ -113,6 +116,7 @@ impl Button {
             Self::Jump => ("Jump", "arrow-fat-up", "BottomRight", (0.0, 0.0)),
             Self::Shoot => ("Shoot", "crosshair", "BottomRight", (1.0, 0.0)),
             Self::Build => ("Build", "cube", "BottomRight", (1.0, 0.0)),
+            Self::Handbrake => ("Handbrake", "hand-palm", "BottomRight", (0.0, 0.0)),
             Self::Take => ("Take", "trash", "BottomRight", (0.0, 1.0)),
         }
     }
@@ -378,6 +382,36 @@ impl<'a> Build<'a> {
         };
         let object = self.skin(object, "cube", look);
         self.scene.add(object)
+    }
+
+    /// Lets things stand on a plate, and not on the ground below it.
+    pub fn harden(&mut self, plate: usize) {
+        if !self.flat() {
+            self.scene.get(plate).add_part("Collider", "()");
+        }
+    }
+
+    /// A slope that goes up to the right, from the ground to `high`. 3D only.
+    pub fn ramp(&mut self, at: [f32; 2], size: [f32; 2], high: f32) {
+        if self.flat() {
+            return;
+        }
+        const BOARDS: usize = 6;
+        let long = size[0].hypot(high) / BOARDS as f32;
+        let turn = Quat::from_rotation_z((high / size[0]).atan());
+        // Its upper side begins at the ground.
+        let middle = Vec3::Y * high * 0.5 - turn * Vec3::Y * RAMP * 0.5;
+        for board in 0..BOARDS {
+            let along = (board as f32 + 0.5 - BOARDS as f32 * 0.5) * long;
+            let object = Object::new("Ramp")
+                .at(self.spot(at) + middle + turn * Vec3::X * along)
+                .rotation(turn)
+                .scale(long, RAMP, size[1])
+                .part("Collider", "()");
+            let look = [Look::Crate, Look::Band][board % 2];
+            let object = self.skin(object, "cube", look);
+            self.scene.add(object);
+        }
     }
 
     /// A square mark on the ground, where something belongs.
@@ -689,18 +723,22 @@ impl<'a> Build<'a> {
                 .part("Dimension", "D2")
                 .part(
                     "Collider",
-                    format!("(shape: Box(size: ({x}, {y}, 1.0)), friction: 0.0)"),
+                    format!("(shape: Box(size: ({x}, {y}, 1.0)), friction: 0.2)"),
                 )
                 .part("RigidBody", "(gravity_scale: 0.0)")
+                .part("CarPhysics", "()")
+                .part("TireMarks", "(width: 0.12)")
                 .script("kart", &[("two_d", true.into())])
         } else {
             let Vec3 { x, y, z } = CAR_SIZE;
-            car.at(self.spot(at) + Vec3::Y * 0.45)
+            car.at(self.spot(at) + Vec3::Y * CAR_MIDDLE)
                 .part(
                     "Collider",
-                    format!("(shape: Box(size: ({x}, {y}, {z})), friction: 0.0)"),
+                    format!("(shape: Box(size: ({x}, {y}, {z})), friction: 0.2)"),
                 )
-                .part("RigidBody", "(lock_rotation: (true, false, true))")
+                .part("RigidBody", "()")
+                .part("CarPhysics", "()")
+                .part("TireMarks", "()")
                 .part("Presence", "(radius: 1.6)")
                 .script("kart", &[])
         };

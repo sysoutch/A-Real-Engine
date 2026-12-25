@@ -26,13 +26,13 @@ use super::rapier::prelude::{
     SharedShape, SoftBodySet, SoftBodyTearEvent,
 };
 use super::{
-    angular, angular3, cuboid, joint_rotation, mesh, pose, pose3, turn_about, vector, vector3,
-    walk, DIMENSION, VALID_AXES,
+    angular, angular3, cuboid, inertia, joint_rotation, mesh, pose, pose3, turn_about, vector,
+    vector3, walk, DIMENSION, VALID_AXES,
 };
 use crate::components::{BodyKind, Collider, ColliderShape, Dimension, RigidBody, Velocity};
 use crate::events::{CollisionStarted, CollisionStopped, Contact, TriggerStarted, TriggerStopped};
 use crate::joint::{Joint, JointKind, JointMotor};
-use crate::query::{PhysicsFilter, PhysicsHit};
+use crate::query::{BodyMass, PhysicsFilter, PhysicsHit};
 use crate::systems::{Ecs, Placement};
 
 /// Rapier needs finite distances.
@@ -192,6 +192,8 @@ pub(crate) struct Simulation {
     moved_bodies: Vec<RigidBodyHandle>,
     /// Bodies whose mass may have changed.
     reweigh: Vec<Entity>,
+    /// Forces and torques for the next step only.
+    pushes: Vec<(Entity, Vec3, Vec3)>,
     writes: Vec<PendingWrite>,
     riders: Vec<Rider>,
     stamp: u64,
@@ -277,8 +279,24 @@ impl Simulation {
             self.world.wake_up_all(true);
         }
         self.world.integration_parameters.dt = dt;
+        for (entity, force, torque) in &self.pushes {
+            if let Some(entry) = self.bodies.get(entity) {
+                let body = &mut self.world.bodies[entry.handle];
+                body.add_force(vector(*force), true);
+                body.add_torque(angular(*torque), true);
+            }
+        }
         let collector = Collector::default();
         self.world.step_with_events(&(), &collector);
+        for (entity, ..) in self.pushes.drain(..) {
+            if let Some(entry) = self.bodies.get(&entity) {
+                let body = &mut self.world.bodies[entry.handle];
+                body.reset_forces(false);
+                body.reset_torques(false);
+                body.add_force(vector(entry.force), false);
+                body.add_torque(angular(entry.torque), false);
+            }
+        }
 
         for event in collector.0.into_inner().unwrap() {
             if let Some(contact) = self.contact(event) {
@@ -1493,6 +1511,29 @@ impl Simulation {
     pub fn mass(&self, body: Entity) -> Option<f32> {
         let handle = self.bodies.get(&body)?.handle;
         Some(self.world.bodies.get(handle)?.mass())
+    }
+
+    pub fn body_mass(&self, body: Entity) -> Option<BodyMass> {
+        let entry = self.bodies.get(&body)?;
+        let mass = self.world.bodies.get(entry.handle)?.mass_properties();
+        Some(BodyMass {
+            place: entry.current.translation,
+            rotation: entry.current.rotation,
+            center: vector3(mass.world_com),
+            inverse: vector3(mass.effective_inv_mass),
+            inverse_inertia: inertia(&mass.effective_world_inv_inertia),
+        })
+    }
+
+    pub fn velocity_at(&self, collider: Entity, place: Vec3) -> Option<Vec3> {
+        let handle = self.colliders.get(&collider)?.handle?;
+        let body = self.world.colliders.get(handle)?.parent()?;
+        let body = self.world.bodies.get(body)?;
+        Some(vector3(body.velocity_at_point(vector(place))))
+    }
+
+    pub fn push_in_step(&mut self, body: Entity, force: Vec3, torque: Vec3) {
+        self.pushes.push((body, force, torque));
     }
 
     pub fn body_count(&self) -> usize {

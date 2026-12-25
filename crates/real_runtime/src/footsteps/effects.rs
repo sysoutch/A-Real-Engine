@@ -176,7 +176,7 @@ fn pictures() -> [Image; 2] {
 
 /// Throws up what lies on the ground. `strength` is about 1 for a landing, and
 /// `speed` is where the feet go.
-pub(super) fn puff(world: &mut World, below: &Below, strength: f32, speed: Vec3, flat: bool) {
+pub(crate) fn puff(world: &mut World, below: &Below, strength: f32, speed: Vec3, flat: bool) {
     let strength = strength * crate::melt::effects::share(world).max(0.5);
     if strength < 0.04 {
         return;

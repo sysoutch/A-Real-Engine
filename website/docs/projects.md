@@ -165,11 +165,12 @@ moves, so no script has to. To use another figure, put its model into the folder
 and choose it with **Replace with…** (see [Models](models.md)).
 
 In the kart game, players first choose a car: a kart, a small car, a sports car, an
-off-road car, a pickup or a van, in eight colors. C, or **Change car** on the screen,
+off-road car, a pickup or a van, in eight colors. Then they drive, drift with Space and jump over
+a ramp. R brings them back to the start. C, or **Change car** on the screen,
 brings the choice back. The cars are no models. The engine builds them from the
-numbers of the component **Car**, which also rolls and steers the wheels (see
-[Cars and ships](landscape.md#cars-and-ships)). The table at the top of
-`scripts/garage.lua` has the size, speed and extras of each. To use a model of your
+numbers of the component **Car** (see [Cars and ships](landscape.md#cars-and-ships)), and
+**CarPhysics** makes them drive (see [Driving](landscape.md#driving)). The table at the top of
+`scripts/garage.lua` has the size, speed, grip and extras of each. To use a model of your
 own, put it inside **Player** in place of **Car** and delete **Garage**.
 
 ## Cameras

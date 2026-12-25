@@ -16,6 +16,7 @@ mod project;
 mod script;
 mod terrain;
 mod theme;
+mod tires;
 mod ui_parts;
 mod vehicles;
 
@@ -35,6 +36,7 @@ pub use project::{
 };
 pub use terrain::BUILTIN_TERRAIN;
 pub use theme::{use_theme, ThemeFile};
+pub use tires::TireMarks;
 pub use ui_parts::theme_sample;
 pub use ui_parts::{find_part, parts, Part};
 
@@ -54,6 +56,7 @@ pub fn plugin(app: &mut App) {
         .add_plugin(plants::plugin)
         .add_plugin(real_paths::plugin)
         .add_plugin(footsteps::plugin)
+        .add_plugin(tires::plugin)
         .add_plugin(vehicles::plugin)
         .add_plugin(loading::plugin)
         .add_plugin(script::plugin)

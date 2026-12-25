@@ -25,7 +25,7 @@ pub enum StepGround {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Below {
+pub(crate) struct Below {
     pub entity: Entity,
     pub kind: StepGround,
     /// Linear.
@@ -45,7 +45,7 @@ type Around = Option<(Vec3, Vec3)>;
 
 /// Those of meshes in their own space, and the version they belong to.
 #[derive(Default)]
-pub(super) struct Boxes(HashMap<Handle<Mesh>, (u64, Around)>);
+pub(crate) struct Boxes(HashMap<Handle<Mesh>, (u64, Around)>);
 
 impl Boxes {
     fn around(&mut self, meshes: &Assets<Mesh>, handle: Handle<Mesh>) -> Around {
@@ -90,7 +90,7 @@ struct Hit {
 }
 
 /// The highest surface around a foot, water included.
-pub(super) fn below(
+pub(crate) fn below(
     world: &mut World,
     boxes: &mut Boxes,
     foot: Vec3,
@@ -288,7 +288,12 @@ fn what(world: &mut World, hit: &Hit, point: Vec3) -> Option<(StepGround, Vec3)>
                 } else {
                     bare
                 };
-                (loose(color), color)
+                // Earth is never blue. This is asphalt or stone.
+                let kind = match color.z > color.x * 1.1 {
+                    true => StepGround::Hard,
+                    false => loose(color),
+                };
+                (kind, color)
             }
         }
         _ => {

@@ -120,3 +120,74 @@ pub fn tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     }
     std::fs::remove_dir_all(&made).map_err(|error| error.to_string())
 }
+
+/// A drift around a corner and a jump over the ramp, picture after picture.
+pub fn driving(robot: &mut Robot, folder: &Path) -> Result<(), String> {
+    use KeyCode::{KeyD, KeyW, Space};
+    const SIZE: (u32, u32) = (1280, 720);
+    let made = folder.join(format!("projects-{}", std::process::id()));
+    // Which keys are held, for how many pictures.
+    let drift: &[(&[KeyCode], u32)] = &[
+        (&[KeyW], 5),
+        (&[KeyW, KeyD, Space], 3),
+        (&[KeyW, KeyD], 3),
+        (&[KeyW], 4),
+    ];
+    // Over the ramp and on.
+    let jump = [
+        [-22.0, -9.0],
+        [-18.0, -15.5],
+        [-10.0, -17.4],
+        [6.0, -17.4],
+        [21.0, -13.0],
+        [22.0, 0.0],
+    ];
+    for (kind, name, car) in [
+        (Kind::ThreeD, "3d", "Sports"),
+        (Kind::ThreeD, "3d-van", "Van"),
+        (Kind::TwoD, "2d", "Kart"),
+    ] {
+        let mut recipe = Recipe::new(name, kind, Game::Kart);
+        recipe.platforms = vec![Platform::Desktop];
+        robot.editor.create(&made.join(name), &recipe);
+        robot.wait(3);
+        for drifts in [true, false] {
+            if kind == Kind::TwoD && !drifts {
+                continue;
+            }
+            robot.workspace().start();
+            robot.wait(5);
+            // The panel is laid out for the size of the picture first.
+            for _ in 0..30 {
+                let app = &mut robot.workspace().shown().app;
+                let mut window = app.world.resource_mut::<WindowState>();
+                (window.width, window.height) = SIZE;
+                app.tick(1.0 / 60.0);
+            }
+            robot.tap(car, SIZE)?;
+            robot.tap("Drive", SIZE)?;
+            robot.wait(20);
+            let mut picture = 0;
+            for (keys, times) in drift.iter().take(if drifts { 9 } else { 0 }) {
+                for _ in 0..*times {
+                    robot.hold(keys, 14);
+                    let file = format!("{name}-drift-{picture:02}.jpg");
+                    robot.save_game(&folder.join(file), SIZE, true)?;
+                    picture += 1;
+                }
+            }
+            let mut corner = 0;
+            for frame in 0..if drifts { 0 } else { 300 } {
+                super::docs::drive(robot, &jump, &mut corner);
+                robot.workspace().shown().app.tick(1.0 / 60.0);
+                if frame >= 110 && frame % 8 == 0 {
+                    let file = format!("{name}-jump-{frame:03}.jpg");
+                    robot.save_game(&folder.join(file), SIZE, true)?;
+                }
+            }
+            robot.workspace().stop();
+            robot.wait(1);
+        }
+    }
+    std::fs::remove_dir_all(&made).map_err(|error| error.to_string())
+}

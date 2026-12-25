@@ -1,5 +1,5 @@
 use bevy_ecs::prelude::*;
-use real_engine::glam::{Quat, Vec3};
+use real_engine::glam::{Mat3, Quat, Vec3};
 
 use crate::components::{ColliderShape, Dimension};
 use crate::{dim2, dim3};
@@ -65,6 +65,18 @@ pub struct PhysicsHit {
     pub distance: f32,
 }
 
+/// What a push does to a body, in the world.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct BodyMass {
+    /// Where the body is, and where the middle of its weight is.
+    pub place: Vec3,
+    pub rotation: Quat,
+    pub center: Vec3,
+    /// One by the mass, and zero along locked axes.
+    pub inverse: Vec3,
+    pub inverse_inertia: Mat3,
+}
+
 /// Calls the same method on the right simulation.
 macro_rules! dispatch {
     ($self:ident, $dimension:expr, $method:ident($($arg:expr),*)) => {
@@ -76,6 +88,26 @@ macro_rules! dispatch {
 }
 
 impl Physics {
+    pub(crate) fn body_mass(&self, body: Entity, dimension: Dimension) -> Option<BodyMass> {
+        dispatch!(self, dimension, body_mass(body))
+    }
+
+    /// Pushes a body during the next step only.
+    pub(crate) fn push_in_step(
+        &mut self,
+        body: Entity,
+        dimension: Dimension,
+        force: Vec3,
+        torque: Vec3,
+    ) {
+        dispatch!(self, dimension, push_in_step(body, force, torque));
+    }
+
+    /// How fast a place on the body of a collider moves.
+    pub(crate) fn velocity_at(&self, collider: Entity, dimension: Dimension, place: Vec3) -> Vec3 {
+        dispatch!(self, dimension, velocity_at(collider, place)).unwrap_or_default()
+    }
+
     /// The closest hit along a ray. `direction` may have any length.
     pub fn raycast(
         &self,

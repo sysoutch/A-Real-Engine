@@ -32,6 +32,7 @@
 //! that is drawn, which is what a following camera needs. Move kinematic bodies
 //! in `FixedUpdate`. In `Update` works too, but they are then drawn a moment later.
 
+mod car;
 mod character;
 mod components;
 mod dim2;
@@ -42,6 +43,7 @@ mod query;
 mod systems;
 mod walk2d;
 
+pub use car::{CarControls, CarPhysics, CarState, CarWheel, CarWheels, DrivenWheels, WheelState};
 pub use character::{CharacterController, CharacterState};
 pub use components::{
     BodyKind, Collider, ColliderShape, CollisionLayers, Dimension, ExternalForces, RigidBody,
@@ -61,6 +63,8 @@ use real_engine::app::{App, EngineSet, Stage};
 
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PhysicsSet {
+    /// In `FixedPost`, before the step: wheels push their cars.
+    Drive,
     /// In `FixedPost`: runs the simulation and sends collision messages.
     Step,
     /// In `PreUpdate`: moves `Transform` to the pose that is drawn.
@@ -78,7 +82,14 @@ pub fn plugin(app: &mut App) {
     app.world.init_resource::<Messages<TriggerStarted>>();
     app.world.init_resource::<Messages<TriggerStopped>>();
 
-    app.add_systems(Stage::FixedPost, systems::step.in_set(PhysicsSet::Step));
+    app.add_systems(
+        Stage::FixedPost,
+        (
+            car::drive.in_set(PhysicsSet::Drive),
+            systems::step.in_set(PhysicsSet::Step),
+        )
+            .chain(),
+    );
     app.add_systems(
         Stage::PreUpdate,
         systems::interpolate.in_set(PhysicsSet::Interpolate),

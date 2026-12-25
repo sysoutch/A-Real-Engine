@@ -17,6 +17,32 @@ function Controls.jump()
 	return input.key_pressed("space") or input.pad_pressed("a") or Controls.tapped.Jump == true
 end
 
+-- For cars: throttle and steering from -1 to 1, and whether the handbrake is on.
+-- Unlike when walking, both can be all the way at once.
+function Controls.drive()
+	local held = Controls.held
+	local function axis(keys, more, less)
+		local value = keys + (more and 1 or 0) - (less and 1 or 0)
+		return math.max(-1, math.min(1, value))
+	end
+	local function key(name, other)
+		return input.key(name) or input.key(other)
+	end
+	local stick = vec(input.pad_axis("left x"), input.pad_axis("left y"))
+	local gas = (input.pad("right trigger") and 1 or 0) - (input.pad("left trigger") and 1 or 0)
+	local throttle = axis(axis(gas, key("w", "up"), key("s", "down")), held.Up, held.Down)
+	local steer = axis(axis(stick.x, key("d", "right"), key("a", "left")), held.Right, held.Left)
+	if throttle == 0 then
+		throttle = stick.y
+	end
+	return throttle, steer, input.key("space") or input.pad("a") or held.Handbrake == true
+end
+
+-- True in the frame in which the player wants to begin anew.
+function Controls.restart()
+	return input.key_pressed("r") or input.pad_pressed("b")
+end
+
 -- How far the player turns the view, in pixels: with the mouse, or with a
 -- finger that is dragged over the game.
 function Controls.look()

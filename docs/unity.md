@@ -101,7 +101,8 @@ the line and what to write instead:
 | `NavMeshAgent` | `Vector3.MoveTowards` or a `CharacterController` |
 | Cinemachine | A script that moves the camera in `LateUpdate` |
 | `material.color`, `Shader`, `Mesh` | Other materials by name, or `Entity.SetShader` for [your own shaders](shaders.md) |
-| Joints, `WheelCollider` | Children of an object, or the engine's Car |
+| Joints | Children of an object |
+| `WheelCollider` | [CarPhysics](landscape.md#driving) and `Entity.Drive` |
 | `LineRenderer`, `TrailRenderer`, `Tilemap` | Thin cubes, particles, prefabs |
 | `OnGUI`, `GUILayout`, layout groups, `RectTransform` | The engine's [interface](interface.md) |
 | Several fingers, `Input.touches` | The first finger acts as the mouse |

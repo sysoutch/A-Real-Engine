@@ -196,7 +196,7 @@ fn projects(robot: &mut Robot, folder: &Path) -> Done {
     robot.workspace().start();
     robot.wait(PLAY_FRAMES);
     let mut corner = 0;
-    robot.film_game(&folder.join("kart"), 330, true, |robot, frame| {
+    robot.film_game(&folder.join("kart"), 400, true, |robot, frame| {
         // First through some of the cars.
         let press = match frame {
             25 => "Van",
@@ -212,7 +212,7 @@ fn projects(robot: &mut Robot, folder: &Path) -> Done {
             }
         }
         if frame > 130 {
-            drive(robot, &mut corner)
+            drive(robot, &TRACK, &mut corner)
         }
     })?;
     robot.workspace().stop();
@@ -265,11 +265,16 @@ fn rust(robot: &mut Robot, folder: &Path) -> Done {
     Ok(())
 }
 
+/// Turns sharper than this are a drift.
+const DRIFTS: f32 = 0.5;
+
 /// Places along the middle of the kart's track, clockwise from the start.
-const TRACK: [[f32; 2]; 7] = [
+const TRACK: [[f32; 2]; 8] = [
     [-22.0, -9.0],
-    [-17.0, -14.0],
-    [0.0, -14.5],
+    [-17.0, -14.5],
+    // Over the ramp.
+    [-10.0, -17.4],
+    [5.0, -17.4],
     [16.0, -14.0],
     [22.0, -8.0],
     [22.0, 9.0],
@@ -277,7 +282,7 @@ const TRACK: [[f32; 2]; 7] = [
 ];
 
 /// Holds the keys that bring the kart to the next place on the track.
-fn drive(robot: &mut Robot, corner: &mut usize) {
+pub(super) fn drive(robot: &mut Robot, track: &[[f32; 2]], corner: &mut usize) {
     let world = &mut robot.workspace().shown().app.world;
     let mut karts = world.query::<(&Name, &GlobalTransform)>();
     let kart = karts
@@ -286,7 +291,7 @@ fn drive(robot: &mut Robot, corner: &mut usize) {
     let Some((_, place)) = kart else { return };
     let (at, ahead) = (place.0.w_axis.truncate(), -place.0.z_axis.truncate());
     let target = |corner: usize| {
-        let [x, z] = TRACK[corner % TRACK.len()];
+        let [x, z] = track[corner % track.len()];
         Vec3::new(x, at.y, z) - at
     };
     if target(*corner).length() < 5.0 {
@@ -296,6 +301,7 @@ fn drive(robot: &mut Robot, corner: &mut usize) {
     robot.key(KeyCode::KeyW, true);
     robot.key(KeyCode::KeyA, turn > 0.08);
     robot.key(KeyCode::KeyD, turn < -0.08);
+    robot.key(KeyCode::Space, turn.abs() > DRIFTS);
 }
 
 /// Somebody asks for a camp by the jetty, and it grows piece by piece.

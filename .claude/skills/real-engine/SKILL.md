@@ -70,13 +70,18 @@ written as in a scene file, which is RON:
   seed, length, width, height, wheels, color, accent, stripes, spoiler, rack, solid) or `Ship`
   (seed, length, width, masts, cannons, sails, pirate, rocking, colors, solid). Front is -Z.
   Just move the object: wheels roll and steer by themselves, and a ship rocks on the waves of
-  the water below it. Put a ship at the height of the water. To drive a car, give it a
-  `RigidBody`; one can walk on the decks of a ship.
+  the water below it. Put a ship at the height of the water. One can walk on the decks of a ship.
+- To let a car drive, add `CarPhysics` (`"()"` is enough, it brings a `RigidBody`) and `TireMarks`, and call
+  `entity:drive(throttle, steer, handbrake)` in `fixed_update`, throttle and steer from -1 to 1. Never set the
+  velocity of such a car. It has springs, slides, drifts and jumps. Read `entity.car_speed`,
+  `entity.sliding` and `entity.grounded`. Tune `top_speed`, `acceleration`, `grip`, `drift`, `help`, `stiffness`,
+  `travel` and `lean`. A collider of your own must end above the ground, because the wheels carry the car. In a 2D
+  game from above use `Dimension` `D2` and `gravity_scale: 0`.
 - Models and prefabs of the project are placed with `prefab`, such as
   `models/chest.glb`. 3D presets bring `models/figure.glb` (clips Idle, Walk, Run,
   Jump, Cheer, Sit) and `crate.glb`. `prefab_get` lists them and shows what is in one.
 - The Kart preset lets players choose one of six cars, each a `Car` inside `Player`. Their
-  sizes, speeds and extras are the table `KINDS` in `scripts/garage.lua`, and `kart.lua` drives.
+  sizes, `CarPhysics` and extras are the table `KINDS` in `scripts/garage.lua`, and `kart.lua` drives.
   A script changes a car with `car:set("Car", {...})`. Give the sizes along with a new `kind`,
   because it keeps those it had.
 

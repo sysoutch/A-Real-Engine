@@ -4,9 +4,9 @@ use real_audio::{Audio, AudioSettings, AudioSource, Falloff, Group, Music, Play,
 use real_engine::prelude::*;
 use real_particles::{presets, ParticleEmitter};
 use real_physics::{
-    CharacterState, ColliderShape, CollisionStarted, CollisionStopped, Dimension, ExternalForces,
-    Physics, PhysicsFilter, PhysicsHit, PhysicsSettings, Teleport, TriggerStarted, TriggerStopped,
-    Velocity,
+    CarControls, CarState, CharacterState, ColliderShape, CollisionStarted, CollisionStopped,
+    Dimension, ExternalForces, Physics, PhysicsFilter, PhysicsHit, PhysicsSettings, Teleport,
+    TriggerStarted, TriggerStopped, Velocity,
 };
 use real_script::{
     from_degrees, map, Args, Data, Options, RunScripts, ScriptApi, ScriptEvent, ScriptEvents,
@@ -274,10 +274,25 @@ fn physics(api: &mut ScriptApi) {
         get_or_add::<Velocity>(world, entity).angular = angular;
         Ok(())
     })
-    .get("grounded", "Whether an object with a CharacterController stands on something", |world, entity| {
-        Ok(world
-            .get::<CharacterState>(entity)
-            .is_some_and(|state| state.grounded))
+    .get("grounded", "Whether an object with a CharacterController stands on something, or one with CarPhysics on its wheels", |world, entity| {
+        let walks = world.get::<CharacterState>(entity).is_some_and(|state| state.grounded);
+        let drives = world.get::<CarState>(entity).is_some_and(|state| state.grounded >= 2);
+        Ok(walks || drives)
+    })
+    .get("car_speed", "How fast an object with CarPhysics drives, in meters per second. Below zero when it backs up", |world, entity| {
+        Ok(world.get::<CarState>(entity).map_or(0.0, |state| state.speed))
+    })
+    .get("sliding", "How much the tires of an object with CarPhysics slide, from 0 to 1", |world, entity| {
+        Ok(world.get::<CarState>(entity).map_or(0.0, |state| state.sliding))
+    })
+    .method("drive", "throttle, steer, [handbrake]", "Drives an object with CarPhysics until it is told otherwise. The throttle goes from -1, brake and back, to 1, and the steering from -1, left, to 1, right", |world, entity, args| {
+        let (throttle, steer) = (args.number(0)?, args.number(1)?);
+        let handbrake = args.maybe_flag(2)?.unwrap_or(false);
+        let Some(mut controls) = world.get_mut::<CarControls>(entity) else {
+            return Err("it has no CarPhysics".into());
+        };
+        *controls = CarControls { throttle, steer, handbrake };
+        Ok(())
     })
     .get("mass", "The mass in kilograms, or nil without a RigidBody", |world, entity| {
         Ok(world.resource::<Physics>().mass(entity))

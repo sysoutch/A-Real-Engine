@@ -10,7 +10,7 @@ use rapier2d as rapier;
 use rapier2d::control::{CharacterCollision, KinematicCharacterController};
 use rapier2d::math::{Pose, Pose3, Rotation, Vector};
 use rapier2d::prelude::{LockedAxes, QueryPipeline, Shape, SharedShape};
-use real_engine::glam::{Quat, Vec3};
+use real_engine::glam::{Mat3, Quat, Vec3};
 
 use crate::components::Dimension;
 use crate::walk2d::Walker;
@@ -35,6 +35,11 @@ fn angular(v: Vec3) -> f32 {
 
 fn angular3(v: f32) -> Vec3 {
     Vec3::new(0.0, 0.0, v)
+}
+
+/// Turns in 2D are only about Z.
+fn inertia(inverse: &f32) -> Mat3 {
+    Mat3::from_diagonal(Vec3::new(0.0, 0.0, *inverse))
 }
 
 fn rotation(q: Quat) -> Rotation {

@@ -19,6 +19,7 @@ use bevy_ecs::world::DeferredWorld;
 use real_engine::prelude::*;
 use serde::{Deserialize, Deserializer, Serialize};
 
+pub use moving::{Driven, DrivenWheel};
 use shape::{Kit, Skin, SKINS};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]

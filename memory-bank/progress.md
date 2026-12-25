@@ -5,6 +5,19 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-25
 
+- Cars drive with physics of their own (Taskitty 193, PHYS-10, `real_physics/src/car.rs`): `CarPhysics` holds a body
+  over four wheels with springs, dampers and a bar against leaning. Grip depends on how hard a wheel is pressed down
+  and falls when a tire slides, so cars lean, slide, drift with the handbrake and jump over ramps. They stand still on
+  slopes, go along with moving ground, turn upright in the air and get back onto their wheels. In 2D it works from above. The
+  idea of an arcade car that is simple to tune comes from ArcadeCarPhysics (MIT, Sergey Makeev); no code or
+  model of it is used. `TireMarks` (`real_runtime/src/tires.rs`) leaves marks, smoke and dust in the colors of the
+  ground. Generated cars show their wheels where the springs hold them. Scripts of all languages have `drive`,
+  `car_speed` and `sliding`. The Kart preset drives with it: numbers for each of the six cars, handbrake for keys,
+  gamepads and fingers, a ramp, R to start again, a camera that swings out in drifts.
+  Checked with pictures of all six cars, of drifts and a jump, in 3D and 2D, on six kinds of ground in both styles
+  (`cargo run -p real_runtime --example driving`), and the exported kart in Chrome with WebGPU and WebGL. Not checked:
+  a person at the wheel, a gamepad and a real phone. Asphalt made from the ground material no longer counts as earth, so
+  feet leave no prints on it either. The Car maker on the website still drives on a fixed round.
 - Smaller meshes on the graphics card (Taskitty 121, REND-31, `render/packed.rs`): 28 bytes for a point instead of
   36, indices of 16 bits up to 65,535 points, and triangles sorted so that the card computes about 27% fewer points
   for models that share them. The hero takes 31% less memory. What is see-through and what changes while the game runs keeps

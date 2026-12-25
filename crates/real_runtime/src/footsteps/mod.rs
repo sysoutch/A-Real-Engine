@@ -1,8 +1,8 @@
 //! Prints and dust below the feet of whoever walks. Both take their color from
 //! the ground: white powder on snow, bits of grass in a meadow, drops in water.
 
-mod effects;
-mod ground;
+pub(crate) mod effects;
+pub(crate) mod ground;
 
 use std::collections::{HashMap, VecDeque};
 

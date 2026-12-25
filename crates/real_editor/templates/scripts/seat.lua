@@ -13,9 +13,9 @@ function Seat:update()
 	if not self.active or not kart then
 		return
 	end
-	local entity, ahead = self.entity, kart.forward
-	entity.position = kart.position + ahead * self.ahead + vec(0, self.height, 0)
-	entity:look_at(entity.position + ahead - vec(0, self.down, 0))
+	local entity, ahead, up = self.entity, kart.forward, kart.up
+	entity.position = kart.position + ahead * self.ahead + up * self.height
+	entity:look_at(entity.position + ahead - up * self.down)
 end
 
 return Seat

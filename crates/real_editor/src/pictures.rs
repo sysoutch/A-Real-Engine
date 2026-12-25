@@ -393,6 +393,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "worlds" => worlds_tour(&mut robot, folder),
         "paths" => paths::tour(&mut robot, folder),
         "garage" => garage::tour(&mut robot, folder),
+        "driving" => garage::driving(&mut robot, folder),
         "vehicles" => vehicles::tour(&mut robot, folder),
         "plants" => plants_tour(&mut robot, folder),
         "melting" => melting_tour(&mut robot, folder),
