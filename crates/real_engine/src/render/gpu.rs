@@ -13,6 +13,8 @@ use wgpu::util::DeviceExt;
 
 use super::around::{self, Sides};
 use super::arrive::{bytes_of, Arrived, Arriving, Key, Order, Sorted, Work};
+use super::blocks::Family;
+use super::compress::{exact_memory_of, memory_of, suits, ImageCompression};
 use super::culling::{box_around, join, Frustum, Hidden, Occluder, Piece, MOST_RANGES};
 use super::lamps::LampsUniform;
 use super::light_2d::{KeptRays, LightUniform, Lights2d, MAX_LIGHTS, RAYS};
@@ -56,6 +58,14 @@ const MAX_PRESENCES: usize = 8;
 /// How many pixels of images may change their size per picture. The first one
 /// always may.
 const RESIZED_PER_FRAME: u32 = 1024 * 1024;
+/// An image that was replaced this often is one that scripts draw into, and is
+/// not put into blocks any more.
+const MOST_CHANGES: u32 = 3;
+/// Others have to stand still for so many seconds first.
+const STILL_FOR: f32 = 1.0;
+/// After so many seconds without a change, counting starts anew: another
+/// project in the editor also changes all images.
+const FORGOTTEN_AFTER: f32 = 5.0;
 /// Also in `shader.wgsl`.
 const BONES_WIDTH: u32 = 1024;
 /// What every graphics card can do.
@@ -435,6 +445,28 @@ struct GpuImage {
     steps: u32,
     view: wgpu::TextureView,
     nearest: bool,
+    held: Held,
+    /// How often it was replaced by another version, and when the last time.
+    changes: u32,
+    changed: web_time::Instant,
+}
+
+/// How the graphics card holds an image.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Held {
+    /// As it is, for now.
+    Exact,
+    /// In blocks, see [`super::blocks`].
+    Packed,
+    /// As it is for good, because blocks would do it harm.
+    AlwaysExact,
+}
+
+impl GpuImage {
+    /// Changes with everything that materials have to hear of.
+    fn token(&self) -> u64 {
+        (self.version * 8 + self.steps as u64) * 2 + (self.held == Held::Packed) as u64
+    }
 }
 
 /// The picture of the sky, and the light that comes from it.
@@ -706,6 +738,8 @@ pub struct Renderer {
     /// Meshes that were see-through at least once, see [`Self::keep_order`].
     see_through: HashSet<u32>,
     images: HashMap<(u32, Purpose), GpuImage>,
+    /// The compressed images that the card reads.
+    family: Option<Family>,
     materials: HashMap<u32, GpuMaterial>,
     sprites: HashMap<Option<u32>, GpuMaterial>,
     /// For games with a window, after their first picture. Without it,
@@ -783,6 +817,8 @@ async fn open_device(adapter: &wgpu::Adapter) -> Result<(wgpu::Device, wgpu::Que
             // desktop also works on the web and on phones.
             required_limits: wgpu::Limits::downlevel_webgl2_defaults()
                 .using_resolution(adapter.limits()),
+            // Every card reads other compressed images, and some none.
+            required_features: adapter.features() & Family::features(),
             ..Default::default()
         })
         .await
@@ -1022,7 +1058,7 @@ impl Renderer {
                 rgba: rgba.to_vec(),
                 nearest: false,
             };
-            upload(&device, &queue, Arc::new(image), purpose, 0)
+            upload(&device, &queue, Arc::new(image), purpose, 0, None).0
         };
         let white = single([255; 4], Purpose::Picture);
         let even = single([128, 128, 255, 255], Purpose::Data);
@@ -1033,6 +1069,7 @@ impl Renderer {
         let overlay = OverlayPass::new(&device, format, &screen_layout, &material_layout);
         let lines = make_vertex_buffer::<LineVertex>(&device, 256);
 
+        let family = Family::of(device.features());
         Self {
             device,
             queue,
@@ -1083,6 +1120,7 @@ impl Renderer {
             meshes: HashMap::new(),
             see_through: HashSet::new(),
             images: HashMap::new(),
+            family,
             materials: HashMap::new(),
             sprites: HashMap::new(),
             arriving: None,
@@ -1846,19 +1884,10 @@ impl Renderer {
                 mesh.indices.bytes() + if is_step { 0 } else { points }
             })
             .sum();
-        stats.image_memory = self
-            .images
-            .values()
-            .map(|image| {
-                let size = image.view.texture().size();
-                let largest = size.width as u64 * size.height as u64 * 4;
-                // The smaller copies add a third.
-                match image.view.texture().mip_level_count() {
-                    1 => largest,
-                    _ => largest * 4 / 3,
-                }
-            })
-            .sum();
+        let textures = || self.images.values().map(|image| image.view.texture());
+        stats.image_memory = textures().map(memory_of).sum();
+        let exact: u64 = textures().map(exact_memory_of).sum();
+        stats.image_memory_saved = exact.saturating_sub(stats.image_memory);
         stats.passes += finished.map_or(0, |_| 1 + 3 * glows as u32);
         self.queue.submit([encoder.finish()]);
         stats.prepare_ms = started.elapsed().as_secs_f32() * 1000.0;
@@ -1890,6 +1919,8 @@ impl Renderer {
             return;
         };
         let (light, samples) = (self.light, self.samples);
+        // A small picture in between may have used the other programs.
+        self.pipelines.set_light(&self.device, light);
         let pixels = around::pixels(detail == Detail::Ultra);
         let fits = |around: &Around| {
             let made = (around.targets.light, around.samples, around.pixels);
@@ -1913,9 +1944,6 @@ impl Renderer {
             self.around = Some(around);
             self.renew_groups();
         }
-        // Something small without light may have been drawn since, as the editor's
-        // pictures of files.
-        self.pipelines.set_light(&self.device, light);
         // Taken out, because the rest of the renderer is needed to draw it.
         let Some(mut around) = self.around.take() else {
             return;
@@ -3957,14 +3985,39 @@ impl Renderer {
                     steps,
                     nearest,
                     view,
+                    again: false,
                 } => {
                     let image = GpuImage {
                         version,
                         steps,
                         view,
                         nearest,
+                        held: Held::Exact,
+                        changes: 0,
+                        changed: web_time::Instant::now(),
                     };
                     self.images.insert(key, image);
+                }
+                Arrived::Image {
+                    key,
+                    version,
+                    steps,
+                    view,
+                    ..
+                } => {
+                    // It may have changed in the meantime.
+                    let same =
+                        |image: &&mut GpuImage| (image.version, image.steps) == (version, steps);
+                    if let Some(image) = self.images.get_mut(&key).filter(same) {
+                        (image.view, image.held) = (view, Held::Packed);
+                    }
+                }
+                Arrived::StaysExact { key, version } => {
+                    if let Some(image) = self.images.get_mut(&key) {
+                        if image.version == version {
+                            image.held = Held::AlwaysExact;
+                        }
+                    }
                 }
             }
         }
@@ -4085,6 +4138,9 @@ impl Renderer {
                     steps: 0,
                     view: picture.view.clone(),
                     nearest: image.nearest,
+                    held: Held::AlwaysExact,
+                    changes: 0,
+                    changed: web_time::Instant::now(),
                 };
                 self.images.insert(key, image);
             }
@@ -4100,47 +4156,91 @@ impl Renderer {
         {
             steps = 0;
         }
-        let known = self
-            .images
-            .get(&key)
-            .map(|image| (image.version, image.steps));
-        if let Some((old, held)) = known {
-            if old == version && held != steps {
-                // Another size of the same image can wait, so that a change of
-                // quality does not stop the game: one large image per picture.
-                if self.resized >= RESIZED_PER_FRAME {
-                    return Some(version * 8 + held as u64);
-                }
-                self.resized += image.width * image.height;
+        let limit = self.device.limits().max_texture_dimension_2d;
+        let known = self.images.get(&key);
+        let changes = known.map_or(0, |known| {
+            let is_new = known.version != version;
+            let is_long_ago = known.changed.elapsed().as_secs_f32() > FORGOTTEN_AFTER;
+            match is_new && is_long_ago {
+                true => 1,
+                false => known.changes + is_new as u32,
             }
+        });
+        let allowed = world
+            .get_resource::<ImageCompression>()
+            .is_none_or(|compression| compression.allows(index));
+        let family = self
+            .family
+            .filter(|_| allowed && changes < MOST_CHANGES && suits(&image, purpose, steps, limit));
+        // In a window, images are shown as they are first, because blocks take
+        // time that nobody should wait for.
+        let packs_later = self.arriving.is_some() || world.contains_resource::<Uploads>();
+        if let Some(known) = known.filter(|known| known.version == version) {
+            let fits = match known.held {
+                Held::Packed => family.is_some(),
+                Held::Exact => family.is_none() || packs_later,
+                Held::AlwaysExact => true,
+            };
+            if fits && known.steps == steps {
+                let token = known.token();
+                let is_still =
+                    known.changes == 0 || known.changed.elapsed().as_secs_f32() > STILL_FOR;
+                if let (Held::Exact, true, Some(family), Some(arriving)) =
+                    (known.held, is_still, family, &mut self.arriving)
+                {
+                    arriving.pack_later(Key::Image(index, purpose), version, || Work::Image {
+                        nearest: image.nearest,
+                        levels: Box::new({
+                            let mut levels = Levels::new(image, purpose, steps, limit);
+                            levels.pack(family);
+                            levels
+                        }),
+                        steps,
+                        again: true,
+                    });
+                }
+                return Some(token);
+            }
+            // Another size of the same image can wait, so that a change of
+            // quality does not stop the game: one large image per picture.
+            if self.resized >= RESIZED_PER_FRAME {
+                return Some(known.token());
+            }
+            self.resized += image.width * image.height;
         }
         if let (None, Some(arriving)) = (known, &mut self.arriving) {
             let key = Key::Image(index, purpose);
             if !arriving.is_small(key, image.rgba.len()) {
-                let limit = self.device.limits().max_texture_dimension_2d;
                 arriving.add(key, version, || Work::Image {
                     nearest: image.nearest,
                     levels: Box::new(Levels::new(image, purpose, steps, limit)),
                     steps,
+                    again: false,
                 });
                 return None;
             }
         }
-        if known != Some((version, steps)) {
-            let nearest = image.nearest;
-            let view = upload(&self.device, &self.queue, image, purpose, steps);
-            self.images.insert(
-                key,
-                GpuImage {
-                    version,
-                    steps,
-                    view,
-                    nearest,
-                },
-            );
-        }
+        let nearest = image.nearest;
+        let now = family.filter(|_| !packs_later);
+        let (view, is_packed) = upload(&self.device, &self.queue, image, purpose, steps, now);
+        let sent = GpuImage {
+            version,
+            steps,
+            view,
+            nearest,
+            held: match (is_packed, now) {
+                (true, _) => Held::Packed,
+                // It was tried.
+                (false, Some(_)) => Held::AlwaysExact,
+                (false, None) => Held::Exact,
+            },
+            changes,
+            changed: web_time::Instant::now(),
+        };
         // Another size is something new for the materials that use it.
-        Some(version * 8 + steps as u64)
+        let token = sent.token();
+        self.images.insert(key, sent);
+        Some(token)
     }
 
     /// Sends a material if it is new. Returns the [`Variant`] of it that has
@@ -4301,7 +4401,7 @@ impl Renderer {
             return;
         };
         // Until they are there, it is lit as if it was flat.
-        let bumps = self.prepare_image(world, normals, Purpose::Data);
+        let bumps = self.prepare_image(world, normals, Purpose::Normals);
         let normals = normals.filter(|_| bumps.is_some());
         let bumps = bumps.unwrap_or(0);
         let versions = [
@@ -4319,7 +4419,7 @@ impl Renderer {
         }
         let mut images = [(None, Purpose::Data); 5];
         images[0] = (image, Purpose::Picture);
-        images[1] = (normals, Purpose::Data);
+        images[1] = (normals, Purpose::Normals);
         let hard = self
             .images
             .get(&(image.unwrap_or(u32::MAX), Purpose::Picture));
@@ -4346,8 +4446,10 @@ impl Renderer {
         images: [(Option<u32>, Purpose); 5],
     ) -> wgpu::BindGroup {
         let maps = self.terrain.take().unwrap_or_else(|| {
-            super::terrain::images()
-                .map(|image| upload(&self.device, &self.queue, Arc::new(image), Purpose::Data, 0))
+            super::terrain::images().map(|image| {
+                let image = Arc::new(image);
+                upload(&self.device, &self.queue, image, Purpose::Data, 0, None).0
+            })
         });
         let own = |index: usize| {
             let (image, purpose) = images[index];
@@ -4386,7 +4488,8 @@ impl Renderer {
     fn prepare_melt(&mut self) {
         if self.melt.is_none() {
             let image = Arc::new(super::terrain::broken_stone());
-            self.melt = Some(upload(&self.device, &self.queue, image, Purpose::Data, 0));
+            let sent = upload(&self.device, &self.queue, image, Purpose::Data, 0, None);
+            self.melt = Some(sent.0);
         }
     }
 
@@ -4843,9 +4946,14 @@ fn images_of(
         };
         (material.images.get(&image.name).copied(), purpose)
     };
+    // Ground and rock keep more in this image than directions.
+    let normals = match material.surface {
+        Surface::Lit | Surface::Toon => Purpose::Normals,
+        _ => Purpose::Data,
+    };
     [
         (material.texture, Purpose::Color),
-        (material.normal_texture, Purpose::Data),
+        (material.normal_texture, normals),
         (material.surface_texture, Purpose::Data),
         (material.emissive_texture, Purpose::Color),
         match shader {

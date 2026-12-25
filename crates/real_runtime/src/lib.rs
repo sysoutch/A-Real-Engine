@@ -4,6 +4,7 @@
 mod animation;
 mod components;
 pub mod footsteps;
+mod images;
 mod interface;
 mod loading;
 mod material;
@@ -21,6 +22,7 @@ mod ui_parts;
 mod vehicles;
 
 pub use footsteps::{Footsteps, StepGround};
+pub use images::use_image_settings;
 pub use material::MaterialFile;
 pub use melt::{Aim, MeltWeapon, MeltWeaponKind};
 pub use model::{add_model, full_name, low_poly_name, MeshCollider, MeshShape};

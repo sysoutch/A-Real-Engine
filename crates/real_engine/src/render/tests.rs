@@ -1,5 +1,6 @@
 //! Pictures of tiny scenes. They need a graphics card, and pass without one.
 
+use super::blocks::Family;
 use super::*;
 use crate::prelude::*;
 
@@ -587,6 +588,9 @@ fn large_things_come_little_by_little_and_then_look_the_same() {
     let mut pictures = Vec::new();
     for (renderer, is_slow) in [(&mut quick, false), (&mut slow, true)] {
         let mut app = world(Look::default());
+        let mut exact = ImageCompression::default();
+        exact.on = false;
+        app.insert_resource(exact);
         if is_slow {
             app.world.init_resource::<Uploads>();
         }
@@ -608,6 +612,83 @@ fn large_things_come_little_by_little_and_then_look_the_same() {
         pictures.push(now);
     }
     assert!(pictures[0].rgba == pictures[1].rgba, "it looks different");
+}
+
+/// Compressed images take a quarter of the memory and look the same, whether
+/// they are packed at once or behind the back of a game in a window.
+#[test]
+fn compressed_images_take_a_quarter_and_look_the_same() {
+    let Some(mut renderer) = renderer(false) else {
+        return;
+    };
+    if Family::of(renderer.device().features()).is_none() {
+        return;
+    }
+    const SIZE: u32 = 512;
+    let exact_bytes: u64 = (0..10)
+        .map(|level| 4 * u64::from(SIZE >> level).pow(2))
+        .sum();
+    let image = |shade: u32, nearest: bool| {
+        let rgba = move |at: u32| {
+            let (x, y) = (at % SIZE, at / SIZE);
+            [x / 3 + 40, y / 3 + shade, (x + y) / 6, 255].map(|c| c as u8)
+        };
+        Image {
+            width: SIZE,
+            height: SIZE,
+            rgba: (0..SIZE * SIZE).flat_map(rgba).collect(),
+            nearest,
+        }
+    };
+    for is_window in [false, true] {
+        let mut app = world(Look::default());
+        if is_window {
+            app.world.init_resource::<Uploads>();
+        }
+        let mut images = app.world.resource_mut::<Assets<Image>>();
+        let handle = images.add(image(40, false));
+        let mut material = plain(Vec3::ONE);
+        material.texture = Some(handle);
+        square(&mut app, 5.0, material);
+        // Draws until the images take so much memory.
+        let until = |renderer: &mut Renderer, app: &mut App, bytes: u64| {
+            for _ in 0..600 {
+                let now = picture(renderer, app);
+                if app.world.resource::<FrameStats>().image_memory == bytes {
+                    return now;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            let stats = app.world.resource::<FrameStats>();
+            panic!("{} bytes instead of {bytes}", stats.image_memory);
+        };
+        // The last levels take a whole block each.
+        let packed_bytes = exact_bytes / 4 + 2 * 16 - 5;
+        let packed = until(&mut renderer, &mut app, packed_bytes);
+        let stats = *app.world.resource::<FrameStats>();
+        assert_eq!(stats.image_memory + stats.image_memory_saved, exact_bytes);
+        app.world.init_resource::<ImageCompression>();
+        let mut compression = app.world.resource_mut::<ImageCompression>();
+        compression.keep_exact(handle, true);
+        let exact = until(&mut renderer, &mut app, exact_bytes);
+        let most = packed.rgba.iter().zip(&exact.rgba);
+        let most = most.map(|(a, b)| a.abs_diff(*b)).max();
+        assert!(most <= Some(8), "colors are off by {most:?}");
+        let mut compression = app.world.resource_mut::<ImageCompression>();
+        compression.keep_exact(handle, false);
+        until(&mut renderer, &mut app, packed_bytes);
+        // What is drawn anew all the time stays exact, and so does pixel art.
+        for shade in 41..44 {
+            let mut images = app.world.resource_mut::<Assets<Image>>();
+            images.set(handle, image(shade, false));
+            picture(&mut renderer, &mut app);
+        }
+        until(&mut renderer, &mut app, exact_bytes);
+        let mut images = app.world.resource_mut::<Assets<Image>>();
+        images.set(handle, image(40, true));
+        until(&mut renderer, &mut app, u64::from(SIZE).pow(2) * 4);
+        renderer = self::renderer(false).unwrap();
+    }
 }
 
 #[test]
@@ -687,6 +768,46 @@ fn mirrors_show_what_is_not_on_the_screen() {
         (middle - wanted).abs() < 5.0,
         "{middle} instead of {wanted}"
     );
+}
+
+/// Small pictures in between, as the editor makes of models, once left the
+/// programs for plain light to the surroundings of a scene that glows.
+#[test]
+fn small_pictures_in_between_leave_the_surroundings_alone() {
+    let Some(mut renderer) = renderer(false) else {
+        return;
+    };
+    let mut app = world(Look {
+        bloom: 0.5,
+        ..Default::default()
+    });
+    let shiny = Material::lit(Vec4::ONE).metallic_roughness(1.0, 0.05);
+    let shiny = material(&mut app, shiny);
+    spawn_square(&mut app, 2.0, shiny, Vec3::ZERO);
+    let mut quality = Quality {
+        level: QualityLevel::High,
+        auto_tune: false,
+        ..Default::default()
+    };
+    quality.set_part(QualityPart::Reflections, Some(Detail::High));
+    app.world.insert_resource(quality);
+    let mut small = world(Look::default());
+    app.tick(0.02);
+    small.tick(0.02);
+    let (size, format) = ((64, 64), renderer.format());
+    let target = gpu::make_target(renderer.device(), "small", size, 1, format);
+    for number in 0..40 {
+        let mut eye = Eye {
+            camera: Camera::perspective(),
+            transform: Mat4::from_translation(Vec3::new(number as f32, 0.0, 9.0)),
+            lines: &[],
+            surroundings: true,
+            layers: u32::MAX,
+        };
+        renderer.render_eye(&mut app.world, &target, size, &eye);
+        (eye.surroundings, eye.camera.sky) = (false, false);
+        renderer.render_eye(&mut small.world, &target, size, &eye);
+    }
 }
 
 fn material(app: &mut App, material: Material) -> Handle<Material> {

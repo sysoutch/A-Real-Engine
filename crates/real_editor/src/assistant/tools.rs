@@ -98,9 +98,15 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "project_settings",
-        about: "Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether it is 2D, the fix for mouse jumps in browsers, whether a game in a phone's browser fills the screen from the first touch on (`full_screen_on_phones`), and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.",
+        about: "Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether images on models are compressed on the graphics card (`compress_images`, a quarter of the memory) and which files are left out (`exact_images`, see image_exact), whether it is 2D, the fix for mouse jumps in browsers, whether a game in a phone's browser fills the screen from the first touch on (`full_screen_on_phones`), and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.",
         input: r#""properties": {"change": {"type": "string", "description": "Only the fields to change, for example (name: \"Racer\", platforms: [Desktop, Web])."}}"#,
         run: project_settings,
+    },
+    Tool {
+        name: "image_exact",
+        about: "Keeps one image, or all images of a model, exactly as they are on the graphics card instead of compressed, or lets them be compressed again. On models, images are compressed: a quarter of the memory, with a loss that is hard to see. Use it if an image shows blocks or wrong colors, such as a chart or thin writing on a sign. Pixel art, sprites, the interface, images below 128 x 128 pixels and images whose sides cannot be divided by 4 are never compressed. Without a file it only says how much memory the images in the view take and which files are kept exact.",
+        input: r#""properties": {"file": {"type": "string", "description": "An image or model of the project, for example images/sign.png."}, "exact": {"type": "boolean", "description": "true if left out."}}"#,
+        run: image_exact,
     },
     Tool {
         name: "project_files",
@@ -1991,7 +1997,45 @@ fn project_settings(context: &mut Context, arguments: &Value) -> Answer {
         return Err(error);
     }
     workspace.show_theme();
+    workspace.show_image_settings();
     done(format!("The settings are now:\n{text}"))
+}
+
+fn image_exact(context: &mut Context, arguments: &Value) -> Answer {
+    let workspace = context.workspace()?;
+    let mut answer = String::new();
+    if let Some(file) = arguments.get("file").and_then(Value::as_str) {
+        let kind = AssetKind::of(file);
+        let is_known = workspace.assets.iter().any(|(_, name)| name == file);
+        if !is_known || !matches!(kind, Some(AssetKind::Image | AssetKind::Model)) {
+            return Err(format!(
+                "There is no image or model {file}. project_files lists them."
+            ));
+        }
+        let exact = arguments.get("exact").and_then(Value::as_bool);
+        let exact = exact.unwrap_or(true);
+        workspace.keep_image_exact(file, exact)?;
+        answer = match exact {
+            true => format!("{file} stays exactly as it is.\n"),
+            false => format!("{file} may be compressed.\n"),
+        };
+    }
+    let settings = &workspace.project.settings;
+    if !settings.compress_images {
+        answer += "The project's settings compress no image at all (`compress_images`).\n";
+    }
+    answer += &match &settings.exact_images[..] {
+        [] => "No file is kept exact.".to_string(),
+        files => format!("Kept exact: {}.", files.join(", ")),
+    };
+    if let Some(stats) = workspace.live.app.world.get_resource::<FrameStats>() {
+        answer += &format!(
+            "\nThe images in the view took {:.1} MB in the last picture, {:.1} MB less than uncompressed.",
+            stats.image_memory as f64 / 1e6,
+            stats.image_memory_saved as f64 / 1e6
+        );
+    }
+    done(answer)
 }
 
 fn environment_set(context: &mut Context, arguments: &Value) -> Answer {

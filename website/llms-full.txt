@@ -414,9 +414,16 @@ Makes a new project from one of the editor's presets and opens it. The folder mu
 
 ## project_settings
 
-Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether it is 2D, the fix for mouse jumps in browsers, whether a game in a phone's browser fills the screen from the first touch on (`full_screen_on_phones`), and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.
+Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether images on models are compressed on the graphics card (`compress_images`, a quarter of the memory) and which files are left out (`exact_images`, see image_exact), whether it is 2D, the fix for mouse jumps in browsers, whether a game in a phone's browser fills the screen from the first touch on (`full_screen_on_phones`), and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.
 
 - `change`: Only the fields to change, for example (name: "Racer", platforms: [Desktop, Web]).
+
+## image_exact
+
+Keeps one image, or all images of a model, exactly as they are on the graphics card instead of compressed, or lets them be compressed again. On models, images are compressed: a quarter of the memory, with a loss that is hard to see. Use it if an image shows blocks or wrong colors, such as a chart or thin writing on a sign. Pixel art, sprites, the interface, images below 128 x 128 pixels and images whose sides cannot be divided by 4 are never compressed. Without a file it only says how much memory the images in the view take and which files are kept exact.
+
+- `exact`: true if left out.
+- `file`: An image or model of the project, for example images/sign.png.
 
 ## project_files
 
@@ -3246,6 +3253,32 @@ goes with the quality: a quarter on Low, half on Medium. It can change while the
 game runs, with `quality.textures("half")` in a script, and the images follow
 one after the other. Small images, pixel art and images for sprites and
 interfaces keep their size.
+
+### Images on the graphics card
+
+Images on models are kept compressed on the graphics card: they take a quarter of
+the memory, which matters most on phones and for large worlds. The files of the
+project and of an exported game stay as small as they are, so nothing takes
+longer to download. The engine compresses an image when a game shows it: first
+the image appears as it is, and a moment later its compressed copy takes its
+place in the background. Computers get BC7 and BC5, phones ASTC or ETC2. A card
+that reads none of them keeps the images as they are.
+
+These always stay exactly as they are:
+
+- sprites, the interface, pictures of the sky, and pixel art
+- images with fewer than 128 x 128 pixels, such as palettes
+- images whose width or height cannot be divided by 4. Most textures have 512,
+  1024 or 2048 pixels on each side
+- images that a script draws into
+- images that would lose too much. The engine measures that for each one
+
+In a photo or a painted texture the difference is hard to find even up close. If
+a chart or thin writing on a sign shows it, click the image or the model in the
+content with the right mouse button and choose **Keep it exact**. **Compress
+images** under **Project** turns it off for the whole game. Next to it is how
+much memory the images in the view take, and how much compression saves.
+`project.ron` keeps both as `compress_images` and `exact_images`.
 
 ## Stylized or low poly
 

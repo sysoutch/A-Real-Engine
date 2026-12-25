@@ -274,6 +274,28 @@ fn a_project_is_made_built_and_played() {
         settings.contains("fix_mouse_jumps: false") && settings.contains("Web"),
         "{settings}"
     );
+    // An image that is not compressed on the graphics card.
+    assert!(hands
+        .run("image_exact", json!({ "file": "sign.png" }))
+        .is_err());
+    let mut sign = std::io::Cursor::new(Vec::new());
+    let picture = image::RgbaImage::new(256, 256);
+    picture
+        .write_to(&mut sign, image::ImageFormat::Png)
+        .unwrap();
+    std::fs::write(folder.0.join("sign.png"), sign.into_inner()).unwrap();
+    hands.ok("project_files", json!({ "kind": "image" }));
+    let is_exact = |hands: &mut Hands| {
+        let world = &hands.robot.workspace().live.app.world;
+        let sign = world.resource::<Assets<Image>>().find("sign.png").unwrap();
+        world.resource::<ImageCompression>().is_exact(sign)
+    };
+    let answer = hands.ok("image_exact", json!({ "file": "sign.png" }));
+    assert!(answer.contains("Kept exact: sign.png."), "{answer}");
+    assert!(is_exact(&mut hands));
+    let answer = hands.ok("image_exact", json!({ "file": "sign.png", "exact": false }));
+    assert!(answer.contains("No file is kept exact."), "{answer}");
+    assert!(!is_exact(&mut hands));
     let sky = hands.ok(
         "environment_set",
         json!({ "change": "(fog_density: 0.02, look: (bloom: 0.5))" }),

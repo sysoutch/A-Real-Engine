@@ -94,6 +94,12 @@ collisions from them. What was dug is text (`changes`) against the asset. The im
 of rock, sand and turf are made by `render/terrain.rs`, and `terrain.wgsl` lays them
 on from three sides.
 
+Compressed images: `render/blocks` turns pixels into the blocks of BC, ASTC and ETC2, and
+`Family::of` picks what the card reads. `prepare_image` in `render/gpu.rs` decides: only images of
+materials, not of pictures, sprites or the interface, and none that scripts change. With a window
+`arrive.rs` packs them one after another once nothing else is waiting; without one they are packed
+at once on all processors. `ImageCompression` holds what a project leaves out.
+
 Models: `real_engine::model` reads a glTF file without knowing scenes.
 `real_runtime::add_model` turns it into the prefab "models/x.glb" and assets named
 "models/x.glb#part", so scenes, scripts and the editor need no code of their own

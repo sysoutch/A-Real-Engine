@@ -161,6 +161,32 @@ game runs, with `quality.textures("half")` in a script, and the images follow
 one after the other. Small images, pixel art and images for sprites and
 interfaces keep their size.
 
+### Images on the graphics card
+
+Images on models are kept compressed on the graphics card: they take a quarter of
+the memory, which matters most on phones and for large worlds. The files of the
+project and of an exported game stay as small as they are, so nothing takes
+longer to download. The engine compresses an image when a game shows it: first
+the image appears as it is, and a moment later its compressed copy takes its
+place in the background. Computers get BC7 and BC5, phones ASTC or ETC2. A card
+that reads none of them keeps the images as they are.
+
+These always stay exactly as they are:
+
+- sprites, the interface, pictures of the sky, and pixel art
+- images with fewer than 128 x 128 pixels, such as palettes
+- images whose width or height cannot be divided by 4. Most textures have 512,
+  1024 or 2048 pixels on each side
+- images that a script draws into
+- images that would lose too much. The engine measures that for each one
+
+In a photo or a painted texture the difference is hard to find even up close. If
+a chart or thin writing on a sign shows it, click the image or the model in the
+content with the right mouse button and choose **Keep it exact**. **Compress
+images** under **Project** turns it off for the whole game. Next to it is how
+much memory the images in the view take, and how much compression saves.
+`project.ron` keeps both as `compress_images` and `exact_images`.
+
 ## Stylized or low poly
 
 A game can be drawn in two styles, and change between them while it runs:

@@ -12,14 +12,14 @@
 // the game of letters too. `picture` is one of img/hero, behind the loading bar.
 const FLAT = ["shadows", "water", "snow", "plants", "ground", "soft edges", "corner shade", "reflections", "clouds", "models", "textures"];
 const games = {
-  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 39666440, wasm: "54e00613fc1d584c", back: "#3a1410", picture: "volcano", escape: true },
-  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 18884403, wasm: "605c30c4903ddc26", back: "#101a3c", picture: "ruins", without: FLAT, touch: { sides: true, jump: true } },
-  glyph_mine: { name: "Glyph Mine", size: 32756865, wasm: "27cd1698e2e4a836", back: "#050406", dark: true, ascii: true, escape: true, without: [...FLAT, "resolution"], parts: { resolution: "high" } },
-  meltdown: { name: "Meltdown", right: true, style: "low poly", size: 30870983, wasm: "f5358f0153fa2e50", back: "#2a1a14", picture: "melt", mouse: true, sky: true, escape: true },
-  gem_digger: { name: "Gem digger", right: true, style: "low poly", size: 32042765, wasm: "1476711622bf28cb", back: "#1d3440", picture: "river", mouse: true, sky: true, escape: true },
-  car_maker: { name: "Car maker", half: true, style: "low poly", size: 24478613, wasm: "5712505094144202", back: "#1d3440", picture: "vehicles", sky: true, escape: true },
-  ship_maker: { name: "Ship maker", half: true, style: "low poly", size: 24472171, wasm: "017e65172670267b", back: "#1d3440", picture: "ship", sky: true, escape: true },
-  landscape: { name: "Landscape", style: "low poly", size: 13852667, wasm: "cdd00fc3f9fd7e5f", back: "#3c2a44", picture: "sunset", mouse: true, sky: true, touch: { stick: true, places: 10 } },
+  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 41073192, wasm: "5249f1d74c1adf44", back: "#3a1410", picture: "volcano", escape: true },
+  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 19167133, wasm: "f6c938bc3e47c347", back: "#101a3c", picture: "ruins", without: FLAT, touch: { sides: true, jump: true } },
+  glyph_mine: { name: "Glyph Mine", size: 34172545, wasm: "c5f6be2391445e03", back: "#050406", dark: true, ascii: true, escape: true, without: [...FLAT, "resolution"], parts: { resolution: "high" } },
+  meltdown: { name: "Meltdown", right: true, style: "low poly", size: 32276074, wasm: "525e009c00f3bfc8", back: "#2a1a14", picture: "melt", mouse: true, sky: true, escape: true },
+  gem_digger: { name: "Gem digger", right: true, style: "low poly", size: 33448248, wasm: "3af58f5d851fd98e", back: "#1d3440", picture: "river", mouse: true, sky: true, escape: true },
+  car_maker: { name: "Car maker", half: true, style: "low poly", size: 24540110, wasm: "521d0f565f4a2030", back: "#1d3440", picture: "vehicles", sky: true, escape: true },
+  ship_maker: { name: "Ship maker", half: true, style: "low poly", size: 24533676, wasm: "fe71cb99c635457a", back: "#1d3440", picture: "ship", sky: true, escape: true },
+  landscape: { name: "Landscape", style: "low poly", size: 13974809, wasm: "abb9fc1c966c5159", back: "#3c2a44", picture: "sunset", mouse: true, sky: true, touch: { stick: true, places: 10 } },
 };
 
 const parameters = new URLSearchParams(location.search);

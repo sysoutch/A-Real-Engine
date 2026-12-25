@@ -1,8 +1,8 @@
-coin_rush 54e00613fc1d584c
-platformer 605c30c4903ddc26
-glyph_mine 27cd1698e2e4a836
-meltdown f5358f0153fa2e50
-gem_digger 1476711622bf28cb
-car_maker 5712505094144202
-ship_maker 017e65172670267b
-landscape cdd00fc3f9fd7e5f
+coin_rush 5249f1d74c1adf44
+platformer f6c938bc3e47c347
+glyph_mine c5f6be2391445e03
+meltdown 525e009c00f3bfc8
+gem_digger 3af58f5d851fd98e
+car_maker 521d0f565f4a2030
+ship_maker fe71cb99c635457a
+landscape abb9fc1c966c5159

@@ -13,6 +13,7 @@ use real_terrain::Volume;
 use real_ui::Font;
 use serde::{Deserialize, Serialize};
 
+use crate::images::use_image_settings;
 use crate::loading::Later;
 use crate::pack::Files;
 use crate::theme::{use_theme, ThemeFile};
@@ -65,6 +66,11 @@ pub struct ProjectSettings {
     pub main_scene: String,
     /// Keep hard edges in all images.
     pub pixel_art: bool,
+    /// Keep images on models compressed on the graphics card, where they take
+    /// a quarter of the memory. Files stay as they are.
+    pub compress_images: bool,
+    /// Images, and models with all of theirs, that are never compressed.
+    pub exact_images: Vec<String>,
     /// New objects are for a 2D game.
     pub two_d: bool,
     /// Leave out false jumps of the mouse, which browsers report now and then.
@@ -87,6 +93,8 @@ impl Default for ProjectSettings {
             icon: String::new(),
             main_scene: "scenes/main.scene.ron".into(),
             pixel_art: false,
+            compress_images: true,
+            exact_images: Vec::new(),
             two_d: false,
             fix_mouse_jumps: true,
             full_screen_on_phones: true,
@@ -246,13 +254,24 @@ impl Project {
                 log::error!("{name}: {error}");
             }
         }
-        // Only now, because it can use any font.
+        // Only now, because they can use any font and image.
         use_theme(world, &self.settings.theme);
+        use_image_settings(world, &self.settings);
     }
 
     pub fn load_asset(&self, world: &mut World, kind: AssetKind, name: &str) -> Result<(), String> {
         let bytes = self.read(name)?;
         load_bytes(world, &self.settings, kind, name, bytes)
+    }
+
+    /// Whether an image or the images of a model may be compressed.
+    pub fn set_exact_image(&mut self, name: &str, exact: bool) {
+        let files = &mut self.settings.exact_images;
+        files.retain(|file| file != name);
+        if exact {
+            files.push(name.into());
+            files.sort();
+        }
     }
 
     /// Everything a running game needs: the settings and all assets, by name.
@@ -557,6 +576,7 @@ pub fn add_files(app: &mut App, mut files: Files) -> Result<(), String> {
         }
     }
     use_theme(&mut app.world, &settings.theme);
+    use_image_settings(&mut app.world, &settings);
     // Only now, because they can use any image.
     for (name, file) in materials {
         let material = file.to_material(&mut app.world);

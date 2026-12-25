@@ -29,6 +29,23 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   all menus from 360x640 to 1920x1080 in both styles; Chrome with WebGPU and WebGL with keys and with two fingers, also inside the pages
   of the website. Not checked: a person at the wheel, a gamepad, a real phone, how it sounds to an ear.
   The builds in `website/play` grew from 17.6 to 24.5 MB (8 MB to load), as the physics is in them now.
+- Compressed images on the graphics card (Taskitty 198, REND-30): BC7 and BC5 on computers, ASTC, ETC2 and EAC on phones, today's
+  way where a card reads none. `render/blocks` has encoders of our own, and the engine compresses when a game shows an image, not
+  when it is exported (why: `decisions.md`). In a window the exact image shows first and the compressed one takes its place from
+  the background. Exact stay: pixel art, sprites, interface, sky, fewer than 128 x 128 pixels, sides that 4 does not divide, images
+  that scripts draw, and those that would lose too much. A project can turn it off (`compress_images`) or leave out files
+  (`exact_images`): in the settings, with the right mouse button on an image or model, or with the tool `image_exact`. No script
+  function was added. `FrameStats` has `image_memory` and `image_memory_saved`.
+  Measured on the RTX 3090 at 1920x1080 (`--example images -- games/coin_rush <folder>`), three times each: Coin rush 64.5 to 17.0 MB,
+  Night watch 55.9 to 15.0, Gem digger 19.5 to 5.9. A picture takes as long as before. The first one takes 15 to 160 ms
+  longer when all is compressed at once, as for `--shot`; with a window it does not wait. In Chrome the work runs for about two
+  seconds after the start, with 72 pictures a second instead of 144.
+  Fixed on the way: the editor crashed when the small picture of a model came just before the surroundings of a scene that glows.
+  Checked: pictures of seven scenes side by side, no difference to be seen; Coin rush, Gem digger, Sky garden and Glyph mine in Chrome with
+  WebGPU and WebGL; blocks read by other decoders (Pillow, Chrome's software renderer); ASTC and ETC2 in Coin rush with
+  that software renderer, for its first five or six images; the editor in three window sizes (`--shot <folder> images`).
+  All eight games in `website/play` are built with it and were played in Chrome, twice, with both renderers. Pauses in Coin rush after the
+  start: up to 70 ms, and up to 111 ms in the build from before (four runs each). Not checked: a real phone, a Mac, weak cards.
 - Many lamps (Taskitty 196, REND-34): 256 shine in one picture instead of the 8 nearest, and those out of sight do not count.
   `render/lamps.rs` cuts the space around the camera into 40 slices along each axis; each slice has a bit for every lamp that
   reaches into it, and a place only looks at lamps that are in all three of its slices. All of it fits into one buffer of

@@ -1151,6 +1151,8 @@ pub struct FrameStats {
     /// Memory of the graphics card that images on models and sprites take, in
     /// bytes.
     pub image_memory: u64,
+    /// How many more bytes they would take without [`ImageCompression`](super::ImageCompression).
+    pub image_memory_saved: u64,
     /// The same for the meshes.
     pub mesh_memory: u64,
     /// Milliseconds the processor spent preparing the picture. The time the

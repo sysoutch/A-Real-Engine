@@ -3,7 +3,7 @@
 
 use egui::{pos2, vec2, Color32, CursorIcon, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2b};
 use real_engine::prelude::{Vec2, Vec4};
-use real_runtime::{find_part, parts, use_theme, Part, ThemeFile};
+use real_runtime::{find_part, parts, use_image_settings, use_theme, Part, ThemeFile};
 use real_scene::{Scene, VERSION};
 use real_ui::{UiElement, THEMES};
 
@@ -171,6 +171,15 @@ impl Workspace {
         use_theme(&mut self.live.app.world, theme);
         if let Some(play) = &mut self.play {
             use_theme(&mut play.live.app.world, theme);
+        }
+    }
+
+    /// Lets the views keep images as the project's settings say.
+    pub fn show_image_settings(&mut self) {
+        let settings = &self.project.settings;
+        use_image_settings(&mut self.live.app.world, settings);
+        if let Some(play) = &mut self.play {
+            use_image_settings(&mut play.live.app.world, settings);
         }
     }
 
