@@ -235,7 +235,7 @@ fn heap(seed: u32, count: u32) -> Vec<Part> {
 
 /// Says for places whether they are inside of closed parts.
 fn inside(parts: &[Part]) -> impl Fn(Vec3) -> bool {
-    let mut shape = shape::Shape::new(parts, true);
+    let mut shape = shape::Shape::new(parts, true, true);
     weld::corners(&mut shape, 1e-4);
     shape.remove_useless(1e-9);
     let tree = tree::Tree::new(&shape, &vec![true; shape.faces.len()]);
@@ -261,6 +261,99 @@ fn any_heap_of_parts_gets_closed_and_keeps_its_shape() {
         // Places on the surface itself can be either.
         assert!(wrong <= 2, "{seed}: {wrong}");
     }
+}
+
+/// How far it is to the first triangle that is looked at from the front.
+fn first_hit(parts: &[&Mesh], from: Vec3, way: Vec3) -> f32 {
+    let mut nearest = f32::INFINITY;
+    for mesh in parts {
+        for three in mesh.indices.chunks_exact(3) {
+            let [a, b, c] = [three[0], three[1], three[2]]
+                .map(|index| Vec3::from(mesh.vertices[index as usize].position));
+            let (right, up) = (b - a, c - a);
+            let across = way.cross(up);
+            let front = right.dot(across);
+            if front < 1e-9 {
+                continue;
+            }
+            let x = (from - a).dot(across) / front;
+            let turned = (from - a).cross(right);
+            let y = way.dot(turned) / front;
+            let far = up.dot(turned) / front;
+            if x >= 0.0 && y >= 0.0 && x + y <= 1.0 && far > 0.0 {
+                nearest = nearest.min(far);
+            }
+        }
+    }
+    nearest
+}
+
+#[test]
+fn corners_are_shared_where_no_picture_needs_them_apart() {
+    let mut ball = Part::new(Mesh::sphere(1.0), 0);
+    let count = |part: &Part| clean_up(std::slice::from_ref(part), &CleanUp::light()).1;
+    let pictured = count(&ball).after;
+    ball = ball.covered_with(&Material::lit(glam::Vec4::ONE));
+    let (meshes, report) = clean_up(&[ball], &CleanUp::light());
+    let plain = report.after;
+    assert_eq!(plain.triangles, pictured.triangles);
+    // Not one place is there twice.
+    let places = meshes[0].mesh.vertices.iter();
+    let places = places.map(|vertex| vertex.position.map(f32::to_bits));
+    let places: std::collections::HashSet<_> = places.collect();
+    assert_eq!(plain.vertices, places.len());
+    assert!(pictured.vertices > plain.vertices);
+}
+
+#[test]
+fn a_mast_ends_just_below_the_deck() {
+    let hull = block(Vec3::new(4.0, 2.0, 4.0), Vec3::ZERO);
+    let mast = Part::new(Mesh::cylinder(0.2, 5.0), 1).at(Mat4::from_translation(Vec3::Y * 1.8));
+    let (meshes, report) = clean_up(&[hull, mast], &CleanUp::light());
+    assert!(report.shortened > 10, "{report:?}");
+    assert!(report.after.triangles < report.before.triangles);
+    let mast = &meshes[1].mesh;
+    let lowest = mast.vertices.iter().map(|vertex| vertex.position[1]);
+    let lowest = lowest.fold(f32::INFINITY, f32::min);
+    assert!(lowest < 1.0 && lowest > 0.98, "{lowest}");
+}
+
+#[test]
+fn a_shortened_heap_looks_the_same_from_everywhere() {
+    let mut shortened = 0;
+    for seed in 1..=20 {
+        let parts = heap(seed, 5);
+        let old: Vec<Mesh> = (parts.iter())
+            .flat_map(|part| {
+                clean_up(
+                    std::slice::from_ref(part),
+                    &CleanUp {
+                        inner: false,
+                        ..CleanUp::light()
+                    },
+                )
+                .0
+            })
+            .map(|cleaned| cleaned.mesh)
+            .collect();
+        let (new, report) = clean_up(&parts, &CleanUp::light());
+        shortened += report.shortened;
+        let old: Vec<&Mesh> = old.iter().collect();
+        let new: Vec<&Mesh> = new.iter().map(|cleaned| &cleaned.mesh).collect();
+        let mut wrong = 0;
+        for step in 1..=600 {
+            let share = |by: f32| (step as f32 * by).fract() * 2.0 - 1.0;
+            let (turn, up) = (share(0.819_172_5) * 3.2, share(0.671_043_6));
+            let side = (1.0 - up * up).sqrt();
+            let from = Vec3::new(turn.cos() * side, up, turn.sin() * side) * 6.0;
+            let to = Vec3::new(share(0.549_700_5), share(0.324_7), share(0.713_9));
+            let way = (to - from).normalize();
+            let (old, new) = (first_hit(&old, from, way), first_hit(&new, from, way));
+            wrong += (old != new && (old - new).abs() > 2e-3) as u32;
+        }
+        assert_eq!(wrong, 0, "{seed}: {report:?}");
+    }
+    assert!(shortened > 200, "{shortened}");
 }
 
 #[test]

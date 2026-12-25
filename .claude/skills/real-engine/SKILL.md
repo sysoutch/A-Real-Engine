@@ -371,8 +371,8 @@ not in the world. They have no `position` of the world.
   the United Kingdom and South Korea. Say so before the first one. It takes minutes of
   their graphics card, so make one at a time, and look at the picture that
   `model_generate_status` shows. Only single things, never ground, hills, beaches or water.
-- `model_clean_up` takes out faces that nobody sees and makes one mesh for each
-  material. Use it on things built from many shapes, and first with
+- `model_clean_up` takes out faces that nobody sees, shortens those that go on
+  inside of something, and makes one mesh for each material. Use it on things built from many shapes, and first with
   `only_look: true`, which changes nothing and gives the numbers. Parts with a
   body, a script or another component stay objects of their own, and the original
   is kept. Copies of one mesh are drawn together already: clean one, do not join

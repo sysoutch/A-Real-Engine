@@ -38,6 +38,7 @@ pub(super) fn clean_up(context: &mut Context, arguments: &Value) -> Answer {
         weld,
         inner: flag("inner", usual.inner)?,
         join: flag("join", usual.join)?,
+        plain: flag("plain", usual.plain)?,
         cut: flag("cut", usual.cut)?,
         edges: flag("edges", usual.edges)?,
         turn: flag("turn", usual.turn)?,
@@ -100,6 +101,10 @@ fn tell(text: &mut String, report: &Report, options: &CleanUp) {
         (report.buried, "triangles were inside"),
         (report.useless, "were doubled, empty or crumbs"),
         (report.cut, "were cut"),
+        (
+            report.shortened,
+            "were made shorter where they go on inside",
+        ),
         (report.joints, "corners were put into an edge"),
         (report.turned, "parts were inside out"),
     ] {

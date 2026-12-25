@@ -154,7 +154,8 @@ and it gives a game its low-poly style.
 Something put together from many shapes has faces that nobody ever sees: the end
 of a barrel inside its ring, the half of a wheel inside the wagon. They cost time
 all the same. **Clean up…** takes them out and makes one mesh of all parts with
-the same material. Right-click objects in the hierarchy, or a model or prefab in
+the same material. A post that goes on below a floor ends just under it afterwards.
+Right-click objects in the hierarchy, or a model or prefab in
 the assets.
 
 ![The window for cleaning up with a cannon made of many shapes, and its numbers before and after](../website/img/docs/clean-up.webp "The numbers are there before anything is changed.")
@@ -179,6 +180,10 @@ What matters stays:
   that an animation or a script names. The window lists them and says why.
 - A part with nothing but a collider stays too, without its mesh, so everything is
   as solid as before.
+- Corners in one place become one, except where color or light changes, such as at a
+  hard edge: graphics cards need two there. Parts without a picture also forget where
+  one would lie, which saves more. Turn off **Share more corners** if they get a
+  texture later.
 - What shows through glass, holes and open sides stays. A low-poly version is
   cleaned as well.
 - Models with bones, waves or melting stay as they are.

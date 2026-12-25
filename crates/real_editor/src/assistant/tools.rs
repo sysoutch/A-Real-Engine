@@ -707,6 +707,7 @@ pub(super) const TOOLS: &[Tool] = &[
             "closed": {"type": "boolean", "description": "Make one closed shape, for 3D printing, melting or other programs: turns on `cut` and `edges`. For games leave it out, which gives the fewest triangles."},
             "inner": {"type": "boolean", "description": "Take out what nobody can see. True if left out. What shows through glass, holes and open sides stays."},
             "join": {"type": "boolean", "description": "One mesh for each material. True if left out."},
+            "plain": {"type": "boolean", "description": "Forget where a picture would lie on parts whose material has none, so that more corners are shared. True if left out. Give false if it gets a texture later."},
             "cut": {"type": "boolean", "description": "Cut triangles where parts cross, and leave only the outside. False if left out."},
             "edges": {"type": "boolean", "description": "Close tiny gaps where a corner lies on an edge. False if left out."},
             "turn": {"type": "boolean", "description": "Turn closed parts that are inside out. False if left out."},

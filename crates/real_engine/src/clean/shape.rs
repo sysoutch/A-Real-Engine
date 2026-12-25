@@ -62,7 +62,7 @@ pub fn edge(a: u32, b: u32) -> (u32, u32) {
 }
 
 impl Shape {
-    pub fn new(parts: &[Part], join: bool) -> Self {
+    pub fn new(parts: &[Part], join: bool, plain: bool) -> Self {
         let mut shape = Self::default();
         for part in parts {
             // The same material can hide what is behind it in one part only.
@@ -108,6 +108,9 @@ impl Shape {
                 }
                 let corners = three.map(|index| {
                     let mut vertex = part.mesh.vertices[index as usize];
+                    if plain && !part.pictured {
+                        vertex.uv = [0.0; 2];
+                    }
                     if !still {
                         let normal = normals * Vec3::from(vertex.normal);
                         vertex.normal = normal.normalize_or(Vec3::Y).into();

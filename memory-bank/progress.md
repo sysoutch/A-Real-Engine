@@ -5,6 +5,11 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-25
 
+- Clean-up goes further (Taskitty 241), after the owner looked at the ship in Blender: triangles that go on inside of something are made shorter
+  (`clean/shorten.rs`), so masts end just below the deck and gun ports at the hull, without any more triangles. Parts without a picture forget where one
+  would lie, so more corners are shared; the window has a switch for it, "Share more corners". Works for vehicles, the window, the assistant's tool and
+  models from parts, which keep their places on pictures. Checked: rays from everywhere see the same as before, in a test with heaps of shapes and on the
+  car, ship and plane, which also look the same in Blender. Corners stay apart where color or light changes. Not checked: a playing game.
 - **0.5.0 is released** on GitHub, with the setup, its checksum and the licenses. It took about an hour, so releases are built in parts at the same time now
   (Taskitty 239, `build.yml`). Not checked: installing this setup from GitHub, and how long the new build takes.
 - The website has a changelog (Taskitty 237): `CHANGELOG.md` with all versions, as the page `changelog/` and as `changelog.md`. `update.mjs` adds each new

@@ -7,6 +7,7 @@ use glam::DVec3;
 
 use super::cut::{meet, triangles, Meeting, Pieces};
 use super::shape::{Face, Shape};
+use super::shorten::shorten;
 use super::tree::Tree;
 use super::CleanUp;
 use crate::background::each;
@@ -15,6 +16,7 @@ pub struct Kept {
     pub shape: Shape,
     pub buried: usize,
     pub cut: usize,
+    pub shortened: usize,
 }
 
 enum Show {
@@ -29,6 +31,9 @@ const TOGETHER: usize = 128;
 const FLATTEST: f64 = 0.03;
 /// What is thinner than so many times the exactness is as good as a line.
 const THIN: f64 = 24.0;
+/// So many times the welded distance stays of what goes on into something else,
+/// so that no gap shows where they meet.
+const MARGIN: f64 = 5.0;
 /// All the ways there are. Every place takes the next ones of them.
 const WAYS: usize = 1021;
 
@@ -59,10 +64,17 @@ pub fn look(shape: &Shape, options: &CleanUp, size: f64, near: f64) -> Kept {
         },
         buried: 0,
         cut: 0,
+        shortened: 0,
     };
-    for (face, show) in shape.faces.iter().zip(shown.into_iter().flatten()) {
+    // The numbers that they had before.
+    let mut whole = Vec::with_capacity(count);
+    for (index, show) in shown.into_iter().flatten().enumerate() {
+        let face = &shape.faces[index];
         match show {
-            Show::All => kept.shape.faces.push(*face),
+            Show::All => {
+                whole.push(index);
+                kept.shape.faces.push(*face);
+            }
             Show::Nothing => kept.buried += 1,
             Show::Some(faces, places) => {
                 kept.cut += 1;
@@ -74,6 +86,14 @@ pub fn look(shape: &Shape, options: &CleanUp, size: f64, near: f64) -> Kept {
                 }));
             }
         }
+    }
+    if options.inner && !options.cut {
+        let seen = each(whole.len().div_ceil(TOGETHER), |part| {
+            let range = part * TOGETHER..((part + 1) * TOGETHER).min(whole.len());
+            range.map(|i| view.seen(whole[i])).collect::<Vec<_>>()
+        });
+        let seen: Vec<_> = seen.into_iter().flatten().collect();
+        kept.shortened = shorten(&mut kept.shape, &seen, near * MARGIN);
     }
     kept
 }
@@ -169,31 +189,7 @@ impl View<'_> {
         if !self.cut && self.is_seen(index, &corners, normal) {
             return Show::All;
         }
-        let mut pieces = Pieces::new(corners, normal, self.flat);
-        // Triangles that lie on this one, look the same way, and come first.
-        let mut over = Vec::new();
-        let (low, high) = super::bounds(corners);
-        let mut near = Vec::new();
-        self.tree.near(low - self.flat, high + self.flat, &mut near);
-        for other in near {
-            let other_face = &self.shape.faces[other as usize];
-            if other as usize == index || self.shape.covers[other_face.cover as usize].see_through {
-                continue;
-            }
-            let places = self.shape.corners(other_face);
-            match meet(corners[0], normal, &places, self.flat) {
-                Meeting::None => {}
-                Meeting::Line(from, to) => pieces.cut(from, to),
-                Meeting::Flat => {
-                    for i in 0..3 {
-                        pieces.cut(places[i], places[(i + 1) % 3]);
-                    }
-                    if (other as usize) < index && self.shape.cross(other_face).dot(normal) > 0.0 {
-                        over.push(places);
-                    }
-                }
-            }
-        }
+        let (pieces, over) = self.pieces(index, corners, normal);
         if !self.cut {
             // Without cuts it was looked at already.
             let shows = !pieces.is_whole() && pieces.any(|piece| self.shows(index, piece, normal));
@@ -223,6 +219,56 @@ impl View<'_> {
             places.extend(piece);
         }
         Show::Some(faces, places)
+    }
+
+    /// A triangle, cut along all others that go through it or touch it, and those
+    /// that lie on it, look the same way, and come first.
+    fn pieces(
+        &self,
+        index: usize,
+        corners: [DVec3; 3],
+        normal: DVec3,
+    ) -> (Pieces, Vec<[DVec3; 3]>) {
+        let mut pieces = Pieces::new(corners, normal, self.flat);
+        let mut over = Vec::new();
+        let (low, high) = super::bounds(corners);
+        let mut near = Vec::new();
+        self.tree.near(low - self.flat, high + self.flat, &mut near);
+        for other in near {
+            let other_face = &self.shape.faces[other as usize];
+            if other as usize == index || self.shape.covers[other_face.cover as usize].see_through {
+                continue;
+            }
+            let places = self.shape.corners(other_face);
+            match meet(corners[0], normal, &places, self.flat) {
+                Meeting::None => {}
+                Meeting::Line(from, to) => pieces.cut(from, to),
+                Meeting::Flat => {
+                    for i in 0..3 {
+                        pieces.cut(places[i], places[(i + 1) % 3]);
+                    }
+                    if (other as usize) < index && self.shape.cross(other_face).dot(normal) > 0.0 {
+                        over.push(places);
+                    }
+                }
+            }
+        }
+        (pieces, over)
+    }
+
+    /// The corners of all pieces of a triangle that show, or `None` if all of it
+    /// does.
+    fn seen(&self, index: usize) -> Option<Vec<DVec3>> {
+        let face = &self.shape.faces[index];
+        let corners = self.shape.corners(face);
+        let normal = self.shape.cross(face).normalize_or(DVec3::Y);
+        let (pieces, _) = self.pieces(index, corners, normal);
+        if pieces.is_whole() {
+            return None;
+        }
+        let (all, found) = pieces.those(|piece| self.shows(index, piece, normal));
+        // With none, only looking from more places had found something.
+        (!all && !found.is_empty()).then(|| found.concat())
     }
 
     fn shows(&self, index: usize, piece: &[DVec3], normal: DVec3) -> bool {

@@ -35,7 +35,7 @@ impl Half {
 /// Cuts along the plane through `place`. The first half is the one that
 /// `normal` leads to.
 pub fn split(mesh: &Mesh, place: Vec3, normal: Vec3) -> [Half; 2] {
-    let mut shape = Shape::new(&[Part::new(mesh.clone(), 0)], true);
+    let mut shape = Shape::new(&[Part::new(mesh.clone(), 0)], true, false);
     let size = shape.size();
     let Some(normal) = normal.as_dvec3().try_normalize().filter(|_| size > 0.0) else {
         return Default::default();

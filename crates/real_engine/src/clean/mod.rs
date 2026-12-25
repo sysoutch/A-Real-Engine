@@ -23,6 +23,7 @@
 mod cut;
 mod hidden;
 mod shape;
+mod shorten;
 mod split;
 #[cfg(test)]
 mod tests;
@@ -48,6 +49,8 @@ pub struct Part {
     pub both_sides: bool,
     /// What is behind it can be seen, so it hides nothing.
     pub see_through: bool,
+    /// Something reads where each corner lies on a picture.
+    pub pictured: bool,
 }
 
 impl Part {
@@ -59,6 +62,7 @@ impl Part {
             material,
             both_sides: false,
             see_through: false,
+            pictured: true,
         }
     }
 
@@ -74,6 +78,16 @@ impl Part {
         self.see_through = material.transparency != Transparency::None
             || material.shader.is_some()
             || matches!(material.surface, Surface::Water | Surface::Grass);
+        let pictures = [
+            material.texture,
+            material.normal_texture,
+            material.surface_texture,
+            material.emissive_texture,
+            material.height_texture,
+        ];
+        self.pictured = material.shader.is_some()
+            || !matches!(material.surface, Surface::Lit | Surface::Toon)
+            || pictures.iter().any(Option::is_some);
         self
     }
 }
@@ -92,13 +106,16 @@ pub struct CleanUp {
     /// Removes triangles that nobody can see from outside.
     pub inner: bool,
     /// Cuts triangles where parts cross, so that only what shows is left of
-    /// them. Without it a triangle stays whole if any of it shows, which needs
-    /// fewer triangles.
+    /// them. Without it no triangle is divided, which needs far fewer of them:
+    /// those that go on inside of something are only made shorter.
     pub cut: bool,
     /// Turns closed pieces around that show their inside. Not for rooms.
     pub turn: bool,
     /// Joins parts that share a material.
     pub join: bool,
+    /// Forgets where a picture would lie on parts that have none, so that more
+    /// triangles share their corners.
+    pub plain: bool,
     /// So many ways are looked along from every place on a triangle. More find
     /// narrower gaps that something shows through.
     pub rays: u32,
@@ -120,6 +137,7 @@ impl CleanUp {
             cut: false,
             turn: false,
             join: true,
+            plain: true,
             rays: 48,
         }
     }
@@ -154,6 +172,8 @@ pub struct Report {
     pub buried: usize,
     /// Triangles that were cut, because only a part of them shows.
     pub cut: usize,
+    /// Triangles that were made shorter, because they went on inside of something.
+    pub shortened: usize,
     /// Corners that were put into an edge.
     pub joints: usize,
     /// Closed pieces that were turned around.
@@ -179,7 +199,7 @@ pub fn clean_up(parts: &[Part], options: &CleanUp) -> (Vec<Cleaned>, Report) {
         report.before.vertices += part.mesh.vertices.len();
         report.before.draws += !part.mesh.indices.is_empty() as usize;
     }
-    let mut shape = Shape::new(parts, options.join);
+    let mut shape = Shape::new(parts, options.join, options.plain);
     let size = shape.size();
     if size <= 0.0 {
         return (Vec::new(), report);
@@ -197,8 +217,9 @@ pub fn clean_up(parts: &[Part], options: &CleanUp) -> (Vec<Cleaned>, Report) {
         let kept = hidden::look(&shape, options, size, near);
         report.buried = kept.buried;
         report.cut = kept.cut;
+        report.shortened = kept.shortened;
         shape = kept.shape;
-        if kept.cut > 0 {
+        if kept.cut + kept.shortened > 0 {
             weld::corners(&mut shape, near);
             report.useless += shape.remove_useless(size * FLAT);
         }

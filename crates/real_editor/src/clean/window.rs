@@ -163,13 +163,21 @@ fn choices(ui: &mut Ui, workspace: &mut Workspace, cleaning: &mut Cleaning) {
             "inner",
             &mut options.inner,
             "Take out what nobody can see",
-            "Faces inside of other parts. What shows through glass, holes and open sides stays.",
+            "Faces inside of other parts. Those that only end inside get shorter. What shows \
+             through glass, holes and open sides stays.",
         ),
         (
             "join",
             &mut options.join,
             "One mesh for each material",
             "Each mesh is one call to the graphics card, so fewer are quicker.",
+        ),
+        (
+            "plain",
+            &mut options.plain,
+            "Share more corners",
+            "Forgets where a picture would lie on parts that have none. Leave it off if you want \
+             to put a texture on them later.",
         ),
         (
             "cut",
@@ -436,6 +444,13 @@ fn notes(ui: &mut Ui, options: CleanUp, report: &Report, plan: &Plan) {
     if report.buried > 0 {
         let text = format!("{} triangles were inside", grouped(report.buried));
         note(icons::EYE_SLASH, GOOD, text);
+    }
+    if report.shortened > 0 {
+        let text = format!(
+            "{} triangles got shorter, because they went on inside",
+            grouped(report.shortened)
+        );
+        note(icons::SCISSORS, GOOD, text);
     }
     if report.useless > 0 {
         let text = format!(

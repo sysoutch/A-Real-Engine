@@ -500,6 +500,7 @@ Cleans up a model or objects that were put together from parts, such as somethin
 - `model`: A model or prefab, such as models/chest.glb.
 - `objects`: Instead of `model`: objects of the scene, with everything inside them.
 - `only_look`: Only say what would come out, and change nothing.
+- `plain`: Forget where a picture would lie on parts whose material has none, so that more corners are shared. True if left out. Give false if it gets a texture later.
 - `turn`: Turn closed parts that are inside out. False if left out.
 - `weld`: Join corners up to so many meters apart. Finds a distance itself if left out or 0.
 

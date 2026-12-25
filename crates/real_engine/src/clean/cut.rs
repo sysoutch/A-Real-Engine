@@ -126,6 +126,21 @@ impl Pieces {
         })
     }
 
+    /// The smallest pieces for which `fits` is true, and whether it is for all.
+    pub fn those(&self, mut fits: impl FnMut(&[DVec3]) -> bool) -> (bool, Vec<&[DVec3]>) {
+        let mut all = true;
+        let mut found = Vec::new();
+        for node in &self.nodes {
+            if let Node::Piece(piece) = node {
+                match fits(piece) {
+                    true => found.push(&piece[..]),
+                    false => all = false,
+                }
+            }
+        }
+        (all, found)
+    }
+
     /// The largest pieces of which every part fits. `true` if that is all of it.
     pub fn keep(&self, mut fits: impl FnMut(&[DVec3]) -> bool) -> (bool, Vec<Vec<DVec3>>) {
         // What a piece is divided into always comes after it.
