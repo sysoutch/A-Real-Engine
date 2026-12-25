@@ -1,0 +1,13 @@
+[package]
+name = "real_nav"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Pathfinding for Real Engine: where figures can walk, ways around walls, and crowds"
+
+[dependencies]
+bevy_ecs.workspace = true
+log.workspace = true
+real_engine.workspace = true
+serde.workspace = true
+web-time.workspace = true

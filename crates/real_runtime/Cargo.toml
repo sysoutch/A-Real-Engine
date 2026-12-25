@@ -18,6 +18,7 @@ real_animation.workspace = true
 real_audio.workspace = true
 real_engine.workspace = true
 real_melt.workspace = true
+real_nav.workspace = true
 real_particles.workspace = true
 real_physics.workspace = true
 real_paths.workspace = true
