@@ -60,7 +60,7 @@ namespace UnityEngine.InputSystem
 
 namespace UnityEngine.Tilemaps
 {
-    [Obsolete("There are no tilemaps. Make a prefab of each tile, and place them in the editor or with Instantiate.", true)] public sealed class Tilemap : Component;
+    [Obsolete("Use the engine's Tilemap: RealEngine.Tiles reads and changes its tiles, and the editor paints them.", true)] public sealed class Tilemap : Component;
 }
 namespace UnityEngine.Rendering { [Obsolete("The look of the picture is set in the scene and with RealEngine.Quality.", true)] public sealed class Volume : Component; }
 namespace UnityEngine.Networking { [Obsolete("Games cannot use the network with these names. .NET's own System.Net.Http works on computers.", true)] public sealed class UnityWebRequest; }

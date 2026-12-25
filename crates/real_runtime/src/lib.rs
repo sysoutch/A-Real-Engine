@@ -16,6 +16,7 @@ mod project;
 mod script;
 mod terrain;
 mod theme;
+mod tiles;
 mod tires;
 mod ui_parts;
 mod vehicles;
@@ -32,10 +33,11 @@ pub use parts::{only_in_models, parts_of_models};
 pub use project::{
     add_files, open, pack_file, read_materials, AssetKind, Platform, Project, ProjectSettings,
     CSHARP_END, JAVASCRIPT_END, MATERIAL_END, PREFAB_END, SCENE_END, SCRIPT_END, SHADER_END,
-    SPRITE_END, TERRAIN_END, TYPESCRIPT_END,
+    SPRITE_END, TERRAIN_END, TILEMAP_END, TILESET_END, TYPESCRIPT_END,
 };
 pub use terrain::BUILTIN_TERRAIN;
 pub use theme::{use_theme, ThemeFile};
+pub use tiles::BUILTIN_TILEMAP;
 pub use tires::TireMarks;
 pub use ui_parts::theme_sample;
 pub use ui_parts::{find_part, parts, Part};
@@ -61,6 +63,7 @@ pub fn plugin(app: &mut App) {
         .add_plugin(loading::plugin)
         .add_plugin(script::plugin)
         .add_plugin(terrain::plugin)
+        .add_plugin(tiles::plugin)
         .add_plugin(melt::plugin)
         .add_plugin(interface::plugin)
         .add_plugin(ui_parts::plugin)

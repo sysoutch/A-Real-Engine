@@ -42,6 +42,8 @@ pub enum Hint {
     Font,
     /// Ground made of volume.
     Terrain,
+    /// A level painted with tiles.
+    Tilemap,
     Animation,
     /// The name of an icon.
     Icon,

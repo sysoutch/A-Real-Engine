@@ -336,6 +336,39 @@ public static class Terrain
     static float? Maybe(Data number) => number.IsNil ? null : number.Number;
 }
 
+/// <summary>The tiles of a Tilemap, which can change while the game runs. A tile is called as in the tileset, with ", mirrored", ", turned" or ", upside down" behind it if it is turned. Without a layer, reading looks at the one in front, and writing changes the one that figures stand on.</summary>
+public static class Tiles
+{
+    /// <summary>The name of the tile at a place, or null.</summary>
+    public static string Get(Vector place, string layer = null)
+    {
+        var tile = Host.Function("tiles.get", place, layer);
+        return tile.IsNil ? null : tile.Text;
+    }
+    /// <summary>Puts a tile there. Null takes it away. Gives whether anything changed.</summary>
+    public static bool Set(Vector place, string tile, string layer = null) => Host.Function("tiles.set", place, tile, layer).Bool;
+    /// <summary>Puts a tile into every place between two corners. Null takes them away. Gives how many changed.</summary>
+    public static int Fill(Vector from, Vector to, string tile, string layer = null) => (int)Host.Function("tiles.fill", from, to, tile, layer).Number;
+    /// <summary>Takes away the tile there, or all whose middle is not farther away than the radius. Gives how many went away.</summary>
+    public static int Remove(Vector place, float radius = 0, string layer = null) => (int)Host.Function("tiles.remove", place, radius, layer).Number;
+    /// <summary>Whether figures cannot go there because of a tile.</summary>
+    public static bool IsSolid(Vector place) => Host.Function("tiles.is_solid", place).Bool;
+    /// <summary>The middle of the tile at a place, also where none is, or null without a Tilemap.</summary>
+    public static Vector? Center(Vector place) => Maybe(Host.Function("tiles.center", place));
+    /// <summary>How wide and high a tile is in the world, or null without a Tilemap.</summary>
+    public static Vector? Size() => Maybe(Host.Function("tiles.size"));
+    /// <summary>The middle of every tile with this name, however it is turned. For coins, doors and enemies that are painted into the level.</summary>
+    public static Vector[] Find(string tile, string layer = null) => Host.Function("tiles.find", tile, layer).List.Select(place => place.Vector).ToArray();
+    /// <summary>Everything that scripts changed about the tiles since the scene started. Keep it with <see cref="Save.Write"/>.</summary>
+    public static string Changes() => Host.Function("tiles.changes").Text;
+    /// <summary>Brings back what <see cref="Changes"/> gave.</summary>
+    public static void Restore(string changes) => Host.Function("tiles.restore", changes);
+    /// <summary>Undoes everything that scripts changed about the tiles since the scene started.</summary>
+    public static void Reset() => Host.Function("tiles.reset");
+
+    static Vector? Maybe(Data place) => place.IsNil ? null : place.Vector;
+}
+
 public static class Time
 {
     /// <summary>Seconds since the last frame.</summary>
