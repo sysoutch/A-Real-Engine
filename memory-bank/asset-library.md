@@ -109,7 +109,7 @@ LIB-1 to LIB-4 are useful on their own, with the files inside the installer. Tha
 
 - Done on 2026-12-25: yes to the licenses, to the public repository `sysoutch/A-Real-Engine-Assets` (made, still without entries) and
   to uploads of entries to it. The address `assets` points to the server.
-- Run `website\tools\assets_setup.ps1` once for the certificate. Until the library is online, the address leads to the website.
+- Done too: `website\tools\assets_setup.ps1` gave the address its certificate (until 2027-03-25, certbot should renew it). Until the library is online, the address leads to the website.
 
 ## Not now
 
