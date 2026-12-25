@@ -36,9 +36,16 @@ Makes a new project from one of the editor's presets and opens it. The folder mu
 
 ## project_settings
 
-Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether it is 2D, the fix for mouse jumps in browsers, whether a game in a phone's browser fills the screen from the first touch on (`full_screen_on_phones`), and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.
+Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether images on models are compressed on the graphics card (`compress_images`, a quarter of the memory) and which files are left out (`exact_images`, see image_exact), whether it is 2D, the fix for mouse jumps in browsers, whether a game in a phone's browser fills the screen from the first touch on (`full_screen_on_phones`), and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.
 
 - `change`: Only the fields to change, for example (name: "Racer", platforms: [Desktop, Web]).
+
+## image_exact
+
+Keeps one image, or all images of a model, exactly as they are on the graphics card instead of compressed, or lets them be compressed again. On models, images are compressed: a quarter of the memory, with a loss that is hard to see. Use it if an image shows blocks or wrong colors, such as a chart or thin writing on a sign. Pixel art, sprites, the interface, images below 128 x 128 pixels and images whose sides cannot be divided by 4 are never compressed. Without a file it only says how much memory the images in the view take and which files are kept exact.
+
+- `exact`: true if left out.
+- `file`: An image or model of the project, for example images/sign.png.
 
 ## project_files
 

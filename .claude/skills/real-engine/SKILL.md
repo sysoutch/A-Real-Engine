@@ -296,6 +296,10 @@ not in the world. They have no `position` of the world.
   The field `outline` draws a line around things, also with ordinary materials.
 - An object gets a material through `MeshRenderer`, field `material`, with
   the file name, such as `materials/rock.material.ron`.
+- Images on models are compressed on the graphics card, in a quarter of the memory.
+  If one shows blocks or wrong colors, such as thin writing on a sign, `image_exact`
+  keeps that image, or all images of a model, as they are. Give new textures sides
+  that can be divided by 4, best 512, 1024 or 2048, or they are not compressed.
 - `sky_set` gives the scene a ready-made sky with its sunlight: Clear, Fair,
   Overcast, Storm, Golden hour, Sunset, Night, Aurora, Candy. Scripts use
   `sky.set("Night")`. The field `skybox` of the environment has the clouds,

@@ -1568,6 +1568,14 @@ fn vs_mesh_skinned(v: VertexIn, i: InstanceIn, b: BonesIn) -> Varyings {
     return mesh_varyings(v, i, skin_matrix(i, b));
 }
 
+// The direction that a normal map holds. Compressed ones have no blue: it
+// follows from the other two, as a direction is always one long.
+fn read_bump(stored: vec3<f32>) -> vec3<f32> {
+    let way = stored * 2.0 - 1.0;
+    let up = sqrt(max(1.0 - dot(way.xy, way.xy), 0.0));
+    return vec3<f32>(way.xy, select(way.z, up, stored.z == 0.0));
+}
+
 // Turns a normal by a direction from a normal map. How the image lies on the
 // surface comes from neighboring pixels, so meshes need no tangents.
 // After "Followup: Normal Mapping Without Precomputed Tangents" by Christian Schüler.
@@ -1710,7 +1718,7 @@ fn lit_surface(in: Varyings, front: bool) -> LitSurface {
         bump_sun = hit.z;
     }
     out.base = textureSampleGrad(color_texture, color_sampler, uv, pixel_x, pixel_y) * material.color * in.color;
-    var bump = textureSampleGrad(normal_texture, color_sampler, uv, pixel_x, pixel_y).xyz * 2.0 - 1.0;
+    var bump = read_bump(textureSampleGrad(normal_texture, color_sampler, uv, pixel_x, pixel_y).xyz);
     let surface = textureSampleGrad(surface_texture, color_sampler, uv, pixel_x, pixel_y).rgb;
     out.glow = textureSampleGrad(emissive_texture, color_sampler, uv, pixel_x, pixel_y).rgb * material.emissive.rgb;
     if has_height && material.extra.w < 0.5 {
@@ -1835,7 +1843,7 @@ fn toon_surface(in: Varyings, front: bool) -> LitSurface {
     let smooth_n = normalize(in.normal) * select(-1.0, 1.0, front);
     let geometric = select(smooth_n, facet(in.world, smooth_n), low_poly());
     let base = textureSample(color_texture, color_sampler, in.uv) * material.color * in.color;
-    let bump = textureSample(normal_texture, color_sampler, in.uv).xyz * 2.0 - 1.0;
+    let bump = read_bump(textureSample(normal_texture, color_sampler, in.uv).xyz);
     let glow = textureSample(emissive_texture, color_sampler, in.uv).rgb * material.emissive.rgb;
     let bent = bend_normal(geometric, in.world, in.uv, vec3<f32>(bump.xy, max(bump.z, 0.01)));
     let n = select(bent, geometric, low_poly());
@@ -4191,7 +4199,7 @@ fn light_on_sprite(world: vec3<f32>, n: vec3<f32>, uneven: f32) -> vec3<f32> {
 @fragment
 fn fs_sprite(in: Varyings) -> @location(0) vec4<f32> {
     var color = textureSample(color_texture, color_sampler, in.uv) * in.color;
-    let bumps = textureSample(normal_texture, color_sampler, in.uv).xyz * 2.0 - 1.0;
+    let bumps = read_bump(textureSample(normal_texture, color_sampler, in.uv).xyz);
     if in.spot.x > 0.5 && globals.flat_light.w > 0.5 && color.a > 0.0 {
         let right = normalize(in.normal);
         let up = -normalize(in.origin);

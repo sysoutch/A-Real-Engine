@@ -50,6 +50,9 @@ impl Live {
         let (from, to) = (&self.app.world, &mut live.app.world);
         to.insert_resource(from.resource::<Assets<Mesh>>().clone());
         to.insert_resource(from.resource::<Assets<Image>>().clone());
+        if let Some(compression) = from.get_resource::<ImageCompression>() {
+            to.insert_resource(compression.clone());
+        }
         // Which images and meshes take the place of others in each style.
         to.insert_resource(from.resource::<PixelImages>().clone());
         to.insert_resource(from.resource::<NormalImages>().clone());

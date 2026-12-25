@@ -5,6 +5,7 @@ mod docs;
 mod flying;
 mod garage;
 mod ground;
+mod images;
 mod paths;
 mod vehicles;
 
@@ -392,6 +393,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "letters" => letters_tour(&mut robot, folder),
         "shaders" => shaders_tour(&mut robot, folder, &PANEL_SIZES),
         "worlds" => worlds_tour(&mut robot, folder),
+        "images" => images::tour(&mut robot, folder),
         "paths" => paths::tour(&mut robot, folder),
         "garage" => garage::tour(&mut robot, folder),
         "driving" => garage::driving(&mut robot, folder),

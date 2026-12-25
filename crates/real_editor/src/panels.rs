@@ -9,9 +9,10 @@ use egui::{
     RichText, Sense, Ui,
 };
 use real_engine::prelude::{
-    Detail, Entity, GlobalTransform, Quality, QualityLevel, QualityPart, TextureSize, Vec2, Vec3,
+    Detail, Entity, FrameStats, GlobalTransform, Quality, QualityLevel, QualityPart, TextureSize,
+    Vec2, Vec3,
 };
-use real_runtime::AssetKind;
+use real_runtime::{AssetKind, ProjectSettings};
 
 use crate::console;
 use crate::document::{Document, Id};
@@ -1198,6 +1199,14 @@ impl Workspace {
             widgets::check(ui, &mut settings.pixel_art)
                 .on_hover_text("Keep hard pixel edges. Applies when the project is opened again.");
             ui.end_row();
+            inspector::name(ui, "Compress images");
+            self.compression(ui, &mut settings);
+            ui.end_row();
+            if settings.compress_images && !settings.exact_images.is_empty() {
+                inspector::name(ui, "Exact images");
+                self.exact_images(ui, &mut settings);
+                ui.end_row();
+            }
             inspector::name(ui, "Fix mouse jumps");
             widgets::check(ui, &mut settings.fix_mouse_jumps).on_hover_text(
                 "Browsers sometimes report a mouse movement that never happened, and the view snaps around. This leaves such jumps out. Only matters for games in a browser.",
@@ -1211,9 +1220,61 @@ impl Workspace {
         });
         if settings != self.project.settings {
             self.project.settings = settings;
+            self.show_image_settings();
             if let Err(error) = self.project.save() {
                 log::error!("{error}");
             }
+        }
+    }
+
+    /// Whether images are compressed on the graphics card, and what that saves.
+    fn compression(&mut self, ui: &mut Ui, settings: &mut ProjectSettings) {
+        let stats = self.live.app.world.get_resource::<FrameStats>().copied();
+        ui.horizontal(|ui| {
+            let check = widgets::check(ui, &mut settings.compress_images).on_hover_text(
+                "Images on models take a quarter of the memory of the graphics card. Files stay as they are. Pixel art, sprites, the interface and small images are never compressed. To leave out one image or model, click it in the content with the right mouse button.",
+            );
+            self.spots.push(("compress images".into(), check.rect));
+            let Some(stats) = stats.filter(|stats| stats.image_memory > 0) else {
+                return;
+            };
+            let megabytes = |bytes: u64| format!("{:.1} MB", bytes as f64 / 1e6);
+            let now = megabytes(stats.image_memory);
+            let exact = stats.image_memory + stats.image_memory_saved;
+            let words = match 100 * stats.image_memory_saved / exact {
+                less if less > 0 && settings.compress_images => format!("{now}, {less}% less"),
+                _ => now.clone(),
+            };
+            let hint = format!(
+                "The images in the view take {now} on the graphics card. As they are, it would be {}.",
+                megabytes(exact)
+            );
+            let words = RichText::new(words).size(12.0).color(WEAK);
+            ui.add(egui::Label::new(words).truncate()).on_hover_text(hint);
+        });
+    }
+
+    /// The files that are left out, each with a button to compress it again.
+    fn exact_images(&mut self, ui: &mut Ui, settings: &mut ProjectSettings) {
+        let mut freed = None;
+        ui.vertical(|ui| {
+            for name in &settings.exact_images {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    let hint = format!("Compress {} again", file_label(name));
+                    let button = Button::new(icons::X, &hint).show(ui);
+                    self.spots.push((format!("compress {name}"), button.rect));
+                    if button.clicked() {
+                        freed = Some(name.clone());
+                    }
+                    let words = RichText::new(file_label(name)).size(12.0);
+                    ui.add(egui::Label::new(words).truncate())
+                        .on_hover_text(name);
+                });
+            }
+        });
+        if let Some(name) = freed {
+            settings.exact_images.retain(|file| *file != name);
         }
     }
 

@@ -964,6 +964,7 @@ impl Workspace {
         self.assets = self.project.assets();
         self.forget_scripts();
         let mut materials = None;
+        let mut new_images = false;
         for (kind, name) in self.assets.clone() {
             let stamp = stamp(&self.project.path(&name));
             if self.stamps.get(&name).copied() == stamp {
@@ -982,6 +983,9 @@ impl Workspace {
                 .load_asset(&mut self.live.app.world, kind, &name)
             {
                 log::error!("{name}: {error}");
+            }
+            if matches!(kind, AssetKind::Image | AssetKind::Model) {
+                new_images = true;
             }
             // Changed scripts and shaders take effect in the running game.
             let runs = matches!(kind, AssetKind::Script | AssetKind::Shader);
@@ -1014,6 +1018,9 @@ impl Workspace {
                     document.materials.insert(name.clone(), file.clone());
                 });
             }
+        }
+        if new_images {
+            self.show_image_settings();
         }
         self.look_at_sprites();
     }
