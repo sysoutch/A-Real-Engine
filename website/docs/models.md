@@ -154,16 +154,18 @@ and it gives a game its low-poly style.
 Something put together from many shapes has faces that nobody ever sees: the end
 of a barrel inside its ring, the half of a wheel inside the wagon. They cost time
 all the same. **Clean up…** takes them out and makes one mesh of all parts with
-the same material. A post that goes on below a floor ends just under it afterwards.
-Right-click objects in the hierarchy, or a model or prefab in
-the assets.
+the same material. Where parts meet, faces are cut and get common corners, so a post
+ends at the floor it stands in. Right-click objects in the hierarchy, or a model or
+prefab in the assets.
 
 ![The window for cleaning up with a cannon made of many shapes, and its numbers before and after](../img/docs/clean-up.webp "The numbers are there before anything is changed.")
 
-1. Choose what it is for. **A game** gives the fewest triangles that look the
-   same. **One closed shape** also cuts parts where they cross and closes gaps,
-   for 3D printing, for melting and for other programs. It often has more
-   triangles.
+1. Choose what it is for. **A game** looks the same with few triangles, and
+   leaves out cuts that are too small to see, such as where thin ropes cross. If
+   cutting needs many more triangles, faces stay whole. **One
+   closed shape** makes every cut, for 3D printing, for melting and for other
+   programs. It often has more triangles. For the fewest triangles of all, turn off
+   **Cut where parts cross** and **Close gaps along edges**.
 2. Look at the numbers on the right: triangles, vertices and draw calls, before
    and after. They follow every choice.
 3. Choose **Clean up**.

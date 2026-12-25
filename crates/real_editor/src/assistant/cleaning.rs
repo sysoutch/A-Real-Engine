@@ -112,7 +112,10 @@ fn tell(text: &mut String, report: &Report, options: &CleanUp) {
             parts.push(format!("{count} {what}"));
         }
     }
-    if options.cut || options.edges {
+    if report.left_whole {
+        parts.push("some faces stayed whole, because cutting needs many more triangles".into());
+    }
+    if !report.left_whole && (options.cut || options.edges) {
         parts.push(match report.open_edges {
             0 => "the shape is closed".into(),
             open => format!("{open} edges are open"),

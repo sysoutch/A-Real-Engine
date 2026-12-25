@@ -492,9 +492,9 @@ Says how the model that model_generate makes is coming along, and shows the pict
 Cleans up a model or objects that were put together from parts, such as something built from many cubes: takes out faces that nobody can see because they are inside, joins corners, and makes one mesh for each material, so that it needs fewer draw calls. Says how many triangles, vertices and draw calls there were before and after. With `model`, writes a clean prefab next to it and keeps the file. With `objects`, they become one object, which edit_undo takes back, and what they were is saved as a prefab. Parts with physics, scripts, lights or other components, and those that an animation or a script names, stay objects of their own. Do it when something is finished, as single parts cannot be changed afterwards. Trees, cars, ships and grounds are made by the engine and need none of it.
 
 - `also`: With `model`: use the clean version for all objects of this scene that are made from it. With `objects`: save what they were as a prefab. True if left out.
-- `closed`: Make one closed shape, for 3D printing, melting or other programs: turns on `cut` and `edges`. For games leave it out, which gives the fewest triangles.
-- `cut`: Cut triangles where parts cross, and leave only the outside. False if left out.
-- `edges`: Close tiny gaps where a corner lies on an edge. False if left out.
+- `closed`: Make one closed shape, for 3D printing, melting or other programs: makes every cut, however small. For games leave it out, which leaves cuts out that nobody can see and needs fewer triangles.
+- `cut`: Cut triangles where parts cross and join them there, so that only the outside is left. True if left out, but without `closed` faces stay whole where cuts need many more triangles, which the answer then says. False only makes hidden ends shorter, which gives the fewest triangles.
+- `edges`: Close tiny gaps where a corner lies on an edge. True if left out.
 - `inner`: Take out what nobody can see. True if left out. What shows through glass, holes and open sides stays.
 - `join`: One mesh for each material. True if left out.
 - `model`: A model or prefab, such as models/chest.glb.

@@ -17,11 +17,11 @@ const AROUND: egui::Vec2 = vec2(72.0, 84.0);
 const SIDE_BY_SIDE: f32 = 640.0;
 
 const LIGHT: &str =
-    "The fewest triangles that look the same. For everything that is shown in a game.";
+    "Looks the same with few triangles. Parts are cut and joined where they meet, unless \
+     that needs many more triangles.";
 const EXACT: &str =
-    "Parts are cut where they cross, and only the outside is left, without gaps. For \
-                     3D printing, for melting, and for work in other programs. It often has more \
-                     triangles.";
+    "Every cut is made, however small, and only the outside is left, without gaps. For 3D \
+     printing, for melting, and for work in other programs. It often has more triangles.";
 
 /// Returns whether to keep the window open.
 pub fn show(ui: &mut Ui, workspace: &mut Workspace, cleaning: &mut Cleaning) -> bool {
@@ -131,6 +131,12 @@ fn explain(response: egui::Response, hint: &str) {
     });
 }
 
+/// Whether these are the choices for what a preset is for.
+fn looks_like(options: &CleanUp, preset: &CleanUp) -> bool {
+    let what = |of: &CleanUp| (of.cut, of.edges, of.spare);
+    what(options) == what(preset)
+}
+
 fn choices(ui: &mut Ui, workspace: &mut Workspace, cleaning: &mut Cleaning) {
     ui.spacing_mut().item_spacing.y = 3.0;
     let options = &mut cleaning.choices.options;
@@ -141,20 +147,23 @@ fn choices(ui: &mut Ui, workspace: &mut Workspace, cleaning: &mut Cleaning) {
             (CleanUp::light(), icons::GAME_CONTROLLER, "A game"),
             (CleanUp::exact(), icons::CUBE, "One closed shape"),
         ] {
-            let on = (options.cut, options.edges) == (preset.cut, preset.edges);
+            let on = looks_like(options, &preset);
             let button = Tool::new(icon, text).text(text).wide(half).on(on).show(ui);
             workspace.spots.push((text.to_lowercase(), button.rect));
             if button.clicked() {
                 (options.cut, options.edges) = (preset.cut, preset.edges);
+                options.spare = preset.spare;
                 options.inner |= preset.cut;
             }
         }
     });
     ui.add_space(4.0);
-    match (options.cut, options.edges) {
-        (false, false) => quiet(ui, LIGHT),
-        (true, true) => quiet(ui, EXACT),
-        _ => quiet(ui, "Chosen by hand below."),
+    if looks_like(options, &CleanUp::light()) {
+        quiet(ui, LIGHT);
+    } else if looks_like(options, &CleanUp::exact()) {
+        quiet(ui, EXACT);
+    } else {
+        quiet(ui, "Chosen by hand below.");
     }
     ui.add_space(14.0);
     heading(ui, "What to do");
@@ -183,7 +192,8 @@ fn choices(ui: &mut Ui, workspace: &mut Workspace, cleaning: &mut Cleaning) {
             "cut",
             &mut options.cut,
             "Cut where parts cross",
-            "Also takes out the half of a face that is inside, which needs more triangles.",
+            "Faces end where they meet, and join there. Without it they only get shorter, which \
+             needs the fewest triangles.",
         ),
         (
             "edges",
@@ -452,6 +462,11 @@ fn notes(ui: &mut Ui, options: CleanUp, report: &Report, plan: &Plan) {
         );
         note(icons::SCISSORS, GOOD, text);
     }
+    if report.left_whole {
+        let text = "Some faces stay whole, because cutting needs many more triangles. \
+                    \u{201c}One closed shape\u{201d} cuts them.";
+        note(icons::INFO, ACCENT, text.into());
+    }
     if report.useless > 0 {
         let text = format!(
             "{} triangles were doubled, empty or loose crumbs",
@@ -464,9 +479,11 @@ fn notes(ui: &mut Ui, options: CleanUp, report: &Report, plan: &Plan) {
         note(icons::ARROWS_CLOCKWISE, GOOD, text);
     }
     if options.cut || options.edges {
+        // For a game, only what is seen counts.
+        let is_exact = options.spare == 0.0;
         match report.open_edges {
             0 => note(icons::CHECK_CIRCLE, GOOD, "The shape is closed".into()),
-            open => {
+            open if is_exact => {
                 let text = format!(
                     "{} edges are open. That is right for a sheet such as a leaf or a flag, and \
                      else a hole that was there before.",
@@ -474,6 +491,7 @@ fn notes(ui: &mut Ui, options: CleanUp, report: &Report, plan: &Plan) {
                 );
                 note(icons::WARNING, WARN, text);
             }
+            _ => {}
         }
     }
     if plan.solid > 0 {

@@ -1696,7 +1696,7 @@ fn models_and_objects_can_be_cleaned_up() {
         "model_clean_up",
         json!({"objects": ["Cross"], "only_look": true}),
     );
-    assert!(answer.contains("36 to 24 triangles"), "{answer}");
+    assert!(answer.contains("36 to 44 triangles"), "{answer}");
     assert!(answer.contains("Nothing was changed"), "{answer}");
     let has_mesh = |hands: &mut Hands| {
         let document = &hands.robot.workspace().document;

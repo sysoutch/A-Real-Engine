@@ -3,6 +3,17 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-26
+
+- Clean-up cuts faces where parts meet and gives them common corners there, now also for games (Taskitty 242), after the owner saw the ragged opening
+  behind the car's mirror. `clean/fewer.rs` takes the corners out again that cutting made and nothing needs, so that car and plane still have fewer
+  triangles than before; the ship has a little more. `CleanUp::spare` leaves cuts out that are too small to see, such as between thin ropes; those faces only
+  get shorter. If cuts give over 1.1 times the triangles of before and 200 more, as in the chest of Coin rush,
+  nothing is cut. "One closed shape" makes every cut. Checked: shape and light the same from everywhere (tests with heaps and a small wheel), the vehicles in Blender before and after, the window in all sizes.
+  Open edges stay where sheets end. Not checked: a playing game.
+- Build on GitHub (Taskitty 239): with caches from `main` it took 20 minutes instead of 30, and the installer was ready after 7. The longest part was
+  "everything else" (11 minutes to compile, 8 to test), so the tests of the games are a part of their own now. That split has not run on GitHub yet.
+
 ## 2026-12-25
 
 - Clean-up goes further (Taskitty 241), after the owner looked at the ship in Blender: triangles that go on inside of something are made shorter

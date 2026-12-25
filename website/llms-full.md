@@ -891,9 +891,9 @@ Says how the model that model_generate makes is coming along, and shows the pict
 Cleans up a model or objects that were put together from parts, such as something built from many cubes: takes out faces that nobody can see because they are inside, joins corners, and makes one mesh for each material, so that it needs fewer draw calls. Says how many triangles, vertices and draw calls there were before and after. With `model`, writes a clean prefab next to it and keeps the file. With `objects`, they become one object, which edit_undo takes back, and what they were is saved as a prefab. Parts with physics, scripts, lights or other components, and those that an animation or a script names, stay objects of their own. Do it when something is finished, as single parts cannot be changed afterwards. Trees, cars, ships and grounds are made by the engine and need none of it.
 
 - `also`: With `model`: use the clean version for all objects of this scene that are made from it. With `objects`: save what they were as a prefab. True if left out.
-- `closed`: Make one closed shape, for 3D printing, melting or other programs: turns on `cut` and `edges`. For games leave it out, which gives the fewest triangles.
-- `cut`: Cut triangles where parts cross, and leave only the outside. False if left out.
-- `edges`: Close tiny gaps where a corner lies on an edge. False if left out.
+- `closed`: Make one closed shape, for 3D printing, melting or other programs: makes every cut, however small. For games leave it out, which leaves cuts out that nobody can see and needs fewer triangles.
+- `cut`: Cut triangles where parts cross and join them there, so that only the outside is left. True if left out, but without `closed` faces stay whole where cuts need many more triangles, which the answer then says. False only makes hidden ends shorter, which gives the fewest triangles.
+- `edges`: Close tiny gaps where a corner lies on an edge. True if left out.
 - `inner`: Take out what nobody can see. True if left out. What shows through glass, holes and open sides stays.
 - `join`: One mesh for each material. True if left out.
 - `model`: A model or prefab, such as models/chest.glb.
@@ -3708,16 +3708,18 @@ and it gives a game its low-poly style.
 Something put together from many shapes has faces that nobody ever sees: the end
 of a barrel inside its ring, the half of a wheel inside the wagon. They cost time
 all the same. **Clean up…** takes them out and makes one mesh of all parts with
-the same material. A post that goes on below a floor ends just under it afterwards.
-Right-click objects in the hierarchy, or a model or prefab in
-the assets.
+the same material. Where parts meet, faces are cut and get common corners, so a post
+ends at the floor it stands in. Right-click objects in the hierarchy, or a model or
+prefab in the assets.
 
 ![The window for cleaning up with a cannon made of many shapes, and its numbers before and after](https://arealengine.com/img/docs/clean-up.webp "The numbers are there before anything is changed.")
 
-1. Choose what it is for. **A game** gives the fewest triangles that look the
-   same. **One closed shape** also cuts parts where they cross and closes gaps,
-   for 3D printing, for melting and for other programs. It often has more
-   triangles.
+1. Choose what it is for. **A game** looks the same with few triangles, and
+   leaves out cuts that are too small to see, such as where thin ropes cross. If
+   cutting needs many more triangles, faces stay whole. **One
+   closed shape** makes every cut, for 3D printing, for melting and for other
+   programs. It often has more triangles. For the fewest triangles of all, turn off
+   **Cut where parts cross** and **Close gaps along edges**.
 2. Look at the numbers on the right: triangles, vertices and draw calls, before
    and after. They follow every choice.
 3. Choose **Clean up**.

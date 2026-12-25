@@ -768,6 +768,7 @@ fn add(to: &mut Report, other: &Report) {
     to.buried += other.buried;
     to.cut += other.cut;
     to.shortened += other.shortened;
+    to.left_whole |= other.left_whole;
     to.joints += other.joints;
     to.turned += other.turned;
     to.open_edges += other.open_edges;

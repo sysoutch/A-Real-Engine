@@ -50,6 +50,7 @@ pub fn look(shape: &Shape, options: &CleanUp, size: f64, near: f64) -> Kept {
         size,
         // Positions of meshes have about seven digits.
         flat: (near * 0.02).max(size * 5e-7),
+        spare: options.spare as f64 * size,
     };
     let count = shape.faces.len();
     let shown = each(count.div_ceil(TOGETHER), |part| {
@@ -72,7 +73,7 @@ pub fn look(shape: &Shape, options: &CleanUp, size: f64, near: f64) -> Kept {
         let face = &shape.faces[index];
         match show {
             Show::All => {
-                whole.push(index);
+                whole.push(Some(index));
                 kept.shape.faces.push(*face);
             }
             Show::Nothing => kept.buried += 1,
@@ -82,15 +83,16 @@ pub fn look(shape: &Shape, options: &CleanUp, size: f64, near: f64) -> Kept {
                 kept.shape.places.extend(places);
                 kept.shape.faces.extend(faces.into_iter().map(|mut face| {
                     face.at = face.at.map(|at| at + first);
+                    whole.push(None);
                     face
                 }));
             }
         }
     }
-    if options.inner && !options.cut {
+    if options.inner && (!options.cut || options.spare > 0.0) {
         let seen = each(whole.len().div_ceil(TOGETHER), |part| {
             let range = part * TOGETHER..((part + 1) * TOGETHER).min(whole.len());
-            range.map(|i| view.seen(whole[i])).collect::<Vec<_>>()
+            range.map(|i| view.seen(whole[i]?)).collect::<Vec<_>>()
         });
         let seen: Vec<_> = seen.into_iter().flatten().collect();
         kept.shortened = shorten(&mut kept.shape, &seen, near * MARGIN);
@@ -134,6 +136,7 @@ pub fn rooms(shape: &mut Shape, options: &CleanUp, size: f64, near: f64) -> usiz
         inner: true,
         size,
         flat: (near * 0.02).max(size * 5e-7),
+        spare: options.spare as f64 * size,
     };
     let shown = each(members.len(), |piece| {
         // What is not closed was looked at one by one.
@@ -179,6 +182,8 @@ struct View<'a> {
     inner: bool,
     size: f64,
     flat: f64,
+    /// Cuts that take less than the square of this away are left out.
+    spare: f64,
 }
 
 impl View<'_> {
@@ -205,6 +210,15 @@ impl View<'_> {
         }
         if kept.is_empty() {
             return Show::Nothing;
+        }
+        if self.spare > 0.0 {
+            let left: f64 = kept.iter().map(|piece| area(piece, normal)).sum();
+            let all = area(&corners, normal);
+            let sides = (0..3).map(|i| corners[i].distance(corners[(i + 1) % 3]));
+            let narrow = all * 2.0 < self.spare * sides.fold(0.0, f64::max);
+            if narrow || all - left < self.spare * self.spare {
+                return Show::All;
+            }
         }
         let (mut faces, mut places) = (Vec::new(), Vec::new());
         for piece in kept {
@@ -346,6 +360,15 @@ impl View<'_> {
             up.abs() > FLATTEST && !self.tree.is_blocked(from, way)
         })
     }
+}
+
+fn area(piece: &[DVec3], normal: DVec3) -> f64 {
+    let all = (2..piece.len()).map(|i| {
+        (piece[i - 1] - piece[0])
+            .cross(piece[i] - piece[0])
+            .dot(normal)
+    });
+    all.sum::<f64>() * 0.5
 }
 
 /// Whether a place in the plane of a triangle lies in it.

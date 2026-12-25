@@ -137,8 +137,8 @@ fn objects_become_one_and_what_moves_stays() {
         names,
         ["Lid", "Other wheel", "Wheel", "default", "snow and ice"]
     );
-    // In the mode for games, triangles stay whole: two crossing boxes of 12.
-    assert_eq!(after[3].1, 24);
+    // Two crossing boxes, cut where they meet.
+    assert_eq!(after[3].1, 56);
     let mesh = |robot: &mut Robot, name: &str| {
         let document = &robot.workspace().document;
         let wheel = document.get(find_by_name(document, name).unwrap());

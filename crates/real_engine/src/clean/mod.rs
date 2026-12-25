@@ -21,6 +21,7 @@
 //! it out can change the light around it a little.
 
 mod cut;
+mod fewer;
 mod hidden;
 mod shape;
 mod shorten;
@@ -109,6 +110,11 @@ pub struct CleanUp {
     /// them. Without it no triangle is divided, which needs far fewer of them:
     /// those that go on inside of something are only made shorter.
     pub cut: bool,
+    /// Leaves out cuts that would only take so little away, as a share of the
+    /// length of everything: where thin ropes cross, nobody sees a difference,
+    /// but each cut needs more triangles. With this, nothing is cut at all if
+    /// that needs many more triangles. Zero makes every cut.
+    pub spare: f32,
     /// Turns closed pieces around that show their inside. Not for rooms.
     pub turn: bool,
     /// Joins parts that share a material.
@@ -128,13 +134,14 @@ impl Default for CleanUp {
 }
 
 impl CleanUp {
-    /// The fewest triangles that look the same.
+    /// Few triangles that look the same, with an edge wherever parts meet.
     pub fn light() -> Self {
         Self {
             weld: 0.0,
-            edges: false,
+            edges: true,
             inner: true,
-            cut: false,
+            cut: true,
+            spare: 1.5e-3,
             turn: false,
             join: true,
             plain: true,
@@ -145,8 +152,7 @@ impl CleanUp {
     /// One closed surface around everything.
     pub fn exact() -> Self {
         Self {
-            edges: true,
-            cut: true,
+            spare: 0.0,
             ..Self::light()
         }
     }
@@ -172,6 +178,8 @@ pub struct Report {
     pub buried: usize,
     /// Triangles that were cut, because only a part of them shows.
     pub cut: usize,
+    /// Cuts were left out, because they would need many more triangles.
+    pub left_whole: bool,
     /// Triangles that were made shorter, because they went on inside of something.
     pub shortened: usize,
     /// Corners that were put into an edge.
@@ -193,6 +201,23 @@ pub struct Cleaned {
 /// in the order in which these first came. Without `join` it gives one for each
 /// part. What has nothing left to show is not among them.
 pub fn clean_up(parts: &[Part], options: &CleanUp) -> (Vec<Cleaned>, Report) {
+    let cut = work(parts, options);
+    let most = cut.1.before.triangles as f32 * MOST_FOR_CUTS + FREE_FOR_CUTS;
+    if options.spare <= 0.0 || cut.1.cut == 0 || cut.1.after.triangles as f32 <= most {
+        return cut;
+    }
+    // Small parts all over each other can need many times the triangles.
+    let options = CleanUp {
+        cut: false,
+        edges: false,
+        ..*options
+    };
+    let (meshes, mut report) = work(parts, &options);
+    report.left_whole = true;
+    (meshes, report)
+}
+
+fn work(parts: &[Part], options: &CleanUp) -> (Vec<Cleaned>, Report) {
     let mut report = Report::default();
     for part in parts {
         report.before.triangles += part.mesh.indices.len() / 3;
@@ -213,6 +238,7 @@ pub fn clean_up(parts: &[Part], options: &CleanUp) -> (Vec<Cleaned>, Report) {
     if options.turn {
         report.turned = shape.turn_closed();
     }
+    let known = fewer::Known::new(&shape);
     if options.inner || options.cut {
         let kept = hidden::look(&shape, options, size, near);
         report.buried = kept.buried;
@@ -236,6 +262,7 @@ pub fn clean_up(parts: &[Part], options: &CleanUp) -> (Vec<Cleaned>, Report) {
             report.buried += hidden::rooms(&mut shape, options, size, near);
         }
         report.useless += shape.remove_crumbs(near * CRUMB);
+        fewer::fewer(&mut shape, &known, near * FAR);
     }
     report.open_edges = shape.open_edges().len();
     let meshes = shape.meshes();
@@ -254,6 +281,10 @@ pub fn clean_mesh(mesh: Mesh, options: &CleanUp) -> (Mesh, Report) {
     (mesh.unwrap_or_default(), report)
 }
 
+/// Where cuts can be left out, there may be so many times the triangles of before.
+const MOST_FOR_CUTS: f32 = 1.1;
+/// So many triangles more than that cost nothing.
+const FREE_FOR_CUTS: f32 = 200.0;
 /// Corners closer than this share of the size of everything are the same.
 const NEAR: f64 = 1e-4;
 /// But no more than this, or small things in a large one would lose their shape.
@@ -267,6 +298,10 @@ const CRUMB: f64 = 4.0;
 /// What is thinner than so many times the welded distance is too thin to say
 /// whether it shows, so what is around it decides.
 const SLIT: f64 = 4.0;
+
+/// Cutting may move the surface so many times as far as the welded distance, to
+/// need fewer corners.
+const FAR: f64 = 2.0;
 
 /// The box around some places.
 fn bounds(places: impl IntoIterator<Item = DVec3>) -> (DVec3, DVec3) {

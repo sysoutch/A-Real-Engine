@@ -123,7 +123,7 @@ Clean-up: `real_engine::clean` has pure functions on meshes (join corners, close
 edges, cut where parts cross, take out what no ray from outside reaches, one mesh for each
 material, cut by a plane). `CleanUp::light()` is for games, `CleanUp::exact()` for closed shapes.
 `real_vehicles/src/clean.rs` runs it on a background thread and swaps the meshes when they are
-ready. `clean/shorten.rs` moves hidden ends of triangles along their own edges. In the editor, `clean/plan.rs` decides which objects may become one, `clean/window.rs`
+ready. `clean/shorten.rs` moves hidden ends of triangles along their own edges. `clean/fewer.rs` takes needless corners out after cutting. In the editor, `clean/plan.rs` decides which objects may become one, `clean/window.rs`
 shows it, and `assistant/cleaning.rs` is the tool.
 
 Models: `real_engine::model` reads a glTF file without knowing scenes.

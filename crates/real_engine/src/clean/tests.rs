@@ -263,9 +263,10 @@ fn any_heap_of_parts_gets_closed_and_keeps_its_shape() {
     }
 }
 
-/// How far it is to the first triangle that is looked at from the front.
-fn first_hit(parts: &[&Mesh], from: Vec3, way: Vec3) -> f32 {
-    let mut nearest = f32::INFINITY;
+/// How far it is to the first triangle that is looked at from the front, and
+/// where the light thinks that it looks to.
+fn first_hit(parts: &[&Mesh], from: Vec3, way: Vec3) -> (f32, Vec3) {
+    let mut nearest = (f32::INFINITY, Vec3::ZERO);
     for mesh in parts {
         for three in mesh.indices.chunks_exact(3) {
             let [a, b, c] = [three[0], three[1], three[2]]
@@ -280,8 +281,11 @@ fn first_hit(parts: &[&Mesh], from: Vec3, way: Vec3) -> f32 {
             let turned = (from - a).cross(right);
             let y = way.dot(turned) / front;
             let far = up.dot(turned) / front;
-            if x >= 0.0 && y >= 0.0 && x + y <= 1.0 && far > 0.0 {
-                nearest = nearest.min(far);
+            if x >= 0.0 && y >= 0.0 && x + y <= 1.0 && far > 0.0 && far < nearest.0 {
+                let [a, b, c] = [three[0], three[1], three[2]]
+                    .map(|index| Vec3::from(mesh.vertices[index as usize].normal));
+                let normal = a * (1.0 - x - y) + b * x + c * y;
+                nearest = (far, normal.normalize_or_zero());
             }
         }
     }
@@ -309,17 +313,59 @@ fn corners_are_shared_where_no_picture_needs_them_apart() {
 fn a_mast_ends_just_below_the_deck() {
     let hull = block(Vec3::new(4.0, 2.0, 4.0), Vec3::ZERO);
     let mast = Part::new(Mesh::cylinder(0.2, 5.0), 1).at(Mat4::from_translation(Vec3::Y * 1.8));
-    let (meshes, report) = clean_up(&[hull, mast], &CleanUp::light());
+    let whole = CleanUp {
+        cut: false,
+        edges: false,
+        ..CleanUp::light()
+    };
+    let (meshes, report) = clean_up(&[hull.clone(), mast.clone()], &whole);
     assert!(report.shortened > 10, "{report:?}");
     assert!(report.after.triangles < report.before.triangles);
-    let mast = &meshes[1].mesh;
-    let lowest = mast.vertices.iter().map(|vertex| vertex.position[1]);
+    let lowest = meshes[1]
+        .mesh
+        .vertices
+        .iter()
+        .map(|vertex| vertex.position[1]);
     let lowest = lowest.fold(f32::INFINITY, f32::min);
     assert!(lowest < 1.0 && lowest > 0.98, "{lowest}");
+
+    // With cuts, the deck gets a hole that has the same corners as the mast.
+    let (meshes, report) = work(&[hull, mast], &CleanUp::light());
+    assert_eq!(report.open_edges, 0, "{report:?}");
+    let ring = |mesh: &Mesh| {
+        let places = mesh.vertices.iter().map(|vertex| vertex.position);
+        let ring = places.filter(|at| at[1] == 1.0 && at[0].hypot(at[2]) < 0.3);
+        let ring: std::collections::BTreeSet<_> = ring.map(|at| at.map(f32::to_bits)).collect();
+        ring
+    };
+    let (deck, mast) = (ring(&meshes[0].mesh), ring(&meshes[1].mesh));
+    assert!(mast.len() > 10 && deck == mast, "{deck:?} {mast:?}");
 }
 
 #[test]
-fn a_shortened_heap_looks_the_same_from_everywhere() {
+fn needless_corners_go_again() {
+    // The cut goes through many triangles that lie in one plane.
+    let floor = Part::new(Mesh::plane(4.0, 1), 0);
+    let wall = block(Vec3::new(3.0, 1.0, 0.1), Vec3::ZERO);
+    let (_, report) = clean_up(&[floor, wall], &CleanUp::exact());
+    // A hole with four corners in a square of four, and the upper and lower
+    // half of a box around it.
+    assert!(report.after.triangles <= 8 + 10 + 10, "{report:?}");
+}
+
+#[test]
+fn a_heap_looks_the_same_from_everywhere() {
+    let whole = CleanUp {
+        cut: false,
+        edges: false,
+        ..CleanUp::light()
+    };
+    for options in [whole, CleanUp::light()] {
+        looks_the_same(&options);
+    }
+}
+
+fn looks_the_same(options: &CleanUp) {
     let mut shortened = 0;
     for seed in 1..=20 {
         let parts = heap(seed, 5);
@@ -329,6 +375,8 @@ fn a_shortened_heap_looks_the_same_from_everywhere() {
                     std::slice::from_ref(part),
                     &CleanUp {
                         inner: false,
+                        cut: false,
+                        edges: false,
                         ..CleanUp::light()
                     },
                 )
@@ -336,11 +384,11 @@ fn a_shortened_heap_looks_the_same_from_everywhere() {
             })
             .map(|cleaned| cleaned.mesh)
             .collect();
-        let (new, report) = clean_up(&parts, &CleanUp::light());
+        let (new, report) = work(&parts, options);
         shortened += report.shortened;
         let old: Vec<&Mesh> = old.iter().collect();
         let new: Vec<&Mesh> = new.iter().map(|cleaned| &cleaned.mesh).collect();
-        let mut wrong = 0;
+        let (mut wrong, mut dark) = (0, 0);
         for step in 1..=600 {
             let share = |by: f32| (step as f32 * by).fract() * 2.0 - 1.0;
             let (turn, up) = (share(0.819_172_5) * 3.2, share(0.671_043_6));
@@ -348,12 +396,16 @@ fn a_shortened_heap_looks_the_same_from_everywhere() {
             let from = Vec3::new(turn.cos() * side, up, turn.sin() * side) * 6.0;
             let to = Vec3::new(share(0.549_700_5), share(0.324_7), share(0.713_9));
             let way = (to - from).normalize();
-            let (old, new) = (first_hit(&old, from, way), first_hit(&new, from, way));
+            let ((old, there), (new, here)) =
+                (first_hit(&old, from, way), first_hit(&new, from, way));
             wrong += (old != new && (old - new).abs() > 2e-3) as u32;
+            dark += (there.dot(here) < 0.98 && there != here) as u32;
         }
         assert_eq!(wrong, 0, "{seed}: {report:?}");
+        // Right at an edge it can be either side.
+        assert!(dark <= 2, "{seed}: {dark}");
     }
-    assert!(shortened > 200, "{shortened}");
+    assert!(shortened > 200 || options.cut, "{shortened}");
 }
 
 #[test]
@@ -377,4 +429,49 @@ fn a_closed_room_loses_what_is_in_it() {
     parts[1] = block(Vec3::new(0.4, 4.4, 1.4), Vec3::new(2.0, 0.0, 1.5));
     let (_, report) = clean_up(&parts, &CleanUp::light());
     assert!(report.after.triangles > 80, "{report:?}");
+}
+
+#[test]
+fn spokes_stay_flat_where_they_meet_a_round_hub() {
+    let hub = Mat4::from_scale(Vec3::new(0.6, 1.0, 1.0));
+    for step in 0..40 {
+        let mut parts = vec![Part::new(Mesh::icosphere(0.045, 2), 0).at(hub)];
+        for spoke in 0..5 {
+            let turn = Quat::from_rotation_x(step as f32 * 0.07 + spoke as f32 * 1.2566);
+            let place = Mat4::from_rotation_translation(turn, turn * (Vec3::Y * 0.09));
+            parts.push(Part::new(Mesh::cuboid(Vec3::new(0.02, 0.18, 0.04)), 0).at(place));
+        }
+        let mesh = &work(&parts, &CleanUp::light()).0[0].mesh;
+        for three in mesh.indices.chunks_exact(3) {
+            let [a, b, c] = [three[0], three[1], three[2]].map(|i| mesh.vertices[i as usize]);
+            let [x, y, z] = [a, b, c].map(|corner| Vec3::from(corner.position));
+            let across = (y - x).cross(z - x);
+            let longest = x.distance(y).max(y.distance(z)).max(z.distance(x));
+            if across.length() < longest * 1e-3 {
+                continue;
+            }
+            for corner in [a, b, c] {
+                let light = across.normalize().dot(corner.normal.into());
+                assert!(light > 0.8, "{step}: {light} {x} {y} {z}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_game_gets_no_cuts_that_cost_too_much() {
+    // A grid of rods, which all go through each other.
+    let mut parts = Vec::new();
+    for rod in 0..14 {
+        let at = rod as f32 * 0.15 - 1.0;
+        parts.push(block(Vec3::new(2.2, 0.05, 0.05), Vec3::Z * at));
+        parts.push(block(Vec3::new(0.05, 0.06, 2.2), Vec3::X * at));
+    }
+    let (_, game) = clean_up(&parts, &CleanUp::light());
+    let (_, exact) = clean_up(&parts, &CleanUp::exact());
+    assert!(game.left_whole && !exact.left_whole);
+    assert!(game.after.triangles <= game.before.triangles);
+    assert!(
+        exact.after.triangles as f32 > game.before.triangles as f32 * MOST_FOR_CUTS + FREE_FOR_CUTS
+    );
 }
