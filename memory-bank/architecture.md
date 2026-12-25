@@ -109,6 +109,13 @@ materials, not of pictures, sprites or the interface, and none that scripts chan
 `arrive.rs` packs them one after another once nothing else is waiting; without one they are packed
 at once on all processors. `ImageCompression` holds what a project leaves out.
 
+Clean-up: `real_engine::clean` has pure functions on meshes (join corners, close gaps along
+edges, cut where parts cross, take out what no ray from outside reaches, one mesh for each
+material, cut by a plane). `CleanUp::light()` is for games, `CleanUp::exact()` for closed shapes.
+`real_vehicles/src/clean.rs` runs it on a background thread and swaps the meshes when they are
+ready. In the editor, `clean/plan.rs` decides which objects may become one, `clean/window.rs`
+shows it, and `assistant/cleaning.rs` is the tool.
+
 Models: `real_engine::model` reads a glTF file without knowing scenes.
 `real_runtime::add_model` turns it into the prefab "models/x.glb" and assets named
 "models/x.glb#part", so scenes, scripts and the editor need no code of their own
@@ -184,6 +191,12 @@ that games never load. `Studio` has a renderer of its own, which
 `real_editor::sprites::worker` runs on a thread, so the editor never waits. The
 fingerprint of recipe and model tells whether the images are up to date, and
 those of the images whether somebody painted on them (`sprites/files.rs`).
+The source is a model or a prefab. An object of a scene that is neither is
+written as `sprites/x 3D.prefab.ron` (`sprites/source.rs`), which the recipe
+follows, not the object. `real_sprites::source` loads such a prefab with all it
+names and leaves out what no picture shows: new components of that kind go into
+its list `LEFT_OUT`. An export leaves out what only recipes use
+(`sprites/export.rs`).
 
 Models from URage Now: `real_editor::urage` speaks HTTP with that program, on
 this computer only (`http.rs`). `work.rs` does the four steps on a thread, one

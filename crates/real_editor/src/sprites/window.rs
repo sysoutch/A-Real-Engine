@@ -7,9 +7,16 @@ use egui::{
 };
 use real_engine::prelude::{Vec2, Vec3};
 use real_runtime::AssetKind;
-use real_sprites::{Looks, Pictures, PixelArt, Show, SpriteRecipe, Take, MOST_PICTURES};
+use real_sprites::{
+    Directions, Dither, Looks, Palette, Pictures, PixelArt, Show, SpriteRecipe, Take, AHEAD,
+    MOST_PICTURES, WAITING,
+};
 
-use super::{first_take, Finished, Job, Purpose, Refused, State};
+use super::colors::{self, Palettes, Wish};
+use super::{
+    copy_of, first_take, first_takes, is_own_movement, Finished, Job, Purpose, Refused, State,
+};
+use crate::document::Id;
 use crate::icons;
 use crate::inspector::{grid, name, number};
 use crate::theme::*;
@@ -17,7 +24,7 @@ use crate::widgets::{self, Tool};
 use crate::workspace::{file_label, Workspace};
 
 /// The window takes this much room if there is as much.
-const LARGEST: egui::Vec2 = vec2(1120.0, 720.0);
+const LARGEST: egui::Vec2 = vec2(1500.0, 940.0);
 /// Of the screen, around the window.
 const AROUND: egui::Vec2 = vec2(72.0, 84.0);
 /// Below this width, the settings are below the pictures.
@@ -31,6 +38,8 @@ const TILE: egui::Vec2 = vec2(112.0, 146.0);
 const UNDO_STEPS: usize = 200;
 /// What does not repeat begins again after this many seconds.
 const REST: f64 = 0.7;
+/// How far from above games look that look down at an angle, in degrees.
+const ANGLE: f32 = 40.0;
 
 /// Which pictures are shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,6 +57,16 @@ enum Ground {
     Squares,
 }
 
+/// What follows when the pictures are written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum After {
+    Nothing,
+    /// The sprite is added to the scene.
+    Place,
+    /// It takes the place of the object that it was made from.
+    InPlace,
+}
+
 struct Textures {
     colors: Option<TextureHandle>,
     /// Of the smooth picture, or of the pixel art if there is no other.
@@ -59,6 +78,8 @@ struct Textures {
 pub(super) struct Open {
     pub file: String,
     pub recipe: SpriteRecipe,
+    /// The object of the scene that the window was opened for, with its name.
+    pub object: Option<(Id, String)>,
     /// What is in the file.
     kept: SpriteRecipe,
     undo: Vec<SpriteRecipe>,
@@ -66,7 +87,7 @@ pub(super) struct Open {
     /// The newest change came from undo or redo.
     stepped: bool,
 
-    shown: Option<Box<Finished>>,
+    pub shown: Option<Box<Finished>>,
     textures: Option<Textures>,
     /// Why there are no pictures of the newest changes.
     problem: Option<String>,
@@ -74,16 +95,17 @@ pub(super) struct Open {
     asked: Option<u64>,
 
     /// What the last button did.
-    news: Option<Result<String, String>>,
+    pub news: Option<Result<String, String>>,
     /// Files that would be replaced.
     in_the_way: Vec<String>,
-    /// Write the pictures as soon as they are finished, and also put the
-    /// sprite into the scene.
-    wants: Option<bool>,
+    /// Write the pictures as soon as they are finished, and then do this.
+    pub wants: Option<After>,
 
     pub view: View,
     ground: Ground,
     clip: usize,
+    /// The direction that is shown, as its number.
+    way: usize,
     /// The picture of the clip that is held still.
     held: Option<u32>,
     begun: f64,
@@ -95,6 +117,7 @@ impl Open {
     pub fn new(file: &str, recipe: SpriteRecipe) -> Self {
         Self {
             file: file.into(),
+            object: None,
             kept: recipe.clone(),
             recipe,
             undo: Vec::new(),
@@ -110,6 +133,7 @@ impl Open {
             view: View::All,
             ground: Ground::Dark,
             clip: 0,
+            way: 0,
             held: None,
             begun: 0.0,
             detailed: None,
@@ -125,10 +149,6 @@ impl Open {
         }
         self.recipe.made.clone_from(&recipe.made);
         self.kept = recipe.clone();
-    }
-
-    pub fn make_and_place(&mut self) {
-        self.wants = Some(true);
     }
 
     /// Something else was made in between.
@@ -166,8 +186,14 @@ struct Clicked {
     redo: bool,
     make: bool,
     place: bool,
+    in_place: bool,
     replace: bool,
     model: Option<String>,
+    /// An object of the scene.
+    object: Option<Id>,
+    /// Take the object from the scene again.
+    again: Option<Id>,
+    wish: Option<Wish>,
 }
 
 impl Workspace {
@@ -203,11 +229,11 @@ impl Workspace {
             return;
         };
         let (file, recipe) = (open.file.clone(), open.recipe.clone());
-        let model = self.model_number(&recipe.model);
+        let source = self.source_number(&recipe);
         let open = self.sprites.open.as_mut().expect("it is still open");
-        let from = match model.and_then(|model| {
+        let from = match source.and_then(|source| {
             recipe.check()?;
-            Ok(recipe.fingerprint(model))
+            Ok(recipe.fingerprint(source))
         }) {
             Ok(from) => from,
             Err(problem) => {
@@ -230,7 +256,7 @@ impl Workspace {
             done: 0,
             all: 0,
         };
-        self.sprites.order(job, &self.project);
+        self.sprites.order(job, &self.project, self.setup);
     }
 
     /// While something is dragged, each picture is finished before the next
@@ -316,6 +342,28 @@ impl Workspace {
                 Err(problem) => self.say(problem),
             }
         }
+        if let Some(id) = clicked.object {
+            self.open_sprite_of(id);
+        }
+        if let Some(wish) = clicked.wish {
+            self.follow_palette(wish);
+        }
+        if let Some(id) = clicked.again {
+            let file = self.sprites.open.as_ref().map(|open| open.file.clone());
+            let file = file.unwrap_or_default();
+            let copied = self.copy_again(&file, id);
+            let name = self.document.get(id).map(|node| node.name.clone());
+            if let Some(open) = &mut self.sprites.open {
+                if copied.is_ok() {
+                    open.recipe.model = copy_of(&file);
+                    open.object = name.map(|name| (id, name));
+                    self.keep_sprite();
+                }
+            }
+            if let (Some(open), Err(problem)) = (&mut self.sprites.open, copied) {
+                open.news = Some(Err(problem));
+            }
+        }
         let Some(open) = &mut self.sprites.open else {
             return;
         };
@@ -335,8 +383,13 @@ impl Workspace {
         if !same(&open.recipe, &open.kept) {
             open.news = None;
         }
-        if clicked.make || clicked.place {
-            open.wants = Some(clicked.place);
+        let after = [
+            (clicked.make, After::Nothing),
+            (clicked.place, After::Place),
+            (clicked.in_place, After::InPlace),
+        ];
+        if let Some((_, after)) = after.into_iter().find(|(clicked, _)| *clicked) {
+            open.wants = Some(after);
             open.news = None;
         }
         let busy = ui.ctx().egui_is_using_pointer() || typing;
@@ -347,10 +400,7 @@ impl Workspace {
             self.order_preview();
         }
         if clicked.replace && self.write_preview(true) {
-            let open = self.sprites.open.as_mut().expect("it is still open");
-            if open.wants.take() == Some(true) {
-                self.place_open();
-            }
+            self.go_on_with_open();
             return;
         }
         if busy || !self.preview_is_new() {
@@ -364,17 +414,35 @@ impl Workspace {
         }
         let fresh = self.open_state() == State::Fresh;
         if fresh || self.write_preview(false) {
-            let open = self.sprites.open.as_mut().expect("it is still open");
-            if open.wants.take() == Some(true) {
-                self.place_open();
-            }
+            self.go_on_with_open();
         }
     }
 
-    fn place_open(&mut self) {
-        let Some(file) = self.sprites.open.as_ref().map(|open| open.file.clone()) else {
+    /// The images are written: does what was wanted after that.
+    fn go_on_with_open(&mut self) {
+        let Some(open) = &mut self.sprites.open else {
             return;
         };
+        let file = open.file.clone();
+        match open.wants.take() {
+            Some(After::InPlace) => {
+                let (Some((id, _)), Some(shown)) = (open.object.clone(), open.shown.take()) else {
+                    return;
+                };
+                let put = self.put_sprite_in_place(&file, id, &shown.pictures);
+                if let Some(open) = &mut self.sprites.open {
+                    open.shown = Some(shown);
+                    if put.is_ok() {
+                        // It is the sprite itself now.
+                        open.object = None;
+                    }
+                    open.news = Some(put);
+                }
+                return;
+            }
+            Some(After::Place) => {}
+            _ => return,
+        }
         let placed = self.place_sprite(&file, None).is_some();
         let said = self.message.as_ref().map(|(text, _)| text.clone());
         if let Some(open) = &mut self.sprites.open {
@@ -415,45 +483,53 @@ fn close_button(ui: &mut Ui, clicked: &mut Clicked) {
     clicked.close |= close.clicked();
 }
 
-// --------------------------------------------------------------- choosing a model
+// ----------------------------------------------------------- choosing the object
 
 fn model_page(ui: &mut Ui, workspace: &mut Workspace, clicked: &mut Clicked) {
     ui.horizontal(|ui| {
         let icon = icons::of_asset(AssetKind::Sprite);
-        widgets::title(ui, icon, LIME, "New sprite from a model");
+        widgets::title(ui, icon, LIME, "Turn into 2D");
         let right = egui::Layout::right_to_left(egui::Align::Center);
         ui.with_layout(right, |ui| close_button(ui, clicked));
     });
-    let about =
-        "Choose the 3D model. It is photographed from the side you like, still, turning or \
-                 with its animations, as a smooth picture and in pixel art.";
+    let about = "Choose what becomes a sprite: a model, a prefab, or an object of the scene. It \
+                 is photographed from the side you like, still, turning or moving, as a smooth \
+                 picture and in pixel art.";
     ui.add(egui::Label::new(RichText::new(about).color(WEAK)).wrap());
     ui.add_space(8.0);
-    let models: Vec<String> = workspace
-        .assets
-        .iter()
-        .filter(|(kind, _)| *kind == AssetKind::Model)
-        .map(|(_, name)| name.clone())
-        .collect();
-    if models.is_empty() {
-        let words =
-            "The project has no 3D models yet. Drop a .glb or .gltf file into the editor's \
-                     window, or use Import in the assets.";
+    if let [id] = workspace.selection[..] {
+        let node = workspace.document.get(id).cloned();
+        if let (Some(node), true) = (node, workspace.can_be_flat(id)) {
+            let name = format!("{}, selected in the scene", node.name);
+            let about = "With everything inside it, in its own colors and size";
+            let (icon, color) = icons::of_node(&node);
+            let card = widgets::choice(ui, icon, color, &name, about);
+            workspace.spots.push(("selected object".into(), card.rect));
+            if card.clicked() {
+                clicked.object = Some(id);
+            }
+            ui.add_space(8.0);
+        }
+    }
+    let sources = workspace.sprite_sources();
+    if sources.is_empty() {
+        let words = "The project has no 3D models and no prefabs yet. Drop a .glb or .gltf file \
+                     into the editor's window, or right-click an object of the scene and choose \
+                     Turn into 2D.";
         widgets::nothing(ui, icons::CUBE, words);
         return;
     }
     let width = ui.available_width().min(320.0);
-    widgets::search(ui, &mut workspace.sprites.search, "Search models", width);
+    let search = &mut workspace.sprites.search;
+    widgets::search(ui, search, "Search models and prefabs", width);
     ui.add_space(8.0);
     let wanted = workspace.sprites.search.trim().to_lowercase();
-    let fits = |name: &&String| file_label(name).to_lowercase().contains(&wanted);
-    let shown: Vec<&String> = models.iter().filter(fits).collect();
+    let fits =
+        |source: &&(AssetKind, String)| file_label(&source.1).to_lowercase().contains(&wanted);
+    let shown: Vec<&(AssetKind, String)> = sources.iter().filter(fits).collect();
     if shown.is_empty() {
-        widgets::nothing(
-            ui,
-            icons::MAGNIFYING_GLASS,
-            "No model has this in its name.",
-        );
+        let words = "No model or prefab has this in its name.";
+        widgets::nothing(ui, icons::MAGNIFYING_GLASS, words);
         return;
     }
     let gap = 8.0;
@@ -465,9 +541,9 @@ fn model_page(ui: &mut Ui, workspace: &mut Workspace, clicked: &mut Clicked) {
             ui.spacing_mut().item_spacing = vec2(gap, gap);
             for row in shown.chunks(columns) {
                 ui.horizontal(|ui| {
-                    for model in row {
-                        if model_tile(ui, workspace, model) {
-                            clicked.model = Some(model.to_string());
+                    for (kind, name) in row {
+                        if model_tile(ui, workspace, *kind, name) {
+                            clicked.model = Some(name.to_string());
                         }
                     }
                 });
@@ -475,7 +551,7 @@ fn model_page(ui: &mut Ui, workspace: &mut Workspace, clicked: &mut Clicked) {
         });
 }
 
-fn model_tile(ui: &mut Ui, workspace: &mut Workspace, model: &str) -> bool {
+fn model_tile(ui: &mut Ui, workspace: &mut Workspace, kind: AssetKind, model: &str) -> bool {
     let (rect, response) = ui.allocate_exact_size(TILE, Sense::click());
     workspace.spots.push((format!("model {model}"), rect));
     let over = response.hovered() || response.has_focus();
@@ -483,7 +559,7 @@ fn model_tile(ui: &mut Ui, workspace: &mut Workspace, model: &str) -> bool {
     painter.rect_filled(rect, 6.0, if over { CARD_HOVER } else { CARD });
     let picture = Rect::from_min_size(rect.min, vec2(TILE.x, TILE.x));
     painter.rect_filled(picture, 6.0, INPUT);
-    match workspace.thumb(ui.ctx(), AssetKind::Model, model) {
+    match workspace.thumb(ui.ctx(), kind, model) {
         Some(texture) => {
             let source = egui::load::SizedTexture::new(texture, picture.size());
             egui::Image::new(source)
@@ -495,9 +571,9 @@ fn model_tile(ui: &mut Ui, workspace: &mut Workspace, model: &str) -> bool {
             painter.text(
                 middle,
                 Align2::CENTER_CENTER,
-                icons::CUBE,
+                icons::of_asset(kind),
                 solid(44.0),
-                CYAN,
+                icons::asset_color(kind),
             );
         }
     }
@@ -506,9 +582,13 @@ fn model_tile(ui: &mut Ui, workspace: &mut Workspace, model: &str) -> bool {
         let line = Stroke::new(1.5, ACCENT);
         painter.rect_stroke(rect, 6.0, line, StrokeKind::Inside);
     }
-    let words = widgets::line(ui, &file_label(model), font(12.5), TILE.x - 12.0);
+    let words = widgets::line(ui, &file_label(model), font(12.5), TILE.x - 34.0);
     let left = rect.center().x - words.size().x * 0.5;
-    painter.galley(pos2(left, picture.bottom() + 8.0), words, TEXT);
+    let top = picture.bottom() + 8.0;
+    let (icon, color) = (icons::of_asset(kind), icons::asset_color(kind));
+    let at = pos2(left - 4.0, top + words.size().y * 0.5);
+    painter.text(at, Align2::RIGHT_CENTER, icon, solid(14.0), color);
+    painter.galley(pos2(left + 2.0, top), words, TEXT);
     response
         .on_hover_cursor(egui::CursorIcon::PointingHand)
         .on_hover_text(model)
@@ -517,25 +597,53 @@ fn model_tile(ui: &mut Ui, workspace: &mut Workspace, model: &str) -> bool {
 
 // -------------------------------------------------------------------- the recipe
 
+/// What the settings have to know of the project.
+struct About {
+    animations: Vec<(String, f32)>,
+    sources: Vec<(AssetKind, String)>,
+    /// The object of the scene that the window is about, or that is selected.
+    object: Option<(Id, String)>,
+}
+
 fn recipe_page(ui: &mut Ui, workspace: &mut Workspace, clicked: &mut Clicked) {
     let state = workspace.open_state();
     let progress = workspace.sprites.progress();
     let is_new = workspace.preview_is_new();
     let playing = workspace.play.is_some();
-    let model = workspace
+    let open = workspace
         .sprites
         .open
         .as_ref()
-        .map(|o| o.recipe.model.clone());
-    let animations = workspace.animations_of(&model.unwrap_or_default());
-    let models: Vec<String> = workspace
-        .assets
-        .iter()
-        .filter(|(kind, _)| *kind == AssetKind::Model)
-        .map(|(_, name)| name.clone())
-        .collect();
+        .expect("the page is for one");
+    let model = open.recipe.model.clone();
+    let object = open.object.as_ref().map(|(id, _)| *id);
+    let object = object.or(match workspace.selection[..] {
+        [id] => Some(id),
+        _ => None,
+    });
+    let about = About {
+        animations: workspace.animations_of(&model),
+        sources: workspace.sprite_sources(),
+        // What the copy can be taken of again.
+        object: object
+            .filter(|id| workspace.can_be_flat(*id))
+            .and_then(|id| {
+                let node = workspace.document.get(id)?;
+                Some((id, node.name.clone()))
+            }),
+    };
     let Workspace { sprites, spots, .. } = workspace;
-    let open = sprites.open.as_mut().expect("the page is only for one");
+    let super::Sprites { open, palettes, .. } = sprites;
+    let open = open.as_mut().expect("the page is only for one");
+    // The object of the window can be deleted meanwhile.
+    let still = about.object.as_ref().map(|(id, _)| *id);
+    if open
+        .object
+        .as_ref()
+        .is_some_and(|(id, _)| Some(*id) != still)
+    {
+        open.object = None;
+    }
     head(ui, open, clicked);
     ui.add_space(4.0);
 
@@ -564,9 +672,9 @@ fn recipe_page(ui: &mut Ui, workspace: &mut Workspace, clicked: &mut Clicked) {
             .auto_shrink(false)
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 1.0;
-                shape(ui, open, &models, spots);
-                movement(ui, open, &animations, spots);
-                look(ui, open, spots);
+                shape(ui, open, &about, clicked, spots);
+                movement(ui, open, &about.animations, spots);
+                look(ui, open, palettes, clicked, spots);
             });
     });
     let below = below.with_min_y(below.top() + 12.0);
@@ -732,7 +840,10 @@ fn preview(
     let room = ui.available_rect_before_wrap();
     let made = open.shown.as_ref().map(|made| &made.pictures);
     let clips = made.map_or(0, |made| made.clips.len());
-    open.clip = open.clip.min(clips.saturating_sub(1));
+    // The clips of an animation follow each other, one for each direction.
+    let ways = made.map_or(1, |made| ways_of(made).len().max(1));
+    open.clip = open.clip.min((clips / ways).saturating_sub(1));
+    open.way = open.way.min(ways - 1);
     let facts = 20.0;
     let strip = match clips > 0 && room.height() > WITH_STRIP {
         true => STRIP + 34.0,
@@ -765,7 +876,7 @@ fn preview(
 
     // Which picture it is now.
     let now = ui.input(|input| input.time);
-    let clip = made.clips.get(open.clip);
+    let clip = made.clips.get(open.clip * ways + open.way);
     let step = clip.map_or(0, |clip| {
         if let Some(held) = open.held {
             return held.min(clip.count - 1);
@@ -867,7 +978,16 @@ fn preview(
             stage.left_bottom() + vec2(0.0, 6.0),
             vec2(stage.width(), widgets::SMALLER),
         );
-        let names: Vec<String> = made.clips.iter().map(|clip| clip.name.clone()).collect();
+        let sides = ways_of(made);
+        let names: Vec<String> = made
+            .clips
+            .iter()
+            .step_by(ways)
+            .map(|clip| match sides.first() {
+                Some(first) => clip.name.trim_end_matches(first).trim_end().to_string(),
+                None => clip.name.clone(),
+            })
+            .collect();
         let layout = egui::Layout::left_to_right(egui::Align::Center);
         ui.scope_builder(egui::UiBuilder::new().max_rect(row).layout(layout), |ui| {
             let held = open.held.is_some();
@@ -891,7 +1011,7 @@ fn preview(
             }
             if names.len() > 1 {
                 let list = widgets::combo("clip of the preview").width(130.0);
-                list.selected_text(&clip.name).show_ui(ui, |ui| {
+                list.selected_text(&names[open.clip]).show_ui(ui, |ui| {
                     for (index, name) in names.iter().enumerate() {
                         if ui.selectable_label(open.clip == index, name).clicked() {
                             (open.clip, open.held, open.begun) = (index, None, now);
@@ -899,8 +1019,12 @@ fn preview(
                     }
                 });
             }
-            let words = format!("{} of {}", step + 1, clip.count);
-            ui.label(RichText::new(words).size(12.0).color(WEAK));
+            // On narrow windows, the direction needs the place.
+            if clip.count > 1 && (sides.is_empty() || ui.available_width() > 170.0) {
+                let words = format!("{} of {}", step + 1, clip.count);
+                ui.label(RichText::new(words).size(12.0).color(WEAK));
+            }
+            directions(ui, &mut open.way, &sides, spots);
         });
         if room.height() > WITH_STRIP {
             let top = row.bottom() + 4.0;
@@ -915,6 +1039,71 @@ fn preview(
     let words = widgets::line(ui, &facts_of(made), font(11.5), room.width());
     let words_at = at - vec2(0.0, words.size().y);
     ui.painter().galley(words_at, words, WEAK);
+}
+
+/// The names of the directions that the pictures show, or none for just one.
+fn ways_of(made: &Pictures) -> Vec<&'static str> {
+    let sides = [Directions::Eight, Directions::Four].into_iter();
+    let mut fits = sides.filter(|sides| {
+        let count = sides.count() as usize;
+        let ways: Vec<&str> = sides.ways().map(|(way, _)| way).collect();
+        let mut clips = made.clips.iter().zip(ways.into_iter().cycle());
+        !made.clips.is_empty()
+            && made.clips.len().is_multiple_of(count)
+            && clips.all(|(clip, way)| {
+                clip.name
+                    .strip_suffix(way)
+                    .is_some_and(|name| name.is_empty() || name.ends_with(' '))
+            })
+    });
+    let sides = fits.next().into_iter();
+    sides
+        .flat_map(|sides| sides.ways())
+        .map(|(way, _)| way)
+        .collect()
+}
+
+fn arrow_of(way: &str) -> &'static str {
+    match way {
+        "down" => icons::ARROW_DOWN,
+        "down right" => icons::ARROW_DOWN_RIGHT,
+        "right" => icons::ARROW_RIGHT,
+        "up right" => icons::ARROW_UP_RIGHT,
+        "up" => icons::ARROW_UP,
+        "up left" => icons::ARROW_UP_LEFT,
+        "left" => icons::ARROW_LEFT,
+        _ => icons::ARROW_DOWN_LEFT,
+    }
+}
+
+/// Buttons with arrows for the direction that is shown, or a list if there is
+/// no room for them.
+fn directions(ui: &mut Ui, way: &mut usize, sides: &[&str], spots: &mut Vec<(String, Rect)>) {
+    if sides.is_empty() {
+        return;
+    }
+    let row = egui::Layout::right_to_left(egui::Align::Center);
+    ui.with_layout(row, |ui| {
+        if ui.available_width() < sides.len() as f32 * 31.0 + 8.0 {
+            let list = widgets::combo("direction of the preview").width(96.0);
+            list.selected_text(sides[*way]).show_ui(ui, |ui| {
+                for (index, name) in sides.iter().enumerate() {
+                    ui.selectable_value(way, index, *name);
+                }
+            });
+            return;
+        }
+        ui.spacing_mut().item_spacing.x = 1.0;
+        for (index, name) in sides.iter().enumerate().rev() {
+            let hint = format!("It looks {name}");
+            let tool = Tool::new(arrow_of(name), &hint).slim().on(*way == index);
+            let button = tool.show(ui);
+            spots.push((format!("way {name}"), button.rect));
+            if button.clicked() {
+                *way = index;
+            }
+        }
+    });
 }
 
 /// The size of a picture in numbers.
@@ -1037,31 +1226,67 @@ fn part(ui: &mut Ui, icon: &str, color: Color32, title: &str, content: impl FnOn
     }
 }
 
-fn shape(ui: &mut Ui, open: &mut Open, models: &[String], spots: &mut Vec<(String, Rect)>) {
+fn shape(
+    ui: &mut Ui,
+    open: &mut Open,
+    about: &About,
+    clicked: &mut Clicked,
+    spots: &mut Vec<(String, Rect)>,
+) {
     let own = open.shown.as_ref().map(|made| made.pictures.own_height);
+    let copy = copy_of(&open.file);
     let recipe = &mut open.recipe;
-    part(ui, icons::CUBE, CYAN, "Model", |ui| {
+    part(ui, icons::CUBE, CYAN, "Object", |ui| {
+        let is_copy = recipe.model == copy;
+        if is_copy {
+            let words = "The recipe keeps a copy of the object. After changes in the scene, copy \
+                         it again.";
+            ui.add(egui::Label::new(RichText::new(words).size(12.0).color(WEAK)).wrap());
+            ui.add_space(4.0);
+        }
         grid(ui, "sprite model", |ui| {
-            name(ui, "Model").on_hover_text(&recipe.model);
+            name(ui, "Made from").on_hover_text(&recipe.model);
             let list = widgets::combo("model of the sprite").width(ui.available_width());
             let shown = match recipe.model.as_str() {
                 "" => "Choose one".to_string(),
+                _ if is_copy => "A scene object".to_string(),
                 model => file_label(model),
             };
             list.selected_text(shown).truncate().show_ui(ui, |ui| {
-                for model in models {
+                for (kind, model) in &about.sources {
                     let is_it = recipe.model == *model;
-                    let entry = ui.selectable_label(is_it, file_label(model));
+                    let (icon, color) = (icons::of_asset(*kind), icons::asset_color(*kind));
+                    let label = widgets::label(icon, color, &file_label(model));
+                    let entry = ui.selectable_label(is_it, label);
                     if entry.on_hover_text(model).clicked() {
                         recipe.model.clone_from(model);
                     }
                 }
             });
             ui.end_row();
+            if is_copy {
+                name(ui, "Its copy").on_hover_text(
+                    "The object is no prefab of its own, so the recipe has a copy of it. \
+                     Changes in the scene show here when it is copied again. The pictures also \
+                     follow the materials, models and prefabs that it is made of.",
+                );
+                let hint = match &about.object {
+                    Some((_, name)) => format!("Take {name} as it is in the scene now"),
+                    None => "Select the object in the scene first".into(),
+                };
+                let tool = Tool::new(icons::ARROWS_CLOCKWISE, &hint)
+                    .text("Copy it again")
+                    .enabled(about.object.is_some());
+                let button = tool.raised().show(ui);
+                spots.push(("copy again".into(), button.rect));
+                if let (true, Some((id, _))) = (button.clicked(), &about.object) {
+                    clicked.again = Some(*id);
+                }
+                ui.end_row();
+            }
 
-            name(ui, "Turned").on_hover_text(
-                "Which side of the model is seen. Dragging the picture turns it too.",
-            );
+            name(ui, "Turned")
+                .on_hover_text("Which side of it is seen. Dragging the picture turns it too.");
             ui.horizontal(|ui| {
                 let field = DragValue::new(&mut recipe.turn).suffix("°").speed(1.0);
                 number(ui, field.range(-360.0..=360.0).max_decimals(1));
@@ -1082,6 +1307,28 @@ fn shape(ui: &mut Ui, open: &mut Open, models: &[String], spots: &mut Vec<(Strin
             });
             ui.end_row();
 
+            name(ui, "Seen from").on_hover_text("Where the camera of the game is");
+            let views = [
+                (0.0, "Side", "For games that are seen from the side"),
+                (
+                    ANGLE,
+                    "Angle",
+                    "For games that look down at an angle, such as most adventures",
+                ),
+                (90.0, "Above", "For games that look straight down"),
+            ];
+            let width = (ui.available_width() - 4.0) / 3.0 - 2.0;
+            widgets::group(ui, |ui| {
+                for (tilt, text, hint) in views {
+                    let tool = Tool::new("", hint).text(text).wide(width);
+                    let button = tool.on(recipe.tilt == tilt).show(ui);
+                    spots.push((format!("seen {text}"), button.rect));
+                    if button.clicked() {
+                        recipe.tilt = tilt;
+                    }
+                }
+            });
+            ui.end_row();
             name(ui, "From above").on_hover_text(
                 "0 is from the side, 90 straight from above, and 30 to 45 is usual for games \
                  that look down at an angle",
@@ -1103,12 +1350,12 @@ fn shape(ui: &mut Ui, open: &mut Open, models: &[String], spots: &mut Vec<(Strin
                 let mut height = before;
                 let field = DragValue::new(&mut height).suffix(" m").speed(0.02);
                 let changed = number(ui, field.range(0.05..=200.0).max_decimals(2));
-                // A model can be smaller than the field allows.
+                // An object can be smaller than the field allows.
                 if changed && before >= 0.05 {
                     recipe.height = height;
                 }
                 let back = icons::ARROW_COUNTER_CLOCKWISE;
-                let hint = "As tall as the model was made";
+                let hint = "As tall as it is in 3D";
                 let tool = Tool::new(back, hint).enabled(recipe.height > 0.0);
                 if tool.show(ui).clicked() {
                     recipe.height = 0.0;
@@ -1197,7 +1444,7 @@ fn movement(
                     2,
                     icons::PERSON_SIMPLE_RUN,
                     "Animated",
-                    "With the animations of the model",
+                    "With its animations",
                 ),
             ],
         );
@@ -1209,18 +1456,23 @@ fn movement(
                     pictures_per_second: 10.0,
                 },
                 _ => {
-                    let first = animations.iter().take(super::FIRST_TAKES);
-                    let takes = first.map(|(name, seconds)| first_take(name, *seconds));
-                    Show::Animations(takes.collect())
+                    let mut takes = first_takes(animations);
+                    if let (true, Some((name, seconds))) = (takes.is_empty(), animations.first()) {
+                        takes.push(first_take(name, *seconds));
+                    }
+                    Show::Animations(takes)
                 }
             };
             (open.clip, open.held, open.detailed) = (0, None, None);
         }
         ui.add_space(6.0);
+        if kind != 1 {
+            sides(ui, open, spots);
+        }
         match &mut open.recipe.show {
             Show::Still => {
-                if !animations.is_empty() {
-                    let hint = "The model stands as it does in a scene. For a moment of an \
+                if animations.iter().any(|(name, _)| !is_own_movement(name)) {
+                    let hint = "It stands as it does in a scene. For a moment of an \
                                 animation, choose Animated with one picture.";
                     ui.add(egui::Label::new(RichText::new(hint).color(WEAK)).wrap());
                 }
@@ -1253,12 +1505,12 @@ fn movement(
                     *detailed = None;
                 }
                 if animations.is_empty() {
-                    let hint = "This model has no animations. Choose Still or Turning.";
+                    let hint = "It has no animations. Choose Still or Turning.";
                     ui.add(egui::Label::new(RichText::new(hint).color(WARN)).wrap());
                     return;
                 }
                 ui.add_space(4.0);
-                let add = Tool::new(icons::PLUS, "Another animation of the model")
+                let add = Tool::new(icons::PLUS, "Another animation, or how it moves by itself")
                     .text("Add animation")
                     .color(GOOD)
                     .raised();
@@ -1268,7 +1520,12 @@ fn movement(
                         .show(ui, |ui| {
                             for (animation, seconds) in animations {
                                 let text = format!("{animation} ({seconds:.1} s)");
-                                if widgets::entry(ui, icons::FILM_STRIP, PINK, &text) {
+                                let icon = match is_own_movement(animation) {
+                                    true => icons::WIND,
+                                    false => icons::FILM_STRIP,
+                                };
+                                let entry = widgets::entry_with(ui, icon, PINK, &text, "", true);
+                                if entry.on_hover_text(hint_of(animation)).clicked() {
                                     let mut take = first_take(animation, *seconds);
                                     let taken =
                                         |name: &str| takes.iter().any(|take| take.label() == name);
@@ -1287,6 +1544,48 @@ fn movement(
             }
         }
     });
+}
+
+fn hint_of(animation: &str) -> &'static str {
+    match animation {
+        AHEAD => "It moves to where it looks, so wheels roll and propellers turn",
+        WAITING => "What moves by itself, such as leaves in the wind or a ship on the waves",
+        _ => "An animation of its model",
+    }
+}
+
+/// From how many sides it is shown.
+fn sides(ui: &mut Ui, open: &mut Open, spots: &mut Vec<(String, Rect)>) {
+    let recipe = &mut open.recipe;
+    let before = recipe.directions;
+    let hint = "Down is how it stands now, so it should look at you";
+    let changed = segments(
+        ui,
+        &mut recipe.directions,
+        spots,
+        &[
+            (Directions::One, "", "1 side", "Only the side that is seen"),
+            (
+                Directions::Four,
+                "",
+                "4 sides",
+                "Down, right, up and left, for games that are seen from above",
+            ),
+            (Directions::Eight, "", "8 sides", "Also those between"),
+        ],
+    );
+    if changed {
+        if before == Directions::One && recipe.tilt == 0.0 {
+            recipe.tilt = ANGLE;
+        }
+        (open.way, open.held) = (0, None);
+    }
+    if recipe.directions != Directions::One {
+        ui.add_space(3.0);
+        let words = format!("{hint}. Scripts choose one with play_toward.");
+        ui.add(egui::Label::new(RichText::new(words).size(12.0).color(WEAK)).wrap());
+    }
+    ui.add_space(6.0);
 }
 
 /// One animation: what it is, how many pictures it has, and whether it repeats.
@@ -1367,7 +1666,7 @@ fn take_row(
                     }
                 });
                 ui.end_row();
-                name(ui, "Speed").on_hover_text("1 is as fast as the model moves");
+                name(ui, "Speed").on_hover_text("1 is as fast as it moves in 3D");
                 let field = DragValue::new(&mut take.speed)
                     .range(0.05..=10.0)
                     .prefix("×");
@@ -1379,7 +1678,15 @@ fn take_row(
     remove
 }
 
-fn look(ui: &mut Ui, open: &mut Open, spots: &mut Vec<(String, Rect)>) {
+fn look(
+    ui: &mut Ui,
+    open: &mut Open,
+    palettes: &Palettes,
+    clicked: &mut Clicked,
+    spots: &mut Vec<(String, Rect)>,
+) {
+    let shown = open.shown.as_ref();
+    let can_keep = shown.is_some_and(|shown| shown.pictures.pixel_art.is_some());
     let recipe = &mut open.recipe;
     part(ui, icons::PALETTE, GREEN, "Look", |ui| {
         segments(
@@ -1459,11 +1766,76 @@ fn look(ui: &mut Ui, open: &mut Open, spots: &mut Vec<(String, Rect)>) {
                     .speed(0.1),
             );
             ui.end_row();
-            name(ui, "Colors").on_hover_text("How many all its pictures have together");
-            ui.add(egui::Slider::new(&mut art.colors, 2..=64));
+            name(ui, "Palette").on_hover_text(
+                "The colors that it may have. With the same palette, all sprites of a game fit \
+                 together.",
+            );
+            let list = ui.scope(|ui| colors::choose(ui, art, palettes, can_keep, spots));
+            spots.push(("palette".into(), list.response.rect));
+            if list.inner.is_some() {
+                clicked.wish = list.inner;
+            }
             ui.end_row();
+            if art.palette == Palette::Automatic {
+                name(ui, "Colors").on_hover_text("How many all its pictures have together");
+                ui.add(egui::Slider::new(&mut art.colors, 2..=64));
+            } else {
+                name(ui, "");
+                ui.vertical(|ui| colors::swatches(ui, art, palettes));
+            }
+            ui.end_row();
+            name(ui, "Mix colors").on_hover_text(
+                "Dithering: two colors take turns where the palette has none between them. Use \
+                 it with few colors.",
+            );
+            let ways = [
+                (Dither::Off, "Off", "Every pixel gets the closest color"),
+                (
+                    Dither::Checks,
+                    "Chess board",
+                    "Every second pixel, as old games did",
+                ),
+                (
+                    Dither::Pattern,
+                    "Pattern",
+                    "A regular pattern with many steps",
+                ),
+                (
+                    Dither::Scattered,
+                    "Scattered",
+                    "Softest for a single picture. In animations it flickers",
+                ),
+            ];
+            let now = ways.iter().find(|(way, ..)| *way == art.dither);
+            let list = widgets::combo("dither").width(ui.available_width());
+            let list = list.selected_text(now.map_or("", |(_, text, _)| text));
+            let list = list.show_ui(ui, |ui| {
+                for (way, text, hint) in ways {
+                    let entry = ui.selectable_value(&mut art.dither, way, text);
+                    spots.push((format!("mix {text}"), entry.rect));
+                    entry.on_hover_text(hint);
+                }
+            });
+            spots.push(("mix colors".into(), list.response.rect));
+            ui.end_row();
+            if art.dither != Dither::Off {
+                name(ui, "How much");
+                let mut much = art.dithering * 100.0;
+                let slider = egui::Slider::new(&mut much, 0.0..=100.0).max_decimals(0);
+                if ui.add(slider.suffix("%")).changed() {
+                    art.dithering = much / 100.0;
+                }
+                ui.end_row();
+            }
             name(ui, "Brighter");
             ui.add(egui::Slider::new(&mut art.brightness, -0.3..=0.3).max_decimals(2));
+            ui.end_row();
+            name(ui, "Calm").on_hover_text(
+                "Takes away single pixels that hardly differ from those around them, or that \
+                 float alone",
+            );
+            let calm = widgets::check(ui, &mut art.calm);
+            spots.push(("calm".into(), calm.rect));
             ui.end_row();
             name(ui, "Dark line around");
             ui.horizontal(|ui| {
@@ -1550,6 +1922,24 @@ fn bottom(
             SpriteRecipe::images_of(&open.file)
         );
         clicked.make = button.on_hover_text(hint).clicked();
+        if let Some((_, name)) = &open.object {
+            let hint = format!(
+                "The sprite stands where {name} is in the scene, as large as it is, and faces \
+                 the camera of a 2D game. Undo brings the 3D object back."
+            );
+            ui.add_enabled_ui(can && !playing, |ui| {
+                let button = widgets::secondary(ui, icons::SWAP, "Put in its place");
+                spots.push(("put in its place".into(), button.rect));
+                let button = button.on_disabled_hover_text("Stop the game first");
+                clicked.in_place = button.on_hover_text(hint).clicked();
+            });
+            let hint = "Put the sprite into the scene, where the camera looks";
+            let tool = Tool::new(icons::PLUS_CIRCLE, hint).raised();
+            let button = tool.enabled(can && !playing).show(ui);
+            spots.push(("place sprite".into(), button.rect));
+            clicked.place = button.clicked();
+            return;
+        }
         ui.add_enabled_ui(can && !playing, |ui| {
             let button = widgets::secondary(ui, icons::PLUS_CIRCLE, "Put into the scene");
             spots.push(("place sprite".into(), button.rect));
@@ -1557,12 +1947,12 @@ fn bottom(
             clicked.place = button.clicked();
         });
     };
-    let itself = |ui: &mut Ui, open: &mut Open, spots: &mut Vec<(String, Rect)>| {
-        let hint = "Makes the images again whenever the model or this recipe changes, also when \
+    let itself = |ui: &mut Ui, open: &mut Open, spots: &mut Vec<(String, Rect)>, short: bool| {
+        let hint = "Makes the images again whenever the object or this recipe changes, also when \
                     this window is closed";
         let on = open.recipe.by_itself;
         let tool = Tool::new(icons::ARROWS_CLOCKWISE, hint)
-            .text("Automatic")
+            .text(if short { "" } else { "Automatic" })
             .on(on);
         let button = tool.raised().show(ui);
         spots.push(("by itself".into(), button.rect));
@@ -1577,14 +1967,15 @@ fn bottom(
         ui.add_space(6.0);
         ui.allocate_ui_with_layout(size, right, |ui| {
             buttons(ui, open, spots);
-            if ui.available_width() > 96.0 {
-                itself(ui, open, spots);
+            let room = ui.available_width();
+            if room > 30.0 {
+                itself(ui, open, spots, room < 110.0);
             }
         });
     } else {
         ui.allocate_ui_with_layout(size, right, |ui| {
             buttons(ui, open, spots);
-            itself(ui, open, spots);
+            itself(ui, open, spots, false);
             widgets::status(ui, icon, color, &words, &words);
         });
     }

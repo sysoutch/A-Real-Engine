@@ -128,12 +128,31 @@ fn start<T: Task>() -> Thread<T> {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+thread_local! {
+    static ALONE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Does `work` with [`each`] staying on this one processor, for what is not
+/// urgent and must not slow down the game.
+pub fn alone<T>(work: impl FnOnce() -> T) -> T {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let before = ALONE.replace(true);
+        let result = work();
+        ALONE.set(before);
+        result
+    }
+    #[cfg(target_arch = "wasm32")]
+    work()
+}
+
 /// Works on all processors at once. Browsers have one for us.
 ///
 /// Does `work` for every number below `count`, and gives the results in order.
 pub fn each<T: Send>(count: usize, work: impl Fn(usize) -> T + Sync) -> Vec<T> {
     #[cfg(not(target_arch = "wasm32"))]
-    if count > 2 {
+    if count > 2 && !ALONE.get() {
         use std::sync::atomic::{AtomicUsize, Ordering};
         /// More do not help, and other programs need some too.
         const MOST: usize = 8;

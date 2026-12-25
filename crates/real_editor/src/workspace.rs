@@ -93,6 +93,8 @@ pub enum Dialog {
     Sprite,
     /// Models made by another program.
     Urage,
+    /// Takes out what is too much in a model or in objects.
+    CleanUp(Box<crate::clean::Cleaning>),
     /// What the tiles of an image do.
     Tileset(crate::tiles::SetWindow),
 }
@@ -134,6 +136,10 @@ pub enum Action {
     Delete,
     Focus,
     MakePrefab(Id),
+    /// Opens the window that makes a sprite of an object.
+    MakeFlat(Id),
+    /// Opens the recipe of a sprite.
+    EditSprite(String),
     /// Makes the parts of a prefab or model ordinary objects.
     Unpack(Id),
     /// Opens a prefab to change its own objects.
@@ -141,6 +147,8 @@ pub enum Action {
     /// Makes an object use another prefab or model. With `true`, every object
     /// made from the same one does.
     Replace(Id, String, bool),
+    /// Opens the window that cleans up the selected objects.
+    CleanUp,
     SelectAll,
 }
 
@@ -217,7 +225,7 @@ pub struct Workspace {
     /// New versions of the engine. The hub has the same one.
     pub updates: crate::updates::Shared,
     pub scene_name: String,
-    setup: fn(&mut App),
+    pub setup: fn(&mut App),
     /// Play without sound, for tests and pictures.
     pub silent: bool,
 
@@ -584,6 +592,8 @@ impl Workspace {
                     log::error!("could not save the prefab: {error}");
                 }
             }
+            Action::EditSprite(file) => self.open_sprite(Some(&file)),
+            Action::MakeFlat(id) => self.open_sprite_of(id),
             Action::Unpack(id) => self.unpack(id),
             Action::EditPrefab(name) => {
                 if let Err(problem) = self.open_prefab(&name) {
@@ -594,6 +604,9 @@ impl Workspace {
             Action::Replace(id, with, all) => {
                 let ids = if all { self.alike(id) } else { vec![id] };
                 self.replace(&ids, &with);
+            }
+            Action::CleanUp => {
+                self.open_clean_up(crate::clean::Target::Objects(self.selection.clone()));
             }
             Action::SelectAll => self.selection = self.document.ids().to_vec(),
         }

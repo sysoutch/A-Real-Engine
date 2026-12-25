@@ -175,6 +175,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object:pause_walking(on)`: Stands still, or walks on to the same goal
 - `object:play(animation, [options])`: Changes to an animation of the object or of what belongs to it. Does nothing if it is playing already. Options: `fade` in seconds, `speed`, `loop` and `restart`
 - `object:play_over(animation, [options])`: Plays an animation on top of the current one, such as waving while walking. Options: `part` (only move this part of the model and what hangs on it), `fade`, `speed` and `loop`
+- `object:play_toward(animation, x, y, [options])`: Changes to the pictures of an animation that look to where the object goes, for sprites made with 4 or 8 sides: `play_toward("run", 1, 0)` plays "run right". With 0, 0 it keeps looking to the same side. The name of a sprite without animations is "". Options: `speed`
 - `object:push(impulse)`: Gives a body a single push. Heavier ones move less
 - `object:remove(component)`: Takes a component away
 - `object:set(component, [changes])`: Changes some settings of a component, and adds it if it is missing: `object:set("PointLight", { intensity = 5 })`
@@ -361,6 +362,7 @@ object.lookAt(place: Vector): void
 object.pauseWalking(on: boolean): void
 object.play(animation: string, options?: { fade?: number; speed?: number; loop?: boolean; restart?: boolean }): void
 object.playOver(animation: string, options?: { part?: string; fade?: number; speed?: number; loop?: boolean }): void
+object.playToward(animation: string, x: number, y: number, options?: { speed?: number }): void
 object.push(impulse: Vector): void
 object.remove(component: string): void
 object.set(component: string, changes?: Record<string, unknown>): void

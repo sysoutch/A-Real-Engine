@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use real_runtime::Project;
-use real_sprites::{fingerprint, Pictures, SpriteRecipe, Studio};
+use real_sprites::{Pictures, Setup, Source, SpriteRecipe, Studio};
 
 /// Without work for this long, it gives the graphics card's memory back.
 const REST_AFTER: Duration = Duration::from_secs(60);
@@ -40,7 +40,8 @@ pub struct Worker {
 }
 
 impl Worker {
-    pub fn start() -> Self {
+    /// `setup` adds what a game with its own Rust has.
+    pub fn start(setup: Setup) -> Self {
         let (orders, inbox) = channel::<Order>();
         let (outbox, news) = channel();
         let newest = Arc::new(AtomicU64::new(0));
@@ -61,12 +62,12 @@ impl Worker {
                     continue;
                 }
                 let work = || {
-                    make(&mut studio, &order, &mut |done, all| {
+                    make(&mut studio, &order, setup, &mut |done, all| {
                         let news = News::Progress(done, all);
                         is_wanted() && outbox.send((order.number, news)).is_ok()
                     })
                 };
-                // A model that breaks something does not end the editor.
+                // An object that breaks something does not end the editor.
                 let made = catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|_| {
                     studio = None;
                     Err("The pictures could not be made: the renderer gave up. The console says more.".into())
@@ -114,23 +115,19 @@ impl Worker {
 fn make(
     studio: &mut Option<Studio>,
     order: &Order,
+    setup: Setup,
     progress: &mut dyn FnMut(u32, u32) -> bool,
 ) -> Result<Option<Finished>, String> {
     let Order {
         recipe, project, ..
     } = order;
     recipe.check()?;
-    let model = project.read(&recipe.model).map_err(|error| {
-        format!(
-            "The model {} cannot be read: {error}. Choose another one.",
-            recipe.model
-        )
-    })?;
+    let source = Source::read(project, recipe, Some(setup))?;
     if studio.is_none() {
         *studio = Some(Studio::open()?);
     }
     let studio = studio.as_mut().expect("it was just opened");
-    let from = recipe.fingerprint(fingerprint(&[&model]));
-    let pictures = studio.make(recipe, &model, progress)?;
+    let from = recipe.fingerprint(source.number());
+    let pictures = studio.make(recipe, &source, progress)?;
     Ok(pictures.map(|pictures| Finished { pictures, from }))
 }

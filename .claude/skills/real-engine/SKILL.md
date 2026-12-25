@@ -293,10 +293,14 @@ not in the world. They have no `position` of the world.
   "Lamp (2D)", "Sun (2D)" and "Surroundings (2D)". With the first of them,
   sprites are dark where no light is, so add Surroundings too. `unlit: true` in
   `Sprite` keeps skies and things that glow as they are.
-- Pictures of characters and things come from 3D models: `sprite_set` makes
-  images, normal maps, pixel art and a prefab with animations from a model of
-  the project and shows them to you. The recipe stays, so change it, or call
-  `sprite_make` after the model changed, instead of editing the images.
+- Pictures of characters and things come from 3D objects: `sprite_set` turns an
+  `object` of the scene, a prefab or a model into images, normal maps, pixel art and
+  a prefab with animations, and shows them to you. The recipe stays, so change it, or
+  call `sprite_make` after the object changed, instead of editing the images.
+  `in_its_place` swaps the object for its sprite, only if the user wants that. For
+  games from above use `directions: Eight` and `tilt: 40.0`, and
+  `self.entity:play_toward("run", x, y)` in the script. Give all sprites of a pixel art
+  game the same `palette` and pixels per meter.
 - If there is no model, `model_generate` makes one from words or an image with
   URage Now, if that program runs on the user's computer. It takes minutes of
   their graphics card, so ask first, make one at a time, and look at the picture
@@ -305,6 +309,12 @@ not in the world. They have no `position` of the world.
   Before the first one, tell the user that the license of the AI model in URage Now
   decides where a game with the result may be released: Hunyuan3D leaves out the
   European Union, the United Kingdom and South Korea.
+- `model_clean_up` takes out faces that nobody sees and makes one mesh for each
+  material. Use it on things built from many shapes, and first with
+  `only_look: true`, which changes nothing and gives the numbers. Parts with a
+  body, a script or another component stay objects of their own, and the original
+  is kept. Copies of one mesh are drawn together already: clean one, do not join
+  all. `closed: true` is for 3D printing, melting and other programs.
 - Ground, walls and platforms of a level from the side or from above are tiles, not many
   sprites. See the next part.
 - `Shadow2d` stops the light. Without `size` it is as large as the sprite.

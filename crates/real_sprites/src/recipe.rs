@@ -5,21 +5,23 @@ use real_engine::prelude::Vec3;
 use real_runtime::SPRITE_END;
 use serde::{Deserialize, Serialize};
 
+use crate::Palette;
+
 /// Raised when the same recipe gives other pictures than before, so that
 /// projects know that theirs are out of date.
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 /// More than this is a film.
-pub const MOST_PICTURES: u32 = 128;
+pub const MOST_PICTURES: u32 = 512;
 const HIGHEST: f32 = 200.0;
 
-/// How a model becomes the pictures of a sprite: `sprites/hero.sprite.ron`
+/// How an object becomes the pictures of a sprite: `sprites/hero.sprite.ron`
 /// makes `images/hero.png` and those that belong to it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SpriteRecipe {
-    /// The model's file in the project.
+    /// What is photographed: the file of a model or of a prefab in the project.
     pub model: String,
-    /// How far the model is turned, in degrees, against the clock if seen from
+    /// How far the object is turned, in degrees, against the clock if seen from
     /// above.
     pub turn: f32,
     /// How far from above it is seen, in degrees. 0 is from the side and 90
@@ -36,6 +38,8 @@ pub struct SpriteRecipe {
     /// lights of the game shape them.
     pub shade: f32,
     pub show: Show,
+    /// From how many sides everything is shown. A full turn has them already.
+    pub directions: Directions,
     pub looks: Looks,
     /// Of the smooth version.
     pub pixels_per_meter: u32,
@@ -57,6 +61,7 @@ impl Default for SpriteRecipe {
             tint: Vec3::ONE,
             shade: 1.0,
             show: Show::Still,
+            directions: Directions::One,
             looks: Looks::Both,
             pixels_per_meter: 96,
             pixel_art: PixelArt::default(),
@@ -131,6 +136,49 @@ impl Take {
     }
 }
 
+/// The sides that an object is shown from, for games that are seen from above
+/// or at an angle. The first one looks down, to the player, and is how the
+/// object stands with the recipe's `turn`. The others are turned from there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum Directions {
+    #[default]
+    One,
+    /// down, right, up and left.
+    Four,
+    /// Also those between.
+    Eight,
+}
+
+/// The names of all directions, against the clock.
+pub const WAYS: [&str; 8] = [
+    "down",
+    "down right",
+    "right",
+    "up right",
+    "up",
+    "up left",
+    "left",
+    "down left",
+];
+
+impl Directions {
+    pub fn count(self) -> u32 {
+        match self {
+            Self::One => 1,
+            Self::Four => 4,
+            Self::Eight => 8,
+        }
+    }
+
+    /// The name of each direction and how far the object is turned for it, in
+    /// degrees.
+    pub fn ways(self) -> impl Iterator<Item = (&'static str, f32)> {
+        let step = 8 / self.count() as usize;
+        let all = WAYS.iter().enumerate().step_by(step);
+        all.map(|(index, name)| (*name, index as f32 * 45.0))
+    }
+}
+
 /// Which versions are made.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Looks {
@@ -140,16 +188,38 @@ pub enum Looks {
     PixelArt,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+/// How colors are shown that lie between two of the palette.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum Dither {
+    /// As the closest one.
+    #[default]
+    Off,
+    /// Every second pixel, like a chess board.
+    Checks,
+    /// A regular pattern with many steps.
+    Pattern,
+    /// Without order. It flickers when things move.
+    Scattered,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PixelArt {
     pub pixels_per_meter: u32,
-    /// How many colors all pictures of the sprite have together.
+    /// How many colors all pictures of the sprite have together, if the
+    /// palette is automatic.
     pub colors: u32,
     /// A dark line around it.
     pub outline: bool,
     /// Makes the pixels brighter, or darker below 0.
     pub brightness: f32,
+    pub palette: Palette,
+    pub dither: Dither,
+    /// How much of it there is, from 0 to 1.
+    pub dithering: f32,
+    /// Takes away single pixels that hardly differ from those around them, or
+    /// that have nothing around them.
+    pub calm: bool,
 }
 
 impl Default for PixelArt {
@@ -159,6 +229,10 @@ impl Default for PixelArt {
             colors: 28,
             outline: true,
             brightness: 0.0,
+            palette: Palette::Automatic,
+            dither: Dither::Off,
+            dithering: 0.7,
+            calm: false,
         }
     }
 }
@@ -178,8 +252,10 @@ pub struct Made {
 pub(crate) struct Shot {
     /// The index of the [`Take`].
     pub take: Option<usize>,
-    /// The part of the animation, or of a full turn.
+    /// The part of the animation.
     pub at: f32,
+    /// How far the object is turned, in degrees, besides the recipe's `turn`.
+    pub turn: f32,
 }
 
 /// A number that stands for some content (FNV-1a).
@@ -200,8 +276,8 @@ impl SpriteRecipe {
         ron::ser::to_string_pretty(self, Default::default()).map_err(|error| error.to_string())
     }
 
-    /// Changes with everything that changes the pictures. `model` is the
-    /// [`fingerprint`] of the model's file.
+    /// Changes with everything that changes the pictures. `model` is what
+    /// [`Source::number`](crate::Source::number) says.
     pub fn fingerprint(&self, model: u64) -> u64 {
         let plain = Self {
             made: None,
@@ -236,7 +312,7 @@ impl SpriteRecipe {
     /// Says what is wrong with the values, if something is.
     pub fn check(&self) -> Result<(), String> {
         let good = |good: bool, problem: &str| good.then_some(()).ok_or(problem.to_string());
-        good(!self.model.is_empty(), "Choose a model first.")?;
+        good(!self.model.is_empty(), "Choose a model or a prefab first.")?;
         good(
             (0.0..=HIGHEST).contains(&self.height),
             "The height has to be between 0 and 200 meters.",
@@ -262,6 +338,10 @@ impl SpriteRecipe {
         good(
             (2..=256).contains(&self.pixel_art.colors),
             "Pixel art can have 2 to 256 colors.",
+        )?;
+        good(
+            (0.0..=1.0).contains(&self.pixel_art.dithering),
+            "The strength of the dithering has to be between 0 and 1.",
         )?;
         if let Show::Animations(takes) = &self.show {
             good(!takes.is_empty(), "Add at least one animation.")?;
@@ -306,45 +386,76 @@ impl SpriteRecipe {
 
     /// How many pictures there will be.
     pub fn count(&self) -> u32 {
-        match &self.show {
+        let each = match &self.show {
             Show::Still => 1,
             Show::Turn { pictures, .. } => *pictures,
             Show::Animations(takes) => takes
                 .iter()
-                .fold(0, |sum, take| sum.saturating_add(take.pictures)),
+                .fold(0u32, |sum, take| sum.saturating_add(take.pictures)),
+        };
+        each.saturating_mul(self.sides().count())
+    }
+
+    /// The directions that there are pictures of.
+    pub fn sides(&self) -> Directions {
+        match self.show {
+            Show::Turn { .. } => Directions::One,
+            _ => self.directions,
         }
     }
 
+    /// Whether the pictures follow each other, and so have to stay in place.
+    pub(crate) fn moves(&self) -> bool {
+        self.show != Show::Still || self.directions != Directions::One
+    }
+
     pub(crate) fn shots(&self) -> Vec<Shot> {
+        let still = Shot {
+            take: None,
+            at: 0.0,
+            turn: 0.0,
+        };
+        let ways: Vec<f32> = self.sides().ways().map(|(_, turn)| turn).collect();
         match &self.show {
-            Show::Still => vec![Shot {
-                take: None,
-                at: 0.0,
-            }],
+            Show::Still => ways.iter().map(|&turn| Shot { turn, ..still }).collect(),
             Show::Turn { pictures, .. } => (0..*pictures)
                 .map(|index| Shot {
-                    take: None,
-                    at: index as f32 / *pictures as f32,
+                    turn: index as f32 / *pictures as f32 * 360.0,
+                    ..still
                 })
                 .collect(),
-            Show::Animations(takes) => takes
-                .iter()
-                .enumerate()
-                .flat_map(|(index, take)| {
-                    take.moments().map(move |at| Shot {
-                        take: Some(index),
-                        at,
-                    })
-                })
-                .collect(),
+            Show::Animations(takes) => {
+                let mut shots = Vec::new();
+                for (index, take) in takes.iter().enumerate() {
+                    for &turn in &ways {
+                        shots.extend(take.moments().map(|at| Shot {
+                            take: Some(index),
+                            at,
+                            turn,
+                        }));
+                    }
+                }
+                shots
+            }
         }
     }
 
     /// The clips of a `SpriteAnimation`. `length` tells how many seconds an
-    /// animation of the model takes.
+    /// animation of the object takes.
     pub(crate) fn clips(&self, length: impl Fn(&str) -> f32) -> Vec<SpriteClip> {
+        let sides = self.sides();
         match &self.show {
-            Show::Still => Vec::new(),
+            Show::Still if sides == Directions::One => Vec::new(),
+            Show::Still => (0..)
+                .zip(sides.ways())
+                .map(|(first, (name, _))| SpriteClip {
+                    name: name.into(),
+                    first,
+                    count: 1,
+                    pictures_per_second: 1.0,
+                    looping: true,
+                })
+                .collect(),
             Show::Turn {
                 pictures,
                 pictures_per_second,
@@ -357,23 +468,28 @@ impl SpriteRecipe {
             }],
             Show::Animations(takes) => {
                 let mut first = 0;
-                let clip = |take: &Take| {
+                let mut clips = Vec::new();
+                for take in takes {
                     let seconds = length(&take.animation) * (take.to - take.from) / take.speed;
                     let exact = take.pictures as f32 / seconds.max(0.001);
-                    let clip = SpriteClip {
-                        name: take.label().into(),
-                        first,
-                        count: take.pictures,
-                        pictures_per_second: match take.pictures {
-                            1 => 1.0,
-                            _ => ((exact * 10.0).round() / 10.0).clamp(0.1, 120.0),
-                        },
-                        looping: take.looping,
-                    };
-                    first += take.pictures;
-                    clip
-                };
-                takes.iter().map(clip).collect()
+                    for (way, _) in sides.ways() {
+                        clips.push(SpriteClip {
+                            name: match sides {
+                                Directions::One => take.label().into(),
+                                _ => format!("{} {way}", take.label()),
+                            },
+                            first,
+                            count: take.pictures,
+                            pictures_per_second: match take.pictures {
+                                1 => 1.0,
+                                _ => ((exact * 10.0).round() / 10.0).clamp(0.1, 120.0),
+                            },
+                            looping: take.looping,
+                        });
+                        first += take.pictures;
+                    }
+                }
+                clips
             }
         }
     }
@@ -438,6 +554,17 @@ mod tests {
         assert_ne!(other.fingerprint(2), first);
         other.turn = 1.0;
         assert_ne!(other.fingerprint(1), first);
+        let changes: [fn(&mut SpriteRecipe); 4] = [
+            |recipe| recipe.directions = Directions::Four,
+            |recipe| recipe.pixel_art.palette = Palette::Ready("PICO-8".into()),
+            |recipe| recipe.pixel_art.dither = Dither::Checks,
+            |recipe| recipe.pixel_art.calm = true,
+        ];
+        for change in changes {
+            let mut other = recipe.clone();
+            change(&mut other);
+            assert_ne!(other.fingerprint(1), first);
+        }
     }
 
     #[test]
@@ -454,6 +581,30 @@ mod tests {
         assert_eq!(firsts, [0, 4, 12, 13]);
         assert_eq!(clips[1].pictures_per_second, 10.0);
         assert_eq!(clips[2].name, "Up");
+    }
+
+    #[test]
+    fn directions_have_names_and_clips_of_their_own() {
+        let mut recipe = walker();
+        recipe.directions = Directions::Eight;
+        assert_eq!(recipe.count(), 16 * 8);
+        let shots = recipe.shots();
+        let clips = recipe.clips(|_| 0.8);
+        assert_eq!((shots.len(), clips.len()), (128, 32));
+        let clip = clips.iter().find(|clip| clip.name == "Run up right");
+        let clip = clip.unwrap();
+        assert_eq!((clip.first, clip.count), (4 * 8 + 3 * 8, 8));
+        assert_eq!(shots[clip.first as usize].turn, 135.0);
+
+        recipe.show = Show::Still;
+        recipe.directions = Directions::Four;
+        let names: Vec<String> = recipe.clips(|_| 0.0).into_iter().map(|c| c.name).collect();
+        assert_eq!(names, ["down", "right", "up", "left"]);
+        recipe.show = Show::Turn {
+            pictures: 6,
+            pictures_per_second: 8.0,
+        };
+        assert_eq!((recipe.count(), recipe.clips(|_| 0.0).len()), (6, 1));
     }
 
     #[test]
@@ -474,10 +625,10 @@ mod tests {
         assert!(twice.contains("Two animations are called Idle"), "{twice}");
         let many = problem(|recipe| {
             recipe.show = Show::Turn {
-                pictures: 500,
+                pictures: 900,
                 pictures_per_second: 10.0,
             };
         });
-        assert!(many.contains("500"), "{many}");
+        assert!(many.contains("900"), "{many}");
     }
 }

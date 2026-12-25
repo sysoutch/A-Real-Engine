@@ -274,6 +274,18 @@ impl Project {
 
     pub fn load_asset(&self, world: &mut World, kind: AssetKind, name: &str) -> Result<(), String> {
         let bytes = self.read(name)?;
+        self.load_content(world, kind, name, bytes)
+    }
+
+    /// The same for a file whose content is known already. Does nothing for
+    /// materials: they need everything else first.
+    pub fn load_content(
+        &self,
+        world: &mut World,
+        kind: AssetKind,
+        name: &str,
+        bytes: Vec<u8>,
+    ) -> Result<(), String> {
         load_bytes(world, &self.settings, kind, name, bytes)
     }
 
