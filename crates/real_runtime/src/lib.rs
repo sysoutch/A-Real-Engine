@@ -4,11 +4,13 @@
 mod animation;
 mod components;
 pub mod footsteps;
+mod images;
 mod interface;
 mod loading;
 mod material;
 mod melt;
 mod model;
+mod nav;
 mod pack;
 mod parts;
 mod plants;
@@ -16,14 +18,17 @@ mod project;
 mod script;
 mod terrain;
 mod theme;
+mod tiles;
 mod tires;
 mod ui_parts;
 mod vehicles;
 
 pub use footsteps::{Footsteps, StepGround};
+pub use images::use_image_settings;
 pub use material::MaterialFile;
 pub use melt::{Aim, MeltWeapon, MeltWeaponKind};
 pub use model::{add_model, full_name, low_poly_name, MeshCollider, MeshShape};
+pub use nav::{look_at_scene, stand_in_scene};
 pub use pack::{
     open_pack, open_pack_bytes, pack_of_program, read_pack, write_pack, Files, COMPILED_FOLDER,
     PACK_END,
@@ -32,10 +37,11 @@ pub use parts::{only_in_models, parts_of_models};
 pub use project::{
     add_files, open, pack_file, read_materials, AssetKind, Platform, Project, ProjectSettings,
     CSHARP_END, JAVASCRIPT_END, MATERIAL_END, NODES_END, PREFAB_END, SCENE_END, SCRIPT_END,
-    SHADER_END, SPRITE_END, TERRAIN_END, TYPESCRIPT_END,
+    SHADER_END, SPRITE_END, TERRAIN_END, TILEMAP_END, TILESET_END, TYPESCRIPT_END,
 };
 pub use terrain::BUILTIN_TERRAIN;
 pub use theme::{use_theme, ThemeFile};
+pub use tiles::BUILTIN_TILEMAP;
 pub use tires::TireMarks;
 pub use ui_parts::theme_sample;
 pub use ui_parts::{find_part, parts, Part};
@@ -61,13 +67,26 @@ pub fn plugin(app: &mut App) {
         .add_plugin(loading::plugin)
         .add_plugin(script::plugin)
         .add_plugin(terrain::plugin)
+        .add_plugin(tiles::plugin)
         .add_plugin(melt::plugin)
+        .add_plugin(nav::plugin)
         .add_plugin(interface::plugin)
         .add_plugin(ui_parts::plugin)
         .add_plugin(animation::plugin);
     components::register(&mut app.world.resource_mut());
     add_builtin_assets(&mut app.world);
     melt::add_builtin_assets(&mut app.world);
+}
+
+/// Everything that lets a [`real_vehicles::Car`] or an airplane drive among solid
+/// trees and leave marks, for games in Rust without scenes and scripts. It is
+/// part of [`plugin`], so add only one of both.
+pub fn driving(app: &mut App) {
+    app.add_plugin(real_physics::plugin)
+        .add_plugin(real_particles::plugin)
+        .add_plugin(plants::plugin)
+        .add_plugin(tires::plugin)
+        .add_plugin(vehicles::plugin);
 }
 
 /// Names of the materials that come with the engine.

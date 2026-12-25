@@ -6,7 +6,8 @@ use real_engine::prelude::*;
 use real_ui::*;
 use real_vehicles::{Car, CarKind, Ship, Stripes};
 
-use super::Maker;
+use super::controls::Pedal;
+use super::{Doing, Maker};
 
 pub(super) const PAINTS: [u32; 12] = [
     0xd02a1e, 0xf07a18, 0xf4c21c, 0x86b82c, 0x1f7040, 0x19a3a3, 0x4aa6e6, 0x2453b4, 0x6e42a8,
@@ -81,17 +82,24 @@ pub(super) enum Control {
     Pirate,
     Details,
     Surprise,
+    /// The player drives, or stops.
     Drive,
+    /// It goes around by itself, or stops.
+    Round,
+    /// Back onto the wheels.
+    Upright,
     Fold,
 }
 
 /// What the bot does when there is no interface to press.
-pub(super) const NAMED: [(&str, Control); 5] = [
+pub(super) const NAMED: [(&str, Control); 7] = [
     ("Off-road", Control::Kind(CarKind::OffRoad)),
     ("Van", Control::Kind(CarKind::Van)),
     ("Kart", Control::Kind(CarKind::Kart)),
+    ("Sports", Control::Kind(CarKind::Sports)),
     ("Surprise me", Control::Surprise),
     ("Drive", Control::Drive),
+    ("Watch", Control::Round),
 ];
 
 /// The number that a slider shows.
@@ -102,9 +110,12 @@ pub(super) struct Value(Amount);
 #[derive(Component)]
 pub(super) struct Title(bool);
 
-/// Only there until the visitor has looked around.
+/// Only there until the visitor has looked around, or has driven for a while.
 #[derive(Component)]
 pub(super) struct Help;
+
+/// How long the player is told how to drive, in seconds.
+const HELPS: f32 = 9.0;
 
 impl Amount {
     /// From the least to the most, and the step between two values.
@@ -204,10 +215,19 @@ impl Control {
             Self::Details if maker.at_sea => maker.ship.seed = maker.ship.seed % 9999 + 1,
             Self::Details => maker.car.seed = car.seed % 9999 + 1,
             Self::Surprise => maker.surprise(),
-            Self::Drive => {
-                let index = maker.at_sea as usize;
-                maker.moving[index] = !maker.moving[index];
+            Self::Drive | Self::Round => {
+                let wanted = match self {
+                    Self::Drive => Doing::Driven,
+                    _ => Doing::Round,
+                };
+                let doing = &mut maker.doing[maker.at_sea as usize];
+                *doing = if *doing == wanted {
+                    Doing::Nothing
+                } else {
+                    wanted
+                };
             }
+            Self::Upright => maker.upright = true,
             Self::Slide(_) | Self::Fold => {}
         }
     }
@@ -233,6 +253,9 @@ pub(super) struct Layout {
     /// The size of the window, and whether for fingers.
     now: Option<(u32, u32, bool)>,
     folded: bool,
+    /// Whether the player drives, and whether the panel was folded before that.
+    driven: bool,
+    was_folded: bool,
     pub root: Option<Entity>,
     list: Option<Entity>,
     /// The part of the picture that stays free, from its top left at 0 to 1.
@@ -243,6 +266,18 @@ impl Layout {
     pub fn fold(&mut self) {
         self.folded = !self.folded;
         self.now = None;
+    }
+
+    /// Makes room for the road while the player drives.
+    pub fn drive(&mut self, on: bool) {
+        if self.driven == on {
+            return;
+        }
+        if on {
+            self.was_folded = self.folded;
+        }
+        self.folded = on || self.was_folded;
+        (self.driven, self.now) = (on, None);
     }
 
     /// Arranged anew instead of the old one, which is then gone.
@@ -279,6 +314,8 @@ pub(super) struct Sheet<'w> {
     /// Units of the interface for one of them.
     pub unit: f32,
     pub fingers: bool,
+    /// Whether keys can choose the buttons.
+    keyboard: bool,
     /// How high a row is.
     row: f32,
     letters: f32,
@@ -290,6 +327,14 @@ pub(super) struct Sheet<'w> {
 const GAP: f32 = 6.0;
 
 impl Sheet<'_> {
+    /// A button of the panel, which is on screen while the game goes on.
+    fn button(&self) -> UiButton {
+        UiButton {
+            keyboard: self.keyboard,
+            ..Default::default()
+        }
+    }
+
     pub fn add(
         &mut self,
         parent: Entity,
@@ -374,7 +419,7 @@ impl Sheet<'_> {
             };
             let text = self.words(words, self.letters, Anchor::Center);
             let look = UiStyle::new(UiLook::Secondary);
-            let parts = (*control, look, UiButton::default(), text);
+            let parts = (*control, look, self.button(), text);
             let button = self.add(list, words, element, parts);
             if !icon.is_empty() {
                 let icon = self.icon(icon, self.letters * 1.3);
@@ -402,7 +447,7 @@ impl Sheet<'_> {
         let parts = (
             Control::Slide(amount),
             UiStyle::new(UiLook::Slider),
-            UiButton::default(),
+            self.button(),
             bar,
         );
         self.add(row, &format!("{words} slider"), element, parts);
@@ -418,10 +463,11 @@ impl Sheet<'_> {
 
     fn switch(&mut self, words: &str, control: Control) {
         let row = self.row(words, self.row);
+        let button = self.button();
         self.world.entity_mut(row).insert((
             control,
             UiStyle::new(UiLook::Text),
-            UiButton::default(),
+            button,
             UiToggle::default(),
         ));
         self.label(row, words);
@@ -453,7 +499,7 @@ impl Sheet<'_> {
                 };
                 let parts = (
                     Control::Color(covered, index),
-                    UiButton::default(),
+                    self.button(),
                     UiPanel {
                         color: hex(*color),
                         corner: 8.0 * self.unit,
@@ -547,7 +593,7 @@ pub(super) fn arrange(world: &mut World) {
         return;
     }
     layout.now = now;
-    let folded = layout.folded;
+    let (folded, driven) = (layout.folded, layout.driven);
     let old = (layout.root.take(), layout.list.take());
     let scrolled = (old.1)
         .and_then(|list| world.get::<UiScroll>(list))
@@ -573,6 +619,8 @@ pub(super) fn arrange(world: &mut World) {
         world,
         unit,
         fingers,
+        // The arrow keys and Space drive now.
+        keyboard: !driven,
         row: if fingers { 44.0 } else { 36.0 },
         letters: 15.0,
         list: root,
@@ -670,53 +718,14 @@ pub(super) fn arrange(world: &mut World) {
         high = ((inside + button + 8.0) * 2.0 + sheet.high + 4.0).min(room);
     }
 
-    // What matters most is always there.
-    let element = UiElement {
-        anchor: Anchor::Bottom,
-        position: Vec2::new(0.0, -inside),
-        size: Vec2::new(-inside * 2.0, button),
-        fill: Vec2::new(1.0, 0.0),
-        ..Default::default()
-    };
-    let foot = sheet.add(panel, "Foot", element, ());
-    let aside = if folded { button + GAP } else { 0.0 };
-    for (control, name, icon, anchor, part) in [
-        (
-            Control::Surprise,
-            "Surprise me",
-            "dice-five",
-            Anchor::Left,
-            0.58,
-        ),
-        (Control::Drive, "Drive", "play", Anchor::Right, 0.42),
-    ] {
-        let is_drive = control == Control::Drive;
-        let element = UiElement {
-            anchor,
-            position: Vec2::new(if is_drive { -aside } else { 0.0 }, 0.0),
-            size: Vec2::new(-GAP * 0.5 - aside * part, 0.0),
-            fill: Vec2::new(part, 1.0),
-            padding: Vec2::new(6.0, 0.0),
-            ..Default::default()
-        };
-        let look = if is_drive {
-            UiLook::Secondary
-        } else {
-            UiLook::Primary
-        };
-        let parts = (
-            control,
-            UiStyle::new(look),
-            UiButton::default(),
-            sheet.words(name, 16.0, Anchor::Center),
-            sheet.icon(icon, 21.0),
-        );
-        sheet.add(foot, name, element, parts);
+    let pedals = driven && folded && fingers;
+    let wide = if folded && !upright { 400.0 } else { wide };
+    if pedals {
+        // Fingers need the lower edge for driving.
+        sheet.world.despawn(panel);
+    } else {
+        foot(&mut sheet, panel, (wide, button, inside), upright, folded);
     }
-    if folded {
-        fold_button(&mut sheet, foot, button, upright, true);
-    }
-    let wide = if folded && !upright { 330.0 } else { wide };
     if let Some(mut element) = sheet.world.get_mut::<UiElement>(panel) {
         element.size = Vec2::new(wide, high) * unit;
         let y = match (upright, folded) {
@@ -729,13 +738,27 @@ pub(super) fn arrange(world: &mut World) {
 
     // The name, and what one can do.
     let left = if upright { 16.0 } else { 20.0 };
-    let title = if upright || size.y < 480.0 {
+    let title = if pedals {
+        20.0
+    } else if upright || size.y < 480.0 {
         24.0
     } else {
         30.0
     };
     let dark = hex(0x10202c);
-    for (is_note, y, letters) in [(false, 14.0, title), (true, 18.0 + title * 1.2, 15.0)] {
+    // While driving it is the speed that counts.
+    let note = if driven { 22.0 } else { 15.0 };
+    // On narrow phones the buttons leave room for the speed only, and the name
+    // goes below them.
+    let lines = match pedals && upright {
+        true => [(false, 58.0, 16.0), (true, 16.0, 26.0)],
+        false => [(false, 14.0, title), (true, 18.0 + title * 1.2, note)],
+    };
+    let below_lines = match pedals && upright {
+        true => 88.0,
+        false => 29.0 + title * 1.2 + note,
+    };
+    for (is_note, y, letters) in lines {
         let element = UiElement {
             anchor: Anchor::TopLeft,
             position: Vec2::new(left, y),
@@ -748,13 +771,22 @@ pub(super) fn arrange(world: &mut World) {
         text.font = sheet.world.resource::<Assets<Font>>().find(MEDIUM);
         sheet.add(root, "Title", element, (Title(is_note), text));
     }
-    let help = match fingers {
-        true => "Drag to look around, pinch to come closer",
-        false => "Drag to look around, scroll to come closer",
+    let (help, icon) = match (driven, fingers, at_sea) {
+        (true, true, _) => ("Drag the picture to look around", "hand-swipe-left"),
+        (true, _, false) => ("Arrows or WASD to drive, Space to drift", "keyboard"),
+        (true, _, true) => ("Arrows or WASD to sail, Space for the anchor", "keyboard"),
+        (_, true, _) => (
+            "Drag to look around, pinch to come closer",
+            "hand-swipe-left",
+        ),
+        _ => (
+            "Drag to look around, scroll to come closer",
+            "hand-swipe-left",
+        ),
     };
     let element = UiElement {
         anchor: Anchor::TopLeft,
-        position: Vec2::new(left - 2.0, 44.0 + title * 1.2),
+        position: Vec2::new(left - 2.0, below_lines),
         size: Vec2::new(0.0, 30.0),
         padding: Vec2::new(10.0, 0.0),
         ..Default::default()
@@ -768,16 +800,25 @@ pub(super) fn arrange(world: &mut World) {
         },
         UiFade::default(),
         sheet.words(help, 14.0, Anchor::Center),
-        sheet.icon("hand-swipe-left", 18.0),
+        sheet.icon(icon, 18.0),
     );
     sheet.add(root, "Help", element, parts);
     // Beside the panel if that is at the top right.
     let beside = if upright || folded { 0.0 } else { wide + 8.0 };
     super::pause::add(&mut sheet, root, edge + beside);
+    if pedals {
+        strip(&mut sheet, root, edge);
+        let small = (size.x / 390.0).clamp(0.8, 1.0);
+        let low = if upright { below + 12.0 } else { 14.0 };
+        self::pedals(&mut sheet, root, at_sea, upright, (small, low));
+    }
 
     let mut layout = world.resource_mut::<Layout>();
     layout.root = Some(root);
     layout.free = match (upright, folded) {
+        // Pedals cover only the corners.
+        (true, true) if pedals => (Vec2::ZERO, Vec2::new(1.0, 1.0 - 170.0 / size.y)),
+        _ if pedals => (Vec2::ZERO, Vec2::ONE),
         (true, _) => {
             let low = 1.0 - (below + high) / size.y;
             (Vec2::new(0.0, 96.0 / size.y), Vec2::new(1.0, low))
@@ -785,6 +826,180 @@ pub(super) fn arrange(world: &mut World) {
         (_, true) => (Vec2::ZERO, Vec2::new(1.0, 1.0 - high / size.y)),
         _ => (Vec2::ZERO, Vec2::new(1.0 - (wide + edge) / size.x, 1.0)),
     };
+}
+
+/// The buttons below the settings, which are always there.
+fn foot(
+    sheet: &mut Sheet,
+    panel: Entity,
+    (wide, button, inside): (f32, f32, f32),
+    upright: bool,
+    folded: bool,
+) {
+    let element = UiElement {
+        anchor: Anchor::Bottom,
+        position: Vec2::new(0.0, -inside),
+        size: Vec2::new(-inside * 2.0, button),
+        fill: Vec2::new(1.0, 0.0),
+        ..Default::default()
+    };
+    let foot = sheet.add(panel, "Foot", element, ());
+    let aside = if folded { button + GAP } else { 0.0 };
+    let room = wide - inside * 2.0 - aside - GAP * 2.0;
+    // Narrow phones have no room for pictures beside the words.
+    let (icons, letters) = if room < 282.0 {
+        (false, 15.0)
+    } else {
+        (true, 16.0)
+    };
+    let mut from = 0.0;
+    for (control, name, icon, part) in [
+        (Control::Surprise, "Surprise me", "dice-five", 0.44),
+        (Control::Drive, "Drive", "steering-wheel", 0.28),
+        (Control::Round, "Watch", "eye", 0.28),
+    ] {
+        let element = UiElement {
+            anchor: Anchor::Left,
+            position: Vec2::new(from, 0.0),
+            size: Vec2::new(room * part, 0.0),
+            fill: Vec2::new(0.0, 1.0),
+            padding: Vec2::new(4.0, 0.0),
+            ..Default::default()
+        };
+        from += room * part + GAP;
+        // The one that most visitors want stands out.
+        let look = match control {
+            Control::Drive => UiLook::Primary,
+            _ => UiLook::Secondary,
+        };
+        let parts = (
+            control,
+            UiStyle::new(look),
+            sheet.button(),
+            sheet.words(name, letters, Anchor::Center),
+        );
+        let made = sheet.add(foot, name, element, parts);
+        if icons {
+            let icon = sheet.icon(icon, 20.0);
+            sheet.world.entity_mut(made).insert(icon);
+        }
+    }
+    if folded {
+        fold_button(sheet, foot, button, upright, true);
+    }
+}
+
+/// Small round buttons beside the one for the menu, for fingers that drive.
+fn strip(sheet: &mut Sheet, root: Entity, edge: f32) {
+    let size = 44.0;
+    for (index, (control, name, icon)) in [
+        (Control::Drive, "Drive", "stop"),
+        (Control::Fold, "Fold", "sliders-horizontal"),
+        (Control::Upright, "Upright", "arrow-counter-clockwise"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let element = UiElement {
+            anchor: Anchor::TopRight,
+            position: Vec2::new(-edge - (size + GAP) * (index + 1) as f32, 10.0),
+            size: Vec2::splat(size),
+            ..Default::default()
+        };
+        let parts = (
+            control,
+            UiStyle::new(UiLook::Secondary),
+            round(sheet, size),
+            sheet.button(),
+            UiIcon {
+                filled: control != Control::Fold,
+                ..sheet.icon(icon, 22.0)
+            },
+        );
+        sheet.add(root, name, element, parts);
+    }
+}
+
+/// The look of a round button.
+pub(super) fn round(sheet: &Sheet, size: f32) -> UiTheme {
+    UiTheme {
+        corner: size * 0.5 * sheet.unit,
+        ..sheet.world.resource::<GameTheme>().0.clone()
+    }
+}
+
+/// What fingers drive with: the thumb at the left steers, the one at the right
+/// is for the pedals.
+fn pedals(sheet: &mut Sheet, root: Entity, at_sea: bool, upright: bool, sizes: (f32, f32)) {
+    let (small, low) = sizes;
+    // The bar of the website is at the left below.
+    let left = if upright { low } else { 100.0 };
+    let hold = if at_sea { "anchor" } else { "tire" };
+    let gap = 10.0 * small;
+    let (arrow, gas) = (68.0 * small, 78.0 * small);
+    for (pedal, name, icon, size, at) in [
+        (
+            Pedal::Left,
+            "Left",
+            "arrow-fat-left",
+            arrow,
+            Vec2::new(12.0, left),
+        ),
+        (
+            Pedal::Right,
+            "Right",
+            "arrow-fat-right",
+            arrow,
+            Vec2::new(12.0 + arrow + gap, left),
+        ),
+        (
+            Pedal::Ahead,
+            "Ahead",
+            "arrow-fat-up",
+            gas,
+            Vec2::new(-12.0, low),
+        ),
+        (
+            Pedal::Back,
+            "Back",
+            "arrow-fat-down",
+            arrow,
+            Vec2::new(-12.0 - gas - gap, low),
+        ),
+        (
+            Pedal::Hold,
+            "Handbrake",
+            hold,
+            arrow,
+            Vec2::new(-12.0 - (gas - arrow) * 0.5, low + gas + gap),
+        ),
+    ] {
+        let element = UiElement {
+            anchor: match at.x > 0.0 {
+                true => Anchor::BottomLeft,
+                false => Anchor::BottomRight,
+            },
+            position: at * Vec2::new(1.0, -1.0),
+            size: Vec2::splat(size),
+            ..Default::default()
+        };
+        // One sees the road through them.
+        let usual = round(sheet, size);
+        let look = UiTheme {
+            raised: hex(0x14202a).with_w(0.62),
+            line: Vec4::new(1.0, 1.0, 1.0, 0.45),
+            border: 1.5 * sheet.unit,
+            ..usual
+        };
+        let button = UiButton {
+            keyboard: false,
+            pressed_color: Vec4::new(1.0, 0.8, 0.2, 0.45),
+            ..Default::default()
+        };
+        let icon = sheet.icon(icon, size * 0.46);
+        let style = UiStyle::new(UiLook::Secondary);
+        sheet.add(root, name, element, (pedal, style, look, button, icon));
+    }
 }
 
 fn fold_button(sheet: &mut Sheet, parent: Entity, size: f32, upright: bool, folded: bool) {
@@ -801,7 +1016,7 @@ fn fold_button(sheet: &mut Sheet, parent: Entity, size: f32, upright: bool, fold
     let parts = (
         Control::Fold,
         UiStyle::new(UiLook::Secondary),
-        UiButton::default(),
+        sheet.button(),
         UiIcon {
             filled: false,
             ..sheet.icon(icon, 22.0)
@@ -856,12 +1071,22 @@ pub(super) fn show(world: &mut World) {
                             control != Control::Rack || maker.car.kind != CarKind::Kart;
                     }
                 }
-                Control::Drive => {
-                    let moving = maker.moving[maker.at_sea as usize];
-                    let words = match (moving, maker.at_sea) {
-                        (true, _) => "Stop",
-                        (_, true) => "Sail",
+                Control::Drive | Control::Round => {
+                    let wanted = match control {
+                        Control::Drive => Doing::Driven,
+                        _ => Doing::Round,
+                    };
+                    let goes = maker.doing[maker.at_sea as usize] == wanted;
+                    let words = match (goes, wanted, maker.at_sea) {
+                        (true, ..) => "Stop",
+                        (_, Doing::Round, _) => "Watch",
+                        (.., true) => "Sail",
                         _ => "Drive",
+                    };
+                    let usual = if wanted == Doing::Round {
+                        "eye"
+                    } else {
+                        "steering-wheel"
                     };
                     if let Some(mut text) = entity.get_mut::<UiText>() {
                         if text.text != words {
@@ -869,10 +1094,10 @@ pub(super) fn show(world: &mut World) {
                         }
                     }
                     if let Some(mut icon) = entity.get_mut::<UiIcon>() {
-                        icon.name = if moving { "stop" } else { "play" }.into();
+                        icon.name = if goes { "stop" } else { usual }.into();
                     }
                 }
-                Control::Details | Control::Surprise | Control::Fold => {}
+                Control::Details | Control::Surprise | Control::Upright | Control::Fold => {}
                 _ => {
                     // Quieter than the one button that most visitors want.
                     if on && !entity.contains::<UiTheme>() {
@@ -886,13 +1111,29 @@ pub(super) fn show(world: &mut World) {
         for (value, mut text) in world.query::<(&Value, &mut UiText)>().iter_mut(world) {
             text.text = value.0.words(maker);
         }
-        let titles = titles(maker);
+        let mut titles = titles(maker);
+        if maker.is_driven() {
+            let speed = maker.going.length();
+            titles[1] = match maker.at_sea {
+                true => format!("{:.0} knots", speed * 1.944),
+                false => format!("{:.0} km/h", speed * 3.6),
+            };
+        }
         for (title, mut text) in world.query::<(&Title, &mut UiText)>().iter_mut(world) {
             text.text.clone_from(&titles[title.0 as usize]);
         }
+        // The menu lies where the thumbs are.
+        let paused = world.resource::<Time>().paused;
+        let mut pedals = world.query_filtered::<&mut UiElement, With<Pedal>>();
+        for mut pedal in pedals.iter_mut(world) {
+            pedal.visible = !paused;
+        }
         let mut help = world.query_filtered::<&mut UiElement, With<Help>>();
         for mut help in help.iter_mut(world) {
-            help.visible = !maker.touched;
+            help.visible = match maker.is_driven() {
+                true => maker.drives < HELPS,
+                false => !maker.view.touched && !maker.away,
+            };
         }
     });
 }

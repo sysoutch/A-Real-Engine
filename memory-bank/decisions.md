@@ -62,9 +62,37 @@
 | Endless loops | A script that takes 1 000 000 steps in one frame is stopped, with the node's name | The editor and the game never hang |
 | Node scripts for presets | Only "Jump and run" with one camera, in 2D and 3D. A test plays them next to those in Lua | The others need tables and modules, which would make graphs that nobody can read |
 | Going public | On GitHub as `sysoutch/A-Real-Engine`. Made public on 2026-12-22, before Coin rush shipped, because the owner wanted releases built there | One launch with a playable game, the website and the code |
+| Updates from within the editor | The editor downloads the setup from the releases on GitHub with `curl`, compares size and SHA-256 with `latest.json` on the website, and lets the setup replace the files. See below | The setup did all of that already. No network library, and no program of our own that patches files |
 | Scripts from Unity | A layer in the namespace `UnityEngine` inside the engine's own library, written from scratch. Only files that say `using UnityEngine;` see it. What is missing stays as a name whose error says what to write instead | No package to install, and scripts without that line do not change. A script that compiles and does nothing would be worse than an error |
 | Forward in scripts from Unity | Unity is left-handed with forward +Z, the engine right-handed with forward -Z. The layer mirrors Z wherever a script reads or writes: places and directions (x, y, -z), turns (-x, -y, z), sizes not | Both kinds of numbers stay right in their own world: `transform.forward` is where a model faces, and no script needs a changed sign. Not mirroring would have made every model walk backwards |
 | Ground to dig in | Our own volume of densities with surface nets, in blocks | Heights alone cannot have caves or arches. Surface nets give smooth ground with few triangles and need no tables. No new library was needed |
+| Compressed textures | The engine compresses images itself when a game shows them (`render/blocks`): BC7 and BC5 for computers, ASTC with EAC for phones, ETC2 for older ones. In a window the exact image shows first, and the compressed one takes its place from the background | Blocks in the exported pack would be 3 to 8 times larger than the JPEG and PNG files they come from, and every kind of card needs its own, so a download would grow a lot. Loading does not get longer this way, and no cache takes room on the disk. The price is a few seconds of work in the background after a start in a browser, and that memory falls only then. The quick encoders lose a little more than slow ones: 36 to 43 dB for colors. No crate for it was needed |
+| Tilemaps | Maps are text with a sign per tile. Blocks of 64 by 64 tiles are one rectangle each, and the graphics card looks up the tiles | Good to read and compare in git. No lines between tiles at any zoom, few draw calls, and changing a tile sends one small image |
+| Edges of tiles | By neighbors, best from 5 cells that are cut into quarters; also 16 or 47 cells | The least to draw for people who make their own tiles |
+| Pathfinding | Our own layered grid in tiles of 32 cells, turned into rectangles with openings between them. A* over the rectangles, then the shortest line through the openings. Others are avoided with reciprocal velocities (ORCA) | No new library. A tile is worked out alone, so a door or a tunnel only costs the tiles around it, in the background. Rectangles are simpler than polygons, and the line through the openings hides that they are straight |
+| Ground for each size of figure | One mesh for each radius, height, step and slope, made around where agents are and want to go | The distance to walls is already in it, so ways need no checks for width. Games have few sizes |
+| Games from the side | No pathfinding for them | They need jumps worked out from the figure's strength, which is another problem |
+
+## What protects updates, and what does not
+
+- Only https, also where GitHub sends on to. The address is built from the version (digits and dots only) and the fixed
+  name of the repository. An address in `latest.json` would be ignored.
+- The file has to have the size and the SHA-256 that arealengine.com names. It is checked after the download and again right
+  before it runs, and stays closed to others in between. What does not match is deleted and never runs.
+- Hash and file come from two places. Who takes over only GitHub or only the website cannot make editors run a program of
+  their own: a file changed on GitHub does not match, and a changed hash fits no file there. The worst is a wrong text or no
+  update. `update.mjs` also stops if GitHub's own count of the hash and the workflow's file disagree.
+- Nothing is downloaded or installed without a click. Finished programs know no other server: the variables `REAL_TEST_…`
+  exist only in builds with debug assertions, and `installer/build.ps1` stops if it finds them.
+- **Not protected:** who controls both GitHub and the website, or the computer that builds and deploys, can give out
+  anything. A program that already runs as the user could change the installed files anyway. An older release cannot
+  be forced on anyone, but somebody who holds back `latest.json` can hide a new one.
+- **No signature.** Windows does not know the publisher and may warn about a setup downloaded with a browser. A
+  signature would close the gap above if its key lay in neither place. Two ways: a code signing certificate for
+  Windows (a yearly fee or a service such as Azure Trusted Signing, with a checked identity whose name is public), which also
+  ends the warning; or a key pair of our own (Ed25519), free: the public half in the editor, the private half offline with
+  the owner, who signs `latest.json` by hand for each release. The second needs a small library or Windows' own functions,
+  and a plan for a lost key.
 
 ## Conventions
 

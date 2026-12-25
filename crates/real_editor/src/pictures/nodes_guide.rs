@@ -115,10 +115,10 @@ impl Film<'_> {
         self.robot.button(false);
         self.robot.hand = Some(false);
         self.rest(8)?;
-        self.choose(words)
+        self.choose_node(words)
     }
 
-    fn choose(&mut self, words: &str) -> Result<u32, String> {
+    fn choose_node(&mut self, words: &str) -> Result<u32, String> {
         self.letters(words)?;
         self.robot.press(Key::Enter, Modifiers::NONE);
         self.rest(8)?;
@@ -158,7 +158,7 @@ pub(super) fn pictures(robot: &mut Robot, folder: &Path) -> Done {
     film.glide(begin, 16)?;
     film.robot.right_click(begin);
     film.rest(10)?;
-    let touch = film.choose("touch")?;
+    let touch = film.choose_node("touch")?;
     let sound = film.wire(&format!("leave {touch} then"), vec2(90.0, 50.0), "play")?;
     film.click(&format!("field {sound} sound"))?;
     film.letters("coin")?;

@@ -424,6 +424,12 @@ fn set_image(
         clear_dark(&mut image);
     }
     asset(world, images, id, image);
+    // What a script draws shows exactly as it was drawn.
+    if let Some(&handle) = shown(world).images.get(&id) {
+        world
+            .get_resource_or_insert_with(ImageCompression::default)
+            .keep_exact(handle, true);
+    }
 }
 
 fn bone_name(index: usize) -> String {

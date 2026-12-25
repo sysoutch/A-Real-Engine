@@ -53,6 +53,11 @@ for how to write scripts. Arguments in brackets can be left out.
 - `melt.reset([object])`: Makes an object whole and cold again, or everything
 - `melt.target(weapon)`: What a weapon that fires hits right now, or nil: a table with `object`, `point`, `normal`, `distance` and `melts`, which is true for something Meltable
 - `melt.temperature(place)`: How hot a Meltable thing is at a place: 0 is cold, rock softens at 1.5, 3 is white hot
+- `nav.nearest(place, [distance], [options])`: The closest place where a figure can stand, at most `distance` (5) meters away, or nil. The options are those of nav.path
+- `nav.path(from, to, [options])`: The way from one place to another around everything solid, or nil if there is no ground close to one of them: a table with `points`, the corners from start to end, `length` in meters, and `complete`, which is false when the way ends as close as one gets. Options say for whom: `agent`, an object with a NavAgent, or `radius`, `height` and `step`. Without them, it is for the first NavAgent of the scene
+- `nav.random(place, [distance], [options])`: Some place that can be reached from another one, at most `distance` (10) meters away, or nil. For figures that wander about. The options are those of nav.path
+- `nav.ray(from, to, [options])`: Walks straight from one place towards another and gives where a wall or an edge stops it, or nil if nothing does. The options are those of nav.path
+- `nav.ready()`: Whether everything is worked out. After changes, that takes a moment, and until then figures walk by what was there before
 - `particles.play(effect, place, [options])`: Shows `"fire"`, `"embers"`, `"smoke"`, `"sparks"`, `"explosion"`, `"snow"`, `"rain"`, `"splash"`, `"magic"`, `"glitter"`, `"confetti"` or `"dust"` once. Options: `scale`
 - `physics.at(place)`: A list of the objects with a collider around a point, for example under the mouse
 - `physics.near(place, radius, [ignore])`: A list of the objects with a collider that reach into a ball or circle
@@ -90,6 +95,17 @@ for how to write scripts. Arguments in brackets can be left out.
 - `terrain.restore(changes)`: Brings back what terrain.changes gave
 - `terrain.smooth(place, radius, [seconds])`: Takes bumps and edges away, as a brush does that is held there for some seconds (0.25)
 - `terrain.tunnel(from, to, radius, [rough])`: Digs a round tunnel between two places. Gives how many cubic meters went away
+- `tiles.center(place)`: The middle of the tile at a place, also where none is, or nil without a Tilemap
+- `tiles.changes()`: Everything that scripts changed about the tiles since the scene started, as text. Keep it with save.write
+- `tiles.fill(from, to, tile, [layer])`: Puts a tile into every place between two corners. Nil takes them away. Gives how many changed
+- `tiles.find(tile, [layer])`: The middle of every tile with this name, however it is turned. For coins, doors and enemies that are painted into the level
+- `tiles.get(place, [layer])`: The name of the tile of a Tilemap at a place, such as "grass" or "slope, mirrored", or nil. Without a layer it is the one in front
+- `tiles.is_solid(place)`: Whether figures cannot go there because of a tile
+- `tiles.remove(place, [radius], [layer])`: Takes away the tile there, or all whose middle is not farther away than the radius. Without a layer it is from all that figures touch. Gives how many went away
+- `tiles.reset()`: Undoes everything that scripts changed about the tiles since the scene started
+- `tiles.restore(changes)`: Brings back what tiles.changes gave
+- `tiles.set(place, tile, [layer])`: Puts a tile there, by its name in the tileset. "slope, mirrored", "slope, turned" and "slope, upside down" turn it. Nil takes it away. Without a layer it goes into the one that figures stand on. Gives whether anything changed
+- `tiles.size()`: How wide and high a tile is in the world, or nil without a Tilemap
 - `time.delta()`: Seconds since the last frame
 - `time.now()`: Seconds since the game started
 - `time.set_speed(speed)`: 1 is normal, 0.5 is slow motion, 0 stops everything
@@ -105,6 +121,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object.air_speed (read only)`: How fast an object with PlanePhysics flies, in meters per second
 - `object.animation (read only)`: The name of the animation or state that is shown, or nil
 - `object.animations (read only)`: A list of the names that `play` knows
+- `object.arrived (read only)`: Whether an object with a NavAgent came to its goal
 - `object.bank (read only)`: How far an object with PlanePhysics leans to the right, in degrees
 - `object.car_speed (read only)`: How fast an object with CarPhysics drives, in meters per second. Below zero when it backs up
 - `object.children (read only)`: A list of the objects that belong to it
@@ -137,6 +154,8 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object.value`: How full a UiBar is, from 0 to 1
 - `object.velocity`: The speed in meters per second along X, Y and Z
 - `object.visible`: Whether an interface element and everything inside is shown
+- `object.walking (read only)`: Whether an object with a NavAgent is on its way to a goal
+- `object.way_left (read only)`: How many meters an object with a NavAgent still has to walk
 - `object.world_position`: The place in the world, whatever its parent is
 - `object.writing`: Whether the player writes in this UiField
 
@@ -153,6 +172,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object:get_shader(name)`: A value of the shader file that the object's material names
 - `object:keep()`: Keeps the object and everything inside when another scene is loaded
 - `object:look_at(place)`: Turns towards a place in the world
+- `object:pause_walking(on)`: Stands still, or walks on to the same goal
 - `object:play(animation, [options])`: Changes to an animation of the object or of what belongs to it. Does nothing if it is playing already. Options: `fade` in seconds, `speed`, `loop` and `restart`
 - `object:play_over(animation, [options])`: Plays an animation on top of the current one, such as waving while walking. Options: `part` (only move this part of the model and what hangs on it), `fade`, `speed` and `loop`
 - `object:push(impulse)`: Gives a body a single push. Heavier ones move less
@@ -162,11 +182,14 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object:set_shader(name, [value])`: Changes a value of the shader file that the object's material names, only for this object and everything inside it: `object:set_shader("fill", 0.5)`. Takes a number, a vector, a list of numbers, or for colors also `"#c2410c"`. Without a value it is as the material says again
 - `object:set_variable(name, [value])`: Changes a variable of a script made of nodes on the object: `door:set_variable("is open", true)`
 - `object:stop_over()`: Ends what `play_over` started
+- `object:stop_walking()`: Ends what walk_to began, and what its NavAgent follows
 - `object:teleport(place)`: Moves a body somewhere else without touching what is in between, and stops it
 - `object:trigger(value)`: Sets off the rules in AnimationStates that wait for this trigger, for one frame
 - `object:tune(options)`: Changes how the object's AudioSource sounds while it plays. `set` would start it from the beginning. Options: `volume`, `pitch`, `pan`, `paused`, and `restart`, which does start it from the beginning
 - `object:turn(degrees)`: Turns by an angle around its own X, Y and Z
 - `object:variable(name)`: What a variable of a script made of nodes on the object holds, or nil: `door:variable("is open")`
+- `object:walk_state()`: All about an object that walks, or nil without a NavAgent: a table with `walking`, `arrived`, `searching` while its way is worked out, `reachable`, `paused`, `crossing` while it is on a link, `goal`, the place it goes to, `left` in meters, `velocity`, and `points`, the corners that are still ahead
+- `object:walk_to(target, [distance])`: Walks to a place or after an object, around walls and other figures, and stops `distance` meters before it. Then `on_arrive` is called. Uses the object's NavAgent, or gives it one
 
 ## In JavaScript and TypeScript
 
@@ -222,6 +245,11 @@ melt.ray(origin: Vector, direction: Vector, distance?: number | null): { object:
 melt.reset(object?: Entity | null): void
 melt.target(weapon: Entity): { object: Entity | null; point: Vector; normal: Vector; distance: number; melts: boolean } | null
 melt.temperature(place: Vector): number
+nav.nearest(place: Vector, distance?: number | null, options?: { agent?: Entity; radius?: number; height?: number; step?: number }): Vector | null
+nav.path(from: Vector, to: Vector, options?: { agent?: Entity; radius?: number; height?: number; step?: number }): { points: Vector[]; length: number; complete: boolean } | null
+nav.random(place: Vector, distance?: number | null, options?: { agent?: Entity; radius?: number; height?: number; step?: number }): Vector | null
+nav.ray(from: Vector, to: Vector, options?: { agent?: Entity; radius?: number; height?: number; step?: number }): Vector | null
+nav.ready(): boolean
 particles.play(effect: string, place: Vector, options?: { scale?: number }): void
 physics.at(place: Vector): Entity[]
 physics.near(place: Vector, radius: number, ignore?: Entity | null): Entity[]
@@ -259,6 +287,17 @@ terrain.reset(): void
 terrain.restore(changes: string): void
 terrain.smooth(place: Vector, radius: number, seconds?: number): void
 terrain.tunnel(from: Vector, to: Vector, radius: number, rough?: number): number
+tiles.center(place: Vector): Vector | null
+tiles.changes(): string
+tiles.fill(from: Vector, to: Vector, tile: string | null, layer?: string): number
+tiles.find(tile: string, layer?: string): Vector[]
+tiles.get(place: Vector, layer?: string): string | null
+tiles.isSolid(place: Vector): boolean
+tiles.remove(place: Vector, radius?: number | null, layer?: string): number
+tiles.reset(): void
+tiles.restore(changes: string): void
+tiles.set(place: Vector, tile: string | null, layer?: string): boolean
+tiles.size(): Vector | null
 time.delta(): number
 time.now(): number
 time.setSpeed(speed: number): void
@@ -272,6 +311,7 @@ object.active: boolean
 object.airSpeed: number // read only
 object.animation: string | null // read only
 object.animations: string[] // read only
+object.arrived: boolean // read only
 object.bank: number // read only
 object.carSpeed: number // read only
 object.children: Entity[] // read only
@@ -304,6 +344,8 @@ object.up: Vector // read only
 object.value: number
 object.velocity: Vector
 object.visible: boolean
+object.walking: boolean // read only
+object.wayLeft: number // read only
 object.worldPosition: Vector
 object.writing: boolean
 
@@ -318,6 +360,7 @@ object.get(component: string): any
 object.getShader(name: string): number | Vector | number[] | null
 object.keep(): void
 object.lookAt(place: Vector): void
+object.pauseWalking(on: boolean): void
 object.play(animation: string, options?: { fade?: number; speed?: number; loop?: boolean; restart?: boolean }): void
 object.playOver(animation: string, options?: { part?: string; fade?: number; speed?: number; loop?: boolean }): void
 object.push(impulse: Vector): void
@@ -327,9 +370,12 @@ object.setForce(force: Vector): void
 object.setShader(name: string, value?: number | Vector | number[] | string | null): void
 object.setVariable(name: string, value?: any): void
 object.stopOver(): void
+object.stopWalking(): void
 object.teleport(place: Vector): void
 object.trigger(value: string): void
 object.tune(options: { volume?: number; pitch?: number; pan?: number; paused?: boolean; restart?: boolean }): void
 object.turn(degrees: Vector): void
 object.variable(name: string): any
+object.walkState(): { walking: boolean; arrived: boolean; searching: boolean; reachable: boolean; paused: boolean; crossing: boolean; goal: Vector | null; left: number; velocity: Vector; points: Vector[] } | null
+object.walkTo(target: Vector | Entity, distance?: number): void
 ```

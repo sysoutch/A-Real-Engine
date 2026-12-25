@@ -60,6 +60,7 @@ fn look(workspace: &mut Workspace, target: Option<Id>) -> Option<Found> {
             live.follow(document);
             real_terrain::refresh(&mut live.app.world, None);
             real_paths::refresh(&mut live.app.world);
+            real_tiles::refresh(&mut live.app.world);
             live.app.update_transforms();
             live
         }

@@ -6,7 +6,7 @@ This page is written by `cargo run -p real_editor -- --tools docs/assistant-tool
 
 ## editor_status
 
-Says which project and scene the editor shows, whether a prefab is being edited instead of the scene, whether there are unsaved changes, whether the game is running, and what is selected. Call it first.
+Says which project and scene the editor shows, whether a prefab is being edited instead of the scene, whether there are unsaved changes, whether the game is running, what is selected, and whether a newer version of the engine is out. Only the user can install that one. Call it first.
 
 ## editor_close
 
@@ -37,15 +37,22 @@ Makes a new project from one of the editor's presets and opens it. The folder mu
 
 ## project_settings
 
-Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether it is 2D, the fix for mouse jumps in browsers, whether a game in a phone's browser fills the screen from the first touch on (`full_screen_on_phones`), and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.
+Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether images on models are compressed on the graphics card (`compress_images`, a quarter of the memory) and which files are left out (`exact_images`, see image_exact), whether it is 2D, the fix for mouse jumps in browsers, whether a game in a phone's browser fills the screen from the first touch on (`full_screen_on_phones`), and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.
 
 - `change`: Only the fields to change, for example (name: "Racer", platforms: [Desktop, Web]).
+
+## image_exact
+
+Keeps one image, or all images of a model, exactly as they are on the graphics card instead of compressed, or lets them be compressed again. On models, images are compressed: a quarter of the memory, with a loss that is hard to see. Use it if an image shows blocks or wrong colors, such as a chart or thin writing on a sign. Pixel art, sprites, the interface, images below 128 x 128 pixels and images whose sides cannot be divided by 4 are never compressed. Without a file it only says how much memory the images in the view take and which files are kept exact.
+
+- `exact`: true if left out.
+- `file`: An image or model of the project, for example images/sign.png.
 
 ## project_files
 
 Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts, shaders and fonts. Also looks for files that were just written, so call it after adding files to the project folder.
 
-- `kind`: One of: scene, prefab, material, image, model, sound, script, shader, font, sprite, ground.
+- `kind`: One of: scene, prefab, material, image, model, sound, script, shader, font, sprite, ground, tilemap, tileset.
 
 ## project_export
 
@@ -279,6 +286,49 @@ Makes or changes a script made of nodes, and shows it to the user. Only what is 
 - `tidy`: Put all nodes in order. Happens by itself for a new script.
 - `variables`: To add or change. They keep a value for each object.
 
+## nav_agent
+
+Lets objects find their way around walls, up ramps and stairs, through doors, and past each other: enemies, helpers, crowds. Gives them the component NavAgent or changes it. With `follow` they walk after an object at once and without a script; otherwise scripts send them with walk_to. Where they can walk comes from everything solid by itself, and is worked out again where something changes. Not for 2D games seen from the side.
+
+- `acceleration`
+- `avoid`: Whether it steps aside for others.
+- `follow`: The name of the object to walk after. Empty for none.
+- `height`: How low ceilings may be, in meters.
+- `objects`, needed: Numbers or names.
+- `radius`: How much room it needs to each side, in meters. 0.4 for a new one.
+- `slope`: The steepest slope it walks up, in degrees.
+- `speed`: In meters per second. 3.5 for a new one.
+- `step`: The highest step it walks up, in meters.
+- `stop_distance`: How far before the goal it stops, in meters. 0.2 for a new one.
+- `turning`: How quickly it turns to where it walks, in degrees per second. 0 leaves its rotation alone, as in 2D.
+
+## nav_link
+
+Leads figures with a NavAgent where there is no ground between: over a gap, down from a ledge, up a ladder. Both ends have to be on ground where they can stand. Agents take it by themselves when it is the shorter way.
+
+- `both_ways`: false: only from the beginning to the end, for jumping down. true if left out.
+- `cost`: How many meters longer it counts than it is. More makes agents walk around if they can.
+- `from`, needed: Where it begins, on the ground.
+- `height`: How high a jump goes above its higher end, in meters.
+- `kind`: In an arc, straight up like on a ladder, or straight ahead. jump if left out. One of: jump, climb, walk.
+- `name`
+- `to`, needed: Where it ends, on the ground.
+
+## nav_show
+
+Shows in the scene view where figures can walk, as a blue layer with lines around it, together with links and the ways of agents, and says how much ground that is. Look at it with a screenshot when an agent does not get somewhere. Also while the game runs.
+
+- `agent`: For a figure of its size: a number or a name. That of the first agent if left out.
+- `on`: false hides it. true if left out.
+
+## nav_path
+
+Asks for the way between two places: whether there is one, how long it is and around which corners it goes. The scene view shows it. For testing a level: is the key within reach, does the door block the way. Also while the game runs.
+
+- `agent`: For a figure of its size: a number or a name. That of the first agent if left out.
+- `from`, needed: An object, by number or name, or a place [x, y, z].
+- `to`, needed: An object, by number or name, or a place [x, y, z].
+
 ## melt_make
 
 Lets objects with a mesh melt: hit by a weapon from melt_weapon, or by the script functions melt.heat and melt.blast, they glow, run down and get holes that one can see and fall through, and cool down to scorched glass. For rocks, walls, pillars, floors and closed models up to about 10 meters. Costs nothing until something is hot. For a new rock, use objects_create with the kind Meltable rock. For a landscape that is dug, use terrain_make.
@@ -338,9 +388,62 @@ Says how large ground made of volume is, and shows a map of its heights with mar
 - `at`: x, y, z in the world.
 - `object`: Needed only if there is more than one: its number or name.
 
+## tilemap_make
+
+Makes a level painted with tiles, for 2D games: an object with a Tilemap, and a file for its tiles in levels/. Solid tiles are one collider without seams. Without a `tileset` it gets the meadow of the engine, with grass, stone, slopes, planks, water and more. Paint it with tilemap_paint. Use it for the ground, walls and platforms of 2D levels instead of many sprites.
+
+- `layers`: Behind (depth -0.5), Ground (0, solid) and In front (1) if left out.
+- `name`: Of the object.
+- `parent`: The object to put it inside of: a number or a name.
+- `position`: Where the left lower corner of column 0, row 0 is.
+- `size`: How wide a tile is, in meters. 1 if left out.
+- `tileset`: Its file or its name. tileset_change makes one of an image.
+
+## tilemap_paint
+
+Paints tiles on a Tilemap, in the order given, as one step for undo. Places are [column, row] in whole tiles; rows go up, and tilemap_get says where column 0, row 0 is. `fill` a rectangle from `at` to `to`, or one tile; `erase` the same; a `line`; `same`: everything that hangs together with `at` and has the same tile, or an empty room with walls around it; `rows`: many tiles as a picture of text, which is best for whole levels. Tiles that join choose their edges by themselves, so paint only their name. Add ", mirrored", ", upside down" or ", turned" to a name to turn a tile: "slope" goes up to the right, "slope, mirrored" up to the left.
+
+- `object`: Needed only if there is more than one: its number or name.
+- `steps`, needed
+
+## tilemap_get
+
+Says where the tiles of a Tilemap are in the world, which layers and which tiles it has, and shows a layer as rows of characters.
+
+- `from`: [column, row] of the part to show. All of the layer if left out, as far as it fits.
+- `layer`: The first solid one if left out.
+- `object`: Needed only if there is more than one: its number or name.
+- `to`: [column, row]
+
+## tilemap_layer
+
+Changes a layer of a Tilemap, or adds one if none has this name. With `tileset`, the whole map uses other tiles.
+
+- `color`: Multiplied with the pictures. Darker for what is behind.
+- `depth`: Higher ones are in front. The figures of 2D presets are at 0.5.
+- `layer`
+- `name`: Another name for it.
+- `object`: Needed only if there is more than one: its number or name.
+- `remove`: Takes the layer and its tiles away.
+- `shadows`: Whether its tiles hold up 2D light. Usually only at depth 0.
+- `shown`
+- `solid`: Whether its solid tiles hold figures up. Usually only at depth 0.
+- `tileset`
+
+## tileset_change
+
+Says what the tiles of an image are and do, or makes a new tileset of an image of the project. Cells are [column, row] from the left upper corner of the image, from 0. Only what is named changes. An image x.png can have x_pixel.png for the pixel-art style and x_normal.png for 2D lights, laid out the same way.
+
+- `gap`: Pixels between tiles.
+- `image`: A file of the project, such as tiles/cave.png.
+- `margin`: Pixels around all tiles.
+- `tile`: The size of a tile in pixels.
+- `tiles`
+- `tileset`, needed: Its file or its name. A new name makes a new one, which needs `image`.
+
 ## model_generate
 
-Makes a 3D model of one single thing from words or from a picture with URage Now, a program of its own that has to run on the user's computer: a picture, a model from it, a clean mesh, and a low-poly version. Writes models/<name>.glb and models/<name>_low.glb into the project. This keeps the user's graphics card busy for several minutes, so only do it when the user asked for a model or agreed. Answers at once; follow the work with model_generate_status. Only one is made at a time. Never use it for ground, hills, beaches or water: use world_build, or planes with a material.
+Makes a 3D model of one single thing from words or from a picture with URage Now, a program of its own that has to run on the user's computer: a picture, a model from it, a clean mesh, and a low-poly version. Writes models/<name>.glb and models/<name>_low.glb into the project. This keeps the user's graphics card busy for several minutes, so only do it when the user asked for a model or agreed. Tell them before the first one that the license of the AI model in URage Now decides where a game with the result may be released: Hunyuan3D leaves out the European Union, the United Kingdom and South Korea. Answers at once; follow the work with model_generate_status. Only one is made at a time. Never use it for ground, hills, beaches or water: use world_build, or planes with a material.
 
 - `about`: What it is, how it looks and what it is made of, such as: a wooden treasure chest with iron bands, painted by hand. One thing, seen as a whole. Larger things are put together from several models.
 - `faces`: 3000 for something simple, 6000 if left out, 12000 for something with many parts.

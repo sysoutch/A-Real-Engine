@@ -57,7 +57,7 @@ Settings of a function keep the names that the list shows, such as
 `{ volume: 0.5 }`. So do the fields of components.
 
 Functions that a script can have: `start`, `update`, `fixedUpdate`, `onTouch`,
-`onLeave`, `onClick`, `onChange`, `onToggle`, `onChoose`, `onType`, `onSubmit`,
+`onLeave`, `onArrive`, `onClick`, `onChange`, `onToggle`, `onChoose`, `onType`, `onSubmit`,
 `onClose` and `onAnimationEnd`. They are called
 [when the ones in Lua are](scripting.md#when-functions-are-called).
 

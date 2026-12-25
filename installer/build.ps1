@@ -48,6 +48,10 @@ try {
         if ($plain -match '(?i)(vcruntime|msvcp|api-ms-win-crt)[\w-]*\.dll') {
             throw "$program needs $($Matches[0]), which Windows may not have."
         }
+        # What only builds for tests may have: another place to get updates from.
+        if ($plain -match 'REAL_TEST_') {
+            throw "$program accepts updates from a test server and must not be given away."
+        }
         $wide = [Text.Encoding]::Unicode.GetString($bytes)
         foreach ($text in $plain, $wide) {
             # At the start of a word only, as in every path: other words may hold a name too.

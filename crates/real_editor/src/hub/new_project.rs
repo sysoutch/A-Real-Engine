@@ -221,7 +221,7 @@ fn choices(hub: &mut Hub, ui: &mut Ui) {
         Some(("platforms", reason)) => widgets::note(ui, icons::WARNING, reason, WARN),
         _ => {
             let words =
-                "This sets up the controls. Finished games can be exported for Windows so far.";
+                "This sets up the controls. Games can be exported for Windows and for browsers.";
             widgets::note(ui, icons::INFO, words, WEAK);
         }
     }

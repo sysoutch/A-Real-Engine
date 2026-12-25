@@ -9,9 +9,10 @@ use egui::{
     RichText, Sense, Ui,
 };
 use real_engine::prelude::{
-    Detail, Entity, GlobalTransform, Quality, QualityLevel, QualityPart, TextureSize, Vec2, Vec3,
+    Detail, Entity, FrameStats, GlobalTransform, Quality, QualityLevel, QualityPart, TextureSize,
+    Vec2, Vec3,
 };
-use real_runtime::AssetKind;
+use real_runtime::{AssetKind, ProjectSettings};
 
 use crate::console;
 use crate::document::{Document, Id};
@@ -262,13 +263,18 @@ impl Workspace {
                     (Tool::Scale, "Scale (R)"),
                     (
                         Tool::Shape,
-                        "Shape ground: add, dig, smooth, flatten and paint (T)",
+                        match self.camera.two_d {
+                            true => "Paint tiles (T)",
+                            false => "Shape ground: add, dig, smooth, flatten and paint (T)",
+                        },
                     ),
                 ];
-                // Flat games have no ground to dig in.
-                let count = tools.len() - self.camera.two_d as usize;
-                for (tool, hint) in tools.into_iter().take(count) {
-                    let button = Button::new(icons::of_tool(tool), hint);
+                for (tool, hint) in tools {
+                    let icon = match tool == Tool::Shape && self.camera.two_d {
+                        true => icons::PAINT_BRUSH,
+                        false => icons::of_tool(tool),
+                    };
+                    let button = Button::new(icon, hint);
                     let button = button.on(self.tool == tool).show(ui);
                     self.spots.push((format!("tool {tool:?}"), button.rect));
                     if button.clicked() {
@@ -306,6 +312,17 @@ impl Workspace {
             widgets::floating(ui, "shown", |ui| {
                 let button = Button::new(icons::GRID_FOUR, "Show the grid");
                 self.grid ^= button.on(self.grid).show(ui).clicked();
+                let hint = match self.walking.ground {
+                    Some((ground, figure)) => format!(
+                        "Where figures can walk: {ground:.0} m² for one that is {:.1} m wide",
+                        figure.radius * 2.0
+                    ),
+                    None => "Show where figures with a NavAgent can walk".into(),
+                };
+                let button = Button::new(icons::PERSON_SIMPLE_HIKE, &hint);
+                let button = button.on(self.walking.shown).show(ui);
+                self.spots.push(("walkable".into(), button.rect));
+                self.walking.shown ^= button.clicked();
                 let hint = "Show how models move while editing";
                 let button = Button::new(icons::PERSON_SIMPLE_RUN, hint);
                 self.animate ^= button.on(self.animate).show(ui).clicked();
@@ -352,7 +369,9 @@ impl Workspace {
         let editing = self.play.is_none();
         // The world is only updated after the panels, so use its last state.
         self.lines.clear();
-        if self.grid {
+        // Tiles have a grid of their own.
+        let paints = editing && self.tool == Tool::Shape && self.camera.two_d;
+        if self.grid && !(paints && !self.tilemaps().is_empty()) {
             self.lines = overlay::grid(&self.camera, &screen);
         }
         // Interfaces are arranged in the game view.
@@ -366,13 +385,15 @@ impl Workspace {
             (width, height) if width > 0 && height > 0 => width as f32 / height as f32,
             _ => 16.0 / 9.0,
         };
-        overlay::selection(
-            &mut self.picker,
-            live,
-            &self.selection,
-            aspect,
-            &mut self.lines,
-        );
+        // The box around a level would be in the way of painting it.
+        let boxed = match paints {
+            true => &[],
+            false => &self.selection[..],
+        };
+        overlay::selection(&mut self.picker, live, boxed, aspect, &mut self.lines);
+        let chosen = selection.iter().filter_map(|&id| live.entity(id));
+        let chosen: Vec<Entity> = chosen.collect();
+        self.walking.lines(live, &chosen, editing, &mut self.lines);
         let icons: Vec<(Entity, Vec3)> = live
             .app
             .world
@@ -1116,6 +1137,15 @@ impl Workspace {
         if open {
             widgets::settings(ui, |ui| self.project_settings(ui));
         }
+        let id = egui::Id::unique("engine section");
+        let name = "A Real Engine";
+        let (open, _) = widgets::section(ui, id, icons::DIAMOND, YELLOW, name, false);
+        if open {
+            let updates = self.updates.clone();
+            widgets::settings(ui, |ui| {
+                crate::updates::section(ui, &mut updates.borrow_mut(), &mut self.spots);
+            });
+        }
     }
 
     fn sky_inspector(&mut self, ui: &mut Ui) {
@@ -1208,6 +1238,14 @@ impl Workspace {
             widgets::check(ui, &mut settings.pixel_art)
                 .on_hover_text("Keep hard pixel edges. Applies when the project is opened again.");
             ui.end_row();
+            inspector::name(ui, "Compress images");
+            self.compression(ui, &mut settings);
+            ui.end_row();
+            if settings.compress_images && !settings.exact_images.is_empty() {
+                inspector::name(ui, "Exact images");
+                self.exact_images(ui, &mut settings);
+                ui.end_row();
+            }
             inspector::name(ui, "Fix mouse jumps");
             widgets::check(ui, &mut settings.fix_mouse_jumps).on_hover_text(
                 "Browsers sometimes report a mouse movement that never happened, and the view snaps around. This leaves such jumps out. Only matters for games in a browser.",
@@ -1221,9 +1259,61 @@ impl Workspace {
         });
         if settings != self.project.settings {
             self.project.settings = settings;
+            self.show_image_settings();
             if let Err(error) = self.project.save() {
                 log::error!("{error}");
             }
+        }
+    }
+
+    /// Whether images are compressed on the graphics card, and what that saves.
+    fn compression(&mut self, ui: &mut Ui, settings: &mut ProjectSettings) {
+        let stats = self.live.app.world.get_resource::<FrameStats>().copied();
+        ui.horizontal(|ui| {
+            let check = widgets::check(ui, &mut settings.compress_images).on_hover_text(
+                "Images on models take a quarter of the memory of the graphics card. Files stay as they are. Pixel art, sprites, the interface and small images are never compressed. To leave out one image or model, click it in the content with the right mouse button.",
+            );
+            self.spots.push(("compress images".into(), check.rect));
+            let Some(stats) = stats.filter(|stats| stats.image_memory > 0) else {
+                return;
+            };
+            let megabytes = |bytes: u64| format!("{:.1} MB", bytes as f64 / 1e6);
+            let now = megabytes(stats.image_memory);
+            let exact = stats.image_memory + stats.image_memory_saved;
+            let words = match 100 * stats.image_memory_saved / exact {
+                less if less > 0 && settings.compress_images => format!("{now}, {less}% less"),
+                _ => now.clone(),
+            };
+            let hint = format!(
+                "The images in the view take {now} on the graphics card. As they are, it would be {}.",
+                megabytes(exact)
+            );
+            let words = RichText::new(words).size(12.0).color(WEAK);
+            ui.add(egui::Label::new(words).truncate()).on_hover_text(hint);
+        });
+    }
+
+    /// The files that are left out, each with a button to compress it again.
+    fn exact_images(&mut self, ui: &mut Ui, settings: &mut ProjectSettings) {
+        let mut freed = None;
+        ui.vertical(|ui| {
+            for name in &settings.exact_images {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    let hint = format!("Compress {} again", file_label(name));
+                    let button = Button::new(icons::X, &hint).show(ui);
+                    self.spots.push((format!("compress {name}"), button.rect));
+                    if button.clicked() {
+                        freed = Some(name.clone());
+                    }
+                    let words = RichText::new(file_label(name)).size(12.0);
+                    ui.add(egui::Label::new(words).truncate())
+                        .on_hover_text(name);
+                });
+            }
+        });
+        if let Some(name) = freed {
+            settings.exact_images.retain(|file| *file != name);
         }
     }
 
@@ -1375,6 +1465,7 @@ impl Workspace {
         match name {
             "MeshRenderer" => self.material_link(ui, id, name),
             "Terrain" => self.ground_links(ui, id),
+            "Tilemap" => self.tilemap_links(ui, id),
             _ => {}
         }
     }
@@ -1498,6 +1589,7 @@ impl Workspace {
                 Dialog::Worlds => crate::via::show(ui, self),
                 Dialog::Sprite => crate::sprites::show(ui, self),
                 Dialog::Urage => crate::urage::show(ui, self),
+                Dialog::Tileset(window) => window.show(ui, self),
                 Dialog::Export => {
                     let (open, target) = crate::export::choose(ui);
                     export = target;

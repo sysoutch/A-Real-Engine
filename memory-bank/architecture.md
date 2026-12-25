@@ -5,6 +5,7 @@
 | `real_engine` | App loop, time, input, transforms, assets, renderer |
 | `real_physics` | Rapier 2D and 3D behind shared components |
 | `real_particles` | Emitters; writes `Billboards` every frame |
+| `real_nav` | Where figures can walk, the ways there, and agents that make room for each other. Knows no physics: `real_runtime/src/nav` hands it what is solid |
 | `real_paths` | Paths and roads along a few points, cut out of the ground's own triangles, for both looks |
 | `real_vehicles` | Cars and sailing ships from a few numbers, whose wheels roll and which rock on waves |
 | `real_plants` | Trees and bushes from a few numbers; a component hook grows trunk and crown |
@@ -13,6 +14,7 @@
 | `real_scene` | Component registry, RON scenes, prefabs |
 | `real_script` | Script API, Lua, JavaScript, C#, the `Scripts` component |
 | `real_terrain` | Ground made of volume: shape, brushes, meshes, grass on it, its files |
+| `real_tiles` | 2D levels painted with tiles: maps, tilesets, edges by neighbors, solid shapes |
 | `real_melt` | Things that melt: heat in a small grid, the meshes of craters and holes |
 | `real_ui` | Text, layout and input of game interfaces; writes `Overlay` every frame |
 | `real_sprites` | Turns 3D models into pictures: photos, normal maps, pixel art. Not on the web |
@@ -31,6 +33,13 @@ saved and undone. `Live` is a world that follows it, so systems never write back
 Undo keeps whole documents, which share unchanged parts. Playing uses a second
 `Live` that is thrown away on stop. The inspector is built from the component
 registry, so a registered component needs no editor code.
+
+Tiles: a `Tilemap` shows a map (`levels/x.tilemap.ron`, rows of signs) with a tileset
+(`tiles/x.tileset.ron`). `real_tiles` puts all pictures of a tileset into one image with a cell per
+shape (`looks.rs`), and cuts each layer into blocks of 64 by 64 tiles. A block is one rectangle: an image
+of 64 by 64 pixels says which cell is where, and `fs_tiles` in `shader.wgsl` looks it up, so there are no edges
+between tiles for lines to show at. `solids.rs` joins solid tiles into large shapes for the
+physics and for 2D shadows. Scripts change a copy, never the file.
 
 Melting: `real_melt` keeps heat and rock in a grid per object (`heat.rs`, `body.rs`),
 only made at the first hit, and works on blocks that are hot. Until rock is gone the
@@ -103,6 +112,12 @@ collisions from them. What was dug is text (`changes`) against the asset. The im
 of rock, sand and turf are made by `render/terrain.rs`, and `terrain.wgsl` lays them
 on from three sides.
 
+Compressed images: `render/blocks` turns pixels into the blocks of BC, ASTC and ETC2, and
+`Family::of` picks what the card reads. `prepare_image` in `render/gpu.rs` decides: only images of
+materials, not of pictures, sprites or the interface, and none that scripts change. With a window
+`arrive.rs` packs them one after another once nothing else is waiting; without one they are packed
+at once on all processors. `ImageCompression` holds what a project leaves out.
+
 Models: `real_engine::model` reads a glTF file without knowing scenes.
 `real_runtime::add_model` turns it into the prefab "models/x.glb" and assets named
 "models/x.glb#part", so scenes, scripts and the editor need no code of their own
@@ -139,6 +154,14 @@ known to be good it is not drawn with. Values that objects have of their own
 (`ShaderValues`) become one bind group for all with the same ones, so they are still drawn
 together. A lit surface with a shader file uses 16 images, which is all that WebGL2
 allows for corners and pixels together: a new one in the engine's own group needs one of them back.
+
+Updates: `real_editor::updates` is one object that the hub and the open project share. `look.rs` reads `latest.json`,
+`download.rs` runs `curl` in a thread and checks the file, `install.rs` hands over to the setup, `view.rs` draws the sign
+and its card. The other half is `[Code]` in `installer/real-engine.iss`: it says that it runs, waits until the editor
+closed, renames programs that cannot be replaced (`real_mcp.exe` runs once for every assistant), and opens the
+editor with `--updated`. If it fails, it puts the old files back and opens the old editor. `real_mcp::Update` is the note
+between the two editors, and what `real_mcp` tells an assistant in the meantime. An old `real_mcp` goes on with
+the new editor, so what the two say to each other at the door may only grow. Try it: `installer/test-update.ps1`.
 
 Assistants: `real_editor::assistant` opens a "door", a TCP port on this computer
 only, and writes where it is and its key to `<temp>/a-real-engine/editors`.

@@ -21,6 +21,7 @@ use serde_json::{json, Map, Value};
 use super::ron_text::{merge, unknown};
 use super::{
     animation, generate, interface, melting, nodes, particles, prefabs, sight, sprites, terrain,
+    tiles, walking,
 };
 use super::{Outcome, State, View};
 use crate::console;
@@ -67,7 +68,7 @@ const UNSAVED: &str = r#""unsaved": {"description": "What to do with unsaved cha
 pub(super) const TOOLS: &[Tool] = &[
     Tool {
         name: "editor_status",
-        about: "Says which project and scene the editor shows, whether a prefab is being edited instead of the scene, whether there are unsaved changes, whether the game is running, and what is selected. Call it first.",
+        about: "Says which project and scene the editor shows, whether a prefab is being edited instead of the scene, whether there are unsaved changes, whether the game is running, what is selected, and whether a newer version of the engine is out. Only the user can install that one. Call it first.",
         input: r#""properties": {}"#,
         run: status,
     },
@@ -101,14 +102,20 @@ pub(super) const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "project_settings",
-        about: "Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether it is 2D, the fix for mouse jumps in browsers, whether a game in a phone's browser fills the screen from the first touch on (`full_screen_on_phones`), and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.",
+        about: "Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether images on models are compressed on the graphics card (`compress_images`, a quarter of the memory) and which files are left out (`exact_images`, see image_exact), whether it is 2D, the fix for mouse jumps in browsers, whether a game in a phone's browser fills the screen from the first touch on (`full_screen_on_phones`), and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.",
         input: r#""properties": {"change": {"type": "string", "description": "Only the fields to change, for example (name: \"Racer\", platforms: [Desktop, Web])."}}"#,
         run: project_settings,
     },
     Tool {
+        name: "image_exact",
+        about: "Keeps one image, or all images of a model, exactly as they are on the graphics card instead of compressed, or lets them be compressed again. On models, images are compressed: a quarter of the memory, with a loss that is hard to see. Use it if an image shows blocks or wrong colors, such as a chart or thin writing on a sign. Pixel art, sprites, the interface, images below 128 x 128 pixels and images whose sides cannot be divided by 4 are never compressed. Without a file it only says how much memory the images in the view take and which files are kept exact.",
+        input: r#""properties": {"file": {"type": "string", "description": "An image or model of the project, for example images/sign.png."}, "exact": {"type": "boolean", "description": "true if left out."}}"#,
+        run: image_exact,
+    },
+    Tool {
         name: "project_files",
         about: "Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts, shaders and fonts. Also looks for files that were just written, so call it after adding files to the project folder.",
-        input: r#""properties": {"kind": {"enum": ["scene", "prefab", "material", "image", "model", "sound", "script", "shader", "font", "sprite", "ground"]}}"#,
+        input: r#""properties": {"kind": {"enum": ["scene", "prefab", "material", "image", "model", "sound", "script", "shader", "font", "sprite", "ground", "tilemap", "tileset"]}}"#,
         run: project_files,
     },
     Tool {
@@ -386,6 +393,57 @@ pub(super) const TOOLS: &[Tool] = &[
         run: nodes::change,
     },
     Tool {
+        name: "nav_agent",
+        about: "Lets objects find their way around walls, up ramps and stairs, through doors, and past each other: enemies, helpers, crowds. Gives them the component NavAgent or changes it. With `follow` they walk after an object at once and without a script; otherwise scripts send them with walk_to. Where they can walk comes from everything solid by itself, and is worked out again where something changes. Not for 2D games seen from the side.",
+        input: r#""properties": {
+            "objects": {"type": "array", "items": {"type": ["integer", "string"]}, "description": "Numbers or names."},
+            "follow": {"type": "string", "description": "The name of the object to walk after. Empty for none."},
+            "speed": {"type": "number", "description": "In meters per second. 3.5 for a new one."},
+            "stop_distance": {"type": "number", "description": "How far before the goal it stops, in meters. 0.2 for a new one."},
+            "acceleration": {"type": "number"},
+            "turning": {"type": "number", "description": "How quickly it turns to where it walks, in degrees per second. 0 leaves its rotation alone, as in 2D."},
+            "avoid": {"type": "boolean", "description": "Whether it steps aside for others."},
+            "radius": {"type": "number", "description": "How much room it needs to each side, in meters. 0.4 for a new one."},
+            "height": {"type": "number", "description": "How low ceilings may be, in meters."},
+            "step": {"type": "number", "description": "The highest step it walks up, in meters."},
+            "slope": {"type": "number", "description": "The steepest slope it walks up, in degrees."}
+        }, "required": ["objects"]"#,
+        run: walking::agent,
+    },
+    Tool {
+        name: "nav_link",
+        about: "Leads figures with a NavAgent where there is no ground between: over a gap, down from a ledge, up a ladder. Both ends have to be on ground where they can stand. Agents take it by themselves when it is the shorter way.",
+        input: r#""properties": {
+            "from": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3, "description": "Where it begins, on the ground."},
+            "to": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3, "description": "Where it ends, on the ground."},
+            "kind": {"type": "string", "enum": ["jump", "climb", "walk"], "description": "In an arc, straight up like on a ladder, or straight ahead. jump if left out."},
+            "both_ways": {"type": "boolean", "description": "false: only from the beginning to the end, for jumping down. true if left out."},
+            "height": {"type": "number", "description": "How high a jump goes above its higher end, in meters."},
+            "cost": {"type": "number", "description": "How many meters longer it counts than it is. More makes agents walk around if they can."},
+            "name": {"type": "string"}
+        }, "required": ["from", "to"]"#,
+        run: walking::link,
+    },
+    Tool {
+        name: "nav_show",
+        about: "Shows in the scene view where figures can walk, as a blue layer with lines around it, together with links and the ways of agents, and says how much ground that is. Look at it with a screenshot when an agent does not get somewhere. Also while the game runs.",
+        input: r#""properties": {
+            "on": {"type": "boolean", "description": "false hides it. true if left out."},
+            "agent": {"description": "For a figure of its size: a number or a name. That of the first agent if left out.", "type": ["integer", "string"]}
+        }"#,
+        run: walking::show,
+    },
+    Tool {
+        name: "nav_path",
+        about: "Asks for the way between two places: whether there is one, how long it is and around which corners it goes. The scene view shows it. For testing a level: is the key within reach, does the door block the way. Also while the game runs.",
+        input: r#""properties": {
+            "from": {"description": "An object, by number or name, or a place [x, y, z].", "type": ["integer", "string", "array"], "items": {"type": "number"}},
+            "to": {"description": "An object, by number or name, or a place [x, y, z].", "type": ["integer", "string", "array"], "items": {"type": "number"}},
+            "agent": {"description": "For a figure of its size: a number or a name. That of the first agent if left out.", "type": ["integer", "string"]}
+        }, "required": ["from", "to"]"#,
+        run: walking::path,
+    },
+    Tool {
         name: "melt_make",
         about: "Lets objects with a mesh melt: hit by a weapon from melt_weapon, or by the script functions melt.heat and melt.blast, they glow, run down and get holes that one can see and fall through, and cool down to scorched glass. For rocks, walls, pillars, floors and closed models up to about 10 meters. Costs nothing until something is hot. For a new rock, use objects_create with the kind Meltable rock. For a landscape that is dug, use terrain_make.",
         input: r#""properties": {
@@ -465,8 +523,100 @@ pub(super) const TOOLS: &[Tool] = &[
         run: terrain::get,
     },
     Tool {
+        name: "tilemap_make",
+        about: "Makes a level painted with tiles, for 2D games: an object with a Tilemap, and a file for its tiles in levels/. Solid tiles are one collider without seams. Without a `tileset` it gets the meadow of the engine, with grass, stone, slopes, planks, water and more. Paint it with tilemap_paint. Use it for the ground, walls and platforms of 2D levels instead of many sprites.",
+        input: r#""properties": {
+            "name": {"type": "string", "description": "Of the object."},
+            "tileset": {"type": "string", "description": "Its file or its name. tileset_change makes one of an image."},
+            "size": {"type": "number", "description": "How wide a tile is, in meters. 1 if left out."},
+            "position": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3, "description": "Where the left lower corner of column 0, row 0 is."},
+            "parent": {"description": "The object to put it inside of: a number or a name.", "type": ["integer", "string"]},
+            "layers": {"type": "array", "description": "Behind (depth -0.5), Ground (0, solid) and In front (1) if left out.", "items": {"type": "object", "properties": {
+                "name": {"type": "string"},
+                "depth": {"type": "number", "description": "Higher ones are in front. The figures of 2D presets are at 0.5."},
+                "shown": {"type": "boolean"},
+                "solid": {"type": "boolean", "description": "Whether its solid tiles hold figures up. Usually only at depth 0."},
+                "shadows": {"type": "boolean", "description": "Whether its tiles hold up 2D light. Usually only at depth 0."},
+                "color": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 4, "description": "Multiplied with the pictures. Darker for what is behind."}
+            }, "required": ["name"]}}
+        }"#,
+        run: tiles::make,
+    },
+    Tool {
+        name: "tilemap_paint",
+        about: "Paints tiles on a Tilemap, in the order given, as one step for undo. Places are [column, row] in whole tiles; rows go up, and tilemap_get says where column 0, row 0 is. `fill` a rectangle from `at` to `to`, or one tile; `erase` the same; a `line`; `same`: everything that hangs together with `at` and has the same tile, or an empty room with walls around it; `rows`: many tiles as a picture of text, which is best for whole levels. Tiles that join choose their edges by themselves, so paint only their name. Add \", mirrored\", \", upside down\" or \", turned\" to a name to turn a tile: \"slope\" goes up to the right, \"slope, mirrored\" up to the left.",
+        input: r#""properties": {
+            "object": {"description": "Needed only if there is more than one: its number or name.", "type": ["integer", "string"]},
+            "steps": {"type": "array", "items": {"type": "object", "properties": {
+                "do": {"type": "string", "enum": ["fill", "erase", "line", "same", "rows"]},
+                "layer": {"type": "string", "description": "The first solid one if left out."},
+                "tile": {"type": "string", "description": "A name of the tileset, or \"column,row\" of its image for one without a name."},
+                "at": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2, "description": "[column, row]. For rows, the first character of the first row."},
+                "to": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2, "description": "The other corner of fill and erase, or the end of a line."},
+                "rows": {"type": "array", "items": {"type": "string"}, "description": "From the top down, one character for each tile. A point is empty, and a space leaves what is there."},
+                "signs": {"type": "object", "description": "Which tile a character stands for: {\"g\": \"grass\", \"/\": \"slope\"}."}
+            }, "required": ["do", "at"]}}
+        }, "required": ["steps"]"#,
+        run: tiles::paint,
+    },
+    Tool {
+        name: "tilemap_get",
+        about: "Says where the tiles of a Tilemap are in the world, which layers and which tiles it has, and shows a layer as rows of characters.",
+        input: r#""properties": {
+            "object": {"description": "Needed only if there is more than one: its number or name.", "type": ["integer", "string"]},
+            "layer": {"type": "string", "description": "The first solid one if left out."},
+            "from": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2, "description": "[column, row] of the part to show. All of the layer if left out, as far as it fits."},
+            "to": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2, "description": "[column, row]"}
+        }"#,
+        run: tiles::get,
+    },
+    Tool {
+        name: "tilemap_layer",
+        about: "Changes a layer of a Tilemap, or adds one if none has this name. With `tileset`, the whole map uses other tiles.",
+        input: r#""properties": {
+            "object": {"description": "Needed only if there is more than one: its number or name.", "type": ["integer", "string"]},
+            "layer": {"type": "string"},
+            "name": {"type": "string", "description": "Another name for it."},
+                "depth": {"type": "number", "description": "Higher ones are in front. The figures of 2D presets are at 0.5."},
+                "shown": {"type": "boolean"},
+                "solid": {"type": "boolean", "description": "Whether its solid tiles hold figures up. Usually only at depth 0."},
+                "shadows": {"type": "boolean", "description": "Whether its tiles hold up 2D light. Usually only at depth 0."},
+                "color": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 4, "description": "Multiplied with the pictures. Darker for what is behind."},
+            "remove": {"type": "boolean", "description": "Takes the layer and its tiles away."},
+            "tileset": {"type": "string"}
+        }"#,
+        run: tiles::change_layer,
+    },
+    Tool {
+        name: "tileset_change",
+        about: "Says what the tiles of an image are and do, or makes a new tileset of an image of the project. Cells are [column, row] from the left upper corner of the image, from 0. Only what is named changes. An image x.png can have x_pixel.png for the pixel-art style and x_normal.png for 2D lights, laid out the same way.",
+        input: r#""properties": {
+            "tileset": {"type": "string", "description": "Its file or its name. A new name makes a new one, which needs `image`."},
+            "image": {"type": "string", "description": "A file of the project, such as tiles/cave.png."},
+            "tile": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2, "description": "The size of a tile in pixels."},
+            "margin": {"type": "integer", "description": "Pixels around all tiles."},
+            "gap": {"type": "integer", "description": "Pixels between tiles."},
+            "tiles": {"type": "array", "items": {"type": "object", "properties": {
+                "name": {"type": "string"},
+                "at": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2, "description": "The column and row of its first cell."},
+                "solid": {"type": "string", "enum": ["no", "full", "one way", "slope"]},
+                "heights": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2, "description": "Of a slope: how high its left and right side are, 0 to 1. [0, 1] goes up to the right."},
+                "joins": {"type": "string", "enum": ["no", "quarters", "sides", "blob"], "description": "How it chooses its shape by the same tiles next to it. quarters: five cells in a row (alone, with left and right edge, with upper and lower edge, with inner corners, without edges). sides: 4 by 4 cells, where top counts 1, right 2, bottom 4, left 8. blob: all 47 shapes in rows of eight."},
+                "joins_with": {"type": "array", "items": {"type": "string"}, "description": "Other tiles that count as the same."},
+                "frames": {"type": "integer", "description": "Pictures of its movement, one after the other to the right."},
+                "speed": {"type": "number", "description": "Pictures per second."},
+                "variants": {"type": "integer", "description": "Looks, one below the other. Every place gets one of them."},
+                "shadow": {"type": "boolean", "description": "Holds up 2D light. Solid ones do it anyway."},
+                "glows": {"type": "boolean", "description": "Is bright without any light."},
+                "rename": {"type": "string", "description": "Another name, also in all maps."},
+                "remove": {"type": "boolean"}
+            }, "required": ["name"]}}
+        }, "required": ["tileset"]"#,
+        run: tiles::change_set,
+    },
+    Tool {
         name: "model_generate",
-        about: "Makes a 3D model of one single thing from words or from a picture with URage Now, a program of its own that has to run on the user's computer: a picture, a model from it, a clean mesh, and a low-poly version. Writes models/<name>.glb and models/<name>_low.glb into the project. This keeps the user's graphics card busy for several minutes, so only do it when the user asked for a model or agreed. Answers at once; follow the work with model_generate_status. Only one is made at a time. Never use it for ground, hills, beaches or water: use world_build, or planes with a material.",
+        about: "Makes a 3D model of one single thing from words or from a picture with URage Now, a program of its own that has to run on the user's computer: a picture, a model from it, a clean mesh, and a low-poly version. Writes models/<name>.glb and models/<name>_low.glb into the project. This keeps the user's graphics card busy for several minutes, so only do it when the user asked for a model or agreed. Tell them before the first one that the license of the AI model in URage Now decides where a game with the result may be released: Hunyuan3D leaves out the European Union, the United Kingdom and South Korea. Answers at once; follow the work with model_generate_status. Only one is made at a time. Never use it for ground, hills, beaches or water: use world_build, or planes with a material.",
         input: r#""properties": {
             "name": {"type": "string", "description": "The name of the model."},
             "about": {"type": "string", "description": "What it is, how it looks and what it is made of, such as: a wooden treasure chest with iron bands, painted by hand. One thing, seen as a whole. Larger things are put together from several models."},
@@ -749,6 +899,7 @@ fn dialog_name(dialog: &Dialog) -> &'static str {
         Dialog::Export => "what to export the game for",
         Dialog::Exported(_) => "what the export wrote",
         Dialog::Worlds => "the window for worlds made from text",
+        Dialog::Tileset(_) => "what the tiles of an image do",
         Dialog::Urage => "the window for models from URage Now",
         Dialog::Sprite => "the window for sprites made from models",
     }
@@ -916,11 +1067,8 @@ fn status(context: &mut Context, _: &Value) -> Answer {
         if let Some(problem) = &context.editor.hub.problem {
             let _ = write!(text, "\nThe hub says: {problem}");
         }
-        if let Some(newer) = &context.editor.hub.newer {
-            let _ = write!(
-                text,
-                "\nVersion {newer} of the engine is out. The user can get it in the hub."
-            );
+        if let Some(news) = context.editor.hub.updates.borrow().for_assistant() {
+            let _ = write!(text, "\n{news}");
         }
         text += "\nCall project_open with a folder, or project_create to make a new project.";
         return done(text);
@@ -967,6 +1115,9 @@ fn status(context: &mut Context, _: &Value) -> Answer {
         None => "not running",
     };
     let _ = writeln!(text, "Game: {game}");
+    if let Some(news) = workspace.updates.borrow().for_assistant() {
+        let _ = writeln!(text, "{news}");
+    }
     let selection: Vec<String> = workspace
         .selection
         .iter()
@@ -1107,6 +1258,8 @@ fn kind_name(kind: AssetKind) -> &'static str {
         AssetKind::Shader => "shader",
         AssetKind::Font => "font",
         AssetKind::Terrain => "ground",
+        AssetKind::Tilemap => "tilemap",
+        AssetKind::Tileset => "tileset",
         AssetKind::Sprite => "sprite",
     }
 }
@@ -1200,6 +1353,8 @@ fn catalog(context: &mut Context, _: &Value) -> Answer {
         let group = match group {
             "" => "Other",
             objects::GROUND => "Ground, made with terrain_make",
+            "2D" => "2D (the Tilemap with tilemap_make)",
+            objects::WALKING => "Figures that find their way (also nav_agent and nav_link)",
             objects::MELTING => "Melting (the weapons with melt_weapon)",
             group => group,
         };
@@ -1591,6 +1746,9 @@ fn make(workspace: &mut Workspace, spec: &Value) -> Result<Id, String> {
         let kind = text(spec, "kind").unwrap_or("Empty");
         if crate::ground::shape_of(kind).is_some() {
             return Err(format!("{kind} is made with terrain_make."));
+        }
+        if kind.eq_ignore_ascii_case("Tilemap") {
+            return Err("A Tilemap is made with tilemap_make.".into());
         }
         let same = |template: &&objects::Template| template.name.eq_ignore_ascii_case(kind);
         let template = TEMPLATES.iter().find(same).ok_or_else(|| {
@@ -2066,7 +2224,45 @@ fn project_settings(context: &mut Context, arguments: &Value) -> Answer {
         return Err(error);
     }
     workspace.show_theme();
+    workspace.show_image_settings();
     done(format!("The settings are now:\n{text}"))
+}
+
+fn image_exact(context: &mut Context, arguments: &Value) -> Answer {
+    let workspace = context.workspace()?;
+    let mut answer = String::new();
+    if let Some(file) = arguments.get("file").and_then(Value::as_str) {
+        let kind = AssetKind::of(file);
+        let is_known = workspace.assets.iter().any(|(_, name)| name == file);
+        if !is_known || !matches!(kind, Some(AssetKind::Image | AssetKind::Model)) {
+            return Err(format!(
+                "There is no image or model {file}. project_files lists them."
+            ));
+        }
+        let exact = arguments.get("exact").and_then(Value::as_bool);
+        let exact = exact.unwrap_or(true);
+        workspace.keep_image_exact(file, exact)?;
+        answer = match exact {
+            true => format!("{file} stays exactly as it is.\n"),
+            false => format!("{file} may be compressed.\n"),
+        };
+    }
+    let settings = &workspace.project.settings;
+    if !settings.compress_images {
+        answer += "The project's settings compress no image at all (`compress_images`).\n";
+    }
+    answer += &match &settings.exact_images[..] {
+        [] => "No file is kept exact.".to_string(),
+        files => format!("Kept exact: {}.", files.join(", ")),
+    };
+    if let Some(stats) = workspace.live.app.world.get_resource::<FrameStats>() {
+        answer += &format!(
+            "\nThe images in the view took {:.1} MB in the last picture, {:.1} MB less than uncompressed.",
+            stats.image_memory as f64 / 1e6,
+            stats.image_memory_saved as f64 / 1e6
+        );
+    }
+    done(answer)
 }
 
 fn environment_set(context: &mut Context, arguments: &Value) -> Answer {

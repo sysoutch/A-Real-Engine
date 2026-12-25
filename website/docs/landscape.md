@@ -212,6 +212,8 @@ with the component `Plant`, and every number can be changed afterwards:
 | `solid` | The trunk stops what runs into it. Bushes never do |
 | `toon` | Drawn like a cartoon, see [Cartoon look](#cartoon-look) |
 
+![Leafy trees in green, gold and pink, with firs behind them and bushes in front](../img/docs/plants.webp "Every plant here grew from a few numbers")
+
 - What a scene file leaves out gets the usual value of that kind, so
   `"Plant": (kind: Leafy, seed: 3)` is a whole tree.
 - Plants with the same numbers share everything. For a forest, use three or four

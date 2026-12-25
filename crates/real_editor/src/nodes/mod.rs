@@ -115,6 +115,8 @@ pub fn of_group(group: &str) -> (&'static str, Color32) {
         "Time" => (icons::CLOCK, YELLOW),
         "Melting" => (icons::FIRE, APRICOT),
         "Ground" => (icons::MOUNTAINS, GREEN),
+        "Tiles" => (icons::GRID_FOUR, LIME),
+        "Finding a way" => (icons::PATH, APRICOT),
         _ => (icons::GEAR, GRAY),
     }
 }

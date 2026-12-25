@@ -30,7 +30,7 @@ const CLIP: (u32, u32) = (1280, 720);
 
 type Part = fn(&mut Robot, &Path) -> Done;
 
-const PARTS: [(&str, Part); 12] = [
+const PARTS: [(&str, Part); 14] = [
     ("projects", projects),
     ("assistant", assistant),
     ("scripting", scripting),
@@ -40,8 +40,10 @@ const PARTS: [(&str, Part); 12] = [
     ("models", models),
     ("shaders", shaders),
     ("2d", two_d),
+    ("tiles", tiles),
     ("animation", animation),
     ("landscape", landscape),
+    ("walking", walking),
     ("interface", interface),
 ];
 
@@ -698,6 +700,15 @@ fn shaders(robot: &mut Robot, folder: &Path) -> Done {
     Ok(())
 }
 
+fn walking(robot: &mut Robot, folder: &Path) -> Done {
+    robot.make(folder, &Recipe::new("Walking", Kind::ThreeD, Game::Empty))?;
+    super::walking::course(robot);
+    robot.workspace().walking.shown = true;
+    super::walking::look(robot);
+    robot.wait(90);
+    robot.save_picture(&folder.join("walkable.png"))
+}
+
 fn models(robot: &mut Robot, folder: &Path) -> Done {
     robot.coin_rush(folder)?;
     // One of several that are made from the same model.
@@ -993,6 +1004,136 @@ fn lamp_circle(robot: &mut Robot, folder: &Path, images: &Path) -> Done {
     robot.workspace().start();
     robot.wait(20);
     robot.film_game(&folder.join("lamp-circle"), 180, false, |_, _| {})?;
+    robot.workspace().stop();
+    robot.wait(2);
+    Ok(())
+}
+
+/// Films the editor while a level is painted, one frame after the other.
+struct Film<'a> {
+    folder: &'a Path,
+    frame: u32,
+}
+
+impl Film<'_> {
+    fn hold(&mut self, robot: &mut Robot, frames: u32) -> Done {
+        for _ in 0..frames {
+            robot.wait(1);
+            let file = self.folder.join(format!("{:04}.png", self.frame));
+            robot.save_picture(&file)?;
+            self.frame += 1;
+        }
+        Ok(())
+    }
+
+    /// Moves the mouse there as a hand does, and films it.
+    fn go(&mut self, robot: &mut Robot, to: Pos2, frames: u32) -> Done {
+        let from = robot.pointer;
+        for step in 1..=frames {
+            let part = step as f32 / frames as f32;
+            let part = part * part * (3.0 - 2.0 * part);
+            robot.point(from + (to - from) * part);
+            self.hold(robot, 1)?;
+        }
+        Ok(())
+    }
+
+    fn press(&mut self, robot: &mut Robot, spot: &str) -> Done {
+        let at = robot.spot(spot)?;
+        self.go(robot, at, 7)?;
+        robot.click(at);
+        self.hold(robot, 2)
+    }
+
+    fn stroke(&mut self, robot: &mut Robot, from: (i32, i32), to: (i32, i32)) -> Done {
+        let (from, to) = (robot.tile(from.0, from.1)?, robot.tile(to.0, to.1)?);
+        self.go(robot, from, 8)?;
+        robot.button(true);
+        if from != to {
+            self.go(robot, to, 16)?;
+        }
+        robot.button(false);
+        self.hold(robot, 3)
+    }
+}
+
+/// A level is painted with tiles and played at once, and the window for tiles.
+fn tiles(robot: &mut Robot, folder: &Path) -> Done {
+    // With enough room next to the panel to see the level.
+    (robot.size, robot.scale) = ((1440, 864), 1.3334);
+    let done = paint_a_level(robot, folder);
+    (robot.size, robot.scale) = (WINDOW, SHARP);
+    done
+}
+
+fn paint_a_level(robot: &mut Robot, folder: &Path) -> Done {
+    let recipe = Recipe::new("Painted level", Kind::TwoD, Game::Platformer);
+    robot.make(folder, &recipe)?;
+    let level = find_by_name(&robot.workspace().document, "Level").ok_or("no level")?;
+    robot.workspace().select(level, false);
+    robot.workspace().tool = crate::gizmo::Tool::Shape;
+    let camera = &mut robot.workspace().camera;
+    camera.look_at(Vec3::new(3.0, 0.5, 0.0), 3.4);
+    robot.wait(SETTLE);
+    robot.save_picture(&folder.join("tilemap.png"))?;
+    let map = robot.workspace().painted_tilemap().ok_or("no tiles")?.1;
+    let set = robot.workspace().document.levels.maps[&map].tileset.clone();
+    robot.workspace().open_tileset(&set);
+    robot.wait(SETTLE);
+    let slope = robot.spot("cell slope")?;
+    robot.click(slope);
+    robot.wait(SETTLE);
+    robot.save_picture(&folder.join("tileset.png"))?;
+    robot.workspace().dialog = None;
+
+    // From an empty map to a game that is played.
+    let empty = crate::tiles::first_map(&set);
+    robot.workspace().edit_map(level, |map| *map = empty);
+    let camera = &mut robot.workspace().camera;
+    camera.look_at(Vec3::new(-1.6, 0.8, 0.0), 3.0);
+    robot.wait(SETTLE);
+    let clip = folder.join("painting");
+    let mut film = Film {
+        folder: &clip,
+        frame: 0,
+    };
+    film.hold(robot, 10)?;
+    film.press(robot, "tiles rectangle")?;
+    film.press(robot, "tile grass")?;
+    film.stroke(robot, (-5, -1), (9, -4))?;
+    film.stroke(robot, (3, 0), (8, 0))?;
+    film.press(robot, "tiles pencil")?;
+    film.press(robot, "tile slope")?;
+    film.stroke(robot, (2, 0), (2, 0))?;
+    film.press(robot, "tile planks")?;
+    film.stroke(robot, (5, 2), (7, 2))?;
+    film.press(robot, "tiles rectangle")?;
+    film.press(robot, "tile stone")?;
+    film.stroke(robot, (4, -4), (8, -3))?;
+    film.press(robot, "tiles pencil")?;
+    for (tile, places) in [
+        ("mushroom", &[(-1, 0)][..]),
+        ("bush", &[(4, 1)]),
+        ("flower", &[(-3, 0), (7, 1)]),
+    ] {
+        film.press(robot, &format!("tile {tile}"))?;
+        for place in places {
+            film.stroke(robot, *place, *place)?;
+        }
+    }
+    robot.workspace().start();
+    for frame in 0..130 {
+        let world = &mut robot.workspace().shown().app.world;
+        let mut objects = world.query::<(&Name, &GlobalTransform)>();
+        let player = objects
+            .iter(world)
+            .find(|(name, _)| name.as_str() == "Player");
+        let x = player.map_or(0.0, |(_, at)| at.0.w_axis.x);
+        robot.key(KeyCode::KeyD, frame > 20 && x < 6.3);
+        robot.key(KeyCode::Space, (1.0..1.7).contains(&x));
+        robot.wait(1);
+        film.hold(robot, 1)?;
+    }
     robot.workspace().stop();
     robot.wait(2);
     Ok(())

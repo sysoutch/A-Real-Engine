@@ -56,6 +56,8 @@ written with words there:
 - **Flow**: if, repeat, for each in a list, only once, wait, one after the other, and
   **Change smoothly**, which leads something from one value to another in some seconds.
 - **Logic**, **Maths**, **Places**, **Texts** and **Lists** work with values.
+- **Finding a way** lets figures [walk around walls](walking.md): **Walk to** sends one off, and
+  **When it arrives** goes on from there. **Tiles** changes the ground of a [2D level](2d.md).
 
 What a node does is said below the list, and when the mouse is on its title.
 

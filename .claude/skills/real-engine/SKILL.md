@@ -11,7 +11,10 @@ Every tool call that changes the scene shows at once and is one step of undo.
 
 ## Start
 
-1. `editor_status`. If no editor is open, `editor_open`.
+1. `editor_status`. If no editor is open, `editor_open`. It also says when a
+   newer version of the engine is out: tell the user once, and leave installing
+   it to them. While they do, the editor is closed for about a minute;
+   `editor_open` waits for it.
 2. No project yet? `project_create` makes one from a preset (2D or 3D; Empty,
    Jump and run, Shooter, Kart, Flying, Blocks, Adventure or Puzzle) and opens it.
    It can be played at once.
@@ -180,6 +183,31 @@ overhangs. Use it when players shall dig, or a flat floor is not enough.
   `save.write("dug", terrain.changes())` and `terrain.restore`.
 - The underside is open: do not let players dig below the lowest meter.
 
+## Figures that find their way
+
+`nav_agent` lets enemies, helpers and crowds walk around walls, up ramps and
+stairs, through doors and past each other. Where they can walk comes from
+everything solid by itself, also after digging, melting and opening doors.
+Never write your own search for ways, and do not move enemies straight at the
+player.
+
+- With `follow`, they walk after an object without a script. Otherwise
+  `entity:walk_to(player)` or `entity:walk_to(place)` once, not every frame.
+  `on_arrive()` is called at the goal.
+- `nav_show` shows the ground in blue: look at it when somebody gets stuck.
+  `nav_path` says whether a place can be reached, so test levels with it: is
+  the key, the exit, every room within reach?
+- Give figures that are alike the same radius, height, step and slope. Each
+  other size costs ground of its own.
+- Enemies that wander: `nav.random(home, 8)`. To put somebody on the ground:
+  `nav.nearest(place)`. Whether one can walk straight there:
+  `nav.ray(from, to) == nil`.
+- Gaps, ledges and ladders need `nav_link`, with both ends on blue ground.
+- A curtain gets `NavObstacle` with `blocks: Nothing`, a fan or a lift that
+  always moves `blocks: Avoid`.
+- In 2D this is for games seen from above. In a jump and run, let enemies walk
+  to and fro between two places.
+
 ## Rock that melts
 
 `melt_make` lets objects melt, `melt_weapon` puts one of four weapons for it
@@ -274,6 +302,11 @@ not in the world. They have no `position` of the world.
   their graphics card, so ask first, make one at a time, and look at the picture
   that `model_generate_status` shows. Only single things, never ground, hills,
   beaches or water. Build larger things from several models.
+  Before the first one, tell the user that the license of the AI model in URage Now
+  decides where a game with the result may be released: Hunyuan3D leaves out the
+  European Union, the United Kingdom and South Korea.
+- Ground, walls and platforms of a level from the side or from above are tiles, not many
+  sprites. See the next part.
 - `Shadow2d` stops the light. Without `size` it is as large as the sprite.
 - `Text2d` is text in the world, and pictures made of letters (ASCII art), with the
   kinds "Text (2D)" and "Letter picture". For pictures set `font` to `monospace`
@@ -284,6 +317,26 @@ not in the world. They have no `position` of the world.
   letters in view are drawn. The game `games/glyph_mine` is made this way.
 - The engine pairs images by name: `x_normal.png` shapes the light on `x.png`,
   and `x_pixel.png` is shown after `style.set("pixel art")`.
+
+## 2D levels painted with tiles
+
+- `tilemap_make` makes one, with a meadow of grass, stone, slopes, planks, water and
+  plants if you name no `tileset`. The preset "Jump and run" in 2D has one already.
+- `tilemap_paint` with `do: rows` paints a level as a picture of text. Look at it with
+  `view_picture`, then add details with `fill`, `line` and `erase`. Ask `tilemap_get`
+  before you change a map that somebody painted, and where things stand on it.
+- A tile fills from its column to the next one: ground in row -1 has its top at row 0,
+  which is y 0 if the map is at 0 and its tiles are 1 m.
+- Grass, stone, planks and walls choose their edges by themselves. Paint them as whole areas.
+- "slope" goes up to the right, "slope, mirrored" up to the left. Put grass below slopes
+  and next to them. For longer ones, "slope low" and then "slope high".
+- Paint plants, signs and dark walls on "Behind", and water or grass that covers the
+  player on "In front". Solid tiles belong on "Ground".
+- Jumps: check with a playing game that every platform can be reached.
+- `tileset_change` names the tiles of an image of the project and says what they do.
+- Scripts break walls with `tiles.remove(place, radius)`, ask with `tiles.get` and
+  `tiles.is_solid`, find painted things with `tiles.find("crystal")`, and keep changes
+  with `tiles.changes` and `tiles.restore`.
 
 ## Materials and the look
 
@@ -296,6 +349,10 @@ not in the world. They have no `position` of the world.
   The field `outline` draws a line around things, also with ordinary materials.
 - An object gets a material through `MeshRenderer`, field `material`, with
   the file name, such as `materials/rock.material.ron`.
+- Images on models are compressed on the graphics card, in a quarter of the memory.
+  If one shows blocks or wrong colors, such as thin writing on a sign, `image_exact`
+  keeps that image, or all images of a model, as they are. Give new textures sides
+  that can be divided by 4, best 512, 1024 or 2048, or they are not compressed.
 - `sky_set` gives the scene a ready-made sky with its sunlight: Clear, Fair,
   Overcast, Storm, Golden hour, Sunset, Night, Aurora, Candy. Scripts use
   `sky.set("Night")`. The field `skybox` of the environment has the clouds,

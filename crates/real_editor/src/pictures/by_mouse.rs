@@ -51,7 +51,7 @@ impl Robot {
         self.drag(at, graph.left_bottom() + vec2(300.0, -60.0));
         self.wait(1);
         let id = self
-            .choose(words)
+            .choose_node(words)
             .map_err(|problem| format!("{from}: {problem}"))?;
         self.make_room()?;
         Ok(id)
@@ -62,7 +62,7 @@ impl Robot {
         let graph = self.workspace().spot("graph").ok_or("no graph")?;
         self.right_click(graph.left_bottom() + vec2(300.0, -60.0));
         self.wait(2);
-        let id = self.choose(words)?;
+        let id = self.choose_node(words)?;
         self.make_room()?;
         Ok(id)
     }
@@ -185,6 +185,19 @@ pub fn exports(robot: &mut Robot, folder: &Path) -> Done {
         Ok(())
     };
     export(robot, "by_mouse")?;
+    // The same scripts, once written as Markdown and read again.
+    let catalogue = robot.workspace().node_catalogue();
+    for name in ["player", "coin", "door", "lift"] {
+        let file = format!("scripts/{name}.nodes.ron");
+        robot.workspace().change_nodes(&file, |graph| {
+            let text = crate::nodes::write_markdown(graph, &catalogue, &file);
+            let made = crate::nodes::read_markdown(&text, &catalogue);
+            *graph = made.map_err(|problems| format!("{problems:?}"))?.graph;
+            Ok(())
+        })?;
+    }
+    robot.wait(3);
+    export(robot, "by_markdown")?;
     for (name, kind) in [("run_2d", Kind::TwoD), ("run_3d", Kind::ThreeD)] {
         let mut recipe = Recipe::new(name, kind, Game::Platformer);
         recipe.language = Language::Nodes;

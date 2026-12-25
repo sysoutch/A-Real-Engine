@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync as write } from "node:fs";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { faces, HUE as GEM_HUE, large, rust as gemForEditor, seams, small } from "./gem.mjs";
 
 const site = dirname(dirname(fileURLToPath(import.meta.url)));
 const repository = dirname(site);
@@ -41,6 +42,7 @@ const pages = [
   ["landscape", "Landscapes"],
   ["terrain", "Ground to dig in"],
   ["melting", "Rock that melts"],
+  ["walking", "Figures that find their way"],
   ["shaders", "Shaders"],
   ["worlds", "Worlds from text"],
   ["interface", "User interfaces"],
@@ -66,6 +68,7 @@ const titles = {
   landscape: "Grass, water, snow, roads and skies",
   terrain: "Terrain with caves, overhangs and digging",
   melting: "Rock that melts, with beams, lasers and plasma",
+  walking: "Pathfinding for enemies, helpers and crowds",
   shaders: "Write your own shaders in WGSL",
   worlds: "Build game worlds from text",
   interface: "Game menus, scores and health bars",
@@ -91,6 +94,7 @@ const abouts = {
   landscape: "Water, snow, grass and ground, mirror images, looks, shadows and quality.",
   terrain: "Ground with caves, tunnels and arches that players can dig in while the game runs.",
   melting: "Rock that glows, runs down and gets real holes, and four ready-made weapons that do it.",
+  walking: "Enemies and helpers walk around walls, up ramps and through doors, and past each other.",
   shaders: "How to write your own surfaces: liquids, glass, bullet holes and cloth, with light and shadows from the engine.",
   worlds: "Describe streams, roads, houses and woods in a text file and build the landscape with Via.",
   interface: "How to make menus, scores, health bars and sliders.",
@@ -273,36 +277,20 @@ function convert(markdown) {
   return out.join("\n");
 }
 
-// The logo: a cut gem of nine flat faces, lit from the top left. All its
-// colors come from one hue, `--gem-hue`, which the page can change. The file
-// img/gem.svg and the page icons show it in gold.
-const GEM_HUE = 44;
-const gemFaces = [
-  // points, saturation, lightness, how far the hue turns towards the shade
-  ["6,26 20,10 22,26", 92, 68, 0],
-  ["20,10 44,10 32,26", 95, 84, 0],
-  ["20,10 32,26 22,26", 88, 56, 0],
-  ["44,10 42,26 32,26", 88, 56, 0],
-  ["44,10 58,26 42,26", 82, 45, 6],
-  ["6,26 22,26 32,58", 88, 56, 0],
-  ["22,26 32,26 32,58", 92, 68, 0],
-  ["32,26 42,26 32,58", 82, 45, 6],
-  ["42,26 58,26 32,58", 78, 34, 12],
-];
+// The logo, see gem.mjs. All its colors come from one hue, `--gem-hue`, which the
+// page can change. The file img/gem.svg and the page icons show it in gold.
 const gem = (size, attributes = 'class="gem" aria-hidden="true"') => {
-  const faces = gemFaces.map(([points, saturation, lightness, turn]) => {
-    const color = `hsl(calc(var(--gem-hue, ${GEM_HUE}) - ${turn}) ${saturation}% ${lightness}%)`;
-    // The thin line in the same color closes the hairlines between faces.
-    return `<polygon points="${points}" style="fill:${color};stroke:${color}"/>`;
-  }).join("");
-  return `<svg ${attributes} viewBox="0 0 64 64" width="${size}" height="${size}"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round">${faces}</g></svg>`;
+  const color = ({ saturation, lightness, turn }) => `hsl(calc(var(--gem-hue, ${GEM_HUE}) - ${turn}) ${saturation}% ${lightness}%)`;
+  const lines = seams.map(({ from, to, faces: [one] }) => `<path d="M${from} ${to}" style="stroke:${color(faces[one])}"/>`).join("");
+  const drawn = faces.map((face) => `<polygon points="${face.points.join(" ")}" style="fill:${color(face)}"/>`).join("");
+  return `<svg ${attributes} viewBox="0 0 64 64" width="${size}" height="${size}"><g fill="none" stroke-width="0.8">${lines}</g>${drawn}</svg>`;
 };
 // The icon in the tab: the gem up close, in plain colors, because not everything
 // that draws page icons knows variables. python website/tools/share.py draws
 // the other files from it. The same lines are in index.html and play/index.html.
 const pageIcon = () => gem(64, 'xmlns="http://www.w3.org/2000/svg"')
   .replaceAll(/hsl\(calc\(var\(--gem-hue, (\d+)\) - (\d+)\) /g, (_, hue, less) => `hsl(${hue - less} `)
-  .replace('viewBox="0 0 64 64"', 'viewBox="4 5 56 56"');
+  .replace('viewBox="0 0 64 64"', 'viewBox="2.5 2.5 59 59"');
 const pageIcons = (root) => `<link rel="icon" href="${root}favicon.ico" sizes="48x48">
 <link rel="icon" href="${root}img/favicon.svg" sizes="any" type="image/svg+xml">
 <link rel="icon" href="${root}img/icon-192.png" sizes="192x192" type="image/png">
@@ -420,7 +408,37 @@ const plain = (markdown) =>
 // names its version and size, and download/latest.json tells the same to
 // editors that look for a newer version. Without a connection, or before the
 // first release, both stay as they are.
+//
+// Editors before 0.5.0 read only `version` from latest.json. Newer ones
+// download the setup and compare it with `bytes` and `sha256` before it runs,
+// and show `news`. They build the address from the version themselves.
 const releases = "https://api.github.com/repos/sysoutch/A-Real-Engine/releases/latest";
+/** The SHA-256 of the setup, as GitHub counted it, and as the release workflow wrote it beside it. */
+async function hashOf(found, setup) {
+  const counted = setup.digest?.match(/^sha256:([0-9a-f]{64})$/)?.[1];
+  const list = found.assets.find((asset) => asset.name === `${setup.name}.sha256`);
+  const answer = list && (await fetch(list.browser_download_url, { signal: AbortSignal.timeout(10000) }));
+  if (answer && !answer.ok) throw new Error(`GitHub answered ${answer.status} for the checksum`);
+  const written = answer && (await answer.text()).match(/^\ufeff?([0-9a-f]{64})\s/i)?.[1].toLowerCase();
+  if (counted && written && counted !== written) throw new Error("the setup is not the one that the workflow built");
+  if (!counted && !written) throw new Error("the newest release has no checksum");
+  return written ?? counted;
+}
+
+/** What is new, in at most six lines: the first point of every part of the release notes, then the second ones. */
+function newsIn(notes) {
+  const parts = [[]];
+  for (const line of notes.split(/^## Installing/m)[0].split(/\r?\n/)) {
+    const point = line.match(/^- (.+)/)?.[1];
+    if (point) parts.at(-1).push(plain(point).replace(/\.$/, ""));
+    else if (/^(\*\*|#)/.test(line)) parts.push([]);
+  }
+  const chosen = parts.flatMap((points, part) => points.map((text, place) => ({ text, place, part })));
+  chosen.sort((a, b) => a.place - b.place || a.part - b.part);
+  const kept = chosen.slice(0, 6).sort((a, b) => a.part - b.part || a.place - b.place);
+  return kept.map(({ text }) => (text.length > 160 ? `${text.slice(0, 158).replace(/\s+\S*$/, "")}…` : text));
+}
+
 async function newestRelease() {
   try {
     const answer = await fetch(releases, {
@@ -432,7 +450,7 @@ async function newestRelease() {
     const setup = found.assets.find((asset) => /^a-real-engine-[\d.]+-setup\.exe$/.test(asset.name));
     const version = found.tag_name.replace(/^v/, "");
     if (!setup || !/^\d+(\.\d+)*$/.test(version)) throw new Error("the newest release has no setup");
-    return { version, bytes: setup.size, address: setup.browser_download_url };
+    return { version, bytes: setup.size, sha256: await hashOf(found, setup), news: newsIn(found.body ?? "") };
   } catch (error) {
     console.error(`The download button was left as it was: ${error.message}`);
     return null;
@@ -441,8 +459,7 @@ async function newestRelease() {
 const release = await newestRelease();
 if (release) {
   mkdirSync(join(site, "download"), { recursive: true });
-  const latest = { version: release.version, bytes: release.bytes };
-  writeFileSync(join(site, "download", "latest.json"), JSON.stringify(latest, null, 2) + "\n");
+  writeFileSync(join(site, "download", "latest.json"), JSON.stringify(release, null, 2) + "\n");
 }
 
 // The setup that the pages lead to. Without a connection, the one they knew.
@@ -514,6 +531,19 @@ writeFileSync(
 const markdownOf = (id) => read(repository, "docs", `${id}.md`).replaceAll("](../website/", "](../");
 for (const [id] of pages) writeFileSync(join(site, "docs", `${id}.md`), markdownOf(id));
 
+// Games that are off the website for now, see `away` in play/play.js.
+const playing = read(join(site, "play/play.js"));
+const away = [...playing.matchAll(/\n  (\w+): \{ away: true,/g)].map(([, id]) => id);
+const online = [...playing.matchAll(/\n  (\w+): \{ name: /g)].map(([, id]) => id);
+{
+  // The front page marks their buttons and pictures. The styles do the rest.
+  const front = join(site, "index.html");
+  const page = read(front).replace(/ data-away(?=[ >])/g, "")
+    .replace(/<a class="button" (?=href="play\/(\w+)\/" data-start)/g, (tag, id) => away.includes(id) ? `${tag}data-away ` : tag)
+    .replace(/<div class="slide[^>]*? (?=data-game="(\w+)")/g, (tag, id) => away.includes(id) ? `${tag}data-away ` : tag);
+  if (page !== read(front)) writeFileSync(front, page);
+}
+
 const summary = `A free, open source game engine for 2D and 3D games. It has an editor for Windows, scripts in Lua and C#, and games that run on Windows and in browsers (WebGPU or WebGL2). It is written in Rust under the MIT license. An AI assistant can build and play games in the open editor through its MCP server.`;
 writeFileSync(join(site, "llms.txt"), `# A Real Engine
 
@@ -521,7 +551,7 @@ writeFileSync(join(site, "llms.txt"), `# A Real Engine
 
 - Website: ${home}
 - Source code: https://github.com/sysoutch/A-Real-Engine
-- Games to try in a browser: ${home}play/coin_rush/, ${home}play/glyph_mine/, ${home}play/landscape/, ${home}play/platformer/, ${home}play/meltdown/, ${home}play/gem_digger/, ${home}play/car_maker/, ${home}play/ship_maker/
+- Games to try in a browser: ${online.map((id) => `${home}play/${id}/`).join(", ")}
 - The engine is young. Android, Linux, macOS and iOS are planned and do not work yet. C# scripts do not run in browsers yet; Lua does.
 
 ## Guides
@@ -548,6 +578,10 @@ try {
 
 writeFileSync(join(site, "img", "gem.svg"), gem(64, 'xmlns="http://www.w3.org/2000/svg"') + "\n");
 writeFileSync(join(site, "img", "favicon.svg"), pageIcon() + "\n");
+writeFileSync(join(site, "..", "crates", "real_editor", "src", "gem.rs"), gemForEditor());
+const scripts = join(site, "js", "site.js");
+const lettersIn = (name, rows) => `const ${name} = [\n${rows.map((row) => `  ${JSON.stringify(row).replace(",", ", ")},\n`).join("")}];\n`;
+writeFileSync(scripts, readFileSync(scripts, "utf8").replace(/const SMALL_GEM = [\s\S]*?\n\];\nconst LARGE_GEM = [\s\S]*?\n\];\n/, () => lettersIn("SMALL_GEM", small) + lettersIn("LARGE_GEM", large)));
 
 // The films on the first page, with what they show.
 const films = (html) =>
@@ -682,7 +716,7 @@ ${pageIcons("/")}
   <div class="wide">
   <h1>Nothing here. Not even a loading screen.</h1>
   <p>This page does not exist, or it moved.</p>
-  <p class="actions"><a class="button" href="/">To the first page</a> <a class="button second" href="/play/coin_rush/">Play Coin rush instead</a></p>
+  <p class="actions"><a class="button" href="/">To the first page</a> <a class="button second" href="/play/glyph_mine/">Play Glyph Mine instead</a></p>
   </div>
 </main>
 ${footer("/")}
@@ -698,13 +732,13 @@ const games = {
   platformer: ["Platformer", "Run, jump and collect coins in a 2D level with depth, light and shadows, smooth or as pixel art.", "A 2D level in front of snowy mountains: a hut with a straw roof, a palm, coins on grassy platforms and a red crab."],
   meltdown: ["Meltdown", "Melt glowing holes into rock with four weapons and free the crystals inside, right in the browser.", "A laser melts a hole into a rock, which glows while sparks fly."],
   gem_digger: ["Gem digger", "Dig tunnels into cliffs with a pickaxe and find the gems inside, right in the browser.", "A pickaxe in front of a blue river between cliffs with caves and an arch of rock."],
-  car_maker: ["Car maker", "Choose a kart, a sports car or a van, move a few sliders, and the engine builds it anew, right in the browser.", "A red sports car on a road by the sea, and behind it a sailing ship, a jetty and a lighthouse."],
-  ship_maker: ["Ship maker", "Give a sailing ship masts, cannons and colors, and the engine builds it anew, right in the browser.", "A pirate ship with three masts on a blue sea, and a lighthouse behind it."],
+  car_maker: ["Car maker", "Build a kart, a sports car or a van from a few sliders, then drive it around an island and jump over the ramps, right in the browser.", "A red sports car on a road by the sea, and behind it a sailing ship, a jetty and a lighthouse."],
+  ship_maker: ["Ship maker", "Give a sailing ship masts, cannons and colors, then take the wheel and sail it around the island, right in the browser.", "A pirate ship with three masts on a blue sea, and a lighthouse behind it."],
   landscape: ["Landscape", "Fly over grass that bends, snow with trails and water with waves, right in the browser.", "High grass on the shore of a pond, a red ball in the water and snowy hills behind it."],
 };
 const template = read(join(site, "play/index.html"));
-// Which version of each game belongs to this website, for tools/fetch_games.sh.
-const versions = [...read(join(site, "play/play.js")).matchAll(/\n  (\w+): \{ name: .*?\bwasm: "(\w+)"/g)];
+// Which version of each game belongs to this website, for tools/fetch_games.sh. Without those that are away.
+const versions = [...playing.matchAll(/\n  (\w+): \{ name: .*?\bwasm: "(\w+)"/g)];
 writeFileSync(join(site, "play/games.txt"), versions.map(([, id, version]) => `${id} ${version}\n`).join(""));
 for (const [id, [name, about, alt]] of Object.entries(games)) {
   const path = `play/${id}/`;
@@ -717,7 +751,7 @@ for (const [id, [name, about, alt]] of Object.entries(games)) {
 <link rel="canonical" href="${home}${path}">
 <link rel="manifest" href="${id}/manifest.json">
 ${share(`${name} – play it in the browser`, about, path, "website", picture)}
-${data({ "@type": "VideoGame", name, description: about, url: `${home}${path}`, image: shared(picture), gamePlatform: "Web browser", applicationCategory: "Game", operatingSystem: "Any", isAccessibleForFree: true, offers: { "@type": "Offer", price: 0, priceCurrency: "EUR" }, author: maker })}
+${away.includes(id) ? '<meta name="robots" content="noindex">' : data({ "@type": "VideoGame", name, description: about, url: `${home}${path}`, image: shared(picture), gamePlatform: "Web browser", applicationCategory: "Game", operatingSystem: "Any", isAccessibleForFree: true, offers: { "@type": "Offer", price: 0, priceCurrency: "EUR" }, author: maker })}
 `;
   const made = template.replace('<html lang="en">', `<html lang="en" data-game="${id}">`).replace(/<title>[\s\S]*?(?=<link rel="icon")/, () => head);
   if (!made.includes(`data-game="${id}"`) || !made.includes(head)) throw new Error("play/index.html has another head now");
@@ -746,7 +780,7 @@ const places = [
   ["docs/", ["docs"]],
   ...pages.map(([id]) => [`docs/${id}.html`, [`docs/${id}.md`]]),
   ["play/", ["website/play/index.html"]],
-  ...Object.keys(games).map((id) => [`play/${id}/`, [`website/play/${id}`, `website/img/share/${id}.jpg`]]),
+  ...online.map((id) => [`play/${id}/`, [`website/play/${id}`, `website/img/share/${id}.jpg`]]),
 ];
 const picturesOf = (path) => {
   const game = path.match(/^play\/(\w+)\/$/);

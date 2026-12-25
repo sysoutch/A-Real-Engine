@@ -100,6 +100,13 @@ impl GlobalTransform {
     }
 }
 
+/// Brings every [`GlobalTransform`] up to date now, for whoever cannot wait for
+/// the end of the frame.
+pub fn update_places(world: &mut World) {
+    let updated = world.run_system_cached(propagate_transforms);
+    updated.expect("only needs components that always exist");
+}
+
 pub(crate) fn propagate_transforms(
     roots: Query<(Entity, &Transform), Without<ChildOf>>,
     nodes: Query<(&Transform, Option<&FixedMatrix>, Option<&Children>)>,

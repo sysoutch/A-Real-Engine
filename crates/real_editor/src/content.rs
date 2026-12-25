@@ -12,7 +12,7 @@ use crate::theme::*;
 use crate::widgets::{self, Tool};
 use crate::workspace::{file_label, Action, Dialog, Next, Workspace};
 
-const FOLDERS: [(AssetKind, &str); 11] = [
+const FOLDERS: [(AssetKind, &str); 13] = [
     (AssetKind::Scene, "Scenes"),
     (AssetKind::Prefab, "Prefabs"),
     (AssetKind::Model, "Models"),
@@ -24,6 +24,8 @@ const FOLDERS: [(AssetKind, &str); 11] = [
     (AssetKind::Shader, "Shaders"),
     (AssetKind::Font, "Fonts"),
     (AssetKind::Terrain, "Grounds"),
+    (AssetKind::Tilemap, "Tilemaps"),
+    (AssetKind::Tileset, "Tilesets"),
 ];
 const TREE: f32 = 172.0;
 /// From this width on, there is room for the list of folders.
@@ -73,6 +75,8 @@ fn kind_name(kind: AssetKind) -> &'static str {
         AssetKind::Shader => "Shader",
         AssetKind::Font => "Font",
         AssetKind::Terrain => "Ground",
+        AssetKind::Tilemap => "Tilemap",
+        AssetKind::Tileset => "Tileset",
         AssetKind::Sprite => "Sprite from a model",
     }
 }
@@ -251,6 +255,13 @@ impl Workspace {
                 (true, Some(AssetKind::Prefab)) => {
                     "No prefabs yet. Right-click an object and choose Save as prefab.".into()
                 }
+                (true, Some(AssetKind::Tilemap)) => {
+                    "No tilemaps yet. Create one in the hierarchy under 2D.".into()
+                }
+                (true, Some(AssetKind::Tileset)) => {
+                    "No tilesets yet. Right-click an image with tiles and choose Make a tileset."
+                        .into()
+                }
                 (true, Some(AssetKind::Sprite)) => {
                     "No sprites from models yet. Make one with Add, or right-click a model.".into()
                 }
@@ -350,6 +361,10 @@ impl Workspace {
             AssetKind::Sprite => "\nDouble-click changes it. Drag it into the scene",
             AssetKind::Shader => "\nDrag it onto an object. Double-click opens it",
             AssetKind::Material => "\nDrag it onto an object, or click to change it",
+            AssetKind::Tilemap => "\nDrag it into the scene",
+            AssetKind::Tileset => {
+                "\nDouble-click changes it. Drag it into the scene to paint with it"
+            }
             _ => "\nDrag it onto an object or into the scene",
         };
         response.context_menu(|ui| self.asset_menu(ui, kind, name));
@@ -371,6 +386,7 @@ impl Workspace {
             AssetKind::Script | AssetKind::Shader => self.open_script(name),
             AssetKind::Prefab => self.run(Action::EditPrefab(name.into())),
             AssetKind::Sprite => self.open_sprite(Some(name)),
+            AssetKind::Tileset => self.open_tileset(name),
             _ => {}
         }
     }
@@ -397,7 +413,18 @@ impl Workspace {
                     self.place_sprite(name, None);
                 }
             }
+            AssetKind::Tileset => {
+                if widgets::entry(ui, icons::GRID_NINE, APRICOT, "Change…") {
+                    self.open_tileset(name);
+                }
+                if widgets::entry(ui, icons::PLUS_CIRCLE, GOOD, "New tilemap with it") {
+                    self.make_tilemap(None, Some(name));
+                }
+            }
             AssetKind::Image => {
+                if widgets::entry(ui, icons::GRID_NINE, APRICOT, "Make a tileset…") {
+                    self.new_tileset(name);
+                }
                 if let Some(file) = self.sprite_of_image(name) {
                     if widgets::entry(ui, sprite, LIME, "Change its sprite…") {
                         self.open_sprite(Some(&file));
@@ -424,6 +451,9 @@ impl Workspace {
         if changes && widgets::entry(ui, icons::COPY, GRAY, "Make a copy") {
             self.new_material(Some(name));
         }
+        if matches!(kind, AssetKind::Image | AssetKind::Model) {
+            self.exact_entry(ui, kind, name);
+        }
         if widgets::entry(ui, icons::CLIPBOARD_TEXT, GRAY, "Copy its name") {
             ui.copy_text(name.into());
         }
@@ -431,6 +461,39 @@ impl Workspace {
             let file = self.project.path(name);
             crate::scripts::open_file(file.parent().unwrap_or(&file));
         }
+    }
+
+    /// Whether the graphics card may compress this image, or those of a model.
+    fn exact_entry(&mut self, ui: &mut Ui, kind: AssetKind, name: &str) {
+        let settings = &self.project.settings;
+        let is_exact = settings.exact_images.iter().any(|file| file == name);
+        let (icon, text) = match (is_exact, kind) {
+            (true, AssetKind::Model) => (icons::FILE_ZIP, "Compress its images"),
+            (true, _) => (icons::FILE_ZIP, "Compress it"),
+            (false, AssetKind::Model) => (icons::CHECKERBOARD, "Keep its images exact"),
+            (false, _) => (icons::CHECKERBOARD, "Keep it exact"),
+        };
+        let enabled = settings.compress_images;
+        let hint = "On models, the graphics card keeps images compressed, in a quarter of the \
+             memory. An image where the difference shows can stay as it is.";
+        let entry = widgets::entry_with(ui, icon, CYAN, text, "", enabled)
+            .on_hover_text(hint)
+            .on_disabled_hover_text("The project's settings keep all images exact.");
+        self.spots.push(("exact entry".into(), entry.rect));
+        if !entry.clicked() {
+            return;
+        }
+        if let Err(error) = self.keep_image_exact(name, !is_exact) {
+            log::error!("{error}");
+        }
+    }
+
+    /// Lets one image, or those of a model, stay as they are on the graphics
+    /// card, or no longer.
+    pub fn keep_image_exact(&mut self, name: &str, exact: bool) -> Result<(), String> {
+        self.project.set_exact_image(name, exact);
+        self.show_image_settings();
+        self.project.save()
     }
 
     /// What is being dragged, next to the mouse.

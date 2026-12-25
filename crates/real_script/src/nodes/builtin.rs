@@ -215,6 +215,8 @@ pub const ALL: &[Builtin] = &[
         "Another script, in any language, sent this message with Send", Event::Message),
     event("on animation end", "When an animation ends", "(): { name: string }",
         "An animation that does not repeat is over, here or inside of this object", Event::Named("on_animation_end")),
+    event("on arrive", "When it arrives", "(): void",
+        "This object came to the goal that Walk to gave it", Event::Named("on_arrive")),
     event("on change", "When a slider moves", "(): { bar: Entity; value: number }",
         "The player moved a slider: this object, or one inside of it", Event::Named("on_change")),
     event("on toggle", "When a switch is turned", "(): { part: Entity; on: boolean }",

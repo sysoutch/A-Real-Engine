@@ -275,7 +275,34 @@ fn an_assistant_writes_a_game_as_markdown() {
     assert!(answer.contains("MISTAKE in line 3"), "{answer}");
     let rules = hands.ok("nodes_from_markdown", json!({}));
     assert!(rules.contains("## Variables"), "{rules}");
+    // A guard, who also says when they arrive.
+    let guard = "# Guard\n- on start\n  - this:walk_to(target: [-2, 0, -8])\n- on arrive\n  - this.scale = [3, 3, 3]\n";
+    let answer = hands.ok("nodes_from_markdown", json!({ "markdown": guard }));
+    assert!(answer.contains("No mistakes."), "{answer}");
+    hands.ok(
+        "objects_create",
+        json!({ "objects": [{ "kind": "Cube", "name": "Guard", "position": [-6, 0.5, -8],
+            "scripts": ["scripts/guard.nodes.ron"] }] }),
+    );
     play(&mut hands);
+    hands.robot.wait(120);
+    let world = &mut hands
+        .robot
+        .workspace()
+        .play
+        .as_mut()
+        .unwrap()
+        .live
+        .app
+        .world;
+    let mut all = world.query::<(
+        &real_engine::prelude::Name,
+        &real_engine::prelude::Transform,
+    )>();
+    let mut all = all.iter(world);
+    let guard = all.find(|(name, _)| name.as_str() == "Guard").unwrap().1;
+    assert!(guard.translation.x > -3.0, "{guard:?}");
+    assert_eq!(guard.scale.x, 3.0);
     hands.ok("game_stop", json!({}));
 }
 

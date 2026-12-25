@@ -46,10 +46,10 @@ impl Robot {
         let at = self.spot(from)?;
         self.drag(at, at + by);
         self.wait(1);
-        self.choose(words)
+        self.choose_node(words)
     }
 
-    pub(super) fn choose(&mut self, words: &str) -> Result<u32, String> {
+    pub(super) fn choose_node(&mut self, words: &str) -> Result<u32, String> {
         self.spot("node search")?;
         self.write_text(words);
         self.press(Key::Enter, Modifiers::NONE);
@@ -126,7 +126,7 @@ fn coin(robot: &mut Robot, folder: &Path) -> Done {
     robot.wait(2);
     robot.wait(20);
     robot.save_picture(&name("08-what-fits"))?;
-    let branch = robot.choose("if")?;
+    let branch = robot.choose_node("if")?;
     // Who touches it? The name has to be "Ball".
     let from = format!("output {touch} other");
     let name_of = robot.wire_to_new(&from, vec2(60.0, 110.0), "name")?;

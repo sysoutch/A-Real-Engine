@@ -5,6 +5,7 @@ from _edges.scss, and they repeat sideways without a seam.
     python website/tools/edges.py"""
 import math
 import random
+import re
 from pathlib import Path
 
 from fontTools.pens.svgPathPen import SVGPathPen
@@ -280,14 +281,14 @@ def hills(dice):
 
 def gems(dice):
     # The faces of the logo's gem, with a fine gap between them.
-    crown = [[(-20, -4), (-12, -16), (-6, -4)], [(-12, -16), (0, -16), (-6, -4)], [(0, -16), (12, -16), (6, -4)], [(0, -16), (6, -4), (-6, -4)], [(12, -16), (20, -4), (6, -4)]]
-    below = [[(-20, -4), (-6, -4), (0, 20)], [(-6, -4), (6, -4), (0, 20)], [(6, -4), (20, -4), (0, 20)]]
+    svg = (site / "img" / "gem.svg").read_text(encoding="utf-8")
+    faces = [[tuple((float(part) - 32) * 0.68 for part in point.split(",")) for point in points.split()] for points in re.findall(r'points="([^"]+)"', svg)]
     parts, x = [ground(62)], 0
     while x < W - 20:
         size, angle = dice.uniform(0.75, 1.5), dice.uniform(-0.75, 0.75)
         y = 62 - 11 * size + dice.uniform(-2, 9)
-        for face in crown + below:
-            cx, cy = sum(p[0] for p in face) / 3, sum(p[1] for p in face) / 3
+        for face in faces:
+            cx, cy = sum(p[0] for p in face) / len(face), sum(p[1] for p in face) / len(face)
             small = [((cx + (px - cx) * 0.9) * size, (cy + (py - cy) * 0.9) * size) for px, py in face]
             parts += around(x, 34, lambda x: polygon(turned(small, angle, x, y)))
         x += dice.uniform(30, 66) * size

@@ -397,6 +397,29 @@ const TITLES: &[(&str, &str)] = &[
     ("ui.size", "Size of the screen"),
     ("ui.theme", "Change the theme"),
     ("water.height", "Height of the water"),
+    ("nav.nearest", "Nearest place to stand"),
+    ("nav.path", "Find a way"),
+    ("nav.random", "Some place to walk to"),
+    ("nav.ray", "Walk straight until a wall"),
+    ("nav.ready", "Ways are worked out"),
+    ("tiles.center", "Middle of a tile"),
+    ("tiles.changes", "All changes to tiles"),
+    ("tiles.fill", "Fill with tiles"),
+    ("tiles.find", "Find tiles"),
+    ("tiles.get", "Tile at a place"),
+    ("tiles.is_solid", "Is there a solid tile"),
+    ("tiles.remove", "Remove tiles"),
+    ("tiles.reset", "Undo all changes to tiles"),
+    ("tiles.restore", "Bring back changes to tiles"),
+    ("tiles.set", "Put a tile"),
+    ("tiles.size", "Size of a tile"),
+    ("object:pause_walking", "Pause walking"),
+    ("object:stop_walking", "Stop walking"),
+    ("object:walk_state", "All about its walking"),
+    ("object:walk_to", "Walk to"),
+    ("object.arrived", "Has arrived"),
+    ("object.walking", "Is walking"),
+    ("object.way_left", "Meters left to walk"),
     ("object:animate", "Set value for animations"),
     ("object:copy", "Copy an object"),
     ("object:destroy", "Remove an object"),
@@ -468,6 +491,42 @@ const HELPS: &[(&str, &str)] = &[
         "Adds a prefab of the project to the game",
     ),
     (
+        "nav.nearest",
+        "The closest place where a figure can stand, at most Distance (5) meters away, or nothing. Agent is the object that shall walk there. Without one, Radius and Height say how large it is, and Step how high it climbs",
+    ),
+    (
+        "nav.random",
+        "Some place that can be reached from another one, at most Distance (10) meters away, or nothing. For figures that wander about. Agent is the object that shall walk there. Without one, Radius and Height say how large it is, and Step how high it climbs",
+    ),
+    (
+        "nav.ray",
+        "Walks straight from one place towards another, and gives where a wall or an edge stops it, or nothing if nothing does. Agent is the object that shall walk there. Without one, Radius and Height say how large it is, and Step how high it climbs",
+    ),
+    (
+        "object:walk_to",
+        "Walks to a place or after an object, around walls and other figures, and stops Distance meters before it. When it arrives then happens",
+    ),
+    (
+        "object:stop_walking",
+        "Ends what Walk to began",
+    ),
+    (
+        "tiles.fill",
+        "Puts a tile into every place between two corners, or takes them away without a tile. Gives how many changed",
+    ),
+    (
+        "tiles.set",
+        "Puts a tile there, by its name in the tileset. slope, mirrored and slope, turned and slope, upside down turn it. Without a tile it is taken away. Without a layer it goes into the one that figures stand on. Gives whether anything changed",
+    ),
+    (
+        "tiles.changes",
+        "Everything that scripts changed about the tiles since the scene started, as text. Keep it with Save a value",
+    ),
+    (
+        "tiles.restore",
+        "Brings back what All changes to tiles gave",
+    ),
+    (
         "ui.theme",
         "Changes the theme of the whole interface: Midnight, Daylight, Candy, Terminal, Parchment or Contrast",
     ),
@@ -519,6 +578,18 @@ const MEMBERS: &[(&str, &[&str])] = &[
         ],
     ),
     ("Sound", &["playing", "tune"]),
+    (
+        "Finding a way",
+        &[
+            "arrived",
+            "walking",
+            "way_left",
+            "pause_walking",
+            "stop_walking",
+            "walk_state",
+            "walk_to",
+        ],
+    ),
     ("Particles", &["emit"]),
     ("Materials", &["get_shader", "set_shader"]),
     ("Components", &["get", "set", "remove"]),
@@ -559,6 +630,7 @@ fn group_of(item: &Item) -> Cow<'static, str> {
         "quality" => "Quality of the picture".into(),
         "melt" => "Melting".into(),
         "terrain" => "Ground".into(),
+        "nav" => "Finding a way".into(),
         other => readable(other).into(),
     }
 }
@@ -568,6 +640,10 @@ fn group_of(item: &Item) -> Cow<'static, str> {
 fn only_looks(item: &Item) -> bool {
     if item.kind == api::Kind::Get || item.name == "physics.sweep" {
         return true;
+    }
+    // Looks only, but is far too much work to do again for each wire.
+    if item.name == "nav.path" {
+        return false;
     }
     let first = item.help.split([' ', ',']).next().unwrap_or_default();
     [

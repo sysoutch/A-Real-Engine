@@ -69,6 +69,8 @@ pub enum Look {
     Cloud,
     /// A ring to fly through, which shines.
     Hoop,
+    /// A soft creature.
+    Slime,
 }
 
 /// How a look catches the light in 3D.
@@ -128,6 +130,7 @@ impl Look {
             Self::Dark => "dark",
             Self::Glass => "glass",
             Self::Hoop => "ring",
+            Self::Slime => "slime",
             Self::Cloud => "cloud",
         }
     }
@@ -156,6 +159,7 @@ impl Look {
             Self::Dark => [0.10, 0.10, 0.13],
             Self::Glass => [0.10, 0.18, 0.24],
             Self::Hoop => [1.0, 0.62, 0.08],
+            Self::Slime => [0.72, 0.36, 0.92],
             Self::Cloud => [0.86, 0.93, 0.99],
         }
     }
@@ -216,6 +220,11 @@ impl Look {
                 metallic: 0.0,
                 roughness: 0.08,
                 glow: 0.0,
+            },
+            Self::Slime => Finish::Plain {
+                metallic: 0.0,
+                roughness: 0.18,
+                glow: 0.15,
             },
             Self::Cloud => Finish::Plain {
                 metallic: 0.0,

@@ -70,6 +70,11 @@ cargo fmt --check
   `cargo run -p real_demos --example coin_rush -- --tour <folder> 390x844 "low poly" fingers`.
   `--cards <folder>` makes the pictures of its choice of levels, which go smaller
   into `games/coin_rush/images/level_N.jpg`.
+- The tiles of 2D levels: `python games/tools/tiles/build.py` draws the meadow into
+  `crates/real_editor/templates/tiles`. Every tool and state of painting:
+  `cargo run -p real_editor -- --shot <folder> tiles`, and `"tiles narrow"`, `"tiles small"`,
+  `"tiles large"` for other windows. `"tiles preset"` plays the 2D jump and run in both styles.
+  Speed of a map of 1000 by 1000: `cargo run -p real_tiles --example level -- --time`.
 - Every ready-made interface part in every state and theme:
   `cargo run -p real_demos --example interface_parts -- --tour <folder> 390x844
   fingers`. Its scene is written by `python games/tools/interface_parts/build.py`.
@@ -100,11 +105,17 @@ cargo fmt --check
   deploy, which stops if a game is missing there. With the deploy the server fetches new ones
   itself (`fetch_games.sh`). Pages take a game from the own server, and from GitHub only if
   that fails. On this computer they take the local files; add `?online` to skip those.
+- A game goes off the website with `away: true` in `website/play/play.js`, and `update.mjs`: its page says that it comes back,
+  and neither the server nor GitHub keeps its program. Taking the word out brings it back. Then `publish_games.py`, and a deploy.
 - After every change to a shader: rebuild the games, start the "website" server
   and run `node web/check.mjs [address] [folder]`. It plays them in a Chrome of
   its own as a phone, with WebGPU and WebGL. Browsers refuse shaders that Windows
   accepts, and the game is then black. For a build that is not on the website, start
   the "web" server: `node web/check.mjs http://localhost:8080 <folder> 9451 glyph_mine`.
+- Never start several games, demos, editors or browsers with games at once, also not for
+  checks and pictures: one after the other.
+- A hundred figures that find their way: `cargo run -p real_demos --example walkers -- --shot
+  <folder>`, and `-- --measure` for how long a step takes.
 - Speed in a browser: never trust the app's built-in browser for it, which
   slows hidden pages. Measure in a Chrome window of its own.
 - Scripts for three.js run in `crates/real_script/src/js/three` (JavaScript) and `three.rs`. Sky garden
@@ -114,6 +125,9 @@ cargo fmt --check
   <node_modules/three> games/coin_rush <pictures>` for the same ones in Chrome.
 - Car maker and Ship maker show vehicles made from code: `cargo run -p real_demos --example
   car_maker -- --shot <folder>`, and the same with `ship_maker`. Both are in `src/makers`.
+- The logo is a gem whose shape and colors are in `website/tools/gem.mjs`. After changing it, run `update.mjs`,
+  `share.py`, `edges.py` and `update.mjs` again: they write it for the website, the editor (`gem.rs`, never by hand), the
+  installer and all icons.
 - What the website is made of is drawn by scripts: `python website/tools/edges.py` (edges between
   its parts, shapes of pictures) and `python website/tools/materials.py` (boards, slabs, paper).
 - Clips on the website: `python website/tools/clips.py [name]` films them anew.
@@ -139,6 +153,10 @@ cargo fmt --check
   `winget install JRSoftware.InnoSetup`). It stops if a program contains the
   Windows user name, or if a library has a license that is not on the list in
   `installer/licenses.mjs`. Look at the terms before adding one there.
+- Updates from within the editor: after changes to `crates/real_editor/src/updates` or `[Code]` in
+  `installer/real-engine.iss`, run `installer\test-update.ps1 <folder>` and `python installer/test_update.py <folder>
+  [good|forged|breaks|slow|missing|full]`. They update a pretended old version beside the installed one. Pictures of
+  all states: `cargo run -p real_editor -- --shot <folder> updates`.
 - A release on GitHub: raise the version in `Cargo.toml`, say what is new in
   `.github/release-notes.md`, commit and push,
   then push a tag that names it (`git tag v0.4.0`, `git push origin v0.4.0`).
@@ -146,5 +164,6 @@ cargo fmt --check
   release. Started by hand under Actions, it makes a draft instead. Only when
   the owner asks. After a release, `node website/tools/update.mjs` points the
   page's download button to it and renews `website/download/latest.json`,
-  which tells editors that a newer version is out; then deploy.
+  which tells editors that a newer version is out, with its checksum and the first points of the
+  release notes (keep those under 160 letters); then deploy.
 - Website: the "website" server in `.claude/launch.json`, port 8090.

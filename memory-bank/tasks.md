@@ -6,6 +6,21 @@ others. A feature goes in when a game needs it.
 Status: `[ ]` to do, `[~]` in progress, `[x]` done and checked.
 Task IDs are stable: use them in progress notes and session briefs.
 
+## Release 0.5.0
+
+Decided by the owner on 2026-12-25. The release waits for all of these (numbers from Taskitty):
+
+- [ ] New objects from code instead of the models of Hunyuan3D, in the presets and all games, with toppings to choose for platforms (214)
+- [ ] Visual scripting (185)
+- [ ] Clean-up of models: inner faces, welding, fewer draw calls (220)
+- [ ] 2D images and pixel art of the games taken anew from the new objects (223)
+- [ ] "Turn into 2D" for any object of a scene, smooth or as pixel art (224)
+- [x] Updates from within the editor (204)
+- [x] Tilemaps (199) and pathfinding (200): finished, being merged
+- [ ] The six games back on the website, new pictures and clips (221), all tests, release notes
+
+After it, a small 0.5.1 tries the first real update.
+
 ## Order of work
 
 Decided on 2026-12-22, see `decisions.md`. Each block is needed by the next.
@@ -51,7 +66,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] REND-9 HDR, tone mapping, bloom, anti-aliasing
 - [~] REND-10 Skybox and image-based lighting (skies, clouds, panorama pictures with light from them; HDR pictures and blurred mirror images are missing)
 - [x] REND-11 Frustum culling and transparent sorting
-- [ ] REND-12 Tilemaps
+- [x] REND-12 Tilemaps: layers, edges by neighbors, tiles that move, lamps and shadows, one-way planks, scripts that break walls, see `docs/2d.md` (Taskitty 199)
 - [x] REND-13 2D lights and shadows: lamps, sun and surroundings, soft shadows, normal maps, in stylized and pixel art
 - [ ] REND-14 Debug lines and shapes
 - [x] REND-15 Custom shaders and materials: shader files of the project, see `docs/shaders.md`
@@ -74,7 +89,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
   - [x] REND-28 Simpler versions of every model from afar, made by the engine while the game runs (`steps.rs`). Impostors are not needed for now: the coarsest step is about as cheap
   - [x] REND-29 Texture sizes by quality, changed while the game runs
   - [x] REND-31 Settings for each part of the picture, antialiasing among them
-  - [ ] REND-30 Compressed textures (BC on desktop, ASTC and ETC on phones): a quarter of the memory
+  - [x] REND-30 Compressed textures (BC on desktop, ASTC and ETC on phones): a quarter of the memory
   - [x] REND-31 Smaller meshes: 16 bit indices, packed normals, order that suits the graphics card's cache (`render/packed.rs`)
   - [ ] REND-32 Things that stand still joined into one mesh when a game is exported
   - [ ] REND-33 Baked light and shadow for things that stand still
@@ -178,6 +193,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] DEMO-2 3D scene: walk around, knock over objects, shadows, particles
 - [~] DEMO-3 Stress scene for sprites, bodies and particles (models done: `cargo run --release -p real_engine --example stress`)
 - [x] DEMO-6 Car maker and Ship maker: cars and ships from sliders, two demos. On the website together with Meltdown and Gem digger
+- [x] DEMO-7 Car maker and Ship maker: the player drives and sails, or watches the round. On the website after the next build of the games
 - [x] DEMO-5 Glyph Mine: a small 2D game made of letters only, also its menus and effects, three levels (`games/glyph_mine`). In `website/play` and on the first page, online with the next deploy
 - [ ] DEMO-4 Bottlefield slice: list what the engine lacks for it, then one map and one drink, single player. The game stays in JavaScript, so this needs GAME-13
 
@@ -195,10 +211,13 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] EDIT-8 Asset browser with import and drag into scene
 - [x] EDIT-13 Hub before the editor, with presets for kind, platform, game type, camera and angle
 - [ ] EDIT-9 Console and profiler panels (console done, profiler missing)
-- [ ] EDIT-10 Tilemap, particle and animation editors
+- [~] EDIT-10 Tilemap, particle and animation editors (tilemaps done)
 - [x] EDIT-11 Autosave and crash recovery
 - [x] EDIT-14 Modern look: neutral dark colors, large solid colored icons, folders
   and thumbnails for assets, floating tools in the scene, a status bar
+- [x] EDIT-15 New versions from within the editor: found, downloaded, checked and installed with two clicks (Windows installer only;
+  elsewhere a link to the release)
+- [ ] EDIT-16 Sign the installer and `latest.json`, so that a taken over website or GitHub account cannot send out programs (see `decisions.md`)
 - [x] EDIT-12 A real icon set (Phosphor) in the whole editor instead of emojis
 
 ## 8b. Assistants (LLM first)
@@ -236,7 +255,7 @@ tool.
 - [x] GAME-17 Letters in the world: `Text2d`, with a color for each letter, pictures made of letters, light and shadows. `UiText` has the colors too, and the engine brings a monospace font
 - [x] GAME-14 Ready-made interface parts (29) with six themes, text fields, scrolling and fades
 - [x] GAME-16 Visual scripting: scripts made by connecting nodes, like Blueprints in Unreal (`docs/visual-scripting.md`; Taskitty 185), also written by an AI as Markdown (Taskitty 222)
-- [ ] GAME-9 Navigation and pathfinding
+- [x] GAME-9 Navigation and pathfinding (`real_nav`, `docs/walking.md`; Taskitty 200)
 - [x] GAME-10 C# scripts on desktop, same script API as Lua
 - [x] GAME-11 C# hot reload
 - [x] GAME-21 C# scripts written for Unity work as they are (`csharp/unity`, namespace `UnityEngine`)
@@ -282,6 +301,19 @@ tool.
 - [x] SHIP-23 Full screen on phones, without the address bar: website games and exported games (`full_screen_on_phones`)
 
 **Production ready means SHIP-5 and SHIP-9 are done, not just the code.**
+
+## 11. Asset library (after 0.5.0)
+
+The plan is in `asset-library.md`.
+
+- [x] LIB-1 Check the licenses of our models, images and sounds, list the first entries
+- [ ] LIB-2 Format of an entry, checker and builder, ten entries
+- [ ] LIB-3 Library tab in the editor: search, add with everything that belongs to it, undo
+- [ ] LIB-4 Tools for assistants, credits in exports
+- [ ] LIB-5 About 60 entries
+- [ ] LIB-6 Website of the library, guide, links that open the editor
+- [ ] LIB-7 Repository, server and address
+- [ ] LIB-8 Entries by others through pull requests
 
 ## Later, if a game needs it
 

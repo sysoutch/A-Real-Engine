@@ -24,14 +24,34 @@ the editor while you watch: see [Working with an assistant](assistant.md).
 
 ## New versions
 
-At the foot of the hub's menu is the version you have. When a newer one is
-out, **Get version …** appears above it and opens the download on
-arealengine.com. Run the new setup over the old one: your projects stay as
-they are.
+When a newer version is out, **Get version …** appears at the foot of the hub's
+menu, and a small sign at the top right of an open project. Click it to see
+what is new. Nothing opens or downloads by itself.
 
-To know this, the editor reads one small file from arealengine.com, at most
-once a day. It sends nothing about you or your projects. **Look for new
-versions** turns it off.
+1. **Download** gets the new version while you go on working. You can stop it
+   and go on later, also after a broken connection or on another day.
+2. **Install and reopen** asks about unsaved work, closes the editor, installs
+   the new version and opens the editor again with the same project. This takes
+   about a minute. Your projects stay as they are.
+
+**Later** hides the sign until the next day. **Leave out this version** hides it
+until a version after it is out.
+
+**Check for updates** is a button in the hub, in the **File** menu, and in the
+settings of a project under **A Real Engine**. It looks at once, also if **Look
+for new versions** is off, and always answers: a newer version is out, you have
+the newest one, or there is no connection and you can try again.
+
+To know of new versions, the editor reads one small file from arealengine.com,
+at most once a day. It sends nothing about you or your projects. **Look for new
+versions** turns it off. The download comes from the
+[releases on GitHub](https://github.com/sysoutch/A-Real-Engine/releases). It only
+runs if its size and checksum are those that arealengine.com names. If not, it
+is deleted.
+
+If you built the editor yourself, or copied its folder, it cannot replace itself
+and shows the link to the new version instead. Versions up to 0.4.1 also lead to
+the website: run the new setup over the old one.
 
 ## A new project
 
@@ -144,12 +164,12 @@ at the end for browsers.
 | Game type | You get | Scripts to look at |
 | --- | --- | --- |
 | Empty | A camera, a light and boxes that fall | none |
-| Jump and run | Platforms and coins | `walk` or `run`, `pickup`, `counter` |
+| Jump and run | Platforms and coins, in 2D on a [level of tiles](2d.md#levels-painted-with-tiles) | `walk` or `run`, `pickup`, `counter` |
 | Shooter | An arena with targets | `shoot`, `bullet`, `aim` |
 | Kart | A track around an island, and six cars to choose from | `kart`, `garage`, `chase` |
 | Flying | A runway by the sea, rings between islands, and four planes | `plane`, `hangar`, `fly_camera` |
 | Blocks | A grid to build on | `blocks`, `aim` |
-| Adventure | Two rooms, signs and gems | `sign`, `pickup` |
+| Adventure | Two rooms, signs, gems, and a slime that [finds its way](walking.md) to the player | `sign`, `pickup`, `slime` |
 | Puzzle | Crates to push onto marks | `step`, `puzzle` |
 
 Every project is small on purpose: a scene, a player, a camera and a few short
