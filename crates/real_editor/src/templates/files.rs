@@ -54,14 +54,15 @@ macro_rules! models {
 /// made by `games/tools/fit.py`.
 const MODELS: &[(&str, &[u8])] = models!["crate", "crate_low", "figure", "figure_low",];
 
-/// The models that these files use, and their low-poly versions.
+/// The models that these files use, with their low-poly versions, and the tiles.
 pub fn models<'a>(
     files: &'a [(String, String)],
 ) -> impl Iterator<Item = (&'static str, &'static [u8])> + 'a {
-    MODELS.iter().copied().filter(|(name, _)| {
-        let full = name.replace("_low.glb", ".glb");
-        files.iter().any(|(_, text)| text.contains(&full))
-    })
+    let uses = |name: &str| files.iter().any(|(_, text)| text.contains(name));
+    let models = MODELS.iter().copied();
+    let models = models.filter(move |(name, _)| uses(&name.replace("_low.glb", ".glb")));
+    let tiles = uses(crate::tiles::MEADOW).then(crate::tiles::meadow_files);
+    models.chain(tiles.into_iter().flatten())
 }
 
 /// The text of a script. Its name is the file's without the ending.

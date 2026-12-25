@@ -258,6 +258,7 @@ pub const TEMPLATES: &[Template] = &[
         &[("MeshRenderer", r#"(mesh: "path ice", material: "ice")"#)],
     ),
     template("2D", "Sprite", &[SPRITE]),
+    template("2D", "Tilemap", &[("Tilemap", "()")]),
     template("2D", "Text (2D)", &[("Text2d", "()")]),
     template("2D", "Letter picture", &[("Text2d", LETTER_PICTURE)]),
     template("2D", "Solid block", &[SPRITE, FLAT, ("Collider", "()"), ("Shadow2d", "()")]),

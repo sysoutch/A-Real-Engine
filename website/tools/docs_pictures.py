@@ -39,6 +39,8 @@ PICTURES = {
     "models": {"models": ("models", None), "new-model": ("new-model", None), "replace": ("replace", (0, 0, 1440, 900))},
     "shaders": {"shaders": ("shaders", None)},
     "2d": {"lights-2d": ("lights", None), "sprite-recipe": ("recipe", None)},
+    # Levels of tiles, a part of the guide about 2D.
+    "tiles": {"tileset": ("tileset", None)},
     "animation": {"states": ("states", [(1443, 538, 1917, 1345), (1443, 1345, 1917, 2084)]), "sheet": ("sheet", None)},
     "landscape": {"environment": ("environment", [(1443, 285, 1917, 1230), (1443, 1230, 1917, 2338)])},
     "interface": {"editor": ("editor", None), "create": ("create", (0, 0, 1000, 800))},
@@ -50,6 +52,7 @@ CLIPS = {
     "assistant": {"camp": ("camp", (1440, 864), 25, 0.99)},
     "scripting": {"easing": ("easing", (960, 540), 25, 0.17)},
     "2d": {"lamp": ("lamp", (960, 540), 25, 0.2), "lamp-circle": ("lamp-circle", (960, 540), 25, 0.75)},
+    "tiles": {"painting": ("painting", (1440, 864), 26, 0.62)},
     "animation": {
         "movements": ("movements", (960, 540), 23, 0.3, (960, 540, 150, 150)),
         "rules": ("rules", (960, 540), 28, 0.5),

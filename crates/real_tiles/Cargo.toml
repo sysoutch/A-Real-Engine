@@ -1,0 +1,17 @@
+[package]
+name = "real_tiles"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Levels painted with tiles for Real Engine: maps, tilesets, edges that join by themselves"
+
+[dependencies]
+bevy_ecs.workspace = true
+log.workspace = true
+real_engine.workspace = true
+ron.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+image.workspace = true
+pollster.workspace = true

@@ -1092,6 +1092,127 @@ fn ground_is_shaped_with_a_brush_and_saved() {
 }
 
 #[test]
+fn tiles_are_painted_undone_saved_and_renamed() {
+    use crate::tiles::Way;
+    use real_engine::glam::IVec2;
+    let folder = Folder::new("tiles");
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.create(&folder.0, &empty(true));
+    robot.wait(1);
+    robot.workspace().run(Action::Create("Tilemap", None));
+    robot.wait(2);
+    let at = |workspace: &crate::workspace::Workspace, x: i32, y: i32| {
+        let (_, name) = workspace.painted_tilemap().unwrap();
+        let map = &workspace.document.levels.maps[&name];
+        let layer = map.layer("Ground").unwrap();
+        map.say(map.layers[layer].get(IVec2::new(x, y)))
+    };
+    // A stroke is one step for undo, and leaves no gaps.
+    let (from, to) = (robot.tile(-3, -2).unwrap(), robot.tile(9, 1).unwrap());
+    robot.drag(from, to);
+    let workspace = robot.workspace();
+    let count = |workspace: &crate::workspace::Workspace| {
+        let (_, name) = workspace.painted_tilemap().unwrap();
+        let map = &workspace.document.levels.maps[&name];
+        map.layers.iter().map(|layer| layer.count()).sum::<usize>()
+    };
+    assert_eq!(count(workspace), 13);
+    workspace.undo();
+    assert_eq!(count(workspace), 0);
+    workspace.redo();
+    assert_eq!(count(workspace), 13);
+
+    // A rectangle shows nothing before the button is let go.
+    workspace.tiles.way = Way::Rectangle;
+    workspace.tiles.tile = "stone".into();
+    let (from, to) = (robot.tile(-3, -3).unwrap(), robot.tile(9, 3).unwrap());
+    robot.point(from);
+    robot.button(true);
+    robot.point(to);
+    assert_eq!(count(robot.workspace()), 13);
+    robot.button(false);
+    robot.wait(1);
+    assert_eq!(count(robot.workspace()), 13 * 7);
+    // A room inside of it, filled again.
+    robot.workspace().tiles.way = Way::Eraser;
+    robot.workspace().tiles.wide = 3;
+    let middle = robot.tile(0, 0).unwrap();
+    robot.click(middle);
+    assert_eq!(count(robot.workspace()), 13 * 7 - 9);
+    robot.workspace().tiles.way = Way::Fill;
+    robot.workspace().tiles.tile = "brick".into();
+    robot.workspace().tiles.turn = real_tiles::Turn::default().mirror();
+    robot.click(middle);
+    assert_eq!(
+        at(robot.workspace(), 1, 1).as_deref(),
+        Some("brick, mirrored")
+    );
+    assert_eq!(at(robot.workspace(), 2, 1).as_deref(), Some("stone"));
+    robot.workspace().tiles.choose(Way::Pick);
+    let stone = robot.tile(5, 1).unwrap();
+    robot.click(stone);
+    let workspace = robot.workspace();
+    assert_eq!(
+        (workspace.tiles.tile.as_str(), workspace.tiles.way),
+        ("stone", Way::Fill)
+    );
+
+    // Saving keeps what undo goes back to.
+    assert!(workspace.is_changed() && workspace.save());
+    robot.wait(1);
+    let workspace = robot.workspace();
+    assert!(!workspace.is_changed());
+    let (id, name) = workspace.painted_tilemap().unwrap();
+    assert_eq!(name, "levels/level.tilemap.ron");
+    workspace.undo();
+    assert_eq!(at(workspace, 0, 0), None);
+    workspace.redo();
+    assert!(!workspace.is_changed());
+
+    // Another program changes the file.
+    let file = folder.0.join(&name);
+    let text = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, text.replace("\"brick, mirrored\"", "\"crate\"")).unwrap();
+    workspace.stamps.remove(&name);
+    workspace.refresh();
+    assert_eq!(at(workspace, 0, 0).as_deref(), Some("crate"));
+
+    let set = crate::tiles::MEADOW;
+    workspace.rename_tile(set, "crate", "wooden box").unwrap();
+    assert_eq!(at(workspace, 0, 0).as_deref(), Some("wooden box"));
+    assert!(workspace.rename_tile(set, "stone", "a, b").is_err());
+    assert!(workspace.save());
+
+    // The game breaks tiles of its own copy.
+    workspace.start();
+    robot.wait(3);
+    let world = &mut robot.workspace().shown().app.world;
+    let place = Vec3::new(0.5, 0.5, 0.0);
+    assert!(real_tiles::is_solid(world, place));
+    assert_eq!(real_tiles::remove(world, place, 0.0, None), Ok(1));
+    robot.workspace().stop();
+    robot.wait(1);
+    let workspace = robot.workspace();
+    assert!(!workspace.is_changed());
+    assert_eq!(at(workspace, 0, 0).as_deref(), Some("wooden box"));
+
+    // Unsaved tiles are kept if the editor crashes.
+    workspace.edit_map(id, |map| map.layers.truncate(1));
+    workspace.commit();
+    workspace.write_recovery();
+    let mut robot = Robot::new(|_| {}, None);
+    robot.editor.open(&folder.0);
+    robot.wait(1);
+    let workspace = robot.workspace();
+    assert_eq!(workspace.document.levels.maps[&name].layers.len(), 3);
+    let Some(crate::workspace::Dialog::Recover(recovery)) = workspace.dialog.take() else {
+        panic!("nothing to recover");
+    };
+    workspace.recover(*recovery);
+    assert_eq!(workspace.document.levels.maps[&name].layers.len(), 1);
+}
+
+#[test]
 fn parts_of_the_interface_are_placed_undone_and_put_into_lists() {
     let folder = Folder::new("parts");
     let mut robot = Robot::new(|_| {}, None);

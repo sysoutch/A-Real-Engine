@@ -8,6 +8,9 @@ use rapier2d::math::{Pose, Vector};
 use rapier2d::parry::query::{ShapeCastHit, ShapeCastOptions};
 use rapier2d::prelude::{ColliderHandle, QueryPipeline, Shape};
 
+use crate::dim2::Grids;
+use crate::grid2d;
+
 const MAX_SLIDES: usize = 8;
 /// Pushed away from surfaces by this much, so the next cast does not start in one.
 const NUDGE: f32 = 1.0e-4;
@@ -15,6 +18,7 @@ const NUDGE: f32 = 1.0e-4;
 pub struct Walker<'a> {
     pub settings: &'a KinematicCharacterController,
     pub queries: &'a QueryPipeline<'a>,
+    pub grids: &'a Grids,
     pub shape: &'a dyn Shape,
 }
 
@@ -103,7 +107,9 @@ impl Walker<'_> {
         direction: Vector,
         distance: f32,
     ) -> Option<(ColliderHandle, ShapeCastHit)> {
-        self.queries.cast_shape(
+        grid2d::cast(
+            self.queries,
+            self.grids,
             place,
             direction,
             self.shape,
