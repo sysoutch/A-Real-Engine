@@ -131,6 +131,26 @@ def without_plate(picture):
     return Image.fromarray(data)
 
 
+def mended(name, small):
+    """Small repairs by hand, where a few pixels have to show much: no gaps in
+    the edges of crates and spikes, and eyes for the crab."""
+    dots = small.load()
+    if name in ("crate", "spikes"):
+        for x in range(small.width):
+            rows = [y for y in range(small.height) if dots[x, y][3]]
+            for y in range(rows[0], rows[-1]) if rows else ():
+                if not dots[x, y][3]:
+                    dots[x, y] = dots[x, y - 1]
+    if name == "crab":
+        for x in range(small.width):
+            top = next((y for y in range(small.height) if dots[x, y][3]), small.height)
+            # The only gray things at the top are its eyes.
+            if top < small.height // 2 and max(dots[x, top][:3]) - min(dots[x, top][:3]) < 40:
+                dots[x, top] = (250, 246, 238, 255)
+                dots[x, top + 1] = (26, 18, 30, 255)
+    return small
+
+
 def thing(name, folder):
     model, turn, height, paint, cut = (*THINGS[name], (1, 1, 1), 0)[:5]
     file = Path(folder) / f"{name}.png"
@@ -154,7 +174,7 @@ def thing(name, folder):
     area = (left, top, right, bottom)
     picture = big.convert("RGBa").resize(fine, Image.LANCZOS, area).convert("RGBA")
     bumps = bumps.convert("RGB").resize((fine[0] // 2, fine[1] // 2), Image.LANCZOS, tuple(side / 2 for side in area))
-    save(name, picture, bumps, pixels(big.crop(area), tuple(size)))
+    save(name, picture, bumps, mended(name, pixels(big.crop(area), tuple(size))))
 
 
 def sheet(name, folder):

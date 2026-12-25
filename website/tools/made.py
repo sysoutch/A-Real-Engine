@@ -32,7 +32,7 @@ def halves(name, scale):
 
 def pictures():
     whole = Image.new("RGBA", SIZE, "#8ccff2")
-    ground = 800
+    ground = 730
     # Name, where its middle is, how large, how far in front.
     for name, x, scale, front in [("hut", 260, 0.86, 0), ("tree", 810, 0.82, 0), ("palm", 1370, 0.94, 0),
                                   ("chest", 590, 2.0, 55), ("crab", 1105, 2.2, 55)]:

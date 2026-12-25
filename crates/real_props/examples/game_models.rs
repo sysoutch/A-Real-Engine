@@ -168,15 +168,21 @@ impl Thing {
     /// version gets the place of the fine one.
     fn fit(&self, mut model: Model, usual: (Vec3, Vec3)) -> Model {
         let [low, high] = self.room.map(Vec3::from);
+        // The scenes have the locks of their chests at positive Z.
+        let turn = match self.name {
+            "chest" => std::f32::consts::PI,
+            _ => 0.0,
+        };
+        let rotation = Quat::from_rotation_y(turn);
         let (scale, shift) = match self.made {
             Made::Figure(_) => (Vec3::ONE, Vec3::Y * low.y),
             _ => {
                 let scale = (high - low) / (usual.1 - usual.0);
                 let middle = (usual.0 + usual.1) * 0.5 * scale;
-                (scale, (low + high) * 0.5 - middle)
+                (scale, (low + high) * 0.5 - rotation * middle)
             }
         };
-        if shift.length() < 1e-4 && (scale - 1.0).length() < 1e-4 {
+        if turn == 0.0 && shift.length() < 1e-4 && (scale - 1.0).length() < 1e-4 {
             return model;
         }
         for node in &mut model.nodes {
@@ -184,8 +190,8 @@ impl Thing {
         }
         let place = Transform {
             translation: shift,
+            rotation,
             scale,
-            ..Default::default()
         };
         let root = ModelNode {
             name: "Place".into(),
