@@ -90,8 +90,14 @@ pub fn of_new_kind(component: &str, before: &RawValue, after: &RawValue) -> Opti
     let made = match component {
         "Prop" => {
             let [before, after] = [before, after].map(|text| text.into_rust::<Prop>().ok());
-            let kind = after?.kind;
-            (before?.kind != kind).then(|| RawValue::from_rust(&Prop::of(kind)))?
+            let (before, after) = (before?, after?);
+            let made = match before.kind == after.kind {
+                false => Prop::of(after.kind),
+                // Another topping starts with its own color.
+                true if before.top != after.top => after.topped(after.top),
+                true => return None,
+            };
+            RawValue::from_rust(&made)
         }
         "Figure" => {
             let [before, after] = [before, after].map(|text| text.into_rust::<Figure>().ok());

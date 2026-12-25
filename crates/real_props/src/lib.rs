@@ -14,6 +14,7 @@ mod shade;
 mod shape;
 mod stone;
 mod surface;
+mod topping;
 mod wood;
 
 use std::collections::HashSet;
@@ -28,6 +29,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 pub use build::{Motion, Solid};
 pub use figure::{Figure, FigureKind, FigurePart, Hair, Hat};
 use shape::{Skin, SKINS};
+pub use topping::Topping;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum PropKind {
@@ -131,9 +133,10 @@ pub struct Prop {
     pub color: Vec3,
     /// For the second material, such as hoops, inner boards or grass.
     pub accent: Vec3,
-    /// How many boards, bricks or points it has. For a domino, its upper number.
+    /// How many boards, rows of bricks or points it has. A block with 0 has as many
+    /// as fit. For a domino, its upper number.
     pub parts: u32,
-    /// How many hoops, bars or posts it has. For a domino, its lower number.
+    /// How many hoops, bars, posts or bricks in a row it has. For a domino, its lower number.
     pub bands: u32,
     /// With metal fittings. For a torch, with a holder for the wall.
     pub metal: bool,
@@ -149,6 +152,22 @@ pub struct Prop {
     /// Gold in a chest, water in a barrel, embers in a fire bowl, flowers at a
     /// window.
     pub filled: bool,
+    /// What a block has on top. Its color is `accent`.
+    pub top: Topping,
+    /// How thick that is, in meters.
+    pub thick: f32,
+    /// How far it hangs down over the edges, from 0 to 1.
+    pub hang: f32,
+    /// How much grows or lies on it, from 0 to 1.
+    pub tufts: f32,
+    /// Without an edge on this side, where another block goes on: at negative X.
+    pub join_left: bool,
+    /// The same at positive X.
+    pub join_right: bool,
+    /// The same at negative Z.
+    pub join_front: bool,
+    /// The same at positive Z.
+    pub join_back: bool,
     /// Stops what runs into it.
     pub solid: bool,
 }
@@ -183,6 +202,22 @@ struct PropFile {
     #[serde(deserialize_with = "given")]
     filled: Option<bool>,
     #[serde(deserialize_with = "given")]
+    top: Option<Topping>,
+    #[serde(deserialize_with = "given")]
+    thick: Option<f32>,
+    #[serde(deserialize_with = "given")]
+    hang: Option<f32>,
+    #[serde(deserialize_with = "given")]
+    tufts: Option<f32>,
+    #[serde(deserialize_with = "given")]
+    join_left: Option<bool>,
+    #[serde(deserialize_with = "given")]
+    join_right: Option<bool>,
+    #[serde(deserialize_with = "given")]
+    join_front: Option<bool>,
+    #[serde(deserialize_with = "given")]
+    join_back: Option<bool>,
+    #[serde(deserialize_with = "given")]
     solid: Option<bool>,
 }
 
@@ -193,13 +228,24 @@ fn given<'de, T: Deserialize<'de>, D: Deserializer<'de>>(value: D) -> Result<Opt
 
 impl From<PropFile> for Prop {
     fn from(file: PropFile) -> Self {
-        let usual = Self::of(file.kind);
+        let mut usual = Self::of(file.kind);
+        if let (PropKind::Block, Some(top)) = (file.kind, file.top) {
+            usual = usual.topped(top);
+        }
         Self {
             kind: file.kind,
             seed: file.seed.unwrap_or(usual.seed),
             size: file.size.unwrap_or(usual.size),
             color: file.color.unwrap_or(usual.color),
-            accent: file.accent.unwrap_or(usual.accent),
+            accent: file.accent.map_or(usual.accent, |color| {
+                // A script or an assistant that changes only the topping leaves the
+                // color of the one before.
+                let is_of_another = |top: &Topping| color.abs_diff_eq(top.color(), 1e-3);
+                match file.kind == PropKind::Block && Topping::ALL.iter().any(is_of_another) {
+                    true => usual.accent,
+                    false => color,
+                }
+            }),
             parts: file.parts.unwrap_or(usual.parts),
             bands: file.bands.unwrap_or(usual.bands),
             metal: file.metal.unwrap_or(usual.metal),
@@ -208,6 +254,14 @@ impl From<PropFile> for Prop {
             broken: file.broken.unwrap_or(usual.broken),
             open: file.open.unwrap_or(usual.open),
             filled: file.filled.unwrap_or(usual.filled),
+            top: file.top.unwrap_or(usual.top),
+            thick: file.thick.unwrap_or(usual.thick),
+            hang: file.hang.unwrap_or(usual.hang),
+            tufts: file.tufts.unwrap_or(usual.tufts),
+            join_left: file.join_left.unwrap_or(usual.join_left),
+            join_right: file.join_right.unwrap_or(usual.join_right),
+            join_front: file.join_front.unwrap_or(usual.join_front),
+            join_back: file.join_back.unwrap_or(usual.join_back),
             solid: file.solid.unwrap_or(usual.solid),
         }
     }
@@ -279,7 +333,7 @@ impl Prop {
                 [3.2, 1.6, 3.2],
                 [0.46, 0.47, 0.52],
                 [0.17, 0.46, 0.025],
-                [4, 4],
+                [0, 0],
             ),
             PropKind::IceBlock => (
                 [1.0, 1.0, 1.0],
@@ -359,7 +413,24 @@ impl Prop {
             // Shutters are usually open.
             open: if kind == PropKind::Window { 1.0 } else { 0.0 },
             filled: !matches!(kind, PropKind::Barrel),
+            top: Topping::Grass,
+            thick: 0.26,
+            hang: 0.5,
+            tufts: 0.6,
+            join_left: false,
+            join_right: false,
+            join_front: false,
+            join_back: false,
             solid: !matches!(kind, PropKind::Coin),
+        }
+    }
+
+    /// The same with another topping, in its usual color.
+    pub fn topped(self, top: Topping) -> Self {
+        Self {
+            top,
+            accent: top.color(),
+            ..self
         }
     }
 
@@ -381,6 +452,7 @@ impl Prop {
         let number = |value: f32, usual: f32| if value.is_finite() { value } else { usual };
         let size = self.size.to_array().map(|part| number(part, 1.0));
         self.size = Vec3::from(size).clamp(Vec3::splat(0.04), Vec3::splat(60.0));
+        self.thick = number(self.thick, 0.26);
         self.parts = self.parts.min(60);
         self.bands = self.bands.min(60);
         for part in [
@@ -388,6 +460,8 @@ impl Prop {
             &mut self.moss,
             &mut self.broken,
             &mut self.open,
+            &mut self.hang,
+            &mut self.tufts,
         ] {
             *part = number(*part, 0.0).clamp(0.0, 1.0);
         }

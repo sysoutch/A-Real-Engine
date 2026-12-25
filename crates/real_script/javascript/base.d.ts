@@ -64,6 +64,8 @@ declare class Script {
   onTouch?(other: Entity): void;
   /** It stopped touching. */
   onLeave?(other: Entity): void;
+  /** The object came to the goal of `walkTo`, or to what its NavAgent follows. */
+  onArrive?(): void;
   /** A button of the interface was pressed: this object, or one inside of it. */
   onClick?(button: Entity): void;
   /** The player moved a slider: this object, or one inside of it. */

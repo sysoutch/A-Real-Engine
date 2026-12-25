@@ -29,7 +29,7 @@ impl Prop {
             ("accent", Drum) => "Stripe color",
             ("accent", Jetty) => "Post color",
             ("accent", Trunk | Rock | Ruin) => "Moss color",
-            ("accent", Block) => "Grass color",
+            ("accent", Block) => "Topping color",
             ("accent", IceBlock) => "Frost color",
             ("accent", Torch) => "Rope color",
             ("accent", Door) => "Stone color",
@@ -80,6 +80,15 @@ impl Prop {
             ("open", Spikes) => "Lowered",
             ("open", _) => "Lid open",
 
+            ("top", Block) => "Topping",
+            ("thick", Block) => "Thickness",
+            ("hang", Block) => "Overhang",
+            ("tufts", Block) => "Tufts and stones",
+            ("join_left", Block) => "Goes on left",
+            ("join_right", Block) => "Goes on right",
+            ("join_front", Block) => "Goes on in front",
+            ("join_back", Block) => "Goes on behind",
+
             ("filled", Chest) => "Gold",
             ("filled", Barrel) => "Water",
             ("filled", Brazier | Torch) => "Embers",
@@ -99,7 +108,7 @@ impl Prop {
             ("parts", Raft) => [2, 16],
             ("parts", Jetty) => [2, 60],
             ("parts", Rock) => [5, 60],
-            ("parts", Block) => [1, 14],
+            ("parts", Block) => [0, 40],
             ("parts", Torch) => [0, 12],
             ("parts", Door) => [1, 16],
             ("parts", Spikes) => [1, 40],
@@ -112,7 +121,7 @@ impl Prop {
             ("bands", Drum) => [0, 8],
             ("bands", Raft) => [1, 6],
             ("bands", Jetty) => [2, 20],
-            ("bands", Block) => [1, 10],
+            ("bands", Block) => [0, 60],
             ("bands", Ruin) => [0, 16],
             ("bands", Brazier | Window) => [1, 8],
             ("bands", Door) => [3, 40],
@@ -194,6 +203,11 @@ mod tests {
             ..Prop::of(kind)
         };
         let before = shape(&usual.model(true));
+        let most = Prop::range(kind, "bands").map_or(9, |[_, most]| most);
+        let other_bands = match usual.bands {
+            bands if bands < most => bands + 1,
+            bands => bands.saturating_sub(1),
+        };
         let mut changed = Vec::new();
         for (field, prop) in [
             (
@@ -220,7 +234,7 @@ mod tests {
             (
                 "bands",
                 Prop {
-                    bands: [1, 0, 3].get(usual.bands as usize).copied().unwrap_or(1),
+                    bands: other_bands,
                     ..usual
                 },
             ),
@@ -228,6 +242,35 @@ mod tests {
                 "metal",
                 Prop {
                     metal: !usual.metal,
+                    ..usual
+                },
+            ),
+            ("hang", Prop { hang: 1.0, ..usual }),
+            (
+                "thick",
+                Prop {
+                    thick: 0.4,
+                    ..usual
+                },
+            ),
+            (
+                "tufts",
+                Prop {
+                    tufts: 0.1,
+                    ..usual
+                },
+            ),
+            (
+                "top",
+                Prop {
+                    top: crate::Topping::Slabs,
+                    ..usual
+                },
+            ),
+            (
+                "join_left",
+                Prop {
+                    join_left: true,
                     ..usual
                 },
             ),

@@ -111,6 +111,9 @@ pub fn of_component(name: &str) -> (&'static str, Color32) {
         "RigidBody" | "Velocity" | "ExternalForces" => (ATOM, GREEN),
         "Collider" | "MeshCollider" => (BOUNDING_BOX, GREEN),
         "CharacterController" => (PERSON_SIMPLE_WALK, GREEN),
+        "NavAgent" => (PERSON_SIMPLE_HIKE, CYAN),
+        "NavLink" => (ARROW_ARC_RIGHT, PINK),
+        "NavObstacle" => (TRAFFIC_CONE, APRICOT),
         "Dimension" => (STACK, GRAY),
         "AudioSource" => (SPEAKER_HIGH, PURPLE),
         "AudioListener" => (EAR, PURPLE),
@@ -157,6 +160,8 @@ pub fn of_node(node: &Node) -> (&'static str, Color32) {
         "MeltWeapon",
         "Meltable",
         "AudioSource",
+        "NavAgent",
+        "NavLink",
         "UiWindow",
         "UiField",
         "UiChoice",
@@ -179,11 +184,16 @@ pub fn of_node(node: &Node) -> (&'static str, Color32) {
         "Prop",
         "Figure",
         "MeshRenderer",
+        "NavObstacle",
     ];
     if let Some(prop) = node.components.get("Prop") {
         if let Ok(prop) = prop.into_rust::<real_props::Prop>() {
             return of_template(prop.kind.name());
         }
+    }
+    let link = node.components.get("NavLink");
+    if link.is_some_and(|link| link.get_ron().contains("Climb")) {
+        return (LADDER_SIMPLE, PINK);
     }
     let has = |name: &&&str| node.components.contains_key(**name);
     let found = telling.iter().find(has);
@@ -243,6 +253,10 @@ pub fn of_template(name: &str) -> (&'static str, Color32) {
         "Cutting laser" => (LINE_SEGMENT, PINK),
         "Plasma cannon" => (ATOM, PURPLE),
         "Thermite launcher" => (BOMB, YELLOW),
+        "Walking" | "Walking figure" | "Walking figure (2D)" => (PERSON_SIMPLE_HIKE, CYAN),
+        "Jump" => (ARROW_ARC_RIGHT, PINK),
+        "Ladder" => (LADDER_SIMPLE, PINK),
+        "No-go area" => (TRAFFIC_CONE, APRICOT),
         "Paths" | "Footpath" | "Sandy path" | "Snowy path" => (PATH, APRICOT),
         "Cobbled path" | "Gravel path" => (WALL, GRAY),
         "Road" | "Pavement" => (ROAD_HORIZON, GRAY),

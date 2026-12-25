@@ -11,7 +11,7 @@ use std::path::Path;
 
 use real_engine::model::Model;
 use real_engine::prelude::Vec3;
-use real_props::{Figure, FigureKind, Hair, Hat, Prop, PropKind};
+use real_props::{Figure, FigureKind, Hair, Hat, Prop, PropKind, Topping};
 
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
@@ -60,6 +60,32 @@ fn main() {
                 write(name, &|low| prop.model(low));
             }
         }
+    }
+    let block = Prop::of(PropKind::Block);
+    for top in Topping::ALL {
+        let prop = block.topped(top);
+        write(format!("top_{top:?}").to_lowercase(), &|low| {
+            prop.model(low)
+        });
+    }
+    // A long one, a small one, and two that go on in each other.
+    let sized = |x: f32, y: f32, z: f32| Prop {
+        size: Vec3::new(x, y, z),
+        ..block
+    };
+    let ends = |seed, left: bool| Prop {
+        seed,
+        join_left: !left,
+        join_right: left,
+        ..block
+    };
+    for (name, prop) in [
+        ("top_long", sized(14.0, 1.0, 2.0)),
+        ("top_small", sized(0.6, 0.5, 0.6)),
+        ("top_left", ends(3, true)),
+        ("top_right", ends(4, false)),
+    ] {
+        write(name.into(), &|low| prop.model(low));
     }
     for kind in FigureKind::ALL {
         write(format!("{kind:?}"), &|low| Figure::of(kind).model(low));

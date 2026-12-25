@@ -64,6 +64,9 @@ pub const GROUND: &str = "Ground";
 /// The group of rock that melts and the weapons for it.
 pub const MELTING: &str = "Melting";
 
+/// The group of figures that find their way, and what leads them.
+pub const WALKING: &str = "Walking";
+
 /// Where a weapon is, seen from the camera that holds it.
 const IN_HAND: (&str, &str) = ("Transform", "(translation: (0.2, -0.17, -0.42))");
 
@@ -175,6 +178,12 @@ pub const TEMPLATES: &[Template] = &[
     template(THINGS, "Metal drum", &[("Prop", "(kind: Drum)")]),
     template(THINGS, "Rock", &[("Prop", "(kind: Rock)")]),
     template(THINGS, "Grass block", &[("Prop", "(kind: Block)")]),
+    template(THINGS, "Snow block", &[("Prop", "(kind: Block, top: Snow)")]),
+    template(THINGS, "Sand block", &[("Prop", "(kind: Block, top: Sand)")]),
+    template(THINGS, "Mossy block", &[("Prop", "(kind: Block, top: Moss, moss: 0.9)")]),
+    template(THINGS, "Paved block", &[("Prop", "(kind: Block, top: Slabs)")]),
+    template(THINGS, "Planked block", &[("Prop", "(kind: Block, top: Planks)")]),
+    template(THINGS, "Lava block", &[("Prop", "(kind: Block, top: Lava, moss: 0.0)")]),
     template(THINGS, "Ice block", &[("Prop", "(kind: IceBlock)")]),
     template(THINGS, "Coin", &[("Prop", "(kind: Coin)")]),
     template(THINGS, "Torch", &[("Prop", "(kind: Torch)")]),
@@ -195,6 +204,34 @@ pub const TEMPLATES: &[Template] = &[
     template(FIGURES, "Child", &[("Figure", "(height: 1.2, head: 1.25, hair: Curly, hat: None, color: (0.88, 0.58, 0.44), hair_color: (0.72, 0.42, 0.10), shirt: (0.86, 0.52, 0.035))"), ("AnimationPlayer", "(model: \"Person\", clip: \"Idle\")")]),
     template(FIGURES, "Crab", &[("Figure", "(kind: Crab)"), ("AnimationPlayer", "(model: \"Crab\", clip: \"Idle\")")]),
     template(FIGURES, "Spiky ball", &[("Figure", "(kind: Chaser)")]),
+    template(
+        WALKING,
+        "Walking figure",
+        &[
+            ("MeshRenderer", r#"(mesh: "capsule")"#),
+            ("Collider", "(shape: Capsule(radius: 0.5, height: 2.0))"),
+            ("CharacterController", "()"),
+            ("NavAgent", "()"),
+        ],
+    ),
+    template(
+        WALKING,
+        "Walking figure (2D)",
+        &[
+            SPRITE,
+            FLAT,
+            BALL,
+            ("RigidBody", "(gravity_scale: 0.0, lock_rotation: (false, false, true))"),
+            ("NavAgent", "(turning: 0.0)"),
+        ],
+    ),
+    template(WALKING, "Jump", &[("NavLink", "()")]),
+    template(
+        WALKING,
+        "Ladder",
+        &[("NavLink", "(kind: Climb, to: (0.0, 3.0, -1.0))")],
+    ),
+    template(WALKING, "No-go area", &[("NavObstacle", "(size: (3.0, 2.0, 3.0))")]),
     template(VEHICLES, "Go-kart", &[("Car", "(kind: Kart)")]),
     template(VEHICLES, "Small car", &[("Car", "(kind: Small)")]),
     template(VEHICLES, "Sports car", &[("Car", "(kind: Sports)")]),

@@ -30,7 +30,7 @@ and stones.
 | `Jetty` | Boards, posts | |
 | `Trunk`, a bare tree | Branches | |
 | `Rock` | Faces | |
-| `Block`, bricks with grass | Rows, bricks per row | |
+| `Block`, bricks with a [topping](#platforms) | Rows, bricks per row. 0 is as many as fit | |
 | `IceBlock` | | |
 | `Ruin`, a broken column | Its parts, fallen stones | |
 | `Brazier`, a fire bowl | Rows, bricks per row | |
@@ -56,10 +56,34 @@ These settings are in the component `Prop`:
 | `broken` | How much is missing, from 0 to 1. Crate, Chest, Barrel, Jetty and Ruin know it |
 | `open` | From 0, shut, to 1, open |
 | `filled` | Gold in a chest, water in a barrel, embers, or flowers at a window |
+| `top`, `thick`, `hang`, `tufts`, `join_…` | What lies on a block, see [Platforms](#platforms) |
 | `solid` | Other objects cannot pass. An open door lets them through |
 
 A scene file needs only what differs from the usual, so `"Prop": (kind: Chest, open: 1.0)`
 is a whole chest.
+
+## Platforms
+
+A `Block` is a platform of any size. Choose what lies on top:
+
+![Eight blocks with snow, sand, earth, moss, slabs, planks, ice and lava, and in front a long platform with grass](../website/img/docs/toppings.webp "The platform in front is made of three blocks that go on in each other")
+
+| Setting | What it does |
+| --- | --- |
+| `top` | `Bare`, `Grass`, `Snow`, `Sand`, `Earth`, `Moss`, `Slabs`, `Planks`, `Ice` or `Lava` |
+| `accent` | Its color. Another topping starts with its own |
+| `thick` | How thick it is, in meters. The block keeps its height |
+| `hang` | How far it hangs down over the edges, from 0 to 1 |
+| `tufts` | How much grows or lies on it: grass, stones or crystals, from 0 to 1 |
+| `join_left`, `join_right`, `join_front`, `join_back` | No edge on this side, because another block goes on there |
+
+Bricks, grass and drops keep their size when the block grows, so stretch it with `size`
+and not with the scale of the object.
+
+To put a long platform together out of several blocks, give them the same height and
+thickness, set them side by side, and switch on the joined sides, such as **Goes on right** on one
+and **Goes on left** on the next. Left and right are as seen from above with the front, the blue
+arrow, at the top.
 
 ## Doors and lids
 

@@ -21,7 +21,7 @@ const MISSING: &str = "C# scripts need the .NET SDK 10 or newer, from https://do
 /// For a game that brings its compiled scripts along.
 const MISSING_RUNTIME: &str = "This game needs .NET 10 or newer, which is free: https://dotnet.microsoft.com/download. Install the \".NET Runtime\" and start the game again";
 
-const ENGINE: [(&str, &str); 21] = [
+const ENGINE: [(&str, &str); 22] = [
     ("Values.cs", include_str!("../csharp/Values.cs")),
     ("Api.cs", include_str!("../csharp/Api.cs")),
     ("Script.cs", include_str!("../csharp/Script.cs")),
@@ -43,6 +43,10 @@ const ENGINE: [(&str, &str); 21] = [
     (
         "unity/MonoBehaviour.cs",
         include_str!("../csharp/unity/MonoBehaviour.cs"),
+    ),
+    (
+        "unity/Navigation.cs",
+        include_str!("../csharp/unity/Navigation.cs"),
     ),
     ("unity/Object.cs", include_str!("../csharp/unity/Object.cs")),
     ("unity/Parts.cs", include_str!("../csharp/unity/Parts.cs")),

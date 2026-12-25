@@ -5,6 +5,13 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-25
 
+- Assistants see how fast a game is and change its quality (Taskitty 225): `game_status` has pictures a second, the longest one, the
+  time for scripts and physics, draw calls, triangles and memory; `quality_set` shows and sets the level, its parts and the size of
+  images. The skill has a part about speed and names every group of script functions. Tests now stop when a menu, a window, a group of
+  tools or a group of script functions is unknown to the assistant. Tried through MCP in Coin rush. The numbers leave out the time of
+  the graphics card, which the engine does not measure.
+- Tilemaps and pathfinding work together: ways lead around solid tiles and slopes, and through gaps that a script makes. Planks that
+  one can jump up through count as walls in worlds seen from above. Smooth pictures of tiles are not compressed.
 - Six games with models of Hunyuan3D are off the website until the new objects are in (Taskitty 219): Coin rush, Platformer, Gem digger, Landscape,
   Car maker and Ship maker (these two have its crates and drums at the pier). One word in `play/play.js`, `away: true`, does it for the front page, the
   page of the game, the sitemap, the server and the public repository of the games. Meltdown and Glyph Mine stay. Glyph Mine holds no models, but the letters of
@@ -79,6 +86,22 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   the editor, exported for Windows and in Chrome with WebGPU and WebGL, in both looks, with a lamp; the preset is
   finished by a bot; Windows' older shader compiler; pictures of every tool at four window sizes. Not checked: a person
   painting, phones, weak graphics cards, Firefox and Safari, the games on the website (not rebuilt).
+- Pathfinding (Taskitty 200, GAME-9). The new crate `real_nav` works out from everything solid where a figure of a radius,
+  height, step and slope can walk: on several floors, ramps, dug ground, and in 2D from above. `NavAgent` walks to a place or
+  after an object, goes around others, and works without a body, with a RigidBody or with a CharacterController.
+  Doors, crates, tunnels and melted rock only renew the tiles around them, in the background. `NavLink` leads over gaps and
+  up ladders, `NavObstacle` changes how a thing is in the way. Scripts of all languages have `walk_to`, `on_arrive`, `nav.path` and
+  more, and scripts from Unity have `NavMeshAgent`, `NavMeshObstacle` and `NavMesh`. The editor shows walkable ground in blue and ways in
+  yellow, has Create > Walking, and the assistant has `nav_agent`, `nav_link`, `nav_show` and `nav_path`. The Adventure preset has a
+  slime that hunts the player around walls. Guide: `docs/walking.md`.
+  Rapier no longer looks for things to push once per hit when there is nothing loose near a character.
+  Measured (`--example walkers -- --measure`, a hundred figures, a whole step without drawing, while other builds ran):
+  0.5 ms without bodies, 0.7 to 1.4 ms with kinematic ones, 3 to 5 ms with CharacterControllers. With those, single steps took
+  8 to 10 ms in quiet moments and up to 40 ms while the computer was busy; not measured on a quiet one.
+  Checked: tests for corners, ramps, two floors, doors, digging, links and crowds; pictures of the editor in 3D and 2D; the slime in
+  the editor and exported in Chrome with WebGPU and WebGL, in 3D and 2D (144 pictures a second); the exported game for Windows
+  starts and shows its picture; the crowd in Chrome with both. Not checked: weak computers, a real phone,
+  a person playing, and the slime's hunt in the Windows export. Not made: jump and run games seen from the side, and kinds of ground with a cost of their own.
 - Many lamps (Taskitty 196, REND-34): 256 shine in one picture instead of the 8 nearest, and those out of sight do not count.
   `render/lamps.rs` cuts the space around the camera into 40 slices along each axis; each slice has a bit for every lamp that
   reaches into it, and a place only looks at lamps that are in all three of its slices. All of it fits into one buffer of

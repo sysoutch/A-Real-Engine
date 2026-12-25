@@ -28,17 +28,16 @@ namespace UnityEngine
 
 namespace UnityEngine.AI
 {
-    [Obsolete("There is no navigation mesh. Move towards the target with Vector3.MoveTowards or a CharacterController, and look ahead with Physics.Raycast.", true)]
-    public sealed class NavMeshAgent : Component
-    {
-        public float speed, stoppingDistance, remainingDistance, acceleration, angularSpeed;
-        public bool isStopped, pathPending;
-        public Vector3 destination, velocity;
-        public bool SetDestination(Vector3 target) => false;
-        public bool Warp(Vector3 position) => false;
-        public void ResetPath() { }
-    }
-    [Obsolete("There is no navigation mesh. Look ahead with Physics.Raycast.", true)] public static class NavMesh { public const int AllAreas = -1; }
+    [Obsolete("Use the engine's component NavLink on an object at the beginning of the link. Agents take it by themselves.", true)] public sealed class OffMeshLink : Component { public bool activated, biDirectional; public Transform startTransform, endTransform; }
+}
+
+namespace Unity.AI.Navigation
+{
+    using UnityEngine;
+
+    [Obsolete("Where agents can walk is worked out by itself from everything solid, and again wherever something changes. Leave this out.", true)] public sealed class NavMeshSurface : Component { public void BuildNavMesh() { } }
+    [Obsolete("The component NavObstacle says how an object is in the way of agents.", true)] public sealed class NavMeshModifier : Component { public bool ignoreFromBuild; }
+    [Obsolete("Use the engine's component NavLink on an object at the beginning of the link. Agents take it by themselves.", true)] public sealed class NavMeshLink : Component { public Vector3 startPoint, endPoint; public bool bidirectional; }
 }
 
 namespace UnityEngine.InputSystem

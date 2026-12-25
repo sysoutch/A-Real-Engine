@@ -9,3 +9,6 @@ description = "Crates, chests, doors, rocks and figures made from a few numbers,
 bevy_ecs.workspace = true
 real_engine.workspace = true
 serde.workspace = true
+
+[dev-dependencies]
+ron.workspace = true

@@ -5,6 +5,7 @@
 | `real_engine` | App loop, time, input, transforms, assets, renderer |
 | `real_physics` | Rapier 2D and 3D behind shared components |
 | `real_particles` | Emitters; writes `Billboards` every frame |
+| `real_nav` | Where figures can walk, the ways there, and agents that make room for each other. Knows no physics: `real_runtime/src/nav` hands it what is solid |
 | `real_paths` | Paths and roads along a few points, cut out of the ground's own triangles, for both looks |
 | `real_vehicles` | Cars and sailing ships from a few numbers, whose wheels roll and which rock on waves |
 | `real_props` | Things (crates, chests, doors, rocks) and figures with bones from a few numbers, also as `.glb` |

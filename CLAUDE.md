@@ -119,6 +119,8 @@ cargo fmt --check
   the "web" server: `node web/check.mjs http://localhost:8080 <folder> 9451 glyph_mine`.
 - Never start several games, demos, editors or browsers with games at once, also not for
   checks and pictures: one after the other.
+- A hundred figures that find their way: `cargo run -p real_demos --example walkers -- --shot
+  <folder>`, and `-- --measure` for how long a step takes.
 - Speed in a browser: never trust the app's built-in browser for it, which
   slows hidden pages. Measure in a Chrome window of its own.
 - Scripts for three.js run in `crates/real_script/src/js/three` (JavaScript) and `three.rs`. Sky garden

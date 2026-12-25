@@ -9,13 +9,20 @@ use crate::build::{Motion, Piece, Solid};
 use crate::grown::{rough, Cap};
 use crate::metal::coals;
 use crate::shape::{noise, Shape, Skin, Tone};
+use crate::topping::{self, Topping};
 use crate::wood::{deep, upright};
 use crate::{Prop, MOSS};
 
 const UP: Vec3 = Vec3::Y;
 
 /// A hewn stone. It lies as `place` says, with its `size` along X, Y and Z.
-fn brick(shape: &mut Shape, prop: &Prop, size: Vec3, color: Vec3, place: impl Fn(Vec3) -> Vec3) {
+pub fn brick(
+    shape: &mut Shape,
+    prop: &Prop,
+    size: Vec3,
+    color: Vec3,
+    place: impl Fn(Vec3) -> Vec3,
+) {
     let chips = if shape.fine {
         3 + (prop.wear * 5.0) as usize
     } else {
@@ -127,12 +134,28 @@ fn wall(shape: &mut Shape, prop: &Prop, wall: Wall, color: Vec3) {
 
 pub fn block(prop: &Prop) -> Vec<Piece> {
     let size = prop.size;
-    let turf = (size.y * 0.16).clamp(0.02, 0.24);
+    let back = topping::set_back(prop);
+    let [left, right, front, rear] =
+        topping::joined(prop).map(|joined| if joined { 0.0 } else { back });
     let build = |fine: bool| {
         let mut shape = Shape::new(fine, prop.seed);
-        let courses = prop.parts.clamp(1, 14) as usize;
-        let below = size - Vec3::new(turf * 0.7, turf * 0.8, turf * 0.7);
-        let bricks = prop.bands.clamp(1, 10) as usize;
+        // 0 is as many as fit.
+        let fitting = |length: f32, one: f32| (length / one).round().clamp(1.0, 60.0) as usize;
+        let courses = match prop.parts {
+            0 => fitting(size.y, 0.4).min(40),
+            count => count.min(40) as usize,
+        };
+        let sunk = match prop.top {
+            Topping::Bare | Topping::Slabs | Topping::Planks => 0.95,
+            _ => 0.6,
+        };
+        let below = size - Vec3::new(left + right, topping::thick(prop) * sunk, front + rear);
+        let bricks = match prop.bands {
+            0 => fitting(size.x.max(size.z), (size.y / courses as f32 * 2.0).max(0.3)),
+            count => count as usize,
+        };
+        // Nobody waits for thousands.
+        let bricks = bricks.min(500 / courses);
         wall(
             &mut shape,
             prop,
@@ -143,6 +166,8 @@ pub fn block(prop: &Prop) -> Vec<Piece> {
             },
             prop.color,
         );
+        let shift = Vec3::new(left - right, 0.0, front - rear) * 0.5;
+        shape.place_all(|at| at + shift, |normal| normal);
         shape.grow_moss(
             Skin::Stone,
             0,
@@ -150,38 +175,12 @@ pub fn block(prop: &Prop) -> Vec<Piece> {
             MOSS,
             size.max_element() * 0.5,
         );
-        let grass = prop.accent;
-        let start = shape.dice.between(0.0, 30.0);
-        let drops = ((size.x + size.z) * 6.5).clamp(12.0, 72.0) as usize;
-        let cap = Cap {
-            at: UP * (size.y - turf),
-            wide: Vec2::new(size.x, size.z) - Vec2::splat(turf * 1.86),
-            thick: turf * 0.93,
-            hangs: [turf * 0.35, turf * 1.25],
-            drops,
-            square: 9.0,
-        };
-        shape.cap(cap, Skin::Soft, |at| {
-            let light = 1.0 + 0.24 * rough(at * 1.3 + Vec3::splat(start));
-            let low = ((size.y - turf - at.y) / turf).clamp(0.0, 1.2);
-            let yellow = Vec3::new(1.12, 1.0, 0.9);
-            grass * light * (1.06 - 0.42 * low) * Vec3::ONE.lerp(yellow, noise(at * 0.9).abs())
-        });
-        if shape.fine {
-            for _ in 0..(size.x * size.z * 3.4).min(60.0) as usize {
-                let part = |shape: &mut Shape, wide: f32| shape.dice.about(wide * 0.5 - turf);
-                let at = Vec3::new(
-                    part(&mut shape, size.x),
-                    size.y - turf * 0.12,
-                    part(&mut shape, size.z),
-                );
-                shape.tuft(at, turf * 0.62, grass * 1.35);
-            }
-        }
+        topping::cover(&mut shape, prop);
         let count = (prop.moss * 14.0) as usize;
         let count = if fine { count } else { count / 2 };
-        let half = Vec2::new(size.x - turf * 0.9, size.z - turf * 0.9) * 0.5;
-        weeds(&mut shape, count, turf * 1.8, |part| around(half, part));
+        let half = Vec2::new(size.x - back, size.z - back) * 0.5;
+        let tall = (size.y * 0.27).clamp(0.05, 0.42);
+        weeds(&mut shape, count, tall, |part| around(half, part));
         shape.done(Some(0.0))
     };
     let solid = Solid::Box(size, UP * size.y * 0.5);

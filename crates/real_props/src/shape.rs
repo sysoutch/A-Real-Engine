@@ -107,8 +107,8 @@ fn spot(place: Vec3) -> [i32; 3] {
 }
 
 /// A face with four corners: where they are, in the picture, and their color.
-struct Face {
-    corners: [(Vec3, Vec2, Vec3); 4],
+pub struct Face {
+    pub corners: [(Vec3, Vec2, Vec3); 4],
 }
 
 /// Leaves out vertices that no triangle uses.
@@ -170,7 +170,7 @@ impl Shape {
 
     /// Adds faces that belong together. Where they meet they look round, but
     /// large faces keep flat, so narrow ones between them look like soft edges.
-    fn faces(&mut self, skin: Skin, faces: &[Face]) {
+    pub fn faces(&mut self, skin: Skin, faces: &[Face]) {
         let mut normals: HashMap<[i32; 3], Vec3> = HashMap::new();
         for face in faces {
             let [a, b, c, d] = face.corners.map(|corner| corner.0);

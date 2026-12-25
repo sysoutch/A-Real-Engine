@@ -970,7 +970,20 @@ impl Simulation {
             find_ground(&queries, &*shape, &end, vector(up), reach, slope)
         };
 
-        if settings.push_mass > 0.0 && !hits.is_empty() {
+        // Rapier looks around once for every hit, which takes long in a crowd.
+        let looks = hits
+            .iter()
+            .map(|hit| shape.compute_aabb(&hit.character_pos));
+        let near = looks.reduce(|all, next| all.merged(&next));
+        let pushes = near.is_some_and(|near| {
+            let near = near.loosened(half.length() * 0.2 + skin);
+            let mut near = queries.intersect_aabb_conservative(near);
+            near.any(|(_, collider)| {
+                let body = collider.parent().and_then(|body| world.bodies.get(body));
+                body.is_some_and(|body| body.is_dynamic())
+            })
+        });
+        if settings.push_mass > 0.0 && pushes {
             // Things on the same platform already move as fast as it does.
             for hit in &mut hits {
                 hit.translation_remaining += carry;

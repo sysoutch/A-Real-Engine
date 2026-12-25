@@ -30,7 +30,7 @@ const CLIP: (u32, u32) = (1280, 720);
 
 type Part = fn(&mut Robot, &Path) -> Done;
 
-const PARTS: [(&str, Part); 13] = [
+const PARTS: [(&str, Part); 14] = [
     ("projects", projects),
     ("assistant", assistant),
     ("scripting", scripting),
@@ -43,6 +43,7 @@ const PARTS: [(&str, Part); 13] = [
     ("tiles", tiles),
     ("animation", animation),
     ("landscape", landscape),
+    ("walking", walking),
     ("interface", interface),
 ];
 
@@ -699,6 +700,15 @@ fn shaders(robot: &mut Robot, folder: &Path) -> Done {
     Ok(())
 }
 
+fn walking(robot: &mut Robot, folder: &Path) -> Done {
+    robot.make(folder, &Recipe::new("Walking", Kind::ThreeD, Game::Empty))?;
+    super::walking::course(robot);
+    robot.workspace().walking.shown = true;
+    super::walking::look(robot);
+    robot.wait(90);
+    robot.save_picture(&folder.join("walkable.png"))
+}
+
 fn models(robot: &mut Robot, folder: &Path) -> Done {
     robot.coin_rush(folder)?;
     // One of several that are made from the same model.
@@ -778,7 +788,7 @@ fn objects(robot: &mut Robot, folder: &Path) -> Done {
         turned("Domino", [-1.9, 0.0, 1.5], -24.0, usual()),
     ];
     robot.tool("objects_create", json!({ "objects": objects }))?;
-    look_from(robot, [0.0, 2.5, 8.6], -10.0)?;
+    look_from(robot, [0.35, 2.3, 6.4], -11.0)?;
     robot.workspace().start();
     robot.wait(30);
     robot.save_game(&folder.join("things.png"), CLIP, false)?;
@@ -793,6 +803,47 @@ fn objects(robot: &mut Robot, folder: &Path) -> Done {
     )?;
     robot.wait(SETTLE);
     robot.save_picture(&folder.join("things-editor.png"))?;
+
+    robot.empty_scene("toppings")?;
+    stage(robot)?;
+    let block = |at: [f32; 3], text: &str| {
+        turned(
+            "Grass block",
+            at,
+            0.0,
+            json!({ "Prop": format!("(kind: Block, {text})") }),
+        )
+    };
+    let size = "size: (2.1, 1.2, 2.1)";
+    let mut objects = Vec::new();
+    for (index, top) in ["Snow", "Sand", "Earth", "Moss"].into_iter().enumerate() {
+        let x = index as f32 * 2.9 - 4.35;
+        objects.push(block([x, 0.0, -3.4], &format!("{size}, top: {top}")));
+    }
+    for (index, top) in ["Slabs", "Planks", "Ice", "Lava"].into_iter().enumerate() {
+        let x = index as f32 * 2.9 - 4.35;
+        objects.push(block([x, 0.0, -0.4], &format!("{size}, top: {top}")));
+    }
+    // One platform out of three, whose left is on the right here.
+    for (index, joins) in [
+        "join_left: true",
+        "join_left: true, join_right: true",
+        "join_right: true",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let x = index as f32 * 2.4 - 2.4;
+        let text = format!("size: (2.4, 0.9, 1.7), {joins}, seed: {}", index as u32 + 2);
+        objects.push(block([x, 0.0, 2.6], &text));
+    }
+    robot.tool("objects_create", json!({ "objects": objects }))?;
+    look_from(robot, [0.0, 5.6, 6.9], -36.0)?;
+    robot.workspace().start();
+    robot.wait(30);
+    robot.save_game(&folder.join("toppings.png"), CLIP, false)?;
+    robot.workspace().stop();
+    robot.wait(2);
 
     robot.empty_scene("figures")?;
     stage(robot)?;
@@ -816,7 +867,7 @@ fn objects(robot: &mut Robot, folder: &Path) -> Done {
         turned("Spiky ball", [5.3, 0.0, -0.4], 24.0, usual()),
     ];
     robot.tool("objects_create", json!({ "objects": objects }))?;
-    look_from(robot, [0.4, 1.7, 7.4], -5.0)?;
+    look_from(robot, [0.55, 1.5, 5.3], -6.0)?;
     robot.workspace().start();
     robot.wait(48);
     robot.save_game(&folder.join("figures.png"), CLIP, false)?;

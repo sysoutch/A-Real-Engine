@@ -37,13 +37,14 @@ PICTURES = {
     "unity": {"unity": ("unity", None)},
     "rust": {"rust-editor": ("rust-editor", None)},
     "models": {"models": ("models", None), "new-model": ("new-model", None), "replace": ("replace", (0, 0, 1440, 900))},
-    "objects": {"things": ("things", None), "things-editor": ("things-editor", None), "figures": ("figures", None)},
+    "objects": {"things": ("things", None), "things-editor": ("things-editor", None), "toppings": ("toppings", None), "figures": ("figures", None)},
     "shaders": {"shaders": ("shaders", None)},
     "2d": {"lights-2d": ("lights", None), "sprite-recipe": ("recipe", None)},
     # Levels of tiles, a part of the guide about 2D.
     "tiles": {"tileset": ("tileset", None)},
     "animation": {"states": ("states", [(1443, 538, 1917, 1345), (1443, 1345, 1917, 2084)]), "sheet": ("sheet", None)},
     "landscape": {"environment": ("environment", [(1443, 285, 1917, 1230), (1443, 1230, 1917, 2338)])},
+    "walking": {"walkable": ("walkable", None)},
     "interface": {"editor": ("editor", None), "create": ("create", (0, 0, 1000, 800))},
 }
 # Clip: (its folder, size, strength of compression, moment of its picture, and
@@ -59,6 +60,7 @@ CLIPS = {
         "rules": ("rules", (960, 540), 28, 0.5),
         "sprite": ("sprite", (1440, 864), 25, 0.0),
     },
+    "walking": {"crowd": ("crowd", (960, 540), 28, 0.3)},
     "interface": {"menu": ("menu", (960, 540), 26, 0.48)},
 }
 # This frame of the clip with the kart shows a drift.
@@ -152,6 +154,10 @@ def take(guide):
             elif part:
                 picture = picture.crop(part)
             save(picture, name)
+        if guide == "walking":
+            subprocess.run(["cargo", "build", "--release", "-q", "-p", "real_demos", "--example", "walkers"], cwd=root, check=True)
+            run = [root / "target/release/examples/walkers", "--shot", taken / "crowd", "960x540", "stylized", "film"]
+            subprocess.run(run, cwd=root, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for name in CLIPS.get(guide, {}):
             film(guide, name, taken)
         if guide == "rust":

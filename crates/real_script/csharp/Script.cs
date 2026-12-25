@@ -26,6 +26,8 @@ public abstract class Script
     /// <summary>Something started touching this object, or entered its sensor.</summary>
     public virtual void OnTouch(Entity other) { }
     public virtual void OnLeave(Entity other) { }
+    /// <summary>The object came to the goal of <see cref="Entity.WalkTo(Vector, float?)"/>, or to what its NavAgent follows.</summary>
+    public virtual void OnArrive() { }
     /// <summary>A button of the interface was pressed: this object, or one inside of it.</summary>
     public virtual void OnClick(Entity button) { }
     /// <summary>The player moved a slider.</summary>

@@ -540,6 +540,48 @@ fn the_level_of_tiles_can_be_finished() {
 }
 
 #[test]
+fn a_slime_finds_the_player_behind_a_wall() {
+    for kind in Kind::ALL {
+        let recipe = Recipe::new("Test", kind, Game::Adventure);
+        let mut app = game(&recipe);
+        // The test is faster than any game, so it waits for the ground.
+        let run = |app: &mut App, frames: u32| {
+            for _ in 0..frames {
+                run(app, 1);
+                app.world.resource_mut::<real_nav::Nav>().finish();
+            }
+        };
+        run(&mut app, 30);
+        let flat = kind == Kind::TwoD;
+        let on_floor = |x: f32, away: f32| match flat {
+            true => Vec3::new(x, away, 0.5),
+            false => Vec3::new(x, 1.0, -away),
+        };
+        let slime = |app: &mut App| places(app, "Slime")[0];
+        let (home, beginning) = (slime(&mut app), player(&mut app));
+        let put = |app: &mut App, place: Vec3| {
+            let mut all = app.world.query::<(Entity, &Name)>();
+            let found = all.iter(&app.world);
+            let found = found.filter(|(_, name)| name.as_str() == "Player");
+            let entity = found.map(|(entity, _)| entity).next().unwrap();
+            app.world.get_mut::<Transform>(entity).unwrap().translation = place;
+        };
+        // It sees someone, who then hides behind the wall beside the door.
+        put(&mut app, on_floor(8.0, -1.0));
+        run(&mut app, 10);
+        put(&mut app, on_floor(0.0, 6.0));
+        run(&mut app, 330);
+        let caught = player(&mut app);
+        assert!(caught.distance(beginning) < 0.5, "{kind:?}: {caught}");
+        // Then it goes home and sleeps.
+        run(&mut app, 400);
+        let slept = slime(&mut app);
+        assert!(slept.distance(home) < 0.8, "{kind:?}: {slept}");
+        no_problems(&recipe, "with a slime");
+    }
+}
+
+#[test]
 fn every_script_belongs_to_a_project() {
     let mut used = std::collections::BTreeSet::new();
     for recipe in Recipe::all(Platform::Mobile) {

@@ -931,3 +931,45 @@ public class Names : Script
     ];
     assert_eq!(told, known);
 }
+
+#[test]
+fn a_hunter_patrols_and_chases_around_walls() {
+    let scene = r#"(version: 1, entities: [
+        (name: Some("Ground"), components: {
+            "Transform": (translation: (0, -0.5, 0)), "Collider": (shape: Box(size: (24, 1, 24))),
+        }),
+        (name: Some("Wall"), components: {
+            "Transform": (translation: (0, 1, 2)), "Collider": (shape: Box(size: (1, 2, 16))),
+        }),
+        (name: Some("Player"), components: { "Transform": (translation: (6, 1, 0)) }),
+        (name: Some("A"), components: { "Transform": (translation: (-5, 0, 6)) }),
+        (name: Some("B"), components: { "Transform": (translation: (5, 0, 6)) }),
+        (name: Some("Hunter"), components: {
+            "Transform": (translation: (-5, 1, 0)),
+            "Collider": (shape: Capsule(radius: 0.5, height: 2)),
+            "RigidBody": (kind: Kinematic),
+            "NavAgent": (),
+            "Scripts": [(file: "scripts/Hunter.cs", values: {
+                "player": Text("Player"), "waypoints": Text("A, B"),
+            })],
+        }),
+    ])"#;
+    let Some(mut game) = Game::new(&["Hunter.cs"], &[], scene) else {
+        return;
+    };
+    let told = game.play(14.0);
+    assert_eq!(
+        told,
+        [
+            "ground at 0.0",
+            "PathComplete True True True",
+            "blocked True",
+            "reached A",
+            "reached B",
+            "caught, PathComplete",
+            "rests True",
+        ]
+    );
+    let place = game.place("Hunter");
+    assert!((place.y - 1.0).abs() < 0.05, "{place}");
+}

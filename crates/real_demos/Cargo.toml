@@ -26,6 +26,7 @@ image.workspace = true
 pollster.workspace = true
 
 [dev-dependencies]
+real_nav.workspace = true
 real_terrain.workspace = true
 lighthouse = { path = "../../games/lighthouse" }
 real_sprites.workspace = true
