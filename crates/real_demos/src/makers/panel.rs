@@ -748,7 +748,17 @@ pub(super) fn arrange(world: &mut World) {
     let dark = hex(0x10202c);
     // While driving it is the speed that counts.
     let note = if driven { 22.0 } else { 15.0 };
-    for (is_note, y, letters) in [(false, 14.0, title), (true, 18.0 + title * 1.2, note)] {
+    // On narrow phones the buttons leave room for the speed only, and the name
+    // goes below them.
+    let lines = match pedals && upright {
+        true => [(false, 58.0, 16.0), (true, 16.0, 26.0)],
+        false => [(false, 14.0, title), (true, 18.0 + title * 1.2, note)],
+    };
+    let below_lines = match pedals && upright {
+        true => 88.0,
+        false => 29.0 + title * 1.2 + note,
+    };
+    for (is_note, y, letters) in lines {
         let element = UiElement {
             anchor: Anchor::TopLeft,
             position: Vec2::new(left, y),
@@ -776,7 +786,7 @@ pub(super) fn arrange(world: &mut World) {
     };
     let element = UiElement {
         anchor: Anchor::TopLeft,
-        position: Vec2::new(left - 2.0, 29.0 + title * 1.2 + note),
+        position: Vec2::new(left - 2.0, below_lines),
         size: Vec2::new(0.0, 30.0),
         padding: Vec2::new(10.0, 0.0),
         ..Default::default()
@@ -923,7 +933,7 @@ pub(super) fn round(sheet: &Sheet, size: f32) -> UiTheme {
 fn pedals(sheet: &mut Sheet, root: Entity, at_sea: bool, upright: bool, sizes: (f32, f32)) {
     let (small, low) = sizes;
     // The bar of the website is at the left below.
-    let left = if upright { low } else { 62.0 };
+    let left = if upright { low } else { 100.0 };
     let hold = if at_sea { "anchor" } else { "tire" };
     let gap = 10.0 * small;
     let (arrow, gas) = (68.0 * small, 78.0 * small);

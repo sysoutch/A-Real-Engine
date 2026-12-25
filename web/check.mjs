@@ -21,8 +21,8 @@ const own = {
   // Jumps first, then walks with one thumb and jumps with the other.
   sky_garden: { play: [600, 200], stick: [150, 250], button: [600, 250] },
   // Takes the wheel, then steers to the right with one thumb and goes ahead with the other.
-  car_maker: { play: [660, 330], stick: [122, 278], button: [760, 322], holds: 2500 },
-  ship_maker: { play: [660, 330], stick: [122, 278], button: [760, 322], holds: 2500 },
+  car_maker: { play: [660, 330], stick: [122, 240], button: [760, 322], holds: 2500 },
+  ship_maker: { play: [660, 330], stick: [122, 240], button: [760, 322], holds: 2500 },
   // Takes the plasma cannon, then walks and fires.
   meltdown: { play: [426, 345], stick: [66, 309], button: [765, 328] },
 };
@@ -35,7 +35,9 @@ const play = (query, port) => {
     await send("Page.navigate", { url: build ? `${address}/${game}/?${renderer}` : `${address}/play/${query.replace("&", "/?")}${query.includes("&") ? "" : "/"}` });
     for (let tries = 0; tries < 60 && !(await run(`!!document.querySelector("#touch button") || !!document.querySelector("canvas") && !document.querySelector("#status")`)); tries++) await wait(500);
     await wait(3000);
-    const first = await look("start");
+    let first = await look("start");
+    // A busy computer needs longer for the first picture.
+    for (let tries = 0; first < 60 && tries < 10; tries++) await wait(1000).then(async () => (first = await look("start")));
     const places = own[game];
     if (places) {
       await touch("touchStart", [...places.play, 0]);
