@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use real_runtime::Project;
-use real_sprites::{fingerprint, Pictures, SpriteRecipe, Studio};
+use real_sprites::{Pictures, Source, SpriteRecipe, Studio};
 
 /// Without work for this long, it gives the graphics card's memory back.
 const REST_AFTER: Duration = Duration::from_secs(60);
@@ -120,17 +120,13 @@ fn make(
         recipe, project, ..
     } = order;
     recipe.check()?;
-    let model = project.read(&recipe.model).map_err(|error| {
-        format!(
-            "The model {} cannot be read: {error}. Choose another one.",
-            recipe.model
-        )
-    })?;
+    // The components of a game's own Rust are only in its editor.
+    let source = Source::read(project, recipe, setup)?;
     if studio.is_none() {
         *studio = Some(Studio::open()?);
     }
     let studio = studio.as_mut().expect("it was just opened");
-    let from = recipe.fingerprint(fingerprint(&[&model]));
-    let pictures = studio.make(recipe, &model, progress)?;
+    let from = recipe.fingerprint(source.number());
+    let pictures = studio.make(recipe, &source, progress)?;
     Ok(pictures.map(|pictures| Finished { pictures, from }))
 }

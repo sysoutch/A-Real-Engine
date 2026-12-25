@@ -438,7 +438,7 @@ pub(crate) fn painted_crate() -> Result<Vec<u8>, String> {
         ..Default::default()
     };
     let mut studio = real_sprites::Studio::open()?;
-    let made = studio.make(&recipe, CRATE, &mut |_, _| true)?;
+    let made = studio.make(&recipe, &real_sprites::Source::model(CRATE), &mut |_, _| true)?;
     let made = made.and_then(|made| made.smooth).ok_or("no picture")?;
     let mut white = image::RgbaImage::from_pixel(1024, 1024, image::Rgba([255; 4]));
     let room = |all: u32, own: u32| (all as i64 - own as i64) / 2;
