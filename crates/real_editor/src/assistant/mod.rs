@@ -15,6 +15,7 @@ mod sprites;
 mod terrain;
 mod tiles;
 mod tools;
+mod walking;
 
 #[cfg(test)]
 mod tests;

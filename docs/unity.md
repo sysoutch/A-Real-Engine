@@ -51,6 +51,7 @@ browsers and phones is true for these scripts as well.
 | **Places** | `transform`: position, rotation, `localScale`, `eulerAngles`, `forward`, `right`, `up`, `Translate`, `Rotate`, `RotateAround`, `LookAt`, `parent`, `Find`, `GetChild`, `foreach`, `TransformPoint` |
 | **Time** | `Time`, `timeScale`, coroutines with `WaitForSeconds`, `WaitUntil`, `WaitForFixedUpdate` and others, `Invoke`, `InvokeRepeating` |
 | **Physics** | `Rigidbody`, `Rigidbody2D`, the box, sphere, capsule and circle colliders, `CharacterController`, `Raycast`, `RaycastAll`, `SphereCast`, `OverlapSphere`, `Physics2D.OverlapCircle`, `BoxCast` and others, layer masks |
+| **Finding ways** | `NavMeshAgent` with `SetDestination`, `remainingDistance`, `isStopped`, `velocity`, `Warp` and others, `NavMesh.SamplePosition`, `CalculatePath` and `Raycast`, `NavMeshObstacle`. [Nothing has to be baked](walking.md) |
 | **Input** | `GetKey`, `GetAxis`, `GetButton`, the mouse, `Cursor.lockState`. The axes and buttons are those of a new Unity project: `Horizontal`, `Vertical`, `Mouse X`, `Mouse Y`, `Mouse ScrollWheel`, `Jump`, `Fire1` to `Fire3`, `Submit` and `Cancel` |
 | **Numbers** | `Vector2`, `Vector3`, `Quaternion`, `Color`, `Mathf`, `Random`, `Bounds`, `Rect`, `Ray`, `AnimationCurve` |
 | **Interface** | `TextMeshProUGUI`, `Text`, `Button.onClick`, `Slider`, `Toggle`, `Image.fillAmount`, input fields and dropdowns, `CanvasGroup.alpha`, `UnityEvent` |
@@ -93,12 +94,14 @@ the script and closer in the editor.
 If the engine cannot do something, the script does not start, and the console names
 the line and what to write instead:
 
-`scripts/Enemy.cs:14: A Real Engine has no NavMeshAgent. There is no navigation mesh. Move towards the target with Vector3.MoveTowards …`
+`scripts/Enemy.cs:14: A Real Engine has no NavMeshSurface. Where agents can walk is worked out by itself …`
 
 | Missing | Instead |
 | --- | --- |
 | The Input System package (`InputAction`, `Keyboard.current`) | `Input.GetAxis`, `Input.GetButtonDown`, which also know gamepads |
-| `NavMeshAgent` | `Vector3.MoveTowards` or a `CharacterController` |
+| `NavMeshSurface`, baking | Nothing to do: [where agents can walk](walking.md) is worked out by itself |
+| `OffMeshLink`, `NavMeshLink` | The component [NavLink](walking.md#jumps-and-ladders) |
+| Areas and costs of a `NavMeshAgent`, `avoidancePriority` | `NavMeshObstacle` keeps agents away from a place |
 | Cinemachine | A script that moves the camera in `LateUpdate` |
 | `material.color`, `Shader`, `Mesh` | Other materials by name, or `Entity.SetShader` for [your own shaders](shaders.md) |
 | Joints | Children of an object |

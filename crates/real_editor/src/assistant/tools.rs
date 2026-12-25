@@ -21,6 +21,7 @@ use serde_json::{json, Map, Value};
 use super::ron_text::{merge, unknown};
 use super::{
     animation, generate, interface, melting, particles, prefabs, sight, sprites, terrain, tiles,
+    walking,
 };
 use super::{Outcome, State, View};
 use crate::console;
@@ -323,6 +324,57 @@ const TOOLS: &[Tool] = &[
             "image": {"type": "string", "description": "An image of the project for the particles, such as images/leaf.png, or \"none\" for the picture in the settings."}
         }, "required": ["object"]"#,
         run: particles::set,
+    },
+    Tool {
+        name: "nav_agent",
+        about: "Lets objects find their way around walls, up ramps and stairs, through doors, and past each other: enemies, helpers, crowds. Gives them the component NavAgent or changes it. With `follow` they walk after an object at once and without a script; otherwise scripts send them with walk_to. Where they can walk comes from everything solid by itself, and is worked out again where something changes. Not for 2D games seen from the side.",
+        input: r#""properties": {
+            "objects": {"type": "array", "items": {"type": ["integer", "string"]}, "description": "Numbers or names."},
+            "follow": {"type": "string", "description": "The name of the object to walk after. Empty for none."},
+            "speed": {"type": "number", "description": "In meters per second. 3.5 for a new one."},
+            "stop_distance": {"type": "number", "description": "How far before the goal it stops, in meters. 0.2 for a new one."},
+            "acceleration": {"type": "number"},
+            "turning": {"type": "number", "description": "How quickly it turns to where it walks, in degrees per second. 0 leaves its rotation alone, as in 2D."},
+            "avoid": {"type": "boolean", "description": "Whether it steps aside for others."},
+            "radius": {"type": "number", "description": "How much room it needs to each side, in meters. 0.4 for a new one."},
+            "height": {"type": "number", "description": "How low ceilings may be, in meters."},
+            "step": {"type": "number", "description": "The highest step it walks up, in meters."},
+            "slope": {"type": "number", "description": "The steepest slope it walks up, in degrees."}
+        }, "required": ["objects"]"#,
+        run: walking::agent,
+    },
+    Tool {
+        name: "nav_link",
+        about: "Leads figures with a NavAgent where there is no ground between: over a gap, down from a ledge, up a ladder. Both ends have to be on ground where they can stand. Agents take it by themselves when it is the shorter way.",
+        input: r#""properties": {
+            "from": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3, "description": "Where it begins, on the ground."},
+            "to": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3, "description": "Where it ends, on the ground."},
+            "kind": {"type": "string", "enum": ["jump", "climb", "walk"], "description": "In an arc, straight up like on a ladder, or straight ahead. jump if left out."},
+            "both_ways": {"type": "boolean", "description": "false: only from the beginning to the end, for jumping down. true if left out."},
+            "height": {"type": "number", "description": "How high a jump goes above its higher end, in meters."},
+            "cost": {"type": "number", "description": "How many meters longer it counts than it is. More makes agents walk around if they can."},
+            "name": {"type": "string"}
+        }, "required": ["from", "to"]"#,
+        run: walking::link,
+    },
+    Tool {
+        name: "nav_show",
+        about: "Shows in the scene view where figures can walk, as a blue layer with lines around it, together with links and the ways of agents, and says how much ground that is. Look at it with a screenshot when an agent does not get somewhere. Also while the game runs.",
+        input: r#""properties": {
+            "on": {"type": "boolean", "description": "false hides it. true if left out."},
+            "agent": {"description": "For a figure of its size: a number or a name. That of the first agent if left out.", "type": ["integer", "string"]}
+        }"#,
+        run: walking::show,
+    },
+    Tool {
+        name: "nav_path",
+        about: "Asks for the way between two places: whether there is one, how long it is and around which corners it goes. The scene view shows it. For testing a level: is the key within reach, does the door block the way. Also while the game runs.",
+        input: r#""properties": {
+            "from": {"description": "An object, by number or name, or a place [x, y, z].", "type": ["integer", "string", "array"], "items": {"type": "number"}},
+            "to": {"description": "An object, by number or name, or a place [x, y, z].", "type": ["integer", "string", "array"], "items": {"type": "number"}},
+            "agent": {"description": "For a figure of its size: a number or a name. That of the first agent if left out.", "type": ["integer", "string"]}
+        }, "required": ["from", "to"]"#,
+        run: walking::path,
     },
     Tool {
         name: "melt_make",
@@ -1229,6 +1281,7 @@ fn catalog(context: &mut Context, _: &Value) -> Answer {
             "" => "Other",
             objects::GROUND => "Ground, made with terrain_make",
             "2D" => "2D (the Tilemap with tilemap_make)",
+            objects::WALKING => "Figures that find their way (also nav_agent and nav_link)",
             objects::MELTING => "Melting (the weapons with melt_weapon)",
             group => group,
         };

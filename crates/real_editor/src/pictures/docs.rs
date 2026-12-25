@@ -30,7 +30,7 @@ const CLIP: (u32, u32) = (1280, 720);
 
 type Part = fn(&mut Robot, &Path) -> Done;
 
-const PARTS: [(&str, Part); 12] = [
+const PARTS: [(&str, Part); 13] = [
     ("projects", projects),
     ("assistant", assistant),
     ("scripting", scripting),
@@ -42,6 +42,7 @@ const PARTS: [(&str, Part); 12] = [
     ("tiles", tiles),
     ("animation", animation),
     ("landscape", landscape),
+    ("walking", walking),
     ("interface", interface),
 ];
 
@@ -696,6 +697,15 @@ fn shaders(robot: &mut Robot, folder: &Path) -> Done {
     robot.save_picture(&folder.join("shaders.png"))?;
     robot.size = WINDOW;
     Ok(())
+}
+
+fn walking(robot: &mut Robot, folder: &Path) -> Done {
+    robot.make(folder, &Recipe::new("Walking", Kind::ThreeD, Game::Empty))?;
+    super::walking::course(robot);
+    robot.workspace().walking.shown = true;
+    super::walking::look(robot);
+    robot.wait(90);
+    robot.save_picture(&folder.join("walkable.png"))
 }
 
 fn models(robot: &mut Robot, folder: &Path) -> Done {

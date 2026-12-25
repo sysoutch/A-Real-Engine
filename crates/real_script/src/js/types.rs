@@ -58,6 +58,11 @@ const FUNCTIONS: &[(&str, &str)] = &[
     ("melt.target", "(weapon: Entity): { object: Entity | null; point: Vector; normal: Vector; distance: number; melts: boolean } | null"),
     ("melt.temperature", "(place: Vector): number"),
     ("particles.play", "(effect: string, place: Vector, options?: { scale?: number }): void"),
+    ("nav.nearest", "(place: Vector, distance?: number | null, options?: { agent?: Entity; radius?: number; height?: number; step?: number }): Vector | null"),
+    ("nav.path", "(from: Vector, to: Vector, options?: { agent?: Entity; radius?: number; height?: number; step?: number }): { points: Vector[]; length: number; complete: boolean } | null"),
+    ("nav.random", "(place: Vector, distance?: number | null, options?: { agent?: Entity; radius?: number; height?: number; step?: number }): Vector | null"),
+    ("nav.ray", "(from: Vector, to: Vector, options?: { agent?: Entity; radius?: number; height?: number; step?: number }): Vector | null"),
+    ("nav.ready", "(): boolean"),
     ("physics.at", "(place: Vector): Entity[]"),
     ("physics.near", "(place: Vector, radius: number, ignore?: Entity | null): Entity[]"),
     ("physics.overlap", "(what: number | Vector, place: Vector, options?: { rotation?: Vector; mask?: number; sensors?: boolean; ignore?: Entity }): Entity[]"),
@@ -120,6 +125,9 @@ const FUNCTIONS: &[(&str, &str)] = &[
 
 const PROPERTIES: &[(&str, &str)] = &[
     ("active", "boolean"),
+    ("walking", "boolean"),
+    ("arrived", "boolean"),
+    ("way_left", "number"),
     ("car_speed", "number"),
     ("air_speed", "number"),
     ("climb", "number"),
@@ -162,6 +170,10 @@ const PROPERTIES: &[(&str, &str)] = &[
 const METHODS: &[(&str, &str)] = &[
     ("animate", "(value: string, number: number | boolean): void"),
     ("destroy", "(): void"),
+    ("walk_to", "(target: Vector | Entity, distance?: number): void"),
+    ("stop_walking", "(): void"),
+    ("pause_walking", "(on: boolean): void"),
+    ("walk_state", "(): { walking: boolean; arrived: boolean; searching: boolean; reachable: boolean; paused: boolean; crossing: boolean; goal: Vector | null; left: number; velocity: Vector; points: Vector[] } | null"),
     ("drive", "(throttle: number, steer: number, handbrake?: boolean): void"),
     ("fly", "(throttle: number, pitch: number, roll: number, yaw?: number, flaps?: number, brake?: boolean): void"),
     ("emit", "(on: boolean): void"),

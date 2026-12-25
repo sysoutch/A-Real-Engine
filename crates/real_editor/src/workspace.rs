@@ -32,6 +32,7 @@ use crate::overlay::Picker;
 use crate::scripts::ScriptLanguage;
 use crate::templates;
 use crate::tiles::Levels;
+use crate::walking::Walking;
 
 mod prefab;
 
@@ -202,6 +203,8 @@ pub struct Workspace {
     pub local: bool,
     pub snap: Snap,
     pub grid: bool,
+    /// Where figures can walk.
+    pub walking: Walking,
     /// Whether models move while editing.
     pub animate: bool,
     was_animated: bool,
@@ -309,6 +312,7 @@ impl Workspace {
             local: false,
             snap: Snap::default(),
             grid: true,
+            walking: Walking::default(),
             animate: true,
             was_animated: false,
             gizmo: Gizmo::default(),
@@ -1555,9 +1559,29 @@ impl Workspace {
             real_particles::preview(world, delta);
             real_ui::arrange(world);
         }
+        self.show_walking(context);
         self.autosave();
         if self.looked.elapsed() > LOOK_AFTER {
             self.refresh();
+        }
+    }
+
+    /// Brings the layer that shows where figures can walk up to date.
+    fn show_walking(&mut self, context: &Context) {
+        let (editing, two_d) = (self.play.is_none(), self.camera.two_d);
+        let eye = self.camera.transform().w_axis.truncate();
+        let live = match &mut self.play {
+            Some(play) => &mut play.live,
+            None => &mut self.live,
+        };
+        let is_agent = |id: &Id| {
+            let entity = live.entity(*id)?;
+            live.app.world.get::<real_nav::NavAgent>(entity)?;
+            Some(entity)
+        };
+        let chosen = self.selection.iter().find_map(is_agent);
+        if self.walking.refresh(live, editing, chosen, eye, two_d) {
+            context.request_repaint();
         }
     }
 
@@ -1645,7 +1669,7 @@ impl Workspace {
             transform: self.camera.transform(),
             lines: &self.lines,
             surroundings: true,
-            layers: Layers::FIRST,
+            layers: Layers::FIRST | crate::walking::LAYER,
         };
         let live = match &mut self.play {
             Some(play) => &mut play.live,

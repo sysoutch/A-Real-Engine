@@ -183,6 +183,31 @@ overhangs. Use it when players shall dig, or a flat floor is not enough.
   `save.write("dug", terrain.changes())` and `terrain.restore`.
 - The underside is open: do not let players dig below the lowest meter.
 
+## Figures that find their way
+
+`nav_agent` lets enemies, helpers and crowds walk around walls, up ramps and
+stairs, through doors and past each other. Where they can walk comes from
+everything solid by itself, also after digging, melting and opening doors.
+Never write your own search for ways, and do not move enemies straight at the
+player.
+
+- With `follow`, they walk after an object without a script. Otherwise
+  `entity:walk_to(player)` or `entity:walk_to(place)` once, not every frame.
+  `on_arrive()` is called at the goal.
+- `nav_show` shows the ground in blue: look at it when somebody gets stuck.
+  `nav_path` says whether a place can be reached, so test levels with it: is
+  the key, the exit, every room within reach?
+- Give figures that are alike the same radius, height, step and slope. Each
+  other size costs ground of its own.
+- Enemies that wander: `nav.random(home, 8)`. To put somebody on the ground:
+  `nav.nearest(place)`. Whether one can walk straight there:
+  `nav.ray(from, to) == nil`.
+- Gaps, ledges and ladders need `nav_link`, with both ends on blue ground.
+- A curtain gets `NavObstacle` with `blocks: Nothing`, a fan or a lift that
+  always moves `blocks: Avoid`.
+- In 2D this is for games seen from above. In a jump and run, let enemies walk
+  to and fro between two places.
+
 ## Rock that melts
 
 `melt_make` lets objects melt, `melt_weapon` puts one of four weapons for it

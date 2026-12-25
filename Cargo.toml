@@ -26,6 +26,7 @@ real_terrain = { path = "crates/real_terrain" }
 real_tiles = { path = "crates/real_tiles" }
 real_ui = { path = "crates/real_ui" }
 real_melt = { path = "crates/real_melt" }
+real_nav = { path = "crates/real_nav" }
 real_mcp = { path = "crates/real_mcp" }
 real_editor = { path = "crates/real_editor" }
 # The clipboard, for text fields. The editor's library uses it too.

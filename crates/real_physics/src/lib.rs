@@ -43,6 +43,7 @@ mod grid2d;
 mod joint;
 mod plane;
 mod query;
+mod surface;
 mod systems;
 mod walk2d;
 mod wheels;
@@ -57,6 +58,7 @@ pub use events::{CollisionStarted, CollisionStopped, TriggerStarted, TriggerStop
 pub use joint::{Joint, JointKind, JointMotor};
 pub use plane::{PlaneControls, PlanePhysics, PlaneState, PlaneWheels};
 pub use query::{Physics, PhysicsFilter, PhysicsHit};
+pub use surface::Surface;
 pub use systems::PhysicsSettings;
 pub use wheels::{CarWheel, WheelState};
 

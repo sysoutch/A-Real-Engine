@@ -255,7 +255,7 @@ tool.
 - [x] GAME-17 Letters in the world: `Text2d`, with a color for each letter, pictures made of letters, light and shadows. `UiText` has the colors too, and the engine brings a monospace font
 - [x] GAME-14 Ready-made interface parts (29) with six themes, text fields, scrolling and fades
 - [ ] GAME-16 Visual scripting: scripts made by connecting nodes, like Blueprints in Unreal (asked for, needs a design round first; Taskitty 185)
-- [ ] GAME-9 Navigation and pathfinding
+- [x] GAME-9 Navigation and pathfinding (`real_nav`, `docs/walking.md`; Taskitty 200)
 - [x] GAME-10 C# scripts on desktop, same script API as Lua
 - [x] GAME-11 C# hot reload
 - [x] GAME-21 C# scripts written for Unity work as they are (`csharp/unity`, namespace `UnityEngine`)

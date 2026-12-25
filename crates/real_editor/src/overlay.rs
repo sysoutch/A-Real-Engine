@@ -6,6 +6,7 @@ use egui::Pos2;
 use real_audio::AudioSource;
 use real_engine::glam::IVec2;
 use real_engine::prelude::*;
+use real_nav::{LinkKind, NavLink, NavObstacle};
 use real_particles::ParticleEmitter;
 use real_paths::{PathPart, Pathway};
 use real_physics::{Collider, ColliderShape, Dimension};
@@ -89,6 +90,16 @@ pub fn icon(world: &World, entity: Entity) -> Option<&'static str> {
         Some(icons::SPARKLE)
     } else if world.get::<AudioSource>(entity).is_some() {
         Some(icons::SPEAKER_HIGH)
+    } else if let Some(link) = world.get::<NavLink>(entity) {
+        Some(match link.kind {
+            LinkKind::Climb => icons::LADDER_SIMPLE,
+            _ => icons::ARROW_ARC_RIGHT,
+        })
+    } else if world
+        .get::<NavObstacle>(entity)
+        .is_some_and(|block| block.size != Vec3::ZERO && world.get::<Collider>(entity).is_none())
+    {
+        Some(icons::TRAFFIC_CONE)
     } else {
         None
     }

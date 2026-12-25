@@ -25,6 +25,8 @@ const own = {
   ship_maker: { play: [660, 330], stick: [122, 240], button: [760, 322], holds: 2500 },
   // Takes the plasma cannon, then walks and fires.
   meltdown: { play: [426, 345], stick: [66, 309], button: [765, 328] },
+  // Only to watch.
+  walkers: { play: [400, 200], stick: [200, 200], button: [600, 200] },
 };
 
 const play = (query, port) => {

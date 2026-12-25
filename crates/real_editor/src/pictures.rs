@@ -10,6 +10,7 @@ mod paths;
 mod tiles;
 mod updates;
 mod vehicles;
+mod walking;
 
 use std::path::Path;
 
@@ -404,6 +405,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "vehicles" => vehicles::tour(&mut robot, folder),
         "plants" => plants_tour(&mut robot, folder),
         "melting" => melting_tour(&mut robot, folder),
+        "walking" => walking::tour(&mut robot, folder),
         "sprites" => sprites_tour(&mut robot, folder),
         "urage" => urage_tour(&mut robot, folder),
         "prefab" => prefab_tour(&mut robot, folder, &PANEL_SIZES),
