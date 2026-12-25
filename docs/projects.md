@@ -166,7 +166,7 @@ at the end for browsers.
 | Empty | A camera, a light and boxes that fall | none |
 | Jump and run | Platforms and coins, in 2D on a [level of tiles](2d.md#levels-painted-with-tiles) | `walk` or `run`, `pickup`, `counter` |
 | Shooter | An arena with targets | `shoot`, `bullet`, `aim` |
-| Kart | A track around an island, and six cars to choose from | `kart`, `garage`, `chase` |
+| Kart | A track around an island, and cars to choose from | `kart`, `garage`, `chase` |
 | Flying | A runway by the sea, rings between islands, and four planes | `plane`, `hangar`, `fly_camera` |
 | Blocks | A grid to build on | `blocks`, `aim` |
 | Adventure | Two rooms, signs, gems, and a slime that [finds its way](walking.md) to the player | `sign`, `pickup`, `slime` |
@@ -176,7 +176,7 @@ Every project is small on purpose: a scene, a player, a camera and a few short
 Lua scripts in its `scripts` folder. They are starting points, so change and
 delete what you like. [Scripting](scripting.md) explains how they work.
 
-![Seven small games: a jump and run, a shooter, a kart race, a flight, blocks, an adventure and a puzzle](../website/img/docs/games.webp "What the game types make, most of them in 3D here.")
+![Small games: a jump and run, a shooter, a kart race, a flight, blocks, an adventure and a puzzle](../website/img/docs/games.webp "What the game types make, most of them in 3D here.")
 
 The figure and the crates of 3D projects are made [from numbers](objects.md), so they
 need no files. Select **Figure** in the hierarchy to give it other clothes, hair and
@@ -187,7 +187,7 @@ model of your own, put it into the `models` folder, right-click **Figure** and c
 change the names in the states.
 
 In the kart game, players first choose a car: a kart, a small car, a sports car, an
-off-road car, a pickup or a van, in eight colors. Then they drive, drift with Space and jump over
+off-road car, a pickup or a van, in the color they like. Then they drive, drift with Space and jump over
 a ramp. R brings them back to the start. C, or **Change car** on the screen,
 brings the choice back. The cars are no models. The engine builds them from the
 numbers of the component **Car** (see [Cars, airplanes and ships](landscape.md#cars-airplanes-and-ships)), and
@@ -218,7 +218,7 @@ Each way of looking at the game is one script on the camera:
 | `switch_view` | Changes between two of them with a key |
 | `camera_2d` | Keeps the player in the picture of a 2D game |
 
-![The same kind of game from six cameras: first person, free, from the side, isometric, from above and from a driver's seat](../website/img/docs/cameras.webp "Six ways of looking at a game.")
+![The same kind of game from different cameras: first person, free, from the side, isometric, from above and from a driver's seat](../website/img/docs/cameras.webp "Different ways of looking at a game.")
 
 [![A player tries a van and a sports car in two colors, then drives around an island](../website/clips/docs/kart.webp "The kart preset: choose a car, then drive.")](../website/clips/docs/kart.mp4)
 

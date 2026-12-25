@@ -494,7 +494,7 @@ if (firstGem && "popover" in HTMLElement.prototype) {
 // own color, and the logo takes the color of the one picked up last. Without
 // this file there is only the sentence.
 const said = [
-  "Eight gems are lying around down here. Pick one up and the logo takes its color.",
+  "Gems are lying around down here. Pick one up and the logo takes its color.",
   "Seven left. The logo is {color} now.",
   "Six left. Now it is {color}.",
   "Five left. {Color}. This is going well.",

@@ -18,7 +18,7 @@ that has "idle" in its name, or with the only one there is.
 Models move while you edit. The button with the running person,
 at the upper right of the scene, turns that off.
 
-[![Six figures side by side: standing, walking, running, jumping, cheering and sitting](../website/clips/docs/movements.webp "The animations of the figure that 3D projects come with.")](../website/clips/docs/movements.mp4)
+[![Figures side by side: standing, walking, running, jumping, cheering and sitting](../website/clips/docs/movements.webp "The animations of the figure that 3D projects come with.")](../website/clips/docs/movements.mp4)
 
 Animations fit every model whose parts have the same names. So a file can hold
 only animations, and be used by many characters. Choose such a clip with the name

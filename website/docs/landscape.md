@@ -41,7 +41,7 @@ with grains, cracks and pebbles.
 white lines and a pavement. Each is one object with the component `Pathway`, and
 lies on whatever ground is below it: hills, shaped ground, a flat plane.
 
-![The same eight paths on hills, once stylized and once in low poly, with stones, grass, snow and ice along their sides](../img/docs/paths.webp "Every surface in both looks. In low poly the stones and slabs are real shapes in plain colors.")
+![The same paths on hills, once stylized and once in low poly, with stones, grass, snow and ice along their sides](../img/docs/paths.webp "Every surface in both looks. In low poly the stones and slabs are real shapes in plain colors.")
 
 Select a path to change it in the scene view:
 
@@ -241,7 +241,7 @@ an **Off-roader**, a **Pickup**, a **Van**, an **Airplane**, a **Stunt plane**, 
 a **Jet**, a **Pirate ship**, a **Sailing ship**
 and a **Sloop**.
 
-![Six cars and a pirate ship, in both looks](../img/docs/vehicles.webp "Every car and ship is made from a few numbers, here in both looks")
+![Cars and a pirate ship, in both looks](../img/docs/vehicles.webp "Every car and ship is made from a few numbers, here in both looks")
 
 A car is an object with the component `Car`:
 
@@ -266,7 +266,7 @@ An airplane is one with the component `Airplane`:
 | `stripes` | `None`, `One` or `Two` |
 | `solid` | Others run into it |
 
-![A trainer and a stunt plane, and a biplane and a jet in low poly](../img/docs/airplanes.webp "Four kinds of airplanes. Each has both looks")
+![A trainer and a stunt plane, and a biplane and a jet in low poly](../img/docs/airplanes.webp "Every kind of airplane has both looks")
 
 And a ship is one with the component `Ship`:
 
@@ -363,7 +363,7 @@ nights. Up to 256 of them shine in one picture, and a level can have many more:
 those out of sight do not count. A lamp costs time only where its light
 falls, so give it a **Range** no larger than you need. Lamps cast no shadows.
 
-[![A square at night with colored lamps](../img/docs/lamps.webp "256 lamps, in both looks.")](../img/docs/lamps.webp)
+[![A square at night with colored lamps](../img/docs/lamps.webp "A square full of lamps, in both looks.")](../img/docs/lamps.webp)
 
 ## Flying
 
@@ -487,7 +487,7 @@ it touches the ground. It leaves marks on every snowy surface below it:
 | `Skis` | Two thin lines |
 | `Treads` | Two bands with cross bars, as wheels and tank tracks leave them |
 
-[![Four balls leave footprints, a groove, ski lines and tire treads in snow](../clips/trails.webp "The four kinds of trails.")](../clips/trails.mp4)
+[![Balls leave footprints, a groove, ski lines and tire treads in snow](../clips/trails.webp "Every kind of trail.")](../clips/trails.mp4)
 
 `width` is the width of the whole trail and `depth` how deep it presses. Turn
 `active` off while the thing is in the air.
@@ -503,7 +503,7 @@ many seconds. **Trail depth** on the material sets how strong they look.
 Add a `Footsteps` component to a player or anything else that walks. It leaves
 prints and dust where its feet touch the ground, and both fit what is below them:
 
-![The same steps on seven kinds of ground](../img/docs/footsteps.webp "The same steps on snow, sand, earth, grass, ice, wet stone and a snowy path")
+![The same steps on different kinds of ground](../img/docs/footsteps.webp "The same steps on snow, sand, earth, grass, ice, wet stone and a snowy path")
 
 | Ground | Prints | What flies up |
 | --- | --- | --- |
@@ -610,7 +610,7 @@ the same side. Then adjust it under **Clouds, stars and picture**:
   the scene gets its light and fog from the picture. Clouds can still move over
   it.
 
-![The same scene under nine skies](../img/docs/skies.webp "The nine ready-made skies.")
+![The same scene under every ready-made sky](../img/docs/skies.webp "The ready-made skies.")
 
 Water and smooth things mirror the sky, clouds included. A script changes the sky
 while the game runs with `sky.set("Sunset")`, or `Sky.Set("Sunset")` in C#.
@@ -624,7 +624,7 @@ A look changes the finished picture and gives a scene its mood. Pick one under
 Cinematic, Dreamy, Noir or Retro. Then adjust it with the numbers below:
 brightness, contrast, color, warmth, glow, dark corners, fade and grain.
 
-![The same scene in nine looks](../img/docs/looks.webp "The nine looks.")
+![The same scene in every look](../img/docs/looks.webp "The ready-made looks.")
 
 **Glow** lets bright places shine into their surroundings, such as snow in the
 sun, fire and lamps. **Glow from** says how bright a place must be for that. The

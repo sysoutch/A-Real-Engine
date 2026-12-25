@@ -4,7 +4,7 @@ Scripts are written in Lua 5.4, in [JavaScript or TypeScript](javascript.md), or
 in [C#](csharp.md). This page is about Lua. Scripts can also be made
 [without code](visual-scripting.md), by connecting nodes.
 Scripts are files in the project that end in `.lua`. All functions are listed in [script functions](script-api.md), and
-`games/coin_rush` is a complete small game with five levels, menus and saved
+`games/coin_rush` is a complete small game with levels, menus and saved
 progress.
 
 ## A first script
@@ -125,7 +125,7 @@ end, { ease = "bounce", done = function() print("there") end })
 `ease` can be `"smooth"` (the usual one), `"linear"`, `"in"`, `"out"`, `"back"`
 (goes a little too far) or `"bounce"`.
 
-[![Six balls move from side to side at the same time, each with another easing, with the name of it next to the ball](../clips/docs/easing.webp "The six kinds of `ease`, started at the same moment.")](../clips/docs/easing.mp4)
+[![Balls move from side to side at the same time, each with another easing, with the name of it next to the ball](../clips/docs/easing.webp "The kinds of `ease`, started at the same moment.")](../clips/docs/easing.mp4)
 
 ## Loading
 

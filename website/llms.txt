@@ -22,11 +22,11 @@
 - [Script functions](https://arealengine.com/docs/script-api.md): Every function and property that scripts can use, in one list.
 - [3D models](https://arealengine.com/docs/models.md): How to bring in glTF models, make them solid and use them in scripts.
 - [Things and figures](https://arealengine.com/docs/objects.md): Crates, chests, doors, rocks, people and a crab that are built in, with their settings.
-- [2D games](https://arealengine.com/docs/2d.md): Depth, lights and shadows for flat pictures, and one game in two looks.
+- [2D games](https://arealengine.com/docs/2d.md): Depth, lights and shadows for flat pictures, and one game smooth or as pixel art.
 - [Animation](https://arealengine.com/docs/animation.md): How characters and sprites move, and how rules switch between animations.
 - [Landscapes](https://arealengine.com/docs/landscape.md): Water, snow, grass and ground, mirror images, looks, shadows and quality.
 - [Ground to dig in](https://arealengine.com/docs/terrain.md): Ground with caves, tunnels and arches that players can dig in while the game runs.
-- [Rock that melts](https://arealengine.com/docs/melting.md): Rock that glows, runs down and gets real holes, and four ready-made weapons that do it.
+- [Rock that melts](https://arealengine.com/docs/melting.md): Rock that glows, runs down and gets real holes, and ready-made weapons that do it.
 - [Figures that find their way](https://arealengine.com/docs/walking.md): Enemies and helpers walk around walls, up ramps and through doors, and past each other.
 - [Shaders](https://arealengine.com/docs/shaders.md): How to write your own surfaces: liquids, glass, bullet holes and cloth, with light and shadows from the engine.
 - [Worlds from text](https://arealengine.com/docs/worlds.md): Describe streams, roads, houses and woods in a text file and build the landscape with Via.

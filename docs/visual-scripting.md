@@ -20,7 +20,7 @@ keys, so for a coin press Ctrl+A and Delete first.
 3. Drag from the white arrow of **Play a sound** and choose **Remove an object**. Its
    field **Object** says *this object*, which is the coin.
 
-[![The mouse makes a script of three nodes: when touched, play a sound, remove an object](../website/clips/docs/nodes-by-mouse.webp "A coin that disappears with a sound.")](../website/clips/docs/nodes-by-mouse.mp4)
+[![The mouse makes a script of a few nodes: when touched, play a sound, remove an object](../website/clips/docs/nodes-by-mouse.webp "A coin that disappears with a sound.")](../website/clips/docs/nodes-by-mouse.mp4)
 
 Press play, and the coin can be collected. The coin needs a collider that is a sensor, as
 in the preset **Jump and run**. That preset can also be made of nodes from the start:

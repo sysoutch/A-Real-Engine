@@ -172,7 +172,7 @@ at the end for browsers.
 | Empty | A camera, a light and boxes that fall | none |
 | Jump and run | Platforms and coins, in 2D on a [level of tiles](https://arealengine.com/docs/2d.md#levels-painted-with-tiles) | `walk` or `run`, `pickup`, `counter` |
 | Shooter | An arena with targets | `shoot`, `bullet`, `aim` |
-| Kart | A track around an island, and six cars to choose from | `kart`, `garage`, `chase` |
+| Kart | A track around an island, and cars to choose from | `kart`, `garage`, `chase` |
 | Flying | A runway by the sea, rings between islands, and four planes | `plane`, `hangar`, `fly_camera` |
 | Blocks | A grid to build on | `blocks`, `aim` |
 | Adventure | Two rooms, signs, gems, and a slime that [finds its way](https://arealengine.com/docs/walking.md) to the player | `sign`, `pickup`, `slime` |
@@ -182,7 +182,7 @@ Every project is small on purpose: a scene, a player, a camera and a few short
 Lua scripts in its `scripts` folder. They are starting points, so change and
 delete what you like. [Scripting](https://arealengine.com/docs/scripting.md) explains how they work.
 
-![Seven small games: a jump and run, a shooter, a kart race, a flight, blocks, an adventure and a puzzle](https://arealengine.com/img/docs/games.webp "What the game types make, most of them in 3D here.")
+![Small games: a jump and run, a shooter, a kart race, a flight, blocks, an adventure and a puzzle](https://arealengine.com/img/docs/games.webp "What the game types make, most of them in 3D here.")
 
 The figure and the crates of 3D projects are made [from numbers](https://arealengine.com/docs/objects.md), so they
 need no files. Select **Figure** in the hierarchy to give it other clothes, hair and
@@ -193,7 +193,7 @@ model of your own, put it into the `models` folder, right-click **Figure** and c
 change the names in the states.
 
 In the kart game, players first choose a car: a kart, a small car, a sports car, an
-off-road car, a pickup or a van, in eight colors. Then they drive, drift with Space and jump over
+off-road car, a pickup or a van, in the color they like. Then they drive, drift with Space and jump over
 a ramp. R brings them back to the start. C, or **Change car** on the screen,
 brings the choice back. The cars are no models. The engine builds them from the
 numbers of the component **Car** (see [Cars, airplanes and ships](https://arealengine.com/docs/landscape.md#cars-airplanes-and-ships)), and
@@ -224,7 +224,7 @@ Each way of looking at the game is one script on the camera:
 | `switch_view` | Changes between two of them with a key |
 | `camera_2d` | Keeps the player in the picture of a 2D game |
 
-![The same kind of game from six cameras: first person, free, from the side, isometric, from above and from a driver's seat](https://arealengine.com/img/docs/cameras.webp "Six ways of looking at a game.")
+![The same kind of game from different cameras: first person, free, from the side, isometric, from above and from a driver's seat](https://arealengine.com/img/docs/cameras.webp "Different ways of looking at a game.")
 
 [![A player tries a van and a sports car in two colors, then drives around an island](https://arealengine.com/clips/docs/kart.webp "The kart preset: choose a car, then drive.")](https://arealengine.com/clips/docs/kart.mp4)
 
@@ -287,7 +287,7 @@ project from one of the editor's presets and opens it.
 ## A project you already have
 
 Open it in the editor and choose **Assistant → Set up for this project**. That
-writes four small files into the project:
+writes a few small files into the project:
 
 | File | What it is for |
 |---|---|
@@ -1080,7 +1080,7 @@ keys, so for a coin press Ctrl+A and Delete first.
 3. Drag from the white arrow of **Play a sound** and choose **Remove an object**. Its
    field **Object** says *this object*, which is the coin.
 
-[![The mouse makes a script of three nodes: when touched, play a sound, remove an object](https://arealengine.com/clips/docs/nodes-by-mouse.webp "A coin that disappears with a sound.")](https://arealengine.com/clips/docs/nodes-by-mouse.mp4)
+[![The mouse makes a script of a few nodes: when touched, play a sound, remove an object](https://arealengine.com/clips/docs/nodes-by-mouse.webp "A coin that disappears with a sound.")](https://arealengine.com/clips/docs/nodes-by-mouse.mp4)
 
 Press play, and the coin can be collected. The coin needs a collider that is a sensor, as
 in the preset **Jump and run**. That preset can also be made of nodes from the start:
@@ -1247,7 +1247,7 @@ Scripts are written in Lua 5.4, in [JavaScript or TypeScript](https://arealengin
 in [C#](https://arealengine.com/docs/csharp.md). This page is about Lua. Scripts can also be made
 [without code](https://arealengine.com/docs/visual-scripting.md), by connecting nodes.
 Scripts are files in the project that end in `.lua`. All functions are listed in [script functions](https://arealengine.com/docs/script-api.md), and
-`games/coin_rush` is a complete small game with five levels, menus and saved
+`games/coin_rush` is a complete small game with levels, menus and saved
 progress.
 
 ## A first script
@@ -1368,7 +1368,7 @@ end, { ease = "bounce", done = function() print("there") end })
 `ease` can be `"smooth"` (the usual one), `"linear"`, `"in"`, `"out"`, `"back"`
 (goes a little too far) or `"bounce"`.
 
-[![Six balls move from side to side at the same time, each with another easing, with the name of it next to the ball](https://arealengine.com/clips/docs/easing.webp "The six kinds of `ease`, started at the same moment.")](https://arealengine.com/clips/docs/easing.mp4)
+[![Balls move from side to side at the same time, each with another easing, with the name of it next to the ball](https://arealengine.com/clips/docs/easing.webp "The kinds of `ease`, started at the same moment.")](https://arealengine.com/clips/docs/easing.mp4)
 
 ## Loading
 
@@ -3710,7 +3710,7 @@ all the same. **Clean up…** takes them out and makes one mesh of all parts wit
 the same material. Right-click objects in the hierarchy, or a model or prefab in
 the assets.
 
-![The window for cleaning up with a cannon made of 15 shapes, and its numbers before and after](https://arealengine.com/img/docs/clean-up.webp "The numbers are there before anything is changed.")
+![The window for cleaning up with a cannon made of many shapes, and its numbers before and after](https://arealengine.com/img/docs/clean-up.webp "The numbers are there before anything is changed.")
 
 1. Choose what it is for. **A game** gives the fewest triangles that look the
    same. **One closed shape** also cuts parts where they cross and closes gaps,
@@ -3804,7 +3804,7 @@ medium, high and ultra, and `"auto"` lets the part go with the quality again.
 | `clouds` | How fine clouds are |
 | `models` | How far away models keep all their triangles |
 
-![The same scene on Low, Medium, High and Ultra quality](https://arealengine.com/img/docs/quality.webp "The same place on four of the five levels. Lowest halves the picture, leaves out shadows and draws everything in a simpler way.")
+![The same scene on Low, Medium, High and Ultra quality](https://arealengine.com/img/docs/quality.webp "The same place on most of the levels. Lowest halves the picture, leaves out shadows and draws everything in a simpler way.")
 
 **Images** next to it sets how large the images on models are: full, half or a
 quarter of the width and height. A quarter needs a sixteenth of the memory. Auto
@@ -4004,7 +4004,7 @@ is a whole chest.
 A `Block` is a platform of any size. Choose what it is made of and what lies on top. The same
 toppings lie on a `Rock`, a `Jetty`, a `Raft`, an `IceBlock` and the foot of a `Ruin`.
 
-![Blocks with ten toppings, platforms of stone, earth, wood and ice, and in front a long platform with grass](https://arealengine.com/img/docs/toppings.webp "The platform in front is three blocks joined side by side")
+![Blocks with different toppings, platforms of stone, earth, wood and ice, and in front a long platform with grass](https://arealengine.com/img/docs/toppings.webp "The platform in front is three blocks joined side by side")
 
 | Setting | What it does |
 | --- | --- |
@@ -4349,7 +4349,7 @@ that are named `down`, `right` and so on. For it, the name is empty:
 
 ### Palettes
 
-![A truck in six versions: smooth, with its own colors, and with four palettes](https://arealengine.com/img/docs/sprite-palettes.webp "Smooth, automatic colors, PICO-8, and Commodore 64, Night and Game Boy with a pattern.")
+![A truck smooth, with its own colors, and with different palettes](https://arealengine.com/img/docs/sprite-palettes.webp "Smooth, automatic colors, PICO-8, and Commodore 64, Night and Game Boy with a pattern.")
 
 With **Automatic**, the pixel art gets the colors that fit it best, as many as you
 want. With a fixed palette, everything in a game has the same few colors:
@@ -4541,7 +4541,7 @@ that has "idle" in its name, or with the only one there is.
 Models move while you edit. The button with the running person,
 at the upper right of the scene, turns that off.
 
-[![Six figures side by side: standing, walking, running, jumping, cheering and sitting](https://arealengine.com/clips/docs/movements.webp "The animations of the figure that 3D projects come with.")](https://arealengine.com/clips/docs/movements.mp4)
+[![Figures side by side: standing, walking, running, jumping, cheering and sitting](https://arealengine.com/clips/docs/movements.webp "The animations of the figure that 3D projects come with.")](https://arealengine.com/clips/docs/movements.mp4)
 
 Animations fit every model whose parts have the same names. So a file can hold
 only animations, and be used by many characters. Choose such a clip with the name
@@ -4667,7 +4667,7 @@ with grains, cracks and pebbles.
 white lines and a pavement. Each is one object with the component `Pathway`, and
 lies on whatever ground is below it: hills, shaped ground, a flat plane.
 
-![The same eight paths on hills, once stylized and once in low poly, with stones, grass, snow and ice along their sides](https://arealengine.com/img/docs/paths.webp "Every surface in both looks. In low poly the stones and slabs are real shapes in plain colors.")
+![The same paths on hills, once stylized and once in low poly, with stones, grass, snow and ice along their sides](https://arealengine.com/img/docs/paths.webp "Every surface in both looks. In low poly the stones and slabs are real shapes in plain colors.")
 
 Select a path to change it in the scene view:
 
@@ -4867,7 +4867,7 @@ an **Off-roader**, a **Pickup**, a **Van**, an **Airplane**, a **Stunt plane**, 
 a **Jet**, a **Pirate ship**, a **Sailing ship**
 and a **Sloop**.
 
-![Six cars and a pirate ship, in both looks](https://arealengine.com/img/docs/vehicles.webp "Every car and ship is made from a few numbers, here in both looks")
+![Cars and a pirate ship, in both looks](https://arealengine.com/img/docs/vehicles.webp "Every car and ship is made from a few numbers, here in both looks")
 
 A car is an object with the component `Car`:
 
@@ -4892,7 +4892,7 @@ An airplane is one with the component `Airplane`:
 | `stripes` | `None`, `One` or `Two` |
 | `solid` | Others run into it |
 
-![A trainer and a stunt plane, and a biplane and a jet in low poly](https://arealengine.com/img/docs/airplanes.webp "Four kinds of airplanes. Each has both looks")
+![A trainer and a stunt plane, and a biplane and a jet in low poly](https://arealengine.com/img/docs/airplanes.webp "Every kind of airplane has both looks")
 
 And a ship is one with the component `Ship`:
 
@@ -4989,7 +4989,7 @@ nights. Up to 256 of them shine in one picture, and a level can have many more:
 those out of sight do not count. A lamp costs time only where its light
 falls, so give it a **Range** no larger than you need. Lamps cast no shadows.
 
-[![A square at night with colored lamps](https://arealengine.com/img/docs/lamps.webp "256 lamps, in both looks.")](https://arealengine.com/img/docs/lamps.webp)
+[![A square at night with colored lamps](https://arealengine.com/img/docs/lamps.webp "A square full of lamps, in both looks.")](https://arealengine.com/img/docs/lamps.webp)
 
 ## Flying
 
@@ -5113,7 +5113,7 @@ it touches the ground. It leaves marks on every snowy surface below it:
 | `Skis` | Two thin lines |
 | `Treads` | Two bands with cross bars, as wheels and tank tracks leave them |
 
-[![Four balls leave footprints, a groove, ski lines and tire treads in snow](https://arealengine.com/clips/trails.webp "The four kinds of trails.")](https://arealengine.com/clips/trails.mp4)
+[![Balls leave footprints, a groove, ski lines and tire treads in snow](https://arealengine.com/clips/trails.webp "Every kind of trail.")](https://arealengine.com/clips/trails.mp4)
 
 `width` is the width of the whole trail and `depth` how deep it presses. Turn
 `active` off while the thing is in the air.
@@ -5129,7 +5129,7 @@ many seconds. **Trail depth** on the material sets how strong they look.
 Add a `Footsteps` component to a player or anything else that walks. It leaves
 prints and dust where its feet touch the ground, and both fit what is below them:
 
-![The same steps on seven kinds of ground](https://arealengine.com/img/docs/footsteps.webp "The same steps on snow, sand, earth, grass, ice, wet stone and a snowy path")
+![The same steps on different kinds of ground](https://arealengine.com/img/docs/footsteps.webp "The same steps on snow, sand, earth, grass, ice, wet stone and a snowy path")
 
 | Ground | Prints | What flies up |
 | --- | --- | --- |
@@ -5236,7 +5236,7 @@ the same side. Then adjust it under **Clouds, stars and picture**:
   the scene gets its light and fog from the picture. Clouds can still move over
   it.
 
-![The same scene under nine skies](https://arealengine.com/img/docs/skies.webp "The nine ready-made skies.")
+![The same scene under every ready-made sky](https://arealengine.com/img/docs/skies.webp "The ready-made skies.")
 
 Water and smooth things mirror the sky, clouds included. A script changes the sky
 while the game runs with `sky.set("Sunset")`, or `Sky.Set("Sunset")` in C#.
@@ -5250,7 +5250,7 @@ A look changes the finished picture and gives a scene its mood. Pick one under
 Cinematic, Dreamy, Noir or Retro. Then adjust it with the numbers below:
 brightness, contrast, color, warmth, glow, dark corners, fade and grain.
 
-![The same scene in nine looks](https://arealengine.com/img/docs/looks.webp "The nine looks.")
+![The same scene in every look](https://arealengine.com/img/docs/looks.webp "The ready-made looks.")
 
 **Glow** lets bright places shine into their surroundings, such as snow in the
 sun, fire and lamps. **Glow from** says how bright a place must be for that. The
@@ -5451,7 +5451,7 @@ cargo run -p real_demos --example gem_digger
 
 Rock, walls and pillars can melt while the game runs. Where they are hit, they
 glow, run down and get holes that one can look and walk through. Then they cool
-down to scorched glass. Four ready-made weapons do this, and your own scripts can.
+down to scorched glass. Ready-made weapons do this, and your own scripts can.
 
 ![A boulder that is melted open by a beam](https://arealengine.com/img/docs/melt-beam.webp "The heat beam opens a boulder with a crystal inside")
 
@@ -5469,7 +5469,7 @@ solid follows the holes.
 
 ![The states of melting rock](https://arealengine.com/img/docs/melt-states.webp "Cold, glowing, running down, a crater, a hole, and cooled down")
 
-## The four weapons
+## The weapons
 
 | Weapon | What it does |
 | --- | --- |
@@ -5478,7 +5478,7 @@ solid follows the holes.
 | **Plasma cannon** | Bolts that blast a crater at once |
 | **Thermite launcher** | Charges that stick where they land and burn their way in for six seconds |
 
-![The four weapons](https://arealengine.com/img/docs/melt-weapons.webp "Heat beam, cutting laser, plasma cannon and thermite launcher")
+![The weapons](https://arealengine.com/img/docs/melt-weapons.webp "Heat beam, cutting laser, plasma cannon and thermite launcher")
 
 They bring their beam, sparks, smoke, light and sounds. The component
 **MeltWeapon** has their settings:
@@ -5574,7 +5574,7 @@ real_melt::heat(world, &hole);
 ## Meltdown
 
 `games/meltdown` is a small game with all of this: a quarry, five crystals locked up
-in rock, and all four weapons. It works with a mouse, a gamepad and fingers. Open it
+in rock, and all the weapons. It works with a mouse, a gamepad and fingers. Open it
 in the editor, or play it:
 
 ```
@@ -5605,7 +5605,7 @@ bridges and through open doors, and make room for each other. You say where to, 
 nothing has to be prepared: the engine works out by itself where they can walk, and
 again where something changes.
 
-[![Two crowds change places through a yard with walls, a door and a bridge](https://arealengine.com/clips/docs/crowd.webp "A hundred figures change places. The red door opens and closes.")](https://arealengine.com/clips/docs/crowd.mp4)
+[![Two crowds change places through a yard with walls, a door and a bridge](https://arealengine.com/clips/docs/crowd.webp "Whole crowds change places. The red door opens and closes.")](https://arealengine.com/clips/docs/crowd.mp4)
 
 ## A follower in one minute
 
@@ -5770,7 +5770,7 @@ cargo run -p real_demos --example walkers
 - They walk everywhere at the same cost. There are no kinds of ground that they would rather
   avoid, apart from NavObstacle.
 - Trunks of a **Plant** are solid while the game runs. The layer shows them only then.
-- A hundred figures at once are no trouble. In a crowd, a **RigidBody** of the kind Kinematic costs about a third of a
+- Large crowds are no trouble. In a crowd, a **RigidBody** of the kind Kinematic costs about a third of a
   **CharacterController**, and no body at all even less.
 - At a goal that is taken, the others stand around it.
 - When a figure does not come: turn on the layer. If its goal is not on blue ground, the way
@@ -6133,7 +6133,7 @@ Interface tab to choose one of six: Midnight, Daylight, Candy, Terminal, Parchme
 or Contrast. The colors, corners, fonts and the speed of movements below them can be
 changed, and the whole game follows at once.
 
-![The same parts in six ways, from a dark blue to a green terminal and yellow on black](https://arealengine.com/img/docs/themes.webp "The themes. Every game can change them.")
+![The same parts in different themes, from a dark blue to a green terminal and yellow on black](https://arealengine.com/img/docs/themes.webp "The themes. Every game can change them.")
 
 - **UiStyle** makes any element follow the theme. **Look** says as what: `Primary`
   is the button most players want, `Panel` a box, `Note` a text that matters less.
@@ -6176,7 +6176,7 @@ hierarchy.
   use other fonts. The engine brings one in which all letters are equally wide:
   write `monospace` as the font. `colors` and `palette` give single letters their own
   color, see [Worlds made of letters](https://arealengine.com/docs/2d.md#worlds-made-of-letters).
-- **UiIcon**: one of 1500 icons, alone or in front of the element's UiText. Press
+- **UiIcon**: an icon of the large set that comes with the engine, alone or in front of the element's UiText. Press
   its name in the inspector to search for one, or look at
   [phosphoricons.com](https://phosphoricons.com). **Filled** is easier to see on
   top of a game, and so is an **Outline**.

@@ -157,7 +157,7 @@ all the same. **Clean up…** takes them out and makes one mesh of all parts wit
 the same material. Right-click objects in the hierarchy, or a model or prefab in
 the assets.
 
-![The window for cleaning up with a cannon made of 15 shapes, and its numbers before and after](../img/docs/clean-up.webp "The numbers are there before anything is changed.")
+![The window for cleaning up with a cannon made of many shapes, and its numbers before and after](../img/docs/clean-up.webp "The numbers are there before anything is changed.")
 
 1. Choose what it is for. **A game** gives the fewest triangles that look the
    same. **One closed shape** also cuts parts where they cross and closes gaps,
@@ -251,7 +251,7 @@ medium, high and ultra, and `"auto"` lets the part go with the quality again.
 | `clouds` | How fine clouds are |
 | `models` | How far away models keep all their triangles |
 
-![The same scene on Low, Medium, High and Ultra quality](../img/docs/quality.webp "The same place on four of the five levels. Lowest halves the picture, leaves out shadows and draws everything in a simpler way.")
+![The same scene on Low, Medium, High and Ultra quality](../img/docs/quality.webp "The same place on most of the levels. Lowest halves the picture, leaves out shadows and draws everything in a simpler way.")
 
 **Images** next to it sets how large the images on models are: full, half or a
 quarter of the width and height. A quarter needs a sixteenth of the memory. Auto

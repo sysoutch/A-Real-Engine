@@ -5,7 +5,7 @@ bridges and through open doors, and make room for each other. You say where to, 
 nothing has to be prepared: the engine works out by itself where they can walk, and
 again where something changes.
 
-[![Two crowds change places through a yard with walls, a door and a bridge](../clips/docs/crowd.webp "A hundred figures change places. The red door opens and closes.")](../clips/docs/crowd.mp4)
+[![Two crowds change places through a yard with walls, a door and a bridge](../clips/docs/crowd.webp "Whole crowds change places. The red door opens and closes.")](../clips/docs/crowd.mp4)
 
 ## A follower in one minute
 
@@ -170,7 +170,7 @@ cargo run -p real_demos --example walkers
 - They walk everywhere at the same cost. There are no kinds of ground that they would rather
   avoid, apart from NavObstacle.
 - Trunks of a **Plant** are solid while the game runs. The layer shows them only then.
-- A hundred figures at once are no trouble. In a crowd, a **RigidBody** of the kind Kinematic costs about a third of a
+- Large crowds are no trouble. In a crowd, a **RigidBody** of the kind Kinematic costs about a third of a
   **CharacterController**, and no body at all even less.
 - At a goal that is taken, the others stand around it.
 - When a figure does not come: turn on the layer. If its goal is not on blue ground, the way

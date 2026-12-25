@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rock that melts, with beams, lasers and plasma – A Real Engine</title>
-<meta name="description" content="Rock that glows, runs down and gets real holes, and four ready-made weapons that do it. A guide to A Real Engine, the free game engine for 2D and 3D.">
+<meta name="description" content="Rock that glows, runs down and gets real holes, and ready-made weapons that do it. A guide to A Real Engine, the free game engine for 2D and 3D.">
 <link rel="canonical" href="https://arealengine.com/docs/melting.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="A Real Engine">
 <meta property="og:title" content="Rock that melts, with beams, lasers and plasma – A Real Engine">
-<meta property="og:description" content="Rock that glows, runs down and gets real holes, and four ready-made weapons that do it.">
+<meta property="og:description" content="Rock that glows, runs down and gets real holes, and ready-made weapons that do it.">
 <meta property="og:url" content="https://arealengine.com/docs/melting.html">
 <meta property="og:image" content="https://arealengine.com/img/share/docs-melting.jpg">
 <meta property="og:image:type" content="image/jpeg">
@@ -18,10 +18,10 @@
 <meta property="og:image:alt" content="Rock that melts, with beams, lasers and plasma, next to a picture from this guide.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Rock that melts, with beams, lasers and plasma – A Real Engine">
-<meta name="twitter:description" content="Rock that glows, runs down and gets real holes, and four ready-made weapons that do it.">
+<meta name="twitter:description" content="Rock that glows, runs down and gets real holes, and ready-made weapons that do it.">
 <meta name="twitter:image" content="https://arealengine.com/img/share/docs-melting.jpg">
 <link rel="alternate" type="text/markdown" href="melting.md">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Rock that melts","item":"https://arealengine.com/docs/melting.html"}]},{"@type":"TechArticle","headline":"Rock that melts, with beams, lasers and plasma","description":"Rock that glows, runs down and gets real holes, and four ready-made weapons that do it.","url":"https://arealengine.com/docs/melting.html","inLanguage":"en","dateModified":"2026-12-24","image":["https://arealengine.com/img/docs/melt-beam.webp","https://arealengine.com/img/docs/melt-states.webp","https://arealengine.com/img/docs/melt-weapons.webp","https://arealengine.com/img/docs/melt-quarry.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Rock that melts","item":"https://arealengine.com/docs/melting.html"}]},{"@type":"TechArticle","headline":"Rock that melts, with beams, lasers and plasma","description":"Rock that glows, runs down and gets real holes, and ready-made weapons that do it.","url":"https://arealengine.com/docs/melting.html","inLanguage":"en","dateModified":"2026-12-25","image":["https://arealengine.com/img/docs/melt-beam.webp","https://arealengine.com/img/docs/melt-states.webp","https://arealengine.com/img/docs/melt-weapons.webp","https://arealengine.com/img/docs/melt-quarry.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
 <link rel="icon" href="../favicon.ico" sizes="48x48">
 <link rel="icon" href="../img/favicon.svg" sizes="any" type="image/svg+xml">
 <link rel="icon" href="../img/icon-192.png" sizes="192x192" type="image/png">
@@ -72,15 +72,15 @@
 </aside>
 <main id="main"><article>
 <h1 id="rock-that-melts">Rock that melts</h1>
-<p>Rock, walls and pillars can melt while the game runs. Where they are hit, they glow, run down and get holes that one can look and walk through. Then they cool down to scorched glass. Four ready-made weapons do this, and your own scripts can.</p>
+<p>Rock, walls and pillars can melt while the game runs. Where they are hit, they glow, run down and get holes that one can look and walk through. Then they cool down to scorched glass. Ready-made weapons do this, and your own scripts can.</p>
 <figure style="max-width:960px"><a class="zoom" href="../img/docs/melt-beam.webp"><img src="../img/docs/melt-beam.webp" srcset="../img/docs/melt-beam-small.webp 1000w, ../img/docs/melt-beam.webp 1600w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1600" height="900" loading="lazy" alt="A boulder that is melted open by a beam"></a><figcaption>The heat beam opens a boulder with a crystal inside</figcaption></figure>
 <h2 id="rock-and-a-weapon-in-one-minute">Rock and a weapon in one minute</h2>
 <ol><li>Choose <strong>Create &gt; Melting &gt; Meltable rock</strong>. It appears on the ground.</li><li>Choose <strong>Create &gt; Melting &gt; Heat beam</strong>. It goes into the hand of the scene's camera by itself. Any camera will do, a first-person preset is the most fun.</li><li>Press Play, look at the rock and hold the left mouse button.</li></ol>
 <p>To make something of your own melt, select it and add the component <strong>Meltable</strong>. It needs a mesh. A model works too: add it to the topmost object of the model. Things are solid if they have a <strong>Collider</strong> or a <strong>MeshCollider</strong>, and then what is solid follows the holes.</p>
 <figure style="max-width:960px"><a class="zoom" href="../img/docs/melt-states.webp"><img src="../img/docs/melt-states.webp" srcset="../img/docs/melt-states-small.webp 1000w, ../img/docs/melt-states.webp 1604w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1604" height="420" loading="lazy" alt="The states of melting rock"></a><figcaption>Cold, glowing, running down, a crater, a hole, and cooled down</figcaption></figure>
-<h2 id="the-four-weapons">The four weapons</h2>
+<h2 id="the-weapons">The weapons</h2>
 <div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Weapon</th><th scope="col">What it does</th></tr></thead><tbody><tr><td><strong>Heat beam</strong></td><td>A wide beam that heats rock until it runs</td></tr><tr><td><strong>Cutting laser</strong></td><td>A thin beam that cuts deep</td></tr><tr><td><strong>Plasma cannon</strong></td><td>Bolts that blast a crater at once</td></tr><tr><td><strong>Thermite launcher</strong></td><td>Charges that stick where they land and burn their way in for six seconds</td></tr></tbody></table></div>
-<figure style="max-width:960px"><a class="zoom" href="../img/docs/melt-weapons.webp"><img src="../img/docs/melt-weapons.webp" srcset="../img/docs/melt-weapons-small.webp 1000w, ../img/docs/melt-weapons.webp 1604w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1604" height="904" loading="lazy" alt="The four weapons"></a><figcaption>Heat beam, cutting laser, plasma cannon and thermite launcher</figcaption></figure>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/melt-weapons.webp"><img src="../img/docs/melt-weapons.webp" srcset="../img/docs/melt-weapons-small.webp 1000w, ../img/docs/melt-weapons.webp 1604w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1604" height="904" loading="lazy" alt="The weapons"></a><figcaption>Heat beam, cutting laser, plasma cannon and thermite launcher</figcaption></figure>
 <p>They bring their beam, sparks, smoke, light and sounds. The component <strong>MeltWeapon</strong> has their settings:</p>
 <ul><li><strong>Kind</strong>: which of the four it is.</li><li><strong>On click</strong>: the left mouse button and the right trigger of a gamepad fire.</li><li><strong>Firing</strong>: fires all the time, for machines.</li><li><strong>Aim</strong>: at the middle of the screen, at the mouse, or forward, where the weapon itself points.</li><li><strong>Power</strong> and <strong>Size</strong>: how quickly things melt, and how large the holes get.</li><li><strong>Range</strong>, <strong>Color</strong> and <strong>Volume</strong>.</li><li><strong>Muzzle</strong>: where shots begin, if you give the weapon a model of your own.</li></ul>
 <p>How it looks in the hand is up to its <strong>Mesh renderer</strong>: choose the mesh and the material with the name of the weapon there, or your own.</p>
@@ -114,7 +114,7 @@
 <div class="listing"><div class="code-head"><span>Rust</span></div><pre tabindex="0"><code><span class="k">let</span> hole = real_melt::Heat { melt: 1.5, ..real_melt::Heat::ball(place, 0.6, 2.0) };
 real_melt::heat(world, &amp;hole);</code></pre></div>
 <h2 id="meltdown">Meltdown</h2>
-<p><code>games/meltdown</code> is a small game with all of this: a quarry, five crystals locked up in rock, and all four weapons. It works with a mouse, a gamepad and fingers. Open it in the editor, or play it:</p>
+<p><code>games/meltdown</code> is a small game with all of this: a quarry, five crystals locked up in rock, and all the weapons. It works with a mouse, a gamepad and fingers. Open it in the editor, or play it:</p>
 <div class="listing"><div class="code-head"><span>Command</span></div><pre tabindex="0"><code>cargo run -p real_demos --example meltdown</code></pre></div>
 <figure style="max-width:960px"><a class="zoom" href="../img/docs/melt-quarry.webp"><img src="../img/docs/melt-quarry.webp" srcset="../img/docs/melt-quarry-small.webp 1000w, ../img/docs/melt-quarry.webp 1600w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1600" height="900" loading="lazy" alt="The quarry of Meltdown"></a><figcaption>Meltdown: the light of the crystals shows where they are</figcaption></figure>
 <h2 id="good-to-know">Good to know</h2>

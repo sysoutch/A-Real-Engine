@@ -31,7 +31,7 @@ project from one of the editor's presets and opens it.
 ## A project you already have
 
 Open it in the editor and choose **Assistant → Set up for this project**. That
-writes four small files into the project:
+writes a few small files into the project:
 
 | File | What it is for |
 |---|---|

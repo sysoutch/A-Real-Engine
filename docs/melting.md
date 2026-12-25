@@ -2,7 +2,7 @@
 
 Rock, walls and pillars can melt while the game runs. Where they are hit, they
 glow, run down and get holes that one can look and walk through. Then they cool
-down to scorched glass. Four ready-made weapons do this, and your own scripts can.
+down to scorched glass. Ready-made weapons do this, and your own scripts can.
 
 ![A boulder that is melted open by a beam](../website/img/docs/melt-beam.webp "The heat beam opens a boulder with a crystal inside")
 
@@ -20,7 +20,7 @@ solid follows the holes.
 
 ![The states of melting rock](../website/img/docs/melt-states.webp "Cold, glowing, running down, a crater, a hole, and cooled down")
 
-## The four weapons
+## The weapons
 
 | Weapon | What it does |
 | --- | --- |
@@ -29,7 +29,7 @@ solid follows the holes.
 | **Plasma cannon** | Bolts that blast a crater at once |
 | **Thermite launcher** | Charges that stick where they land and burn their way in for six seconds |
 
-![The four weapons](../website/img/docs/melt-weapons.webp "Heat beam, cutting laser, plasma cannon and thermite launcher")
+![The weapons](../website/img/docs/melt-weapons.webp "Heat beam, cutting laser, plasma cannon and thermite launcher")
 
 They bring their beam, sparks, smoke, light and sounds. The component
 **MeltWeapon** has their settings:
@@ -125,7 +125,7 @@ real_melt::heat(world, &hole);
 ## Meltdown
 
 `games/meltdown` is a small game with all of this: a quarry, five crystals locked up
-in rock, and all four weapons. It works with a mouse, a gamepad and fingers. Open it
+in rock, and all the weapons. It works with a mouse, a gamepad and fingers. Open it
 in the editor, or play it:
 
 ```

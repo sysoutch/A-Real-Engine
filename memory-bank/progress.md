@@ -5,6 +5,8 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-25
 
+- The website no longer says how many of something there are (Taskitty 235): front page, guides, summaries and descriptions of pictures. Limits, settings and steps
+  that a reader needs stay in the guides, and so do download sizes. The clips have no such words in them. Checked: three changed parts of the front page, wide and as on a phone.
 - The website's download buttons find the newest setup by themselves (Taskitty 233): a click asks GitHub which one that is (`js/site.js`), and without an
   answer within 3 seconds it takes the version that the page knows. The file keeps its version in its name, and pages no longer name a version or size.
   `latest.json` for the updater still comes with a deploy, because its checksum is worth more from the own server. Checked in Chrome, with and without GitHub.

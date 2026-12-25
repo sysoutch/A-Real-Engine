@@ -67,7 +67,7 @@ is a whole chest.
 A `Block` is a platform of any size. Choose what it is made of and what lies on top. The same
 toppings lie on a `Rock`, a `Jetty`, a `Raft`, an `IceBlock` and the foot of a `Ruin`.
 
-![Blocks with ten toppings, platforms of stone, earth, wood and ice, and in front a long platform with grass](../img/docs/toppings.webp "The platform in front is three blocks joined side by side")
+![Blocks with different toppings, platforms of stone, earth, wood and ice, and in front a long platform with grass](../img/docs/toppings.webp "The platform in front is three blocks joined side by side")
 
 | Setting | What it does |
 | --- | --- |

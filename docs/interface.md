@@ -42,7 +42,7 @@ Interface tab to choose one of six: Midnight, Daylight, Candy, Terminal, Parchme
 or Contrast. The colors, corners, fonts and the speed of movements below them can be
 changed, and the whole game follows at once.
 
-![The same parts in six ways, from a dark blue to a green terminal and yellow on black](../website/img/docs/themes.webp "The themes. Every game can change them.")
+![The same parts in different themes, from a dark blue to a green terminal and yellow on black](../website/img/docs/themes.webp "The themes. Every game can change them.")
 
 - **UiStyle** makes any element follow the theme. **Look** says as what: `Primary`
   is the button most players want, `Panel` a box, `Note` a text that matters less.
@@ -85,7 +85,7 @@ hierarchy.
   use other fonts. The engine brings one in which all letters are equally wide:
   write `monospace` as the font. `colors` and `palette` give single letters their own
   color, see [Worlds made of letters](2d.md#worlds-made-of-letters).
-- **UiIcon**: one of 1500 icons, alone or in front of the element's UiText. Press
+- **UiIcon**: an icon of the large set that comes with the engine, alone or in front of the element's UiText. Press
   its name in the inspector to search for one, or look at
   [phosphoricons.com](https://phosphoricons.com). **Filled** is easier to see on
   top of a game, and so is an **Outline**.

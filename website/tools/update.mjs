@@ -92,11 +92,11 @@ const abouts = {
   "script-api": "Every function and property that scripts can use, in one list.",
   models: "How to bring in glTF models, make them solid and use them in scripts.",
   objects: "Crates, chests, doors, rocks, people and a crab that are built in, with their settings.",
-  "2d": "Depth, lights and shadows for flat pictures, and one game in two looks.",
+  "2d": "Depth, lights and shadows for flat pictures, and one game smooth or as pixel art.",
   animation: "How characters and sprites move, and how rules switch between animations.",
   landscape: "Water, snow, grass and ground, mirror images, looks, shadows and quality.",
   terrain: "Ground with caves, tunnels and arches that players can dig in while the game runs.",
-  melting: "Rock that glows, runs down and gets real holes, and four ready-made weapons that do it.",
+  melting: "Rock that glows, runs down and gets real holes, and ready-made weapons that do it.",
   walking: "Enemies and helpers walk around walls, up ramps and through doors, and past each other.",
   shaders: "How to write your own surfaces: liquids, glass, bullet holes and cloth, with light and shadows from the engine.",
   worlds: "Describe streams, roads, houses and woods in a text file and build the landscape with Via.",
@@ -728,13 +728,13 @@ ${footer("/")}
 // A page for each game, so that a link to it shows the game, also to whoever
 // runs no scripts. They are copies of play/index.html with their own head.
 const games = {
-  coin_rush: ["Coin rush", "Collect the coins in five levels before the red ball gets you. Runs right in the browser, on phones too.", "An island in the sea with trees, coins on blocks of stone, the hero with a yellow cap and a red ball with spikes."],
+  coin_rush: ["Coin rush", "Collect the coins before the red ball gets you. Runs right in the browser, on phones too.", "An island in the sea with trees, coins on blocks of stone, the hero with a yellow cap and a red ball with spikes."],
   glyph_mine: ["Glyph Mine", "Everything in this dark mine is made of letters. Find the word that opens the door, right in the browser.", "A dark mine made of colored letters: walls in the light of torches, a hero with a yellow helmet and a gem."],
   platformer: ["Platformer", "Run, jump and collect coins in a 2D level with depth, light and shadows, smooth or as pixel art.", "A 2D level in front of snowy mountains: a hut with a straw roof, a palm, coins on grassy platforms and a red crab."],
-  meltdown: ["Meltdown", "Melt glowing holes into rock with four weapons and free the crystals inside, right in the browser.", "A laser melts a hole into a rock, which glows while sparks fly."],
+  meltdown: ["Meltdown", "Melt glowing holes into rock and free the crystals inside, right in the browser.", "A laser melts a hole into a rock, which glows while sparks fly."],
   gem_digger: ["Gem digger", "Dig tunnels into cliffs with a pickaxe and find the gems inside, right in the browser.", "A pickaxe in front of a blue river between cliffs with caves and an arch of rock."],
   car_maker: ["Car maker", "Build a kart, a sports car or a van from a few sliders, then drive it around an island and jump over the ramps, right in the browser.", "A red sports car on a road by the sea, and behind it a sailing ship, a jetty and a lighthouse."],
-  ship_maker: ["Ship maker", "Give a sailing ship masts, cannons and colors, then take the wheel and sail it around the island, right in the browser.", "A pirate ship with three masts on a blue sea, and a lighthouse behind it."],
+  ship_maker: ["Ship maker", "Give a sailing ship masts, cannons and colors, then take the wheel and sail it around the island, right in the browser.", "A pirate ship with tall masts on a blue sea, and a lighthouse behind it."],
   landscape: ["Landscape", "Fly over grass that bends, snow with trails and water with waves, right in the browser.", "High grass on the shore of a pond, a red ball in the water and snowy hills behind it."],
 };
 const template = read(join(site, "play/index.html"));
