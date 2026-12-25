@@ -133,6 +133,10 @@ pub enum Action {
     Delete,
     Focus,
     MakePrefab(Id),
+    /// Opens the window that makes a sprite of an object.
+    MakeFlat(Id),
+    /// Opens the recipe of a sprite.
+    EditSprite(String),
     /// Makes the parts of a prefab or model ordinary objects.
     Unpack(Id),
     /// Opens a prefab to change its own objects.
@@ -165,7 +169,7 @@ pub struct Workspace {
     /// New versions of the engine. The hub has the same one.
     pub updates: crate::updates::Shared,
     pub scene_name: String,
-    setup: fn(&mut App),
+    pub setup: fn(&mut App),
     /// Play without sound, for tests and pictures.
     pub silent: bool,
 
@@ -529,6 +533,8 @@ impl Workspace {
                     log::error!("could not save the prefab: {error}");
                 }
             }
+            Action::EditSprite(file) => self.open_sprite(Some(&file)),
+            Action::MakeFlat(id) => self.open_sprite_of(id),
             Action::Unpack(id) => self.unpack(id),
             Action::EditPrefab(name) => {
                 if let Err(problem) = self.open_prefab(&name) {

@@ -173,6 +173,7 @@ const METHODS: &[(&str, &str)] = &[
     ("look_at", "(place: Vector): void"),
     ("play", "(animation: string, options?: { fade?: number; speed?: number; loop?: boolean; restart?: boolean }): void"),
     ("play_over", "(animation: string, options?: { part?: string; fade?: number; speed?: number; loop?: boolean }): void"),
+    ("play_toward", "(animation: string, x: number, y: number, options?: { speed?: number }): void"),
     ("push", "(impulse: Vector): void"),
     ("set_force", "(force: Vector): void"),
     ("set_shader", "(name: string, value?: number | Vector | number[] | string | null): void"),

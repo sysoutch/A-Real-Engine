@@ -22,6 +22,11 @@ const ROUNDS: usize = 10;
 const PATTERN: [[u8; 4]; 4] = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
 /// A pattern of two colors that are far from each other looks like noise.
 const FAR_APART: f32 = 0.06;
+/// A shadow on yellow may turn gray or brown, but not green: another hue counts
+/// this many times.
+const HUE: f32 = 3.0;
+/// And one with another hue than what it stands for looks like confetti.
+const MOTLEY: f32 = 2.0;
 /// A lonely pixel closer than this to those around it is a mistake of making
 /// the picture small. One further away is an eye or a button.
 const LONELY: f32 = 70.0;
@@ -76,19 +81,41 @@ impl Colors {
         }
     }
 
+    /// The part of the difference between two places that is their hue. What is
+    /// brighter and what is stronger does not count.
+    fn hue(&self, a: [f32; 3], b: [f32; 3]) -> f32 {
+        if !self.fixed {
+            return 0.0;
+        }
+        let strength = |[_, x, y]: [f32; 3]| x.hypot(y);
+        let rest = (a[0] - b[0]).powi(2) + (strength(a) - strength(b)).powi(2);
+        (distance(a, b) - rest).max(0.0)
+    }
+
+    /// How different two places look, squared.
+    fn apart(&self, a: [f32; 3], b: [f32; 3]) -> f32 {
+        distance(a, b) + self.hue(a, b) * (HUE - 1.0)
+    }
+
+    fn closest(&self, wanted: [f32; 3]) -> usize {
+        let all = self.places.iter().map(|place| self.apart(*place, wanted));
+        let closest = all.enumerate().min_by(|a, b| a.1.total_cmp(&b.1));
+        closest.map_or(0, |(index, _)| index)
+    }
+
     fn nearest(&self, color: [f32; 3]) -> usize {
-        nearest(&self.places, self.place(color)).0
+        self.closest(self.place(color))
     }
 
     /// The two colors that make this one together, the first being the
     /// closest, and how much of the second one is in it, up to a half.
     fn pair(&self, color: [f32; 3]) -> (usize, usize, f32) {
         let wanted = self.place(color);
-        let first = nearest(&self.places, wanted).0;
+        let first = self.closest(wanted);
         let start = self.places[first];
         let away = |to: [f32; 3]| [0, 1, 2].map(|part| to[part] - start[part]);
         let to = away(wanted);
-        let mut best = (first, 0.0, distance(wanted, start));
+        let mut best = (first, 0.0, self.apart(wanted, start));
         for (index, place) in self.places.iter().enumerate() {
             let way = away(*place);
             let long: f32 = way.iter().map(|part| part * part).sum();
@@ -98,7 +125,8 @@ impl Colors {
             let along: f32 = way.iter().zip(to).map(|(way, to)| way * to).sum();
             let share = (along / long).clamp(0.0, 0.5);
             let mixed = [0, 1, 2].map(|part| start[part] + way[part] * share);
-            let off = distance(wanted, mixed) + long * share * FAR_APART;
+            let far = long * FAR_APART + self.hue(wanted, *place) * MOTLEY;
+            let off = self.apart(wanted, mixed) + far * share;
             if off < best.2 {
                 best = (index, share, off);
             }
@@ -121,7 +149,10 @@ impl Colors {
         let darker = self.places.iter().zip(&self.all);
         let darker = darker.filter(|(place, _)| place[0] < limit);
         darker
-            .min_by(|a, b| distance(*a.0, wanted).total_cmp(&distance(*b.0, wanted)))
+            .min_by(|a, b| {
+                self.apart(*a.0, wanted)
+                    .total_cmp(&self.apart(*b.0, wanted))
+            })
             .map_or(color, |(_, color)| *color)
     }
 }
@@ -506,6 +537,21 @@ mod tests {
             for pixel in solid {
                 assert!(allowed.contains(&[pixel.0[0], pixel.0[1], pixel.0[2]]));
             }
+        }
+    }
+
+    #[test]
+    fn shadows_on_yellow_do_not_turn_green() {
+        let all = ready_made("PICO-8").unwrap();
+        let colors = Colors::new(all.iter().copied().map(as_numbers).collect(), true);
+        let is_green = |color: [f32; 3]| color[1] > color[0] + 20.0 && color[1] > color[2] + 20.0;
+        for shade in 3..=10 {
+            let part = shade as f32 / 10.0;
+            let yellow = [250.0 * part, 215.0 * part, 40.0 * part];
+            let (first, second, share) = colors.pair(yellow);
+            assert!(!is_green(colors.all[first]), "{yellow:?}");
+            assert!(share < 0.05 || !is_green(colors.all[second]), "{yellow:?}");
+            assert!(!is_green(colors.line(colors.all[first])));
         }
     }
 

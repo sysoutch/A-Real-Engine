@@ -273,6 +273,7 @@ impl Subject {
             while real_terrain::refresh(world, None) {}
         }
         real_paths::refresh(world);
+        real_tiles::refresh(world);
         real_animation::preview(world, None);
         self.app.update_transforms();
     }

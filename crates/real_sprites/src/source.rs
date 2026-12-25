@@ -269,7 +269,9 @@ fn files_of(project: &Project, prefab: &str) -> Result<Vec<File>, String> {
                 leave_out(&mut scene);
                 scene.to_ron().map_err(|error| error.to_string())?
             }
-            AssetKind::Material => String::from_utf8_lossy(&bytes).into_owned(),
+            AssetKind::Material | AssetKind::Tilemap | AssetKind::Tileset => {
+                String::from_utf8_lossy(&bytes).into_owned()
+            }
             _ => String::new(),
         };
         for (kind, other) in &assets {
@@ -281,6 +283,8 @@ fn files_of(project: &Project, prefab: &str) -> Result<Vec<File>, String> {
                     | AssetKind::Model
                     | AssetKind::Shader
                     | AssetKind::Terrain
+                    | AssetKind::Tilemap
+                    | AssetKind::Tileset
             );
             // A part of a model is written as "models/x.glb#part".
             let is_named = || {

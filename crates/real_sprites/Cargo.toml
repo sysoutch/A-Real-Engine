@@ -17,5 +17,6 @@ real_paths.workspace = true
 real_runtime.workspace = true
 real_scene.workspace = true
 real_terrain.workspace = true
+real_tiles.workspace = true
 ron.workspace = true
 serde.workspace = true

@@ -188,6 +188,41 @@ fn functions(api: &mut ScriptApi) {
         },
     )
     .method(
+        "play_toward",
+        "animation, x, y, [options]",
+        "Changes to the pictures of an animation that look to where the object goes, for sprites made with 4 or 8 sides: `play_toward(\"run\", 1, 0)` plays \"run right\". With 0, 0 it keeps looking to the same side. The name of a sprite without animations is \"\". Options: `speed`",
+        |world, entity, args| {
+            let name = args.text(0)?;
+            let direction = Vec2::new(args.number(1)?, args.number(2)?);
+            let options = args.options(3)?;
+            let Some(Animated::Sprite(entity)) = animated(world, entity) else {
+                return Err("this object has no SpriteAnimation".into());
+            };
+            let mut sprite = world.get_mut::<SpriteAnimation>(entity).ok_or(NOTHING)?;
+            let wanted = sprite.toward(name, direction).map(|clip| clip.name.clone());
+            let wanted = wanted.ok_or_else(|| {
+                format!("SpriteAnimation has nothing named `{name}`, `{name} right` and so on")
+            })?;
+            let speed = options.number("speed", sprite.speed)?;
+            if sprite.speed != speed {
+                sprite.speed = speed;
+            }
+            let current = sprite.current().map(|clip| clip.name.clone());
+            let current = current.unwrap_or_default();
+            if current == wanted {
+                return Ok(());
+            }
+            // Another side of the same steps goes on with them.
+            let goes_on = SpriteAnimation::is_side_of(&current, name);
+            sprite.clip.clone_from(&wanted);
+            let mut playback = world.get_mut::<SpritePlayback>(entity).ok_or(NOTHING)?;
+            if goes_on {
+                playback.go_on_as(&wanted);
+            }
+            Ok(())
+        },
+    )
+    .method(
         "play_over",
         "animation, [options]",
         "Plays an animation on top of the current one, such as waving while walking. Options: `part` (only move this part of the model and what hangs on it), `fade`, `speed` and `loop`",
@@ -306,6 +341,56 @@ mod tests {
             app.tick(0.1);
         }
         assert_eq!(hero(&mut app), ("Jump Jump".into(), Some("Walk".into())));
+    }
+
+    #[test]
+    fn scripts_turn_sprites_to_where_they_go() {
+        let mut app = App::new();
+        app.insert_resource(real_audio::Audio::silent());
+        let script = r#"local Test = {}
+            function Test:start()
+                self.entity:play_toward("run", 0, 1)
+                assert(self.entity.animation == "run up")
+                assert(not pcall(function() self.entity:play_toward("fly", 1, 0) end))
+            end
+            function Test:update()
+                if self.time and self.time > 0.35 then self.entity:play_toward("run", 5, 1) end
+                self.time = (self.time or 0) + 0.1
+            end
+            return Test"#;
+        let scene = r#"(version: 1, entities: [(components: {
+            "Scripts": [(file: "test.lua")], "Sprite": (),
+            "SpriteAnimation": (columns: 8, rows: 2, clips: [
+                (name: "run up", first: 0, count: 8), (name: "run right", first: 8, count: 8)])},
+        )])"#;
+        let files = [
+            ("project.ron", "(main_scene: \"a.scene.ron\")"),
+            ("a.scene.ron", scene),
+            ("test.lua", script),
+        ];
+        let files = files.map(|(name, text)| (name.to_string(), text.as_bytes().to_vec()));
+        crate::add_files(&mut app, files.into()).unwrap();
+        let shown = |app: &mut App| {
+            let mut sprites = app.world.query::<(&SpriteAnimation, &Sprite)>();
+            let (animation, sprite) = sprites.single(&app.world).unwrap();
+            let corner = sprite.region * 8.0;
+            (
+                animation.current().unwrap().name.clone(),
+                corner.x.round(),
+                sprite.region.y,
+            )
+        };
+        for _ in 0..4 {
+            app.tick(0.1);
+        }
+        let (clip, before, row) = shown(&mut app);
+        assert_eq!((clip.as_str(), row), ("run up", 0.0));
+        assert!(before > 1.0);
+        app.tick(0.1);
+        app.tick(0.1);
+        let (clip, after, row) = shown(&mut app);
+        assert_eq!((clip.as_str(), row), ("run right", 0.5));
+        assert!(after >= before, "the steps go on: {before} {after}");
     }
 
     /// Something solid that an animation moves takes along what is on it.

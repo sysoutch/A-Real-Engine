@@ -2,6 +2,7 @@
 //! it and to test it.
 
 mod docs;
+mod flat;
 mod flying;
 mod garage;
 mod ground;
@@ -405,6 +406,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "plants" => plants_tour(&mut robot, folder),
         "melting" => melting_tour(&mut robot, folder),
         "sprites" => sprites_tour(&mut robot, folder),
+        "flat" => flat::tour(&mut robot, folder),
         "urage" => urage_tour(&mut robot, folder),
         "prefab" => prefab_tour(&mut robot, folder, &PANEL_SIZES),
         "prefab small" => prefab_tour(&mut robot, folder, &PANEL_SIZES[..2]),
@@ -423,7 +425,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "ground large" => ground::tour(&mut robot, folder, &PANEL_SIZES[2..]),
         _ if part.starts_with("docs") => docs::tour(&mut robot, folder, part[4..].trim()),
         _ => Err(format!(
-            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, updates, previews, phones, export, worlds, ground, tiles, paths, garage, flying, plants, prefab, sprites, urage, panels, parts, letters, shaders"
+            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, updates, previews, phones, export, worlds, ground, tiles, paths, garage, flying, plants, prefab, sprites, flat, urage, panels, parts, letters, shaders"
         )),
     }
 }
@@ -444,7 +446,9 @@ pub(crate) fn painted_crate() -> Result<Vec<u8>, String> {
         ..Default::default()
     };
     let mut studio = real_sprites::Studio::open()?;
-    let made = studio.make(&recipe, &real_sprites::Source::model(CRATE), &mut |_, _| true)?;
+    let made = studio.make(&recipe, &real_sprites::Source::model(CRATE), &mut |_, _| {
+        true
+    })?;
     let made = made.and_then(|made| made.smooth).ok_or("no picture")?;
     let mut white = image::RgbaImage::from_pixel(1024, 1024, image::Rgba([255; 4]));
     let room = |all: u32, own: u32| (all as i64 - own as i64) / 2;
