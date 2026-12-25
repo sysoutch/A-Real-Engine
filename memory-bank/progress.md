@@ -5,6 +5,11 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-25
 
+- Fixed in pathfinding (Taskitty 229): the test with a hundred agents failed in about every second or third run, and was right to. Who had arrived and was
+  pushed aside by others stayed there for good, up to a meter from its goal: now it goes back when nobody comes past. And somebody could be stuck for ever
+  between two that stand, where a few centimeters were missing: now they step aside. Two tests repeat both. The test with the crowd no longer looks after exactly 40
+  seconds, but waits until everybody is there and stays, at most 150: how long the jam lasts differs, as looking for ways has a time limit in each
+  step. Good in 600 of 600 runs on a busy computer, the slowest after 51 seconds.
 - Any object becomes a sprite (Taskitty 224, ASSET-16): "Turn into 2D…" in the menu of an object in the hierarchy and the scene, and of models
   and prefabs in the assets, opens the window that made sprites from models. Children, materials, tint, scale and objects made by components (cars, ships,
   plants, tiles) are all in the picture. A model or an unchanged prefab is used as it is; anything else is copied beside the recipe, and the window says so

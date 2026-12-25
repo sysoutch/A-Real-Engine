@@ -256,6 +256,10 @@ const AHEAD_AGENTS: f32 = 1.4;
 const AHEAD_THINGS: f32 = 0.7;
 /// How fast those that touch move apart, in meters per second for each meter.
 const APART: f32 = 12.0;
+/// Who made room for others goes back when nobody walks this close to it.
+const ROOM: f32 = 1.0;
+/// How much more room those that stand make for somebody who is stuck.
+const GAP: f32 = 0.15;
 /// Only the closest ones count.
 const MOST_OTHERS: usize = 10;
 
@@ -431,7 +435,14 @@ pub(crate) fn think(
         if let Some(goal) = me.goal {
             look = flat(goal - me.place);
             if state.arrived {
-                still_there(&nav, me, agent, state, spot, goal);
+                let mut others = near
+                    .around(me, me.radius + ROOM)
+                    .map(|other| &walkers[other]);
+                let calm = !others.any(|other| {
+                    let comes = !other.arrived && other.wanted.length() > 0.5;
+                    comes && other.place.distance(me.place) < me.radius + other.radius + ROOM
+                });
+                still_there(&nav, me, agent, state, spot, goal, calm);
             }
             if !state.arrived && needs_way(&nav, me, state, spot, goal, now) {
                 // At least one in every step, however slow the computer is.
@@ -660,14 +671,17 @@ fn still_there(
     state: &mut NavState,
     spot: Option<Spot>,
     goal: Vec3,
+    calm: bool,
 ) {
     let (place, old) = state.settled;
     let moved = goal.distance(old) > 0.3;
     let pushed = flat(place).distance(flat(me.place)) > 0.6_f32.max(me.radius);
-    if !moved && !pushed {
+    let far = flat(me.place).distance(flat(goal));
+    // Others came past and it made room for them.
+    let aside = far > flat(place).distance(flat(old)) + 0.2;
+    if !moved && !pushed && !(aside && calm) {
         return;
     }
-    let far = flat(me.place).distance(flat(goal));
     let sees = spot.is_some_and(|spot| nav.mesh(me.mesh).straight(spot, flat(goal)).1);
     if far > agent.stop_distance + 0.25 || !sees {
         state.arrived = false;
@@ -935,6 +949,12 @@ fn others(
         if far > reach {
             continue;
         }
+        // Between two that stand, a gap can be a little too small. They step
+        // aside for whoever does not get through.
+        let waits = me.arrived
+            && !one.arrived
+            && one.wanted.length() > 0.5
+            && one.velocity.length() < one.wanted.length() * 0.2;
         let other = Other {
             at: flat(one.place),
             // Whoever has time makes room for those that wait for it.
@@ -942,10 +962,11 @@ fn others(
                 true => one.velocity.lerp(one.wanted, 0.6),
                 false => one.velocity,
             },
-            radius: one.radius,
+            radius: one.radius + if waits { GAP } else { 0.0 },
             // Whoever stands at its goal makes room, but not first.
             share: match (one.helps, me.arrived, one.arrived) {
                 (false, ..) => 1.0,
+                _ if waits => 0.5,
                 (_, true, false) => 0.2,
                 (_, false, true) => 0.8,
                 _ => 0.5,
