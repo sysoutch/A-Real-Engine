@@ -148,7 +148,10 @@ def take(name):
 
 wanted = sys.argv[1:] or list(PARTS)
 examples = [part for name in ("coin_rush", "gem_digger", "knockdown", "meltdown", "platformer") for part in ("--example", name)]
-for package in (["real_demos", *examples], ["real_engine", "--example", "shaders", "--example", "roads"], ["real_particles", "--example", "particles"], ["real_editor"]):
+packages = [["real_editor"]]
+if not {"editor", "assistant", "worlds"}.issuperset(wanted):
+    packages += [["real_demos", *examples], ["real_engine", "--example", "shaders", "--example", "roads"], ["real_particles", "--example", "particles"]]
+for package in packages:
     subprocess.run(["cargo", "build", "--release", "-q", "-p", *package], cwd=root, check=True)
 # Three at a time: more would only wait for the graphics card.
 with ThreadPoolExecutor(3) as pool:

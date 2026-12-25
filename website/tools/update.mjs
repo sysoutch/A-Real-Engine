@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync as write } from "node:fs";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { faces, HUE as GEM_HUE, large, rust as gemForEditor, seams, small } from "./gem.mjs";
 
 const site = dirname(dirname(fileURLToPath(import.meta.url)));
 const repository = dirname(site);
@@ -268,36 +269,20 @@ function convert(markdown) {
   return out.join("\n");
 }
 
-// The logo: a cut gem of nine flat faces, lit from the top left. All its
-// colors come from one hue, `--gem-hue`, which the page can change. The file
-// img/gem.svg and the page icons show it in gold.
-const GEM_HUE = 44;
-const gemFaces = [
-  // points, saturation, lightness, how far the hue turns towards the shade
-  ["6,26 20,10 22,26", 92, 68, 0],
-  ["20,10 44,10 32,26", 95, 84, 0],
-  ["20,10 32,26 22,26", 88, 56, 0],
-  ["44,10 42,26 32,26", 88, 56, 0],
-  ["44,10 58,26 42,26", 82, 45, 6],
-  ["6,26 22,26 32,58", 88, 56, 0],
-  ["22,26 32,26 32,58", 92, 68, 0],
-  ["32,26 42,26 32,58", 82, 45, 6],
-  ["42,26 58,26 32,58", 78, 34, 12],
-];
+// The logo, see gem.mjs. All its colors come from one hue, `--gem-hue`, which the
+// page can change. The file img/gem.svg and the page icons show it in gold.
 const gem = (size, attributes = 'class="gem" aria-hidden="true"') => {
-  const faces = gemFaces.map(([points, saturation, lightness, turn]) => {
-    const color = `hsl(calc(var(--gem-hue, ${GEM_HUE}) - ${turn}) ${saturation}% ${lightness}%)`;
-    // The thin line in the same color closes the hairlines between faces.
-    return `<polygon points="${points}" style="fill:${color};stroke:${color}"/>`;
-  }).join("");
-  return `<svg ${attributes} viewBox="0 0 64 64" width="${size}" height="${size}"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round">${faces}</g></svg>`;
+  const color = ({ saturation, lightness, turn }) => `hsl(calc(var(--gem-hue, ${GEM_HUE}) - ${turn}) ${saturation}% ${lightness}%)`;
+  const lines = seams.map(({ from, to, faces: [one] }) => `<path d="M${from} ${to}" style="stroke:${color(faces[one])}"/>`).join("");
+  const drawn = faces.map((face) => `<polygon points="${face.points.join(" ")}" style="fill:${color(face)}"/>`).join("");
+  return `<svg ${attributes} viewBox="0 0 64 64" width="${size}" height="${size}"><g fill="none" stroke-width="0.8">${lines}</g>${drawn}</svg>`;
 };
 // The icon in the tab: the gem up close, in plain colors, because not everything
 // that draws page icons knows variables. python website/tools/share.py draws
 // the other files from it. The same lines are in index.html and play/index.html.
 const pageIcon = () => gem(64, 'xmlns="http://www.w3.org/2000/svg"')
   .replaceAll(/hsl\(calc\(var\(--gem-hue, (\d+)\) - (\d+)\) /g, (_, hue, less) => `hsl(${hue - less} `)
-  .replace('viewBox="0 0 64 64"', 'viewBox="4 5 56 56"');
+  .replace('viewBox="0 0 64 64"', 'viewBox="2.5 2.5 59 59"');
 const pageIcons = (root) => `<link rel="icon" href="${root}favicon.ico" sizes="48x48">
 <link rel="icon" href="${root}img/favicon.svg" sizes="any" type="image/svg+xml">
 <link rel="icon" href="${root}img/icon-192.png" sizes="192x192" type="image/png">
@@ -543,6 +528,10 @@ try {
 
 writeFileSync(join(site, "img", "gem.svg"), gem(64, 'xmlns="http://www.w3.org/2000/svg"') + "\n");
 writeFileSync(join(site, "img", "favicon.svg"), pageIcon() + "\n");
+writeFileSync(join(site, "..", "crates", "real_editor", "src", "gem.rs"), gemForEditor());
+const scripts = join(site, "js", "site.js");
+const lettersIn = (name, rows) => `const ${name} = [\n${rows.map((row) => `  ${JSON.stringify(row).replace(",", ", ")},\n`).join("")}];\n`;
+writeFileSync(scripts, readFileSync(scripts, "utf8").replace(/const SMALL_GEM = [\s\S]*?\n\];\nconst LARGE_GEM = [\s\S]*?\n\];\n/, () => lettersIn("SMALL_GEM", small) + lettersIn("LARGE_GEM", large)));
 
 // The films on the first page, with what they show.
 const films = (html) =>

@@ -229,8 +229,15 @@ def views():
     with tempfile.TemporaryDirectory() as folder:
         run = [root / "target/release/examples/vehicles", "--shot", folder, ",".join(["all", *(view.split("_")[0] for _, view in PLANES)])]
         subprocess.run(run, cwd=root, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        # For the front page.
+        save(Image.open(Path(folder) / "all.png").convert("RGB").crop((150, 60, 1430, 860)), "garage")
         grid("vehicles", 2, [("Stylized", Path(folder) / "all.png"), ("Low poly", Path(folder) / "all_low_poly.png")], (960, 540))
         grid("airplanes", 2, [(label, Path(folder) / f"{view}.png") for label, view in PLANES], (960, 540))
+    subprocess.run(["cargo", "build", "--release", "-q", "-p", "real_demos", "--example", "plants"], cwd=root, check=True)
+    with tempfile.TemporaryDirectory() as folder:
+        run = [root / "target/release/examples/plants", "--shot", folder, "1600x900"]
+        subprocess.run(run, cwd=root, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        save(Image.open(Path(folder) / "garden.png"), "plants")
     subprocess.run(["cargo", "build", "--release", "-q", "-p", "real_runtime", "--example", "footsteps"], cwd=root, check=True)
     with tempfile.TemporaryDirectory() as folder:
         run = [root / "target/release/examples/footsteps", "--shot", folder]

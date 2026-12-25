@@ -18,23 +18,17 @@ def text(size, name="Ubuntu-Medium.ttf"):
 
 def gem(size):
     """The logo, drawn from img/gem.svg, which update.mjs writes."""
-    import colorsys, math, re
+    import colorsys, re
     svg = (site / "img" / "gem.svg").read_text(encoding="utf-8")
     big = size * 4
     image = Image.new("RGBA", (big, big), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
     faces = re.findall(r'points="([^"]+)" style="fill:hsl\(calc\(var\(--gem-hue, (\d+)\) - (\d+)\) (\d+)% (\d+)%\)', svg)
-    turn = math.radians(-12)
     for points, hue, less, saturation, light in faces:
-        corners = []
-        for point in points.split():
-            x, y = (float(part) for part in point.split(","))
-            x, y = x - 32, y - 34
-            x, y = x * math.cos(turn) - y * math.sin(turn) + 32, x * math.sin(turn) + y * math.cos(turn) + 34
-            corners.append((x * big / 64, y * big / 64))
+        corners = [tuple(float(part) * big / 64 for part in point.split(",")) for point in points.split()]
         color = colorsys.hls_to_rgb((int(hue) - int(less)) / 360, int(light) / 100, int(saturation) / 100)
         color = tuple(round(part * 255) for part in color)
-        draw.polygon(corners, fill=color, outline=color)
+        draw.polygon(corners, fill=color)
     return image.resize((size, size), Image.LANCZOS)
 
 
@@ -52,6 +46,10 @@ def icon(size, room=0, back=(0, 0, 0, 0)):
 # Browsers and search engines look for favicon.ico first, whatever a page says.
 icon(48).save(site / "favicon.ico", append_images=[icon(32), icon(16)], sizes=[(48, 48), (32, 32), (16, 16)])
 icon(192).save(site / "img" / "icon-192.png", optimize=True)
+# The editor and its installer: the window, the taskbar and Explorer.
+icon(256).save(site.parent / "crates/real_editor/src/logo.png", optimize=True)
+sizes = (256, 128, 64, 48, 32, 24, 16)
+icon(256).save(site.parent / "installer/icon.ico", append_images=[icon(size) for size in sizes[1:]], sizes=[(size, size) for size in sizes])
 # iPhones put black behind see-through icons.
 icon(180, 26, (232, 240, 244, 255)).convert("RGB").save(site / "img" / "icon-180.png", optimize=True)
 

@@ -20,6 +20,8 @@ mod document;
 mod dress;
 mod editor;
 mod export;
+#[rustfmt::skip] // Written by website/tools/gem.mjs.
+mod gem;
 mod gizmo;
 mod ground;
 mod hub;

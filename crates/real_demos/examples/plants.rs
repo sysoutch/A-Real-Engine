@@ -15,14 +15,18 @@ struct Orbit {
     last: Vec2,
 }
 
+/// A meadow in front of a wood stands this far to the side.
+const GARDEN: f32 = 400.0;
+
 /// Where the pictures are taken: turn, tilt, distance and what they look at.
-const VIEWS: [(&str, f32, f32, f32, Vec3); 6] = [
+const VIEWS: [(&str, f32, f32, f32, Vec3); 7] = [
     ("all", 0.0, 0.30, 25.0, Vec3::new(0.0, 1.5, 0.0)),
     ("firs", 0.10, 0.10, 13.0, Vec3::new(0.0, 2.4, -14.0)),
     ("leafy", -0.1, 0.16, 11.0, Vec3::new(4.0, 2.0, 0.5)),
     ("bushes", 0.1, 0.30, 7.0, Vec3::new(0.0, 0.4, 5.0)),
     ("feet", 0.3, 0.12, 3.6, Vec3::new(1.2, 0.8, 0.5)),
     ("far", 0.0, 0.14, 60.0, Vec3::new(0.0, 1.5, 0.0)),
+    ("garden", 0.12, 0.09, 15.0, Vec3::new(GARDEN, 2.1, 0.0)),
 ];
 
 fn main() {
@@ -144,7 +148,9 @@ fn game(app: &mut App) {
     let ball = MeshRenderer { mesh, material };
     let place = Transform::from_xyz(-2.1, 0.4, 5.75);
     world.spawn((ball, place, Presence { radius: 0.4 }));
+    garden(world);
     let mut environment = world.resource_mut::<Environment>();
+    SkyPreset::Fair.change(&mut environment);
     environment.fog_density = 0.0;
     environment.shadow_distance = 40.0;
     world.spawn((
@@ -169,6 +175,70 @@ fn game(app: &mut App) {
         Transform::from_xyz(-1.2, 2.0, 1.4).looking_at(Vec3::ZERO, Vec3::Y),
     ));
     app.add_systems(Stage::Update, look_around);
+}
+
+fn garden(world: &mut World) {
+    let (fir, leafy, bush) = (Plant::fir(), Plant::leafy(), Plant::bush());
+    let colored = |seed, height, color: [f32; 3], blossoms| Plant {
+        seed,
+        height,
+        leaf_color: Vec3::from(color),
+        blossoms,
+        ..leafy
+    };
+    let gold = [0.85, 0.27, 0.02];
+    let pink = [0.86, 0.36, 0.46];
+    let green = leafy.leaf_color.to_array();
+    let shrub = |seed, blossoms| Plant {
+        seed,
+        blossoms,
+        ..bush
+    };
+    let mut plants = vec![
+        (colored(3, 5.2, green, 0.0), -6.2, -1.0),
+        (colored(5, 4.2, pink, 0.6), -1.9, 0.6),
+        (colored(4, 4.6, gold, 0.0), 2.6, -1.6),
+        (colored(2, 5.4, green, 0.0), 7.2, 0.2),
+        (shrub(3, 1.0), -4.1, 3.4),
+        (shrub(2, 0.4), 0.7, 3.9),
+        (shrub(4, 0.0), 5.0, 3.2),
+    ];
+    // The wood: a few firs, each used many times.
+    for index in 0..60 {
+        let (column, row) = (index % 20, index / 20);
+        let aside = ((index * 7) % 5) as f32 * 0.5;
+        let fir = Plant {
+            height: 5.0 + (index % 4) as f32 * 0.8,
+            seed: 1 + index % 4,
+            ..fir
+        };
+        let x = (column as f32 - 9.5) * 2.6 + aside;
+        plants.push((fir, x, -9.0 - row as f32 * 3.2 - aside));
+    }
+    for (plant, x, z) in plants {
+        world.spawn((plant, Transform::from_xyz(GARDEN + x, 0.0, z)));
+    }
+    let ground = MeshRenderer {
+        mesh: world
+            .resource_mut::<Assets<Mesh>>()
+            .add(Mesh::plane(160.0, 32)),
+        material: world
+            .resource_mut::<Assets<Material>>()
+            .add(Material::ground()),
+    };
+    world.spawn((ground, Transform::from_xyz(GARDEN, 0.0, 0.0)));
+    let patch = Mesh::grass(10.0, 9000, 0.3, |_, _| Some(0.0));
+    let grass = MeshRenderer {
+        mesh: world.resource_mut::<Assets<Mesh>>().add(patch),
+        material: world
+            .resource_mut::<Assets<Material>>()
+            .add(Material::grass()),
+    };
+    for index in 0..20 {
+        let (column, row) = ((index % 5) as f32 - 2.0, (index / 5) as f32);
+        let place = Vec3::new(GARDEN + column * 10.0, 0.0, 10.0 - row * 10.0);
+        world.spawn((grass, Transform::from_translation(place)));
+    }
 }
 
 fn look_around(input: Res<Input>, mut cameras: Query<(&mut Orbit, &mut Transform)>) {

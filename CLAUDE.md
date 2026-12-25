@@ -110,6 +110,9 @@ cargo fmt --check
   <node_modules/three> games/coin_rush <pictures>` for the same ones in Chrome.
 - Car maker and Ship maker show vehicles made from code: `cargo run -p real_demos --example
   car_maker -- --shot <folder>`, and the same with `ship_maker`. Both are in `src/makers`.
+- The logo is a gem whose shape and colors are in `website/tools/gem.mjs`. After changing it, run `update.mjs`,
+  `share.py`, `edges.py` and `update.mjs` again: they write it for the website, the editor (`gem.rs`, never by hand), the
+  installer and all icons.
 - What the website is made of is drawn by scripts: `python website/tools/edges.py` (edges between
   its parts, shapes of pictures) and `python website/tools/materials.py` (boards, slabs, paper).
 - Clips on the website: `python website/tools/clips.py [name]` films them anew.

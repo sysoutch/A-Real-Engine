@@ -1,11 +1,12 @@
-//! The logo: a cut gem of nine faces whose colors all come from one hue, as on
-//! the website. A click on it opens a small menu with other colors, and shows it
+//! The logo: a cut gem, seen from a little above, whose colors all come from one
+//! hue, as on the website. A click on it opens a small menu with other colors, and shows it
 //! as a picture or in letters.
 
-use egui::{pos2, vec2, Align2, Color32, CursorIcon, FontId, Pos2, Rect, Response, Sense};
+use egui::{pos2, vec2, Align2, Color32, CursorIcon, FontId, Rect, Response, Sense};
 use egui::{Shape, Stroke, Ui, Vec2};
 use serde::{Deserialize, Serialize};
 
+use crate::gem::{FACES, LARGE, SEAMS, SMALL};
 use crate::icons;
 use crate::theme::*;
 use crate::widgets::{self, Tool};
@@ -41,59 +42,27 @@ impl Default for Look {
     }
 }
 
-struct Face {
-    /// In a square of 64 by 64, before the gem is tilted.
-    points: [[f32; 2]; 3],
-    saturation: f32,
-    lightness: f32,
+pub(super) struct Face {
+    /// In a square of 64 by 64, y down.
+    pub points: &'static [[f32; 2]],
+    pub saturation: f32,
+    pub lightness: f32,
     /// How far the hue turns towards the shade.
-    turn: f32,
+    pub turn: f32,
 }
 
-const fn face(points: [[f32; 2]; 3], saturation: f32, lightness: f32, turn: f32) -> Face {
-    Face {
-        points,
-        saturation,
-        lightness,
-        turn,
+impl Face {
+    fn color(&self, hue: u16, light: f32) -> Color32 {
+        color(hue as f32 - self.turn, self.saturation, light)
     }
 }
 
-/// The same as in `website/tools/update.mjs`.
-const FACES: [Face; 9] = [
-    face([[6., 26.], [20., 10.], [22., 26.]], 0.92, 0.68, 0.0),
-    face([[20., 10.], [44., 10.], [32., 26.]], 0.95, 0.84, 0.0),
-    face([[20., 10.], [32., 26.], [22., 26.]], 0.88, 0.56, 0.0),
-    face([[44., 10.], [42., 26.], [32., 26.]], 0.88, 0.56, 0.0),
-    face([[44., 10.], [58., 26.], [42., 26.]], 0.82, 0.45, 6.0),
-    face([[6., 26.], [22., 26.], [32., 58.]], 0.88, 0.56, 0.0),
-    face([[22., 26.], [32., 26.], [32., 58.]], 0.92, 0.68, 0.0),
-    face([[32., 26.], [42., 26.], [32., 58.]], 0.82, 0.45, 6.0),
-    face([[42., 26.], [58., 26.], [32., 58.]], 0.78, 0.34, 12.0),
-];
+/// An edge between two faces.
+pub(super) struct Seam {
+    pub ends: [[f32; 2]; 2],
+    pub faces: [usize; 2],
+}
 
-/// The gem in letters, made by the ASCII tool of URage Now, and the face that
-/// each letter lies on.
-const SMALL: [[&str; 2]; 4] = [
-    [" *%#S+: ", " 211144 "],
-    ["%%%S*;;,", "00267888"],
-    [":+?%+:. ", "5556788 "],
-    ["   +*.  ", "   578  "],
-];
-const LARGE: [[&str; 2]; 12] = [
-    ["           xO0XXxc       ", "           1111144       "],
-    ["    d0NMMMMMMMM0kxxoc    ", "    01111111111334444    "],
-    ["   kN00XMMMMMM0Okddxxdl  ", "   00021111111333444444  "],
-    ["  OXXXOkOKWMM0OOOdddoooo:", "  00002222111333344444888"],
-    [" 0NXXXKOOO0X0xxxxllllll: ", " 00000022222777778888888 "],
-    ["0X0000O0XXXXOddddlllll:  ", "00055555666667777888888  "],
-    [" dOOOOOO0XXXKxdxollll:   ", " 555555556666777788888   "],
-    ["   okOOOOOKXXOdxolll:    ", "   555555566677788888    "],
-    ["      dO0OOKXKddlll:     ", "      55555666778888     "],
-    ["        okOOKXkdll,      ", "        55556677888      "],
-    ["           dOK0dl,       ", "           5566788       "],
-    ["             o0x,        ", "             5678        "],
-];
 /// How wide a letter is next to its height.
 const LETTER: f32 = 0.5;
 
@@ -109,17 +78,20 @@ fn color(hue: f32, saturation: f32, lightness: f32) -> Color32 {
 
 fn draw_picture(ui: &Ui, area: Rect, hue: u16) {
     let scale = area.width().min(area.height()) / 64.0;
-    let (sin, cos) = (-12f32).to_radians().sin_cos();
-    let place = |[x, y]: [f32; 2]| -> Pos2 {
-        let (x, y) = (x - 32.0, y - 34.0);
-        area.center() + vec2(x * cos - y * sin, 2.0 + x * sin + y * cos) * scale
-    };
+    let place = |[x, y]: [f32; 2]| area.center() + vec2(x - 32.0, y - 32.0) * scale;
+    // Faces have smooth edges, and where two meet the ground would shine through.
+    // A line below them closes that gap. Lines around the faces would do
+    // so too, but stick out at the corners of the gem.
+    for seam in &SEAMS {
+        let face = &FACES[seam.faces[0]];
+        let line = Stroke::new((0.8 * scale).max(1.0), face.color(hue, face.lightness));
+        ui.painter().line_segment(seam.ends.map(place), line);
+    }
     for face in &FACES {
-        let color = color(hue as f32 - face.turn, face.saturation, face.lightness);
-        // The thin line in the same color closes the hairlines between faces.
-        let line = Stroke::new(0.6 * scale.max(1.0), color);
-        let points = face.points.map(place).to_vec();
-        ui.painter().add(Shape::convex_polygon(points, color, line));
+        let points = face.points.iter().copied().map(place).collect();
+        let color = face.color(hue, face.lightness);
+        let shape = Shape::convex_polygon(points, color, Stroke::NONE);
+        ui.painter().add(shape);
     }
 }
 
@@ -136,7 +108,7 @@ fn draw_letters(ui: &Ui, area: Rect, hue: u16, rows: &[[&str; 2]]) {
             };
             // Thin letters look darker than faces.
             let light = (face.lightness * 1.25).min(0.9);
-            let color = color(hue as f32 - face.turn, face.saturation, light);
+            let color = face.color(hue, light);
             let at = start + vec2((x as f32 + 0.5) * LETTER, y as f32 + 0.5) * row;
             let font = font.clone();
             ui.painter()

@@ -1913,6 +1913,9 @@ impl Renderer {
             self.around = Some(around);
             self.renew_groups();
         }
+        // Something small without light may have been drawn since, as the editor's
+        // pictures of files.
+        self.pipelines.set_light(&self.device, light);
         // Taken out, because the rest of the renderer is needed to draw it.
         let Some(mut around) = self.around.take() else {
             return;
@@ -5176,5 +5179,50 @@ mod tests {
             let corner = Vec3::from(point.position).signum();
             assert!(moved.distance(corner) < 1e-3, "{corner} moves by {moved}");
         }
+    }
+
+    #[test]
+    fn a_small_picture_between_two_others_does_not_harm_mirrors() {
+        use crate::prelude::{srgb, App, Transform};
+        let Ok(mut renderer) = pollster::block_on(Renderer::headless(false)) else {
+            return;
+        };
+        let mut world = App::new().world;
+        world.insert_resource(Quality {
+            level: QualityLevel::Ultra,
+            ..Default::default()
+        });
+        let mut environment = Environment {
+            reflections: true,
+            ..Default::default()
+        };
+        // Glow keeps true light, which needs another kind of picture.
+        environment.look.bloom = 0.5;
+        world.insert_resource(environment);
+        let mesh = world
+            .resource_mut::<Assets<Mesh>>()
+            .add(Mesh::plane(20.0, 1));
+        let metal = Material::lit(srgb(0.8, 0.8, 0.8)).metallic_roughness(1.0, 0.05);
+        let material = world.resource_mut::<Assets<Material>>().add(metal);
+        world.spawn((MeshRenderer { mesh, material }, Transform::default()));
+        let place = Transform::from_xyz(0.0, 3.0, 6.0).looking_at(Vec3::ZERO, Vec3::Y);
+        world.spawn((Camera::perspective(), place));
+        renderer.capture(&mut world, 64, 64).unwrap();
+        assert!(renderer.light && renderer.mirrors_for.is_some());
+
+        let target = make_target(&renderer.device, "small", (32, 32), 1, renderer.format);
+        let eye = Eye {
+            camera: Camera {
+                sky: false,
+                ..Camera::perspective()
+            },
+            transform: place.matrix(),
+            lines: &[],
+            surroundings: false,
+            layers: Layers::FIRST,
+        };
+        renderer.render_eye(&mut world, &target, (32, 32), &eye);
+        // Without the right programs, the graphics card stops the test here.
+        renderer.draw_around(&mut world, true);
     }
 }

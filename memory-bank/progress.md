@@ -5,6 +5,15 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-25
 
+- The front page shows the trees that grow from numbers, and the cars, planes and ships from code (Taskitty 201). Lines that called
+  digging, own shaders and browser exports a thing of the next version are corrected. The example `plants` has a meadow for its picture.
+- Fixed (Taskitty 202): the editor stopped with an error of the graphics card when a small picture without a sky, such as those of
+  files, was drawn while a scene with mirror images showed. The surroundings now choose their programs themselves; a test repeats it.
+- The logo is a new gem (Taskitty 197): a real cut shape with a flat top, seen from a little above and to the side, with the light
+  from the top left. `website/tools/gem.mjs` holds the shape; `update.mjs` writes it into the website, its page icons, the letters in
+  `site.js` and the editor's `gem.rs`, and `share.py` makes `logo.png`, `installer/icon.ico` and the pictures for links. The spikes at its
+  corners in the editor came from a line around each face; now lines lie only below inner edges. Checked with pictures: the menu of the
+  logo in the hub and in a project, as image and in letters, the website in Chrome as computer and phone, icons from 16 pixels on.
 - Many lamps (Taskitty 196, REND-34): 256 shine in one picture instead of the 8 nearest, and those out of sight do not count.
   `render/lamps.rs` cuts the space around the camera into 40 slices along each axis; each slice has a bit for every lamp that
   reaches into it, and a place only looks at lamps that are in all three of its slices. All of it fits into one buffer of

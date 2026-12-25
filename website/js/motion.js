@@ -241,6 +241,9 @@ function lightCards() {
 // positive), how far they sway, how large they are, and how each is drawn.
 const round = (paint, size) => { paint.beginPath(); paint.arc(0, 0, size, 0, 7); paint.fill(); };
 const GLYPHS = "xkO0KXNd%#*+:;".split("");
+// The faces of the logo, as the page draws it, around its middle.
+const gemFaces = [...(document.querySelector(".gem")?.querySelectorAll("polygon") ?? [])]
+  .map((face) => face.getAttribute("points").split(" ").map((point) => point.split(",").map((value) => (value - 32) / 25)));
 const AIR = {
   pollen: { count: 26, fall: [-0.012, 0.02], sway: 26, size: [1, 2.4], colors: ["255 226 170", "255 200 170"], alpha: 0.7, draw: round },
   embers: { count: 44, fall: [-0.16, -0.05], sway: 34, size: [0.9, 2.6], colors: ["255 176 74", "255 112 48", "255 226 150"], alpha: 0.95, flicker: true, draw: round },
@@ -251,9 +254,10 @@ const AIR = {
   // The outline of the logo, small and slowly turning.
   gems: { count: 11, fall: [-0.03, -0.012], sway: 40, size: [9, 24], colors: ["255 214 110"], alpha: 0.17, turn: true, draw: (paint, size) => {
     paint.beginPath();
-    paint.moveTo(-1.3 * size, -0.35 * size);
-    for (const [x, y] of [[-0.6, -1], [0.6, -1], [1.3, -0.35], [0, 1.2], [-1.3, -0.35], [1.3, -0.35]]) paint.lineTo(x * size, y * size);
-    paint.moveTo(-0.5 * size, -0.35 * size); paint.lineTo(0, 1.2 * size); paint.lineTo(0.5 * size, -0.35 * size); paint.lineTo(0, -size); paint.lineTo(-0.5 * size, -0.35 * size);
+    for (const points of gemFaces) {
+      points.forEach(([x, y], k) => paint[k ? "lineTo" : "moveTo"](x * size, y * size));
+      paint.closePath();
+    }
     paint.stroke();
   } },
 };

@@ -320,27 +320,27 @@ const recall = (name) => {
   try { return localStorage.getItem(name); } catch { return null; /* private windows may refuse */ }
 };
 
-// The gem in letters, made by the ASCII tool of URage Now, and the face of the
-// gem that each letter lies on. The editor has the same in logo.rs.
+// The gem in letters, and the face of the gem that each letter lies on. Written
+// by tools/update.mjs from the shape in tools/gem.mjs, as for the editor.
 const SMALL_GEM = [
-  [" *%#S+: ", " 211144 "],
-  ["%%%S*;;,", "00267888"],
-  [":+?%+:. ", "5556788 "],
-  ["   +*.  ", "   578  "],
+  ["  S###?* ", "  000011 "],
+  ["?%##SSS? ", "22334441 "],
+  [" ?*#***  ", " 353566  "],
+  ["   +**   ", "   556   "],
 ];
 const LARGE_GEM = [
-  ["           xO0XXxc       ", "           1111144       "],
-  ["    d0NMMMMMMMM0kxxoc    ", "    01111111111334444    "],
-  ["   kN00XMMMMMM0Okddxxdl  ", "   00021111111333444444  "],
-  ["  OXXXOkOKWMM0OOOdddoooo:", "  00002222111333344444888"],
-  [" 0NXXXKOOO0X0xxxxllllll: ", " 00000022222777778888888 "],
-  ["0X0000O0XXXXOddddlllll:  ", "00055555666667777888888  "],
-  [" dOOOOOO0XXXKxdxollll:   ", " 555555556666777788888   "],
-  ["   okOOOOOKXXOdxolll:    ", "   555555566677788888    "],
-  ["      dO0OOKXKddlll:     ", "      55555666778888     "],
-  ["        okOOKXkdll,      ", "        55556677888      "],
-  ["           dOK0dl,       ", "           5566788       "],
-  ["             o0x,        ", "             5678        "],
+  ["        OKKXNNNN0x       ", "        0000000000       "],
+  ["     kNNNNNNNNNNNNkkxd   ", "     00000000000001111   "],
+  ["   OMNNNNNNNNNNNNkkkkkkkd", "   2200000000000011111111"],
+  [" kMMMMNNNNNNN000000kkkkk ", " 22222000000044444411111 "],
+  ["KMMMMKKKKKKK00000000kkko ", "222223333333444444441111 "],
+  [" MMMKKKKKKKK0000000000d  ", " 2223333333344444444441  "],
+  ["  MKKKKKKKKK000000oooc   ", "  23333333334444446666   "],
+  ["   oxxxxxxxK0oooooooc    ", "   555555553466666666    "],
+  ["      dxxxxxxooooooc     ", "      55555556666666     "],
+  ["        odxxxxooooc      ", "        55555566666      "],
+  ["           oxxxooc       ", "           5555666       "],
+  ["              doc        ", "              566        "],
 ];
 
 // As a picture of real letters: they stay sharp at every size, and small ones
