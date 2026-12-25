@@ -213,7 +213,7 @@ pub fn boots(body: &mut Body, figure: &Figure) {
                 let out = Vec2::new(at.x - middle.x, at.z).length();
                 let shaft = out - 0.084 - 0.030 * rise(at.y, 0.14, 0.30);
                 let shaft = -join(-shaft, -((at.y - 0.225).abs() - 0.095), 0.014);
-                let edge = -join(-(out - 0.118), -((at.y - 0.318).abs() - 0.030), 0.016);
+                let edge = -join(-(out - 0.118), -((at.y - 0.32).abs() - 0.030), 0.016);
                 let buckled = (at.y - 0.175 - at.z * 0.12).abs() - 0.014;
                 let strap = -join(-(out - 0.100), -buckled, 0.006);
                 join(shaft, edge, 0.006).min(strap)

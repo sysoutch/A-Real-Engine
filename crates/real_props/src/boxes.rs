@@ -240,7 +240,7 @@ pub fn chest(prop: &Prop) -> Vec<Piece> {
             let own = if side == 1 {
                 count + 1
             } else {
-                (count + 1) / 2
+                count.div_ceil(2)
             };
             let normal = Vec2::new(-way.y, way.x).normalize();
             // Nothing shows between its boards.

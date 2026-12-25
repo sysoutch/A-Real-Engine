@@ -329,7 +329,7 @@ pub fn rock(prop: &Prop) -> Vec<Piece> {
             }
             let is_in =
                 |(way, limit): &(Vec3, f32)| way.dot(Vec3::new(at.x, most, at.y)) <= limit + 1e-3;
-            cuts.iter().all(is_in).then(|| (most - low.y) * scale.y)
+            cuts.iter().all(is_in).then_some((most - low.y) * scale.y)
         };
         let top = height(Vec2::ZERO).unwrap_or(size.y);
         // As far as it does not get too steep.

@@ -10,6 +10,14 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   writes a `.glb`, "Replace with…" puts a model in their place; tools and skill for assistants, a guide `docs/objects.md`. All 25 models of Hunyuan3D are
   gone from the current files, and with them the sprites of the Platformer, the letters of Glyph Mine, the pictures and clips of the website, the
   guides, the presets and the levels, which showed them. Commits and releases before still hold them; the history was not rewritten.
+- Second round of the objects from numbers (Taskitty 214, 223): hero, people, spiky ball, crate, chest, brazier, ruin, spikes, door, window, coin,
+  barrel and drum are designs of their own now. Toppings also lie on rock, jetty, raft, ruin and ice, with leaves as a new one and small things on
+  top; platforms have a body of bricks, stone, earth, wood or ice. Footsteps and trails know toppings as ground. Sprites and pixel art of the
+  Platformer, letters of Glyph Mine, cards of Coin rush, pictures of the menu and the presets are taken anew. The models of the spiky ball
+  contained meshes without anything in them, which other programs refuse: fixed, with a test.
+  Checked in pictures: Platformer in both looks, day and night; Coin rush, all levels in both styles; Glyph Mine; Gem digger. Not checked after this round:
+  any browser build (left out, so that it is finished sooner), the other games (Knockdown, Sky garden, Meltdown, Walkers, Car maker, Ship maker), and the new settings of toppings in the inspector on screen. Coin rush in JavaScript stopped once with an access violation, and not in
+  three runs after that: the cause is not known. Pictures and clips on the website still show the first round (221).
 - Platforms (`Block`) have a topping to choose: bare, grass, snow, sand, earth, moss, slabs, planks, ice, lava, with thickness, overhang, tufts, color,
   and sides that go on in the next block. Bricks and blades keep their size when a block grows.
 - Things and figures also work with "Turn into 2D" and with melting. The clean-up of vehicles did not compile for browsers, which stopped every

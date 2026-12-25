@@ -22,7 +22,7 @@ and stones.
 
 | Kind | What `parts` and `bands` count | Moves |
 | --- | --- | --- |
-| `Crate` | Boards, crossbars | Lid |
+| `Crate` | Boards, battens | Lid |
 | `Chest` | Boards, metal strips | Lid |
 | `Barrel` | Staves, hoops | Lid |
 | `Drum` | Stripe, ribs | |
@@ -30,16 +30,16 @@ and stones.
 | `Jetty` | Boards, posts | |
 | `Trunk`, a bare tree | Branches | |
 | `Rock` | Faces | |
-| `Block`, bricks with a [topping](#platforms) | Rows, bricks per row. 0 is as many as fit | |
+| `Block`, a [platform](#platforms) | Rows, bricks or posts per row. 0 is as many as fit | |
 | `IceBlock` | | |
-| `Ruin`, a broken column | Its parts, fallen stones | |
-| `Brazier`, a fire bowl | Rows, bricks per row | |
+| `Ruin`, a pillar with a broken ring | Its stones, fallen stones | |
+| `Brazier`, a fire bowl | Legs, steps below them | |
 | `Torch` | Prongs, rings | |
 | `Door` | Boards, stones of the arch | Door |
 | `Window` | Panes across, panes up | Shutters |
-| `Spikes` | Spikes, plates | They sink |
+| `Spikes` | Spikes, 1 or 2 rows | They sink |
 | `Domino` | Upper dots, lower dots | |
-| `Coin` | Points of the star | |
+| `Coin` | Corners of the gem, pearls | |
 
 These settings are in the component `Prop`:
 
@@ -56,7 +56,7 @@ These settings are in the component `Prop`:
 | `broken` | How much is missing, from 0 to 1. Crate, Chest, Barrel, Jetty and Ruin know it |
 | `open` | From 0, shut, to 1, open |
 | `filled` | Gold in a chest, water in a barrel, embers, or flowers at a window |
-| `top`, `thick`, `hang`, `tufts`, `join_…` | What lies on a block, see [Platforms](#platforms) |
+| `body`, `top` and what belongs to it, `join_…` | What a platform is made of and what lies on it, see [Platforms](#platforms) |
 | `solid` | Other objects cannot pass. An open door lets them through |
 
 A scene file needs only what differs from the usual, so `"Prop": (kind: Chest, open: 1.0)`
@@ -64,17 +64,21 @@ is a whole chest.
 
 ## Platforms
 
-A `Block` is a platform of any size. Choose what lies on top:
+A `Block` is a platform of any size. Choose what it is made of and what lies on top. The same
+toppings lie on a `Rock`, a `Jetty`, a `Raft`, an `IceBlock` and the foot of a `Ruin`.
 
-![Eight blocks with snow, sand, earth, moss, slabs, planks, ice and lava, and in front a long platform with grass](../img/docs/toppings.webp "The platform in front is three blocks joined side by side")
+![Blocks with ten toppings, platforms of stone, earth, wood and ice, and in front a long platform with grass](../img/docs/toppings.webp "The platform in front is three blocks joined side by side")
 
 | Setting | What it does |
 | --- | --- |
-| `top` | `Bare`, `Grass`, `Snow`, `Sand`, `Earth`, `Moss`, `Slabs`, `Planks`, `Ice` or `Lava` |
-| `accent` | Its color. Another topping starts with its own |
+| `body` | `Bricks`, `Stone`, `Earth`, `Wood` or `Ice`. Its color is `color`, and the color of the moss on it `accent` |
+| `top` | `Bare`, `Grass`, `Snow`, `Sand`, `Earth`, `Moss`, `Slabs`, `Planks`, `Ice`, `Lava` or `Leaves` |
+| `top_color` | Its color. Another topping starts with its own |
 | `thick` | How thick it is, in meters. The block keeps its height |
 | `hang` | How far it hangs down over the edges, from 0 to 1 |
-| `tufts` | How much grows or lies on it: grass, stones or crystals, from 0 to 1 |
+| `uneven` | How different the drops and tongues at its edge are, from 0 to 1 |
+| `litter` | What grows or lies on it: `Usual`, `Grass`, `Flowers`, `Pebbles`, `Leaves`, `Mushrooms`, `Icicles` or `Crystals` |
+| `tufts` | How much of it, from 0 to 1 |
 | `join_left`, `join_right`, `join_front`, `join_back` | No edge on this side, because another block goes on there |
 
 Bricks, grass and drops keep their size when the block grows, so stretch it with `size`
@@ -84,6 +88,9 @@ To put a long platform together out of several blocks, give them the same height
 thickness, set them side by side, and switch on the joined sides, such as **Goes on right** on one
 and **Goes on left** on the next. Left and right are as seen from above with the front, the blue
 arrow, at the top.
+
+Who walks there with `Footsteps` leaves prints in snow, sand and earth and raises what fits: blades of
+grass, flakes or dust. Slabs, planks and bricks are hard, and lava is too.
 
 ## Doors and lids
 
@@ -111,10 +118,10 @@ To let a crate fall, give it a `RigidBody`.
 
 ## Figures
 
-![A hiker, a farmer, a wizard, a child and a crab](../img/docs/figures.webp "People get their clothes, hair and hats from settings")
+![An explorer, a hiker, a farmer, a wizard, a child and a crab](../img/docs/figures.webp "People get their clothes, hair and hats from settings")
 
 The component `Figure` has three kinds: `Person`, `Crab` and `Chaser`, a ball with
-spikes and an angry face.
+spikes that hides behind an iron mask.
 
 | Setting | What it does |
 | --- | --- |
@@ -122,9 +129,12 @@ spikes and an angry face.
 | `width`, `head` | How stout someone is and how large the head is. Usual is 1. For a crab, `head` is the size of its claws |
 | `color`, `accent` | Skin or shell, and spikes or belly |
 | `hair`, `hair_color` | `None`, `Short`, `Long`, `Tail` or `Curly` |
-| `hat`, `hat_color` | `None`, `Cap`, `Straw` or `Pointed` |
+| `hat`, `hat_color` | `None`, `Cap`, `Straw`, `Pointed` or `Goggles`, whose glasses get the color |
+| `eyes`, `freckles` | The color of the eyes, and spots on nose and cheeks |
 | `shirt`, `sleeves`, `trousers`, `shoes` | Colors, and long sleeves |
-| `backpack` | On or off |
+| `boots` | Tall ones instead of shoes |
+| `vest`, `scarf`, and `vest_color`, `scarf_color` | On or off, and their colors |
+| `bag`, `bag_color` | `None`, `Backpack` or `Satchel` |
 
 A figure stands on the ground at its object and looks along the blue arrow. It has no
 collision of its own: put it below a player with a `CharacterController`, half the
