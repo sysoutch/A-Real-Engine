@@ -5,6 +5,8 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-25
 
+- Only one game at a time (Taskitty 216): `web/check.mjs` and the scripts for pictures and clips go one after the other, and Chromes of
+  several checks on one computer take turns (`web/chrome.mjs`). All 16 games good in 3 minutes, at 100 to 142 pictures a second.
 - The window "New model" says before anything is made that the license of the AI model decides where a game may be released (Taskitty 215):
   Hunyuan3D leaves out the EU, the UK and South Korea. Also in `model_generate`, the skill and the guide about models.
 - Planned, not built: a free asset library in the editor and on the website, after 0.5.0 (Taskitty 205, `asset-library.md`, LIB-1 to LIB-8).

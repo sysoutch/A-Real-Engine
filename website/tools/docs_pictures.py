@@ -8,7 +8,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -255,8 +254,7 @@ subprocess.run(["cargo", "build", "--release", "-q", "-p", "real_editor"], cwd=r
 if "rust" in wanted:
     games = ["-p", "lighthouse", "--example", "editor", "-p", "real_demos", "--example", "guide_pictures"]
     subprocess.run(["cargo", "build", "--release", "-q", *games], cwd=root, check=True)
-# Three at a time: more would only wait for the graphics card.
-with ThreadPoolExecutor(3) as pool:
-    apart = {"views": views, "demos": demos}
-    for name in pool.map(lambda name: apart[name]() if name in apart else take(name), wanted):
-        print("done:", name, flush=True)
+# One game at a time, so that the computer stays usable.
+apart = {"views": views, "demos": demos}
+for name in wanted:
+    print("done:", apart[name]() if name in apart else take(name), flush=True)

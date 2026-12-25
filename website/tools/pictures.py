@@ -101,8 +101,8 @@ def hero(to, only=()):
         ("examples/car_maker", "--shot", to / "vehicles", size, *plain),
         ("examples/ship_maker", "--shot", to / "ships", size, *plain),
     )
-    with ThreadPoolExecutor(3) as pool:
-        list(pool.map(lambda film: run(*film), films[5:] if only else films))
+    for film in films[5:] if only else films:
+        run(*film)
     (images / "hero").mkdir(exist_ok=True)
 
     def cut(slide):
@@ -164,7 +164,6 @@ if not {"editor", "assistant", "worlds"}.issuperset(wanted):
         packages += [["real_engine", "--example", "shaders", "--example", "roads"], ["real_particles", "--example", "particles"]]
 for package in packages:
     subprocess.run(["cargo", "build", "--release", "-q", "-p", *package], cwd=root, check=True)
-# Three at a time: more would only wait for the graphics card.
-with ThreadPoolExecutor(3) as pool:
-    for name in pool.map(take, wanted):
-        print("done:", name, flush=True)
+# One game at a time, so that the computer stays usable.
+for name in map(take, wanted):
+    print("done:", name, flush=True)

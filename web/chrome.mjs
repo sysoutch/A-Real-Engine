@@ -1,7 +1,7 @@
 // A Chrome of its own for the checks in this folder: without a window, as sharp
 // as a phone, and gone afterwards.
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -11,10 +11,36 @@ const harmless = ["powerPreference", "pointer lock"];
 const program = process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
 export const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
+// Only one game runs at a time on a computer, also when several people or
+// assistants check at once: who has a game open holds this file.
+const turn = join(tmpdir(), "real-check.turn");
+const isOver = () => {
+  try {
+    const owner = Number(readFileSync(turn, "utf8"));
+    // The number is written right after the file is made.
+    if (!owner) return Date.now() - statSync(turn).mtimeMs > 5000;
+    process.kill(owner, 0);
+    return false;
+  } catch (error) {
+    return error.code === "ESRCH";
+  }
+};
+async function myTurn() {
+  for (let tries = 0; ; tries++) {
+    try {
+      return writeFileSync(turn, String(process.pid), { flag: "wx" });
+    } catch { /* Somebody else has it. */ }
+    if (isOver()) rmSync(turn, { force: true });
+    else if (tries === 0) console.log("waiting for another game to close");
+    await wait(300);
+  }
+}
+
 /// Runs `visit` with a page of `size`, and returns what went wrong.
 /// `phone` is for fingers instead of a mouse.
 export async function inChrome({ port, name, size: [width, height], phone = false, pictures }, visit) {
   if (pictures) mkdirSync(pictures, { recursive: true });
+  await myTurn();
   const profile = mkdtempSync(join(tmpdir(), "real-check-"));
   const scale = phone ? 2 : 1;
   const chrome = spawn(program, ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--no-first-run", "--enable-gpu", `--force-device-scale-factor=${scale}`, "about:blank"], { stdio: "ignore" });
@@ -63,6 +89,7 @@ export async function inChrome({ port, name, size: [width, height], phone = fals
     chrome.kill();
     await wait(500);
     try { rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); } catch { /* Chrome may still hold it */ }
+    rmSync(turn, { force: true });
   }
   for (const problem of [...problems].slice(0, 3)) console.log(`     ${problem.slice(0, 500)}`);
   return problems.size;

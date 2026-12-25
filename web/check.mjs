@@ -63,5 +63,8 @@ const play = (query, port) => {
 };
 
 const games = build ? [build] : ["landscape", "coin_rush", "platformer", "glyph_mine", "meltdown", "gem_digger", "car_maker", "ship_maker"];
-const found = await Promise.all(games.flatMap((game) => [game, `${game}&webgl`]).map((query, index) => play(query, Number(port) + index)));
-process.exit(found.some(Boolean) ? 1 : 0);
+// One after the other: several games at once slow the computer down, and what
+// they say about their speed is worth nothing.
+let bad = false;
+for (const [index, query] of games.flatMap((game) => [game, `${game}&webgl`]).entries()) bad = (await play(query, Number(port) + index)) || bad;
+process.exit(bad ? 1 : 0);
