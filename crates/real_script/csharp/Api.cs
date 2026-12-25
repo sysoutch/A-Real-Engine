@@ -297,6 +297,49 @@ public static class Melt
 }
 
 /// <summary>The ground of a Terrain, which can be dug while the game runs. Kinds of ground are "auto", "grass", "sand", "rock", "earth" and "bare".</summary>
+/// <summary>A way around everything solid.</summary>
+/// <param name="Points">Its corners, from start to end.</param>
+/// <param name="Length">In meters.</param>
+/// <param name="Complete">False when it ends as close as one gets.</param>
+public sealed record Way(Vector[] Points, float Length, bool Complete);
+
+/// <summary>
+/// What an object that walks is doing. <paramref name="Goal"/> is null without
+/// one, <paramref name="Left"/> is in meters, and <paramref name="Points"/> are
+/// the corners that are still ahead.
+/// </summary>
+public sealed record WalkState(
+    bool Walking, bool Arrived, bool Searching, bool Reachable, bool Paused, bool Crossing, Vector? Goal, float Left, Vector Velocity, Vector[] Points);
+
+/// <summary>
+/// Where figures can walk. The questions are for the figure of <c>agent</c>, an
+/// object with a NavAgent, or for the first NavAgent of the scene.
+/// </summary>
+public static class Nav
+{
+    /// <summary>The way from one place to another, or null if there is no ground close to one of them.</summary>
+    public static Way Path(Vector from, Vector to, Entity agent = null)
+    {
+        var way = Host.Function("nav.path", from, to, For(agent));
+        return way.IsNil ? null : new Way(Places(way["points"]), way["length"].Number, way["complete"].Bool);
+    }
+    /// <summary>The closest place where a figure can stand, or null.</summary>
+    public static Vector? Nearest(Vector place, float distance = 5, Entity agent = null) =>
+        Maybe(Host.Function("nav.nearest", place, distance, For(agent)));
+    /// <summary>Some place that can be reached from another one, or null. For figures that wander about.</summary>
+    public static Vector? Random(Vector place, float distance = 10, Entity agent = null) =>
+        Maybe(Host.Function("nav.random", place, distance, For(agent)));
+    /// <summary>Walks straight from one place towards another and gives where a wall or an edge stops it, or null if nothing does.</summary>
+    public static Vector? Ray(Vector from, Vector to, Entity agent = null) =>
+        Maybe(Host.Function("nav.ray", from, to, For(agent)));
+    /// <summary>Whether everything is worked out. After changes, that takes a moment.</summary>
+    public static bool Ready => Host.Function("nav.ready").Bool;
+
+    static Data For(Entity agent) => Engine.Options(("agent", agent));
+    static Vector? Maybe(Data place) => place.IsNil ? null : place.Vector;
+    internal static Vector[] Places(Data places) => places.List.Select(place => place.Vector).ToArray();
+}
+
 public static class Terrain
 {
     /// <summary>Digs a ball out of the ground. <paramref name="rough"/>, 0 to 1, makes the walls uneven. Gives how many cubic meters went away, 0 when nothing was there.</summary>
@@ -463,6 +506,31 @@ public sealed class Entity : IEquatable<Entity>
     public void Turn(Vector degrees) => Method("turn", degrees);
     /// <summary>Moves a body somewhere else without touching what is in between, and stops it.</summary>
     public void Teleport(Vector place) => Method("teleport", place);
+    /// <summary>Walks to a place, around walls and other figures, and stops <paramref name="distance"/> meters before it. Then <see cref="Script.OnArrive"/> is called. Uses the object's NavAgent, or gives it one.</summary>
+    public void WalkTo(Vector place, float? distance = null) => Method("walk_to", place, distance);
+    /// <summary>Walks after an object, around walls and other figures, and stops <paramref name="distance"/> meters before it.</summary>
+    public void WalkTo(Entity target, float? distance = null) => Method("walk_to", target, distance);
+    /// <summary>Ends what <see cref="WalkTo(Vector, float?)"/> began, and what its NavAgent follows.</summary>
+    public void StopWalking() => Method("stop_walking");
+    /// <summary>Stands still, or walks on to the same goal.</summary>
+    public void PauseWalking(bool on) => Method("pause_walking", on);
+    /// <summary>All about an object that walks, or null without a NavAgent.</summary>
+    public WalkState WalkState
+    {
+        get
+        {
+            var now = Method("walk_state");
+            return now.IsNil ? null : new WalkState(
+                now["walking"].Bool, now["arrived"].Bool, now["searching"].Bool, now["reachable"].Bool, now["paused"].Bool, now["crossing"].Bool,
+                now["goal"].IsNil ? null : now["goal"].Vector, now["left"].Number, now["velocity"].Vector, Nav.Places(now["points"]));
+        }
+    }
+    /// <summary>Whether an object with a NavAgent is on its way to a goal.</summary>
+    public bool Walking => Get("walking").Bool;
+    /// <summary>Whether an object with a NavAgent came to its goal.</summary>
+    public bool Arrived => Get("arrived").Bool;
+    /// <summary>How many meters an object with a NavAgent still has to walk.</summary>
+    public float WayLeft => Get("way_left").Number;
     /// <summary>Drives an object with CarPhysics until it is told otherwise. <paramref name="throttle"/> goes from -1, brake and back, to 1, and <paramref name="steer"/> from -1, left, to 1, right.</summary>
     public void Drive(float throttle, float steer, bool handbrake = false) => Method("drive", throttle, steer, handbrake);
     /// <summary>Flies an object with PlanePhysics until it is told otherwise. <paramref name="throttle"/> goes from 0 to 1, <paramref name="pitch"/> from -1, nose down, to 1, nose up, and <paramref name="roll"/> and <paramref name="yaw"/>, the rudder, from -1, left, to 1, right. <paramref name="flaps"/> go from 0, in, to 1, out. Roll and yaw also steer on the ground, where the brake works.</summary>

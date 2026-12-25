@@ -530,6 +530,8 @@ fn is_flat(world: &mut World) -> bool {
 /// Finds out what is solid for whoever asks before there is an agent.
 fn look_once(world: &mut World) {
     if world.resource::<Surroundings>().looked.is_none() {
+        // In the first frame nothing has its place yet.
+        real_engine::transform::update_places(world);
         let looked = world.run_system_cached(
             |mut nav: ResMut<Nav>,
              mut around: ResMut<Surroundings>,
@@ -648,9 +650,16 @@ fn drive(
     mut commands: Commands,
     mut nav: ResMut<Nav>,
     mut agents: Query<Driven>,
+    mut left: Query<(&mut NavBody, &mut Velocity), Without<NavAgent>>,
     places: Query<&GlobalTransform>,
     time: Res<Time>,
 ) {
+    // Whoever is no agent any more does not go on for ever.
+    for (mut body, mut velocity) in &mut left {
+        if std::mem::take(&mut body.going) {
+            velocity.linear = Vec3::ZERO;
+        }
+    }
     for (entity, agent, state, mut body, mut velocity, mut place, rigid, walks, parent) in
         &mut agents
     {
@@ -675,20 +684,29 @@ fn drive(
             continue;
         }
         body.going = goes;
-        velocity.linear.x = wanted.x;
-        if body.flat {
-            velocity.linear.y = wanted.y;
+        if !walks && rigid.kind == BodyKind::Kinematic {
+            // Physics sweeps it to its new place. It would not look at its
+            // speed when it also turns.
+            velocity.linear = Vec3::ZERO;
+            let here = above.transform_point3(place.translation) - feet;
+            let mut next = here + wanted * time.fixed_delta;
+            if !body.flat {
+                // Nothing else keeps it on the ground.
+                let ground = nav.nearest(&agent.figure(false), next, agent.radius * 2.0 + 0.5);
+                let up = ground.map_or(0.0, |ground| ground.y - here.y);
+                let most = agent.speed.max(1.0) * 2.0 * time.fixed_delta;
+                next.y = here.y + up.clamp(-most, most);
+            }
+            let next = above.inverse().transform_point3(next + feet);
+            if next.is_finite() && next != place.translation {
+                place.translation = next;
+            }
             continue;
         }
-        velocity.linear.z = wanted.z;
-        if !walks && rigid.kind == BodyKind::Kinematic {
-            // Nothing else keeps it on the ground.
-            let here = above.transform_point3(place.translation) - feet;
-            let next = here + wanted * time.fixed_delta;
-            let ground = nav.nearest(&agent.figure(false), next, agent.radius * 2.0 + 0.5);
-            let up = ground.map_or(0.0, |ground| ground.y - here.y);
-            let most = agent.speed.max(1.0) * 2.0;
-            velocity.linear.y = (up / time.fixed_delta).clamp(-most, most);
+        velocity.linear.x = wanted.x;
+        match body.flat {
+            true => velocity.linear.y = wanted.y,
+            false => velocity.linear.z = wanted.z,
         }
     }
 }
@@ -886,6 +904,54 @@ mod tests {
             &[Vec3::new(-5.0, 0.0, 0.0).into(), 4.0.into()],
         );
         assert!(matches!(some, Data::Vector(_)));
+    }
+
+    #[test]
+    fn scripts_send_figures_and_hear_when_they_arrive() {
+        let walls = |z: f32| {
+            format!(
+                r#"(components: {{"Transform": (translation: (0, 1.5, {z})), "Collider": (shape: Box(size: (1, 3, 6)))}}),"#
+            )
+        };
+        for (file, script) in [
+            (
+                "walk.lua",
+                r#"local Walk = {}
+                function Walk:start() self.entity:walk_to(vec(5, 0, 0), 0.5) end
+                function Walk:on_arrive()
+                    self.entity:stop_walking()
+                    self.entity.name = "there " .. tostring(self.entity:walk_state().walking)
+                end
+                return Walk"#,
+            ),
+            (
+                "walk.js",
+                r#"export default class Walk extends Script {
+                    start() { this.entity.walkTo(find("Goal"), 0.5); }
+                    onArrive() {
+                        const { arrived, goal } = this.entity.walkState();
+                        this.entity.name = `there ${!(arrived && goal.x === 5)}`;
+                    }
+                }"#,
+            ),
+        ] {
+            let mut app = game(&format!(
+                r#"{FLOOR}{}(name: Some("Goal"), components: {{"Transform": (translation: (5, 0, 0))}}),
+                (name: Some("Walker"), components: {{
+                    "Transform": (translation: (-5, 0, 0)), "Scripts": [(file: "{file}")],
+                }}),"#,
+                walls(0.0)
+            ));
+            let mut files = app.world.resource_mut::<real_script::ScriptFiles>();
+            files.set(file, script);
+            let walker = named(&mut app, "Walker");
+            wait(&mut app, 5.0);
+            assert_eq!(
+                app.world.get::<Name>(walker).unwrap().as_str(),
+                "there false"
+            );
+            assert!(place(&app, walker).distance(Vec3::X * 5.0) < 0.7);
+        }
     }
 
     #[test]

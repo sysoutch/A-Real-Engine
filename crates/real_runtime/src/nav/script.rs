@@ -193,9 +193,15 @@ fn functions(api: &mut ScriptApi) {
         }
         Ok(())
     })
-    .method("walk_state", "", "All about an object that walks, or nil without a NavAgent: a table with `walking`, `arrived`, `searching` while its way is worked out, `reachable`, `paused`, `crossing` while it is on a link, `left` in meters, `velocity`, and `points`, the corners that are still ahead", |world, entity, _| {
+    .method("walk_state", "", "All about an object that walks, or nil without a NavAgent: a table with `walking`, `arrived`, `searching` while its way is worked out, `reachable`, `paused`, `crossing` while it is on a link, `goal`, the place it goes to, `left` in meters, `velocity`, and `points`, the corners that are still ahead", |world, entity, _| {
         Ok(state(world, entity).map(|state| {
+            let goal = match state.goal() {
+                Goal::None => None,
+                Goal::Place(place) => Some(place),
+                Goal::Object(object) => world.get::<GlobalTransform>(object).map(GlobalTransform::translation),
+            };
             map([
+                ("goal", goal.into()),
                 ("walking", state.is_walking().into()),
                 ("arrived", state.has_arrived().into()),
                 ("searching", state.is_searching().into()),
