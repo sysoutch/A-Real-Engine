@@ -1351,6 +1351,63 @@ fn ground_is_made_and_shaped() {
 }
 
 #[test]
+fn figures_find_their_way() {
+    let (_folder, mut hands) = empty_project("walking");
+    hands.ok(
+        "objects_create",
+        json!({ "objects": [
+            { "name": "Floor", "kind": "Cube", "position": [40, -0.5, 0], "scale": [12, 1, 12] },
+            { "name": "Tower", "kind": "Cube", "position": [42, 1, -4], "scale": [4, 2, 4] },
+            { "name": "Wall", "kind": "Cube", "position": [40, 1, 3], "scale": [1, 2, 6] },
+            { "name": "Goal", "position": [44, 0, 4] },
+            { "name": "Guard", "kind": "Capsule", "position": [36, 1, 4] },
+        ]}),
+    );
+    let problem = hands.run(
+        "nav_agent",
+        json!({ "objects": ["Guard"], "follow": "Nobody" }),
+    );
+    assert!(problem.unwrap_err().contains("Nobody"));
+    let made = hands.ok(
+        "nav_agent",
+        json!({ "objects": ["Guard"], "follow": "Goal", "speed": 5, "slope": 30 }),
+    );
+    assert!(made.contains("CharacterController"), "{made}");
+    let shown = hands.ok("nav_show", json!({ "agent": "Guard" }));
+    assert!(shown.contains("0.8 m wide"), "{shown}");
+
+    let ask = json!({ "from": "Guard", "to": "Goal" });
+    let way = hands.ok("nav_path", ask.clone());
+    assert!(way.contains("yellow"), "{way}");
+    let up = json!({ "from": "Guard", "to": [42, 2, -4] });
+    let way = hands.ok("nav_path", up.clone());
+    assert!(way.contains("NO WAY"), "{way}");
+    let far = json!({ "from": "Guard", "to": [42, 9, 200] });
+    assert!(hands.run("nav_path", far).is_err());
+
+    let bad = hands.ok(
+        "nav_link",
+        json!({ "from": [38, 0, -4], "to": [60, 2, -4] }),
+    );
+    assert!(bad.contains("`to`"), "{bad}");
+    let ladder = json!({ "from": [38, 0, -4], "to": [41.5, 2, -4], "kind": "climb" });
+    assert!(hands.ok("nav_link", ladder).contains("by themselves"));
+    let way = hands.ok("nav_path", up);
+    assert!(way.contains("yellow"), "{way}");
+
+    // In the game the guard gets there.
+    hands.ok("game_start", json!({}));
+    hands.robot.wait(300);
+    let way = hands.ok("nav_path", ask);
+    assert!(way.contains("The way is"), "{way}");
+    let live = hands.robot.workspace().shown();
+    let mut agents = live.app.world.query::<&real_nav::NavState>();
+    assert!(agents.single(&live.app.world).unwrap().has_arrived());
+    hands.ok("game_stop", json!({}));
+    assert!(hands.ok("nav_show", json!({ "on": false })).contains("not"));
+}
+
+#[test]
 fn things_are_made_to_melt() {
     let (_folder, mut hands) = empty_project("melting");
     let made = hands.ok(

@@ -48,6 +48,7 @@ mod theme;
 mod thumbs;
 mod urage;
 mod via;
+mod walking;
 mod widgets;
 mod workspace;
 

@@ -48,6 +48,19 @@ impl Default for NavLink {
     }
 }
 
+impl NavLink {
+    /// The way of a figure from the beginning at `from` to the end at `to`, for
+    /// showing it. In a flat world jumps are straight.
+    pub fn course(&self, from: Vec3, to: Vec3, flat: bool) -> Vec<Vec3> {
+        let kind = if flat { LinkKind::Walk } else { self.kind };
+        let points = if kind == LinkKind::Walk { 1 } else { 40 };
+        let part = |point: i32| point as f32 / points as f32;
+        (0..=points)
+            .map(|point| kind.at(from, to, self.height, part(point)))
+            .collect()
+    }
+}
+
 impl LinkKind {
     /// Where a figure is after a `part` of the way, from 0 to 1.
     pub(crate) fn at(self, from: Vec3, to: Vec3, height: f32, part: f32) -> Vec3 {

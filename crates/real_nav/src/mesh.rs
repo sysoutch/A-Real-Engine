@@ -468,6 +468,66 @@ impl Mesh {
         cells.sum::<usize>() as f32 * self.cell * self.cell
     }
 
+    /// Where the ground that figures can walk on ends, as lines in the world,
+    /// for showing it. `layer` is the Z of a flat world.
+    pub fn rims(&self, layer: f32, mut add: impl FnMut(Vec3, Vec3)) {
+        for (slot, placed) in self.tiles.iter().enumerate() {
+            for (index, rect) in placed.tile.rects.iter().enumerate() {
+                let id = RectId::new(slot, index as u16);
+                let gates: Vec<Gate> = self.gates(id).collect();
+                for side in 0..4 {
+                    let across = side % 2;
+                    let along = 1 - across;
+                    let edge = match side {
+                        0 | 1 => rect.high[across],
+                        _ => rect.low[across],
+                    };
+                    let place = |cell: u8| {
+                        let mut cells = [edge; 2];
+                        cells[along] = cell;
+                        self.corner(placed.at, cells)
+                    };
+                    let is_open = |cell: u8| {
+                        let middle = (place(cell)[along] + place(cell + 1)[along]) * 0.5;
+                        let mut there = gates.iter().filter(|gate| gate.side == side);
+                        there.any(|gate| gate.a[along] < middle && middle < gate.b[along])
+                    };
+                    let up = |at: Vec2| {
+                        let hair = self.cell * 0.02;
+                        let (low, high) = self.area(id);
+                        let inside = at.clamp(low + hair, high - hair);
+                        let place = Vec3::new(at.x, self.height(id, inside), at.y);
+                        self.figure.stand_up(place, layer)
+                    };
+                    // Pieces that go on straight become one line.
+                    let mut line: Option<(Vec3, Vec3)> = None;
+                    for cell in rect.low[along]..rect.high[along] {
+                        if is_open(cell) {
+                            line.take().into_iter().for_each(|(a, b)| add(a, b));
+                            continue;
+                        }
+                        let (a, b) = (up(place(cell)), up(place(cell + 1)));
+                        line = Some(match line {
+                            Some((from, to))
+                                if (to - from)
+                                    .normalize_or_zero()
+                                    .dot((b - a).normalize_or_zero())
+                                    > 0.9999 =>
+                            {
+                                (from, b)
+                            }
+                            before => {
+                                before.into_iter().for_each(|(a, b)| add(a, b));
+                                (a, b)
+                            }
+                        });
+                    }
+                    line.into_iter().for_each(|(a, b)| add(a, b));
+                }
+            }
+        }
+    }
+
     /// The whole mesh as pieces of the ground, in the world, for showing it.
     /// What is even is one piece. `layer` is the Z of a flat world.
     pub fn quads(&self, layer: f32, mut add: impl FnMut(Quad)) {

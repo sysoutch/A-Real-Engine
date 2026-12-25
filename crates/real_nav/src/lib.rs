@@ -88,7 +88,8 @@ pub fn link_of(link: &NavLink, place: &GlobalTransform) -> Link {
     }
 }
 
-fn find_links(mut nav: ResMut<Nav>, links: Query<(&NavLink, &GlobalTransform)>) {
+/// Tells the navigation about all links of the world.
+pub fn find_links(mut nav: ResMut<Nav>, links: Query<(&NavLink, &GlobalTransform)>) {
     if nav.is_used() {
         let links = links.iter().map(|(link, place)| link_of(link, place));
         nav.set_links(links.collect());

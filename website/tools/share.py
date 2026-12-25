@@ -113,6 +113,7 @@ GUIDES = {
     "landscape": ("Landscapes", "clips/skies", (0.1, 0.0, 0.516)),
     "terrain": ("Ground to dig in", "img/docs/terrain", (0.02, 0.0, 0.62)),
     "melting": ("Rock that melts", "img/docs/melt-beam", (0.1, 0.0, 0.7)),
+    "walking": ("Figures that find their way", "clips/docs/crowd", (0.15, 0.05, 0.8)),
     "shaders": ("Shaders", "img/docs/own-shaders", (0.1, 0.05, 0.7)),
     "worlds": ("Worlds from text", "img/worlds", (0.22, 0.13, 0.56)),
     "interface": ("User interfaces", "clips/docs/menu", (0.19, 0.0, 0.81)),

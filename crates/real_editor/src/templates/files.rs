@@ -34,6 +34,7 @@ const SCRIPTS: &[(&str, &str)] = scripts![
     "shoot",
     "shoot_2d",
     "sign",
+    "slime",
     "step",
     "switch_view",
     "touch",

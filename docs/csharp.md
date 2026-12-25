@@ -66,7 +66,7 @@ All [script functions](script-api.md) exist with C# names:
 | `print(…)` | `Print(…)` or `Console.WriteLine(…)` |
 
 Functions that a script can have: `Start`, `Update`, `FixedUpdate`, `OnTouch`,
-`OnLeave`, `OnClick`, `OnChange`, `OnToggle`, `OnChoose`, `OnType`, `OnSubmit`,
+`OnLeave`, `OnArrive`, `OnClick`, `OnChange`, `OnToggle`, `OnChoose`, `OnType`, `OnSubmit`,
 `OnClose`, `OnAnimationEnd` and `Reloaded`.
 
 `Send` also reaches scripts in other languages, and the other way round. In Lua

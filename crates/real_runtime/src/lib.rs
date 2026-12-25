@@ -25,7 +25,7 @@ pub use footsteps::{Footsteps, StepGround};
 pub use material::MaterialFile;
 pub use melt::{Aim, MeltWeapon, MeltWeaponKind};
 pub use model::{add_model, full_name, low_poly_name, MeshCollider, MeshShape};
-pub use nav::look_at_scene;
+pub use nav::{look_at_scene, stand_in_scene};
 pub use pack::{
     open_pack, open_pack_bytes, pack_of_program, read_pack, write_pack, Files, COMPILED_FOLDER,
     PACK_END,

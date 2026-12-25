@@ -561,8 +561,16 @@ pub fn look_at_scene(world: &mut World) {
             around.gather(&mut nav, &solids, Some(&seen), now);
         },
     );
-    if let Err(error) = looked {
+    let linked = world.run_system_cached(real_nav::find_links);
+    if let Err(error) = looked.and(linked) {
         log::error!("could not look at what is solid: {error}");
+    }
+}
+
+/// Finds out how agents stand on the ground in a world that does not play.
+pub fn stand_in_scene(world: &mut World) {
+    if let Err(error) = world.run_system_cached(stand) {
+        log::error!("could not look at the agents: {error}");
     }
 }
 
