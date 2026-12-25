@@ -393,6 +393,47 @@ mod tests {
         assert!(after >= before, "the steps go on: {before} {after}");
     }
 
+    /// The example in the guide does what it says.
+    #[test]
+    fn the_script_of_the_guide_runs_to_all_sides() {
+        real_engine::show_log();
+        let guide = include_str!("../../../docs/2d.md").replace("\r\n", "\n");
+        let scripts = guide.split("```lua\n").skip(1);
+        let mut scripts = scripts.filter_map(|part| part.split("```").next());
+        let script = scripts.find(|script| script.contains("play_toward"));
+        let script = script.unwrap();
+        let mut app = App::new();
+        app.insert_resource(real_audio::Audio::silent());
+        let clips = ["idle", "run"].map(|name| {
+            ["down", "right", "up", "left"].map(|way| format!("(name: \"{name} {way}\"),"))
+        });
+        let scene = format!(
+            r#"(version: 1, entities: [(components: {{ "Scripts": [(file: "hero.lua")],
+            "Sprite": (), "SpriteAnimation": (columns: 4, clips: [{}]) }})])"#,
+            clips.as_flattened().concat()
+        );
+        let files = [
+            ("project.ron", "(main_scene: \"a.scene.ron\")"),
+            ("a.scene.ron", &scene),
+            ("hero.lua", script),
+        ];
+        let files = files.map(|(name, text)| (name.to_string(), text.as_bytes().to_vec()));
+        crate::add_files(&mut app, files.into()).unwrap();
+        let mut play = |key: KeyCode, down: bool| {
+            app.world.resource_mut::<Input>().set_key(key, down);
+            app.tick(0.1);
+            app.tick(0.1);
+            let mut heroes = app.world.query::<(&SpriteAnimation, &Transform)>();
+            let (sprite, place) = heroes.single(&app.world).unwrap();
+            (sprite.clip.clone(), place.translation)
+        };
+        let (clip, place) = play(KeyCode::KeyD, true);
+        assert_eq!(clip, "run right");
+        assert!(place.x > 0.3, "{place}");
+        assert_eq!(play(KeyCode::KeyD, false).0, "idle right");
+        assert_eq!(play(KeyCode::KeyW, true).0, "run up");
+    }
+
     /// Something solid that an animation moves takes along what is on it.
     #[test]
     fn animations_carry() {

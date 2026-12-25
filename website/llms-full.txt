@@ -769,23 +769,26 @@ Says how the model that model_generate makes is coming along, and shows the pict
 
 ## sprite_get
 
-Sprites that are made from 3D models. Each is a recipe, sprites/<name>.sprite.ron, that says how a model is photographed; the images and a prefab are made from it, again after every change. Without a name, lists the recipes and whether their images are up to date. With a name, shows the recipe with all its values, its files, and the animations of its model.
+Sprites that are made from 3D models, prefabs and objects of a scene. Each is a recipe, sprites/<name>.sprite.ron, that says how it is photographed; the images and a prefab are made from it, again after every change. Without a name, lists the recipes and whether their images are up to date. With a name, shows the recipe with all its values, its files, and the animations it can show.
 
 - `sprite`: Such as hero, or sprites/hero.sprite.ron.
 
 ## sprite_set
 
-Makes a sprite from a 3D model of the project for a 2D game, or changes how one is made, then takes the pictures and answers with them: the smooth ones above, pixel art below. Writes images/<name>.png and <name>_normal.png for 2D lights, <name>_pixel.png and <name>_pixel_normal.png for pixel art, and sprites/<name>.prefab.ron with the animations set up. Put it into the scene with objects_create and that prefab. A new sprite starts with the first animations of its model, seen from the front as the model was made: look at the pictures, then set `turn` so that it looks to the right.
+Turns any 3D object into a sprite for a 2D game: an object of the scene with everything inside it, a prefab or a model. Or changes how a sprite is made. It then takes the pictures and answers with them: the smooth ones above, pixel art below. Writes images/<name>.png and <name>_normal.png for 2D lights, <name>_pixel.png and <name>_pixel_normal.png for pixel art, and sprites/<name>.prefab.ron with the animations set up. Put it into the scene with objects_create and that prefab. A new sprite of a model starts with its first animations, seen from the front: look at the pictures, then set `turn` so that it looks to the right. One of an object stands as it does in the scene. With `directions`, turn it until it looks down (to you) and set `tilt` to about 40: the animations are then named "run down", "run down right", "run right" and so on, and scripts choose one with `play_toward("run", x, y)`. Lights, cameras, sounds, scripts and physics are never in the pictures.
 
-- `change`: Only the fields to change. All of them: (turn: 90.0 degrees, tilt: 0.0 for how far from above, height: 1.8 meters or 0 for its own, cut: 0.0 to 0.95 missing at the bottom, tint: (1.0, 1.0, 1.0), shade: 0.0 to 1.0 of painted light, show: Still | Turn(pictures: 8, pictures_per_second: 10.0) | Animations([(animation: "Run", name: "run", pictures: 8, from: 0.0, to: 1.0, speed: 1.0, looping: true)]), looks: Both | Smooth | PixelArt, pixels_per_meter: 96, pixel_art: (pixels_per_meter: 16, colors: 28, outline: true, brightness: 0.0), by_itself: true to make the images again whenever the model changes).
+- `change`: Only the fields to change. All of them: (turn: 90.0 degrees, tilt: 0.0 for how far from above, height: 1.8 meters or 0 for its own, cut: 0.0 to 0.95 missing at the bottom, tint: (1.0, 1.0, 1.0), shade: 0.0 to 1.0 of painted light, show: Still | Turn(pictures: 8, pictures_per_second: 10.0) | Animations([(animation: "Run", name: "run", pictures: 8, from: 0.0, to: 1.0, speed: 1.0, looping: true)]) where prefabs also know the animations "Moving ahead" with rolling wheels and "Swaying" in the wind, directions: One | Four | Eight, looks: Both | Smooth | PixelArt, pixels_per_meter: 96, pixel_art: (pixels_per_meter: 16, colors: 28, outline: true, brightness: 0.0, palette: Automatic | Ready("PICO-8") | File("palettes/own.hex"), dither: Off | Checks | Pattern | Scattered, dithering: 0.0 to 1.0 how much, calm: true to take away single pixels), by_itself: true to make the images again whenever the object changes).
+- `in_its_place`: Also put the sprite where `object` is in the scene, at the same size and with the same name. The 3D object goes; undo brings it back. Only if the user wants that.
 - `make`: Take the pictures now. True if left out.
-- `model`: A model of the project, such as models/hero.glb. Needed for a new sprite.
+- `model`: A model or prefab of the project, such as models/hero.glb or prefabs/car.prefab.ron. A new sprite needs this or `object`.
+- `object`: An object of the scene, by its number or name. If it is more than a prefab or a model, the sprite keeps a copy of it in sprites/<name> 3D.prefab.ron. Call it again with this to follow changes in the scene.
+- `palette`: The colors of the pixel art: Automatic, a ready-made palette (PICO-8, Game Boy and others: a wrong name lists them), a file in palettes/, or the path of a picture or a file with colors (.hex, .gpl, .pal, .txt), which is taken into the project.
 - `replace`: Also replace images of the same name that the recipe did not make, or that somebody painted on. Only if the user agrees.
 - `sprite`, needed: The name of the sprite. A new one is made if there is none.
 
 ## sprite_make
 
-Takes the pictures of a sprite again, for example after its model changed. Without a name, does it for all sprites whose images are not up to date.
+Takes the pictures of a sprite again, for example after its model or prefab changed. Without a name, does it for all sprites whose images are not up to date.
 
 - `replace`: Also replace images that somebody painted on. Only if the user agrees.
 - `sprite`
@@ -2999,6 +3002,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object:look_at(place)`: Turns towards a place in the world
 - `object:play(animation, [options])`: Changes to an animation of the object or of what belongs to it. Does nothing if it is playing already. Options: `fade` in seconds, `speed`, `loop` and `restart`
 - `object:play_over(animation, [options])`: Plays an animation on top of the current one, such as waving while walking. Options: `part` (only move this part of the model and what hangs on it), `fade`, `speed` and `loop`
+- `object:play_toward(animation, x, y, [options])`: Changes to the pictures of an animation that look to where the object goes, for sprites made with 4 or 8 sides: `play_toward("run", 1, 0)` plays "run right". With 0, 0 it keeps looking to the same side. The name of a sprite without animations is "". Options: `speed`
 - `object:push(impulse)`: Gives a body a single push. Heavier ones move less
 - `object:remove(component)`: Takes a component away
 - `object:set(component, [changes])`: Changes some settings of a component, and adds it if it is missing: `object:set("PointLight", { intensity = 5 })`
@@ -3173,6 +3177,7 @@ object.keep(): void
 object.lookAt(place: Vector): void
 object.play(animation: string, options?: { fade?: number; speed?: number; loop?: boolean; restart?: boolean }): void
 object.playOver(animation: string, options?: { part?: string; fade?: number; speed?: number; loop?: boolean }): void
+object.playToward(animation: string, x: number, y: number, options?: { speed?: number }): void
 object.push(impulse: Vector): void
 object.remove(component: string): void
 object.set(component: string, changes?: Record<string, unknown>): void
@@ -3235,7 +3240,7 @@ URage Now paints the picture, builds the model and takes the light out of its
 colors, makes a clean mesh with fewer faces, and a low-poly version. This takes
 several minutes. You can close the window and go on working. In the end,
 `models/name.glb` and `models/name_low.glb` are in the project, standing on their
-zero point, and **Make a sprite** or **Put into the scene** goes on from there.
+zero point, and **Turn into 2D** or **Put into the scene** goes on from there.
 
 - Only one thing is made at a time. If URage Now works on something else, the
   editor waits.
@@ -3631,40 +3636,110 @@ also the attribute `data-style` of the `<html>` element.
 
 The pictures of the platformer are photos of 3D models. That way they all have
 the same light, any angle can be taken again, and normal maps come for free.
-The editor does the same for your game, without any other program.
+The editor does the same with every object of your game: a model, a prefab, or
+something in a scene with all that is inside it, also cars, ships and trees that
+the engine makes itself.
 
-![The window for a sprite, with the smooth picture, the normal map and the pixel art](https://arealengine.com/img/docs/sprite-recipe.webp "A model of a character with its animations, as a smooth picture, a normal map and pixel art.")
+![The menu of an object in the hierarchy, with Turn into 2D](https://arealengine.com/img/docs/sprite-menu.webp "Any object of a scene can become a sprite.")
 
-Right-click a model in the assets and choose Make a sprite…, or choose Add, New
-sprite from a model…. The left side shows the result while you change it:
+Right-click an object in the hierarchy or in the scene, or a model or prefab in
+the assets, and choose **Turn into 2D…**. In the assets, **Add > Turn something
+into 2D…** shows all of them to choose from. Lights, cameras, sounds, scripts and
+physics are left out. The left side shows the result while you change it:
 
-- **Model**: which side is seen (drag the picture to turn it), how far from
-  above, how tall it is in the game, and how much is cut off at the bottom,
-  such as the trunk of a bush.
-- **Movement**: one picture, a full turn such as for a coin, or animations of
-  the model, each with its own number of pictures. Scripts start them by name.
+![The window for a sprite, with the smooth picture, the normal map and the pixel art](https://arealengine.com/img/docs/sprite-recipe.webp "A truck from a scene, as a smooth picture, a normal map and pixel art.")
+
+- **Object**: which side is seen (drag the picture to turn it), whether the game
+  looks from the side, at an angle or from above, how tall it is in the game, and
+  how much is cut off at the bottom, such as the trunk of a bush.
+- **Movement**: one picture, a full turn such as for a coin, or animations, each
+  with its own number of pictures. Scripts start them by name. Prefabs also have
+  **Moving ahead**, which rolls wheels and turns propellers, and **Swaying** for
+  trees in the wind and ships on the waves. **4 sides** and **8 sides** make all of
+  that for every direction, see below.
 - **Look**: the smooth picture, pixel art or both, how many pixels a meter has,
   a tint, and how much light and shadow is painted into the picture. With 0,
   only the 2D lights of the game give it shape.
-- **Pixel art**: pixels per meter, the number of colors, brightness, and the
-  dark line around it. Use the same pixels per meter for the whole game.
+- **Pixel art**: pixels per meter, the colors, brightness, and the dark line
+  around it. Use the same pixels per meter for the whole game.
 
-Make images writes `images/hero.png`, `hero_normal.png`, `hero_pixel.png` and
+**Make images** writes `images/hero.png`, `hero_normal.png`, `hero_pixel.png` and
 `hero_pixel_normal.png`, and the prefab `sprites/hero.prefab.ron` with its size
-and animations set up. Put into the scene adds that prefab.
+and animations set up. **Put into the scene** adds that prefab.
 
-The settings are kept in `sprites/hero.sprite.ron`. When the model or a setting
-changes, the assets show the sprite as outdated until its images are made
-again. With Automatic switched on, that happens on its own. Scenes follow,
-because they use the prefab, and what you added to the prefab stays. An image
-that you painted on is never replaced without asking.
+If you came from an object of the scene, there is also **Put in its place**. The
+sprite then stands where the object is, as large as it is, and faces the camera of
+a 2D game. It keeps the name and the scripts. What only works in 3D goes, such as
+physics, and the window says what that was. Undo brings the object back.
+
+The settings are kept in `sprites/hero.sprite.ron`. When the model, the prefab,
+one of its materials or a setting changes, the assets show the sprite as outdated
+until its images are made again. With **Automatic** switched on, that happens on
+its own. Scenes follow, because they use the prefab, and what you added to the
+prefab stays. An image that you painted on is never replaced without asking.
+
+An object that is no prefab or model of its own is saved as a copy beside the
+recipe, `sprites/hero 3D.prefab.ron`. The pictures follow this copy, not the object
+in the scene. After changing the object there, choose **Copy it again**.
+
+### To all sides
+
+![A figure that runs to eight sides, smooth and in pixel art](https://arealengine.com/img/docs/sprite-sides.webp "One recipe with 8 sides. Each side has all pictures of the animation.")
+
+Games that are seen from above or at an angle need every animation to several
+sides. Choose **4 sides** or **8 sides**, and turn the object until it looks at
+you: that is *down*. The arrows below the picture show the others. An animation
+`run` becomes `run down`, `run right`, `run up left` and so on, and
+`play_toward` chooses the one that fits:
+
+```lua
+local Hero = { speed = 4 }
+
+function Hero:update(dt)
+    local x, y = input.axis("a", "d"), input.axis("s", "w")
+    local moves = x ~= 0 or y ~= 0
+    -- With 0, 0 the hero keeps looking to the same side.
+    self.entity:play_toward(moves and "run" or "idle", x, y)
+    if moves then
+        self.entity.position = self.entity.position + vec(x, y, 0):normalized() * self.speed * dt
+    end
+end
+
+return Hero
+```
+
+The steps go on when only the side changes. A sprite without animations has clips
+that are named `down`, `right` and so on. For it, the name is empty:
+`self.entity:play_toward("", x, y)`.
+
+### Palettes
+
+![A truck in six versions: smooth, with its own colors, and with four palettes](https://arealengine.com/img/docs/sprite-palettes.webp "Smooth, automatic colors, PICO-8, and Commodore 64, Night and Game Boy with a pattern.")
+
+With **Automatic**, the pixel art gets the colors that fit it best, as many as you
+want. With a fixed palette, everything in a game has the same few colors:
+
+- **Ready-made** ones are in the list, such as PICO-8, Game Boy or Meadow.
+- **From a file or picture…** takes the colors from any picture, or from a palette
+  file (`.hex`, `.gpl`, `.pal` or a list of colors in a `.txt`).
+- **Keep these colors as a palette** saves those of this sprite, so that others can
+  use them.
+
+Own palettes are in the folder `palettes` of the project. When one changes, the
+sprites that use it are outdated.
+
+**Mix colors** lets two colors take turns where the palette has none between them,
+like a chess board, in a regular pattern, or scattered. Scattered is softest, but
+flickers in animations. **Calm** takes away single pixels that only disturb.
+
+### More
 
 No model yet? With URage Now on your computer, the editor makes one from words or
-a picture, and **Make a sprite** goes on from there. See
+a picture, and **Turn into 2D** goes on from there. See
 [3D models](https://arealengine.com/docs/models.md#models-from-words-or-a-picture).
 
-An exported game contains only the images. The model stays out if nothing else
-uses it.
+An exported game contains only the images. Models, prefabs and materials that are
+only there for the pictures stay out.
 
 An assistant does the same with `sprite_set`, `sprite_make` and `sprite_get`.
 

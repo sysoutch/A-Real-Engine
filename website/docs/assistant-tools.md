@@ -371,23 +371,26 @@ Says how the model that model_generate makes is coming along, and shows the pict
 
 ## sprite_get
 
-Sprites that are made from 3D models. Each is a recipe, sprites/<name>.sprite.ron, that says how a model is photographed; the images and a prefab are made from it, again after every change. Without a name, lists the recipes and whether their images are up to date. With a name, shows the recipe with all its values, its files, and the animations of its model.
+Sprites that are made from 3D models, prefabs and objects of a scene. Each is a recipe, sprites/<name>.sprite.ron, that says how it is photographed; the images and a prefab are made from it, again after every change. Without a name, lists the recipes and whether their images are up to date. With a name, shows the recipe with all its values, its files, and the animations it can show.
 
 - `sprite`: Such as hero, or sprites/hero.sprite.ron.
 
 ## sprite_set
 
-Makes a sprite from a 3D model of the project for a 2D game, or changes how one is made, then takes the pictures and answers with them: the smooth ones above, pixel art below. Writes images/<name>.png and <name>_normal.png for 2D lights, <name>_pixel.png and <name>_pixel_normal.png for pixel art, and sprites/<name>.prefab.ron with the animations set up. Put it into the scene with objects_create and that prefab. A new sprite starts with the first animations of its model, seen from the front as the model was made: look at the pictures, then set `turn` so that it looks to the right.
+Turns any 3D object into a sprite for a 2D game: an object of the scene with everything inside it, a prefab or a model. Or changes how a sprite is made. It then takes the pictures and answers with them: the smooth ones above, pixel art below. Writes images/<name>.png and <name>_normal.png for 2D lights, <name>_pixel.png and <name>_pixel_normal.png for pixel art, and sprites/<name>.prefab.ron with the animations set up. Put it into the scene with objects_create and that prefab. A new sprite of a model starts with its first animations, seen from the front: look at the pictures, then set `turn` so that it looks to the right. One of an object stands as it does in the scene. With `directions`, turn it until it looks down (to you) and set `tilt` to about 40: the animations are then named "run down", "run down right", "run right" and so on, and scripts choose one with `play_toward("run", x, y)`. Lights, cameras, sounds, scripts and physics are never in the pictures.
 
-- `change`: Only the fields to change. All of them: (turn: 90.0 degrees, tilt: 0.0 for how far from above, height: 1.8 meters or 0 for its own, cut: 0.0 to 0.95 missing at the bottom, tint: (1.0, 1.0, 1.0), shade: 0.0 to 1.0 of painted light, show: Still | Turn(pictures: 8, pictures_per_second: 10.0) | Animations([(animation: "Run", name: "run", pictures: 8, from: 0.0, to: 1.0, speed: 1.0, looping: true)]), looks: Both | Smooth | PixelArt, pixels_per_meter: 96, pixel_art: (pixels_per_meter: 16, colors: 28, outline: true, brightness: 0.0), by_itself: true to make the images again whenever the model changes).
+- `change`: Only the fields to change. All of them: (turn: 90.0 degrees, tilt: 0.0 for how far from above, height: 1.8 meters or 0 for its own, cut: 0.0 to 0.95 missing at the bottom, tint: (1.0, 1.0, 1.0), shade: 0.0 to 1.0 of painted light, show: Still | Turn(pictures: 8, pictures_per_second: 10.0) | Animations([(animation: "Run", name: "run", pictures: 8, from: 0.0, to: 1.0, speed: 1.0, looping: true)]) where prefabs also know the animations "Moving ahead" with rolling wheels and "Swaying" in the wind, directions: One | Four | Eight, looks: Both | Smooth | PixelArt, pixels_per_meter: 96, pixel_art: (pixels_per_meter: 16, colors: 28, outline: true, brightness: 0.0, palette: Automatic | Ready("PICO-8") | File("palettes/own.hex"), dither: Off | Checks | Pattern | Scattered, dithering: 0.0 to 1.0 how much, calm: true to take away single pixels), by_itself: true to make the images again whenever the object changes).
+- `in_its_place`: Also put the sprite where `object` is in the scene, at the same size and with the same name. The 3D object goes; undo brings it back. Only if the user wants that.
 - `make`: Take the pictures now. True if left out.
-- `model`: A model of the project, such as models/hero.glb. Needed for a new sprite.
+- `model`: A model or prefab of the project, such as models/hero.glb or prefabs/car.prefab.ron. A new sprite needs this or `object`.
+- `object`: An object of the scene, by its number or name. If it is more than a prefab or a model, the sprite keeps a copy of it in sprites/<name> 3D.prefab.ron. Call it again with this to follow changes in the scene.
+- `palette`: The colors of the pixel art: Automatic, a ready-made palette (PICO-8, Game Boy and others: a wrong name lists them), a file in palettes/, or the path of a picture or a file with colors (.hex, .gpl, .pal, .txt), which is taken into the project.
 - `replace`: Also replace images of the same name that the recipe did not make, or that somebody painted on. Only if the user agrees.
 - `sprite`, needed: The name of the sprite. A new one is made if there is none.
 
 ## sprite_make
 
-Takes the pictures of a sprite again, for example after its model changed. Without a name, does it for all sprites whose images are not up to date.
+Takes the pictures of a sprite again, for example after its model or prefab changed. Without a name, does it for all sprites whose images are not up to date.
 
 - `replace`: Also replace images that somebody painted on. Only if the user agrees.
 - `sprite`

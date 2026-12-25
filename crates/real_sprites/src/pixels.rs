@@ -26,7 +26,9 @@ const FAR_APART: f32 = 0.06;
 /// this many times.
 const HUE: f32 = 3.0;
 /// And one with another hue than what it stands for looks like confetti.
-const MOTLEY: f32 = 2.0;
+const MOTLEY: f32 = 6.0;
+/// All colors of a palette with one hue are closer in it than this.
+const ONE_HUE: f32 = 260.0;
 /// A lonely pixel closer than this to those around it is a mistake of making
 /// the picture small. One further away is an eye or a button.
 const LONELY: f32 = 70.0;
@@ -57,6 +59,8 @@ struct Colors {
     /// Fixed colors rarely fit exactly, so the one that looks closest counts.
     /// Automatic ones are averages of numbers, and are compared as numbers.
     fixed: bool,
+    /// They are shades of one color, so only how bright they are counts.
+    shades: bool,
 }
 
 impl Colors {
@@ -65,12 +69,16 @@ impl Colors {
             all,
             places: Vec::new(),
             fixed,
+            shades: false,
         };
         colors.places = colors
             .all
             .iter()
             .map(|color| colors.place(*color))
             .collect();
+        let places = colors.places.iter();
+        let mut pairs = places.flat_map(|a| colors.places.iter().map(move |b| (*a, *b)));
+        colors.shades = fixed && pairs.all(|(a, b)| colors.hue(a, b) < ONE_HUE);
         colors
     }
 
@@ -94,7 +102,10 @@ impl Colors {
 
     /// How different two places look, squared.
     fn apart(&self, a: [f32; 3], b: [f32; 3]) -> f32 {
-        distance(a, b) + self.hue(a, b) * (HUE - 1.0)
+        match self.shades {
+            true => (a[0] - b[0]).powi(2),
+            false => distance(a, b) + self.hue(a, b) * (HUE - 1.0),
+        }
     }
 
     fn closest(&self, wanted: [f32; 3]) -> usize {
@@ -123,9 +134,18 @@ impl Colors {
                 continue;
             }
             let along: f32 = way.iter().zip(to).map(|(way, to)| way * to).sum();
+            let along = match self.shades {
+                // As much of it as makes it as bright.
+                true => to[0] / way[0] * long,
+                false => along,
+            };
             let share = (along / long).clamp(0.0, 0.5);
             let mixed = [0, 1, 2].map(|part| start[part] + way[part] * share);
-            let far = long * FAR_APART + self.hue(wanted, *place) * MOTLEY;
+            let stranger = match self.shades {
+                true => 0.0,
+                false => (self.hue(wanted, *place) - self.hue(wanted, start)).max(0.0),
+            };
+            let far = long * FAR_APART + stranger * MOTLEY;
             let off = self.apart(wanted, mixed) + far * share;
             if off < best.2 {
                 best = (index, share, off);
@@ -553,6 +573,25 @@ mod tests {
             assert!(share < 0.05 || !is_green(colors.all[second]), "{yellow:?}");
             assert!(!is_green(colors.line(colors.all[first])));
         }
+    }
+
+    #[test]
+    fn palettes_of_one_hue_show_how_bright_things_are() {
+        for (name, is_one) in [("Game Boy", true), ("Four grays", true), ("PICO-8", false)] {
+            let all = ready_made(name).unwrap();
+            let colors = Colors::new(all.iter().copied().map(as_numbers).collect(), true);
+            assert_eq!(colors.shades, is_one, "{name}");
+        }
+        let art = PixelArt {
+            palette: Palette::Ready("Game Boy".into()),
+            ..Default::default()
+        };
+        let blue = RgbaImage::from_fn(64, 16, |x, _| {
+            Rgba([x as u8 * 2, x as u8 * 3, 60 + x as u8 * 3, 255])
+        });
+        let made = pixel_art(&blue, (32, 8), &art);
+        let used: std::collections::BTreeSet<_> = made.pixels().map(|pixel| pixel.0).collect();
+        assert!(used.len() >= 3, "{used:?}");
     }
 
     #[test]

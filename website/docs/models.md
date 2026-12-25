@@ -46,7 +46,7 @@ URage Now paints the picture, builds the model and takes the light out of its
 colors, makes a clean mesh with fewer faces, and a low-poly version. This takes
 several minutes. You can close the window and go on working. In the end,
 `models/name.glb` and `models/name_low.glb` are in the project, standing on their
-zero point, and **Make a sprite** or **Put into the scene** goes on from there.
+zero point, and **Turn into 2D** or **Put into the scene** goes on from there.
 
 - Only one thing is made at a time. If URage Now works on something else, the
   editor waits.

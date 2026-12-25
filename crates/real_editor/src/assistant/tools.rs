@@ -785,7 +785,7 @@ fn dialog_name(dialog: &Dialog) -> &'static str {
         Dialog::Worlds => "the window for worlds made from text",
         Dialog::Tileset(_) => "what the tiles of an image do",
         Dialog::Urage => "the window for models from URage Now",
-        Dialog::Sprite => "the window for sprites made from models",
+        Dialog::Sprite => "the window for sprites made from objects",
     }
 }
 
