@@ -176,11 +176,16 @@
 <ul><li><code>as</code>: nodes if left out. markdown can be changed and given to nodes_from_markdown. One of: nodes, markdown, lua, javascript.</li><li><code>script</code>, needed: Such as scripts/player.nodes.ron, or just player.</li></ul>
 <h2 id="nodes-from-markdown">nodes_from_markdown</h2>
 <p>Makes a whole script of nodes from Markdown, which is the easiest way to write one. Bullets are steps, what is indented happens inside, headings become frames, values are written like formulas. For example:</p>
-<h1 id="coin">Coin</h1>
-<h2 id="variables">Variables</h2>
-<ul><li>worth: number = 1, shown</li></ul>
-<h2 id="is-collected">Is collected</h2>
-<ul><li>on touch - if other.name == &quot;Player&quot; - send(object: other, message: &quot;found&quot;, first: worth) - this:destroy()</li></ul>
+<div class="listing"><div class="code-head"><span>Markdown</span></div><pre tabindex="0"><code><span class="k"># Coin</span>
+
+<span class="k">## Variables</span>
+- worth: number = 1, shown
+
+<span class="k">## Is collected</span>
+- <span class="k">on</span> touch
+  - <span class="k">if</span> other.name == <span class="s">&quot;Player&quot;</span>
+    - send(object: other, message: <span class="s">&quot;found&quot;</span>, first: worth)
+    - <span class="k">this</span>:destroy()</code></pre></div>
 <p>Without <code>markdown</code> it answers with all rules. The nodes and their sockets are in nodes_catalog. All nodes of a script that exists are replaced, in one step of undo. If lines are wrong nothing is made, and the answer names them.</p>
 <ul><li><code>markdown</code>: The script. nodes_get with <code>as</code> markdown shows one that exists.</li><li><code>script</code>: Such as scripts/player.nodes.ron, or just player. The first heading if left out. Made if there is none.</li></ul>
 <h2 id="nodes-change">nodes_change</h2>

@@ -22,6 +22,21 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 - The bot that tests Coin rush failed the volcano in some builds: one step of physics earlier or later, and it died 33 times in the
   same rhythm. Even one empty resource more could cause it. It now waits a different time after each try. That the order
   of systems can shift a character by one step after it is put back to the start is still so, and not looked into.
+- Who set off before the ground around the goal was worked out could say that it had arrived up to 4 m too early, and stay there
+  (1 of 8 runs of the tests). A way now only counts as complete when nothing unknown lies closer to the goal.
+- Vehicles did not build for browsers since their clean-up came: it is left out there now, so the player can be built again.
+- Figures in a crowd all come to their goal (Taskitty 228). The test with a hundred of them failed by chance, because looking for ways
+  may take 1.5 ms of real time in each step: tests now have no such limit and go the same way each time. It hid two mistakes. Who had
+  arrived and was nudged aside stayed up to a meter away: it now steps back when nobody walks by, without a second `on_arrive`. And one in
+  200 crowds had a figure wedged for good between two that stand at their goals: these now make room for who is held up. 2400 crowds with
+  other starts all arrived, most within 40 seconds, the slowest after 68. Not looked at in a game.
+  Two sessions fixed this at the same time (see Taskitty 229 below). The walking code is the one of 228, as the other called `on_arrive` again after
+  every step back. The tests of both stay, and the crowd is looked at after 40 seconds again, as it now goes the same way each time.
+- Fixed in pathfinding (Taskitty 229): the test with a hundred agents failed in about every second or third run, and was right to. Who had arrived and was
+  pushed aside by others stayed there for good, up to a meter from its goal: now it goes back when nobody comes past. And somebody could be stuck for ever
+  between two that stand, where a few centimeters were missing: now they step aside. Two tests repeat both. The test with the crowd no longer looks after exactly 40
+  seconds, but waits until everybody is there and stays, at most 150: how long the jam lasts differs, as looking for ways has a time limit in each
+  step. Good in 600 of 600 runs on a busy computer, the slowest after 51 seconds.
 - Any object becomes a sprite (Taskitty 224, ASSET-16): "Turn into 2D…" in the menu of an object in the hierarchy and the scene, and of models
   and prefabs in the assets, opens the window that made sprites from models. Children, materials, tint, scale and objects made by components (cars, ships,
   plants, tiles) are all in the picture. A model or an unchanged prefab is used as it is; anything else is copied beside the recipe, and the window says so

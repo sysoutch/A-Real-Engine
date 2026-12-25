@@ -112,6 +112,9 @@ pub struct NavState {
     stopped: bool,
     velocity: Vec3,
     arrived: bool,
+    /// It was there, was nudged aside and takes the few steps back. For
+    /// everyone else it is still there.
+    steps_back: bool,
     unreachable: bool,
     /// Its way, lying down, and which corner is next.
     way: Vec<Corner>,
@@ -156,6 +159,7 @@ impl NavState {
             self.goal = goal;
             self.searched = None;
             self.arrived = false;
+            self.steps_back = false;
             self.unreachable = false;
         }
         self.stopped = goal == Goal::None;
@@ -182,12 +186,12 @@ impl NavState {
 
     /// It is as close to its goal as it wanted to be.
     pub fn has_arrived(&self) -> bool {
-        self.arrived
+        self.arrived || self.steps_back
     }
 
     /// It has a goal and goes there.
     pub fn is_walking(&self) -> bool {
-        self.goal != Goal::None && !self.arrived && !self.paused && !self.is_at_end()
+        self.goal != Goal::None && !self.has_arrived() && !self.paused && !self.is_at_end()
     }
 
     fn is_at_end(&self) -> bool {
@@ -196,7 +200,9 @@ impl NavState {
 
     /// Its way is still being worked out.
     pub fn is_searching(&self) -> bool {
-        self.goal != Goal::None && !self.arrived && (self.searched.is_none() || self.unfinished)
+        self.goal != Goal::None
+            && !self.has_arrived()
+            && (self.searched.is_none() || self.unfinished)
     }
 
     /// Whether there is a way to its goal. If not, it goes as close as it can.
@@ -246,7 +252,7 @@ impl Crossing {
 
 /// How long looking for ways may take in each step, in seconds. Whoever has to
 /// wait for the next one goes on where it went before.
-const BUDGET: f32 = 0.0015;
+pub(crate) const BUDGET: f32 = 0.0015;
 /// The least time between two searches of one agent.
 const PAUSE: f64 = 0.2;
 /// New ways may be shorter, so it looks again after a while.
@@ -256,6 +262,10 @@ const AHEAD_AGENTS: f32 = 1.4;
 const AHEAD_THINGS: f32 = 0.7;
 /// How fast those that touch move apart, in meters per second for each meter.
 const APART: f32 = 12.0;
+/// How far others may push one that has arrived before it walks back at once,
+/// and before it does when nobody walks by any more.
+const PUSHED: f32 = 0.6;
+const NUDGED: f32 = 0.15;
 /// Only the closest ones count.
 const MOST_OTHERS: usize = 10;
 
@@ -271,6 +281,8 @@ struct Walker {
     flat: bool,
     goal: Option<Vec3>,
     arrived: bool,
+    /// How long others have kept it from going on, from zero to one.
+    held_up: f32,
     /// Others can count on it to avoid them.
     helps: bool,
 }
@@ -367,6 +379,7 @@ pub(crate) fn think(
             flat: body.flat,
             goal: goal.filter(|goal| goal.is_finite()),
             arrived: state.arrived,
+            held_up: state.slow.max(0.0),
             helps: agent.avoid,
         });
     }
@@ -430,12 +443,20 @@ pub(crate) fn think(
         let mut look = Vec2::ZERO;
         if let Some(goal) = me.goal {
             look = flat(goal - me.place);
-            if state.arrived {
-                still_there(&nav, me, agent, state, spot, goal);
+            if state.has_arrived() {
+                // Going back while others walk by would only be in their way.
+                let calm = || {
+                    !near.around(me, me.radius + 1.0).any(|other| {
+                        let one = &walkers[other];
+                        let far = me.place.distance(one.place) - me.radius - one.radius;
+                        other != index && one.wanted != Vec2::ZERO && far < 1.0
+                    })
+                };
+                still_there(&nav, me, agent, state, spot, goal, calm);
             }
             if !state.arrived && needs_way(&nav, me, state, spot, goal, now) {
                 // At least one in every step, however slow the computer is.
-                if !searched || started.elapsed().as_secs_f32() < BUDGET {
+                if !searched || started.elapsed().as_secs_f32() < nav.budget {
                     searched = true;
                     search(&mut nav, me, state, goal, now);
                 }
@@ -457,6 +478,7 @@ pub(crate) fn think(
                     wanted = Vec2::ZERO;
                 }
                 if state.arrived {
+                    state.steps_back = false;
                     state.settled = (me.place, goal);
                 }
             }
@@ -660,11 +682,22 @@ fn still_there(
     state: &mut NavState,
     spot: Option<Spot>,
     goal: Vec3,
+    calm: impl Fn() -> bool,
 ) {
     let (place, old) = state.settled;
     let moved = goal.distance(old) > 0.3;
-    let pushed = flat(place).distance(flat(me.place)) > 0.6_f32.max(me.radius);
+    let pushed = flat(place).distance(flat(me.place)) > PUSHED.max(me.radius);
+    if !state.arrived {
+        state.steps_back &= !moved && !pushed && !state.unreachable;
+        return;
+    }
     if !moved && !pushed {
+        let from_goal = |place: Vec3| flat(place).distance(flat(old));
+        if from_goal(me.place) > from_goal(place) + NUDGED && calm() {
+            state.arrived = false;
+            state.steps_back = true;
+            state.searched = None;
+        }
         return;
     }
     let far = flat(me.place).distance(flat(goal));
@@ -942,7 +975,12 @@ fn others(
                 true => one.velocity.lerp(one.wanted, 0.6),
                 false => one.velocity,
             },
-            radius: one.radius,
+            // Two that stand a little too close together have to move apart for
+            // one that cannot get through between them. Nobody else would.
+            radius: match me.arrived && !one.arrived {
+                true => one.radius * (1.0 + 0.5 * one.held_up),
+                false => one.radius,
+            },
             // Whoever stands at its goal makes room, but not first.
             share: match (one.helps, me.arrived, one.arrived) {
                 (false, ..) => 1.0,

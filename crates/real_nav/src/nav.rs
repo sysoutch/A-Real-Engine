@@ -183,7 +183,7 @@ struct Known {
 /// Say what is solid with [`Nav::set_solid`]. Whatever changes is worked out
 /// again in the background, only around the change, and until that is done
 /// the old state counts.
-#[derive(Resource, Default)]
+#[derive(Resource)]
 pub struct Nav {
     /// Upright and flat.
     grounds: [Ground; 2],
@@ -194,6 +194,24 @@ pub struct Nav {
     /// Around what to begin.
     middles: Vec<Vec3>,
     used: bool,
+    /// How long looking for ways may take in each step, in seconds. This makes
+    /// who gets a way first depend on the computer, so tests have no limit.
+    pub(crate) budget: f32,
+}
+
+impl Default for Nav {
+    fn default() -> Self {
+        Self {
+            grounds: Default::default(),
+            known: Vec::new(),
+            links: Vec::new(),
+            links_version: 0,
+            workers: Vec::new(),
+            middles: Vec::new(),
+            used: false,
+            budget: crate::agent::BUDGET,
+        }
+    }
 }
 
 impl Nav {
@@ -615,6 +633,14 @@ impl Nav {
             return None;
         };
         let mut found = search::find(mesh, start, goal);
+        // Closer to the goal there may be ground that is not worked out yet. The
+        // way then only leads to the end of what is known.
+        let far = Vec2::new(goal.place.x - to.x, goal.place.z - to.z).length();
+        let side = Vec3::new(far, 0.0, far);
+        let nearer = squares(mesh.tile_at(to - side), mesh.tile_at(to + side));
+        let nearer: Vec<[i32; 2]> = nearer.filter(|at| !mesh.has(*at)).collect();
+        found.unknown.retain(|at| !nearer.contains(at));
+        found.unknown.splice(0..0, nearer.iter().copied());
         let ground = &self.grounds[mesh.figure.flat as usize];
         let (size, flat) = (mesh.tile_size(), mesh.figure.flat);
         found.unknown.retain(|at| {
@@ -626,6 +652,7 @@ impl Nav {
                 .around(low, low + Vec3::new(size, 0.0, size))
                 .is_empty()
         });
+        found.complete &= !found.unknown.iter().any(|at| nearer.contains(at));
         let room = MOST_TILES.saturating_sub(mesh.tiles.len());
         let asked = found.unknown.iter().take(room.min(16)).copied();
         known
@@ -731,5 +758,36 @@ impl Known {
                 self.todo.insert(at);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use real_engine::glam::Mat4;
+
+    use super::*;
+    use crate::Shape;
+
+    /// Whoever sets off before everything is worked out must not take the end
+    /// of what is known for the goal.
+    #[test]
+    fn a_goal_that_is_not_worked_out_yet_is_not_reached() {
+        let mut nav = Nav::default();
+        let floor = Solid {
+            shape: Arc::new(Shape::cuboid(Vec3::new(40.0, 1.0, 40.0))),
+            place: Mat4::from_translation(Vec3::Y * -0.5),
+        };
+        nav.set_solid(1, floor, false);
+        let index = nav.mesh_for(&Figure::default());
+        let size = nav.known[index].mesh.tile_size();
+        let start = Vec3::new(0.5, 0.0, 0.5) * size;
+        let goal = Vec3::new(size + 1.5, 0.0, 0.5 * size);
+        nav.build_now(index, vec![[0, 0]]);
+        let found = nav.find(index, start, goal).unwrap();
+        assert!(!found.complete && found.unknown.contains(&[1, 0]));
+        nav.build_now(index, vec![[1, 0]]);
+        let found = nav.find(index, start, goal).unwrap();
+        assert!(found.complete);
+        assert!(found.corners.last().unwrap().place.distance(goal) < 0.2);
     }
 }
