@@ -38,7 +38,7 @@ THINGS = {
     "palm_back": (None, 0, 4.6),
     "tree": (None, 0, 6.6, (1, 1, 1), 0.022),
     "ruin": (MODELS / "ruin.glb", 180, 3.9, (1, 1, 1), 0.016),
-    "ruin_back": (MODELS / "ruin.glb", 270, 3.0, (1, 1, 1), 0.016),
+    "ruin_back": (MODELS / "ruin.glb", 325, 3.0, (1, 1, 1), 0.016),
     "leafy": (None, 0, 4.8, (1, 1, 1), 0.022),
     "pine": (None, 0, 5.3),
     "rock": (RUSH / "rock.glb", 0, 0.9),
@@ -133,7 +133,7 @@ def without_plate(picture):
 
 def mended(name, small):
     """Small repairs by hand, where a few pixels have to show much: no gaps in
-    the edges of crates and spikes, and eyes for the crab."""
+    the edges of crates and spikes, whole legs for the brazier, and eyes for the crab."""
     dots = small.load()
     if name in ("crate", "spikes"):
         for x in range(small.width):
@@ -141,6 +141,13 @@ def mended(name, small):
             for y in range(rows[0], rows[-1]) if rows else ():
                 if not dots[x, y][3]:
                     dots[x, y] = dots[x, y - 1]
+    if name == "brazier":
+        # Between the bowl and the stones: how far the legs are from the middle one.
+        for y, far in zip(range(7, 13), (3, 3, 2, 2, 2, 3)):
+            for x in range(small.width):
+                leg = x == 6 or abs(x - 6) == far
+                color = ((92, 58, 40), (70, 52, 42), (46, 32, 27))[(x > 5) + (x > 6)]
+                dots[x, y] = (*color, 255) if leg or (y == 10 and abs(x - 6) < far) else (0, 0, 0, 0)
     if name == "crab":
         for x in range(small.width):
             top = next((y for y in range(small.height) if dots[x, y][3]), small.height)
