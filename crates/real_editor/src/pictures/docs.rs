@@ -695,6 +695,8 @@ fn clean_up(robot: &mut Robot, folder: &Path) -> Done {
     let cannon = find_by_name(&robot.workspace().document, "Cannon").ok_or("no cannon")?;
     robot.workspace().select(cannon, false);
     robot.open_clean_up(crate::clean::Target::Objects(vec![cannon]))?;
+    // It fades in first.
+    robot.wait(40);
     robot.save_picture(&folder.join("clean-up.png"))?;
     robot.workspace().dialog = None;
     robot.wait(2);

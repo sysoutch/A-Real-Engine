@@ -5,6 +5,11 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-25
 
+- Version 0.5.0 is prepared, not released (Taskitty 221): release notes, installer, and all eight games back on the website with the new objects, built anew.
+  Each was played in Chrome as a phone, with WebGPU and WebGL, and looked at: no complaints, 133 to 144 pictures a second on the RTX 3090.
+  The front page shows what is new: nodes, painted levels, sprites from any object, things from numbers, pathfinding, models built by an assistant,
+  clean-up and updates. All its pictures and clips, and those of the guides, are taken anew. The updater and the installer script did not change since
+  their tests on the same day, so those were not repeated.
 - The window "New model" has three ways (Taskitty 218): what is built in, found by words and put into the scene with a click; a request for the
   user's assistant, with a picture, height, detail and moving parts; and URage Now last, which can also paint the picture for the assistant. It is always there now,
   not only while URage Now runs. While an assistant builds, the window shows the model and its low-poly version grow beside the picture.

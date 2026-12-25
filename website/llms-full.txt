@@ -1,6 +1,6 @@
 # A Real Engine
 
-> A free, open source game engine for 2D and 3D games. It has an editor for Windows, scripts in Lua and C#, and games that run on Windows and in browsers (WebGPU or WebGL2). It is written in Rust under the MIT license. An AI assistant can build and play games in the open editor through its MCP server.
+> A free, open source game engine for 2D and 3D games. It has an editor for Windows, scripts in Lua, JavaScript, TypeScript or C# or made of nodes without code, and games that run on Windows and in browsers (WebGPU or WebGL2). It is written in Rust under the MIT license. An AI assistant can build and play games in the open editor through its MCP server.
 
 ---
 
@@ -1739,13 +1739,12 @@ shown in `.js` files too, write `// @ts-check` at the top.
 
 # Games written for three.js
 
-Scripts written for [three.js](https://threejs.org) run in the engine (new after
-version 0.4.1). Their
+Scripts written for [three.js](https://threejs.org) run in the engine. Their
 meshes, lights and cameras become objects of the engine, which draws them on
 computers, on phones and in browsers. There is no web page around it, and
 nothing to install.
 
-![A figure with a yellow cap on a floating island with trees, flowers and gold coins](https://arealengine.com/img/docs/sky-garden.webp "Sky garden, a small game written for three.js.")
+![A figure in a red sweater on a floating island with trees, flowers and gold coins](https://arealengine.com/img/docs/sky-garden.webp "Sky garden, a small game written for three.js.")
 
 `games/three_js` is the game in the picture. `cargo run -p real_demos --example
 sky_garden` plays it.

@@ -111,7 +111,7 @@ const about = (id) => {
 
 // Search engines show a little more than one line.
 const described = (id) =>
-  id ? `${about(id)} A guide to A Real Engine, the free game engine for 2D and 3D.` : "Guides for A Real Engine, a free game engine for 2D and 3D: first steps, Lua and C# scripts, models, animation, landscapes, menus, and work with an AI assistant.";
+  id ? `${about(id)} A guide to A Real Engine, the free game engine for 2D and 3D.` : "Guides for A Real Engine, a free game engine for 2D and 3D: first steps, scripts with and without code, models, animation, landscapes, menus, and work with an AI assistant.";
 
 const escape = (text) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -548,7 +548,7 @@ const online = [...playing.matchAll(/\n  (\w+): \{ name: /g)].map(([, id]) => id
   if (page !== read(front)) writeFileSync(front, page);
 }
 
-const summary = `A free, open source game engine for 2D and 3D games. It has an editor for Windows, scripts in Lua and C#, and games that run on Windows and in browsers (WebGPU or WebGL2). It is written in Rust under the MIT license. An AI assistant can build and play games in the open editor through its MCP server.`;
+const summary = `A free, open source game engine for 2D and 3D games. It has an editor for Windows, scripts in Lua, JavaScript, TypeScript or C# or made of nodes without code, and games that run on Windows and in browsers (WebGPU or WebGL2). It is written in Rust under the MIT license. An AI assistant can build and play games in the open editor through its MCP server.`;
 writeFileSync(join(site, "llms.txt"), `# A Real Engine
 
 > ${summary}
@@ -619,7 +619,7 @@ const homeData = (html) => {
       license: "https://opensource.org/license/mit",
       image: `${home}img/share.jpg`,
       screenshot: [`${home}img/editor.webp`, `${home}img/hub.webp`, `${home}img/coin-rush.webp`],
-      featureList: ["2D and 3D scenes", "Editor", "Lua and C# scripts", "Games in the browser with WebGPU and WebGL2", "MCP server for AI assistants", "Physics", "Animation", "2D lights and shadows", "Water, grass, snow and roads"],
+      featureList: ["2D and 3D scenes", "Editor", "Lua, JavaScript, TypeScript and C# scripts", "Visual scripting with nodes", "Tilemaps", "Pathfinding", "Models from code", "2D sprites from 3D objects", "Games in the browser with WebGPU and WebGL2", "MCP server for AI assistants", "Physics", "Animation", "2D lights and shadows", "Water, grass, snow and roads"],
       author: { "@id": maker["@id"] },
       sameAs: "https://github.com/sysoutch/A-Real-Engine",
     },

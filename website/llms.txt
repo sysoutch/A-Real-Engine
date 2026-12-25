@@ -1,10 +1,10 @@
 # A Real Engine
 
-> A free, open source game engine for 2D and 3D games. It has an editor for Windows, scripts in Lua and C#, and games that run on Windows and in browsers (WebGPU or WebGL2). It is written in Rust under the MIT license. An AI assistant can build and play games in the open editor through its MCP server.
+> A free, open source game engine for 2D and 3D games. It has an editor for Windows, scripts in Lua, JavaScript, TypeScript or C# or made of nodes without code, and games that run on Windows and in browsers (WebGPU or WebGL2). It is written in Rust under the MIT license. An AI assistant can build and play games in the open editor through its MCP server.
 
 - Website: https://arealengine.com/
 - Source code: https://github.com/sysoutch/A-Real-Engine
-- Games to try in a browser: https://arealengine.com/play/glyph_mine/, https://arealengine.com/play/meltdown/
+- Games to try in a browser: https://arealengine.com/play/coin_rush/, https://arealengine.com/play/platformer/, https://arealengine.com/play/glyph_mine/, https://arealengine.com/play/meltdown/, https://arealengine.com/play/gem_digger/, https://arealengine.com/play/car_maker/, https://arealengine.com/play/ship_maker/, https://arealengine.com/play/landscape/
 - The engine is young. Android, Linux, macOS and iOS are planned and do not work yet. C# scripts do not run in browsers yet; Lua does.
 
 ## Guides

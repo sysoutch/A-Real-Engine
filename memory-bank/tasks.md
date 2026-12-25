@@ -11,15 +11,14 @@ Task IDs are stable: use them in progress notes and session briefs.
 Decided by the owner on 2026-12-25. The release waits for all of these (numbers from Taskitty):
 
 - [x] New objects from code instead of the models of Hunyuan3D, in the presets and all games, with toppings to choose for platforms (214)
-- [ ] Visual scripting (185)
 - [x] Visual scripting (185), also from Markdown by an AI (222)
 - [x] Clean-up of models: inner faces, welding, fewer draw calls (220)
 - [x] 2D images and pixel art of the games taken anew from the new objects (223)
-- [ ] "Turn into 2D" for any object of a scene, smooth or as pixel art (224)
+- [x] "Turn into 2D" for any object of a scene, smooth or as pixel art (224)
 - [x] "New model" leads from words or a picture to a model that the assistant builds from code; URage Now comes last (218, after 214)
 - [x] Updates from within the editor (204)
 - [x] Tilemaps (199) and pathfinding (200)
-- [ ] The six games back on the website, new pictures and clips (221), all tests, release notes
+- [x] The six games back on the website (locally), new pictures and clips (221), all tests, release notes, installer
 
 After it, a small 0.5.1 tries the first real update.
 
