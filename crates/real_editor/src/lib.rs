@@ -48,6 +48,7 @@ mod templates;
 mod tests;
 mod theme;
 mod thumbs;
+mod updates;
 mod urage;
 mod via;
 mod widgets;
@@ -77,7 +78,9 @@ pub fn run_alone() {
 /// saves one part of them only: `--shot <folder> replacer`. `--tools <file>`
 /// writes the page about the assistant's tools. `--export <project folder>
 /// <folder>` writes the project as a game for Windows without opening a
-/// window, and with `web` as a last word as one for browsers.
+/// window, and with `web` as a last word as one for browsers. `--updated` is
+/// what the installer opens the editor with after an update: the project that
+/// was open before opens again.
 pub fn run(setup: fn(&mut App)) {
     HAS_OWN_RUST.store(true, Ordering::Relaxed);
     start(setup);
@@ -111,6 +114,11 @@ fn start(setup: fn(&mut App)) {
                 export::export(&project, target, Path::new(folder))
             })
             .map(|export| println!("{}", export.summary())),
+        ["--updated"] => {
+            let note = real_mcp::Update::read();
+            let project = note.and_then(|note| note.project);
+            open(setup, project.as_deref().map(Path::new))
+        }
         [project] => open(setup, Some(Path::new(project))),
         [] => open(setup, None),
         _ => Err(

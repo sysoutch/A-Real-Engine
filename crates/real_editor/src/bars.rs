@@ -74,6 +74,15 @@ impl Workspace {
         egui::Popup::menu(&assistant).show(|ui| self.assistant_menu(ui));
 
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            let updates = self.updates.clone();
+            let roomy = ui.ctx().content_rect().width() >= ROOMY;
+            let updates = &mut updates.borrow_mut();
+            if crate::updates::sign(ui, updates, roomy, &mut self.spots) {
+                self.go(Next::Update);
+            }
+            if updates.has_sign() {
+                ui.add_space(8.0);
+            }
             let words = |text: &str, color| egui::RichText::new(text).size(BODY).color(color);
             let name = format!(
                 "{}  /  {}",
@@ -110,6 +119,19 @@ impl Workspace {
         }
         if entry(ui, icons::EXPORT, CYAN, "Export…") {
             self.dialog = Some(Dialog::Export);
+        }
+        ui.separator();
+        let check = entry_with(
+            ui,
+            icons::ARROWS_CLOCKWISE,
+            GRAY,
+            "Check for updates",
+            "",
+            true,
+        );
+        self.spots.push(("look now".into(), check.rect));
+        if check.clicked() {
+            self.updates.borrow_mut().ask();
         }
         ui.separator();
         if entry(ui, icons::X_CIRCLE, GRAY, "Close project") {

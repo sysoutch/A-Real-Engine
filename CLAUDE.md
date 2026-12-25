@@ -140,6 +140,10 @@ cargo fmt --check
   `winget install JRSoftware.InnoSetup`). It stops if a program contains the
   Windows user name, or if a library has a license that is not on the list in
   `installer/licenses.mjs`. Look at the terms before adding one there.
+- Updates from within the editor: after changes to `crates/real_editor/src/updates` or `[Code]` in
+  `installer/real-engine.iss`, run `installer\test-update.ps1 <folder>` and `python installer/test_update.py <folder>
+  [good|forged|breaks|slow|missing|full]`. They update a pretended old version beside the installed one. Pictures of
+  all states: `cargo run -p real_editor -- --shot <folder> updates`.
 - A release on GitHub: raise the version in `Cargo.toml`, say what is new in
   `.github/release-notes.md`, commit and push,
   then push a tag that names it (`git tag v0.4.0`, `git push origin v0.4.0`).
@@ -147,5 +151,6 @@ cargo fmt --check
   release. Started by hand under Actions, it makes a draft instead. Only when
   the owner asks. After a release, `node website/tools/update.mjs` points the
   page's download button to it and renews `website/download/latest.json`,
-  which tells editors that a newer version is out; then deploy.
+  which tells editors that a newer version is out, with its checksum and the first points of the
+  release notes (keep those under 160 letters); then deploy.
 - Website: the "website" server in `.claude/launch.json`, port 8090.

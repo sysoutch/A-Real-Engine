@@ -9,6 +9,7 @@ use real_engine::app::App;
 use crate::hub::{Hub, Outcome};
 use crate::templates::{self, Recipe};
 use crate::theme;
+use crate::updates;
 use crate::workspace::{Next, Tab, Workspace};
 
 pub struct Editor {
@@ -108,7 +109,8 @@ impl Editor {
 
     fn opened(&mut self, folder: &Path, result: Result<Workspace, String>, made: bool) {
         match result {
-            Ok(workspace) => {
+            Ok(mut workspace) => {
+                workspace.updates = self.hub.updates.clone();
                 self.workspace = Some(workspace);
                 self.dock = layout();
                 self.dock_size = None;
@@ -140,6 +142,11 @@ impl Editor {
     }
 
     pub fn ui(&mut self, ui: &mut Ui, delta: f32) {
+        if self.hub.updates.borrow_mut().tick() {
+            // The installer waits for that. Unsaved work was asked about.
+            self.quit = true;
+        }
+        updates::covers(ui.ctx(), &self.hub.updates.borrow());
         let Some(workspace) = &mut self.workspace else {
             match self.hub.ui(ui) {
                 Some(Outcome::Open(folder)) => self.open(&folder),
@@ -201,6 +208,10 @@ impl Editor {
         }
         match workspace.leave.take() {
             Some(Next::Quit) => self.quit = true,
+            Some(Next::Update) => {
+                let project = workspace.project.folder.clone();
+                self.hub.updates.borrow_mut().install(Some(&project));
+            }
             Some(_) => {
                 self.workspace = None;
                 self.hub.come_back();

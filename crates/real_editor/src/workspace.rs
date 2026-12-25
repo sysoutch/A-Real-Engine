@@ -61,6 +61,8 @@ pub enum Tab {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Next {
     Quit,
+    /// Installs a new version of the engine, which closes the editor.
+    Update,
     CloseProject,
     Scene(String),
     NewScene(String),
@@ -154,6 +156,8 @@ pub struct Workspace {
     pub worlds: crate::via::Worlds,
     pub sprites: crate::sprites::Sprites,
     pub urage: crate::urage::Urage,
+    /// New versions of the engine. The hub has the same one.
+    pub updates: crate::updates::Shared,
     pub scene_name: String,
     setup: fn(&mut App),
     /// Play without sound, for tests and pictures.
@@ -265,6 +269,7 @@ impl Workspace {
             project,
             worlds: Default::default(),
             sprites: Default::default(),
+            updates: crate::updates::Updates::shared(true),
             urage: match silent {
                 // Tests and pictures do not look for other programs.
                 true => Default::default(),
@@ -1240,7 +1245,7 @@ impl Workspace {
                     Err(error) => log::error!("{name}: {error}"),
                 }
             }
-            Next::Quit | Next::CloseProject => self.leave = Some(next),
+            Next::Quit | Next::Update | Next::CloseProject => self.leave = Some(next),
             // The prefabs are closed already.
             Next::Back => {}
         }

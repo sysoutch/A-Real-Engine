@@ -480,6 +480,38 @@ pub fn menu_switch(ui: &mut Ui, rect: Rect, label: &str, on: bool, narrow: bool)
     response.on_hover_cursor(CursorIcon::PointingHand)
 }
 
+/// A button at the foot of the menu.
+pub fn menu_button(
+    ui: &mut Ui,
+    rect: Rect,
+    (icon, tint): (&str, egui::Color32),
+    label: &str,
+    narrow: bool,
+) -> Response {
+    let response = ui.interact(rect, ui.scope_id().with("menu action"), Sense::click());
+    let lift = hover(ui, &response);
+    let painter = ui.painter();
+    painter.rect_filled(rect, 6.0, mix(CARD, CARD_HOVER, lift));
+    painter.rect_stroke(rect, 6.0, Stroke::new(1.0, LINE), StrokeKind::Inside);
+    let left = rect.left_center() + vec2(14.0, 0.0);
+    let (at, align) = match narrow {
+        true => (rect.center(), Align2::CENTER_CENTER),
+        false => (left, Align2::LEFT_CENTER),
+    };
+    sign_at(painter, at, align, icon, 18.0, tint);
+    if !narrow {
+        painter.text(
+            left + vec2(28.0, 0.0),
+            Align2::LEFT_CENTER,
+            label,
+            font(BODY + 0.5),
+            TEXT,
+        );
+    }
+    focus_ring(ui, &response, 6.0);
+    response.on_hover_cursor(CursorIcon::PointingHand)
+}
+
 /// An entry of the menu that tells something new, in the accent color.
 pub fn menu_news(ui: &mut Ui, rect: Rect, icon: &str, label: &str, narrow: bool) -> Response {
     let response = ui.interact(rect, ui.scope_id().with("news"), Sense::click());

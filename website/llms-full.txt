@@ -30,14 +30,34 @@ the editor while you watch: see [Working with an assistant](https://arealengine.
 
 ## New versions
 
-At the foot of the hub's menu is the version you have. When a newer one is
-out, **Get version …** appears above it and opens the download on
-arealengine.com. Run the new setup over the old one: your projects stay as
-they are.
+When a newer version is out, **Get version …** appears at the foot of the hub's
+menu, and a small sign at the top right of an open project. Click it to see
+what is new. Nothing opens or downloads by itself.
 
-To know this, the editor reads one small file from arealengine.com, at most
-once a day. It sends nothing about you or your projects. **Look for new
-versions** turns it off.
+1. **Download** gets the new version while you go on working. You can stop it
+   and go on later, also after a broken connection or on another day.
+2. **Install and reopen** asks about unsaved work, closes the editor, installs
+   the new version and opens the editor again with the same project. This takes
+   about a minute. Your projects stay as they are.
+
+**Later** hides the sign until the next day. **Leave out this version** hides it
+until a version after it is out.
+
+**Check for updates** is a button in the hub, in the **File** menu, and in the
+settings of a project under **A Real Engine**. It looks at once, also if **Look
+for new versions** is off, and always answers: a newer version is out, you have
+the newest one, or there is no connection and you can try again.
+
+To know of new versions, the editor reads one small file from arealengine.com,
+at most once a day. It sends nothing about you or your projects. **Look for new
+versions** turns it off. The download comes from the
+[releases on GitHub](https://github.com/sysoutch/A-Real-Engine/releases). It only
+runs if its size and checksum are those that arealengine.com names. If not, it
+is deleted.
+
+If you built the editor yourself, or copied its folder, it cannot replace itself
+and shows the link to the new version instead. Versions up to 0.4.1 also lead to
+the website: run the new setup over the old one.
 
 ## A new project
 
@@ -384,7 +404,7 @@ This page is written by `cargo run -p real_editor -- --tools docs/assistant-tool
 
 ## editor_status
 
-Says which project and scene the editor shows, whether a prefab is being edited instead of the scene, whether there are unsaved changes, whether the game is running, and what is selected. Call it first.
+Says which project and scene the editor shows, whether a prefab is being edited instead of the scene, whether there are unsaved changes, whether the game is running, what is selected, and whether a newer version of the engine is out. Only the user can install that one. Call it first.
 
 ## editor_close
 
@@ -5318,6 +5338,18 @@ What happened is written to `%LOCALAPPDATA%\A Real Engine\reports`. Please add t
 report to an [issue on GitHub](https://github.com/sysoutch/A-Real-Engine/issues).
 It names your graphics card and the versions of its driver and of the program.
 Nothing is sent by itself.
+
+## How do I get a new version?
+
+From within the editor: **Check for updates** in the hub or in the **File** menu.
+[New versions](https://arealengine.com/docs/projects.md#new-versions) shows how it goes on.
+
+## What if an update does not work?
+
+The editor opens again as it was and says so. **Try again**, or download the
+setup from its page and run it over the old version. What the installer did is
+in `%LOCALAPPDATA%\A Real Engine\updates\install.log`. An assistant that is
+connected can stay so: it waits until the editor is open again.
 
 ## How do I start?
 
