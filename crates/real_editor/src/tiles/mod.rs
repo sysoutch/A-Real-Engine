@@ -49,6 +49,8 @@ pub fn meadow_files() -> impl Iterator<Item = (&'static str, &'static [u8])> {
 
 /// How far apart new layers are.
 const STEP: f32 = 0.5;
+/// In front of the figures of 2D presets, which are at 0.5.
+const FRONT: f32 = 1.0;
 /// The pencil and the eraser are at most this many tiles wide.
 const WIDEST: i32 = 9;
 
@@ -407,12 +409,12 @@ impl Workspace {
 }
 
 /// Something behind figures, what they stand on, and something in front.
-fn first_map(set: &str) -> TileMap {
+pub(crate) fn first_map(set: &str) -> TileMap {
     let mut map = TileMap::new(set, 1.0);
     map.layers = vec![
         Layer::new("Behind", -STEP).only_picture(),
         Layer::new("Ground", 0.0),
-        Layer::new("In front", STEP).only_picture(),
+        Layer::new("In front", FRONT).only_picture(),
     ];
     map
 }

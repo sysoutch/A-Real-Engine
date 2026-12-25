@@ -406,9 +406,9 @@ const TOOLS: &[Tool] = &[
             "size": {"type": "number", "description": "How wide a tile is, in meters. 1 if left out."},
             "position": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3, "description": "Where the left lower corner of column 0, row 0 is."},
             "parent": {"description": "The object to put it inside of: a number or a name.", "type": ["integer", "string"]},
-            "layers": {"type": "array", "description": "Behind (depth -0.5), Ground (0, solid) and In front (0.5) if left out.", "items": {"type": "object", "properties": {
+            "layers": {"type": "array", "description": "Behind (depth -0.5), Ground (0, solid) and In front (1) if left out.", "items": {"type": "object", "properties": {
                 "name": {"type": "string"},
-                "depth": {"type": "number", "description": "Higher ones are in front. Figures are usually at 0."},
+                "depth": {"type": "number", "description": "Higher ones are in front. The figures of 2D presets are at 0.5."},
                 "shown": {"type": "boolean"},
                 "solid": {"type": "boolean", "description": "Whether its solid tiles hold figures up. Usually only at depth 0."},
                 "shadows": {"type": "boolean", "description": "Whether its tiles hold up 2D light. Usually only at depth 0."},
@@ -452,7 +452,7 @@ const TOOLS: &[Tool] = &[
             "object": {"description": "Needed only if there is more than one: its number or name.", "type": ["integer", "string"]},
             "layer": {"type": "string"},
             "name": {"type": "string", "description": "Another name for it."},
-                "depth": {"type": "number", "description": "Higher ones are in front. Figures are usually at 0."},
+                "depth": {"type": "number", "description": "Higher ones are in front. The figures of 2D presets are at 0.5."},
                 "shown": {"type": "boolean"},
                 "solid": {"type": "boolean", "description": "Whether its solid tiles hold figures up. Usually only at depth 0."},
                 "shadows": {"type": "boolean", "description": "Whether its tiles hold up 2D light. Usually only at depth 0."},

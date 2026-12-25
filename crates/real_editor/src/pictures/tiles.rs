@@ -4,11 +4,14 @@
 use std::path::Path;
 
 use egui::Event;
-use real_engine::glam::{IVec2, Vec3};
+use real_engine::glam::IVec2;
+use real_engine::input::{Input, KeyCode};
+use real_engine::prelude::*;
+use real_engine::render::ArtStyle;
 use real_runtime::AssetKind;
 
 use super::Robot;
-use crate::templates::{Game, Kind, Recipe};
+use crate::templates::{platformer, Game, Kind, Recipe};
 use crate::workspace::Action;
 
 impl Robot {
@@ -227,6 +230,56 @@ pub fn tour(robot: &mut Robot, folder: &Path, sizes: &[(u32, u32)]) -> Result<()
         robot.save_picture(&name("19-files"))?;
         robot.show_folder(AssetKind::Tileset, folder)?;
         robot.save_picture(&name("20-sets"))?;
+    }
+    Ok(())
+}
+
+/// Runs through the preset that stands on tiles, in both styles.
+pub fn preset(robot: &mut Robot, folder: &Path) -> Result<(), String> {
+    robot.size = (1600, 900);
+    let project = folder.join(format!("project-{}-run", std::process::id()));
+    let recipe = Recipe::new("Run", Kind::TwoD, Game::Platformer);
+    robot.editor.create(&project, &recipe);
+    robot.wait(5);
+    robot.save_picture(&folder.join("run-editor.png"))?;
+    for (style, name) in [
+        (ArtStyle::Stylized, "stylized"),
+        (ArtStyle::PixelArt, "pixel"),
+    ] {
+        robot.workspace().start();
+        robot.wait(5);
+        let world = &mut robot.workspace().shown().app.world;
+        world.insert_resource(style);
+        robot.wait(20);
+        let mut places = [-4.0, 6.0, 9.0, 12.0, 18.0, 23.0, 28.0].iter().peekable();
+        for _ in 0..600 {
+            let Some(place) = places.peek() else {
+                break;
+            };
+            let world = &mut robot.workspace().shown().app.world;
+            let mut objects = world.query::<(&Name, &Transform)>();
+            let (mut x, mut coins) = (0.0, Vec::new());
+            for (name, transform) in objects.iter(world) {
+                match name.as_str() {
+                    "Player" => x = transform.translation.x,
+                    "Coin" => coins.push(transform.translation),
+                    _ => {}
+                }
+            }
+            let arrived = x >= **place;
+            let (right, jumps) = platformer::keys_at(x, &coins);
+            let mut input = world.resource_mut::<Input>();
+            input.set_key(KeyCode::KeyD, right);
+            input.set_key(KeyCode::Space, jumps);
+            if arrived {
+                let file = format!("run-{name}-{place}.png");
+                robot.save_game(&folder.join(file), (1600, 900), true)?;
+                places.next();
+            }
+            robot.wait(1);
+        }
+        robot.workspace().stop();
+        robot.wait(2);
     }
     Ok(())
 }

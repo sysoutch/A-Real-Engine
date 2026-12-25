@@ -516,6 +516,32 @@ fn coins_are_collected() {
     no_problems(&recipe, "while collecting");
 }
 
+/// Runs through the whole level of tiles, without getting stuck anywhere.
+#[test]
+fn the_level_of_tiles_can_be_finished() {
+    watch_problems();
+    let recipe = Recipe::new("Test", Kind::TwoD, Game::Platformer);
+    let mut app = game(&recipe);
+    run(&mut app, 30);
+    let mut frames = 0;
+    loop {
+        let coins = places(&mut app, "Coin");
+        if coins.is_empty() {
+            break;
+        }
+        let at = player(&mut app);
+        let (right, jumps) = super::games::platformer::keys_at(at.x, &coins);
+        let mut input = app.world.resource_mut::<Input>();
+        input.set_key(KeyCode::KeyD, right);
+        input.set_key(KeyCode::Space, jumps);
+        run(&mut app, 1);
+        frames += 1;
+        assert!(frames < 900, "stuck at {at}");
+        assert!(at.y > -1.0, "fell at {at}");
+    }
+    no_problems(&recipe, "while running through");
+}
+
 #[test]
 fn every_script_belongs_to_a_project() {
     let mut used = std::collections::BTreeSet::new();

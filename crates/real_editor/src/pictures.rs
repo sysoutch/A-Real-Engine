@@ -412,6 +412,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "ground" => ground::tour(&mut robot, folder, &PANEL_SIZES),
         "ground small" => ground::tour(&mut robot, folder, &PANEL_SIZES[1..2]),
         "tiles" => tiles::tour(&mut robot, folder, &PANEL_SIZES),
+        "tiles preset" => tiles::preset(&mut robot, folder),
         "tiles narrow" => tiles::tour(&mut robot, folder, &PANEL_SIZES[..1]),
         "tiles small" => tiles::tour(&mut robot, folder, &PANEL_SIZES[1..2]),
         "tiles large" => tiles::tour(&mut robot, folder, &PANEL_SIZES[2..]),

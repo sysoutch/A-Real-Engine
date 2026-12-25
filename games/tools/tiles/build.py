@@ -141,8 +141,8 @@ PEBBLES = [
 def earth(p, variant, d):
     x, y = p.x, p.y
     cloud = cloudy(x, y, 11)
-    rgb = mix(EARTH[1], EARTH[0], step(0.45, 0.75, cloud) * 0.45)
-    rgb = mix(rgb, EARTH[2], step(0.55, 0.25, cloud) * 0.5)
+    rgb = mix(EARTH[1], EARTH[0], step(0.45, 0.75, cloud) * 0.24)
+    rgb = mix(rgb, EARTH[2], step(0.55, 0.25, cloud) * 0.24)
     p.fill(d, rgb, cloud * 0.02)
     for cx, cy, w, h in PEBBLES[variant]:
         inside = (1 - np.hypot((x - cx) / w, (y - cy) / h)) * h
