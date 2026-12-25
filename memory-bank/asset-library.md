@@ -80,9 +80,15 @@ library. A model built anew by hand or from code, without the generated mesh or 
 Ways to make them anew:
 - **From code**, as with cars and ships: crate, chest, barrel, drum, domino, torch, brazier, blocks, coin, jetty, raft, spikes, door, window, rock,
   trunk. Nothing to ask anybody, and sizes and colors can be changed.
-- **With another AI model** for figures and creatures: hero, figure, chaser, crab. TRELLIS (MIT, textured, from 16 GB of graphics memory) and Step1X-3D (Apache 2.0,
-  about 27 GB) have no limits by country. To be read before use: the licenses of the parts they need, such as nvdiffrast.
-  TripoSG (MIT) makes shapes without textures.
+- **From a picture, built by code:** words, a picture from Qwen-Image, and an assistant that looks at it and writes the steps that
+  build the model. Decided by the owner on 2026-12-25 as the way for new 3D models; pictures for 2D come straight from Qwen-Image. Keep the
+  words, the picture and the script of each model, to show how it was made.
+- **Not with TRELLIS or Step1X-3D:** TRELLIS itself is MIT, but it needs nvdiffrast, which may only be used for research and evaluation
+  (section 3.3 of its license). Step1X-3D uses code of Hunyuan3D 2.0 for its textures. TripoSG (MIT, shapes without textures) may do for figures, with
+  another program to cut out the background and without FlashVDM; not all of its parts were read.
+- Hunyuan3D is not used for new models any more.
+
+All of this counts for free releases too: the license names using, passing on and showing, not selling.
 
 ## Steps
 
