@@ -39,11 +39,13 @@ mod dim2;
 mod dim3;
 mod events;
 mod joint;
+mod plane;
 mod query;
 mod systems;
 mod walk2d;
+mod wheels;
 
-pub use car::{CarControls, CarPhysics, CarState, CarWheel, CarWheels, DrivenWheels, WheelState};
+pub use car::{CarControls, CarPhysics, CarState, CarWheels, DrivenWheels};
 pub use character::{CharacterController, CharacterState};
 pub use components::{
     BodyKind, Collider, ColliderShape, CollisionLayers, Dimension, ExternalForces, RigidBody,
@@ -51,8 +53,10 @@ pub use components::{
 };
 pub use events::{CollisionStarted, CollisionStopped, TriggerStarted, TriggerStopped};
 pub use joint::{Joint, JointKind, JointMotor};
+pub use plane::{PlaneControls, PlanePhysics, PlaneState, PlaneWheels};
 pub use query::{Physics, PhysicsFilter, PhysicsHit};
 pub use systems::PhysicsSettings;
+pub use wheels::{CarWheel, WheelState};
 
 pub mod prelude {
     pub use crate::*;
@@ -63,7 +67,8 @@ use real_engine::app::{App, EngineSet, Stage};
 
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PhysicsSet {
-    /// In `FixedPost`, before the step: wheels push their cars.
+    /// In `FixedPost`, before the step: wheels push their cars, and
+    /// wings carry their planes.
     Drive,
     /// In `FixedPost`: runs the simulation and sends collision messages.
     Step,
@@ -85,7 +90,7 @@ pub fn plugin(app: &mut App) {
     app.add_systems(
         Stage::FixedPost,
         (
-            car::drive.in_set(PhysicsSet::Drive),
+            (car::drive, plane::fly).in_set(PhysicsSet::Drive),
             systems::step.in_set(PhysicsSet::Step),
         )
             .chain(),

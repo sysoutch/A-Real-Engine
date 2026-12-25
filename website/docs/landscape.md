@@ -231,11 +231,12 @@ commands.spawn((
 It grows when the component is inserted, so insert it again to change it. The
 example `cargo run -p real_demos --example plants` shows many of them.
 
-## Cars and ships
+## Cars, airplanes and ships
 
-Cars and wooden sailing ships are built in as well, and need no model files. Add
+Cars, airplanes and wooden sailing ships are built in as well, and need no model files. Add
 one with **Create > Vehicles**: a **Go-kart**, a **Small car**, a **Sports car**,
-an **Off-roader**, a **Pickup**, a **Van**, a **Pirate ship**, a **Sailing ship**
+an **Off-roader**, a **Pickup**, a **Van**, an **Airplane**, a **Stunt plane**, a **Biplane**,
+a **Jet**, a **Pirate ship**, a **Sailing ship**
 and a **Sloop**.
 
 ![Six cars and a pirate ship, in both looks](../img/docs/vehicles.webp "Every car and ship is made from a few numbers, here in both looks")
@@ -253,6 +254,18 @@ A car is an object with the component `Car`:
 | `spoiler`, `rack` | A wing at the back, luggage on the roof |
 | `solid` | Others run into it |
 
+An airplane is one with the component `Airplane`:
+
+| Field | What it does |
+| --- | --- |
+| `kind` | `Trainer`, `Stunt`, `Biplane` or `Jet` |
+| `length`, `span` | Its size, in meters. `span` is from one wing tip to the other |
+| `color`, `accent` | The paint, and the color of stripes and tips |
+| `stripes` | `None`, `One` or `Two` |
+| `solid` | Others run into it |
+
+![A trainer and a stunt plane, and a biplane and a jet in low poly](../img/docs/airplanes.webp "Four kinds of airplanes. Each has both looks")
+
 And a ship is one with the component `Ship`:
 
 | Field | What it does |
@@ -267,14 +280,14 @@ And a ship is one with the component `Ship`:
 | `rocking` | How much it moves with the waves. Usual is 1, and 0 keeps it still |
 | `solid` | One can walk on its decks and stairs |
 
-- Just move the object, with a script, or [let the car drive](#driving). The wheels of a car roll as
+- Just move the object, with a script, or [let the car drive](#driving) and [the plane fly](#flying). The wheels of a car roll as
   far as it drives, and the front ones steer into the bend, with the steering wheel.
 - Put a ship at the height of the water. It follows the waves of the water below it.
 - The front looks along -Z, as with a camera.
 - Vehicles with the same numbers share their shapes. In the low-poly style they get
   flat facets, and far away they are drawn with fewer triangles in every style.
 
-In code, spawn a `Car` or a `Ship` from the crate `real_vehicles`:
+In code, spawn a `Car`, an `Airplane` or a `Ship` from the crate `real_vehicles`:
 
 ```rust
 commands.spawn((
@@ -340,6 +353,73 @@ These settings change the most:
 
 There is no motor and no gears inside. The idea of a car that is simple to tune and fun to
 drive comes from [ArcadeCarPhysics](https://github.com/SergeyMakeev/ArcadeCarPhysics) by Sergey Makeev.
+
+## Flying
+
+`PlanePhysics` lets an airplane fly. Its wings only carry when air flows over them: it needs speed to
+take off, loses height in steep turns, and stalls when it gets too slow. Add these to
+a plane from **Create > Vehicles**:
+
+1. **PlanePhysics**. It brings a `RigidBody` along.
+2. **TireMarks**, if its wheels should leave marks and dust.
+3. A script that says what the pilot does:
+
+```lua
+local Pilot = { throttle = 0 }
+
+function Pilot:fixed_update(dt)
+	local way = input.direction()
+	local more = input.key("space") and 0.5 or -0.2
+	self.throttle = math.max(0, math.min(1, self.throttle + more * dt))
+	self.entity:fly(self.throttle, way.y, way.x)
+end
+
+return Pilot
+```
+
+`entity:fly(throttle, pitch, roll, yaw, flaps, brake)` takes a throttle from 0 to 1, a nose from -1, down, to 1,
+up, and how far to lean, from -1, left, to 1, right. The rest may be left out: the rudder from
+-1 to 1, which also steers on the ground, the flaps from 0 to 1, and whether to brake. The plane keeps doing
+that until it is told something else.
+
+| Value | What it tells |
+| --- | --- |
+| `entity.air_speed` | How fast it flies, in meters per second |
+| `entity.climb` | How fast it gains height. Below 0 it sinks |
+| `entity.bank` | How far it leans to the right, in degrees |
+| `entity.stalled` | How much its wings have lost their hold, from 0 to 1 |
+| `entity.grounded` | Whether it is on its wheels |
+
+All of these work in C#, JavaScript and TypeScript too: `Entity.Fly`, `AirSpeed`, `Climb`, `Bank`, `Stalled`.
+
+These settings change the most:
+
+| Field | What it does |
+| --- | --- |
+| `top_speed`, `acceleration` | How fast it gets with full throttle, and how soon |
+| `stall_speed` | Slower than this, the wings cannot carry it |
+| `pitch`, `roll`, `yaw` | How quickly it obeys |
+| `load` | How tight its turns may be, in times of its own weight |
+| `flaps` | How much more the wings carry with the flaps out, to land slowly |
+| `help` | How much it helps the pilot. With 1 it gets level by itself, keeps its height in turns and does not stall. 0 is for real pilots |
+| `limit` | How far it leans, climbs and dives at most. 0 has no limit, for loops and rolls |
+| `tail_wheel` | The small wheel is at the tail, as with old planes |
+
+- An `Airplane` made by the engine turns its propeller, moves its rudders and flaps, and a jet pulls its wheels in.
+  It may also be inside of the object that flies.
+- For a model of your own, put it inside an object with a `Collider`, and set `wheel_base`, `wheel_gap`,
+  `wheel_radius` and `ride_height`. The collider is only the body: it has to end above the ground.
+- It works in 2D games seen from the side as well. Set `Dimension` to `D2`. The plane then flies to where X
+  points. Half a loop turns it around, and it rolls upright by itself.
+- The sounds `propeller` and `jet engine` are built in. Let an `AudioSource` play one in a loop, and change its
+  pitch with `entity:tune()`.
+- The [Flying preset](projects.md#game-types) is a small game with all of this.
+
+[![A white plane flies through a golden ring over the sea](../clips/docs/flying.webp "The Flying preset")](../clips/docs/flying.mp4)
+
+This is made for games, not for learning to fly a real plane. The idea comes from
+[Airplane_Tutorial](https://github.com/skiwee45/Airplane_Tutorial), which builds on
+[Aircraft-Physics](https://github.com/gasgiant/Aircraft-Physics) by Ivan Pensionerov.
 
 ## Cartoon look
 

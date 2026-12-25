@@ -38,6 +38,28 @@ function Controls.drive()
 	return throttle, steer, input.key("space") or input.pad("a") or held.Handbrake == true
 end
 
+-- For planes: pitch, 1 is nose up, roll and yaw, 1 is right, all from -1 to 1. The
+-- throttle says whether the player wants more, 1, or less, -1.
+function Controls.fly()
+	local held = Controls.held
+	local function axis(stick, more, less)
+		return math.max(-1, math.min(1, stick + (more and 1 or 0) - (less and 1 or 0)))
+	end
+	local key, pad, stick = input.key, input.pad, input.pad_axis
+	return {
+		pitch = axis(stick("left y"), key("up") or held.Up, key("down") or held.Down),
+		roll = axis(stick("left x"), key("d") or key("right") or held.Right, key("a") or key("left") or held.Left),
+		yaw = axis(0, key("e") or pad("right bumper"), key("q") or pad("left bumper")),
+		throttle = axis(0, key("w") or pad("right trigger") or held.Faster, key("s") or pad("left trigger") or held.Slower),
+		brake = key("space") or pad("a"),
+	}
+end
+
+-- True in the frame in which the player wants another plane.
+function Controls.change_plane(key)
+	return input.key_pressed(key) or input.pad_pressed("x") or Controls.tapped.Plane == true
+end
+
 -- True in the frame in which the player wants to begin anew.
 function Controls.restart()
 	return input.key_pressed("r") or input.pad_pressed("b")

@@ -5,6 +5,19 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-25
 
+- Airplanes (Taskitty 195, PHYS-11). `PlanePhysics` (`real_physics/src/plane.rs`): wings carry by speed and by the
+  angle of the air, stall when too slow or too steep, drag, flaps, rudders, three sprung wheels (shared with cars in `wheels.rs`), and
+  a `help` that gets the plane level and keeps it from stalling. In 2D it flies from the side and rolls upright after half a
+  loop. `real_vehicles` makes four planes from numbers: trainer, stunt plane, biplane, jet, with propeller, rudders,
+  flaps, and wheels that fold in. The sounds `propeller` and `jet engine` and the mesh `ring` are built in. Scripts of all languages
+  have `fly`, `air_speed`, `climb`, `bank` and `stalled`. New preset "Flying": a runway by the sea, rings between islands,
+  landing, in 3D (behind the plane, over its nose or both) and in 2D, with buttons for fingers.
+  The idea comes from Airplane_Tutorial (skiwee45), based on Aircraft-Physics (MIT, Ivan Pensionerov); no code or model is used.
+  Checked: `real_editor --shot <folder> flying` flies with the keys of a player through all rings and lands, in 3D
+  and 2D, and shows every plane in both styles and views; phone layouts upright and sideways; the exported game in Chrome with
+  WebGPU and WebGL; an assistant made and flew one through MCP in the open editor. Not checked: a person at the stick, a gamepad, a real phone, how the engine sounds to an ear.
+- The checks for the Windows user name in builds find it only at the start of a word now, as in every path. The word "Trainer"
+  held it by chance and stopped the build of the browser player; `games.py` would have broken that word inside of the games.
 - Cars drive with physics of their own (Taskitty 193, PHYS-10, `real_physics/src/car.rs`): `CarPhysics` holds a body
   over four wheels with springs, dampers and a bar against leaning. Grip depends on how hard a wheel is pressed down
   and falls when a tire slides, so cars lean, slide, drift with the handbrake and jump over ramps. They stand still on

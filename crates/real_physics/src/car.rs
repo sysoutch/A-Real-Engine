@@ -13,8 +13,11 @@ use real_engine::time::Time;
 use serde::{Deserialize, Serialize};
 
 use crate::components::{Dimension, RigidBody, Velocity};
-use crate::query::{BodyMass, Physics, PhysicsFilter};
+use crate::query::Physics;
 use crate::systems::PhysicsSettings;
+use crate::wheels::{
+    finite, hold, smooth, CarWheel, Contact, Feeler, Motion, WheelState, USUAL_GRAVITY,
+};
 
 /// Which wheels push the car.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -116,13 +119,6 @@ pub struct CarControls {
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub struct CarWheels(pub [CarWheel; 4]);
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct CarWheel {
-    /// The middle of the wheel when the car stands, seen from the body.
-    pub place: Vec3,
-    pub radius: f32,
-}
-
 /// What a car does right now.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Default)]
 pub struct CarState {
@@ -142,31 +138,6 @@ pub struct CarState {
     fallen: f32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct WheelState {
-    pub grounded: bool,
-    /// How far it is above its place at rest, or below it.
-    pub lift: f32,
-    /// How far it has rolled, in radians.
-    pub rolled: f32,
-    /// How much it slides, from 0 to 1.
-    pub sliding: f32,
-    /// Where it touches the ground, and which way the ground faces there.
-    pub point: Vec3,
-    pub normal: Vec3,
-    /// What it stands on.
-    pub ground: Option<Entity>,
-}
-
-/// Used where there is none, as in a 2D game seen from above.
-const USUAL_GRAVITY: f32 = 9.81;
-/// The ground is felt under the middle of a wheel and this part of its radius
-/// ahead and behind, so that it rolls over edges.
-const FEELERS: [f32; 3] = [0.0, 0.7, -0.7];
-/// Steeper ground is a wall. This is the cosine of its slope.
-const STEEPEST: f32 = 0.5;
-/// How often the wheels are looked at in each step until they agree.
-const ROUNDS: usize = 4;
 /// Without throttle a car slows down by so much each second.
 const ROLLING: f32 = 1.6;
 /// Slower than this, a car without throttle holds itself in place.
@@ -216,70 +187,6 @@ impl Frame {
     }
 }
 
-/// How the body moves while the wheels push it.
-struct Motion {
-    velocity: Velocity,
-    mass: BodyMass,
-    /// All pushes of this step together, and how they turn the body.
-    impulse: Vec3,
-    twist: Vec3,
-    /// What is changed right away instead.
-    kick: Velocity,
-}
-
-impl Motion {
-    fn at(&self, place: Vec3) -> Vec3 {
-        self.velocity.linear + self.velocity.angular.cross(place - self.mass.center)
-    }
-
-    fn push(&mut self, place: Vec3, impulse: Vec3) {
-        self.velocity.linear += impulse * self.mass.inverse;
-        let turn = (place - self.mass.center).cross(impulse);
-        self.velocity.angular += self.mass.inverse_inertia * turn;
-        self.impulse += impulse;
-        self.twist += turn;
-    }
-
-    fn kick(&mut self, linear: Vec3, angular: Vec3) {
-        self.velocity.linear += linear;
-        self.velocity.angular += angular;
-        self.kick.linear += linear;
-        self.kick.angular += angular;
-    }
-
-    fn mass(&self) -> f32 {
-        1.0 / self.mass.inverse.max_element().max(1e-9)
-    }
-
-    /// The mass that a push in this direction has to move.
-    fn mass_at(&self, place: Vec3, direction: Vec3) -> f32 {
-        let turn = (place - self.mass.center).cross(direction);
-        let moved = self.mass.inverse.dot(direction * direction)
-            + turn.dot(self.mass.inverse_inertia * turn);
-        1.0 / moved.max(1e-9)
-    }
-}
-
-/// A wheel on the ground, for one step.
-struct Contact {
-    index: usize,
-    /// Where the tire pushes the body. Lower than the middle of the car, so
-    /// that it leans, but not as low as the ground, or it would fall over.
-    place: Vec3,
-    ahead: Vec3,
-    side: Vec3,
-    /// How the ground moves there.
-    ground: Vec3,
-    /// How much it can hold in this step.
-    hold: f32,
-    /// How much the brakes can do in this step.
-    brake: f32,
-    /// What the wheel did so far.
-    pushed: f32,
-    along: f32,
-    across: f32,
-}
-
 impl CarPhysics {
     /// The middle of the wheels at rest.
     fn wheels(&self, dimension: Dimension) -> [CarWheel; 4] {
@@ -307,11 +214,6 @@ impl CarPhysics {
 fn turned(steered: f32, base: f32, right: f32) -> f32 {
     let tangent = steered.tan();
     (base * tangent).atan2(base - tangent * right)
-}
-
-fn smooth(from: f32, to: f32, value: f32) -> f32 {
-    let part = ((value - from) / (to - from)).clamp(0.0, 1.0);
-    part * part * (3.0 - 2.0 * part)
 }
 
 type CarParts<'a> = (
@@ -380,14 +282,6 @@ pub(crate) fn drive(
     }
 }
 
-fn finite(value: f32) -> f32 {
-    if value.is_finite() {
-        value
-    } else {
-        0.0
-    }
-}
-
 struct Step<'a> {
     physics: &'a Physics,
     entity: Entity,
@@ -400,6 +294,15 @@ struct Step<'a> {
 }
 
 impl Step<'_> {
+    fn feeler(&self) -> Feeler<'_> {
+        Feeler {
+            physics: self.physics,
+            entity: self.entity,
+            dimension: self.dimension,
+            dt: self.dt,
+        }
+    }
+
     fn run(&self, mut motion: Motion, state: &mut CarState) -> Motion {
         let (car, dt) = (self.car, self.dt);
         let frame = Frame::new(self.dimension, motion.mass.rotation);
@@ -482,7 +385,8 @@ impl Step<'_> {
 
         let travel = car.travel.max(0.01);
         for (wheel, state) in self.wheels.iter().zip(&mut state.wheels) {
-            self.feel(motion, frame, wheel, travel, state);
+            self.feeler()
+                .feel(motion, [frame.ahead, frame.up], wheel, travel, state);
         }
         // Those closer to the middle of the weight carry more of it.
         let middle = motion.mass.rotation.inverse() * (motion.mass.center - motion.mass.place);
@@ -499,7 +403,8 @@ impl Step<'_> {
             let rests = weight * shares[index / 2];
             let hard = car.stiffness.max(0.1) / travel;
             let slow = 2.0 * car.damping.max(0.0) * (hard / gravity).sqrt();
-            let closing = -(motion.at(state_of.point) - self.moving(state_of)).dot(state_of.normal);
+            let closing =
+                -(motion.at(state_of.point) - self.feeler().moving(state_of)).dot(state_of.normal);
             // The bar between both wheels of an axle keeps the car level.
             let other = &state.wheels[index ^ 1];
             let bar = 0.5 * hard * (state_of.lift - other.lift);
@@ -514,59 +419,6 @@ impl Step<'_> {
             }
         }
         loads
-    }
-
-    /// Looks for the ground under a wheel.
-    fn feel(
-        &self,
-        motion: &Motion,
-        frame: Frame,
-        wheel: &CarWheel,
-        travel: f32,
-        state: &mut WheelState,
-    ) {
-        let middle = motion.mass.place + motion.mass.rotation * wheel.place;
-        let top = middle + frame.up * travel;
-        let filter = PhysicsFilter::default().excluding(self.entity);
-        let mut found = None;
-        for feeler in FEELERS {
-            // The rim is higher there than under the middle.
-            let rim = wheel.radius * (1.0 - feeler * feeler).sqrt();
-            let from = top + frame.ahead * feeler * wheel.radius;
-            let reach = travel * 2.0 + rim;
-            let hit = self
-                .physics
-                .raycast(self.dimension, from, -frame.up, reach, filter);
-            let Some(hit) = hit.filter(|hit| hit.normal.dot(frame.up) > STEEPEST) else {
-                continue;
-            };
-            let lift = reach - hit.distance - travel;
-            if found.is_none_or(|(highest, _)| lift > highest + 1e-4) {
-                found = Some((lift, hit));
-            }
-        }
-        state.grounded = found.is_some();
-        match found {
-            Some((lift, hit)) => {
-                state.lift = lift.min(travel);
-                state.point = hit.point;
-                state.normal = hit.normal;
-                state.ground = Some(hit.entity);
-            }
-            None => {
-                state.lift += (-travel - state.lift) * (1.0 - (-self.dt * 12.0).exp());
-                state.ground = None;
-                state.sliding = 0.0;
-            }
-        }
-    }
-
-    /// How the ground below a wheel moves, for cars on ships and lifts.
-    fn moving(&self, wheel: &WheelState) -> Vec3 {
-        wheel.ground.map_or(Vec3::ZERO, |ground| {
-            self.physics
-                .velocity_at(ground, self.dimension, wheel.point)
-        })
     }
 
     /// Lets the tires hold, push and brake.
@@ -615,7 +467,7 @@ impl Step<'_> {
             };
             let side = points.cross(now.normal).normalize_or(frame.right);
             let ahead = now.normal.cross(side);
-            let ground = self.moving(&now);
+            let ground = self.feeler().moving(&now);
             let depth = (motion.mass.center - now.point).dot(frame.up);
             let place = now.point + frame.up * depth * (1.0 - car.lean.clamp(0.0, 1.0));
 
@@ -656,26 +508,7 @@ impl Step<'_> {
             let spins = smooth(1.25, 2.4, asked / hold.max(1e-6)) * SPINS;
             state.wheels[index].sliding = slides.max(spins);
         }
-        for _ in 0..ROUNDS {
-            for contact in &mut contacts {
-                let slip = motion.at(contact.place) - contact.ground;
-                let needed =
-                    -slip.dot(contact.ahead) * motion.mass_at(contact.place, contact.ahead);
-                let along = (contact.along + needed).clamp(-contact.brake, contact.brake);
-                motion.push(contact.place, contact.ahead * (along - contact.along));
-                contact.along = along;
-
-                // What goes into speed is missing in the corner, though not all
-                // of it: that would be hard to drive.
-                let used = (contact.along + contact.pushed) * 0.7;
-                let left = (contact.hold * contact.hold - used * used).max(0.0).sqrt();
-                let slip = motion.at(contact.place) - contact.ground;
-                let needed = -slip.dot(contact.side) * motion.mass_at(contact.place, contact.side);
-                let across = (contact.across + needed).clamp(-left, left);
-                motion.push(contact.place, contact.side * (across - contact.across));
-                contact.across = across;
-            }
-        }
+        hold(motion, &mut contacts);
         state.sliding = contacts
             .iter()
             .map(|contact| state.wheels[contact.index].sliding)

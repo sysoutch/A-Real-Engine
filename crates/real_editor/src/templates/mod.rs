@@ -1,6 +1,7 @@
 //! Projects to start from: a small scene, a player and a camera for every game
 //! type that the hub offers. The scripts are in `templates/scripts`.
 
+mod airplane;
 mod build;
 mod figure;
 mod files;
@@ -17,6 +18,7 @@ use std::path::Path;
 
 use real_runtime::{Project, ProjectSettings};
 
+pub(crate) use games::flying;
 pub use options::{
     platform_about, platform_label, Angle, Camera, Game, Kind, Platform, Recipe, PLATFORMS,
 };
@@ -35,6 +37,7 @@ fn make(mut build: build::Build) -> std::collections::BTreeMap<String, String> {
         Game::Platformer => games::platformer::build(&mut build),
         Game::Shooter => games::shooter::build(&mut build),
         Game::Kart => games::kart::build(&mut build),
+        Game::Flying => games::flying::build(&mut build),
         Game::Blocks => games::blocks::build(&mut build),
         Game::Adventure => games::adventure::build(&mut build),
         Game::Puzzle => games::puzzle::build(&mut build),

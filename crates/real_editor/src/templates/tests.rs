@@ -113,7 +113,7 @@ fn every_project_runs_and_its_player_can_be_moved() {
     watch_problems();
     let recipes = Recipe::all(Platform::Desktop);
     // Every kind has every game, and nothing is offered twice.
-    assert_eq!(recipes.len(), 46);
+    assert_eq!(recipes.len(), 50);
     for recipe in recipes
         .iter()
         .cloned()
@@ -128,10 +128,15 @@ fn every_project_runs_and_its_player_can_be_moved() {
         let before = player(&mut app);
         // A kart only turns, and a sidescroller does not go into the picture.
         let key = match (recipe.game, recipe.angle) {
-            (Game::Kart, _) => KeyCode::KeyW,
+            (Game::Kart | Game::Flying, _) => KeyCode::KeyW,
             _ => KeyCode::KeyD,
         };
-        hold(&mut app, key, 45);
+        // A plane needs a moment to get going.
+        hold(
+            &mut app,
+            key,
+            if recipe.game == Game::Flying { 90 } else { 45 },
+        );
         let moved = player(&mut app).distance(before);
         assert!(moved > 0.9, "{}: moved {moved}", recipe.slug());
 
@@ -204,6 +209,50 @@ fn karts_roll_and_steer() {
             assert_eq!(axle > 0.08, front, "{slug}: {part} steers {axle}");
         }
         no_problems(&recipe, "while steering");
+    }
+}
+
+#[test]
+fn planes_take_off_and_come_back_after_a_crash() {
+    watch_problems();
+    for recipe in Recipe::all(Platform::Desktop) {
+        if recipe.game != Game::Flying {
+            continue;
+        }
+        let slug = recipe.slug();
+        for changes in 0..4 {
+            let mut app = game(&recipe);
+            run(&mut app, 30);
+            for _ in 0..changes {
+                hold(&mut app, KeyCode::KeyC, 2);
+                run(&mut app, 60);
+            }
+            let start = player(&mut app);
+            let key = |app: &mut App, key, on| app.world.resource_mut::<Input>().set_key(key, on);
+            key(&mut app, KeyCode::KeyW, true);
+            run(&mut app, 170);
+            assert!(player(&mut app).y - start.y < 1.5, "{slug}: flies alone");
+            key(&mut app, KeyCode::ArrowUp, true);
+            run(&mut app, 130);
+            let up = player(&mut app).y - start.y;
+            assert!(up > 8.0, "{slug} {changes}: only {up} m high");
+            // Straight down into the sea or the ground, and home again.
+            key(&mut app, KeyCode::ArrowUp, false);
+            key(&mut app, KeyCode::KeyW, false);
+            key(&mut app, KeyCode::ArrowDown, true);
+            run(&mut app, 420);
+            // A loop may come first, when it is held for so long in 2D.
+            for _ in 0..60 {
+                if player(&mut app).distance(start) > 3.0 {
+                    run(&mut app, 20);
+                }
+            }
+            key(&mut app, KeyCode::ArrowDown, false);
+            no_problems(&recipe, "while crashing");
+            let far = player(&mut app).distance(start);
+            assert!(far < 3.0, "{slug} {changes}: {far} m from home");
+            no_problems(&recipe, "while flying");
+        }
     }
 }
 

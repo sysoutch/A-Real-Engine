@@ -1,12 +1,15 @@
 //! Vehicles made from a few numbers, without any model file.
 //!
-//! A [`Car`] and a [`Ship`] make their parts below their entity. The wheels of a
-//! car are parts of their own: they roll and steer by themselves when the car
-//! moves. A ship rocks on the waves of the water it lies in. Everything has a
+//! A [`Car`], an [`Airplane`] and a [`Ship`] make their parts below their entity.
+//! The wheels of a car are parts of their own: they roll and steer by themselves
+//! when the car moves. So are the propeller, the rudders and the wheels of an
+//! airplane. A ship rocks on the waves of the water it lies in. Everything has a
 //! version for the low-poly look, and vehicles with the same numbers share it.
 
+mod airplane;
 mod car;
 mod dice;
+mod flying;
 mod moving;
 mod shape;
 mod ship;
@@ -19,6 +22,8 @@ use bevy_ecs::world::DeferredWorld;
 use real_engine::prelude::*;
 use serde::{Deserialize, Deserializer, Serialize};
 
+pub use airplane::MovingKind;
+pub use flying::Flown;
 pub use moving::{Driven, DrivenWheel};
 use shape::{Kit, Skin, SKINS};
 
@@ -198,6 +203,158 @@ impl Car {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum AirplaneKind {
+    /// Calm, with its wing on top and a cabin.
+    #[default]
+    Trainer,
+    /// Quick and strong, with a glass bubble and wheels that go in.
+    Stunt,
+    /// Two wings with struts and wires, and an open cockpit.
+    Biplane,
+    /// Swept wings, two fins and no propeller.
+    Jet,
+}
+
+impl AirplaneKind {
+    pub const ALL: [Self; 4] = [Self::Trainer, Self::Stunt, Self::Biplane, Self::Jet];
+}
+
+/// An airplane, which stands on the ground where its entity is and flies to
+/// negative Z. The entity is below the point where its weight rests.
+///
+/// It is built when the component is inserted. To change an airplane, insert it
+/// again: changing its fields in place does nothing.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+// Its parts keep hard edges where they touch.
+#[require(Transform, EdgeBlend { amount: 0.0 })]
+#[component(immutable, on_insert = built)]
+#[serde(from = "AirplaneFile")]
+pub struct Airplane {
+    pub kind: AirplaneKind,
+    /// From the nose to the tail, in meters.
+    pub length: f32,
+    /// From the tip of one wing to the other.
+    pub span: f32,
+    pub color: Vec3,
+    /// For the nose, the rudder and stripes.
+    pub accent: Vec3,
+    /// One goes along the body, two around each wing.
+    pub stripes: Stripes,
+    /// Stops what runs into it. With a RigidBody, the plane bumps into things.
+    pub solid: bool,
+}
+
+/// How an airplane is read: what is missing depends on its kind.
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct AirplaneFile {
+    kind: AirplaneKind,
+    #[serde(deserialize_with = "given")]
+    length: Option<f32>,
+    #[serde(deserialize_with = "given")]
+    span: Option<f32>,
+    #[serde(deserialize_with = "given")]
+    color: Option<Vec3>,
+    #[serde(deserialize_with = "given")]
+    accent: Option<Vec3>,
+    #[serde(deserialize_with = "given")]
+    stripes: Option<Stripes>,
+    #[serde(deserialize_with = "given")]
+    solid: Option<bool>,
+}
+
+impl From<AirplaneFile> for Airplane {
+    fn from(file: AirplaneFile) -> Self {
+        let usual = Self::of(file.kind);
+        Self {
+            kind: file.kind,
+            length: file.length.unwrap_or(usual.length),
+            span: file.span.unwrap_or(usual.span),
+            color: file.color.unwrap_or(usual.color),
+            accent: file.accent.unwrap_or(usual.accent),
+            stripes: file.stripes.unwrap_or(usual.stripes),
+            solid: file.solid.unwrap_or(usual.solid),
+        }
+    }
+}
+
+impl Default for Airplane {
+    fn default() -> Self {
+        Self::of(AirplaneKind::default())
+    }
+}
+
+impl Airplane {
+    /// The usual airplane of a kind.
+    pub fn of(kind: AirplaneKind) -> Self {
+        let white = [0.82, 0.81, 0.77];
+        let (size, color, accent, stripes) = match kind {
+            AirplaneKind::Trainer => ([7.0, 9.6], white, [0.62, 0.04, 0.03], Stripes::One),
+            AirplaneKind::Stunt => (
+                [6.4, 7.4],
+                [0.95, 0.56, 0.03],
+                [0.03, 0.05, 0.13],
+                Stripes::Two,
+            ),
+            AirplaneKind::Biplane => (
+                [6.2, 7.8],
+                [0.66, 0.05, 0.03],
+                [0.85, 0.77, 0.58],
+                Stripes::One,
+            ),
+            AirplaneKind::Jet => (
+                [10.5, 7.6],
+                [0.36, 0.42, 0.48],
+                [0.06, 0.19, 0.45],
+                Stripes::One,
+            ),
+        };
+        Self {
+            kind,
+            length: size[0],
+            span: size[1],
+            color: color.into(),
+            accent: accent.into(),
+            stripes,
+            solid: true,
+        }
+    }
+
+    /// Boxes that stop what runs into it: the size and the middle of each.
+    /// The first one has all of its weight.
+    pub fn solid_boxes(&self) -> Vec<(Vec3, Vec3)> {
+        match self.solid {
+            true => airplane::solid(&self.sound()),
+            false => Vec::new(),
+        }
+    }
+
+    /// Where the middle of each wheel is, and how large it is, while the plane is
+    /// level: left, right, and the small one.
+    pub fn wheels(&self) -> [(Vec3, f32); 3] {
+        let plan = airplane::Plan::of(&self.sound());
+        let [left, right, small] = plan.wheels();
+        [
+            (left, plan.radius),
+            (right, plan.radius),
+            (small, plan.small_radius),
+        ]
+    }
+
+    /// Where the pilot sits.
+    pub fn seat(&self) -> Vec3 {
+        airplane::Plan::of(&self.sound()).seat()
+    }
+
+    /// Within what can be built.
+    fn sound(mut self) -> Self {
+        self.length = self.length.clamp(1.0, 60.0);
+        self.span = self.span.clamp(self.length * 0.4, self.length * 3.0);
+        self
+    }
+}
+
 /// A sailing ship, whose entity is at the height of the water. Its bow points
 /// to negative Z.
 ///
@@ -267,7 +424,7 @@ impl Ship {
     }
 }
 
-/// Which part of a [`Car`] or a [`Ship`] an entity below it is.
+/// Which part of a [`Car`], an [`Airplane`] or a [`Ship`] an entity below it is.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 pub enum VehiclePart {
     /// Everything that moves with the vehicle.
@@ -280,11 +437,30 @@ pub enum VehiclePart {
         base: f32,
     },
     Steering,
+    Propeller,
+    /// What a quick propeller looks like.
+    PropellerBlur,
+    /// A flap or a rudder of an airplane, which turns around `axis`.
+    Rudder {
+        kind: MovingKind,
+        axis: Vec3,
+    },
+    /// Holds a wheel of an airplane: left, right, and the small one. Around
+    /// where it folds in.
+    Leg {
+        index: usize,
+    },
+    AirplaneWheel {
+        index: usize,
+        radius: f32,
+        /// Where its leg folds in.
+        hinge: Vec3,
+    },
 }
 
 pub fn plugin(app: &mut App) {
     app.world.init_resource::<Garage>();
-    app.add_systems(Stage::Update, (moving::roll, moving::rock));
+    app.add_systems(Stage::Update, (moving::roll, moving::rock, flying::fly));
 }
 
 /// The meshes of one part by what covers them, each fine and plain.
@@ -294,6 +470,7 @@ type Covers = Vec<(Skin, [Handle<Mesh>; 2])>;
 enum Key {
     Car(Car),
     Ship(Ship),
+    Airplane(Airplane),
 }
 
 /// All the parts of one vehicle: what they are, where, and their meshes.
@@ -329,7 +506,9 @@ fn build(world: &mut World, entity: Entity) {
     let ship = world
         .get::<Ship>(entity)
         .map(|ship| Key::Ship(ship.sound()));
-    let Some(key) = car.or(ship) else {
+    let airplane = world.get::<Airplane>(entity);
+    let airplane = airplane.map(|plane| Key::Airplane(plane.sound()));
+    let Some(key) = car.or(ship).or(airplane) else {
         return;
     };
     let children = world.get::<Children>(entity);
@@ -342,7 +521,19 @@ fn build(world: &mut World, entity: Entity) {
     let length = match &key {
         Key::Car(car) => car.length,
         Key::Ship(ship) => ship.length,
+        Key::Airplane(plane) => plane.length,
     };
+    let stands = match &key {
+        Key::Airplane(plane) => Some(airplane::Plan::of(plane)),
+        _ => None,
+    }
+    .map(|plan| flying::Stands {
+        place: plan.stands(),
+        folds: plan.folds,
+    });
+    if let Some(stands) = stands {
+        world.entity_mut(entity).insert(stands);
+    }
     let mut garage = world.remove_resource::<Garage>().unwrap_or_default();
     let parts = garage.parts(world, key);
     let skins = *garage.skins.get_or_insert_with(|| skins(world));
@@ -361,10 +552,31 @@ fn build(world: &mut World, entity: Entity) {
             VehiclePart::Wheel { front: true, .. } => "Front right wheel",
             VehiclePart::Wheel { left: true, .. } => "Back left wheel",
             VehiclePart::Wheel { .. } => "Back right wheel",
+            VehiclePart::Propeller => "Propeller",
+            VehiclePart::PropellerBlur => "Propeller blur",
+            VehiclePart::Rudder { kind, .. } => match kind {
+                MovingKind::Flap => "Flap",
+                MovingKind::Aileron { left: true } => "Left aileron",
+                MovingKind::Aileron { .. } => "Right aileron",
+                MovingKind::Elevator => "Elevator",
+                MovingKind::Rudder => "Rudder",
+            },
+            VehiclePart::Leg { .. } => "Leg",
+            VehiclePart::AirplaneWheel { index: 0, .. } => "Left wheel",
+            VehiclePart::AirplaneWheel { index: 1, .. } => "Right wheel",
+            VehiclePart::AirplaneWheel { .. } => "Small wheel",
         };
+        let is_blur = part == VehiclePart::PropellerBlur;
         let part = world
             .spawn((Name::new(name), part, place, ChildOf(entity)))
             .id();
+        if let Some(stands) = &stands {
+            let mut shown = flying::joined(&stands.place, &place);
+            if is_blur {
+                shown.scale = Vec3::splat(flying::HIDDEN);
+            }
+            world.entity_mut(part).insert((flying::Rest(place), shown));
+        }
         for (skin, [full, plain]) in covers {
             let [look, plain_look] = skins[skin as usize];
             world.spawn((
@@ -419,6 +631,11 @@ fn skins(world: &mut World) -> [[Handle<Material>; 2]; SKINS] {
     cloth.transparency = Transparency::Cutout(0.5);
     cloth.texture = Some(skull);
     put(Skin::Skull, cloth, true);
+    let mut blur = lit(0.0, 0.5);
+    blur.color = Vec4::new(1.0, 1.0, 1.0, 0.16);
+    blur.transparency = Transparency::Blend;
+    blur.double_sided = true;
+    put(Skin::Blur, blur, true);
     all
 }
 
@@ -465,6 +682,45 @@ impl Garage {
             Key::Ship(ship) => {
                 let body = covers(&|fine| ship::build(&ship, fine));
                 parts.push((VehiclePart::Body, Transform::default(), body));
+            }
+            Key::Airplane(plane) => {
+                let plan = airplane::Plan::of(&plane);
+                let body = covers(&|fine| airplane::body(&plane, &plan, fine));
+                parts.push((VehiclePart::Body, Transform::default(), body));
+                if let Some(at) = plan.propeller() {
+                    let at = Transform::from_translation(at);
+                    let blades = covers(&|fine| airplane::propeller(&plane, &plan, fine));
+                    parts.push((VehiclePart::Propeller, at, blades));
+                    let blur = covers(&|fine| airplane::blur(&plan, fine));
+                    parts.push((VehiclePart::PropellerBlur, at, blur));
+                }
+                for moving in airplane::moving_parts(&plan) {
+                    let kit = covers(&|fine| airplane::moving_kit(&plane, &plan, &moving, fine));
+                    let part = VehiclePart::Rudder {
+                        kind: moving.kind,
+                        axis: moving.axis,
+                    };
+                    parts.push((part, Transform::from_translation(moving.at), kit));
+                }
+                let large = covers(&|fine| airplane::wheel(&plan, false, fine));
+                let small = covers(&|fine| airplane::wheel(&plan, true, fine));
+                for (index, place) in plan.wheels().into_iter().enumerate() {
+                    let hinge = airplane::leg_hinge(&plan, index);
+                    let leg = covers(&|fine| airplane::leg(&plane, &plan, index, fine));
+                    let at = Transform::from_translation(hinge);
+                    parts.push((VehiclePart::Leg { index }, at, leg));
+                    let (radius, wheel) = match index {
+                        2 => (plan.small_radius, &small),
+                        _ => (plan.radius, &large),
+                    };
+                    let part = VehiclePart::AirplaneWheel {
+                        index,
+                        radius,
+                        hinge,
+                    };
+                    let at = Transform::from_translation(place);
+                    parts.push((part, at, wheel.clone()));
+                }
             }
             Key::Car(car) => {
                 let plan = car::Plan::of(&car);

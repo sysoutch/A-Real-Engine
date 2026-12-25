@@ -53,7 +53,7 @@ impl Robot {
         Ok(())
     }
 
-    fn hold(&mut self, keys: &[KeyCode], frames: u32) {
+    pub(super) fn hold(&mut self, keys: &[KeyCode], frames: u32) {
         for down in [true, false] {
             let app = &mut self.workspace().shown().app;
             for key in keys {

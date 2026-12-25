@@ -47,7 +47,7 @@ PICTURES = {
 # Clip: (its folder, size, strength of compression, moment of its picture, and
 # the part of it to show if not all: width, height, left, top)
 CLIPS = {
-    "projects": {"kart": ("kart", (960, 540), 28, 0.63)},
+    "projects": {"kart": ("kart", (960, 540), 28, 0.63), "flying": ("flying", (960, 540), 28, 0.465)},
     "assistant": {"camp": ("camp", (1440, 864), 25, 0.99)},
     "scripting": {"easing": ("easing", (960, 540), 25, 0.17)},
     "2d": {"lamp": ("lamp", (960, 540), 25, 0.2), "lamp-circle": ("lamp-circle", (960, 540), 25, 0.75)},
@@ -62,14 +62,19 @@ CLIPS = {
 DRIFT = 341
 GAMES = [
     ("Jump and run", "3d-jump-and-run-third-person-free"), ("Shooter", "3d-shooter-first-person"),
-    ("Kart", "3d-kart-third-person-free"), ("Blocks", "3d-blocks-third-person-free"),
+    ("Kart", "3d-kart-third-person-free"), ("Flying", "3d-flying-third-person-free"), ("Blocks", "3d-blocks-third-person-free"),
     ("Adventure", "3d-adventure-third-person-free"), ("Puzzle", "3d-puzzle-top-down"),
+    ("Flying in 2D", "2d-flying-sidescroller"),
 ]
 CAMERAS = [
     ("First person", "3d-jump-and-run-first-person"), ("Third person, free", "3d-jump-and-run-third-person-free"),
     ("Third person, sidescroller", "3d-jump-and-run-third-person-sidescroller"),
     ("Third person, isometric", "3d-jump-and-run-third-person-isometric"),
     ("Third person, top down", "3d-adventure-third-person-top-down"), ("On the driver's seat", "3d-kart-first-person"),
+]
+PLANES = [
+    ("Trainer", "trainer"), ("Stunt plane", "stunt"),
+    ("Biplane, low poly", "biplane_low_poly"), ("Jet, low poly", "jet_low_poly"),
 ]
 THEMES = [
     ("Midnight", "settings"), ("Daylight", "states"), ("Candy", "settings"),
@@ -154,7 +159,7 @@ def take(guide):
         if guide == "projects":
             # A drift, for the guide about driving.
             save(Image.open(sorted((taken / "kart").iterdir())[DRIFT]), "driving")
-            grid("games", 3, [(label, previews / f"{file}.jpg") for label, file in GAMES])
+            grid("games", 4, [(label, previews / f"{file}.jpg") for label, file in GAMES])
             grid("cameras", 3, [(label, previews / f"{file}.jpg") for label, file in CAMERAS])
         if guide == "interface":
             run = [root / "target/release/examples/interface_parts", "--tour", folder, "1280x720"]
@@ -222,9 +227,10 @@ def views():
         grid("paths", 2, [("Stylized", Path(folder) / "all.png"), ("Low poly", Path(folder) / "all_low_poly.png")], (960, 540))
     subprocess.run(["cargo", "build", "--release", "-q", "-p", "real_vehicles", "--example", "vehicles"], cwd=root, check=True)
     with tempfile.TemporaryDirectory() as folder:
-        run = [root / "target/release/examples/vehicles", "--shot", folder, "all"]
+        run = [root / "target/release/examples/vehicles", "--shot", folder, ",".join(["all", *(view.split("_")[0] for _, view in PLANES)])]
         subprocess.run(run, cwd=root, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         grid("vehicles", 2, [("Stylized", Path(folder) / "all.png"), ("Low poly", Path(folder) / "all_low_poly.png")], (960, 540))
+        grid("airplanes", 2, [(label, Path(folder) / f"{view}.png") for label, view in PLANES], (960, 540))
     subprocess.run(["cargo", "build", "--release", "-q", "-p", "real_runtime", "--example", "footsteps"], cwd=root, check=True)
     with tempfile.TemporaryDirectory() as folder:
         run = [root / "target/release/examples/footsteps", "--shot", folder]

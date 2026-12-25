@@ -2,6 +2,7 @@
 //! it and to test it.
 
 mod docs;
+mod flying;
 mod garage;
 mod ground;
 mod paths;
@@ -394,6 +395,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "paths" => paths::tour(&mut robot, folder),
         "garage" => garage::tour(&mut robot, folder),
         "driving" => garage::driving(&mut robot, folder),
+        "flying" => flying::tour(&mut robot, folder),
         "vehicles" => vehicles::tour(&mut robot, folder),
         "plants" => plants_tour(&mut robot, folder),
         "melting" => melting_tour(&mut robot, folder),
@@ -411,7 +413,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "ground large" => ground::tour(&mut robot, folder, &PANEL_SIZES[2..]),
         _ if part.starts_with("docs") => docs::tour(&mut robot, folder, part[4..].trim()),
         _ => Err(format!(
-            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, previews, phones, export, worlds, ground, paths, garage, plants, prefab, sprites, urage, panels, parts, letters, shaders"
+            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, previews, phones, export, worlds, ground, paths, garage, flying, plants, prefab, sprites, urage, panels, parts, letters, shaders"
         )),
     }
 }
@@ -1264,6 +1266,11 @@ fn previews_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
         robot.workspace().start();
         robot.drive_off(&recipe);
         robot.wait(PLAY_FRAMES);
+        if recipe.game == Game::Flying {
+            // Close to the first ring.
+            let steps = if recipe.kind == Kind::TwoD { 430 } else { 600 };
+            flying::Pilot::default().fly_on(robot, steps);
+        }
         robot.save_game(&folder.join(format!("{name}.jpg")), PREVIEW, false)?;
         robot.workspace().stop();
         robot.wait(1);

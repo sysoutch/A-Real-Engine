@@ -4,6 +4,7 @@
 pub mod adventure;
 pub mod blocks;
 pub mod empty;
+pub mod flying;
 pub mod kart;
 pub mod platformer;
 pub mod puzzle;

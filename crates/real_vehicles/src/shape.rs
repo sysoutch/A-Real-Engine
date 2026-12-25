@@ -26,9 +26,11 @@ pub enum Skin {
     Flag,
     /// The sign of the pirates, cut out.
     Skull,
+    /// The blades of a quick propeller.
+    Blur,
 }
 
-pub const SKINS: usize = 10;
+pub const SKINS: usize = 11;
 
 /// In the order of their numbers.
 pub const ALL: [Skin; SKINS] = [
@@ -42,6 +44,7 @@ pub const ALL: [Skin; SKINS] = [
     Skin::Cloth,
     Skin::Flag,
     Skin::Skull,
+    Skin::Blur,
 ];
 
 /// A color with its material.

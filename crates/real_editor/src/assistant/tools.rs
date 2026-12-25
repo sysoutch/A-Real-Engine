@@ -88,7 +88,7 @@ const TOOLS: &[Tool] = &[
             "folder": {"type": "string", "description": "The full path of the new project's folder."},
             "name": {"type": "string", "description": "The name of the game. The folder's name if left out."},
             "kind": {"enum": ["2D", "3D"]},
-            "game": {"enum": ["Empty", "Jump and run", "Shooter", "Kart", "Blocks", "Adventure", "Puzzle"], "description": "Empty has a camera, a light and falling boxes, and no scripts."},
+            "game": {"enum": ["Empty", "Jump and run", "Shooter", "Kart", "Flying", "Blocks", "Adventure", "Puzzle"], "description": "Empty has a camera, a light and falling boxes, and no scripts."},
             "camera": {"enum": ["First person", "Third person", "Both"], "description": "3D only. The usual one of the game if left out."},
             "angle": {"enum": ["Free", "Side", "Top down", "Isometric"], "description": "Where a camera that is not in the player's head looks from. The usual one if left out."},
             "platforms": {"type": "array", "items": {"enum": ["Desktop", "Web", "Mobile"]}, "description": "Desktop if left out. Mobile adds buttons on the screen."},
@@ -179,7 +179,7 @@ const TOOLS: &[Tool] = &[
         about: "Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Fir, Tree, Bush, Sun, Point light, Spotlight, 3D camera, Sprite, \"Lamp (2D)\", Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.",
         input: r#""properties": {"objects": {"type": "array", "minItems": 1, "items": {"type": "object", "properties": {
             "kind": {"type": "string", "description": "A kind from catalog. Empty if left out."},
-            "prefab": {"type": "string", "description": "A prefab or model of the project, such as models/chest.glb. Trees and bushes need no model: use the kinds Fir, Tree and Bush, and change their component Plant. Cars and sailing ships need none either: use the kinds of the group Vehicles, and change their component Car or Ship."},
+            "prefab": {"type": "string", "description": "A prefab or model of the project, such as models/chest.glb. Trees and bushes need no model: use the kinds Fir, Tree and Bush, and change their component Plant. Cars, airplanes and sailing ships need none either: use the kinds of the group Vehicles, and change their component Car, Airplane or Ship."},
             "effect": {"type": "string", "description": "A particle effect from catalog, such as fire."},
             "part": {"type": "string", "description": "A ready-made interface part from catalog, such as Main button, Switch, Text field, Dialog or Settings window. It is made of several objects, takes its looks from the theme (see interface_theme) and works with mouse, fingers, keys and a gamepad. Prefer these to a plain Button or Panel."},
             SPEC

@@ -147,6 +147,7 @@ at the end for browsers.
 | Jump and run | Platforms and coins | `walk` or `run`, `pickup`, `counter` |
 | Shooter | An arena with targets | `shoot`, `bullet`, `aim` |
 | Kart | A track around an island, and six cars to choose from | `kart`, `garage`, `chase` |
+| Flying | A runway by the sea, rings between islands, and four planes | `plane`, `hangar`, `fly_camera` |
 | Blocks | A grid to build on | `blocks`, `aim` |
 | Adventure | Two rooms, signs and gems | `sign`, `pickup` |
 | Puzzle | Crates to push onto marks | `step`, `puzzle` |
@@ -155,7 +156,7 @@ Every project is small on purpose: a scene, a player, a camera and a few short
 Lua scripts in its `scripts` folder. They are starting points, so change and
 delete what you like. [Scripting](scripting.md) explains how they work.
 
-![Six small games: a jump and run, a shooter, a kart race, blocks, an adventure and a puzzle](../img/docs/games.webp "What the game types make in 3D.")
+![Seven small games: a jump and run, a shooter, a kart race, a flight, blocks, an adventure and a puzzle](../img/docs/games.webp "What the game types make, most of them in 3D here.")
 
 3D projects also get a `models` folder with what they use: a figure and a
 crate, each with a low-poly version (`figure_low.glb`) for the
@@ -168,10 +169,19 @@ In the kart game, players first choose a car: a kart, a small car, a sports car,
 off-road car, a pickup or a van, in eight colors. Then they drive, drift with Space and jump over
 a ramp. R brings them back to the start. C, or **Change car** on the screen,
 brings the choice back. The cars are no models. The engine builds them from the
-numbers of the component **Car** (see [Cars and ships](landscape.md#cars-and-ships)), and
+numbers of the component **Car** (see [Cars, airplanes and ships](landscape.md#cars-airplanes-and-ships)), and
 **CarPhysics** makes them drive (see [Driving](landscape.md#driving)). The table at the top of
 `scripts/garage.lua` has the size, speed, grip and extras of each. To use a model of your
 own, put it inside **Player** in place of **Car** and delete **Garage**.
+
+In the flying game, players take off, fly through the rings between the islands and land again.
+W and S change the throttle, the arrows up and down move the nose, and A and D lean the plane into a turn. C
+changes the plane while it stands: a trainer, a stunt plane, a biplane and a jet, all made by the
+component **Airplane**. **PlanePhysics** makes them fly (see
+[Flying](landscape.md#flying)). The table at the top of `scripts/hangar.lua` has the size, colors and speed of each.
+In 2D the plane flies from left to right, and half a loop turns it around.
+
+[![A white plane takes off from a runway by the sea and flies through a golden ring](../clips/docs/flying.webp "The flying preset: take off, and through the rings.")](../clips/docs/flying.mp4)
 
 ## Cameras
 
@@ -183,6 +193,7 @@ Each way of looking at the game is one script on the camera:
 | `orbit` | Stays behind the player and turns around them. Comes closer instead of going through walls |
 | `follow` | Keeps a fixed angle. Its **Offset** decides whether that is from the side, from above or from a corner |
 | `chase`, `seat` | Behind a car, and out of it |
+| `fly_camera`, `cockpit` | Behind a plane, and over its nose |
 | `switch_view` | Changes between two of them with a key |
 | `camera_2d` | Keeps the player in the picture of a 2D game |
 

@@ -121,7 +121,7 @@ pub(crate) fn roll(world: &mut World) {
                     let lean = Quat::from_rotation_x(-0.55);
                     place.rotation = lean * Quat::from_rotation_z(steered * 2.2);
                 }
-                VehiclePart::Body => {}
+                _ => {}
             }
         }
     }

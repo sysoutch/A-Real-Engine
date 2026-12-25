@@ -212,6 +212,33 @@ impl Mesh {
         ])
     }
 
+    /// A round tube around Z. `radius` is how far its middle is from the center,
+    /// `thick` how far its outside is from that, and `sides` how many it has
+    /// around its hole and around the tube.
+    pub fn ring(radius: f32, thick: f32, sides: [u32; 2]) -> Self {
+        let [around, tube] = sides.map(|count| count.max(3));
+        let mut mesh = Self::default();
+        for row in 0..=around {
+            let along = row as f32 / around as f32;
+            let out = Vec2::from_angle(along * TAU);
+            for column in 0..=tube {
+                let part = column as f32 / tube as f32;
+                let (sin, cos) = (part * TAU).sin_cos();
+                let normal = (out * cos).extend(sin);
+                let place = (out * radius).extend(0.0) + normal * thick;
+                let uv = Vec2::new(along, part);
+                mesh.vertices.push(Vertex::new(place, normal, uv));
+                if row < around && column < tube {
+                    let corner = row * (tube + 1) + column;
+                    let next = corner + tube + 1;
+                    mesh.indices
+                        .extend([corner, next, next + 1, corner, next + 1, corner + 1]);
+                }
+            }
+        }
+        mesh
+    }
+
     /// A cylinder with round ends. `height` includes them.
     pub fn capsule(radius: f32, height: f32) -> Self {
         Self::capsule_with(radius, height, 10, Self::SEGMENTS)

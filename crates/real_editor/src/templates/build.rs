@@ -37,12 +37,15 @@ const ORBIT_TILT: f32 = 20.0;
 const AIM_TILT: f32 = 6.0;
 /// How many world units a 2D camera shows from top to bottom.
 const FLAT_VIEW: f32 = 14.0;
+/// The same for a world to fly through.
+const WIDE_VIEW: f32 = 46.0;
 /// How thick the shaded edge of a 2D block is: the lighter top of one seen
 /// from the side, and the darker front of one seen from above.
 const EDGE_2D: f32 = 0.16;
 const GRASS_2D: f32 = 0.28;
 /// How far the earth below a 2D ground goes down: out of the picture.
 const EARTH_2D: f32 = 14.0;
+const WIDE_EARTH_2D: f32 = 60.0;
 /// How wide grass and bushes grow at the far edge of ground seen from the
 /// side in 3D, where the player does not walk.
 const VERGE: f32 = 1.2;
@@ -84,6 +87,8 @@ pub enum Rig {
     /// than down.
     Aimer,
     Kart,
+    /// A plane that flies.
+    Plane,
 }
 
 /// A button on a touch screen. Its name is what `controls.lua` asks for.
@@ -99,6 +104,10 @@ pub enum Button {
     Build,
     Take,
     Handbrake,
+    /// Throttle, and another plane.
+    Faster,
+    Slower,
+    Plane,
 }
 
 pub const TWO_WAY: [Button; 2] = [Button::Left, Button::Right];
@@ -117,6 +126,9 @@ impl Button {
             Self::Shoot => ("Shoot", "crosshair", "BottomRight", (1.0, 0.0)),
             Self::Build => ("Build", "cube", "BottomRight", (1.0, 0.0)),
             Self::Handbrake => ("Handbrake", "hand-palm", "BottomRight", (0.0, 0.0)),
+            Self::Faster => ("Faster", "plus", "BottomRight", (0.0, 1.0)),
+            Self::Slower => ("Slower", "minus", "BottomRight", (0.0, 0.0)),
+            Self::Plane => ("Plane", "airplane-tilt", "BottomRight", (1.0, 0.0)),
             Self::Take => ("Take", "trash", "BottomRight", (0.0, 1.0)),
         }
     }
@@ -139,7 +151,7 @@ pub struct Build<'a> {
     heading: f32,
     /// How many plates lie on the ground. Each lies a little above the one
     /// before, so that a line shows on a road.
-    plates: u32,
+    pub(super) plates: u32,
     /// What only decorates. It goes into the scene last and in a group of
     /// its own, so that the level comes first in the list of objects.
     scenery: Vec<Object>,
@@ -335,7 +347,7 @@ impl<'a> Build<'a> {
         match (self.flat(), self.plan) {
             (true, Plan::Side) if soil => {
                 self.edge(solid, "Grass", look.color(), size[1], GRASS_2D, true);
-                let deep = EARTH_2D / size[1];
+                let deep = if self.wide() { WIDE_EARTH_2D } else { EARTH_2D } / size[1];
                 self.layer(
                     solid,
                     "Earth",
@@ -751,8 +763,9 @@ impl<'a> Build<'a> {
 
     fn camera_object(&self, place: Vec3) -> Object {
         if self.flat() {
+            let view = if self.wide() { WIDE_VIEW } else { FLAT_VIEW };
             let camera = format!(
-                "(projection: Orthographic(height: {FLAT_VIEW}), sky: false, clear: Some({}))",
+                "(projection: Orthographic(height: {view}), sky: false, clear: Some({}))",
                 color(self.sky_2d())
             );
             return Object::new("Camera")
@@ -783,7 +796,14 @@ impl<'a> Build<'a> {
     pub fn camera(&mut self, rig: Rig, target: usize) {
         let player = self.scene.get(target).place();
         if self.flat() {
-            let camera = self.camera_object(player).script("camera_2d", &[]);
+            let values: &[(&'static str, Value)] = match rig {
+                Rig::Plane => &[
+                    ("softness", Value::Number(0.4)),
+                    ("ahead", Value::Number(0.7)),
+                ],
+                _ => &[],
+            };
+            let camera = self.camera_object(player).script("camera_2d", values);
             self.scene.add(camera);
             return;
         }
@@ -816,6 +836,17 @@ impl<'a> Build<'a> {
                     name: "first_person",
                     values: vec![("turn", self.heading.into())],
                     object: self.camera_object(eye).looking_at(eye + ahead),
+                }
+            }
+            Rig::Plane => {
+                // Where `cockpit.lua` starts.
+                let eyes = player + Vec3::new(0.0, 1.98, -1.2);
+                View {
+                    name: "cockpit",
+                    values: Vec::new(),
+                    object: self
+                        .camera_object(eyes)
+                        .looking_at(eyes - Vec3::new(0.0, 0.07, 1.0)),
                 }
             }
             Rig::Kart => {
@@ -859,6 +890,13 @@ impl<'a> Build<'a> {
                             object: self.camera_object(middle + away).looking_at(middle),
                         }
                     }
+                    Rig::Plane => View {
+                        name: "fly_camera",
+                        values: Vec::new(),
+                        object: self
+                            .camera_object(player + Vec3::new(0.0, 5.5, 14.0))
+                            .looking_at(player + Vec3::new(0.0, 1.5, -14.0)),
+                    },
                     Rig::Kart => View {
                         name: "chase",
                         values: Vec::new(),
@@ -878,7 +916,7 @@ impl<'a> Build<'a> {
 
     // ---------------------------------------------------------------- interface
 
-    fn interface(&mut self) -> usize {
+    pub(super) fn interface(&mut self) -> usize {
         if let Some(interface) = self.interface {
             return interface;
         }

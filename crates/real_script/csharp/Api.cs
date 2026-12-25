@@ -393,12 +393,20 @@ public sealed class Entity : IEquatable<Entity>
     public Vector Spin { get => Get("spin").Vector; set => Set("spin", value); }
     /// <summary>In kilograms, or null without a RigidBody.</summary>
     public float? Mass => Get("mass") is { IsNil: false } mass ? mass.Number : null;
-    /// <summary>Whether an object with a CharacterController stands on something, or one with CarPhysics on its wheels.</summary>
+    /// <summary>Whether an object with a CharacterController stands on something, or one with CarPhysics or PlanePhysics on its wheels.</summary>
     public bool Grounded => Get("grounded").Bool;
     /// <summary>How fast an object with CarPhysics drives, in meters per second. Below zero when it backs up.</summary>
     public float CarSpeed => Get("car_speed").Number;
     /// <summary>How much the tires of an object with CarPhysics slide, from 0 to 1.</summary>
     public float Sliding => Get("sliding").Number;
+    /// <summary>How fast an object with PlanePhysics flies, in meters per second.</summary>
+    public float AirSpeed => Get("air_speed").Number;
+    /// <summary>How fast an object with PlanePhysics gets higher, in meters per second. Below zero when it sinks.</summary>
+    public float Climb => Get("climb").Number;
+    /// <summary>How far an object with PlanePhysics leans to the right, in degrees.</summary>
+    public float Bank => Get("bank").Number;
+    /// <summary>How far the wings of an object with PlanePhysics have lost the air, from 0 to 1. It is too slow, or its nose is too high.</summary>
+    public float Stalled => Get("stalled").Number;
 
     /// <summary>What a UiText or a Text2d says.</summary>
     public string Text { get => Get("text").Text; set => Set("text", value ?? ""); }
@@ -457,6 +465,9 @@ public sealed class Entity : IEquatable<Entity>
     public void Teleport(Vector place) => Method("teleport", place);
     /// <summary>Drives an object with CarPhysics until it is told otherwise. <paramref name="throttle"/> goes from -1, brake and back, to 1, and <paramref name="steer"/> from -1, left, to 1, right.</summary>
     public void Drive(float throttle, float steer, bool handbrake = false) => Method("drive", throttle, steer, handbrake);
+    /// <summary>Flies an object with PlanePhysics until it is told otherwise. <paramref name="throttle"/> goes from 0 to 1, <paramref name="pitch"/> from -1, nose down, to 1, nose up, and <paramref name="roll"/> and <paramref name="yaw"/>, the rudder, from -1, left, to 1, right. <paramref name="flaps"/> go from 0, in, to 1, out. Roll and yaw also steer on the ground, where the brake works.</summary>
+    public void Fly(float throttle, float pitch, float roll, float yaw = 0, float flaps = 0, bool brake = false) =>
+        Method("fly", throttle, pitch, roll, yaw, flaps, brake);
     /// <summary>Gives a body a single push. Heavier ones move less.</summary>
     public void Push(Vector impulse) => Method("push", impulse);
     /// <summary>Pushes a body all the time, until it is changed.</summary>

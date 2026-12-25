@@ -96,7 +96,8 @@ pub const BUILTIN_MATERIALS: [&str; 20] = [
 
 /// Boulders that come with the engine: their size and which one it is. They
 /// stand on the ground.
-const ROCKS: [(&str, Vec3, u32); 3] = [
+/// The rocks that come with the engine: name, size and seed for `Mesh::rock`.
+pub const ROCKS: [(&str, Vec3, u32); 3] = [
     ("rock", Vec3::new(1.0, 1.0, 1.0), 3),
     ("tall rock", Vec3::new(1.0, 2.0, 1.0), 8),
     ("flat rock", Vec3::new(2.0, 0.8, 1.6), 5),
@@ -147,6 +148,9 @@ fn path_line(kind: PathEdge) -> [Vec2; 2] {
     [Vec2::new(-half, 0.0), Vec2::new(half, 0.0)]
 }
 
+/// How thick the ring is, by its half.
+const RING: f32 = 0.03;
+
 fn add_builtin_assets(world: &mut World) {
     let mut meshes = world.resource_mut::<Assets<Mesh>>();
     meshes.add_named("cube", Mesh::cuboid(Vec3::ONE));
@@ -154,6 +158,7 @@ fn add_builtin_assets(world: &mut World) {
     meshes.add_named("cylinder", Mesh::cylinder(0.5, 1.0));
     meshes.add_named("capsule", Mesh::capsule(0.5, 2.0));
     meshes.add_named("plane", Mesh::plane(1.0, 1));
+    meshes.add_named("ring", Mesh::ring(0.5, RING, [96, 16]));
     meshes.add_named("water plane", Mesh::plane(20.0, 100));
     meshes.add_named(
         "grass patch",
@@ -180,6 +185,7 @@ fn add_builtin_assets(world: &mut World) {
     let simple = [
         ("sphere", Mesh::icosphere(0.5, 1).faceted()),
         ("capsule", Mesh::simple_capsule(0.5, 2.0)),
+        ("ring", Mesh::ring(0.5, RING, [16, 5]).faceted()),
         ("water plane", Mesh::plane(20.0, 40)),
         (
             "grass patch",
@@ -227,6 +233,8 @@ fn add_builtin_assets(world: &mut World) {
     ] {
         sounds.add_named(name, synth.into());
     }
+    sounds.add_named("propeller", Sound::propeller());
+    sounds.add_named("jet engine", Sound::jet_engine());
 }
 
 fn builtin_material(name: &str) -> Material {

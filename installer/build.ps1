@@ -50,7 +50,8 @@ try {
         }
         $wide = [Text.Encoding]::Unicode.GetString($bytes)
         foreach ($text in $plain, $wide) {
-            if ($text.IndexOf($env:USERNAME, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+            # At the start of a word only, as in every path: other words may hold a name too.
+            if ([regex]::IsMatch($text, '(?i)(?<![a-z])' + [regex]::Escape($env:USERNAME))) {
                 throw "$program contains the user name '$env:USERNAME' and must not be given away."
             }
         }

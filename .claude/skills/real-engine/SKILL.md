@@ -13,7 +13,7 @@ Every tool call that changes the scene shows at once and is one step of undo.
 
 1. `editor_status`. If no editor is open, `editor_open`.
 2. No project yet? `project_create` makes one from a preset (2D or 3D; Empty,
-   Jump and run, Shooter, Kart, Blocks, Adventure or Puzzle) and opens it.
+   Jump and run, Shooter, Kart, Flying, Blocks, Adventure or Puzzle) and opens it.
    It can be played at once.
 3. `scene_objects` shows the scene as a tree. Objects have a number and a
    name. Tools take either; use the number when names repeat.
@@ -77,6 +77,15 @@ written as in a scene file, which is RON:
   `entity.sliding` and `entity.grounded`. Tune `top_speed`, `acceleration`, `grip`, `drift`, `help`, `stiffness`,
   `travel` and `lean`. A collider of your own must end above the ground, because the wheels carry the car. In a 2D
   game from above use `Dimension` `D2` and `gravity_scale: 0`.
+- Airplanes are built in: "Airplane", "Stunt plane", "Biplane" and "Jet". Change the component `Airplane` (kind
+  Trainer, Stunt, Biplane or Jet, length, span, color, accent, stripes, solid). To let one fly, add `PlanePhysics`
+  (`"()"` is enough) and call `entity:fly(throttle, pitch, roll, yaw, flaps, brake)` in `fixed_update`: throttle, flaps
+  from 0 to 1, pitch from -1, nose down, to 1, nose up, roll and yaw from -1, left, to 1, right. Never set its velocity
+  while it flies. It needs speed to carry its weight, so it takes off from a runway, turns by leaning and stalls when it is
+  too slow. Read `entity.air_speed`, `climb`, `bank`, `stalled` and `grounded`. Tune `top_speed`, `stall_speed`,
+  `acceleration`, `roll`, `pitch`, `help` (1 is easy, 0 real) and `limit` (0 allows loops). Propeller, rudders, flaps and
+  wheels move by themselves. Loop the sounds "propeller" or "jet engine" with `entity:tune`. In a 2D game from the side
+  put the `Airplane` into an object with `Dimension` `D2`, turned by -90 degrees around Y and with `solid: false`.
 - Models and prefabs of the project are placed with `prefab`, such as
   `models/chest.glb`. 3D presets bring `models/figure.glb` (clips Idle, Walk, Run,
   Jump, Cheer, Sit) and `crate.glb`. `prefab_get` lists them and shows what is in one.

@@ -5,11 +5,12 @@ use real_engine::prelude::*;
 use real_particles::{EmitterSettings, ParticleEmitter};
 use real_paths::Pathway;
 use real_physics::{
-    CarPhysics, CharacterController, Collider, Dimension, ExternalForces, RigidBody, Velocity,
+    CarPhysics, CharacterController, Collider, Dimension, ExternalForces, PlanePhysics, RigidBody,
+    Velocity,
 };
 use real_plants::Plant;
 use real_scene::{find, name_of, Hint, Registry};
-use real_vehicles::{Car, Ship};
+use real_vehicles::{Airplane, Car, Ship};
 use serde::{Deserialize, Serialize};
 
 use crate::footsteps::Footsteps;
@@ -63,7 +64,9 @@ pub(crate) fn register(registry: &mut Registry) {
         .register::<Footsteps>("Footsteps")
         .register::<TireMarks>("TireMarks")
         .register::<CarPhysics>("CarPhysics")
+        .register::<PlanePhysics>("PlanePhysics")
         .register::<Car>("Car")
+        .register::<Airplane>("Airplane")
         .register::<Ship>("Ship")
         .register::<Dimension>("Dimension")
         .register::<Velocity>("Velocity")
@@ -152,6 +155,23 @@ pub(crate) fn register(registry: &mut Registry) {
         .hint("CarPhysics.stiffness", Hint::Range(0.5, 5.0))
         .hint("CarPhysics.damping", Hint::Range(0.1, 2.0))
         .hint("CarPhysics.lean", Hint::Range(0.0, 1.0))
+        .hint("PlanePhysics.top_speed", Hint::Range(5.0, 300.0))
+        .hint("PlanePhysics.stall_speed", Hint::Range(2.0, 80.0))
+        .hint("PlanePhysics.acceleration", Hint::Range(1.0, 60.0))
+        .hint("PlanePhysics.stall_angle", Hint::Angle)
+        .hint("PlanePhysics.pitch", Hint::Range(0.2, 5.0))
+        .hint("PlanePhysics.roll", Hint::Range(0.2, 8.0))
+        .hint("PlanePhysics.yaw", Hint::Angle)
+        .hint("PlanePhysics.load", Hint::Range(1.5, 12.0))
+        .hint("PlanePhysics.flaps", Hint::Range(0.0, 1.5))
+        .hint("PlanePhysics.help", Hint::Range(0.0, 1.0))
+        .hint("PlanePhysics.limit", Hint::Angle)
+        .hint("PlanePhysics.braking", Hint::Range(0.0, 30.0))
+        .hint("PlanePhysics.travel", Hint::Range(0.02, 0.6))
+        .hint("Airplane.length", Hint::Range(2.0, 30.0))
+        .hint("Airplane.span", Hint::Range(2.0, 40.0))
+        .hint("Airplane.color", Hint::Color)
+        .hint("Airplane.accent", Hint::Color)
         .hint("TireMarks.dust", Hint::Range(0.0, 2.0))
         .hint("TireMarks.width", Hint::Range(0.05, 1.0))
         .hint("TireMarks.lasts", Hint::Range(1.0, 120.0))

@@ -110,6 +110,10 @@ const FUNCTIONS: &[(&str, &str)] = &[
 const PROPERTIES: &[(&str, &str)] = &[
     ("active", "boolean"),
     ("car_speed", "number"),
+    ("air_speed", "number"),
+    ("climb", "number"),
+    ("bank", "number"),
+    ("stalled", "number"),
     ("animation", "string | null"),
     ("animations", "string[]"),
     ("children", "Entity[]"),
@@ -148,6 +152,7 @@ const METHODS: &[(&str, &str)] = &[
     ("animate", "(value: string, number: number | boolean): void"),
     ("destroy", "(): void"),
     ("drive", "(throttle: number, steer: number, handbrake?: boolean): void"),
+    ("fly", "(throttle: number, pitch: number, roll: number, yaw?: number, flaps?: number, brake?: boolean): void"),
     ("emit", "(on: boolean): void"),
     ("copy", "(position?: Vector, rotation?: Vector): Entity"),
     ("tune", "(options: { volume?: number; pitch?: number; pan?: number; paused?: boolean; restart?: boolean }): void"),

@@ -5,8 +5,8 @@ use real_engine::prelude::*;
 use real_particles::{presets, ParticleEmitter};
 use real_physics::{
     CarControls, CarState, CharacterState, ColliderShape, CollisionStarted, CollisionStopped,
-    Dimension, ExternalForces, Physics, PhysicsFilter, PhysicsHit, PhysicsSettings, Teleport,
-    TriggerStarted, TriggerStopped, Velocity,
+    Dimension, ExternalForces, Physics, PhysicsFilter, PhysicsHit, PhysicsSettings, PlaneControls,
+    PlaneState, Teleport, TriggerStarted, TriggerStopped, Velocity,
 };
 use real_script::{
     from_degrees, map, Args, Data, Options, RunScripts, ScriptApi, ScriptEvent, ScriptEvents,
@@ -274,10 +274,11 @@ fn physics(api: &mut ScriptApi) {
         get_or_add::<Velocity>(world, entity).angular = angular;
         Ok(())
     })
-    .get("grounded", "Whether an object with a CharacterController stands on something, or one with CarPhysics on its wheels", |world, entity| {
+    .get("grounded", "Whether an object with a CharacterController stands on something, or one with CarPhysics or PlanePhysics on its wheels", |world, entity| {
         let walks = world.get::<CharacterState>(entity).is_some_and(|state| state.grounded);
         let drives = world.get::<CarState>(entity).is_some_and(|state| state.grounded >= 2);
-        Ok(walks || drives)
+        let rolls = world.get::<PlaneState>(entity).is_some_and(|state| state.grounded >= 2);
+        Ok(walks || drives || rolls)
     })
     .get("car_speed", "How fast an object with CarPhysics drives, in meters per second. Below zero when it backs up", |world, entity| {
         Ok(world.get::<CarState>(entity).map_or(0.0, |state| state.speed))
@@ -292,6 +293,29 @@ fn physics(api: &mut ScriptApi) {
             return Err("it has no CarPhysics".into());
         };
         *controls = CarControls { throttle, steer, handbrake };
+        Ok(())
+    })
+    .get("air_speed", "How fast an object with PlanePhysics flies, in meters per second", |world, entity| {
+        Ok(world.get::<PlaneState>(entity).map_or(0.0, |state| state.speed))
+    })
+    .get("climb", "How fast an object with PlanePhysics gets higher, in meters per second. Below zero when it sinks", |world, entity| {
+        Ok(world.get::<PlaneState>(entity).map_or(0.0, |state| state.climb))
+    })
+    .get("bank", "How far an object with PlanePhysics leans to the right, in degrees", |world, entity| {
+        Ok(world.get::<PlaneState>(entity).map_or(0.0, |state| state.bank * DEGREES))
+    })
+    .get("stalled", "How far the wings of an object with PlanePhysics have lost the air, from 0 to 1. It is too slow, or its nose is too high", |world, entity| {
+        Ok(world.get::<PlaneState>(entity).map_or(0.0, |state| state.stalled))
+    })
+    .method("fly", "throttle, pitch, roll, [yaw], [flaps], [brake]", "Flies an object with PlanePhysics until it is told otherwise. The throttle goes from 0 to 1, pitch from -1, nose down, to 1, nose up, and roll and yaw, the rudder, from -1, left, to 1, right. Flaps go from 0, in, to 1, out. Roll and yaw also steer on the ground, where the brake works", |world, entity, args| {
+        let (throttle, pitch, roll) = (args.number(0)?, args.number(1)?, args.number(2)?);
+        let yaw = args.maybe_number(3)?.unwrap_or(0.0);
+        let flaps = args.maybe_number(4)?.unwrap_or(0.0);
+        let brake = args.maybe_flag(5)?.unwrap_or(false);
+        let Some(mut controls) = world.get_mut::<PlaneControls>(entity) else {
+            return Err("it has no PlanePhysics".into());
+        };
+        *controls = PlaneControls { throttle, pitch, roll, yaw, flaps, brake };
         Ok(())
     })
     .get("mass", "The mass in kilograms, or nil without a RigidBody", |world, entity| {

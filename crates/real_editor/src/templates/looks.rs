@@ -63,6 +63,12 @@ pub enum Look {
     Mark,
     Block,
     Dark,
+    /// Dark windows.
+    Glass,
+    /// White from every side.
+    Cloud,
+    /// A ring to fly through, which shines.
+    Hoop,
 }
 
 /// How a look catches the light in 3D.
@@ -120,6 +126,9 @@ impl Look {
             Self::Mark => "mark",
             Self::Block => "block",
             Self::Dark => "dark",
+            Self::Glass => "glass",
+            Self::Hoop => "ring",
+            Self::Cloud => "cloud",
         }
     }
 
@@ -145,6 +154,9 @@ impl Look {
             Self::Mark => [0.25, 0.85, 0.50],
             Self::Block => [0.88, 0.55, 0.30],
             Self::Dark => [0.10, 0.10, 0.13],
+            Self::Glass => [0.10, 0.18, 0.24],
+            Self::Hoop => [1.0, 0.62, 0.08],
+            Self::Cloud => [0.86, 0.93, 0.99],
         }
     }
 
@@ -199,6 +211,21 @@ impl Look {
                 metallic: 0.0,
                 roughness: 0.5,
                 glow: 0.12,
+            },
+            Self::Glass => Finish::Plain {
+                metallic: 0.0,
+                roughness: 0.08,
+                glow: 0.0,
+            },
+            Self::Cloud => Finish::Plain {
+                metallic: 0.0,
+                roughness: 1.0,
+                glow: 0.85,
+            },
+            Self::Hoop => Finish::Plain {
+                metallic: 0.0,
+                roughness: 0.4,
+                glow: 0.9,
             },
             Self::Player | Self::White | Self::Dark => SMOOTH,
             _ => MATTE,

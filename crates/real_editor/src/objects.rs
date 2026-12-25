@@ -82,6 +82,7 @@ pub const TEMPLATES: &[Template] = &[
             ("Collider", "(shape: Capsule(radius: 0.5, height: 2.0))"),
         ],
     ),
+    template("3D", "Ring", &[("MeshRenderer", r#"(mesh: "ring")"#)]),
     template("3D", "Plane", &[("MeshRenderer", r#"(mesh: "plane")"#)]),
     template(
         "3D",
@@ -168,6 +169,10 @@ pub const TEMPLATES: &[Template] = &[
     template(VEHICLES, "Off-roader", &[("Car", "(kind: OffRoad)")]),
     template(VEHICLES, "Pickup", &[("Car", "(kind: Pickup)")]),
     template(VEHICLES, "Van", &[("Car", "(kind: Van)")]),
+    template(VEHICLES, "Airplane", &[("Airplane", "(kind: Trainer)")]),
+    template(VEHICLES, "Stunt plane", &[("Airplane", "(kind: Stunt)")]),
+    template(VEHICLES, "Biplane", &[("Airplane", "(kind: Biplane)")]),
+    template(VEHICLES, "Jet", &[("Airplane", "(kind: Jet)")]),
     template(VEHICLES, "Pirate ship", &[("Ship", "()")]),
     template(
         VEHICLES,

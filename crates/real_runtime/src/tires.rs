@@ -7,13 +7,14 @@ use real_engine::prelude::*;
 use real_engine::render::Vertex;
 use real_engine::transform::Generated;
 use real_particles::{presets, Burst, Curve, EmitterSettings, ParticleEmitter};
-use real_physics::{BodyKind, CarState, Dimension, RigidBody, Velocity, WheelState};
+use real_physics::{BodyKind, CarState, Dimension, PlaneState, RigidBody, Velocity, WheelState};
 use serde::{Deserialize, Serialize};
 
 use crate::footsteps::effects::puff;
 use crate::footsteps::ground::{below, Below, Boxes, StepGround};
 
-/// Leaves tire marks, tracks, smoke and dust behind an object with `CarPhysics`.
+/// Leaves tire marks, tracks, smoke and dust behind an object with `CarPhysics`
+/// or `PlanePhysics`.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct TireMarks {
@@ -113,7 +114,9 @@ pub(crate) fn plugin(app: &mut App) {
 struct Car {
     entity: Entity,
     marks: TireMarks,
-    state: CarState,
+    /// How much the tires slide, from 0 to 1.
+    sliding: f32,
+    wheels: [WheelState; 4],
     velocity: Vec3,
     flat: bool,
 }
@@ -124,16 +127,40 @@ fn follow(world: &mut World) {
         return;
     }
     let mut cars = world.query::<(Entity, &TireMarks, &CarState, &Velocity, Option<&Dimension>)>();
-    let cars: Vec<Car> = cars
+    let mut cars: Vec<Car> = cars
         .iter(world)
         .map(|(entity, marks, state, velocity, dimension)| Car {
             entity,
             marks: *marks,
-            state: *state,
+            sliding: state.sliding,
+            wheels: state.wheels,
             velocity: velocity.linear,
             flat: dimension == Some(&Dimension::D2),
         })
         .collect();
+    let mut planes = world.query::<(
+        Entity,
+        &TireMarks,
+        &PlaneState,
+        &Velocity,
+        Option<&Dimension>,
+    )>();
+    cars.extend(
+        planes
+            .iter(world)
+            .map(|(entity, marks, state, velocity, dimension)| {
+                // A plane has one wheel less, which touches nothing.
+                let [left, right, small] = state.wheels;
+                Car {
+                    entity,
+                    marks: *marks,
+                    sliding: left.sliding.max(right.sliding),
+                    wheels: [left, right, small, WheelState::default()],
+                    velocity: velocity.linear,
+                    flat: dimension == Some(&Dimension::D2),
+                }
+            }),
+    );
     world.resource_scope(|world, mut tires: Mut<Tires>| {
         let tires = &mut *tires;
         for trail in tires.trails.values_mut() {
@@ -169,7 +196,7 @@ fn leave(world: &mut World, tires: &mut Tires, car: &Car, trail: &mut Trail, del
     if trail.since_look > LOOKS && speed > 0.5 {
         // One wheel after the other, because this looks at real triangles.
         trail.turn = (trail.turn + 1) % 4;
-        let wheel = &car.state.wheels[trail.turn];
+        let wheel = &car.wheels[trail.turn];
         if wheel.grounded {
             trail.since_look = 0.0;
             look(world, tires, car, wheel, trail);
@@ -178,7 +205,7 @@ fn leave(world: &mut World, tires: &mut Tires, car: &Car, trail: &mut Trail, del
     let Some(ground) = trail.ground else {
         return;
     };
-    for (wheel, last) in car.state.wheels.iter().zip(&mut trail.ends) {
+    for (wheel, last) in car.wheels.iter().zip(&mut trail.ends) {
         let look = Look::of(&ground, wheel.sliding, speed);
         let stays = |on: Entity| !moves(world, on);
         let leaves =
@@ -217,13 +244,16 @@ fn leave(world: &mut World, tires: &mut Tires, car: &Car, trail: &mut Trail, del
         }
     }
 
-    let slides = car.state.sliding;
-    if trail.since_puff < PUFFS || car.state.grounded == 0 || car.marks.dust <= 0.0 {
+    let slides = car.sliding;
+    if trail.since_puff < PUFFS
+        || car.wheels.iter().all(|wheel| !wheel.grounded)
+        || car.marks.dust <= 0.0
+    {
         return;
     }
     trail.since_puff = 0.0;
     let fast = ((speed - 3.0) / 18.0).clamp(0.0, 1.0);
-    let wheel = &car.state.wheels[2 + trail.turn % 2];
+    let wheel = &car.wheels[2 + trail.turn % 2];
     trail.turn = (trail.turn + 1) % 4;
     if !wheel.grounded {
         return;

@@ -28,10 +28,12 @@ if (-not $Server) {
     throw 'Say where to: -Server name@server, or set AREALENGINE_DEPLOY (see the top of this file).'
 }
 
-# Builds contain the name of whoever made them unless it was removed.
+# Builds contain the name of whoever made them unless it was removed. Only at the
+# start of a word, as in every path: other words may hold a name too.
+$name = '(?<![a-zA-Z])' + [regex]::Escape($env:USERNAME)
 $files = Get-ChildItem $site -Recurse -File |
     Where-Object { $leftOut -notcontains $_.FullName.Substring($site.Length + 1).Split('\')[0] -and $_.Name -notlike $programs }
-$named = $files | Where-Object { Select-String -Path $_.FullName -Pattern $env:USERNAME -SimpleMatch -Quiet }
+$named = $files | Where-Object { Select-String -Path $_.FullName -Pattern $name -Quiet }
 if ($named) {
     throw "These files contain the user name '$env:USERNAME' and must not go online:`n$($named.FullName -join "`n")"
 }

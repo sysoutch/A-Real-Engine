@@ -51,6 +51,85 @@ fn every_car_stands_on_its_wheels_and_has_its_size() {
 }
 
 #[test]
+fn every_airplane_stands_on_its_wheels_and_has_its_size() {
+    for kind in AirplaneKind::ALL {
+        for size in [1.0, 2.5] {
+            let usual = Airplane::of(kind);
+            let plane = Airplane {
+                length: usual.length * size,
+                span: usual.span * size * 1.1,
+                ..usual
+            };
+            let mut app = App::new();
+            app.add_plugin(plugin);
+            app.world.spawn(plane);
+            app.world.flush();
+            let parts = meshes_of(&mut app.world);
+            let (mut low, mut high) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
+            let (mut fine, mut plain) = (0, 0);
+            for (_, place, full, simple) in &parts {
+                fine += full.indices.len() / 3;
+                plain += simple.indices.len() / 3;
+                for vertex in full.vertices.iter().chain(&simple.vertices) {
+                    let at = place.transform_point3(vertex.position.into());
+                    assert!(at.is_finite() && Vec3::from(vertex.normal).is_finite());
+                    (low, high) = (low.min(at), high.max(at));
+                }
+            }
+            println!("{kind:?}: {fine} triangles, {plain} in low poly");
+            assert!(low.y.abs() < 0.03 * size, "{kind:?} {low}");
+            let shown = high - low;
+            assert!(
+                (shown.x / plane.span - 1.0).abs() < 0.05,
+                "{kind:?} {shown}"
+            );
+            assert!(
+                (shown.z / plane.length - 1.0).abs() < 0.12,
+                "{kind:?} {shown}"
+            );
+            assert!(fine < 45_000 && plain < 7_000 && plain > 400);
+        }
+    }
+}
+
+#[test]
+fn rudders_turn_the_right_way() {
+    let mut app = App::new();
+    app.add_plugin(plugin);
+    let flown = Flown {
+        throttle: 1.0,
+        pitch: 1.0,
+        roll: 1.0,
+        yaw: 1.0,
+        flaps: 1.0,
+        wheels_out: true,
+        ..Default::default()
+    };
+    app.world.spawn((Airplane::default(), flown));
+    app.tick(0.02);
+    let mut parts = app.world.query::<(&VehiclePart, &Transform)>();
+    let mut seen = 0;
+    for (part, place) in parts.iter(&app.world) {
+        let VehiclePart::Rudder { kind, .. } = part else {
+            continue;
+        };
+        seen += 1;
+        // Where the back edge goes.
+        let back = place.rotation * Vec3::Z;
+        let (up, right) = match kind {
+            MovingKind::Flap => (-1.0, 0.0),
+            MovingKind::Elevator => (1.0, 0.0),
+            // The left wing goes up, the right one down.
+            MovingKind::Aileron { left } => (if *left { -1.0 } else { 1.0 }, 0.0),
+            MovingKind::Rudder => (0.0, 1.0),
+        };
+        assert!(up == 0.0 || back.y * up > 0.2, "{kind:?} {back}");
+        assert!(right == 0.0 || back.x * right > 0.2, "{kind:?} {back}");
+    }
+    assert_eq!(seen, 7);
+}
+
+#[test]
 fn ships_of_any_size_can_be_built_and_stood_on() {
     for (length, masts, sails) in [
         (6.0, 1, 1.0),

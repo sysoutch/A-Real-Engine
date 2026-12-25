@@ -14,6 +14,7 @@ pub enum Game {
     Platformer,
     Shooter,
     Kart,
+    Flying,
     Blocks,
     Adventure,
     Puzzle,
@@ -75,11 +76,12 @@ pub fn platform_about(platform: Platform) -> &'static str {
 }
 
 impl Game {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Empty,
         Self::Platformer,
         Self::Shooter,
         Self::Kart,
+        Self::Flying,
         Self::Blocks,
         Self::Adventure,
         Self::Puzzle,
@@ -91,6 +93,7 @@ impl Game {
             Self::Platformer => "Jump and run",
             Self::Shooter => "Shooter",
             Self::Kart => "Kart",
+            Self::Flying => "Flying",
             Self::Blocks => "Blocks",
             Self::Adventure => "Adventure",
             Self::Puzzle => "Puzzle",
@@ -103,6 +106,7 @@ impl Game {
             Self::Platformer => "Run, jump from platform to platform, collect coins",
             Self::Shooter => "Aim, shoot and clear the targets",
             Self::Kart => "Accelerate, steer and drive around a track",
+            Self::Flying => "Take off, fly through rings and land again",
             Self::Blocks => "Put blocks on a grid and take them away again",
             Self::Adventure => "Walk around, read signs and find gems",
             Self::Puzzle => "Push crates onto marks, one square at a time",
@@ -113,14 +117,16 @@ impl Game {
     pub fn usual(self, kind: Kind) -> (Option<Camera>, Option<Angle>) {
         let three_d = match self {
             Self::Empty => (None, None),
-            Self::Platformer | Self::Kart => (Some(Camera::ThirdPerson), Some(Angle::Free)),
+            Self::Platformer | Self::Kart | Self::Flying => {
+                (Some(Camera::ThirdPerson), Some(Angle::Free))
+            }
             Self::Shooter | Self::Blocks => (Some(Camera::FirstPerson), None),
             Self::Adventure => (Some(Camera::ThirdPerson), Some(Angle::TopDown)),
             Self::Puzzle => (None, Some(Angle::TopDown)),
         };
         let two_d = match self {
             Self::Empty => None,
-            Self::Platformer | Self::Shooter | Self::Blocks => Some(Angle::Side),
+            Self::Platformer | Self::Shooter | Self::Blocks | Self::Flying => Some(Angle::Side),
             Self::Kart | Self::Adventure | Self::Puzzle => Some(Angle::TopDown),
         };
         match kind {
@@ -199,6 +205,12 @@ impl Angle {
         match (game, self, kind) {
             (Game::Platformer, Self::TopDown, _) => {
                 Some("From above, nobody sees how high a jump is.")
+            }
+            (Game::Flying, Self::TopDown | Self::Isometric, _) => {
+                Some("From above, nobody sees how high a plane flies.")
+            }
+            (Game::Flying, Self::Side, Kind::ThreeD) => {
+                Some("Flying from the side is a 2D game here. Choose 2D for it.")
             }
             (Game::Shooter, Self::Side, Kind::ThreeD) => {
                 Some("A shooter from the side is a 2D game here. Choose 2D for it.")

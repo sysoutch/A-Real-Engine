@@ -7,6 +7,7 @@ use real_engine::prelude::*;
 
 use super::build::{sprite, Build, Plan};
 use super::looks::{self, flat, Look, LAKE, MEADOW, WATER};
+use super::options::Game;
 use super::scene::{color, Object};
 
 /// How far the ground of a 3D world goes on behind its walls, so that grass
@@ -18,7 +19,10 @@ const WATER_LEVEL: f32 = -0.7;
 const LAKE_BED: f32 = -4.0;
 /// The water mesh is 20 meters wide, and this many times that in the scene.
 const WATER_SIZE: f32 = 10.0;
-const LAKE_BED_SIZE: f32 = 240.0;
+/// The same for a sea to fly over.
+const SEA_SIZE: f32 = 110.0;
+/// By the size of the water.
+const LAKE_BED_SIZE: f32 = 24.0;
 /// Hills far away, as the place and the size of a ball that is mostly below
 /// the water.
 const HILLS: [([f32; 3], [f32; 3]); 4] = [
@@ -32,12 +36,17 @@ const TUFTS_WIDTH: f32 = 6.0;
 
 /// Sky, fog, soft shadows, shade in corners and a mild look with a little
 /// glow. See "Looks" and "Shadows and corner shade" in the guide to landscapes.
-fn environment_3d() -> String {
+/// `wide` is a world that one sees from high above.
+fn environment_3d(wide: bool) -> String {
+    let (fog, shadows, clouds) = match wide {
+        true => (0.0011, 110, 0.52),
+        false => (0.0025, 32, 0.46),
+    };
     let sky = color([0.17, 0.47, 0.92]);
     let horizon = color([0.68, 0.85, 0.97]);
     format!(
-        "(\n        sky: {sky},\n        horizon: {horizon},\n        skybox: (clouds: 0.46),\n        ambient: 0.8,\n        \
-         fog_density: 0.0025,\n        shadow_distance: 32,\n        shadow_resolution: 4096,\n        \
+        "(\n        sky: {sky},\n        horizon: {horizon},\n        skybox: (clouds: {clouds}),\n        ambient: 0.8,\n        \
+         fog_density: {fog},\n        shadow_distance: {shadows},\n        shadow_resolution: 4096,\n        \
          shadow_softness: 1.5,\n        shadow_strength: 0.85,\n        ambient_occlusion: 0.7,\n        \
          look: (contrast: 1.08, saturation: 1.12, temperature: 0.1, bloom: 0.3, \
          bloom_threshold: 0.8, vignette: 0.15),\n    )"
@@ -69,12 +78,17 @@ impl Build<'_> {
             self.scene.environment = Some(environment_2d());
             return;
         }
-        self.scene.environment = Some(environment_3d());
+        self.scene.environment = Some(environment_3d(self.wide()));
         let sun = Object::new("Sun")
             .at(Vec3::new(0.0, 8.0, 0.0))
             .rotation(Quat::from_xyzw(-0.42, 0.28, 0.14, 0.85).normalize())
             .part("DirectionalLight", "()");
         self.scene.add(sun);
+    }
+
+    /// Whether the world is so large that one flies through it.
+    pub(super) fn wide(&self) -> bool {
+        self.recipe.game == Game::Flying
     }
 
     /// Water all around a 3D world, with sand below it.
@@ -85,9 +99,10 @@ impl Build<'_> {
         if !self.is_plain() {
             self.file(LAKE, looks::lake_material());
         }
+        let size = if self.wide() { SEA_SIZE } else { WATER_SIZE };
         let water = Object::new("Water")
             .at(Vec3::Y * WATER_LEVEL)
-            .scale(WATER_SIZE, 1.0, WATER_SIZE)
+            .scale(size, 1.0, size)
             .part(
                 "MeshRenderer",
                 format!("(mesh: \"water plane\", material: {material:?})"),
@@ -96,10 +111,11 @@ impl Build<'_> {
         if self.is_plain() {
             return;
         }
-        let bed =
-            Object::new("Lake bed")
-                .at(Vec3::Y * LAKE_BED)
-                .scale(LAKE_BED_SIZE, 1.0, LAKE_BED_SIZE);
+        let bed = Object::new("Lake bed").at(Vec3::Y * LAKE_BED).scale(
+            size * LAKE_BED_SIZE,
+            1.0,
+            size * LAKE_BED_SIZE,
+        );
         let bed = self.mesh(bed, "plane", Look::Sand);
         self.decorate(bed);
     }
@@ -189,7 +205,7 @@ impl Build<'_> {
         /// Further away than anything of the game.
         const BEHIND: f32 = -8.0;
         /// Wider than any level.
-        const WIDTH: f32 = 400.0;
+        const WIDTH: f32 = 1600.0;
         /// Where the land ends and the sky begins.
         const HORIZON: f32 = -0.6;
         // Where each hill stands, how large it is, and whether it is near.
@@ -211,7 +227,19 @@ impl Build<'_> {
             [WIDTH, 4.0],
         );
         self.decorate(haze);
-        for (x, size, near) in HILLS_2D {
+        // A world to fly over is larger, and so are its hills.
+        let (times, rounds) = if self.wide() { (3.0, 4) } else { (1.0, 1) };
+        let all = (0..rounds).flat_map(|round| {
+            let along = round as f32 * 67.0;
+            HILLS_2D.map(|(x, size, near)| {
+                (
+                    (x + along - 20.0 * (times - 1.0)) * times,
+                    size * times,
+                    near,
+                )
+            })
+        });
+        for (x, size, near) in all {
             let (tone, layer) = match near {
                 true => (flat::NEAR_HILL, BEHIND + 0.2),
                 false => (flat::FAR_HILL, BEHIND + 0.1),

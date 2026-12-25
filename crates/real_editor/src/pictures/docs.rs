@@ -110,13 +110,13 @@ impl Robot {
         Ok(())
     }
 
-    fn key(&mut self, key: KeyCode, down: bool) {
+    pub(super) fn key(&mut self, key: KeyCode, down: bool) {
         let world = &mut self.workspace().shown().app.world;
         world.resource_mut::<Input>().set_key(key, down);
     }
 
     /// The interface of a game is laid out for the size it had last.
-    fn game_size(&mut self, (width, height): (u32, u32)) {
+    pub(super) fn game_size(&mut self, (width, height): (u32, u32)) {
         let world = &mut self.workspace().shown().app.world;
         let mut window = world.resource_mut::<WindowState>();
         (window.width, window.height) = (width, height);
@@ -215,6 +215,21 @@ fn projects(robot: &mut Robot, folder: &Path) -> Done {
             drive(robot, &TRACK, &mut corner)
         }
     })?;
+    robot.workspace().stop();
+
+    // A flight through the first rings.
+    let mut flight = Recipe::new("Flying", Kind::ThreeD, Game::Flying);
+    flight.platforms = vec![Platform::Desktop];
+    robot.make(folder, &flight)?;
+    robot.workspace().start();
+    robot.wait(PLAY_FRAMES);
+    let mut pilot = super::flying::Pilot::default();
+    for frame in 0..510 {
+        pilot.fly_on(robot, 2);
+        robot.game_size(CLIP);
+        let file = folder.join("flying").join(format!("{frame:04}.jpg"));
+        robot.save_game(&file, CLIP, true)?;
+    }
     robot.workspace().stop();
 
     // The same game with the buttons for fingers.

@@ -4,10 +4,10 @@
 //! pictures in both looks.
 
 use real_engine::prelude::*;
-use real_vehicles::{Car, CarKind, Ship};
+use real_vehicles::{Airplane, AirplaneKind, Car, CarKind, Flown, Ship};
 
 /// Name of the picture, where the camera is and what it looks at.
-const VIEWS: [(&str, Vec3, Vec3); 12] = [
+const VIEWS: [(&str, Vec3, Vec3); 20] = [
     (
         "all",
         Vec3::new(-10.9, 1.9, -4.3),
@@ -56,6 +56,46 @@ const VIEWS: [(&str, Vec3, Vec3); 12] = [
         Vec3::new(-8.0, 3.2, 38.0),
         Vec3::new(0.0, 1.8, 40.0),
     ),
+    (
+        "planes",
+        Vec3::new(-19.0, 7.0, -44.0),
+        Vec3::new(0.5, 0.5, -28.0),
+    ),
+    (
+        "trainer",
+        Vec3::new(-23.0, 2.6, -36.0),
+        Vec3::new(-18.0, 1.0, -28.3),
+    ),
+    (
+        "stunt",
+        Vec3::new(-12.0, 2.6, -34.5),
+        Vec3::new(-7.0, 0.9, -28.0),
+    ),
+    (
+        "biplane",
+        Vec3::new(0.0, 2.4, -34.5),
+        Vec3::new(4.0, 1.1, -28.0),
+    ),
+    (
+        "cockpit",
+        Vec3::new(2.4, 3.6, -25.2),
+        Vec3::new(4.0, 1.6, -27.6),
+    ),
+    (
+        "jet",
+        Vec3::new(10.5, 3.0, -36.5),
+        Vec3::new(15.5, 1.0, -28.0),
+    ),
+    (
+        "tails",
+        Vec3::new(17.0, 5.2, -15.0),
+        Vec3::new(5.0, 0.8, -28.0),
+    ),
+    (
+        "flying",
+        Vec3::new(-7.0, 27.5, -37.5),
+        Vec3::new(1.0, 30.0, -28.0),
+    ),
 ];
 
 fn setup(
@@ -87,6 +127,31 @@ fn setup(
         let x = [-7.7, -4.7, -1.6, 1.6, 4.8, 8.0][index];
         commands.spawn((Car::of(kind), Transform::from_xyz(x, 0.0, 0.0)));
     }
+    let concrete = Material::lit(srgb(0.55, 0.56, 0.58)).metallic_roughness(0.0, 0.7);
+    commands.spawn((
+        MeshRenderer {
+            mesh: meshes.add(Mesh::plane(1.0, 1)),
+            material: materials.add(concrete),
+        },
+        Transform::from_xyz(0.0, 0.0, -30.0).with_scale(Vec3::new(70.0, 1.0, 36.0)),
+    ));
+    for (index, kind) in AirplaneKind::ALL.into_iter().enumerate() {
+        let x = [-18.0, -7.0, 4.0, 15.5][index];
+        commands.spawn((Airplane::of(kind), Transform::from_xyz(x, 0.0, -28.0)));
+        // The same in the air, with everything turned that turns.
+        let flown = Flown {
+            throttle: 1.0,
+            pitch: 1.0,
+            roll: 1.0,
+            yaw: 1.0,
+            flaps: 1.0,
+            wheels_out: index % 2 == 0,
+            ..Default::default()
+        };
+        let place = Transform::from_xyz(x * 0.7, 30.0, -28.0 + index as f32 * 2.0);
+        let place = place.with_rotation(Quat::from_rotation_z(-0.3));
+        commands.spawn((Airplane::of(kind), flown, place));
+    }
     commands.spawn((Ship::default(), Transform::from_xyz(0.0, -0.3, 40.0)));
 }
 
@@ -114,7 +179,9 @@ fn main() {
     let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))
         .expect("no graphics card available");
     std::fs::create_dir_all(folder).expect("could not make the folder for the pictures");
-    app.tick(0.02);
+    for _ in 0..120 {
+        app.tick(0.02);
+    }
     for (name, eye, target) in VIEWS {
         if wanted.is_some_and(|wanted| !wanted.split(',').any(|part| part == name)) {
             continue;

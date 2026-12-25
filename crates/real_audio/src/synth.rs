@@ -186,6 +186,84 @@ impl From<Synth> for Sound {
     }
 }
 
+/// The loudest point of an engine. It plays all the time, so it is quiet.
+const ENGINE_VOLUME: f32 = 0.35;
+/// How often the engine of a propeller plane fires in a second, how loud each
+/// multiple of that is, and how often a blade comes by.
+const FIRES: f32 = 84.0;
+const OVERTONES: [f32; 9] = [1.0, 0.62, 0.5, 0.3, 0.24, 0.14, 0.1, 0.06, 0.04];
+const BLADES: f32 = 28.0;
+/// The two whistles of a jet, in Hz.
+const WHISTLES: [f32; 2] = [1244.0, 1873.0];
+
+/// Noise without anything above `cutoff`, whose end goes over into its start.
+fn endless_noise(count: usize, cutoff: f32) -> Vec<f32> {
+    let part = 1.0 - (-TAU * cutoff / SAMPLE_RATE as f32).exp();
+    let mut random = Random::default();
+    let rough: Vec<f32> = (0..count).map(|_| random.signed()).collect();
+    let (mut soft, mut softer) = (0.0f32, 0.0f32);
+    let mut smooth = vec![0.0; count];
+    // The second time around, the filter comes from the end of the sound.
+    for _ in 0..2 {
+        for (value, rough) in smooth.iter_mut().zip(&rough) {
+            soft += (rough - soft) * part;
+            softer += (soft - softer) * part;
+            *value = softer;
+        }
+    }
+    loudest(&mut smooth, 1.0);
+    smooth
+}
+
+fn loudest(samples: &mut [f32], volume: f32) {
+    let most = samples.iter().fold(0.0f32, |most, v| most.max(v.abs()));
+    let gain = volume / most.max(0.0001);
+    samples.iter_mut().for_each(|value| *value *= gain);
+}
+
+/// Two seconds, in which every whole frequency ends where it began.
+fn endless(make: impl Fn(f32, usize) -> f32) -> Sound {
+    let mut samples: Vec<f32> = (0..SAMPLE_RATE as usize * 2)
+        .map(|index| make(index as f32 / SAMPLE_RATE as f32, index))
+        .collect();
+    loudest(&mut samples, ENGINE_VOLUME);
+    Sound::from_samples(SAMPLE_RATE, &samples)
+}
+
+impl Sound {
+    /// The hum of an engine with a propeller. Made to loop: change its pitch and
+    /// volume with the throttle.
+    pub fn propeller() -> Self {
+        let air = endless_noise(SAMPLE_RATE as usize * 2, 700.0);
+        endless(|time, index| {
+            let hum: f32 = OVERTONES
+                .iter()
+                .enumerate()
+                .map(|(over, loud)| {
+                    // Each begins somewhere else, or all would peak at once.
+                    let turn = time * FIRES * (over + 1) as f32 + (over * over) as f32 * 0.17;
+                    (turn.fract() * TAU).sin() * loud
+                })
+                .sum();
+            let beat = 1.0 + 0.22 * ((time * BLADES).fract() * TAU).sin();
+            (hum + air[index] * 0.9) * beat
+        })
+    }
+
+    /// The roar of a jet engine, made to loop like [`Sound::propeller`].
+    pub fn jet_engine() -> Self {
+        let roar = endless_noise(SAMPLE_RATE as usize * 2, 420.0);
+        let hiss = endless_noise(SAMPLE_RATE as usize * 2, 2600.0);
+        endless(|time, index| {
+            let whistle: f32 = WHISTLES
+                .iter()
+                .map(|whistle| ((time * whistle).fract() * TAU).sin())
+                .sum();
+            roar[index] + hiss[index] * 0.35 + whistle * 0.035
+        })
+    }
+}
+
 /// Small xorshift generator: good enough for noise and pitch variation.
 pub(crate) struct Random(u32);
 

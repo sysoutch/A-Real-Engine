@@ -153,6 +153,7 @@ at the end for browsers.
 | Jump and run | Platforms and coins | `walk` or `run`, `pickup`, `counter` |
 | Shooter | An arena with targets | `shoot`, `bullet`, `aim` |
 | Kart | A track around an island, and six cars to choose from | `kart`, `garage`, `chase` |
+| Flying | A runway by the sea, rings between islands, and four planes | `plane`, `hangar`, `fly_camera` |
 | Blocks | A grid to build on | `blocks`, `aim` |
 | Adventure | Two rooms, signs and gems | `sign`, `pickup` |
 | Puzzle | Crates to push onto marks | `step`, `puzzle` |
@@ -161,7 +162,7 @@ Every project is small on purpose: a scene, a player, a camera and a few short
 Lua scripts in its `scripts` folder. They are starting points, so change and
 delete what you like. [Scripting](https://arealengine.com/docs/scripting.md) explains how they work.
 
-![Six small games: a jump and run, a shooter, a kart race, blocks, an adventure and a puzzle](https://arealengine.com/img/docs/games.webp "What the game types make in 3D.")
+![Seven small games: a jump and run, a shooter, a kart race, a flight, blocks, an adventure and a puzzle](https://arealengine.com/img/docs/games.webp "What the game types make, most of them in 3D here.")
 
 3D projects also get a `models` folder with what they use: a figure and a
 crate, each with a low-poly version (`figure_low.glb`) for the
@@ -174,10 +175,19 @@ In the kart game, players first choose a car: a kart, a small car, a sports car,
 off-road car, a pickup or a van, in eight colors. Then they drive, drift with Space and jump over
 a ramp. R brings them back to the start. C, or **Change car** on the screen,
 brings the choice back. The cars are no models. The engine builds them from the
-numbers of the component **Car** (see [Cars and ships](https://arealengine.com/docs/landscape.md#cars-and-ships)), and
+numbers of the component **Car** (see [Cars, airplanes and ships](https://arealengine.com/docs/landscape.md#cars-airplanes-and-ships)), and
 **CarPhysics** makes them drive (see [Driving](https://arealengine.com/docs/landscape.md#driving)). The table at the top of
 `scripts/garage.lua` has the size, speed, grip and extras of each. To use a model of your
 own, put it inside **Player** in place of **Car** and delete **Garage**.
+
+In the flying game, players take off, fly through the rings between the islands and land again.
+W and S change the throttle, the arrows up and down move the nose, and A and D lean the plane into a turn. C
+changes the plane while it stands: a trainer, a stunt plane, a biplane and a jet, all made by the
+component **Airplane**. **PlanePhysics** makes them fly (see
+[Flying](https://arealengine.com/docs/landscape.md#flying)). The table at the top of `scripts/hangar.lua` has the size, colors and speed of each.
+In 2D the plane flies from left to right, and half a loop turns it around.
+
+[![A white plane takes off from a runway by the sea and flies through a golden ring](https://arealengine.com/clips/docs/flying.webp "The flying preset: take off, and through the rings.")](https://arealengine.com/clips/docs/flying.mp4)
 
 ## Cameras
 
@@ -189,6 +199,7 @@ Each way of looking at the game is one script on the camera:
 | `orbit` | Stays behind the player and turns around them. Comes closer instead of going through walls |
 | `follow` | Keeps a fixed angle. Its **Offset** decides whether that is from the side, from above or from a corner |
 | `chase`, `seat` | Behind a car, and out of it |
+| `fly_camera`, `cockpit` | Behind a plane, and over its nose |
 | `switch_view` | Changes between two of them with a key |
 | `camera_2d` | Keeps the player in the picture of a 2D game |
 
@@ -395,7 +406,7 @@ Makes a new project from one of the editor's presets and opens it. The folder mu
 - `angle`: Where a camera that is not in the player's head looks from. The usual one if left out. One of: Free, Side, Top down, Isometric.
 - `camera`: 3D only. The usual one of the game if left out. One of: First person, Third person, Both.
 - `folder`, needed: The full path of the new project's folder.
-- `game`, needed: Empty has a camera, a light and falling boxes, and no scripts. One of: Empty, Jump and run, Shooter, Kart, Blocks, Adventure, Puzzle.
+- `game`, needed: Empty has a camera, a light and falling boxes, and no scripts. One of: Empty, Jump and run, Shooter, Kart, Flying, Blocks, Adventure, Puzzle.
 - `kind`, needed: One of: 2D, 3D.
 - `name`: The name of the game. The folder's name if left out.
 - `platforms`: Desktop if left out. Mobile adds buttons on the screen.
@@ -2843,14 +2854,17 @@ for how to write scripts. Arguments in brackets can be left out.
 ## Properties of objects
 
 - `object.active`: Whether the object takes part in the game, with everything inside. If `false`, it is neither seen, heard nor touched, its scripts rest, and `find` does not find it
+- `object.air_speed (read only)`: How fast an object with PlanePhysics flies, in meters per second
 - `object.animation (read only)`: The name of the animation or state that is shown, or nil
 - `object.animations (read only)`: A list of the names that `play` knows
+- `object.bank (read only)`: How far an object with PlanePhysics leans to the right, in degrees
 - `object.car_speed (read only)`: How fast an object with CarPhysics drives, in meters per second. Below zero when it backs up
 - `object.children (read only)`: A list of the objects that belong to it
 - `object.choice`: Which option of a UiChoice is chosen, counted from 0
+- `object.climb (read only)`: How fast an object with PlanePhysics gets higher, in meters per second. Below zero when it sinks
 - `object.enabled`: Whether a UiButton can be pressed
 - `object.forward (read only)`: Where it looks, with a length of 1
-- `object.grounded (read only)`: Whether an object with a CharacterController stands on something, or one with CarPhysics on its wheels
+- `object.grounded (read only)`: Whether an object with a CharacterController stands on something, or one with CarPhysics or PlanePhysics on its wheels
 - `object.held (read only)`: Whether the mouse or a finger holds this button or slider down
 - `object.held_at (read only)`: Where the finger or the mouse is that holds this button, seen from its middle: X to the right and Y up, with 1 at its edges and more outside, or nil when nothing holds it. For a stick on a touch screen
 - `object.hovered (read only)`: Whether the mouse is over this button or slider, or keys or a gamepad chose it. For buttons that show it in their own way
@@ -2869,6 +2883,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object.scroll`: How many units a UiScroll was moved
 - `object.sliding (read only)`: How much the tires of an object with CarPhysics slide, from 0 to 1
 - `object.spin`: The turning speed in degrees per second around X, Y and Z
+- `object.stalled (read only)`: How far the wings of an object with PlanePhysics have lost the air, from 0 to 1. It is too slow, or its nose is too high
 - `object.text`: What a UiText or a Text2d says
 - `object.up (read only)`: The direction above it, with a length of 1
 - `object.value`: How full a UiBar is, from 0 to 1
@@ -2885,6 +2900,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object:drive(throttle, steer, [handbrake])`: Drives an object with CarPhysics until it is told otherwise. The throttle goes from -1, brake and back, to 1, and the steering from -1, left, to 1, right
 - `object:emit(on)`: Starts or stops the object's ParticleEmitter
 - `object:fade(opacity, [seconds])`: Changes the opacity of an interface element and everything inside over some time, or 0.3 seconds: `panel:fade(0)`
+- `object:fly(throttle, pitch, roll, [yaw], [flaps], [brake])`: Flies an object with PlanePhysics until it is told otherwise. The throttle goes from 0 to 1, pitch from -1, nose down, to 1, nose up, and roll and yaw, the rudder, from -1, left, to 1, right. Flaps go from 0, in, to 1, out. Roll and yaw also steer on the ground, where the brake works
 - `object:get(component)`: A copy of a component's settings as a table, or nil if it has no such component
 - `object:get_shader(name)`: A value of the shader file that the object's material names
 - `object:keep()`: Keeps the object and everything inside when another scene is loaded
@@ -3003,11 +3019,14 @@ ui.theme(name?: string | null, changes?: Record<string, unknown>): void
 water.height(place: Vector): number | null
 
 object.active: boolean
+object.airSpeed: number // read only
 object.animation: string | null // read only
 object.animations: string[] // read only
+object.bank: number // read only
 object.carSpeed: number // read only
 object.children: Entity[] // read only
 object.choice: number
+object.climb: number // read only
 object.enabled: boolean
 object.forward: Vector // read only
 object.grounded: boolean // read only
@@ -3029,6 +3048,7 @@ object.scale: Vector
 object.scroll: number
 object.sliding: number // read only
 object.spin: Vector
+object.stalled: number // read only
 object.text: string
 object.up: Vector // read only
 object.value: number
@@ -3043,6 +3063,7 @@ object.destroy(): void
 object.drive(throttle: number, steer: number, handbrake?: boolean): void
 object.emit(on: boolean): void
 object.fade(opacity: number, seconds?: number): void
+object.fly(throttle: number, pitch: number, roll: number, yaw?: number, flaps?: number, brake?: boolean): void
 object.get(component: string): any
 object.getShader(name: string): number | Vector | number[] | null
 object.keep(): void
@@ -3885,11 +3906,12 @@ commands.spawn((
 It grows when the component is inserted, so insert it again to change it. The
 example `cargo run -p real_demos --example plants` shows many of them.
 
-## Cars and ships
+## Cars, airplanes and ships
 
-Cars and wooden sailing ships are built in as well, and need no model files. Add
+Cars, airplanes and wooden sailing ships are built in as well, and need no model files. Add
 one with **Create > Vehicles**: a **Go-kart**, a **Small car**, a **Sports car**,
-an **Off-roader**, a **Pickup**, a **Van**, a **Pirate ship**, a **Sailing ship**
+an **Off-roader**, a **Pickup**, a **Van**, an **Airplane**, a **Stunt plane**, a **Biplane**,
+a **Jet**, a **Pirate ship**, a **Sailing ship**
 and a **Sloop**.
 
 ![Six cars and a pirate ship, in both looks](https://arealengine.com/img/docs/vehicles.webp "Every car and ship is made from a few numbers, here in both looks")
@@ -3907,6 +3929,18 @@ A car is an object with the component `Car`:
 | `spoiler`, `rack` | A wing at the back, luggage on the roof |
 | `solid` | Others run into it |
 
+An airplane is one with the component `Airplane`:
+
+| Field | What it does |
+| --- | --- |
+| `kind` | `Trainer`, `Stunt`, `Biplane` or `Jet` |
+| `length`, `span` | Its size, in meters. `span` is from one wing tip to the other |
+| `color`, `accent` | The paint, and the color of stripes and tips |
+| `stripes` | `None`, `One` or `Two` |
+| `solid` | Others run into it |
+
+![A trainer and a stunt plane, and a biplane and a jet in low poly](https://arealengine.com/img/docs/airplanes.webp "Four kinds of airplanes. Each has both looks")
+
 And a ship is one with the component `Ship`:
 
 | Field | What it does |
@@ -3921,14 +3955,14 @@ And a ship is one with the component `Ship`:
 | `rocking` | How much it moves with the waves. Usual is 1, and 0 keeps it still |
 | `solid` | One can walk on its decks and stairs |
 
-- Just move the object, with a script, or [let the car drive](#driving). The wheels of a car roll as
+- Just move the object, with a script, or [let the car drive](#driving) and [the plane fly](#flying). The wheels of a car roll as
   far as it drives, and the front ones steer into the bend, with the steering wheel.
 - Put a ship at the height of the water. It follows the waves of the water below it.
 - The front looks along -Z, as with a camera.
 - Vehicles with the same numbers share their shapes. In the low-poly style they get
   flat facets, and far away they are drawn with fewer triangles in every style.
 
-In code, spawn a `Car` or a `Ship` from the crate `real_vehicles`:
+In code, spawn a `Car`, an `Airplane` or a `Ship` from the crate `real_vehicles`:
 
 ```rust
 commands.spawn((
@@ -3994,6 +4028,73 @@ These settings change the most:
 
 There is no motor and no gears inside. The idea of a car that is simple to tune and fun to
 drive comes from [ArcadeCarPhysics](https://github.com/SergeyMakeev/ArcadeCarPhysics) by Sergey Makeev.
+
+## Flying
+
+`PlanePhysics` lets an airplane fly. Its wings only carry when air flows over them: it needs speed to
+take off, loses height in steep turns, and stalls when it gets too slow. Add these to
+a plane from **Create > Vehicles**:
+
+1. **PlanePhysics**. It brings a `RigidBody` along.
+2. **TireMarks**, if its wheels should leave marks and dust.
+3. A script that says what the pilot does:
+
+```lua
+local Pilot = { throttle = 0 }
+
+function Pilot:fixed_update(dt)
+	local way = input.direction()
+	local more = input.key("space") and 0.5 or -0.2
+	self.throttle = math.max(0, math.min(1, self.throttle + more * dt))
+	self.entity:fly(self.throttle, way.y, way.x)
+end
+
+return Pilot
+```
+
+`entity:fly(throttle, pitch, roll, yaw, flaps, brake)` takes a throttle from 0 to 1, a nose from -1, down, to 1,
+up, and how far to lean, from -1, left, to 1, right. The rest may be left out: the rudder from
+-1 to 1, which also steers on the ground, the flaps from 0 to 1, and whether to brake. The plane keeps doing
+that until it is told something else.
+
+| Value | What it tells |
+| --- | --- |
+| `entity.air_speed` | How fast it flies, in meters per second |
+| `entity.climb` | How fast it gains height. Below 0 it sinks |
+| `entity.bank` | How far it leans to the right, in degrees |
+| `entity.stalled` | How much its wings have lost their hold, from 0 to 1 |
+| `entity.grounded` | Whether it is on its wheels |
+
+All of these work in C#, JavaScript and TypeScript too: `Entity.Fly`, `AirSpeed`, `Climb`, `Bank`, `Stalled`.
+
+These settings change the most:
+
+| Field | What it does |
+| --- | --- |
+| `top_speed`, `acceleration` | How fast it gets with full throttle, and how soon |
+| `stall_speed` | Slower than this, the wings cannot carry it |
+| `pitch`, `roll`, `yaw` | How quickly it obeys |
+| `load` | How tight its turns may be, in times of its own weight |
+| `flaps` | How much more the wings carry with the flaps out, to land slowly |
+| `help` | How much it helps the pilot. With 1 it gets level by itself, keeps its height in turns and does not stall. 0 is for real pilots |
+| `limit` | How far it leans, climbs and dives at most. 0 has no limit, for loops and rolls |
+| `tail_wheel` | The small wheel is at the tail, as with old planes |
+
+- An `Airplane` made by the engine turns its propeller, moves its rudders and flaps, and a jet pulls its wheels in.
+  It may also be inside of the object that flies.
+- For a model of your own, put it inside an object with a `Collider`, and set `wheel_base`, `wheel_gap`,
+  `wheel_radius` and `ride_height`. The collider is only the body: it has to end above the ground.
+- It works in 2D games seen from the side as well. Set `Dimension` to `D2`. The plane then flies to where X
+  points. Half a loop turns it around, and it rolls upright by itself.
+- The sounds `propeller` and `jet engine` are built in. Let an `AudioSource` play one in a loop, and change its
+  pitch with `entity:tune()`.
+- The [Flying preset](https://arealengine.com/docs/projects.md#game-types) is a small game with all of this.
+
+[![A white plane flies through a golden ring over the sea](https://arealengine.com/clips/docs/flying.webp "The Flying preset")](https://arealengine.com/clips/docs/flying.mp4)
+
+This is made for games, not for learning to fly a real plane. The idea comes from
+[Airplane_Tutorial](https://github.com/skiwee45/Airplane_Tutorial), which builds on
+[Aircraft-Physics](https://github.com/gasgiant/Aircraft-Physics) by Ivan Pensionerov.
 
 ## Cartoon look
 

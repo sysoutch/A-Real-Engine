@@ -27,8 +27,10 @@ for built, name in games:
         data = (root / "dist/web" / built / file).read_bytes()
         # The same length, so that nothing in the program moves.
         if user:
-            data = data.replace(user, b"x" * len(user))
-            assert user.lower() not in data.lower(), f"{file} of {name} still holds the user name"
+            # Only at the start of a word, as in every path: other words may hold it too.
+            name_in = re.compile(rb"(?<![a-z])" + re.escape(user), re.IGNORECASE)
+            data = name_in.sub(b"x" * len(user), data)
+            assert not name_in.search(data), f"{file} of {name} still holds the user name"
         (root / "website/play" / name).mkdir(exist_ok=True)
         (root / "website/play" / name / file).write_bytes(data)
         if file.endswith(".wasm"):

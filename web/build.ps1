@@ -21,9 +21,11 @@ if ($Player) {
         New-Item -ItemType Directory -Force $out | Out-Null
         wasm-bindgen --target web --no-typescript --remove-name-section --remove-producers-section --out-dir $out --out-name game "$target\wasm32-unknown-unknown\release\real_player.wasm"
         if ($LASTEXITCODE) { throw 'wasm-bindgen failed' }
+        # At the start of a word only, as in every path: other words may hold a name too.
+        $name = '(?i)(?<![a-z])' + [regex]::Escape($env:USERNAME)
         foreach ($file in Get-ChildItem $out -File) {
             $text = [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes($file))
-            if ($text.IndexOf($env:USERNAME, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+            if ([regex]::IsMatch($text, $name)) {
                 throw "$file contains the user name '$env:USERNAME' and must not be given away."
             }
             '{0}: {1:N1} MB' -f $file.FullName, ($file.Length / 1MB)
