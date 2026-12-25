@@ -63,7 +63,7 @@ pub fn tour(robot: &mut Robot, folder: &Path, only: &str) -> Done {
 
 impl Robot {
     /// Uses a tool of the assistant, which is the shortest way to set a scene.
-    fn tool(&mut self, name: &str, arguments: Value) -> Result<String, String> {
+    pub(super) fn tool(&mut self, name: &str, arguments: Value) -> Result<String, String> {
         let answer = call(&mut self.editor, &mut State::default(), name, &arguments)
             .map_err(|error| format!("{name}: {error}"))?;
         self.wait(1);
@@ -678,6 +678,22 @@ fn new_model(robot: &mut Robot, folder: &Path) -> Done {
     Ok(())
 }
 
+/// The window that cleans up a cannon made of ordinary shapes.
+fn clean_up(robot: &mut Robot, folder: &Path) -> Done {
+    let project = folder.join(format!("projects-{}/Cannon", std::process::id()));
+    let recipe = Recipe::new("Cannon", Kind::ThreeD, Game::Empty);
+    robot.editor.create(&project, &recipe);
+    robot.wait(3);
+    robot.with_cannon()?;
+    let cannon = find_by_name(&robot.workspace().document, "Cannon").ok_or("no cannon")?;
+    robot.workspace().select(cannon, false);
+    robot.open_clean_up(crate::clean::Target::Objects(vec![cannon]))?;
+    robot.save_picture(&folder.join("clean-up.png"))?;
+    robot.workspace().dialog = None;
+    robot.wait(2);
+    Ok(())
+}
+
 fn shaders(robot: &mut Robot, folder: &Path) -> Done {
     // High enough for the values below the other settings.
     robot.size = (WINDOW.0, 860);
@@ -719,6 +735,8 @@ fn models(robot: &mut Robot, folder: &Path) -> Done {
     robot.click(Pos2::new(600.0, 14.0));
 
     new_model(robot, folder)?;
+    clean_up(robot, folder)?;
+    robot.coin_rush(folder)?;
 
     // The same place on every quality.
     still(robot)?;

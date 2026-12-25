@@ -110,6 +110,60 @@ Water, snow and ground keep all their points, because waves and trails move them
 Grass [thins out](landscape.md#large-meadows) instead. A low-poly version made by hand still helps: it can be much simpler,
 and it gives a game its low-poly style.
 
+## Cleaning up models made of parts
+
+Something put together from many shapes has faces that nobody ever sees: the end
+of a barrel inside its ring, the half of a wheel inside the wagon. They cost time
+all the same. **Clean up…** takes them out and makes one mesh of all parts with
+the same material. Right-click objects in the hierarchy, or a model or prefab in
+the assets.
+
+![The window for cleaning up with a cannon made of 15 shapes, and its numbers before and after](../website/img/docs/clean-up.webp "The numbers are there before anything is changed.")
+
+1. Choose what it is for. **A game** gives the fewest triangles that look the
+   same. **One closed shape** also cuts parts where they cross and closes gaps,
+   for 3D printing, for melting and for other programs. It often has more
+   triangles.
+2. Look at the numbers on the right: triangles, vertices and draw calls, before
+   and after. They follow every choice.
+3. Choose **Clean up**.
+
+What matters stays:
+
+- Objects become one. What they were is kept as the prefab `name original`, and
+  undo brings them back.
+- A model or prefab is never written over. The clean version is a new prefab,
+  `name clean`, and its meshes are in `models/name clean.glb`. It uses the
+  materials of the original, so keep that file too.
+- Parts that do something stay objects of their own, and are cleaned by
+  themselves: those with a body, a light, a script or another component, and those
+  that an animation or a script names. The window lists them and says why.
+- A part with nothing but a collider stays too, without its mesh, so everything is
+  as solid as before.
+- What shows through glass, holes and open sides stays. A low-poly version is
+  cleaned as well.
+- Models with bones, waves or melting stay as they are.
+
+Many copies of one mesh, such as a fence, are drawn together already. Clean up
+one of them and use it often, instead of joining all.
+
+The cars, ships and planes that the engine makes from numbers are cleaned by
+themselves, in the background while the game runs. In a browser they are not.
+
+In Rust, `real_engine::clean` does the same with meshes made by code:
+
+```rust
+use real_engine::clean::{clean_up, CleanUp, Part};
+
+let (wood, iron) = (0, 1);
+let parts = [
+    Part::new(bed, wood),
+    Part::new(barrel, iron).at(Mat4::from_translation(Vec3::Y)),
+];
+// One mesh for wood and one for iron.
+let (meshes, report) = clean_up(&parts, &CleanUp::light());
+```
+
 ## Low-poly versions and quality
 
 A model named `tree_low.glb` next to `tree.glb` is the lighter version of the

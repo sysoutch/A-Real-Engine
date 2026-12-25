@@ -161,6 +161,9 @@ impl Workspace {
         if item(icons::TRASH, "Delete", "Del", some) {
             actions.push(Action::Delete);
         }
+        if item(icons::BROOM, "Clean up…", "", some) {
+            actions.push(Action::CleanUp);
+        }
         if item(icons::SELECTION_ALL, "Select all", "Ctrl+A", true) {
             actions.push(Action::SelectAll);
         }

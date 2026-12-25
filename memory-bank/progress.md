@@ -5,6 +5,15 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-25
 
+- Models made of parts are cleaned up (Taskitty 220, `real_engine::clean`): faces inside of others go, corners are joined, and each
+  material becomes one mesh; also cutting where parts cross, closing gaps, and cutting by a plane with a lid. Cars, ships and planes made
+  from code use it in the background while the game runs, 10 to 23 percent fewer triangles (small car 23906 to 19563, ship of 18 m 33076 to
+  29815, biplane 28366 to 22857; low poly 5 to 18 percent). Their draw calls were at the least already. In the editor: "Clean up…" for objects, models and prefabs, with
+  numbers before anything changes, undo, and the original kept; the tool `model_clean_up`; a part in the guide about models. A cannon of 15 shapes:
+  6920 to 4577 triangles, 5 to 3 draw calls. Checked: tests (crossing boxes, a box in a box, open sheets, gaps along edges, 40 random heaps, model files written and
+  read), pictures of ships, planes and all cars from many sides before and after, the window in all states from 480x640 to 2560x1440.
+  Cars differ in a few pixels at the rims, whose never drawn inside-out flange no longer darkens its surroundings.
+  Not checked: speed on slow computers, phones. In browsers vehicles are not cleaned, as there is no second thread.
 - Six games with models of Hunyuan3D are off the website until the new objects are in (Taskitty 219): Coin rush, Platformer, Gem digger, Landscape,
   Car maker and Ship maker (these two have its crates and drums at the pier). One word in `play/play.js`, `away: true`, does it for the front page, the
   page of the game, the sitemap, the server and the public repository of the games. Meltdown and Glyph Mine stay. Glyph Mine holds no models, but the letters of

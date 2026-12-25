@@ -280,6 +280,12 @@ not in the world. They have no `position` of the world.
   Before the first one, tell the user that the license of the AI model in URage Now
   decides where a game with the result may be released: Hunyuan3D leaves out the
   European Union, the United Kingdom and South Korea.
+- `model_clean_up` takes out faces that nobody sees and makes one mesh for each
+  material. Use it on things built from many shapes, and first with
+  `only_look: true`, which changes nothing and gives the numbers. Parts with a
+  body, a script or another component stay objects of their own, and the original
+  is kept. Copies of one mesh are drawn together already: clean one, do not join
+  all. `closed: true` is for 3D printing, melting and other programs.
 - `Shadow2d` stops the light. Without `size` it is as large as the sprite.
 - `Text2d` is text in the world, and pictures made of letters (ASCII art), with the
   kinds "Text (2D)" and "Letter picture". For pictures set `font` to `monospace`
