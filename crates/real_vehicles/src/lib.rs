@@ -8,6 +8,7 @@
 
 mod airplane;
 mod car;
+mod clean;
 mod flying;
 mod moving;
 mod shape;
@@ -460,6 +461,8 @@ pub enum VehiclePart {
 pub fn plugin(app: &mut App) {
     app.world.init_resource::<Garage>();
     app.add_systems(Stage::Update, (moving::roll, moving::rock, flying::fly));
+    #[cfg(not(target_arch = "wasm32"))]
+    app.add_systems(Stage::PostUpdate, clean::tidy);
 }
 
 /// The meshes of one part by what covers them, each fine and plain.
@@ -484,6 +487,9 @@ pub struct Garage {
     known: Vec<(Key, Parts)>,
     /// Meshes that nothing shows any more, to be written over.
     spare: Vec<Handle<Mesh>>,
+    /// Takes out in the background what nobody can see.
+    #[cfg(not(target_arch = "wasm32"))]
+    cleaning: clean::Cleaning,
     skins: Option<[[Handle<Material>; 2]; SKINS]>,
 }
 
@@ -639,6 +645,15 @@ fn skins(world: &mut World) -> [[Handle<Material>; 2]; SKINS] {
 }
 
 impl Garage {
+    /// Whether what nobody can see is still being taken out of a vehicle. It
+    /// looks the same before and after.
+    pub fn is_cleaning(&self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        return self.cleaning.is_busy();
+        #[cfg(target_arch = "wasm32")]
+        false
+    }
+
     fn parts(&mut self, world: &mut World, key: Key) -> Parts {
         if let Some((_, parts)) = self.known.iter().find(|(known, _)| *known == key) {
             return parts.clone();
@@ -749,6 +764,8 @@ impl Garage {
             }
         }
         self.known.push((key, parts.clone()));
+        #[cfg(not(target_arch = "wasm32"))]
+        self.cleaning.ask(key);
         parts
     }
 }

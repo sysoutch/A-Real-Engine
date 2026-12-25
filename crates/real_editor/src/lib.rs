@@ -14,6 +14,7 @@
 mod assistant;
 mod bars;
 mod camera;
+mod clean;
 mod console;
 mod content;
 mod document;

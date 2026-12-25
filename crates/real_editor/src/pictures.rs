@@ -1,6 +1,7 @@
 //! Runs the editor without a window, driven by made-up input. Used to look at
 //! it and to test it.
 
+mod clean;
 mod docs;
 mod flying;
 mod garage;
@@ -436,6 +437,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "letters" => letters_tour(&mut robot, folder),
         "shaders" => shaders_tour(&mut robot, folder, &PANEL_SIZES),
         "worlds" => worlds_tour(&mut robot, folder),
+        "clean" => clean::tour(&mut robot, folder),
         "images" => images::tour(&mut robot, folder),
         "paths" => paths::tour(&mut robot, folder),
         "garage" => garage::tour(&mut robot, folder),
@@ -466,7 +468,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "ground large" => ground::tour(&mut robot, folder, &PANEL_SIZES[2..]),
         _ if part.starts_with("docs") => docs::tour(&mut robot, folder, part[4..].trim()),
         _ => Err(format!(
-            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, updates, previews, phones, export, worlds, ground, tiles, paths, garage, flying, plants, props, kinds, prefab, sprites, urage, panels, parts, letters, shaders"
+            "there is no part named `{part}`. Known: docs, clean, replacer, website, assistant, hub, updates, previews, phones, export, worlds, ground, tiles, paths, garage, flying, plants, props, kinds, prefab, sprites, urage, panels, parts, letters, shaders"
         )),
     }
 }

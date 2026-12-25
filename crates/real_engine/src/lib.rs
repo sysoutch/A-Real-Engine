@@ -5,6 +5,7 @@ pub mod app;
 pub mod assets;
 pub mod background;
 pub mod cells;
+pub mod clean;
 pub mod dice;
 pub mod input;
 mod logging;
