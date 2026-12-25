@@ -53,10 +53,32 @@ Trees, cars, planes and ships need no files. The library shows them too, as entr
 ## Licenses
 
 - Ours: CC0 for models, images, sounds and music (use it for anything, no need to name us), MIT for scripts and shaders.
-- **First of all, to be checked:** models and images came from AI models through URage Now. Some of those have rules about where and for
-  what results may be used. The model that made our 3D models is not written down here yet. What is not clearly allowed
-  stays out or is made again with one that allows it. Things made from code, sounds and songs of our own are safe.
+- Agreed with the owner on 2026-12-25, for everything marked "yes" below.
 - Entries by others: CC0, CC BY or MIT. Nothing that forbids selling a game.
+
+### What may go in (LIB-1, checked on 2026-12-25)
+
+The generated models were made with a local Hunyuan3D (told by the owner; which version is not noted, 2.0 and 2.1 say the same here). Its
+license claims no rights in results, but section 5(c) allows using, showing and passing on results only outside the
+European Union, the United Kingdom and South Korea. A library for everyone, given away as CC0, does not fit that.
+This is a reading of the text, not advice of a lawyer.
+
+| What | In the library | Why |
+| --- | --- | --- |
+| Models written by our scripts: wall, basalt, basalt_wide, beach, cinder, floe, ice, ice_block (Coin rush), islets, lava, ruins, shore, slab, snowfield, stone, vent, volcano, gem, pickaxe | yes | Our own code |
+| Trees, plants, cars, planes, ships, ground, paths, built-in shapes | yes | Our own code |
+| Scripts, shaders, prefabs without generated models, interface parts, particles | yes | Our own work |
+| Sounds and songs made by our scripts and the Beat Maker | yes, after a look at each | Our own, each file still has to be traced |
+| Generated models: crate (two), chest, barrel, drum, domino, torch, brazier, crab, raft, ruin, spikes, door, window, trunk, figure, ice_block (landscape), block_flat, block_tall, chaser, chaser_face, coin, hero, jetty, rock, with their low-poly versions | no, make them anew | Hunyuan3D, see above |
+| Sprites of the platformer that were rendered from those models | no, render them anew | Made from the same results |
+| Pictures from Qwen-Image | open | Apache 2.0, which has no limits by country and says nothing about results |
+
+Ways to make them anew:
+- **From code**, as with cars and ships: crate, chest, barrel, drum, domino, torch, brazier, blocks, coin, jetty, raft, spikes, door, window, rock,
+  trunk. Nothing to ask anybody, and sizes and colors can be changed.
+- **With another AI model** for figures and creatures: hero, figure, chaser, crab. TRELLIS (MIT, textured, from 16 GB of graphics memory) and Step1X-3D (Apache 2.0,
+  about 27 GB) have no limits by country. To be read before use: the licenses of the parts they need, such as nvdiffrast.
+  TripoSG (MIT) makes shapes without textures.
 
 ## Steps
 

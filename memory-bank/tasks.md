@@ -287,7 +287,7 @@ tool.
 
 The plan is in `asset-library.md`.
 
-- [ ] LIB-1 Check the licenses of our models, images and sounds, list the first entries
+- [x] LIB-1 Check the licenses of our models, images and sounds, list the first entries
 - [ ] LIB-2 Format of an entry, checker and builder, ten entries
 - [ ] LIB-3 Library tab in the editor: search, add with everything that belongs to it, undo
 - [ ] LIB-4 Tools for assistants, credits in exports
