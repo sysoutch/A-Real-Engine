@@ -7,9 +7,10 @@ use std::sync::{Arc, Mutex};
 use super::aside::{Aside, Started};
 use super::gpu::{Instance, LineVertex, DEPTH};
 use super::own_shader::Part;
+use super::packed::Packed;
 use super::{
     BoneWeights, Detail, Material, Quality, QualityLevel, QualityPart, Shader, ShaderProblem,
-    Surface, Transparency, Vertex, ViewMode,
+    Surface, Transparency, ViewMode,
 };
 
 /// A shader file that a material brings.
@@ -1161,7 +1162,7 @@ impl Pipelines {
         simpler: Option<&str>,
     ) -> wgpu::RenderPipeline {
         let vertex_attributes = wgpu::vertex_attr_array![
-            0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 9 => Unorm8x4
+            0 => Float32x3, 1 => Snorm16x2, 2 => Float32x2, 9 => Unorm8x4
         ];
         let instance_attributes = wgpu::vertex_attr_array![
             3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4,
@@ -1169,7 +1170,7 @@ impl Pipelines {
         ];
         let line_attributes = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x4];
         let vertices = Some(wgpu::VertexBufferLayout {
-            array_stride: size_of::<Vertex>() as u64,
+            array_stride: size_of::<Packed>() as u64,
             step_mode: wgpu::VertexStepMode::Vertex,
             attributes: &vertex_attributes,
         });

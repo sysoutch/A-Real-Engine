@@ -1,7 +1,7 @@
 //! Turns the scene into GPU work.
 
 use std::cell::Cell;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ops::Range;
 use std::sync::{Arc, Mutex};
 
@@ -12,11 +12,12 @@ use glam::{Mat4, Quat, Vec3, Vec4};
 use wgpu::util::DeviceExt;
 
 use super::around::{self, Sides};
-use super::arrive::{bytes_of, Arrived, Arriving, Key, Sorted, Work};
+use super::arrive::{bytes_of, Arrived, Arriving, Key, Order, Sorted, Work};
 use super::culling::{box_around, join, Frustum, Hidden, Occluder, Piece, MOST_RANGES};
 use super::light_2d::{KeptRays, LightUniform, Lights2d, MAX_LIGHTS, RAYS};
 use super::overlay::OverlayPass;
 use super::own_shader::MAX_VALUES;
+use super::packed::{self, pack, Indices, Packed};
 use super::picture::{Copier, Drawn};
 use super::pipelines::{
     Blend, BloomStep, Look, Own, Pipeline, Pipelines, LIGHT, OBJECTS, OCCLUSION, SHADOW,
@@ -258,11 +259,13 @@ struct ShadowPass {
 struct GpuMesh {
     version: u64,
     vertices: wgpu::Buffer,
-    indices: wgpu::Buffer,
+    indices: Indices,
     count: u32,
+    /// How its triangles were sorted.
+    order: Order,
     /// The edges of its triangles, for [`ViewMode::Wire`]. Made when first
     /// needed: most games never show them.
-    edges: Option<(wgpu::Buffer, u32)>,
+    edges: Option<(Indices, u32)>,
     /// Its points for [`Pipeline::Outline`], see [`outline_vertices`]. Made
     /// when first needed.
     outline: Option<wgpu::Buffer>,
@@ -327,6 +330,9 @@ fn outline_vertices(vertices: &[Vertex]) -> Vec<Vertex> {
 fn step_of(mesh: u32, step: usize) -> u32 {
     mesh | (step as u32 + 1) << 28
 }
+
+/// The part of these numbers that says which mesh it is.
+const FULL_MESH: u32 = (1 << 28) - 1;
 
 /// A mesh gets simpler versions once it stayed the same for so many pictures
 /// in which they would help.
@@ -705,6 +711,8 @@ pub struct Renderer {
     /// A normal map without bumps.
     even: wgpu::TextureView,
     meshes: HashMap<u32, GpuMesh>,
+    /// Meshes that were see-through at least once, see [`Self::keep_order`].
+    see_through: HashSet<u32>,
     images: HashMap<(u32, Purpose), GpuImage>,
     materials: HashMap<u32, GpuMaterial>,
     sprites: HashMap<Option<u32>, GpuMaterial>,
@@ -1080,6 +1088,7 @@ impl Renderer {
             melt: None,
             even,
             meshes: HashMap::new(),
+            see_through: HashSet::new(),
             images: HashMap::new(),
             materials: HashMap::new(),
             sprites: HashMap::new(),
@@ -1354,6 +1363,11 @@ impl Renderer {
             match self.pipelines.has_to_wait(pipeline) {
                 true => self.to_warm.insert(0, pipeline),
                 false => self.pipelines.warm(&self.device, pipeline),
+            }
+        }
+        for draw in views.iter().flat_map(|view| &view.blended) {
+            if let Some(mesh) = draw.mesh {
+                self.keep_order(world, mesh);
             }
         }
         for draw in views.iter().flat_map(|view| &view.opaque) {
@@ -1826,6 +1840,19 @@ impl Renderer {
                 .count() as u32;
             stats.passes += 2 * view.occlusion as u32;
         }
+        // Simpler versions share the points of the full mesh.
+        stats.mesh_memory = self
+            .meshes
+            .iter()
+            .map(|(number, mesh)| {
+                let more = [&mesh.outline, &mesh.skin, &mesh.heat];
+                let more = more.into_iter().flatten().map(wgpu::Buffer::size);
+                let full = number & FULL_MESH;
+                let is_step = *number != full && *number != plants_of(full);
+                let points = mesh.vertices.size() + more.sum::<u64>();
+                mesh.indices.bytes() + if is_step { 0 } else { points }
+            })
+            .sum();
         stats.image_memory = self
             .images
             .values()
@@ -2404,7 +2431,7 @@ impl Renderer {
                     (true, None) => return,
                     (false, _) => (&mesh.indices, mesh.count),
                 };
-                pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
+                indices.set(pass);
                 if wire || draw.ranges.is_empty() {
                     pass.draw_indexed(0..indexed, 0, 0..count);
                 } else {
@@ -3720,13 +3747,13 @@ impl Renderer {
         let Some((mesh, _)) = world.resource::<Assets<Mesh>>().versioned(index) else {
             return;
         };
-        let edges = self.edges(&mesh.indices);
+        let edges = self.edges(&mesh.indices, mesh.vertices.len());
         if let Some(mesh) = self.meshes.get_mut(&index) {
             mesh.edges = Some(edges);
         }
     }
 
-    fn edges(&self, indices: &[u32]) -> (wgpu::Buffer, u32) {
+    fn edges(&self, indices: &[u32], points: usize) -> (Indices, u32) {
         let mut seen = std::collections::HashSet::new();
         let mut edges: Vec<u32> = Vec::new();
         for triangle in indices.chunks_exact(3) {
@@ -3737,14 +3764,8 @@ impl Renderer {
                 }
             }
         }
-        let buffer = self
-            .device
-            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("mesh edges"),
-                contents: bytemuck::cast_slice(&edges),
-                usage: wgpu::BufferUsages::INDEX,
-            });
-        (buffer, edges.len() as u32)
+        let count = edges.len() as u32;
+        (Indices::new(&self.device, &edges, points), count)
     }
 
     /// Makes simpler versions of the meshes that were missing them, one mesh
@@ -3780,10 +3801,16 @@ impl Renderer {
             let Some(full) = full.filter(|mesh| mesh.version == version) else {
                 continue;
             };
-            let Some(steps) = simplifier.go_on() else {
+            let Some(mut steps) = simplifier.go_on() else {
                 self.simplifying = Some((index, version, simplifier));
                 continue;
             };
+            if full.order == Order::Quick {
+                for step in &mut steps {
+                    packed::order(&mut step.indices);
+                }
+            }
+            let points = (full.vertices.size() / size_of::<Packed>() as u64) as usize;
             let made: Vec<GpuMesh> = steps
                 .iter()
                 .map(|step| GpuMesh {
@@ -3791,15 +3818,10 @@ impl Renderer {
                     version,
                     // The points are the same.
                     vertices: full.vertices.clone(),
-                    indices: self
-                        .device
-                        .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                            label: Some("mesh step"),
-                            contents: bytemuck::cast_slice(&step.indices),
-                            usage: wgpu::BufferUsages::INDEX,
-                        }),
+                    indices: Indices::new(&self.device, &step.indices, points),
+                    order: full.order,
                     count: step.indices.len() as u32,
-                    edges: Some(self.edges(&step.indices)),
+                    edges: Some(self.edges(&step.indices, points)),
                     center: full.center,
                     low: full.low,
                     high: full.high,
@@ -3833,7 +3855,7 @@ impl Renderer {
         let Some((mesh, _)) = world.resource::<Assets<Mesh>>().versioned(index) else {
             return;
         };
-        let points = outline_vertices(&mesh.vertices);
+        let points = pack(&outline_vertices(&mesh.vertices));
         let buffer = self
             .device
             .create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -3857,20 +3879,40 @@ impl Renderer {
         if current == Some(version) || mesh.indices.is_empty() {
             return;
         }
-        let thins = number != index;
+        let order = match current {
+            _ if number != index => Order::Thins,
+            None if !self.see_through.contains(&index) => Order::Quick,
+            _ => Order::Kept,
+        };
         if let (None, Some(arriving)) = (current, &mut self.arriving) {
             let key = Key::Mesh(number);
             if !arriving.is_small(key, bytes_of(&mesh)) {
                 let sorted = None;
                 arriving.add(key, version, || Work::Mesh {
                     mesh,
-                    thins,
+                    order,
                     sorted,
                 });
                 return;
             }
         }
-        self.send_mesh(number, version, Sorted::new(mesh, thins));
+        self.send_mesh(number, version, Sorted::new(mesh, order));
+    }
+
+    /// Which triangle comes first shows on something see-through, so such a mesh
+    /// goes back to its own order.
+    fn keep_order(&mut self, world: &World, number: u32) {
+        let index = number & FULL_MESH;
+        if number == plants_of(index) || !self.see_through.insert(index) {
+            return;
+        }
+        let is_quick = |mesh: &GpuMesh| mesh.order == Order::Quick;
+        if !self.meshes.get(&index).is_some_and(is_quick) {
+            return;
+        }
+        if let Some((mesh, version)) = world.resource::<Assets<Mesh>>().shared(index) {
+            self.send_mesh(index, version, Sorted::new(mesh, Order::Kept));
+        }
     }
 
     fn send_mesh(&mut self, number: u32, version: u64, sorted: Sorted) {
@@ -3882,16 +3924,17 @@ impl Renderer {
                     usage,
                 })
         };
-        let vertices = bytemuck::cast_slice(sorted.vertices());
-        let indices = bytemuck::cast_slice(sorted.indices());
+        let points = bytemuck::cast_slice(&sorted.points);
+        let indices = Indices::new(&self.device, sorted.indices(), sorted.points.len());
         let mesh = GpuMesh {
             version,
             center: (sorted.low + sorted.high) * 0.5,
             low: sorted.low,
             high: sorted.high,
             radius: (sorted.high - sorted.low).length() * 0.5,
-            vertices: buffer(vertices, wgpu::BufferUsages::VERTEX),
-            indices: buffer(indices, wgpu::BufferUsages::INDEX),
+            vertices: buffer(points, wgpu::BufferUsages::VERTEX),
+            indices,
+            order: sorted.order,
             count: sorted.mesh.indices.len() as u32,
             edges: None,
             outline: None,

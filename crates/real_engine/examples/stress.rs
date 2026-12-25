@@ -244,6 +244,9 @@ fn main() {
         );
     }
 
+    let memory = app.world.resource::<FrameStats>().mesh_memory;
+    println!("the meshes take {:.1} MB", memory as f32 / 1e6);
+
     // Leaving things out must not change a single pixel.
     let mut turned = 0.0f32;
     let mut wrong = 0;

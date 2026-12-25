@@ -105,7 +105,8 @@ struct Material {
 
 struct VertexIn {
     @location(0) position: vec3<f32>,
-    @location(1) normal: vec3<f32>,
+    // See `unfold`.
+    @location(1) normal: vec2<f32>,
     @location(2) uv: vec2<f32>,
     @location(9) color: vec4<f32>,
 };
@@ -169,6 +170,14 @@ fn skin_matrix(i: InstanceIn, b: BonesIn) -> mat4x4<f32> {
 }
 
 // Correct for uneven and negative scale without needing an inverse matrix.
+// The normal of a point of a mesh, which `packed.rs` folded onto a square.
+fn unfold(place: vec2<f32>) -> vec3<f32> {
+    let height = 1.0 - abs(place.x) - abs(place.y);
+    let under = max(-height, 0.0);
+    let side = select(vec2<f32>(under), vec2<f32>(-under), place >= vec2<f32>(0.0));
+    return normalize(vec3<f32>(place + side, height));
+}
+
 fn world_normal(m: mat4x4<f32>, n: vec3<f32>) -> vec3<f32> {
     let x = m[0].xyz;
     let y = m[1].xyz;
@@ -1495,7 +1504,7 @@ fn mesh_varyings(v: VertexIn, i: InstanceIn, m: mat4x4<f32>) -> Varyings {
     }
     out.clip = globals.view_proj * vec4<f32>(seen, 1.0);
     out.world = world;
-    out.normal = world_normal(m, v.normal);
+    out.normal = world_normal(m, unfold(v.normal));
     out.uv = shown_uv(v.uv);
     out.spot = out.uv;
     out.color = i.color * v.color;
@@ -1886,7 +1895,7 @@ fn outline_varyings(v: VertexIn, m: mat4x4<f32>) -> OutlineVaryings {
         globals.view_proj[0].y, globals.view_proj[1].y, globals.view_proj[2].y));
     // Thinner far away, or small things would be all line.
     let width = material.outline.w * min(1.0, 14.0 / max(away, 0.001));
-    world += world_normal(m, v.normal) * v.uv.x * width * max(away, 0.0) / (540.0 * zoom);
+    world += world_normal(m, unfold(v.normal)) * v.uv.x * width * max(away, 0.0) / (540.0 * zoom);
     out.clip = globals.view_proj * vec4<f32>(world, 1.0);
     out.world = world;
     return out;
@@ -3920,7 +3929,7 @@ fn vs_grass(v: VertexIn, i: InstanceIn) -> Varyings {
     let place = grass_place(v, i, plant);
     out.clip = globals.view_proj * vec4<f32>(place.xyz, 1.0);
     out.world = place.xyz;
-    out.normal = world_normal(model_matrix(i), v.normal);
+    out.normal = world_normal(model_matrix(i), unfold(v.normal));
     out.uv = plant.uv;
     out.color = vec4<f32>(i.color.rgb, place.w);
     out.origin = i.m3.xyz;

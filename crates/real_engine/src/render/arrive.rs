@@ -9,9 +9,10 @@ use bevy_ecs::prelude::Resource;
 use glam::Vec3;
 
 use super::culling::{cut, Piece};
+use super::packed::{self, pack, Packed};
 use super::plants::Plants;
 use super::texture::{Levels, Purpose, Sending};
-use super::{Image, Material, Mesh, Vertex};
+use super::{Image, Material, Mesh};
 use crate::assets::Handle;
 use crate::background::{Task, Worker};
 
@@ -65,45 +66,71 @@ pub(super) enum Key {
     Image(u32, Purpose),
 }
 
-/// A mesh with its triangles in the order that suits the renderer.
+/// How the triangles of a mesh may be sorted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Order {
+    /// As they are, for things that are see-through, where it shows, and for
+    /// meshes that change all the time.
+    Kept,
+    /// In the order that is quickest to draw.
+    Quick,
+    /// For plants that thin out with the distance.
+    Thins,
+}
+
+/// A mesh the way the graphics card gets it.
 pub(super) struct Sorted {
     pub mesh: Arc<Mesh>,
+    pub points: Vec<Packed>,
     /// In place of those of the mesh.
-    pub vertices: Option<Vec<Vertex>>,
     pub indices: Option<Vec<u32>>,
     pub pieces: Vec<Piece>,
     pub plants: Option<Plants>,
+    pub order: Order,
     /// Opposite corners of the box around it.
     pub low: Vec3,
     pub high: Vec3,
 }
 
 impl Sorted {
-    /// `thins` is for plants that thin out with the distance.
-    pub fn new(mesh: Arc<Mesh>, thins: bool) -> Self {
+    pub fn new(mesh: Arc<Mesh>, order: Order) -> Self {
         let corners = mesh.vertices.iter();
         let corners = corners.map(|vertex| Vec3::from(vertex.position));
         let mut sorted = Self {
             low: corners.clone().reduce(Vec3::min).unwrap_or_default(),
             high: corners.reduce(Vec3::max).unwrap_or_default(),
-            vertices: None,
+            points: Vec::new(),
             indices: None,
             pieces: Vec::new(),
             plants: None,
+            order,
             mesh,
         };
-        if thins {
+        if order == Order::Thins {
             let (plants, vertices, indices) = Plants::new(&sorted.mesh);
             sorted.plants = Some(plants);
-            (sorted.vertices, sorted.indices) = (Some(vertices), Some(indices));
-        } else if let Some((indices, pieces)) = cut(&sorted.mesh) {
+            sorted.points = pack(&vertices);
+            sorted.indices = Some(indices);
+            return sorted;
+        }
+        sorted.points = pack(&sorted.mesh.vertices);
+        if let Some((indices, pieces)) = cut(&sorted.mesh) {
             (sorted.indices, sorted.pieces) = (Some(indices), pieces);
         }
+        if order == Order::Quick {
+            let mesh = &sorted.mesh;
+            let indices = sorted.indices.get_or_insert_with(|| mesh.indices.clone());
+            match &sorted.pieces[..] {
+                [] => packed::order(indices),
+                pieces => {
+                    for piece in pieces {
+                        let part = piece.indices.start as usize..piece.indices.end as usize;
+                        packed::order(&mut indices[part]);
+                    }
+                }
+            }
+        }
         sorted
-    }
-
-    pub fn vertices(&self) -> &[Vertex] {
-        self.vertices.as_ref().unwrap_or(&self.mesh.vertices)
     }
 
     pub fn indices(&self) -> &[u32] {
@@ -118,7 +145,7 @@ pub(super) fn bytes_of(mesh: &Mesh) -> usize {
 pub(super) enum Work {
     Mesh {
         mesh: Arc<Mesh>,
-        thins: bool,
+        order: Order,
         sorted: Option<Sorted>,
     },
     Image {
@@ -140,10 +167,10 @@ impl Task for Making {
         match &mut self.work {
             Work::Mesh {
                 mesh,
-                thins,
+                order,
                 sorted,
             } => {
-                *sorted = Some(Sorted::new(mesh.clone(), *thins));
+                *sorted = Some(Sorted::new(mesh.clone(), *order));
                 true
             }
             Work::Image { levels, .. } => levels.step(),

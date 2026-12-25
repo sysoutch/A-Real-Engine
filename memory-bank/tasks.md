@@ -75,7 +75,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
   - [x] REND-29 Texture sizes by quality, changed while the game runs
   - [x] REND-31 Settings for each part of the picture, antialiasing among them
   - [ ] REND-30 Compressed textures (BC on desktop, ASTC and ETC on phones): a quarter of the memory
-  - [ ] REND-31 Smaller meshes: 16 bit indices, packed normals, order that suits the graphics card's cache
+  - [x] REND-31 Smaller meshes: 16 bit indices, packed normals, order that suits the graphics card's cache (`render/packed.rs`)
   - [ ] REND-32 Things that stand still joined into one mesh when a game is exported
   - [ ] REND-33 Baked light and shadow for things that stand still
   - [ ] REND-34 Many lamps: sort them into blocks of the view (clusters)

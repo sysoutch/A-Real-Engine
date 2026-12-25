@@ -5,6 +5,12 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-25
 
+- Smaller meshes on the graphics card (Taskitty 121, REND-31, `render/packed.rs`): 28 bytes for a point instead of
+  36, indices of 16 bits up to 65,535 points, and triangles sorted so that the card computes about 27% fewer points
+  for models that share them. The hero takes 31% less memory. What is see-through and what changes while the game runs keeps
+  its order. `FrameStats::mesh_memory` tells how much all meshes take. Pictures are the same as before. On this
+  computer (RTX 3090) the time for a picture did not measurably change; weak cards were not measured. Checked in
+  Chrome with WebGPU and WebGL: Coin rush, Gem digger, Meltdown and a three.js page.
 - three.js scripts: the rest of the first layer (Taskitty 188, GAME-23). Canvases are drawn in Rust now
   (`js/canvas.rs`, `js/letters.rs`, `three/canvas.js`): text with fonts of the project or the computer, lines,
   shadows, clips, filters, all ways to mix. New in the engine: `PictureCamera` draws what one camera sees into an

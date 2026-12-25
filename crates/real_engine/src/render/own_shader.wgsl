@@ -93,7 +93,7 @@ fn glue_corner(v: VertexIn, i: InstanceIn, m: mat4x4<f32>) -> GlueVaryings {
     glue_load();
     var point: Point;
     point.position = (m * vec4<f32>(v.position, 1.0)).xyz;
-    point.normal = world_normal(m, v.normal);
+    point.normal = world_normal(m, unfold(v.normal));
     point.local = v.position;
     point.uv = shown_uv(v.uv);
     point.color = i.color * v.color;
