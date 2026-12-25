@@ -1745,6 +1745,8 @@ fn the_skill_names_every_part_of_the_engine() {
     let skill = super::files::SKILL;
     let tools = super::tools::document();
     let groups = tools.lines().filter_map(|line| line.strip_prefix("## "));
+    // Not the headings of an example in a description.
+    let groups = groups.filter(|name| name.starts_with(char::is_lowercase));
     for tool in groups {
         let group = tool.split('_').next().unwrap_or(tool);
         assert!(skill.contains(group), "the skill says nothing about {tool}");

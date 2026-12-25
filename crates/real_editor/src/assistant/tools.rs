@@ -346,7 +346,7 @@ pub(super) const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "nodes_from_markdown",
-        about: "Makes a whole script of nodes from Markdown, which is the easiest way to write one. Bullets are steps, what is indented happens inside, headings become frames, values are written like formulas. For example:\n# Coin\n\n## Variables\n- worth: number = 1, shown\n\n## Is collected\n- on touch\n  - if other.name == \"Player\"\n    - send(object: other, message: \"found\", first: worth)\n    - this:destroy()\n\nWithout `markdown` it answers with all rules. The nodes and their sockets are in nodes_catalog. All nodes of a script that exists are replaced, in one step of undo. If lines are wrong nothing is made, and the answer names them.",
+        about: "Makes a whole script of nodes from Markdown, which is the easiest way to write one. Bullets are steps, what is indented happens inside, headings become frames, values are written like formulas. For example:\n\n```markdown\n# Coin\n\n## Variables\n- worth: number = 1, shown\n\n## Is collected\n- on touch\n  - if other.name == \"Player\"\n    - send(object: other, message: \"found\", first: worth)\n    - this:destroy()\n```\n\nWithout `markdown` it answers with all rules. The nodes and their sockets are in nodes_catalog. All nodes of a script that exists are replaced, in one step of undo. If lines are wrong nothing is made, and the answer names them.",
         input: r#""properties": {
             "script": {"type": "string", "description": "Such as scripts/player.nodes.ron, or just player. The first heading if left out. Made if there is none."},
             "markdown": {"type": "string", "description": "The script. nodes_get with `as` markdown shows one that exists."}
