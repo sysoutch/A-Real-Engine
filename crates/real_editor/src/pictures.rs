@@ -7,6 +7,7 @@ mod flying;
 mod garage;
 mod ground;
 mod nodes;
+mod nodes_guide;
 mod paths;
 mod vehicles;
 
@@ -42,6 +43,8 @@ pub struct Robot {
     pointer: Pos2,
     /// Of the made-up window, in points.
     pub size: (u32, u32),
+    /// Shows a mouse in the pictures, and whether its button is held.
+    pub hand: Option<bool>,
     /// Pixels per point: above 1 the pictures get larger and sharper.
     pub scale: f32,
 }
@@ -61,6 +64,7 @@ impl Robot {
             pointer: Pos2::ZERO,
             size: SIZE,
             scale: 1.0,
+            hand: None,
         }
     }
 
@@ -93,7 +97,13 @@ impl Robot {
         }
         let pixels = self.pixels();
         let editor = &mut self.editor;
-        let mut output = self.context.run_ui(input, |ui| editor.ui(ui, STEP));
+        let hand = self.hand.map(|held| (self.pointer, held));
+        let mut output = self.context.run_ui(input, |ui| {
+            editor.ui(ui, STEP);
+            if let Some((at, held)) = hand {
+                nodes_guide::paint_mouse(ui.ctx(), at, held);
+            }
+        });
         let Some((renderer, screen)) = &mut self.screen else {
             output.textures_delta.clear();
             return;
@@ -1799,6 +1809,23 @@ fn hub_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     robot.click(first);
     robot.point(Pos2::ZERO);
     robot.hub_picture(folder, "08-first-person-has-no-angle")?;
+
+    // Scripts made of nodes, where they fit and where they do not.
+    robot
+        .editor
+        .hub
+        .choose(Recipe::new("Hills", Kind::ThreeD, Game::Platformer));
+    let nodes = robot.hub_spot("scripts Nodes")?;
+    robot.click(nodes);
+    robot.point(Pos2::ZERO);
+    robot.hub_picture(folder, "08-scripts-of-nodes")?;
+    robot
+        .editor
+        .hub
+        .choose(Recipe::new("Speedy", Kind::ThreeD, Game::Kart));
+    let nodes = robot.hub_spot("scripts Nodes")?;
+    robot.point(nodes);
+    robot.hub_picture(folder, "08-nodes-do-not-fit-hover")?;
 
     // The last platform cannot be taken away.
     robot

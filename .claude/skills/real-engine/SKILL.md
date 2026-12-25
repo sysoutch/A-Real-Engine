@@ -367,7 +367,8 @@ fn vertex(point: Point) -> Point {   // optional: position, normal, local, uv, c
 ## Scripts
 
 Scripts are files in the project's `scripts` folder, in Lua (`.lua`),
-JavaScript (`.js`), TypeScript (`.ts`) or C# (`.cs`). Use the language that the
+JavaScript (`.js`), TypeScript (`.ts`), C# (`.cs`) or made of nodes (`.nodes.ron`, see
+below). Use the language that the
 project already uses. C# does not run in browsers. A C# file is named like
 its class: `scripts/BigEnemy.cs` has the class `BigEnemy`. Write them with your normal file tools. The editor notices new and
 changed files by itself, also while the game runs. Then give a script to an
@@ -406,6 +407,30 @@ are added with `a.plus(b)` and `a.times(2)`, and `this.task(function* () { yield
 1; })` waits, not `await`. TypeScript only has its types taken out, so no `enum`,
 `namespace` or decorators. `.editor/real-engine.d.ts` in the project lists
 everything with its types.
+
+### Scripts made of nodes
+
+For people who do not write code: nodes that are connected with wires in the editor's
+Nodes tab. Use them when the project already has `.nodes.ron` files or when the user asks
+for nodes, blocks or something without code. They run everywhere, also in browsers.
+
+- Never write these files by hand. `nodes_change` makes and changes them, shows them to
+  the user, puts new nodes in order and answers with all mistakes. `nodes_get` reads one,
+  also as Lua or JavaScript.
+- Look nodes up with `nodes_catalog` first (`search`, or `group` such as Flow). It gives
+  the names of sockets (`with`), results and ways on (`next`). Do not invent any.
+- White wires say what happens next, and begin at an event: `on start`, `on frame`,
+  `on step` (for bodies and characters), `on touch`, `on key`, `on message`. Colored
+  wires carry values: `"with": {"a": {"from": "speed"}, "b": 2}`. Name an `output` if
+  a node gives several.
+- A socket for an object that is left empty means the script's own object.
+- `glide` changes something smoothly over seconds, `wait` waits, `once` lets through
+  the first time only. Loops of a platform: lead the way `done` back to the first glide.
+- Variables keep a value for each object. With `shown` they are settings in the inspector.
+- Scripts of all languages talk with `send` and `on message`. In Lua that is
+  `other:send("got_coin")`, and a function `got_coin` in a Lua script hears a `send` node.
+- Put `frames` with a short title around groups, so that the user finds their way.
+- While the game runs `nodes_get` also shows what variables hold and where it stopped.
 
 ## Playing
 

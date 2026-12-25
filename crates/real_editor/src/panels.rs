@@ -53,7 +53,12 @@ impl egui_dock::TabViewer for Workspace {
             Tab::Inspector => self.inspector_tab(ui),
             Tab::Assets => self.assets_tab(ui),
             Tab::Interface => self.parts_tab(ui),
-            Tab::Console => console::ui(ui),
+            Tab::Console => {
+                if let Some((file, node)) = console::ui(ui, &mut self.spots) {
+                    self.open_nodes(&file);
+                    self.nodes.wanted = Some(node);
+                }
+            }
         }
     }
 

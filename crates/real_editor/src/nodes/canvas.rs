@@ -525,6 +525,9 @@ impl Nodes {
 
         let page = self.pages.get_mut(file).expect("it is open");
         derive(page, catalogue, ui.ctx());
+        if let Some(node) = self.wanted.take() {
+            page.show(node);
+        }
         let fit = std::mem::replace(&mut page.fit, Fit::Keep);
         if fit != Fit::Keep {
             let all = page.bounds().unwrap_or(Rect::ZERO).expand(30.0);

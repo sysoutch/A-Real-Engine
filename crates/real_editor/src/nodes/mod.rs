@@ -300,6 +300,8 @@ pub struct Nodes {
     /// Where the graph is in the window. Nothing while the tab is hidden.
     pub rect: Rect,
     was_shown: bool,
+    /// This node is shown next.
+    pub wanted: Option<NodeId>,
 }
 
 impl Nodes {
@@ -329,6 +331,7 @@ impl Default for Nodes {
             has_keys: false,
             rect: Rect::ZERO,
             was_shown: false,
+            wanted: None,
         }
     }
 }

@@ -30,10 +30,11 @@ const CLIP: (u32, u32) = (1280, 720);
 
 type Part = fn(&mut Robot, &Path) -> Done;
 
-const PARTS: [(&str, Part); 11] = [
+const PARTS: [(&str, Part); 12] = [
     ("projects", projects),
     ("assistant", assistant),
     ("scripting", scripting),
+    ("visual-scripting", super::nodes_guide::pictures),
     ("unity", unity),
     ("rust", rust),
     ("models", models),
@@ -73,7 +74,7 @@ impl Robot {
         })
     }
 
-    fn make(&mut self, folder: &Path, recipe: &Recipe) -> Done {
+    pub(super) fn make(&mut self, folder: &Path, recipe: &Recipe) -> Done {
         let project = folder.join(format!("projects-{}", std::process::id()));
         self.editor.create(&project.join(&recipe.name), recipe);
         self.wait(3);

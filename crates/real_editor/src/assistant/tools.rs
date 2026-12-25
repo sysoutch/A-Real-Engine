@@ -358,7 +358,7 @@ const TOOLS: &[Tool] = &[
                 "rename": {"type": "string"},
                 "remove": {"type": "boolean"}
             }, "required": ["name"]}},
-            "nodes": {"type": "object", "description": "By the number of the node, or by any name for a new one, which can be used in the same call to connect it. For example {\"begin\": {\"kind\": \"on touch\", \"next\": \"sound\"}, \"sound\": {\"kind\": \"audio.play\", \"with\": {\"name\": \"coin\"}}}.", "additionalProperties": {"type": "object", "properties": {
+            "nodes": {"type": "object", "description": "By the number of the node, or by any name for a new one, which can be used in the same call to connect it. For example {\"begin\": {\"kind\": \"on touch\", \"next\": \"sound\"}, \"sound\": {\"kind\": \"audio.play\", \"with\": {\"sound\": \"coin\"}}}.", "additionalProperties": {"type": "object", "properties": {
                 "kind": {"type": "string", "description": "From nodes_catalog. Needed for new nodes."},
                 "of": {"type": "string", "description": "The variable or function it is about."},
                 "with": {"type": "object", "description": "What goes into its sockets: a number, a text, true or false, a place as [x, y, z], a wire as {\"from\": node, \"output\": name} (the name can be left out if there is only one), or null for the usual value."},

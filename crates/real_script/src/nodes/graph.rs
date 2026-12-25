@@ -74,6 +74,7 @@ pub struct Node {
     #[serde(default, skip_serializing_if = "is_empty")]
     pub of: String,
     /// The top left corner, with X to the right and Y down.
+    #[serde(default)]
     pub at: (f32, f32),
     /// Only what was changed or connected, by the names of the sockets.
     #[serde(default, rename = "with", skip_serializing_if = "BTreeMap::is_empty")]

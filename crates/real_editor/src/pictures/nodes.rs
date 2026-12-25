@@ -200,6 +200,14 @@ fn failing(robot: &mut Robot, folder: &Path) -> Done {
     robot.point(graph.left_bottom() + vec2(200.0, -60.0));
     robot.wait(20);
     robot.save_picture(&name("16-stopped"))?;
+    // The console leads to the node.
+    robot.workspace().show = Some(Tab::Console);
+    robot.wait(12);
+    robot.save_picture(&name("16-console"))?;
+    let message = robot.spot("node of message")?;
+    robot.click(message);
+    robot.wait(12);
+    robot.save_picture(&name("16-shown"))?;
     robot.workspace().stop();
     robot.workspace().show = Some(Tab::Nodes);
     robot.wait(3);

@@ -35,6 +35,11 @@ PICTURES = {
         "mistake": ("mistake", (330, 620, 1440, 1152)),
         "mistake-csharp": ("mistake-csharp", (330, 620, 1440, 1152)),
     },
+    "visual-scripting": {
+        "nodes": ("first", None),
+        "nodes-list": ("list", None),
+        "nodes-text": ("text", None),
+    },
     "unity": {"unity": ("unity", None)},
     "rust": {"rust-editor": ("rust-editor", None)},
     "models": {"models": ("models", None), "new-model": ("new-model", None), "replace": ("replace", (0, 0, 1440, 900))},
@@ -50,6 +55,10 @@ CLIPS = {
     "projects": {"kart": ("kart", (960, 540), 28, 0.63), "flying": ("flying", (960, 540), 28, 0.465)},
     "assistant": {"camp": ("camp", (1440, 864), 25, 0.99)},
     "scripting": {"easing": ("easing", (960, 540), 25, 0.17)},
+    "visual-scripting": {
+        "nodes-by-mouse": ("by-mouse", (1280, 720), 24, 0.99),
+        "nodes-live": ("live", (1280, 720), 24, 0.25),
+    },
     "2d": {"lamp": ("lamp", (960, 540), 25, 0.2), "lamp-circle": ("lamp-circle", (960, 540), 25, 0.75)},
     "animation": {
         "movements": ("movements", (960, 540), 23, 0.3, (960, 540, 150, 150)),

@@ -122,7 +122,19 @@ fn look(level: Level) -> (&'static str, Color32) {
     }
 }
 
-pub fn ui(ui: &mut Ui) {
+/// The script and the node that a message is about, as in
+/// `scripts/door.nodes.ron: Position (node 3): there is no object`.
+fn node_of(text: &str) -> Option<(String, u32)> {
+    let (file, rest) = text.split_once(": ")?;
+    let (_, rest) = rest.split_once(" (node ")?;
+    let (node, _) = rest.split_once(')')?;
+    let is_script = file.ends_with(real_runtime::NODES_END);
+    is_script.then_some((file.into(), node.parse().ok()?))
+}
+
+/// Returns the script and the node that shall be shown.
+pub fn ui(ui: &mut Ui, spots: &mut Vec<(String, egui::Rect)>) -> Option<(String, u32)> {
+    let mut wanted_node = None;
     let id = egui::Id::unique("console");
     let mut shown: Shown = ui.data(|data| data.get_temp(id)).unwrap_or_default();
     let mut messages = MESSAGES.lock().unwrap_or_else(|error| error.into_inner());
@@ -195,6 +207,18 @@ pub fn ui(ui: &mut Ui) {
                             let count = format!("×{}", message.count);
                             ui.label(RichText::new(count).color(WEAK));
                         }
+                        if let Some(node) = node_of(&message.text) {
+                            let icon = RichText::new(icons::GRAPH).font(solid(16.0));
+                            let icon = egui::Label::new(icon.color(ACCENT));
+                            let button = ui
+                                .add(icon.sense(egui::Sense::click()))
+                                .on_hover_text("Show the node")
+                                .on_hover_cursor(egui::CursorIcon::PointingHand);
+                            spots.push(("node of message".into(), button.rect));
+                            if button.clicked() {
+                                wanted_node = Some(node);
+                            }
+                        }
                         let color = match message.level {
                             Level::Error => mix(ERROR, TEXT, 0.35),
                             _ => TEXT,
@@ -206,4 +230,5 @@ pub fn ui(ui: &mut Ui) {
             }
         });
     ui.data_mut(|data| data.insert_temp(id, shown));
+    wanted_node
 }

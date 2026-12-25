@@ -316,6 +316,9 @@ struct Runtime {
     now: f64,
 }
 
+/// How many inputs a node may have before they need memory of their own.
+const FEW: usize = 4;
+
 type Step3 = (usize, usize);
 
 impl Runtime {
@@ -637,13 +640,13 @@ impl Runtime {
 
     fn input(
         &mut self,
+        program: &Program,
         world: &mut World,
         instance: &mut Instance,
         activation: &mut Activation,
         (step, index): Step3,
         budget: &mut u32,
     ) -> Result<Data, Failure> {
-        let program = instance.program.clone();
         let steps = &program.routines[activation.routine].steps;
         let mut value = match &steps[step].inputs[index] {
             Source::Constant(data) => data.clone(),
@@ -653,7 +656,7 @@ impl Runtime {
             Source::Value(other, output) => {
                 if activation.stamps[*other] != activation.turn {
                     activation.stamps[*other] = activation.turn;
-                    self.calculate(world, instance, activation, *other, budget)?;
+                    self.calculate(program, world, instance, activation, *other, budget)?;
                 }
                 activation.values[steps[*other].out + output].clone()
             }
@@ -671,6 +674,7 @@ impl Runtime {
 
     fn inputs(
         &mut self,
+        program: &Program,
         world: &mut World,
         instance: &mut Instance,
         activation: &mut Activation,
@@ -679,7 +683,7 @@ impl Runtime {
     ) -> Result<Vec<Data>, Failure> {
         let mut values = Vec::with_capacity(count);
         for index in 0..count {
-            values.push(self.input(world, instance, activation, (step, index), budget)?);
+            values.push(self.input(program, world, instance, activation, (step, index), budget)?);
         }
         Ok(values)
     }
@@ -687,29 +691,51 @@ impl Runtime {
     /// Works out what a node gives. Those that act do it here as well.
     fn calculate(
         &mut self,
+        program: &Program,
         world: &mut World,
         instance: &mut Instance,
         activation: &mut Activation,
         index: usize,
         budget: &mut u32,
     ) -> Result<(), Failure> {
-        let program = instance.program.clone();
         let step = &program.routines[activation.routine].steps[index];
         check(step)?;
         spend(budget, step)?;
         let count = step.inputs.len();
-        let values = match &step.definition.op {
-            Op::Lazy(_, needs) => {
-                let mut values = vec![Data::Nil; count];
-                values[0] = self.input(world, instance, activation, (index, 0), budget)?;
-                if let Some(other) = needs(math::flag(&values, 0)) {
-                    values[other] =
-                        self.input(world, instance, activation, (index, other), budget)?;
-                }
-                values
+        if matches!(step.definition.op, Op::Get) {
+            let value = instance.variables[step.about].clone();
+            if self.is_watched(instance) {
+                self.watch.ran.insert(step.node, self.now);
             }
-            _ => self.inputs(world, instance, activation, (index, count), budget)?,
+            self.leave(instance, activation, step, 0, value);
+            return Ok(());
+        }
+        // Most nodes have few inputs, which need no memory of their own.
+        let mut few = [const { Data::Nil }; FEW];
+        let mut many = Vec::new();
+        let values: &mut [Data] = match count <= FEW {
+            true => &mut few[..count],
+            false => {
+                many.resize(count, Data::Nil);
+                &mut many
+            }
         };
+        match &step.definition.op {
+            Op::Lazy(_, needs) => {
+                values[0] = self.input(program, world, instance, activation, (index, 0), budget)?;
+                if let Some(other) = needs(math::flag(values, 0)) {
+                    values[other] =
+                        self.input(program, world, instance, activation, (index, other), budget)?;
+                }
+            }
+            _ => {
+                for (at, value) in values.iter_mut().enumerate() {
+                    *value =
+                        self.input(program, world, instance, activation, (index, at), budget)?;
+                }
+            }
+        }
+        let values = &*values;
         let fail = |problem: String| Failure {
             node: step.node,
             text: readable_problem(step, &problem),
@@ -719,21 +745,20 @@ impl Runtime {
         }
         let results = match &step.definition.op {
             Op::Value(run) | Op::Lazy(run, _) => {
-                let value = run(&values).map_err(fail)?;
+                let value = run(values).map_err(fail)?;
                 self.leave(instance, activation, step, 0, value);
                 return Ok(());
             }
-            Op::Values(run) => run(&values).map_err(fail)?,
-            Op::World(run) => run(world, instance.object, &values).map_err(fail)?,
+            Op::Values(run) => run(values).map_err(fail)?,
+            Op::World(run) => run(world, instance.object, values).map_err(fail)?,
             Op::This => vec![Data::Entity(instance.object)],
-            Op::Get => vec![instance.variables[step.about].clone()],
             Op::Set => {
-                let value = values.into_iter().next().unwrap_or_default();
+                let value = values.first().cloned().unwrap_or_default();
                 instance.variables[step.about] = value.clone();
                 vec![value]
             }
             Op::Change => {
-                let by = math::number(&values, 0).map_err(fail)?;
+                let by = math::number(values, 0).map_err(fail)?;
                 let now = match instance.variables[step.about] {
                     Data::Number(now) => now,
                     _ => return Err(fail("the variable does not hold a number".into())),
@@ -742,16 +767,16 @@ impl Runtime {
                 vec![Data::Number(now + by)]
             }
             Op::GetOf => vec![self
-                .variable_of(world, Some(instance), &values, None)
+                .variable_of(world, Some(instance), values, None)
                 .map_err(fail)?],
             Op::SetOf => {
                 let new = values.get(2).cloned().unwrap_or_default();
-                self.variable_of(world, Some(instance), &values, Some(new))
+                self.variable_of(world, Some(instance), values, Some(new))
                     .map_err(fail)?;
                 vec![]
             }
             Op::Send => {
-                let [Data::Entity(target), Data::Text(name), arguments @ ..] = &values[..] else {
+                let [Data::Entity(target), Data::Text(name), arguments @ ..] = values else {
                     return Err(fail("it needs an object and a message".into()));
                 };
                 let given = arguments.iter().rposition(|value| *value != Data::Nil);
@@ -793,7 +818,7 @@ impl Runtime {
                     }
                 }
             }
-            Op::Event(_) | Op::Flow(_) | Op::Function | Op::Call | Op::GiveBack => vec![],
+            Op::Get | Op::Event(_) | Op::Flow(_) | Op::Function | Op::Call | Op::GiveBack => vec![],
         };
         for (index, value) in results.into_iter().enumerate() {
             self.leave(instance, activation, step, index, value);
@@ -909,8 +934,14 @@ impl Runtime {
                 }
                 Op::Call => {
                     let count = step.inputs.len();
-                    let values =
-                        self.inputs(world, instance, activation, (at, count), &mut budget)?;
+                    let values = self.inputs(
+                        &program,
+                        world,
+                        instance,
+                        activation,
+                        (at, count),
+                        &mut budget,
+                    )?;
                     let function = program.functions.get(step.about).copied().flatten();
                     let fail = |text: &str| Failure {
                         node: step.node,
@@ -936,15 +967,21 @@ impl Runtime {
                 }
                 Op::GiveBack => {
                     if !step.inputs.is_empty() {
-                        activation.result =
-                            self.input(world, instance, activation, (at, 0), &mut budget)?;
+                        activation.result = self.input(
+                            &program,
+                            world,
+                            instance,
+                            activation,
+                            (at, 0),
+                            &mut budget,
+                        )?;
                     }
                     self.note_way(instance, step, 0);
                     activation.at = None;
                     activation.open.clear();
                     continue;
                 }
-                _ => self.calculate(world, instance, activation, at, &mut budget)?,
+                _ => self.calculate(&program, world, instance, activation, at, &mut budget)?,
             }
             self.note_way(instance, step, way);
             activation.at = step.next.get(way).copied().flatten();
@@ -1009,7 +1046,7 @@ impl Runtime {
                 }
             }
             Open::While { .. } => {
-                let goes = self.input(world, instance, activation, (at, 0), budget)?;
+                let goes = self.input(&program, world, instance, activation, (at, 0), budget)?;
                 match math::is_true(&goes) {
                     true => (0, true),
                     false => (1, false),
@@ -1075,7 +1112,7 @@ impl Runtime {
         let program = instance.program.clone();
         let step = &program.routines[activation.routine].steps[at];
         let count = step.inputs.len();
-        let values = self.inputs(world, instance, activation, (at, count), budget)?;
+        let values = self.inputs(&program, world, instance, activation, (at, count), budget)?;
         let fail = |problem: String| Failure {
             node: step.node,
             text: readable_problem(step, &problem),
@@ -1204,7 +1241,14 @@ impl Runtime {
             activation.turn = 1;
             check(&program.routines[*routine].steps[0])?;
             let mut budget = MAX_STEPS;
-            let seconds = self.input(world, instance, &mut activation, (0, 0), &mut budget)?;
+            let seconds = self.input(
+                &program,
+                world,
+                instance,
+                &mut activation,
+                (0, 0),
+                &mut budget,
+            )?;
             let node = program.routines[*routine].steps[0].node;
             let seconds = math::number(&[seconds], 0).map_err(|_| Failure {
                 node,
@@ -1260,7 +1304,14 @@ impl Runtime {
                     activation.turn = 1;
                     let mut budget = MAX_STEPS;
                     let node = program.routines[routine].steps[0].node;
-                    let key = self.input(world, instance, &mut activation, (0, 0), &mut budget)?;
+                    let key = self.input(
+                        &program,
+                        world,
+                        instance,
+                        &mut activation,
+                        (0, 0),
+                        &mut budget,
+                    )?;
                     let Data::Text(key) = key else {
                         let text = "it needs the name of a key".into();
                         return Err(Failure { node, text });
@@ -1391,7 +1442,7 @@ fn spend(budget: &mut u32, step: &Step) -> Result<(), Failure> {
 fn readable_problem(step: &Step, problem: &str) -> String {
     // Said to those who write code. Here a wire brought nothing.
     if problem.starts_with("call this on an object") {
-        return "there is no object. What comes into Object is nothing, for example \
+        return "There is no object. What comes into Object is nothing, for example \
                 because Find an object did not find it"
             .into();
     }

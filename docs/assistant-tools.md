@@ -32,6 +32,7 @@ Makes a new project from one of the editor's presets and opens it. The folder mu
 - `kind`, needed: One of: 2D, 3D.
 - `name`: The name of the game. The folder's name if left out.
 - `platforms`: Desktop if left out. Mobile adds buttons on the screen.
+- `scripts`: What the scripts of the preset are made of. Lua if left out. Nodes are for people who do not write code, so far only for Jump and run with one camera. One of: Lua, Nodes.
 - `unsaved`: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.
 
 ## project_settings
@@ -231,6 +232,33 @@ Changes single settings of an object's particle effect, and leaves the others al
 - `image`: An image of the project for the particles, such as images/leaf.png, or "none" for the picture in the settings.
 - `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
 - `set`: Settings by name, as particles_get shows them, for example {"rate": 60, "lifetime": [0.5, 1.2], "gravity": [0, 2, 0], "shape": "Cone(angle: 0.3, radius: 0.2)", "color": [[0, [1, 0.6, 0.2, 1]], [1, [1, 0, 0, 0]]]}.
+
+## nodes_catalog
+
+Lists the nodes that scripts can be made of: events, branches, loops, maths, and one for every function of the engine. Without anything it lists all names by group. With `group` or `search` it shows what each node takes (`with`), gives, and its ways on (`next`).
+
+- `group`: Such as Events, Flow, Physics or Sound.
+- `search`: Words of its name or of what it does.
+
+## nodes_get
+
+Shows a script made of nodes: its variables, functions, nodes and wires in short lines, and its mistakes. Or shows the same script as Lua or JavaScript. While the game runs, also what its variables hold for each object, and where it stopped if something went wrong.
+
+- `as`: nodes if left out. One of: nodes, lua, javascript.
+- `script`, needed: Such as scripts/player.nodes.ron, or just player.
+
+## nodes_change
+
+Makes or changes a script made of nodes, and shows it to the user. Only what is named changes, and one call is one step of undo. It works while the game runs, which goes on with the new script. Nodes without a place are put in order. Answers with the numbers of new nodes and with all mistakes.
+
+- `create`: Make the script if there is none with this name.
+- `frames`: Boxes with a title around nodes that belong together.
+- `functions`: To add or change. A node `function` with the name in `of` is where it begins. Other scripts call it with `send`.
+- `nodes`: By the number of the node, or by any name for a new one, which can be used in the same call to connect it. For example {"begin": {"kind": "on touch", "next": "sound"}, "sound": {"kind": "audio.play", "with": {"name": "coin"}}}.
+- `remove`: Nodes to take away, with their wires.
+- `script`, needed: Such as scripts/player.nodes.ron, or just player.
+- `tidy`: Put all nodes in order. Happens by itself for a new script.
+- `variables`: To add or change. They keep a value for each object.
 
 ## melt_make
 

@@ -39,7 +39,7 @@ for path in [*site.glob("clips/*.webp"), *images.glob("level-*.webp"), images / 
 # One picture for each guide on the page that lists them.
 THUMBNAILS = {
     "projects": "img/docs/games", "assistant": "img/assistant", "assistant-tools": "clips/docs/camp",
-    "scripting": "img/docs/script", "csharp": "img/docs/new-csharp", "unity": "img/docs/unity",
+    "visual-scripting": "clips/docs/nodes-by-mouse", "scripting": "img/docs/script", "csharp": "img/docs/new-csharp", "unity": "img/docs/unity",
     "javascript": "img/docs/new-javascript", "threejs": "img/docs/sky-garden", "rust": "img/docs/marble", "script-api": "clips/docs/easing",
     "models": "img/docs/models", "animation": "clips/docs/movements", "2d": "clips/docs/lamp", "landscape": "img/landscape",
     "terrain": "img/docs/digging", "melting": "img/docs/melt-beam", "shaders": "img/docs/own-shaders",
