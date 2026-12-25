@@ -235,7 +235,7 @@ tool.
 - [x] GAME-16 The same icon set for the interfaces of games
 - [x] GAME-17 Letters in the world: `Text2d`, with a color for each letter, pictures made of letters, light and shadows. `UiText` has the colors too, and the engine brings a monospace font
 - [x] GAME-14 Ready-made interface parts (29) with six themes, text fields, scrolling and fades
-- [ ] GAME-16 Visual scripting: scripts made by connecting nodes, like Blueprints in Unreal (asked for, needs a design round first; Taskitty 185)
+- [x] GAME-16 Visual scripting: scripts made by connecting nodes, like Blueprints in Unreal (`docs/visual-scripting.md`; Taskitty 185), also written by an AI as Markdown (Taskitty 222)
 - [ ] GAME-9 Navigation and pathfinding
 - [x] GAME-10 C# scripts on desktop, same script API as Lua
 - [x] GAME-11 C# hot reload

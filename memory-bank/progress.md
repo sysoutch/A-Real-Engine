@@ -5,6 +5,19 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-25
 
+- Scripts made of nodes (Taskitty 185, GAME-16): files ending in `.nodes.ron`, connected with the mouse in the new tab Nodes,
+  with every script function as a node. While the game runs, wires light up and show values, and a mistake marks its node.
+  The same script can be read and saved as Lua or JavaScript. New Jump and run projects can be made of nodes. Assistants have
+  `nodes_catalog`, `nodes_get`, `nodes_change` and `nodes_from_markdown`.
+- Nodes as Markdown (Taskitty 222): an AI writes headings, bullets and formulas, and the editor makes nodes with frames of them.
+  "As text", "Markdown" in the Nodes tab has a button that copies the rules and all nodes for an AI that is not connected.
+  Wrong lines are listed, and nothing is made until they are right. Places of nodes are not in the Markdown.
+  Checked: a coin, a door, a platform and a player made by mouse alone, by an assistant's tools and as Markdown play in the
+  editor; the mouse-made game and both presets, exported, play on Windows and in Chrome with WebGPU and WebGL; undo and redo of every step
+  give the same file; all preset scripts are the same after Markdown and back; pictures of all states from 900 to 2560 wide.
+  Measured (release, 1000 objects with the script): a small script 0.73 ms a frame, 5.41 ms in Lua; 500 nodes 20.2 ms, and 8.6 ms as
+  Lua. The editor with 504 nodes needs 1 to 8 ms a frame, 17 ms at worst. Not checked: a real AI in a chat window writing from the
+  copied rules, a person at the mouse, phones, and exports of a game whose scripts came from Markdown (the files are of the same kind).
 - Many lamps (Taskitty 196, REND-34): 256 shine in one picture instead of the 8 nearest, and those out of sight do not count.
   `render/lamps.rs` cuts the space around the camera into 40 slices along each axis; each slice has a bit for every lamp that
   reaches into it, and a place only looks at lamps that are in all three of its slices. All of it fits into one buffer of
