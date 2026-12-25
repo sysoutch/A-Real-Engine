@@ -13,6 +13,7 @@ log.workspace = true
 omnilua.workspace = true
 real_engine.workspace = true
 real_scene.workspace = true
+ron.workspace = true
 serde.workspace = true
 web-time.workspace = true
 zeno.workspace = true

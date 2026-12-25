@@ -3,7 +3,7 @@
 //! Objects with a [`Scripts`] component run the script files named in it. The
 //! functions that scripts can call are in [`ScriptApi`], which is the same for
 //! every language. Games can add their own to it. Files ending with `.lua`,
-//! `.js`, `.ts` and `.cs` can be mixed in one game.
+//! `.js`, `.ts`, `.cs` and `.nodes.ron` can be mixed in one game.
 
 mod api;
 mod component;
@@ -18,6 +18,7 @@ mod data;
 pub mod dotnet;
 mod js;
 mod lua;
+pub mod nodes;
 mod saves;
 mod shading;
 
@@ -107,6 +108,7 @@ pub fn properties(world: &mut World, file: &str) -> Settings {
         Language::Lua => lua::properties(world, file),
         Language::CSharp => csharp::properties(world, file),
         Language::JavaScript => js::properties(world, file),
+        Language::Nodes => nodes::properties(world, file),
     };
     // A script could have asked for something while it was loaded.
     *world.resource_mut::<core::Later>() = core::Later::default();
@@ -119,12 +121,17 @@ enum Language {
     CSharp,
     /// And TypeScript.
     JavaScript,
+    /// Connected in the editor instead of written.
+    Nodes,
 }
 
 impl Language {
-    const ALL: [Self; 3] = [Self::Lua, Self::CSharp, Self::JavaScript];
+    const ALL: [Self; 4] = [Self::Lua, Self::CSharp, Self::JavaScript, Self::Nodes];
 
     fn of(file: &str) -> Self {
+        if is_nodes(file) {
+            return Self::Nodes;
+        }
         let ending = file.rsplit('.').next().unwrap_or_default();
         match ending.to_ascii_lowercase().as_str() {
             "cs" => Self::CSharp,
@@ -137,6 +144,14 @@ impl Language {
 #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 fn is_csharp(file: &str) -> bool {
     Language::of(file) == Language::CSharp
+}
+
+/// Whether a script is made of nodes, by the name of its file.
+pub fn is_nodes(file: &str) -> bool {
+    let end = nodes::NODES_END.len();
+    let start = file.len().wrapping_sub(end);
+    let found = file.get(start..);
+    found.is_some_and(|found| found.eq_ignore_ascii_case(nodes::NODES_END))
 }
 
 /// The scripts of an object in one language, as scripts are told about them.
@@ -334,12 +349,14 @@ pub fn plugin(app: &mut App) {
     let mut api = ScriptApi::default();
     core::register(&mut api);
     shading::register(&mut api);
+    nodes::register(&mut api);
     app.insert_resource(api)
         .insert_resource(ScriptFiles::default())
         .insert_resource(ScriptEvents::default())
         .insert_resource(core::Later::default())
         .insert_resource(Saves::default())
         .insert_resource(Letters::default())
+        .insert_resource(nodes::NodeWatch::default())
         .insert_resource(csharp::Slot::default());
     app.world
         .resource_mut::<Registry>()
@@ -363,6 +380,7 @@ fn run(world: &mut World, method: &str, delta: f32, events: &[ScriptEvent]) {
     lua::run(world, method, delta, events);
     csharp::run(world, method, delta, events);
     js::run(world, method, delta, events);
+    nodes::run(world, method, delta, events);
     // Objects are removed and scenes changed when nobody is using them.
     core::finish(world);
 }

@@ -39,6 +39,7 @@ use crate::{
     Scripts, Settings,
 };
 
+pub(crate) use self::types::{camel_case, type_of};
 pub use self::types::{signatures, type_definitions, without_types};
 
 /// Fonts for text in the canvases of pages, with the names of their files.

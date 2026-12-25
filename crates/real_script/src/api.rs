@@ -7,7 +7,7 @@ use real_engine::prelude::*;
 
 use crate::data::{Args, Data};
 
-type Run = dyn Fn(&mut World, &[Data]) -> Result<Data, String> + Send + Sync;
+pub(crate) type Run = dyn Fn(&mut World, &[Data]) -> Result<Data, String> + Send + Sync;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {

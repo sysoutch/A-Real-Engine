@@ -165,6 +165,8 @@ const METHODS: &[(&str, &str)] = &[
     ("push", "(impulse: Vector): void"),
     ("set_force", "(force: Vector): void"),
     ("set_shader", "(name: string, value?: number | Vector | number[] | string | null): void"),
+    ("set_variable", "(name: string, value?: any): void"),
+    ("variable", "(name: string): any"),
     ("stop_over", "(): void"),
     ("teleport", "(place: Vector): void"),
     ("trigger", "(value: string): void"),
@@ -175,7 +177,7 @@ const METHODS: &[(&str, &str)] = &[
 ];
 
 /// "key_pressed" is `keyPressed` in JavaScript.
-fn camel_case(name: &str) -> String {
+pub(crate) fn camel_case(name: &str) -> String {
     let mut parts = name.split('_');
     let mut result = parts.next().unwrap_or_default().to_string();
     for part in parts {
@@ -205,7 +207,7 @@ fn known_type(item: &Item) -> Option<&'static str> {
 
 /// The type of an item. Functions that a game adds have none in the list, and
 /// take anything.
-fn type_of(item: &Item) -> String {
+pub(crate) fn type_of(item: &Item) -> String {
     if let Some(known) = known_type(item) {
         return known.into();
     }
