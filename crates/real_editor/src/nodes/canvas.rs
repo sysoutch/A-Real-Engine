@@ -946,17 +946,15 @@ impl Nodes {
                 }
                 page.touch();
             }
-            Do::RemoveFrame(index, with_nodes) => {
-                if index < page.graph.frames.len() {
-                    if with_nodes {
-                        let ids = page.inside(&page.graph.frames[index]);
-                        page.graph.remove(&ids);
-                    }
-                    page.graph.frames.remove(index);
-                    page.frame = None;
-                    page.naming = None;
-                    page.touch();
+            Do::RemoveFrame(index, with_nodes) if index < page.graph.frames.len() => {
+                if with_nodes {
+                    let ids = page.inside(&page.graph.frames[index]);
+                    page.graph.remove(&ids);
                 }
+                page.graph.frames.remove(index);
+                page.frame = None;
+                page.naming = None;
+                page.touch();
             }
             _ => {}
         }
@@ -971,7 +969,7 @@ impl Nodes {
         file: &str,
         catalogue: &Catalogue,
     ) {
-        let size = vec2(300.0f32.min(rect.width() - 20.0), 210.0);
+        let size = vec2(300.0f32.min(rect.width() - 20.0), 270.0);
         let place = Rect::from_center_size(rect.center(), size);
         let column = egui::Layout::top_down(egui::Align::Center);
         let builder = egui::UiBuilder::new().max_rect(place).layout(column);
@@ -1009,6 +1007,16 @@ impl Nodes {
             ui.add_space(8.0);
             let words = "Then drag from the white arrow of a node to say what comes next.";
             ui.label(egui::RichText::new(words).size(SMALL).color(WEAK));
+            ui.add_space(8.0);
+            let words = widgets::label(icons::ROBOT, BLUE, "Let an AI write it");
+            let button = egui::Button::new(words).min_size(vec2(230.0, 30.0));
+            let button = ui.add(button);
+            workspace
+                .spots
+                .push(("let an ai write it".into(), button.rect));
+            if button.clicked() {
+                self.text = Some(super::text::View::Markdown);
+            }
         });
     }
 

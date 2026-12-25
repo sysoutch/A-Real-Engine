@@ -6,13 +6,14 @@ use std::sync::Arc;
 
 use real_script::nodes::{
     definitions, mistakes, to_text, usual_of, Catalogue, Definition, Frame, Function, Graph, Input,
-    Kind, Names, Node, NodeId, Socket, TextLanguage, Usual, Variable, NODES_END, THEN,
+    Kind, Names, Node, NodeId, Socket, TextLanguage, Usual, Variable, EXAMPLE, HOW_TO, NODES_END,
+    THEN,
 };
 use real_script::ScriptFiles;
 use serde_json::{Map, Value};
 
 use super::tools::{counted, done, need, text, Answer, Context};
-use crate::nodes::{frame_around, players, tidy_graph};
+use crate::nodes::{frame_around, players, read_markdown, tidy_graph, write_markdown};
 use crate::workspace::{file_label, Workspace};
 
 type Known = BTreeMap<NodeId, Arc<Definition>>;
@@ -202,6 +203,10 @@ pub fn get(context: &mut Context, arguments: &Value) -> Answer {
     let graph = read(workspace, &file)?;
     let language = match text(arguments, "as") {
         None | Some("nodes") => None,
+        Some("markdown") => {
+            let problems = problems(&graph, &catalogue);
+            return done(write_markdown(&graph, &catalogue, &file) + &problems);
+        }
         Some("lua") => Some(TextLanguage::Lua),
         Some("javascript") => Some(TextLanguage::JavaScript),
         Some(other) => return Err(format!("`as` cannot be {other}.")),
@@ -609,6 +614,66 @@ fn apply(graph: &mut Graph, catalogue: &Catalogue, arguments: &Value) -> Result<
     Ok(names)
 }
 
+/// The file with this name, made if there is none yet. Also tells whether it is
+/// new.
+fn file_or_new(workspace: &mut Workspace, wanted: &str) -> Result<(String, bool), String> {
+    if let Ok(file) = file_of(workspace, wanted) {
+        return Ok((file, false));
+    }
+    let name = wanted.trim_end_matches(NODES_END);
+    let name = name.trim_start_matches("scripts/");
+    let file = workspace.free_name("scripts", name, NODES_END);
+    workspace.project.write(&file, Graph::default().write())?;
+    workspace.refresh();
+    Ok((file, true))
+}
+
+const NOT_ADDED: &str = "It belongs to no object yet: add it with object_change and `scripts`.";
+
+/// Makes a script out of Markdown, or gives it other nodes.
+pub fn from_markdown(context: &mut Context, arguments: &Value) -> Answer {
+    let workspace = context.workspace()?;
+    let Some(markdown) = text(arguments, "markdown") else {
+        return done(format!("{HOW_TO}\n# Example\n\n{EXAMPLE}"));
+    };
+    let catalogue = workspace.node_catalogue();
+    let made = read_markdown(markdown, &catalogue).map_err(|problems| {
+        let mut words = String::from("Nothing was made. These lines have to be corrected:\n");
+        for one in problems {
+            let _ = writeln!(words, "line {}: {}", one.line, one.text);
+        }
+        words + "Without `markdown` this tool answers with how it is written."
+    })?;
+    let wanted = text(arguments, "script").or(made.name.as_deref());
+    let wanted = wanted.ok_or("Say what the `script` is called, or begin with `# Name`.")?;
+    let (file, is_new) = file_or_new(workspace, &wanted.to_lowercase())?;
+    let (nodes, wires) = (made.graph.nodes.len(), made.graph.wires().len());
+    let wrong = mistakes(&made.graph, &catalogue);
+    workspace.change_nodes(&file, |graph| {
+        *graph = made.graph;
+        Ok(())
+    })?;
+    workspace.open_nodes(&file);
+    let mut answer = format!(
+        "{} {file}: {}, {}.\n",
+        if is_new { "Made" } else { "Changed" },
+        counted(nodes, "node"),
+        counted(wires, "wire")
+    );
+    for one in &wrong {
+        let kind = if one.is_serious { "MISTAKE" } else { "hint" };
+        let line = made.lines.get(&one.node).copied().unwrap_or_default();
+        let _ = writeln!(answer, "{kind} in line {line}: {}", one.text);
+    }
+    if wrong.is_empty() {
+        answer += "No mistakes.\n";
+    }
+    if is_new {
+        answer += NOT_ADDED;
+    }
+    done(answer)
+}
+
 pub fn change(context: &mut Context, arguments: &Value) -> Answer {
     let workspace = context.workspace()?;
     let wanted = need(arguments, "script")?;
@@ -621,13 +686,8 @@ pub fn change(context: &mut Context, arguments: &Value) -> Answer {
             // Nothing is left behind if the change does not work.
             apply(&mut Graph::default(), &catalogue, arguments)
                 .map_err(|problem| format!("Nothing was made. {problem}"))?;
-            let name = wanted.trim_end_matches(NODES_END);
-            let name = name.trim_start_matches("scripts/");
-            let file = workspace.free_name("scripts", name, NODES_END);
-            workspace.project.write(&file, Graph::default().write())?;
-            workspace.refresh();
             is_new = true;
-            file
+            file_or_new(workspace, wanted)?.0
         }
         Err(problem) => return Err(problem),
     };
@@ -655,7 +715,8 @@ pub fn change(context: &mut Context, arguments: &Value) -> Answer {
         false => answer += &problems,
     }
     if is_new {
-        answer += "\nIt belongs to no object yet: add it with object_change and `scripts`.";
+        answer.push('\n');
+        answer += NOT_ADDED;
     }
     done(answer)
 }

@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visual scripting: connect nodes instead of writing code – A Real Engine</title>
+<meta name="description" content="Make scripts with the mouse by connecting nodes, and watch them work while the game plays. A guide to A Real Engine, the free game engine for 2D and 3D.">
+<link rel="canonical" href="https://arealengine.com/docs/visual-scripting.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="A Real Engine">
+<meta property="og:title" content="Visual scripting: connect nodes instead of writing code – A Real Engine">
+<meta property="og:description" content="Make scripts with the mouse by connecting nodes, and watch them work while the game plays.">
+<meta property="og:url" content="https://arealengine.com/docs/visual-scripting.html">
+<meta property="og:image" content="https://arealengine.com/img/share/docs-visual-scripting.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Visual scripting: connect nodes instead of writing code, next to a picture from this guide.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Visual scripting: connect nodes instead of writing code – A Real Engine">
+<meta name="twitter:description" content="Make scripts with the mouse by connecting nodes, and watch them work while the game plays.">
+<meta name="twitter:image" content="https://arealengine.com/img/share/docs-visual-scripting.jpg">
+<link rel="alternate" type="text/markdown" href="visual-scripting.md">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Scripts without code","item":"https://arealengine.com/docs/visual-scripting.html"}]},{"@type":"TechArticle","headline":"Visual scripting: connect nodes instead of writing code","description":"Make scripts with the mouse by connecting nodes, and watch them work while the game plays.","url":"https://arealengine.com/docs/visual-scripting.html","inLanguage":"en","dateModified":"2026-12-25","image":["https://arealengine.com/img/docs/nodes.webp","https://arealengine.com/clips/docs/nodes-by-mouse.webp","https://arealengine.com/img/docs/nodes-list.webp","https://arealengine.com/clips/docs/nodes-live.webp","https://arealengine.com/img/docs/nodes-markdown.webp","https://arealengine.com/img/docs/nodes-text.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="icon" href="../img/favicon.svg" sizes="any" type="image/svg+xml">
+<link rel="icon" href="../img/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="../img/icon-180.png">
+<link rel="stylesheet" href="../css/site.css">
+<script src="../js/site.js" defer></script>
+<script src="../js/motion.js" defer></script>
+</head>
+<body class="docs-page">
+<!-- Made by tools/update.mjs. Change the file in docs/ instead. -->
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <a class="name" href="../"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round"><polygon points="6,26 20,10 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="20,10 44,10 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%)"/><polygon points="20,10 32,26 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 42,26 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 58,26 42,26" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="6,26 22,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="22,26 32,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="32,26 42,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="42,26 58,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%);stroke:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%)"/></g></svg>A Real Engine</a>
+  <nav aria-label="Main">
+    <a href="../#scripts">Scripts</a>
+    <a href="../#editor">Editor</a>
+    <a href="../#platforms">Platforms</a>
+    <a href="../#start">Get started</a>
+    <a href="./">Docs</a>
+    <a class="get" href="https://github.com/sysoutch/A-Real-Engine/releases/download/v0.4.1/a-real-engine-0.4.1-setup.exe" title="Version 0.4.1 for Windows, 37 MB"><span class="icon download" aria-hidden="true"></span>Download</a>
+  </nav>
+</header>
+<div class="wide docs">
+<aside aria-label="Guides">
+  <a href="projects.html">Starting a project</a>
+  <a href="assistant.html">Working with an assistant</a>
+  <a href="assistant-tools.html">The assistant's tools</a>
+  <a href="visual-scripting.html" aria-current="page">Scripts without code</a>
+  <a href="scripting.html">Scripting in Lua</a>
+  <a href="javascript.html">Scripting in JavaScript and TypeScript</a>
+  <a href="threejs.html">Games written for three.js</a>
+  <a href="csharp.html">Scripting in C#</a>
+  <a href="unity.html">Scripts from Unity</a>
+  <a href="rust.html">Games in Rust</a>
+  <a href="script-api.html">Script functions</a>
+  <a href="models.html">3D models</a>
+  <a href="2d.html">2D games</a>
+  <a href="animation.html">Animation</a>
+  <a href="landscape.html">Landscapes</a>
+  <a href="terrain.html">Ground to dig in</a>
+  <a href="melting.html">Rock that melts</a>
+  <a href="shaders.html">Shaders</a>
+  <a href="worlds.html">Worlds from text</a>
+  <a href="interface.html">User interfaces</a>
+  <a href="questions.html">Common questions</a>
+</aside>
+<main id="main"><article>
+<h1 id="scripts-without-code">Scripts without code</h1>
+<p>A script can be made of nodes that you connect with the mouse. It does the same as a script in <a href="scripting.html">Lua</a>, <a href="javascript.html">JavaScript</a> or <a href="csharp.html">C#</a>, and all of them can be used in one game. If you know Blueprints from Unreal, you know how this works.</p>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/nodes.webp"><img src="../img/docs/nodes.webp" srcset="../img/docs/nodes-small.webp 1000w, ../img/docs/nodes.webp 2210w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="2210" height="1378" loading="lazy" alt="The editor with the tab Nodes, in which a new script moves the ball with the arrow keys"></a><figcaption>A new script moves its object with the arrow keys.</figcaption></figure>
+<h2 id="a-coin">A coin</h2>
+<p>Select an object that others can touch, press <strong>Add script</strong>, then <strong>New script…</strong>, and choose <strong>Nodes</strong>. The tab <strong>Nodes</strong> opens. A new script moves its object with the arrow keys, so for a coin press Ctrl+A and Delete first.</p>
+<ol><li>Click with the right mouse button where the first node shall be, type <code>touch</code> and press Enter. <strong>When touched</strong> is an event: this is where something begins.</li><li>Drag from the white arrow of the node into the empty space. The list shows what fits there. Type <code>play</code> and press Enter, and write <code>coin</code> into the field <strong>Sound</strong>.</li><li>Drag from the white arrow of <strong>Play a sound</strong> and choose <strong>Remove an object</strong>. Its field <strong>Object</strong> says *this object*, which is the coin.</li></ol>
+<figure data-clips style="max-width:960px"><div class="clip"><img src="../clips/docs/nodes-by-mouse.webp" width="1280" height="720" loading="lazy" alt=""><video muted loop playsinline controls preload="none" poster="../img/clear.svg" width="1280" height="720" aria-label="The mouse makes a script of three nodes: when touched, play a sound, remove an object"><source src="../clips/docs/nodes-by-mouse.mp4" type="video/mp4"></video></div><figcaption>A coin that disappears with a sound.</figcaption></figure>
+<p>Press play, and the coin can be collected. The coin needs a collider that is a sensor, as in the preset <strong>Jump and run</strong>. That preset can also be made of nodes from the start: choose <strong>Nodes</strong> under <strong>Scripts</strong> when you make the project.</p>
+<h2 id="white-and-colored-wires">White and colored wires</h2>
+<ul><li><strong>White wires</strong> say what happens next. They begin at an event with a red title.</li><li><strong>Colored wires</strong> carry values, such as a number or a place. The color says what kind it is, and only what fits can be connected. A number also fits where a text is wanted.</li><li>A socket without a wire has a field, in which you type the value. A socket for an object that is left empty means the object that the script is on.</li></ul>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Color</th><th scope="col">Kind</th></tr></thead><tbody><tr><td>Green</td><td>Number</td></tr><tr><td>Pink</td><td>Text</td></tr><tr><td>Orange</td><td>Yes or no</td></tr><tr><td>Yellow</td><td>A place, a direction or a size, with X, Y and Z</td></tr><tr><td>Blue</td><td>An object of the scene</td></tr><tr><td>Purple</td><td>A list</td></tr><tr><td>Gray</td><td>Anything</td></tr></tbody></table></div>
+<h2 id="finding-a-node">Finding a node</h2>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/nodes-list.webp"><img src="../img/docs/nodes-list.webp" srcset="../img/docs/nodes-list-small.webp 1000w, ../img/docs/nodes-list.webp 1346w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1346" height="836" loading="lazy" alt="The list of nodes with a field to search in, sorted by events, flow, logic, maths and more"></a><figcaption>The list opens with the right mouse button, the space bar, or when a wire is let go.</figcaption></figure>
+<p>There is a node for every function that the other languages have, and some for what is written with words there:</p>
+<ul><li><strong>Events</strong>: when it starts, every frame, when a key is pressed, when touched, when a button is clicked, again and again after some seconds, and more.</li><li><strong>Flow</strong>: if, repeat, for each in a list, only once, wait, one after the other, and <strong>Change smoothly</strong>, which leads something from one value to another in some seconds.</li><li><strong>Logic</strong>, <strong>Maths</strong>, <strong>Places</strong>, <strong>Texts</strong> and <strong>Lists</strong> work with values.</li></ul>
+<p>What a node does is said below the list, and when the mouse is on its title.</p>
+<h2 id="variables-and-functions">Variables and functions</h2>
+<p>Press the plus next to <strong>Variables</strong> for something that the script shall remember, such as points. Drag its name into the graph to get or to change it. With <strong>Show in the inspector</strong> each object can have a value of its own, like the speed of a new script.</p>
+<p>A <strong>function</strong> is a part that is used in several places. It can take values and give one back.</p>
+<h2 id="while-the-game-plays">While the game plays</h2>
+<figure data-clips style="max-width:960px"><div class="clip"><img src="../clips/docs/nodes-live.webp" width="1280" height="720" loading="lazy" alt=""><video muted loop playsinline controls preload="none" poster="../img/clear.svg" width="1280" height="720" aria-label="While the game plays, wires light up and show their values"><source src="../clips/docs/nodes-live.mp4" type="video/mp4"></video></div><figcaption>The player presses the right and the left arrow key.</figcaption></figure>
+<p>Open the tab while the game runs in the editor. What happens lights up, and each value stands beside its socket. If several objects have the script, choose at the top which one you see. Changes count at once, and the variables keep their values.</p>
+<p>If something goes wrong, only that script stops. The node gets a red border, and below it stands what is wrong. The console says it too, with a button that leads to the node. A loop that never ends is stopped as well.</p>
+<h2 id="talking-to-other-scripts">Talking to other scripts</h2>
+<p><strong>Send a message</strong> calls a part of the scripts on another object, whatever they are written in. The node <strong>When told</strong> with the same message hears it:</p>
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code><span class="c">-- A coin in Lua tells a player made of nodes.</span>
+<span class="k">function</span> Coin:on_touch(other)
+	other:send(<span class="s">&quot;got_coin&quot;</span>, 5)
+<span class="k">end</span></code></pre></div>
+<p><strong>When told</strong> with the message <code>got_coin</code> gives the 5 as <strong>First</strong>. The other way round, a node that sends <code>open</code> calls <code>function Door:open()</code> in a Lua script.</p>
+<h2 id="let-an-ai-write-it">Let an AI write it</h2>
+<p>A script of nodes can also be written as Markdown: headings, bullets and simple formulas. Any AI can write that, and you get nodes that you can go on with by mouse.</p>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/nodes-markdown.webp"><img src="../img/docs/nodes-markdown.webp" srcset="../img/docs/nodes-markdown-small.webp 1000w, ../img/docs/nodes-markdown.webp 1346w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1346" height="836" loading="lazy" alt="A script as Markdown beside the nodes that were made of it"></a><figcaption>The Markdown on the right became the nodes on the left.</figcaption></figure>
+<ol><li>Open a script, press <strong>As text</strong> and choose <strong>Markdown</strong>. A new, empty script has the button <strong>Let an AI write it</strong> for this.</li><li>Press <strong>Copy for an AI</strong>. That copies how such a script is written, with all nodes there are, and with your script if it has one already.</li><li>Paste it into the AI of your choice, and say what the script should do.</li><li>Paste its answer into the editor and press <strong>Make nodes</strong>.</li></ol>
+<p>If the AI made something up, the lines that are wrong are listed below the text. Click one to get there, or give the list back to the AI. Undo brings the old nodes back.</p>
+<p>An <a href="assistant.html">assistant</a> that is connected to the editor needs none of these steps: tell it what you want, and the nodes appear.</p>
+<p>This is what it looks like:</p>
+<div class="listing"><div class="code-head"><span>Markdown</span></div><pre tabindex="0"><code><span class="k"># Door</span>
+
+<span class="k">## Variables</span>
+- needed: number = 3, shown
+- coins: number = 0
+- closed: place = [0, 0, 0]
+
+<span class="k">## Opens once enough coins are found</span>
+- <span class="k">on</span> message(message: <span class="s">&quot;coin found&quot;</span>)
+  - coins += 1
+  - <span class="k">if</span> coins == needed
+    - closed = <span class="k">this</span>.position
+    - audio.play(sound: <span class="s">&quot;door&quot;</span>)
+    - glide(seconds: 1.5)
+      - <span class="k">this</span>.position = closed + [0, 3 * part, 0]
+  - <span class="k">else</span>
+    - print(value: <span class="s">&quot;Still missing: &quot;</span> + (needed - coins))</code></pre></div>
+<ul><li>A heading is the title of a frame. <code>## Variables</code> and <code>## Functions</code> list what the script has.</li><li>A bullet at the margin says when something begins. The bullets inside of it happen one after the other, and what stands inside an <code>if</code> or a loop happens there.</li><li><code>name = value</code> changes a variable, or gives a name to a result that is needed later.</li><li>The nodes are put in order anew, so their places are not kept. A frame without an event in it is not in the Markdown.</li></ul>
+<h2 id="read-it-as-code">Read it as code</h2>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/nodes-text.webp"><img src="../img/docs/nodes-text.webp" srcset="../img/docs/nodes-text-small.webp 1000w, ../img/docs/nodes-text.webp 1346w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1346" height="836" loading="lazy" alt="The same coin as nodes and as Lua next to each other"></a><figcaption>The coin in Lua.</figcaption></figure>
+<p><strong>As text</strong> shows the script in Lua or JavaScript, which is a good way to learn a language. The disk saves it as a script of its own, if you want to go on in that language. There is no way back from Lua or JavaScript to nodes, but there is one from Markdown.</p>
+<h2 id="keys-and-mouse">Keys and mouse</h2>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Do</th><th scope="col">With</th></tr></thead><tbody><tr><td>List of nodes</td><td>Right mouse button, or the space bar</td></tr><tr><td>Move the view</td><td>Drag with the middle or right mouse button</td></tr><tr><td>Closer and farther</td><td>Mouse wheel</td></tr><tr><td>Select several</td><td>Drag a frame around them, or click with Shift</td></tr><tr><td>Cut a wire</td><td>Click it with Alt, or select it and press Delete</td></tr><tr><td>Copy, cut, paste, duplicate</td><td>Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D</td></tr><tr><td>Undo and redo</td><td>Ctrl+Z, Ctrl+Y</td></tr><tr><td>Put in order</td><td>T</td></tr><tr><td>Show everything, or what is selected</td><td>F</td></tr><tr><td>A titled frame around the selected nodes</td><td>C</td></tr><tr><td>Move the selected nodes</td><td>Arrow keys</td></tr></tbody></table></div>
+<h2 id="good-to-know">Good to know</h2>
+<ul><li>The script is a text file that ends in <code>.nodes.ron</code>, so git shows what changed.</li><li>Games with nodes run on computers, phones and in browsers, like those in Lua.</li><li>They are fast: a script of 500 nodes needs about 0.02 milliseconds per frame, and small scripts take less time than the same in Lua.</li><li>An <a href="assistant.html">assistant</a> can make and change them too, while you watch.</li></ul>
+</article></main>
+</div>
+<div class="edge gems" aria-hidden="true"></div>
+<footer>
+  <div class="wide">
+    <div class="pocket" data-gems="../">
+      <p class="pocket-text" role="status">A Real Engine. As opposed to the other kind.</p>
+    </div>
+    <div class="end">
+      <div class="about">
+        <p class="name"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g transform="rotate(-12 32 34)" stroke-width="0.6" stroke-linejoin="round"><polygon points="6,26 20,10 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="20,10 44,10 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 95% 84%)"/><polygon points="20,10 32,26 22,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 42,26 32,26" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="44,10 58,26 42,26" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="6,26 22,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 88% 56%)"/><polygon points="22,26 32,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%);stroke:hsl(calc(var(--gem-hue, 44) - 0) 92% 68%)"/><polygon points="32,26 42,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%);stroke:hsl(calc(var(--gem-hue, 44) - 6) 82% 45%)"/><polygon points="42,26 58,26 32,58" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%);stroke:hsl(calc(var(--gem-hue, 44) - 12) 78% 34%)"/></g></svg>A Real Engine</p>
+        <p>Open source under the <a href="../license.txt">MIT license</a>. Use it for anything, also for games you sell. The code is on <a href="https://github.com/sysoutch/A-Real-Engine">GitHub</a>.</p>
+      </div>
+      <nav aria-label="Guides">
+        <p class="label">Guides</p>
+        <a href="../docs/projects.html">Starting a project</a>
+        <a href="../docs/assistant.html">Working with an assistant</a>
+        <a href="../docs/assistant-tools.html">The assistant's tools</a>
+        <a href="../docs/visual-scripting.html">Scripts without code</a>
+        <a href="../docs/scripting.html">Scripting in Lua</a>
+        <a href="../docs/javascript.html">Scripting in JavaScript and TypeScript</a>
+        <a href="../docs/threejs.html">Games written for three.js</a>
+        <a href="../docs/csharp.html">Scripting in C#</a>
+        <a href="../docs/unity.html">Scripts from Unity</a>
+        <a href="../docs/rust.html">Games in Rust</a>
+        <a href="../docs/script-api.html">Script functions</a>
+        <a href="../docs/models.html">3D models</a>
+        <a href="../docs/2d.html">2D games</a>
+        <a href="../docs/animation.html">Animation</a>
+        <a href="../docs/landscape.html">Landscapes</a>
+        <a href="../docs/terrain.html">Ground to dig in</a>
+        <a href="../docs/melting.html">Rock that melts</a>
+        <a href="../docs/shaders.html">Shaders</a>
+        <a href="../docs/worlds.html">Worlds from text</a>
+        <a href="../docs/interface.html">User interfaces</a>
+        <a href="../docs/questions.html">Common questions</a>
+      </nav>
+      <a class="maker" href="https://urage.net/">
+        <img src="../img/urage-small.webp" width="72" height="72" alt="">
+        <span><span class="label">Made by URage</span>We got angry at other engines, so we built one.</span>
+      </a>
+    </div>
+    <p class="small">All pictures and clips on this page come from the engine. The text is set in Ubuntu (<a href="../fonts/Ubuntu-license.txt">license</a>) and Hack (<a href="../fonts/Hack-Regular-license.txt">license</a>), the fonts of its editor, and the headings in Bricolage Grotesque (<a href="../fonts/BricolageGrotesque-license.txt">license</a>). The icons are from Phosphor (<a href="../icons/Phosphor-license.txt">license</a>). No gems were harmed in the making of this website.</p>
+  </div>
+</footer>
+</body>
+</html>

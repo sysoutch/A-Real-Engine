@@ -160,11 +160,13 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object:set(component, [changes])`: Changes some settings of a component, and adds it if it is missing: `object:set("PointLight", { intensity = 5 })`
 - `object:set_force(force)`: Pushes a body all the time, until it is changed
 - `object:set_shader(name, [value])`: Changes a value of the shader file that the object's material names, only for this object and everything inside it: `object:set_shader("fill", 0.5)`. Takes a number, a vector, a list of numbers, or for colors also `"#c2410c"`. Without a value it is as the material says again
+- `object:set_variable(name, [value])`: Changes a variable of a script made of nodes on the object: `door:set_variable("is open", true)`
 - `object:stop_over()`: Ends what `play_over` started
 - `object:teleport(place)`: Moves a body somewhere else without touching what is in between, and stops it
 - `object:trigger(value)`: Sets off the rules in AnimationStates that wait for this trigger, for one frame
 - `object:tune(options)`: Changes how the object's AudioSource sounds while it plays. `set` would start it from the beginning. Options: `volume`, `pitch`, `pan`, `paused`, and `restart`, which does start it from the beginning
 - `object:turn(degrees)`: Turns by an angle around its own X, Y and Z
+- `object:variable(name)`: What a variable of a script made of nodes on the object holds, or nil: `door:variable("is open")`
 
 ## In JavaScript and TypeScript
 
@@ -323,9 +325,11 @@ object.remove(component: string): void
 object.set(component: string, changes?: Record<string, unknown>): void
 object.setForce(force: Vector): void
 object.setShader(name: string, value?: number | Vector | number[] | string | null): void
+object.setVariable(name: string, value?: any): void
 object.stopOver(): void
 object.teleport(place: Vector): void
 object.trigger(value: string): void
 object.tune(options: { volume?: number; pitch?: number; pan?: number; paused?: boolean; restart?: boolean }): void
 object.turn(degrees: Vector): void
+object.variable(name: string): any
 ```

@@ -21,7 +21,7 @@
 <meta name="twitter:description" content="How to write a first script, wait, react to touches and find mistakes.">
 <meta name="twitter:image" content="https://arealengine.com/img/share/docs-scripting.jpg">
 <link rel="alternate" type="text/markdown" href="scripting.md">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Scripting in Lua","item":"https://arealengine.com/docs/scripting.html"}]},{"@type":"TechArticle","headline":"Game scripting in Lua","description":"How to write a first script, wait, react to touches and find mistakes.","url":"https://arealengine.com/docs/scripting.html","inLanguage":"en","dateModified":"2026-12-24","image":["https://arealengine.com/img/docs/script.webp","https://arealengine.com/clips/docs/easing.webp","https://arealengine.com/img/docs/mistake.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Scripting in Lua","item":"https://arealengine.com/docs/scripting.html"}]},{"@type":"TechArticle","headline":"Game scripting in Lua","description":"How to write a first script, wait, react to touches and find mistakes.","url":"https://arealengine.com/docs/scripting.html","inLanguage":"en","dateModified":"2026-12-25","image":["https://arealengine.com/img/docs/script.webp","https://arealengine.com/clips/docs/easing.webp","https://arealengine.com/img/docs/mistake.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
 <link rel="icon" href="../favicon.ico" sizes="48x48">
 <link rel="icon" href="../img/favicon.svg" sizes="any" type="image/svg+xml">
 <link rel="icon" href="../img/icon-192.png" sizes="192x192" type="image/png">
@@ -49,6 +49,7 @@
   <a href="projects.html">Starting a project</a>
   <a href="assistant.html">Working with an assistant</a>
   <a href="assistant-tools.html">The assistant's tools</a>
+  <a href="visual-scripting.html">Scripts without code</a>
   <a href="scripting.html" aria-current="page">Scripting in Lua</a>
   <a href="javascript.html">Scripting in JavaScript and TypeScript</a>
   <a href="threejs.html">Games written for three.js</a>
@@ -69,7 +70,7 @@
 </aside>
 <main id="main"><article>
 <h1 id="scripting">Scripting</h1>
-<p>Scripts are written in Lua 5.4, in <a href="javascript.html">JavaScript or TypeScript</a>, or in <a href="csharp.html">C#</a>. This page is about Lua. Scripts are files in the project that end in <code>.lua</code>. All functions are listed in <a href="script-api.html">script functions</a>, and <code>games/coin_rush</code> is a complete small game with five levels, menus and saved progress.</p>
+<p>Scripts are written in Lua 5.4, in <a href="javascript.html">JavaScript or TypeScript</a>, or in <a href="csharp.html">C#</a>. This page is about Lua. Scripts can also be made <a href="visual-scripting.html">without code</a>, by connecting nodes. Scripts are files in the project that end in <code>.lua</code>. All functions are listed in <a href="script-api.html">script functions</a>, and <code>games/coin_rush</code> is a complete small game with five levels, menus and saved progress.</p>
 <h2 id="a-first-script">A first script</h2>
 <p>Select an object in the editor, press <strong>Add script</strong>, then <strong>New script…</strong>. The file opens in the program your computer uses for <code>.lua</code> files.</p>
 <figure style="max-width:960px"><a class="zoom" href="../img/docs/script.webp"><img src="../img/docs/script.webp" srcset="../img/docs/script-small.webp 1000w, ../img/docs/script.webp 1920w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1920" height="1152" loading="lazy" alt="The editor with a selected object whose script shows its values in the inspector"></a><figcaption>A script on an object. The values at its top are fields in the inspector.</figcaption></figure>
@@ -217,6 +218,7 @@ spawn({ name = <span class="s">&quot;Box&quot;</span>, MeshRenderer = {}, Collid
         <a href="../docs/projects.html">Starting a project</a>
         <a href="../docs/assistant.html">Working with an assistant</a>
         <a href="../docs/assistant-tools.html">The assistant's tools</a>
+        <a href="../docs/visual-scripting.html">Scripts without code</a>
         <a href="../docs/scripting.html">Scripting in Lua</a>
         <a href="../docs/javascript.html">Scripting in JavaScript and TypeScript</a>
         <a href="../docs/threejs.html">Games written for three.js</a>

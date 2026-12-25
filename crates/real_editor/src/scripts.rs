@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use egui::{DragValue, RichText, Ui};
+use egui::{Color32, DragValue, RichText, Ui};
 use real_engine::prelude::{Assets, Shader};
 use real_runtime::{AssetKind, CSHARP_END, JAVASCRIPT_END, NODES_END, SCRIPT_END, TYPESCRIPT_END};
 use real_scene::RawValue;
@@ -236,11 +236,26 @@ fn is_csharp(name: &str) -> bool {
 /// The choice between the languages for a new script.
 pub fn choose_language(ui: &mut Ui, language: &mut ScriptLanguage) {
     ui.add_space(4.0);
-    ui.columns(ScriptLanguage::ALL.len(), |columns| {
-        for (ui, one) in columns.iter_mut().zip(ScriptLanguage::ALL) {
+    // Each gets the room its name needs, and an equal part of what is left.
+    const GAP: f32 = 4.0;
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let widths = ScriptLanguage::ALL.map(|one| {
+        let name = one.name().to_owned();
+        let galley = ui
+            .painter()
+            .layout_no_wrap(name, font.clone(), Color32::WHITE);
+        galley.size().x
+    });
+    let count = widths.len() as f32;
+    let left = ui.available_width() - widths.iter().sum::<f32>() - GAP * (count - 1.0);
+    let more = (left / count).floor().max(8.0);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = GAP;
+        ui.spacing_mut().button_padding.x = 2.0;
+        for (one, width) in ScriptLanguage::ALL.into_iter().zip(widths) {
             let button = egui::Button::selectable(*language == one, one.name());
-            let size = egui::vec2(ui.available_width(), 30.0);
-            if ui.add_sized(size, button).clicked() {
+            let button = button.wrap_mode(egui::TextWrapMode::Extend);
+            if ui.add_sized([width + more, 30.0], button).clicked() {
                 *language = one;
             }
         }

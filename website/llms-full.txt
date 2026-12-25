@@ -92,7 +92,7 @@ a folder, and writes the game into it. Others can then play it without the engin
 The folder is the whole game: zip it to give it away. The game starts with the
 scene that `project.ron` names as `main_scene`, as **Play** does.
 
-- A game with scripts in Lua, JavaScript or TypeScript needs nothing else. One
+- A game with scripts in Lua, JavaScript, TypeScript or made of nodes needs nothing else. One
   with C# scripts needs the free .NET Runtime on the computer it is played on,
   and tells so when it is missing. Exporting one needs the .NET SDK, as writing
   C# does.
@@ -117,7 +117,7 @@ Browsers do not start a game from a file. **Start the game** in the message afte
 the export shows it on your own computer. For others, upload the whole folder to a
 website. Any host for plain files works, and pages like itch.io take it as a zip.
 
-- Scripts can be in Lua, JavaScript or TypeScript. C# scripts do not run in
+- Scripts can be in Lua, JavaScript, TypeScript or made of nodes. C# scripts do not run in
   browsers yet, and the export says so.
 - It plays with WebGPU, and with WebGL 2 where that is missing. Add `?webgl` to
   the address to see how it looks there.
@@ -410,6 +410,7 @@ Makes a new project from one of the editor's presets and opens it. The folder mu
 - `kind`, needed: One of: 2D, 3D.
 - `name`: The name of the game. The folder's name if left out.
 - `platforms`: Desktop if left out. Mobile adds buttons on the screen.
+- `scripts`: What the scripts of the preset are made of. Lua if left out. Nodes are for people who do not write code, so far only for Jump and run with one camera. One of: Lua, Nodes.
 - `unsaved`: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.
 
 ## project_settings
@@ -609,6 +610,52 @@ Changes single settings of an object's particle effect, and leaves the others al
 - `image`: An image of the project for the particles, such as images/leaf.png, or "none" for the picture in the settings.
 - `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
 - `set`: Settings by name, as particles_get shows them, for example {"rate": 60, "lifetime": [0.5, 1.2], "gravity": [0, 2, 0], "shape": "Cone(angle: 0.3, radius: 0.2)", "color": [[0, [1, 0.6, 0.2, 1]], [1, [1, 0, 0, 0]]]}.
+
+## nodes_catalog
+
+Lists the nodes that scripts can be made of: events, branches, loops, maths, and one for every function of the engine. Without anything it lists all names by group. With `group` or `search` it shows what each node takes (`with`), gives, and its ways on (`next`).
+
+- `group`: Such as Events, Flow, Physics or Sound.
+- `search`: Words of its name or of what it does.
+
+## nodes_get
+
+Shows a script made of nodes: its variables, functions, nodes and wires in short lines, and its mistakes. Or shows the same script as Lua or JavaScript. While the game runs, also what its variables hold for each object, and where it stopped if something went wrong.
+
+- `as`: nodes if left out. markdown can be changed and given to nodes_from_markdown. One of: nodes, markdown, lua, javascript.
+- `script`, needed: Such as scripts/player.nodes.ron, or just player.
+
+## nodes_from_markdown
+
+Makes a whole script of nodes from Markdown, which is the easiest way to write one. Bullets are steps, what is indented happens inside, headings become frames, values are written like formulas. For example:
+# Coin
+
+## Variables
+- worth: number = 1, shown
+
+## Is collected
+- on touch
+  - if other.name == "Player"
+    - send(object: other, message: "found", first: worth)
+    - this:destroy()
+
+Without `markdown` it answers with all rules. The nodes and their sockets are in nodes_catalog. All nodes of a script that exists are replaced, in one step of undo. If lines are wrong nothing is made, and the answer names them.
+
+- `markdown`: The script. nodes_get with `as` markdown shows one that exists.
+- `script`: Such as scripts/player.nodes.ron, or just player. The first heading if left out. Made if there is none.
+
+## nodes_change
+
+Makes or changes a script made of nodes, and shows it to the user. Only what is named changes, and one call is one step of undo. It works while the game runs, which goes on with the new script. Nodes without a place are put in order. Answers with the numbers of new nodes and with all mistakes.
+
+- `create`: Make the script if there is none with this name.
+- `frames`: Boxes with a title around nodes that belong together.
+- `functions`: To add or change. A node `function` with the name in `of` is where it begins. Other scripts call it with `send`.
+- `nodes`: By the number of the node, or by any name for a new one, which can be used in the same call to connect it. For example {"begin": {"kind": "on touch", "next": "sound"}, "sound": {"kind": "audio.play", "with": {"sound": "coin"}}}.
+- `remove`: Nodes to take away, with their wires.
+- `script`, needed: Such as scripts/player.nodes.ron, or just player.
+- `tidy`: Put all nodes in order. Happens by itself for a new script.
+- `variables`: To add or change. They keep a value for each object.
 
 ## melt_make
 
@@ -831,10 +878,192 @@ Shows a short line in the editor's bar, to tell the user what is being done.
 
 ---
 
+# Scripts without code
+
+A script can be made of nodes that you connect with the mouse. It does the same as
+a script in [Lua](https://arealengine.com/docs/scripting.md), [JavaScript](https://arealengine.com/docs/javascript.md) or [C#](https://arealengine.com/docs/csharp.md), and
+all of them can be used in one game. If you know Blueprints from Unreal, you know how
+this works.
+
+![The editor with the tab Nodes, in which a new script moves the ball with the arrow keys](https://arealengine.com/img/docs/nodes.webp "A new script moves its object with the arrow keys.")
+
+## A coin
+
+Select an object that others can touch, press **Add script**, then **New script…**, and
+choose **Nodes**. The tab **Nodes** opens. A new script moves its object with the arrow
+keys, so for a coin press Ctrl+A and Delete first.
+
+1. Click with the right mouse button where the first node shall be, type `touch` and
+   press Enter. **When touched** is an event: this is where something begins.
+2. Drag from the white arrow of the node into the empty space. The list shows what fits
+   there. Type `play` and press Enter, and write `coin` into the field **Sound**.
+3. Drag from the white arrow of **Play a sound** and choose **Remove an object**. Its
+   field **Object** says *this object*, which is the coin.
+
+[![The mouse makes a script of three nodes: when touched, play a sound, remove an object](https://arealengine.com/clips/docs/nodes-by-mouse.webp "A coin that disappears with a sound.")](https://arealengine.com/clips/docs/nodes-by-mouse.mp4)
+
+Press play, and the coin can be collected. The coin needs a collider that is a sensor, as
+in the preset **Jump and run**. That preset can also be made of nodes from the start:
+choose **Nodes** under **Scripts** when you make the project.
+
+## White and colored wires
+
+- **White wires** say what happens next. They begin at an event with a red title.
+- **Colored wires** carry values, such as a number or a place. The color says what kind
+  it is, and only what fits can be connected. A number also fits where a text is wanted.
+- A socket without a wire has a field, in which you type the value. A socket for an object
+  that is left empty means the object that the script is on.
+
+| Color | Kind |
+| --- | --- |
+| Green | Number |
+| Pink | Text |
+| Orange | Yes or no |
+| Yellow | A place, a direction or a size, with X, Y and Z |
+| Blue | An object of the scene |
+| Purple | A list |
+| Gray | Anything |
+
+## Finding a node
+
+![The list of nodes with a field to search in, sorted by events, flow, logic, maths and more](https://arealengine.com/img/docs/nodes-list.webp "The list opens with the right mouse button, the space bar, or when a wire is let go.")
+
+There is a node for every function that the other languages have, and some for what is
+written with words there:
+
+- **Events**: when it starts, every frame, when a key is pressed, when touched, when a
+  button is clicked, again and again after some seconds, and more.
+- **Flow**: if, repeat, for each in a list, only once, wait, one after the other, and
+  **Change smoothly**, which leads something from one value to another in some seconds.
+- **Logic**, **Maths**, **Places**, **Texts** and **Lists** work with values.
+
+What a node does is said below the list, and when the mouse is on its title.
+
+## Variables and functions
+
+Press the plus next to **Variables** for something that the script shall remember, such as
+points. Drag its name into the graph to get or to change it. With **Show in the
+inspector** each object can have a value of its own, like the speed of a new script.
+
+A **function** is a part that is used in several places. It can take values and give one
+back.
+
+## While the game plays
+
+[![While the game plays, wires light up and show their values](https://arealengine.com/clips/docs/nodes-live.webp "The player presses the right and the left arrow key.")](https://arealengine.com/clips/docs/nodes-live.mp4)
+
+Open the tab while the game runs in the editor. What happens lights up, and each value
+stands beside its socket. If several objects have the script, choose at the top which one
+you see. Changes count at once, and the variables keep their values.
+
+If something goes wrong, only that script stops. The node gets a red border, and below it
+stands what is wrong. The console says it too, with a button that leads to the node. A loop
+that never ends is stopped as well.
+
+## Talking to other scripts
+
+**Send a message** calls a part of the scripts on another object, whatever they are written
+in. The node **When told** with the same message hears it:
+
+```lua
+-- A coin in Lua tells a player made of nodes.
+function Coin:on_touch(other)
+	other:send("got_coin", 5)
+end
+```
+
+**When told** with the message `got_coin` gives the 5 as **First**. The other way round, a
+node that sends `open` calls `function Door:open()` in a Lua script.
+
+## Let an AI write it
+
+A script of nodes can also be written as Markdown: headings, bullets and simple formulas.
+Any AI can write that, and you get nodes that you can go on with by mouse.
+
+![A script as Markdown beside the nodes that were made of it](https://arealengine.com/img/docs/nodes-markdown.webp "The Markdown on the right became the nodes on the left.")
+
+1. Open a script, press **As text** and choose **Markdown**. A new, empty script has the
+   button **Let an AI write it** for this.
+2. Press **Copy for an AI**. That copies how such a script is written, with all nodes there are,
+   and with your script if it has one already.
+3. Paste it into the AI of your choice, and say what the script should do.
+4. Paste its answer into the editor and press **Make nodes**.
+
+If the AI made something up, the lines that are wrong are listed below the text. Click one
+to get there, or give the list back to the AI. Undo brings the old nodes back.
+
+An [assistant](https://arealengine.com/docs/assistant.md) that is connected to the editor needs none of these steps: tell
+it what you want, and the nodes appear.
+
+This is what it looks like:
+
+```markdown
+# Door
+
+## Variables
+- needed: number = 3, shown
+- coins: number = 0
+- closed: place = [0, 0, 0]
+
+## Opens once enough coins are found
+- on message(message: "coin found")
+  - coins += 1
+  - if coins == needed
+    - closed = this.position
+    - audio.play(sound: "door")
+    - glide(seconds: 1.5)
+      - this.position = closed + [0, 3 * part, 0]
+  - else
+    - print(value: "Still missing: " + (needed - coins))
+```
+
+- A heading is the title of a frame. `## Variables` and `## Functions` list what the script
+  has.
+- A bullet at the margin says when something begins. The bullets inside of it happen one
+  after the other, and what stands inside an `if` or a loop happens there.
+- `name = value` changes a variable, or gives a name to a result that is needed later.
+- The nodes are put in order anew, so their places are not kept. A frame without an event in
+  it is not in the Markdown.
+
+## Read it as code
+
+![The same coin as nodes and as Lua next to each other](https://arealengine.com/img/docs/nodes-text.webp "The coin in Lua.")
+
+**As text** shows the script in Lua or JavaScript, which is a good way to learn a language.
+The disk saves it as a script of its own, if you want to go on in that language. There is no
+way back from Lua or JavaScript to nodes, but there is one from Markdown.
+
+## Keys and mouse
+
+| Do | With |
+| --- | --- |
+| List of nodes | Right mouse button, or the space bar |
+| Move the view | Drag with the middle or right mouse button |
+| Closer and farther | Mouse wheel |
+| Select several | Drag a frame around them, or click with Shift |
+| Cut a wire | Click it with Alt, or select it and press Delete |
+| Copy, cut, paste, duplicate | Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D |
+| Undo and redo | Ctrl+Z, Ctrl+Y |
+| Put in order | T |
+| Show everything, or what is selected | F |
+| A titled frame around the selected nodes | C |
+| Move the selected nodes | Arrow keys |
+
+## Good to know
+
+- The script is a text file that ends in `.nodes.ron`, so git shows what changed.
+- Games with nodes run on computers, phones and in browsers, like those in Lua.
+- They are fast: a script of 500 nodes needs about 0.02 milliseconds per frame, and small
+  scripts take less time than the same in Lua.
+- An [assistant](https://arealengine.com/docs/assistant.md) can make and change them too, while you watch.
+
+---
+
 # Scripting
 
 Scripts are written in Lua 5.4, in [JavaScript or TypeScript](https://arealengine.com/docs/javascript.md), or
-in [C#](https://arealengine.com/docs/csharp.md). This page is about Lua.
+in [C#](https://arealengine.com/docs/csharp.md). This page is about Lua. Scripts can also be made
+[without code](https://arealengine.com/docs/visual-scripting.md), by connecting nodes.
 Scripts are files in the project that end in `.lua`. All functions are listed in [script functions](https://arealengine.com/docs/script-api.md), and
 `games/coin_rush` is a complete small game with five levels, menus and saved
 progress.
@@ -1122,7 +1351,7 @@ a small JavaScript engine inside the program does. There is nothing to install.
 Select an object in the editor, press **Add script**, then **New script…**, and
 choose **JavaScript** or **TypeScript**.
 
-![The window for a new script, with a name and the choice between Lua, JavaScript, TypeScript and C#](https://arealengine.com/img/docs/new-javascript.webp "A new script in JavaScript.")
+![The window for a new script, with a name and the choice between Lua, JavaScript, TypeScript, C# and nodes](https://arealengine.com/img/docs/new-javascript.webp "A new script in JavaScript.")
 
 ```js
 export default class Player extends Script {
@@ -1515,7 +1744,7 @@ editor again after installing it. Nothing else is downloaded.
 Select an object in the editor, press **Add script**, then **New script…**, and
 choose **C#**.
 
-![The window for a new script, with a name and the choice between Lua, JavaScript, TypeScript and C#](https://arealengine.com/img/docs/new-csharp.webp "A new script in C#.")
+![The window for a new script, with a name and the choice between Lua, JavaScript, TypeScript, C# and nodes](https://arealengine.com/img/docs/new-csharp.webp "A new script in C#.")
 
 ```csharp
 public class Player : Script
@@ -2912,11 +3141,13 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object:set(component, [changes])`: Changes some settings of a component, and adds it if it is missing: `object:set("PointLight", { intensity = 5 })`
 - `object:set_force(force)`: Pushes a body all the time, until it is changed
 - `object:set_shader(name, [value])`: Changes a value of the shader file that the object's material names, only for this object and everything inside it: `object:set_shader("fill", 0.5)`. Takes a number, a vector, a list of numbers, or for colors also `"#c2410c"`. Without a value it is as the material says again
+- `object:set_variable(name, [value])`: Changes a variable of a script made of nodes on the object: `door:set_variable("is open", true)`
 - `object:stop_over()`: Ends what `play_over` started
 - `object:teleport(place)`: Moves a body somewhere else without touching what is in between, and stops it
 - `object:trigger(value)`: Sets off the rules in AnimationStates that wait for this trigger, for one frame
 - `object:tune(options)`: Changes how the object's AudioSource sounds while it plays. `set` would start it from the beginning. Options: `volume`, `pitch`, `pan`, `paused`, and `restart`, which does start it from the beginning
 - `object:turn(degrees)`: Turns by an angle around its own X, Y and Z
+- `object:variable(name)`: What a variable of a script made of nodes on the object holds, or nil: `door:variable("is open")`
 
 ## In JavaScript and TypeScript
 
@@ -3075,11 +3306,13 @@ object.remove(component: string): void
 object.set(component: string, changes?: Record<string, unknown>): void
 object.setForce(force: Vector): void
 object.setShader(name: string, value?: number | Vector | number[] | string | null): void
+object.setVariable(name: string, value?: any): void
 object.stopOver(): void
 object.teleport(place: Vector): void
 object.trigger(value: string): void
 object.tune(options: { volume?: number; pitch?: number; pan?: number; paused?: boolean; restart?: boolean }): void
 object.turn(degrees: Vector): void
+object.variable(name: string): any
 ```
 
 ---
@@ -5178,8 +5411,8 @@ missing.
 ## What is A Real Engine?
 
 A game engine for 2D and 3D games, with an editor for Windows. You build scenes
-in the editor and write the game in Lua, JavaScript, TypeScript or C#. The engine
-itself is written in Rust, and its source code is open.
+in the editor and write the game in Lua, JavaScript, TypeScript or C#, or connect
+nodes [without writing code](https://arealengine.com/docs/visual-scripting.md). The engine itself is written in Rust, and its source code is open.
 
 ## What does it cost?
 
@@ -5187,6 +5420,12 @@ Nothing. It has the MIT license: no fees, no share of your sales, no account and
 no logo before your game. That also holds for games you sell. The libraries
 inside have licenses of their own, and an exported game comes with their texts in
 `licenses.txt`.
+
+## Can I make a game without writing code?
+
+Yes. Scripts can be made of [nodes that you connect with the mouse](https://arealengine.com/docs/visual-scripting.md),
+like Blueprints in Unreal. The preset **Jump and run** comes made of nodes if you want, and
+any script of nodes can be shown as Lua or JavaScript when you are curious.
 
 ## Do I need to know Rust?
 

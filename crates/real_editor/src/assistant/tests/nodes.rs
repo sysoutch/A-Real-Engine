@@ -76,6 +76,69 @@ fn scripts(hands: &mut Hands) {
     );
 }
 
+/// Puts the scripts on objects and plays: the player runs to the coin, which
+/// opens the door, while the platform moves.
+fn play(hands: &mut Hands) {
+    let script = |name: &str| json!([format!("scripts/{name}.nodes.ron")]);
+    hands.ok(
+        "objects_create",
+        json!({ "objects": [
+            { "kind": "Sphere", "name": "Player", "position": [-3, 1, 4], "scripts": script("player"),
+              "components": { "Collider": HERO, "CharacterController": "()" } },
+            { "kind": "Sphere", "name": "Coin", "position": [0, 0.6, 4], "scripts": script("coin"),
+              "components": { "Collider": "(shape: Sphere(radius: 0.5), sensor: true)" } },
+            { "kind": "Cube", "name": "Door", "position": [3, 1, 0], "scripts": script("door") },
+            { "kind": "Cube", "name": "Lift", "position": [0, 3, -4], "scripts": script("platform") },
+            { "kind": "Text", "name": "Points" }
+        ]}),
+    );
+    hands.ok("game_start", json!({}));
+    for _ in 0..40 {
+        hands.robot.wait(1);
+    }
+    let place = |hands: &mut Hands, name: &str| {
+        let world = &mut hands
+            .robot
+            .workspace()
+            .play
+            .as_mut()
+            .unwrap()
+            .live
+            .app
+            .world;
+        let mut all = world.query::<(
+            &real_engine::prelude::Name,
+            &real_engine::prelude::Transform,
+        )>();
+        let mut all = all.iter(world);
+        let found = all.find(|(known, _)| known.as_str() == name);
+        found.map(|(_, at)| at.translation)
+    };
+    let lift = place(hands, "Lift").unwrap();
+    assert!(lift.x > 0.2 || lift.z != -4.0, "{lift}");
+    let input = |hands: &mut Hands, on| {
+        let world = &mut hands
+            .robot
+            .workspace()
+            .play
+            .as_mut()
+            .unwrap()
+            .live
+            .app
+            .world;
+        let mut input = world.resource_mut::<real_engine::prelude::Input>();
+        input.set_key(real_engine::prelude::KeyCode::ArrowRight, on);
+    };
+    input(hands, true);
+    hands.robot.wait(60);
+    input(hands, false);
+    hands.robot.wait(60);
+    assert!(place(hands, "Player").unwrap().x > 1.0);
+    assert_eq!(place(hands, "Coin"), None);
+    assert!(place(hands, "Door").unwrap().y > 4.0);
+    assert!(hands.ok("game_status", json!({})).contains("Points: 1"));
+}
+
 #[test]
 fn an_assistant_makes_a_game_of_nodes_and_plays_it() {
     let folder = Folder::new("nodes");
@@ -121,64 +184,7 @@ fn an_assistant_makes_a_game_of_nodes_and_plays_it() {
         "{lua}"
     );
 
-    let script = |name: &str| json!([format!("scripts/{name}.nodes.ron")]);
-    hands.ok(
-        "objects_create",
-        json!({ "objects": [
-            { "kind": "Sphere", "name": "Player", "position": [-3, 1, 4], "scripts": script("player"),
-              "components": { "Collider": HERO, "CharacterController": "()" } },
-            { "kind": "Sphere", "name": "Coin", "position": [0, 0.6, 4], "scripts": script("coin"),
-              "components": { "Collider": "(shape: Sphere(radius: 0.5), sensor: true)" } },
-            { "kind": "Cube", "name": "Door", "position": [3, 1, 0], "scripts": script("door") },
-            { "kind": "Cube", "name": "Lift", "position": [0, 3, -4], "scripts": script("platform") },
-            { "kind": "Text", "name": "Points" }
-        ]}),
-    );
-    hands.ok("game_start", json!({}));
-    for _ in 0..40 {
-        hands.robot.wait(1);
-    }
-    let place = |hands: &mut Hands, name: &str| {
-        let world = &mut hands
-            .robot
-            .workspace()
-            .play
-            .as_mut()
-            .unwrap()
-            .live
-            .app
-            .world;
-        let mut all = world.query::<(
-            &real_engine::prelude::Name,
-            &real_engine::prelude::Transform,
-        )>();
-        let mut all = all.iter(world);
-        let found = all.find(|(known, _)| known.as_str() == name);
-        found.map(|(_, at)| at.translation)
-    };
-    let lift = place(&mut hands, "Lift").unwrap();
-    assert!(lift.x > 0.2 || lift.z != -4.0, "{lift}");
-    let input = |hands: &mut Hands, on| {
-        let world = &mut hands
-            .robot
-            .workspace()
-            .play
-            .as_mut()
-            .unwrap()
-            .live
-            .app
-            .world;
-        let mut input = world.resource_mut::<real_engine::prelude::Input>();
-        input.set_key(real_engine::prelude::KeyCode::ArrowRight, on);
-    };
-    input(&mut hands, true);
-    hands.robot.wait(60);
-    input(&mut hands, false);
-    hands.robot.wait(60);
-    assert!(place(&mut hands, "Player").unwrap().x > 1.0);
-    assert_eq!(place(&mut hands, "Coin"), None);
-    assert!(place(&mut hands, "Door").unwrap().y > 4.0);
-    assert!(hands.ok("game_status", json!({})).contains("Points: 1"));
+    play(&mut hands);
     let now = hands.ok("nodes_get", json!({ "script": "player" }));
     assert!(now.contains("points = 1"), "{now}");
     // A change while the game runs counts at once.
@@ -190,4 +196,111 @@ fn an_assistant_makes_a_game_of_nodes_and_plays_it() {
     let errors = hands.ok("console_read", json!({ "level": "warnings" }));
     assert!(!errors.contains("nodes.ron"), "{errors}");
     hands.ok("game_stop", json!({}));
+}
+
+/// The same game, written as an assistant that knows nothing about nodes would.
+const MARKDOWN: [&str; 4] = [
+    r#"# Player
+
+## Variables
+- speed: number = 6, shown
+- points: number = 0
+
+## Runs
+- on step
+  - this.velocity = [input.direction.x * speed, this.velocity.y, 0]
+
+## Counts coins
+- on message(message: "got_coin")
+  - points += 1
+  - label = find(name: "Points")
+  - label.text = "Points: " + points
+"#,
+    r#"# Coin
+
+- **on touch**:
+  - if other.name == "Player":
+    - other:send(message: "got_coin")
+    - this:destroy()
+"#,
+    r#"```markdown
+# Door
+
+1. on frame
+   1. if count(find_all("Coin")) == 0
+      1. move towards(place: [3, 6, 0], step: 0.1)
+```"#,
+    r#"# Platform
+
+## Goes to and fro
+- on start
+  - there = glide(seconds: 0.5)
+    - this.position = mix places(a: [0, 3, -4], b: [4, 3, -4], part: part)
+  - glide(seconds: 0.5)
+    - this.position = mix places(a: [4, 3, -4], b: [0, 3, -4], part: part)
+  - go to there
+"#,
+];
+
+#[test]
+fn an_assistant_writes_a_game_as_markdown() {
+    let folder = Folder::new("nodes-markdown");
+    let mut hands = Hands::new();
+    hands.ok(
+        "project_create",
+        json!({ "folder": folder.0, "kind": "3D", "game": "Empty" }),
+    );
+    for text in MARKDOWN {
+        let answer = hands.ok("nodes_from_markdown", json!({ "markdown": text }));
+        assert!(answer.contains("No mistakes."), "{answer}");
+        assert!(answer.starts_with("Made scripts/"), "{answer}");
+    }
+    // Reading and writing it again changes nothing.
+    for name in ["player", "coin", "door", "platform"] {
+        let get = json!({ "script": name, "as": "markdown" });
+        let text = hands.ok("nodes_get", get.clone());
+        let again = json!({ "script": name, "markdown": text });
+        let answer = hands.ok("nodes_from_markdown", again);
+        assert!(answer.starts_with("Changed"), "{answer}");
+        assert_eq!(hands.ok("nodes_get", get), text);
+    }
+    let player = hands.ok("nodes_get", json!({ "script": "player" }));
+    assert!(player.contains("frame \"Counts coins\""), "{player}");
+    // What is wrong is said, and nothing is lost.
+    let wrong = json!({ "script": "coin", "markdown": "- on touch\n  - destory()\n" });
+    let problem = hands.run("nodes_from_markdown", wrong).unwrap_err();
+    assert!(problem.contains("line 2"), "{problem}");
+    let hint = json!({ "markdown": "# Late\n- on start\n  - audio.play()\n" });
+    let answer = hands.ok("nodes_from_markdown", hint);
+    assert!(answer.contains("MISTAKE in line 3"), "{answer}");
+    let rules = hands.ok("nodes_from_markdown", json!({}));
+    assert!(rules.contains("## Variables"), "{rules}");
+    play(&mut hands);
+    hands.ok("game_stop", json!({}));
+}
+
+/// Whoever follows the examples must get something that works.
+#[test]
+fn examples_for_assistants_are_right() {
+    let catalogue = crate::nodes::usual_catalogue();
+    let tool = super::super::tools::TOOLS.iter();
+    let tool = tool.filter(|tool| tool.name == "nodes_from_markdown");
+    let about = tool.map(|tool| tool.about).next().unwrap();
+    let start = about.find("# Coin").unwrap();
+    let end = about.find("Without `markdown`").unwrap();
+    let guide = include_str!("../../../../../docs/visual-scripting.md");
+    let skill = include_str!("../../../../../.claude/skills/real-engine/SKILL.md");
+    let mut all = vec![real_script::nodes::EXAMPLE, &about[start..end]];
+    let before = all.len();
+    for text in [guide, skill] {
+        let parts = text.split("```markdown\n").skip(1);
+        all.extend(parts.filter_map(|part| part.split("```").next()));
+    }
+    assert!(all.len() >= before + 2, "the guide and the skill show one");
+    for text in all {
+        let made = crate::nodes::read_markdown(text, &catalogue);
+        let made = made.unwrap_or_else(|problems| panic!("{problems:#?}\n{text}"));
+        let wrong = real_script::nodes::mistakes(&made.graph, &catalogue);
+        assert!(wrong.is_empty(), "{wrong:?}\n{text}");
+    }
 }

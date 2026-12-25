@@ -95,13 +95,63 @@ end
 **When told** with the message `got_coin` gives the 5 as **First**. The other way round, a
 node that sends `open` calls `function Door:open()` in a Lua script.
 
+## Let an AI write it
+
+A script of nodes can also be written as Markdown: headings, bullets and simple formulas.
+Any AI can write that, and you get nodes that you can go on with by mouse.
+
+![A script as Markdown beside the nodes that were made of it](../website/img/docs/nodes-markdown.webp "The Markdown on the right became the nodes on the left.")
+
+1. Open a script, press **As text** and choose **Markdown**. A new, empty script has the
+   button **Let an AI write it** for this.
+2. Press **Copy for an AI**. That copies how such a script is written, with all nodes there are,
+   and with your script if it has one already.
+3. Paste it into the AI of your choice, and say what the script should do.
+4. Paste its answer into the editor and press **Make nodes**.
+
+If the AI made something up, the lines that are wrong are listed below the text. Click one
+to get there, or give the list back to the AI. Undo brings the old nodes back.
+
+An [assistant](assistant.md) that is connected to the editor needs none of these steps: tell
+it what you want, and the nodes appear.
+
+This is what it looks like:
+
+```markdown
+# Door
+
+## Variables
+- needed: number = 3, shown
+- coins: number = 0
+- closed: place = [0, 0, 0]
+
+## Opens once enough coins are found
+- on message(message: "coin found")
+  - coins += 1
+  - if coins == needed
+    - closed = this.position
+    - audio.play(sound: "door")
+    - glide(seconds: 1.5)
+      - this.position = closed + [0, 3 * part, 0]
+  - else
+    - print(value: "Still missing: " + (needed - coins))
+```
+
+- A heading is the title of a frame. `## Variables` and `## Functions` list what the script
+  has.
+- A bullet at the margin says when something begins. The bullets inside of it happen one
+  after the other, and what stands inside an `if` or a loop happens there.
+- `name = value` changes a variable, or gives a name to a result that is needed later.
+- The nodes are put in order anew, so their places are not kept. A frame without an event in
+  it is not in the Markdown.
+
 ## Read it as code
 
 ![The same coin as nodes and as Lua next to each other](../website/img/docs/nodes-text.webp "The coin in Lua.")
 
 **As text** shows the script in Lua or JavaScript, which is a good way to learn a language.
 The disk saves it as a script of its own, if you want to go on in that language. There is no
-way back from code to nodes.
+way back from Lua or JavaScript to nodes, but there is one from Markdown.
 
 ## Keys and mouse
 

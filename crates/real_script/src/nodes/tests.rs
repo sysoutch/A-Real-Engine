@@ -409,3 +409,34 @@ fn only_what_matters_is_worked_out() {
     })"#;
     assert_eq!(notes_of(text, 2), ["nobody", "no"]);
 }
+
+/// For the tests of parts of this module.
+pub(super) fn catalogue_of_core() -> Catalogue {
+    catalogue(&app(&[]))
+}
+
+#[test]
+fn a_script_goes_to_markdown_and_back() {
+    let (graph, catalogue) = (Graph::read(MUCH).unwrap(), catalogue_of_core());
+    let text = super::to_markdown(&graph, &catalogue, "much", &[]);
+    if std::env::var_os("SHOW").is_some() {
+        println!("{text}");
+    }
+    let again = match super::from_markdown(&text, &catalogue) {
+        Ok(made) => made.graph,
+        Err(problems) => panic!("{problems:?}\n{text}"),
+    };
+    let twice = super::to_markdown(&again, &catalogue, "much", &[]);
+    assert_eq!(twice, text);
+    let play = |graph: &Graph| {
+        let mut app = app(&[("much.nodes.ron", &graph.write())]);
+        add(&mut app, "a", "much.nodes.ron");
+        for _ in 0..12 {
+            app.tick(0.1);
+        }
+        let mut found = notes(&mut app);
+        found.sort();
+        found
+    };
+    assert_eq!(play(&again), play(&graph), "{text}");
+}

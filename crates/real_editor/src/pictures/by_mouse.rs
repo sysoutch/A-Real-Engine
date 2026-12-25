@@ -8,7 +8,8 @@ use real_engine::prelude::{KeyCode, Name, Transform, Vec3};
 
 use super::nodes::{empty_script, Done};
 use super::{Robot, SIZE};
-use crate::templates::{Game, Kind, Recipe};
+use crate::export::Target;
+use crate::templates::{Game, Kind, Language, Platform, Recipe};
 use crate::workspace::Tab;
 
 /// What the scripts belong to. The rest comes from the empty project.
@@ -168,6 +169,31 @@ fn platform(robot: &mut Robot) -> Done {
         robot.make_room()?;
     }
     robot.connect(&format!("leave {back} done"), &format!("enter {there}"))
+}
+
+/// The game made by mouse, and Jump and run made of nodes, as finished games for
+/// Windows and for browsers.
+pub fn exports(robot: &mut Robot, folder: &Path) -> Done {
+    tour(robot, folder)?;
+    let export = |robot: &mut Robot, name: &str| -> Done {
+        for (target, place) in [(Target::Web, "web"), (Target::Windows, "windows")] {
+            let place = folder.join(place).join(name);
+            std::fs::create_dir_all(&place).map_err(|problem| problem.to_string())?;
+            let made = robot.workspace().export_to(target, &place)?;
+            println!("{}: {}", made.program().display(), made.summary());
+        }
+        Ok(())
+    };
+    export(robot, "by_mouse")?;
+    for (name, kind) in [("run_2d", Kind::TwoD), ("run_3d", Kind::ThreeD)] {
+        let mut recipe = Recipe::new(name, kind, Game::Platformer);
+        recipe.language = Language::Nodes;
+        recipe.platforms = vec![Platform::Desktop, Platform::Web, Platform::Mobile];
+        robot.editor.create(&folder.join(name), &recipe);
+        robot.wait(10);
+        export(robot, name)?;
+    }
+    Ok(())
 }
 
 pub fn tour(robot: &mut Robot, folder: &Path) -> Done {

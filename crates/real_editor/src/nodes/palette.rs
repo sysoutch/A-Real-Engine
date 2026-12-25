@@ -228,7 +228,12 @@ impl Nodes {
                 .iter()
                 .filter_map(|offer| Some((rank(offer, &palette.search)?, offer)))
                 .collect();
-            found.sort_by(|a, b| (a.0, &a.1.title).cmp(&(b.0, &b.1.title)));
+            // What is meant most often comes first among those that fit as well.
+            found.sort_by_key(|(rank, offer)| {
+                let is_usual = ALSO.iter().any(|(kind, _)| *kind == offer.node.kind);
+                let is_rare = offer.group == "Components";
+                (*rank, !is_usual, is_rare, offer.title.clone())
+            });
             lines.extend(found.into_iter().map(|(_, offer)| Line::Offer(offer)));
         } else {
             offers.sort_by_key(|offer| {

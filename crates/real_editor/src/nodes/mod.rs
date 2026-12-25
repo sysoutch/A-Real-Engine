@@ -7,6 +7,7 @@
 
 mod canvas;
 mod field;
+mod markdown;
 mod palette;
 mod shape;
 mod side;
@@ -25,6 +26,7 @@ use real_script::nodes::{
 };
 use real_script::{ScriptApi, ScriptFiles, Scripts};
 
+pub use self::markdown::{read_markdown, write_markdown};
 pub use self::palette::Palette;
 use self::shape::Shape;
 use crate::icons;
@@ -284,8 +286,9 @@ pub struct Nodes {
     version: u64,
     pub palette: Option<Palette>,
     /// Shows the script as text beside the graph.
-    pub text: Option<TextLanguage>,
+    text: Option<text::View>,
     written: text::Written,
+    draft: Option<markdown::Draft>,
     is_map_hidden: bool,
     is_side_hidden: bool,
     /// The object of the running game whose wires light up.
@@ -322,6 +325,7 @@ impl Default for Nodes {
             palette: None,
             text: None,
             written: Default::default(),
+            draft: None,
             is_map_hidden: false,
             is_side_hidden: false,
             watched: None,
@@ -516,6 +520,9 @@ impl Nodes {
             page.graph.remove(&ids);
             let mut gone = gone.into_iter();
             page.graph.frames.retain(|_| gone.next() != Some(true));
+            if page.graph.nodes.is_empty() {
+                page.zoom = USUAL_ZOOM;
+            }
             page.touch();
         }
     }
@@ -664,11 +671,12 @@ impl Nodes {
             middle.min.x = side.right() + 1.0;
             self.side(ui, side, &file, workspace);
         }
-        if let Some(language) = self.text {
-            let width = (middle.width() * 0.45).clamp(200.0, 620.0);
+        if let Some(view) = self.text {
+            let width = (middle.width() * 0.45).clamp(330.0, 620.0);
+            let width = width.min(middle.width() - 36.0);
             let place = middle.with_min_x(middle.right() - width);
             middle.max.x = place.left() - 1.0;
-            self.text_ui(workspace, ui, place, &file, &catalogue, language);
+            self.text_ui(workspace, ui, place, &file, &catalogue, view);
         }
         self.rect = middle;
         self.canvas(workspace, ui, middle, &file, &catalogue);
@@ -872,14 +880,14 @@ impl Nodes {
                     ui.spacing_mut().item_spacing.x = 2.0;
                     self.play_state(workspace, ui, players, width);
                     self.mistakes_pill(workspace, ui, file, width);
-                    let hint = "See the same script as Lua or JavaScript";
+                    let hint = "See the same script as Lua or JavaScript, or let an AI write it as Markdown";
                     let button = Tool::new(icons::CODE, hint).text(words("As text", 700.0));
                     let button = button.on(self.text.is_some()).show(ui);
                     workspace.spots.push(("nodes as text".into(), button.rect));
                     if button.clicked() {
                         self.text = match self.text {
                             Some(_) => None,
-                            None => Some(TextLanguage::Lua),
+                            None => Some(text::View::Code(TextLanguage::Lua)),
                         };
                     }
                 });
@@ -1147,4 +1155,79 @@ fn derive(page: &mut Page, catalogue: &Catalogue, context: &Context) {
     let measure = shape::Measure::new(context);
     page.shapes = shapes(&page.graph, &page.known, &page.unfolded, &measure);
     page.ends = canvas::lines(page);
+}
+
+#[cfg(test)]
+mod tests {
+    use real_script::nodes::{from_markdown, to_markdown, to_text, Section};
+
+    use super::*;
+
+    /// All scripts of the presets say the same after they were Markdown.
+    #[test]
+    fn scripts_of_presets_go_to_markdown_and_back() {
+        let catalogue = usual_catalogue();
+        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/templates/scripts/nodes");
+        let mut count = 0;
+        for file in std::fs::read_dir(folder).unwrap() {
+            let path = file.unwrap().path();
+            let mut graph = Graph::read(&std::fs::read_to_string(&path).unwrap()).unwrap();
+            let sections = graph.frames.iter().map(|frame| Section {
+                title: frame.text.clone(),
+                color: frame.color,
+                nodes: graph.nodes.keys().copied().collect(),
+            });
+            let sections: Vec<Section> = sections.take(1).collect();
+            graph.frames.clear();
+            let text = to_markdown(&graph, &catalogue, "a", &sections);
+            if std::env::var_os("SHOW").is_some() {
+                println!("{text}");
+            }
+            let made = from_markdown(&text, &catalogue);
+            let made = made.unwrap_or_else(|problems| panic!("{path:?}: {problems:#?}\n{text}"));
+            let again = to_markdown(&made.graph, &catalogue, "a", &made.sections);
+            assert_eq!(again, text, "{path:?}");
+            for language in TextLanguage::ALL {
+                let lines = |graph: &Graph| {
+                    let text = to_text(graph, &catalogue, "a", language);
+                    text.lines().map(String::from).collect::<Vec<_>>()
+                };
+                assert_eq!(lines(&made.graph), lines(&graph), "{path:?}\n{text}");
+            }
+            count += 1;
+        }
+        assert!(count > 5);
+    }
+
+    /// An assistant can name every node there is, and all of its sockets.
+    #[test]
+    fn every_node_can_be_written_as_markdown() {
+        let catalogue = usual_catalogue();
+        for one in catalogue.iter() {
+            let mut graph = Graph::default();
+            let mut node = real_script::nodes::Node {
+                kind: one.kind.clone(),
+                ..Default::default()
+            };
+            for socket in &one.inputs {
+                use real_script::nodes::Input;
+                let value = match socket.kind {
+                    Kind::Number => Input::Number(-2.5),
+                    Kind::Flag => Input::Flag(true),
+                    Kind::Place => Input::Place(1.0, -0.1, 3.0),
+                    Kind::Text | Kind::Any => Input::Text("a \"b\", (c: [d".into()),
+                    _ => continue,
+                };
+                node.inputs.insert(socket.name.clone(), value);
+            }
+            let id = graph.add(node);
+            let text = to_markdown(&graph, &catalogue, "a", &[]);
+            let made = from_markdown(&text, &catalogue);
+            let made = made.unwrap_or_else(|problems| panic!("{problems:?}\n{text}"));
+            let same = made.graph.nodes.values().any(|one| {
+                (&one.kind, &one.inputs) == (&graph.nodes[&id].kind, &graph.nodes[&id].inputs)
+            });
+            assert!(same, "{text}\n{:?}", made.graph);
+        }
+    }
 }

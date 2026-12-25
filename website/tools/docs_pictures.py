@@ -37,8 +37,9 @@ PICTURES = {
     },
     "visual-scripting": {
         "nodes": ("first", None),
-        "nodes-list": ("list", None),
-        "nodes-text": ("text", None),
+        "nodes-list": ("list", (344, 100, 1690, 936)),
+        "nodes-text": ("text", (344, 100, 1690, 936)),
+        "nodes-markdown": ("markdown", (344, 100, 1690, 936)),
     },
     "unity": {"unity": ("unity", None)},
     "rust": {"rust-editor": ("rust-editor", None)},
@@ -56,8 +57,8 @@ CLIPS = {
     "assistant": {"camp": ("camp", (1440, 864), 25, 0.99)},
     "scripting": {"easing": ("easing", (960, 540), 25, 0.17)},
     "visual-scripting": {
-        "nodes-by-mouse": ("by-mouse", (1280, 720), 24, 0.99),
-        "nodes-live": ("live", (1280, 720), 24, 0.25),
+        "nodes-by-mouse": ("by-mouse", (1280, 720), 24, 0.99, (1344, 756, 344, 100)),
+        "nodes-live": ("live", (1280, 720), 24, 0.25, (1344, 756, 344, 100)),
     },
     "2d": {"lamp": ("lamp", (960, 540), 25, 0.2), "lamp-circle": ("lamp-circle", (960, 540), 25, 0.75)},
     "animation": {

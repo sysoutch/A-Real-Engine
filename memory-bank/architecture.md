@@ -69,6 +69,15 @@ the playing game do not share static fields. Compiled files are kept in the user
 cache folder and reused. Calls between languages are `Letters`, because neither
 can run inside of the other.
 
+Nodes: `real_script/src/nodes`. `graph.rs` is the file, `kind.rs` and `catalogue.rs` make a
+node of every script function, `builtin.rs` has those for flow and maths, `compile.rs` turns a graph
+into steps and finds mistakes, `run.rs` runs them, `text.rs` writes Lua and JavaScript, and
+`markdown` reads and writes what an AI can write. The
+resource `NodeWatch` tells the editor what happened for the object it looks at. The tab is in
+`real_editor/src/nodes`: `mod.rs` holds a `Page` for each open file with its undo, `canvas.rs`
+draws and handles the mouse, `palette.rs` is the list, `tidy.rs` puts nodes in order,
+`text.rs` and `markdown.rs` show the script beside the graph.
+
 JavaScript: `js/prelude.js` holds everything that scripts see and runs on every
 platform. Only `Host` differs: `browser.rs` lets the browser run the code,
 `quickjs.rs` has QuickJS for computers. The world is lent like to C#. `js/parse.rs`

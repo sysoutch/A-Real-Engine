@@ -120,21 +120,23 @@ const words = {
   rust: "as const continue else enum false fn for if impl in let match mod move mut pub return self struct true use while",
   wgsl: "const else false fn for if let loop override return struct true var while value image bool f32 i32 u32 vec2 vec3 vec4 vec2f vec3f vec4f mat4x4f",
   toml: "true false",
+  // Scripts made of nodes, as docs/visual-scripting.md writes them.
+  markdown: "and else false go if not on or this true",
 };
 
 // What the line above a block of code says.
 const languages = {
-  lua: "Lua", cs: "C#", js: "JavaScript", ts: "TypeScript", rust: "Rust", wgsl: "WGSL", toml: "TOML",
+  lua: "Lua", cs: "C#", js: "JavaScript", ts: "TypeScript", rust: "Rust", wgsl: "WGSL", toml: "TOML", markdown: "Markdown",
   prompt: "Prompt", "": "Command",
 };
 
 function highlight(code, language) {
   if (!words[language]) return escape(code);
   const known = new Set(words[language].split(" "));
-  const note = { lua: "--[^\\n]*", toml: "#[^\\n]*" }[language] ?? "//[^\\n]*";
+  const note = { lua: "--[^\\n]*", toml: "#[^\\n]*", markdown: "#+ [^\\n]*" }[language] ?? "//[^\\n]*";
   const parts = new RegExp(`(${note})|("(?:\\\\.|[^"\\\\\\n])*")|([A-Za-z_]\\w*)|[\\s\\S]`, "g");
   return code.replace(parts, (all, comment, string, word) => {
-    const kind = comment ? "c" : string ? "s" : word && known.has(word) ? "k" : "";
+    const kind = comment ? (language === "markdown" ? "k" : "c") : string ? "s" : word && known.has(word) ? "k" : "";
     return kind ? `<span class="${kind}">${escape(all)}</span>` : escape(all);
   });
 }

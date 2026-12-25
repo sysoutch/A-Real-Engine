@@ -38,9 +38,9 @@ pub struct Context<'a> {
     pub state: &'a mut State,
 }
 
-struct Tool {
-    name: &'static str,
-    about: &'static str,
+pub(super) struct Tool {
+    pub(super) name: &'static str,
+    pub(super) about: &'static str,
     /// The arguments as the inside of a JSON schema: `"properties"` and
     /// `"required"`.
     input: &'static str,
@@ -64,7 +64,7 @@ const SCREEN: &str = r#""screen": {"description": "The size of the screen that p
 
 const UNSAVED: &str = r#""unsaved": {"description": "What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some.", "enum": ["save", "discard"]}"#;
 
-const TOOLS: &[Tool] = &[
+pub(super) const TOOLS: &[Tool] = &[
     Tool {
         name: "editor_status",
         about: "Says which project and scene the editor shows, whether a prefab is being edited instead of the scene, whether there are unsaved changes, whether the game is running, and what is selected. Call it first.",
@@ -333,9 +333,18 @@ const TOOLS: &[Tool] = &[
         about: "Shows a script made of nodes: its variables, functions, nodes and wires in short lines, and its mistakes. Or shows the same script as Lua or JavaScript. While the game runs, also what its variables hold for each object, and where it stopped if something went wrong.",
         input: r#""properties": {
             "script": {"type": "string", "description": "Such as scripts/player.nodes.ron, or just player."},
-            "as": {"enum": ["nodes", "lua", "javascript"], "description": "nodes if left out."}
+            "as": {"enum": ["nodes", "markdown", "lua", "javascript"], "description": "nodes if left out. markdown can be changed and given to nodes_from_markdown."}
         }, "required": ["script"]"#,
         run: nodes::get,
+    },
+    Tool {
+        name: "nodes_from_markdown",
+        about: "Makes a whole script of nodes from Markdown, which is the easiest way to write one. Bullets are steps, what is indented happens inside, headings become frames, values are written like formulas. For example:\n# Coin\n\n## Variables\n- worth: number = 1, shown\n\n## Is collected\n- on touch\n  - if other.name == \"Player\"\n    - send(object: other, message: \"found\", first: worth)\n    - this:destroy()\n\nWithout `markdown` it answers with all rules. The nodes and their sockets are in nodes_catalog. All nodes of a script that exists are replaced, in one step of undo. If lines are wrong nothing is made, and the answer names them.",
+        input: r#""properties": {
+            "script": {"type": "string", "description": "Such as scripts/player.nodes.ron, or just player. The first heading if left out. Made if there is none."},
+            "markdown": {"type": "string", "description": "The script. nodes_get with `as` markdown shows one that exists."}
+        }"#,
+        run: nodes::from_markdown,
     },
     Tool {
         name: "nodes_change",

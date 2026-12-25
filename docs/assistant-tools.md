@@ -244,8 +244,27 @@ Lists the nodes that scripts can be made of: events, branches, loops, maths, and
 
 Shows a script made of nodes: its variables, functions, nodes and wires in short lines, and its mistakes. Or shows the same script as Lua or JavaScript. While the game runs, also what its variables hold for each object, and where it stopped if something went wrong.
 
-- `as`: nodes if left out. One of: nodes, lua, javascript.
+- `as`: nodes if left out. markdown can be changed and given to nodes_from_markdown. One of: nodes, markdown, lua, javascript.
 - `script`, needed: Such as scripts/player.nodes.ron, or just player.
+
+## nodes_from_markdown
+
+Makes a whole script of nodes from Markdown, which is the easiest way to write one. Bullets are steps, what is indented happens inside, headings become frames, values are written like formulas. For example:
+# Coin
+
+## Variables
+- worth: number = 1, shown
+
+## Is collected
+- on touch
+  - if other.name == "Player"
+    - send(object: other, message: "found", first: worth)
+    - this:destroy()
+
+Without `markdown` it answers with all rules. The nodes and their sockets are in nodes_catalog. All nodes of a script that exists are replaced, in one step of undo. If lines are wrong nothing is made, and the answer names them.
+
+- `markdown`: The script. nodes_get with `as` markdown shows one that exists.
+- `script`: Such as scripts/player.nodes.ron, or just player. The first heading if left out. Made if there is none.
 
 ## nodes_change
 
@@ -254,7 +273,7 @@ Makes or changes a script made of nodes, and shows it to the user. Only what is 
 - `create`: Make the script if there is none with this name.
 - `frames`: Boxes with a title around nodes that belong together.
 - `functions`: To add or change. A node `function` with the name in `of` is where it begins. Other scripts call it with `send`.
-- `nodes`: By the number of the node, or by any name for a new one, which can be used in the same call to connect it. For example {"begin": {"kind": "on touch", "next": "sound"}, "sound": {"kind": "audio.play", "with": {"name": "coin"}}}.
+- `nodes`: By the number of the node, or by any name for a new one, which can be used in the same call to connect it. For example {"begin": {"kind": "on touch", "next": "sound"}, "sound": {"kind": "audio.play", "with": {"sound": "coin"}}}.
 - `remove`: Nodes to take away, with their wires.
 - `script`, needed: Such as scripts/player.nodes.ron, or just player.
 - `tidy`: Put all nodes in order. Happens by itself for a new script.

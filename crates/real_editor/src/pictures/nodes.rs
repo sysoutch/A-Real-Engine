@@ -8,6 +8,7 @@ use egui::{vec2, Event, Key, Modifiers};
 use real_engine::prelude::{Input, KeyCode};
 
 use super::{Robot, PANEL_SIZES, SIZE};
+use crate::nodes::write_markdown;
 use crate::panels::find_by_name;
 use crate::scripts::ScriptLanguage;
 use crate::templates::{Game, Kind, Recipe};
@@ -102,6 +103,8 @@ fn coin(robot: &mut Robot, folder: &Path) -> Done {
     empty_script(robot, "coin", "Box")?;
     robot.save_picture(&name("04-empty"))?;
     let graph = robot.workspace().spot("graph").ok_or("no graph")?;
+    // A little farther away, all of it has room.
+    robot.scroll(graph.center(), 4.0);
     // A right click opens the list where the node shall be.
     robot.right_click(graph.left_top() + vec2(40.0, 50.0));
     robot.wait(2);
@@ -233,9 +236,86 @@ fn more(robot: &mut Robot, folder: &Path) -> Done {
     robot.click(text);
     robot.wait(12);
     robot.save_picture(&name("13-text"))?;
+    let text = robot.spot("text Markdown")?;
+    robot.click(text);
+    robot.wait(12);
+    robot.save_picture(&name("18-markdown"))?;
     let text = robot.spot("nodes as text")?;
     robot.click(text);
     robot.wait(3);
+    markdown(robot, folder)
+}
+
+/// What an AI wrote is pasted, corrected and turned into nodes.
+fn markdown(robot: &mut Robot, folder: &Path) -> Done {
+    let name = |what: &str| folder.join(format!("{what}.png"));
+    let before = robot.workspace().nodes.file.clone();
+    let made = robot
+        .workspace()
+        .new_script("door", None, ScriptLanguage::Nodes);
+    let file = made.ok_or("no script")?;
+    robot.workspace().change_nodes(&file, |graph| {
+        *graph = Default::default();
+        Ok(())
+    })?;
+    robot.wait(12);
+    robot.save_picture(&name("18-first-steps"))?;
+    let button = robot.spot("let an ai write it")?;
+    robot.click(button);
+    robot.wait(12);
+    robot.save_picture(&name("18-markdown-empty"))?;
+    let button = robot.spot("copy for an ai")?;
+    robot.click(button);
+    robot.wait(12);
+    robot.save_picture(&name("18-markdown-copied"))?;
+    let text = robot.spot("markdown")?;
+    robot.click(text);
+    let example = real_script::nodes::EXAMPLE;
+    let wrong = example
+        .replace("glide(", "glid(")
+        .replace("sound:", "sond:");
+    robot.frame(vec![egui::Event::Paste(wrong)], None);
+    robot.wait(12);
+    robot.save_picture(&name("18-markdown-wrong"))?;
+    let line = robot.spot("wrong line")?;
+    robot.click(line);
+    robot.wait(12);
+    robot.save_picture(&name("18-markdown-line"))?;
+    let text = robot.spot("markdown")?;
+    robot.click(text);
+    robot.command(Key::A);
+    robot.frame(vec![egui::Event::Paste(example.into())], None);
+    robot.wait(12);
+    robot.save_picture(&name("18-markdown-right"))?;
+    let button = robot.spot("make nodes")?;
+    robot.click(button);
+    robot.wait(20);
+    robot.save_picture(&name("18-markdown-made"))?;
+    let read = |robot: &mut Robot| {
+        let workspace = robot.workspace();
+        let catalogue = workspace.node_catalogue();
+        let graph = workspace.change_nodes(&file, |graph| Ok(graph.clone()));
+        graph.map(|graph| (graph.nodes.len(), write_markdown(&graph, &catalogue, &file)))
+    };
+    let (count, now) = read(robot)?;
+    println!(
+        "markdown made {count} nodes, the same: {}",
+        now.eq_ignore_ascii_case(example)
+    );
+    let middle = robot.workspace().nodes.rect.center();
+    robot.point(middle);
+    robot.command(Key::Z);
+    robot.wait(5);
+    println!("after undo there are {} nodes", read(robot)?.0);
+    robot.command(Key::Y);
+    robot.wait(5);
+    println!("after redo there are {} nodes", read(robot)?.0);
+    let text = robot.spot("nodes as text")?;
+    robot.click(text);
+    if let Some(before) = before {
+        robot.workspace().open_nodes(&before);
+    }
+    robot.wait(5);
     Ok(())
 }
 
@@ -339,6 +419,10 @@ fn sizes(robot: &mut Robot, folder: &Path) -> Done {
             robot.click(text.center());
             robot.wait(12);
             robot.save_picture(&folder.join(format!("22-{}-text.png", size.0)))?;
+            let markdown = robot.spot("text Markdown")?;
+            robot.click(markdown);
+            robot.wait(12);
+            robot.save_picture(&folder.join(format!("22-{}-markdown.png", size.0)))?;
             robot.click(text.center());
         }
     }

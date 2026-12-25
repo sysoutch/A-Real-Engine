@@ -128,7 +128,7 @@ impl Film<'_> {
 }
 
 pub(super) fn pictures(robot: &mut Robot, folder: &Path) -> Done {
-    robot.size = (1500, 900);
+    robot.size = (1700, 1060);
     robot.scale = 1.3;
     robot.make(folder, &Recipe::new("Coins", Kind::ThreeD, Game::Empty))?;
     let ball = find_by_name(&robot.workspace().document, "Ball");
@@ -159,12 +159,12 @@ pub(super) fn pictures(robot: &mut Robot, folder: &Path) -> Done {
     film.robot.right_click(begin);
     film.rest(10)?;
     let touch = film.choose("touch")?;
-    let sound = film.wire(&format!("leave {touch} then"), vec2(110.0, 30.0), "play")?;
+    let sound = film.wire(&format!("leave {touch} then"), vec2(90.0, 50.0), "play")?;
     film.click(&format!("field {sound} sound"))?;
     film.letters("coin")?;
     film.robot.press(Key::Enter, Modifiers::NONE);
     film.rest(6)?;
-    film.wire(&format!("leave {sound} then"), vec2(80.0, 40.0), "remove")?;
+    film.wire(&format!("leave {sound} then"), vec2(80.0, 50.0), "remove")?;
     film.glide(graph.center_bottom() - vec2(0.0, 60.0), 16)?;
     film.rest(40)?;
     robot.hand = None;
@@ -172,15 +172,43 @@ pub(super) fn pictures(robot: &mut Robot, folder: &Path) -> Done {
     // The list, on its own.
     robot.right_click(graph.left_top() + vec2(300.0, 60.0));
     robot.wait(20);
-    let list = robot.workspace().spot("node search").ok_or("no list")?;
+    robot.spot("node search")?;
     robot.save_picture(&folder.join("list.png"))?;
-    println!("the list begins at {:?}", list.min);
     robot.press(Key::Escape, Modifiers::NONE);
     robot.wait(12);
     let text = robot.spot("nodes as text")?;
     robot.click(text);
+    robot.point(graph.left_bottom() + vec2(100.0, -80.0));
+    robot.press(Key::F, Modifiers::NONE);
     robot.wait(20);
     robot.save_picture(&folder.join("text.png"))?;
+    let text = robot.spot("nodes as text")?;
+    robot.click(text);
+
+    // Markdown from an assistant, and what it became.
+    let made = robot
+        .workspace()
+        .new_script("door", None, crate::scripts::ScriptLanguage::Nodes);
+    let door = made.ok_or("no script")?;
+    robot.workspace().change_nodes(&door, |graph| {
+        *graph = Default::default();
+        Ok(())
+    })?;
+    robot.wait(12);
+    let button = robot.spot("let an ai write it")?;
+    robot.click(button);
+    robot.wait(12);
+    let text = robot.spot("markdown")?;
+    robot.click(text);
+    let markdown = real_script::nodes::EXAMPLE.to_string();
+    robot.frame(vec![egui::Event::Paste(markdown)], None);
+    robot.wait(12);
+    let button = robot.spot("make nodes")?;
+    robot.click(button);
+    robot.wait(20);
+    robot.save_picture(&folder.join("markdown.png"))?;
+    let text = robot.spot("text Lua")?;
+    robot.click(text);
     let text = robot.spot("nodes as text")?;
     robot.click(text);
 

@@ -414,9 +414,13 @@ For people who do not write code: nodes that are connected with wires in the edi
 Nodes tab. Use them when the project already has `.nodes.ron` files or when the user asks
 for nodes, blocks or something without code. They run everywhere, also in browsers.
 
-- Never write these files by hand. `nodes_change` makes and changes them, shows them to
-  the user, puts new nodes in order and answers with all mistakes. `nodes_get` reads one,
-  also as Lua or JavaScript.
+- Never write these files by hand. The easiest way is Markdown: write the script as below
+  and give it to `nodes_from_markdown`, which makes the nodes, puts them in order, shows
+  them to the user and names every wrong line. `nodes_get` with `as: "markdown"` reads one,
+  so that you can change it and give it back.
+- `nodes_change` changes single nodes and leaves all others where the user put them. Use it
+  for small changes to a script that the user has arranged. `nodes_get` also shows a script
+  as nodes with their numbers, as Lua or as JavaScript.
 - Look nodes up with `nodes_catalog` first (`search`, or `group` such as Flow). It gives
   the names of sockets (`with`), results and ways on (`next`). Do not invent any.
 - White wires say what happens next, and begin at an event: `on start`, `on frame`,
@@ -430,6 +434,42 @@ for nodes, blocks or something without code. They run everywhere, also in browse
 - Scripts of all languages talk with `send` and `on message`. In Lua that is
   `other:send("got_coin")`, and a function `got_coin` in a Lua script hears a `send` node.
 - Put `frames` with a short title around groups, so that the user finds their way.
+
+```markdown
+# Lift
+
+## Variables
+- height: number = 3, shown
+- low: place = [0, 0, 0]
+
+## Goes up and down
+- on start
+  - low = this.position
+  - up = glide(seconds: 2)
+    - this.position = low + [0, height * part, 0]
+  - wait(seconds: 1)
+  - glide(seconds: 2)
+    - this.position = low + [0, height * (1 - part), 0]
+  - wait(seconds: 1)
+  - go to up
+
+## Carries only the player
+- on touch
+  - if other.name == "Player"
+    - audio.play(sound: "lift", volume: 0.5)
+  - else
+    - print(value: other.name + " is too heavy")
+```
+
+- Bullets at the margin are events. Steps are inside of them, one after the other. `if` and
+  loops hold their steps inside, and the next step at the same level follows after them.
+- `x = value` sets a variable from `## Variables`; any other name stands for a result or a
+  value, which is worked out anew each time it is used. `x += 1` adds.
+- Inside of an event or a loop, what it gives has its own name: `seconds`, `other`, `number`,
+  `part`. If a node gives several values, choose one: `hit.place`.
+- `other.position`, `this.velocity = [0, 5, 0]`, `other:destroy()`; formulas with
+  `+ - * / %`, `== != > < >= <=`, `and or not`.
+- `nodes_from_markdown` without `markdown` answers with all rules.
 - While the game runs `nodes_get` also shows what variables hold and where it stopped.
 
 ## Playing

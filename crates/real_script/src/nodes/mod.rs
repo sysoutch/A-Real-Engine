@@ -11,6 +11,7 @@ mod compile;
 mod engine;
 mod graph;
 mod kind;
+mod markdown;
 mod math;
 mod run;
 #[cfg(test)]
@@ -28,6 +29,9 @@ pub use self::graph::{
     usual_of, Frame, Function, Graph, Input, Node, NodeId, Variable, Wire, NODES_END, THEN,
 };
 pub use self::kind::{Kind, Names};
+pub use self::markdown::{
+    from_markdown, instructions, to_markdown, FromMarkdown, Problem, Section, EXAMPLE, HOW_TO,
+};
 pub use self::run::{failure_of, variables_of, Failure, NodeWatch};
 pub(crate) use self::run::{properties, register, run};
 pub use self::text::{to_text, TextLanguage};

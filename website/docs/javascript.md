@@ -12,7 +12,7 @@ a small JavaScript engine inside the program does. There is nothing to install.
 Select an object in the editor, press **Add script**, then **New script…**, and
 choose **JavaScript** or **TypeScript**.
 
-![The window for a new script, with a name and the choice between Lua, JavaScript, TypeScript and C#](../img/docs/new-javascript.webp "A new script in JavaScript.")
+![The window for a new script, with a name and the choice between Lua, JavaScript, TypeScript, C# and nodes](../img/docs/new-javascript.webp "A new script in JavaScript.")
 
 ```js
 export default class Player extends Script {

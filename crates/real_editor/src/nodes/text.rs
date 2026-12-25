@@ -1,5 +1,5 @@
-//! The same script as Lua or JavaScript, beside the graph. It shows how what
-//! was connected would be written.
+//! The same script as Lua, JavaScript or Markdown, beside the graph. It shows how
+//! what was connected would be written.
 
 use egui::text::{LayoutJob, TextFormat};
 use egui::{Color32, FontId, Rect, Ui};
@@ -11,10 +11,33 @@ use crate::theme::*;
 use crate::widgets::{self, Tool};
 use crate::workspace::{file_label, Workspace};
 
+/// What the script is shown as.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum View {
+    Code(TextLanguage),
+    /// Can be changed, and turned into nodes again.
+    Markdown,
+}
+
+impl View {
+    const ALL: [Self; 3] = [
+        Self::Code(TextLanguage::Lua),
+        Self::Code(TextLanguage::JavaScript),
+        Self::Markdown,
+    ];
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Code(language) => language.name(),
+            Self::Markdown => "Markdown",
+        }
+    }
+}
+
 /// The last text, which is written anew only when the graph changes.
 #[derive(Default)]
 pub struct Written {
-    of: Option<(Graph, TextLanguage, String)>,
+    of: Option<(Graph, View, String)>,
     pub text: String,
 }
 
@@ -63,7 +86,7 @@ fn is_part(letter: char) -> bool {
 }
 
 /// Colors for the words of both languages.
-fn colored(text: &str) -> LayoutJob {
+pub fn colored(text: &str) -> LayoutJob {
     let mut job = LayoutJob::default();
     let mono = FontId::monospace(12.5);
     let mut add = |part: &str, color: Color32| {
@@ -72,7 +95,10 @@ fn colored(text: &str) -> LayoutJob {
     let mut rest = text;
     while let Some(first) = rest.chars().next() {
         let until = |found: Option<usize>| found.unwrap_or(rest.len());
-        let (end, color) = if rest.starts_with("--") || rest.starts_with("//") {
+        let (end, color) = if rest.starts_with("# ") || rest.starts_with("## ") {
+            // Headings, which only Markdown has.
+            (until(rest.find('\n')), YELLOW)
+        } else if ["--", "//", "<!--"].iter().any(|one| rest.starts_with(one)) {
             (until(rest.find('\n')), FAINT)
         } else if first == '"' || first == '`' {
             let mut end = rest.len();
@@ -98,7 +124,7 @@ fn colored(text: &str) -> LayoutJob {
             };
             (end, color)
         } else {
-            let plain = |letter: char| is_part(letter) || "\"`-/".contains(letter);
+            let plain = |letter: char| is_part(letter) || "\"`-/#<".contains(letter);
             let end = rest
                 .char_indices()
                 .skip(1)
@@ -120,17 +146,21 @@ impl Nodes {
         rect: Rect,
         file: &str,
         catalogue: &Catalogue,
-        language: TextLanguage,
+        view: View,
     ) {
         let graph = &self.pages[file].graph;
-        let is_same =
-            self.written.of.as_ref().is_some_and(|(old, words, name)| {
-                (old, *words, &**name) == (graph, language, file)
-            });
+        let is_same = self
+            .written
+            .of
+            .as_ref()
+            .is_some_and(|(old, words, name)| (old, *words, &**name) == (graph, view, file));
         if !is_same {
             let name = file_label(file);
-            self.written.text = to_text(graph, catalogue, &name, language);
-            self.written.of = Some((graph.clone(), language, file.into()));
+            self.written.text = match view {
+                View::Code(language) => to_text(graph, catalogue, &name, language),
+                View::Markdown => super::write_markdown(graph, catalogue, file),
+            };
+            self.written.of = Some((graph.clone(), view, file.into()));
         }
         ui.painter().rect_filled(rect, 0.0, INPUT);
         let builder = egui::UiBuilder::new().max_rect(rect).id_salt("nodes text");
@@ -143,11 +173,8 @@ impl Nodes {
         let builder = egui::UiBuilder::new().max_rect(head.shrink2(egui::vec2(6.0, 2.0)));
         ui.scope_builder(builder.layout(row), |ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
-            for one in TextLanguage::ALL {
-                let button = Tool::new("", "")
-                    .text(one.name())
-                    .on(one == language)
-                    .show(ui);
+            for one in View::ALL {
+                let button = Tool::new("", "").text(one.name()).on(one == view).show(ui);
                 workspace
                     .spots
                     .push((format!("text {}", one.name()), button.rect));
@@ -161,9 +188,16 @@ impl Nodes {
                 workspace.say("Copied");
             }
             let hint = "Save it as a script of its own, which goes on without the nodes";
-            let save = Tool::new(icons::FLOPPY_DISK, hint).show(ui);
-            workspace.spots.push(("save as text".into(), save.rect));
-            if save.clicked() {
+            let language = match view {
+                View::Code(language) => Some(language),
+                View::Markdown => None,
+            };
+            let language = language.filter(|_| {
+                let save = Tool::new(icons::FLOPPY_DISK, hint).show(ui);
+                workspace.spots.push(("save as text".into(), save.rect));
+                save.clicked()
+            });
+            if let Some(language) = language {
                 let name = file_label(file);
                 let new = workspace.free_name("scripts", &name, language.end());
                 match workspace.project.write(&new, &self.written.text) {
@@ -179,6 +213,9 @@ impl Nodes {
             }
         });
         let body = rect.with_min_y(head.bottom());
+        if view == View::Markdown {
+            return self.markdown_ui(workspace, ui, body, file, catalogue);
+        }
         ui.scope_builder(egui::UiBuilder::new().max_rect(body), |ui| {
             egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
                 let frame = egui::Frame::new().inner_margin(egui::Margin::symmetric(12, 8));

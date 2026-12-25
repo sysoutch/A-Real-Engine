@@ -21,7 +21,7 @@
 <meta name="twitter:description" content="What is different in C#, what you need for it, and the names of the functions.">
 <meta name="twitter:image" content="https://arealengine.com/img/share/docs-csharp.jpg">
 <link rel="alternate" type="text/markdown" href="csharp.md">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Scripting in C#","item":"https://arealengine.com/docs/csharp.html"}]},{"@type":"TechArticle","headline":"Game scripting in C#","description":"What is different in C#, what you need for it, and the names of the functions.","url":"https://arealengine.com/docs/csharp.html","inLanguage":"en","dateModified":"2026-12-24","image":["https://arealengine.com/img/docs/new-csharp.webp","https://arealengine.com/img/docs/mistake-csharp.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Scripting in C#","item":"https://arealengine.com/docs/csharp.html"}]},{"@type":"TechArticle","headline":"Game scripting in C#","description":"What is different in C#, what you need for it, and the names of the functions.","url":"https://arealengine.com/docs/csharp.html","inLanguage":"en","dateModified":"2026-12-25","image":["https://arealengine.com/img/docs/new-csharp.webp","https://arealengine.com/img/docs/mistake-csharp.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
 <link rel="icon" href="../favicon.ico" sizes="48x48">
 <link rel="icon" href="../img/favicon.svg" sizes="any" type="image/svg+xml">
 <link rel="icon" href="../img/icon-192.png" sizes="192x192" type="image/png">
@@ -49,6 +49,7 @@
   <a href="projects.html">Starting a project</a>
   <a href="assistant.html">Working with an assistant</a>
   <a href="assistant-tools.html">The assistant's tools</a>
+  <a href="visual-scripting.html">Scripts without code</a>
   <a href="scripting.html">Scripting in Lua</a>
   <a href="javascript.html">Scripting in JavaScript and TypeScript</a>
   <a href="threejs.html">Games written for three.js</a>
@@ -76,7 +77,7 @@
 <p>The .NET SDK 10 or newer from <a href="https://dotnet.microsoft.com/download">https://dotnet.microsoft.com/download</a>. Start the editor again after installing it. Nothing else is downloaded.</p>
 <h2 id="a-first-script">A first script</h2>
 <p>Select an object in the editor, press <strong>Add script</strong>, then <strong>New script…</strong>, and choose <strong>C#</strong>.</p>
-<figure style="max-width:640px"><a class="zoom" href="../img/docs/new-csharp.webp"><img src="../img/docs/new-csharp.webp" width="800" height="480" loading="lazy" alt="The window for a new script, with a name and the choice between Lua, JavaScript, TypeScript and C#"></a><figcaption>A new script in C#.</figcaption></figure>
+<figure style="max-width:640px"><a class="zoom" href="../img/docs/new-csharp.webp"><img src="../img/docs/new-csharp.webp" width="800" height="480" loading="lazy" alt="The window for a new script, with a name and the choice between Lua, JavaScript, TypeScript, C# and nodes"></a><figcaption>A new script in C#.</figcaption></figure>
 <div class="listing"><div class="code-head"><span>C#</span></div><pre tabindex="0"><code><span class="k">public</span> <span class="k">class</span> Player : Script
 {
     <span class="k">public</span> <span class="k">float</span> speed = 5; <span class="c">// can be changed in the inspector</span>
@@ -145,6 +146,7 @@ Tween(0.5f, part =&gt; Entity.Position = from.Lerp(to, part), ease: <span class=
         <a href="../docs/projects.html">Starting a project</a>
         <a href="../docs/assistant.html">Working with an assistant</a>
         <a href="../docs/assistant-tools.html">The assistant's tools</a>
+        <a href="../docs/visual-scripting.html">Scripts without code</a>
         <a href="../docs/scripting.html">Scripting in Lua</a>
         <a href="../docs/javascript.html">Scripting in JavaScript and TypeScript</a>
         <a href="../docs/threejs.html">Games written for three.js</a>

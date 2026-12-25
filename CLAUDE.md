@@ -74,6 +74,10 @@ cargo fmt --check
   `cargo run -p real_demos --example interface_parts -- --tour <folder> 390x844
   fingers`. Its scene is written by `python games/tools/interface_parts/build.py`.
   The editor's Interface tab: `cargo run -p real_editor -- --shot <folder> parts`.
+- Scripts made of nodes: `cargo run -p real_editor -- --shot <folder> nodes` shows the Nodes tab in all
+  states and sizes, `nodes game` makes a small game with the mouse only and plays it, and `nodes export`
+  exports it and two presets for Windows and browsers (needs `web\build.ps1 -Player`). How an AI
+  writes them as Markdown is in `crates/real_script/src/nodes/markdown`; tests read the examples in the guide and the skill.
 - The same for Glyph Mine: `cargo run -p real_demos --example glyph_mine -- --tour
   <folder> 390x844 fingers`. Its scenes, prefabs, sounds and images are written by
   `python games/tools/glyph_mine/build.py` from the letters in `games/glyph_mine/art`
