@@ -13,6 +13,7 @@ mod pack;
 mod parts;
 mod plants;
 mod project;
+mod props;
 mod script;
 mod terrain;
 mod theme;
@@ -58,6 +59,7 @@ pub fn plugin(app: &mut App) {
         .add_plugin(footsteps::plugin)
         .add_plugin(tires::plugin)
         .add_plugin(vehicles::plugin)
+        .add_plugin(props::plugin)
         .add_plugin(loading::plugin)
         .add_plugin(script::plugin)
         .add_plugin(terrain::plugin)

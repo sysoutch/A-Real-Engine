@@ -9,6 +9,7 @@ use real_physics::{
     Velocity,
 };
 use real_plants::Plant;
+use real_props::{Figure, Prop};
 use real_scene::{find, name_of, Hint, Registry};
 use real_vehicles::{Airplane, Car, Ship};
 use serde::{Deserialize, Serialize};
@@ -68,6 +69,8 @@ pub(crate) fn register(registry: &mut Registry) {
         .register::<Car>("Car")
         .register::<Airplane>("Airplane")
         .register::<Ship>("Ship")
+        .register::<Prop>("Prop")
+        .register::<Figure>("Figure")
         .register::<Dimension>("Dimension")
         .register::<Velocity>("Velocity")
         .register::<ExternalForces>("ExternalForces")
@@ -141,6 +144,24 @@ pub(crate) fn register(registry: &mut Registry) {
         .hint("Ship.sail_color", Hint::Color)
         .hint("Ship.sails", Hint::Range(0.0, 1.0))
         .hint("Ship.rocking", Hint::Range(0.0, 3.0))
+        .hint("Prop.color", Hint::Color)
+        .hint("Prop.accent", Hint::Color)
+        .hint("Prop.parts", Hint::Range(0.0, 40.0))
+        .hint("Prop.bands", Hint::Range(0.0, 20.0))
+        .hint("Prop.wear", Hint::Range(0.0, 1.0))
+        .hint("Prop.moss", Hint::Range(0.0, 1.0))
+        .hint("Prop.broken", Hint::Range(0.0, 1.0))
+        .hint("Prop.open", Hint::Range(0.0, 1.0))
+        .hint("Figure.height", Hint::Range(0.2, 6.0))
+        .hint("Figure.width", Hint::Range(0.75, 1.6))
+        .hint("Figure.head", Hint::Range(0.6, 1.5))
+        .hint("Figure.color", Hint::Color)
+        .hint("Figure.accent", Hint::Color)
+        .hint("Figure.hair_color", Hint::Color)
+        .hint("Figure.hat_color", Hint::Color)
+        .hint("Figure.shirt", Hint::Color)
+        .hint("Figure.trousers", Hint::Color)
+        .hint("Figure.shoes", Hint::Color)
         .hint("CarPhysics.top_speed", Hint::Range(1.0, 80.0))
         .hint("CarPhysics.reverse_speed", Hint::Range(0.0, 30.0))
         .hint("CarPhysics.acceleration", Hint::Range(1.0, 30.0))
