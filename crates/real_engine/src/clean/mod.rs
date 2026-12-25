@@ -15,6 +15,10 @@
 //! assert_eq!(meshes.len(), 1);
 //! assert_eq!(report.open_edges, 0);
 //! ```
+//!
+//! What is buried is judged by what is drawn. A sheet that is inside out is not
+//! drawn, but the renderer still counts it for shadows and dark corners, so taking
+//! it out can change the light around it a little.
 
 mod cut;
 mod hidden;

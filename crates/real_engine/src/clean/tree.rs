@@ -15,6 +15,8 @@ struct Node {
     first: u32,
     /// Zero for a box that holds boxes.
     count: u32,
+    /// Along which axis the boxes in it follow each other.
+    axis: u32,
 }
 
 /// A triangle, ready for rays.
@@ -51,6 +53,7 @@ impl Tree {
             high: DVec3::NEG_INFINITY,
             first: 0,
             count: order.len() as u32,
+            axis: 0,
         }];
         let mut todo = vec![0];
         while let Some(index) = todo.pop() {
@@ -87,6 +90,7 @@ impl Tree {
             }
             nodes[index].first = children as u32;
             nodes[index].count = 0;
+            nodes[index].axis = axis as u32;
             todo.extend([children, children + 1]);
         }
         let solids = order.iter().map(|face| {
@@ -161,8 +165,10 @@ impl Tree {
                 continue;
             }
             if node.count == 0 {
-                stack[height] = node.first;
-                stack[height + 1] = node.first + 1;
+                // The closer one first: what is close hides the most.
+                let is_back = (way[node.axis as usize] < 0.0) as u32;
+                stack[height] = node.first + 1 - is_back;
+                stack[height + 1] = node.first + is_back;
                 height += 2;
                 continue;
             }

@@ -12,6 +12,16 @@ fn meshes_of(world: &mut World) -> Vec<(VehiclePart, Mat4, Mesh, Mesh)> {
     all.collect()
 }
 
+/// Waits until nothing is taken out of the vehicles any more.
+fn cleaned(app: &mut App) {
+    let started = std::time::Instant::now();
+    while app.world.resource::<Garage>().is_cleaning() {
+        assert!(started.elapsed().as_secs() < 60);
+        app.tick(0.0);
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+}
+
 #[test]
 fn every_car_stands_on_its_wheels_and_has_its_size() {
     for kind in CarKind::ALL {
@@ -236,8 +246,18 @@ fn pulling_a_slider_does_not_fill_the_memory() {
 
 #[test]
 fn no_vehicle_loses_a_part_after_many_others() {
+    many_after_each_other(60, false);
+}
+
+#[test]
+fn no_vehicle_gets_the_cleaned_parts_of_another() {
+    many_after_each_other(20, true);
+}
+
+fn many_after_each_other(count: u32, clean: bool) {
     let mut app = App::new();
     app.add_plugin(plugin);
+    app.world.resource_mut::<Garage>().cleaning.is_off = !clean;
     let vehicle = app.world.spawn(Transform::default()).id();
     let ship = app
         .world
@@ -259,21 +279,53 @@ fn no_vehicle_loses_a_part_after_many_others() {
         }
         all
     };
+    cleaned(&mut app);
     let before = shown(&mut app.world, ship);
-    for seed in 0..60 {
+    for seed in 0..count {
         let car = Car {
             seed,
             ..Car::of(CarKind::ALL[seed as usize % 6])
         };
         app.world.entity_mut(vehicle).insert(car);
         app.tick(0.02);
+        // Most of them are gone before they are finished.
+        if clean && seed % 5 != 4 {
+            continue;
+        }
+        cleaned(&mut app);
         // The same car in a world of its own.
         let mut fresh = App::new();
         fresh.add_plugin(plugin);
+        fresh.world.resource_mut::<Garage>().cleaning.is_off = !clean;
         let alone = fresh.world.spawn((car, Transform::default())).id();
         fresh.tick(0.02);
+        cleaned(&mut fresh);
         let wanted = shown(&mut fresh.world, alone);
         assert_eq!(shown(&mut app.world, vehicle), wanted, "car {seed}");
         assert_eq!(shown(&mut app.world, ship), before, "ship after {seed}");
     }
+}
+
+#[test]
+fn what_nobody_sees_is_taken_out_in_the_background() {
+    let mut app = App::new();
+    app.add_plugin(plugin);
+    app.world.spawn(Car::of(CarKind::Van));
+    app.world.spawn(Ship::default());
+    app.world.flush();
+    let count = |world: &mut World| -> [usize; 2] {
+        let parts = meshes_of(world);
+        let sum = |all: &mut dyn Iterator<Item = &Mesh>| all.map(|it| it.indices.len() / 3).sum();
+        [
+            sum(&mut parts.iter().map(|part| &part.2)),
+            sum(&mut parts.iter().map(|part| &part.3)),
+        ]
+    };
+    let before = count(&mut app.world);
+    let started = std::time::Instant::now();
+    cleaned(&mut app);
+    let after = count(&mut app.world);
+    println!("{before:?} {after:?} in {:?}", started.elapsed());
+    assert!(after[0] < before[0] * 9 / 10 && after[1] < before[1]);
+    assert!(after[1] > before[1] / 2);
 }
