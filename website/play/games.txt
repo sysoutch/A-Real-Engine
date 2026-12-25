@@ -3,6 +3,6 @@ platformer 605c30c4903ddc26
 glyph_mine 27cd1698e2e4a836
 meltdown f5358f0153fa2e50
 gem_digger 1476711622bf28cb
-car_maker 29955526a10b71b8
-ship_maker 0af1735b355ced49
+car_maker 5712505094144202
+ship_maker 017e65172670267b
 landscape cdd00fc3f9fd7e5f

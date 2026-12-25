@@ -17,6 +17,18 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   `site.js` and the editor's `gem.rs`, and `share.py` makes `logo.png`, `installer/icon.ico` and the pictures for links. The spikes at its
   corners in the editor came from a line around each face; now lines lie only below inner edges. Checked with pictures: the menu of the
   logo in the hub and in a project, as image and in letters, the website in Chrome as computer and phone, icons from 16 pixels on.
+- The player drives in the Car maker and sails in the Ship maker (Taskitty 194, DEMO-7, `crates/real_demos/src/makers`). "Drive"
+  or WASD starts, "Watch" is the old round, and all settings also work on the way. A coast road with two ramps goes around the island;
+  ground, trunks, rocks, pier and crates are solid. `drive.rs` gives each kind its numbers for `CarPhysics`, changed by its size, weight,
+  wheels and spoiler; a car turns level in the air, R puts it back on its wheels, and the sea gives it back. `sail.rs` moves the ship with
+  sails, rudder and anchor; it stops at the shore, the pier and rocks. Keys, gamepad, five buttons for fingers, sounds made from code.
+  The mouse is never caught here: dragging looks around. Rust games without scenes get the physics from `real_runtime::driving`.
+- Roads (`real_paths`) took each new tire mark for ground and laid themselves anew, up to 137 ms for one step after a while of
+  driving. What is see-through is no ground now, and a step stays at 2 ms.
+  Checked: every kind of car, also the smallest and largest, drives around the island with the keys in a test; pictures of a drift, a jump and
+  all menus from 360x640 to 1920x1080 in both styles; Chrome with WebGPU and WebGL with keys and with two fingers, also inside the pages
+  of the website. Not checked: a person at the wheel, a gamepad, a real phone, how it sounds to an ear.
+  The builds in `website/play` grew from 17.6 to 24.5 MB (8 MB to load), as the physics is in them now.
 - Many lamps (Taskitty 196, REND-34): 256 shine in one picture instead of the 8 nearest, and those out of sight do not count.
   `render/lamps.rs` cuts the space around the camera into 40 slices along each axis; each slice has a bit for every lamp that
   reaches into it, and a place only looks at lamps that are in all three of its slices. All of it fits into one buffer of
@@ -50,7 +62,7 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   Checked with pictures of all six cars, of drifts and a jump, in 3D and 2D, on six kinds of ground in both styles
   (`cargo run -p real_runtime --example driving`), and the exported kart in Chrome with WebGPU and WebGL. Not checked:
   a person at the wheel, a gamepad and a real phone. Asphalt made from the ground material no longer counts as earth, so
-  feet leave no prints on it either. The Car maker on the website still drives on a fixed round.
+  feet leave no prints on it either.
 - Smaller meshes on the graphics card (Taskitty 121, REND-31, `render/packed.rs`): 28 bytes for a point instead of
   36, indices of 16 bits up to 65,535 points, and triangles sorted so that the card computes about 27% fewer points
   for models that share them. The hero takes 31% less memory. What is see-through and what changes while the game runs keeps

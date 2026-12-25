@@ -17,8 +17,8 @@ const games = {
   glyph_mine: { name: "Glyph Mine", size: 32756865, wasm: "27cd1698e2e4a836", back: "#050406", dark: true, ascii: true, escape: true, without: [...FLAT, "resolution"], parts: { resolution: "high" } },
   meltdown: { name: "Meltdown", right: true, style: "low poly", size: 30870983, wasm: "f5358f0153fa2e50", back: "#2a1a14", picture: "melt", mouse: true, sky: true, escape: true },
   gem_digger: { name: "Gem digger", right: true, style: "low poly", size: 32042765, wasm: "1476711622bf28cb", back: "#1d3440", picture: "river", mouse: true, sky: true, escape: true },
-  car_maker: { name: "Car maker", half: true, style: "low poly", size: 17631656, wasm: "29955526a10b71b8", back: "#1d3440", picture: "vehicles", sky: true, escape: true },
-  ship_maker: { name: "Ship maker", half: true, style: "low poly", size: 17631660, wasm: "0af1735b355ced49", back: "#1d3440", picture: "ship", sky: true, escape: true },
+  car_maker: { name: "Car maker", half: true, style: "low poly", size: 24478613, wasm: "5712505094144202", back: "#1d3440", picture: "vehicles", sky: true, escape: true },
+  ship_maker: { name: "Ship maker", half: true, style: "low poly", size: 24472171, wasm: "017e65172670267b", back: "#1d3440", picture: "ship", sky: true, escape: true },
   landscape: { name: "Landscape", style: "low poly", size: 13852667, wasm: "cdd00fc3f9fd7e5f", back: "#3c2a44", picture: "sunset", mouse: true, sky: true, touch: { stick: true, places: 10 } },
 };
 

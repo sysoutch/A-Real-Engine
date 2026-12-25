@@ -83,7 +83,12 @@ def worlds(to):
     save(to / "worlds.png", "worlds", quality=84)
 
 
-def hero(to):
+def makers(to):
+    """Only what the Car maker and the Ship maker show of hero()."""
+    hero(to, ("vehicles", "ship"))
+
+
+def hero(to, only=()):
     """The slides behind the text at the top. What matters stands at the right
     of each, and for phones a tall part around it is cut out."""
     size, plain = "2880x1620", ("stylized", "plain", "stylized")
@@ -97,7 +102,7 @@ def hero(to):
         ("examples/ship_maker", "--shot", to / "ships", size, *plain),
     )
     with ThreadPoolExecutor(3) as pool:
-        list(pool.map(lambda film: run(*film), films))
+        list(pool.map(lambda film: run(*film), films[5:] if only else films))
     (images / "hero").mkdir(exist_ok=True)
 
     def cut(slide):
@@ -126,10 +131,14 @@ def hero(to):
         ("ship", "ships/01-ship", 0.5, 0),
     )
     with ThreadPoolExecutor(6) as pool:
-        list(pool.map(cut, slides))
+        list(pool.map(cut, [slide for slide in slides if not only or slide[0] in only]))
     # The cards of the small demos: name, picture, where the cut lies, how high it is.
-    for name, path, across, part in (("meltdown", "melt", 0.62, 1), ("gem_digger", "river", 0.95, 1), ("car_maker", "vehicles", 0.1, 1), ("ship_maker", "ship", 0.5, 0.8)):
-        picture = Image.open(images / f"hero/{path}.webp").convert("RGB")
+    for name, path, across, part in (("meltdown", "melt", 0.62, 1), ("gem_digger", "river", 0.95, 1), ("car_maker", "vehicles/11-drift", 0.5, 0.8), ("ship_maker", "ship", 0.5, 0.8)):
+        if only and name not in ("car_maker", "ship_maker"):
+            continue
+        # The card of the Car maker shows how it drives.
+        picture = to / f"{path}.png" if "/" in path else images / f"hero/{path}.webp"
+        picture = Image.open(picture).convert("RGB")
         width, height = picture.size
         high = height * part
         left, top = round((width - high * 1.6) * across), round((height - high) / 2)
@@ -137,7 +146,7 @@ def hero(to):
         card.resize((960, 600), Image.LANCZOS).save(images / f"play-{name}.webp", quality=82, method=6)
 
 
-PARTS = {part.__name__: part for part in (landscape, coin_rush, levels, demos, platformer, editor, assistant, worlds, hero)}
+PARTS = {part.__name__: part for part in (landscape, coin_rush, levels, demos, platformer, editor, assistant, worlds, hero, makers)}
 
 
 def take(name):
@@ -146,11 +155,13 @@ def take(name):
     return name
 
 
-wanted = sys.argv[1:] or list(PARTS)
-examples = [part for name in ("coin_rush", "gem_digger", "knockdown", "meltdown", "platformer") for part in ("--example", name)]
-packages = [["real_editor"]]
+wanted = sys.argv[1:] or [name for name in PARTS if name != "makers"]
+examples = [part for name in ("car_maker", "coin_rush", "gem_digger", "knockdown", "meltdown", "platformer", "ship_maker") for part in ("--example", name)]
+packages = [] if wanted == ["makers"] else [["real_editor"]]
 if not {"editor", "assistant", "worlds"}.issuperset(wanted):
-    packages += [["real_demos", *examples], ["real_engine", "--example", "shaders", "--example", "roads"], ["real_particles", "--example", "particles"]]
+    packages += [["real_demos", *examples]]
+    if wanted != ["makers"]:
+        packages += [["real_engine", "--example", "shaders", "--example", "roads"], ["real_particles", "--example", "particles"]]
 for package in packages:
     subprocess.run(["cargo", "build", "--release", "-q", "-p", *package], cwd=root, check=True)
 # Three at a time: more would only wait for the graphics card.
