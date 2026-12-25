@@ -283,6 +283,19 @@ tool.
 
 **Production ready means SHIP-5 and SHIP-9 are done, not just the code.**
 
+## 11. Asset library (after 0.5.0)
+
+The plan is in `asset-library.md`.
+
+- [ ] LIB-1 Check the licenses of our models, images and sounds, list the first entries
+- [ ] LIB-2 Format of an entry, checker and builder, ten entries
+- [ ] LIB-3 Library tab in the editor: search, add with everything that belongs to it, undo
+- [ ] LIB-4 Tools for assistants, credits in exports
+- [ ] LIB-5 About 60 entries
+- [ ] LIB-6 Website of the library, guide, links that open the editor
+- [ ] LIB-7 Repository, server and address
+- [ ] LIB-8 Entries by others through pull requests
+
 ## Later, if a game needs it
 
 Networking, global illumination, VR,

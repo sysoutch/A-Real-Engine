@@ -5,6 +5,7 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-25
 
+- Planned, not built: a free asset library in the editor and on the website, after 0.5.0 (Taskitty 205, `asset-library.md`, LIB-1 to LIB-8).
 - The front page shows the trees that grow from numbers, and the cars, planes and ships from code (Taskitty 201). Lines that called
   digging, own shaders and browser exports a thing of the next version are corrected. The example `plants` has a meadow for its picture.
 - Fixed (Taskitty 202): the editor stopped with an error of the graphics card when a small picture without a sky, such as those of
