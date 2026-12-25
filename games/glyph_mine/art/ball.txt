@@ -1,33 +1,33 @@
-palette #edb2b3 #e8a9ad #de9da7 #dc8f9e #d68598 #cc839d #d97c90 #d17991 #d9758a #dc6f86 #cb718c #bf6b98 #d86680 #d06a85
+palette #ed701c #e26313 #c75a3d #d15b22 #b54b58 #b94f3f #bf522a #ad4972 #a94847 #a14261 #b459a7 #983a82 #973297 #7a2896
 picture 0
-|     l ;o     |     0 30     |
-|  ddk0000kOc  |  13884cc821  |
-| ok000OO0O0Oo | 16c78cc6d831 |
-| l00OOO0OO0Od | 496cdc4dd6a2 |
-| dOOO0OO0OOO  | 1acc6dd8a55  |
-|  cOkkOOOOd   |  12bb7bb55   |
-|     l d      |     0 2      |
+|    c ol c    |    0 01 0    |
+|  loOdxddkol  |  371c49c373  |
+| okxdkxddodxo | 327ca7bdd953 |
+|;kdddxodxooox:|02bbc6cc6dbb61|
+| lxddkodxodxl | 328c2cb6d866 |
+|  lldxooxoll  |  18b5dd6b81  |
+|    ; cc ;    |    1 66 3    |
 picture 1
-|    l  x      |    0  1      |
-|  loO0O00Ok   |  1393d6893   |
-|  00O0OO0000l |  88c5cc99c31 |
-| kOOOOO0OOO0x | 2cdccd4dad42 |
-| l0OOOOOO0O0; | 14aa7cad4740 |
-|   kx0k0kOO   |   5b5b5b55   |
-|     l dc     |     2 12     |
+|    c:d;:l    |    020230    |
+|  ;xdxxdxdoo  |  33c45c5941  |
+| xdxdxkxddxdo | 0c5b7a79d673 |
+| okdddddkodxd | 52cd9bc6d956 |
+| oookodxooodd | 1bd3bc8dcb93 |
+|  ldooddodx;  |  319d88d566  |
+|    c,cl,;    |    181651    |
 picture 2
-|      oc ;    |      22 0    |
-|   k0000O0l;  |   68977c391  |
-| d000O0O000O  | 1788c5c96c6  |
-| x0O0OO0O0O0k | 24c6cd6c4c62 |
-| ;OOOOOO0O00l | 2bbdcaa8d740 |
-|   OxOOOOx0   |   2bb5a573   |
-|     d  o     |     1  1     |
+|     clcc;    |     02200    |
+|  oxxxdxxddo  |  0455d54b11  |
+| lxdddkkdxdxd | 627db4a45c41 |
+| dodxoddxdoxo | 6d94dcb4dd44 |
+| okoodxoooxdo | 33bbb4dbd691 |
+|  llxddokoxl  |  39699d3b56  |
+|    :;;c;     |    36636     |
 picture 3
-|     oo ;;    |     11 10    |
-|  c0k0OO0klo  |  1368cc4980  |
-| dOOOOO0O00x; | 149ccd7c7691 |
-| dkO0OO0O000l | 3bd4c78c8cc2 |
-| cOOOOOOO0OOx | 25ba8add7c40 |
-|   OkOO0OxO   |   3bba3a52   |
-|      o o     |      2 0     |
+|     l:o:;    |     34120    |
+|  loxdkddkxc  |  324c3cc320  |
+| oodddxxkxdxd | 199cd57a4b61 |
+| xddxooddddxx | 3885ddbcbb43 |
+| ooodxodddodo | 3bb96d99bc73 |
+|  cxooxdoxol  |  16bd59d551  |
+|    ;:l,l     |    13681     |

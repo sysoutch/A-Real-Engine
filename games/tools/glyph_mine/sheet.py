@@ -44,26 +44,12 @@ def rocked(image, degrees, squash):
     return out
 
 
-def open_chest(image):
-    width, height = image.size
-    lid, box = image.crop((0, 0, width, int(height * 0.42))), image.crop((0, int(height * 0.5), width, height))
-    out = Image.new("RGBA", image.size)
-    draw = ImageDraw.Draw(out)
-    draw.rectangle((width * 0.06, height * 0.2, width * 0.94, height * 0.6), fill=(40, 22, 12, 255))
-    for x, y, size in ((0.3, 0.42, 0.13), (0.52, 0.36, 0.16), (0.72, 0.43, 0.12)):
-        spot = (width * (x - size), height * (y - size), width * (x + size), height * (y + size))
-        draw.ellipse(spot, fill=(255, 214, 92, 255))
-    out.alpha_composite(lid.resize((width, int(height * 0.24)), Image.LANCZOS), (0, 0))
-    out.alpha_composite(box, (0, height - box.height))
-    return out
-
-
 def open_door(image):
-    """Light behind the arch instead of the red door."""
+    """Light behind the arch instead of the door."""
     width, height = image.size
     out = image.copy()
     draw = ImageDraw.Draw(out)
-    left, right, top = width * 0.225, width * 0.785, height * 0.25
+    left, right, top = width * 0.21, width * 0.80, height * 0.185
     round_part = right - left
     steps = 24
     for step in range(steps):
@@ -72,7 +58,7 @@ def open_door(image):
         color = tuple(int(a + (b - a) * part) for a, b in zip((70, 190, 150), (235, 255, 240))) + (255,)
         area = (left + inset, top + inset, right - inset, top + round_part - inset)
         draw.ellipse(area, fill=color)
-        draw.rectangle((left + inset, top + round_part / 2, right - inset, height * 0.97), fill=color)
+        draw.rectangle((left + inset, top + round_part / 2, right - inset, height * 0.925), fill=color)
     return out
 
 
@@ -165,6 +151,8 @@ RUN = [0, 2, 3, 4, 5, 6, 7]
 def figures(folder):
     """Name, columns and rows of a picture, the pictures, and how they fit."""
     crab, chest, door = photo(folder, "crab")[0], photo(folder, "chest")[0], photo(folder, "door")[0]
+    # As wide open as closed, so that the box does not jump.
+    treasure = photo(folder, "chest_open")[0].resize(chest.size, Image.LANCZOS)
     ball = photo(folder, "ball")[0]
     side = max(ball.size)
     whole = Image.new("RGBA", (side, side))
@@ -180,7 +168,7 @@ def figures(folder):
         ("hero_side", (14, 9), pick("hero_side", RUN)),
         ("crab", (14, 6), [rocked(crab, *step) for step in steps]),
         ("ball", (14, 7), ball),
-        ("chest", (14, 6), [chest, open_chest(chest)]),
+        ("chest", (14, 6), [chest, treasure]),
         ("crate", (10, 6), photo(folder, "crate")),
         ("gem", (8, 4), [gem(step, 4) for step in range(4)]),
         ("door", (18, 9), [door, open_door(door)]),

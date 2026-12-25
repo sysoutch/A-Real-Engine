@@ -394,17 +394,30 @@ fn hair(body: &mut Body, figure: &Figure) {
             [(from, 0.050), (end.with_y(down), 0.030)]
         })
         .collect();
-    // Some stand up at the top and the back.
-    let tufts: Vec<[(Vec3, f32); 2]> = (0..9)
-        .map(|tuft| {
-            let turn = tuft as f32 * 2.399_963 + 0.6;
-            let out = 0.05 + 0.021 * tuft as f32;
-            let flat = Vec3::new(turn.sin() * out, 0.0, 0.05 + turn.cos() * out);
-            let up = 1.580 + 0.262 * (1.0 - (out / 0.284).powi(2)).max(0.0).sqrt();
-            let lean = Vec3::new(turn.sin() * 0.7 + part_at * 4.0, 1.0, 0.9).normalize();
-            let long = dice.between(0.055, 0.095);
-            let foot = flat.with_y(up);
-            [(foot, 0.046), (foot + lean * long, 0.010)]
+    // Over the top they lie on each other from the front to the back, and
+    // their ends stand off.
+    let on_head = |back: f32, aside: f32, out: f32| {
+        let way = Vec3::new(
+            aside.sin(),
+            back.cos() * aside.cos(),
+            back.sin() * aside.cos(),
+        );
+        Vec3::new(0.0, 1.585, 0.020) + way * Vec3::new(0.262, 0.262, 0.250) * out
+    };
+    let tufts: Vec<[(Vec3, f32); 2]> = [(-0.42, 3, 0.36), (0.02, 4, 0.34), (0.46, 3, 0.40)]
+        .into_iter()
+        .flat_map(|(back, count, apart)| {
+            (0..count).map(move |tuft| (back, (tuft as f32 - (count - 1) as f32 * 0.5) * apart))
+        })
+        .flat_map(|(back, aside)| {
+            let back = back + dice.about(0.08);
+            let side = aside + part_at * 0.8 + dice.about(0.06);
+            let long = dice.between(0.40, 0.54);
+            let turn = aside * 0.35 + part_at * 2.0;
+            let foot = (on_head(back, side, 0.93), 0.052);
+            let bend = (on_head(back + long * 0.6, side + turn * 0.6, 1.00), 0.046);
+            let tip = on_head(back + long, side + turn, dice.between(1.14, 1.22));
+            [[foot, bend], [bend, (tip, 0.010)]]
         })
         .collect();
     // Balls all over the head for curls.
@@ -446,7 +459,7 @@ fn hair(body: &mut Body, figure: &Figure) {
                         far = join(far, limb(at, *from, *to), 0.022);
                     }
                     for [from, to] in &tufts {
-                        far = join(far, limb(at, *from, *to), 0.030);
+                        far = join(far, limb(at, *from, *to), 0.014);
                     }
                 }
             }

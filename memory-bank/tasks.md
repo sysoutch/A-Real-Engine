@@ -12,10 +12,9 @@ Decided by the owner on 2026-12-25. The release waits for all of these (numbers 
 
 - [x] New objects from code instead of the models of Hunyuan3D, in the presets and all games, with toppings to choose for platforms (214)
 - [ ] Visual scripting (185)
-- [ ] New objects from code instead of the models of Hunyuan3D, in the presets and all games, with toppings to choose for platforms (214)
 - [x] Visual scripting (185), also from Markdown by an AI (222)
 - [x] Clean-up of models: inner faces, welding, fewer draw calls (220)
-- [ ] 2D images and pixel art of the games taken anew from the new objects (223)
+- [x] 2D images and pixel art of the games taken anew from the new objects (223)
 - [ ] "Turn into 2D" for any object of a scene, smooth or as pixel art (224)
 - [ ] "New model" leads from words or a picture to a model that the assistant builds from code; URage Now comes last (218, after 214)
 - [x] Updates from within the editor (204)

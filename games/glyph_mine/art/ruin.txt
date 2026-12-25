@@ -1,12 +1,12 @@
-palette #000000 #a6d98a #abc5d2 #9fc1cb #97d872 #89d565 #8ac888 #99bac2 #8ebdbb #7bb795 #85b6a5 #70b972 #69ad84 #64a5a0
+palette #d1c8bb #bdc79c #a8c38b #a9ba93 #bfbaae #b5b6ad #b0b798 #8ac463 #92c072 #7dbb5c #67be3b #89b079 #96ac89 #6ab949
 picture 0
-|   O00OOOO    |   1144455    |
-|   KK00000;   |   11144555   |
-|    d0kkx     |    27acc     |
-|    lK0kd     |    223cd     |
-|    oK0ko     |    3239c     |
-|    lkOxd     |    6b8dd     |
-|    oOOkx     |    789cd     |
-|   d0OOOkko   |   66aaacb3   |
-|   0KK0Okkx   |   62289bbb   |
-|   x0dodol    |   2288838    |
+|    okOkx     |    00279     |
+|   kkc        |   255        |
+|   Ox    ox   |   65    17   |
+|    xOkkOk;   |    33b8835   |
+|     kOkk     |     23cc     |
+|     0000     |     1444     |
+|    lOO00d:   |    92544bd   |
+|  xOOOOOkkOO  |  128366c982  |
+|  xOkkkkkkkk  |  17daaaadb4  |
+|  :lcdxdoodc  |  89d9bb9835  |

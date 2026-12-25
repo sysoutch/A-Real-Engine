@@ -1,8 +1,8 @@
-palette #cbbca9 #d0a387 #cea47c #c5b1a2 #c0a38c #a4b1c0 #879ebf #cc9f71 #000000 #cd9880 #c09674 #bb8975 #b38278 #000000
+palette #ccbe90 #c0c099 #d9b37c #abb18f #cfac7b #c7a16a #b0a383 #c49a62 #92ac96 #a49482 #60a3a5 #39a9bc #43949f #308ea3
 picture 0
-|l0kkkkkk0l|0031129405|
-|c000000OKc|0034199933|
-|cOO000OOOc|6642777466|
-|lOkOOkkk0l|37caabcc74|
-|cOkkkOOOOc|2accbaab74|
-|lOOOOOkkOc|5527777466|
+| xkxdxxxx | 1b4420b1 |
+|c0kKKK0k0;|11b2220b08|
+|ckxOOOOxk;|a6a6553a6a|
+|;Oxk00kdO:|d5d3448c5d|
+|;0xk00kxO:|d5d3448c5d|
+| oddddddo | 9d8778c9 |

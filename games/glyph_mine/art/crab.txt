@@ -1,29 +1,29 @@
-palette #e8c9d4 #e9a7b2 #ec8996 #e691a2 #eb8594 #e2859c #d78596 #c890c0 #e87f8e #de7e8d #db6f91 #dd678e #d2759c #b47eb7
+palette #ec9b99 #c76769 #ef5752 #b75951 #e94a40 #f23a33 #c64240 #ef2921 #e02824 #e9241c #d8302c #c82c29 #d8231e #cc2521
 picture 0
 |              |              |
 |              |              |
-|odo okkkko lld|535 103303 523|
-|l0kKK0KK0K0k0o|bca42744745bac|
-|lkdk00KK00kdOc|9ccc888896cac6|
-|o    :;;:    l|6    dddd    6|
+|lol lkxxkl cco|444 204402 424|
+|cxxkOxOOxkxdxc|8ca75655678acb|
+|cdldkkkkxxdld:|8dda9979cca8db|
+|l    ::::    c|a    3333    b|
 picture 1
 |              |              |
 |              |              |
-|;    lldo; loc|1    14302 525|
-|k0x0K0KK0K0k0c|aaa43743745bac|
-| Ok0KKKK00kokl| cc9888896cac6|
-|o;   ;c;:    c|99   dddd    6|
+|:    lclo; cl;|1    05204 424|
+|dxdk0kOOkkxdx;|99a72154198acb|
+| xdxkkkkxxoloc| db877799ca8db|
+|c:   :;;:    ;|ad   6633    b|
 picture 2
 |              |              |
 |              |              |
-|odo okkkko lld|535 103303 523|
-|l0kKK0KK0K0k0o|bca42744745bac|
-|lkdk00KK00kdOc|9ccc888896cac6|
-|o    :;;:    l|6    dddd    6|
+|lol lkxxkl cco|444 204402 424|
+|cxxkOxOOxkxdxc|8ca75655678acb|
+|cdldkkkkxxdld:|8dda9979cca8db|
+|l    ::::    c|a    3333    b|
 picture 3
 |              |              |
 |              |              |
-|;dl ;ooll;   ;|535 303213   1|
-|;0k0K0KK0KOd0O|bca42732734b8c|
-|dxok00KKK00OO |9ccc8888856ac |
-|c    :;c;   cl|6    dddd   96|
+|:oc ;olcl:   ;|544 402502   0|
+|;xxkOkOOkOxokx|8ca75145148a7c|
+|loldkkkkkxxxx |8dda99799ccad |
+|;    :;;:   ;;|a    3333   db|

@@ -1,41 +1,41 @@
-palette #f1d15d #eac744 #e4c27d #d7b9a6 #cfab55 #819fc5 #6197ce #ab624b #4674b6 #328bdf #396bb8 #000000 #3155b6 #2448a8
+palette #d4cebf #e0b79d #e0aa89 #c7b7a6 #c39a86 #b5bb82 #657698 #b76b9d #de812f #cd682c #967064 #a75c36 #8b73a0 #26869f
 picture 0
-|     kK0k     |     0001     |
-|    0XXKKx    |    200114    |
-|   dxKKK0ox   |   33222433   |
-|   lOO0OkOc   |   59656695   |
-|    :xOkd     |    95998     |
-|     dxxl     |     a8ad     |
-|     oloc     |     cddd     |
-|     olol     |     cdcd     |
-|     dloo     |     7777     |
+|     oxxo     |     8889     |
+|    oO00Ol    |    95555b    |
+|  ;klK000cO   |  332133440   |
+|   dKO0OOKo   |   00488403   |
+|    oOkkxl    |    0777c4    |
+|     oxdo     |     6cc6     |
+|     dodl     |     dddd     |
+|     dodo     |     aaaa     |
+|     oloo     |     aaaa     |
 picture 1
-|     kK0k     |     0001     |
-|    0XXKKx    |    200114    |
-|  llkKKK0dol  |  3332224333  |
-|    kO0Okk    |    965669    |
-|     xOkd     |     5998     |
-|     dxxl     |     a8ad     |
-|     oloc     |     cddd     |
-|     olol     |     cdcd     |
-|     dloo     |     7777     |
+|     oxxo     |     8889     |
+|    oO00Ol    |    95555b    |
+|  oxdK000oko  |  3011334303  |
+|   oKO0OOKc   |   00488403   |
+|    lOkkxl    |    0777c4    |
+|     oxdo     |     6cc6     |
+|     dodl     |     dddd     |
+|     dodo     |     aaaa     |
+|     oloo     |     aaaa     |
 picture 2
-|     kK0k     |     0001     |
-|    0XXKKx    |    200114    |
-| ll xKKK0o lo | 33 322243 33 |
-|   cOO0OkOc   |   59656695   |
-|    :xOkd     |    95998     |
-|     dxxl     |     a8ad     |
-|     oloc     |     cddd     |
-|     olol     |     cdcd     |
-|     dloo     |     7777     |
+|     oxxo     |     8889     |
+|    oO00Ol    |    95555b    |
+| odclK000cldo | 100213344001 |
+|   xKO0OOKd   |   30488403   |
+|    dOkkxo    |    0777c4    |
+|     oxdo     |     6cc6     |
+|     dodl     |     dddd     |
+|     dodo     |     aaaa     |
+|     oloo     |     aaaa     |
 picture 3
-|     kK0k     |     0001     |
-|    0XXKKx    |    200114    |
-|;l; dKKK0l ;l |333 322243 33 |
-|   okO0OkOo   |   59556695   |
-|    ;xOkd:    |    959989    |
-|     dxxl     |     a8ad     |
-|     oloc     |     cddd     |
-|     olol     |     cdcd     |
-|     dloo     |     7777     |
+|     oxxo     |     8889     |
+|    oO00Ol    |    95555b    |
+|;ll cK000c llc|110 213344 011|
+|   OKO0OOKk   |   00488403   |
+|    dOkkxo    |    0777c4    |
+|     oxdo     |     6cc6     |
+|     dodl     |     dddd     |
+|     dodo     |     aaaa     |
+|     oloo     |     aaaa     |

@@ -1,6 +1,6 @@
-palette #ead48f #debb6d #000000 #bb9c8f #b2a6ad #a2a5b5 #7d9ecf #d08d5c #c38d6d #b98a72 #b6958a #7393c6 #698cc9 #6180b9
+palette #a58b8b #af8779 #b2866f #c57442 #a1909b #ae8c83 #828ba9 #6a83b0 #5e7eb0 #677ba6 #607ba6 #6276a6 #6074a8 #5b75a6
 picture 0
-|          :     |          6     |
-|  l; k cc k ;l  |  6d c cc b bb  |
-|OkxxxkdkxdkdxxkO|014a55733755a410|
-|00xxkkOOkkkkkk00|0199588888859910|
+|  ;        :    |  3        3    |
+| :d o o;:l x o  | 98 4 7866 7 6  |
+| cd;x;ollo;x;dc | 9dbac9bbd9dcad |
+|:oxllllclllclxo:|7224011445104227|

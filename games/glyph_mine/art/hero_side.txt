@@ -1,71 +1,71 @@
-palette #f1d260 #f1d04b #eac839 #d5b259 #dbb5a3 #c6a076 #93a2bd #6598ca #b78761 #92738e #a16354 #298de1 #526aad #2950b0
+palette #cdc5be #dab59b #d6a552 #c78538 #a8a8ab #be937f #3b8a9e #cb804b #e27922 #c4652a #c95b17 #a1685f #85669d #8c6158
 picture 0
-|     dO0k     |     0011     |
-|    kXXXKKKo  |    00012222  |
-|    ckOOOd    |    585555    |
-|    OOOOl     |    55777     |
-|   ;kx0k;     |   889bbc     |
-|     cOO:     |     c76c     |
-|      o0      |      d4      |
-|      oo:     |      dca     |
-|      ddd     |      9aa     |
+|     okxol    |     88832    |
+|    lkkkxk    |    999991    |
+|     dkOOo    |     a9755    |
+|     d0Ol     |     8223     |
+|    odK0l     |    3b00c     |
+|     c00:     |     c40c     |
+|      d0      |      61      |
+|      xd:     |      5cb     |
+|      ooo     |      ddb     |
 picture 1
-|      okkl    |      0012    |
-|     KXXKK0O  |     0011222  |
-|     xk0k0o   |     585853   |
-|    l0kOO;    |    556776    |
-|    kxOOoc    |    8abbc4    |
-|     ckOdc    |     c7644    |
-|     :oo      |     cdd      |
-|    odcd      |    a9dd      |
-|      :do:    |      99aa    |
+|      odol    |      8882    |
+|     xkkkkl   |     999934   |
+|     cxOOOc   |     aa7754   |
+|     cO0k;    |     83275    |
+|    oxOXd;    |    3b40c5    |
+|     ;k0kl    |     c4001    |
+|     ;dd      |     b66      |
+|    llld:     |    dd5cc     |
+|      :oo;    |      ddbd    |
 picture 2
-|      k00x    |      0012    |
-|     XXXK0K0  |     0012222  |
-|     kxOkO;   |     585555   |
-|    dOOOk     |    55677     |
-|    kxkOO;cd  |    8abbb644  |
-|     cxdoc    |     ccdc6    |
-|    :dl co    |    ddd dd    |
-|  dd;   ;do:  |  acd   99aa  |
-|   ,          |   a          |
+|     :xkxd    |     98882    |
+|     xkkxkl   |     999934   |
+|     :xOOO:   |     aa7755   |
+|     OO0O     |     2727     |
+|    dxkKKood; |    3bc000011 |
+|     ;kxdl    |     cc464    |
+|   :ldl lo,   |   b566 ccd   |
+|  do;,  :ll;  |  bdd6  dddd  |
+|   ,          |   d          |
 picture 3
-|      okkl    |      0012    |
-|     KXXKK0k  |     0011222  |
-|     kk0k0l   |     585853   |
-|    l0OOO;    |    556776    |
-|    kxkOk  d  |    8abbb  4  |
-|     ckxdl    |     9bdc4    |
-|  c;:oo:co;   |  acddddddd   |
-| ,l:::    ol: | aacdd    9aa |
+|      ldol    |      8882    |
+|     xkkkkl   |     999934   |
+|     cxOOO;   |     aa7754   |
+|     dO0O     |     2327     |
+|    lxkKK;cd; |    3bc000011 |
+|    :ckkxo    |    3cc440    |
+|  c;ldo:cdl   |  bbb66666b   |
+| :c:;,    cl: | dddb6    ddd |
 |              |              |
 picture 4
-|      okkl    |      0012    |
-|     KXXKK0O  |     0011222  |
-|     xk0k0o   |     585853   |
-|    l0kOO;    |    556776    |
-|    kxOOoc    |    8abbc4    |
-|     ckOdc    |     c7644    |
-|      lo      |      dd      |
-|    lddd;     |    acdd9     |
-|    :c ;;     |    aa aa     |
+|      odol    |      8882    |
+|     xkkkkl   |     999934   |
+|     cxOOOc   |     aa7754   |
+|     cO0k;    |     83275    |
+|    oxOXd;    |    3b40c5    |
+|     ;k0kl    |     c4001    |
+|      od,     |      666     |
+|    lodoc     |    bbb6d     |
+|    :c ::,    |    dd ddd    |
 picture 5
-|      xOOo    |      0012    |
-|     KXXKKK0  |     0012222  |
-|     xk0kOl   |     585853   |
-|    oOkOOdlo  |    55777644  |
-|    kOOxl     |    86bbc     |
-|     kOd;     |     47dc     |
-|  ;lolo;ol    |  acdd4cdd    |
-|  ;l    ;d;   |  aa    cca   |
-|         ::   |         aa   |
+|      dxdo    |      8882    |
+|     xkkxkl   |     999934   |
+|     cxOOO;   |     aa7754   |
+|     lO0kxdl  |     8223001  |
+|    oKKOo     |    7004c     |
+|     O0xc     |     00c6     |
+|  ;ldol;dd    |  bbb61666    |
+|  ;c    ;oc   |  dd    bdb   |
+|         ::   |         dd   |
 picture 6
-|      lddc    |      0112    |
-|     KXXXKOx  |     0011222  |
-|     xO0k0d   |     533833   |
-|    c0kOOdco  |    53777644  |
-|    kOOko     |    86bbc     |
-|     kkd;     |     47dc     |
-| ,doldkloc    | aacdd4cdd    |
-|         cdlc |         dcaa |
-|          ,   |          a   |
+|      colc    |      8882    |
+|     xkkkkl   |     999934   |
+|     oxOkOc   |     aa7354   |
+|     ;OOOxoo  |     8327101  |
+|    l0K0o:    |    3100c4    |
+|     0Ok;     |     04cc     |
+| ,oodoxldl:   | dddb61666b   |
+|         coll |         bdbb |
+|              |              |

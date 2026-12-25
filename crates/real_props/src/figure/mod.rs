@@ -424,12 +424,21 @@ impl Figure {
             *mesh = kept;
         }
         model.animations.clear();
-        let meshes = &model.meshes;
-        let has_mesh = |node: &ModelNode| {
-            let mesh = node.mesh.map(|mesh| &meshes[mesh].1);
-            mesh.is_some_and(|mesh| !mesh.indices.is_empty())
-        };
-        model.nodes.retain(has_mesh);
+        // A file must not contain meshes without anything in them.
+        let mut left = 0;
+        let places: Vec<Option<usize>> = model
+            .meshes
+            .iter()
+            .map(|(_, mesh)| {
+                left += usize::from(!mesh.indices.is_empty());
+                (!mesh.indices.is_empty()).then(|| left - 1)
+            })
+            .collect();
+        model.meshes.retain(|(_, mesh)| !mesh.indices.is_empty());
+        for node in &mut model.nodes {
+            node.mesh = node.mesh.and_then(|mesh| places[mesh]);
+        }
+        model.nodes.retain(|node| node.mesh.is_some());
         model
     }
 

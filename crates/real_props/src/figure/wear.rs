@@ -162,15 +162,17 @@ pub fn goggles(body: &mut Body, figure: &Figure) {
         let way = Vec3::new(turn.sin() * 0.8, 0.30, -turn.cos()).normalize();
         let face = Quat::from_rotation_arc(Vec3::Y, way);
         let rim = [
+            (-0.030, 0.0),
             (-0.030, 0.086),
             (0.030, 0.092),
             (0.046, 0.086),
             (0.046, 0.066),
             (0.030, 0.064),
+            (0.026, 0.0),
         ];
         let sides = shape.many(26, 9);
         shape.turned(at, face, &rim, sides, Skin::Gold, |row, _| {
-            BRASS * [0.55, 1.0, 1.2, 0.8][row]
+            BRASS * [0.3, 0.55, 1.0, 1.2, 0.8, 0.5][row]
         });
         let lens = [(0.028, 0.068), (0.040, 0.046), (0.045, 0.0)];
         let glass = figure.hat_color;

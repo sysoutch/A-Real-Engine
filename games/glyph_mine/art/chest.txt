@@ -1,15 +1,15 @@
-palette #fcd543 #cac2b2 #d1a387 #c8a99c #8badd3 #80a4cd #819fc8 #d39972 #c9916f #b89e96 #8e8e99 #c68a65 #c49243 #996439
+palette #c39b3e #b5b069 #b1894a #b4892e #a67a55 #9c7e6e #9e6f5d #966c74 #000000 #76518e #754a9b #704890 #67418c #573c7d
 picture 0
-| OdoooooooodO | 413322777734 |
-|o000000000000o|44322277777344|
-|o0OOOOOOOOOO0o|45988888bbb954|
-|lOOOOOKKOOOOOl|55666611666655|
-|;OOOOO00OOOOO;|569bbb77bbb955|
-|:OkxxkkkkkxkO;|559bbbbbbbb955|
+| xccccdoccccx | 2aaaa44aaaa2 |
+|;kddddxxooook;|02aaaa46bbbb20|
+|ckooooxxooooxc|02bbbb44bbbb20|
+|ckdddxkkxdddk;|03777500577730|
+| dooooxxooood | 3bcc922bccb3 |
+| ;doooddoood; | 346662266643 |
 picture 1
-|;OkxxxkxxxxkO;|44122227777344|
-| ddkk0KKKkxdd | adccc000cdda |
-| cdNNNNNNNNxc | dd00000000cd |
-|lOOOOOKKOOOOOl|55666611666655|
-|;OOOOO00OOOOO;|569bbb77bbb955|
-|:OkxxkkkkkxkO;|559bbbbbbbb955|
+|;ollllxxllllo;|05777522577750|
+|colllllllllloc|3cddddddddddc3|
+|cddooooooooooc|39999999999993|
+| ddxxkOOkxxdd | a5552110625a |
+| xdxxxxxddxdd | 675552275556 |
+| cdoooddooodc | 367774477763 |

@@ -159,6 +159,10 @@ fn figures_have_bones_and_movements() {
     let ball = Figure::of(FigureKind::Chaser);
     for part in ["Ball", "Face"] {
         assert!(!corners(&ball.part(part, false)).is_empty(), "{part}");
+        for low in [false, true] {
+            let file = ball.part(part, low).to_bytes().unwrap();
+            assert!(Model::from_bytes(&file).is_ok(), "{part}");
+        }
     }
 }
 

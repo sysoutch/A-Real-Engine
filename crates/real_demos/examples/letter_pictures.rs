@@ -22,6 +22,12 @@ fn model(name: &str) -> Model {
         "ball" => figure(FigureKind::Chaser).part("Ball", false),
         "crab" => figure(FigureKind::Crab).model(false),
         "chest" => prop(PropKind::Chest),
+        "open chest" => {
+            let mut chest = Prop::of(PropKind::Chest);
+            chest.open = 0.75;
+            chest.filled = true;
+            chest.model(false)
+        }
         "crate" => prop(PropKind::Crate),
         "brazier" => prop(PropKind::Brazier),
         "torch" => prop(PropKind::Torch),
@@ -86,6 +92,7 @@ fn recipes() -> Vec<(&'static str, SpriteRecipe)> {
             },
         ),
         ("chest", recipe("chest", 0.9, 180.0)),
+        ("chest_open", recipe("open chest", 1.35, 180.0)),
         ("crate", recipe("crate", 1.0, 180.0)),
         ("brazier", recipe("brazier", 1.3, 180.0)),
         ("torch", recipe("torch", 1.2, 180.0)),

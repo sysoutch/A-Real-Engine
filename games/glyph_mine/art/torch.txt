@@ -1,7 +1,7 @@
-palette #c0b2ad #b3a49f #c8a16d #a7a5a9 #9a9faf #b69d94 #a69aa3 #b99c70 #969aa9 #9698a9 #9296a7 #8996af #7f92b8 #768ab0
+palette #c69655 #b58f57 #b29064 #9f907b #a28f72 #979591 #958f85 #8a8d90 #ab845a #9a8c77 #988778 #9f8165 #9b7461 #8f7973
 picture 0
-|  ldd;  |  0159  |
-|  xkkx  |  c38d  |
-|   kk   |   4b   |
-|   xd   |   6a   |
-|   dl   |   27   |
+|  coo;  |  2b8a  |
+|  dxxo  |  5497  |
+|   xd   |   36   |
+|   do   |   cd   |
+|   ol   |   01   |

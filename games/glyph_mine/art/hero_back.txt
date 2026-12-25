@@ -1,71 +1,71 @@
-palette #f0d26a #efcd4c #d2b333 #caae9b #bb9e70 #9eb2c0 #509de4 #aa7852 #99717d #855a59 #7075a9 #3f68ba #5e5c97 #284ba9
+palette #d8d2c5 #e49824 #d1ac97 #478b9d #c59371 #da8430 #b177a5 #bd764a #c4652a #af5723 #c0581a #8c6460 #a05d3c #635a98
 picture 0
-|     dOko     |     0011     |
-|    kXXXKd    |    001112    |
-|    ckkxo;    |    344778    |
-|    ;kOOx     |    65335     |
-|    Okxxxk    |    6577a6    |
-|   d oxdc l   |   3 888c 3   |
-|     lloc     |     dddd     |
-|     oldc     |     bdbd     |
-|     ;;;:     |     7979     |
+|     lxdl     |     5555     |
+|    lkkkx;    |    88889c    |
+|    :dxxo:    |    8aaa9c    |
+|    cO00k;    |    025140    |
+|    Kkk0k0    |    067160    |
+|   dlkxdl d   |   277b6d 2   |
+|     oodl     |     3333     |
+|     dooo     |     bbbb     |
+|     ;:;:     |     bbbb     |
 picture 1
-|     dOOd     |     0011     |
-|    kXXXKd    |    001112    |
-|    ckkxo;    |    344778    |
-|    ;kOOx     |    63445     |
-|   dOkkxxkl   |   36577a63   |
-|     oxdc     |     888c     |
-|     lloc     |     dddd     |
-|     oodc     |     acbd     |
-|     ;:;:     |     9979     |
+|     oxxl     |     5555     |
+|    lkkkx;    |    88889c    |
+|     dxxo,    |     aaa9c    |
+|    cO00kc    |    025140    |
+|   x0Ok0k0d   |   00671600   |
+|    ;kxdl     |    77bdd     |
+|     oool     |     3333     |
+|     dooo     |     bbbb     |
+|     ;:;:     |     bbbb     |
 picture 2
-|    ;OK0d     |    00011     |
-|    XXXXKc    |    001122    |
-|    cxxxcl    |    447793    |
-|    cOOOxx    |    654446    |
-|    Oxkxd     |    5a778     |
-|   l oddl     |   3 a88c     |
-|     oldc     |     bddd     |
-|     ;:xl     |     79ac     |
-|       c;     |       99     |
+|     kkkl     |     5558     |
+|    dkkxx:    |    88889c    |
+|    :dxxcl    |    8aaa92    |
+|    lOO0k0    |    025140    |
+|    KOxOx     |    06b54     |
+|   c:kxdl     |   2777dd     |
+|     doxo     |     bb33     |
+|     ;;do     |     bbbb     |
+|       ;;     |       bb     |
 picture 3
-|     dkxc     |     0011     |
-|    KXXXKc    |    001112    |
-|    dOkkoc    |    444773    |
-|     kOOdx    |     54445    |
-|    Okkxd;    |    5a778d    |
-|   o oxdl     |   3 a888     |
-|     oldc     |     cddd     |
-|       dl     |       cc     |
-|       ;;     |       99     |
+|     dox;     |     5558     |
+|    dkkxx:    |    88889c    |
+|    cxxxoc    |    8aaa94    |
+|    ;kO0x0    |    025140    |
+|    KOxOk;    |    066542    |
+|   ockxdl     |   2477dd     |
+|     ooxo     |     bb33     |
+|       ol     |       bb     |
+|       :;     |       bb     |
 picture 4
-|     dOOd     |     0011     |
-|    kXXXKd    |    001112    |
-|    ckkxo;    |    344778    |
-|    ;kOOx     |    63445     |
-|   dOkkxxkl   |   36577a63   |
-|     oxdc     |     888c     |
-|     lloc     |     dddd     |
-|     oldl     |     bdaa     |
-|     ;:;;     |     7999     |
+|     oxxl     |     5555     |
+|    lkkkx;    |    88889c    |
+|     dxxo,    |     aaa9c    |
+|    cO00kc    |    025140    |
+|   x0Ok0k0d   |   00671600   |
+|    ;kxdl     |    77bdd     |
+|     oodl     |     3333     |
+|     dodo     |     bbbb     |
+|     ::::     |     bbbb     |
 picture 5
-|     x0Kk     |     0011     |
-|    oXXXKO    |    001112    |
-|    ldxxo;    |    347778    |
-|    OO0Ok:    |    534456    |
-|    :kkxxO    |    b777b5    |
-|     oddc l   |     a88c 3   |
-|     oooc     |     bddd     |
-|     oo;:     |     ac79     |
-|     c;       |     99       |
+|     lOkx     |     5555     |
+|    ckkkxo    |    88889c    |
+|    loxxo:    |    2aa999    |
+|    KO00Ol    |    021140    |
+|    ;xkOkK    |    467560    |
+|    cxddl c   |    776dd 2   |
+|     odoo     |     33bb     |
+|     do;:     |     bbbb     |
+|     ;;       |     bb       |
 picture 6
-|     lkkd     |     0011     |
-|    oXXXKk    |    000112    |
-|    lkOkxc    |    344777    |
-|    OxOOx     |    53445     |
-|    ckkxxk    |    b877b6    |
-|     dxdc l   |     888c 3   |
-|     oool     |     bdcd     |
-|     ol       |     ac       |
-|     ;;       |     99       |
+|     ;xoo     |     5555     |
+|    ;kkkxl    |    88888c    |
+|    ldxxd;    |    4aaa99    |
+|    Kk00k;    |    021140    |
+|    cxkOOK    |    267160    |
+|    lkddo o   |    77b6d 2   |
+|     odoo     |     33bb     |
+|     ol       |     bb       |
+|     ;:       |     bb       |
