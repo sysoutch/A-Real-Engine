@@ -7,6 +7,20 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 - Only one game at a time (Taskitty 216): `web/check.mjs` and the scripts for pictures and clips go one after the other, and Chromes of
   several checks on one computer take turns (`web/chrome.mjs`). All 16 games good in 3 minutes, at 100 to 142 pictures a second.
+- New versions are downloaded and installed from within the editor (Taskitty 204, EDIT-15, `real_editor/src/updates`). The hub and the
+  bar of an open project show a quiet sign, whose card says what is new, how large it is, and downloads in the background: it can be stopped, and goes on
+  after a broken connection or another day. The next click asks about unsaved work, closes the editor, runs the installer without questions
+  and opens the editor again with the same project. "Later", "Leave out this version", and "Check for updates" in the hub, the File menu and the
+  settings. The address is built from the version, size and SHA-256 from `latest.json` are compared twice, and a wrong file is deleted. If the installation fails,
+  the old programs come back and the old editor opens and says so. `real_mcp` may keep running: it is renamed, tells assistants what goes on and waits.
+  "Check for updates" is a button in the hub above the version, and in the File menu and the settings. It looks whatever the switch and the limit
+  of once a day say, and always answers: looking, the newest (with number and time), a newer one, or no connection with "Try again".
+  An example that the user changed is no longer written over. From source, on macOS and on Linux the card links to the release.
+  Checked on this computer with a pretended 0.4.1 and 99.0.0 beside the real installation (`installer/test_update.py`): the whole way from a
+  project with unsaved changes and two assistants, and from the hub; stopping and going on; a connection that breaks every 8 MB; a forged file; a missing one; a full
+  disk (pretended); a second window; an installation that fails in the middle. Pictures of every state at 1600x900 and 900x600. The real installation
+  stayed as it was. Not checked: a real release from GitHub, an installation for all users (Windows asks for permission there), other computers and
+  virus scanners, the messages of macOS and Linux on such computers. Versions up to 0.4.1 do not have this yet and need the installer once more.
 - The window "New model" says before anything is made that the license of the AI model decides where a game may be released (Taskitty 215):
   Hunyuan3D leaves out the EU, the UK and South Korea. Also in `model_generate`, the skill and the guide about models.
 - Planned, not built: a free asset library in the editor and on the website, after 0.5.0 (Taskitty 205, `asset-library.md`, LIB-1 to LIB-8).
