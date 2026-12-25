@@ -62,6 +62,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] REND-16 Render to image, used for automated visual checks
 - [x] REND-17 Quality levels Low, Medium, High, Ultra with auto-tune (anti-aliasing is the same on all levels so far)
 
+- [~] REND-43 Cameras that draw into an image (`PictureCamera`), layers and drawing order: done in the engine and for three.js scripts, missing in scene files, scripts, the editor and its tools
 - [ ] REND-18 Camera viewports for split screen
 - [x] REND-20 Ambient occlusion from scene depth, with strength and reach settings
 - [x] REND-21 Blur for ambient occlusion, so it can reach further without grain
@@ -240,7 +241,8 @@ tool.
 - [ ] GAME-12 C# on web and mobile
 - [x] GAME-13 JavaScript and TypeScript scripts, same script API, on computers (QuickJS) and in browsers
 - [x] GAME-22 Scripts written for three.js run in the engine (`docs/threejs.md`, `games/three_js`)
-- [ ] GAME-23 three.js, what is left: text and lines in canvases, pictures drawn into textures, skies of six images, turned textures, `depthTest: false`
+- [x] GAME-23 three.js: canvases with everything they can do, pictures drawn into textures, skies of six images, turned textures, `depthTest: false`, `renderOrder`, more cameras on top (Taskitty 188)
+- [ ] GAME-24 three.js, what is left for Bottlefield: own shaders (`ShaderMaterial`, `onBeforeCompile`), clipping planes, `setViewport` and `setScissor`, `polygonOffset`, HTML
 - [x] GAME-19 Footprints and dust that fit the ground (`Footsteps`)
 - [x] GAME-20 Paths and roads as one object (`Pathway`, crate `real_paths`)
 - [x] GAME-18 Vehicles made from code: cars first, then a pirate ship, with settings and a seed, without ComfyUI

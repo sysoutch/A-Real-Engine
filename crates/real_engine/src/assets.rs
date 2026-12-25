@@ -161,7 +161,7 @@ impl<T: Send + Sync + 'static> Assets<T> {
     }
 
     /// How many there are. Assets are never taken away, so this only grows.
-    pub(crate) fn count(&self) -> usize {
+    pub fn count(&self) -> usize {
         self.slots.len()
     }
 

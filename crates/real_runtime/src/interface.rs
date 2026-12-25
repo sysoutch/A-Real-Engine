@@ -3,7 +3,7 @@
 use bevy_ecs::component::Mutable;
 use real_engine::prelude::*;
 use real_scene::{find, name_of, Hint, Registry};
-use real_script::{Args, Data, RunScripts, ScriptApi, ScriptEvent, ScriptEvents};
+use real_script::{Args, Data, PageFonts, RunScripts, ScriptApi, ScriptEvent, ScriptEvents};
 use real_ui::{
     Anchor, Font, Text2d, UiBar, UiButton, UiChoice, UiElement, UiEvent, UiFade, UiField, UiHint,
     UiIcon, UiList, UiOpen, UiPanel, UiScroll, UiState, UiStyle, UiText, UiToggle, UiWindow,
@@ -16,7 +16,23 @@ use crate::theme::{change_theme, ThemeFile};
 pub(crate) fn plugin(app: &mut App) {
     register(&mut app.world.resource_mut());
     functions(&mut app.world.resource_mut());
-    app.add_systems(Stage::Update, report.before(RunScripts));
+    app.world.init_resource::<PageFonts>();
+    app.add_systems(Stage::Update, (report, lend_fonts).before(RunScripts));
+}
+
+/// Scripts that draw into canvases of their own write with the same fonts.
+fn lend_fonts(fonts: Res<Assets<Font>>, mut lent: ResMut<PageFonts>) {
+    if fonts.count() == lent.0.len() {
+        return;
+    }
+    for name in fonts.names() {
+        if lent.0.iter().any(|(known, _)| known == name) {
+            continue;
+        }
+        if let Some(font) = fonts.find(name).and_then(|font| fonts.get(font)) {
+            lent.0.push((name.into(), font.bytes()));
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize)]

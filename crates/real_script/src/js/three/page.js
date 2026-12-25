@@ -2,6 +2,9 @@
 // canvas, events, timers and pictures in memory. The engine only listens while
 // it runs a script, so whatever needs it waits for the next `frame`.
 
+import { colors, Context2D, FontFace, fonts, ImageData, Path2D, sheet } from "./canvas.js";
+export { colors, ImageData };
+
 const now = { time: 0, width: 1280, height: 720, scale: 1, touch: false, locked: false };
 const run = (owner, self, listener, ...values) => $engine.run(owner, self, listener, ...values);
 
@@ -243,345 +246,42 @@ function search(root, wanted) {
 
 // ------------------------------------------------------------------ pictures
 
-export class ImageData {
-  constructor(data, width, height) {
-    if (typeof data === "number") [data, width, height] = [new Uint8ClampedArray(data * width * 4), data, width];
-    this.data = data;
-    this.width = width;
-    this.height = height ?? data.length / 4 / width;
-  }
-}
-
-/** "#fc0", "rgb(255, 0, 0)" or "red" as four numbers up to 255. */
-function colorOf(style) {
-  if (typeof style !== "string") return [0, 0, 0, 255];
-  const parts = /^rgba?\(([^)]+)\)/.exec(style.trim());
-  if (parts) {
-    const all = parts[1].split(/[\s,/]+/).filter(Boolean);
-    const part = (text, whole) => (text.endsWith("%") ? (parseFloat(text) / 100) * whole : parseFloat(text));
-    return [...all.slice(0, 3).map((text) => part(text, 255)), all[3] === undefined ? 255 : part(all[3], 1) * 255];
-  }
-  const hex = /^#([0-9a-f]{3,8})$/i.exec(style.trim())?.[1];
-  if (hex) {
-    const wide = hex.length < 6 ? [...hex].map((digit) => digit + digit).join("") : hex;
-    const all = [0, 2, 4, 6].map((at) => parseInt(wide.slice(at, at + 2), 16));
-    return [all[0], all[1], all[2], Number.isNaN(all[3]) ? 255 : all[3]];
-  }
-  if (style === "transparent") return [0, 0, 0, 0];
-  const color = colors.read?.(style);
-  return color ? [...color, 255] : [0, 0, 0, 255];
-}
-/** Filled in by the part that knows the names of colors. */
-export const colors = { read: null };
-
-class Gradient {
-  constructor(share) {
-    this.share = share;
-    this.stops = [];
-  }
-  addColorStop(at, color) {
-    this.stops.push([at, colorOf(color)]);
-    this.stops.sort((a, b) => a[0] - b[0]);
-  }
-  at(x, y) {
-    const t = this.share(x, y);
-    const { stops } = this;
-    if (!stops.length) return [0, 0, 0, 0];
-    const next = stops.findIndex(([at]) => at >= t);
-    if (next === 0) return stops[0][1];
-    if (next === -1) return stops.at(-1)[1];
-    const [[from, a], [to, b]] = [stops[next - 1], stops[next]];
-    const part = to > from ? (t - from) / (to - from) : 1;
-    return a.map((value, i) => value + (b[i] - value) * part);
-  }
-}
-
-/** Draws into memory: areas, circles, lines and gradients. No text. */
-class Context2D {
-  constructor(canvas) {
-    this.canvas = canvas;
-    Object.assign(this, {
-      fillStyle: "#000000", strokeStyle: "#000000", lineWidth: 1, globalAlpha: 1, globalCompositeOperation: "source-over",
-      font: "10px sans-serif", textAlign: "start", textBaseline: "alphabetic", lineCap: "butt", lineJoin: "miter",
-      imageSmoothingEnabled: true, shadowBlur: 0, shadowColor: "transparent", filter: "none",
-    });
-    this._matrix = [1, 0, 0, 1, 0, 0];
-    this._kept = [];
-    this._paths = [];
-  }
-  save() { this._kept.push([[...this._matrix], { fillStyle: this.fillStyle, strokeStyle: this.strokeStyle, lineWidth: this.lineWidth, globalAlpha: this.globalAlpha }]); }
-  restore() {
-    const kept = this._kept.pop();
-    if (kept) [this._matrix] = kept, Object.assign(this, kept[1]);
-  }
-  transform(a, b, c, d, e, f) {
-    const [p, q, r, s, t, u] = this._matrix;
-    this._matrix = [p * a + r * b, q * a + s * b, p * c + r * d, q * c + s * d, p * e + r * f + t, q * e + s * f + u];
-  }
-  setTransform(...m) { this._matrix = typeof m[0] === "number" ? m : [1, 0, 0, 1, 0, 0]; }
-  resetTransform() { this.setTransform(); }
-  translate(x, y) { this.transform(1, 0, 0, 1, x, y); }
-  scale(x, y) { this.transform(x, 0, 0, y, 0, 0); }
-  rotate(angle) { this.transform(Math.cos(angle), Math.sin(angle), -Math.sin(angle), Math.cos(angle), 0, 0); }
-  _put(x, y) {
-    const [a, b, c, d, e, f] = this._matrix;
-    return [a * x + c * y + e, b * x + d * y + f];
-  }
-  createLinearGradient(x0, y0, x1, y1) {
-    const [[a, b], [c, d]] = [this._put(x0, y0), this._put(x1, y1)];
-    const long = (c - a) ** 2 + (d - b) ** 2 || 1;
-    return new Gradient((x, y) => ((x - a) * (c - a) + (y - b) * (d - b)) / long);
-  }
-  createRadialGradient(x0, y0, r0, x1, y1, r1) {
-    const [[a, b], [c]] = [this._put(x1, y1), this._put(x1 + 1, y1)];
-    const wide = Math.abs(c - a) || 1;
-    return new Gradient((x, y) => (Math.hypot(x - a, y - b) / wide - r0) / (r1 - r0 || 1));
-  }
-  createPattern() { return "#808080"; }
-  createImageData(width, height) { return new ImageData(width.width ?? width, width.height ?? height); }
-  getImageData(x, y, width, height) {
-    const part = new ImageData(width, height);
-    const { canvas } = this;
-    for (let row = 0; row < height; row++) {
-      for (let at = 0; at < width; at++) {
-        if (x + at < 0 || y + row < 0 || x + at >= canvas.width || y + row >= canvas.height) continue;
-        const from = ((y + row) * canvas.width + x + at) * 4;
-        part.data.set(canvas.pixels.subarray(from, from + 4), (row * width + at) * 4);
-      }
-    }
-    return part;
-  }
-  putImageData(image, x, y) {
-    const { canvas } = this;
-    for (let row = 0; row < image.height; row++) {
-      for (let at = 0; at < image.width; at++) {
-        if (x + at < 0 || y + row < 0 || x + at >= canvas.width || y + row >= canvas.height) continue;
-        const from = (row * image.width + at) * 4;
-        canvas.pixels.set(image.data.subarray(from, from + 4), ((y + row) * canvas.width + x + at) * 4);
-      }
-    }
-  }
-  /** Mixes one color into one pixel. */
-  _dot(at, [r, g, b, a], share) {
-    const { pixels } = this.canvas;
-    const cover = (a / 255) * share;
-    if (cover <= 0) return;
-    const under = pixels[at + 3] / 255;
-    if (this.globalCompositeOperation === "lighter") {
-      pixels[at] += r * cover;
-      pixels[at + 1] += g * cover;
-      pixels[at + 2] += b * cover;
-      pixels[at + 3] += a * share;
-      return;
-    }
-    const all = cover + under * (1 - cover);
-    pixels[at] = (r * cover + pixels[at] * under * (1 - cover)) / all;
-    pixels[at + 1] = (g * cover + pixels[at + 1] * under * (1 - cover)) / all;
-    pixels[at + 2] = (b * cover + pixels[at + 2] * under * (1 - cover)) / all;
-    pixels[at + 3] = all * 255;
-  }
-  /** Fills polygons. Every row is looked at four times, for smooth edges. */
-  _area(polygons, style, share = this.globalAlpha) {
-    const { width, height } = this.canvas;
-    const color = style instanceof Gradient ? null : colorOf(style);
-    const edges = [];
-    let [top, bottom] = [Infinity, -Infinity];
-    for (const points of polygons) {
-      for (let i = 0; i < points.length; i++) {
-        const [a, b] = [points[i], points[(i + 1) % points.length]];
-        [top, bottom] = [Math.min(top, a[1]), Math.max(bottom, a[1])];
-        if (a[1] !== b[1]) edges.push(a[1] < b[1] ? [...a, ...b, 1] : [...b, ...a, -1]);
-      }
-    }
-    const cover = new Float32Array(width);
-    for (let y = Math.max(0, Math.floor(top)); y < Math.min(height, Math.ceil(bottom)); y++) {
-      cover.fill(0);
-      let [first, last] = [width, -1];
-      for (let part = 0; part < 4; part++) {
-        const line = y + (part + 0.5) / 4;
-        const hits = [];
-        for (const [x0, y0, x1, y1, way] of edges) {
-          if (y0 <= line && y1 > line) hits.push([x0 + ((x1 - x0) * (line - y0)) / (y1 - y0), way]);
-        }
-        hits.sort((a, b) => a[0] - b[0]);
-        let inside = 0;
-        for (let i = 0; i + 1 < hits.length; i++) {
-          inside += hits[i][1];
-          if (inside === 0) continue;
-          const [from, to] = [Math.max(0, hits[i][0]), Math.min(width, hits[i + 1][0])];
-          if (to <= from) continue;
-          [first, last] = [Math.min(first, Math.floor(from)), Math.max(last, Math.ceil(to) - 1)];
-          for (let x = Math.floor(from); x < to; x++) cover[x] += (Math.min(to, x + 1) - Math.max(from, x)) / 4;
-        }
-      }
-      for (let x = first; x <= last; x++) {
-        if (cover[x] > 0) this._dot((y * width + x) * 4, color ?? style.at(x + 0.5, y + 0.5), Math.min(1, cover[x]) * share);
-      }
-    }
-  }
-  fillRect(x, y, w, h) {
-    const [a, b, c, d] = this._matrix;
-    const { canvas } = this;
-    const solid = !(this.fillStyle instanceof Gradient) && this.globalAlpha === 1 && b === 0 && c === 0;
-    const color = solid ? colorOf(this.fillStyle) : null;
-    const [x0, y0] = this._put(x, y);
-    const [x1, y1] = [x0 + w * a, y0 + h * d];
-    // The usual case is much faster.
-    if (color?.[3] === 255 && [x0, y0, x1, y1].every(Number.isInteger) && this.globalCompositeOperation === "source-over") {
-      const [left, right] = [Math.max(0, Math.min(x0, x1)), Math.min(canvas.width, Math.max(x0, x1))];
-      const one = new Uint8ClampedArray(color);
-      const four = new Uint32Array(one.buffer)[0];
-      const all = new Uint32Array(canvas.pixels.buffer);
-      for (let row = Math.max(0, Math.min(y0, y1)); row < Math.min(canvas.height, Math.max(y0, y1)); row++) {
-        if (right > left) all.fill(four, row * canvas.width + left, row * canvas.width + right);
-      }
-      return;
-    }
-    this._area([[[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map((p) => this._put(...p))], this.fillStyle);
-  }
-  clearRect(x, y, w, h) {
-    const { canvas } = this;
-    for (let row = Math.max(0, Math.floor(y)); row < Math.min(canvas.height, y + h); row++) {
-      canvas.pixels.fill(0, (row * canvas.width + Math.max(0, Math.floor(x))) * 4, (row * canvas.width + Math.min(canvas.width, x + w)) * 4);
-    }
-  }
-  strokeRect(x, y, w, h) {
-    this.beginPath();
-    this.rect(x, y, w, h);
-    this.stroke();
-  }
-  beginPath() { this._paths = []; }
-  moveTo(x, y) { this._paths.push([this._put(x, y)]); }
-  lineTo(x, y) {
-    if (this._paths.length) this._paths.at(-1).push(this._put(x, y));
-    else this.moveTo(x, y);
-  }
-  closePath() {
-    const path = this._paths.at(-1);
-    if (path) path.closed = true;
-  }
-  rect(x, y, w, h) {
-    this.moveTo(x, y);
-    this.lineTo(x + w, y);
-    this.lineTo(x + w, y + h);
-    this.lineTo(x, y + h);
-    this.closePath();
-  }
-  roundRect(x, y, w, h, r = 0) {
-    r = Math.min(Array.isArray(r) ? r[0] : r, w / 2, h / 2);
-    this.moveTo(x + r, y);
-    for (const [cx, cy, from] of [[x + w - r, y + r, -0.5], [x + w - r, y + h - r, 0], [x + r, y + h - r, 0.5], [x + r, y + r, 1]]) {
-      this.arc(cx, cy, r, from * Math.PI, (from + 0.5) * Math.PI);
-    }
-    this.closePath();
-  }
-  arc(x, y, r, from, to, back = false) { this.ellipse(x, y, r, r, 0, from, to, back); }
-  ellipse(x, y, rx, ry, turn, from, to, back = false) {
-    const whole = Math.PI * 2;
-    let angle = to - from;
-    if (Math.abs(angle) >= whole) angle = back ? -whole : whole;
-    else if (back && angle > 0) angle -= whole;
-    else if (!back && angle < 0) angle += whole;
-    const steps = Math.max(3, Math.ceil((Math.abs(angle) / whole) * Math.max(16, Math.min(96, Math.max(rx, ry) * 2))));
-    for (let i = 0; i <= steps; i++) {
-      const at = from + (angle * i) / steps;
-      const [u, v] = [Math.cos(at) * rx, Math.sin(at) * ry];
-      const point = [x + u * Math.cos(turn) - v * Math.sin(turn), y + u * Math.sin(turn) + v * Math.cos(turn)];
-      if (i === 0 && !this._paths.length) this.moveTo(...point);
-      else this.lineTo(...point);
-    }
-  }
-  quadraticCurveTo(x1, y1, x2, y2) {
-    const [x0, y0] = this._here(x1, y1);
-    for (let i = 1; i <= 12; i++) {
-      const [t, s] = [i / 12, 1 - i / 12];
-      this.lineTo(s * s * x0 + 2 * s * t * x1 + t * t * x2, s * s * y0 + 2 * s * t * y1 + t * t * y2);
-    }
-  }
-  bezierCurveTo(x1, y1, x2, y2, x3, y3) {
-    const [x0, y0] = this._here(x1, y1);
-    for (let i = 1; i <= 16; i++) {
-      const [t, s] = [i / 16, 1 - i / 16];
-      const mix = (a, b, c, d) => s ** 3 * a + 3 * s * s * t * b + 3 * s * t * t * c + t ** 3 * d;
-      this.lineTo(mix(x0, x1, x2, x3), mix(y0, y1, y2, y3));
-    }
-  }
-  /** Where the pen is, before the matrix. */
-  _here(x, y) {
-    const end = this._paths.at(-1)?.at(-1);
-    if (!end) {
-      this.moveTo(x, y);
-      return [x, y];
-    }
-    const [a, b, c, d, e, f] = this._matrix;
-    const all = a * d - b * c || 1;
-    const [u, v] = [end[0] - e, end[1] - f];
-    return [(u * d - v * c) / all, (v * a - u * b) / all];
-  }
-  fill() { this._area(this._paths, this.fillStyle); }
-  stroke() {
-    const [a, b] = this._matrix;
-    const half = Math.max(0.5, (this.lineWidth * Math.hypot(a, b)) / 2);
-    const pieces = [];
-    for (const path of this._paths) {
-      const points = path.closed ? [...path, path[0]] : path;
-      for (let i = 0; i + 1 < points.length; i++) {
-        const [[x0, y0], [x1, y1]] = [points[i], points[i + 1]];
-        const long = Math.hypot(x1 - x0, y1 - y0);
-        if (long === 0) continue;
-        const [u, v] = [((x1 - x0) / long) * half, ((y1 - y0) / long) * half];
-        pieces.push([[x0 + v, y0 - u], [x1 + v, y1 - u], [x1 - v, y1 + u], [x0 - v, y0 + u]]);
-        // Round corners, so that pieces meet without a gap.
-        if (half > 1) pieces.push([...Array(8).keys()].map((k) => [x1 + Math.cos(k * 0.785) * half, y1 + Math.sin(k * 0.785) * half]));
-      }
-    }
-    // All of them turn the same way, so where two overlap counts once.
-    const area = (p) => p.reduce((sum, [x, y], i) => sum + x * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * y, 0);
-    this._area(pieces.map((piece) => (area(piece) < 0 ? piece.reverse() : piece)), this.strokeStyle);
-  }
-  clip() {}
-  setLineDash() {}
-  drawImage(image, ...at) {
-    const from = image instanceof Canvas ? image : null;
-    if (!from) return hint("only other canvases can be drawn into a canvas so far, not images from files");
-    const [sx, sy, sw, sh, x, y, w, h] = at.length > 4 ? at : [0, 0, from.width, from.height, at[0], at[1], at[2] ?? from.width, at[3] ?? from.height];
-    const [left, top] = this._put(x, y);
-    const [wide, high] = [w * this._matrix[0], h * this._matrix[3]];
-    for (let row = Math.max(0, Math.ceil(top)); row < Math.min(this.canvas.height, top + high); row++) {
-      for (let column = Math.max(0, Math.ceil(left)); column < Math.min(this.canvas.width, left + wide); column++) {
-        const u = Math.floor(sx + ((column - left) / wide) * sw);
-        const v = Math.floor(sy + ((row - top) / high) * sh);
-        const pixel = (v * from.width + u) * 4;
-        this._dot((row * this.canvas.width + column) * 4, from.pixels.subarray(pixel, pixel + 4), this.globalAlpha);
-      }
-    }
-  }
-  measureText(text) { return { width: String(text).length * (parseFloat(/([\d.]+)px/.exec(this.font)?.[1]) || 10) * 0.55 }; }
-  fillText() { hint("text is not drawn into canvases yet"); }
-  strokeText() { this.fillText(); }
-}
-
 export class Canvas extends Element {
   constructor(width = 300, height = 150) {
     super("canvas");
     this._size = [width, height];
-    this._pixels = null;
   }
   get width() { return this._size[0]; }
   set width(value) { this._resize(value, this.height); }
   get height() { return this._size[1]; }
   set height(value) { this._resize(this.width, value); }
   _resize(width, height) {
-    this._size = [Math.max(0, Math.floor(width)), Math.max(0, Math.floor(height))];
-    this._pixels = null;
+    this._size = [Math.max(0, Math.floor(width) || 0), Math.max(0, Math.floor(height) || 0)];
+    if (this._number) $engine.canvas("size", this._number, ...this._size);
+    this._context?.reset(false);
   }
   /** Only made when somebody draws: the canvas of the page never needs it. */
-  get pixels() { return (this._pixels ??= new Uint8ClampedArray(this.width * this.height * 4)); }
+  _sheet() { return (this._number ??= sheet($engine.canvas("make", ...this._size), this)); }
   getContext(kind) {
     if (kind !== "2d") return null;
     return (this._context ??= new Context2D(this));
   }
-  toDataURL() { return "data:,"; }
+  /** Only for pictures of the same page: there is no file behind it. */
+  toDataURL() { return `${COPY}${$engine.canvas("copy", this._sheet())}`; }
+  toBlob(done) { later(() => done(null)); }
+  transferToImageBitmap() { return bitmap(this); }
+  convertToBlob() { return Promise.reject(new Error("a canvas cannot become a file here")); }
+}
+const COPY = "data:image/png;canvas,";
+
+/** A picture that stays as it is now, of a canvas, an image or pixels. */
+function bitmap(from, x = 0, y = 0, width = from.width, height = from.height) {
+  const canvas = new Canvas(width, height);
+  const context = canvas.getContext("2d");
+  if (from instanceof ImageData) context.putImageData(from, -x, -y);
+  else context.drawImage(from, x, y, width, height, 0, 0, width, height);
+  canvas.close = () => {};
+  return canvas;
 }
 
 /** Pictures from files of the project that are on their way. */
@@ -599,16 +299,31 @@ export class Img extends Element {
   get src() { return this._src ?? ""; }
   set src(address) {
     this._src = String(address);
+    if (this._src.startsWith(COPY)) {
+      this._number = sheet(Number(this._src.slice(COPY.length)), this);
+      later(() => {
+        this.complete = true;
+        this.dispatchEvent(new PageEvent("load", { bubbles: false }));
+      });
+      return;
+    }
     wait(["image", { file: this._src }], (about) => {
       Object.assign(this, { width: about.width, height: about.height, naturalWidth: about.width, naturalHeight: about.height });
       this.complete = true;
       this.file = about.name;
+      this._sheet();
       this.dispatchEvent(new PageEvent("load", { bubbles: false }));
     }, () => {
       const heard = this._all().some((one) => one.type === "error") || this.onerror;
       if (!heard) console.error(`there is no image named \`${this._src}\` in the project`);
       this.dispatchEvent(new PageEvent("error", { bubbles: false, message: `there is no image named ${this._src}` }));
     });
+  }
+  /** Its pixels, for canvases. The engine only hands them over during a frame. */
+  _sheet() {
+    if (this._number || !this.file) return this._number ?? 0;
+    const { picture } = $engine.command("image", { file: this.file, keep: true });
+    return (this._number = picture ? sheet(picture, this) : 0);
   }
   decode() {
     return new Promise((done, failed) => {
@@ -706,6 +421,7 @@ const document = Object.assign(new Target(), {
   title: "",
   cookie: "",
   fullscreenElement: null,
+  fonts,
   pointerLockElement: null,
   parentNode: null,
   createElement(name) {
@@ -775,7 +491,8 @@ const names = {
   clearInterval: (id) => void timers.delete(id),
   Image: Img,
   Audio: Sound,
-  ImageData,
+  ImageData, Path2D, FontFace,
+  createImageBitmap: (from, ...part) => Promise.resolve(bitmap(from, ...part.filter((one) => typeof one === "number"))),
   Event: OwnEvent,
   CustomEvent, KeyboardEvent, MouseEvent, PointerEvent, WheelEvent,
   HTMLElement: Element,

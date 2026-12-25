@@ -3,14 +3,14 @@
 import { Color, LinearSRGBColorSpace, Matrix4, NoColorSpace, Vector2, Vector3, Vector4 } from "./math.js";
 import {
   AdditiveBlending, BackSide, DoubleSide, EquirectangularReflectionMapping, EquirectangularRefractionMapping,
-  NearestFilter, NoToneMapping, Object3D, PCFShadowMap,
+  Mesh, MeshBasicMaterial, NearestFilter, NoToneMapping, Object3D, PCFShadowMap, Texture,
 } from "./core.js";
-import { edges } from "./shapes.js";
+import { edges, PlaneGeometry } from "./shapes.js";
 import { Canvas, colors, hint, page, shown } from "./page.js";
 
 const { command, pour, vec } = $engine;
 const { window } = page.names;
-const [MESH, IMAGE, PLACES, INSTANCES, LINES, POINTS, BONES, VISIBLE] = [0, 1, 2, 3, 4, 5, 6, 7];
+const [MESH, IMAGE, PLACES, INSTANCES, LINES, POINTS, BONES, VISIBLE, SHEET] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 const [FLAT, INSIDE_OUT] = [1, 2];
 
 /** Pictures after which what is not shown any more is forgotten. */
@@ -34,10 +34,23 @@ let world = 0;
 let kept = { meshes: new Set(), images: new Set(), materials: new Set() };
 /** Objects and what is shown for each of them. */
 let records = new Map();
+/** The same for objects that look different in one drawing than in others. */
+let others = new Map();
 /** What the page drew since the last picture. */
 let drawn = null;
+/** What it wants to have in its render targets. */
+let shots = new Map();
+/** Each drawing sees one layer of the engine. The first is the screen. */
+let layers = new Map();
+const SCREEN = 1;
+const MOST_LAYERS = 32;
 let boss = null;
-let last = { lights: "", scene: "" };
+let last = new Map();
+
+function* allRecords() {
+  yield records;
+  yield* others.values();
+}
 
 const SENT = Symbol("sent");
 /** What is known about something of the page. Copies of it start anew. */
@@ -58,13 +71,16 @@ function keep(kind, disposed) {
 }
 
 function sweep() {
-  for (const [object, record] of records) {
-    if (round - record.seen < FORGET_THINGS) continue;
-    forgetParts(record);
-    records.delete(object);
+  for (const known of allRecords()) {
+    for (const [object, record] of known) {
+      if (round - record.seen < FORGET_THINGS) continue;
+      forgetParts(record);
+      known.delete(object);
+    }
   }
+  for (const [key, known] of others) if (!known.size) others.delete(key);
   for (const [kind, all] of Object.entries(kept)) {
-    const old = [...all].filter((one) => round - one.used > (one.disposed?.() ? 2 : FORGET_REST));
+    const old = [...all].filter((one) => round - one.used > (one.disposed?.() ? 2 : one.stays ? Infinity : FORGET_REST));
     if (!old.length) continue;
     command(`forget ${kind}`, ...old.map((one) => one.id));
     for (const one of old) {
@@ -228,9 +244,70 @@ function pixelsOf({ data, width, height }, isColor, space) {
   return new Uint8Array(all.buffer);
 }
 
+/** The image that a render target draws into. */
+function targetOf(target) {
+  const sent = sentOf(target, () => {
+    target.addEventListener("dispose", () => { if (target[SENT]) target[SENT].disposed = true; });
+    return { entry: null, was: "", disposed: false };
+  });
+  sent.disposed = false;
+  if (!sent.entry || sent.entry.gone) {
+    sent.entry = keep("images", () => sent.disposed);
+    sent.entry.stays = true;
+    sent.was = "";
+  }
+  sent.entry.used = round;
+  const about = {
+    id: sent.entry.id, width: Math.max(1, Math.floor(target.width)), height: Math.max(1, Math.floor(target.height)),
+    nearest: target.texture.magFilter === NearestFilter,
+  };
+  const now = Object.values(about).join();
+  if (now !== sent.was) {
+    sent.was = now;
+    command("target", about);
+  }
+  return sent.entry.id;
+}
+
+/** Six images around one place, as one image of the whole sky. */
+function skyOf(texture) {
+  if (!texture.isCubeTexture) return imageOf(texture, true);
+  const images = texture.image;
+  if (images?.length !== 6 || images.some((image) => !image)) return undefined;
+  const sent = sentOf(texture, () => ({ faces: [], entry: null, was: "" }));
+  sent.faces = images.map((image, i) => {
+    const known = sent.faces[i];
+    if (known?.image === image) {
+      if (sent.version !== texture.version) known.needsUpdate = true;
+      return known;
+    }
+    const face = new Texture(image);
+    face.flipY = false;
+    face.colorSpace = texture.colorSpace;
+    face.needsUpdate = true;
+    return face;
+  });
+  sent.version = texture.version;
+  const faces = sent.faces.map((face) => imageOf(face, true));
+  if (faces.some((id) => id === undefined)) return undefined;
+  if (!sent.entry || sent.entry.gone) {
+    sent.entry = keep("images");
+    sent.was = "";
+  }
+  sent.entry.used = round;
+  const now = `${faces.join()}/${texture.version}`;
+  if (now !== sent.was) {
+    sent.was = now;
+    const middle = command("cube", { id: sent.entry.id, faces });
+    if (middle) texture._around = new Color(middle.x, middle.y, middle.z);
+  }
+  return sent.entry.id;
+}
+
 /** The number of an image, or none while its file is loading. */
 function imageOf(texture, isColor, glows = false) {
   if (!texture) return undefined;
+  if (texture._target) return targetOf(texture._target);
   const { image } = texture;
   if (!image) return undefined;
   const sent = sentOf(texture, () => {
@@ -255,23 +332,28 @@ function imageOf(texture, isColor, glows = false) {
     return known.file ? known.id : undefined;
   }
   if (known.version !== texture.version && texture.version > 0) {
-    const from = image instanceof Canvas ? { data: image.pixels, width: image.width, height: image.height } : image;
-    const canvas = !texture.isDataTexture;
-    if (!from.data?.length || !from.width || !from.height) return known.version === undefined ? undefined : known.id;
-    known.version = texture.version;
-    const pixels = pixelsOf(from, isColor, canvas ? "srgb" : texture.colorSpace);
-    pour(IMAGE, [Uint32Array.of(known.id, from.width, from.height, nearest ? 1 : 0, glows ? 1 : 0), pixels]);
+    const { width, height } = image;
+    const ways = [nearest ? 1 : 0, glows ? 1 : 0];
+    if (image._sheet && width && height) {
+      known.version = texture.version;
+      pour(SHEET, [Uint32Array.of(known.id, image._sheet(), ...ways)]);
+    } else if (image.data?.length && width && height) {
+      known.version = texture.version;
+      const pixels = pixelsOf(image, isColor, texture.isDataTexture ? texture.colorSpace : "srgb");
+      pour(IMAGE, [Uint32Array.of(known.id, width, height, ...ways), pixels]);
+    }
   }
   return known.version === undefined ? undefined : known.id;
 }
 
-/** How often an image repeats, and where it begins. */
+/** How often an image repeats, where it begins, and how it is turned. */
 function uvOf(texture) {
-  if (!texture) return [1, 1, 0, 0];
+  if (!texture) return [1, 1, 0, 0, 0, 0];
   if (texture.matrixAutoUpdate) texture.updateMatrix();
-  if (texture.rotation) hint("textures cannot be turned with `rotation` yet. Turn the image, or the uv of the shape");
   const e = texture.matrix.elements;
-  return texture.flipY ? [e[0], -e[4], e[6], 1 - e[7]] : [e[0], e[4], e[6], e[7]];
+  // What is drawn into a texture stands upright like the images of a page.
+  if (texture.flipY || texture._target) return [e[0], -e[4], e[6], 1 - e[7], e[3], -e[1]];
+  return [e[0], e[4], e[6], e[7], e[3], e[1]];
 }
 
 // ----------------------------------------------------------------- materials
@@ -312,7 +394,6 @@ function materialOf(material) {
   const glows = m.blending === AdditiveBlending;
   const clear = m.transmission > 0;
   for (const name in UNKNOWN) if (m[name]) hint(`\`${name}\` of materials is not shown. ${UNKNOWN[name]}`);
-  if (m.depthTest === false) hint("`depthTest: false` has no effect: what is behind something stays hidden");
 
   let [metal, rough] = [0, 1];
   if (m.isMeshStandardMaterial) {
@@ -332,6 +413,7 @@ function materialOf(material) {
     both_sides: m.side === DoubleSide,
     holes: m.alphaTest > 0 ? m.alphaTest : m.alphaHash ? 0.5 : 0,
     blend: m.transparent || glows || clear,
+    on_top: m.depthTest === false,
     uv: uvOf(map ?? m.normalMap ?? m.roughnessMap ?? m.emissiveMap ?? m.aoMap),
   };
   let glow = null;
@@ -381,9 +463,9 @@ function bonesOf(object, record) {
   return (record.bones = { skeleton, binds, key: `${bones.length}:${number}` });
 }
 
-function partsOf(object, scene) {
+function partsOf(object, view) {
   const { geometry } = object;
-  const material = scene.overrideMaterial && object.isMesh ? scene.overrideMaterial : object.material;
+  const material = view.over && object.isMesh ? view.over : object.material;
   if (!Array.isArray(material)) return material ? [{ material, group: null }] : [];
   return geometry.groups.map((group) => ({ material: material[group.materialIndex], group })).filter((part) => part.material);
 }
@@ -393,7 +475,8 @@ const hasOwnHook = (object, name) => object[name] !== Object3D.prototype[name];
 /** Most things are what they were a moment ago, and at most somewhere else. */
 function isAsBefore(object, geometry, quick, view) {
   const { material } = object;
-  if (quick.material !== material || quick.geometry !== geometry || view.scene.overrideMaterial) return false;
+  if (quick.material !== material || quick.geometry !== geometry || view.over) return false;
+  if (quick.order !== object.renderOrder) return false;
   if (quick.shades !== (object.castShadow && view.shadows)) return false;
   const { entry, mesh } = quick;
   if (entry.gone || mesh.gone) return false;
@@ -411,13 +494,38 @@ function placeAt(id, { elements: e }) {
   places.matrices.push(e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9], e[10], e[11], e[12], e[13], e[14], e[15]);
 }
 
+/** Things can look different in one drawing: made of one material, or turned to
+ * its camera. */
+function recordsFor(object, view) {
+  const own = object.isMesh ? view.over : object.isSprite && view.layer !== SCREEN ? view.key : null;
+  if (!own) return records;
+  let known = others.get(own);
+  if (!known) others.set(own, (known = new Map()));
+  return known;
+}
+
+/** Notes which drawings show it. */
+function mark(record, view) {
+  record.seen = round;
+  if (view.stays) {
+    if (record.stayed !== round) record.base = 0;
+    record.stayed = round;
+    record.base |= view.layer;
+  } else {
+    if (record.shot !== round) record.extra = 0;
+    record.shot = round;
+    record.extra |= view.layer;
+  }
+}
+
 function showObject(object, view) {
   const { geometry } = object;
   if (!geometry?.attributes?.position) return;
-  let record = records.get(object);
+  const known = recordsFor(object, view);
+  let record = known.get(object);
   const quick = record?.quick;
   if (quick && isAsBefore(object, geometry, quick, view)) {
-    record.seen = round;
+    mark(record, view);
     if (record.moves !== object._moves || !object.matrixWorldAutoUpdate) {
       record.moves = object._moves;
       placeAt(quick.id, object.matrixWorld);
@@ -426,13 +534,16 @@ function showObject(object, view) {
     view.info.triangles += quick.triangles;
     return;
   }
-  if (!record) records.set(object, (record = { parts: [], seen: 0, hidden: false, moves: -1, bones: null }));
+  if (!record) {
+    record = { parts: [], seen: 0, stayed: 0, shot: 0, base: 0, extra: 0, layers: SCREEN, changed: true, moves: -1, bones: null };
+    known.set(object, record);
+  }
   if (hasOwnHook(object, "onBeforeRender")) {
     object.onBeforeRender(view.renderer, view.scene, view.camera, geometry, object.material, null);
   }
-  record.seen = round;
+  mark(record, view);
   const bones = object.isSkinnedMesh ? bonesOf(object, record) : null;
-  const wanted = partsOf(object, view.scene);
+  const wanted = partsOf(object, view);
   if (wanted.length < record.parts.length) {
     command("forget things", ...record.parts.splice(wanted.length).map((part) => part.id));
   }
@@ -453,7 +564,8 @@ function showObject(object, view) {
   wanted.forEach(({ material, group }, at) => {
     let part = record.parts[at];
     if (!part) {
-      record.parts[at] = part = { id: ++ids, was: "", lines: "", hidden: false };
+      record.parts[at] = part = { id: ++ids, was: "", lines: "", hidden: false, layers: SCREEN };
+      record.changed = true;
       moved = true;
     }
     const isLine = object.isLine || (object.isMesh && material.wireframe);
@@ -464,15 +576,20 @@ function showObject(object, view) {
     const own = isLine ? `${color.r},${color.g},${color.b},${material.transparent ? material.opacity : 1}` : "";
     const size = object.isPoints ? `${material.size}${material.sizeAttenuation}` : "";
     const casts = object.castShadow && view.shadows;
-    const now = `${kind}/${mesh?.id}/${entry?.id}/${bones?.key}/${own}/${size}/${casts}`;
+    const now = `${kind}/${mesh?.id}/${entry?.id}/${bones?.key}/${own}/${size}/${casts}/${object.renderOrder}`;
     if (now !== part.was) {
-      if (part.was && part.was.split("/")[0] !== kind) command("forget things", part.id);
+      if (part.was && part.was.split("/")[0] !== kind) {
+        command("forget things", part.id);
+        part.layers = SCREEN;
+        record.changed = true;
+      }
       part.was = now;
       command("thing", {
         id: part.id, kind, mesh: mesh?.id, material: entry?.id, bones: bones ? bones.skeleton.bones.length : 0,
         instanced: object.isInstancedMesh === true, matrix: matrixWorld.elements,
         color: isLine ? flat(color) : vec(1, 1, 1), opacity: isLine && material.transparent ? material.opacity : 1,
         size: material.size, shrinks: material.sizeAttenuation !== false, shades: casts,
+        order: object.renderOrder,
       });
       part.poses = undefined;
     }
@@ -486,15 +603,14 @@ function showObject(object, view) {
     const visible = material.visible !== false;
     if (part.hidden === visible) {
       part.hidden = !visible;
-      flags.ids.push(part.id);
-      flags.values.push(visible ? 1 : 0);
+      record.changed = true;
     }
     view.info.calls++;
     const triangles = kind === "mesh" ? (geometry.index ?? geometry.attributes.position).count / 3 : 0;
     view.info.triangles += triangles;
-    const simple = kind === "mesh" && !group && !bones && !object.isInstancedMesh && !view.scene.overrideMaterial;
+    const simple = kind === "mesh" && !group && !bones && !object.isInstancedMesh && !view.over;
     const plain = simple && !hasOwnHook(object, "onBeforeRender") && !hasOwnHook(object, "onAfterRender");
-    record.quick = plain ? { id: part.id, geometry, material, entry, mesh, ways: entry.ways, shades: casts, triangles } : null;
+    record.quick = plain ? { id: part.id, geometry, material, entry, mesh, ways: entry.ways, shades: casts, order: object.renderOrder, triangles } : null;
   });
   if (hasOwnHook(object, "onAfterRender")) {
     object.onAfterRender(view.renderer, view.scene, view.camera, geometry, object.material, null);
@@ -536,6 +652,12 @@ function poseOf(skeleton, part) {
 // ----------------------------------------------------------- lights and scene
 
 const [from, to] = [new Vector3(), new Vector3()];
+
+/** What was sent for a drawing. */
+function lastOf(layer) {
+  if (!last.has(layer)) last.set(layer, { lights: "", scene: "" });
+  return last.get(layer);
+}
 
 function lightsOf(lights, view) {
   const [above, below] = [new Color(0, 0, 0), new Color(0, 0, 0)];
@@ -580,9 +702,10 @@ function lightsOf(lights, view) {
     all.push(one);
   }
   const now = all.map((one) => Object.values(one).map((v) => (v.isColor ? v.toArray() : v.elements ?? v)).join()).join("|");
-  if (now !== last.lights) {
-    last.lights = now;
-    command("lights", ...all.map((one) => ({ ...one, matrix: one.matrix.elements, color: flat(one.color) })));
+  const was = lastOf(view.layer);
+  if (now !== was.lights) {
+    was.lights = now;
+    command("lights", view.layer, ...all.map((one) => ({ ...one, matrix: one.matrix.elements, color: flat(one.color) })));
   }
   return { above, below, sun };
 }
@@ -590,18 +713,41 @@ function lightsOf(lights, view) {
 const isPanorama = (texture) => texture?.isTexture
   && [EquirectangularReflectionMapping, EquirectangularRefractionMapping].includes(texture.mapping);
 
+/** A flat picture behind everything, as large as the view. */
+function showBackdrop(texture, view) {
+  const known = sentOf(view.camera, () => ({ meshes: new Map() })).meshes;
+  if (!known.has(texture)) {
+    const material = new MeshBasicMaterial({ map: texture, fog: false });
+    const mesh = new Mesh(new PlaneGeometry(2, 2), material);
+    mesh.matrixWorldAutoUpdate = false;
+    known.set(texture, mesh);
+  }
+  const mesh = known.get(texture);
+  const { camera } = view;
+  const shot = camera._shown ?? {};
+  const far = (shot.far ?? 2000) * 0.98;
+  const high = camera.isOrthographicCamera ? shot.height / 2 : (far * Math.tan(((shot.fov ?? 50) * Math.PI) / 360)) / (shot.zoom ?? 1);
+  mesh.matrixWorld.makeScale(high * view.aspect, high, 1).setPosition(shot.x ?? 0, shot.y ?? 0, -far).premultiply(camera.matrixWorld);
+  showObject(mesh, view);
+}
+
 function sendScene(view, light) {
   const { scene, camera, renderer } = view;
   const { background, environment, fog } = scene;
   const { above, below, sun } = light;
-  let back = renderer._clear;
+  let back = view.back;
+  let alpha = view.alpha;
   let picture;
+  let whole;
+  if (background) alpha = 1;
   if (background?.isColor) back = background;
   else if (isPanorama(background) && background.image?.file) picture = background.image.file;
-  else if (background?._around) back = background._around;
-  else if (background?.isTexture && !isPanorama(background)) {
-    hint("a flat image or a cube cannot be the background yet. An image of a whole sky can, with `texture.mapping = THREE.EquirectangularReflectionMapping`");
-  }
+  else if (background?.isCubeTexture || isPanorama(background)) {
+    whole = skyOf(background);
+    if (whole === undefined && background._around) back = background._around;
+  } else if (background?._around) back = background._around;
+  else if (background?.isTexture) showBackdrop(background, view);
+  if (environment?.isCubeTexture) skyOf(environment);
   let around;
   let edge;
   if (environment) {
@@ -612,7 +758,7 @@ function sendScene(view, light) {
     // Mirrors show that the light comes from above.
     edge = new Color().copy(around).multiplyScalar(0.45);
   }
-  camera.updateWorldMatrix(true, false);
+  camera.updateWorldMatrix?.(true, false);
   const shot = camera._shown ?? {};
   const matrix = camera.matrixWorld.clone();
   const fields = { near: shot.near, far: shot.far };
@@ -627,10 +773,10 @@ function sendScene(view, light) {
     fields.shadow_distance = Math.round(Math.min(300, Math.max(8, camera.isOrthographicCamera ? (shot.far ?? 100) : Math.min(away, 100) + sun.far * 0.7)));
   }
   Object.assign(fields, {
-    sky: picture !== undefined || view.sky !== null, background: flat(back), picture,
-    exposure: renderer.toneMapping === NoToneMapping ? 1 : renderer.toneMappingExposure,
-    film: renderer.toneMapping !== NoToneMapping, mirrored: environment ? 1 : 0, around: around && flat(around), horizon: edge && flat(edge), above: flat(above), below: flat(below),
-    ...renderer._effects,
+    sky: picture !== undefined || whole !== undefined || view.sky !== null, background: flat(back), picture, whole,
+    sky_light: scene.backgroundIntensity ?? 1,
+    exposure: view.film ? renderer.toneMappingExposure : 1, film: view.film, mirrored: environment ? 1 : 0, around: around && flat(around), horizon: edge && flat(edge), above: flat(above), below: flat(below),
+    ...(view.layer === SCREEN ? renderer._effects : {}),
   });
   if (view.sky) {
     // Blue at noon, orange close to the horizon, dark below it.
@@ -643,60 +789,156 @@ function sendScene(view, light) {
   }
   if (fog?.isFogExp2) Object.assign(fields, { fog: flat(fog.color), density: fog.density, squared: true });
   else if (fog) Object.assign(fields, { fog: flat(fog.color), fog_near: fog.near, fog_far: fog.far });
-  const now = `${Object.values(fields).join()}|${matrix.elements.join()}`;
-  if (now === last.scene) return;
-  last.scene = now;
-  command("scene", { ...fields, camera: matrix.elements });
+  if (view.target) {
+    command("picture", { ...fields, camera: matrix.elements, id: view.target, layer: view.layer, alpha });
+    return;
+  }
+  const was = lastOf(view.layer);
+  const now = `${Object.values(fields).join()}|${matrix.elements.join()}|${view.order}`;
+  if (now === was.scene) return;
+  was.scene = now;
+  command(view.layer === SCREEN ? "scene" : "over", { ...fields, camera: matrix.elements, layer: view.layer, order: view.order });
 }
 
 // ------------------------------------------------------------------- picture
 
-function sync() {
-  if (!drawn) {
-    if (last.scene) round++;
-    return;
+/** Calls `see` with everything in a scene that this camera shows. */
+function walk(scene, camera, see) {
+  const seen = camera.layers.mask;
+  const look = (object) => {
+    if (object.visible === false) return;
+    if (object.layers.mask & seen) see(object);
+    const { children } = object;
+    if (children.length) for (let i = 0; i < children.length; i++) look(children[i]);
+  };
+  look(scene);
+}
+
+/** Shows an object in a drawing, or notes that it gives light. */
+function use(object, view, lights) {
+  if (object.isMesh && !object.isSky) showObject(object, view);
+  else if (object.isLOD) { if (object.autoUpdate && view.stays) object.update(view.camera); }
+  else if (object.isLight) lights.push(object);
+  else if (object.isSky) view.sky = object;
+  else if (object.isLine || object.isPoints || object.isSprite) showObject(object, view);
+}
+
+/** The layer of a drawing, or none while all of them are taken. */
+function layerOf(key) {
+  let known = layers.get(key);
+  if (!known) {
+    if (layers.size >= MOST_LAYERS - 1) {
+      const idle = [...layers].filter(([other, one]) => one.used < round && !shots.has(other));
+      if (!idle.length) return 0;
+      freeLayer(idle.sort((a, b) => a[1].used - b[1].used)[0][0]);
+    }
+    const taken = new Set([...layers.values()].map((one) => one.layer));
+    let layer = SCREEN;
+    while (layer === SCREEN || taken.has(layer)) layer = (layer << 1) >>> 0;
+    layers.set(key, (known = { layer, used: round }));
   }
-  const { scenes, camera, renderer } = drawn;
+  known.used = round;
+  return known.layer;
+}
+
+function freeLayer(key) {
+  const { layer } = layers.get(key);
+  layers.delete(key);
+  last.delete(layer);
+  others.get(key)?.forEach(forgetParts);
+  others.delete(key);
+  command("free", layer);
+}
+
+/** Draws what the page wants to have in its render targets. */
+function drawShots() {
+  if (![...shots.values()].some((shot) => shot.sent)) {
+    if (!shots.size) return;
+  } else {
+    // They stay until everything in them was loaded.
+    const waiting = new Set(command("pictures"));
+    for (const [target, shot] of shots) if (shot.sent && !waiting.has(shot.layer)) shots.delete(target);
+  }
+  for (const [target, shot] of shots) {
+    shot.layer = layerOf(target);
+    if (!shot.layer) continue;
+    const lights = [];
+    const view = { ...shot, key: target, aspect: target.width / target.height, info: { calls: 0, triangles: 0 }, sky: null, stays: false };
+    for (const object of shot.objects) use(object, view, lights);
+    if (shot.sent) {
+      if (view.scene.background?.isTexture) showBackdropAgain(view);
+      continue;
+    }
+    shot.sent = true;
+    view.target = targetOf(target);
+    sendScene(view, lightsOf(lights, view));
+  }
+}
+
+function showBackdropAgain(view) {
+  const { background } = view.scene;
+  if (!background.isCubeTexture && !isPanorama(background) && !background._around) showBackdrop(background, view);
+}
+
+function drawScreen() {
+  const { scenes, camera, renderer, overlays } = drawn;
   drawn = null;
-  round++;
   boss ??= renderer._owner;
   const shadows = renderer.shadowMap.enabled;
   const info = { calls: 0, triangles: 0 };
-  const lights = [];
-  let sky = null;
-  for (const scene of scenes) {
-    const view = { scene, camera, renderer, shadows, info };
-    const seen = camera.layers.mask;
-    const look = (object) => {
-      if (object.visible === false) return;
-      if (object.layers.mask & seen) {
-        if (object.isMesh && !object.isSky) showObject(object, view);
-        else if (object.isLOD) { if (object.autoUpdate) object.update(camera); }
-        else if (object.isLight) lights.push(object);
-        else if (object.isSky) sky = object;
-        else if (object.isLine || object.isPoints || object.isSprite) showObject(object, view);
-      }
-      const { children } = object;
-      if (children.length) for (let i = 0; i < children.length; i++) look(children[i]);
-    };
-    look(scene);
-  }
-  const view = { scene: scenes[0], camera, renderer, shadows, info, sky };
-  sendScene(view, lightsOf(lights, view));
+  const film = renderer.toneMapping !== NoToneMapping;
+  const usual = { renderer, shadows, info, film, back: renderer._clear, alpha: 1, sky: null, stays: true, aspect: renderer._size.x / renderer._size.y };
+  const draw = (scenes, camera, layer, order) => {
+    const lights = [];
+    const view = { ...usual, scene: scenes[0], camera, layer, order };
+    for (const scene of scenes) {
+      view.scene = scene;
+      view.over = scene.overrideMaterial;
+      walk(scene, camera, (object) => use(object, view, lights));
+    }
+    view.scene = scenes[0];
+    sendScene(view, lightsOf(lights, view));
+  };
+  draw(scenes, camera, SCREEN, 1);
+  overlays.forEach(({ scene, camera }, i) => {
+    const layer = layerOf(`over ${i}`);
+    if (layer) draw([scene], camera, layer, i + 2);
+  });
+  for (let i = overlays.length; layers.has(`over ${i}`); i++) freeLayer(`over ${i}`);
+  Object.assign(renderer.info.render, { ...info, frame: round });
+}
 
-  for (const record of records.values()) {
-    const hidden = record.seen !== round;
-    if (hidden === record.hidden) continue;
-    record.hidden = hidden;
-    for (const part of record.parts) {
-      flags.ids.push(part.id);
-      flags.values.push(hidden || part.hidden ? 0 : 1);
+function sync() {
+  if (!drawn && !shots.size) {
+    if (last.get(SCREEN)?.scene) round++;
+    return;
+  }
+  round++;
+  const isNew = drawn !== null;
+  const { renderer } = drawn ?? shots.values().next().value;
+  drawShots();
+  if (isNew) drawScreen();
+
+  for (const known of allRecords()) {
+    for (const record of known.values()) {
+      if (isNew && record.stayed !== round) record.base = 0;
+      if (record.shot !== round) record.extra = 0;
+      const now = (record.base | record.extra) >>> 0;
+      if (now === record.layers && !record.changed) continue;
+      record.layers = now;
+      record.changed = false;
+      for (const part of record.parts) {
+        const wanted = part.hidden ? 0 : now;
+        if (part.layers === wanted) continue;
+        part.layers = wanted;
+        flags.ids.push(part.id);
+        flags.values.push(wanted);
+      }
     }
   }
   if (places.ids.length) pour(PLACES, [Uint32Array.from(places.ids), Float32Array.from(places.matrices)]);
   if (flags.ids.length) pour(VISIBLE, [Uint32Array.from(flags.ids), Uint32Array.from(flags.values)]);
   for (const list of [places.ids, places.matrices, flags.ids, flags.values]) list.length = 0;
-  Object.assign(renderer.info.render, { ...info, frame: round });
   renderer.info.memory.geometries = kept.meshes.size;
   renderer.info.memory.textures = kept.images.size;
   if (round % 120 === 0) sweep();
@@ -707,8 +949,11 @@ page.leave = (owner) => {
   if (boss && owner !== boss) return;
   world++;
   records = new Map();
+  others = new Map();
+  shots = new Map();
+  layers = new Map();
   kept = { meshes: new Set(), images: new Set(), materials: new Set() };
-  last = { lights: "", scene: "" };
+  last = new Map();
   drawn = boss = null;
   shown.canvas = null;
   command("leave");
@@ -744,13 +989,44 @@ export class WebGLRenderer {
     shown.canvas = this.domElement;
   }
   render(scene, camera) {
-    if (this._target) return hint("pictures that are drawn into a texture are not shown yet");
     if (scene.matrixWorldAutoUpdate !== false) scene.updateMatrixWorld();
     if (!camera.parent && camera.matrixWorldAutoUpdate) camera.updateMatrixWorld();
-    if (!drawn) drawn = { scenes: [scene], camera, renderer: this };
-    else if (drawn.scenes.includes(scene)) drawn.camera = camera;
-    else if (drawn.camera === camera) drawn.scenes.push(scene);
-    else hint("a second scene with a camera of its own is not shown. Add its objects to the first camera, and that camera to the scene");
+    const wipes = (this.autoClear && this.autoClearColor) || scene.background?.isColor;
+    const clearedDepth = this._clearedDepth;
+    this._clearedDepth = false;
+    if (this._target) return this._shoot(scene, camera, wipes);
+    if (!drawn || wipes) drawn = { scenes: [scene], camera, renderer: this, overlays: [] };
+    else if (drawn.scenes.includes(scene) && !drawn.overlays.length) drawn.camera = camera;
+    else if (drawn.camera === camera && !clearedDepth && !drawn.overlays.length) drawn.scenes.push(scene);
+    else drawn.overlays.push({ scene, camera });
+  }
+  /** Notes what goes into a render target. The page may hide or change some of it
+   * right after that. */
+  _shoot(scene, camera, wipes) {
+    const target = this._target;
+    if (target.isWebGLCubeRenderTarget) return hint("surroundings that are drawn into a cube are not shown. Smooth things mirror the sky of the engine");
+    camera.updateWorldMatrix(true, false);
+    const objects = [];
+    walk(scene, camera, (object) => {
+      if (object.isLOD && object.autoUpdate) object.update(camera);
+      objects.push(object);
+    });
+    const known = shots.get(target);
+    if (known && !known.sent && !wipes) {
+      known.objects.push(...objects);
+      return;
+    }
+    const { background, environment, fog, environmentIntensity, backgroundIntensity } = scene;
+    const { isOrthographicCamera, isPerspectiveCamera, zoom } = camera;
+    shots.set(target, {
+      objects, renderer: this, shadows: this.shadowMap.enabled, film: false, back: this._clear.clone(), alpha: this._alpha,
+      over: scene.overrideMaterial, sent: false,
+      scene: { background: background?.isColor ? background.clone() : background, environment, fog, environmentIntensity, backgroundIntensity },
+      camera: {
+        isOrthographicCamera, isPerspectiveCamera, zoom, _shown: { ...camera._shown }, matrixWorld: camera.matrixWorld.clone(),
+        matrixWorldInverse: camera.matrixWorldInverse.clone(), layers: camera.layers,
+      },
+    });
   }
   async renderAsync(scene, camera) { this.render(scene, camera); }
   async init() { return this; }
@@ -787,13 +1063,21 @@ export class WebGLRenderer {
   getClearColor(to) { return to.copy(this._clear); }
   setClearAlpha(alpha) { this._alpha = alpha; }
   getClearAlpha() { return this._alpha; }
-  clear() {}
-  clearColor() {}
-  clearDepth() {}
+  clear(color = true) {
+    if (this._target) shots.delete(this._target);
+    else if (color) drawn = null;
+    else this._clearedDepth = true;
+  }
+  clearColor() { this.clear(); }
+  clearDepth() { this._clearedDepth = true; }
   clearStencil() {}
   setRenderTarget(target = null) { this._target = target; }
   getRenderTarget() { return this._target; }
-  readRenderTargetPixels() {}
+  readRenderTargetPixels() { hint("pixels of a render target cannot be read. Show its texture on something, or paint into a canvas"); }
+  async readRenderTargetPixelsAsync(target, x, y, width, height, pixels) {
+    this.readRenderTargetPixels();
+    return pixels;
+  }
   copyFramebufferToTexture() {}
   initTexture() {}
   resetState() {}

@@ -1372,13 +1372,19 @@ its vectors.
 ## What works
 
 - **Scenes**: groups, meshes, `InstancedMesh`, lines, points, sprites, LOD,
-  fog, and a color or an image of a whole sky as the background
+  fog, and as the background a color, an image, an image of a whole sky or six
+  images (`CubeTexture`)
 - **Shapes**: all ready-made ones, extruded and turned ones, tubes, and your own
   `BufferGeometry`
 - **Materials**: Basic, Lambert, Phong, Standard, Physical, Toon and Normal, with
   images, vertex colors and wireframes
-- **Images**: files of the project, `DataTexture`, and `CanvasTexture` with
-  rectangles, circles, paths and color gradients
+- **Images**: files of the project, `DataTexture`, `CanvasTexture`, and textures
+  that are moved, repeated and turned
+- **Canvases**: everything of a 2D context, such as text, lines, pictures, shadows,
+  clips, filters and all ways to mix colors
+- **Pictures drawn into textures** with `WebGLRenderTarget`, for screens, mirrors
+  and portals, and more cameras on top of the first one (`autoClear = false`)
+- **Order**: `renderOrder` and `depthTest: false`
 - **Light**: ambient, hemisphere, directional, point and spot lights, and shadows
 - **Movement**: `AnimationMixer`, clips, characters with bones, and curves
 - **Clicks and touches**: `Raycaster`, and events for mouse, fingers and keys
@@ -1389,6 +1395,32 @@ its vectors.
 
 Files are looked for in the project: `loader.load("models/hero.glb")` is
 `models/hero.glb` in its folder.
+
+## Text in canvases
+
+Canvases first look for a font among the files of the project, by its name: a file
+"Bangers-Regular.ttf" is `"32px Bangers"`. Then they take a font of the computer.
+**Browsers do not lend their fonts** to the engine, so there everything else is
+written in the engine's own font. Put every font you want into the project.
+
+Emojis have no colors.
+
+## Pictures drawn into textures
+
+```js
+const target = new THREE.WebGLRenderTarget(512, 256, { samples: 4 });
+screen.material.map = target.texture;
+
+renderer.setRenderTarget(target);
+renderer.render(scene, cameraOnTheWall);
+renderer.setRenderTarget(null);
+renderer.render(scene, camera);
+```
+
+What is hidden or on another layer when `render` is called is not in that picture.
+Things can only be in one place, though: if you move one between two calls, both
+show where it was last. A picture drawn a single time waits until everything
+in it is loaded. Pages cannot read its pixels or a `depthTexture`.
 
 ## What is different
 
@@ -1401,8 +1433,8 @@ The editor's console says so when a page uses something that has no effect here.
 - **One sun.** Only one `DirectionalLight` has a direction and casts shadows. Of
   the lamps, the eight nearest to the camera give light, without shadows.
 - **Models** are glTF files, as `.glb` or `.gltf`.
-- **Pictures drawn into a texture**, skies of six images, text in a canvas and
-  turned textures are missing. So are all effects besides bloom.
+- **Effects** besides bloom are missing. So are `CubeCamera`, clipping planes, and
+  drawing into only a part of the screen with `setViewport` or `setScissor`.
 - **Things from npm** do not work, except single files that need only `three`.
 - `fetch` and other ways into the internet do not exist.
 - Colors are a little different where light is very bright.

@@ -688,3 +688,142 @@ fn mirrors_show_what_is_not_on_the_screen() {
         "{middle} instead of {wanted}"
     );
 }
+
+fn material(app: &mut App, material: Material) -> Handle<Material> {
+    app.world.resource_mut::<Assets<Material>>().add(material)
+}
+
+fn spawn_square(app: &mut App, size: f32, material: Handle<Material>, at: Vec3) -> Entity {
+    let mut meshes = app.world.resource_mut::<Assets<Mesh>>();
+    let mesh = meshes.add(Mesh::cuboid(Vec3::new(size, size, 0.1)));
+    let place = Transform::from_translation(at);
+    app.world
+        .spawn((MeshRenderer { mesh, material }, place))
+        .id()
+}
+
+/// A camera that looks at the second layer and draws it into an image, which is
+/// shown on a large square in the middle of the screen.
+fn with_picture(app: &mut App, drawing: Drawing) -> Entity {
+    let image = app
+        .world
+        .resource_mut::<Assets<Image>>()
+        .add(Image::empty(false));
+    let screen = Material {
+        texture: Some(image),
+        transparency: Transparency::Blend,
+        ..plain(Vec3::ONE)
+    };
+    let screen = material(app, screen);
+    spawn_square(app, 6.0, screen, Vec3::ZERO);
+    let camera = Camera {
+        clear: Some(Vec4::ZERO),
+        sky: false,
+        ..Camera::perspective()
+    };
+    let camera = PictureCamera {
+        camera,
+        image,
+        size: (64, 64),
+        drawing,
+        surroundings: None,
+        lines: Vec::new(),
+    };
+    let place = Transform::from_xyz(0.0, 0.0, 10.0).looking_at(Vec3::ZERO, Vec3::Y);
+    app.world.spawn((camera, Layers(2), place)).id()
+}
+
+#[test]
+fn cameras_draw_into_images() {
+    for srgb in [false, true] {
+        let Some(mut renderer) = renderer(srgb) else {
+            return;
+        };
+        let mut app = world(Look::default());
+        with_picture(&mut app, Drawing::Always);
+        let green = material(&mut app, plain(Vec3::new(0.0, 0.5, 0.0)));
+        let only_there = spawn_square(&mut app, 2.0, green, Vec3::ZERO);
+        app.world.entity_mut(only_there).insert(Layers(2));
+        let red = material(&mut app, plain(Vec3::new(1.0, 0.0, 0.0)));
+        spawn_square(&mut app, 9.0, red, Vec3::new(0.0, 0.0, -2.0));
+        let shown = picture(&mut renderer, &mut app);
+        let [red, green, _] = pixel(&shown, SIZE / 2, SIZE / 2);
+        assert!(red < 5 && (green - 188).abs() < 4, "{red} {green}");
+        // The rest of the image is clear.
+        let [red, green, _] = pixel(&shown, SIZE / 2 + 24, SIZE / 2);
+        assert!(red > 250 && green < 5, "{red} {green}");
+    }
+}
+
+#[test]
+fn an_image_can_be_drawn_once() {
+    let Some(mut renderer) = renderer(false) else {
+        return;
+    };
+    let mut app = world(Look::default());
+    let camera = with_picture(&mut app, Drawing::Once);
+    let white = material(&mut app, plain(Vec3::ONE));
+    let thing = spawn_square(&mut app, 2.0, white, Vec3::ZERO);
+    app.world.entity_mut(thing).insert(Layers(2));
+    picture(&mut renderer, &mut app);
+    let drawing = app.world.get::<PictureCamera>(camera).unwrap().drawing;
+    assert_eq!(drawing, Drawing::Done);
+    app.world.despawn(thing);
+    let shown = picture(&mut renderer, &mut app);
+    assert!(pixel(&shown, SIZE / 2, SIZE / 2)[0] > 250);
+}
+
+#[test]
+fn a_picture_can_show_itself() {
+    let Some(mut renderer) = renderer(false) else {
+        return;
+    };
+    let mut app = world(Look::default());
+    let camera = with_picture(&mut app, Drawing::Always);
+    app.world.entity_mut(camera).insert(Layers(1));
+    for _ in 0..3 {
+        picture(&mut renderer, &mut app);
+    }
+}
+
+#[test]
+fn things_on_top_hide_what_is_in_front_of_them() {
+    let Some(mut renderer) = renderer(false) else {
+        return;
+    };
+    let mut app = world(Look::default());
+    let on_top = Material {
+        on_top: true,
+        ..plain(Vec3::X)
+    };
+    let on_top = material(&mut app, on_top);
+    let first = spawn_square(&mut app, 2.0, on_top, Vec3::ZERO);
+    let green = Material {
+        on_top: true,
+        ..plain(Vec3::Y)
+    };
+    let green = material(&mut app, green);
+    spawn_square(&mut app, 2.0, green, Vec3::new(0.0, 0.0, -1.0));
+    let blue = material(&mut app, plain(Vec3::Z));
+    spawn_square(&mut app, 3.0, blue, Vec3::new(0.0, 0.0, 2.0));
+    let shown = picture(&mut renderer, &mut app);
+    assert_eq!(pixel(&shown, SIZE / 2, SIZE / 2), [255, 0, 0]);
+    app.world.entity_mut(first).insert(DrawOrder(-1));
+    let shown = picture(&mut renderer, &mut app);
+    assert_eq!(pixel(&shown, SIZE / 2, SIZE / 2), [0, 255, 0]);
+}
+
+#[test]
+fn images_can_be_turned() {
+    let mut material = Material::lit(Vec4::ONE);
+    material.uv = Vec4::new(2.0, 1.0, 0.0, 0.0);
+    material.turn_images(std::f32::consts::FRAC_PI_2);
+    let place = |uv: Vec2| {
+        Vec2::new(
+            uv.x * material.uv.x + uv.y * material.uv_slant.x + material.uv.z,
+            uv.y * material.uv.y + uv.x * material.uv_slant.y + material.uv.w,
+        )
+    };
+    assert!(place(Vec2::new(0.25, 0.5)).abs_diff_eq(Vec2::splat(0.5), 1e-5));
+    assert!(place(Vec2::new(0.75, 0.5)).abs_diff_eq(Vec2::new(0.5, -0.5), 1e-5));
+}

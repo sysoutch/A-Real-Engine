@@ -27,6 +27,7 @@ pub(super) const FILES: &[(&str, &str)] = &[
     ("engine:three/loaders.js", include_str!("three/loaders.js")),
     ("engine:three/addons.js", include_str!("three/addons.js")),
     ("engine:three/page.js", include_str!("three/page.js")),
+    ("engine:three/canvas.js", include_str!("three/canvas.js")),
 ];
 
 pub(super) fn is_built_in(file: &str) -> bool {
@@ -101,6 +102,7 @@ const LINES: i32 = 4;
 const POINTS: i32 = 5;
 const BONES: i32 = 6;
 const VISIBLE: i32 = 7;
+const SHEET: i32 = 8;
 
 const FLAT: u32 = 1;
 const INSIDE_OUT: u32 = 2;
@@ -111,7 +113,10 @@ struct Thing {
     holder: Entity,
     entity: Entity,
     renderer: Option<MeshRenderer>,
-    visible: bool,
+    /// Which drawings show it, one bit for each. The first is the screen.
+    layers: u32,
+    /// See [`DrawOrder`].
+    order: i32,
     bones: Vec<Entity>,
     /// Casts a shadow.
     shades: bool,
@@ -154,7 +159,14 @@ pub(super) struct Shown {
     lines: HashMap<u32, LineSet>,
     points: HashMap<u32, PointSet>,
     camera: Option<Entity>,
-    lights: Vec<Entity>,
+    /// Cameras whose pictures are drawn on top of the first one's.
+    overlays: HashMap<u32, Entity>,
+    /// Cameras that draw into an image, by its number.
+    pictures: HashMap<u32, Entity>,
+    /// By the layer that they shine on.
+    lights: HashMap<u32, Vec<Entity>>,
+    /// Images that are shown as the sky, with their versions.
+    skies: HashMap<u32, u64>,
     /// What the scene had before.
     before: Option<Environment>,
 }
@@ -241,16 +253,17 @@ pub(super) fn pour(world: &mut World, op: i32, lists: &[Numbers]) -> Result<Data
                     rgba.len()
                 ));
             }
-            let mut image = Image {
-                width,
-                height,
-                rgba: rgba.clone(),
-                nearest: nearest != 0,
+            let rgba = rgba.clone();
+            set_image(world, id, (width, height, rgba), nearest != 0, glows != 0);
+        }
+        // What a canvas shows, which is here already.
+        SHEET => {
+            let &[_, canvas, nearest, glows] = head else {
+                return Err("an image needs a canvas".into());
             };
-            if glows != 0 {
-                clear_dark(&mut image);
+            if let Some(picture) = super::canvas::picture(canvas) {
+                set_image(world, id, picture, nearest != 0, glows != 0);
             }
-            asset(world, images, id, image);
         }
         PLACES => {
             let places = list(1);
@@ -293,7 +306,7 @@ pub(super) fn pour(world: &mut World, op: i32, lists: &[Numbers]) -> Result<Data
         VISIBLE => {
             let flags = list(1);
             for (id, visible) in head.iter().zip(flags.whole()) {
-                show(world, *id, *visible != 0);
+                show(world, *id, *visible);
             }
         }
         _ => return Err("unknown kind of numbers".into()),
@@ -394,6 +407,25 @@ fn smooth_normals(mesh: &mut Mesh) {
     }
 }
 
+fn set_image(
+    world: &mut World,
+    id: u32,
+    (width, height, rgba): (u32, u32, Vec<u8>),
+    nearest: bool,
+    glows: bool,
+) {
+    let mut image = Image {
+        width,
+        height,
+        rgba,
+        nearest,
+    };
+    if glows {
+        clear_dark(&mut image);
+    }
+    asset(world, images, id, image);
+}
+
 fn bone_name(index: usize) -> String {
     format!("bone {index}")
 }
@@ -415,14 +447,14 @@ fn place(world: &mut World, id: u32, matrix: Mat4) {
 }
 
 fn instances(world: &mut World, id: u32, places: &[f32], colors: &[f32]) {
-    let Some((holder, (renderer, shades), whole, mut entities)) =
+    let Some((holder, (renderer, shades, layers, order), whole, mut entities)) =
         shown(world).things.get_mut(&id).map(|thing| {
-            let renderer = thing.renderer.filter(|_| thing.visible);
+            let renderer = thing.renderer.filter(|_| thing.layers != 0);
             thing.places = matrices(places).collect();
             let entities = std::mem::take(&mut thing.instances);
             (
                 thing.holder,
-                (renderer, thing.shades),
+                (renderer, thing.shades, Layers(thing.layers), thing.order),
                 thing.matrix,
                 entities,
             )
@@ -451,6 +483,12 @@ fn instances(world: &mut World, id: u32, places: &[f32], colors: &[f32]) {
                 }
                 if !shades {
                     made.insert(NoShadow);
+                }
+                if layers != Layers::default() {
+                    made.insert(layers);
+                }
+                if order != 0 {
+                    made.insert(DrawOrder(order));
                 }
                 entities.push(made.id());
             }
@@ -548,7 +586,17 @@ pub(super) fn command(world: &mut World, data: &[Data]) -> Result<Data, String> 
             asset(world, materials, fields.id("id").unwrap_or(0), material);
         }
         "scene" => scene(world, &fields),
-        "lights" => lights(world, values),
+        "over" => over(world, &fields),
+        "target" => target(world, &fields)?,
+        "picture" => draw_picture(world, &fields),
+        "pictures" => return Ok(waiting(world)),
+        "cube" => return cube(world, &fields),
+        "free" => ids().for_each(|layer| free(world, layer)),
+        "lights" => {
+            if let Some(Data::Number(layer)) = values.first() {
+                lights(world, *layer as u32, &values[1..]);
+            }
+        }
         "image" => return Ok(image(world, &fields)),
         "surface" => return surface(world, &fields),
         "model" => return model(world, fields.text("file")),
@@ -563,6 +611,12 @@ pub(super) fn command(world: &mut World, data: &[Data]) -> Result<Data, String> 
         }),
         "forget images" => ids().for_each(|id| {
             let mut shown = shown(world);
+            shown.skies.remove(&id);
+            let camera = shown.pictures.remove(&id);
+            if let Some(camera) = camera {
+                world.despawn(camera);
+            }
+            let mut shown = self::shown(world);
             if let Some(handle) = shown.images.remove(&id) {
                 // Images with a name belong to the project.
                 if world.resource::<Assets<Image>>().name(handle).is_none() {
@@ -679,9 +733,13 @@ fn make_thing(world: &mut World, fields: &Fields) -> Result<(), String> {
     };
     let bones = fields.id("bones").unwrap_or(0) as usize;
     let instanced = fields.flag("instanced");
+    let order = fields.number("order", 0.0) as i32;
+    let mut layers = Layers::FIRST;
     if let Some(thing) = shown(world).things.get_mut(&id) {
         thing.renderer = renderer;
         thing.shades = fields.flag("shades");
+        thing.order = order;
+        layers = thing.layers;
         let same = thing.bones.len() == bones;
         apply_renderer(world, id);
         if same {
@@ -708,7 +766,8 @@ fn make_thing(world: &mut World, fields: &Fields) -> Result<(), String> {
         holder,
         entity,
         renderer,
-        visible: true,
+        layers,
+        order,
         shades: fields.flag("shades"),
         bones,
         instanced,
@@ -726,8 +785,8 @@ fn apply_renderer(world: &mut World, id: u32) {
     let Some(thing) = shown.things.get(&id) else {
         return;
     };
-    let renderer = thing.renderer.filter(|_| thing.visible);
-    let shades = thing.shades;
+    let renderer = thing.renderer.filter(|_| thing.layers != 0);
+    let (shades, layers, order) = (thing.shades, Layers(thing.layers), thing.order);
     let mut entities = thing.instances.clone();
     if !thing.instanced {
         entities.push(thing.entity);
@@ -744,13 +803,21 @@ fn apply_renderer(world: &mut World, id: u32) {
             true => entity.remove::<NoShadow>(),
             false => entity.insert(NoShadow),
         };
+        match layers == Layers::default() {
+            true => entity.remove::<Layers>(),
+            false => entity.insert(layers),
+        };
+        match order {
+            0 => entity.remove::<DrawOrder>(),
+            _ => entity.insert(DrawOrder(order)),
+        };
     }
 }
 
-/// Shows or hides a thing.
-fn show(world: &mut World, id: u32, visible: bool) {
+/// Says which drawings show a thing.
+fn show(world: &mut World, id: u32, layers: u32) {
     if let Some(thing) = shown(world).things.get_mut(&id) {
-        thing.visible = visible;
+        thing.layers = layers;
         apply_renderer(world, id);
     }
 }
@@ -802,9 +869,11 @@ fn material(world: &mut World, fields: &Fields) -> Material {
         made.transparency = Transparency::Blend;
     }
     let uv = fields.numbers("uv");
-    if let Ok(uv) = <[f32; 4]>::try_from(uv) {
-        made.uv = uv.into();
+    if let Ok([x, y, across, down, slant_x, slant_y]) = <[f32; 6]>::try_from(uv) {
+        made.uv = Vec4::new(x, y, across, down);
+        made.uv_slant = Vec2::new(slant_x, slant_y);
     }
+    made.on_top = fields.flag("on_top");
     made
 }
 
@@ -814,6 +883,29 @@ fn scene(world: &mut World, fields: &Fields) {
         let before = world.resource::<Environment>().clone();
         shown(world).before = Some(before);
     }
+    // On top of what the scene of the engine shows.
+    let camera = Camera {
+        order: 1,
+        ..camera_of(fields)
+    };
+    let place = FixedMatrix(fields.matrix("camera"));
+    let known = shown(world).camera;
+    match known.and_then(|known| world.get_entity_mut(known).ok()) {
+        Some(mut entity) => {
+            entity.insert((camera, place));
+        }
+        None => {
+            let entity = world.spawn((Generated, camera, place)).id();
+            shown(world).camera = Some(entity);
+        }
+    }
+    let environment = world.resource::<Environment>().clone();
+    let (environment, light) = surroundings(world, fields, environment);
+    world.insert_resource(environment);
+    world.insert_resource(light);
+}
+
+fn camera_of(fields: &Fields) -> Camera {
     let (near, far) = (fields.number("near", 0.1), fields.number("far", 2000.0));
     let projection = match fields.has("height") {
         true => Projection::Orthographic {
@@ -827,28 +919,44 @@ fn scene(world: &mut World, fields: &Fields) {
             far,
         },
     };
-    let sky = fields.flag("sky");
-    let camera = Camera {
+    let alpha = fields.number("alpha", 1.0);
+    Camera {
         projection,
-        // On top of what the scene of the engine shows.
-        order: 1,
-        clear: Some(fields.vector("background").extend(1.0)),
-        sky,
-    };
-    let place = FixedMatrix(fields.matrix("camera"));
-    let known = shown(world).camera;
-    match known.and_then(|known| world.get_entity_mut(known).ok()) {
-        Some(mut entity) => {
-            entity.insert((camera, place));
-        }
-        None => {
-            let entity = world.spawn((Generated, camera, place)).id();
-            shown(world).camera = Some(entity);
-        }
+        order: 0,
+        clear: Some(fields.vector("background").extend(alpha)),
+        sky: fields.flag("sky"),
     }
+}
 
-    let picture = fields.text("picture").to_string();
-    let mut environment = world.resource_mut::<Environment>();
+/// The name of an image that is shown as the sky, which has to have one.
+fn sky_name(world: &mut World, fields: &Fields) -> String {
+    let Some(id) = fields.id("whole") else {
+        return fields.text("picture").to_string();
+    };
+    let name = format!("sky of a page {id}");
+    let Some(&handle) = shown(world).images.get(&id) else {
+        return String::new();
+    };
+    let known = shown(world).skies.get(&id).copied();
+    let mut images = world.resource_mut::<Assets<Image>>();
+    let version = images.version(handle).unwrap_or(0);
+    if known != Some(version) {
+        if let Some(image) = images.get(handle).cloned() {
+            images.add_named(name.clone(), image);
+        }
+        shown(world).skies.insert(id, version);
+    }
+    name
+}
+
+/// The background, the fog and the light from everywhere.
+fn surroundings(
+    world: &mut World,
+    fields: &Fields,
+    mut environment: Environment,
+) -> (Environment, PlainLight) {
+    let sky = fields.flag("sky");
+    let picture = sky_name(world, fields);
     if fields.has("fog") {
         environment.horizon = fields.vector("fog").extend(1.0);
     } else if !sky {
@@ -879,6 +987,11 @@ fn scene(world: &mut World, fields: &Fields) {
         ..Look::preset(LookPreset::Plain)
     };
     environment.skybox.image = picture;
+    environment.skybox.image_brightness = fields.number("sky_light", 1.0);
+    (environment, light_of(fields))
+}
+
+fn light_of(fields: &Fields) -> PlainLight {
     let fog = match (fields.has("fog_far"), fields.flag("squared")) {
         (true, _) => FogShape::Between(
             fields.number("fog_near", 0.0),
@@ -887,17 +1000,181 @@ fn scene(world: &mut World, fields: &Fields) {
         (_, true) => FogShape::Squared,
         _ => FogShape::Usual,
     };
-    world.insert_resource(PlainLight {
+    PlainLight {
         above: fields.vector("above"),
         below: fields.vector("below"),
         fog,
         film: fields.flag("film"),
+    }
+}
+
+/// Another camera on top of the first one, such as for what a player holds.
+fn over(world: &mut World, fields: &Fields) {
+    let Some(layer) = fields.id("layer") else {
+        return;
+    };
+    let camera = Camera {
+        order: fields.number("order", 2.0) as i32,
+        clear: None,
+        sky: false,
+        ..camera_of(fields)
+    };
+    let place = FixedMatrix(fields.matrix("camera"));
+    let parts = (camera, place, Layers(layer), OwnLight(light_of(fields)));
+    let known = shown(world).overlays.get(&layer).copied();
+    match known.and_then(|known| world.get_entity_mut(known).ok()) {
+        Some(mut entity) => {
+            entity.insert(parts);
+        }
+        None => {
+            let entity = world.spawn((Generated, parts)).id();
+            shown(world).overlays.insert(layer, entity);
+        }
+    }
+}
+
+/// An image for a camera to draw into.
+fn target(world: &mut World, fields: &Fields) -> Result<(), String> {
+    let id = fields.id("id").ok_or("this needs an id")?;
+    let image = asset(world, images, id, Image::empty(fields.flag("nearest")));
+    let size = (
+        fields.number("width", 1.0) as u32,
+        fields.number("height", 1.0) as u32,
+    );
+    let camera = PictureCamera {
+        camera: Camera::perspective(),
+        image,
+        size,
+        drawing: Drawing::Done,
+        surroundings: None,
+        lines: Vec::new(),
+    };
+    let old = shown(world).pictures.remove(&id);
+    if let Some(old) = old {
+        world.despawn(old);
+    }
+    let entity = world.spawn((Generated, camera)).id();
+    shown(world).pictures.insert(id, entity);
+    Ok(())
+}
+
+/// Lets a camera draw into its image, once.
+fn draw_picture(world: &mut World, fields: &Fields) {
+    let id = fields.id("id").unwrap_or(0);
+    let Some(entity) = shown(world).pictures.get(&id).copied() else {
+        return;
+    };
+    let environment = world.resource::<Environment>().clone();
+    let around = surroundings(world, fields, environment);
+    let place = FixedMatrix(fields.matrix("camera"));
+    let layers = Layers(fields.id("layer").unwrap_or(0));
+    let Ok(mut entity) = world.get_entity_mut(entity) else {
+        return;
+    };
+    entity.insert((place, layers));
+    if let Some(mut picture) = entity.get_mut::<PictureCamera>() {
+        picture.camera = camera_of(fields);
+        picture.surroundings = Some(Box::new((around.0, Some(around.1))));
+        picture.drawing = Drawing::Once;
+    }
+}
+
+/// The layers of all images that are not drawn yet.
+fn waiting(world: &World) -> Data {
+    let pictures = world.resource::<Shown>().pictures.values();
+    let waiting = pictures.filter_map(|entity| {
+        let picture = world.get::<PictureCamera>(*entity)?;
+        let layers = world.get::<Layers>(*entity)?;
+        (picture.drawing == Drawing::Once).then_some(Data::Number(layers.0.into()))
     });
+    Data::List(waiting.collect())
+}
+
+/// Takes away what was there only for one drawing.
+fn free(world: &mut World, layer: u32) {
+    let mut shown = shown(world);
+    let lights = shown.lights.remove(&layer).unwrap_or_default();
+    let camera = shown.overlays.remove(&layer);
+    for entity in lights.into_iter().chain(camera) {
+        world.despawn(entity);
+    }
+}
+
+/// The largest height of a sky that is made of six images.
+const HIGHEST_SKY: u32 = 2048;
+
+/// Makes one image of a whole sky from six, in the order right, left, above,
+/// below, ahead and behind. Answers with its middle color.
+fn cube(world: &mut World, fields: &Fields) -> Result<Data, String> {
+    let id = fields.id("id").ok_or("this needs an id")?;
+    let known = shown(world);
+    let faces = fields.numbers("faces");
+    let faces = faces.iter().map(|id| known.images.get(&(*id as u32)));
+    let faces: Vec<Handle<Image>> = faces.flatten().copied().collect();
+    let images = world.resource::<Assets<Image>>();
+    let faces = faces.iter().filter_map(|face| images.get(*face));
+    let faces: Vec<&Image> = faces.filter(|image| !image.is_empty()).collect();
+    if faces.len() != 6 {
+        return Ok(Data::Nil);
+    }
+    let height = (faces[0].height * 2).clamp(2, HIGHEST_SKY);
+    let width = height * 2;
+    let mut rgba = Vec::with_capacity((width * height * 4) as usize);
+    let mut sum = Vec3::ZERO;
+    for y in 0..height {
+        let (up, flat) =
+            ((0.5 - (y as f32 + 0.5) / height as f32) * std::f32::consts::PI).sin_cos();
+        for x in 0..width {
+            let turn = ((x as f32 + 0.5) / width as f32 - 0.5) * std::f32::consts::TAU;
+            // Images of cubes are painted as seen from outside.
+            let way = Vec3::new(-turn.sin() * flat, up, -turn.cos() * flat);
+            let color = color_of_cube(&faces, way);
+            sum += Vec3::new(color.x, color.y, color.z).powf(2.2) * flat;
+            rgba.extend(color.to_array().map(|c| (c * 255.0 + 0.5) as u8));
+        }
+    }
+    let image = Image {
+        width,
+        height,
+        rgba,
+        nearest: false,
+    };
+    asset(world, self::images, id, image);
+    let shares = (width * height) as f32 * std::f32::consts::FRAC_2_PI;
+    Ok(Data::Vector(sum / shares))
+}
+
+fn color_of_cube(faces: &[&Image], way: Vec3) -> Vec4 {
+    let far = way.abs();
+    let (face, most, across, down) = if far.x >= far.y && far.x >= far.z {
+        let side = way.x.signum();
+        ((side < 0.0) as usize, far.x, -way.z * side, -way.y)
+    } else if far.y >= far.z {
+        let side = way.y.signum();
+        (2 + (side < 0.0) as usize, far.y, way.x, way.z * side)
+    } else {
+        let side = way.z.signum();
+        (4 + (side < 0.0) as usize, far.z, way.x * side, -way.y)
+    };
+    let image = faces[face];
+    let size = Vec2::new(image.width as f32, image.height as f32);
+    let at = (Vec2::new(across, down) / most * 0.5 + 0.5) * size - 0.5;
+    let at = at.clamp(Vec2::ZERO, size - 1.0);
+    let (low, part) = (at.floor(), at.fract());
+    let pixel = |x: f32, y: f32| {
+        let x = (x as u32).min(image.width - 1);
+        let y = (y as u32).min(image.height - 1);
+        let first = (y * image.width + x) as usize * 4;
+        Vec4::from_array([0, 1, 2, 3].map(|k| f32::from(image.rgba[first + k]) / 255.0))
+    };
+    let row = |y: f32| pixel(low.x, y).lerp(pixel(low.x + 1.0, y), part.x);
+    row(low.y).lerp(row(low.y + 1.0), part.y)
 }
 
 /// The first light is the sun if it shines from one side.
-fn lights(world: &mut World, wanted: &[Data]) {
-    for light in std::mem::take(&mut shown(world).lights) {
+fn lights(world: &mut World, layer: u32, wanted: &[Data]) {
+    let old = shown(world).lights.remove(&layer);
+    for light in old.into_iter().flatten() {
         world.despawn(light);
     }
     for data in wanted {
@@ -907,7 +1184,7 @@ fn lights(world: &mut World, wanted: &[Data]) {
         let fields = Fields(fields);
         let place = FixedMatrix(fields.matrix("matrix"));
         let (color, intensity) = (fields.vector("color"), fields.number("strength", 1.0));
-        let mut entity = world.spawn((Generated, place));
+        let mut entity = world.spawn((Generated, place, Layers(layer)));
         if fields.text("kind") == "sun" {
             entity.insert(DirectionalLight {
                 color,
@@ -928,7 +1205,7 @@ fn lights(world: &mut World, wanted: &[Data]) {
             });
         }
         let entity = entity.id();
-        shown(world).lights.push(entity);
+        shown(world).lights.entry(layer).or_default().push(entity);
     }
 }
 
@@ -967,6 +1244,7 @@ fn is_ready(world: &mut World, file: &str) -> bool {
 }
 
 /// Uses an image of the project. Answers with its size as soon as it is loaded.
+/// With `keep`, canvases can draw it from then on.
 fn image(world: &mut World, fields: &Fields) -> Data {
     let state = |name: &str| map([("state", name.into())]);
     let images = world.resource::<Assets<Image>>();
@@ -1004,8 +1282,18 @@ fn image(world: &mut World, fields: &Fields) -> Data {
             }
         }
     }
+    let picture = match fields.flag("keep") {
+        true => {
+            let image = world.resource::<Assets<Image>>().get(handle);
+            image.map_or(Data::Nil, |image| {
+                Data::Number(super::canvas::keep(image).into())
+            })
+        }
+        false => Data::Nil,
+    };
     map([
         ("state", "ready".into()),
+        ("picture", picture),
         ("name", name.into()),
         ("width", (width as f32).into()),
         ("height", (height as f32).into()),
@@ -1257,7 +1545,9 @@ fn leave(world: &mut World) {
             holder.despawn();
         }
     }
-    for entity in old.lights.into_iter().chain(old.camera) {
+    let cameras = old.overlays.into_values().chain(old.pictures.into_values());
+    let lights = old.lights.into_values().flatten();
+    for entity in lights.chain(cameras).chain(old.camera) {
         if let Ok(entity) = world.get_entity_mut(entity) {
             entity.despawn();
         }
@@ -1302,11 +1592,62 @@ pub(super) fn draw(world: &mut World) {
     if shown.lines.is_empty() && shown.points.is_empty() {
         return;
     }
-    let mut lines = Vec::new();
-    for (id, set) in &shown.lines {
-        let Some(thing) = shown.things.get(id).filter(|thing| thing.visible) else {
+    let lines = lines_on(shown, Layers::FIRST);
+    // Lines and points of images are only needed while one is drawn.
+    let pictures = shown.pictures.values().filter_map(|&entity| {
+        let picture = world.get::<PictureCamera>(entity)?;
+        let layers = world.get::<Layers>(entity)?.0;
+        let place = world.get::<FixedMatrix>(entity)?.0;
+        let drawn = (place, picture.camera.projection, picture.size.1 as f32);
+        (picture.drawing == Drawing::Once).then_some((entity, layers, drawn))
+    });
+    let pictures: Vec<_> = pictures.collect();
+    let lines_of = |(entity, layers, _): &(Entity, u32, _)| (*entity, lines_on(shown, *layers));
+    let picture_lines: Vec<_> = pictures.iter().map(lines_of).collect();
+    let window = world.resource::<WindowState>();
+    let height = window.height as f32 / window.scale_factor.max(0.1);
+    let first = shown.camera.and_then(|camera| {
+        let place = world.get::<FixedMatrix>(camera)?.0;
+        let projection = world.get::<Camera>(camera)?.projection;
+        Some((Layers::FIRST, (place, projection, height)))
+    });
+    // They can only face one camera. The screen comes first.
+    let cameras = pictures.iter().map(|(_, layers, drawn)| (*layers, *drawn));
+    let cameras: Vec<_> = first.into_iter().chain(cameras).collect();
+    let mut made = Vec::new();
+    for (id, set) in &shown.points {
+        let Some(thing) = shown.things.get(id) else {
             continue;
         };
+        let camera = cameras
+            .iter()
+            .find(|(layers, _)| thing.layers & layers != 0);
+        if let Some((_, (camera, projection, height))) = camera {
+            let mesh = point_mesh(set, thing.matrix, *camera, *projection, *height);
+            made.push((set.mesh, mesh));
+        }
+    }
+    world.resource_mut::<Lines>().0.extend(lines);
+    for (entity, lines) in picture_lines {
+        if let Some(mut picture) = world.get_mut::<PictureCamera>(entity) {
+            picture.lines = lines;
+        }
+    }
+    let mut meshes = world.resource_mut::<Assets<Mesh>>();
+    for (handle, mesh) in made {
+        meshes.set(handle, mesh);
+    }
+}
+
+fn lines_on(shown: &Shown, layers: u32) -> Vec<Line> {
+    let mut lines = Vec::new();
+    for (id, set) in &shown.lines {
+        let Some(thing) = shown.things.get(id) else {
+            continue;
+        };
+        if thing.layers & layers == 0 {
+            continue;
+        }
         let color = |at: usize| set.color * set.colors.get(at).copied().unwrap_or(Vec4::ONE);
         for (at, ends) in set.points.chunks_exact(2).enumerate() {
             let place = |point| thing.matrix.transform_point3(point);
@@ -1317,26 +1658,7 @@ pub(super) fn draw(world: &mut World) {
             });
         }
     }
-    let camera = shown.camera.and_then(|camera| {
-        let place = world.get::<FixedMatrix>(camera)?.0;
-        Some((place, *world.get::<Camera>(camera)?))
-    });
-    let height = world.resource::<WindowState>();
-    let height = height.height as f32 / height.scale_factor.max(0.1);
-    let mut made = Vec::new();
-    if let Some((camera, about)) = camera {
-        for (id, set) in &shown.points {
-            if let Some(thing) = shown.things.get(id).filter(|thing| thing.visible) {
-                let mesh = point_mesh(set, thing.matrix, camera, about.projection, height);
-                made.push((set.mesh, mesh));
-            }
-        }
-    }
-    world.resource_mut::<Lines>().0.extend(lines);
-    let mut meshes = world.resource_mut::<Assets<Mesh>>();
-    for (handle, mesh) in made {
-        meshes.set(handle, mesh);
-    }
+    lines
 }
 
 /// Squares that face the camera, in the space of the thing they belong to.

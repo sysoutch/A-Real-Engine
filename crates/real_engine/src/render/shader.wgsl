@@ -42,7 +42,7 @@ struct Globals {
     sky_shade: vec4<f32>,     // clouds in the shade, northern lights
     sky_glow: vec4<f32>,      // color around a low sun, strength
     sky_more: vec4<f32>,      // size of the sun, it is a moon, looks into clouds, brightness of the picture
-    sky_image: vec4<f32>,     // how far the picture is turned, 0 to 1
+    sky_image: vec4<f32>,     // how far the picture is turned, 0 to 1; draws into an image
     plants: vec4<f32>,        // how many meters away plants begin to thin out, zero if they never do
     detail: vec4<f32>,        // water and snow: 0 low, 1 medium, 2 high; share of the blades of grass, the picture keeps true light
     presences: array<vec4<f32>, 8>, // position, radius
@@ -65,6 +65,7 @@ struct Material {
     options: vec4<f32>,       // cutout limit, unlit, see-through, has a color image
     outline: vec4<f32>,       // color, width
     uv: vec4<f32>,            // how often images repeat, how far they are moved
+    slant: vec4<f32>,         // turns images: across for down, down for across
 };
 
 @group(0) @binding(0) var<uniform> globals: Globals;
@@ -1063,7 +1064,7 @@ fn swayed(world: vec3<f32>, foot: vec3<f32>) -> vec3<f32> {
 
 // Where a point is on the images of its material.
 fn shown_uv(uv: vec2<f32>) -> vec2<f32> {
-    return uv * material.uv.xy + material.uv.zw;
+    return uv * material.uv.xy + uv.yx * material.slant.xy + material.uv.zw;
 }
 
 fn cutout_depth(v: VertexIn, i: InstanceIn, m: mat4x4<f32>) -> CutoutVaryings {
@@ -4418,6 +4419,10 @@ fn fs_finish(in: SkyVaryings) -> @location(0) vec4<f32> {
     }
     if globals.look_grain.y > 0.5 {
         color = apply_look(color, uv, in.ndc, in.clip.xy);
+    }
+    if globals.sky_image.y > 0.5 {
+        // Images can be clear where nothing is.
+        return vec4<f32>(color, textureSampleLevel(color_texture, color_sampler, uv, 0.0).a);
     }
     return vec4<f32>(color, 1.0);
 }

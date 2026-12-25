@@ -1,5 +1,6 @@
 //! Turns the scene into GPU work.
 
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ops::Range;
 use std::sync::{Arc, Mutex};
@@ -16,6 +17,7 @@ use super::culling::{box_around, join, Frustum, Hidden, Occluder, Piece, MOST_RA
 use super::light_2d::{KeptRays, LightUniform, Lights2d, MAX_LIGHTS, RAYS};
 use super::overlay::OverlayPass;
 use super::own_shader::MAX_VALUES;
+use super::picture::{Copier, Drawn};
 use super::pipelines::{
     Blend, BloomStep, Look, Own, Pipeline, Pipelines, LIGHT, OBJECTS, OCCLUSION, SHADOW,
 };
@@ -125,6 +127,8 @@ struct MaterialUniform {
     outline: Vec4,
     /// How often images repeat, and how far they are moved.
     uv: Vec4,
+    /// X and Y turn and slant images.
+    slant: Vec4,
 }
 
 #[repr(C)]
@@ -155,6 +159,25 @@ pub struct Eye<'a> {
     /// Also mirror what is not in the picture. It is kept for the next picture,
     /// so this is for views that go on, and not for single small ones.
     pub surroundings: bool,
+    /// Which [`Layers`] it sees.
+    pub layers: u32,
+}
+
+/// What the renderer remembers from picture to picture of one camera. Each image
+/// that a camera draws has its own, or they would undo each other's work.
+#[derive(Default)]
+pub(super) struct OfPicture {
+    views: Vec<ViewSlot>,
+    targets: Vec<Targets>,
+    hidden: Hidden,
+    kept: Kept,
+    still_shadows: Option<ShadowMaps>,
+    sun_maps: Option<SunMaps>,
+    kept_rays: Mutex<KeptRays>,
+    shows_around: bool,
+    /// What it was made for.
+    samples: u32,
+    renewed: u64,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -177,6 +200,8 @@ struct Draw {
 
 /// Something that must be drawn back to front.
 struct Blended {
+    /// Comes before the distance: on top of everything, and [`DrawOrder`].
+    order: (bool, i32),
     depth: f32,
     pipeline: Pipeline,
     binding: Binding,
@@ -185,6 +210,8 @@ struct Blended {
 }
 
 struct View {
+    /// Shows the world's [`Lines`].
+    lines: bool,
     camera: Camera,
     /// Where the camera is.
     place: Vec3,
@@ -322,6 +349,7 @@ impl GpuMesh {
 
 /// A model with everything that decides whether and how a camera draws it.
 struct Candidate {
+    order: i32,
     look: Look,
     material: u32,
     variant: u32,
@@ -395,6 +423,9 @@ struct Model {
     shades: bool,
     /// Where its bones start.
     bones: Option<u32>,
+    layers: u32,
+    /// See [`DrawOrder`].
+    order: i32,
     /// The number of the thing it is a part of, and how much that blends.
     object: Vec3,
 }
@@ -590,6 +621,10 @@ type Lights<'a> = (Option<(DirectionalLight, Mat4)>, &'a [Lamp]);
 /// A light with its place and, for a spotlight, where it shines.
 type Lamp = (PointLight, Vec3, Option<(Vec3, SpotCone)>);
 
+fn layers_of(layers: Option<&Layers>) -> u32 {
+    layers.copied().unwrap_or_default().0
+}
+
 /// A body of water in the world.
 struct Water {
     /// Opposite corners of the box around it.
@@ -691,6 +726,16 @@ pub struct Renderer {
     lines: wgpu::Buffer,
     /// One per picture size in use, most recent last.
     targets: Vec<Targets>,
+    /// Images that cameras draw into.
+    pub(super) pictures: HashMap<u32, Drawn>,
+    pub(super) pictures_made: u64,
+    pub(super) copier: Option<Copier>,
+    /// It draws into one of them now.
+    pub(super) is_picture: bool,
+    /// Something in the last picture is not loaded yet.
+    pub(super) lacks: bool,
+    /// Goes up when what views refer to was replaced.
+    renewed: u64,
 }
 
 /// Enough for the editor's views, without keeping every size of a window that
@@ -1048,6 +1093,12 @@ impl Renderer {
             bones,
             lines,
             targets: Vec::new(),
+            pictures: HashMap::new(),
+            pictures_made: 0,
+            copier: None,
+            is_picture: false,
+            lacks: false,
+            renewed: 0,
         }
     }
 
@@ -1056,6 +1107,7 @@ impl Renderer {
     /// While a browser still translates what the picture needs, `target` stays as
     /// it is and [`Self::is_waiting`] is true.
     pub fn render(&mut self, world: &mut World, target: &wgpu::TextureView, size: (u32, u32)) {
+        self.draw_pictures(world);
         self.draw_around(world, false);
         self.render_from(world, target, size, None);
     }
@@ -1097,12 +1149,47 @@ impl Renderer {
         eye: &Eye,
     ) {
         if eye.surroundings {
+            self.draw_pictures(world);
             self.draw_around(world, false);
         }
         self.render_from(world, target, size, Some(eye));
     }
 
-    fn render_from(
+    /// Exchanges what is remembered of the screen with that of another picture.
+    pub(super) fn swap_picture(&mut self, own: &mut OfPicture) {
+        use std::mem::swap;
+        swap(&mut self.views, &mut own.views);
+        swap(&mut self.targets, &mut own.targets);
+        swap(&mut self.hidden, &mut own.hidden);
+        swap(&mut self.kept, &mut own.kept);
+        swap(&mut self.still_shadows, &mut own.still_shadows);
+        swap(&mut self.sun_maps, &mut own.sun_maps);
+        swap(&mut self.kept_rays, &mut own.kept_rays);
+        swap(&mut self.shows_around, &mut own.shows_around);
+        let (samples, renewed) = (own.samples, own.renewed);
+        (own.samples, own.renewed) = (self.samples, self.renewed);
+        if samples != self.samples {
+            self.targets.clear();
+        }
+        if renewed != self.renewed {
+            self.views.clear();
+        }
+    }
+
+    pub(super) fn forget_image(&mut self, index: u32) {
+        self.images.retain(|(image, _), _| *image != index);
+    }
+
+    /// Counts what an image cost together with the picture on the screen.
+    pub(super) fn add_stats(&mut self, stats: &FrameStats) {
+        let all = &mut self.around_stats;
+        all.draws += stats.draws;
+        all.objects += stats.objects;
+        all.triangles += stats.triangles;
+        all.passes += stats.passes;
+    }
+
+    pub(super) fn render_from(
         &mut self,
         world: &mut World,
         target: &wgpu::TextureView,
@@ -1171,6 +1258,7 @@ impl Renderer {
             .resource::<Lines>()
             .0
             .iter()
+            .filter(|_| !self.is_picture)
             .chain(eye.map_or(&[][..], |eye| eye.lines))
             .flat_map(|line| [(line.from, line.color), (line.to, line.color)])
             .map(|(position, color)| LineVertex {
@@ -1616,7 +1704,7 @@ impl Renderer {
                             for draw in &view.blended {
                                 self.draw(&mut pass, draw, draw.pipeline);
                             }
-                            if !lines.is_empty() {
+                            if !lines.is_empty() && view.lines {
                                 pass.set_pipeline(self.pipelines.get(Pipeline::Lines));
                                 pass.set_vertex_buffer(0, self.lines.slice(..));
                                 pass.draw(0..lines.len() as u32, 0..1);
@@ -1825,6 +1913,7 @@ impl Renderer {
 
     /// The groups of all views have to read other pictures from now on.
     fn renew_groups(&mut self) {
+        self.renewed += 1;
         for view in &mut self.views {
             view.main = None;
         }
@@ -1844,6 +1933,7 @@ impl Renderer {
             transform,
             lines: &[],
             surroundings: false,
+            layers: Layers::FIRST,
         };
         let size = (around.pixels, around.pixels);
         let (mut instances, mut bones) = (Vec::new(), Vec::new());
@@ -2135,6 +2225,7 @@ impl Renderer {
             self.kept.forget();
             // They refer to the old maps.
             self.views.clear();
+            self.renewed += 1;
             self.forget_around_slot();
         }
     }
@@ -2358,27 +2449,49 @@ impl Renderer {
         instances: &mut Vec<Instance>,
         bones: &mut Vec<Vec4>,
     ) -> Vec<View> {
-        let mut cameras: Vec<(Camera, Mat4)> = match eye {
-            Some(eye) => vec![(eye.camera, eye.transform)],
+        // With its own light, and which layers it sees.
+        let mut cameras: Vec<(Camera, Mat4, Option<PlainLight>, u32)> = match eye {
+            Some(eye) => vec![(eye.camera, eye.transform, None, eye.layers)],
             None => world
-                .query::<(&Camera, &GlobalTransform)>()
+                .query::<(
+                    &Camera,
+                    &GlobalTransform,
+                    Option<&OwnLight>,
+                    Option<&Layers>,
+                )>()
                 .iter(world)
-                .map(|(camera, transform)| (*camera, transform.0))
+                .map(|(camera, transform, light, layers)| {
+                    (
+                        *camera,
+                        transform.0,
+                        light.map(|light| light.0),
+                        layers_of(layers),
+                    )
+                })
                 .collect(),
         };
-        cameras.sort_by_key(|(camera, _)| camera.order);
-        let sun = world
-            .query::<(&DirectionalLight, &GlobalTransform)>()
+        cameras.sort_by_key(|(camera, ..)| camera.order);
+        let seen_layers = cameras.iter().fold(0, |all, (.., layers)| all | layers);
+        // Lights without layers shine for every camera.
+        let shines_for = |layers: Option<&Layers>| layers.map_or(!0, |layers| layers.0);
+        let suns: Vec<_> = world
+            .query::<(&DirectionalLight, &GlobalTransform, Option<&Layers>)>()
             .iter(world)
-            .next()
-            .map(|(light, transform)| (*light, transform.0));
-        let points: Vec<Lamp> = world
-            .query::<(&PointLight, &GlobalTransform, Option<&SpotCone>)>()
+            .map(|(light, transform, layers)| ((*light, transform.0), shines_for(layers)))
+            .collect();
+        let lamps: Vec<(Lamp, u32)> = world
+            .query::<(
+                &PointLight,
+                &GlobalTransform,
+                Option<&SpotCone>,
+                Option<&Layers>,
+            )>()
             .iter(world)
-            .map(|(light, transform, cone)| {
+            .map(|(light, transform, cone, layers)| {
                 let ahead = -transform.0.z_axis.truncate().normalize_or(Vec3::Z);
                 let cone = cone.map(|cone| (ahead, *cone));
-                (*light, transform.translation(), cone)
+                let lamp = (*light, transform.translation(), cone);
+                (lamp, shines_for(layers))
             })
             .collect();
         let mut skinned = Vec::new();
@@ -2392,10 +2505,25 @@ impl Renderer {
             Option<&'a ShaderValues>,
             Option<&'a Tint>,
             Option<&'a NoShadow>,
+            Option<&'a Layers>,
+            Option<&'a DrawOrder>,
         );
-        for (entity, renderer, low_poly, transform, bones, values, tint, no_shadow) in
-            world.query::<Shown>().iter(world)
+        for (
+            entity,
+            renderer,
+            low_poly,
+            transform,
+            bones,
+            values,
+            tint,
+            no_shadow,
+            layers,
+            order,
+        ) in world.query::<Shown>().iter(world)
         {
+            if layers_of(layers) & seen_layers == 0 {
+                continue;
+            }
             if let Some(bones) = bones {
                 skinned.push((models.len(), bones.entities.clone()));
             }
@@ -2408,6 +2536,8 @@ impl Renderer {
                 tint: tint.map_or(Vec4::ONE, |tint| tint.0),
                 shades: no_shadow.is_none(),
                 bones: None,
+                layers: layers_of(layers),
+                order: order.map_or(0, |order| order.0),
                 object: object_of(world, entity, bones.is_some()),
             });
         }
@@ -2416,14 +2546,15 @@ impl Renderer {
             .iter(world)
             .map(|(presence, transform)| transform.translation().extend(presence.radius.max(0.01)))
             .collect();
-        let mut sprites: Vec<(Sprite, Mat4)> = world
-            .query::<(&Sprite, &GlobalTransform)>()
+        let mut sprites: Vec<(Sprite, Mat4, u32)> = world
+            .query::<(&Sprite, &GlobalTransform, Option<&Layers>)>()
             .iter(world)
-            .map(|(sprite, transform)| (*sprite, transform.0))
+            .map(|(sprite, transform, layers)| (*sprite, transform.0, layers_of(layers)))
+            .filter(|(.., layers)| layers & seen_layers != 0)
             .collect();
         if world.get_resource::<ArtStyle>() == Some(&ArtStyle::PixelArt) {
             if let Some(pixels) = world.get_resource::<PixelImages>() {
-                for (sprite, _) in &mut sprites {
+                for (sprite, ..) in &mut sprites {
                     let other = sprite.image.and_then(|image| pixels.get(image));
                     sprite.image = other.or(sprite.image);
                 }
@@ -2492,7 +2623,7 @@ impl Renderer {
                 }
             }
         }
-        for (sprite, _) in &sprites {
+        for (sprite, ..) in &sprites {
             self.prepare_sprite(world, sprite.image.map(|image| image.index));
         }
         for billboard in billboards {
@@ -2547,12 +2678,21 @@ impl Renderer {
         }
         let hiding = !around && culling.hidden && !see_through && hidden.is_worth_it();
         let plain_light = world.contains_resource::<PlainLight>();
+        let meshes = world.resource::<Assets<Mesh>>();
+        let lacks = Cell::new(false);
+        // Images are often drawn once, or from ever new places.
+        let keeps_shadows = culling.shadows && !self.is_picture;
         let mut missing: BTreeSet<u32> = BTreeSet::new();
         let mut sun_maps = None;
         let views = cameras
             .iter()
             .enumerate()
-            .map(|(index, (camera, transform))| {
+            .map(|(index, (camera, transform, own_light, sees))| {
+                let shines = |layers: &u32| layers & sees != 0;
+                let sun = suns.iter().find(|(_, layers)| shines(layers));
+                let sun = sun.map(|(sun, _)| *sun);
+                let points = lamps.iter().filter(|(_, layers)| shines(layers));
+                let points: Vec<Lamp> = points.map(|(lamp, _)| *lamp).collect();
                 let shadows = (camera.sky || plain_light)
                     && sun.is_some_and(|(light, _)| light.shadows)
                     && quality.part(QualityPart::Shadows) != Detail::Off;
@@ -2576,7 +2716,7 @@ impl Renderer {
                 let mut globals = self.globals(
                     world,
                     size,
-                    (camera, *transform),
+                    (camera, *transform, own_light.as_ref()),
                     (sun, &points),
                     shadows.then_some(&maps),
                     &surroundings,
@@ -2619,7 +2759,8 @@ impl Renderer {
                 let mut glass = false;
                 // What the camera cannot see is left out.
                 let seen = Frustum::new(globals.view_proj);
-                for model in &models {
+                let lacks = &lacks;
+                for model in models.iter().filter(|model| shines(&model.layers)) {
                     let matrix = &model.matrix;
                     // In the low-poly style, and from where it is asked for,
                     // the lighter version takes the place of the full one.
@@ -2655,6 +2796,10 @@ impl Renderer {
                     }
                     let renderer = &renderer;
                     if !is_there(renderer) {
+                        let mesh = meshes.get(renderer.mesh);
+                        if mesh.is_some_and(|mesh| !mesh.indices.is_empty()) {
+                            lacks.set(true);
+                        }
                         continue;
                     }
                     let Some(material) = materials.get(renderer.material) else {
@@ -2778,10 +2923,10 @@ impl Renderer {
                         radius,
                         scale,
                         shades: model.shades,
+                        order: model.order,
                     });
                 }
 
-                let meshes = world.resource::<Assets<Mesh>>();
                 let hides = !occluders.is_empty()
                     && hidden.draw(globals.view_proj, size, occluders, |mesh| {
                         meshes.versioned(mesh)
@@ -2812,10 +2957,13 @@ impl Renderer {
                         radius,
                         scale,
                         shades,
+                        order: model_order,
                     } = candidate;
                     let matrix = &instance.model;
                     let shape = self.meshes.get(&mesh);
-                    if let (true, Some(shape), false) = (in_view, shape, look.skinned) {
+                    if let (true, Some(shape), false) =
+                        (in_view, shape, look.skinned || look.on_top)
+                    {
                         in_view = !is_hidden(matrix, shape.low, shape.high, room, shape.count / 3);
                     }
                     if shadows && shades && !around && look.shadow().is_some() {
@@ -2841,7 +2989,7 @@ impl Renderer {
                                 number,
                                 // What a shader file does can change all the
                                 // time.
-                                still: culling.shadows
+                                still: keeps_shadows
                                     && !look.skinned
                                     && look.shadow().is_none_or(|shadow| shadow.own().is_none())
                                     && kept.is_still(number),
@@ -2859,6 +3007,7 @@ impl Renderer {
                         let center = self.meshes.get(&mesh).map(|mesh| mesh.center);
                         let center = matrix.transform_point3(center.unwrap_or_default());
                         blended.push(Blended {
+                            order: (look.on_top, model_order),
                             depth: (center - position).dot(forward),
                             pipeline: Pipeline::Mesh(look),
                             binding: Binding::Material(material_index, variant),
@@ -3051,7 +3200,10 @@ impl Renderer {
                     }
                 }
 
-                for (sprite, model) in &sprites {
+                for (sprite, model, layers) in &sprites {
+                    if !shines(layers) {
+                        continue;
+                    }
                     let mut region = sprite.region;
                     if sprite.flip_x {
                         (region.x, region.z) = (region.z, region.x);
@@ -3060,6 +3212,7 @@ impl Renderer {
                         (region.y, region.w) = (region.w, region.y);
                     }
                     blended.push(Blended {
+                        order: (false, 0),
                         depth: (model.w_axis.truncate() - position).dot(forward),
                         pipeline: Pipeline::Sprite,
                         binding: Binding::Image(sprite.image.map(|image| image.index)),
@@ -3080,6 +3233,7 @@ impl Renderer {
                 let facing = Quat::from_mat4(transform);
                 let perspective = matches!(camera.projection, Projection::Perspective { .. });
                 let mut soft = false;
+                let billboards = billboards.iter().filter(|_| shines(&Layers::FIRST));
                 for billboard in billboards {
                     let depth = (billboard.position - position).dot(forward);
                     // Right in front of the camera, a single flake would cover
@@ -3111,6 +3265,7 @@ impl Renderer {
                     model.x_axis.w = billboard.soft;
                     model.y_axis.w = if camera.sky { billboard.lit } else { 0.0 };
                     blended.push(Blended {
+                        order: (false, 0),
                         depth,
                         pipeline: Pipeline::Billboard {
                             additive: billboard.additive,
@@ -3146,8 +3301,9 @@ impl Renderer {
                     (kind, image, item.mesh)
                 };
                 blended.sort_by(|a, b| {
-                    b.depth
-                        .total_cmp(&a.depth)
+                    a.order
+                        .cmp(&b.order)
+                        .then_with(|| b.depth.total_cmp(&a.depth))
                         .then_with(|| alike(a).cmp(&alike(b)))
                 });
                 let mut draws: Vec<Draw> = Vec::new();
@@ -3211,6 +3367,7 @@ impl Renderer {
                     sky: camera.sky,
                     shadow_passes,
                     depth,
+                    lines: self.is_picture || shines(&Layers::FIRST),
                     opaque,
                     blended: draws,
                 }
@@ -3219,6 +3376,7 @@ impl Renderer {
         if !around {
             hidden.finish();
         }
+        self.lacks |= lacks.get();
         self.hidden = hidden;
         self.kept = kept;
         self.sun_maps = sun_maps;
@@ -3238,7 +3396,7 @@ impl Renderer {
         &self,
         world: &World,
         size: (u32, u32),
-        (camera, transform): (&Camera, Mat4),
+        (camera, transform, own_light): (&Camera, Mat4, Option<&PlainLight>),
         (sun, points): Lights,
         shadows: Option<&SunMaps>,
         surroundings: &Surroundings,
@@ -3314,7 +3472,7 @@ impl Renderer {
             Some(_) => self.sky.around * skybox.image_brightness,
             None => environment.horizon.truncate(),
         };
-        let plain = world.get_resource::<PlainLight>();
+        let plain = own_light.or(world.get_resource::<PlainLight>());
         // Light from the sky above and from the ground below.
         let (above, below) = match plain {
             Some(plain) => (plain.above, plain.below),
@@ -3429,7 +3587,12 @@ impl Renderer {
                     None => 0.0,
                 },
             ),
-            sky_image: Vec4::new(skybox.image_turn / 360.0, 0.0, 0.0, 0.0),
+            sky_image: Vec4::new(
+                skybox.image_turn / 360.0,
+                self.is_picture as u32 as f32,
+                0.0,
+                0.0,
+            ),
             plants: {
                 // Zoomed in, far plants look as large as near ones. Without
                 // perspective there is no far and near.
@@ -3529,6 +3692,7 @@ impl Renderer {
             self.bones = make_bone_texture(&self.device, height.next_power_of_two());
             // They refer to the old texture.
             self.views.clear();
+            self.renewed += 1;
             self.forget_around_slot();
         }
         self.queue.write_texture(
@@ -3868,9 +4032,7 @@ impl Renderer {
             self.sky.above = average(image, 0.0, 0.4);
             self.sky.around = average(image, 0.42, 0.5);
         }
-        for view in &mut self.views {
-            view.main = None;
-        }
+        self.renew_groups();
         self.forget_around_slot();
     }
 
@@ -3888,10 +4050,24 @@ impl Renderer {
         let Some((image, version)) = world.resource::<Assets<Image>>().shared(index) else {
             return Some(0);
         };
+        let key = (index, purpose);
+        if let Some(picture) = self.pictures.get(&index) {
+            // A camera draws it.
+            let sent = self.images.get(&key).map(|image| image.version);
+            if sent != Some(picture.version) {
+                let image = GpuImage {
+                    version: picture.version,
+                    steps: 0,
+                    view: picture.view.clone(),
+                    nearest: image.nearest,
+                };
+                self.images.insert(key, image);
+            }
+            return Some(picture.version);
+        }
         if image.is_empty() {
             return None;
         }
-        let key = (index, purpose);
         let mut steps = quality_of(world).texture_steps();
         if purpose == Purpose::Picture
             || image.nearest
@@ -4049,6 +4225,7 @@ impl Renderer {
             ),
             outline: material.outline,
             uv: material.uv,
+            slant: material.uv_slant.extend(0.0).extend(0.0),
         };
         let buffer = self.make_uniform(uniform);
         let [a, b, c, d, e, _] = images;
@@ -4817,7 +4994,7 @@ fn to_sun(sun: Option<(DirectionalLight, Mat4)>) -> Vec3 {
     })
 }
 
-fn make_target(
+pub(super) fn make_target(
     device: &wgpu::Device,
     label: &str,
     size: (u32, u32),

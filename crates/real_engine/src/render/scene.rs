@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use bevy_ecs::prelude::*;
 use glam::camera::rh::proj::directx::{orthographic, perspective};
-use glam::{Mat4, Vec2, Vec3, Vec4};
+use glam::{Mat2, Mat4, Vec2, Vec3, Vec4};
 
 use serde::{Deserialize, Serialize};
 
@@ -351,6 +351,12 @@ pub struct Material {
     /// How often its images repeat across and down, and how far they are
     /// moved, as shares of their size.
     pub uv: Vec4,
+    /// What turns and slants its images: how much of the place across counts
+    /// for down, and the other way around. See [`Self::turn_images`].
+    pub uv_slant: Vec2,
+    /// Drawn over everything else, even what is in front of it. For
+    /// [`Surface::Lit`] and [`Surface::Toon`].
+    pub on_top: bool,
 }
 
 /// Surfaces rougher than this mirror nothing. Also in `shader.wgsl`.
@@ -441,7 +447,19 @@ impl Material {
             values: BTreeMap::new(),
             images: BTreeMap::new(),
             uv: Vec4::new(1.0, 1.0, 0.0, 0.0),
+            uv_slant: Vec2::ZERO,
+            on_top: false,
         }
+    }
+
+    /// Turns its images around their middle, counterclockwise, in radians.
+    pub fn turn_images(&mut self, angle: f32) {
+        let turn = Mat2::from_angle(-angle);
+        let across = turn * Vec2::new(self.uv.x, self.uv_slant.y);
+        let down = turn * Vec2::new(self.uv_slant.x, self.uv.y);
+        let at = turn * (Vec2::new(self.uv.z, self.uv.w) - 0.5) + 0.5;
+        self.uv = Vec4::new(across.x, down.y, at.x, at.y);
+        self.uv_slant = Vec2::new(down.x, across.y);
     }
 
     pub fn metallic_roughness(mut self, metallic: f32, roughness: f32) -> Self {
@@ -792,7 +810,7 @@ pub struct NoShadow;
 
 /// Light from everywhere and fog that do not come from the [`Environment`]'s
 /// sky. For worlds with rules of their own, such as those of three.js scripts.
-/// Without this resource the sky decides.
+/// Without this resource the sky decides. See also [`OwnLight`].
 #[derive(Resource, Debug, Clone, Copy, PartialEq)]
 pub struct PlainLight {
     /// Falls on what faces up.
@@ -804,6 +822,10 @@ pub struct PlainLight {
     /// once. Without it, light is shown as it is.
     pub film: bool,
 }
+
+/// The [`PlainLight`] of one [`Camera`], in place of that of the world.
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+pub struct OwnLight(pub PlainLight);
 
 /// How fog grows with the distance. Its color is [`Environment::horizon`].
 #[derive(Debug, Clone, Copy, PartialEq, Default)]

@@ -1546,6 +1546,7 @@ impl Workspace {
             transform,
             lines: &[],
             surroundings: false,
+            layers: Layers::FIRST,
         };
         write_letters(world, &eye, size);
         renderer.render_eye(world, target, size, &eye);
@@ -1587,6 +1588,7 @@ impl Workspace {
             transform: self.camera.transform(),
             lines: &self.lines,
             surroundings: true,
+            layers: Layers::FIRST,
         };
         let live = match &mut self.play {
             Some(play) => &mut play.live,

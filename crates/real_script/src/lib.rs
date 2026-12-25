@@ -32,7 +32,7 @@ pub use crate::api::{Item, Kind, ScriptApi};
 pub use crate::component::merge;
 pub use crate::core::{camera_ray, from_degrees, is_two_d, key_named, world_matrix};
 pub use crate::data::{map, Args, Data, Options};
-pub use crate::js::{signatures, type_definitions, without_types};
+pub use crate::js::{signatures, type_definitions, without_types, PageFonts};
 pub use crate::saves::Saves;
 
 /// A setting that a script offers in the editor.

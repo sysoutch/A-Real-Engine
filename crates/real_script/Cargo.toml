@@ -7,12 +7,15 @@ description = "Game scripts for Real Engine"
 
 [dependencies]
 bevy_ecs.workspace = true
+# Text and shapes in the canvases of pages. Interfaces use the same.
+cosmic-text.workspace = true
 log.workspace = true
 omnilua.workspace = true
 real_engine.workspace = true
 real_scene.workspace = true
 serde.workspace = true
 web-time.workspace = true
+zeno.workspace = true
 
 # C# only runs on computers so far.
 [target.'cfg(any(windows, target_os = "linux", target_os = "macos"))'.dependencies]

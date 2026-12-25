@@ -3538,6 +3538,7 @@ name = "real_script"
 version = "0.4.1"
 dependencies = [
  "bevy_ecs",
+ "cosmic-text",
  "js-sys",
  "libloading",
  "log",
@@ -3548,6 +3549,7 @@ dependencies = [
  "serde",
  "wasm-bindgen",
  "web-time",
+ "zeno",
 ]
 
 [[package]]

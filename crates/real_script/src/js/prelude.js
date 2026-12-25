@@ -495,7 +495,7 @@ function enter(file, code, kind) {
   if (file.startsWith("engine:")) own.$engine = engine;
   // What a page imports is a part of the page, also without three.js in it.
   if (loading.some((other) => other !== PAGE && isOfPage(other))) helpers.add(file);
-  if (file !== PAGE && isOfPage(file)) Object.assign(own, pageOf().names);
+  if (!BEFORE.includes(file) && isOfPage(file)) Object.assign(own, pageOf().names);
   const names = Object.keys(own);
   // Two functions, so that scripts can use the engine's names for their own.
   const start = `(function(${names.join()}){return ${kind}($import,$export,$all){"use strict";`;
@@ -572,6 +572,8 @@ function importFrom(user, wanted, list) {
 // ---------------------------------------------------------- pages, three.js
 
 const PAGE = "engine:three/page.js";
+/** What the page itself is made of, and has to be there before it. */
+const BEFORE = [PAGE, "engine:three/canvas.js"];
 const threes = new Map(); // which files use three.js, directly or not
 /** What stands in for a browser's page. Made when a file needs it. */
 let page = null;
@@ -601,6 +603,7 @@ const engine = {
   api: known,
   vec,
   command: (name, ...values) => ask(ops.three, [name, ...values]),
+  canvas: (name, ...values) => ask(ops.canvas, [name, ...values]),
   pour: (op, lists) => received(pour(op, lists)),
   pull(kind, name, part) {
     const answer = pull(kind, name, part);

@@ -88,6 +88,8 @@ web-time = "1.1"
 # Must match the version egui-wgpu uses.
 wgpu = "30.0"
 winit = "0.30"
+# Turns shapes into pixels. The text of interfaces brings it along already.
+zeno = "0.3.3"
 # Puts the icon into the Windows program files.
 winresource = "0.1.34"
 

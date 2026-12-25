@@ -752,7 +752,12 @@ export class EffectComposer {
     const on = this.passes.filter((pass) => pass.enabled);
     const bloom = on.find((pass) => pass instanceof UnrealBloomPass);
     renderer._effects = bloom ? { bloom: Math.min(2, bloom.strength * 0.5), bloom_from: bloom.threshold } : {};
-    for (const pass of on) if (pass instanceof RenderPass) renderer.render(pass.scene, pass.camera);
+    const { autoClear } = renderer;
+    on.filter((pass) => pass instanceof RenderPass).forEach((pass, i) => {
+      renderer.autoClear = i === 0 || pass.clear;
+      renderer.render(pass.scene, pass.camera);
+    });
+    renderer.autoClear = autoClear;
   }
   setSize() {}
   setPixelRatio() {}

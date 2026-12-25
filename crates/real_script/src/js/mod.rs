@@ -3,6 +3,8 @@
 //! the code is the only part that differs: the browser itself, or QuickJS on
 //! computers. Both offer the same `Host`.
 
+mod canvas;
+mod letters;
 mod lex;
 mod parse;
 #[cfg(test)]
@@ -19,9 +21,11 @@ mod host;
 #[path = "quickjs.rs"]
 mod host;
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashSet};
 use std::ptr::null_mut;
+use std::rc::Rc;
+use std::sync::Arc;
 
 use bevy_ecs::query::QueryState;
 use real_engine::prelude::*;
@@ -36,6 +40,10 @@ use crate::{
 };
 
 pub use self::types::{signatures, type_definitions, without_types};
+
+/// Fonts for text in the canvases of pages, with the names of their files.
+#[derive(Resource, Default)]
+pub struct PageFonts(pub Vec<(String, Arc<Vec<u8>>)>);
 
 const PRELUDE: &str = include_str!("prelude.js");
 
@@ -83,6 +91,7 @@ const REPORT: i32 = -4;
 const LOG: i32 = -5;
 const SEND: i32 = -6;
 const THREE: i32 = -7;
+const CANVAS: i32 = -8;
 
 /// What JavaScript is told once, before any script runs: the functions of the
 /// engine, and the numbers of the internal ones.
@@ -104,6 +113,7 @@ fn introduction(items: &[Item]) -> [Data; 2] {
         ("log", LOG),
         ("send", SEND),
         ("three", THREE),
+        ("canvas", CANVAS),
     ];
     [
         Data::List(items.collect()),
@@ -125,6 +135,10 @@ thread_local! {
 
 /// Everything JavaScript asks the engine for ends up here.
 fn answer(op: i32, data: &[Data]) -> Result<Data, String> {
+    // Drawing into memory needs no world, so promises can do it too.
+    if op == CANVAS {
+        return canvas::command(data);
+    }
     let pointer = LENT.replace(null_mut());
     if pointer.is_null() {
         // Showing something needs no world, so promises can do it too.
@@ -169,10 +183,16 @@ fn with_world<R>(run: impl FnOnce(&mut World) -> Result<R, String>) -> Result<R,
 }
 
 fn pour(op: i32, lists: &[Numbers]) -> Result<Data, String> {
+    if op >= canvas::FIRST_OP {
+        return canvas::pour(op, lists);
+    }
     with_world(|world| three::pour(world, op, lists))
 }
 
 fn pull(kind: &str, name: &str, part: usize) -> Result<Numbers, String> {
+    if kind == "canvas" {
+        return canvas::read(name);
+    }
     with_world(|world| three::pull(world, kind, name, part))
 }
 
@@ -303,6 +323,9 @@ struct Runtime {
     /// Files for a three.js page are on their way, and making something of them
     /// can take longer than a frame.
     is_loading: bool,
+    studio: Rc<RefCell<canvas::Studio>>,
+    /// How many of the [`PageFonts`] pages know already.
+    fonts: usize,
 }
 
 impl Runtime {
@@ -317,12 +340,15 @@ impl Runtime {
             version: world.resource::<ScriptFiles>().version,
             settings: BTreeMap::new(),
             is_loading: false,
+            studio: Rc::default(),
+            fonts: 0,
         })
     }
 
     /// Calls one of the functions at the end of `prelude.js`, and lends the
     /// world to JavaScript meanwhile.
     fn enter(&mut self, world: &mut World, name: &str, data: &[Data]) -> Result<Data, String> {
+        canvas::enter(&self.studio);
         let mut lent = Lent {
             world,
             items: &self.items,
@@ -396,6 +422,12 @@ impl Runtime {
         events: &[ScriptEvent],
     ) -> Result<(), String> {
         self.refresh(world)?;
+        if let Some(fonts) = world.get_resource::<PageFonts>() {
+            for (file, bytes) in fonts.0.iter().skip(self.fonts) {
+                letters::add(file, bytes.clone());
+            }
+            self.fonts = fonts.0.len();
+        }
         let mut gone: Vec<Data> = Vec::new();
         self.known.retain(|&entity| {
             let stays = world.get::<Scripts>(entity).is_some();

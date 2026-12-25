@@ -193,3 +193,207 @@ fn a_page_begins_anew_when_a_file_changes() {
     assert_eq!(notes(&mut app), ["start 1 of 3"]);
     assert_eq!(looks(&mut app), [(24, 0, 0); 3]);
 }
+
+#[test]
+fn canvases_draw_text_pictures_and_clips() {
+    let page = r##"
+        import * as THREE from "three";
+        const canvas = document.createElement("canvas");
+        [canvas.width, canvas.height] = [64, 64];
+        const c = canvas.getContext("2d");
+        const at = (x, y) => [...c.getImageData(x, y, 1, 1).data].join();
+        const inked = () => c.getImageData(0, 0, 64, 64).data.filter((v, i) => i % 4 === 3 && v > 0).length;
+
+        c.font = "bold 32px sans-serif";
+        note(`wide ${c.measureText("WW").width > c.measureText("il").width * 1.5}`);
+        c.fillText("H", 10, 40);
+        note(`text ${inked() > 100}`);
+        c.clearRect(0, 0, 64, 64);
+        note(`empty ${inked()}`);
+
+        c.save();
+        c.beginPath();
+        c.arc(32, 32, 20, 0, 7);
+        c.clip();
+        c.fillStyle = "#ff0000";
+        c.fillRect(0, 0, 64, 64);
+        c.restore();
+        note(`clip ${at(32, 32)} ${at(2, 2)}`);
+
+        const other = document.createElement("canvas");
+        [other.width, other.height] = [8, 8];
+        other.getContext("2d").fillStyle = "blue";
+        other.getContext("2d").fillRect(0, 0, 8, 4);
+        c.translate(32, 32);
+        c.rotate(Math.PI);
+        c.drawImage(other, -8, -8, 16, 16);
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        note(`turned ${at(32, 36)} ${at(32, 28)}`);
+
+        c.globalCompositeOperation = "lighter";
+        c.fillStyle = "rgb(0, 100, 0)";
+        c.fillRect(0, 0, 64, 64);
+        note(`lighter ${at(32, 28)}`);
+        c.globalCompositeOperation = "destination-out";
+        c.fillRect(0, 0, 10, 10);
+        note(`out ${at(5, 5)}`);
+    "##;
+    let (_, notes) = run(page, 1);
+    assert_eq!(
+        notes,
+        [
+            "wide true",
+            "text true",
+            "empty 0",
+            "clip 255,0,0,255 0,0,0,0",
+            "turned 0,0,255,255 255,0,0,255",
+            "lighter 255,100,0,255",
+            "out 0,0,0,0",
+        ]
+    );
+}
+
+#[test]
+fn pages_draw_into_textures() {
+    let page = r#"
+        import * as THREE from "three";
+        const renderer = new THREE.WebGLRenderer();
+        const [scene, other] = [new THREE.Scene(), new THREE.Scene()];
+        const camera = new THREE.PerspectiveCamera();
+        const target = new THREE.WebGLRenderTarget(32, 16);
+        const box = () => new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ map: null }));
+        const screen = box();
+        screen.material.map = target.texture;
+        scene.add(screen);
+        const [both, there] = [box(), box()];
+        both.position.x = 1;
+        there.position.x = 2;
+        scene.add(both);
+        other.add(there, new THREE.PointLight());
+        let frame = 0;
+        (function animate() {
+          requestAnimationFrame(animate);
+          if (frame++ < 2) {
+            renderer.setRenderTarget(target);
+            renderer.render(other, camera);
+            screen.visible = false;
+            renderer.autoClear = false;
+            renderer.render(scene, camera);
+            renderer.autoClear = true;
+            screen.visible = true;
+            renderer.setRenderTarget(null);
+          }
+          renderer.render(scene, camera);
+          if (frame === 5) target.dispose();
+        })();
+    "#;
+    let (mut app, _) = run(page, 1);
+    let seen = |app: &mut App| {
+        let mut all: Vec<_> = app
+            .world
+            .query_filtered::<(&FixedMatrix, Option<&Layers>), With<MeshRenderer>>()
+            .iter(&app.world)
+            .map(|(place, layers)| {
+                (
+                    place.0.w_axis.x as i32,
+                    layers.copied().unwrap_or_default().0,
+                )
+            })
+            .collect();
+        all.sort_unstable();
+        all
+    };
+    assert_eq!(seen(&mut app), [(0, 1), (1, 3), (2, 2)]);
+    let finish = |app: &mut App| {
+        let mut cameras = app.world.query::<&mut PictureCamera>();
+        for mut camera in cameras.iter_mut(&mut app.world) {
+            assert_eq!(camera.size, (32, 16));
+            assert_eq!(camera.drawing, Drawing::Once);
+            camera.drawing = Drawing::Done;
+        }
+    };
+    app.tick(0.1);
+    finish(&mut app);
+    // Things that were only in the image are not shown any more.
+    app.tick(0.1);
+    assert_eq!(seen(&mut app), [(0, 1), (1, 1)]);
+}
+
+#[test]
+fn a_second_camera_draws_on_top() {
+    let page = r#"
+        import * as THREE from "three";
+        const renderer = new THREE.WebGLRenderer();
+        const [scene, hand] = [new THREE.Scene(), new THREE.Scene()];
+        const [camera, own] = [new THREE.PerspectiveCamera(), new THREE.PerspectiveCamera(30)];
+        const mark = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ depthTest: false }));
+        mark.renderOrder = 5;
+        hand.add(mark);
+        let frame = 0;
+        (function animate() {
+          requestAnimationFrame(animate);
+          renderer.autoClear = true;
+          renderer.render(scene, camera);
+          renderer.autoClear = false;
+          renderer.clearDepth();
+          if (frame++ < 2) renderer.render(hand, own);
+        })();
+    "#;
+    let (mut app, _) = run(page, 1);
+    let cameras = |app: &mut App| {
+        let mut cameras = app.world.query::<(&Camera, Option<&Layers>)>();
+        let all = cameras.iter(&app.world);
+        let mut all: Vec<_> = all
+            .map(|(camera, layers)| (camera.order, layers.copied().unwrap_or_default().0))
+            .collect();
+        all.sort_unstable();
+        all
+    };
+    let first = cameras(&mut app);
+    assert!(first.ends_with(&[(1, 1), (2, 2)]), "{first:?}");
+    let mut marks = app.world.query::<(&DrawOrder, &Layers, &MeshRenderer)>();
+    let (order, layers, renderer) = marks.single(&app.world).unwrap();
+    assert_eq!((order.0, layers.0), (5, 2));
+    let material = renderer.material;
+    let materials = app.world.resource::<Assets<Material>>();
+    assert!(materials.get(material).unwrap().on_top);
+    app.tick(0.1);
+    app.tick(0.1);
+    assert!(!cameras(&mut app).contains(&(2, 2)));
+}
+
+#[test]
+fn six_images_become_one_sky() {
+    let page = r##"
+        import * as THREE from "three";
+        const colors = ["#ff0000", "#00ff00", "#0000ff", "#ffff00", "#00ffff", "#ff00ff"];
+        const sides = colors.map((color) => {
+          const canvas = document.createElement("canvas");
+          canvas.width = canvas.height = 16;
+          const c = canvas.getContext("2d");
+          c.fillStyle = color;
+          c.fillRect(0, 0, 16, 16);
+          return canvas;
+        });
+        const scene = new THREE.Scene();
+        scene.background = new THREE.CubeTexture(sides);
+        scene.background.needsUpdate = true;
+        new THREE.WebGLRenderer().render(scene, new THREE.PerspectiveCamera());
+    "##;
+    let (app, _) = run(page, 1);
+    let name = &app.world.resource::<Environment>().skybox.image;
+    let images = app.world.resource::<Assets<Image>>();
+    let sky = images.get(images.find(name).expect("no sky")).unwrap();
+    assert_eq!((sky.width, sky.height), (64, 32));
+    let color = |x: u32, y: u32| {
+        let at = ((y * sky.width + x) * 4) as usize;
+        [sky.rgba[at], sky.rgba[at + 1], sky.rgba[at + 2]]
+    };
+    // Ahead is -Z. three.js shows +X, the first image, on the left.
+    assert_eq!(color(32, 16), [255, 0, 255]);
+    assert_eq!(color(16, 16), [255, 0, 0]);
+    assert_eq!(color(48, 16), [0, 255, 0]);
+    assert_eq!(color(0, 16), [0, 255, 255]);
+    assert_eq!(color(32, 0), [0, 0, 255]);
+    assert_eq!(color(32, 31), [255, 255, 0]);
+}

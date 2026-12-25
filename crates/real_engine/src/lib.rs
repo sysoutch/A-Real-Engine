@@ -31,17 +31,18 @@ pub mod prelude {
     pub use crate::input::{GamepadAxis, GamepadButton, Input, KeyCode, MouseButton};
     pub use crate::render::{
         srgb, ArtStyle, Billboard, Billboards, Camera, Culling, Detail, DirectionalLight,
-        EdgeBlend, Environment, FineGround, FogShape, FrameStats, Image, Light2d, Light2dKind,
-        Line, Lines, Look, LookPreset, LowPoly, Material, Mesh, MeshRenderer, NoShadow,
-        NormalImages, Overlay, OverlayQuad, PathEdge, PathPlaces, PathShape, PixelImages,
-        PlainLight, PointLight, Presence, Projection, Quality, QualityLevel, QualityPart, Road,
-        ShadePattern, Shader, ShaderField, ShaderKind, ShaderValue, ShaderValues, Shadow2d,
-        SimpleMeshes, SkyPreset, Skybox, SnowTrail, SnowTrails, SpareMaterials, SpotCone, Sprite,
-        Surface, TextureSize, Tint, TrailKind, Transparency, Uploads, ViewMode,
+        DrawOrder, Drawing, EdgeBlend, Environment, FineGround, FogShape, FrameStats, Image,
+        Layers, Light2d, Light2dKind, Line, Lines, Look, LookPreset, LowPoly, Material, Mesh,
+        MeshRenderer, NoShadow, NormalImages, Overlay, OverlayQuad, OwnLight, PathEdge, PathPlaces,
+        PathShape, PictureCamera, PixelImages, PlainLight, PointLight, Presence, Projection,
+        Quality, QualityLevel, QualityPart, Road, ShadePattern, Shader, ShaderField, ShaderKind,
+        ShaderValue, ShaderValues, Shadow2d, SimpleMeshes, SkyPreset, Skybox, SnowTrail,
+        SnowTrails, SpareMaterials, SpotCone, Sprite, Surface, TextureSize, Tint, TrailKind,
+        Transparency, Uploads, ViewMode,
     };
     pub use crate::time::Time;
     pub use crate::transform::{FixedMatrix, Generated, GlobalTransform, Transform};
     pub use crate::window::{WindowConfig, WindowState};
     pub use bevy_ecs::prelude::*;
-    pub use glam::{EulerRot, Mat4, Quat, Vec2, Vec3, Vec4};
+    pub use glam::{Affine2, EulerRot, Mat4, Quat, Vec2, Vec3, Vec4};
 }

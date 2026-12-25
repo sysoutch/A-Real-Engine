@@ -1,7 +1,7 @@
 // Loaders for the files of the project, sound, and what stands in for the parts
 // of three.js that only a browser has.
 import { Color, Vector3 } from "./math.js";
-import { Material, Object3D, Texture } from "./core.js";
+import { EventDispatcher, LinearFilter, Material, Object3D, Texture } from "./core.js";
 import { hint, Img, later, playSound, wait } from "./page.js";
 
 const { vec } = $engine;
@@ -110,11 +110,17 @@ export class CubeTexture extends Texture {
   }
 }
 export class CubeTextureLoader extends Loader {
-  load(urls, onLoad) {
-    hint("skies of six images are not shown yet. Use one image of the whole sky with EquirectangularReflectionMapping");
-    const texture = new CubeTexture(urls);
-    texture._around = new Color(0.45, 0.6, 0.8);
-    later(() => onLoad?.(texture));
+  /** The sides in the order right, left, above, below, ahead, behind. */
+  load(urls, onLoad, _, onError) {
+    const texture = new CubeTexture([]);
+    let missing = urls.length;
+    urls.forEach((url, i) => {
+      this._fetch(url, (file) => ["image", { file }], (about) => {
+        texture.image[i] = pictureOf(about);
+        if (--missing === 0) texture.needsUpdate = true;
+        return texture;
+      }, () => { if (missing === 0) onLoad?.(texture); }, onError);
+    });
     return texture;
   }
 }
@@ -148,18 +154,40 @@ export class LightLoader extends Loader {
   setDataType() { return this; }
 }
 
-export class RenderTarget {
+export class RenderTarget extends EventDispatcher {
   constructor(width = 1, height = 1, options = {}) {
-    Object.assign(this, { width, height, isRenderTarget: true, depthBuffer: true, samples: options.samples ?? 0 });
-    this.texture = new Texture();
-    this.textures = [this.texture];
+    super();
+    const { samples = 0, depthBuffer = true, stencilBuffer = false, depthTexture = null, count = 1, ...ways } = options;
+    Object.assign(this, { width, height, depth: 1, isRenderTarget: true, samples, depthBuffer, stencilBuffer, depthTexture });
+    this.scissorTest = false;
+    this.texture = this._texture(ways);
+    this.textures = [this.texture, ...Array.from({ length: count - 1 }, () => new Texture())];
+    if (depthTexture) hint("a `depthTexture` stays empty: how far away things are cannot be read by pages");
+    if (count > 1) hint("only the first texture of a render target is drawn");
   }
-  setSize(width, height) { Object.assign(this, { width, height }); }
-  clone() { return new this.constructor(this.width, this.height); }
-  dispose() {}
+  _texture(ways) {
+    const texture = new Texture({ width: this.width, height: this.height, depth: 1 });
+    for (const name in ways) if (ways[name] !== undefined && name in texture) texture[name] = ways[name];
+    if (!ways.minFilter) texture.minFilter = LinearFilter;
+    return Object.assign(texture, { flipY: false, generateMipmaps: false, isRenderTargetTexture: true, _target: this });
+  }
+  setSize(width, height) {
+    Object.assign(this, { width, height });
+    Object.assign(this.texture.image, { width, height });
+  }
+  clone() { return new this.constructor().copy(this); }
+  copy({ width, height, samples, texture }) {
+    this.samples = samples;
+    this.setSize(width, height);
+    for (const name of ["magFilter", "minFilter", "wrapS", "wrapT", "format", "type", "colorSpace"]) this.texture[name] = texture[name];
+    return this;
+  }
+  dispose() { this.dispatchEvent({ type: "dispose" }); }
 }
 export class WebGLRenderTarget extends RenderTarget {}
+WebGLRenderTarget.prototype.isWebGLRenderTarget = true;
 export class WebGLCubeRenderTarget extends RenderTarget {}
+WebGLCubeRenderTarget.prototype.isWebGLCubeRenderTarget = true;
 export class CubeCamera extends Object3D {
   constructor(near, far, renderTarget) {
     super();
@@ -170,7 +198,7 @@ export class CubeCamera extends Object3D {
 
 export class PMREMGenerator {
   fromScene(scene) {
-    const target = new RenderTarget();
+    const target = { texture: new Texture(), dispose() {} };
     target.texture._around = scene._around ?? (scene.background?.isColor ? scene.background.clone() : new Color(0.6, 0.6, 0.6));
     return target;
   }

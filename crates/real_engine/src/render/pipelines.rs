@@ -53,6 +53,8 @@ pub(super) struct Look {
     /// See-through or with holes, and shows its color without light. Pictures
     /// that keep true light mark those pixels, see [`LIGHT`].
     pub picture: bool,
+    /// Shows through everything that is in front of it.
+    pub on_top: bool,
     pub own: Own,
     /// Plain gray or edges only have programs of their own, so that the
     /// usual look pays nothing for them.
@@ -63,6 +65,7 @@ impl Look {
     pub fn new(material: &Material, own: Own, mirrored: bool, skinned: bool) -> Self {
         let blend = match (material.surface, material.transparency) {
             _ if own == Own::Broken => Blend::None,
+            (Surface::Lit | Surface::Toon, _) if material.on_top => Blend::Alpha,
             (Surface::Water, _) | (Surface::Lit | Surface::Toon, Transparency::Blend) => {
                 Blend::Alpha
             }
@@ -91,6 +94,7 @@ impl Look {
             relief: material.surface == Surface::Ground,
             sketch: false,
             picture: material.surface == Surface::Lit && material.unlit && blend != Blend::None,
+            on_top: material.on_top && blend == Blend::Alpha && own != Own::Broken,
             own,
             view: ViewMode::Material,
         }
@@ -1323,6 +1327,7 @@ impl Pipelines {
                 depth_write_enabled: Some(solid && pipeline != Pipeline::Sky),
                 depth_compare: Some(match pipeline {
                     // Things that mirror are drawn twice, at the same depth.
+                    Pipeline::Mesh(look) if look.on_top => wgpu::CompareFunction::Always,
                     Pipeline::Mesh(_) if solid => wgpu::CompareFunction::LessEqual,
                     Pipeline::Mesh(_)
                     | Pipeline::Outline { .. }
@@ -1481,6 +1486,7 @@ mod tests {
             relief: false,
             sketch: false,
             picture: false,
+            on_top: false,
             view: ViewMode::Material,
         };
         for surface in [

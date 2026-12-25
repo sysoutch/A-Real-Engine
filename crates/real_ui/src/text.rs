@@ -37,6 +37,11 @@ impl Font {
             _ => Ok(Self(bytes)),
         }
     }
+
+    /// The font's file.
+    pub fn bytes(&self) -> Arc<Vec<u8>> {
+        self.0.clone()
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]

@@ -81,6 +81,12 @@ mod native {
             each * 1e3,
             slowest * 1e3
         );
+        // Pages can show in one picture what they drew into the one before.
+        for _ in 0..2 {
+            let shown = renderer.capture(&mut app.world, width, height);
+            shown.expect("could not draw the page");
+            app.tick(1.0 / 60.0);
+        }
         let picture = renderer
             .capture(&mut app.world, width, height)
             .expect("could not read the picture back");

@@ -5,6 +5,16 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-25
 
+- three.js scripts: the rest of the first layer (Taskitty 188, GAME-23). Canvases are drawn in Rust now
+  (`js/canvas.rs`, `js/letters.rs`, `three/canvas.js`): text with fonts of the project or the computer, lines,
+  shadows, clips, filters, all ways to mix. New in the engine: `PictureCamera` draws what one camera sees into an
+  image, always or once (`render/picture.rs`), `Layers` says who sees what, `DrawOrder`, `OwnLight`, `on_top`
+  and `turn_images` for materials. With them `WebGLRenderTarget`, a second camera on top, six images as the sky, flat
+  pictures as the background, turned textures, `depthTest: false` and `renderOrder` work. Two new comparison pages,
+  `canvas` and `targets`, look like the real three.js in Chrome, besides the smoothing of letters. Exported to a
+  browser and checked in Chrome with WebGPU and WebGL, as a computer and as a phone. 6000 thrown away canvases do not pile up
+  in memory. Not checked: a real phone. The shader changed, but the website's games stay as they are until they are built
+  for another reason. Scene files, the editor and its tools do not know the new cameras yet (REND-43).
 - The website's bar over the games no longer covers what the games write (Taskitty 190). Where it would break
   into more rows, it says the same shorter ("19 draws", icons without words, "Full", "Back" in Glyph Mine), but
   only if that saves a row. It covered the text at the start of a level and the stick in Glyph Mine, the
