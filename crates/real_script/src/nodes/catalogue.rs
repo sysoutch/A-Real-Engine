@@ -441,6 +441,42 @@ const TITLES: &[(&str, &str)] = &[
     ("object.writing", "Is written in"),
 ];
 
+/// What is said about some of them where the text for code would not help.
+const HELPS: &[(&str, &str)] = &[
+    (
+        "camera.ray",
+        "Where the look through a place on screen begins, and its direction. Under the mouse if no place is given",
+    ),
+    (
+        "material.set",
+        "Changes a value of a material's shader file for everything that has the material, until the game ends",
+    ),
+    (
+        "physics.raycast",
+        "The first thing that a straight line from a place hits. Found says whether there is anything",
+    ),
+    (
+        "physics.set_gravity",
+        "Normally Y is -9.81. All zero for a game that is seen from above",
+    ),
+    (
+        "physics.sweep",
+        "Moves a ball or a box, and gives the first thing it bumps into. What is the radius of a ball, or the size of a box",
+    ),
+    (
+        "spawn",
+        "Adds a prefab of the project to the game",
+    ),
+    (
+        "ui.theme",
+        "Changes the theme of the whole interface: Midnight, Daylight, Candy, Terminal, Parchment or Contrast",
+    ),
+    (
+        "object.position",
+        "Its place, seen from the object it is inside of. In the world if it is inside of none",
+    ),
+];
+
 /// What the members of objects are listed under.
 const MEMBERS: &[(&str, &[&str])] = &[
     (
@@ -605,7 +641,10 @@ fn of_item(api: &ScriptApi, item: &Item) -> Option<Definition> {
         kind: base.clone(),
         title,
         group: group_of(item),
-        help: plain(item.help),
+        help: HELPS
+            .iter()
+            .find(|(name, _)| *name == base)
+            .map_or_else(|| plain(item.help), |(_, help)| help.to_string()),
         inputs: Vec::new(),
         outputs: Vec::new(),
         flows: Vec::new(),

@@ -39,12 +39,12 @@ const TYPED_AFTER: f64 = 0.4;
 
 /// Sizes that the graph can have. Only these, so that letters stay sharp and
 /// are drawn once.
-const ZOOMS: [f32; 15] = [
-    0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.15, 1.3, 1.5, 1.75, 2.0,
+const ZOOMS: [f32; 16] = [
+    0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.15, 1.3, 1.5, 1.75, 2.0,
 ];
-const USUAL_ZOOM: usize = 9;
+const USUAL_ZOOM: usize = 10;
 /// The least at which all can be read well.
-const READABLE_ZOOM: usize = 5;
+const READABLE_ZOOM: usize = 6;
 
 /// What the view shows next.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -501,10 +501,18 @@ impl Nodes {
             page.touch();
         } else if !page.selection.is_empty() || page.frame.is_some() {
             let ids: Vec<NodeId> = std::mem::take(&mut page.selection).into_iter().collect();
+            // A frame goes with the last node that stands in it.
+            let gone: Vec<bool> = (0..page.graph.frames.len())
+                .map(|index| {
+                    let inside = page.inside(&page.graph.frames[index]);
+                    let is_empty = !inside.is_empty() && inside.iter().all(|id| ids.contains(id));
+                    is_empty || page.frame == Some(index)
+                })
+                .collect();
+            page.frame = None;
             page.graph.remove(&ids);
-            if let Some(frame) = page.frame.take() {
-                page.graph.frames.remove(frame);
-            }
+            let mut gone = gone.into_iter();
+            page.graph.frames.retain(|_| gone.next() != Some(true));
             page.touch();
         }
     }

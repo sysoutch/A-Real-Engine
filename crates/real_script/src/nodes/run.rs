@@ -1389,6 +1389,12 @@ fn spend(budget: &mut u32, step: &Step) -> Result<(), Failure> {
 
 /// "argument 2 should be text, not nil" with the name of the socket.
 fn readable_problem(step: &Step, problem: &str) -> String {
+    // Said to those who write code. Here a wire brought nothing.
+    if problem.starts_with("call this on an object") {
+        return "there is no object. What comes into Object is nothing, for example \
+                because Find an object did not find it"
+            .into();
+    }
     let rest = problem.strip_prefix("argument ").and_then(|rest| {
         let (number, rest) = rest.split_once(' ')?;
         // The functions of objects do not count the object itself.

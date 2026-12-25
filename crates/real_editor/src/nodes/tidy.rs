@@ -10,11 +10,12 @@ use real_script::nodes::{Definition, Graph, Input, NodeId};
 use super::grid;
 use super::shape::Shape;
 
-const ACROSS: f32 = 50.0;
+const ACROSS: f32 = 60.0;
 const DOWN: f32 = 20.0;
 /// Between things that begin on their own, with room for the title of a frame.
 const GROUPS: f32 = 90.0;
 const ROWS: f32 = 40.0;
+const BELOW_FLOW: f32 = 30.0;
 
 type Known = BTreeMap<NodeId, Arc<Definition>>;
 
@@ -245,6 +246,7 @@ pub fn tidy(
         // How far down each column is full.
         let mut full: BTreeMap<usize, f32> = BTreeMap::new();
         let mut bottom: f32 = top;
+        let has_flow = here.iter().any(|id| tidy.acts(*id));
         for id in here.iter().filter(|id| tidy.acts(**id)) {
             let column = tidy.columns[id];
             let from = full.get(&column).copied().unwrap_or(top);
@@ -280,7 +282,9 @@ pub fn tidy(
             }
             wanted.sort_by(|a, b| a.1.total_cmp(&b.1).then(a.2.cmp(&b.2)));
             for (column, y, id) in &wanted {
-                let from = full.get(column).copied().unwrap_or(top).max(*y).max(top);
+                // Below the white wires, which run along the top.
+                let least = if has_flow { top + BELOW_FLOW } else { top };
+                let from = full.get(column).copied().unwrap_or(top).max(*y).max(least);
                 places.insert(*id, Vec2::new(left_of(group, *column), from));
                 let end = from + shapes[id].size.y + DOWN;
                 full.insert(*column, end);

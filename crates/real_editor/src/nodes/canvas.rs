@@ -1,5 +1,6 @@
 //! Draws the graph, and everything the mouse does with it.
 
+use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
 
 use egui::epaint::CubicBezierShape;
@@ -9,10 +10,13 @@ use egui::{
 };
 use real_engine::prelude::Time;
 use real_runtime::AssetKind;
+use bevy_ecs::prelude::World;
 use real_script::nodes::{
     write_value, Catalogue, Definition, Frame, Input, Kind, Node, NodeId, NodeWatch, Variable,
     Wire, CALL, CHANGE, FUNCTION, GET, SET, THEN,
 };
+
+use real_script::Data;
 
 use super::field::{self, Answer};
 use super::palette::name_of_way;
@@ -409,7 +413,7 @@ impl Page {
     }
 
     /// Nodes that lie in a frame.
-    fn inside(&self, frame: &Frame) -> Vec<NodeId> {
+    pub(super) fn inside(&self, frame: &Frame) -> Vec<NodeId> {
         let rect = Rect::from_min_size(frame.at.into(), frame.size.into());
         let ids = self.graph.nodes.keys().copied();
         ids.filter(|id| {
@@ -568,6 +572,7 @@ impl Nodes {
         frames(ui, workspace, page, view, &mut tasks);
         let hovered = wires(ui, page, view, &ground, play.as_ref());
         let is_failed = self.failure.clone();
+        let notes = RefCell::default();
         let mut order: Vec<NodeId> = page.graph.nodes.keys().copied().collect();
         order.sort_by_key(|id| page.selection.contains(id));
         let target = drag_target(ui, page, view);
@@ -584,7 +589,7 @@ impl Nodes {
                     let count = page.shapes[&id].outputs.len();
                     for index in 0..count {
                         if let Some(value) = play.watch.values.get(&(id, index)) {
-                            let mut words = write_value(&game.live.app.world, value);
+                            let mut words = short_value(&game.live.app.world, value);
                             if let Some((end, _)) = words.char_indices().nth(22) {
                                 words.truncate(end);
                                 words.push('…');
@@ -601,9 +606,13 @@ impl Nodes {
                 place,
                 target,
                 failure,
+                notes: &notes,
                 play: play.as_ref(),
             };
             node_ui(ui, workspace, page, id, &look, catalogue, &mut tasks);
+        }
+        for (place, text, color) in notes.take() {
+            mistake_line(ui, view, place, &text, color);
         }
         loose_wire(ui, page, view, target);
         self.finish_drag(ui, file, view, target);
@@ -1183,7 +1192,7 @@ impl Nodes {
         let place = Rect::from_min_size(corner, vec2(160.0, widgets::SMALLER + 6.0));
         ui.scope_builder(egui::UiBuilder::new().max_rect(place), |ui| {
             widgets::floating(ui, "zoom", |ui| {
-                let less = Tool::new(icons::MINUS, "Smaller (mouse wheel)").enabled(page.zoom > 0);
+                let less = Tool::new(icons::MAGNIFYING_GLASS_MINUS, "Smaller (mouse wheel)").enabled(page.zoom > 0);
                 if less.show(ui).clicked() {
                     page.zoom -= 1;
                 }
@@ -1196,7 +1205,7 @@ impl Nodes {
                 {
                     page.zoom = USUAL_ZOOM;
                 }
-                let more = Tool::new(icons::PLUS, "Larger (mouse wheel)");
+                let more = Tool::new(icons::MAGNIFYING_GLASS_PLUS, "Larger (mouse wheel)");
                 if more.enabled(page.zoom + 1 < ZOOMS.len()).show(ui).clicked() {
                     page.zoom += 1;
                 }
@@ -1255,7 +1264,13 @@ fn frames(
             .rect(rect, round, fill, line, StrokeKind::Inside);
         // Readable from far away too.
         let letters = (13.5 * zoom).max(11.0);
-        let title = rect.with_max_y(rect.top() + (FRAME_TITLE * zoom).max(18.0));
+        let title = match zoom < 0.6 {
+            // Above it, where no nodes are in the way.
+            true => rect
+                .with_min_y(rect.top() - 18.0)
+                .with_max_y(rect.top() - 1.0),
+            false => rect.with_max_y(rect.top() + (FRAME_TITLE * zoom).max(18.0)),
+        };
         let id = ui.scope_id().with(("frame", index));
         let response = ui.interact(title, id, Sense::click_and_drag());
         workspace
@@ -1537,6 +1552,8 @@ struct Look<'a> {
     place: Rect,
     target: Option<End>,
     failure: Option<&'a str>,
+    /// What is wrong, which is drawn above all nodes.
+    notes: &'a RefCell<Vec<(Rect, String, Color32)>>,
     play: Option<&'a Play>,
 }
 
@@ -1647,12 +1664,9 @@ fn node_ui(
         let words = widgets::line(ui, &title, medium(13.0 * zoom), room);
         painter.galley(at - vec2(0.0, words.size().y * 0.5), words, TEXT);
     } else {
-        // From far away only the title, as large as fits.
-        let words = widgets::line(ui, &title, medium(8.5), place.width() - 6.0);
-        if place.width() > 26.0 {
-            let at = head.left_center() + vec2(4.0, -words.size().y * 0.5);
-            painter.galley(at, words, TEXT);
-        }
+        // From far away words are too small. The sign still says what it is.
+        let size = (place.height() * 0.6).clamp(5.0, 14.0);
+        painter.text(place.center(), Align2::CENTER_CENTER, icon, solid(size), color);
     }
 
     // Selecting, moving and the menu.
@@ -1728,21 +1742,27 @@ fn node_ui(
         let words = "Unknown";
         let at = head.left_bottom() + vec2(10.0, ROW * 0.5) * zoom;
         painter.text(at, Align2::LEFT_CENTER, words, font(12.5 * zoom), ERROR);
-        return mistake_line(ui, view, place, serious.map(|one| &*one.1), look.failure);
+        return look.note(serious.map(|one| &*one.1));
     };
     sockets(
         ui, workspace, page, id, look, &known, &shape, &mistakes, catalogue, tasks,
     );
-    mistake_line(ui, view, place, serious.map(|one| &*one.1), look.failure);
+    look.note(serious.map(|one| &*one.1));
+}
+
+impl Look<'_> {
+    fn note(&self, mistake: Option<&str>) {
+        let note = match (self.failure, mistake) {
+            (Some(text), _) => (self.place, text.into(), ERROR),
+            (None, Some(text)) => (self.place, text.into(), WARN),
+            (None, None) => return,
+        };
+        self.notes.borrow_mut().push(note);
+    }
 }
 
 /// What is wrong, below the node.
-fn mistake_line(ui: &Ui, view: View, place: Rect, mistake: Option<&str>, failure: Option<&str>) {
-    let (text, color) = match (failure, mistake) {
-        (Some(text), _) => (text, ERROR),
-        (None, Some(text)) => (text, WARN),
-        (None, None) => return,
-    };
+fn mistake_line(ui: &Ui, view: View, place: Rect, text: &str, color: Color32) {
     let zoom = view.zoom;
     let painter = ui.painter();
     if zoom < 0.5 {
@@ -2105,6 +2125,17 @@ fn sockets(
             StrokeKind::Inside,
         );
         painter.galley(rect.min + vec2(5.0, 1.5) * zoom, words, color);
+    }
+}
+
+/// A value beside its socket, where there is not much room.
+fn short_value(world: &World, value: &Data) -> String {
+    match value {
+        Data::Vector(at) => {
+            let round = |part: f32| (part * 100.0).round() / 100.0 + 0.0;
+            format!("{}, {}, {}", round(at.x), round(at.y), round(at.z))
+        }
+        other => write_value(world, other),
     }
 }
 

@@ -5,7 +5,9 @@ use std::path::Path;
 
 use egui::{vec2, Event, Key, Modifiers};
 
-use super::Robot;
+use real_engine::prelude::{Input, KeyCode};
+
+use super::{Robot, PANEL_SIZES, SIZE};
 use crate::panels::find_by_name;
 use crate::scripts::ScriptLanguage;
 use crate::templates::{Game, Kind, Recipe};
@@ -53,6 +55,11 @@ impl Robot {
         self.wait(2);
         let nodes = self.workspace().nodes.newest();
         nodes.ok_or_else(|| format!("no node came from {words:?}"))
+    }
+
+    pub(super) fn hold_in_game(&mut self, key: KeyCode, down: bool) {
+        let world = &mut self.workspace().shown().app.world;
+        world.resource_mut::<Input>().set_key(key, down);
     }
 
     fn connect(&mut self, from: &str, to: &str) -> Done {
@@ -144,6 +151,189 @@ fn coin(robot: &mut Robot, folder: &Path) -> Done {
     Ok(())
 }
 
+/// Several states of a running script.
+fn playing(robot: &mut Robot, folder: &Path) -> Done {
+    let name = |what: &str| folder.join(format!("{what}.png"));
+    robot.workspace().open_nodes("scripts/ball.nodes.ron");
+    robot.wait(3);
+    let play = robot.spot("play")?;
+    robot.click(play);
+    robot.wait(20);
+    robot.workspace().show = Some(Tab::Nodes);
+    robot.wait(3);
+    robot.hold_in_game(KeyCode::ArrowRight, true);
+    robot.wait(20);
+    robot.save_picture(&name("14-live"))?;
+    let wire = robot.spot("output 5 result")?;
+    robot.point(wire);
+    robot.wait(40);
+    robot.save_picture(&name("15-value"))?;
+    robot.hold_in_game(KeyCode::ArrowRight, false);
+    robot.workspace().stop();
+    robot.wait(3);
+    Ok(())
+}
+
+/// Something that only shows while it runs: the object is not there.
+fn failing(robot: &mut Robot, folder: &Path) -> Done {
+    let name = |what: &str| folder.join(format!("{what}.png"));
+    let cube = find_by_name(&robot.workspace().document, "Ground");
+    let text = r#"(nodes: {
+        1: (kind: "on frame", at: (0.0, 0.0), next: {"then": 2}),
+        2: (kind: "object:look_at", at: (300.0, 0.0), with: {"place": From(3, "result")}),
+        3: (kind: "object.position", at: (100.0, 120.0), with: {"object": From(4, "result")}),
+        4: (kind: "find", at: (-100.0, 160.0), with: {"name": Text("Nobody")}),
+    })"#;
+    let file = robot
+        .workspace()
+        .new_script("broken", cube, ScriptLanguage::Nodes)
+        .ok_or("no script")?;
+    robot
+        .workspace()
+        .change_nodes(&file, |graph| {
+            *graph = real_script::nodes::Graph::read(text)?;
+            Ok(())
+        })?;
+    robot.workspace().start();
+    robot.wait(10);
+    robot.workspace().show = Some(Tab::Nodes);
+    robot.wait(3);
+    let graph = robot.workspace().spot("graph").ok_or("no graph")?;
+    robot.point(graph.left_bottom() + vec2(200.0, -60.0));
+    robot.wait(20);
+    robot.save_picture(&name("16-stopped"))?;
+    robot.workspace().stop();
+    robot.workspace().show = Some(Tab::Nodes);
+    robot.wait(3);
+    Ok(())
+}
+
+/// Menus, functions, frames and the script as text.
+fn more(robot: &mut Robot, folder: &Path) -> Done {
+    let name = |what: &str| folder.join(format!("{what}.png"));
+    let node = robot.spot("node 1")?;
+    robot.right_click(node + vec2(0.0, -8.0));
+    robot.wait(12);
+    robot.save_picture(&name("11-menu"))?;
+    robot.press(Key::Escape, Modifiers::NONE);
+    robot.wait(12);
+    let add = robot.spot("add to functions")?;
+    robot.click(add);
+    robot.wait(12);
+    robot.save_picture(&name("12-function"))?;
+    robot.command(Key::Z);
+    robot.wait(3);
+    let text = robot.spot("nodes as text")?;
+    robot.click(text);
+    robot.wait(12);
+    robot.save_picture(&name("13-text"))?;
+    let text = robot.spot("nodes as text")?;
+    robot.click(text);
+    robot.wait(3);
+    Ok(())
+}
+
+/// Many copies of the same nodes, and how long a frame of the editor takes.
+fn large(robot: &mut Robot, folder: &Path) -> Done {
+    let name = |what: &str| folder.join(format!("{what}.png"));
+    let file = robot
+        .workspace()
+        .new_script("large", None, ScriptLanguage::Nodes)
+        .ok_or("no script")?;
+    robot.workspace().change_nodes(&file, |graph| {
+        let part = graph.clone();
+        let step = part.nodes.keys().max().copied().unwrap_or(0);
+        for copy in 1..84u32 {
+            let by = ((copy % 7) as f32 * 1300.0, (copy / 7) as f32 * 420.0);
+            for (id, node) in &part.nodes {
+                let mut node = node.clone();
+                node.at = (node.at.0 + by.0, node.at.1 + by.1);
+                for input in node.inputs.values_mut() {
+                    if let real_script::nodes::Input::From(from, _) = input {
+                        *from += step * copy;
+                    }
+                }
+                for next in node.then.values_mut() {
+                    *next += step * copy;
+                }
+                graph.nodes.insert(id + step * copy, node);
+            }
+            for frame in &part.frames {
+                let mut frame = frame.clone();
+                frame.at = (frame.at.0 + by.0, frame.at.1 + by.1);
+                graph.frames.push(frame);
+            }
+        }
+        Ok(())
+    })?;
+    robot.workspace().show = Some(Tab::Nodes);
+    robot.wait(5);
+    let measure = |robot: &mut Robot, what: &str| {
+        let mut times: Vec<f64> = (0..60)
+            .map(|_| {
+                let begin = std::time::Instant::now();
+                robot.wait(1);
+                begin.elapsed().as_secs_f64() * 1000.0
+            })
+            .collect();
+        times.sort_by(f64::total_cmp);
+        println!("{what}: {:.2} ms in the middle, {:.2} ms at worst", times[30], times[59]);
+    };
+    measure(robot, "504 nodes, some in view");
+    let graph = robot.spot("graph")?;
+    robot.point(graph);
+    robot.press(Key::F, Modifiers::NONE);
+    robot.wait(12);
+    robot.save_picture(&name("17-large"))?;
+    measure(robot, "504 nodes, all in view");
+    // Dragging changes something in every frame.
+    let node = robot.spot("node 1")?;
+    robot.point(node);
+    robot.button(true);
+    let mut worst: f64 = 0.0;
+    for step in 0..40 {
+        let begin = std::time::Instant::now();
+        robot.point(node + vec2(step as f32, step as f32 * 0.5));
+        worst = worst.max(begin.elapsed().as_secs_f64() * 1000.0);
+    }
+    robot.button(false);
+    println!("504 nodes, one is dragged: {worst:.2} ms at worst");
+    let begin = std::time::Instant::now();
+    robot.wait(1);
+    println!("  and written: {:.2} ms", begin.elapsed().as_secs_f64() * 1000.0);
+    robot.workspace().show = Some(Tab::Scene);
+    robot.wait(5);
+    measure(robot, "the scene instead");
+    Ok(())
+}
+
+fn sizes(robot: &mut Robot, folder: &Path) -> Done {
+    for size in PANEL_SIZES {
+        robot.size = size;
+        robot.workspace().open_nodes("scripts/coin.nodes.ron");
+        robot.wait(12);
+        let graph = robot.spot("graph")?;
+        robot.point(graph);
+        robot.press(Key::F, Modifiers::NONE);
+        let add = robot.spot("add node")?;
+        robot.wait(12);
+        robot.save_picture(&folder.join(format!("20-{}.png", size.0)))?;
+        robot.click(add);
+        robot.wait(20);
+        robot.save_picture(&folder.join(format!("21-{}-list.png", size.0)))?;
+        robot.press(Key::Escape, Modifiers::NONE);
+        let text = robot.workspace().spot("nodes as text");
+        if let Some(text) = text {
+            robot.click(text.center());
+            robot.wait(12);
+            robot.save_picture(&folder.join(format!("22-{}-text.png", size.0)))?;
+            robot.click(text.center());
+        }
+    }
+    robot.size = SIZE;
+    Ok(())
+}
+
 pub fn tour(robot: &mut Robot, folder: &Path) -> Done {
     let project = folder.join(format!("project-{}-nodes", std::process::id()));
     robot
@@ -166,5 +356,9 @@ pub fn tour(robot: &mut Robot, folder: &Path) -> Done {
     robot.wait(2);
     robot.save_picture(&name("03-variable"))?;
     coin(robot, folder)?;
-    Ok(())
+    more(robot, folder)?;
+    playing(robot, folder)?;
+    failing(robot, folder)?;
+    sizes(robot, folder)?;
+    large(robot, folder)
 }

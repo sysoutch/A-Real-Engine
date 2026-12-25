@@ -224,12 +224,16 @@ fn text(ui: &mut Ui, rect: Rect, value: &mut String, hint: &str, zoom: f32) -> b
         .id(id)
         .hint_text(hint)
         .font(font(12.5 * zoom))
-        .margin(vec2(6.0 * zoom, 0.0))
         .align(Align2::LEFT_CENTER)
-        .desired_width(rect.width());
+        .desired_width(rect.width() - 12.0 * zoom);
     let response = ui.put(
         rect,
-        field.frame(egui::Frame::NONE.fill(INPUT).corner_radius(4.0 * zoom)),
+        field.frame(
+            egui::Frame::NONE
+                .fill(INPUT)
+                .inner_margin(egui::Margin::symmetric((6.0 * zoom) as i8, 0))
+                .corner_radius(4.0 * zoom),
+        ),
     );
     let line = match (response.has_focus(), response.hovered()) {
         (true, _) => ACCENT,
