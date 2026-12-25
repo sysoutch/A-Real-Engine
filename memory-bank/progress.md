@@ -3,6 +3,16 @@
 Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 `progress-<crate>.md`.
 
+## 2026-12-25
+
+- The website's bar over the games no longer covers what the games write (Taskitty 190). Where it would break
+  into more rows, it says the same shorter ("19 draws", icons without words, "Full", "Back" in Glyph Mine), but
+  only if that saves a row. It covered the text at the start of a level and the stick in Glyph Mine, the
+  number of crystals in Meltdown and Gem digger on small phones, and the keys in Glyph Mine's menu on the
+  front page. Only `website/play` changed, the games are the same. Checked in Chrome: all games at 667x375 and
+  390x844, Glyph Mine at five more sizes and inside the front page, turning the phone, the settings,
+  and `web/check.mjs`. Not checked: a real phone. Not deployed yet.
+
 ## 2026-12-24
 
 - The website's eight games are built again with the changed shader (Taskitty 189). Played in Chrome as a phone,

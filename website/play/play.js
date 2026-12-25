@@ -192,7 +192,13 @@ const icon = (name) => {
 };
 
 // Where a game made of letters has a word instead of an icon.
-const inLetters = (word) => game.ascii ? [word] : [];
+const inLetters = (...words) => game.ascii ? inWords(...words) : [];
+
+// What a part of the bar says, and what it says where there is less room.
+function inWords(long, short = long) {
+  if (short === long) return [long];
+  return [["long", long], ["short", short]].map(([className, textContent]) => Object.assign(document.createElement("span"), { className, textContent }));
+}
 
 // Everything silent and back, next to the settings.
 const silence = Object.assign(document.createElement("button"), { id: "mute", type: "button" });
@@ -222,7 +228,7 @@ function goFull() {
 }
 function showFull() {
   const full = isFull();
-  wholeScreen.replaceChildren(icon(full ? "corners-in" : "corners-out"), ...inLetters("Full screen"));
+  wholeScreen.replaceChildren(icon(full ? "corners-in" : "corners-out"), ...inLetters("Full screen", "Full"));
   wholeScreen.setAttribute("aria-label", "Full screen");
   wholeScreen.setAttribute("aria-pressed", String(full));
   wholeScreen.title = full ? "Leave the full screen" : "Full screen";
@@ -403,12 +409,17 @@ function showPanel(canvas) {
   const parts = ["Pictures per second", "Draw calls: how often the graphics card is told to draw", "Triangles in view, of all triangles in the scene"].map((title) => {
     const part = document.createElement("span");
     part.title = title;
+    part.append("");
     speed.append(part);
     return part;
   });
+  parts[1].append(...inWords(" draw calls", " draws"));
+  parts[2].append(...inWords(" triangles", ""));
   const settings = showSettings(canvas);
   const toggle = Object.assign(document.createElement("button"), { id: "toggle", type: "button" });
-  toggle.append(icon("sliders-horizontal"), "Settings");
+  toggle.append(icon("sliders-horizontal"), ...inWords("Settings", game.ascii ? "Settings" : ""));
+  toggle.setAttribute("aria-label", "Settings");
+  toggle.title = "Settings";
   toggle.setAttribute("aria-controls", "settings");
   const fold = (open) => {
     settings.hidden = !open;
@@ -444,21 +455,40 @@ function showPanel(canvas) {
   if (canFill) row.append(wholeScreen);
   // On a page of its own, a way back to the website.
   if (window.top === window) {
-    const back = Object.assign(document.createElement("a"), { id: "back", href: "../" });
-    back.append(icon("arrow-left"), "Website");
+    const back = Object.assign(document.createElement("a"), { id: "back", href: "../", title: "Back to the website" });
+    back.setAttribute("aria-label", "Website");
+    back.append(icon("arrow-left"), ...inWords("Website", game.ascii ? "Back" : ""));
     row.append(back);
   }
   panel.append(settings, row);
   document.body.append(panel);
-  // On a narrow screen the row breaks into several. The buttons for fingers
-  // stand above it, however high it is.
-  new ResizeObserver(() => {
+  // Games leave room for one row. Where it would break into several, it says
+  // everything shorter, if that saves a row. Numbers grow while a game runs, so
+  // what fits in one row stays as it is until the window changes.
+  let wide = 0;
+  const fit = () => {
+    const now = panel.clientWidth;
+    if (now === wide && row.offsetHeight < toggle.offsetHeight * 1.5) return;
+    wide = now;
+    panel.classList.remove("short");
+    const high = row.offsetHeight;
+    panel.classList.add("short");
+    if (row.offsetHeight >= high) panel.classList.remove("short");
+  };
+  // The buttons for fingers stand above it, however high it is.
+  const watch = new ResizeObserver(() => {
+    fit();
     const top = row.getBoundingClientRect().top;
     document.documentElement.style.setProperty("--panel", `${Math.round(innerHeight - top - 12)}px`);
-  }).observe(row);
+  });
+  watch.observe(row);
+  watch.observe(panel);
+  // Letters are wider or narrower once their font is there.
+  document.fonts?.ready.then(() => { wide = 0; fit(); });
+  let counted = false;
 
   const set = (part, text) => {
-    if (part.textContent !== text) part.textContent = text;
+    if (part.firstChild.data !== text) part.firstChild.data = text;
   };
   let since = performance.now();
   drawn = 0;
@@ -469,8 +499,10 @@ function showPanel(canvas) {
     since = now;
     const [draws, triangles, all] = (document.documentElement.dataset.stats ?? "").split(" ").map(Number);
     if (Number.isFinite(all)) {
-      set(parts[1], `${draws} draw calls`);
-      set(parts[2], `${short(triangles)} of ${short(all)} triangles`);
+      set(parts[1], `${draws}`);
+      set(parts[2], `${short(triangles)} of ${short(all)}`);
+      if (!counted) wide = 0, fit();
+      counted = true;
     }
   }, 500);
 }

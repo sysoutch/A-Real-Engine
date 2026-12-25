@@ -69,7 +69,11 @@
   #row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   #row > * { display: flex; align-items: center; gap: 6px; box-sizing: border-box; height: 32px; padding: 0 12px; border-radius: 8px; background: var(--glass); }
   #speed { gap: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; contain: layout style; }
-  #speed span + span { color: var(--soft); }
+  #speed > span { white-space: pre; }
+  #speed > span + span { color: var(--soft); }
+  #panel .short, #panel.short .long { display: none; }
+  #panel.short .short { display: inline; }
+  #panel.short :is(#toggle, #back) { padding: 0 9px; }
   #panel :is(#toggle, #mute, #full, #back) { background: var(--glass); color: #fff; text-decoration: none; pointer-events: auto; }
   #panel :is(#toggle, #mute, #full, #back):hover { background: #33454f; }
   #panel :is(#mute, #full) { padding: 0 9px; }
@@ -101,6 +105,8 @@
   /* Their buttons for fingers take the whole lower edge. */
   @media (pointer: coarse) {
     #panel.right { inset: 12px 72px 12px 12px; flex-direction: column-reverse; align-items: flex-end; }
+    /* Beside what these games count in the corner. */
+    @media (orientation: landscape) { #panel.right #row { max-width: calc(100% - 132px); justify-content: flex-end; } }
     @media (orientation: portrait) { #panel.right { inset: 84px 12px 12px; align-items: flex-start; } }
   }
   #status .failed { max-width: 26em; margin: 0 16px; padding: 18px 24px; border-radius: 14px; background: rgb(10 14 20 / 0.86); color: #f3f6f8; font-size: 18px; line-height: 1.5; }
@@ -146,6 +152,9 @@
   .ascii #panel :is(#toggle, #mute, #full, #back, .changed, .close, .levels button, #speed)::after, .ascii #stopped button::after { content: "]"; margin-left: 1ch; color: var(--dim); }
   .ascii #speed::before, .ascii #speed::after { margin: 0 !important; }
   .ascii #panel :is(#mute, #full) { padding: 0 6px; }
+  .ascii #panel.short :is(#toggle, #mute, #full, #back, #speed) { padding: 0 3px; font-size: 12px; }
+  /* Beside the keys that the menu shows in the other corner. */
+  @media (hover: hover) { .ascii #row { max-width: calc(100% - max(190px, 21vw)); } }
   .ascii #panel .close { display: flex; align-items: center; width: auto; padding: 0 4px; }
   .ascii #panel :is(#toggle, #mute, #full, #back, .changed, .close, .levels button):is(:hover, :focus-visible), .ascii #panel #toggle[aria-expanded="true"], .ascii #panel .levels button:is([aria-pressed="true"], .now) { background: var(--glass); color: var(--amber); }
   .ascii #panel :is(#toggle, #mute, #full, #back, .changed, .close, .levels button):is(:hover, :focus-visible, [aria-expanded="true"])::before, .ascii #panel :is(#toggle, #mute, #full, #back, .changed, .close, .levels button):is(:hover, :focus-visible, [aria-expanded="true"])::after, .ascii #panel :is(#row, .levels) button[aria-pressed="true"]::before, .ascii #panel :is(#row, .levels) button[aria-pressed="true"]::after { color: var(--amber); }
