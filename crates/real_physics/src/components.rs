@@ -1,5 +1,5 @@
 use bevy_ecs::prelude::*;
-use real_engine::glam::{BVec3, Vec2, Vec3};
+use real_engine::glam::{BVec3, IVec2, Vec2, Vec3};
 use real_engine::transform::Transform;
 use serde::{Deserialize, Serialize};
 
@@ -201,6 +201,16 @@ pub enum ColliderShape {
         vertices: Vec<Vec3>,
         indices: Vec<[u32; 3]>,
     },
+    /// Many convex hulls that belong together, such as the slopes of a level.
+    Parts { parts: Vec<Vec<Vec3>> },
+    /// Places of a grid that are filled, only in 2D. Nothing gets caught where
+    /// two of them meet. Place (0, 0) goes from the middle to `size`.
+    Cells {
+        cells: Vec<IVec2>,
+        /// Places that others fill, so that there is no edge to them either.
+        border: Vec<IVec2>,
+        size: Vec2,
+    },
 }
 
 /// The physical shape of an entity.
@@ -221,6 +231,9 @@ pub struct Collider {
     pub density: f32,
     /// Reports overlaps without blocking anything. Adds no mass.
     pub sensor: bool,
+    /// Holds up only what comes from above, where above is where its own top is.
+    /// Everything else passes through, so figures can jump onto it from below.
+    pub one_way: bool,
     pub layers: CollisionLayers,
 }
 
@@ -239,6 +252,7 @@ impl Collider {
             restitution: 0.0,
             density: 1.0,
             sensor: false,
+            one_way: false,
             layers: CollisionLayers::default(),
         }
     }
@@ -297,6 +311,12 @@ impl Collider {
 
     pub fn with_layers(mut self, memberships: u32, mask: u32) -> Self {
         self.layers = CollisionLayers::new(memberships, mask);
+        self
+    }
+
+    /// Holds up only what comes from above.
+    pub fn as_one_way(mut self) -> Self {
+        self.one_way = true;
         self
     }
 

@@ -3584,6 +3584,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "real_tiles"
+version = "0.4.1"
+dependencies = [
+ "bevy_ecs",
+ "image",
+ "log",
+ "pollster",
+ "real_engine",
+ "ron",
+ "serde",
+]
+
+[[package]]
 name = "real_ui"
 version = "0.4.1"
 dependencies = [

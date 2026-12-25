@@ -177,6 +177,8 @@ enum Binding {
     /// And which [`Variant`] of it.
     Material(u32, u32),
     Image(Option<u32>),
+    /// The pictures of tiles, and which of them is where.
+    Tiles(u32, u32),
 }
 
 struct Draw {
@@ -708,6 +710,8 @@ pub struct Renderer {
     images: HashMap<(u32, Purpose), GpuImage>,
     materials: HashMap<u32, GpuMaterial>,
     sprites: HashMap<Option<u32>, GpuMaterial>,
+    /// By the pictures of the tiles and by which of them is where.
+    tiles: HashMap<(u32, u32), GpuMaterial>,
     /// For games with a window, after their first picture. Without it,
     /// everything is sent as soon as something shows it.
     arriving: Option<Arriving>,
@@ -1085,6 +1089,7 @@ impl Renderer {
             images: HashMap::new(),
             materials: HashMap::new(),
             sprites: HashMap::new(),
+            tiles: HashMap::new(),
             arriving: None,
             views: Vec::new(),
             around: None,
@@ -2376,6 +2381,7 @@ impl Renderer {
                 }
             }
             Binding::Image(index) => Some(&self.sprites.get(&index)?.group),
+            Binding::Tiles(pictures, cells) => Some(&self.tiles.get(&(pictures, cells))?.group),
         }
     }
 
@@ -2572,11 +2578,23 @@ impl Renderer {
             .map(|(sprite, transform, layers)| (*sprite, transform.0, layers_of(layers)))
             .filter(|(.., layers)| layers & seen_layers != 0)
             .collect();
+        let mut tiles: Vec<(TileBlock, Mat4, u32)> = world
+            .query::<(&TileBlock, &GlobalTransform, Option<&Layers>)>()
+            .iter(world)
+            .map(|(block, transform, layers)| {
+                (*block, block.matrix(transform.0), layers_of(layers))
+            })
+            .filter(|(.., layers)| layers & seen_layers != 0)
+            .collect();
         if world.get_resource::<ArtStyle>() == Some(&ArtStyle::PixelArt) {
             if let Some(pixels) = world.get_resource::<PixelImages>() {
                 for (sprite, ..) in &mut sprites {
                     let other = sprite.image.and_then(|image| pixels.get(image));
                     sprite.image = other.or(sprite.image);
+                }
+                for (block, ..) in &mut tiles {
+                    let other = pixels.get(block.pictures);
+                    block.pictures = other.unwrap_or(block.pictures);
                 }
             }
         }
@@ -2645,6 +2663,9 @@ impl Renderer {
         }
         for (sprite, ..) in &sprites {
             self.prepare_sprite(world, sprite.image.map(|image| image.index));
+        }
+        for (block, ..) in &tiles {
+            self.prepare_tiles(world, block);
         }
         for billboard in billboards {
             self.prepare_sprite(world, billboard.image.map(|image| image.index));
@@ -3255,6 +3276,26 @@ impl Renderer {
                         },
                     });
                 }
+                for (block, matrix, layers) in &tiles {
+                    let (middle, reach) = block.ball(*matrix);
+                    if !shines(layers) || !seen.touches(middle, reach) {
+                        continue;
+                    }
+                    let mut model = *matrix;
+                    model.x_axis.w = 1.0;
+                    blended.push(Blended {
+                        order: (false, 0),
+                        depth: (matrix.w_axis.truncate() - position).dot(forward),
+                        pipeline: Pipeline::Tiles,
+                        binding: Binding::Tiles(block.pictures.index, block.cells.index),
+                        mesh: Some(block.layer),
+                        instance: Instance {
+                            model,
+                            color: block.color,
+                            region: block.region(),
+                        },
+                    });
+                }
                 let facing = Quat::from_mat4(transform);
                 let perspective = matches!(camera.projection, Projection::Perspective { .. });
                 let mut soft = false;
@@ -3311,17 +3352,21 @@ impl Renderer {
                 // order they happened to come in, every change of image
                 // between two of them cost a call of its own.
                 let alike = |item: &Blended| {
+                    // Figures stand in front of the tiles of their layer.
                     let kind = match item.pipeline {
-                        Pipeline::Sprite => 0,
-                        Pipeline::Billboard { additive: false } => 1,
-                        Pipeline::Billboard { additive: true } => 2,
-                        _ => 3,
+                        Pipeline::Tiles => 0,
+                        Pipeline::Sprite => 1,
+                        Pipeline::Billboard { additive: false } => 2,
+                        Pipeline::Billboard { additive: true } => 3,
+                        _ => 4,
                     };
                     let image = match item.binding {
                         Binding::Image(image) => (image.map_or(0, |image| image as u64 + 1), 0),
                         Binding::Material(material, variant) => {
                             (material as u64 + (1 << 32), variant)
                         }
+                        // The number of the layer, which stands in for a mesh.
+                        Binding::Tiles(..) => (item.mesh.unwrap_or(0) as u64, 0),
                     };
                     (kind, image, item.mesh)
                 };
@@ -3348,7 +3393,7 @@ impl Renderer {
                             late: false,
                             pipeline: item.pipeline,
                             binding: item.binding,
-                            mesh: item.mesh,
+                            mesh: item.mesh.filter(|_| item.pipeline != Pipeline::Tiles),
                             instances: index..index + 1,
                         }),
                     }
@@ -4333,6 +4378,48 @@ impl Renderer {
         let group = self.make_material_group(&self.make_uniform(uniform), images);
         self.sprites
             .insert(image, GpuMaterial::new(versions, group));
+    }
+
+    fn prepare_tiles(&mut self, world: &World, block: &TileBlock) {
+        let (pictures, cells) = (block.pictures.index, block.cells.index);
+        let normals = world.get_resource::<NormalImages>();
+        let normals = normals.and_then(|normals| normals.of(pictures));
+        let known = [
+            (Some(pictures), Purpose::Color),
+            (Some(cells), Purpose::Data),
+            (normals, Purpose::Data),
+        ]
+        .map(|(image, purpose)| self.prepare_image(world, image, purpose));
+        let [Some(a), Some(b), bumps] = known else {
+            return;
+        };
+        let normals = normals.filter(|_| bumps.is_some());
+        let of_normals = normals.map_or(0, |index| index as u64 + 1);
+        let grid = (block.grid.0 as u64) << 32 | block.grid.1 as u64;
+        let versions = [a, b, bumps.unwrap_or(0), of_normals, grid, 0, 0, 0];
+        let key = (pictures, cells);
+        if self.tiles.get(&key).map(|known| known.versions) == Some(versions) {
+            return;
+        }
+        let images = [
+            (Some(pictures), Purpose::Color),
+            (normals, Purpose::Data),
+            (Some(cells), Purpose::Data),
+            (None, Purpose::Data),
+            (None, Purpose::Data),
+        ];
+        let hard = self.image_of(images[0]).is_some_and(|image| image.nearest);
+        let uniform = MaterialUniform {
+            options: Vec4::new(
+                normals.is_some() as u32 as f32,
+                hard as u32 as f32,
+                block.grid.0 as f32,
+                block.grid.1 as f32,
+            ),
+            ..MaterialUniform::zeroed()
+        };
+        let group = self.make_material_group(&self.make_uniform(uniform), images);
+        self.tiles.insert(key, GpuMaterial::new(versions, group));
     }
 
     /// Ground made of volume has images of its own, unless the material brings

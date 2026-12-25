@@ -4,16 +4,22 @@
 #[allow(clippy::duplicate_mod)]
 mod backend;
 
+use crate::grid2d::{cast, contact};
 pub(crate) use backend::Simulation;
 
 use rapier2d as rapier;
 use rapier2d::control::{CharacterCollision, KinematicCharacterController};
 use rapier2d::math::{Pose, Pose3, Rotation, Vector};
-use rapier2d::prelude::{LockedAxes, QueryPipeline, Shape, SharedShape};
+use rapier2d::prelude::{
+    ColliderHandle, ContactModificationContext, LockedAxes, QueryPipeline, Shape, SharedShape,
+};
 use real_engine::glam::{Mat3, Quat, Vec3};
 
 use crate::components::Dimension;
+use crate::grid::Grid;
 use crate::walk2d::Walker;
+
+pub(crate) type Grids = std::collections::HashMap<ColliderHandle, Grid>;
 
 const DIMENSION: Dimension = Dimension::D2;
 /// Axes that exist in this dimension.
@@ -75,6 +81,7 @@ fn turn_about(_: Rotation, _: Vec3) -> Quat {
 fn walk(
     settings: &KinematicCharacterController,
     queries: &QueryPipeline,
+    grids: &Grids,
     shape: &dyn Shape,
     start: &Pose,
     wanted: Vector,
@@ -84,6 +91,7 @@ fn walk(
     let walker = Walker {
         settings,
         queries,
+        grids,
         shape,
     };
     walker.walk(start, wanted, grounded, hits)
@@ -91,6 +99,44 @@ fn walk(
 
 fn cuboid(half: Vec3) -> SharedShape {
     SharedShape::cuboid(half.x, half.y)
+}
+
+/// The boxes that the filled places of a grid make.
+fn cells(grid: &Grid) -> Option<SharedShape> {
+    let boxes = grid.boxes().into_iter().map(|(low, high)| {
+        let (low, high) = (low.as_vec2() * grid.size, high.as_vec2() * grid.size);
+        let half = (high - low) * 0.5;
+        (
+            Pose::from_translation(low + half),
+            SharedShape::cuboid(half.x, half.y),
+        )
+    });
+    Some(SharedShape::compound(boxes.collect()))
+}
+
+/// Forgets contacts with edges between two places of a grid.
+fn smooth(context: &mut ContactModificationContext, grids: &Grids) {
+    let (first, second) = (grids.get(&context.collider1), grids.get(&context.collider2));
+    let (grid, handle, way) = match (first, second) {
+        (Some(grid), _) => (grid, context.collider1, 1.0),
+        (_, Some(grid)) => (grid, context.collider2, -1.0),
+        _ => return,
+    };
+    let Some(place) = context.colliders.get(handle).map(|it| *it.position()) else {
+        return;
+    };
+    let Some(rigid) = context.rigid_mut() else {
+        return;
+    };
+    let normal = place.rotation.inverse() * (*rigid.normal * way);
+    rigid.solver_contacts.retain(|contact| {
+        let point = if way > 0.0 {
+            contact.anchor1
+        } else {
+            contact.anchor2
+        };
+        grid.is_real(place.inverse_transform_point(point), normal)
+    });
 }
 
 fn mesh(vertices: Vec<Vector>, mut indices: Vec<[u32; 3]>) -> Option<SharedShape> {

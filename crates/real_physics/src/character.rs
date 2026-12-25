@@ -31,6 +31,9 @@ pub struct CharacterController {
     pub skin: f32,
     /// Mass used when pushing dynamic bodies. Zero turns pushing off.
     pub push_mass: f32,
+    /// Falls through everything that only holds up what comes from above, see
+    /// [`Collider::one_way`](crate::Collider::one_way).
+    pub fall_through: bool,
 }
 
 impl Default for CharacterController {
@@ -43,6 +46,7 @@ impl Default for CharacterController {
             snap_distance: 0.2,
             skin: 0.02,
             push_mass: 70.0,
+            fall_through: false,
         }
     }
 }
