@@ -66,7 +66,7 @@ is a whole chest.
 
 A `Block` is a platform of any size. Choose what lies on top:
 
-![Eight blocks with snow, sand, earth, moss, slabs, planks, ice and lava, and in front a long platform with grass](../website/img/docs/toppings.webp "The platform in front is made of three blocks that go on in each other")
+![Eight blocks with snow, sand, earth, moss, slabs, planks, ice and lava, and in front a long platform with grass](../website/img/docs/toppings.webp "The platform in front is three blocks joined side by side")
 
 | Setting | What it does |
 | --- | --- |

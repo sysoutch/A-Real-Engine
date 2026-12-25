@@ -184,12 +184,13 @@ delete what you like. [Scripting](https://arealengine.com/docs/scripting.md) exp
 
 ![Seven small games: a jump and run, a shooter, a kart race, a flight, blocks, an adventure and a puzzle](https://arealengine.com/img/docs/games.webp "What the game types make, most of them in 3D here.")
 
-3D projects also get a `models` folder with what they use: a figure and a
-crate, each with a low-poly version (`figure_low.glb`) for the
-low-poly style. The figure has the animations Idle, Walk, Run,
-Jump, Cheer and Sit. Its **AnimationStates** pick one by how fast the player
-moves, so no script has to. To use another figure, put its model into the folder
-and choose it with **Replace with…** (see [Models](https://arealengine.com/docs/models.md)).
+The figure and the crates of 3D projects are made [from numbers](https://arealengine.com/docs/objects.md), so they
+need no files. Select **Figure** in the hierarchy to give it other clothes, hair and
+colors. It has the animations Idle, Walk, Run, Jump, Cheer, Sit and Wave. Its
+**AnimationStates** pick one by how fast the player moves, so no script has to. To use a
+model of your own, put it into the `models` folder, right-click **Figure** and choose it with
+**Replace with…** (see [Models](https://arealengine.com/docs/models.md)). Its animations need the same names, or
+change the names in the states.
 
 In the kart game, players first choose a car: a kart, a small car, a sports car, an
 off-road car, a pickup or a van, in eight colors. Then they drive, drift with Space and jump over
@@ -512,7 +513,7 @@ Shows one object in full: every component as it is written in the scene file, it
 
 ## objects_create
 
-Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Fir, Tree, Bush, Sun, Point light, Spotlight, 3D camera, Sprite, "Lamp (2D)", Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.
+Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Fir, Tree, Bush, Sun, Crate, Chest, Person, Point light, Spotlight, 3D camera, Sprite, "Lamp (2D)", Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.
 
 - `objects`, needed
 
@@ -558,6 +559,13 @@ Without a name, lists the prefabs and models of the project, how many objects of
 ## prefab_make
 
 Saves an object with everything inside it as a prefab file, and makes the object the first use of it. Use it for things that appear many times, such as a coin or an enemy: more are placed with objects_create and `prefab`. The file is written at once.
+
+- `name`: The name of the file, without folder and ending. The object's name if left out.
+- `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
+
+## model_save
+
+Writes a thing or figure that is made from numbers (an object with a Prop or a Figure) as a .glb file into the project's models, with its simple shapes for the low-poly look beside it as name_low.glb. A lid or door is a part of its own in it, and a figure has its bones and movements. For people who want the file, for other programs or to change it by hand. A game does not need it: the numbers are smaller, and scripts can change them. The object stays as it is.
 
 - `name`: The name of the file, without folder and ending. The object's name if left out.
 - `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
@@ -3285,7 +3293,8 @@ object.walkTo(target: Vector | Entity, distance?: number): void
 
 # 3D models
 
-Models come in the glTF format: `.glb`, or `.gltf` with its other files. Blender
+Crates, chests, doors, rocks, people and more are [built in](https://arealengine.com/docs/objects.md), and need no model.
+For everything else there are models. They come in the glTF format: `.glb`, or `.gltf` with its other files. Blender
 exports it with **File > Export > glTF 2.0**, and most model shops offer it.
 
 To look at a model without a project:
@@ -3625,6 +3634,179 @@ JPEG images work.
 
 Not yet: shape keys, lights and cameras. Files that were compressed with Draco or meshopt are
 refused, so export them without compression.
+
+---
+
+# Things and figures
+
+Crates, chests, doors, rocks, people and a crab are built in. Each is made from a
+few numbers, so there is no model file to look for, and you change its size, colors
+and wear like any other setting. The results are yours: use them in any game, free or
+sold, in every country.
+
+![Crates, a chest, a barrel, a door, a window, a torch and other things side by side](https://arealengine.com/img/docs/things.webp "Every thing here is a few numbers in the scene file")
+
+## Add one
+
+1. Press **Create** and open **Things** or **Figures**. **Plants** and **Vehicles** work the same way.
+2. Click a picture. The thing stands on the ground in the middle of the view.
+3. Change it in the Inspector. Only settings that change something for this kind are shown.
+
+**Vary** in the Inspector picks another seed: the same thing with other grain, cracks
+and stones.
+
+![The editor with a chest and its settings](https://arealengine.com/img/docs/things-editor.webp "A chest with an open lid and gold in it")
+
+## Things
+
+| Kind | What `parts` and `bands` count | Moves |
+| --- | --- | --- |
+| `Crate` | Boards, crossbars | Lid |
+| `Chest` | Boards, metal strips | Lid |
+| `Barrel` | Staves, hoops | Lid |
+| `Drum` | Stripe, ribs | |
+| `Raft` | Logs, crossbars | |
+| `Jetty` | Boards, posts | |
+| `Trunk`, a bare tree | Branches | |
+| `Rock` | Faces | |
+| `Block`, bricks with a [topping](#platforms) | Rows, bricks per row. 0 is as many as fit | |
+| `IceBlock` | | |
+| `Ruin`, a broken column | Its parts, fallen stones | |
+| `Brazier`, a fire bowl | Rows, bricks per row | |
+| `Torch` | Prongs, rings | |
+| `Door` | Boards, stones of the arch | Door |
+| `Window` | Panes across, panes up | Shutters |
+| `Spikes` | Spikes, plates | They sink |
+| `Domino` | Upper dots, lower dots | |
+| `Coin` | Points of the star | |
+
+These settings are in the component `Prop`:
+
+| Setting | What it does |
+| --- | --- |
+| `kind` | Which thing it is |
+| `seed` | Another number gives another one of its kind |
+| `size` | Width, height and depth in meters. Boards and bricks keep their proportions, so set their number as well |
+| `color`, `accent` | The main color, and the second one: metal, moss, hoops or dots |
+| `parts`, `bands` | See the table above |
+| `metal` | Corners, hinges and nails |
+| `wear` | Chipped edges and scratches, from 0 to 1 |
+| `moss` | Moss on stone, from 0 to 1 |
+| `broken` | How much is missing, from 0 to 1. Crate, Chest, Barrel, Jetty and Ruin know it |
+| `open` | From 0, shut, to 1, open |
+| `filled` | Gold in a chest, water in a barrel, embers, or flowers at a window |
+| `top`, `thick`, `hang`, `tufts`, `join_…` | What lies on a block, see [Platforms](#platforms) |
+| `solid` | Other objects cannot pass. An open door lets them through |
+
+A scene file needs only what differs from the usual, so `"Prop": (kind: Chest, open: 1.0)`
+is a whole chest.
+
+## Platforms
+
+A `Block` is a platform of any size. Choose what lies on top:
+
+![Eight blocks with snow, sand, earth, moss, slabs, planks, ice and lava, and in front a long platform with grass](https://arealengine.com/img/docs/toppings.webp "The platform in front is three blocks joined side by side")
+
+| Setting | What it does |
+| --- | --- |
+| `top` | `Bare`, `Grass`, `Snow`, `Sand`, `Earth`, `Moss`, `Slabs`, `Planks`, `Ice` or `Lava` |
+| `accent` | Its color. Another topping starts with its own |
+| `thick` | How thick it is, in meters. The block keeps its height |
+| `hang` | How far it hangs down over the edges, from 0 to 1 |
+| `tufts` | How much grows or lies on it: grass, stones or crystals, from 0 to 1 |
+| `join_left`, `join_right`, `join_front`, `join_back` | No edge on this side, because another block goes on there |
+
+Bricks, grass and drops keep their size when the block grows, so stretch it with `size`
+and not with the scale of the object.
+
+To put a long platform together out of several blocks, give them the same height and
+thickness, set them side by side, and switch on the joined sides, such as **Goes on right** on one
+and **Goes on left** on the next. Left and right are as seen from above with the front, the blue
+arrow, at the top.
+
+## Doors and lids
+
+Set `open` and the door swings there by itself, with its collision. This script opens a
+door when the player comes near:
+
+```lua
+local Area = {}
+
+function Area:on_touch(other)
+	if other.name == "Player" then
+		self.entity.parent:set("Prop", { open = 1 })
+	end
+end
+
+return Area
+```
+
+In JavaScript it is `this.entity.parent.set("Prop", { open: 1 })`. The script belongs on a
+child object of the door with a `Collider` that has `sensor` on and covers the area in
+front of it. The child is needed because an object with a collider of its own does not get
+those of the thing.
+
+To let a crate fall, give it a `RigidBody`.
+
+## Figures
+
+![A hiker, a farmer, a wizard, a child and a crab](https://arealengine.com/img/docs/figures.webp "People get their clothes, hair and hats from settings")
+
+The component `Figure` has three kinds: `Person`, `Crab` and `Chaser`, a ball with
+spikes and an angry face.
+
+| Setting | What it does |
+| --- | --- |
+| `height` | In meters |
+| `width`, `head` | How stout someone is and how large the head is. Usual is 1. For a crab, `head` is the size of its claws |
+| `color`, `accent` | Skin or shell, and spikes or belly |
+| `hair`, `hair_color` | `None`, `Short`, `Long`, `Tail` or `Curly` |
+| `hat`, `hat_color` | `None`, `Cap`, `Straw` or `Pointed` |
+| `shirt`, `sleeves`, `trousers`, `shoes` | Colors, and long sleeves |
+| `backpack` | On or off |
+
+A figure stands on the ground at its object and looks along the blue arrow. It has no
+collision of its own: put it below a player with a `CharacterController`, half the
+player's height down.
+
+Figures have bones and bring their movements. Add an `AnimationPlayer` or
+`AnimationStates` whose `model` is the name of the kind:
+
+```ron
+"Figure": (hat: Straw, shirt: (0.2, 0.5, 0.3)),
+"AnimationPlayer": (model: "Person", clip: "Walk", looping: true),
+```
+
+`Person` knows `Idle`, `Walk`, `Run`, `Jump`, `Cheer`, `Sit` and `Wave`, and `Crab`
+knows `Idle`, `Walk` and `Snap`. How to switch between them is in
+[Animation](https://arealengine.com/docs/animation.md).
+
+## Save one as a model
+
+**Save as model** in the Inspector writes the object as `.glb` into `models` of your
+project, with its low-poly version `<name>_low.glb` next to it. Lids, doors and bones stay
+parts of their own. Other programs such as Blender open the file. The object in the
+scene stays as it is.
+
+To put a model of your own in place of a thing or figure, right-click it and choose
+**Replace with…**. It keeps its name, its place and its other components.
+
+## Good to know
+
+- Things with the same numbers share their shapes. Use three or four seeds for a field
+  of rocks and turn them, instead of giving each its own.
+- Each has a simple version, which the low-poly style shows, and which stands in from afar.
+- Things are drawn with colors at their corners instead of pictures, so they add
+  nothing to the size of a game.
+
+In Rust, spawn a `Prop` or a `Figure` from the crate `real_props`:
+
+```rust
+commands.spawn((
+    Prop { open: 1.0, ..Prop::of(PropKind::Chest) },
+    Transform::from_xyz(4.0, 0.0, -2.0),
+));
+```
 
 ---
 

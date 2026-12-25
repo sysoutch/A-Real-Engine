@@ -1,6 +1,7 @@
 # 3D models
 
-Models come in the glTF format: `.glb`, or `.gltf` with its other files. Blender
+Crates, chests, doors, rocks, people and more are [built in](objects.md), and need no model.
+For everything else there are models. They come in the glTF format: `.glb`, or `.gltf` with its other files. Blender
 exports it with **File > Export > glTF 2.0**, and most model shops offer it.
 
 To look at a model without a project:

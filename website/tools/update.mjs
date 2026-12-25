@@ -124,12 +124,13 @@ const words = {
   rust: "as const continue else enum false fn for if impl in let match mod move mut pub return self struct true use while",
   wgsl: "const else false fn for if let loop override return struct true var while value image bool f32 i32 u32 vec2 vec3 vec4 vec2f vec3f vec4f mat4x4f",
   toml: "true false",
+  ron: "true false",
 };
 
 // What the line above a block of code says.
 const languages = {
   lua: "Lua", cs: "C#", js: "JavaScript", ts: "TypeScript", rust: "Rust", wgsl: "WGSL", toml: "TOML",
-  prompt: "Prompt", "": "Command",
+  ron: "Scene file", prompt: "Prompt", "": "Command",
 };
 
 function highlight(code, language) {

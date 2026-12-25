@@ -928,11 +928,11 @@ fn animation(robot: &mut Robot, folder: &Path) -> Done {
 
     // The rules that the preset's figure moves by, in a window high enough to
     // see all of them.
-    robot.size = (1200, 1500);
+    robot.size = (1200, 1700);
     let figure = find_by_name(&robot.workspace().document, "Figure").ok_or("no figure")?;
     robot.workspace().select(figure, false);
     robot.wait(SETTLE);
-    for place in [Pos2::new(949.0, 383.0), Pos2::new(949.0, 354.0)] {
+    for place in [Pos2::new(949.0, 600.0), Pos2::new(949.0, 571.0)] {
         robot.click(place);
         robot.wait(SETTLE);
     }
@@ -1443,7 +1443,7 @@ fn landscape(robot: &mut Robot, folder: &Path) -> Done {
     }
     // Nothing selected shows the settings of the scene.
     robot.workspace().document.set_sky(SkyPreset::Fair);
-    robot.size = (1200, 1500);
+    robot.size = (1200, 1700);
     robot.workspace().selection.clear();
     robot.wait(SETTLE);
     robot.save_picture(&folder.join("environment.png"))?;

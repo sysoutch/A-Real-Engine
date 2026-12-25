@@ -42,7 +42,7 @@ PICTURES = {
     "2d": {"lights-2d": ("lights", None), "sprite-recipe": ("recipe", None)},
     # Levels of tiles, a part of the guide about 2D.
     "tiles": {"tileset": ("tileset", None)},
-    "animation": {"states": ("states", [(1443, 538, 1917, 1345), (1443, 1345, 1917, 2084)]), "sheet": ("sheet", None)},
+    "animation": {"states": ("states", [(1443, 885, 1917, 1692), (1443, 1692, 1917, 2431)]), "sheet": ("sheet", None)},
     "landscape": {"environment": ("environment", [(1443, 285, 1917, 1230), (1443, 1230, 1917, 2338)])},
     "walking": {"walkable": ("walkable", None)},
     "interface": {"editor": ("editor", None), "create": ("create", (0, 0, 1000, 800))},

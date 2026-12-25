@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crates, doors, rocks and people made from numbers – A Real Engine</title>
+<meta name="description" content="Crates, chests, doors, rocks, people and a crab that are built in, with their settings. A guide to A Real Engine, the free game engine for 2D and 3D.">
+<link rel="canonical" href="https://arealengine.com/docs/objects.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="A Real Engine">
+<meta property="og:title" content="Crates, doors, rocks and people made from numbers – A Real Engine">
+<meta property="og:description" content="Crates, chests, doors, rocks, people and a crab that are built in, with their settings.">
+<meta property="og:url" content="https://arealengine.com/docs/objects.html">
+<meta property="og:image" content="https://arealengine.com/img/share/docs-objects.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Crates, doors, rocks and people made from numbers, next to a picture from this guide.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Crates, doors, rocks and people made from numbers – A Real Engine">
+<meta name="twitter:description" content="Crates, chests, doors, rocks, people and a crab that are built in, with their settings.">
+<meta name="twitter:image" content="https://arealengine.com/img/share/docs-objects.jpg">
+<link rel="alternate" type="text/markdown" href="objects.md">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Things and figures","item":"https://arealengine.com/docs/objects.html"}]},{"@type":"TechArticle","headline":"Crates, doors, rocks and people made from numbers","description":"Crates, chests, doors, rocks, people and a crab that are built in, with their settings.","url":"https://arealengine.com/docs/objects.html","inLanguage":"en","dateModified":"2026-12-25","image":["https://arealengine.com/img/docs/things.webp","https://arealengine.com/img/docs/things-editor.webp","https://arealengine.com/img/docs/toppings.webp","https://arealengine.com/img/docs/figures.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="icon" href="../img/favicon.svg" sizes="any" type="image/svg+xml">
+<link rel="icon" href="../img/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="../img/icon-180.png">
+<link rel="stylesheet" href="../css/site.css">
+<script src="../js/site.js" defer></script>
+<script src="../js/motion.js" defer></script>
+</head>
+<body class="docs-page">
+<!-- Made by tools/update.mjs. Change the file in docs/ instead. -->
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <a class="name" href="../"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g fill="none" stroke-width="0.8"><path d="M42.93,16.89 46.05,9.55" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M13.38,14.73 16.28,21.05" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M15.71,20.65 29.96,22.01" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M29.19,22.12 43.46,16.37" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M42.82,16.22 54.3,28.92" style="stroke:hsl(calc(var(--gem-hue, 44) - 7) 85% 50%)"/><path d="M9.08,35.9 16.28,20.33" style="stroke:hsl(calc(var(--gem-hue, 44) - 0) 94% 85%)"/><path d="M9.77,37.1 32.17,39.23" style="stroke:hsl(calc(var(--gem-hue, 44) - 2) 89% 67%)"/><path d="M31.82,39.59 29.51,21.57" style="stroke:hsl(calc(var(--gem-hue, 44) - 2) 89% 67%)"/><path d="M31.4,39.34 53.99,30.26" style="stroke:hsl(calc(var(--gem-hue, 44) - 4) 87% 59%)"/><path d="M39.27,59.05 31.63,38.82" style="stroke:hsl(calc(var(--gem-hue, 44) - 9) 82% 41%)"/></g><polygon points="43.09,16.52 46.52,8.45 37.26,3.83 22.28,6.14 12.88,13.64 16.11,20.69 29.56,21.97" style="fill:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><polygon points="43.09,16.52 55.1,29.81 61,15.89 46.52,8.45" style="fill:hsl(calc(var(--gem-hue, 44) - 7) 85% 50%)"/><polygon points="12.88,13.64 3,24.84 8.58,36.99 16.11,20.69" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 94% 85%)"/><polygon points="16.11,20.69 8.58,36.99 31.77,39.19 29.56,21.97" style="fill:hsl(calc(var(--gem-hue, 44) - 2) 89% 67%)"/><polygon points="29.56,21.97 31.77,39.19 55.1,29.81 43.09,16.52" style="fill:hsl(calc(var(--gem-hue, 44) - 4) 87% 59%)"/><polygon points="8.58,36.99 39.69,60.17 31.77,39.19" style="fill:hsl(calc(var(--gem-hue, 44) - 9) 82% 41%)"/><polygon points="31.77,39.19 39.69,60.17 55.1,29.81" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 80% 32%)"/></svg>A Real Engine</a>
+  <nav aria-label="Main">
+    <a href="../#scripts">Scripts</a>
+    <a href="../#editor">Editor</a>
+    <a href="../#platforms">Platforms</a>
+    <a href="../#start">Get started</a>
+    <a href="./">Docs</a>
+    <a class="get" href="https://github.com/sysoutch/A-Real-Engine/releases/download/v0.4.1/a-real-engine-0.4.1-setup.exe" title="Version 0.4.1 for Windows, 37 MB"><span class="icon download" aria-hidden="true"></span>Download</a>
+  </nav>
+</header>
+<div class="wide docs">
+<aside aria-label="Guides">
+  <a href="projects.html">Starting a project</a>
+  <a href="assistant.html">Working with an assistant</a>
+  <a href="assistant-tools.html">The assistant's tools</a>
+  <a href="scripting.html">Scripting in Lua</a>
+  <a href="javascript.html">Scripting in JavaScript and TypeScript</a>
+  <a href="threejs.html">Games written for three.js</a>
+  <a href="csharp.html">Scripting in C#</a>
+  <a href="unity.html">Scripts from Unity</a>
+  <a href="rust.html">Games in Rust</a>
+  <a href="script-api.html">Script functions</a>
+  <a href="models.html">3D models</a>
+  <a href="objects.html" aria-current="page">Things and figures</a>
+  <a href="2d.html">2D games</a>
+  <a href="animation.html">Animation</a>
+  <a href="landscape.html">Landscapes</a>
+  <a href="terrain.html">Ground to dig in</a>
+  <a href="melting.html">Rock that melts</a>
+  <a href="walking.html">Figures that find their way</a>
+  <a href="shaders.html">Shaders</a>
+  <a href="worlds.html">Worlds from text</a>
+  <a href="interface.html">User interfaces</a>
+  <a href="questions.html">Common questions</a>
+</aside>
+<main id="main"><article>
+<h1 id="things-and-figures">Things and figures</h1>
+<p>Crates, chests, doors, rocks, people and a crab are built in. Each is made from a few numbers, so there is no model file to look for, and you change its size, colors and wear like any other setting. The results are yours: use them in any game, free or sold, in every country.</p>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/things.webp"><img src="../img/docs/things.webp" srcset="../img/docs/things-small.webp 1000w, ../img/docs/things.webp 1280w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1280" height="720" loading="lazy" alt="Crates, a chest, a barrel, a door, a window, a torch and other things side by side"></a><figcaption>Every thing here is a few numbers in the scene file</figcaption></figure>
+<h2 id="add-one">Add one</h2>
+<ol><li>Press <strong>Create</strong> and open <strong>Things</strong> or <strong>Figures</strong>. <strong>Plants</strong> and <strong>Vehicles</strong> work the same way.</li><li>Click a picture. The thing stands on the ground in the middle of the view.</li><li>Change it in the Inspector. Only settings that change something for this kind are shown.</li></ol>
+<p><strong>Vary</strong> in the Inspector picks another seed: the same thing with other grain, cracks and stones.</p>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/things-editor.webp"><img src="../img/docs/things-editor.webp" srcset="../img/docs/things-editor-small.webp 1000w, ../img/docs/things-editor.webp 1920w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1920" height="1152" loading="lazy" alt="The editor with a chest and its settings"></a><figcaption>A chest with an open lid and gold in it</figcaption></figure>
+<h2 id="things">Things</h2>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Kind</th><th scope="col">What <code>parts</code> and <code>bands</code> count</th><th scope="col">Moves</th></tr></thead><tbody><tr><td><code>Crate</code></td><td>Boards, crossbars</td><td>Lid</td></tr><tr><td><code>Chest</code></td><td>Boards, metal strips</td><td>Lid</td></tr><tr><td><code>Barrel</code></td><td>Staves, hoops</td><td>Lid</td></tr><tr><td><code>Drum</code></td><td>Stripe, ribs</td><td></td></tr><tr><td><code>Raft</code></td><td>Logs, crossbars</td><td></td></tr><tr><td><code>Jetty</code></td><td>Boards, posts</td><td></td></tr><tr><td><code>Trunk</code>, a bare tree</td><td>Branches</td><td></td></tr><tr><td><code>Rock</code></td><td>Faces</td><td></td></tr><tr><td><code>Block</code>, bricks with a <a href="#platforms">topping</a></td><td>Rows, bricks per row. 0 is as many as fit</td><td></td></tr><tr><td><code>IceBlock</code></td><td></td><td></td></tr><tr><td><code>Ruin</code>, a broken column</td><td>Its parts, fallen stones</td><td></td></tr><tr><td><code>Brazier</code>, a fire bowl</td><td>Rows, bricks per row</td><td></td></tr><tr><td><code>Torch</code></td><td>Prongs, rings</td><td></td></tr><tr><td><code>Door</code></td><td>Boards, stones of the arch</td><td>Door</td></tr><tr><td><code>Window</code></td><td>Panes across, panes up</td><td>Shutters</td></tr><tr><td><code>Spikes</code></td><td>Spikes, plates</td><td>They sink</td></tr><tr><td><code>Domino</code></td><td>Upper dots, lower dots</td><td></td></tr><tr><td><code>Coin</code></td><td>Points of the star</td><td></td></tr></tbody></table></div>
+<p>These settings are in the component <code>Prop</code>:</p>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Setting</th><th scope="col">What it does</th></tr></thead><tbody><tr><td><code>kind</code></td><td>Which thing it is</td></tr><tr><td><code>seed</code></td><td>Another number gives another one of its kind</td></tr><tr><td><code>size</code></td><td>Width, height and depth in meters. Boards and bricks keep their proportions, so set their number as well</td></tr><tr><td><code>color</code>, <code>accent</code></td><td>The main color, and the second one: metal, moss, hoops or dots</td></tr><tr><td><code>parts</code>, <code>bands</code></td><td>See the table above</td></tr><tr><td><code>metal</code></td><td>Corners, hinges and nails</td></tr><tr><td><code>wear</code></td><td>Chipped edges and scratches, from 0 to 1</td></tr><tr><td><code>moss</code></td><td>Moss on stone, from 0 to 1</td></tr><tr><td><code>broken</code></td><td>How much is missing, from 0 to 1. Crate, Chest, Barrel, Jetty and Ruin know it</td></tr><tr><td><code>open</code></td><td>From 0, shut, to 1, open</td></tr><tr><td><code>filled</code></td><td>Gold in a chest, water in a barrel, embers, or flowers at a window</td></tr><tr><td><code>top</code>, <code>thick</code>, <code>hang</code>, <code>tufts</code>, <code>join_…</code></td><td>What lies on a block, see <a href="#platforms">Platforms</a></td></tr><tr><td><code>solid</code></td><td>Other objects cannot pass. An open door lets them through</td></tr></tbody></table></div>
+<p>A scene file needs only what differs from the usual, so <code>&quot;Prop&quot;: (kind: Chest, open: 1.0)</code> is a whole chest.</p>
+<h2 id="platforms">Platforms</h2>
+<p>A <code>Block</code> is a platform of any size. Choose what lies on top:</p>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/toppings.webp"><img src="../img/docs/toppings.webp" srcset="../img/docs/toppings-small.webp 1000w, ../img/docs/toppings.webp 1280w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1280" height="720" loading="lazy" alt="Eight blocks with snow, sand, earth, moss, slabs, planks, ice and lava, and in front a long platform with grass"></a><figcaption>The platform in front is three blocks joined side by side</figcaption></figure>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Setting</th><th scope="col">What it does</th></tr></thead><tbody><tr><td><code>top</code></td><td><code>Bare</code>, <code>Grass</code>, <code>Snow</code>, <code>Sand</code>, <code>Earth</code>, <code>Moss</code>, <code>Slabs</code>, <code>Planks</code>, <code>Ice</code> or <code>Lava</code></td></tr><tr><td><code>accent</code></td><td>Its color. Another topping starts with its own</td></tr><tr><td><code>thick</code></td><td>How thick it is, in meters. The block keeps its height</td></tr><tr><td><code>hang</code></td><td>How far it hangs down over the edges, from 0 to 1</td></tr><tr><td><code>tufts</code></td><td>How much grows or lies on it: grass, stones or crystals, from 0 to 1</td></tr><tr><td><code>join_left</code>, <code>join_right</code>, <code>join_front</code>, <code>join_back</code></td><td>No edge on this side, because another block goes on there</td></tr></tbody></table></div>
+<p>Bricks, grass and drops keep their size when the block grows, so stretch it with <code>size</code> and not with the scale of the object.</p>
+<p>To put a long platform together out of several blocks, give them the same height and thickness, set them side by side, and switch on the joined sides, such as <strong>Goes on right</strong> on one and <strong>Goes on left</strong> on the next. Left and right are as seen from above with the front, the blue arrow, at the top.</p>
+<h2 id="doors-and-lids">Doors and lids</h2>
+<p>Set <code>open</code> and the door swings there by itself, with its collision. This script opens a door when the player comes near:</p>
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code><span class="k">local</span> Area = {}
+
+<span class="k">function</span> Area:on_touch(other)
+	<span class="k">if</span> other.name == <span class="s">&quot;Player&quot;</span> <span class="k">then</span>
+		self.entity.parent:set(<span class="s">&quot;Prop&quot;</span>, { open = 1 })
+	<span class="k">end</span>
+<span class="k">end</span>
+
+<span class="k">return</span> Area</code></pre></div>
+<p>In JavaScript it is <code>this.entity.parent.set(&quot;Prop&quot;, { open: 1 })</code>. The script belongs on a child object of the door with a <code>Collider</code> that has <code>sensor</code> on and covers the area in front of it. The child is needed because an object with a collider of its own does not get those of the thing.</p>
+<p>To let a crate fall, give it a <code>RigidBody</code>.</p>
+<h2 id="figures">Figures</h2>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/figures.webp"><img src="../img/docs/figures.webp" srcset="../img/docs/figures-small.webp 1000w, ../img/docs/figures.webp 1280w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1280" height="720" loading="lazy" alt="A hiker, a farmer, a wizard, a child and a crab"></a><figcaption>People get their clothes, hair and hats from settings</figcaption></figure>
+<p>The component <code>Figure</code> has three kinds: <code>Person</code>, <code>Crab</code> and <code>Chaser</code>, a ball with spikes and an angry face.</p>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Setting</th><th scope="col">What it does</th></tr></thead><tbody><tr><td><code>height</code></td><td>In meters</td></tr><tr><td><code>width</code>, <code>head</code></td><td>How stout someone is and how large the head is. Usual is 1. For a crab, <code>head</code> is the size of its claws</td></tr><tr><td><code>color</code>, <code>accent</code></td><td>Skin or shell, and spikes or belly</td></tr><tr><td><code>hair</code>, <code>hair_color</code></td><td><code>None</code>, <code>Short</code>, <code>Long</code>, <code>Tail</code> or <code>Curly</code></td></tr><tr><td><code>hat</code>, <code>hat_color</code></td><td><code>None</code>, <code>Cap</code>, <code>Straw</code> or <code>Pointed</code></td></tr><tr><td><code>shirt</code>, <code>sleeves</code>, <code>trousers</code>, <code>shoes</code></td><td>Colors, and long sleeves</td></tr><tr><td><code>backpack</code></td><td>On or off</td></tr></tbody></table></div>
+<p>A figure stands on the ground at its object and looks along the blue arrow. It has no collision of its own: put it below a player with a <code>CharacterController</code>, half the player's height down.</p>
+<p>Figures have bones and bring their movements. Add an <code>AnimationPlayer</code> or <code>AnimationStates</code> whose <code>model</code> is the name of the kind:</p>
+<div class="listing"><div class="code-head"><span>Scene file</span></div><pre tabindex="0"><code><span class="s">&quot;Figure&quot;</span>: (hat: Straw, shirt: (0.2, 0.5, 0.3)),
+<span class="s">&quot;AnimationPlayer&quot;</span>: (model: <span class="s">&quot;Person&quot;</span>, clip: <span class="s">&quot;Walk&quot;</span>, looping: <span class="k">true</span>),</code></pre></div>
+<p><code>Person</code> knows <code>Idle</code>, <code>Walk</code>, <code>Run</code>, <code>Jump</code>, <code>Cheer</code>, <code>Sit</code> and <code>Wave</code>, and <code>Crab</code> knows <code>Idle</code>, <code>Walk</code> and <code>Snap</code>. How to switch between them is in <a href="animation.html">Animation</a>.</p>
+<h2 id="save-one-as-a-model">Save one as a model</h2>
+<p><strong>Save as model</strong> in the Inspector writes the object as <code>.glb</code> into <code>models</code> of your project, with its low-poly version <code>&lt;name&gt;_low.glb</code> next to it. Lids, doors and bones stay parts of their own. Other programs such as Blender open the file. The object in the scene stays as it is.</p>
+<p>To put a model of your own in place of a thing or figure, right-click it and choose <strong>Replace with…</strong>. It keeps its name, its place and its other components.</p>
+<h2 id="good-to-know">Good to know</h2>
+<ul><li>Things with the same numbers share their shapes. Use three or four seeds for a field of rocks and turn them, instead of giving each its own.</li><li>Each has a simple version, which the low-poly style shows, and which stands in from afar.</li><li>Things are drawn with colors at their corners instead of pictures, so they add nothing to the size of a game.</li></ul>
+<p>In Rust, spawn a <code>Prop</code> or a <code>Figure</code> from the crate <code>real_props</code>:</p>
+<div class="listing"><div class="code-head"><span>Rust</span></div><pre tabindex="0"><code>commands.spawn((
+    Prop { open: 1.0, ..Prop::of(PropKind::Chest) },
+    Transform::from_xyz(4.0, 0.0, -2.0),
+));</code></pre></div>
+</article></main>
+</div>
+<div class="edge gems" aria-hidden="true"></div>
+<footer>
+  <div class="wide">
+    <div class="pocket" data-gems="../">
+      <p class="pocket-text" role="status">A Real Engine. As opposed to the other kind.</p>
+    </div>
+    <div class="end">
+      <div class="about">
+        <p class="name"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g fill="none" stroke-width="0.8"><path d="M42.93,16.89 46.05,9.55" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M13.38,14.73 16.28,21.05" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M15.71,20.65 29.96,22.01" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M29.19,22.12 43.46,16.37" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M42.82,16.22 54.3,28.92" style="stroke:hsl(calc(var(--gem-hue, 44) - 7) 85% 50%)"/><path d="M9.08,35.9 16.28,20.33" style="stroke:hsl(calc(var(--gem-hue, 44) - 0) 94% 85%)"/><path d="M9.77,37.1 32.17,39.23" style="stroke:hsl(calc(var(--gem-hue, 44) - 2) 89% 67%)"/><path d="M31.82,39.59 29.51,21.57" style="stroke:hsl(calc(var(--gem-hue, 44) - 2) 89% 67%)"/><path d="M31.4,39.34 53.99,30.26" style="stroke:hsl(calc(var(--gem-hue, 44) - 4) 87% 59%)"/><path d="M39.27,59.05 31.63,38.82" style="stroke:hsl(calc(var(--gem-hue, 44) - 9) 82% 41%)"/></g><polygon points="43.09,16.52 46.52,8.45 37.26,3.83 22.28,6.14 12.88,13.64 16.11,20.69 29.56,21.97" style="fill:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><polygon points="43.09,16.52 55.1,29.81 61,15.89 46.52,8.45" style="fill:hsl(calc(var(--gem-hue, 44) - 7) 85% 50%)"/><polygon points="12.88,13.64 3,24.84 8.58,36.99 16.11,20.69" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 94% 85%)"/><polygon points="16.11,20.69 8.58,36.99 31.77,39.19 29.56,21.97" style="fill:hsl(calc(var(--gem-hue, 44) - 2) 89% 67%)"/><polygon points="29.56,21.97 31.77,39.19 55.1,29.81 43.09,16.52" style="fill:hsl(calc(var(--gem-hue, 44) - 4) 87% 59%)"/><polygon points="8.58,36.99 39.69,60.17 31.77,39.19" style="fill:hsl(calc(var(--gem-hue, 44) - 9) 82% 41%)"/><polygon points="31.77,39.19 39.69,60.17 55.1,29.81" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 80% 32%)"/></svg>A Real Engine</p>
+        <p>Open source under the <a href="../license.txt">MIT license</a>. Use it for anything, also for games you sell. The code is on <a href="https://github.com/sysoutch/A-Real-Engine">GitHub</a>.</p>
+      </div>
+      <nav aria-label="Guides">
+        <p class="label">Guides</p>
+        <a href="../docs/projects.html">Starting a project</a>
+        <a href="../docs/assistant.html">Working with an assistant</a>
+        <a href="../docs/assistant-tools.html">The assistant's tools</a>
+        <a href="../docs/scripting.html">Scripting in Lua</a>
+        <a href="../docs/javascript.html">Scripting in JavaScript and TypeScript</a>
+        <a href="../docs/threejs.html">Games written for three.js</a>
+        <a href="../docs/csharp.html">Scripting in C#</a>
+        <a href="../docs/unity.html">Scripts from Unity</a>
+        <a href="../docs/rust.html">Games in Rust</a>
+        <a href="../docs/script-api.html">Script functions</a>
+        <a href="../docs/models.html">3D models</a>
+        <a href="../docs/objects.html">Things and figures</a>
+        <a href="../docs/2d.html">2D games</a>
+        <a href="../docs/animation.html">Animation</a>
+        <a href="../docs/landscape.html">Landscapes</a>
+        <a href="../docs/terrain.html">Ground to dig in</a>
+        <a href="../docs/melting.html">Rock that melts</a>
+        <a href="../docs/walking.html">Figures that find their way</a>
+        <a href="../docs/shaders.html">Shaders</a>
+        <a href="../docs/worlds.html">Worlds from text</a>
+        <a href="../docs/interface.html">User interfaces</a>
+        <a href="../docs/questions.html">Common questions</a>
+      </nav>
+      <a class="maker" href="https://urage.net/">
+        <img src="../img/urage-small.webp" width="72" height="72" alt="">
+        <span><span class="label">Made by URage</span>We got angry at other engines, so we built one.</span>
+      </a>
+    </div>
+    <p class="small">All pictures and clips on this page come from the engine. The text is set in Ubuntu (<a href="../fonts/Ubuntu-license.txt">license</a>) and Hack (<a href="../fonts/Hack-Regular-license.txt">license</a>), the fonts of its editor, and the headings in Bricolage Grotesque (<a href="../fonts/BricolageGrotesque-license.txt">license</a>). The icons are from Phosphor (<a href="../icons/Phosphor-license.txt">license</a>). No gems were harmed in the making of this website.</p>
+  </div>
+</footer>
+</body>
+</html>

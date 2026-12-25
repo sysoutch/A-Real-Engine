@@ -57,6 +57,7 @@
   <a href="rust.html">Games in Rust</a>
   <a href="script-api.html">Script functions</a>
   <a href="models.html">3D models</a>
+  <a href="objects.html">Things and figures</a>
   <a href="2d.html">2D games</a>
   <a href="animation.html">Animation</a>
   <a href="landscape.html">Landscapes</a>
@@ -120,7 +121,7 @@
 <p>Shows one object in full: every component as it is written in the scene file, its place in the world, and the objects inside it. While the game runs, also where it is in the game.</p>
 <ul><li><code>object</code>, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.</li></ul>
 <h2 id="objects-create">objects_create</h2>
-<p>Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Fir, Tree, Bush, Sun, Point light, Spotlight, 3D camera, Sprite, &quot;Lamp (2D)&quot;, Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.</p>
+<p>Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Fir, Tree, Bush, Sun, Crate, Chest, Person, Point light, Spotlight, 3D camera, Sprite, &quot;Lamp (2D)&quot;, Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.</p>
 <ul><li><code>objects</code>, needed</li></ul>
 <h2 id="object-change">object_change</h2>
 <p>Changes one object: its name, its parent, where it is, its components and scripts. Only what is given changes.</p>
@@ -139,6 +140,9 @@
 <ul><li><code>prefab</code>: Such as prefabs/coin.prefab.ron or models/chest.glb, or just coin.</li></ul>
 <h2 id="prefab-make">prefab_make</h2>
 <p>Saves an object with everything inside it as a prefab file, and makes the object the first use of it. Use it for things that appear many times, such as a coin or an enemy: more are placed with objects_create and <code>prefab</code>. The file is written at once.</p>
+<ul><li><code>name</code>: The name of the file, without folder and ending. The object's name if left out.</li><li><code>object</code>, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.</li></ul>
+<h2 id="model-save">model_save</h2>
+<p>Writes a thing or figure that is made from numbers (an object with a Prop or a Figure) as a .glb file into the project's models, with its simple shapes for the low-poly look beside it as name_low.glb. A lid or door is a part of its own in it, and a figure has its bones and movements. For people who want the file, for other programs or to change it by hand. A game does not need it: the numbers are smaller, and scripts can change them. The object stays as it is.</p>
 <ul><li><code>name</code>: The name of the file, without folder and ending. The object's name if left out.</li><li><code>object</code>, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.</li></ul>
 <h2 id="prefab-open">prefab_open</h2>
 <p>Opens a prefab to change its own file, and with it every object made from it, in all scenes. The editor shows the prefab's objects instead of the scene, and the tools for objects, materials, the interface, particles and undo work on them as in a scene. The scene waits as it is, unsaved changes included, until prefab_close. To change a single copy, use object_change or prefab_unpack in the scene instead. Can be called again for a prefab inside the open one.</p>
@@ -306,6 +310,7 @@
         <a href="../docs/rust.html">Games in Rust</a>
         <a href="../docs/script-api.html">Script functions</a>
         <a href="../docs/models.html">3D models</a>
+        <a href="../docs/objects.html">Things and figures</a>
         <a href="../docs/2d.html">2D games</a>
         <a href="../docs/animation.html">Animation</a>
         <a href="../docs/landscape.html">Landscapes</a>
