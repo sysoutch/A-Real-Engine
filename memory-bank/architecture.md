@@ -109,6 +109,13 @@ materials, not of pictures, sprites or the interface, and none that scripts chan
 `arrive.rs` packs them one after another once nothing else is waiting; without one they are packed
 at once on all processors. `ImageCompression` holds what a project leaves out.
 
+Clean-up: `real_engine::clean` has pure functions on meshes (join corners, close gaps along
+edges, cut where parts cross, take out what no ray from outside reaches, one mesh for each
+material, cut by a plane). `CleanUp::light()` is for games, `CleanUp::exact()` for closed shapes.
+`real_vehicles/src/clean.rs` runs it on a background thread and swaps the meshes when they are
+ready. In the editor, `clean/plan.rs` decides which objects may become one, `clean/window.rs`
+shows it, and `assistant/cleaning.rs` is the tool.
+
 Models: `real_engine::model` reads a glTF file without knowing scenes.
 `real_runtime::add_model` turns it into the prefab "models/x.glb" and assets named
 "models/x.glb#part", so scenes, scripts and the editor need no code of their own

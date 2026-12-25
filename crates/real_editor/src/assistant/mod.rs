@@ -3,6 +3,7 @@
 //! passes its calls on to the door that is opened here.
 
 mod animation;
+mod cleaning;
 mod files;
 mod generate;
 mod interface;

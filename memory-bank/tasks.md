@@ -12,7 +12,7 @@ Decided by the owner on 2026-12-25. The release waits for all of these (numbers 
 
 - [ ] New objects from code instead of the models of Hunyuan3D, in the presets and all games, with toppings to choose for platforms (214)
 - [ ] Visual scripting (185)
-- [ ] Clean-up of models: inner faces, welding, fewer draw calls (220)
+- [x] Clean-up of models: inner faces, welding, fewer draw calls (220)
 - [ ] 2D images and pixel art of the games taken anew from the new objects (223)
 - [ ] "Turn into 2D" for any object of a scene, smooth or as pixel art (224)
 - [ ] "New model" leads from words or a picture to a model that the assistant builds from code; URage Now comes last (218, after 214)
@@ -317,6 +317,11 @@ The plan is in `asset-library.md`.
 - [ ] LIB-8 Entries by others through pull requests
 
 ## Later, if a game needs it
+
+- Clean-up, "Rebuild": a new closed skin around a model whose own faces cannot be saved, through a grid of
+  small cells. The volume of the ground (`real_terrain`) has coarse cells and cannot be filled from a mesh yet.
+- Rims of cars made from code are wound inside out (`Kit::turned` in `real_vehicles/src/car.rs`, `wheel_at`), so
+  their flange was never drawn. Turning them around changes how every car looks: decide with pictures.
 
 Networking, global illumination, VR,
 plugin marketplace.

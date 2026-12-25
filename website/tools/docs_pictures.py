@@ -36,7 +36,7 @@ PICTURES = {
     },
     "unity": {"unity": ("unity", None)},
     "rust": {"rust-editor": ("rust-editor", None)},
-    "models": {"models": ("models", None), "new-model": ("new-model", None), "replace": ("replace", (0, 0, 1440, 900))},
+    "models": {"models": ("models", None), "new-model": ("new-model", None), "clean-up": ("clean-up", None), "replace": ("replace", (0, 0, 1440, 900))},
     "shaders": {"shaders": ("shaders", None)},
     "2d": {"lights-2d": ("lights", None), "sprite-recipe": ("recipe", None)},
     # Levels of tiles, a part of the guide about 2D.

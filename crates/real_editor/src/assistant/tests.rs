@@ -1616,6 +1616,58 @@ fn interface_parts_are_made_changed_and_themed() {
     );
 }
 
+#[test]
+fn models_and_objects_can_be_cleaned_up() {
+    let folder = Folder::new("clean");
+    let mut hands = Hands::new();
+    hands.ok(
+        "project_create",
+        json!({"folder": folder.0, "name": "Clean", "kind": "3D", "game": "Empty"}),
+    );
+    let part = |name: &str, scale: Value| json!({"kind": "Cube", "name": name, "parent": "Cross", "scale": scale});
+    hands.ok("objects_create", json!({"objects": [{"name": "Cross"}]}));
+    hands.ok(
+        "objects_create",
+        json!({"objects": [part("Long", json!([3, 1, 1])), part("Tall", json!([1, 3, 1])), part("Core", json!(0.5))]}),
+    );
+    let answer = hands.ok(
+        "model_clean_up",
+        json!({"objects": ["Cross"], "only_look": true}),
+    );
+    assert!(answer.contains("36 to 24 triangles"), "{answer}");
+    assert!(answer.contains("Nothing was changed"), "{answer}");
+    let has_mesh = |hands: &mut Hands| {
+        let document = &hands.robot.workspace().document;
+        let core = find_by_name(document, "Core").and_then(|id| document.get(id));
+        let core = core.expect("its collider stays");
+        assert!(core.components.contains_key("Collider"));
+        core.components.contains_key("MeshRenderer")
+    };
+    assert!(has_mesh(&mut hands));
+    let answer = hands.ok(
+        "model_clean_up",
+        json!({"objects": ["Cross"], "closed": true}),
+    );
+    assert!(answer.contains("the shape is closed"), "{answer}");
+    assert!(answer.contains("Cross original"), "{answer}");
+    assert!(!has_mesh(&mut hands));
+    hands.ok("edit_undo", json!({}));
+    assert!(has_mesh(&mut hands));
+
+    let answer = hands.ok("model_clean_up", json!({"model": "Cross original"}));
+    assert!(
+        answer.contains("Cross original clean.prefab.ron"),
+        "{answer}"
+    );
+    let problem = hands.run(
+        "model_clean_up",
+        json!({"model": "Cross original", "objects": ["Cross"]}),
+    );
+    assert!(problem.unwrap_err().contains("either"));
+    let problem = hands.run("model_clean_up", json!({"objects": ["Cross"], "weld": 5}));
+    assert!(problem.unwrap_err().contains("weld"));
+}
+
 /// The tool with which an assistant does what a menu does. Without a `_`, so
 /// that whoever teaches the editor something new has to name its tool here.
 fn tool_of_action(action: &Action) -> &'static str {
@@ -1629,6 +1681,7 @@ fn tool_of_action(action: &Action) -> &'static str {
         Action::Unpack(_) => "prefab_unpack",
         Action::EditPrefab(_) => "prefab_open",
         Action::Replace(..) => "prefab_replace",
+        Action::CleanUp => "model_clean_up",
         Action::SelectAll => "objects_select",
     }
 }
@@ -1645,6 +1698,7 @@ fn tool_of_dialog(dialog: &Dialog) -> Option<&'static str> {
         Dialog::Sprite => Some("sprite_set"),
         Dialog::Urage => Some("model_generate"),
         Dialog::Tileset(_) => Some("tileset_change"),
+        Dialog::CleanUp(_) => Some("model_clean_up"),
     }
 }
 
@@ -1661,6 +1715,7 @@ fn assistants_reach_what_the_menus_reach() {
         Action::Unpack(id),
         Action::EditPrefab(String::new()),
         Action::Replace(id, String::new(), false),
+        Action::CleanUp,
         Action::SelectAll,
     ];
     let dialogs = [
