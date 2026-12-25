@@ -274,6 +274,8 @@ not in the world. They have no `position` of the world.
   their graphics card, so ask first, make one at a time, and look at the picture
   that `model_generate_status` shows. Only single things, never ground, hills,
   beaches or water. Build larger things from several models.
+- Ground, walls and platforms of a level from the side or from above are tiles, not many
+  sprites. See the next part.
 - `Shadow2d` stops the light. Without `size` it is as large as the sprite.
 - `Text2d` is text in the world, and pictures made of letters (ASCII art), with the
   kinds "Text (2D)" and "Letter picture". For pictures set `font` to `monospace`
@@ -284,6 +286,26 @@ not in the world. They have no `position` of the world.
   letters in view are drawn. The game `games/glyph_mine` is made this way.
 - The engine pairs images by name: `x_normal.png` shapes the light on `x.png`,
   and `x_pixel.png` is shown after `style.set("pixel art")`.
+
+## 2D levels painted with tiles
+
+- `tilemap_make` makes one, with a meadow of grass, stone, slopes, planks, water and
+  plants if you name no `tileset`. The preset "Jump and run" in 2D has one already.
+- `tilemap_paint` with `do: rows` paints a level as a picture of text. Look at it with
+  `view_picture`, then add details with `fill`, `line` and `erase`. Ask `tilemap_get`
+  before you change a map that somebody painted, and where things stand on it.
+- A tile fills from its column to the next one: ground in row -1 has its top at row 0,
+  which is y 0 if the map is at 0 and its tiles are 1 m.
+- Grass, stone, planks and walls choose their edges by themselves. Paint them as whole areas.
+- "slope" goes up to the right, "slope, mirrored" up to the left. Put grass below slopes
+  and next to them. For longer ones, "slope low" and then "slope high".
+- Paint plants, signs and dark walls on "Behind", and water or grass that covers the
+  player on "In front". Solid tiles belong on "Ground".
+- Jumps: check with a playing game that every platform can be reached.
+- `tileset_change` names the tiles of an image of the project and says what they do.
+- Scripts break walls with `tiles.remove(place, radius)`, ask with `tiles.get` and
+  `tiles.is_solid`, find painted things with `tiles.find("crystal")`, and keep changes
+  with `tiles.changes` and `tiles.restore`.
 
 ## Materials and the look
 

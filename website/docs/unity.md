@@ -103,7 +103,8 @@ the line and what to write instead:
 | `material.color`, `Shader`, `Mesh` | Other materials by name, or `Entity.SetShader` for [your own shaders](shaders.md) |
 | Joints | Children of an object |
 | `WheelCollider` | [CarPhysics](landscape.md#driving) and `Entity.Drive` |
-| `LineRenderer`, `TrailRenderer`, `Tilemap` | Thin cubes, particles, prefabs |
+| `LineRenderer`, `TrailRenderer` | Thin cubes, particles |
+| `Tilemap`, `TileBase` | [Tilemap](2d.md#levels-painted-with-tiles) and `Tiles.Set`, `Tiles.Get`, `Tiles.Remove` |
 | `OnGUI`, `GUILayout`, layout groups, `RectTransform` | The engine's [interface](interface.md) |
 | Several fingers, `Input.touches` | The first finger acts as the mouse |
 | Contact points of a collision | `relativeVelocity`, or a `Raycast` |

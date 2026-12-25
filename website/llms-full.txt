@@ -150,7 +150,7 @@ at the end for browsers.
 | Game type | You get | Scripts to look at |
 | --- | --- | --- |
 | Empty | A camera, a light and boxes that fall | none |
-| Jump and run | Platforms and coins | `walk` or `run`, `pickup`, `counter` |
+| Jump and run | Platforms and coins, in 2D on a [level of tiles](https://arealengine.com/docs/2d.md#levels-painted-with-tiles) | `walk` or `run`, `pickup`, `counter` |
 | Shooter | An arena with targets | `shoot`, `bullet`, `aim` |
 | Kart | A track around an island, and six cars to choose from | `kart`, `garage`, `chase` |
 | Flying | A runway by the sea, rings between islands, and four planes | `plane`, `hangar`, `fly_camera` |
@@ -422,7 +422,7 @@ Shows the project's settings: name, the icon of the exported game (an image of t
 
 Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts, shaders and fonts. Also looks for files that were just written, so call it after adding files to the project folder.
 
-- `kind`: One of: scene, prefab, material, image, model, sound, script, shader, font, sprite, ground.
+- `kind`: One of: scene, prefab, material, image, model, sound, script, shader, font, sprite, ground, tilemap, tileset.
 
 ## project_export
 
@@ -668,6 +668,59 @@ Says how large ground made of volume is, and shows a map of its heights with mar
 
 - `at`: x, y, z in the world.
 - `object`: Needed only if there is more than one: its number or name.
+
+## tilemap_make
+
+Makes a level painted with tiles, for 2D games: an object with a Tilemap, and a file for its tiles in levels/. Solid tiles are one collider without seams. Without a `tileset` it gets the meadow of the engine, with grass, stone, slopes, planks, water and more. Paint it with tilemap_paint. Use it for the ground, walls and platforms of 2D levels instead of many sprites.
+
+- `layers`: Behind (depth -0.5), Ground (0, solid) and In front (0.5) if left out.
+- `name`: Of the object.
+- `parent`: The object to put it inside of: a number or a name.
+- `position`: Where the left lower corner of column 0, row 0 is.
+- `size`: How wide a tile is, in meters. 1 if left out.
+- `tileset`: Its file or its name. tileset_change makes one of an image.
+
+## tilemap_paint
+
+Paints tiles on a Tilemap, in the order given, as one step for undo. Places are [column, row] in whole tiles; rows go up, and tilemap_get says where column 0, row 0 is. `fill` a rectangle from `at` to `to`, or one tile; `erase` the same; a `line`; `same`: everything that hangs together with `at` and has the same tile, or an empty room with walls around it; `rows`: many tiles as a picture of text, which is best for whole levels. Tiles that join choose their edges by themselves, so paint only their name. Add ", mirrored", ", upside down" or ", turned" to a name to turn a tile: "slope" goes up to the right, "slope, mirrored" up to the left.
+
+- `object`: Needed only if there is more than one: its number or name.
+- `steps`, needed
+
+## tilemap_get
+
+Says where the tiles of a Tilemap are in the world, which layers and which tiles it has, and shows a layer as rows of characters.
+
+- `from`: [column, row] of the part to show. All of the layer if left out, as far as it fits.
+- `layer`: The first solid one if left out.
+- `object`: Needed only if there is more than one: its number or name.
+- `to`: [column, row]
+
+## tilemap_layer
+
+Changes a layer of a Tilemap, or adds one if none has this name. With `tileset`, the whole map uses other tiles.
+
+- `color`: Multiplied with the pictures. Darker for what is behind.
+- `depth`: Higher ones are in front. Figures are usually at 0.
+- `layer`
+- `name`: Another name for it.
+- `object`: Needed only if there is more than one: its number or name.
+- `remove`: Takes the layer and its tiles away.
+- `shadows`: Whether its tiles hold up 2D light. Usually only at depth 0.
+- `shown`
+- `solid`: Whether its solid tiles hold figures up. Usually only at depth 0.
+- `tileset`
+
+## tileset_change
+
+Says what the tiles of an image are and do, or makes a new tileset of an image of the project. Cells are [column, row] from the left upper corner of the image, from 0. Only what is named changes. An image x.png can have x_pixel.png for the pixel-art style and x_normal.png for 2D lights, laid out the same way.
+
+- `gap`: Pixels between tiles.
+- `image`: A file of the project, such as tiles/cave.png.
+- `margin`: Pixels around all tiles.
+- `tile`: The size of a tile in pixels.
+- `tiles`
+- `tileset`, needed: Its file or its name. A new name makes a new one, which needs `image`.
 
 ## model_generate
 
@@ -1740,7 +1793,8 @@ the line and what to write instead:
 | `material.color`, `Shader`, `Mesh` | Other materials by name, or `Entity.SetShader` for [your own shaders](https://arealengine.com/docs/shaders.md) |
 | Joints | Children of an object |
 | `WheelCollider` | [CarPhysics](https://arealengine.com/docs/landscape.md#driving) and `Entity.Drive` |
-| `LineRenderer`, `TrailRenderer`, `Tilemap` | Thin cubes, particles, prefabs |
+| `LineRenderer`, `TrailRenderer` | Thin cubes, particles |
+| `Tilemap`, `TileBase` | [Tilemap](https://arealengine.com/docs/2d.md#levels-painted-with-tiles) and `Tiles.Set`, `Tiles.Get`, `Tiles.Remove` |
 | `OnGUI`, `GUILayout`, layout groups, `RectTransform` | The engine's [interface](https://arealengine.com/docs/interface.md) |
 | Several fingers, `Input.touches` | The first finger acts as the mouse |
 | Contact points of a collision | `relativeVelocity`, or a `Raycast` |
@@ -2842,6 +2896,17 @@ for how to write scripts. Arguments in brackets can be left out.
 - `terrain.restore(changes)`: Brings back what terrain.changes gave
 - `terrain.smooth(place, radius, [seconds])`: Takes bumps and edges away, as a brush does that is held there for some seconds (0.25)
 - `terrain.tunnel(from, to, radius, [rough])`: Digs a round tunnel between two places. Gives how many cubic meters went away
+- `tiles.center(place)`: The middle of the tile at a place, also where none is, or nil without a Tilemap
+- `tiles.changes()`: Everything that scripts changed about the tiles since the scene started, as text. Keep it with save.write
+- `tiles.fill(from, to, tile, [layer])`: Puts a tile into every place between two corners. Nil takes them away. Gives how many changed
+- `tiles.find(tile, [layer])`: The middle of every tile with this name, however it is turned. For coins, doors and enemies that are painted into the level
+- `tiles.get(place, [layer])`: The name of the tile of a Tilemap at a place, such as "grass" or "slope, mirrored", or nil. Without a layer it is the one in front
+- `tiles.is_solid(place)`: Whether figures cannot go there because of a tile
+- `tiles.remove(place, [radius], [layer])`: Takes away the tile there, or all whose middle is not farther away than the radius. Without a layer it is from all that figures touch. Gives how many went away
+- `tiles.reset()`: Undoes everything that scripts changed about the tiles since the scene started
+- `tiles.restore(changes)`: Brings back what tiles.changes gave
+- `tiles.set(place, tile, [layer])`: Puts a tile there, by its name in the tileset. "slope, mirrored", "slope, turned" and "slope, upside down" turn it. Nil takes it away. Without a layer it goes into the one that figures stand on. Gives whether anything changed
+- `tiles.size()`: How wide and high a tile is in the world, or nil without a Tilemap
 - `time.delta()`: Seconds since the last frame
 - `time.now()`: Seconds since the game started
 - `time.set_speed(speed)`: 1 is normal, 0.5 is slow motion, 0 stops everything
@@ -3009,6 +3074,17 @@ terrain.reset(): void
 terrain.restore(changes: string): void
 terrain.smooth(place: Vector, radius: number, seconds?: number): void
 terrain.tunnel(from: Vector, to: Vector, radius: number, rough?: number): number
+tiles.center(place: Vector): Vector | null
+tiles.changes(): string
+tiles.fill(from: Vector, to: Vector, tile: string | null, layer?: string): number
+tiles.find(tile: string, layer?: string): Vector[]
+tiles.get(place: Vector, layer?: string): string | null
+tiles.isSolid(place: Vector): boolean
+tiles.remove(place: Vector, radius?: number | null, layer?: string): number
+tiles.reset(): void
+tiles.restore(changes: string): void
+tiles.set(place: Vector, tile: string | null, layer?: string): boolean
+tiles.size(): Vector | null
 time.delta(): number
 time.now(): number
 time.setSpeed(speed: number): void
@@ -3564,9 +3640,89 @@ To turn an image into letters, use the tool Image To Ascii of URage Now, or any 
 that gives plain text. `games/glyph_mine/art/README.md` tells how the art of the game
 was made.
 
-## Not yet
+## Levels painted with tiles
 
-A tilemap editor.
+[![In the editor, ground, a slope and planks are painted with tiles. Then the game starts, and the player runs over them](https://arealengine.com/clips/docs/painting.webp "Painted and played. Grass, corners and edges come by themselves.")](https://arealengine.com/clips/docs/painting.mp4)
+
+Add **2D > Tilemap**, and the panel for painting opens. The new map comes with a
+tileset: a meadow with grass, stone, slopes, planks, water and plants, smooth and as
+pixel art. The preset **Jump and run** in 2D stands on such a map. Select its object
+**Level** and choose the brush in the toolbar (`T`) to paint on it.
+
+- **Pencil** (`1`) paints with the chosen tile, up to nine tiles wide (`[` and `]`).
+- **Rectangle** (`2`) fills from one corner to the other. `Esc` stops it.
+- **Fill** (`3`) changes all the same tiles that hang together, or fills a closed room.
+- **Eraser** (`4`) takes tiles away. So does every other tool while you hold `Ctrl`.
+- **Pick** (`5`, or hold `Alt`) takes the tile and the layer under the mouse.
+- `X` mirrors the tile and `C` turns it. Each stroke is one step for undo.
+
+A map has **layers**. In a new one, tiles on **Ground** are solid, **Behind** is for
+walls and plants, and **In front** covers the player. The sliders next to a layer change
+its depth, its color, and whether it is solid or holds up light. The eye hides it.
+
+Solid tiles next to each other become one shape, so nobody gets stuck between two of
+them. The button at the end of the tools shows these shapes. Through planks one can jump
+up and then stand on them. [Lights](#light) shine on tiles, and solid ones throw shadows.
+Only what the camera sees is drawn, so a map may have a million tiles.
+
+### Your own tiles
+
+Put an image with tiles into the project, and choose **Make a tileset** in the menu of its
+file. Say how large a tile is, and the **rim** and the **gap** if there are some between
+them. Then click a tile and give it a name:
+
+![The window for a tileset: its image with a grid, and next to it what the chosen tile does](https://arealengine.com/img/docs/tileset.webp "What a tile is and does. Tiles without a name can be painted too, but do nothing.")
+
+- **Solid** is one of: only a picture, solid, jump up through it, or a slope with two heights.
+- **Edges** let a tile choose its shape by its neighbors. *By itself, from 5 cells* needs the
+  least drawing: next to each other are the tile alone, one with its left and right edge,
+  one with its upper and lower edge, one with four inner corners, and one without edges.
+  There are also 16 cells, by the sides, and all 47 shapes.
+- **Goes with** names other tiles that count as the same, such as slopes in grass.
+- **Pictures** are the frames of a movement, next to each other. **Looks** are below each
+  other, and every place gets one of them.
+- **Glows** keeps it bright without a light.
+
+`x_normal.png` and `x_pixel.png` belong to the image `x.png`, as for [sprites](#pixel-art-or-both).
+
+### Tiles in scripts
+
+Scripts ask for tiles at places in the world and change them. With this one on the player,
+`E` breaks the bricks in front:
+
+```lua
+local Hammer = {}
+
+function Hammer:update()
+    if not input.key_pressed("e") then
+        return
+    end
+    local place = self.entity.position + vec(1, 0, 0)
+    if tiles.get(place) == "brick" then
+        tiles.remove(place)
+        particles.play("explosion", tiles.center(place), { scale = 0.4 })
+    end
+end
+
+return Hammer
+```
+
+`tiles.set` puts a tile somewhere, `tiles.fill` fills a rectangle, and `tiles.find("crystal")`
+gives all places of a tile, for things that are painted into the level. The map in the
+project never changes by that. To keep what a player broke, write it into the saved game:
+
+```lua
+save.write("broken", tiles.changes())
+
+-- When the game starts the next time:
+local broken = save.read("broken")
+if broken then
+    tiles.restore(broken)
+end
+```
+
+The map is a small text file in `levels`, and the tileset one in `tiles`. Both are good to
+read in git.
 
 ---
 
@@ -5232,7 +5388,7 @@ roads that are ready to use. It is small enough to read.
 
 ## What is missing?
 
-The engine is young. There are no apps for phones, no tilemap editor and
+The engine is young. There are no apps for phones, and
 no way for characters to find a path around obstacles.
 
 ## What does the editor need?

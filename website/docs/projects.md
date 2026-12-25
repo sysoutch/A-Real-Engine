@@ -144,7 +144,7 @@ at the end for browsers.
 | Game type | You get | Scripts to look at |
 | --- | --- | --- |
 | Empty | A camera, a light and boxes that fall | none |
-| Jump and run | Platforms and coins | `walk` or `run`, `pickup`, `counter` |
+| Jump and run | Platforms and coins, in 2D on a [level of tiles](2d.md#levels-painted-with-tiles) | `walk` or `run`, `pickup`, `counter` |
 | Shooter | An arena with targets | `shoot`, `bullet`, `aim` |
 | Kart | A track around an island, and six cars to choose from | `kart`, `garage`, `chase` |
 | Flying | A runway by the sea, rings between islands, and four planes | `plane`, `hangar`, `fly_camera` |
