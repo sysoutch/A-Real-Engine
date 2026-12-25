@@ -77,7 +77,7 @@ fn kind_name(kind: AssetKind) -> &'static str {
         AssetKind::Terrain => "Ground",
         AssetKind::Tilemap => "Tilemap",
         AssetKind::Tileset => "Tileset",
-        AssetKind::Sprite => "Sprite from a model",
+        AssetKind::Sprite => "Sprite from a 3D object",
     }
 }
 
@@ -133,7 +133,7 @@ impl Workspace {
                 self.open_folder_of(AssetKind::Material);
             }
             let sprite = icons::of_asset(AssetKind::Sprite);
-            if widgets::entry(ui, sprite, LIME, "New sprite from a model…") {
+            if widgets::entry(ui, sprite, LIME, "Turn something into 2D…") {
                 self.open_sprite(None);
             }
             let wand = icons::MAGIC_WAND;
@@ -263,7 +263,9 @@ impl Workspace {
                         .into()
                 }
                 (true, Some(AssetKind::Sprite)) => {
-                    "No sprites from models yet. Make one with Add, or right-click a model.".into()
+                    "No sprites from 3D objects yet. Make one with Add, or right-click a model, a \
+                     prefab or an object of the scene."
+                        .into()
                 }
                 (true, Some(AssetKind::Material | AssetKind::Script | AssetKind::Shader)) => {
                     format!(
@@ -402,7 +404,7 @@ impl Workspace {
         }
         let sprite = icons::of_asset(AssetKind::Sprite);
         match kind {
-            AssetKind::Model if widgets::entry(ui, sprite, LIME, "Make a sprite…") => {
+            AssetKind::Model if widgets::entry(ui, sprite, LIME, "Turn into 2D…") => {
                 self.sprite_from(name);
             }
             AssetKind::Sprite => {
@@ -436,11 +438,16 @@ impl Workspace {
                     self.open_urage(Some(name));
                 }
             }
-            AssetKind::Prefab
+            AssetKind::Prefab => {
                 if self.open_name() != name
-                    && widgets::entry(ui, icons::PENCIL_SIMPLE, BLUE, "Edit prefab") =>
-            {
-                self.open_asset(kind, name);
+                    && widgets::entry(ui, icons::PENCIL_SIMPLE, BLUE, "Edit prefab")
+                {
+                    self.open_asset(kind, name);
+                }
+                let can_be = self.sprite_sources().iter().any(|(_, known)| known == name);
+                if can_be && widgets::entry(ui, sprite, LIME, "Turn into 2D…") {
+                    self.sprite_from(name);
+                }
             }
             _ => {}
         }

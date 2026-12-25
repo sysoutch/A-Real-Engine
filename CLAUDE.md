@@ -80,6 +80,8 @@ cargo fmt --check
   `cargo run -p real_editor -- --shot <folder> tiles`, and `"tiles narrow"`, `"tiles small"`,
   `"tiles large"` for other windows. `"tiles preset"` plays the 2D jump and run in both styles.
   Speed of a map of 1000 by 1000: `cargo run -p real_tiles --example level -- --time`.
+- Objects that become sprites: `cargo run -p real_editor -- --shot <folder> flat` (menus, window, sides, palettes, put in
+  their place, and all of them under a moving lamp), and `sprites` for the states of the window.
 - Every ready-made interface part in every state and theme:
   `cargo run -p real_demos --example interface_parts -- --tour <folder> 390x844
   fingers`. Its scene is written by `python games/tools/interface_parts/build.py`.

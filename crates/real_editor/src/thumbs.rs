@@ -116,7 +116,7 @@ impl Workspace {
                     return self.thumb(context, AssetKind::Prefab, &prefab);
                 }
                 let model = self.model_of_sprite(name)?;
-                return self.thumb(context, AssetKind::Model, &model);
+                return self.thumb(context, AssetKind::of(&model)?, &model);
             }
             AssetKind::Tileset => {
                 let image = self.document.levels.sets.get(name)?.image.clone();
@@ -303,6 +303,26 @@ impl Workspace {
         };
         renderer.render_eye(&mut world.app.world, view, size, &eye);
         true
+    }
+
+    /// How large a prefab or a model is, if there is anything to see of it.
+    pub fn size_of(&mut self, name: &str) -> Option<Vec3> {
+        let mut document = Document::default();
+        document.materials = self.document.materials.clone();
+        let shown = document.add(Node {
+            prefab: Some(name.into()),
+            ..Default::default()
+        });
+        if self.thumbs.world.is_none() {
+            self.thumbs.world = Some(self.new_thumb_world());
+        }
+        let world = self.thumbs.world.as_mut()?;
+        world.follow(&document);
+        real_paths::refresh(&mut world.app.world);
+        world.app.update_transforms();
+        let entity = world.entity(shown)?;
+        let bounds = self.thumbs.picker.whole(&world.app.world, entity)?;
+        Some(bounds.max - bounds.min)
     }
 
     /// The picture of a ready-made interface part in the project's theme.

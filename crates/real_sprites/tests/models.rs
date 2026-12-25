@@ -4,7 +4,7 @@
 
 use real_engine::prelude::*;
 use real_props::{Prop, PropKind};
-use real_sprites::{Looks, Pictures, Show, SpriteRecipe, Studio, Take};
+use real_sprites::{Looks, Pictures, Show, Source, SpriteRecipe, Studio, Take};
 
 fn read(path: &str) -> Vec<u8> {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
@@ -21,7 +21,7 @@ fn make(studio: &mut Studio, name: &str, model: &str, recipe: SpriteRecipe) -> P
         ..recipe
     };
     let started = std::time::Instant::now();
-    let made = studio.make(&recipe, &bytes, &mut |_, _| true);
+    let made = studio.make(&recipe, &Source::model(&bytes), &mut |_, _| true);
     let made = made.unwrap().expect("nobody stopped it");
     println!("{name}: {} pictures in {:?}", made.count, started.elapsed());
     if let Ok(folder) = std::env::var("SPRITES_OUT") {
@@ -132,21 +132,27 @@ fn models_become_pictures() {
         ..Default::default()
     };
     let mut never = |_, _| panic!("there is nothing to do");
-    let error = studio.make(&recipe, &read(hero), &mut never).unwrap_err();
+    let error = studio
+        .make(&recipe, &Source::model(&read(hero)), &mut never)
+        .unwrap_err();
     assert!(error.contains("no animation called Fly"), "{error}");
-    let error = studio.make(&recipe, b"no model", &mut never).unwrap_err();
+    let error = studio
+        .make(&recipe, &Source::model(b"no model"), &mut never)
+        .unwrap_err();
     assert!(!error.is_empty());
     let huge = SpriteRecipe {
         height: 100.0,
         show: Show::Still,
         ..recipe
     };
-    let error = studio.make(&huge, &read(hero), &mut never).unwrap_err();
+    let error = studio
+        .make(&huge, &Source::model(&read(hero)), &mut never)
+        .unwrap_err();
     assert!(error.contains("4096"), "{error}");
     let model = SpriteRecipe {
         model: "a.glb".into(),
         ..walker
     };
-    let stopped = studio.make(&model, &read(hero), &mut |done, _| done < 2);
+    let stopped = studio.make(&model, &Source::model(&read(hero)), &mut |done, _| done < 2);
     assert!(stopped.unwrap().is_none());
 }

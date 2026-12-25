@@ -5,7 +5,7 @@
 use real_engine::model::Model;
 use real_engine::prelude::Vec3;
 use real_props::{Figure, FigureKind, Prop, PropKind};
-use real_sprites::{Looks, Show, SpriteRecipe, Studio, Take};
+use real_sprites::{Looks, Show, Source, SpriteRecipe, Studio, Take};
 
 /// Everything is seen from a little above, as the mine is.
 const TILT: f32 = 28.0;
@@ -108,7 +108,7 @@ fn main() {
     for (name, recipe) in recipes() {
         let model = model(&recipe.model).to_bytes().expect("a model");
         let pictures = studio
-            .make(&recipe, &model, &mut |_, _| true)
+            .make(&recipe, &Source::model(&model), &mut |_, _| true)
             .expect("the pictures could not be made")
             .expect("nobody stopped it");
         let look = pictures.smooth.expect("it was asked for");

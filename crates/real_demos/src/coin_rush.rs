@@ -445,7 +445,8 @@ pub fn bot(world: &mut World, time: f32) {
     // Over the spiky balls that come close.
     let balls = [places(world, "Chaser"), places(world, "Roller")].concat();
     let tries = world.resource::<Memory>().tries;
-    let reach = 1.6 + (tries % 4) as f32 * 0.4;
+    // No two tries in a row are alike, or it would fail in the same way forever.
+    let reach = 1.5 + (tries * 5 % 11) as f32 * 0.14;
     let near = |ball: &Vec3| (ball.y - player.y).abs() < 1.2 && flat(*ball).length() < reach;
     let hop = walks && grounded && balls.iter().any(near);
     // A coin has to be touched, and is not always on the first try.

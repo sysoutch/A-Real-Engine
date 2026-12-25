@@ -1,10 +1,12 @@
-//! Sprites from 3D models: a recipe in the project's folder `sprites` says how
-//! a model becomes pictures. The window for it shows them while something is
+//! Sprites from 3D objects: a recipe in the project's folder `sprites` says how
+//! a model, a prefab or an object of a scene becomes pictures. The window for it shows them while something is
 //! changed, and writes them into the folder `images`, together with a prefab
 //! that shows them.
 
+mod colors;
 mod export;
 mod files;
+mod source;
 #[cfg(test)]
 mod tests;
 mod window;
@@ -15,10 +17,11 @@ use std::time::{Duration, Instant, SystemTime};
 
 use real_engine::prelude::*;
 use real_runtime::{AssetKind, PREFAB_END, SPRITE_END};
-use real_sprites::{fingerprint, Looks, Show, SpriteRecipe, Take};
+use real_sprites::{Looks, Palette, Show, Source, SpriteRecipe, Take, AHEAD, WAITING};
 
 pub use export::only_for_pictures;
 pub use files::Refused;
+pub use source::copy_of;
 pub use window::show;
 pub use worker::Finished;
 
@@ -30,6 +33,8 @@ use worker::{News, Worker};
 const FOLDER: &str = "sprites";
 /// A new recipe shows at most this many animations.
 const FIRST_TAKES: usize = 6;
+/// Something that is this many times as long as wide is seen from the side.
+const LONG: f32 = 1.3;
 /// Pictures in one second of an animation, for a new recipe.
 const PER_SECOND: f32 = 10.0;
 
@@ -39,9 +44,9 @@ pub enum State {
     /// Nothing was made yet.
     New,
     Fresh,
-    /// The recipe or the model changed, or an image is gone.
+    /// The recipe or the object changed, or an image is gone.
     Outdated,
-    /// The file cannot be read, or its model is gone.
+    /// The file cannot be read, or its object is gone.
     Broken(String),
 }
 
@@ -73,12 +78,21 @@ enum Purpose {
     Asked,
 }
 
+/// Something that was read to know whether it changed.
+struct Read {
+    /// When its files were written.
+    stamps: Vec<(String, Option<SystemTime>)>,
+    /// Of all files, because a prefab can name one that was not there yet.
+    files: usize,
+    number: u64,
+}
+
 struct Job {
     file: String,
     recipe: SpriteRecipe,
     purpose: Purpose,
     done: u32,
-    /// 0 as long as the model is being read.
+    /// 0 as long as the object is being read.
     all: u32,
 }
 
@@ -88,13 +102,16 @@ pub struct Sprites {
     worker: Option<Worker>,
     job: Option<Job>,
     known: BTreeMap<String, Known>,
-    models: HashMap<String, (Option<SystemTime>, u64)>,
+    /// What recipes are made from, by its name and that of the palette.
+    sources: HashMap<(String, String), Read>,
+    /// The palettes of the project, by their files.
+    palettes: Vec<(String, Vec<real_sprites::Color>)>,
     /// What was tried without success, so that it is not tried forever.
     tried: HashMap<String, u64>,
     open: Option<Open>,
     /// How work ended that somebody waits for.
     answer: Option<Result<Box<Finished>, String>>,
-    /// What is typed to find a model.
+    /// What is typed to find a model or a prefab.
     search: String,
 }
 
@@ -109,7 +126,7 @@ impl Sprites {
         self.job.is_some()
     }
 
-    fn order(&mut self, job: Job, project: &real_runtime::Project) {
+    fn order(&mut self, job: Job, project: &real_runtime::Project, setup: fn(&mut App)) {
         // What this replaces has to be done later.
         if let Some(before) = self.job.take() {
             if before.purpose == Purpose::ByItself {
@@ -121,7 +138,7 @@ impl Sprites {
                 open.order_again();
             }
         }
-        let worker = self.worker.get_or_insert_with(Worker::start);
+        let worker = self.worker.get_or_insert_with(|| Worker::start(setup));
         worker.order(job.recipe.clone(), project.clone());
         self.job = Some(job);
     }
@@ -147,6 +164,19 @@ pub fn first_take(animation: &str, seconds: f32) -> Take {
         looping: !ONCE.iter().any(|word| lower.contains(word)),
         ..Default::default()
     }
+}
+
+/// Whether this is something that moves by itself, not an animation of a model.
+fn is_own_movement(animation: &str) -> bool {
+    [AHEAD, WAITING].contains(&animation)
+}
+
+/// The animations of a new recipe.
+fn first_takes(animations: &[(String, f32)]) -> Vec<Take> {
+    let own = animations.iter().filter(|(name, _)| !is_own_movement(name));
+    own.take(FIRST_TAKES)
+        .map(|(name, seconds)| first_take(name, *seconds))
+        .collect()
 }
 
 impl Workspace {
@@ -178,30 +208,21 @@ impl Workspace {
             .map(|(file, _)| file.clone())
     }
 
-    /// The names and seconds of a model's animations.
+    /// The names and seconds of the animations that a model or a prefab can
+    /// show.
     pub fn animations_of(&self, model: &str) -> Vec<(String, f32)> {
-        let clips = self.live.app.world.resource::<Assets<AnimationClip>>();
-        let start = format!("{model}#");
-        let own = clips.names().into_iter().filter_map(|full| {
-            let name = full.strip_prefix(&start)?;
-            let clip = clips.get(clips.find(full)?)?;
-            Some((name.to_string(), clip.duration))
-        });
-        own.collect()
+        real_sprites::animations_of(&self.live.app.world, model)
     }
 
-    /// A good start for this model.
+    /// A good start for this model or prefab.
     pub fn first_recipe(&self, model: &str) -> Result<SpriteRecipe, String> {
-        let is_there = |asset: &(AssetKind, String)| *asset == (AssetKind::Model, model.into());
-        if !self.assets.iter().any(is_there) {
-            return Err(format!("The project has no model named {model}."));
+        let can_be = |asset: &(AssetKind, String)| {
+            asset.1 == model && matches!(asset.0, AssetKind::Model | AssetKind::Prefab)
+        };
+        if !self.assets.iter().any(can_be) {
+            return Err(format!("The project has no model or prefab named {model}."));
         }
-        let takes: Vec<Take> = self
-            .animations_of(model)
-            .iter()
-            .take(FIRST_TAKES)
-            .map(|(name, seconds)| first_take(name, *seconds))
-            .collect();
+        let takes = first_takes(&self.animations_of(model));
         Ok(SpriteRecipe {
             model: model.into(),
             show: match takes.is_empty() {
@@ -216,31 +237,45 @@ impl Workspace {
         })
     }
 
-    /// Writes a recipe that is a good start for this model. Returns its file.
-    pub fn new_sprite(&mut self, model: &str, named: Option<&str>) -> Result<String, String> {
-        let recipe = self.first_recipe(model)?;
-        let base = safe_name(named.unwrap_or(&file_label(model)), "sprite");
-        // Pictures of the same name that came from elsewhere stay as they are.
+    /// A file for a new recipe. Pictures of the same name that came from
+    /// elsewhere stay as they are.
+    fn free_sprite(&self, base: &str) -> String {
         let is_free = |file: &String| {
             let images = SpriteRecipe::images_of(file);
             let taken = |name: String| self.project.path(&name).exists();
             !taken(file.clone())
+                && !taken(copy_of(file))
                 && !taken(format!("{images}.png"))
                 && !taken(format!("{images}_pixel.png"))
         };
-        let file = (1..)
+        (1..)
             .map(|number| match number {
                 1 => format!("{FOLDER}/{base}{SPRITE_END}"),
                 _ => format!("{FOLDER}/{base} {number}{SPRITE_END}"),
             })
             .find(is_free)
-            .expect("numbers never run out");
+            .expect("numbers never run out")
+    }
+
+    /// Writes a recipe that is a good start for this model or prefab. Returns
+    /// its file.
+    pub fn new_sprite(&mut self, model: &str, named: Option<&str>) -> Result<String, String> {
+        let mut recipe = self.first_recipe(model)?;
+        // What is long, such as a car, shows its side and looks to the right.
+        if AssetKind::of(model) == Some(AssetKind::Prefab) && recipe.show == Show::Still {
+            let size = self.size_of(model);
+            if size.is_some_and(|size| size.z > size.x * LONG) {
+                recipe.turn = -90.0;
+            }
+        }
+        let base = safe_name(named.unwrap_or(&file_label(model)), "sprite");
+        let file = self.free_sprite(&base);
         self.project.write(&file, recipe.to_ron()?)?;
         self.refresh();
         Ok(file)
     }
 
-    /// Opens the window with a recipe, or to choose a model for a new one.
+    /// Opens the window with a recipe, or to choose what a new one is made from.
     pub fn open_sprite(&mut self, file: Option<&str>) {
         self.close_sprite();
         if let Some(file) = file {
@@ -261,7 +296,7 @@ impl Workspace {
         self.dialog = Some(Dialog::Sprite);
     }
 
-    /// Makes a recipe for a model and opens it.
+    /// Makes a recipe for a model or a prefab and opens it.
     pub fn sprite_from(&mut self, model: &str) {
         match self.new_sprite(model, None) {
             Ok(file) => self.open_sprite(Some(&file)),
@@ -282,32 +317,54 @@ impl Workspace {
         }
     }
 
-    /// The content of a model as a number, computed again when it changes.
-    fn model_number(&mut self, model: &str) -> Result<u64, String> {
-        if model.is_empty() {
-            return Err("It has no model yet.".into());
+    /// Everything that a recipe is made from as a number, computed again when
+    /// it changes.
+    fn source_number(&mut self, recipe: &SpriteRecipe) -> Result<u64, String> {
+        let name = &recipe.model;
+        if name.is_empty() {
+            return Err("It is not made from anything yet.".into());
         }
-        if !self.assets.iter().any(|(_, name)| name == model) {
-            return Err(format!(
-                "The model {model} is not there any more. Choose another one."
-            ));
+        if !self.assets.iter().any(|(_, known)| known == name) {
+            return Err(format!("{name} is not there any more. Choose another one."));
         }
-        let stamp = self.stamps.get(model).copied();
-        if let Some((known, number)) = self.sprites.models.get(model) {
-            if *known == stamp && stamp.is_some() {
-                return Ok(*number);
+        let palette = match &recipe.pixel_art.palette {
+            Palette::File(file) => file.clone(),
+            _ => String::new(),
+        };
+        let project = &self.project;
+        let stamps = |names: &mut dyn Iterator<Item = &str>| -> Vec<_> {
+            let stamp = |name: &str| match self.stamps.get(name) {
+                Some(stamp) if name != palette => Some(*stamp),
+                _ => std::fs::metadata(project.path(name))
+                    .and_then(|data| data.modified())
+                    .ok(),
+            };
+            names.map(|name| (name.to_string(), stamp(name))).collect()
+        };
+        let key = (name.clone(), palette.clone());
+        if let Some(known) = self.sprites.sources.get(&key) {
+            let now = stamps(&mut known.stamps.iter().map(|(name, _)| name.as_str()));
+            if known.files == self.assets.len() && known.stamps == now {
+                return Ok(known.number);
             }
         }
-        let bytes = self.project.read(model);
-        let bytes = bytes.map_err(|error| format!("The model {model} cannot be read: {error}"))?;
-        let number = fingerprint(&[&bytes]);
-        self.sprites.models.insert(model.into(), (stamp, number));
+        let source = Source::read(project, recipe, None)?;
+        // A model alone does not know its name.
+        let own = [name.as_str(), palette.as_str()];
+        let mut names = own.into_iter().chain(source.names().skip(1));
+        let read = Read {
+            stamps: stamps(&mut names.by_ref().filter(|name| !name.is_empty())),
+            files: self.assets.len(),
+            number: source.number(),
+        };
+        let number = read.number;
+        self.sprites.sources.insert(key, read);
         Ok(number)
     }
 
     /// Whether the pictures there were made from this recipe.
     fn state_of(&mut self, recipe: &SpriteRecipe) -> State {
-        let model = match self.model_number(&recipe.model) {
+        let model = match self.source_number(recipe) {
             Ok(model) => model,
             Err(problem) => return State::Broken(problem),
         };
@@ -323,6 +380,7 @@ impl Workspace {
 
     /// Looks at all recipes again, after the files of the project changed.
     pub fn look_at_sprites(&mut self) {
+        self.look_at_palettes();
         let files: Vec<String> = self
             .assets
             .iter()
@@ -390,7 +448,7 @@ impl Workspace {
         let Some((file, recipe)) = due else {
             return;
         };
-        let Ok(model) = self.model_number(&recipe.model) else {
+        let Ok(model) = self.source_number(&recipe) else {
             return;
         };
         let from = recipe.fingerprint(model);
@@ -405,7 +463,7 @@ impl Workspace {
             done: 0,
             all: 0,
         };
-        self.sprites.order(job, &self.project);
+        self.sprites.order(job, &self.project, self.setup);
     }
 
     fn take_pictures(&mut self, job: Job, result: Result<Box<Finished>, String>) {
@@ -446,7 +504,7 @@ impl Workspace {
             done: 0,
             all: 0,
         };
-        self.sprites.order(job, &self.project);
+        self.sprites.order(job, &self.project, self.setup);
         let start = Instant::now();
         let made = loop {
             // Nothing else may take the place of this order meanwhile.
@@ -486,7 +544,7 @@ impl Workspace {
             // Its pictures have to be made first, which the window shows.
             self.open_sprite(Some(file));
             if let Some(open) = &mut self.sprites.open {
-                open.make_and_place();
+                open.wants = Some(window::After::Place);
             }
             return None;
         }

@@ -30,7 +30,7 @@ const CLIP: (u32, u32) = (1280, 720);
 
 type Part = fn(&mut Robot, &Path) -> Done;
 
-const PARTS: [(&str, Part); 14] = [
+const PARTS: [(&str, Part); 15] = [
     ("projects", projects),
     ("assistant", assistant),
     ("scripting", scripting),
@@ -40,6 +40,7 @@ const PARTS: [(&str, Part); 14] = [
     ("objects", objects),
     ("shaders", shaders),
     ("2d", two_d),
+    ("sprites", sprites),
     ("tiles", tiles),
     ("animation", animation),
     ("landscape", landscape),
@@ -1008,26 +1009,154 @@ fn animation(robot: &mut Robot, folder: &Path) -> Done {
     robot.film_editor(&folder.join("sprite"), 0..80, |_, _| Ok(()))
 }
 
-/// The window that makes sprites from models.
-fn sprite_recipe(robot: &mut Robot, folder: &Path) -> Done {
-    robot.make(folder, &Recipe::new("Sprites", Kind::TwoD, Game::Empty))?;
+/// Objects that become sprites, a part of the guide about 2D: the menu, the
+/// window, a figure to all sides and the palettes.
+fn sprites(robot: &mut Robot, folder: &Path) -> Done {
+    robot.make(folder, &Recipe::new("Sprites", Kind::ThreeD, Game::Empty))?;
     let hero = crate::kinds::figure_file();
     robot.workspace().project.write("models/hero.glb", hero)?;
+    robot.workspace().refresh();
+    let old = robot.workspace().document.ids().to_vec();
+    robot.workspace().document.remove(&old);
     robot.tool(
-        "sprite_set",
-        json!({ "sprite": "hero", "model": "models/hero.glb", "change":
-            "(turn: -65.0, show: Animations([(animation: \"Run\", pictures: 8), (animation: \"Idle\", pictures: 6), (animation: \"Jump\", pictures: 5, looping: false)]))" }),
+        "objects_create",
+        json!({ "objects": [
+            { "kind": "Sun", "name": "Sun", "rotation": [-48, 28, 0], "position": [0, 40, 0] },
+            { "kind": "Plane", "name": "Floor", "scale": [60, 1, 60] },
+            { "kind": "Pickup", "name": "Pickup", "position": [-1.6, 0, 0], "rotation": [0, -62, 0] },
+            { "kind": "Tree", "name": "Tree", "position": [3.4, 0, -2.5] },
+            { "name": "Hero", "prefab": "models/hero.glb", "position": [2, 1, 1.2], "rotation": [0, 180, 0] },
+        ]}),
     )?;
+    robot.workspace().save();
+    robot.workspace().camera.turn_to(0.12, -0.16);
     robot
         .workspace()
-        .open_sprite(Some("sprites/hero.sprite.ron"));
+        .camera
+        .look_at(Vec3::new(0.4, 1.4, 0.0), 2.9);
+    robot.wait(SETTLE);
+    let row = robot.spot("row Pickup")?;
+    robot.click(row);
+    robot.right_click(row);
+    let entry = robot.spot("turn into 2D")?;
+    robot.point(entry);
     robot.wait(20);
+    robot.save_picture(&folder.join("menu.png"))?;
+    robot.click(entry);
     robot.finish_sprite()?;
     robot.wait(4);
     robot.save_picture(&folder.join("recipe.png"))?;
-    robot.workspace().dialog = None;
     robot.workspace().close_sprite();
-    Ok(())
+    robot.workspace().dialog = None;
+
+    // The figure runs to all sides.
+    robot.tool(
+        "sprite_set",
+        json!({ "sprite": "runner", "model": "models/hero.glb", "change":
+            "(turn: 180.0, tilt: 40.0, directions: Eight, pixels_per_meter: 128, show: Animations([(animation: \"Run\", name: \"run\", pictures: 6)]))" }),
+    )?;
+    let read = |robot: &mut Robot, name: &str| {
+        let path = robot.workspace().project.path(name);
+        std::fs::read_to_string(path).map_err(|error| error.to_string())
+    };
+    let runner = read(robot, "sprites/runner.prefab.ron")?;
+    let ground = json!({ "kind": "Sprite", "name": "Ground", "position": [0, 0, -9], "components": {
+        "Sprite": "(size: (60, 40), color: (0.10, 0.17, 0.13, 1.0), unlit: true)" }});
+    let mut objects = vec![ground.clone()];
+    let ways = [
+        "right",
+        "up right",
+        "up",
+        "up left",
+        "left",
+        "down left",
+        "down",
+        "down right",
+    ];
+    for (index, way) in ways.into_iter().enumerate() {
+        let (up, across) = (index as f32 * std::f32::consts::FRAC_PI_4).sin_cos();
+        for (look, x) in [("", -4.1), ("_pixel", 4.1)] {
+            let text = runner
+                .replace("clip:\"\"", &format!("clip:\"run {way}\""))
+                .replace("runner.png", &format!("runner{look}.png"));
+            let file = format!("prefabs/{way}{look}.prefab.ron");
+            robot.workspace().project.write(&file, text)?;
+            objects.push(json!({ "name": way, "prefab": file,
+                "position": [x + across * 2.45, up * 1.95, -up] }));
+        }
+    }
+    robot.workspace().refresh();
+    robot.flat_scene("sides", &objects, 0.35, 1.95)?;
+    robot.save_scene(folder, "sides")?;
+
+    // The same truck in several palettes.
+    let mut objects = vec![ground];
+    for (index, change) in [
+        "(looks: Smooth)",
+        "(looks: PixelArt)",
+        "(looks: PixelArt, pixel_art: (palette: Ready(\"PICO-8\")))",
+        "(looks: PixelArt, pixel_art: (palette: Ready(\"Commodore 64\"), dither: Pattern))",
+        "(looks: PixelArt, pixel_art: (palette: Ready(\"Night\"), dither: Pattern))",
+        "(looks: PixelArt, pixel_art: (palette: Ready(\"Game Boy\"), dither: Pattern))",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let name = format!("truck {index}");
+        robot.tool(
+            "sprite_set",
+            json!({ "sprite": name, "model": "sprites/Pickup 3D.prefab.ron", "change": change }),
+        )?;
+        robot.tool(
+            "sprite_set",
+            json!({ "sprite": name, "change": "(turn: -62.0, tilt: 12.0)" }),
+        )?;
+        let (across, down) = ((index % 3) as f32, (index / 3) as f32);
+        objects.push(
+            json!({ "name": name, "prefab": format!("sprites/{name}.prefab.ron"),
+            "position": [(across - 1.0) * 5.4, 1.8 - down * 3.6, 0] }),
+        );
+    }
+    robot.flat_scene("palettes", &objects, 0.35, 2.05)?;
+    robot.save_scene(folder, "palettes")
+}
+
+impl Robot {
+    /// A scene with only these objects, unlit, seen from the front.
+    fn flat_scene(&mut self, name: &str, objects: &[Value], y: f32, radius: f32) -> Done {
+        self.workspace().save();
+        self.tool("scene_new", json!({ "name": name, "unsaved": "discard" }))?;
+        let old = self.workspace().document.ids().to_vec();
+        self.workspace().document.remove(&old);
+        self.tool("objects_create", json!({ "objects": objects }))?;
+        let workspace = self.workspace();
+        workspace.camera.two_d = true;
+        workspace.camera.look_at(Vec3::new(0.0, y, 0.0), radius);
+        workspace.selection.clear();
+        workspace.grid = false;
+        self.wait(SETTLE);
+        Ok(())
+    }
+
+    /// Only the scene view, without the editor around it.
+    fn save_scene(&mut self, folder: &Path, name: &str) -> Done {
+        let whole = folder.join(format!("{name}-whole.png"));
+        self.save_picture(&whole)?;
+        let view = self.workspace().view_rect.shrink(1.0);
+        let picture = image::open(whole).map_err(|error| error.to_string())?;
+        // Below the tools at its top.
+        let [left, top, wide, high] = [
+            view.left(),
+            view.top() + 48.0,
+            view.width(),
+            view.height() - 48.0,
+        ]
+        .map(|part| (part * SHARP) as u32);
+        picture
+            .crop_imm(left, top, wide, high)
+            .save(folder.join(format!("{name}.png")))
+            .map_err(|error| error.to_string())
+    }
 }
 
 /// A floor of stones from above, `size` in pixels: its colors and where each
@@ -1281,7 +1410,6 @@ fn paint_a_level(robot: &mut Robot, folder: &Path) -> Done {
 
 /// Things from the platformer in the light of a lamp that moves.
 fn two_d(robot: &mut Robot, folder: &Path) -> Done {
-    sprite_recipe(robot, folder)?;
     robot.make(folder, &Recipe::new("Lamps", Kind::TwoD, Game::Empty))?;
     let project = folder.join(format!("projects-{}/Lamps/images", std::process::id()));
     std::fs::create_dir_all(&project).map_err(|error| error.to_string())?;

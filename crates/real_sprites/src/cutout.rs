@@ -50,16 +50,25 @@ pub fn normals(
     let mut materials = std::collections::HashSet::new();
     let mut parts = world.query::<&MeshRenderer>();
     materials.extend(parts.iter(world).map(|part| part.material));
+    let leaves = white_leaves(world, &materials);
     let mut all = world.resource_mut::<Assets<Material>>();
     for handle in materials {
         let Some(material) = all.get_mut(handle) else {
             continue;
         };
-        let white = Material {
+        let mut white = Material {
             normal_texture: material.normal_texture,
             double_sided: material.double_sided,
             ..Material::lit(Vec4::ONE).metallic_roughness(0.0, 1.0)
         };
+        // What has holes keeps them, and what sways goes on.
+        if let Some(texture) = leaves.get(&handle) {
+            white.texture = Some(*texture);
+            white.transparency = material.transparency;
+            white.color2 = material.color2;
+            white.uv = material.uv;
+            white.uv_slant = material.uv_slant;
+        }
         kept.push((handle, std::mem::replace(material, white)));
     }
     let mut lights = world.query_filtered::<Entity, With<DirectionalLight>>();
@@ -125,4 +134,36 @@ pub fn normals(
         let byte = |part: f32| ((part * 0.5 + 0.5) * 255.0).round() as u8;
         image::Rgba([byte(flat.x), byte(flat.y), byte(out), 255])
     })
+}
+
+/// For materials that cut holes with their picture, the same picture in white.
+fn white_leaves(
+    world: &mut World,
+    materials: &std::collections::HashSet<Handle<Material>>,
+) -> std::collections::HashMap<Handle<Material>, Handle<Image>> {
+    let known = world.resource::<Assets<Material>>();
+    let cut = materials.iter().filter_map(|handle| {
+        let material = known.get(*handle)?;
+        let is_cut = matches!(material.transparency, Transparency::Cutout(_));
+        Some((*handle, material.texture.filter(|_| is_cut)?))
+    });
+    let cut: Vec<_> = cut.collect();
+    let mut images = world.resource_mut::<Assets<Image>>();
+    let mut white = |texture: Handle<Image>| {
+        let version = images.version(texture)?;
+        // Made once, however many pictures follow.
+        let name = format!("white {texture:?} {version}");
+        if let Some(known) = images.find(&name) {
+            return Some(known);
+        }
+        let mut image = images.get(texture)?.clone();
+        for pixel in image.rgba.chunks_exact_mut(4) {
+            pixel[..3].fill(255);
+        }
+        Some(images.add_named(name, image))
+    };
+    let white = cut
+        .into_iter()
+        .filter_map(|(material, texture)| Some((material, white(texture)?)));
+    white.collect()
 }

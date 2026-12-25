@@ -183,7 +183,7 @@ struct Known {
 /// Say what is solid with [`Nav::set_solid`]. Whatever changes is worked out
 /// again in the background, only around the change, and until that is done
 /// the old state counts.
-#[derive(Resource, Default)]
+#[derive(Resource)]
 pub struct Nav {
     /// Upright and flat.
     grounds: [Ground; 2],
@@ -194,6 +194,24 @@ pub struct Nav {
     /// Around what to begin.
     middles: Vec<Vec3>,
     used: bool,
+    /// How long looking for ways may take in each step, in seconds. This makes
+    /// who gets a way first depend on the computer, so tests have no limit.
+    pub(crate) budget: f32,
+}
+
+impl Default for Nav {
+    fn default() -> Self {
+        Self {
+            grounds: Default::default(),
+            known: Vec::new(),
+            links: Vec::new(),
+            links_version: 0,
+            workers: Vec::new(),
+            middles: Vec::new(),
+            used: false,
+            budget: crate::agent::BUDGET,
+        }
+    }
 }
 
 impl Nav {

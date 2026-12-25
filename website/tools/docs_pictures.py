@@ -39,7 +39,12 @@ PICTURES = {
     "models": {"models": ("models", None), "new-model": ("new-model", None), "clean-up": ("clean-up", None), "replace": ("replace", (0, 0, 1440, 900))},
     "objects": {"things": ("things", None), "things-editor": ("things-editor", None), "toppings": ("toppings", None), "figures": ("figures", None)},
     "shaders": {"shaders": ("shaders", None)},
-    "2d": {"lights-2d": ("lights", None), "sprite-recipe": ("recipe", None)},
+    "2d": {"lights-2d": ("lights", None)},
+    # Objects that become sprites, a part of the guide about 2D.
+    "sprites": {
+        "sprite-menu": ("menu", None), "sprite-recipe": ("recipe", None),
+        "sprite-sides": ("sides", None), "sprite-palettes": ("palettes", None),
+    },
     # Levels of tiles, a part of the guide about 2D.
     "tiles": {"tileset": ("tileset", None)},
     "animation": {"states": ("states", [(1443, 885, 1917, 1692), (1443, 1692, 1917, 2431)]), "sheet": ("sheet", None)},

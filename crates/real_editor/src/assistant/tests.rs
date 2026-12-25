@@ -1527,8 +1527,9 @@ fn things_are_made_to_melt() {
     hands.ok(
         "objects_create",
         json!({ "objects": [{ "name": "Wall", "kind": "Cube" }, { "name": "Pillar", "kind": "Cylinder" },
-            { "name": "Boulder", "kind": "Meltable rock" }, { "name": "Nothing" }] }),
+            { "name": "Boulder", "kind": "Meltable rock" }, { "name": "Stone", "kind": "Rock" }, { "name": "Nothing" }] }),
     );
+    hands.ok("melt_make", json!({ "objects": ["Stone"] }));
     let problem = hands.run("melt_make", json!({ "objects": ["Wall", "Nothing"] }));
     assert!(problem.unwrap_err().contains("no mesh"));
     let made = hands.ok(
@@ -1732,6 +1733,7 @@ fn tool_of_action(action: &Action) -> &'static str {
         Action::Delete => "objects_delete",
         Action::Focus => "view_look",
         Action::MakePrefab(_) => "prefab_make",
+        Action::MakeFlat(_) | Action::EditSprite(_) => "sprite_set",
         Action::Unpack(_) => "prefab_unpack",
         Action::EditPrefab(_) => "prefab_open",
         Action::Replace(..) => "prefab_replace",
@@ -1767,6 +1769,8 @@ fn assistants_reach_what_the_menus_reach() {
         Action::Delete,
         Action::Focus,
         Action::MakePrefab(id),
+        Action::MakeFlat(id),
+        Action::EditSprite(String::new()),
         Action::Unpack(id),
         Action::EditPrefab(String::new()),
         Action::Replace(id, String::new(), false),

@@ -131,7 +131,8 @@ impl Levels {
         Ok(())
     }
 
-    fn text(&self, name: &str) -> Option<String> {
+    /// What is in a file, as text.
+    pub fn text(&self, name: &str) -> Option<String> {
         let map = self.maps.get(name).map(|map| map.to_ron());
         map.or_else(|| self.sets.get(name).map(|set| set.to_ron()))
     }

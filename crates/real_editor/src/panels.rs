@@ -461,6 +461,9 @@ impl Workspace {
                 }
             }
         }
+        if editing {
+            self.scene_menu(ui, &response, &screen);
+        }
         if let (Some(asset), Some(at)) = (
             response.dnd_release_payload::<DraggedAsset>(),
             response.hover_pos().or(pointer),
@@ -484,6 +487,33 @@ impl Workspace {
         self.scene_toolbar(ui, rect);
         self.brush_panel(ui, rect, rect.top() + 8.0 + widgets::SMALLER + 6.0);
         self.prefab_frame(ui, rect);
+    }
+
+    /// A click with the right button opens the menu of the object under the
+    /// mouse. Pulling with it looks around instead.
+    fn scene_menu(&mut self, ui: &Ui, response: &egui::Response, screen: &crate::camera::Screen) {
+        let key = egui::Id::unique("object of the scene menu");
+        if let (true, Some(at)) = (
+            response.secondary_clicked(),
+            response.interact_pointer_pos(),
+        ) {
+            let under = self.picker.pick(&mut self.live, screen, at);
+            if let Some(id) = under.filter(|id| !self.selection.contains(id)) {
+                self.select(id, false);
+            }
+            ui.data_mut(|data| data.insert_temp(key, under));
+        }
+        let mut actions = Vec::new();
+        response.context_menu(|ui| {
+            let under: Option<Id> = ui.data(|data| data.get_temp(key)).flatten();
+            match under.filter(|id| self.document.get(*id).is_some()) {
+                Some(id) => self.object_menu(ui, id, &mut actions),
+                None => create_menu(ui, None, &mut actions),
+            }
+        });
+        for action in actions {
+            self.run(action);
+        }
     }
 
     /// Shows the scene as a weaker or stronger computer would.
@@ -830,46 +860,7 @@ impl Workspace {
         if response.secondary_clicked() && !selected {
             self.select(id, false);
         }
-        response.context_menu(|ui| {
-            ui.set_min_width(200.0);
-            let mut item = |ui: &mut Ui, icon, name: &str, keys: &str, action: Action| {
-                if widgets::entry_with(ui, icon, GRAY, name, keys, true).clicked() {
-                    actions.push(action);
-                }
-            };
-            item(ui, icons::CROSSHAIR, "Focus", "F", Action::Focus);
-            item(ui, icons::PENCIL_SIMPLE, "Rename", "F2", Action::Rename(id));
-            item(ui, icons::COPY, "Duplicate", "Ctrl+D", Action::Duplicate);
-            item(ui, icons::TRASH, "Delete", "Del", Action::Delete);
-            ui.separator();
-            match &node.prefab {
-                Some(prefab) => {
-                    if AssetKind::of(prefab) == Some(AssetKind::Prefab) {
-                        let edit = Action::EditPrefab(prefab.clone());
-                        item(ui, icons::PENCIL_SIMPLE, "Edit prefab", "", edit);
-                    }
-                    let unpack = Action::Unpack(id);
-                    item(ui, icons::PACKAGE, "Unpack into parts", "", unpack);
-                    self.replace_menu(ui, id, prefab, actions);
-                }
-                None => {
-                    let save = Action::MakePrefab(id);
-                    item(ui, icons::PACKAGE, "Save as prefab", "", save);
-                    if crate::workspace::can_be_replaced(&node) {
-                        let save = Action::SaveModel(id);
-                        item(ui, icons::FLOPPY_DISK, "Save as model (.glb)", "", save);
-                        self.replace_menu(ui, id, "", actions);
-                    }
-                }
-            }
-            if widgets::entry(ui, icons::BROOM, GRAY, "Clean up…") {
-                actions.push(Action::CleanUp);
-            }
-            ui.separator();
-            widgets::submenu(ui, icons::PLUS_CIRCLE, GOOD, "Create inside", |ui| {
-                create_menu(ui, Some(id), actions);
-            });
-        });
+        response.context_menu(|ui| self.object_menu(ui, id, actions));
 
         if response.drag_started() {
             let ids = if selected {
@@ -900,6 +891,68 @@ impl Workspace {
                 });
             }
         }
+    }
+
+    /// What the right mouse button offers for an object, in the hierarchy and
+    /// in the scene.
+    fn object_menu(&mut self, ui: &mut Ui, id: Id, actions: &mut Vec<Action>) {
+        ui.set_min_width(200.0);
+        let Some(node) = self.document.get(id).cloned() else {
+            return;
+        };
+        let can_be_flat = self.can_be_flat(id);
+        let mut item = |ui: &mut Ui, icon, name: &str, keys: &str, action: Action| {
+            if widgets::entry_with(ui, icon, GRAY, name, keys, true).clicked() {
+                actions.push(action);
+            }
+        };
+        item(ui, icons::CROSSHAIR, "Focus", "F", Action::Focus);
+        item(ui, icons::PENCIL_SIMPLE, "Rename", "F2", Action::Rename(id));
+        item(ui, icons::COPY, "Duplicate", "Ctrl+D", Action::Duplicate);
+        item(ui, icons::TRASH, "Delete", "Del", Action::Delete);
+        ui.separator();
+        match &node.prefab {
+            Some(prefab) => {
+                if AssetKind::of(prefab) == Some(AssetKind::Prefab) {
+                    let edit = Action::EditPrefab(prefab.clone());
+                    item(ui, icons::PENCIL_SIMPLE, "Edit prefab", "", edit);
+                }
+                let unpack = Action::Unpack(id);
+                item(ui, icons::PACKAGE, "Unpack into parts", "", unpack);
+                self.replace_menu(ui, id, prefab, actions);
+            }
+            None => {
+                let save = Action::MakePrefab(id);
+                item(ui, icons::PACKAGE, "Save as prefab", "", save);
+                if crate::workspace::can_be_replaced(&node) {
+                    let save = Action::SaveModel(id);
+                    item(ui, icons::FLOPPY_DISK, "Save as model (.glb)", "", save);
+                    self.replace_menu(ui, id, "", actions);
+                }
+            }
+        }
+        if widgets::entry(ui, icons::BROOM, GRAY, "Clean up…") {
+            actions.push(Action::CleanUp);
+        }
+        if can_be_flat {
+            let icon = icons::of_asset(AssetKind::Sprite);
+            let flat = widgets::entry_with(ui, icon, LIME, "Turn into 2D…", "", true);
+            self.spots.push(("turn into 2D".into(), flat.rect));
+            let hint = "Makes a sprite of it, smooth or as pixel art";
+            if flat.on_hover_text(hint).clicked() {
+                actions.push(Action::MakeFlat(id));
+            }
+        }
+        if let Some(file) = self.sprite_shown_by(id) {
+            let icon = icons::of_asset(AssetKind::Sprite);
+            if widgets::entry(ui, icon, LIME, "Change its sprite…") {
+                actions.push(Action::EditSprite(file));
+            }
+        }
+        ui.separator();
+        widgets::submenu(ui, icons::PLUS_CIRCLE, GOOD, "Create inside", |ui| {
+            create_menu(ui, Some(id), actions);
+        });
     }
 
     /// The entries of an object's menu that make it use another prefab or

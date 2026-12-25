@@ -5,6 +5,28 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-25
 
+- Figures in a crowd all come to their goal (Taskitty 228). The test with a hundred of them failed by chance, because looking for ways
+  may take 1.5 ms of real time in each step: tests now have no such limit and go the same way each time. It hid two mistakes. Who had
+  arrived and was nudged aside stayed up to a meter away: it now steps back when nobody walks by, without a second `on_arrive`. And one in
+  200 crowds had a figure wedged for good between two that stand at their goals: these now make room for who is held up. 2400 crowds with
+  other starts all arrived, most within 40 seconds, the slowest after 68. Not looked at in a game.
+  Two sessions fixed this at the same time (see Taskitty 229 below). The walking code is the one of 228, as the other called `on_arrive` again after
+  every step back. The tests of both stay, and the crowd is looked at after 40 seconds again, as it now goes the same way each time.
+- Fixed in pathfinding (Taskitty 229): the test with a hundred agents failed in about every second or third run, and was right to. Who had arrived and was
+  pushed aside by others stayed there for good, up to a meter from its goal: now it goes back when nobody comes past. And somebody could be stuck for ever
+  between two that stand, where a few centimeters were missing: now they step aside. Two tests repeat both. The test with the crowd no longer looks after exactly 40
+  seconds, but waits until everybody is there and stays, at most 150: how long the jam lasts differs, as looking for ways has a time limit in each
+  step. Good in 600 of 600 runs on a busy computer, the slowest after 51 seconds.
+- Any object becomes a sprite (Taskitty 224, ASSET-16): "Turn into 2D…" in the menu of an object in the hierarchy and the scene, and of models
+  and prefabs in the assets, opens the window that made sprites from models. Children, materials, tint, scale and objects made by components (cars, ships,
+  plants, tiles) are all in the picture. A model or an unchanged prefab is used as it is; anything else is copied beside the recipe, and the window says so
+  ("Copy it again"). "Put in its place" swaps the object for the sprite at the same place and size, with undo. 1, 4 or 8 sides, each with all animations; the
+  script function `play_toward(name, x, y)` chooses the side, in all languages. Pixel art has ready-made palettes, own ones from a picture or a file
+  (`palettes/`), and mixed colors. `sprite_set` does all of it for assistants. Older sprites show as outdated once, because their colors are more right now.
+  Checked: pictures of the window at 430, 900, 1600 and 2560 points; a car, a figure, a painted box, a crate with something on it, a tree and a ship (and a tilemap alone),
+  smooth and as pixel art, on one ground line with a lamp left, in the middle and right; a figure to 8 sides; undo; tests for copies, renewing after a
+  changed material or palette, palettes from a file and a picture, export, and the script of the guide. Not checked: macOS and Linux, and a real project of
+  somebody else. Known limit: a tilemap or sprite as the source gets a flat normal map, its own one is not taken over.
 - Models made of parts are cleaned up (Taskitty 220, `real_engine::clean`): faces inside of others go, corners are joined, and each
   material becomes one mesh; also cutting where parts cross, closing gaps, and cutting by a plane with a lid. Cars, ships and planes made
   from code use it in the background while the game runs, 10 to 23 percent fewer triangles (small car 23906 to 19563, ship of 18 m 33076 to

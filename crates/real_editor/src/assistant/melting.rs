@@ -64,7 +64,7 @@ pub fn melt_make(context: &mut Context, arguments: &Value) -> Answer {
         let is_model = node.prefab.is_some();
         let is_moving = node.components.contains_key("RigidBody");
         let name = label(workspace, id);
-        if !is_model && !has_below(workspace, id, &["MeshRenderer", "Plant"]) {
+        if !is_model && !has_below(workspace, id, &["MeshRenderer", "Plant", "Prop", "Figure"]) {
             workspace.document = before;
             return Err(format!(
                 "Nothing was changed. {name} shows no mesh, so there is nothing to melt."

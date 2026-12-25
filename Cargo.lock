@@ -3592,9 +3592,12 @@ dependencies = [
  "real_animation",
  "real_audio",
  "real_engine",
+ "real_paths",
  "real_props",
  "real_runtime",
  "real_scene",
+ "real_terrain",
+ "real_tiles",
  "ron",
  "serde",
 ]
