@@ -19,14 +19,16 @@ use real_ui::{UiState, UiText};
 use serde_json::{json, Map, Value};
 
 use super::ron_text::{merge, unknown};
-use super::{animation, generate, interface, melting, particles, prefabs, sight, sprites, terrain};
+use super::{
+    animation, generate, interface, melting, nodes, particles, prefabs, sight, sprites, terrain,
+};
 use super::{Outcome, State, View};
 use crate::console;
 use crate::document::{Id, Node};
 use crate::editor::Editor;
 use crate::export::Target;
 use crate::objects::{self, TEMPLATES};
-use crate::templates::{platform_label, Angle, Camera, Game, Kind, Recipe, PLATFORMS};
+use crate::templates::{platform_label, Angle, Camera, Game, Kind, Language, Recipe, PLATFORMS};
 use crate::workspace::{file_label, Action, Dialog, Next, Tab, Workspace};
 
 pub(super) type Answer = Result<Outcome, String>;
@@ -91,6 +93,7 @@ const TOOLS: &[Tool] = &[
             "game": {"enum": ["Empty", "Jump and run", "Shooter", "Kart", "Flying", "Blocks", "Adventure", "Puzzle"], "description": "Empty has a camera, a light and falling boxes, and no scripts."},
             "camera": {"enum": ["First person", "Third person", "Both"], "description": "3D only. The usual one of the game if left out."},
             "angle": {"enum": ["Free", "Side", "Top down", "Isometric"], "description": "Where a camera that is not in the player's head looks from. The usual one if left out."},
+            "scripts": {"enum": ["Lua", "Nodes"], "description": "What the scripts of the preset are made of. Lua if left out. Nodes are for people who do not write code, so far only for Jump and run with one camera."},
             "platforms": {"type": "array", "items": {"enum": ["Desktop", "Web", "Mobile"]}, "description": "Desktop if left out. Mobile adds buttons on the screen."},
             UNSAVED
         }, "required": ["folder", "kind", "game"]"#,
@@ -315,6 +318,63 @@ const TOOLS: &[Tool] = &[
             "image": {"type": "string", "description": "An image of the project for the particles, such as images/leaf.png, or \"none\" for the picture in the settings."}
         }, "required": ["object"]"#,
         run: particles::set,
+    },
+    Tool {
+        name: "nodes_catalog",
+        about: "Lists the nodes that scripts can be made of: events, branches, loops, maths, and one for every function of the engine. Without anything it lists all names by group. With `group` or `search` it shows what each node takes (`with`), gives, and its ways on (`next`).",
+        input: r#""properties": {
+            "group": {"type": "string", "description": "Such as Events, Flow, Physics or Sound."},
+            "search": {"type": "string", "description": "Words of its name or of what it does."}
+        }"#,
+        run: nodes::catalog,
+    },
+    Tool {
+        name: "nodes_get",
+        about: "Shows a script made of nodes: its variables, functions, nodes and wires in short lines, and its mistakes. Or shows the same script as Lua or JavaScript. While the game runs, also what its variables hold for each object, and where it stopped if something went wrong.",
+        input: r#""properties": {
+            "script": {"type": "string", "description": "Such as scripts/player.nodes.ron, or just player."},
+            "as": {"enum": ["nodes", "lua", "javascript"], "description": "nodes if left out."}
+        }, "required": ["script"]"#,
+        run: nodes::get,
+    },
+    Tool {
+        name: "nodes_change",
+        about: "Makes or changes a script made of nodes, and shows it to the user. Only what is named changes, and one call is one step of undo. It works while the game runs, which goes on with the new script. Nodes without a place are put in order. Answers with the numbers of new nodes and with all mistakes.",
+        input: r#""properties": {
+            "script": {"type": "string", "description": "Such as scripts/player.nodes.ron, or just player."},
+            "create": {"type": "boolean", "description": "Make the script if there is none with this name."},
+            "variables": {"type": "array", "description": "To add or change. They keep a value for each object.", "items": {"type": "object", "properties": {
+                "name": {"type": "string"},
+                "kind": {"enum": ["number", "text", "yes or no", "place", "object", "list", "table", "anything"]},
+                "first": {"description": "What it holds at first."},
+                "shown": {"type": "boolean", "description": "Show it in the inspector, where every object can have its own first value."},
+                "rename": {"type": "string"},
+                "remove": {"type": "boolean"}
+            }, "required": ["name"]}},
+            "functions": {"type": "array", "description": "To add or change. A node `function` with the name in `of` is where it begins. Other scripts call it with `send`.", "items": {"type": "object", "properties": {
+                "name": {"type": "string"},
+                "takes": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "kind": {"type": "string"}}, "required": ["name"]}},
+                "gives": {"description": "The kind of what it gives back. null for nothing."},
+                "rename": {"type": "string"},
+                "remove": {"type": "boolean"}
+            }, "required": ["name"]}},
+            "nodes": {"type": "object", "description": "By the number of the node, or by any name for a new one, which can be used in the same call to connect it. For example {\"begin\": {\"kind\": \"on touch\", \"next\": \"sound\"}, \"sound\": {\"kind\": \"audio.play\", \"with\": {\"name\": \"coin\"}}}.", "additionalProperties": {"type": "object", "properties": {
+                "kind": {"type": "string", "description": "From nodes_catalog. Needed for new nodes."},
+                "of": {"type": "string", "description": "The variable or function it is about."},
+                "with": {"type": "object", "description": "What goes into its sockets: a number, a text, true or false, a place as [x, y, z], a wire as {\"from\": node, \"output\": name} (the name can be left out if there is only one), or null for the usual value."},
+                "next": {"description": "Which node comes next: a node, or an object for several ways such as {\"yes\": node, \"no\": node}. null cuts a way."},
+                "at": {"type": "array", "items": {"type": "number"}, "description": "Its place in the graph, X to the right and Y down. Best left out."}
+            }}},
+            "remove": {"type": "array", "items": {"type": ["integer", "string"]}, "description": "Nodes to take away, with their wires."},
+            "frames": {"type": "array", "description": "Boxes with a title around nodes that belong together.", "items": {"type": "object", "properties": {
+                "text": {"type": "string"},
+                "nodes": {"type": "array", "items": {"type": ["integer", "string"]}},
+                "color": {"type": "integer", "minimum": 0, "maximum": 6, "description": "0 gray, 1 blue, 2 green, 3 yellow, 4 orange, 5 pink, 6 purple."},
+                "remove": {"type": "boolean"}
+            }, "required": ["text"]}},
+            "tidy": {"type": "boolean", "description": "Put all nodes in order. Happens by itself for a new script."}
+        }, "required": ["script"]"#,
+        run: nodes::change,
     },
     Tool {
         name: "melt_make",
@@ -977,6 +1037,12 @@ fn project_create(context: &mut Context, arguments: &Value) -> Answer {
     }
     if let Some(angle) = text(arguments, "angle") {
         recipe.angle = Some(choice(angle, &Angle::ALL, Angle::label)?);
+    }
+    if let Some(language) = text(arguments, "scripts") {
+        recipe.language = choice(language, &Language::ALL, Language::label)?;
+        if let Some(problem) = recipe.language.problem(game, recipe.camera) {
+            return Err(problem.into());
+        }
     }
     if let Some(platforms) = arguments.get("platforms").and_then(Value::as_array) {
         recipe.platforms.clear();

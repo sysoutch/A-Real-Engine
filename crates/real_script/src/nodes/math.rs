@@ -63,7 +63,7 @@ pub fn is_true(data: &Data) -> bool {
     !matches!(data, Data::Nil | Data::Bool(false))
 }
 
-fn flag(args: &[Data], index: usize) -> bool {
+pub fn flag(args: &[Data], index: usize) -> bool {
     is_true(get(args, index))
 }
 

@@ -17,6 +17,7 @@ mod run;
 mod tests;
 mod text;
 
+pub use self::builtin::usual_place;
 pub use self::catalogue::{
     is_about_function, is_about_variable, readable, Catalogue, Definition, Socket, Usual, CALL,
     CHANGE, FUNCTION, GET, GIVE_BACK, SET,

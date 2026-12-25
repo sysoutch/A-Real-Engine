@@ -49,6 +49,8 @@ const RECOVERY: &str = ".editor/recovery.ron";
 pub enum Tab {
     Scene,
     Game,
+    /// Scripts made of nodes.
+    Nodes,
     Hierarchy,
     Inspector,
     Assets,
@@ -223,6 +225,7 @@ pub struct Workspace {
     pub thumbs: crate::thumbs::Thumbs,
     /// What the ready-made interface parts show.
     pub parts: crate::parts::PartsPanel,
+    pub nodes: crate::nodes::Nodes,
 
     pub dialog: Option<Dialog>,
     pub message: Option<(String, Instant)>,
@@ -316,6 +319,7 @@ impl Workspace {
             content: Default::default(),
             thumbs: Default::default(),
             parts: Default::default(),
+            nodes: Default::default(),
             dialog: None,
             message: None,
             show: None,
@@ -1439,6 +1443,7 @@ impl Workspace {
             self.commit();
             self.save_theme();
         }
+        self.finish_nodes();
         self.settle();
         let document = &self.document;
         self.selection.retain(|&id| document.get(id).is_some());

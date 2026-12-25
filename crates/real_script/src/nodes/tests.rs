@@ -392,3 +392,20 @@ fn other_languages_use_variables_of_nodes() {
     app.tick(0.1);
     assert_eq!(notes(&mut app), ["2.0", "nil"]);
 }
+
+#[test]
+fn only_what_matters_is_worked_out() {
+    // Nothing has no name, and a missing object is not visible.
+    let text = r#"(nodes: {
+        1: (kind: "on start", at: (0, 0), next: {"then": 2}),
+        2: (kind: "note", at: (0, 0), with: {"text": From(3, "result")}, next: {"then": 7}),
+        3: (kind: "pick", at: (0, 0), with: {"condition": From(4, "result"), "yes": From(5, "result"), "no": Text("nobody")}),
+        4: (kind: "exists", at: (0, 0), with: {"value": From(6, "result")}),
+        5: (kind: "object.name", at: (0, 0), with: {"object": From(6, "result")}),
+        6: (kind: "find", at: (0, 0), with: {"name": Text("Ghost")}),
+        7: (kind: "note", at: (0, 0), with: {"text": From(8, "result")}),
+        8: (kind: "and", at: (0, 0), with: {"a": From(4, "result"), "b": From(9, "result")}),
+        9: (kind: "equal", at: (0, 0), with: {"a": From(5, "result"), "b": Text("Ghost")}),
+    })"#;
+    assert_eq!(notes_of(text, 2), ["nobody", "no"]);
+}

@@ -327,6 +327,15 @@ impl ScriptFiles {
     pub fn names(&self) -> impl Iterator<Item = &str> {
         self.files.keys().map(String::as_str)
     }
+
+    pub fn text(&self, name: &str) -> Option<&Arc<str>> {
+        self.files.get(name).map(|file| &file.text)
+    }
+
+    /// Becomes higher whenever any of them changes.
+    pub fn version(&self) -> u64 {
+        self.version
+    }
 }
 
 /// Something that happened to an object. Its scripts are told before their next

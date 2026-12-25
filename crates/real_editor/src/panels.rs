@@ -28,7 +28,7 @@ use crate::widgets::{self, Tool as Button};
 use crate::workspace::{file_label, Action, Dialog, Next, Tab, Workspace};
 
 /// Entities dragged out of the hierarchy.
-struct DraggedNodes(Vec<Id>);
+pub struct DraggedNodes(pub Vec<Id>);
 /// A file dragged out of the asset list.
 pub struct DraggedAsset(pub AssetKind, pub String);
 
@@ -48,6 +48,7 @@ impl egui_dock::TabViewer for Workspace {
         match tab {
             Tab::Scene => self.scene_tab(ui),
             Tab::Game => self.game_tab(ui),
+            Tab::Nodes => self.nodes_tab(ui),
             Tab::Hierarchy => self.hierarchy_tab(ui),
             Tab::Inspector => self.inspector_tab(ui),
             Tab::Assets => self.assets_tab(ui),
@@ -149,6 +150,10 @@ impl Workspace {
             self.game_focus = false;
         }
         if context.text_edit_focused() || self.game_focus || self.rename.is_some() {
+            return;
+        }
+        if self.nodes.takes_keys() {
+            // The graph has its own history and its own keys.
             return;
         }
         let editing = self.play.is_none();

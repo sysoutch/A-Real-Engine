@@ -657,8 +657,10 @@ fn of_item(api: &ScriptApi, item: &Item) -> Option<Definition> {
     for parameter in &parameters {
         if parameter.kind.fields.is_empty() {
             let mut socket = Socket::of_parameter(parameter);
-            if (socket.kind, &*socket.name) == (Kind::Any, "text") {
-                // Functions of a game have no types.
+            let is_text = socket.name == "text" || (&*base, &*socket.name) == ("spawn", "what");
+            if socket.kind == Kind::Any && is_text {
+                // Functions of a game have no types, and nobody types in a
+                // table of components.
                 socket.kind = Kind::Text;
             }
             if socket.names == Names::None {

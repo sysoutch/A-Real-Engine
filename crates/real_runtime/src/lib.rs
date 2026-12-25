@@ -31,8 +31,8 @@ pub use pack::{
 pub use parts::{only_in_models, parts_of_models};
 pub use project::{
     add_files, open, pack_file, read_materials, AssetKind, Platform, Project, ProjectSettings,
-    CSHARP_END, JAVASCRIPT_END, MATERIAL_END, PREFAB_END, SCENE_END, SCRIPT_END, SHADER_END,
-    SPRITE_END, TERRAIN_END, TYPESCRIPT_END,
+    CSHARP_END, JAVASCRIPT_END, MATERIAL_END, NODES_END, PREFAB_END, SCENE_END, SCRIPT_END,
+    SHADER_END, SPRITE_END, TERRAIN_END, TYPESCRIPT_END,
 };
 pub use terrain::BUILTIN_TERRAIN;
 pub use theme::{use_theme, ThemeFile};

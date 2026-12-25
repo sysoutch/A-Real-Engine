@@ -518,6 +518,23 @@ impl<'a> Writer<'a> {
         (0..count).map(|index| self.input(id, index)).collect()
     }
 
+    /// Whether a socket gets something that counts as true in Lua.
+    fn is_never_nothing(&self, id: NodeId, socket: &str) -> bool {
+        let kind = match self.graph.nodes[&id].inputs.get(socket) {
+            Some(Input::From(from, output)) => {
+                let source = self.known.get(from);
+                let output = source.and_then(|source| source.output(output));
+                output.map(|output| output.kind)
+            }
+            Some(typed) => typed.data().map(|data| Kind::of(&data)),
+            None => None,
+        };
+        matches!(
+            kind,
+            Some(Kind::Number | Kind::Text | Kind::Place | Kind::List)
+        )
+    }
+
     /// The call or calculation of a node.
     fn expression(&mut self, id: NodeId) -> String {
         let definition = self.known[&id].clone();
@@ -532,7 +549,11 @@ impl<'a> Writer<'a> {
         let Some(builtin) = builtin::find(&definition.kind) else {
             return self.nil().into();
         };
-        let template = if self.is_lua { builtin.lua } else { builtin.js };
+        let mut template = if self.is_lua { builtin.lua } else { builtin.js };
+        if definition.kind == "pick" && self.is_lua && self.is_never_nothing(id, "yes") {
+            // The usual way in Lua, which only looks at the one it needs.
+            template = "({condition} and {yes} or {no})";
+        }
         let mut text = String::new();
         let mut rest = template;
         while let Some((before, after)) = rest.split_once('{') {

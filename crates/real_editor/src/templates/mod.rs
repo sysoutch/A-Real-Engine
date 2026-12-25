@@ -20,7 +20,8 @@ use real_runtime::{Project, ProjectSettings};
 
 pub(crate) use games::flying;
 pub use options::{
-    platform_about, platform_label, Angle, Camera, Game, Kind, Platform, Recipe, PLATFORMS,
+    platform_about, platform_label, Angle, Camera, Game, Kind, Language, Platform, Recipe,
+    PLATFORMS,
 };
 
 /// All files of a new project, by their name inside its folder.

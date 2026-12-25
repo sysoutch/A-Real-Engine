@@ -4,10 +4,12 @@ use std::path::PathBuf;
 
 use egui::{vec2, ScrollArea, Ui, UiBuilder};
 
+use real_runtime::{NODES_END, SCRIPT_END};
+
 use super::widgets::{self, Mark, Weight};
 use super::{previews, Hub, Outcome};
 use crate::icons;
-use crate::templates::{self, Angle, Camera, Game, Kind, Platform, Recipe, PLATFORMS};
+use crate::templates::{self, Angle, Camera, Game, Kind, Language, Platform, Recipe, PLATFORMS};
 use crate::theme::*;
 
 /// Width of the box on the right, and the page width from which it is beside
@@ -42,7 +44,9 @@ impl Summary {
     fn of(recipe: &Recipe, place: &str) -> Self {
         let files = templates::files(recipe).unwrap_or_default();
         let scripts = files.iter().filter_map(|(name, _)| {
-            let name = name.strip_prefix("scripts/")?.strip_suffix(".lua")?;
+            let name = name.strip_prefix("scripts/")?;
+            let end = [NODES_END, SCRIPT_END].into_iter();
+            let name = end.filter_map(|end| name.strip_suffix(end)).next()?;
             Some(name.to_string())
         });
         Self {
@@ -293,6 +297,19 @@ fn choices(hub: &mut Hub, ui: &mut Ui) {
         ui.add_space(SECTION_GAP);
         angle(hub, ui);
     }
+    ui.add_space(SECTION_GAP);
+
+    let languages = Language::ALL.map(|language| Choice {
+        icon: icons::of_language(language),
+        label: language.label(),
+        about: language.about(),
+        chosen: recipe.language == language && recipe.game != Game::Empty,
+        problem: language.problem(recipe.game, recipe.camera),
+    });
+    widgets::section(ui, "Scripts");
+    if let Some(index) = chips(hub, ui, "scripts", &languages) {
+        hub.recipe.language = Language::ALL[index];
+    }
 
     if hub.recipe != before {
         hub.recipe.settle();
@@ -409,12 +426,15 @@ fn promises(summary: &Summary) -> Vec<(&'static str, String)> {
     }
     let scripts = match summary.scripts.len() {
         0 => "No scripts.".to_string(),
-        count => format!(
-            "{count} short Lua scripts to read and change: {}.",
-            summary.scripts.join(", ")
-        ),
+        count => {
+            let made = match recipe.language {
+                Language::Lua => "short Lua scripts to read and change",
+                Language::Nodes => "scripts made of nodes to look at and change",
+            };
+            format!("{count} {made}: {}.", summary.scripts.join(", "))
+        }
     };
-    lines.push((icons::CODE, scripts));
+    lines.push((icons::of_language(recipe.language), scripts));
     lines
 }
 

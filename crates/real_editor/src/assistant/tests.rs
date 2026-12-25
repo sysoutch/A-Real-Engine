@@ -24,6 +24,8 @@ impl Drop for Folder {
     }
 }
 
+mod nodes;
+
 struct Hands {
     robot: Robot,
     state: State,

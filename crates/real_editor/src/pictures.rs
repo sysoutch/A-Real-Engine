@@ -5,6 +5,7 @@ mod docs;
 mod flying;
 mod garage;
 mod ground;
+mod nodes;
 mod paths;
 mod vehicles;
 
@@ -409,6 +410,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "panels small" => panels_tour(&mut robot, folder, &PANEL_SIZES[..2]),
         "panels large" => panels_tour(&mut robot, folder, &PANEL_SIZES[2..]),
         "ground" => ground::tour(&mut robot, folder, &PANEL_SIZES),
+        "nodes" => nodes::tour(&mut robot, folder),
         "ground small" => ground::tour(&mut robot, folder, &PANEL_SIZES[1..2]),
         "ground large" => ground::tour(&mut robot, folder, &PANEL_SIZES[2..]),
         _ if part.starts_with("docs") => docs::tour(&mut robot, folder, part[4..].trim()),

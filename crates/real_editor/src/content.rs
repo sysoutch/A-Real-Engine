@@ -162,7 +162,7 @@ impl Workspace {
                     "Models, images, sounds, fonts, scripts and shaders",
                     &[
                         "glb", "gltf", "png", "jpg", "jpeg", "wav", "ogg", "mp3", "flac", "ttf",
-                        "otf", "lua", "js", "ts", "cs", "wgsl",
+                        "otf", "lua", "js", "ts", "cs", "wgsl", "ron",
                     ],
                 )
                 .pick_files();

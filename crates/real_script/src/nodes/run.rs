@@ -698,7 +698,18 @@ impl Runtime {
         check(step)?;
         spend(budget, step)?;
         let count = step.inputs.len();
-        let values = self.inputs(world, instance, activation, (index, count), budget)?;
+        let values = match &step.definition.op {
+            Op::Lazy(_, needs) => {
+                let mut values = vec![Data::Nil; count];
+                values[0] = self.input(world, instance, activation, (index, 0), budget)?;
+                if let Some(other) = needs(math::flag(&values, 0)) {
+                    values[other] =
+                        self.input(world, instance, activation, (index, other), budget)?;
+                }
+                values
+            }
+            _ => self.inputs(world, instance, activation, (index, count), budget)?,
+        };
         let fail = |problem: String| Failure {
             node: step.node,
             text: readable_problem(step, &problem),
@@ -707,7 +718,7 @@ impl Runtime {
             self.watch.ran.insert(step.node, self.now);
         }
         let results = match &step.definition.op {
-            Op::Value(run) => {
+            Op::Value(run) | Op::Lazy(run, _) => {
                 let value = run(&values).map_err(fail)?;
                 self.leave(instance, activation, step, 0, value);
                 return Ok(());

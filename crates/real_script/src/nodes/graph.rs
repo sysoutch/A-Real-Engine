@@ -41,6 +41,17 @@ impl Input {
         })
     }
 
+    /// What was typed in, as the first value of a variable.
+    pub fn property(&self) -> Option<Property> {
+        Some(match self {
+            Self::Number(value) => Property::Number(*value),
+            Self::Text(value) => Property::Text(value.clone()),
+            Self::Flag(value) => Property::Bool(*value),
+            Self::Place(x, y, z) => Property::Vector(Vec3::new(*x, *y, *z)),
+            Self::From(..) => return None,
+        })
+    }
+
     pub fn of_property(property: &Property) -> Self {
         match property {
             Property::Bool(value) => Self::Flag(*value),
@@ -350,6 +361,37 @@ impl Graph {
             });
         }
         ids.into_values().collect()
+    }
+
+    /// Gives something that a function takes another name, with its wires.
+    pub fn rename_parameter(&mut self, function: &str, old: &str, new: &str) {
+        let mut functions = self.functions.iter_mut();
+        if let Some(function) = functions.find(|one| one.name == function) {
+            for (name, _) in &mut function.takes {
+                if name == old {
+                    *name = new.into();
+                }
+            }
+        }
+        let about = |kind: &str, node: &Node| node.kind == kind && node.of == function;
+        let begins = self.nodes.iter();
+        let begins = begins.filter(|(_, node)| about(super::catalogue::FUNCTION, node));
+        let begins: Vec<NodeId> = begins.map(|(id, _)| *id).collect();
+        for node in self.nodes.values_mut() {
+            if about(super::catalogue::CALL, node) {
+                if let Some(input) = node.inputs.remove(old) {
+                    node.inputs.insert(new.into(), input);
+                }
+            }
+            for input in node.inputs.values_mut() {
+                match input {
+                    Input::From(id, output) if begins.contains(id) && output == old => {
+                        *output = new.into();
+                    }
+                    _ => {}
+                }
+            }
+        }
     }
 
     /// Gives a variable or function another name, everywhere in this script.

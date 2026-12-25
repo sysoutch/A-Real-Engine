@@ -11,7 +11,7 @@ use real_engine::prelude::*;
 use super::figure::{CAR_MIDDLE, CAR_SCALE_2D, CAR_SIZE};
 use super::files;
 use super::looks::{flat, Look};
-use super::options::{Angle, Camera, Platform, Recipe};
+use super::options::{Angle, Camera, Language, Platform, Recipe};
 use super::scene::{color, Object, Scene, Value};
 use super::scenery::MARGIN;
 
@@ -574,8 +574,10 @@ impl<'a> Build<'a> {
     /// A file with something that scripts can add to the game.
     pub fn prefab(&mut self, file: &str, prefab: Scene) {
         self.take_scripts(&prefab);
-        self.files
-            .insert(format!("prefabs/{file}.prefab.ron"), prefab.text());
+        self.files.insert(
+            format!("prefabs/{file}.prefab.ron"),
+            prefab.text(self.script_end()),
+        );
     }
 
     /// A small ball that flies, for `shoot.lua`.
@@ -1032,7 +1034,23 @@ impl<'a> Build<'a> {
 
     // -------------------------------------------------------------------- files
 
+    fn script_end(&self) -> &'static str {
+        match self.recipe.language {
+            Language::Lua => real_runtime::SCRIPT_END,
+            Language::Nodes => real_runtime::NODES_END,
+        }
+    }
+
     fn take_scripts(&mut self, scene: &Scene) {
+        if self.recipe.language == Language::Nodes {
+            let catalogue = crate::nodes::usual_catalogue();
+            for name in scene.scripts() {
+                let file = format!("scripts/{name}{}", self.script_end());
+                let text = || crate::nodes::in_order(files::node_script(name), &catalogue);
+                self.files.entry(file).or_insert_with(text);
+            }
+            return;
+        }
         let mut wanted: Vec<_> = scene.scripts().collect();
         while let Some(name) = wanted.pop() {
             let file = format!("scripts/{name}.lua");
@@ -1066,7 +1084,8 @@ impl<'a> Build<'a> {
         }
         let scene = std::mem::take(&mut self.scene);
         self.take_scripts(&scene);
-        self.files.insert(SCENE.into(), scene.text());
+        let end = self.script_end();
+        self.files.insert(SCENE.into(), scene.text(end));
         self.files
     }
 }

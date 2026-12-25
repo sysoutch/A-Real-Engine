@@ -1,0 +1,27 @@
+(
+    variables: [
+        (name: "turn_speed", kind: Number, usual: Some(Number(120.0)), shown: true),
+        (name: "sound", kind: Text, usual: Some(Text("coin")), shown: true),
+    ],
+    nodes: {
+        1: (kind: "on frame", at: (0.0, 0.0), next: {"then": 2}),
+        2: (kind: "object:turn", at: (0.0, 10.0), with: {"degrees": From(3, "result")}),
+        3: (kind: "place", at: (0.0, 20.0), with: {"y": From(4, "result")}),
+        4: (kind: "multiply", at: (0.0, 30.0), with: {"a": From(5, "value"), "b": From(1, "seconds")}),
+        5: (kind: "get", of: "turn_speed", at: (0.0, 40.0)),
+        6: (kind: "on touch", at: (0.0, 10000.0), next: {"then": 7}),
+        7: (kind: "branch", at: (0.0, 10010.0), with: {"condition": From(8, "result")}, next: {"yes": 10}),
+        8: (kind: "equal", at: (0.0, 10020.0), with: {"a": From(9, "result"), "b": Text("Player")}),
+        9: (kind: "object.name", at: (0.0, 10030.0), with: {"object": From(6, "other")}),
+        10: (kind: "once", at: (0.0, 10040.0), next: {"then": 11}),
+        11: (kind: "audio.play", at: (0.0, 10050.0), with: {"sound": From(12, "value"), "variation": Number(0.05)}, next: {"then": 13}),
+        12: (kind: "get", of: "sound", at: (0.0, 10060.0)),
+        13: (kind: "particles.play", at: (0.0, 10070.0), with: {"effect": Text("glitter"), "place": From(14, "result")}, next: {"then": 15}),
+        14: (kind: "object.world_position", at: (0.0, 10080.0)),
+        15: (kind: "object:destroy", at: (0.0, 10090.0)),
+    },
+    frames: [
+        (text: "Turns all the time", at: (-100.0, -100.0), size: (9000.0, 9000.0), color: 1),
+        (text: "The player collects it", at: (-100.0, 9900.0), size: (9000.0, 9000.0), color: 3),
+    ],
+)

@@ -58,6 +58,13 @@ pub enum Op {
     Flow(Flow),
     /// Something the engine offers to scripts.
     Api(Arc<api::Run>, Vec<Argument>, Shape),
+    /// Only calculates, and leaves out what does not matter: the second part says
+    /// which other socket is needed when the first one is true or not. So a
+    /// value that is only there sometimes can stand behind its condition.
+    Lazy(
+        fn(&[Data]) -> Result<Data, String>,
+        fn(bool) -> Option<usize>,
+    ),
     /// Only calculates.
     Value(fn(&[Data]) -> Result<Data, String>),
     Values(fn(&[Data]) -> Result<Vec<Data>, String>),
@@ -249,9 +256,9 @@ pub const ALL: &[Builtin] = &[
         "Takes the way each in every frame, with a part that goes from 0 to 1, then the way done", "each|done", Flow::Glide),
 
     value(("and", "And", LOGIC), "(a: boolean, b: boolean): boolean", "Whether both are true",
-        Op::Value(math::and), "({a} and {b})", "({a} && {b})"),
+        Op::Lazy(math::and, |first| first.then_some(1)), "({a} and {b})", "({a} && {b})"),
     value(("or", "Or", LOGIC), "(a: boolean, b: boolean): boolean", "Whether at least one is true",
-        Op::Value(math::or), "({a} or {b})", "({a} || {b})"),
+        Op::Lazy(math::or, |first| (!first).then_some(1)), "({a} or {b})", "({a} || {b})"),
     value(("not", "Not", LOGIC), "(a: boolean): boolean", "Turns yes into no, and no into yes",
         Op::Value(math::not), "(not {a})", "(!{a})"),
     value(("equal", "Is the same", LOGIC), "(a: any, b: any): boolean", "Whether two values are the same",
@@ -269,7 +276,7 @@ pub const ALL: &[Builtin] = &[
     value(("exists", "Is there", LOGIC), "(value?: any): boolean", "Whether there is something at all: an object that is still in the game, or any other value",
         Op::World(engine::exists), "exists({value})", "exists({value})"),
     value(("pick", "Pick one of two", LOGIC), "(condition: boolean, yes?: any, no?: any): any", "One value if the condition is true, the other if not",
-        Op::Value(math::pick), "pick({condition}, {yes}, {no})", "({condition} ? {yes} : {no})"),
+        Op::Lazy(math::pick, |first| Some(if first { 1 } else { 2 })), "pick({condition}, {yes}, {no})", "({condition} ? {yes} : {no})"),
 
     value(("number", "Number", VALUES), "(value: number): number", "A number to use in several places",
         Op::Value(math::same_value), "{value}", "{value}"),
@@ -412,6 +419,13 @@ pub const ALL: &[Builtin] = &[
 
 pub fn find(kind: &str) -> Option<&'static Builtin> {
     ALL.iter().find(|one| one.kind == kind)
+}
+
+/// Where a node stands among those that are written here. They are in the order
+/// in which they are needed.
+pub fn usual_place(kind: &str) -> usize {
+    let place = ALL.iter().position(|one| one.kind == kind);
+    place.unwrap_or(ALL.len())
 }
 
 pub fn all() -> impl Iterator<Item = Definition> {

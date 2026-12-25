@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use egui::{DragValue, RichText, Ui};
 use real_engine::prelude::{Assets, Shader};
-use real_runtime::{AssetKind, CSHARP_END, JAVASCRIPT_END, SCRIPT_END, TYPESCRIPT_END};
+use real_runtime::{AssetKind, CSHARP_END, JAVASCRIPT_END, NODES_END, SCRIPT_END, TYPESCRIPT_END};
 use real_scene::RawValue;
 use real_script::{dotnet, Property, Script, ScriptFiles, Scripts};
 
@@ -83,6 +83,25 @@ export default class NAME extends Script {
 }
 ";
 
+/// Moves with the arrow keys, like the others.
+const NODES: &str = r#"(
+    variables: [
+        (name: "speed", kind: Number, usual: Some(Number(5.0)), shown: true),
+    ],
+    nodes: {
+        1: (kind: "on frame", at: (0.0, 0.0), next: {"then": 2}),
+        2: (kind: "move", at: (540.0, 0.0), with: {"by": From(3, "result")}),
+        3: (kind: "times place", at: (300.0, 100.0), with: {"by": From(5, "result"), "place": From(4, "result")}),
+        4: (kind: "input.direction", at: (20.0, 120.0)),
+        5: (kind: "multiply", at: (40.0, 200.0), with: {"a": From(6, "value"), "b": From(1, "seconds")}),
+        6: (kind: "get", of: "speed", at: (-120.0, 220.0)),
+    },
+    frames: [
+        (text: "Moves with the arrow keys", at: (-150.0, -60.0), size: (930.0, 390.0), color: 1),
+    ],
+)
+"#;
+
 /// Tells code editors about the engine's functions, in projects with
 /// JavaScript or TypeScript. The user may change it.
 const CODE_EDITOR_FILE: &str = "tsconfig.json";
@@ -112,41 +131,52 @@ const TYPES_FILE: &str = ".editor/real-engine.d.ts";
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScriptLanguage {
     Lua,
+    /// Connected in the editor instead of written.
+    Nodes,
     JavaScript,
     TypeScript,
     CSharp,
 }
 
 impl ScriptLanguage {
-    const ALL: [Self; 4] = [Self::Lua, Self::JavaScript, Self::TypeScript, Self::CSharp];
+    pub const ALL: [Self; 5] = [
+        Self::Nodes,
+        Self::Lua,
+        Self::JavaScript,
+        Self::TypeScript,
+        Self::CSharp,
+    ];
 
-    fn of(file: &str) -> Self {
+    pub fn of(file: &str) -> Self {
         let file = file.to_ascii_lowercase();
         let found = Self::ALL.into_iter().find(|one| file.ends_with(one.end()));
         found.unwrap_or(Self::Lua)
     }
 
-    fn end(self) -> &'static str {
+    pub fn end(self) -> &'static str {
         match self {
             Self::Lua => SCRIPT_END,
+            Self::Nodes => NODES_END,
             Self::JavaScript => JAVASCRIPT_END,
             Self::TypeScript => TYPESCRIPT_END,
             Self::CSharp => CSHARP_END,
         }
     }
 
-    fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         match self {
             Self::Lua => "Lua",
+            Self::Nodes => "Nodes",
             Self::JavaScript => "JavaScript",
             Self::TypeScript => "TypeScript",
             Self::CSharp => "C#",
         }
     }
 
-    fn about(self) -> &'static str {
+    pub fn about(self) -> &'static str {
         match self {
             Self::Lua => "Simple, and runs everywhere",
+            Self::Nodes => "Connected with the mouse, without writing code. Runs everywhere",
             Self::JavaScript => {
                 "For computers and browsers. In browsers, the browser itself runs it"
             }
@@ -292,7 +322,11 @@ fn open_javascript(folder: &Path, file: &Path) {
 }
 
 impl Workspace {
-    pub fn open_script(&self, name: &str) {
+    pub fn open_script(&mut self, name: &str) {
+        if ScriptLanguage::of(name) == ScriptLanguage::Nodes {
+            self.open_nodes(name);
+            return;
+        }
         if self.silent {
             return;
         }
@@ -347,11 +381,16 @@ impl Workspace {
                 class.insert_str(0, "My");
             }
             let text = match language {
+                ScriptLanguage::Nodes => NODES,
                 ScriptLanguage::JavaScript => JAVASCRIPT,
                 ScriptLanguage::TypeScript => TYPESCRIPT,
                 _ => LUA,
             };
-            (file, text.replace("NAME", &class))
+            let text = match language {
+                ScriptLanguage::Nodes => crate::nodes::in_order(text, &self.node_catalogue()),
+                _ => text.replace("NAME", &class),
+            };
+            (file, text)
         };
         if let Err(error) = self.project.write(&file, &text) {
             log::error!("{error}");
@@ -372,8 +411,11 @@ impl Workspace {
         let scripts = self.assets.iter();
         let scripts = scripts.filter(|(kind, _)| *kind == AssetKind::Script);
         let used: Vec<_> = scripts.map(|(_, name)| ScriptLanguage::of(name)).collect();
-        let mut others = ScriptLanguage::ALL.into_iter().rev();
-        others
+        // Small scripts in Lua often stand beside those made of nodes.
+        let order = [ScriptLanguage::Lua, ScriptLanguage::Nodes].into_iter();
+        let others = ScriptLanguage::ALL.into_iter().skip(2).rev();
+        let mut order = others.chain(order.rev());
+        order
             .find(|language| used.contains(language))
             .unwrap_or(ScriptLanguage::Lua)
     }
@@ -498,7 +540,8 @@ impl Workspace {
                 .collect();
             for file in files {
                 let name = file_label(&file);
-                let button = widgets::entry_with(ui, icons::CODE, YELLOW, &name, "", true);
+                let icon = icons::of_script(&file);
+                let button = widgets::entry_with(ui, icon, YELLOW, &name, "", true);
                 if button.on_hover_text(&file).clicked() {
                     self.add_script(id, &file);
                 }
@@ -540,7 +583,7 @@ impl Workspace {
                     }
                     ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                         let name = file_label(&script.file);
-                        let label = widgets::label(icons::CODE, YELLOW, &name);
+                        let label = widgets::label(icons::of_script(&script.file), YELLOW, &name);
                         ui.add(egui::Label::new(label).truncate())
                             .on_hover_text(&script.file);
                     });
