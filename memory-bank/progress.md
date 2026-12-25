@@ -5,6 +5,20 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-25
 
+- Things and figures are made from numbers (Taskitty 214, new crate `real_props`): 18 kinds of things and people, a crab and a spiky ball, with
+  settings, seeds, low-poly versions, colliders, lids, doors and bones. In the editor under Create, Things and Figures, with pictures; "Save as model"
+  writes a `.glb`, "Replace with…" puts a model in their place; tools and skill for assistants, a guide `docs/objects.md`. All 25 models of Hunyuan3D are
+  gone from the current files, and with them the sprites of the Platformer, the letters of Glyph Mine, the pictures and clips of the website, the
+  guides, the presets and the levels, which showed them. Commits and releases before still hold them; the history was not rewritten.
+- Platforms (`Block`) have a topping to choose: bare, grass, snow, sand, earth, moss, slabs, planks, ice, lava, with thickness, overhang, tufts, color,
+  and sides that go on in the next block. Bricks and blades keep their size when a block grows.
+- Things and figures also work with "Turn into 2D" and with melting. The clean-up of vehicles did not compile for browsers, which stopped every
+  browser build of a game with vehicles: it is left out there now.
+- The bot that plays Coin rush in the tests could lose the last level in the same way forever, with the old models as well. Its tries differ now.
+  Checked: all tests, clippy, format; every thing, figure and topping in both styles; all games in pictures; Coin rush, Landscape, Platformer, Gem digger and
+  Glyph Mine in Chrome as a phone with WebGPU and WebGL, 134 to 144 pictures a second. Not checked: Car maker and Ship maker in a browser, real phones,
+  slow computers. Meltdown stopped once with an access violation while its pictures were made, and not in three tries after that: the cause is not known.
+  Not done: `website/play` has the old builds, and six games stay off the website until they are built anew (Taskitty 219, 221).
 - Figures in a crowd all come to their goal (Taskitty 228). The test with a hundred of them failed by chance, because looking for ways
   may take 1.5 ms of real time in each step: tests now have no such limit and go the same way each time. It hid two mistakes. Who had
   arrived and was nudged aside stayed up to a meter away: it now steps back when nobody walks by, without a second `on_arrive`. And one in

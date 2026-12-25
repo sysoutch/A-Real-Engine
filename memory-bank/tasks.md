@@ -10,7 +10,7 @@ Task IDs are stable: use them in progress notes and session briefs.
 
 Decided by the owner on 2026-12-25. The release waits for all of these (numbers from Taskitty):
 
-- [ ] New objects from code instead of the models of Hunyuan3D, in the presets and all games, with toppings to choose for platforms (214)
+- [x] New objects from code instead of the models of Hunyuan3D, in the presets and all games, with toppings to choose for platforms (214)
 - [ ] Visual scripting (185)
 - [x] Clean-up of models: inner faces, welding, fewer draw calls (220)
 - [ ] 2D images and pixel art of the games taken anew from the new objects (223)

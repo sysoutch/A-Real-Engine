@@ -8,6 +8,7 @@
 
 mod airplane;
 mod car;
+#[cfg(not(target_arch = "wasm32"))]
 mod clean;
 mod flying;
 mod moving;
