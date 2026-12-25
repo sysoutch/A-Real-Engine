@@ -471,3 +471,43 @@ fn a_hundred_agents_get_past_each_other() {
     assert!(there == 100, "{there}");
     assert!(closest > 0.5, "{closest}");
 }
+
+#[test]
+fn who_was_pushed_aside_goes_back() {
+    let mut app = game(hall());
+    let home = Vec3::ZERO;
+    let stands = walker(&mut app, home, home);
+    run(&mut app, 0.5);
+    let push = |app: &mut App, far: f32| {
+        app.world.get_mut::<Transform>(stands).unwrap().translation = v(far, 0.0, 0.0);
+        run(app, 2.0);
+        place(app, stands).distance(home)
+    };
+    // A nudge is no reason to go, but it does not add up either.
+    assert!(push(&mut app, 0.15) < 0.2);
+    let far = push(&mut app, 0.55);
+    assert!(far < 0.3, "{far}");
+}
+
+#[test]
+fn two_that_stand_let_somebody_through() {
+    for gap in [0.7, 0.74, 0.78] {
+        let mut nav = hall();
+        // A passage with two in it that leave too small a gap.
+        block(&mut nav, 2, v(8.0, 2.0, 1.0), v(5.6, 1.0, 0.0));
+        block(&mut nav, 3, v(8.0, 2.0, 1.0), v(-5.6, 1.0, 0.0));
+        let mut app = game(nav);
+        let homes = [-1.0, 1.0].map(|side| v(side * (0.4 + gap * 0.5), 0.0, 0.0));
+        let stand = homes.map(|home| walker(&mut app, home, home));
+        run(&mut app, 0.5);
+        let goal = v(0.0, 0.0, -5.0);
+        let one = walker(&mut app, v(0.0, 0.0, 5.0), goal);
+        run(&mut app, 12.0);
+        let far = place(&app, one).distance(goal);
+        assert!(far < 0.3, "{gap}: {far}");
+        for (one, home) in stand.into_iter().zip(homes) {
+            let far = place(&app, one).distance(home);
+            assert!(far < 0.5, "{gap}: {far}");
+        }
+    }
+}
