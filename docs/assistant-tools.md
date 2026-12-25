@@ -293,7 +293,7 @@ Says how large ground made of volume is, and shows a map of its heights with mar
 
 ## model_generate
 
-Makes a 3D model of one single thing from words or from a picture with URage Now, a program of its own that has to run on the user's computer: a picture, a model from it, a clean mesh, and a low-poly version. Writes models/<name>.glb and models/<name>_low.glb into the project. This keeps the user's graphics card busy for several minutes, so only do it when the user asked for a model or agreed. Answers at once; follow the work with model_generate_status. Only one is made at a time. Never use it for ground, hills, beaches or water: use world_build, or planes with a material.
+Makes a 3D model of one single thing from words or from a picture with URage Now, a program of its own that has to run on the user's computer: a picture, a model from it, a clean mesh, and a low-poly version. Writes models/<name>.glb and models/<name>_low.glb into the project. This keeps the user's graphics card busy for several minutes, so only do it when the user asked for a model or agreed. Tell them before the first one that the license of the AI model in URage Now decides where a game with the result may be released: Hunyuan3D leaves out the European Union, the United Kingdom and South Korea. Answers at once; follow the work with model_generate_status. Only one is made at a time. Never use it for ground, hills, beaches or water: use world_build, or planes with a material.
 
 - `about`: What it is, how it looks and what it is made of, such as: a wooden treasure chest with iron bands, painted by hand. One thing, seen as a whole. Larger things are put together from several models.
 - `faces`: 3000 for something simple, 6000 if left out, 12000 for something with many parts.

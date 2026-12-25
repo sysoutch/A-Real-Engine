@@ -274,6 +274,9 @@ not in the world. They have no `position` of the world.
   their graphics card, so ask first, make one at a time, and look at the picture
   that `model_generate_status` shows. Only single things, never ground, hills,
   beaches or water. Build larger things from several models.
+  Before the first one, tell the user that the license of the AI model in URage Now
+  decides where a game with the result may be released: Hunyuan3D leaves out the
+  European Union, the United Kingdom and South Korea.
 - `Shadow2d` stops the light. Without `size` it is as large as the sprite.
 - `Text2d` is text in the world, and pictures made of letters (ASCII art), with the
   kinds "Text (2D)" and "Letter picture". For pictures set `font` to `monospace`

@@ -66,6 +66,32 @@ planes with a material.
 
 An assistant does the same with `model_generate` and `model_generate_status`.
 
+### Before you release a game
+
+URage Now runs AI models made by others, and each has a license of its own. Some
+also have rules for what comes out. Look at the license of the one that you use
+**before** you fill a game with its results:
+
+- **Hunyuan3D 2.0 and 2.1** (3D models): the results may not be used in the European
+  Union, the United Kingdom and South Korea. This also counts for passing them on,
+  so for a game sold there. Above a million users a month, Tencent has to agree.
+- **Qwen-Image** (pictures): Apache 2.0, with no limits by country. It says nothing
+  about the pictures themselves.
+
+What to look at:
+
+- What counts is where you are **and** where your game can be bought or played. A
+  game on Steam or on a website usually reaches all countries.
+- Does it help to clean a model up? Do not count on it. A new mesh, a low-poly version,
+  clean textures and repairs by hand still start from the result, and the license of
+  Hunyuan3D names changing it too. It does not say from when on a model counts as your own.
+  Ask a lawyer if a game depends on it, or take a model without such a rule.
+- Models that you make yourself or buy follow their own license. The trees, cars,
+  planes, ships, grounds and shapes that the engine makes from numbers have no such limits.
+- Read again before a release: licenses change with new versions. This is how we
+  read the texts of [Hunyuan3D](https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1/blob/main/LICENSE)
+  and [Qwen-Image](https://github.com/QwenLM/Qwen-Image/blob/main/LICENSE) in December 2026, not the advice of a lawyer.
+
 ## Fewer triangles from afar
 
 A model far away covers a few pixels, and most of its triangles are too small to

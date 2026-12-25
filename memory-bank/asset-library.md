@@ -63,6 +63,10 @@ license claims no rights in results, but section 5(c) allows using, showing and 
 European Union, the United Kingdom and South Korea. A library for everyone, given away as CC0, does not fit that.
 This is a reading of the text, not advice of a lawyer.
 
+Asked by the owner: is it fine once a model is remeshed, has a low-poly version, clean textures and repairs by hand? The text does not
+say so. 5(c) also names "modify", and nothing says when a reworked result stops being one. So these stay a "no" for the
+library. A model built anew by hand or from code, without the generated mesh or its textures, does not contain the result.
+
 | What | In the library | Why |
 | --- | --- | --- |
 | Models written by our scripts: wall, basalt, basalt_wide, beach, cinder, floe, ice, ice_block (Coin rush), islets, lava, ruins, shore, slab, snowfield, stone, vent, volcano, gem, pickaxe | yes | Our own code |

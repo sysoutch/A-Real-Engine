@@ -9,7 +9,7 @@ use crate::theme::*;
 use crate::widgets::{self, Tool};
 use crate::workspace::{file_label, Dialog, Workspace};
 
-const LARGEST: egui::Vec2 = vec2(880.0, 560.0);
+const LARGEST: egui::Vec2 = vec2(880.0, 690.0);
 const AROUND: egui::Vec2 = vec2(72.0, 84.0);
 /// Below this width, everything is in one column.
 const SIDE_BY_SIDE: f32 = 640.0;
@@ -25,6 +25,12 @@ const HELP: &str = "For single things: a chest, a lamp, a tree, a figure. Larger
                     put together from parts, such as a door, a window and a roof.\n\nGround, hills, \
                     beaches and water are never made this way. They need collisions and textures \
                     that repeat, so use Worlds, or planes with a material.";
+
+/// Said before anything is made, as it cannot be changed afterwards.
+const LICENSE: &str = "The license of the AI model in URage Now decides. Hunyuan3D, for \
+                       example, leaves out the European Union, the United Kingdom and South \
+                       Korea, also for games that contain its models.";
+const LICENSE_GUIDE: &str = "https://arealengine.com/docs/models.html#before-you-release-a-game";
 
 #[derive(Default)]
 struct Clicked {
@@ -204,6 +210,8 @@ fn choices(
             .auto_shrink(false)
             .show(ui, |ui| {
                 ui.set_width(ui.available_width() - 8.0);
+                license(ui);
+                ui.add_space(10.0);
                 form(ui, workspace, clicked);
                 ui.add_space(14.0);
                 help(ui);
@@ -223,10 +231,30 @@ fn choices(
             .id_salt("help")
             .auto_shrink(false)
             .show(ui, |ui| {
+                license(ui);
+                ui.add_space(10.0);
                 steps(ui, &workspace.urage);
                 ui.add_space(10.0);
                 help(ui);
             });
+    });
+}
+
+/// Where a game with such a model may be released.
+fn license(ui: &mut Ui) {
+    let frame = egui::Frame::new()
+        .fill(mix(BACKGROUND, WARN, 0.10))
+        .corner_radius(RADIUS)
+        .inner_margin(12);
+    frame.show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        let title = "Will you release your game?";
+        ui.label(widgets::label(icons::WARNING, WARN, title));
+        ui.add_space(4.0);
+        ui.add(egui::Label::new(RichText::new(LICENSE).size(SMALL)).wrap());
+        ui.add_space(4.0);
+        let more = RichText::new("What to look for").size(SMALL);
+        ui.hyperlink_to(more, LICENSE_GUIDE);
     });
 }
 

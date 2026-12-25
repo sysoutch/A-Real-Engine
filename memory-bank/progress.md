@@ -5,6 +5,8 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-25
 
+- The window "New model" says before anything is made that the license of the AI model decides where a game may be released (Taskitty 215):
+  Hunyuan3D leaves out the EU, the UK and South Korea. Also in `model_generate`, the skill and the guide about models.
 - Planned, not built: a free asset library in the editor and on the website, after 0.5.0 (Taskitty 205, `asset-library.md`, LIB-1 to LIB-8).
 - The front page shows the trees that grow from numbers, and the cars, planes and ships from code (Taskitty 201). Lines that called
   digging, own shaders and browser exports a thing of the next version are corrected. The example `plants` has a meadow for its picture.

@@ -671,7 +671,7 @@ Says how large ground made of volume is, and shows a map of its heights with mar
 
 ## model_generate
 
-Makes a 3D model of one single thing from words or from a picture with URage Now, a program of its own that has to run on the user's computer: a picture, a model from it, a clean mesh, and a low-poly version. Writes models/<name>.glb and models/<name>_low.glb into the project. This keeps the user's graphics card busy for several minutes, so only do it when the user asked for a model or agreed. Answers at once; follow the work with model_generate_status. Only one is made at a time. Never use it for ground, hills, beaches or water: use world_build, or planes with a material.
+Makes a 3D model of one single thing from words or from a picture with URage Now, a program of its own that has to run on the user's computer: a picture, a model from it, a clean mesh, and a low-poly version. Writes models/<name>.glb and models/<name>_low.glb into the project. This keeps the user's graphics card busy for several minutes, so only do it when the user asked for a model or agreed. Tell them before the first one that the license of the AI model in URage Now decides where a game with the result may be released: Hunyuan3D leaves out the European Union, the United Kingdom and South Korea. Answers at once; follow the work with model_generate_status. Only one is made at a time. Never use it for ground, hills, beaches or water: use world_build, or planes with a material.
 
 - `about`: What it is, how it looks and what it is made of, such as: a wooden treasure chest with iron bands, painted by hand. One thing, seen as a whole. Larger things are put together from several models.
 - `faces`: 3000 for something simple, 6000 if left out, 12000 for something with many parts.
@@ -3151,6 +3151,32 @@ they need collisions and textures that repeat, so use [worlds](https://arealengi
 planes with a material.
 
 An assistant does the same with `model_generate` and `model_generate_status`.
+
+### Before you release a game
+
+URage Now runs AI models made by others, and each has a license of its own. Some
+also have rules for what comes out. Look at the license of the one that you use
+**before** you fill a game with its results:
+
+- **Hunyuan3D 2.0 and 2.1** (3D models): the results may not be used in the European
+  Union, the United Kingdom and South Korea. This also counts for passing them on,
+  so for a game sold there. Above a million users a month, Tencent has to agree.
+- **Qwen-Image** (pictures): Apache 2.0, with no limits by country. It says nothing
+  about the pictures themselves.
+
+What to look at:
+
+- What counts is where you are **and** where your game can be bought or played. A
+  game on Steam or on a website usually reaches all countries.
+- Does it help to clean a model up? Do not count on it. A new mesh, a low-poly version,
+  clean textures and repairs by hand still start from the result, and the license of
+  Hunyuan3D names changing it too. It does not say from when on a model counts as your own.
+  Ask a lawyer if a game depends on it, or take a model without such a rule.
+- Models that you make yourself or buy follow their own license. The trees, cars,
+  planes, ships, grounds and shapes that the engine makes from numbers have no such limits.
+- Read again before a release: licenses change with new versions. This is how we
+  read the texts of [Hunyuan3D](https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1/blob/main/LICENSE)
+  and [Qwen-Image](https://github.com/QwenLM/Qwen-Image/blob/main/LICENSE) in December 2026, not the advice of a lawyer.
 
 ## Fewer triangles from afar
 
