@@ -51,7 +51,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] REND-9 HDR, tone mapping, bloom, anti-aliasing
 - [~] REND-10 Skybox and image-based lighting (skies, clouds, panorama pictures with light from them; HDR pictures and blurred mirror images are missing)
 - [x] REND-11 Frustum culling and transparent sorting
-- [ ] REND-12 Tilemaps
+- [x] REND-12 Tilemaps: layers, edges by neighbors, tiles that move, lamps and shadows, one-way planks, scripts that break walls, see `docs/2d.md` (Taskitty 199)
 - [x] REND-13 2D lights and shadows: lamps, sun and surroundings, soft shadows, normal maps, in stylized and pixel art
 - [ ] REND-14 Debug lines and shapes
 - [x] REND-15 Custom shaders and materials: shader files of the project, see `docs/shaders.md`
@@ -195,7 +195,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] EDIT-8 Asset browser with import and drag into scene
 - [x] EDIT-13 Hub before the editor, with presets for kind, platform, game type, camera and angle
 - [ ] EDIT-9 Console and profiler panels (console done, profiler missing)
-- [ ] EDIT-10 Tilemap, particle and animation editors
+- [~] EDIT-10 Tilemap, particle and animation editors (tilemaps done)
 - [x] EDIT-11 Autosave and crash recovery
 - [x] EDIT-14 Modern look: neutral dark colors, large solid colored icons, folders
   and thumbnails for assets, floating tools in the scene, a status bar

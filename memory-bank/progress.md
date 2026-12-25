@@ -5,6 +5,19 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-25
 
+- Tilemaps (Taskitty 199, REND-12, part of EDIT-10), crate `real_tiles`: `Tilemap` shows a map
+  (`levels/x.tilemap.ron`, text with a sign per tile) with a tileset (`tiles/x.tileset.ron`). Tiles choose their edges by their
+  neighbors, move, glow, are solid, slopes or planks one can jump up through. Layers with depth, 2D lamps and shadows, stylized and
+  pixel art. Solid tiles join into large shapes, so nobody gets stuck on seams. The editor has a panel with pencil,
+  rectangle, fill, eraser, pick, mirror, turn and layers, and a window for tilesets. Scripts of all languages have `tiles.*`
+  and keep changes in saved games. Assistants have `tilemap_make`, `tilemap_paint`, `tilemap_get`, `tilemap_layer` and
+  `tileset_change`. The preset "Jump and run" in 2D stands on tiles drawn by `games/tools/tiles/build.py`.
+  Measured with 1000 by 1000 tiles in two layers on an RTX 3090: 8 to 512 draws, prepared in under 1 ms; as a game in
+  Chrome 144 pictures a second (the most of that screen) while running and breaking tiles, the longest took 8 ms.
+  Checked: one level of three maps, painted by hand (with the mouse of the picture tour), by an assistant through MCP and broken by a script, plays in
+  the editor, exported for Windows and in Chrome with WebGPU and WebGL, in both looks, with a lamp; the preset is
+  finished by a bot; Windows' older shader compiler; pictures of every tool at four window sizes. Not checked: a person
+  painting, phones, weak graphics cards, Firefox and Safari, the games on the website (not rebuilt).
 - Many lamps (Taskitty 196, REND-34): 256 shine in one picture instead of the 8 nearest, and those out of sight do not count.
   `render/lamps.rs` cuts the space around the camera into 40 slices along each axis; each slice has a bit for every lamp that
   reaches into it, and a place only looks at lamps that are in all three of its slices. All of it fits into one buffer of
