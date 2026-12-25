@@ -86,6 +86,12 @@ fn quarters(joins: Joins, shape: u32) -> [(u32, u32); 4] {
     }
 }
 
+/// The cells of the image that a tile is made of, seen from its first cell: for
+/// its left upper, right upper, left lower and right lower quarter.
+pub fn parts(joins: Joins, around: u8) -> [(u32, u32); 4] {
+    quarters(joins, shape_for(joins, around))
+}
+
 /// Where the pictures of one kind of tile are in the [`Sheet`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct Look {

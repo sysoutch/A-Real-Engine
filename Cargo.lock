@@ -3380,6 +3380,7 @@ dependencies = [
  "real_script",
  "real_sprites",
  "real_terrain",
+ "real_tiles",
  "real_ui",
  "real_vehicles",
  "rfd",

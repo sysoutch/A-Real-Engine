@@ -1351,6 +1351,84 @@ fn ground_is_made_and_shaped() {
 }
 
 #[test]
+fn levels_are_painted_with_tiles() {
+    let folder = Folder::new("tilemap");
+    let mut hands = Hands::new();
+    hands.ok(
+        "project_create",
+        json!({ "folder": folder.0, "name": "Tiles", "kind": "2D", "game": "Empty" }),
+    );
+    let problem = hands.run("tilemap_get", json!({})).unwrap_err();
+    assert!(problem.contains("tilemap_make"), "{problem}");
+    let made = hands.ok("tilemap_make", json!({ "name": "Level", "size": 0.5 }));
+    assert!(
+        made.contains("0.5 by 0.5 m") && made.contains("Behind"),
+        "{made}"
+    );
+    assert!(made.contains("grass: solid, chooses its edges"), "{made}");
+    let painted = hands.ok(
+        "tilemap_paint",
+        json!({ "steps": [
+            { "do": "rows", "at": [0, 3], "rows": ["..bb", "/ggg", "gggg"],
+              "signs": { "g": "grass", "/": "slope", "b": "brick, mirrored" } },
+            { "do": "fill", "at": [-3, 0], "to": [-1, 1], "tile": "stone" },
+            { "do": "erase", "at": [3, 1] },
+            { "do": "line", "at": [0, 6], "to": [3, 6], "tile": "planks" },
+            { "do": "same", "at": [2, 3], "tile": "crate" },
+            { "do": "fill", "layer": "Behind", "at": [0, 4], "tile": "wall" },
+        ]}),
+    );
+    assert!(painted.contains("6 steps"), "{painted}");
+    let shown = hands.ok("tilemap_get", json!({}));
+    for row in [
+        "     6 ...pppp",
+        "     3 .....cc",
+        "     2 ...sggg",
+        "     1 aaaggg.",
+    ] {
+        assert!(shown.contains(row), "{row}\n{shown}");
+    }
+    let problem = hands
+        .run(
+            "tilemap_paint",
+            json!({ "steps": [{ "do": "fill", "at": [0, 0], "tile": "lava" }] }),
+        )
+        .unwrap_err();
+    assert!(
+        problem.contains("no tile `lava`") && problem.contains("grass"),
+        "{problem}"
+    );
+    let layer = hands.ok(
+        "tilemap_layer",
+        json!({ "layer": "Sky", "depth": -2, "color": [0.5, 0.5, 0.6] }),
+    );
+    assert!(layer.contains("Sky: depth -2, empty"), "{layer}");
+    let set = hands.ok(
+        "tileset_change",
+        json!({ "tileset": "cave", "image": "tiles/meadow.png", "tile": [128, 128], "tiles": [
+            { "name": "lava", "at": [0, 3], "frames": 4, "glows": true },
+            { "name": "ramp", "at": [8, 2], "solid": "slope", "heights": [0, 1] },
+        ]}),
+    );
+    assert!(
+        set.contains("10 columns") && set.contains("lava: moves, glows"),
+        "{set}"
+    );
+    hands.ok(
+        "tileset_change",
+        json!({ "tileset": "meadow", "tiles": [{ "name": "crate", "rename": "box" }] }),
+    );
+    assert!(hands.ok("tilemap_get", json!({})).contains("b box"));
+    let problem = hands
+        .run(
+            "objects_create",
+            json!({ "objects": [{ "kind": "Tilemap" }] }),
+        )
+        .unwrap_err();
+    assert!(problem.contains("tilemap_make"), "{problem}");
+}
+
+#[test]
 fn things_are_made_to_melt() {
     let (_folder, mut hands) = empty_project("melting");
     let made = hands.ok(

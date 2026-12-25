@@ -881,3 +881,18 @@ pub fn current(world: &World, entity: Entity) -> Option<&TileMap> {
     let state = world.get::<State>(entity)?;
     state.0.as_ref().map(|shown| &shown.map)
 }
+
+/// The map of an object as it is right now, and the size of its tiles.
+pub fn map_of(world: &World, entity: Entity) -> Option<(&TileMap, Vec2)> {
+    let map = match current(world, entity) {
+        Some(map) => map,
+        None => {
+            let tilemap = world.get::<Tilemap>(entity)?;
+            world.resource::<Assets<TileMap>>().get(tilemap.map)?
+        }
+    };
+    let sets = world.resource::<Assets<Tileset>>();
+    let set = sets.find(&map.tileset).and_then(|set| sets.get(set));
+    let aspect = set.map_or(1.0, Tileset::aspect);
+    Some((map, Vec2::new(map.size, map.size * aspect)))
+}

@@ -12,7 +12,7 @@ use crate::theme::*;
 use crate::widgets::{self, Tool};
 use crate::workspace::{file_label, Action, Dialog, Next, Workspace};
 
-const FOLDERS: [(AssetKind, &str); 11] = [
+const FOLDERS: [(AssetKind, &str); 13] = [
     (AssetKind::Scene, "Scenes"),
     (AssetKind::Prefab, "Prefabs"),
     (AssetKind::Model, "Models"),
@@ -24,6 +24,8 @@ const FOLDERS: [(AssetKind, &str); 11] = [
     (AssetKind::Shader, "Shaders"),
     (AssetKind::Font, "Fonts"),
     (AssetKind::Terrain, "Grounds"),
+    (AssetKind::Tilemap, "Tilemaps"),
+    (AssetKind::Tileset, "Tilesets"),
 ];
 const TREE: f32 = 172.0;
 /// From this width on, there is room for the list of folders.
@@ -73,6 +75,8 @@ fn kind_name(kind: AssetKind) -> &'static str {
         AssetKind::Shader => "Shader",
         AssetKind::Font => "Font",
         AssetKind::Terrain => "Ground",
+        AssetKind::Tilemap => "Tilemap",
+        AssetKind::Tileset => "Tileset",
         AssetKind::Sprite => "Sprite from a model",
     }
 }
@@ -251,6 +255,13 @@ impl Workspace {
                 (true, Some(AssetKind::Prefab)) => {
                     "No prefabs yet. Right-click an object and choose Save as prefab.".into()
                 }
+                (true, Some(AssetKind::Tilemap)) => {
+                    "No tilemaps yet. Create one in the hierarchy under 2D.".into()
+                }
+                (true, Some(AssetKind::Tileset)) => {
+                    "No tilesets yet. Right-click an image with tiles and choose Make a tileset."
+                        .into()
+                }
                 (true, Some(AssetKind::Sprite)) => {
                     "No sprites from models yet. Make one with Add, or right-click a model.".into()
                 }
@@ -350,6 +361,10 @@ impl Workspace {
             AssetKind::Sprite => "\nDouble-click changes it. Drag it into the scene",
             AssetKind::Shader => "\nDrag it onto an object. Double-click opens it",
             AssetKind::Material => "\nDrag it onto an object, or click to change it",
+            AssetKind::Tilemap => "\nDrag it into the scene",
+            AssetKind::Tileset => {
+                "\nDouble-click changes it. Drag it into the scene to paint with it"
+            }
             _ => "\nDrag it onto an object or into the scene",
         };
         response.context_menu(|ui| self.asset_menu(ui, kind, name));
@@ -371,6 +386,7 @@ impl Workspace {
             AssetKind::Script | AssetKind::Shader => self.open_script(name),
             AssetKind::Prefab => self.run(Action::EditPrefab(name.into())),
             AssetKind::Sprite => self.open_sprite(Some(name)),
+            AssetKind::Tileset => self.open_tileset(name),
             _ => {}
         }
     }
@@ -397,7 +413,18 @@ impl Workspace {
                     self.place_sprite(name, None);
                 }
             }
+            AssetKind::Tileset => {
+                if widgets::entry(ui, icons::GRID_NINE, APRICOT, "Change…") {
+                    self.open_tileset(name);
+                }
+                if widgets::entry(ui, icons::PLUS_CIRCLE, GOOD, "New tilemap with it") {
+                    self.make_tilemap(None, Some(name));
+                }
+            }
             AssetKind::Image => {
+                if widgets::entry(ui, icons::GRID_NINE, APRICOT, "Make a tileset…") {
+                    self.new_tileset(name);
+                }
                 if let Some(file) = self.sprite_of_image(name) {
                     if widgets::entry(ui, sprite, LIME, "Change its sprite…") {
                         self.open_sprite(Some(&file));

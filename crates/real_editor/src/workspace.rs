@@ -11,7 +11,7 @@ use real_engine::prelude::*;
 use real_engine::render::{Eye, Renderer};
 use real_runtime::{
     full_name, low_poly_name, pack_file, read_materials, AssetKind, MaterialFile, Project,
-    BUILTIN_MATERIALS, BUILTIN_TERRAIN, MATERIAL_END, PREFAB_END, SCENE_END,
+    BUILTIN_MATERIALS, BUILTIN_TERRAIN, BUILTIN_TILEMAP, MATERIAL_END, PREFAB_END, SCENE_END,
 };
 use real_scene::{Prefabs, RawValue, Registry, SaveStore, Scene, Value};
 use real_script::Saves;
@@ -31,6 +31,7 @@ use crate::objects;
 use crate::overlay::Picker;
 use crate::scripts::ScriptLanguage;
 use crate::templates;
+use crate::tiles::Levels;
 
 mod prefab;
 
@@ -89,6 +90,8 @@ pub enum Dialog {
     Sprite,
     /// Models made by another program.
     Urage,
+    /// What the tiles of an image do.
+    Tileset(crate::tiles::SetWindow),
 }
 
 /// Where the hierarchy's list is.
@@ -112,6 +115,9 @@ pub struct Recovery {
     /// Ground that was changed, as text.
     #[serde(default)]
     grounds: BTreeMap<String, String>,
+    /// The same for levels made of tiles and for tilesets.
+    #[serde(default)]
+    levels: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone)]
@@ -198,6 +204,7 @@ pub struct Workspace {
     pub gizmo: Gizmo,
     pub path_points: crate::path_points::PathPoints,
     pub brush: crate::ground::GroundBrush,
+    pub tiles: crate::tiles::TilePaint,
     pub element_drag: Option<Drag>,
     pub picker: Picker,
     pub lines: Vec<Line>,
@@ -259,6 +266,7 @@ impl Workspace {
             document
         };
         document.grounds = loaded_grounds(&live.app.world);
+        document.levels = Levels::loaded(&live.app.world);
         let mut camera = EditorCamera::default();
         camera.two_d = project.settings.two_d;
         let mut workspace = Self {
@@ -301,6 +309,7 @@ impl Workspace {
             gizmo: Gizmo::default(),
             path_points: Default::default(),
             brush: Default::default(),
+            tiles: Default::default(),
             element_drag: None,
             picker: Picker::default(),
             lines: Vec::new(),
@@ -337,6 +346,7 @@ impl Workspace {
         workspace.live.follow(&workspace.document);
         real_terrain::refresh(&mut workspace.live.app.world, None);
         real_paths::refresh(&mut workspace.live.app.world);
+        real_tiles::refresh(&mut workspace.live.app.world);
         workspace.live.app.update_transforms();
         Ok(workspace)
     }
@@ -383,6 +393,11 @@ impl Workspace {
 
     pub fn is_changed(&self) -> bool {
         !self.document.is_same(&self.saved)
+    }
+
+    /// The maps and tilesets as they are in their files.
+    pub(crate) fn saved_levels(&self) -> &Levels {
+        &self.saved.levels
     }
 
     /// Makes everything since the last call one undo step.
@@ -450,6 +465,9 @@ impl Workspace {
                     ..Default::default()
                 };
                 self.make_ground(&start, parent, name);
+            }
+            Action::Create("Tilemap", parent) => {
+                self.make_tilemap(parent, None);
             }
             Action::Create(name, parent) => {
                 let node = objects::find(name).node(&self.registry());
@@ -793,6 +811,11 @@ impl Workspace {
                     ..ground
                 }
             }
+            AssetKind::Tilemap => component_node(&registry, "Tilemap", &format!("(map: {name:?})")),
+            AssetKind::Tileset => {
+                self.make_tilemap(None, Some(name));
+                return;
+            }
             AssetKind::Sound => {
                 component_node(&registry, "AudioSource", &format!("(sound: {name:?})"))
             }
@@ -919,6 +942,7 @@ impl Workspace {
                 !self.project.path(name).exists()
                     && !self.document.materials.contains_key(name)
                     && !self.document.grounds.contains_key(name)
+                    && !self.document.levels.has(name)
             })
             .expect("numbers never run out")
     }
@@ -977,6 +1001,11 @@ impl Workspace {
                 self.renew_thumbs();
                 continue;
             }
+            if matches!(kind, AssetKind::Tilemap | AssetKind::Tileset) {
+                self.read_level(kind, &name);
+                self.renew_thumbs();
+                continue;
+            }
             if let Err(error) = self
                 .project
                 .load_asset(&mut self.live.app.world, kind, &name)
@@ -1020,7 +1049,7 @@ impl Workspace {
 
     /// Changes every state of what is open. A new file is not an edit that undo
     /// should take back.
-    fn everywhere(&mut self, mut change: impl FnMut(&mut Document)) {
+    pub(crate) fn everywhere(&mut self, mut change: impl FnMut(&mut Document)) {
         let others = [&mut self.document, &mut self.committed, &mut self.saved];
         let steps = self.undo.iter_mut().chain(&mut self.redo);
         others.into_iter().chain(steps).for_each(&mut change);
@@ -1047,6 +1076,9 @@ impl Workspace {
             fonts: names::<Font>(world),
             grounds: std::iter::once(BUILTIN_TERRAIN.to_string())
                 .chain(self.document.grounds.keys().cloned())
+                .collect(),
+            tilemaps: std::iter::once(BUILTIN_TILEMAP.to_string())
+                .chain(self.document.levels.maps.keys().cloned())
                 .collect(),
             animations: std::iter::once(String::new())
                 .chain(names::<AnimationClip>(world))
@@ -1081,6 +1113,8 @@ impl Workspace {
                 Some(AssetKind::Font) => "fonts",
                 Some(AssetKind::Shader) => "shaders",
                 Some(AssetKind::Terrain) => "terrain",
+                Some(AssetKind::Tilemap) => "levels",
+                Some(AssetKind::Tileset) => "tiles",
                 _ => {
                     log::warn!(
                         "{full}: only models, images, sounds, fonts, scripts and shaders can be imported so far"
@@ -1145,6 +1179,7 @@ impl Workspace {
         let text = text.map_err(|error| error.to_string())?;
         self.write_materials(&text)?;
         self.write_grounds(&text)?;
+        self.write_levels(&text)?;
         self.project.write(&self.scene_name, &text)
     }
 
@@ -1244,6 +1279,7 @@ impl Workspace {
         // discarded together with the scene.
         self.document = Document::from_scene(scene, self.saved.materials.clone());
         self.document.grounds = self.saved.grounds.clone();
+        self.document.levels = self.saved.levels.clone();
         self.scene_name = name;
         self.committed = self.document.clone();
         self.saved = self.document.clone();
@@ -1281,12 +1317,18 @@ impl Workspace {
         }
         self.document = Document::from_scene(&recovery.scene, materials);
         self.document.grounds = self.saved.grounds.clone();
+        self.document.levels = self.saved.levels.clone();
         for (name, text) in recovery.grounds {
             match Volume::from_text(&text) {
                 Ok(ground) => {
                     self.document.grounds.insert(name, Arc::new(ground));
                 }
                 Err(error) => log::error!("{name}: {error}"),
+            }
+        }
+        for (name, text) in recovery.levels {
+            if let Err(error) = self.document.levels.read(&name, &text) {
+                log::error!("{name}: {error}");
             }
         }
         self.commit();
@@ -1345,6 +1387,7 @@ impl Workspace {
             grounds: grounds
                 .map(|(name, ground)| (name.clone(), ground.to_text()))
                 .collect(),
+            levels: self.document.levels.changed(&self.saved.levels),
             scene_name: self.scene_name.clone(),
             scene: self.scene_document().to_scene(None),
             prefabs: self.open_prefabs(),
@@ -1463,6 +1506,7 @@ impl Workspace {
                 context.request_repaint();
             }
             real_paths::refresh(world);
+            real_tiles::refresh(world);
         }
         self.live.app.update_transforms();
 
@@ -1531,6 +1575,7 @@ impl Workspace {
         let eye = self.camera.transform().w_axis.truncate();
         real_terrain::refresh(&mut self.live.app.world, Some(eye));
         real_paths::refresh(&mut self.live.app.world);
+        real_tiles::refresh(&mut self.live.app.world);
         self.live.app.update_transforms();
         let world = &mut self.live.app.world;
         let mut cameras = world.query::<(&Camera, &GlobalTransform)>();

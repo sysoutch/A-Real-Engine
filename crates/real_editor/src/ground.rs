@@ -5,7 +5,7 @@ use std::sync::Arc;
 use egui::{pos2, vec2, Color32, Key, Rect, Response, RichText, Stroke, Ui};
 use real_engine::prelude::*;
 use real_runtime::TERRAIN_END;
-use real_scene::{RawValue, Value};
+use real_scene::RawValue;
 use real_terrain::{sights, Brush, Layer, Start, StartShape, TerrainPart, Tool as Way, Volume};
 
 use crate::camera::{Ray, Screen};
@@ -105,16 +105,7 @@ fn layer_words(layer: Layer) -> (&'static str, Color32) {
 
 /// What the document says about an object with ground: the name of the ground.
 pub fn ground_of(workspace: &Workspace, id: Id) -> Option<String> {
-    let node = workspace.document.get(id)?;
-    let text = node.components.get("Terrain")?;
-    let (value, _) = workspace.registry().open("Terrain", text).ok()?;
-    let Value::Struct(_, fields) = value else {
-        return None;
-    };
-    fields.into_iter().find_map(|(name, value)| match value {
-        Value::Text(text) if name == "ground" => Some(text),
-        _ => None,
-    })
+    workspace.asset_of(id, "Terrain", "ground")
 }
 
 impl Workspace {
@@ -265,7 +256,11 @@ impl Workspace {
     pub fn brush_ground(&mut self, ui: &Ui, view: &Response, screen: &Screen, busy: bool) -> bool {
         if self.tool != Tool::Shape {
             self.brush.stroke = None;
+            self.tiles.let_go();
             return false;
+        }
+        if self.camera.two_d {
+            return self.paint_tiles(ui, view, screen, busy);
         }
         let (pointer, held, shift, control, delta) = ui.input(|input| {
             (
@@ -386,6 +381,10 @@ impl Workspace {
         if self.tool != Tool::Shape {
             return;
         }
+        if self.camera.two_d {
+            self.tile_keys(key);
+            return;
+        }
         let brush = &mut self.brush;
         let keys = [Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5];
         for (number, way) in keys.into_iter().zip(Way::ALL) {
@@ -402,11 +401,11 @@ impl Workspace {
 
     /// The panel below the toolbar while ground is shaped.
     pub fn brush_panel(&mut self, ui: &mut Ui, view: Rect, below: f32) {
-        if self.camera.two_d && self.tool == Tool::Shape {
-            // Flat games have no ground to dig in.
-            self.tool = Tool::Move;
-        }
         if self.tool != Tool::Shape || self.play.is_some() {
+            return;
+        }
+        if self.camera.two_d {
+            self.tile_panel(ui, view, below);
             return;
         }
         let place = Rect::from_min_max(pos2(view.left() + 8.0, below + 6.0), view.max);

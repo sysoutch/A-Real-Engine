@@ -456,6 +456,27 @@ impl TileMap {
         self.cell(&name, turn)
     }
 
+    /// Follows a tile that got another name.
+    pub fn rename(&mut self, from: &str, to: &str) {
+        let find = |names: &[String], name: &str| names.iter().position(|known| known == name);
+        let Some(old) = find(&self.names, from) else {
+            return;
+        };
+        let Some(new) = find(&self.names, to) else {
+            self.names[old] = to.to_string();
+            return;
+        };
+        for layer in &mut self.layers {
+            let own: Vec<_> = layer
+                .tiles()
+                .filter(|(_, c)| c.kind() == Some(old))
+                .collect();
+            for (at, cell) in own {
+                layer.set(at, Cell::new(new, cell.turn()));
+            }
+        }
+    }
+
     pub fn layer(&self, name: &str) -> Option<usize> {
         self.layers.iter().position(|layer| layer.name == name)
     }

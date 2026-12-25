@@ -42,10 +42,10 @@ mod tests;
 mod tileset;
 
 pub use component::{
-    center, changes, current, fill, find, forget_changes, get, has_tilemap, is_solid, plugin,
-    refresh, remove, restore, size, TilePart, Tilemap,
+    center, changes, current, fill, find, forget_changes, get, has_tilemap, is_solid, map_of,
+    plugin, refresh, remove, restore, size, TilePart, Tilemap,
 };
-pub use looks::{shape_for, Look, Sheet, AROUND};
+pub use looks::{parts, shape_for, Look, Sheet, AROUND};
 pub use map::{read, say, Cell, Layer, TileMap, Turn, MOST_AT_ONCE, REACH, SIDE};
 pub use solids::Solids;
 pub use tileset::{check_name, place_of, Joins, Solid, TileInfo, Tileset};
