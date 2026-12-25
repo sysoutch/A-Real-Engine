@@ -1,30 +1,48 @@
 //! Two demos: one makes cars and one makes sailing ships from a few settings.
-//! They drive and sail around the same island, each with the other in view.
+//! The player drives them around the same island, or watches them go around by
+//! themselves, each with the other in view.
 
+mod bot;
+mod camera;
+mod controls;
+mod drive;
 mod panel;
 mod pause;
+mod sail;
 mod scene;
+mod sound;
 
-use std::f32::consts::{FRAC_PI_2, TAU};
+use std::f32::consts::TAU;
 
 use bevy_ecs::prelude::*;
 use real_audio::{Audio, AudioSettings, Sound, Synth};
 use real_engine::prelude::*;
-use real_ui::{UiElement, UiState};
+use real_physics::CarPhysics;
+use real_ui::UiState;
 use real_vehicles::{Car, CarKind, Ship, Stripes};
 
+pub use bot::{car_bot, ship_bot, CAR_PICTURES, SHIP_PICTURES};
+use camera::View;
 use panel::Control;
 
 /// The round ways of the car and the ship: the middle, how far from it, and the
 /// speed in meters per second.
 const WAYS: [(Vec2, f32, f32); 2] = [(Vec2::ZERO, 9.0, 6.0), (Vec2::new(12.0, -76.0), 24.0, 4.5)];
-const FIELD_OF_VIEW: f32 = 0.8;
-/// How far the camera stands to the side to see the car and the ship from the
-/// front.
-const FRONT: [f32; 2] = [-0.62, -1.02];
 /// How many seconds pass at least between two new versions of a vehicle while a
 /// slider is pulled.
 const REBUILD: f32 = 0.05;
+
+/// What a vehicle does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Doing {
+    /// It stands, where the player left it.
+    #[default]
+    Nothing,
+    /// It goes around by itself, for those who only want to watch.
+    Round,
+    /// The player drives.
+    Driven,
+}
 
 /// The settings, and how they are looked at.
 #[derive(Resource)]
@@ -33,8 +51,8 @@ pub struct Maker {
     pub ship: Ship,
     /// This is the demo of the ship, not of the car.
     pub at_sea: bool,
-    /// Whether the car and the ship are on their way.
-    pub moving: [bool; 2],
+    /// The car and the ship.
+    doing: [Doing; 2],
     /// How far they are on their round, in radians, and how fast they go, as a
     /// part of their speed.
     angles: [f32; 2],
@@ -43,20 +61,17 @@ pub struct Maker {
     since_build: f32,
     /// Seconds since something new was made, for a small jump.
     since_surprise: f32,
-
-    /// Where the camera is, seen from the vehicle, in radians.
-    yaw: f32,
-    pitch: f32,
-    /// Smaller is closer.
-    zoom: f32,
-    /// How fast the view still turns after it was let go.
-    swing: Vec2,
-    /// The visitor looked around, so the view no longer turns by itself.
-    touched: bool,
-    dragging: bool,
-    cursor: Vec2,
-    middle: Vec3,
-    far: f32,
+    /// How long the player has been driving, in seconds.
+    drives: f32,
+    /// How the vehicle moves that the player drives, in meters per second.
+    going: Vec3,
+    /// The player wants it back on its wheels, or off the shore.
+    upright: bool,
+    /// Everything goes back to where it was at the start.
+    home: bool,
+    /// The vehicle stands where the player left it, away from its round.
+    away: bool,
+    view: View,
 }
 
 #[derive(Resource)]
@@ -76,11 +91,16 @@ pub fn ships(app: &mut App) {
 fn game(app: &mut App, at_sea: bool) {
     app.add_plugin(real_ui::plugin)
         .add_plugin(real_audio::plugin)
-        .add_plugin(real_plants::plugin)
+        // Trees, vehicles and everything that lets them drive.
+        .add_plugin(real_runtime::driving)
         .add_plugin(real_paths::plugin)
-        .add_plugin(real_vehicles::plugin)
         .insert_resource(Maker::first(at_sea))
-        .add_systems(Stage::Startup, (scene::setup, setup, panel::setup).chain())
+        .insert_resource(controls::Wanted::default())
+        .insert_resource(sound::Noise::default())
+        .add_systems(
+            Stage::Startup,
+            (scene::setup, setup, sound::setup, panel::setup).chain(),
+        )
         .add_systems(
             Stage::Update,
             (
@@ -88,8 +108,12 @@ fn game(app: &mut App, at_sea: bool) {
                 panel::arrange,
                 use_panel,
                 build,
-                travel,
-                look,
+                controls::read,
+                (drive::hand_over, sail::hand_over, go_home).chain(),
+                (drive::drive, sail::steer, travel).chain(),
+                camera::look,
+                (scene::move_sea, scene::change_ground),
+                sound::play,
                 panel::show,
             )
                 .chain(),
@@ -103,7 +127,7 @@ fn setup(world: &mut World) {
     world.spawn((Name::new("Ship"), ship, Transform::default()));
     let mut camera = Camera::perspective();
     camera.projection = Projection::Perspective {
-        fov_y: FIELD_OF_VIEW,
+        fov_y: camera::FIELD_OF_VIEW,
         near: 0.1,
         far: 1000.0,
     };
@@ -147,28 +171,37 @@ impl Maker {
             wood_color: panel::color(&panel::WOODS, 0),
             accent: panel::color(&panel::BANDS, 0),
             sail_color: panel::color(&panel::SAILS, 0),
+            // It steers clear of everything by itself.
+            solid: false,
             ..Ship::default()
         };
         Self {
             car,
             ship,
             at_sea,
-            moving: [false; 2],
+            doing: [Doing::Nothing; 2],
             angles: [0.0; 2],
             speeds: [0.0; 2],
             dice: 11,
             since_build: 0.0,
             since_surprise: 9.0,
-            yaw: FRONT[at_sea as usize],
-            pitch: 0.24,
-            zoom: 1.0,
-            swing: Vec2::ZERO,
-            touched: false,
-            dragging: false,
-            cursor: Vec2::ZERO,
-            middle: Vec3::ZERO,
-            far: 0.0,
+            drives: 0.0,
+            going: Vec3::ZERO,
+            upright: false,
+            home: true,
+            away: false,
+            view: View::first(at_sea),
         }
+    }
+
+    /// Whether the player drives the vehicle of this demo.
+    fn is_driven(&self) -> bool {
+        self.doing[self.at_sea as usize] == Doing::Driven
+    }
+
+    /// Whether the vehicle of this demo left its round.
+    fn is_away(&self) -> bool {
+        self.away
     }
 
     fn chance(&mut self) -> f32 {
@@ -281,8 +314,12 @@ fn use_panel(world: &mut World) {
                 maker.dice = maker.dice.wrapping_add((elapsed * 977.0) as u32);
                 sound = Some(control == Control::Surprise);
                 control.press(&mut maker);
-                if control == Control::Fold {
-                    world.resource_mut::<panel::Layout>().fold();
+                let driven = maker.is_driven();
+                let mut layout = world.resource_mut::<panel::Layout>();
+                match control {
+                    Control::Fold => layout.fold(),
+                    Control::Drive | Control::Round => layout.drive(driven),
+                    _ => {}
                 }
             }
         }
@@ -327,17 +364,55 @@ fn build(
 
 type Vehicles = Or<(With<Car>, With<Ship>)>;
 
-/// Goes around in a circle. The wheels turn by themselves.
+/// Begins anew when the player asked for it, and notices who drives.
+fn go_home(world: &mut World) {
+    if std::mem::take(&mut world.resource_mut::<Maker>().home) {
+        scene::tidy(world);
+    }
+    let mut cars = world.query_filtered::<(), (With<Car>, With<CarPhysics>)>();
+    let mut ships = world.query_filtered::<(), With<sail::Sailing>>();
+    let away = [
+        cars.iter(world).next().is_some(),
+        ships.iter(world).next().is_some(),
+    ];
+    let delta = world.resource::<Time>().delta;
+    let mut maker = world.resource_mut::<Maker>();
+    maker.away = away[maker.at_sea as usize];
+    if !maker.away {
+        maker.going = Vec3::ZERO;
+    }
+    if !maker.is_driven() {
+        maker.drives = 0.0;
+        return;
+    }
+    if maker.drives == 0.0 {
+        maker.view.go_behind();
+    }
+    maker.drives += delta.max(1e-4);
+}
+
+/// What the player does not drive goes around in a circle. The wheels turn by
+/// themselves.
 #[allow(clippy::type_complexity)]
 fn travel(
     time: Res<Time>,
     mut maker: ResMut<Maker>,
     mut commands: Commands,
-    mut vehicles: Query<(Entity, &mut Transform, Has<Ship>, Has<Presence>), Vehicles>,
+    mut vehicles: Query<
+        (
+            Entity,
+            &mut Transform,
+            Has<Ship>,
+            Has<Presence>,
+            Has<CarPhysics>,
+            Option<&sail::Sailing>,
+        ),
+        Vehicles,
+    >,
 ) {
     let maker = &mut *maker;
     for (index, (_, radius, speed)) in WAYS.into_iter().enumerate() {
-        let wanted = maker.moving[index] as u8 as f32;
+        let wanted = (maker.doing[index] == Doing::Round) as u8 as f32;
         let most = time.delta * [0.6, 0.35][index];
         maker.speeds[index] += (wanted - maker.speeds[index]).clamp(-most, most);
         let way = maker.speeds[index] * speed * time.delta;
@@ -346,218 +421,31 @@ fn travel(
     // Something new swells up for a moment.
     let since = maker.since_surprise;
     let jump = 1.0 + 0.11 * (-since * 7.0).exp() * (since * 17.0).sin();
-    for (entity, mut place, at_sea, makes_waves) in &mut vehicles {
+    for (entity, mut place, at_sea, makes_waves, drives, sailing) in &mut vehicles {
+        if drives {
+            continue;
+        }
         // Rings in the water around a ship that sails.
-        let sails = at_sea && maker.speeds[1] > 0.1;
-        match (sails, makes_waves) {
+        let sails = match sailing {
+            Some(sailing) => sailing.speed.abs() > 0.3,
+            None => maker.speeds[1] > 0.1,
+        };
+        match (at_sea && sails, makes_waves) {
             (true, false) => drop(commands.entity(entity).insert(Presence { radius: 2.6 })),
             (false, true) => drop(commands.entity(entity).remove::<Presence>()),
             _ => {}
         }
-        let (middle, radius, _) = WAYS[at_sea as usize];
-        let angle = maker.angles[at_sea as usize];
-        let (sin, cos) = angle.sin_cos();
-        // The car starts at the near side of its round, the ship at the far side
-        // and the other way around, so that both show the sun the same side.
-        let (side, up) = match at_sea {
-            true => (-1.0, 0.0),
-            false => (1.0, scene::GROUND + 0.05),
-        };
-        place.translation = Vec3::new(middle.x - sin * radius, up, middle.y - side * cos * radius);
-        place.rotation = Quat::from_rotation_y(FRAC_PI_2 + side * angle);
         place.scale = Vec3::splat(if at_sea == maker.at_sea { jump } else { 1.0 });
-    }
-}
-
-/// Turns the camera around the vehicle and keeps it in the part of the picture
-/// that the panel leaves free.
-#[allow(clippy::too_many_arguments, clippy::type_complexity)]
-fn look(
-    time: Res<Time>,
-    input: Res<Input>,
-    window: Res<WindowState>,
-    state: Res<UiState>,
-    layout: Res<panel::Layout>,
-    mut maker: ResMut<Maker>,
-    mut environment: ResMut<Environment>,
-    vehicles: Query<(&Transform, Has<Ship>), (Vehicles, Without<Camera>)>,
-    elements: Query<&UiElement>,
-    mut camera: Single<&mut Transform, With<Camera>>,
-) {
-    let maker = &mut *maker;
-    let delta = if time.paused { 0.0 } else { time.real_delta };
-    let pixels = Vec2::new(window.width as f32, window.height as f32).max(Vec2::ONE);
-
-    let free: Vec<_> = (input.fingers().iter())
-        .filter(|finger| !finger.taken)
-        .collect();
-    let mut moved = Vec2::ZERO;
-    if time.paused {
-        (maker.dragging, maker.swing) = (false, Vec2::ZERO);
-    } else if let [one, two, ..] = free[..] {
-        let now = one.at.distance(two.at);
-        let before = (one.at - one.moved).distance(two.at - two.moved);
-        if now > 1.0 && before > 1.0 {
-            maker.zoom *= before / now;
+        if sailing.is_some() {
+            continue;
         }
-        maker.touched = true;
-    } else if input.touch {
-        moved = input.dragged();
-        maker.dragging = free.iter().any(|finger| !finger.lifted);
-    } else {
-        if input.mouse_pressed(MouseButton::Left) {
-            maker.dragging = !state.over;
-        } else if maker.dragging {
-            moved = input.cursor - maker.cursor;
-        }
-        maker.dragging &= input.mouse(MouseButton::Left);
+        let angle = maker.angles[at_sea as usize];
+        let round = match at_sea {
+            true => sail::on_round(angle),
+            false => drive::on_round(angle),
+        };
+        (place.translation, place.rotation) = (round.translation, round.rotation);
     }
-    maker.cursor = input.cursor;
-    if !time.paused && !state.over && input.scroll.y != 0.0 {
-        maker.zoom *= (-input.scroll.y * 0.1).exp();
-        maker.touched = true;
-    }
-    maker.zoom = maker.zoom.clamp(0.55, 1.9);
-    if moved != Vec2::ZERO {
-        maker.touched = true;
-    }
-    let turned = moved * 3.4 / pixels.min_element();
-    if maker.dragging {
-        // Letting go keeps the speed of the last moments.
-        let speed = turned / delta.max(0.004);
-        maker.swing = maker.swing.lerp(speed, (delta * 18.0).min(1.0));
-        maker.yaw -= turned.x;
-        maker.pitch += turned.y;
-    } else {
-        maker.yaw -= maker.swing.x * delta;
-        maker.pitch += maker.swing.y * delta;
-        maker.swing *= (-delta * 5.0).exp();
-        if !maker.touched {
-            maker.yaw += delta * 0.09;
-        }
-    }
-    maker.pitch = maker.pitch.clamp(0.02, 1.25);
-
-    // Where it is, and how far away it fits into the free part.
-    let found = vehicles.iter().find(|(_, ship)| *ship == maker.at_sea);
-    let Some((place, _)) = found else {
-        return;
-    };
-    let (half, up) = maker.size();
-    let shown = layout.root.and_then(|root| elements.get(root).ok());
-    let (low, high) = match shown.is_none_or(|root| root.visible) {
-        true => layout.free,
-        // For pictures without the interface.
-        false => (Vec2::ZERO, Vec2::ONE),
-    };
-    let part = (high - low).max(Vec2::splat(0.15));
-    let across = (FIELD_OF_VIEW * 0.5).tan() * Vec2::new(pixels.x / pixels.y, 1.0);
-    let fits = (half / (across * part)).max_element();
-    let far = (fits * 1.24 + half.x * if maker.at_sea { 0.15 } else { 0.45 }) * maker.zoom;
-    let middle = place.translation + Vec3::Y * up;
-    if maker.far == 0.0 {
-        (maker.middle, maker.far) = (middle, far);
-    }
-    // It follows a vehicle at once, and glides when that gets another size.
-    let way = middle - maker.middle;
-    let near = 1.0 - (-delta * 3.2).exp();
-    let flown = way * near;
-    let speed = WAYS[maker.at_sea as usize].2 * maker.speeds[maker.at_sea as usize] * delta;
-    maker.middle += match way.length() {
-        length if length <= speed + 0.002 => way,
-        length => flown + way / length * speed.min(length - flown.length()),
-    };
-    maker.far += (far - maker.far) * near;
-
-    let aside = (low + high - Vec2::ONE) * across;
-    // Above a panel at the bottom it is seen from higher up, over the trees.
-    let pitch = (maker.pitch - aside.y).min(1.4);
-    let turn = Quat::from_euler(EulerRot::YXZ, maker.yaw, -pitch, 0.0);
-    let aside = aside * maker.far;
-    let eye = maker.middle + turn * Vec3::new(-aside.x, aside.y, maker.far);
-    let ground = scene::height(eye.x, eye.z).max(0.0) + 0.55;
-    camera.translation = eye.with_y(eye.y.max(ground));
-    camera.rotation = turn;
-    environment.shadow_distance = (maker.far * 2.2).clamp(26.0, 90.0);
-}
-
-/// What the bot presses, and when.
-type Presses = [(f32, &'static str)];
-const CAR_PRESSES: [(f32, &str); 8] = [
-    (1.4, "Off-road"),
-    (2.6, "Van"),
-    (3.8, "Kart"),
-    (5.0, "Surprise me"),
-    (6.4, "Surprise me"),
-    (7.8, "Drive"),
-    (10.6, "Fold"),
-    (12.0, "Fold"),
-];
-const SHIP_PRESSES: [(f32, &str); 5] = [
-    (1.6, "Surprise me"),
-    (3.2, "Surprise me"),
-    (4.8, "Drive"),
-    (8.4, "Fold"),
-    (10.0, "Fold"),
-];
-
-pub const CAR_PICTURES: [(f32, &str); 9] = [
-    (1.2, "01-car"),
-    (2.4, "02-off-road"),
-    (3.6, "03-van"),
-    (4.8, "04-kart"),
-    (6.2, "05-surprise"),
-    (7.6, "06-surprise"),
-    (10.4, "07-driving"),
-    (11.8, "08-folded"),
-    (13.4, "09-paused"),
-];
-pub const SHIP_PICTURES: [(f32, &str); 6] = [
-    (1.4, "01-ship"),
-    (3.0, "02-surprise"),
-    (4.6, "03-surprise"),
-    (8.2, "04-sailing"),
-    (9.8, "05-folded"),
-    (11.4, "06-paused"),
-];
-
-pub fn car_bot(world: &mut World, time: f32) {
-    bot(world, time, &CAR_PRESSES, 12.8);
-}
-
-pub fn ship_bot(world: &mut World, time: f32) {
-    bot(world, time, &SHIP_PRESSES, 10.8);
-}
-
-/// Tries some of the buttons with the mouse, and then the menu.
-fn bot(world: &mut World, time: f32, presses: &Presses, paused: f32) {
-    let pause = (paused..paused + 0.1).contains(&time);
-    world.resource_mut::<Input>().set_key(KeyCode::KeyP, pause);
-    let now = (presses.iter()).find(|(at, _)| (*at..at + 0.2).contains(&time));
-    let mut names = world.query_filtered::<(Entity, &Name), With<UiElement>>();
-    let place = now.and_then(|(_, wanted)| {
-        let mut found = names
-            .iter(world)
-            .filter(|(_, name)| name.as_str() == *wanted);
-        let state = world.resource::<UiState>();
-        found.find_map(|(entity, _)| state.area(entity))
-    });
-    if let Some((at, wanted)) = now.filter(|_| place.is_none()) {
-        // Without the interface, for pictures.
-        if (*at + 0.05..at + 0.05 + crate::STEP).contains(&time) {
-            let all = panel::NAMED.iter().find(|(name, _)| name == wanted);
-            let mut maker = world.resource_mut::<Maker>();
-            if let Some((_, control)) = all {
-                control.press(&mut maker);
-            }
-        }
-        return;
-    }
-    let mut input = world.resource_mut::<Input>();
-    // First there, then down, then up again.
-    let down = now.is_some_and(|(at, _)| (at + 0.05..at + 0.12).contains(&time));
-    input.cursor = place.map_or(Vec2::ZERO, |place| place.center());
-    input.set_mouse(MouseButton::Left, down && place.is_some());
 }
 
 #[cfg(test)]

@@ -401,7 +401,10 @@ fn grounds(world: &mut World, state: &mut AllLaid, is_tool: bool) -> Vec<(Source
     let simpler = world.resource::<SimpleMeshes>();
     let mut found = Vec::new();
     for (entity, shown, low_poly, fine) in all.iter(world) {
-        let Some(surface) = materials.get(shown.material).map(|it| it.surface) else {
+        // What one sees through, such as tire marks, lies on the ground itself.
+        let solid = |it: &&Material| it.transparency != Transparency::Blend;
+        let Some(surface) = (materials.get(shown.material).filter(solid)).map(|it| it.surface)
+        else {
             continue;
         };
         let is_ground = matches!(
@@ -774,6 +777,24 @@ mod tests {
     #[test]
     fn it_follows_its_points_and_leaves_nothing_behind() {
         let (mut app, path) = shown(Pathway::default());
+        // Tire marks lie on a road, and are no ground for it.
+        let plate = Mesh::cuboid(Vec3::new(9.0, 0.02, 9.0));
+        let mesh = app.world.resource_mut::<Assets<Mesh>>().add(plate);
+        let mut material = Material::lit(Vec4::ONE);
+        material.transparency = Transparency::Blend;
+        let material = app.world.resource_mut::<Assets<Material>>().add(material);
+        app.world.spawn((
+            MeshRenderer { mesh, material },
+            Transform::from_xyz(1.0, 6.0, 2.0),
+        ));
+        for _ in 0..2 * LOOK {
+            app.tick(0.02);
+        }
+        let highest = |mesh: &Mesh| {
+            let places = mesh.vertices.iter().map(|it| it.position[1]);
+            places.fold(f32::NEG_INFINITY, f32::max)
+        };
+        assert!(highest(&meshes(&mut app)[0].1[0]) < 3.0);
         let before = area(&meshes(&mut app)[0].1[0]);
         assert!(app
             .world
