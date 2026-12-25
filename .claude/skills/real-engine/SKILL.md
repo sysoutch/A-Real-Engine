@@ -293,10 +293,14 @@ not in the world. They have no `position` of the world.
   "Lamp (2D)", "Sun (2D)" and "Surroundings (2D)". With the first of them,
   sprites are dark where no light is, so add Surroundings too. `unlit: true` in
   `Sprite` keeps skies and things that glow as they are.
-- Pictures of characters and things come from 3D models: `sprite_set` makes
-  images, normal maps, pixel art and a prefab with animations from a model of
-  the project and shows them to you. The recipe stays, so change it, or call
-  `sprite_make` after the model changed, instead of editing the images.
+- Pictures of characters and things come from 3D objects: `sprite_set` turns an
+  `object` of the scene, a prefab or a model into images, normal maps, pixel art and
+  a prefab with animations, and shows them to you. The recipe stays, so change it, or
+  call `sprite_make` after the object changed, instead of editing the images.
+  `in_its_place` swaps the object for its sprite, only if the user wants that. For
+  games from above use `directions: Eight` and `tilt: 40.0`, and
+  `self.entity:play_toward("run", x, y)` in the script. Give all sprites of a pixel art
+  game the same `palette` and pixels per meter.
 - If there is no model, `model_generate` makes one from words or an image with
   URage Now, if that program runs on the user's computer. It takes minutes of
   their graphics card, so ask first, make one at a time, and look at the picture
@@ -305,6 +309,12 @@ not in the world. They have no `position` of the world.
   Before the first one, tell the user that the license of the AI model in URage Now
   decides where a game with the result may be released: Hunyuan3D leaves out the
   European Union, the United Kingdom and South Korea.
+- `model_clean_up` takes out faces that nobody sees and makes one mesh for each
+  material. Use it on things built from many shapes, and first with
+  `only_look: true`, which changes nothing and gives the numbers. Parts with a
+  body, a script or another component stay objects of their own, and the original
+  is kept. Copies of one mesh are drawn together already: clean one, do not join
+  all. `closed: true` is for 3D printing, melting and other programs.
 - Ground, walls and platforms of a level from the side or from above are tiles, not many
   sprites. See the next part.
 - `Shadow2d` stops the light. Without `size` it is as large as the sprite.
@@ -359,6 +369,26 @@ not in the world. They have no `position` of the world.
   stars, northern lights and a panorama image.
 - `environment_get` and `environment_set` are for the sky, fog, shadows,
   ambient occlusion, reflections and the look of the finished picture.
+
+## Fast on every computer
+
+- After building something large, start the game, let it run for some seconds and call
+  `game_status`: pictures a second, the longest one, the time for scripts and physics, draw
+  calls, triangles and memory. Tell the user if it got slow, and why.
+- `quality_set` shows the scene and the game as a weaker computer would, from `lowest` to
+  `ultra`, or sets single parts such as `shadows` and `water`. Look at a level once on `low`:
+  it still has to be readable. Set it back afterwards. It is not saved with the project.
+- Players choose for themselves. Give a game a settings menu with `quality.set("low")`,
+  `quality.set_part("shadows", "off")`, `quality.textures("half")` and `quality.auto(true)`,
+  which makes the picture cheaper by itself while a game is slow.
+- The engine does by itself: simpler versions of models far away, leaving out what is behind
+  something else or outside of the picture, drawing equal things together, and keeping the
+  shadows of things that stand still. Do not write scripts for that.
+- What helps: the same model and material many times instead of many different ones, `destroy`
+  for what is no longer needed, such as bullets, and no searching for objects in every frame:
+  find them once in `start`.
+- A model `tree_low.glb` next to `tree.glb` is its version for the low-poly style
+  (`style.set("low poly")`), with the same number of parts.
 
 ## Shader files
 
@@ -448,6 +478,12 @@ the next, `water.height` tells where the water's surface is, for boats, and
 the first scene shows is loaded before the game starts. `scene.load` goes on with
 the old scene until the new one is loaded, so nothing after it may expect the new
 scene at once.
+
+What is there, so that you do not build it anew: `audio.play` and `audio.music` for sounds,
+`audio.set_volume` for a settings menu, `physics.raycast`, `physics.near` and `physics.sweep` to
+find things, `camera.ray` and `camera.mouse` for what is under the mouse, `particles.play` for
+fire, smoke, sparks and explosions, `time.set_speed` for slow motion and pause, `input.lock_mouse` to look
+around, `nav.path` and `walk_to` for figures that find their way, and `quality.set` for slow computers.
 
 Move platforms and lifts in `fixed_update`, with a kinematic Rigid Body. What stands on
 them goes along by itself, so never write code for that into the player's script.

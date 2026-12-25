@@ -1,6 +1,6 @@
 //! An open project: what is being edited, and everything that can be done to it.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
@@ -95,6 +95,8 @@ pub enum Dialog {
     Sprite,
     /// Models made by another program.
     Urage,
+    /// Takes out what is too much in a model or in objects.
+    CleanUp(Box<crate::clean::Cleaning>),
     /// What the tiles of an image do.
     Tileset(crate::tiles::SetWindow),
 }
@@ -136,6 +138,10 @@ pub enum Action {
     Delete,
     Focus,
     MakePrefab(Id),
+    /// Opens the window that makes a sprite of an object.
+    MakeFlat(Id),
+    /// Opens the recipe of a sprite.
+    EditSprite(String),
     /// Makes the parts of a prefab or model ordinary objects.
     Unpack(Id),
     /// Opens a prefab to change its own objects.
@@ -143,6 +149,8 @@ pub enum Action {
     /// Makes an object use another prefab or model. With `true`, every object
     /// made from the same one does.
     Replace(Id, String, bool),
+    /// Opens the window that cleans up the selected objects.
+    CleanUp,
     SelectAll,
 }
 
@@ -150,6 +158,57 @@ pub struct Play {
     pub live: Live,
     pub paused: bool,
     pub step: bool,
+    pub pace: Pace,
+}
+
+/// How long the newest pictures of a running game took.
+#[derive(Debug, Default)]
+pub struct Pace {
+    /// Seconds from one picture to the next, and milliseconds that the game
+    /// itself worked on it.
+    pictures: VecDeque<(f32, f32)>,
+}
+
+/// Times in milliseconds.
+#[derive(Debug, Clone, Copy)]
+pub struct PaceSummary {
+    /// Pictures a second.
+    pub rate: f32,
+    pub longest: f32,
+    /// Everything but drawing: on average, and at most.
+    pub work: f32,
+    pub most_work: f32,
+}
+
+impl Pace {
+    /// A few seconds.
+    const MOST: usize = 240;
+    /// Fewer say nothing.
+    const LEAST: usize = 20;
+
+    fn add(&mut self, delta: f32, work: f32) {
+        if self.pictures.len() == Self::MOST {
+            self.pictures.pop_front();
+        }
+        self.pictures.push_back((delta, work));
+    }
+
+    pub fn summary(&self) -> Option<PaceSummary> {
+        let count = self.pictures.len();
+        let seconds: f32 = self.pictures.iter().map(|(delta, _)| delta).sum();
+        if count < Self::LEAST || seconds <= 0.0 {
+            return None;
+        }
+        let most = |(a, b): (f32, f32), &(delta, work): &(f32, f32)| (a.max(delta), b.max(work));
+        let (longest, most_work) = self.pictures.iter().fold((0.0, 0.0), most);
+        let work: f32 = self.pictures.iter().map(|(_, work)| work).sum();
+        Some(PaceSummary {
+            rate: count as f32 / seconds,
+            longest: longest * 1000.0,
+            work: work / count as f32,
+            most_work,
+        })
+    }
 }
 
 /// A picture inside the editor's window.
@@ -168,7 +227,7 @@ pub struct Workspace {
     /// New versions of the engine. The hub has the same one.
     pub updates: crate::updates::Shared,
     pub scene_name: String,
-    setup: fn(&mut App),
+    pub setup: fn(&mut App),
     /// Play without sound, for tests and pictures.
     pub silent: bool,
 
@@ -537,6 +596,8 @@ impl Workspace {
                     log::error!("could not save the prefab: {error}");
                 }
             }
+            Action::EditSprite(file) => self.open_sprite(Some(&file)),
+            Action::MakeFlat(id) => self.open_sprite_of(id),
             Action::Unpack(id) => self.unpack(id),
             Action::EditPrefab(name) => {
                 if let Err(problem) = self.open_prefab(&name) {
@@ -547,6 +608,9 @@ impl Workspace {
             Action::Replace(id, with, all) => {
                 let ids = if all { self.alike(id) } else { vec![id] };
                 self.replace(&ids, &with);
+            }
+            Action::CleanUp => {
+                self.open_clean_up(crate::clean::Target::Objects(self.selection.clone()));
             }
             Action::SelectAll => self.selection = self.document.ids().to_vec(),
         }
@@ -1442,6 +1506,7 @@ impl Workspace {
             live,
             paused: false,
             step: false,
+            pace: Pace::default(),
         });
         self.set_quality(self.quality);
         self.gizmo.release();
@@ -1545,7 +1610,13 @@ impl Workspace {
             state.cursor_held = state.cursor_locked && state.focused && !play.paused;
             let step = std::mem::take(&mut play.step);
             let result = match (play.paused, step) {
-                (false, _) => play.live.tick(delta),
+                (false, _) => {
+                    let start = Instant::now();
+                    let result = play.live.tick(delta);
+                    let work = start.elapsed().as_secs_f32() * 1000.0;
+                    play.pace.add(delta, work);
+                    result
+                }
                 (true, true) => play.live.tick(1.0 / 60.0),
                 (true, false) => Ok(()),
             };

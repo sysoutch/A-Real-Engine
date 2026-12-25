@@ -3,6 +3,7 @@
 //! passes its calls on to the door that is opened here.
 
 mod animation;
+mod cleaning;
 mod files;
 mod generate;
 mod interface;
@@ -12,6 +13,7 @@ mod particles;
 mod prefabs;
 pub(crate) mod ron_text;
 mod sight;
+mod speed;
 mod sprites;
 mod terrain;
 mod tiles;

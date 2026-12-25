@@ -325,6 +325,9 @@ struct Memory {
     jumped: Option<f32>,
     /// And it left the ground.
     flew: bool,
+    /// Seconds to stand still after it was hurt. Without that, each try meets the
+    /// same dangers at the same time, and it never gets further.
+    rest: f32,
 }
 
 pub(crate) fn places(world: &mut World, wanted: &str) -> Vec<Vec3> {
@@ -385,10 +388,15 @@ pub fn bot(world: &mut World, time: f32) {
             start,
             tries,
             next: closest.map_or(0, |(step, _)| step),
+            rest: (tries % 7) as f32 * 0.3,
             ..Default::default()
         };
     }
     memory.player = player;
+    if memory.rest > 0.0 {
+        memory.rest -= crate::STEP;
+        return steer(world, Vec2::ZERO, false);
+    }
     if let Some(since) = &mut memory.jumped {
         *since += crate::STEP;
         memory.flew |= !grounded;

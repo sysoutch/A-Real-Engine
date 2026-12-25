@@ -11,12 +11,13 @@ Task IDs are stable: use them in progress notes and session briefs.
 Decided by the owner on 2026-12-25. The release waits for all of these (numbers from Taskitty):
 
 - [ ] New objects from code instead of the models of Hunyuan3D, in the presets and all games, with toppings to choose for platforms (214)
-- [ ] Visual scripting (185)
-- [ ] Clean-up of models: inner faces, welding, fewer draw calls (220)
+- [x] Visual scripting (185), also from Markdown by an AI (222)
+- [x] Clean-up of models: inner faces, welding, fewer draw calls (220)
 - [ ] 2D images and pixel art of the games taken anew from the new objects (223)
 - [ ] "Turn into 2D" for any object of a scene, smooth or as pixel art (224)
+- [ ] "New model" leads from words or a picture to a model that the assistant builds from code; URage Now comes last (218, after 214)
 - [x] Updates from within the editor (204)
-- [x] Tilemaps (199) and pathfinding (200): finished, being merged
+- [x] Tilemaps (199) and pathfinding (200)
 - [ ] The six games back on the website, new pictures and clips (221), all tests, release notes
 
 After it, a small 0.5.1 tries the first real update.
@@ -134,6 +135,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] ASSET-15 URage Now inside the editor: pictures, models, low-poly versions and sprites, for users and LLMs
 - [x] ASSET-21 Models made with URage Now, each remeshed and with a low-poly version: crate, chest, drum, domino, torch, coin, chaser and its face, both blocks, jetty, rock, leafy trees, hero, figure, kart, bush, ice block (pine and barrel before). `games/tools/fit.py` brings them to their places and gives hero and figure bones and animations. Still made in code on purpose: shore, beach, wall, flowers
 - [x] ASSET-14 2D sprites and sprite animations rendered from 3D models, smooth and in pixel art, with normal maps. In the editor it is a recipe saved in the project (`sprites/x.sprite.ron`): change the model or a value, and the pictures are made again, with a button or by itself. Works without ComfyUI (crate `real_sprites`)
+- [x] ASSET-16 Any object into 2D: "Turn into 2D…" for objects, prefabs and models, smooth and as pixel art, to 1, 4 or 8 sides, with ready-made and own palettes and mixed colors, put in the place of the object if wanted, `play_toward` for scripts, `sprite_set` for assistants
 - [x] ASSET-11 Grass in the scene depth, so it gets corner shade and shore foam too
 - [x] ASSET-12 Water mirrors the scene and bends what lies below it
 - [x] ASSET-15 Two styles for whole games, stylized and low poly, changed while playing
@@ -316,6 +318,11 @@ The plan is in `asset-library.md`.
 - [ ] LIB-8 Entries by others through pull requests
 
 ## Later, if a game needs it
+
+- Clean-up, "Rebuild": a new closed skin around a model whose own faces cannot be saved, through a grid of
+  small cells. The volume of the ground (`real_terrain`) has coarse cells and cannot be filled from a mesh yet.
+- Rims of cars made from code are wound inside out (`Kit::turned` in `real_vehicles/src/car.rs`, `wheel_at`), so
+  their flange was never drawn. Turning them around changes how every car looks: decide with pictures.
 
 Networking, global illumination, VR,
 plugin marketplace.

@@ -185,3 +185,221 @@ fn a_sprite_follows_its_model_and_spares_the_work_of_others() {
     std::fs::remove_file(test.folder.join("models/hero.glb")).unwrap();
     assert!(matches!(test.state(), State::Broken(_)));
 }
+
+/// A truck of another size with something on it, a painted box and a figure,
+/// each at a place of its own.
+fn with_objects(test: &mut Test) {
+    test.write("models/crate.glb", CRATE);
+    test.write(
+        "materials/paint.material.ron",
+        b"(color: (0.8, 0.1, 0.1, 1.0))",
+    );
+    let objects = json!({ "objects": [
+        { "name": "Group", "position": [2, 1, 0], "rotation": [0, 0, 90], "scale": [2, 2, 2] },
+        { "kind": "Pickup", "name": "Truck", "position": [-6, 0.5, 0], "rotation": [0, -90, 0],
+          "scale": [0.5, 0.5, 0.5], "components": { "RigidBody": "()", "AudioSource": "()" } },
+        { "name": "Load", "parent": "Truck", "prefab": "models/crate.glb", "position": [0, 2, 1] },
+        { "kind": "Cube", "name": "Chest", "position": [3, 2, 1],
+          "components": { "MeshRenderer": "(mesh: \"cube\", material: \"materials/paint.material.ron\")" } },
+        { "name": "Hero", "prefab": "models/hero.glb", "position": [5, 0, 0], "rotation": [0, 90, 0] },
+        { "kind": "Cube", "name": "Tilted", "parent": "Group", "position": [1, 0, 0] },
+        { "kind": "Panel", "name": "Badge" },
+    ]});
+    test.tool("objects_create", objects).unwrap();
+    test.robot.wait(2);
+}
+
+fn id(test: &mut Test, name: &str) -> crate::document::Id {
+    let document = &test.robot.workspace().document;
+    crate::panels::find_by_name(document, name).unwrap()
+}
+
+#[test]
+fn any_object_becomes_a_sprite_and_the_sprite_takes_its_place() {
+    use real_engine::prelude::Vec3;
+    let mut test = Test::new("objects");
+    with_objects(&mut test);
+
+    // A model as it is needs no copy, only how it is turned.
+    let hero = id(&mut test, "Hero");
+    let file = test.robot.workspace().sprite_of_object(hero, None).unwrap();
+    assert_eq!(file, "sprites/Hero.sprite.ron");
+    let known = |test: &mut Test, file: &str| {
+        let known = &test.robot.workspace().known_sprites()[file];
+        known.recipe.clone().unwrap()
+    };
+    let recipe = known(&mut test, &file);
+    assert_eq!(recipe.model, "models/hero.glb");
+    assert!((recipe.turn - 90.0).abs() < 0.1, "{}", recipe.turn);
+    assert!(!test.is_there(&super::copy_of(&file)));
+    // The same again opens what is there.
+    let again = test.robot.workspace().sprite_of_object(hero, None);
+    assert_eq!(again.unwrap(), file);
+
+    // Everything else is copied, without what no picture shows.
+    let truck = id(&mut test, "Truck");
+    let set = json!({ "sprite": "Truck", "object": "Truck", "make": false });
+    test.tool("sprite_set", set).unwrap();
+    let file = "sprites/Truck.sprite.ron";
+    let recipe = known(&mut test, file);
+    assert_eq!(recipe.model, "sprites/Truck 3D.prefab.ron");
+    assert!((recipe.turn + 90.0).abs() < 0.1, "{}", recipe.turn);
+    let copy = std::fs::read_to_string(test.folder.join(&recipe.model)).unwrap();
+    assert!(copy.contains("Load") && copy.contains("Car"), "{copy}");
+    assert!(!copy.contains("RigidBody") && !copy.contains("AudioSource"));
+    let again = test.robot.workspace().sprite_of_object(truck, None);
+    assert_eq!(again.unwrap(), file);
+
+    let badge = id(&mut test, "Badge");
+    let problem = test.robot.workspace().sprite_of_object(badge, None);
+    assert!(problem.unwrap_err().contains("interface"));
+    let group = json!({ "sprite": "none", "model": "nothing" });
+    assert!(test.tool("sprite_set", group).is_err());
+    let wrong = json!({ "sprite": "wrong", "object": "Chest", "change": "(hight: 1.0)" });
+    assert!(test.tool("sprite_set", wrong).is_err());
+    assert!(!test.is_there("sprites/wrong.sprite.ron"));
+    assert!(!test.is_there("sprites/wrong 3D.prefab.ron"));
+
+    let place = json!({ "sprite": "Truck", "object": "Truck", "in_its_place": true,
+        "change": "(pixels_per_meter: 48, pixel_art: (palette: Ready(\"PICO-8\"), dither: Checks))" });
+    let said = match test.tool("sprite_set", place) {
+        Ok(said) => said,
+        Err(problem) if problem.contains("graphics") => return println!("skipped: {problem}"),
+        Err(problem) => panic!("{problem}"),
+    };
+    assert!(
+        said.contains("RigidBody") && said.contains("Undo"),
+        "{said}"
+    );
+    test.robot.wait(2);
+    let workspace = test.robot.workspace();
+    let node = workspace.document.get(truck).unwrap().clone();
+    assert_eq!(node.name, "Truck");
+    assert_eq!(node.prefab.as_deref(), Some("sprites/Truck.prefab.ron"));
+    assert!(node.components.contains_key("AudioSource"));
+    assert!(!node.components.contains_key("RigidBody") && !node.components.contains_key("Car"));
+    assert!(crate::panels::find_by_name(&workspace.document, "Load").is_none());
+    let matrix = workspace.document.world_matrix(truck);
+    let (scale, rotation, at) = matrix.to_scale_rotation_translation();
+    assert!((scale - Vec3::ONE).length() < 1e-3 && rotation.w.abs() > 0.999);
+    // Its wheels are where they were: its lower edge is at the height of the
+    // object, with a small margin.
+    let entity = workspace.live.entity(truck).unwrap();
+    let world = &workspace.live.app.world;
+    let bounds = workspace.picker.whole(world, entity).unwrap();
+    let low = at.y + bounds.min.y;
+    assert!((low - 0.5).abs() < 0.15, "{low}");
+    assert!((at.x + 6.0).abs() < 0.6, "{at}");
+    // A sprite is flat already.
+    assert!(!workspace.can_be_flat(truck));
+    assert!(workspace.sprite_of_object(truck, None).is_err());
+    assert!(workspace.copy_again(file, truck).is_err());
+    workspace.undo();
+    test.robot.wait(2);
+    let document = &test.robot.workspace().document;
+    let node = document.get(truck).unwrap();
+    assert!(node.components.contains_key("Car") && node.components.contains_key("RigidBody"));
+    assert!(crate::panels::find_by_name(document, "Load").is_some());
+
+    // Inside of something turned and large, it still faces the camera.
+    let tilted = json!({ "sprite": "Tilted", "object": "Tilted", "in_its_place": true,
+        "change": "(looks: Smooth, pixels_per_meter: 32)" });
+    test.tool("sprite_set", tilted).unwrap();
+    test.robot.wait(1);
+    let tilted = id(&mut test, "Tilted");
+    let matrix = test.robot.workspace().document.world_matrix(tilted);
+    let (scale, rotation, at) = matrix.to_scale_rotation_translation();
+    assert!((scale - Vec3::ONE).length() < 1e-3, "{scale}");
+    assert!(rotation.w.abs() > 0.999, "{rotation}");
+    assert!((at - Vec3::new(2.0, 3.0, 0.0)).length() < 0.05, "{at}");
+}
+
+#[test]
+fn sprites_follow_what_their_objects_are_made_of() {
+    let mut test = Test::new("parts");
+    with_objects(&mut test);
+    let set = |change: &str| json!({ "sprite": "Chest", "object": "Chest", "change": change });
+    match test.tool(
+        "sprite_set",
+        set("(pixels_per_meter: 32, directions: Four)"),
+    ) {
+        Ok(said) => assert!(
+            said.contains("up (1)") && said.contains("left (1)"),
+            "{said}"
+        ),
+        Err(problem) if problem.contains("graphics") => return println!("skipped: {problem}"),
+        Err(problem) => panic!("{problem}"),
+    }
+    let file = "sprites/Chest.sprite.ron";
+    let state = |test: &mut Test| {
+        test.robot.workspace().refresh();
+        test.robot.workspace().sprite_state(file).unwrap().clone()
+    };
+    assert_eq!(state(&mut test), State::Fresh);
+    let color = |test: &Test| {
+        let image = image::open(test.folder.join("images/Chest.png")).unwrap();
+        let image = image.into_rgba8();
+        image.pixels().find(|p| p.0[3] == 255).copied().unwrap()
+    };
+    let red = color(&test);
+    assert!(red.0[0] > red.0[2], "{red:?}");
+    test.write(
+        "materials/paint.material.ron",
+        b"(color: (0.05, 0.1, 0.9, 1.0))",
+    );
+    assert_eq!(state(&mut test), State::Outdated);
+    test.tool("sprite_make", json!({ "sprite": "Chest" }))
+        .unwrap();
+    assert_eq!(state(&mut test), State::Fresh);
+    let blue = color(&test);
+    assert!(blue.0[2] > blue.0[0], "{blue:?}");
+
+    // Own colors, from a list and from a picture anywhere.
+    let list = test.folder.join("mine.hex");
+    std::fs::write(&list, "ff0000\n00ff00\n101010\n").unwrap();
+    let own = json!({ "sprite": "Chest", "palette": list.to_string_lossy(), "change": "(looks: PixelArt)" });
+    test.tool("sprite_set", own).unwrap();
+    assert!(test.is_there("palettes/mine.hex"));
+    let image = image::open(test.folder.join("images/Chest_pixel.png")).unwrap();
+    let allowed = [[255, 0, 0], [0, 255, 0], [16, 16, 16]];
+    for pixel in image.into_rgba8().pixels().filter(|p| p.0[3] > 0) {
+        assert!(
+            allowed.contains(&[pixel.0[0], pixel.0[1], pixel.0[2]]),
+            "{pixel:?}"
+        );
+    }
+    std::thread::sleep(Duration::from_millis(20));
+    test.write("palettes/mine.hex", b"0000ff\nffffff\n");
+    assert_eq!(state(&mut test), State::Outdated);
+    let picture = test.folder.join("sunset.png");
+    let colors = image::RgbaImage::from_fn(8, 8, |x, _| match x < 4 {
+        true => image::Rgba([250, 120, 30, 255]),
+        false => image::Rgba([40, 20, 60, 255]),
+    });
+    colors.save(&picture).unwrap();
+    let own = json!({ "sprite": "Chest", "palette": picture.to_string_lossy() });
+    test.tool("sprite_set", own).unwrap();
+    assert!(test.is_there("palettes/sunset.hex"));
+    assert_eq!(state(&mut test), State::Fresh);
+
+    // The object of the scene still names the material. Without it, only the
+    // images are left in a game.
+    let workspace = test.robot.workspace();
+    workspace.save();
+    let project = workspace.project.clone();
+    let spare = super::only_for_pictures(&project, &project.files());
+    assert_eq!(spare, ["sprites/Chest 3D.prefab.ron"]);
+    let on_scene = id(&mut test, "Chest");
+    let workspace = test.robot.workspace();
+    workspace.document.remove(&[on_scene]);
+    workspace.save();
+    let mut spare = super::only_for_pictures(&project, &project.files());
+    spare.sort();
+    assert_eq!(
+        spare,
+        [
+            "materials/paint.material.ron",
+            "sprites/Chest 3D.prefab.ron"
+        ]
+    );
+}

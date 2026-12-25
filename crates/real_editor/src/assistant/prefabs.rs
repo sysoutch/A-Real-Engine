@@ -21,7 +21,7 @@ fn is_prefab(asset: &(AssetKind, String)) -> bool {
 
 /// The prefab or model that is meant: its file name, or just its name if only
 /// one has it.
-fn file(workspace: &mut Workspace, wanted: &str) -> Result<String, String> {
+pub(super) fn file(workspace: &mut Workspace, wanted: &str) -> Result<String, String> {
     let search = |workspace: &Workspace| {
         let all: Vec<&String> = workspace
             .assets

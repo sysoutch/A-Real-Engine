@@ -57,12 +57,63 @@ impl Default for SpriteClip {
     }
 }
 
+/// "run up left" is "run" to the upper left.
+fn split_way(clip: &str) -> Option<(&str, Vec2)> {
+    // The longer ones first, because "up left" also ends in "left".
+    let ways = [
+        ("down right", (1.0, -1.0)),
+        ("up right", (1.0, 1.0)),
+        ("up left", (-1.0, 1.0)),
+        ("down left", (-1.0, -1.0)),
+        ("down", (0.0, -1.0)),
+        ("right", (1.0, 0.0)),
+        ("up", (0.0, 1.0)),
+        ("left", (-1.0, 0.0)),
+    ];
+    ways.iter().find_map(|(name, way)| {
+        let start = clip.strip_suffix(name)?;
+        let animation = match start {
+            "" => "",
+            _ => start.strip_suffix(' ')?,
+        };
+        Some((animation, Vec2::from(*way).normalize()))
+    })
+}
+
 impl SpriteAnimation {
     pub fn current(&self) -> Option<&SpriteClip> {
         match self.clip.as_str() {
             "" => self.clips.first(),
             name => self.clips.iter().find(|clip| clip.name == name),
         }
+    }
+
+    /// Whether a clip shows this animation to one of several sides.
+    pub fn is_side_of(clip: &str, animation: &str) -> bool {
+        split_way(clip).is_some_and(|(name, _)| name == animation)
+    }
+
+    /// The clip of an animation that was made to several sides, such as "run"
+    /// with the clips "run up", "run left" and so on, that is closest to a
+    /// direction. Without a direction it stays with the side shown now. Clips
+    /// of a still object only have the name of the side.
+    pub fn toward(&self, animation: &str, direction: Vec2) -> Option<&SpriteClip> {
+        let sides = self.clips.iter().filter_map(|clip| {
+            let (name, way) = split_way(&clip.name)?;
+            (name == animation).then_some((clip, way))
+        });
+        let current = self.current().and_then(|clip| split_way(&clip.name));
+        let current = current.map(|(_, way)| way);
+        let wanted = match direction.try_normalize() {
+            Some(direction) => direction,
+            None => current.unwrap_or(Vec2::NEG_Y),
+        };
+        // Between two sides it does not jump to and fro.
+        let near = |way: Vec2| way.dot(wanted) + if current == Some(way) { 0.05 } else { 0.0 };
+        let closest = sides.max_by(|(_, a), (_, b)| near(*a).total_cmp(&near(*b)));
+        let closest = closest.map(|(clip, _)| clip);
+        // One that was only made to one side.
+        closest.or_else(|| self.clips.iter().find(|clip| clip.name == animation))
     }
 
     /// The part of the image with this picture.
@@ -99,6 +150,12 @@ impl SpritePlayback {
         self.passed = 0.0;
         self.finished = false;
         self.moment = None;
+    }
+
+    /// Goes on with another clip at the same picture, such as the same steps to
+    /// another side.
+    pub fn go_on_as(&mut self, clip: &str) {
+        self.chosen = clip.into();
     }
 
     /// Goes to a moment, in seconds from the start of the animation.
@@ -149,6 +206,39 @@ pub(crate) fn advance(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sprites_look_to_the_side_they_go() {
+        let clip = |name: &str| SpriteClip {
+            name: name.into(),
+            ..Default::default()
+        };
+        let sides = ["down", "right", "up", "left"];
+        let mut clips: Vec<SpriteClip> = sides.map(|side| clip(&format!("run {side}"))).into();
+        clips.push(clip("run up left"));
+        clips.push(clip("jump"));
+        clips.push(clip("up"));
+        let mut animation = SpriteAnimation {
+            clips,
+            ..Default::default()
+        };
+        let toward = |animation: &SpriteAnimation, name: &str, x: f32, y: f32| {
+            let clip = animation.toward(name, Vec2::new(x, y));
+            clip.map(|clip| clip.name.clone()).unwrap_or_default()
+        };
+        assert_eq!(toward(&animation, "run", 3.0, 0.4), "run right");
+        assert_eq!(toward(&animation, "run", -1.0, 1.0), "run up left");
+        assert_eq!(toward(&animation, "run", 0.0, 0.0), "run down");
+        assert_eq!(toward(&animation, "jump", 1.0, 0.0), "jump");
+        assert_eq!(toward(&animation, "", 0.0, 9.0), "up");
+        assert_eq!(toward(&animation, "fly", 1.0, 0.0), "");
+        // Halfway, it stays as it is.
+        for side in ["run right", "run down"] {
+            animation.clip = side.into();
+            assert_eq!(toward(&animation, "run", 1.0, -1.0), side);
+            assert_eq!(toward(&animation, "run", 0.0, 0.0), side);
+        }
+    }
 
     #[test]
     fn sprites_show_one_picture_after_another() {

@@ -3,7 +3,7 @@
 //! What happens with them is described in `games/glyph_mine/art/README.md`.
 
 use real_engine::prelude::Vec3;
-use real_sprites::{Looks, Show, SpriteRecipe, Studio, Take};
+use real_sprites::{Looks, Show, Source, SpriteRecipe, Studio, Take};
 
 /// Everything is seen from a little above, as the mine is.
 const TILT: f32 = 28.0;
@@ -81,7 +81,7 @@ fn main() {
     for (name, recipe) in recipes() {
         let model = std::fs::read(&recipe.model).expect("start this in the repository's folder");
         let pictures = studio
-            .make(&recipe, &model, &mut |_, _| true)
+            .make(&recipe, &Source::model(&model), &mut |_, _| true)
             .expect("the pictures could not be made")
             .expect("nobody stopped it");
         let look = pictures.smooth.expect("it was asked for");

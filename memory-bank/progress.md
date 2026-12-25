@@ -17,7 +17,37 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   give the same file; all preset scripts are the same after Markdown and back; pictures of all states from 900 to 2560 wide.
   Measured (release, 1000 objects with the script): a small script 0.73 ms a frame, 5.41 ms in Lua; 500 nodes 20.2 ms, and 8.6 ms as
   Lua. The editor with 504 nodes needs 1 to 8 ms a frame, 17 ms at worst. Not checked: a real AI in a chat window writing from the
-  copied rules, a person at the mouse, phones, and exports of a game whose scripts came from Markdown (the files are of the same kind).
+  copied rules, a person at the mouse, phones.
+  Tiles and finding a way are nodes as well, with the event "When it arrives".
+- The bot that tests Coin rush failed the volcano in some builds: one step of physics earlier or later, and it died 33 times in the
+  same rhythm. Even one empty resource more could cause it. It now waits a different time after each try. That the order
+  of systems can shift a character by one step after it is put back to the start is still so, and not looked into.
+- Any object becomes a sprite (Taskitty 224, ASSET-16): "Turn into 2D…" in the menu of an object in the hierarchy and the scene, and of models
+  and prefabs in the assets, opens the window that made sprites from models. Children, materials, tint, scale and objects made by components (cars, ships,
+  plants, tiles) are all in the picture. A model or an unchanged prefab is used as it is; anything else is copied beside the recipe, and the window says so
+  ("Copy it again"). "Put in its place" swaps the object for the sprite at the same place and size, with undo. 1, 4 or 8 sides, each with all animations; the
+  script function `play_toward(name, x, y)` chooses the side, in all languages. Pixel art has ready-made palettes, own ones from a picture or a file
+  (`palettes/`), and mixed colors. `sprite_set` does all of it for assistants. Older sprites show as outdated once, because their colors are more right now.
+  Checked: pictures of the window at 430, 900, 1600 and 2560 points; a car, a figure, a painted box, a crate with something on it, a tree and a ship (and a tilemap alone),
+  smooth and as pixel art, on one ground line with a lamp left, in the middle and right; a figure to 8 sides; undo; tests for copies, renewing after a
+  changed material or palette, palettes from a file and a picture, export, and the script of the guide. Not checked: macOS and Linux, and a real project of
+  somebody else. Known limit: a tilemap or sprite as the source gets a flat normal map, its own one is not taken over.
+- Models made of parts are cleaned up (Taskitty 220, `real_engine::clean`): faces inside of others go, corners are joined, and each
+  material becomes one mesh; also cutting where parts cross, closing gaps, and cutting by a plane with a lid. Cars, ships and planes made
+  from code use it in the background while the game runs, 10 to 23 percent fewer triangles (small car 23906 to 19563, ship of 18 m 33076 to
+  29815, biplane 28366 to 22857; low poly 5 to 18 percent). Their draw calls were at the least already. In the editor: "Clean up…" for objects, models and prefabs, with
+  numbers before anything changes, undo, and the original kept; the tool `model_clean_up`; a part in the guide about models. A cannon of 15 shapes:
+  6920 to 4577 triangles, 5 to 3 draw calls. Checked: tests (crossing boxes, a box in a box, open sheets, gaps along edges, 40 random heaps, model files written and
+  read), pictures of ships, planes and all cars from many sides before and after, the window in all states from 480x640 to 2560x1440.
+  Cars differ in a few pixels at the rims, whose never drawn inside-out flange no longer darkens its surroundings.
+  Not checked: speed on slow computers, phones. In browsers vehicles are not cleaned, as there is no second thread.
+- Assistants see how fast a game is and change its quality (Taskitty 225): `game_status` has pictures a second, the longest one, the
+  time for scripts and physics, draw calls, triangles and memory; `quality_set` shows and sets the level, its parts and the size of
+  images. The skill has a part about speed and names every group of script functions. Tests now stop when a menu, a window, a group of
+  tools or a group of script functions is unknown to the assistant. Tried through MCP in Coin rush. The numbers leave out the time of
+  the graphics card, which the engine does not measure.
+- Tilemaps and pathfinding work together: ways lead around solid tiles and slopes, and through gaps that a script makes. Planks that
+  one can jump up through count as walls in worlds seen from above. Smooth pictures of tiles are not compressed.
 - Six games with models of Hunyuan3D are off the website until the new objects are in (Taskitty 219): Coin rush, Platformer, Gem digger, Landscape,
   Car maker and Ship maker (these two have its crates and drums at the pier). One word in `play/play.js`, `away: true`, does it for the front page, the
   page of the game, the sitemap, the server and the public repository of the games. Meltdown and Glyph Mine stay. Glyph Mine holds no models, but the letters of

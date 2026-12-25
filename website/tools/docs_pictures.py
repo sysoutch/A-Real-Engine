@@ -42,9 +42,14 @@ PICTURES = {
     },
     "unity": {"unity": ("unity", None)},
     "rust": {"rust-editor": ("rust-editor", None)},
-    "models": {"models": ("models", None), "new-model": ("new-model", None), "replace": ("replace", (0, 0, 1440, 900))},
+    "models": {"models": ("models", None), "new-model": ("new-model", None), "clean-up": ("clean-up", None), "replace": ("replace", (0, 0, 1440, 900))},
     "shaders": {"shaders": ("shaders", None)},
-    "2d": {"lights-2d": ("lights", None), "sprite-recipe": ("recipe", None)},
+    "2d": {"lights-2d": ("lights", None)},
+    # Objects that become sprites, a part of the guide about 2D.
+    "sprites": {
+        "sprite-menu": ("menu", None), "sprite-recipe": ("recipe", None),
+        "sprite-sides": ("sides", None), "sprite-palettes": ("palettes", None),
+    },
     # Levels of tiles, a part of the guide about 2D.
     "tiles": {"tileset": ("tileset", None)},
     "animation": {"states": ("states", [(1443, 538, 1917, 1345), (1443, 1345, 1917, 2084)]), "sheet": ("sheet", None)},

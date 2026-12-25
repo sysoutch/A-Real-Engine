@@ -710,7 +710,7 @@ fn bottom(ui: &mut Ui, workspace: &mut Workspace, narrow: bool, clicked: &mut Cl
             }
             Phase::Done(_) => {
                 let icon = icons::of_asset(AssetKind::Sprite);
-                let sprite = widgets::primary(ui, icon, "Make a sprite", true);
+                let sprite = widgets::primary(ui, icon, "Turn into 2D", true);
                 clicked.sprite = button("sprite of model", sprite);
                 let place = widgets::secondary(ui, icons::PLUS_CIRCLE, "Put into the scene");
                 clicked.place = button("place model", place);

@@ -1,4 +1,4 @@
-//! Photographs models as recipes say.
+//! Photographs objects as recipes say.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
@@ -11,7 +11,8 @@ use real_scene::{spawn_one, SceneEntity};
 use crate::cutout::{cut_out, normals};
 use crate::recipe::Shot;
 use crate::shrink::{bleed, Area, Sheet};
-use crate::{fingerprint, pixels, Looks, Show, SpriteRecipe};
+use crate::source::{AHEAD, AHEAD_TAKES, WAITING, WAITING_TAKES};
+use crate::{pixels, Color, Looks, Show, Source, SpriteRecipe};
 
 /// Phones and older computers cannot show larger images.
 const LARGEST: u32 = 4096;
@@ -21,15 +22,25 @@ const FAINT: u8 = 24;
 const FINER: f32 = 2.0;
 /// Pixel art comes out better from more.
 const FINER_FOR_PIXELS: f32 = 6.0;
-const MODEL: &str = "model";
 /// Where nothing is, a normal map looks straight at the viewer.
 const FLAT: [u8; 3] = [128, 128, 255];
 
-/// Makes pictures. It keeps the graphics card and the last model, so the next
+/// The camera is this many times as far away as a picture is large. What shines
+/// is seen from where the camera is, so this has to be far, but ground and grass
+/// show less from very far.
+const AWAY: f32 = 8.0;
+
+/// How fast things move for [`AHEAD`], in meters per second. The wheels of a
+/// usual car turn once in that time.
+const SPEED: f32 = 4.2;
+/// Seconds of one step of the game while something moves by itself.
+const STEP: f32 = 1.0 / 60.0;
+
+/// Makes pictures. It keeps the graphics card and the last object, so the next
 /// ones are made faster.
 pub struct Studio {
     renderer: Renderer,
-    model: Option<(u64, Subject)>,
+    subject: Option<(u64, Subject)>,
 }
 
 /// What came out.
@@ -42,7 +53,10 @@ pub struct Pictures {
     pub count: u32,
     /// How large one picture is in the game, in meters.
     pub size: Vec2,
-    /// How tall the model was made, in meters.
+    /// Where the object itself was, from the middle of a picture, in meters. For
+    /// most this is between their feet.
+    pub origin: Vec2,
+    /// How tall the object was made, in meters.
     pub own_height: f32,
     /// What a `SpriteAnimation` plays. Empty for a single picture.
     pub clips: Vec<SpriteClip>,
@@ -89,14 +103,20 @@ fn encode(picture: &image::DynamicImage) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
-/// The model in a world of its own.
+/// The object in a world of its own.
 struct Subject {
     app: App,
-    root: Entity,
+    /// What is turned and made larger. The object on it keeps its own turn and
+    /// size.
+    stand: Entity,
+    object: SceneEntity,
     camera: Entity,
     sun: Entity,
-    /// The animation it stands in.
-    standing: String,
+    /// What can play animations, with those it stands in.
+    players: Vec<(Entity, AnimationPlayer)>,
+    can_move: bool,
+    /// The game went on for the last picture, so it has to begin again.
+    moved: bool,
 }
 
 /// Corners of a box.
@@ -132,27 +152,28 @@ impl Studio {
             .map_err(|error| format!("The graphics card cannot be used: {error}"))?;
         Ok(Self {
             renderer,
-            model: None,
+            subject: None,
         })
     }
 
-    /// `model` is the content of the model's file. `progress` hears how many
+    /// `source` is what the recipe names. `progress` hears how many
     /// of the photographs are done, and ends the work by returning false. There
     /// are no pictures then.
     pub fn make(
         &mut self,
         recipe: &SpriteRecipe,
-        model: &[u8],
+        source: &Source,
         progress: &mut dyn FnMut(u32, u32) -> bool,
     ) -> Result<Option<Pictures>, String> {
         recipe.check()?;
-        let known = fingerprint(&[model]);
-        if self.model.as_ref().is_none_or(|(id, _)| *id != known) {
-            self.model = None;
-            self.model = Some((known, Subject::new(model)?));
+        let colors = source.colors(recipe)?;
+        let known = source.object();
+        if self.subject.as_ref().is_none_or(|(id, _)| *id != known) {
+            self.subject = None;
+            self.subject = Some((known, Subject::new(source)?));
         }
-        let Self { renderer, model } = self;
-        let (_, subject) = model.as_mut().expect("it was just set");
+        let Self { renderer, subject } = self;
+        let (_, subject) = subject.as_mut().expect("it was just set");
         let own_height = subject.place(recipe)?;
         let shots = recipe.shots();
         let frame = subject.frame(recipe, &shots)?;
@@ -169,26 +190,22 @@ impl Studio {
             }
         }
         let length = |name: &str| subject.length(name).unwrap_or(0.0);
-        let mut pictures = develop(recipe, &frame, photos, recipe.clips(length))?;
+        let clips = recipe.clips(length);
+        let mut pictures = develop(recipe, &frame, photos, clips, colors.as_deref())?;
         pictures.own_height = own_height;
         Ok(Some(pictures))
     }
 }
 
 impl Subject {
-    fn new(bytes: &[u8]) -> Result<Self, String> {
-        let mut app = App::new();
-        app.insert_resource(real_audio::Audio::silent());
-        app.add_plugin(real_runtime::plugin);
+    fn new(source: &Source) -> Result<Self, String> {
+        let mut app = source.world()?;
         let world = &mut app.world;
-        real_runtime::add_model(world, MODEL, bytes)?;
-        let description = SceneEntity {
-            prefab: Some(MODEL.into()),
+        let object = SceneEntity {
+            prefab: Some(source.name.clone()),
             ..Default::default()
         };
-        let root = spawn_one(world, &description).map_err(|error| error.to_string())?;
-        let standing = world.get::<AnimationPlayer>(root);
-        let standing = standing.map_or(String::new(), |player| player.clip.clone());
+        let stand = world.spawn(Transform::default()).id();
         let sun = DirectionalLight {
             shadows: false,
             ..Default::default()
@@ -201,25 +218,101 @@ impl Subject {
         quality.level = QualityLevel::Ultra;
         // The parts of a character stay crisp.
         quality.set_part(QualityPart::SoftEdges, Some(Detail::Off));
-        app.update_transforms();
-        Ok(Self {
+        let mut subject = Self {
             app,
-            root,
+            stand,
+            object,
             camera,
             sun,
-            standing,
-        })
+            players: Vec::new(),
+            can_move: source.can_move(),
+            moved: false,
+        };
+        subject.put_up()?;
+        Ok(subject)
+    }
+
+    /// Puts the object on its stand, as new.
+    fn put_up(&mut self) -> Result<(), String> {
+        let world = &mut self.app.world;
+        let old = world.get::<Children>(self.stand);
+        let old: Vec<Entity> = old.into_iter().flatten().copied().collect();
+        for old in old {
+            world.despawn(old);
+        }
+        world.resource_mut::<Time>().elapsed = 0.0;
+        let object = spawn_one(world, &self.object).map_err(|error| error.to_string())?;
+        let mut entity = world.entity_mut(object);
+        entity.insert(ChildOf(self.stand));
+        // Its place in a scene says nothing here, but its turn and size do.
+        let mut place = entity.get::<Transform>().copied().unwrap_or_default();
+        place.translation = Vec3::ZERO;
+        entity.insert(place);
+        let mut open = vec![object];
+        self.players.clear();
+        while let Some(entity) = open.pop() {
+            if let Some(player) = world.get::<AnimationPlayer>(entity) {
+                let mut player = player.clone();
+                if player.clip.is_empty() {
+                    player.clip = standing(world, &player.model).unwrap_or_default();
+                }
+                self.players.push((entity, player));
+            }
+            open.extend(world.get::<Children>(entity).into_iter().flatten());
+        }
+        self.moved = false;
+        self.refresh();
+        Ok(())
+    }
+
+    /// Makes what other parts of the engine only make while a game runs.
+    fn refresh(&mut self) {
+        let world = &mut self.app.world;
+        // Two times, because light in caves comes a little later.
+        for _ in 0..2 {
+            while real_terrain::refresh(world, None) {}
+        }
+        real_paths::refresh(world);
+        real_tiles::refresh(world);
+        real_animation::preview(world, None);
+        self.app.update_transforms();
+    }
+
+    /// The animation with this name that a part of the object can play.
+    fn clip(&self, player: &AnimationPlayer, name: &str) -> Option<Handle<AnimationClip>> {
+        let clips = self.app.world.resource::<Assets<AnimationClip>>();
+        match self.players.len() {
+            1 => find_clip(clips, &player.model, name),
+            _ => clips.find(&format!("{}#{name}", player.model)),
+        }
     }
 
     fn length(&self, animation: &str) -> Option<f32> {
         let clips = self.app.world.resource::<Assets<AnimationClip>>();
-        let clip = clips.get(find_clip(clips, MODEL, animation)?)?;
-        Some(clip.duration)
+        let mut players = self.players.iter();
+        let clip = players.find_map(|(_, player)| self.clip(player, animation));
+        match clip.and_then(|clip| clips.get(clip)) {
+            Some(clip) => Some(clip.duration),
+            None => self.moving(animation),
+        }
     }
 
-    /// Gives the model its size, and the camera and the light their direction.
+    /// How long something takes that is no animation of a model.
+    fn moving(&self, name: &str) -> Option<f32> {
+        let seconds = match name {
+            AHEAD => AHEAD_TAKES,
+            WAITING => WAITING_TAKES,
+            _ => return None,
+        };
+        self.can_move.then_some(seconds)
+    }
+
+    /// Gives the object its size, and the camera and the light their direction.
     /// Returns how tall it was before.
     fn place(&mut self, recipe: &SpriteRecipe) -> Result<f32, String> {
+        if self.moved {
+            self.put_up()?;
+        }
         self.turn(0.0, 1.0);
         self.animate("", 0.0, false);
         let (low, high) = self.extent(Quat::IDENTITY);
@@ -228,7 +321,7 @@ impl Subject {
             // A flat thing on the ground has a size, but no height.
             let wide = (high - low).max_element();
             if !wide.is_finite() || wide <= 0.0 {
-                return Err("The model has nothing to show.".into());
+                return Err("There is nothing to see of it.".into());
             }
         }
         let scale = match recipe.height {
@@ -247,33 +340,77 @@ impl Subject {
     }
 
     fn turn(&mut self, degrees: f32, scale: f32) {
-        let mut place = self.app.world.get_mut::<Transform>(self.root).unwrap();
+        let mut place = self.app.world.get_mut::<Transform>(self.stand).unwrap();
         place.rotation = Quat::from_rotation_y(degrees.to_radians());
         place.scale = Vec3::splat(scale);
     }
 
-    /// Shows a moment of an animation, or how the model stands without a name.
+    /// Shows a moment of an animation, or how the object stands without a name.
+    /// Parts without this animation go on standing.
     fn animate(&mut self, name: &str, part: f32, looping: bool) {
-        let name = match name {
-            "" => self.standing.clone(),
-            name => name.to_string(),
-        };
-        let length = self.length(&name);
-        let world = &mut self.app.world;
-        if let Some(mut player) = world.get_mut::<AnimationPlayer>(self.root) {
-            *player = AnimationPlayer {
-                clip: name,
-                model: MODEL.into(),
+        let players = self.players.iter().map(|(entity, player)| {
+            let clips = self.app.world.resource::<Assets<AnimationClip>>();
+            let seconds = |clip: Option<Handle<AnimationClip>>| {
+                let clip = clip.and_then(|clip| clips.get(clip));
+                clip.map(|clip| clip.duration)
+            };
+            let own = match name {
+                "" => None,
+                name => seconds(self.clip(player, name)).map(|length| (name, part * length)),
+            };
+            let (clip, moment) = own.unwrap_or((&player.clip, 0.0));
+            let shown = AnimationPlayer {
+                clip: clip.into(),
+                model: player.model.clone(),
                 fade: 0.0,
                 looping,
                 ..Default::default()
             };
-            if let Some(mut playback) = world.get_mut::<Playback>(self.root) {
-                playback.show_moment(part * length.unwrap_or(0.0));
+            (*entity, shown, moment)
+        });
+        let players: Vec<_> = players.collect();
+        let world = &mut self.app.world;
+        for (entity, shown, moment) in players {
+            if let Some(mut player) = world.get_mut::<AnimationPlayer>(entity) {
+                *player = shown;
             }
+            if let Some(mut playback) = world.get_mut::<Playback>(entity) {
+                playback.show_moment(moment);
+            }
+        }
+        if !self.players.is_empty() {
             real_animation::preview(world, Some(0.0));
         }
         self.app.update_transforms();
+    }
+
+    /// Lets the game go on for the object, until `part` of what moves by itself
+    /// is over. It begins anew each time, so the same moment always looks the
+    /// same.
+    fn go_on(&mut self, name: &str, seconds: f32, part: f32, looping: bool) -> Result<(), String> {
+        let place = *self.app.world.get::<Transform>(self.stand).unwrap();
+        self.put_up()?;
+        self.moved = true;
+        self.animate("", 0.0, false);
+        let part = match name == WAITING && looping {
+            // There and back again, so that the end meets the start.
+            true => 0.5 - 0.5 * (part * std::f32::consts::TAU).cos(),
+            false => part,
+        };
+        // Things made in this engine look to negative Z.
+        let ahead = place.rotation * Vec3::NEG_Z;
+        let steps = (seconds * part / STEP).round() as u32;
+        // One more, to know where it was before.
+        for step in 0..=steps {
+            if name == AHEAD {
+                let mut stand = self.app.world.get_mut::<Transform>(self.stand).unwrap();
+                stand.translation = ahead * SPEED * STEP * step as f32;
+            }
+            self.app.tick(STEP);
+        }
+        *self.app.world.get_mut::<Transform>(self.stand).unwrap() = place;
+        self.app.update_transforms();
+        Ok(())
     }
 
     fn pose(&mut self, recipe: &SpriteRecipe, shot: &Shot) -> Result<(), String> {
@@ -281,63 +418,67 @@ impl Subject {
             Show::Animations(takes) => &takes[index],
             _ => unreachable!("only animations have takes"),
         });
-        match take {
-            Some(take) => {
-                if self.length(&take.animation).is_none() {
-                    return Err(format!(
-                        "The model has no animation called {}.",
-                        take.animation
-                    ));
-                }
-                self.animate(&take.animation, shot.at, take.looping);
+        let scale = self.app.world.get::<Transform>(self.stand).unwrap().scale.x;
+        self.turn(recipe.turn + shot.turn, scale);
+        let Some(take) = take else {
+            self.animate("", 0.0, false);
+            return Ok(());
+        };
+        let name = &take.animation;
+        let Some(seconds) = self.length(name) else {
+            return Err(format!("The object has no animation called {name}."));
+        };
+        let mut players = self.players.iter();
+        if players.any(|(_, player)| self.clip(player, name).is_some()) {
+            if self.moved {
+                self.put_up()?;
             }
-            None => {
-                let scale = self.app.world.get::<Transform>(self.root).unwrap().scale.x;
-                self.turn(recipe.turn + shot.at * 360.0, scale);
-                self.animate("", 0.0, false);
-            }
+            self.animate(name, shot.at, take.looping);
+            Ok(())
+        } else {
+            self.go_on(name, seconds, shot.at, take.looping)
         }
-        Ok(())
     }
 
     /// The box around everything that is shown, as seen by a camera that is
     /// turned like this.
     fn extent(&mut self, seen: Quat) -> Extent {
-        let world = &mut self.app.world;
-        // The bones of a mesh are found by their names, as when it is drawn.
-        let mut bones: HashMap<String, Mat4> = HashMap::new();
-        let mut open = VecDeque::from([self.root]);
-        let mut below = vec![self.root];
-        while let Some(next) = open.pop_front() {
-            for child in world.get::<Children>(next).into_iter().flatten() {
-                let place = world.get::<GlobalTransform>(*child);
-                if let (Some(name), Some(place)) = (world.get::<Name>(*child), place) {
-                    let name = name.as_str().to_string();
-                    bones.entry(name).or_insert_with(|| place.0);
-                }
-                open.push_back(*child);
-                below.push(*child);
-            }
-        }
+        let world = &self.app.world;
+        let mut open = vec![self.stand];
         let back = Mat4::from_quat(seen.inverse());
         let meshes = world.resource::<Assets<Mesh>>();
         let mut extent = NOTHING;
         let mut include = |point: Vec3| extent = both(extent, (point, point));
-        for entity in below {
-            let shown = world.get::<MeshRenderer>(entity);
-            let (Some(shown), Some(place)) = (shown, world.get::<GlobalTransform>(entity)) else {
-                continue;
-            };
-            let Some(mesh) = meshes.get(shown.mesh) else {
+        while let Some(entity) = open.pop() {
+            open.extend(world.get::<Children>(entity).into_iter().flatten());
+            let Some(place) = world.get::<GlobalTransform>(entity) else {
                 continue;
             };
             let place = back * place.0;
+            if let Some(sprite) = world.get::<Sprite>(entity) {
+                let half = sprite.size * 0.5;
+                for corner in [half, -half, half.with_x(-half.x), half.with_y(-half.y)] {
+                    include(place.transform_point3(corner.extend(0.0)));
+                }
+            }
+            if let Some(tiles) = world.get::<TileBlock>(entity) {
+                let (low, high) = (tiles.low.as_vec2(), tiles.high.as_vec2());
+                for corner in [low, high, low.with_x(high.x), low.with_y(high.y)] {
+                    include(place.transform_point3((corner * tiles.size).extend(0.0)));
+                }
+            }
+            let shown = world.get::<MeshRenderer>(entity);
+            let Some(mesh) = shown.and_then(|shown| meshes.get(shown.mesh)) else {
+                continue;
+            };
             let Some(skin) = &mesh.skin else {
                 for vertex in &mesh.vertices {
                     include(place.transform_point3(vertex.position.into()));
                 }
                 continue;
             };
+            let first = skin.bones.first().map_or("", |bone| &bone.name);
+            let bones = bones_of(world, entity, first);
             let moved = skin.bones.iter().map(|bone| match bones.get(&bone.name) {
                 Some(at) => back * *at * bone.bind,
                 None => place,
@@ -386,7 +527,7 @@ impl Subject {
         };
         // Moving things keep their middle, so that they turn and run on the
         // spot. Everything gets an empty edge, which keeps neighbors apart.
-        let moves = !matches!(recipe.show, Show::Still);
+        let moves = recipe.moves();
         let (middle, across) = match moves {
             true => (0.0, low.x.abs().max(high.x.abs())),
             false => ((low.x + high.x) * 0.5, (high.x - low.x) * 0.5),
@@ -430,13 +571,18 @@ impl Subject {
         let height = size.1 as f32 / frame.sharpness;
         let seen = seen_from(recipe);
         // The lower edges of the photograph and of the picture are the same.
-        let center = Vec3::new(frame.foot.x, frame.foot.y + height * 0.5, 0.0);
+        let away = meters.max_element().max(0.1) * AWAY;
+        let center = Vec3::new(frame.foot.x, frame.foot.y + height * 0.5, away);
         let world = &mut self.app.world;
         let place = Transform::from_translation(seen * center).with_rotation(seen);
         *world.get_mut::<Transform>(self.camera).unwrap() = place;
         *world.get_mut::<Camera>(self.camera).unwrap() = Camera::orthographic(height);
         self.app.update_transforms();
         let world = &mut self.app.world;
+        // However far away, nothing is shown in its simple shape.
+        for mut simple in world.query::<&mut LowPoly>().iter_mut(world) {
+            simple.distance = 0.0;
+        }
         let mut colors = match recipe.shade {
             shade if shade > 0.0 => cut_out(renderer, world, self.camera, size),
             _ => RgbaImage::new(size.0, size.1),
@@ -465,6 +611,41 @@ impl Subject {
         let normals = normals(renderer, world, self.camera, size);
         Ok(Photo { colors, normals })
     }
+}
+
+/// Where the bones of a mesh are, by their names, as when it is drawn: they are
+/// below its closest parent that has them.
+fn bones_of(world: &World, mesh: Entity, first: &str) -> HashMap<String, Mat4> {
+    let above = |entity: &Entity| world.get::<ChildOf>(*entity).map(ChildOf::parent);
+    let mut bones: HashMap<String, Mat4> = HashMap::new();
+    for parent in std::iter::successors(above(&mesh), above) {
+        bones.clear();
+        let mut open = VecDeque::from([parent]);
+        while let Some(next) = open.pop_front() {
+            for child in world.get::<Children>(next).into_iter().flatten() {
+                let place = world.get::<GlobalTransform>(*child);
+                if let (Some(name), Some(place)) = (world.get::<Name>(*child), place) {
+                    let name = name.as_str().to_string();
+                    bones.entry(name).or_insert_with(|| place.0);
+                }
+                open.push_back(*child);
+            }
+        }
+        if bones.contains_key(first) {
+            break;
+        }
+    }
+    bones
+}
+
+/// How a model stands when nobody said it: idle, if it knows that.
+fn standing(world: &World, model: &str) -> Option<String> {
+    let clips = world.resource::<Assets<AnimationClip>>();
+    let start = format!("{model}#");
+    let names = clips.names().into_iter();
+    let mut own = names.filter_map(|name| name.strip_prefix(&start));
+    own.find(|name| name.to_lowercase().contains("idle"))
+        .map(String::from)
 }
 
 fn seen_from(recipe: &SpriteRecipe) -> Quat {
@@ -502,10 +683,11 @@ fn develop(
     frame: &Frame,
     photos: Vec<Photo>,
     clips: Vec<SpriteClip>,
+    palette: Option<&[Color]>,
 ) -> Result<Pictures, String> {
     let step = frame.sharpness / frame.grid;
     let (mut left, mut right, mut top) = (frame.size.0, 0, 0);
-    let moves = !matches!(recipe.show, Show::Still);
+    let moves = recipe.moves();
     for photo in &photos {
         let (width, height) = photo.colors.dimensions();
         // The picture lies in the middle of the photograph.
@@ -519,7 +701,7 @@ fn develop(
         }
     }
     if left > right {
-        return Err("Nothing can be seen of the model from here.".into());
+        return Err("Nothing can be seen of it from here.".into());
     }
     let last = frame.size.0 - 1;
     let right = right.min(last);
@@ -532,6 +714,8 @@ fn develop(
     let columns = frame.size.0 - spare_left - spare_right;
     let rows = (top + 1).min(frame.size.1);
     let size = Vec2::new(columns as f32, rows as f32) / frame.grid;
+    let aside = (spare_left as f32 - spare_right as f32) * 0.5 / frame.grid;
+    let middle = frame.foot + Vec2::new(aside, size.y * 0.5);
 
     let scale = frame.sharpness / frame.grid;
     let area = |photo: &RgbaImage, half: f32| {
@@ -633,7 +817,7 @@ fn develop(
         let colors: Vec<Sheet> = shrunk.iter().map(|(colors, _)| small(colors)).collect();
         // What is cut off goes on below, so there is no line.
         let lines = [true, true, true, recipe.cut <= 0.0];
-        let colors = pixels::draw(&colors, &recipe.pixel_art, lines);
+        let colors = pixels::draw(&colors, &recipe.pixel_art, palette, lines);
         let bumps = shrunk
             .iter()
             .map(|(_, bumps)| directions(&small(bumps), false));
@@ -649,6 +833,7 @@ fn develop(
         rows: down,
         count,
         size,
+        origin: -middle,
         own_height: 0.0,
         clips,
     })

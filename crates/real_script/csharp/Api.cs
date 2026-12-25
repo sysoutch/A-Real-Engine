@@ -605,6 +605,9 @@ public sealed class Entity : IEquatable<Entity>
     /// <summary>Changes to an animation of the object or of what belongs to it. Does nothing if it is playing already.</summary>
     public void Play(string animation, float? fade = null, float? speed = null, bool? loop = null, bool? restart = null) =>
         Method("play", animation, Engine.Options(("fade", fade), ("speed", speed), ("loop", loop), ("restart", restart)));
+    /// <summary>Changes to the pictures of an animation that look to where the object goes, for sprites made with 4 or 8 sides: <c>PlayToward("run", 1, 0)</c> plays "run right". With 0, 0 it keeps looking to the same side.</summary>
+    public void PlayToward(string animation, float x, float y, float? speed = null) =>
+        Method("play_toward", animation, x, y, Engine.Options(("speed", speed)));
     /// <summary>Plays an animation on top of the current one. <paramref name="part"/> limits it to a part of the model.</summary>
     public void PlayOver(string animation, string part = null, float? fade = null, float? speed = null, bool? loop = null) =>
         Method("play_over", animation, Engine.Options(("part", part), ("fade", fade), ("speed", speed), ("loop", loop)));
