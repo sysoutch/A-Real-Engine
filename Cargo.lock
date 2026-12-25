@@ -3380,6 +3380,7 @@ dependencies = [
  "real_script",
  "real_sprites",
  "real_terrain",
+ "real_tiles",
  "real_ui",
  "real_vehicles",
  "rfd",
@@ -3512,6 +3513,7 @@ dependencies = [
  "real_scene",
  "real_script",
  "real_terrain",
+ "real_tiles",
  "real_ui",
  "real_vehicles",
  "ron",
@@ -3581,6 +3583,19 @@ dependencies = [
  "real_engine",
  "serde",
  "web-time",
+]
+
+[[package]]
+name = "real_tiles"
+version = "0.4.1"
+dependencies = [
+ "bevy_ecs",
+ "image",
+ "log",
+ "pollster",
+ "real_engine",
+ "ron",
+ "serde",
 ]
 
 [[package]]

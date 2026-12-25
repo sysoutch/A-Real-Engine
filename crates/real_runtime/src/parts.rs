@@ -49,6 +49,7 @@ pub fn only_in_models(files: &Files, parts: &Files) -> Vec<String> {
                     | AssetKind::Sound
                     | AssetKind::Font
                     | AssetKind::Terrain
+                    | AssetKind::Tilemap
             )
         );
         if is_text && !find_names(&String::from_utf8_lossy(bytes), &images, &mut used) {

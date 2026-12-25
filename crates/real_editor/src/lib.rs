@@ -48,6 +48,7 @@ mod templates;
 mod tests;
 mod theme;
 mod thumbs;
+mod tiles;
 mod updates;
 mod urage;
 mod via;

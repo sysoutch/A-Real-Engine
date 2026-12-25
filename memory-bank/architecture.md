@@ -13,6 +13,7 @@
 | `real_scene` | Component registry, RON scenes, prefabs |
 | `real_script` | Script API, Lua, JavaScript, C#, the `Scripts` component |
 | `real_terrain` | Ground made of volume: shape, brushes, meshes, grass on it, its files |
+| `real_tiles` | 2D levels painted with tiles: maps, tilesets, edges by neighbors, solid shapes |
 | `real_melt` | Things that melt: heat in a small grid, the meshes of craters and holes |
 | `real_ui` | Text, layout and input of game interfaces; writes `Overlay` every frame |
 | `real_sprites` | Turns 3D models into pictures: photos, normal maps, pixel art. Not on the web |
@@ -31,6 +32,13 @@ saved and undone. `Live` is a world that follows it, so systems never write back
 Undo keeps whole documents, which share unchanged parts. Playing uses a second
 `Live` that is thrown away on stop. The inspector is built from the component
 registry, so a registered component needs no editor code.
+
+Tiles: a `Tilemap` shows a map (`levels/x.tilemap.ron`, rows of signs) with a tileset
+(`tiles/x.tileset.ron`). `real_tiles` puts all pictures of a tileset into one image with a cell per
+shape (`looks.rs`), and cuts each layer into blocks of 64 by 64 tiles. A block is one rectangle: an image
+of 64 by 64 pixels says which cell is where, and `fs_tiles` in `shader.wgsl` looks it up, so there are no edges
+between tiles for lines to show at. `solids.rs` joins solid tiles into large shapes for the
+physics and for 2D shadows. Scripts change a copy, never the file.
 
 Melting: `real_melt` keeps heat and rock in a grid per object (`heat.rs`, `body.rs`),
 only made at the first hit, and works on blocks that are hot. Until rock is gone the

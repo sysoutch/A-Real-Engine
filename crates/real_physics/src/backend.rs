@@ -18,19 +18,20 @@ use super::rapier::parry::query::{
 };
 use super::rapier::prelude::{
     ActiveCollisionTypes, ActiveEvents, ActiveHooks, Collider as RapierCollider, ColliderBuilder,
-    ColliderHandle, ColliderSet, CollisionEvent, ContactManifold, ContactPair, EventHandler,
-    GenericJoint, GenericJointBuilder, Group, ImpulseJointHandle, InteractionGroups,
-    InteractionTestMode, JointAxesMask, JointAxis, LockedAxes, MotorModel, PhysicsWorld,
-    QueryFilter, QueryFilterFlags, QueryPipeline, Ray, RigidBody as RapierBody,
-    RigidBodyActivation, RigidBodyBuilder, RigidBodyHandle, RigidBodySet, RigidBodyType, Shape,
-    SharedShape, SoftBodySet, SoftBodyTearEvent,
+    ColliderHandle, ColliderSet, CollisionEvent, ContactManifold, ContactModificationContext,
+    ContactPair, EventHandler, GenericJoint, GenericJointBuilder, Group, ImpulseJointHandle,
+    InteractionGroups, InteractionTestMode, JointAxesMask, JointAxis, LockedAxes, MotorModel,
+    PhysicsHooks, PhysicsWorld, QueryFilter, QueryFilterFlags, QueryPipeline, Ray,
+    RigidBody as RapierBody, RigidBodyActivation, RigidBodyBuilder, RigidBodyHandle, RigidBodySet,
+    RigidBodyType, Shape, SharedShape, SoftBodySet, SoftBodyTearEvent,
 };
 use super::{
-    angular, angular3, cuboid, inertia, joint_rotation, mesh, pose, pose3, turn_about, vector,
-    vector3, walk, DIMENSION, VALID_AXES,
+    angular, angular3, cast, cells, contact, cuboid, inertia, joint_rotation, mesh, pose, pose3,
+    smooth, turn_about, vector, vector3, walk, Grids, DIMENSION, VALID_AXES,
 };
 use crate::components::{BodyKind, Collider, ColliderShape, Dimension, RigidBody, Velocity};
 use crate::events::{CollisionStarted, CollisionStopped, Contact, TriggerStarted, TriggerStopped};
+use crate::grid::Grid;
 use crate::joint::{Joint, JointKind, JointMotor};
 use crate::query::{BodyMass, PhysicsFilter, PhysicsHit};
 use crate::systems::{Ecs, Placement};
@@ -185,6 +186,8 @@ pub(crate) struct Simulation {
     colliders: EntityHashMap<ColliderEntry>,
     joints: EntityHashMap<JointEntry>,
     owners: HashMap<ColliderHandle, Owner>,
+    /// Colliders that are made of places of a grid.
+    grids: Grids,
     /// Colliders to forget once the step has reported their last events.
     removed: Vec<ColliderHandle>,
     /// Colliders and bodies whose place in the query tree is out of date.
@@ -287,7 +290,8 @@ impl Simulation {
             }
         }
         let collector = Collector::default();
-        self.world.step_with_events(&(), &collector);
+        self.world
+            .step_with_events(&Hooks { grids: &self.grids }, &collector);
         for (entity, ..) in self.pushes.drain(..) {
             if let Some(entry) = self.bodies.get(&entity) {
                 let body = &mut self.world.bodies[entry.handle];
@@ -553,6 +557,9 @@ impl Simulation {
                         entry.pose = local_pose;
                         entry.scale = scale;
                         self.owners.insert(handle, owner(entity, body, collider));
+                        if reshape {
+                            self.sync_grid(handle, &collider.shape, scale);
+                        }
                         self.moved_colliders.push(handle);
                         self.reweigh.push(body);
                         return;
@@ -572,6 +579,7 @@ impl Simulation {
         match handle {
             Some(handle) => {
                 self.owners.insert(handle, owner(entity, body, collider));
+                self.sync_grid(handle, &collider.shape, scale);
                 self.moved_colliders.push(handle);
                 self.reweigh.push(body);
             }
@@ -589,6 +597,13 @@ impl Simulation {
         );
     }
 
+    fn sync_grid(&mut self, handle: ColliderHandle, shape: &ColliderShape, scale: Vec3) {
+        match grid(shape, scale) {
+            Some(grid) => self.grids.insert(handle, grid),
+            None => self.grids.remove(&handle),
+        };
+    }
+
     fn remove_collider(&mut self, entity: Entity) {
         let Some(handle) = self
             .colliders
@@ -598,6 +613,7 @@ impl Simulation {
             return;
         };
         self.world.remove_collider(handle);
+        self.grids.remove(&handle);
         self.removed.push(handle);
         if let Some(owner) = self.owners.get(&handle) {
             self.reweigh.push(owner.body);
@@ -861,6 +877,13 @@ impl Simulation {
             .find(|collider| !collider.is_sensor())?;
         let shape = collider.shared_shape().clone();
         let start = *collider.position();
+        let standing_on = entry.ground;
+        let holds = |handle: ColliderHandle, other: &RapierCollider| {
+            !is_one_way(other)
+                || !settings.fall_through
+                    && (standing_on == Some(handle)
+                        || is_above(&*shape, &start, other, &world.bodies))
+        };
         let filter = QueryFilter::new()
             .exclude_rigid_body(entry.handle)
             .exclude_sensors()
@@ -903,25 +926,34 @@ impl Simulation {
             let (now, next) = (*body.position(), coming(body, dt)?);
             Some((handle, now, next))
         });
-        let queries = world.query_pipeline_with_filter(filter);
+        let queries = world.query_pipeline_with_filter(filter.predicate(&holds));
         let (mut carry, mut carried) = (Vector::ZERO, Vector::ZERO);
         let mut turn = Quat::IDENTITY;
         if let Some((handle, now, next)) = &ride {
             carry = shift_at(now, next, feet);
             turn = turn_about(next.rotation * now.rotation.inverse(), up);
-            carried = shove(&queries, *handle, &*shape, &start, carry, skin);
+            carried = shove(&queries, &self.grids, *handle, &*shape, &start, carry, skin);
         }
         let ground_velocity = vector3(carry) / dt;
 
         let from = Pose::from_translation(carried) * start;
         let flattest = settings.max_slope.cos();
-        let freed = unstick(&queries, &*shape, &from, vector(up), flattest, skin);
+        let freed = unstick(
+            &queries,
+            &self.grids,
+            &*shape,
+            &from,
+            vector(up),
+            flattest,
+            skin,
+        );
         let from = Pose::from_translation(freed) * from;
 
         let mut hits = Vec::new();
         let walked = walk(
             &controller,
             &queries,
+            &self.grids,
             &*shape,
             &from,
             vector((wanted + entry.drift) * dt),
@@ -1148,14 +1180,24 @@ impl Simulation {
             else {
                 continue;
             };
+            let solid = |_: ColliderHandle, other: &RapierCollider| !is_one_way(other);
             let filter = QueryFilter::new()
                 .exclude_rigid_body(entry.handle)
                 .exclude_sensors()
-                .groups(collider.collision_groups());
+                .groups(collider.collision_groups())
+                .predicate(&solid);
             let queries = world.query_pipeline_with_filter(filter);
             let shape = collider.shape();
             let start = collider.position();
-            let way = shove(&queries, rider.ground, shape, start, missing, rider.skin);
+            let way = shove(
+                &queries,
+                &self.grids,
+                rider.ground,
+                shape,
+                start,
+                missing,
+                rider.skin,
+            );
             let place = Pose::from_translation(way) * place;
             world.bodies[entry.handle].set_position(place, false);
             self.moved_bodies.push(entry.handle);
@@ -1594,6 +1636,10 @@ fn apply_collider_settings(target: &mut RapierCollider, collider: &Collider) {
         Group::from(collider.layers.mask),
         InteractionTestMode::And,
     ));
+    target.user_data = if collider.one_way { ONE_WAY } else { 0 };
+    if collider.one_way || matches!(collider.shape, ColliderShape::Cells { .. }) {
+        target.set_active_hooks(ActiveHooks::MODIFY_SOLVER_CONTACTS);
+    }
     target.set_active_events(ActiveEvents::COLLISION_EVENTS);
     // Level triggers have to notice characters and moving platforms.
     target.set_active_collision_types(if collider.sensor {
@@ -1601,6 +1647,73 @@ fn apply_collider_settings(target: &mut RapierCollider, collider: &Collider) {
     } else {
         ActiveCollisionTypes::default()
     });
+}
+
+/// Marks colliders that hold up only what comes from above.
+const ONE_WAY: u128 = 1;
+/// So far below the top of one, figures still get onto it.
+const LEDGE_REACH: f32 = 0.05;
+/// Things lie on one as long as it is not steeper than this, in radians.
+const LEDGE_SLOPE: f32 = 0.8;
+
+fn is_one_way(collider: &RapierCollider) -> bool {
+    collider.user_data & ONE_WAY != 0
+}
+
+/// Whether a figure is above something that it could have come up through.
+fn is_above(
+    shape: &dyn Shape,
+    place: &Pose,
+    ledge: &RapierCollider,
+    bodies: &RigidBodySet,
+) -> bool {
+    let feet = shape.compute_aabb(&ledge.position().inv_mul(place)).mins.y;
+    let top = ledge.shape().compute_local_aabb().maxs.y;
+    // One that comes up from below takes figures along.
+    let body = ledge.parent().and_then(|body| bodies.get(body));
+    let lift = body.map_or(0.0, |body| {
+        let way = body.next_position().translation - body.position().translation;
+        (ledge.position().rotation.inverse() * way).y.max(0.0)
+    });
+    feet >= top - LEDGE_REACH - lift
+}
+
+/// Lets things through what holds up only what comes from above, and over the
+/// edges inside of grids.
+struct Hooks<'a> {
+    grids: &'a Grids,
+}
+
+impl PhysicsHooks for Hooks<'_> {
+    fn modify_solver_contacts(&self, context: &mut ContactModificationContext) {
+        smooth(context, self.grids);
+        let find = |handle| context.colliders.get(handle);
+        let (Some(a), Some(b)) = (find(context.collider1), find(context.collider2)) else {
+            return;
+        };
+        let up = vector(Vec3::Y);
+        let way = if is_one_way(a) {
+            up
+        } else if is_one_way(b) {
+            // Seen from the other one, it is the way down.
+            a.position().rotation.inverse() * (b.position().rotation * -up)
+        } else {
+            return;
+        };
+        context.update_as_oneway_platform(way, LEDGE_SLOPE);
+    }
+}
+
+fn grid(shape: &ColliderShape, scale: Vec3) -> Option<Grid> {
+    let ColliderShape::Cells {
+        cells,
+        border,
+        size,
+    } = shape
+    else {
+        return None;
+    };
+    Grid::new(cells, border, *size * scale.truncate())
 }
 
 fn build_shape(shape: &ColliderShape, scale: Vec3) -> Option<SharedShape> {
@@ -1641,6 +1754,16 @@ fn build_shape(shape: &ColliderShape, scale: Vec3) -> Option<SharedShape> {
             let vertices = points(vertices)?;
             usable.then(|| mesh(vertices, indices.clone())).flatten()
         }
+        ColliderShape::Parts { parts } => {
+            let needed = if DIMENSION == Dimension::D2 { 3 } else { 4 };
+            let hulls = parts.iter().filter_map(|part| {
+                let hull = points(part).filter(|hull| hull.len() >= needed)?;
+                Some((Pose::default(), SharedShape::convex_hull(&hull)?))
+            });
+            let hulls: Vec<_> = hulls.collect();
+            (!hulls.is_empty()).then(|| SharedShape::compound(hulls))
+        }
+        ColliderShape::Cells { .. } => cells(&grid(shape, scale)?),
     }
 }
 
@@ -1807,13 +1930,17 @@ fn update_tree(world: &mut PhysicsWorld, handle: ColliderHandle) {
 /// stops it, except for the thing itself and what can be pushed.
 fn shove(
     queries: &QueryPipeline,
+    grids: &Grids,
     by: RigidBodyHandle,
     shape: &dyn Shape,
     start: &Pose,
     way: Vector,
     skin: f32,
 ) -> Vector {
-    let others = |_: ColliderHandle, collider: &RapierCollider| collider.parent() != Some(by);
+    let known = queries.filter.predicate;
+    let others = |handle: ColliderHandle, collider: &RapierCollider| {
+        collider.parent() != Some(by) && known.is_none_or(|known| known(handle, collider))
+    };
     let mut filter = queries.filter.predicate(&others);
     filter.flags |= QueryFilterFlags::EXCLUDE_DYNAMIC;
     let queries = queries.with_filter(filter);
@@ -1832,7 +1959,7 @@ fn shove(
             max_time_of_impact: distance,
             compute_impact_geometry_on_penetration: true,
         };
-        let Some((_, hit)) = queries.cast_shape(&place, direction, shape, options) else {
+        let Some((_, hit)) = cast(&queries, grids, &place, direction, shape, options) else {
             done += left;
             break;
         };
@@ -1846,22 +1973,19 @@ fn shove(
     // Casts that begin very close to something can miss it.
     let end = Pose::from_translation(done) * *start;
     if done != Vector::ZERO
-        && is_inside(&queries, shape, &end)
-        && !is_inside(&queries, shape, start)
+        && is_inside(&queries, grids, shape, &end)
+        && !is_inside(&queries, grids, shape, start)
     {
         return Vector::ZERO;
     }
     done
 }
 
-fn is_inside(queries: &QueryPipeline, shape: &dyn Shape, place: &Pose) -> bool {
+fn is_inside(queries: &QueryPipeline, grids: &Grids, shape: &dyn Shape, place: &Pose) -> bool {
     let near = queries.intersect_aabb_conservative(shape.compute_aabb(place));
-    near.into_iter().any(|(_, collider)| {
-        let relative = place.inv_mul(collider.position());
-        let contact = queries
-            .dispatcher
-            .contact(&relative, shape, collider.shape(), 0.0);
-        matches!(contact, Ok(Some(contact)) if contact.dist < -1.0e-3)
+    near.into_iter().any(|other| {
+        let contact = contact(queries, grids, (shape, place), other, 0.0);
+        contact.is_some_and(|contact| contact.dist < -1.0e-3)
     })
 }
 
@@ -1869,6 +1993,7 @@ fn is_inside(queries: &QueryPipeline, shape: &dyn Shape, place: &Pose) -> bool {
 /// moves towards it.
 fn unstick(
     queries: &QueryPipeline,
+    grids: &Grids,
     shape: &dyn Shape,
     start: &Pose,
     up: Vector,
@@ -1882,7 +2007,7 @@ fn unstick(
         let mut freed = false;
         let place = Pose::from_translation(done) * *start;
         let aabb = shape.compute_aabb(&place).loosened(skin);
-        for (_, collider) in queries.intersect_aabb_conservative(aabb) {
+        for (other, collider) in queries.intersect_aabb_conservative(aabb) {
             let Some((handle, body)) = collider
                 .parent()
                 .and_then(|handle| Some((handle, queries.bodies.get(handle)?)))
@@ -1896,11 +2021,10 @@ fn unstick(
             let moves = body.is_kinematic() && body.next_position() != body.position();
             let gap = if moves { skin - 1.0e-4 } else { -1.0e-5 };
             let place = Pose::from_translation(done) * *start;
-            let relative = place.inv_mul(collider.position());
-            let contact = queries
-                .dispatcher
-                .contact(&relative, shape, collider.shape(), skin);
-            let Ok(Some(contact)) = contact else { continue };
+            let other = (other, collider);
+            let Some(contact) = contact(queries, grids, (shape, &place), other, skin) else {
+                continue;
+            };
             if contact.dist >= gap {
                 continue;
             }
@@ -1913,7 +2037,7 @@ fn unstick(
             } else {
                 normal * push
             };
-            let way = shove(queries, handle, shape, &place, way, skin);
+            let way = shove(queries, grids, handle, shape, &place, way, skin);
             let length = way.length();
             if length > 1.0e-6 {
                 most -= length;

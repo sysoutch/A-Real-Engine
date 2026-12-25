@@ -217,6 +217,8 @@ pub(super) enum Pipeline {
         mirrored: bool,
     },
     Sprite,
+    /// A block of a map, see [`TileBlock`](super::TileBlock).
+    Tiles,
     Billboard {
         additive: bool,
     },
@@ -291,6 +293,7 @@ impl Pipeline {
         match self {
             Self::Mesh(look) => look.view == ViewMode::Material,
             Self::Sprite
+            | Self::Tiles
             | Self::Outline { .. }
             | Self::Billboard { .. }
             | Self::Sky
@@ -1056,6 +1059,7 @@ impl Pipelines {
                 (&self.main, buffers, vertex, Some("fs_outline"))
             }
             Pipeline::Sprite => (&self.main, Buffers::Sprite, "vs_sprite", Some("fs_sprite")),
+            Pipeline::Tiles => (&self.main, Buffers::Sprite, "vs_tiles", Some("fs_tiles")),
             Pipeline::Billboard { .. } => (
                 &self.main,
                 Buffers::Sprite,
@@ -1243,9 +1247,11 @@ impl Pipelines {
         let blend = match pipeline {
             Pipeline::Mesh(look) if look.blend == Blend::Alpha => Some(alpha),
             Pipeline::Billboard { additive: true } => Some(additive),
-            Pipeline::Sprite | Pipeline::Billboard { .. } | Pipeline::Lines | Pipeline::Seams => {
-                Some(alpha)
-            }
+            Pipeline::Sprite
+            | Pipeline::Tiles
+            | Pipeline::Billboard { .. }
+            | Pipeline::Lines
+            | Pipeline::Seams => Some(alpha),
             _ => None,
         };
         let light = light && pipeline.is_in_scene();
@@ -1263,7 +1269,10 @@ impl Pipelines {
         };
         let is_picture = match pipeline {
             Pipeline::Mesh(look) => look.picture,
-            Pipeline::Sprite | Pipeline::Billboard { additive: false } | Pipeline::Lines => true,
+            Pipeline::Sprite
+            | Pipeline::Tiles
+            | Pipeline::Billboard { additive: false }
+            | Pipeline::Lines => true,
             _ => false,
         };
         let solid = blend.is_none();
@@ -1335,9 +1344,10 @@ impl Pipelines {
                     | Pipeline::Shadow { .. }
                     | Pipeline::Depth { .. }
                     | Pipeline::OwnDepth { .. } => wgpu::CompareFunction::Less,
-                    Pipeline::Sprite | Pipeline::Billboard { .. } | Pipeline::Lines => {
-                        wgpu::CompareFunction::LessEqual
-                    }
+                    Pipeline::Sprite
+                    | Pipeline::Tiles
+                    | Pipeline::Billboard { .. }
+                    | Pipeline::Lines => wgpu::CompareFunction::LessEqual,
                     _ => wgpu::CompareFunction::Always,
                 }),
                 stencil: Default::default(),

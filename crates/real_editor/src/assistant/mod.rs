@@ -13,6 +13,7 @@ pub(crate) mod ron_text;
 mod sight;
 mod sprites;
 mod terrain;
+mod tiles;
 mod tools;
 
 #[cfg(test)]

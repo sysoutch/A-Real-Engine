@@ -85,6 +85,22 @@ pub struct Shadow2d {
     pub round: bool,
 }
 
+/// One part of [`Shades2d`]: a box, or a triangle if it is only `half`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Shade2d {
+    pub corner: Vec2,
+    /// From the corner to the next ones.
+    pub right: Vec2,
+    pub up: Vec2,
+    pub half: bool,
+}
+
+/// Many things on one entity that cast shadows like a [`Shadow2d`], such as the
+/// ground of a level.
+#[derive(Component, Debug, Clone, PartialEq, Default)]
+#[require(Transform)]
+pub struct Shades2d(pub std::sync::Arc<Vec<Shade2d>>);
+
 /// Directions on the pictures of sprites, for [`Light2d`]: which image belongs
 /// to which.
 #[derive(Resource, Debug, Clone, Default)]
@@ -139,6 +155,56 @@ pub(super) struct Blocker {
     inverse: Mat4,
     corners: [Vec2; 4],
     round: bool,
+    /// Only the triangle at its left lower corner.
+    half: bool,
+}
+
+/// [`Shades2d`] with the circle around all of them.
+struct Shades {
+    matrix: Mat4,
+    middle: Vec2,
+    reach: f32,
+    all: std::sync::Arc<Vec<Shade2d>>,
+}
+
+impl Shades {
+    fn new(shades: &Shades2d, matrix: Mat4) -> Option<Self> {
+        let corners = shades.0.iter().flat_map(|shade| {
+            let Shade2d {
+                corner, right, up, ..
+            } = *shade;
+            [corner, corner + right, corner + up, corner + right + up]
+        });
+        let low = corners.clone().reduce(Vec2::min)?;
+        let high = corners.reduce(Vec2::max)?;
+        let half = (high - low) * 0.5;
+        let long = |axis: Vec4| axis.truncate().length();
+        let middle = matrix.transform_point3((low + half).extend(0.0));
+        Some(Self {
+            matrix,
+            middle: middle.truncate(),
+            reach: half.length() * long(matrix.x_axis).max(long(matrix.y_axis)),
+            all: shades.0.clone(),
+        })
+    }
+
+    fn near(&self, place: Vec2, reach: f32) -> impl Iterator<Item = Blocker> + '_ {
+        let is_near = self.middle.distance(place) < reach + self.reach;
+        let all = if is_near { &self.all[..] } else { &[] };
+        all.iter()
+            .filter_map(|shade| {
+                let half = (shade.right.extend(0.0) * 0.5, shade.up.extend(0.0) * 0.5);
+                let middle = shade.corner.extend(0.0) + half.0 + half.1;
+                let own = Mat4::from_cols(
+                    half.0.extend(0.0),
+                    half.1.extend(0.0),
+                    Vec4::Z,
+                    middle.extend(1.0),
+                );
+                Blocker::new(self.matrix * own, false, shade.half)
+            })
+            .filter(move |blocker| blocker.is_near(place, reach))
+    }
 }
 
 /// The rays of lights from the last pictures. Most lamps and walls stay where
@@ -158,6 +224,7 @@ impl KeptRays {
 pub(super) struct Lights2d {
     lights: Vec<(Light2d, Mat4)>,
     blockers: Vec<Blocker>,
+    shades: Vec<Shades>,
 }
 
 /// For one camera.
@@ -196,16 +263,19 @@ impl Lights2d {
                 let matrix = transform.0
                     * Mat4::from_translation(shadow.offset.extend(0.0))
                     * Mat4::from_scale((size * 0.5).extend(1.0));
-                let flat = matrix.x_axis.x * matrix.y_axis.y - matrix.x_axis.y * matrix.y_axis.x;
-                (flat.abs() > 1e-6 && matrix.is_finite()).then(|| Blocker {
-                    inverse: flat_inverse(matrix),
-                    corners: [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
-                        .map(|(x, y)| matrix.transform_point3(Vec3::new(x, y, 0.0)).truncate()),
-                    round: shadow.round,
-                })
+                Blocker::new(matrix, shadow.round, false)
             })
             .collect();
-        Self { lights, blockers }
+        let shades = world
+            .query::<(&Shades2d, &crate::transform::GlobalTransform)>()
+            .iter(world)
+            .filter_map(|(shades, transform)| Shades::new(shades, transform.0))
+            .collect();
+        Self {
+            lights,
+            blockers,
+            shades,
+        }
     }
 
     /// `reach` is half of what the camera sees.
@@ -264,10 +334,13 @@ impl Lights2d {
                 ),
             };
             let (place, reach) = (place.truncate(), range * 1.5);
+            let parts = self.shades.iter().flat_map(|all| all.near(place, reach));
+            let parts: Vec<Blocker> = parts.collect();
             let near: Vec<&Blocker> = self
                 .blockers
                 .iter()
                 .filter(|blocker| blocker.is_near(place, reach))
+                .chain(&parts)
                 .collect();
             let mut same = DefaultHasher::new();
             sun.hash(&mut same);
@@ -275,7 +348,7 @@ impl Lights2d {
                 number.to_bits().hash(&mut same);
             }
             for blocker in &near {
-                blocker.round.hash(&mut same);
+                (blocker.round, blocker.half).hash(&mut same);
                 bytemuck::bytes_of(&blocker.corners).hash(&mut same);
             }
             let (rays, used) = kept
@@ -366,6 +439,17 @@ fn ray(sun: bool, place: Vec2, range: f32, way: Vec2, slot: f32) -> (Vec2, Vec2)
 }
 
 impl Blocker {
+    fn new(matrix: Mat4, round: bool, half: bool) -> Option<Self> {
+        let flat = matrix.x_axis.x * matrix.y_axis.y - matrix.x_axis.y * matrix.y_axis.x;
+        (flat.abs() > 1e-6 && matrix.is_finite()).then(|| Self {
+            inverse: flat_inverse(matrix),
+            corners: [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+                .map(|(x, y)| matrix.transform_point3(Vec3::new(x, y, 0.0)).truncate()),
+            round,
+            half,
+        })
+    }
+
     /// Whether it can hold up light that goes this far.
     fn is_near(&self, place: Vec2, reach: f32) -> bool {
         let nearest = self.corners.map(|corner| corner.distance(place));
@@ -394,6 +478,16 @@ impl Blocker {
             let (a, b) = ((-1.0 - from) / along, (1.0 - from) / along);
             enter = enter.max(a.min(b));
             leave = leave.min(a.max(b));
+        }
+        if self.half {
+            // The side from one corner to the other: x + y is 0 there.
+            let (from, along) = (from.x + from.y, along.x + along.y);
+            match along.abs() < 1e-9 {
+                true if from > 0.0 => return None,
+                true => {}
+                false if along > 0.0 => leave = leave.min(-from / along),
+                false => enter = enter.max(-from / along),
+            }
         }
         (enter <= leave).then_some((enter, leave))
     }

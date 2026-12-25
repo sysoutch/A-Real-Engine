@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use egui::Pos2;
 use real_audio::AudioSource;
+use real_engine::glam::IVec2;
 use real_engine::prelude::*;
 use real_particles::ParticleEmitter;
 use real_paths::{PathPart, Pathway};
@@ -138,6 +139,13 @@ impl Picker {
                 max: ground.high(),
             });
         }
+        if let Some((map, size)) = real_tiles::map_of(world, entity) {
+            let (low, high) = map.bounds()?;
+            return Some(Bounds {
+                min: (low.as_vec2() * size).extend(0.0),
+                max: ((high + 1).as_vec2() * size).extend(0.0),
+            });
+        }
         if let Some((size, middle)) = real_ui::text_area(world, entity) {
             return Some(Bounds {
                 min: (middle - size * 0.5).extend(0.0),
@@ -210,6 +218,17 @@ impl Picker {
             let far = bounds.max.distance(bounds.min) + local.origin.distance(bounds.min);
             let hit = ground.ray(local.origin, local.direction / length, far);
             return hit.map(|far| far / length);
+        }
+        if let Some((map, size)) = real_tiles::map_of(world, entity) {
+            // Only where a tile is.
+            let shown = map.layers.iter().filter(|layer| layer.shown);
+            let hits = shown.filter_map(|layer| {
+                let at = local.plane(Vec3::Z * layer.z, Vec3::Z)?;
+                let place = (at.truncate() / size).floor().as_ivec2();
+                let far = (at - local.origin).length() / local.direction.length().max(1e-9);
+                (!layer.get(place).is_empty()).then_some(far)
+            });
+            return hits.min_by(f32::total_cmp);
         }
         match world.get::<MeshRenderer>(entity) {
             Some(renderer) => world
@@ -487,6 +506,34 @@ fn push_collider(lines: &mut Vec<Line>, collider: &Collider, matrix: Mat4, flat:
         ColliderShape::Convex { points } => {
             if let Some(bounds) = Bounds::around(points.iter().map(|p| *p + collider.offset)) {
                 push_box(lines, bounds.corners(matrix), SHAPE);
+            }
+        }
+        ColliderShape::Parts { parts } => {
+            for part in parts {
+                let next = part.iter().cycle().skip(1);
+                for (from, to) in part.iter().zip(next) {
+                    let place = |point: &Vec3| matrix.transform_point3(*point + collider.offset);
+                    push(lines, place(from), place(to), SHAPE);
+                }
+            }
+        }
+        ColliderShape::Cells { cells, size, .. } => {
+            let known: std::collections::HashSet<_> = cells.iter().copied().collect();
+            for cell in cells {
+                let place = |x: i32, y: i32| {
+                    let at = (*cell + IVec2::new(x, y)).as_vec2() * *size;
+                    matrix.transform_point3(at.extend(0.0) + collider.offset)
+                };
+                for (way, from, to) in [
+                    (IVec2::Y, (0, 1), (1, 1)),
+                    (IVec2::NEG_Y, (0, 0), (1, 0)),
+                    (IVec2::X, (1, 0), (1, 1)),
+                    (IVec2::NEG_X, (0, 0), (0, 1)),
+                ] {
+                    if !known.contains(&(*cell + way)) {
+                        push(lines, place(from.0, from.1), place(to.0, to.1), SHAPE);
+                    }
+                }
             }
         }
         ColliderShape::Mesh { vertices, indices } => {

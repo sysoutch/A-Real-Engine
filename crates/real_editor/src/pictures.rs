@@ -7,6 +7,7 @@ mod garage;
 mod ground;
 mod images;
 mod paths;
+mod tiles;
 mod updates;
 mod vehicles;
 
@@ -414,10 +415,15 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "panels large" => panels_tour(&mut robot, folder, &PANEL_SIZES[2..]),
         "ground" => ground::tour(&mut robot, folder, &PANEL_SIZES),
         "ground small" => ground::tour(&mut robot, folder, &PANEL_SIZES[1..2]),
+        "tiles" => tiles::tour(&mut robot, folder, &PANEL_SIZES),
+        "tiles preset" => tiles::preset(&mut robot, folder),
+        "tiles narrow" => tiles::tour(&mut robot, folder, &PANEL_SIZES[..1]),
+        "tiles small" => tiles::tour(&mut robot, folder, &PANEL_SIZES[1..2]),
+        "tiles large" => tiles::tour(&mut robot, folder, &PANEL_SIZES[2..]),
         "ground large" => ground::tour(&mut robot, folder, &PANEL_SIZES[2..]),
         _ if part.starts_with("docs") => docs::tour(&mut robot, folder, part[4..].trim()),
         _ => Err(format!(
-            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, updates, previews, phones, export, worlds, ground, paths, garage, flying, plants, prefab, sprites, urage, panels, parts, letters, shaders"
+            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, updates, previews, phones, export, worlds, ground, tiles, paths, garage, flying, plants, prefab, sprites, urage, panels, parts, letters, shaders"
         )),
     }
 }

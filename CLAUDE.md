@@ -70,6 +70,11 @@ cargo fmt --check
   `cargo run -p real_demos --example coin_rush -- --tour <folder> 390x844 "low poly" fingers`.
   `--cards <folder>` makes the pictures of its choice of levels, which go smaller
   into `games/coin_rush/images/level_N.jpg`.
+- The tiles of 2D levels: `python games/tools/tiles/build.py` draws the meadow into
+  `crates/real_editor/templates/tiles`. Every tool and state of painting:
+  `cargo run -p real_editor -- --shot <folder> tiles`, and `"tiles narrow"`, `"tiles small"`,
+  `"tiles large"` for other windows. `"tiles preset"` plays the 2D jump and run in both styles.
+  Speed of a map of 1000 by 1000: `cargo run -p real_tiles --example level -- --time`.
 - Every ready-made interface part in every state and theme:
   `cargo run -p real_demos --example interface_parts -- --tour <folder> 390x844
   fingers`. Its scene is written by `python games/tools/interface_parts/build.py`.

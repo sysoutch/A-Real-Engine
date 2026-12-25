@@ -51,13 +51,18 @@ pub struct Document {
     pub materials: BTreeMap<String, Arc<MaterialFile>>,
     /// Ground made of volume, by its file. Copies share what is the same.
     pub grounds: BTreeMap<String, Arc<Volume>>,
+    /// Levels made of tiles, and their tilesets.
+    pub levels: crate::tiles::Levels,
 }
 
 fn same<T: PartialEq>(a: &Arc<T>, b: &Arc<T>) -> bool {
     Arc::ptr_eq(a, b) || a == b
 }
 
-fn same_maps<K: PartialEq, T: PartialEq>(a: &BTreeMap<K, Arc<T>>, b: &BTreeMap<K, Arc<T>>) -> bool {
+pub fn same_maps<K: PartialEq, T: PartialEq>(
+    a: &BTreeMap<K, Arc<T>>,
+    b: &BTreeMap<K, Arc<T>>,
+) -> bool {
     a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.0 == b.0 && same(a.1, b.1))
 }
 
@@ -68,6 +73,7 @@ impl Document {
             && same_maps(&self.nodes, &other.nodes)
             && same_maps(&self.materials, &other.materials)
             && same_maps(&self.grounds, &other.grounds)
+            && self.levels.is_same(&other.levels)
     }
 
     pub fn from_scene(scene: &Scene, materials: BTreeMap<String, Arc<MaterialFile>>) -> Self {

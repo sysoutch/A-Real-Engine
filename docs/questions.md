@@ -60,7 +60,7 @@ roads that are ready to use. It is small enough to read.
 
 ## What is missing?
 
-The engine is young. There are no apps for phones, no tilemap editor and
+The engine is young. There are no apps for phones, and
 no way for characters to find a path around obstacles.
 
 ## What does the editor need?
