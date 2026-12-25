@@ -435,9 +435,12 @@ impl<'a> Build<'a> {
         mark
     }
 
-    /// The model of a crate for an object with the size of the crate.
+    /// Shows a crate for an object with the size of the crate. What is hit is the
+    /// object itself.
     pub fn crate_model(&mut self, parent: usize) {
-        let model = Object::new("Model").with_model("models/crate.glb");
+        let model = Object::new("Model")
+            .at(Vec3::NEG_Y * 0.5)
+            .part("Prop", "(kind: Crate, solid: false)");
         self.scene.add(model.inside(parent));
     }
 

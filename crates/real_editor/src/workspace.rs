@@ -127,6 +127,8 @@ pub enum Action {
     Delete,
     Focus,
     MakePrefab(Id),
+    /// Writes a thing made from numbers as a `.glb` file.
+    SaveModel(Id),
     /// Makes the parts of a prefab or model ordinary objects.
     Unpack(Id),
     /// Opens a prefab to change its own objects.
@@ -468,6 +470,8 @@ impl Workspace {
                     || name == "Meltable rock"
                     || [
                         objects::PLANTS,
+                        objects::THINGS,
+                        objects::FIGURES,
                         objects::PATHS,
                         objects::PATH_TILES,
                         objects::PATH_EDGES,
@@ -509,6 +513,12 @@ impl Workspace {
             Action::MakePrefab(id) => {
                 if let Err(error) = self.make_prefab(id, None) {
                     log::error!("could not save the prefab: {error}");
+                }
+            }
+            Action::SaveModel(id) => {
+                if let Err(problem) = self.save_model(id, None) {
+                    log::error!("could not save the model: {problem}");
+                    self.say(format!("Not saved: {problem}"));
                 }
             }
             Action::Unpack(id) => self.unpack(id),
@@ -956,6 +966,40 @@ impl Workspace {
             node.prefab = Some(name.clone());
             node.components.retain(|name, _| name == "Transform");
         });
+        self.refresh();
+        self.say(format!("Saved {name}"));
+        Ok(name)
+    }
+
+    /// Writes a thing or a figure that is made from numbers as a model, and its
+    /// simple shapes for the low-poly look beside it. The file is named after the
+    /// object, or `named`. Returns its name.
+    pub fn save_model(&mut self, id: Id, named: Option<&str>) -> Result<String, String> {
+        let node = self.document.get(id).ok_or("the object is gone")?;
+        let model: Box<dyn Fn(bool) -> real_engine::model::Model> = if let Some(prop) =
+            node.components.get("Prop")
+        {
+            let prop: real_props::Prop = prop.into_rust().map_err(|error| error.to_string())?;
+            Box::new(move |low| prop.model(low))
+        } else if let Some(figure) = node.components.get("Figure") {
+            let figure: real_props::Figure =
+                figure.into_rust().map_err(|error| error.to_string())?;
+            Box::new(move |low| figure.model(low))
+        } else {
+            return Err("only things and figures made from numbers can be saved as models".into());
+        };
+        let base = safe_name(named.unwrap_or(&node.name), "thing");
+        let name = self.free_name("models", &base, ".glb");
+        let low = name.replace(".glb", "_low.glb");
+        // All of it or nothing.
+        let files = [(&name, model(false)), (&low, model(true))];
+        for (name, model) in files {
+            let path = self.project.path(name);
+            if let Some(folder) = path.parent() {
+                std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
+            }
+            std::fs::write(&path, model.to_bytes()?).map_err(|error| error.to_string())?;
+        }
         self.refresh();
         self.say(format!("Saved {name}"));
         Ok(name)

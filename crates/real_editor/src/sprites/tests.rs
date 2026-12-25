@@ -11,8 +11,6 @@ use crate::assistant::{call, Outcome};
 use crate::pictures::Robot;
 use crate::templates::{Game, Kind, Recipe};
 
-const FIGURE: &[u8] = include_bytes!("../../templates/models/figure.glb");
-const CRATE: &[u8] = include_bytes!("../../templates/models/crate.glb");
 const FILE: &str = "sprites/hero.sprite.ron";
 
 struct Test {
@@ -35,7 +33,7 @@ impl Test {
         robot.editor.create(&folder, &recipe);
         robot.wait(2);
         let mut test = Self { robot, folder };
-        test.write("models/hero.glb", FIGURE);
+        test.write("models/hero.glb", &crate::kinds::figure_file());
         test
     }
 
@@ -136,7 +134,7 @@ fn a_sprite_follows_its_model_and_spares_the_work_of_others() {
     );
     assert!(!text.contains("SpriteAnimation"), "{text}");
     let before = std::fs::read(test.folder.join("images/hero_pixel.png")).unwrap();
-    test.write("models/hero.glb", CRATE);
+    test.write("models/hero.glb", &crate::kinds::crate_file(false));
     assert_eq!(
         test.robot.workspace().sprite_state(FILE),
         Some(&State::Outdated)

@@ -7,6 +7,7 @@
 //! a browser add `?at_once` to the address. The title of the page is the result.
 
 use real_engine::prelude::*;
+use real_props::{Prop, PropKind};
 use real_scene::Scenes;
 use web_time::Instant;
 
@@ -37,17 +38,18 @@ macro_rules! files {
     };
 }
 
-const MODELS: [(&str, &[u8]); 10] = files![
-    "rock": "../../../games/coin_rush/models/rock.glb",
-    "barrel": "../../real_engine/examples/landscape/barrel.glb",
-    "chest": "../../real_demos/models/chest.glb",
-    "ice": "../../real_engine/examples/landscape/ice_block.glb",
-    "trunk": "../../real_demos/models/trunk.glb",
-    "window": "../../real_demos/models/window.glb",
-    "ruin": "../../real_demos/models/ruin.glb",
-    "brazier": "../../real_demos/models/brazier.glb",
-    "crab": "../../real_demos/models/crab.glb",
-    "door": "../../real_demos/models/door.glb",
+/// Things that are written as model files, so that there is something to load.
+const MODELS: [(&str, PropKind); 10] = [
+    ("rock", PropKind::Rock),
+    ("barrel", PropKind::Barrel),
+    ("chest", PropKind::Chest),
+    ("ice", PropKind::IceBlock),
+    ("trunk", PropKind::Trunk),
+    ("window", PropKind::Window),
+    ("ruin", PropKind::Ruin),
+    ("brazier", PropKind::Brazier),
+    ("raft", PropKind::Raft),
+    ("door", PropKind::Door),
 ];
 const PICTURES: [(&str, &[u8]); 3] = files![
     "mountains": "../../real_demos/paintings/mountains.png",
@@ -59,7 +61,7 @@ fn project() -> Vec<(String, Vec<u8>)> {
     let scene = |objects: &str| format!("(version: 1, entities: [{CAMERA}{objects}])");
     let mut objects = String::new();
     let mut files = Vec::new();
-    for (index, (name, bytes)) in MODELS.iter().enumerate() {
+    for (index, (name, kind)) in MODELS.iter().enumerate() {
         let (x, z) = (index % 5 * 3, index / 5 * 4);
         objects += &format!(
             r#"(prefab: Some("models/{name}.glb"), components: {{
@@ -68,7 +70,11 @@ fn project() -> Vec<(String, Vec<u8>)> {
             x as f32 - 6.0,
             z as f32 - 1.0,
         );
-        files.push((format!("models/{name}.glb"), bytes.to_vec()));
+        let model = Prop::of(*kind).model(false);
+        files.push((
+            format!("models/{name}.glb"),
+            model.to_bytes().expect("a model"),
+        ));
     }
     for (index, (name, bytes)) in PICTURES.iter().enumerate() {
         objects += &format!(

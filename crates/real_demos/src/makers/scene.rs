@@ -5,11 +5,11 @@ use std::f32::consts::{PI, TAU};
 use std::sync::LazyLock;
 
 use bevy_ecs::prelude::*;
-use real_engine::model::Model;
 use real_engine::prelude::*;
 use real_paths::{PathSide, Pathway, RoadLines};
 use real_physics::{Collider, RigidBody, Teleport, Velocity};
 use real_plants::Plant;
+use real_props::{Prop, PropKind};
 
 /// How high the island is where the road goes around.
 pub const GROUND: f32 = 1.2;
@@ -529,27 +529,6 @@ pub fn change_ground(style: Res<ArtStyle>, mut grounds: Query<(&SolidLooks, &mut
     }
 }
 
-type Look = (Handle<Mesh>, Handle<Material>);
-
-fn read(world: &mut World, bytes: &[u8]) -> Look {
-    let model = Model::from_bytes(bytes).expect("a model of the demo is damaged");
-    let node = model.nodes.iter().find(|node| node.mesh.is_some());
-    let node = node.expect("the model shows something");
-    let (mesh, material) = (node.mesh.unwrap_or(0), node.material.unwrap_or(0));
-    let mut material = model.materials[material].1.clone();
-    let mut images = world.resource_mut::<Assets<Image>>();
-    let mut picture =
-        |index: Option<usize>| index.map(|index| images.add(model.images[index].1.clone()));
-    material.material.texture = picture(material.texture);
-    material.material.normal_texture = picture(material.normal_texture);
-    let mesh = model.meshes[mesh].1.clone();
-    let mesh = world.resource_mut::<Assets<Mesh>>().add(mesh);
-    let material = world
-        .resource_mut::<Assets<Material>>()
-        .add(material.material);
-    (mesh, material)
-}
-
 pub fn setup(world: &mut World) {
     let mut environment = Environment {
         fog_density: 0.0016,
@@ -891,39 +870,11 @@ pub fn tidy(world: &mut World) {
 /// Weighs little enough for a kart to push it away.
 const GOODS_WEIGH: f32 = 0.35;
 
-/// A box or a barrel around a model.
-fn solid_goods(world: &World, mesh: Handle<Mesh>, is_round: bool) -> Collider {
-    let mesh = world.resource::<Assets<Mesh>>().get(mesh);
-    let places = mesh.into_iter().flat_map(|mesh| &mesh.vertices);
-    let places = places.map(|one| Vec3::from(one.position));
-    let (low, high) = places.fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(low, high), at| {
-        (low.min(at), high.max(at))
-    });
-    let (size, middle) = (high - low, (high + low) * 0.5);
-    let shape = match is_round {
-        true => {
-            let around = (0..12).flat_map(|side| {
-                let (z, x) = (side as f32 / 12.0 * TAU).sin_cos();
-                let at = |y: f32| middle + Vec3::new(x * size.x, y * size.y, z * size.z) * 0.5;
-                [at(-1.0), at(1.0)]
-            });
-            Collider::convex(around.collect())
-        }
-        false => Collider::cuboid(size).with_offset(middle),
-    };
-    shape.with_density(GOODS_WEIGH)
-}
-
 /// Crates and barrels that wait at the pier.
 fn goods(world: &mut World) {
-    let full = read(world, include_bytes!("../../models/crate.glb"));
-    let low = read(world, include_bytes!("../../models/crate_low.glb"));
-    let crates = (full, low);
-    let full = read(world, include_bytes!("../../models/drum.glb"));
-    let low = read(world, include_bytes!("../../models/drum_low.glb"));
-    let drums = (full, low);
+    let (crates, drums) = (PropKind::Crate, PropKind::Drum);
     let deck = GROUND + 0.22;
-    for ((full, low), at, turn, size) in [
+    for (kind, at, turn, size) in [
         // Their middle is what is placed, not their bottom.
         (crates, Vec3::new(PIER + 0.8, deck + 0.35, -20.0), 0.2, 1.0),
         (
@@ -949,24 +900,36 @@ fn goods(world: &mut World) {
         (drums, Vec3::new(PIER + 2.9, GROUND + 0.5, -10.2), 2.7, 1.0),
         (drums, Vec3::new(PIER + 3.8, GROUND + 0.5, -10.0), PI, 1.0),
     ] {
-        let solid = solid_goods(world, full.0, full.0 == drums.0 .0);
+        let prop = Prop {
+            size: match kind {
+                PropKind::Drum => Vec3::new(0.68, 1.0, 0.68),
+                _ => Vec3::splat(0.7),
+            },
+            // Its collider is around its middle.
+            solid: false,
+            ..Prop::of(kind)
+        };
+        let solid = match kind {
+            PropKind::Drum => {
+                let around = (0..12).flat_map(|side| {
+                    let (z, x) = (side as f32 / 12.0 * TAU).sin_cos();
+                    let at = |y: f32| Vec3::new(x * prop.size.x, y, z * prop.size.z) * 0.5;
+                    [at(-prop.size.y), at(prop.size.y)]
+                });
+                Collider::convex(around.collect())
+            }
+            _ => Collider::cuboid(prop.size),
+        };
         let place = Transform::from_translation(at)
             .with_rotation(Quat::from_rotation_y(turn))
             .with_scale(Vec3::splat(size));
+        let below = Transform::from_xyz(0.0, -prop.size.y * 0.5, 0.0);
         world.spawn((
-            MeshRenderer {
-                mesh: full.0,
-                material: full.1,
-            },
-            LowPoly {
-                mesh: low.0,
-                material: low.1,
-                distance: 0.0,
-            },
+            children![(prop, below)],
             place,
             Loose(place),
             RigidBody::dynamic(),
-            solid,
+            solid.with_density(GOODS_WEIGH),
         ));
     }
 }

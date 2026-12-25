@@ -66,9 +66,6 @@ pub fn create(folder: &Path, recipe: &Recipe) -> Result<(), String> {
     for (name, text) in &files {
         project.write(name, text)?;
     }
-    for (name, bytes) in files::models(&files) {
-        project.write(name, bytes)?;
-    }
     // So that an assistant can work in it right away. The game is fine
     // without these files.
     if let Err(problem) = crate::assistant::set_up(folder) {

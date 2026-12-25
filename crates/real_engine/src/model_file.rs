@@ -52,7 +52,17 @@ impl Model {
         for (index, (_, mesh)) in self.meshes.iter().enumerate() {
             let node = self.nodes.iter().find(|node| node.mesh == Some(index));
             let material = node.and_then(|node| node.material);
-            meshes.push(file.mesh(&self.meshes[index].0, mesh, material));
+            let read = material.map(|material| &self.materials[material].1);
+            let pictured = read.is_none_or(|read| {
+                let all = [
+                    read.texture,
+                    read.surface_texture,
+                    read.normal_texture,
+                    read.emissive_texture,
+                ];
+                all.iter().any(Option::is_some)
+            });
+            meshes.push(file.mesh(&self.meshes[index].0, mesh, material, pictured));
             if let Some(skin) = &mesh.skin {
                 let place = |name: &str| self.nodes.iter().position(|node| node.name == name);
                 let joints: Option<Vec<usize>> =
@@ -284,7 +294,8 @@ impl File {
         self.list(bytes, FLOAT, count, shape, target)
     }
 
-    fn mesh(&mut self, name: &str, mesh: &Mesh, material: Option<usize>) -> Value {
+    /// Without pictures, nobody needs to know where they would be.
+    fn mesh(&mut self, name: &str, mesh: &Mesh, material: Option<usize>, pictured: bool) -> Value {
         let vertices = &mesh.vertices;
         let count = vertices.len();
         let places = || vertices.iter().map(|vertex| Vec3::from(vertex.position));
@@ -301,7 +312,7 @@ impl File {
         let normals = vertices.iter().flat_map(|vertex| vertex.normal);
         let normal = self.floats(normals, count, "VEC3", CORNERS);
         let mut corners = json!({"POSITION": place, "NORMAL": normal});
-        if vertices.iter().any(|vertex| vertex.uv != [0.0; 2]) {
+        if pictured && vertices.iter().any(|vertex| vertex.uv != [0.0; 2]) {
             let places = vertices.iter().flat_map(|vertex| vertex.uv);
             corners["TEXCOORD_0"] = json!(self.floats(places, count, "VEC2", CORNERS));
         }

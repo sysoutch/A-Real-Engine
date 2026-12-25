@@ -2,8 +2,9 @@
 
 use egui::{Color32, DragValue, RichText, Ui};
 use real_engine::prelude::*;
+use real_props::{Figure, FigureKind, Prop, PropKind};
 use real_runtime::MaterialFile;
-use real_scene::{Choices, Hint, Registry, Value};
+use real_scene::{Choices, Hint, RawValue, Registry, Value};
 
 use crate::icons;
 use crate::theme::*;
@@ -37,6 +38,68 @@ pub struct Fields<'a> {
     pub angles: &'a mut Angles,
     /// Tells the same field of different entities apart.
     pub owner: u64,
+}
+
+/// Things and figures from numbers, whose fields mean something else for each
+/// kind.
+#[derive(Clone, Copy)]
+enum Made {
+    Prop(PropKind),
+    Figure(FigureKind),
+}
+
+impl Made {
+    fn of(component: &str, fields: &[(&'static str, Value)]) -> Option<Self> {
+        let kind = |all: &str| {
+            fields
+                .iter()
+                .find_map(|(name, value)| match value {
+                    Value::Enum { choice, .. } if *name == "kind" => Some(choice.to_string()),
+                    _ => None,
+                })
+                .filter(|_| component == all)
+        };
+        if let Some(kind) = kind("Prop") {
+            let mut all = PropKind::ALL.into_iter();
+            return all.find(|one| format!("{one:?}") == kind).map(Self::Prop);
+        }
+        let kind = kind("Figure")?;
+        let mut all = FigureKind::ALL.into_iter();
+        all.find(|one| format!("{one:?}") == kind).map(Self::Figure)
+    }
+
+    fn label(self, field: &str) -> Option<&'static str> {
+        match self {
+            Self::Prop(kind) => Prop::label(kind, field),
+            Self::Figure(kind) => Figure::label(kind, field),
+        }
+    }
+
+    fn range(self, field: &str) -> Option<[u32; 2]> {
+        match self {
+            Self::Prop(kind) => Prop::range(kind, field),
+            Self::Figure(_) => None,
+        }
+    }
+}
+
+/// Another kind of thing starts with the usual numbers of that kind: a barrel
+/// with those of a crate would not look like one.
+pub fn of_new_kind(component: &str, before: &RawValue, after: &RawValue) -> Option<Box<RawValue>> {
+    let made = match component {
+        "Prop" => {
+            let [before, after] = [before, after].map(|text| text.into_rust::<Prop>().ok());
+            let kind = after?.kind;
+            (before?.kind != kind).then(|| RawValue::from_rust(&Prop::of(kind)))?
+        }
+        "Figure" => {
+            let [before, after] = [before, after].map(|text| text.into_rust::<Figure>().ok());
+            let kind = after?.kind;
+            (before?.kind != kind).then(|| RawValue::from_rust(&Figure::of(kind)))?
+        }
+        _ => return None,
+    };
+    made.ok()
 }
 
 /// "fov_y" and "RigidBody" become "Fov y" and "Rigid body".
@@ -97,9 +160,32 @@ impl Fields<'_> {
         choices: &Choices,
     ) -> bool {
         let mut changed = false;
+        let made = Made::of(path, fields);
         for (name, value) in fields {
             let path = format!("{path}.{name}");
-            changed |= self.labelled(ui, &readable(name), &path, value, choices);
+            let Some(made) = made else {
+                changed |= self.labelled(ui, &readable(name), &path, value, choices);
+                continue;
+            };
+            let Some(label) = made.label(name) else {
+                continue;
+            };
+            match (made.range(name), value) {
+                (Some([low, high]), Value::Integer(number)) => {
+                    ui.horizontal(|ui| {
+                        self.label(ui, label);
+                        let mut shown = (*number).clamp(0, 60) as u32;
+                        // Numbers from a file or a script can be outside.
+                        let slider = egui::Slider::new(&mut shown, low..=high)
+                            .clamping(egui::SliderClamping::Edits);
+                        if ui.add(slider).changed() {
+                            *number = shown.into();
+                            changed = true;
+                        }
+                    });
+                }
+                (_, value) => changed |= self.labelled(ui, label, &path, value, choices),
+            }
         }
         changed
     }

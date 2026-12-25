@@ -129,6 +129,8 @@ pub fn of_component(name: &str) -> (&'static str, Color32) {
         "UiOpen" => (DOOR_OPEN, PINK),
         "UiFade" => (GRADIENT, PINK),
         "UiHint" => (CHAT_CENTERED_TEXT, PINK),
+        "Prop" => (TREASURE_CHEST, APRICOT),
+        "Figure" => (PERSON, PINK),
         _ => (PUZZLE_PIECE, GRAY),
     }
 }
@@ -168,8 +170,15 @@ pub fn of_node(node: &Node) -> (&'static str, Color32) {
         "Car",
         "Airplane",
         "Ship",
+        "Prop",
+        "Figure",
         "MeshRenderer",
     ];
+    if let Some(prop) = node.components.get("Prop") {
+        if let Ok(prop) = prop.into_rust::<real_props::Prop>() {
+            return of_template(prop.kind.name());
+        }
+    }
     let has = |name: &&&str| node.components.contains_key(**name);
     let found = telling.iter().find(has);
     found.map_or((CUBE_TRANSPARENT, GRAY), |name| of_component(name))
@@ -187,6 +196,31 @@ pub fn of_template(name: &str) -> (&'static str, Color32) {
         "Plane" => (SQUARE, CYAN),
         "Water" => (WAVES, BLUE),
         "Grass" | "Grass tufts" | "Long grass" => (GRAINS, GREEN),
+        "Things" | "Chest" => (TREASURE_CHEST, APRICOT),
+        "Figures" | "Person" => (PERSON, PINK),
+        "Hiker" => (BACKPACK, PINK),
+        "Farmer" => (COWBOY_HAT, PINK),
+        "Wizard" => (MAGIC_WAND, PINK),
+        "Strong person" => (PERSON_ARMS_SPREAD, PINK),
+        "Child" => (PERSON_SIMPLE, PINK),
+        "Crab" => (SHRIMP, PINK),
+        "Spiky ball" => (VIRUS, PINK),
+        "Crate" => (PACKAGE, APRICOT),
+        "Barrel" | "Metal drum" => (CYLINDER, APRICOT),
+        "Rock" => (POLYGON, GRAY),
+        "Grass block" => (WALL, GREEN),
+        "Ice block" => (SNOWFLAKE, CYAN),
+        "Coin" => (COIN, YELLOW),
+        "Torch" => (FLAME, APRICOT),
+        "Fire bowl" => (CAMPFIRE, APRICOT),
+        "Door" => (DOOR, APRICOT),
+        "Window" => (FRAME_CORNERS, APRICOT),
+        "Spikes" => (TRIANGLE, YELLOW),
+        "Ruin" => (COLUMNS, GRAY),
+        "Bare tree" => (TREE, APRICOT),
+        "Raft" => (ROWS, APRICOT),
+        "Jetty" => (BRIDGE, APRICOT),
+        "Domino" => (DICE_FIVE, GRAY),
         "Plants" | "Tree" => (TREE, GREEN),
         "Fir" => (TREE_EVERGREEN, GREEN),
         "Snowy fir" => (TREE_EVERGREEN, CYAN),

@@ -13,10 +13,8 @@
 
 use real_engine::prelude::*;
 
-#[path = "common/props.rs"]
-mod props;
-use props::{barrel_files, Shape};
 use real_plants::Plant;
+use real_props::{Prop, PropKind};
 
 /// Meters between two objects.
 const SPACING: f32 = 4.0;
@@ -37,7 +35,6 @@ fn setup(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<Material>>,
-    mut images: ResMut<Assets<Image>>,
 ) {
     let width = side.0 as f32 * SPACING;
     commands.spawn((
@@ -89,9 +86,6 @@ fn setup(
         }
     }
 
-    let mut read = |bytes| Shape::read(bytes, &mut meshes, &mut materials, &mut images);
-    let (full, low_poly) = barrel_files();
-    let (full, low_poly) = (read(full), read(low_poly));
     for row in 0..side.0 {
         for column in 0..side.0 {
             let place = Transform::from_xyz(
@@ -111,19 +105,11 @@ fn setup(
                 ));
                 continue;
             }
-            let place = place.with_scale(Vec3::splat(1.1));
-            commands.spawn((
-                MeshRenderer {
-                    mesh: full.mesh,
-                    material: full.material,
-                },
-                LowPoly {
-                    mesh: low_poly.mesh,
-                    material: low_poly.material,
-                    distance: 0.0,
-                },
-                full.transform(place),
-            ));
+            let barrel = Prop {
+                size: Vec3::new(1.07, 1.1, 1.07),
+                ..Prop::of(PropKind::Barrel)
+            };
+            commands.spawn((barrel, place));
         }
     }
 }
@@ -182,6 +168,7 @@ fn main() {
     let mut app = App::new();
     app.insert_resource(Side(side));
     app.insert_resource(Walls(std::env::args().any(|text| text == "walls")));
+    app.add_plugin(real_props::plugin);
     app.add_systems(Stage::Startup, setup);
     app.tick(0.0);
     let mut renderer = pollster::block_on(real_engine::render::Renderer::headless(false))

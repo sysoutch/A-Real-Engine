@@ -37,6 +37,7 @@ PICTURES = {
     "unity": {"unity": ("unity", None)},
     "rust": {"rust-editor": ("rust-editor", None)},
     "models": {"models": ("models", None), "new-model": ("new-model", None), "replace": ("replace", (0, 0, 1440, 900))},
+    "objects": {"things": ("things", None), "things-editor": ("things-editor", None), "figures": ("figures", None)},
     "shaders": {"shaders": ("shaders", None)},
     "2d": {"lights-2d": ("lights", None), "sprite-recipe": ("recipe", None)},
     "animation": {"states": ("states", [(1443, 538, 1917, 1345), (1443, 1345, 1917, 2084)]), "sheet": ("sheet", None)},

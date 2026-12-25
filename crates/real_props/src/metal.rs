@@ -72,7 +72,7 @@ pub fn drum(prop: &Prop) -> Vec<Piece> {
         // A stripe between two ribs, if there are so many.
         let stripe = |up: f32| {
             let field = (up * (ribs as f32 + 1.0)).floor();
-            prop.parts > 0 && field == (ribs as f32 * 0.5).floor() && ribs % 2 == 0
+            prop.parts > 0 && field == (ribs as f32 * 0.5).floor() && ribs.is_multiple_of(2)
         };
         shape.lathe(
             &line,
@@ -286,7 +286,7 @@ pub fn coin(prop: &Prop) -> Vec<Piece> {
                 Vec3::new(turn.cos() * out * sign, turn.sin() * out, sign * up) * half
             };
             for step in 0..points * 2 {
-                let far = |step: usize| if step % 2 == 0 { 0.60 } else { 0.29 };
+                let far = |step: usize| if step.is_multiple_of(2) { 0.60 } else { 0.29 };
                 let next = step + 1;
                 let (a, b) = (at(step, far(step), 0.62), at(next, far(next), 0.62));
                 let (low_a, low_b) = (

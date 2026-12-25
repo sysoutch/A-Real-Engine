@@ -49,6 +49,12 @@ pub const PATHS: &str = "Paths";
 /// The group of cars and ships that are made from a few numbers.
 pub const VEHICLES: &str = "Vehicles";
 
+/// The group of things that are made from a few numbers, such as crates.
+pub const THINGS: &str = "Things";
+
+/// The group of people and animals that are made from a few numbers.
+pub const FIGURES: &str = "Figures";
+
 /// The group of square pieces of ground with a path on them.
 pub const PATH_TILES: &str = "Path tiles";
 
@@ -163,6 +169,32 @@ pub const TEMPLATES: &[Template] = &[
             IN_HAND,
         ],
     ),
+    template(THINGS, "Crate", &[("Prop", "(kind: Crate)")]),
+    template(THINGS, "Chest", &[("Prop", "(kind: Chest)")]),
+    template(THINGS, "Barrel", &[("Prop", "(kind: Barrel)")]),
+    template(THINGS, "Metal drum", &[("Prop", "(kind: Drum)")]),
+    template(THINGS, "Rock", &[("Prop", "(kind: Rock)")]),
+    template(THINGS, "Grass block", &[("Prop", "(kind: Block)")]),
+    template(THINGS, "Ice block", &[("Prop", "(kind: IceBlock)")]),
+    template(THINGS, "Coin", &[("Prop", "(kind: Coin)")]),
+    template(THINGS, "Torch", &[("Prop", "(kind: Torch)")]),
+    template(THINGS, "Fire bowl", &[("Prop", "(kind: Brazier)")]),
+    template(THINGS, "Door", &[("Prop", "(kind: Door)")]),
+    template(THINGS, "Window", &[("Prop", "(kind: Window)")]),
+    template(THINGS, "Spikes", &[("Prop", "(kind: Spikes)")]),
+    template(THINGS, "Ruin", &[("Prop", "(kind: Ruin)")]),
+    template(THINGS, "Bare tree", &[("Prop", "(kind: Trunk)")]),
+    template(THINGS, "Raft", &[("Prop", "(kind: Raft)")]),
+    template(THINGS, "Jetty", &[("Prop", "(kind: Jetty)")]),
+    template(THINGS, "Domino", &[("Prop", "(kind: Domino)")]),
+    template(FIGURES, "Person", &[("Figure", "()"), ("AnimationPlayer", "(model: \"Person\", clip: \"Idle\")")]),
+    template(FIGURES, "Hiker", &[("Figure", "(hair: Short, hat: None, shirt: (0.06, 0.26, 0.07), sleeves: true, backpack: true, seed: 2)"), ("AnimationPlayer", "(model: \"Person\", clip: \"Idle\")")]),
+    template(FIGURES, "Farmer", &[("Figure", "(hair: Tail, hat: Straw, hat_color: (0.80, 0.56, 0.20), color: (0.24, 0.10, 0.055), hair_color: (0.012, 0.009, 0.010), shirt: (0.80, 0.70, 0.50), sleeves: true, width: 0.95)"), ("AnimationPlayer", "(model: \"Person\", clip: \"Idle\")")]),
+    template(FIGURES, "Wizard", &[("Figure", "(hair: Long, hat: Pointed, hat_color: (0.24, 0.05, 0.30), color: (0.88, 0.58, 0.44), hair_color: (0.80, 0.70, 0.50), shirt: (0.24, 0.05, 0.30), sleeves: true)"), ("AnimationPlayer", "(model: \"Person\", clip: \"Idle\")")]),
+    template(FIGURES, "Strong person", &[("Figure", "(hair: None, hat: None, color: (0.24, 0.10, 0.055), shirt: (0.60, 0.05, 0.04), width: 1.35)"), ("AnimationPlayer", "(model: \"Person\", clip: \"Idle\")")]),
+    template(FIGURES, "Child", &[("Figure", "(height: 1.2, head: 1.25, hair: Curly, hat: None, color: (0.88, 0.58, 0.44), hair_color: (0.72, 0.42, 0.10), shirt: (0.86, 0.52, 0.035))"), ("AnimationPlayer", "(model: \"Person\", clip: \"Idle\")")]),
+    template(FIGURES, "Crab", &[("Figure", "(kind: Crab)"), ("AnimationPlayer", "(model: \"Crab\", clip: \"Idle\")")]),
+    template(FIGURES, "Spiky ball", &[("Figure", "(kind: Chaser)")]),
     template(VEHICLES, "Go-kart", &[("Car", "(kind: Kart)")]),
     template(VEHICLES, "Small car", &[("Car", "(kind: Small)")]),
     template(VEHICLES, "Sports car", &[("Car", "(kind: Sports)")]),

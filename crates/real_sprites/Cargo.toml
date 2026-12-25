@@ -17,3 +17,6 @@ real_runtime.workspace = true
 real_scene.workspace = true
 ron.workspace = true
 serde.workspace = true
+
+[dev-dependencies]
+real_props.workspace = true

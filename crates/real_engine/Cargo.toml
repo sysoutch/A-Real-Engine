@@ -30,6 +30,7 @@ real_animation.workspace = true
 # Trees and bushes, and the path.
 real_paths.workspace = true
 real_plants.workspace = true
+real_props.workspace = true
 # For its music.
 real_audio.workspace = true
 

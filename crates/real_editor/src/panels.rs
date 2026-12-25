@@ -92,6 +92,10 @@ pub fn create_menu(ui: &mut Ui, parent: Option<Id>, actions: &mut Vec<Action>) {
     groups.dedup();
     for group in groups {
         let mut items = |ui: &mut Ui| {
+            if crate::kinds::has_pictures(group) {
+                crate::kinds::gallery(ui, group, parent, actions);
+                return;
+            }
             ui.set_min_width(170.0);
             if group == "Interface" {
                 part_menus(ui, parent, actions);
@@ -828,13 +832,15 @@ impl Workspace {
                     item(ui, icons::PACKAGE, "Unpack into parts", "", unpack);
                     self.replace_menu(ui, id, prefab, actions);
                 }
-                None => item(
-                    ui,
-                    icons::PACKAGE,
-                    "Save as prefab",
-                    "",
-                    Action::MakePrefab(id),
-                ),
+                None => {
+                    let save = Action::MakePrefab(id);
+                    item(ui, icons::PACKAGE, "Save as prefab", "", save);
+                    let is_made = |name: &&str| node.components.contains_key(*name);
+                    if ["Prop", "Figure"].iter().any(is_made) {
+                        let save = Action::SaveModel(id);
+                        item(ui, icons::FLOPPY_DISK, "Save as model (.glb)", "", save);
+                    }
+                }
             }
             ui.separator();
             widgets::submenu(ui, icons::PLUS_CIRCLE, GOOD, "Create inside", |ui| {
@@ -1426,15 +1432,19 @@ impl Workspace {
         };
         if fields.component(ui, name, &mut value, &choices) {
             match registry.close(name, &value) {
-                Ok(text) => self.document.edit(id, |node| {
-                    node.components.insert(name.into(), text);
-                }),
+                Ok(new) => {
+                    let new = inspector::of_new_kind(name, text, &new).unwrap_or(new);
+                    self.document.edit(id, |node| {
+                        node.components.insert(name.into(), new);
+                    });
+                }
                 Err(problem) => log::error!("`{name}`: {problem}"),
             }
         }
         match name {
             "MeshRenderer" => self.material_link(ui, id, name),
             "Terrain" => self.ground_links(ui, id),
+            "Prop" | "Figure" => self.made_links(ui, id),
             _ => {}
         }
     }

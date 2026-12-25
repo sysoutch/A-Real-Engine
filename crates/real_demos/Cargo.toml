@@ -14,6 +14,7 @@ real_particles.workspace = true
 real_physics.workspace = true
 real_paths.workspace = true
 real_plants.workspace = true
+real_props.workspace = true
 real_runtime.workspace = true
 real_ui.workspace = true
 real_vehicles.workspace = true

@@ -10,6 +10,7 @@ use real_engine::render::{Look as PictureLook, LookPreset};
 use real_particles::{presets, ParticleEmitter};
 use real_physics::prelude::*;
 use real_plants::Plant;
+use real_props::{Prop, PropKind};
 
 const WALK_SPEED: f32 = 5.0;
 const JUMP_SPEED: f32 = 4.6;
@@ -29,7 +30,7 @@ struct Player;
 
 /// Things that `R` puts back.
 #[derive(Component)]
-struct Prop;
+struct Loose;
 
 #[derive(Component)]
 struct Ball;
@@ -57,18 +58,9 @@ struct Balls(VecDeque<Entity>);
 /// A mesh with the material it wears.
 type Look3d = (Handle<Mesh>, Handle<Material>);
 
-/// The low-poly version of each model, by the mesh of the full one.
-#[derive(Resource, Default)]
-struct LowPolyModels(Vec<(Handle<Mesh>, Look3d)>);
-
 #[derive(Resource, Clone)]
 struct Kit {
     sphere: Handle<Mesh>,
-    /// The same crates in three shades of wood.
-    chests: [Look3d; 3],
-    crates: [Look3d; 3],
-    domino: Look3d,
-    drum: Look3d,
     ball: Handle<Material>,
     ice: Handle<Material>,
     hit: Handle<Sound>,
@@ -78,6 +70,7 @@ struct Kit {
 
 pub fn game(app: &mut App) {
     app.add_plugin(real_physics::plugin)
+        .add_plugin(real_props::plugin)
         .add_plugin(real_particles::plugin)
         .add_plugin(real_audio::plugin)
         .insert_resource(Look::default())
@@ -87,10 +80,7 @@ pub fn game(app: &mut App) {
             Stage::FixedUpdate,
             (walk, throw, hits, rebuild.pipe(build_again)).chain(),
         )
-        .add_systems(
-            Stage::Update,
-            (look, style, flicker, fade_flashes, add_low_poly),
-        );
+        .add_systems(Stage::Update, (look, style, flicker, fade_flashes));
 }
 
 fn setup(
@@ -115,41 +105,8 @@ fn setup(
         });
         parts.collect()
     };
-    let mut low_poly = LowPolyModels::default();
-    macro_rules! model {
-        ($path:literal) => {{
-            let full = read(include_bytes!(concat!($path, ".glb")))[0];
-            let low = read(include_bytes!(concat!($path, "_low.glb")))[0];
-            low_poly.0.push((full.0, low));
-            full
-        }};
-    }
-    let chest = model!("../models/chest");
-    let cube = model!("../models/crate");
-    let drum = model!("../models/drum");
-    // So few triangles that it needs no lighter version.
-    let domino = read(include_bytes!("../models/domino.glb"))[0];
-    let torch = model!("../models/torch");
-    let rock = model!("../../../games/coin_rush/models/rock");
     let wall = read(include_bytes!("../models/wall.glb"));
-    commands.insert_resource(low_poly);
-    let mut woods = |(mesh, material): Look3d| {
-        [
-            srgb(1.0, 0.96, 0.92),
-            srgb(0.86, 0.80, 0.74),
-            srgb(1.0, 1.0, 1.0),
-        ]
-        .map(|tint| {
-            let mut wood = materials.get(material).cloned().expect("just added");
-            wood.color = tint;
-            (mesh, materials.add(wood))
-        })
-    };
     let kit = Kit {
-        chests: woods(chest),
-        crates: woods(cube),
-        domino,
-        drum,
         sphere: meshes.add(Mesh::sphere(0.5)),
         ball: materials.add(Material::lit(srgb(0.95, 0.42, 0.08)).metallic_roughness(0.0, 0.3)),
         ice: materials.add(Material::snow_ice()),
@@ -258,11 +215,20 @@ fn setup(
         let place = Transform::from_xyz(x, land_height(x, z) - 0.05, z)
             .with_rotation(Quat::from_rotation_y(chance(0.0, 6.0)));
         if index % 9 == 0 {
-            stand(
-                &mut commands,
-                &[rock],
-                place.with_scale(Vec3::splat(chance(0.8, 2.2))),
-            );
+            let rock = Prop {
+                seed: 1 + index / 9 % 5,
+                size: Vec3::new(1.1, 0.95, 1.05),
+                ..usual(PropKind::Rock)
+            };
+            // Its foot is in the ground.
+            let place = place.with_scale(Vec3::splat(chance(0.8, 2.2)));
+            commands.spawn((
+                rock,
+                Transform {
+                    translation: place.translation - Vec3::Y * 0.2,
+                    ..place
+                },
+            ));
             continue;
         }
         // Mostly pines up on the hills, and one golden tree now and then.
@@ -305,13 +271,18 @@ fn setup(
         // Where the club ends, which leans away from its post.
         const FIRE: f32 = 1.88;
         let ahead = z + 0.44;
-        let looks = [
-            (post, Transform::from_xyz(x, 0.85, z - 0.5)),
-            (torch, Transform::from_xyz(x, 0.93, z + 0.15)),
-        ];
-        for (look, place) in looks {
-            stand(&mut commands, &[look], place);
-        }
+        stand(
+            &mut commands,
+            &[post],
+            Transform::from_xyz(x, 0.85, z - 0.5),
+        );
+        let torch = Prop {
+            size: Vec3::new(0.4, 0.95, 0.86),
+            ..usual(PropKind::Torch)
+        };
+        let place = Transform::from_xyz(x, 0.93, z + 0.15)
+            .with_rotation(Quat::from_rotation_y(std::f32::consts::PI));
+        commands.spawn((torch, place));
         commands.spawn((
             Transform::from_xyz(x, 0.8, z - 0.5),
             Collider::cuboid(Vec3::new(0.5, 1.6, 0.5)),
@@ -369,24 +340,6 @@ fn setup(
         },
         ChildOf(camera),
     ));
-}
-
-/// Gives everything that shows a model its low-poly version too.
-fn add_low_poly(
-    mut commands: Commands,
-    known: Res<LowPolyModels>,
-    new: Query<(Entity, &MeshRenderer), Added<MeshRenderer>>,
-) {
-    for (entity, shown) in &new {
-        let version = known.0.iter().find(|(mesh, _)| *mesh == shown.mesh);
-        if let Some(&(_, (mesh, material))) = version {
-            commands.entity(entity).insert(LowPoly {
-                mesh,
-                material,
-                distance: 0.0,
-            });
-        }
-    }
 }
 
 /// Puts a model with all its parts somewhere, as something to look at only.
@@ -502,25 +455,41 @@ fn paving() -> (Image, Image) {
     (image(rgba), image(bumps.collect()))
 }
 
-fn spawn_prop(
-    commands: &mut Commands,
-    (mesh, material): Look3d,
-    collider: Collider,
-    transform: Transform,
-) -> Entity {
+/// The usual thing of a kind, without a collider: what can be hit has one of its
+/// own here.
+fn usual(kind: PropKind) -> Prop {
+    Prop {
+        solid: false,
+        ..Prop::of(kind)
+    }
+}
+
+/// Something that can be knocked over, with its middle at `transform`.
+fn spawn_loose(commands: &mut Commands, collider: Collider, transform: Transform) -> Entity {
+    let body = RigidBody::dynamic();
     commands
-        .spawn((
-            Prop,
-            transform,
-            MeshRenderer { mesh, material },
-            RigidBody::dynamic(),
-            collider.with_friction(0.6),
-        ))
+        .spawn((Loose, transform, body, collider.with_friction(0.6)))
         .id()
+}
+
+/// Shows a thing around the middle of `parent`.
+fn dress(commands: &mut Commands, parent: Entity, prop: Prop) {
+    let place = Transform::from_xyz(0.0, -prop.size.y * 0.5, 0.0);
+    commands.spawn((prop, place, ChildOf(parent)));
 }
 
 fn build_props(mut commands: Commands, kit: Res<Kit>) {
     let commands = &mut commands;
+    // The same thing in three shades of wood, with other boards.
+    let wooden = |kind, size: Vec3, number: usize| {
+        let usual = usual(kind);
+        Prop {
+            size,
+            seed: 1 + number as u32 % 3,
+            color: usual.color * [1.0, 0.8, 1.15][number % 3],
+            ..usual
+        }
+    };
     // A wall of chests.
     let size = Vec3::new(0.6, 0.5, 0.5);
     for row in 0..7 {
@@ -530,10 +499,13 @@ fn build_props(mut commands: Commands, kit: Res<Kit>) {
                 (column as f32 - 3.5) * 0.61 + shift - 0.09,
                 0.25 + row as f32 * 0.5,
                 -3.0,
-            );
-            let look = kit.chests[(row * 2 + column * 5 + row * column) % 3];
+            )
+            // Their locks are at negative Z, and the player is at the other side.
+            .with_rotation(Quat::from_rotation_y(std::f32::consts::PI));
             let shape = Collider::cuboid(size).with_density(0.4);
-            spawn_prop(commands, look, shape, place);
+            let chest = spawn_loose(commands, shape, place);
+            let number = row * 2 + column * 5 + row * column;
+            dress(commands, chest, wooden(PropKind::Chest, size, number));
         }
     }
     // A pyramid of crates.
@@ -541,8 +513,14 @@ fn build_props(mut commands: Commands, kit: Res<Kit>) {
         for column in 0..4 - row {
             let x = -6.5 + column as f32 * 0.72 + row as f32 * 0.36;
             let place = Transform::from_xyz(x, 0.35 + row as f32 * 0.7, -1.5);
-            let shape = Collider::cuboid(Vec3::splat(0.7)).with_density(0.4);
-            spawn_prop(commands, kit.crates[(row * 2 + column) % 3], shape, place);
+            let size = Vec3::splat(0.7);
+            let shape = Collider::cuboid(size).with_density(0.4);
+            let one = spawn_loose(commands, shape, place);
+            dress(
+                commands,
+                one,
+                wooden(PropKind::Crate, size, row * 2 + column),
+            );
         }
     }
     // Dominoes in a curve, each turned to face along it.
@@ -551,13 +529,23 @@ fn build_props(mut commands: Commands, kit: Res<Kit>) {
         let place = Transform::from_xyz(4.2 + (along * 0.55).sin() * 1.6, 0.5, 3.0 - along)
             .with_rotation(Quat::from_rotation_y(-((along * 0.55).cos() * 0.88).atan()));
         let shape = Collider::cuboid(Vec3::new(0.55, 1.0, 0.12)).with_density(0.5);
-        spawn_prop(commands, kit.domino, shape, place);
+        let domino = Prop {
+            parts: 1 + index % 6,
+            bands: 1 + index * 5 % 6,
+            ..usual(PropKind::Domino)
+        };
+        let one = spawn_loose(commands, shape, place);
+        dress(commands, one, domino);
     }
     // Ice boulders.
     for (x, z, size) in [(-3.4, 1.6, 1.0), (7.0, -4.0, 1.3)] {
         let place = Transform::from_xyz(x, size * 0.5, z).with_scale(Vec3::splat(size));
         let shape = Collider::sphere(0.5).with_density(0.9);
-        spawn_prop(commands, (kit.sphere, kit.ice), shape, place);
+        let boulder = spawn_loose(commands, shape, place);
+        commands.entity(boulder).insert(MeshRenderer {
+            mesh: kit.sphere,
+            material: kit.ice,
+        });
     }
     // Barrels.
     let rim = (0..24).map(|index| {
@@ -572,8 +560,14 @@ fn build_props(mut commands: Commands, kit: Res<Kit>) {
     {
         let place =
             Transform::from_xyz(x, 0.5, z).with_rotation(Quat::from_rotation_y(index as f32 * 1.7));
-        let barrel = spawn_prop(commands, kit.drum, shape.clone(), place);
+        let barrel = spawn_loose(commands, shape.clone(), place);
         commands.entity(barrel).insert(Barrel);
+        let drum = Prop {
+            size: Vec3::new(0.68, 1.0, 0.68),
+            seed: 1 + index as u32,
+            ..usual(PropKind::Drum)
+        };
+        dress(commands, barrel, drum);
     }
 }
 
@@ -759,7 +753,7 @@ fn hits(
     }
 }
 
-type PropOrBall = Or<(With<Prop>, With<Ball>)>;
+type PropOrBall = Or<(With<Loose>, With<Ball>)>;
 
 fn rebuild(
     mut commands: Commands,
@@ -838,7 +832,7 @@ mod tests {
     fn standing(app: &mut App) -> (usize, usize) {
         let props = app
             .world
-            .query_filtered::<&Transform, With<Prop>>()
+            .query_filtered::<&Transform, With<Loose>>()
             .iter(&app.world)
             .filter(|transform| transform.translation.y > 1.7)
             .count();

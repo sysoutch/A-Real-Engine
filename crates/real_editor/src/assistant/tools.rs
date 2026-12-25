@@ -182,10 +182,10 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "objects_create",
-        about: "Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Fir, Tree, Bush, Sun, Point light, Spotlight, 3D camera, Sprite, \"Lamp (2D)\", Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.",
+        about: "Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Fir, Tree, Bush, Sun, Crate, Chest, Person, Point light, Spotlight, 3D camera, Sprite, \"Lamp (2D)\", Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.",
         input: r#""properties": {"objects": {"type": "array", "minItems": 1, "items": {"type": "object", "properties": {
             "kind": {"type": "string", "description": "A kind from catalog. Empty if left out."},
-            "prefab": {"type": "string", "description": "A prefab or model of the project, such as models/chest.glb. Trees and bushes need no model: use the kinds Fir, Tree and Bush, and change their component Plant. Cars, airplanes and sailing ships need none either: use the kinds of the group Vehicles, and change their component Car, Airplane or Ship."},
+            "prefab": {"type": "string", "description": "A prefab or model of the project, such as models/chest.glb. Trees and bushes need no model: use the kinds Fir, Tree and Bush, and change their component Plant. Cars, airplanes and sailing ships need none either: use the kinds of the group Vehicles, and change their component Car, Airplane or Ship. The same for crates, chests, barrels, rocks, doors, coins, torches and other usual things: use the kinds of the group Things and change their component Prop (size, colors, wear, moss, broken, open, seed). For people, a crab and a rolling ball with spikes, use the group Figures and change Figure (height, hair, hat, clothes)."},
             "effect": {"type": "string", "description": "A particle effect from catalog, such as fire."},
             "part": {"type": "string", "description": "A ready-made interface part from catalog, such as Main button, Switch, Text field, Dialog or Settings window. It is made of several objects, takes its looks from the theme (see interface_theme) and works with mouse, fingers, keys and a gamepad. Prefer these to a plain Button or Panel."},
             SPEC
@@ -236,6 +236,15 @@ const TOOLS: &[Tool] = &[
             "name": {"type": "string", "description": "The name of the file, without folder and ending. The object's name if left out."}
         }, "required": ["object"]"#,
         run: prefabs::make,
+    },
+    Tool {
+        name: "model_save",
+        about: "Writes a thing or figure that is made from numbers (an object with a Prop or a Figure) as a .glb file into the project's models, with its simple shapes for the low-poly look beside it as name_low.glb. A lid or door is a part of its own in it, and a figure has its bones and movements. For people who want the file, for other programs or to change it by hand. A game does not need it: the numbers are smaller, and scripts can change them. The object stays as it is.",
+        input: r#""properties": {
+            "object": OBJECT,
+            "name": {"type": "string", "description": "The name of the file, without folder and ending. The object's name if left out."}
+        }, "required": ["object"]"#,
+        run: prefabs::save_model,
     },
     Tool {
         name: "prefab_open",

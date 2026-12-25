@@ -7,6 +7,7 @@ mod garage;
 mod ground;
 mod images;
 mod paths;
+mod props;
 mod updates;
 mod vehicles;
 
@@ -44,6 +45,8 @@ pub struct Robot {
     pub size: (u32, u32),
     /// Pixels per point: above 1 the pictures get larger and sharper.
     pub scale: f32,
+    /// A text to look for in the next frame, and where it is.
+    wanted: Option<(String, Option<Pos2>)>,
 }
 
 impl Robot {
@@ -61,6 +64,7 @@ impl Robot {
             pointer: Pos2::ZERO,
             size: SIZE,
             scale: 1.0,
+            wanted: None,
         }
     }
 
@@ -94,6 +98,20 @@ impl Robot {
         let pixels = self.pixels();
         let editor = &mut self.editor;
         let mut output = self.context.run_ui(input, |ui| editor.ui(ui, STEP));
+        if let Some((text, place)) = &mut self.wanted {
+            for shape in &output.shapes {
+                if let egui::Shape::Text(own) = &shape.shape {
+                    // Icons are letters in front of the words.
+                    let words = own
+                        .galley
+                        .text()
+                        .trim_start_matches(|c: char| !c.is_ascii());
+                    if words.trim() == text {
+                        *place = Some(own.visual_bounding_rect().center());
+                    }
+                }
+            }
+        }
         let Some((renderer, screen)) = &mut self.screen else {
             output.textures_delta.clear();
             return;
@@ -188,6 +206,27 @@ impl Robot {
         let spot = self.workspace().spot(name);
         spot.map(|rect| rect.center())
             .ok_or_else(|| format!("the editor shows no `{name}`"))
+    }
+
+    pub fn press(&mut self, key: egui::Key) {
+        for pressed in [true, false] {
+            let event = Event::Key {
+                key,
+                physical_key: None,
+                pressed,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            };
+            self.frame(vec![event], None);
+        }
+    }
+
+    /// Where a text is written, such as the name of a menu's entry.
+    pub fn words(&mut self, text: &str) -> Result<Pos2, String> {
+        self.wanted = Some((text.into(), None));
+        self.wait(1);
+        let found = self.wanted.take().and_then(|(_, place)| place);
+        found.ok_or_else(|| format!("nobody reads `{text}` in the editor"))
     }
 
     pub fn drag(&mut self, from: Pos2, to: Pos2) {
@@ -401,6 +440,8 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "driving" => garage::driving(&mut robot, folder),
         "flying" => flying::tour(&mut robot, folder),
         "vehicles" => vehicles::tour(&mut robot, folder),
+        "kinds" => props::pictures(&mut robot, folder),
+        "props" => props::tour(&mut robot, folder),
         "plants" => plants_tour(&mut robot, folder),
         "melting" => melting_tour(&mut robot, folder),
         "sprites" => sprites_tour(&mut robot, folder),
@@ -417,14 +458,10 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "ground large" => ground::tour(&mut robot, folder, &PANEL_SIZES[2..]),
         _ if part.starts_with("docs") => docs::tour(&mut robot, folder, part[4..].trim()),
         _ => Err(format!(
-            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, updates, previews, phones, export, worlds, ground, paths, garage, flying, plants, prefab, sprites, urage, panels, parts, letters, shaders"
+            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, updates, previews, phones, export, worlds, ground, paths, garage, flying, plants, props, kinds, prefab, sprites, urage, panels, parts, letters, shaders"
         )),
     }
 }
-
-/// The models that sprites are made from in pictures.
-const FIGURE: &[u8] = include_bytes!("../templates/models/figure.glb");
-const CRATE: &[u8] = include_bytes!("../templates/models/crate.glb");
 
 /// A picture of the crate on white, as URage Now would paint it.
 pub(crate) fn painted_crate() -> Result<Vec<u8>, String> {
@@ -438,7 +475,7 @@ pub(crate) fn painted_crate() -> Result<Vec<u8>, String> {
         ..Default::default()
     };
     let mut studio = real_sprites::Studio::open()?;
-    let made = studio.make(&recipe, CRATE, &mut |_, _| true)?;
+    let made = studio.make(&recipe, &crate::kinds::crate_file(false), &mut |_, _| true)?;
     let made = made.and_then(|made| made.smooth).ok_or("no picture")?;
     let mut white = image::RgbaImage::from_pixel(1024, 1024, image::Rgba([255; 4]));
     let room = |all: u32, own: u32| (all as i64 - own as i64) / 2;
@@ -625,7 +662,10 @@ fn sprites_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     robot.wait(20);
     save(robot, "no-models")?;
     robot.workspace().dialog = None;
-    for (name, bytes) in [("hero", FIGURE), ("crate", CRATE)] {
+    for (name, bytes) in [
+        ("hero", crate::kinds::figure_file()),
+        ("crate", crate::kinds::crate_file(false)),
+    ] {
         let file = format!("models/{name}.glb");
         robot.workspace().project.write(&file, bytes)?;
     }

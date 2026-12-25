@@ -202,6 +202,26 @@ pub(super) fn make(context: &mut Context, arguments: &Value) -> Answer {
     ))
 }
 
+/// Writes a thing made from numbers as a `.glb` file.
+pub(super) fn save_model(context: &mut Context, arguments: &Value) -> Answer {
+    let workspace = context.editing()?;
+    let id = find(workspace, arguments.get("object").unwrap_or(&Value::Null))?;
+    let named = text(arguments, "name");
+    let simple = |letter: char| letter.is_alphanumeric() || " -_".contains(letter);
+    if named.is_some_and(|name| name.trim().is_empty() || !name.chars().all(simple)) {
+        return Err("A model's name can have letters, digits, spaces, - and _.".into());
+    }
+    let name = workspace
+        .save_model(id, named)
+        .map_err(|problem| format!("Nothing was saved: {problem}."))?;
+    let low = name.replace(".glb", "_low.glb");
+    done(format!(
+        "Saved {name}, and {low} for the low-poly look. Place it with objects_create and prefab \
+         \"{name}\". {} still uses its numbers.",
+        label(workspace, id)
+    ))
+}
+
 /// Lists the objects of what is being edited, for the answer of a tool.
 fn list_objects(workspace: &Workspace, text: &mut String) {
     let document = &workspace.document;

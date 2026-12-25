@@ -79,7 +79,7 @@ mod tests {
 
     #[test]
     fn a_crate_stands_on_the_ground() {
-        let model = include_bytes!("../../templates/models/crate.glb");
+        let model = &crate::kinds::crate_file(false);
         let to_ground = way(model).unwrap();
         assert!((to_ground[1] - 0.5).abs() < 0.01, "{to_ground:?}");
         let standing = moved(model, to_ground).unwrap();

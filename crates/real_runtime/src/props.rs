@@ -133,7 +133,7 @@ mod tests {
     #[test]
     fn a_figure_walks_with_its_own_clips() {
         let mut app = app();
-        let player = crate::AnimationPlayer {
+        let player = real_animation::AnimationPlayer {
             model: "Person".into(),
             clip: "Walk".into(),
             ..Default::default()

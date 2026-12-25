@@ -1471,3 +1471,44 @@ fn interface_parts_are_made_changed_and_themed() {
         "nothing changed"
     );
 }
+
+#[test]
+fn a_thing_from_numbers_is_changed_and_written_as_a_model() {
+    let (folder, mut hands) = empty_project("things");
+    hands.ok(
+        "objects_create",
+        json!({ "objects": [
+            { "kind": "Chest", "name": "Loot", "components": { "Prop": "(kind: Chest, open: 1.0)" } },
+            { "kind": "Wizard", "name": "Old one" },
+            { "kind": "Cube", "name": "Cube" },
+        ]}),
+    );
+    for (object, name, nodes) in [
+        ("Loot", "treasure", "Lid"),
+        ("Old one", "Old one", "Hand left"),
+    ] {
+        hands.ok("model_save", json!({ "object": object, "name": name }));
+        for ending in ["", "_low"] {
+            let file = folder.0.join(format!("models/{name}{ending}.glb"));
+            let model = real_engine::model::Model::from_bytes(&std::fs::read(file).unwrap());
+            let model = model.unwrap();
+            let found = model.nodes.iter().any(|node| node.name.starts_with(nodes));
+            assert!(found, "{name}{ending} has no {nodes}");
+        }
+    }
+    let problem = hands.run("model_save", json!({ "object": "Cube" }));
+    assert!(problem.unwrap_err().contains("numbers"));
+
+    // Another kind starts with its own usual numbers.
+    let text = |text: &str| real_scene::RawValue::from_ron(text).unwrap().to_owned();
+    let of = |before: &str, after: &str| {
+        crate::inspector::of_new_kind("Prop", &text(before), &text(after))
+    };
+    let door = of(
+        "(kind: Chest, size: (9, 9, 9))",
+        "(kind: Door, size: (9, 9, 9))",
+    );
+    let door: real_props::Prop = door.unwrap().into_rust().unwrap();
+    assert_eq!(door, real_props::Prop::of(real_props::PropKind::Door));
+    assert!(of("(kind: Chest)", "(kind: Chest, open: 1.0)").is_none());
+}

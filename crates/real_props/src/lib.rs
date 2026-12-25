@@ -8,6 +8,7 @@
 mod build;
 mod figure;
 mod grown;
+mod labels;
 mod metal;
 mod shade;
 mod shape;

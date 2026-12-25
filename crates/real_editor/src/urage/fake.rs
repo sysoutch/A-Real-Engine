@@ -8,9 +8,6 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
-const MODEL: &[u8] = include_bytes!("../../templates/models/crate.glb");
-const LOW: &[u8] = include_bytes!("../../templates/models/crate_low.glb");
-
 pub struct State {
     /// The addresses that something was sent to, in order.
     pub asked: Vec<String>,
@@ -122,8 +119,8 @@ impl Fake {
                 ]))
             }
             "/api/generated-image-file" => (200, self.state().picture.clone()),
-            "/api/model3d-file" if rest.contains("low") => (200, LOW.to_vec()),
-            "/api/model3d-file" => (200, MODEL.to_vec()),
+            "/api/model3d-file" if rest.contains("low") => (200, crate::kinds::crate_file(true)),
+            "/api/model3d-file" => (200, crate::kinds::crate_file(false)),
             "/api/dashboard-request-stop" => {
                 let request = body["requestId"].as_str().unwrap_or_default();
                 self.state().stopped.push(request.into());

@@ -998,7 +998,7 @@ fn backpack(body: &mut Body, figure: &Figure) {
         high: at_back(0.20, 1.24, 0.24),
         cell: body.cell(0.024, 0.072),
         distance: |at: Vec3| {
-            let lower = 1.055 + 0.030 * (at.x * 18.0).cos().max(0.0) * -1.0;
+            let lower = 1.055 - 0.030 * (at.x * 18.0).cos().max(0.0);
             -join(-(pack(at) - thick), -(lower - at.y), 0.010)
         },
         color: |at: Vec3, _: Vec3| cloth(leather * 1.35, at),

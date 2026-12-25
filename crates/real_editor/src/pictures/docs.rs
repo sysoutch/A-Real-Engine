@@ -30,13 +30,14 @@ const CLIP: (u32, u32) = (1280, 720);
 
 type Part = fn(&mut Robot, &Path) -> Done;
 
-const PARTS: [(&str, Part); 11] = [
+const PARTS: [(&str, Part); 12] = [
     ("projects", projects),
     ("assistant", assistant),
     ("scripting", scripting),
     ("unity", unity),
     ("rust", rust),
     ("models", models),
+    ("objects", objects),
     ("shaders", shaders),
     ("2d", two_d),
     ("animation", animation),
@@ -742,6 +743,87 @@ fn models(robot: &mut Robot, folder: &Path) -> Done {
 
 /// Pictures of a turning coin, and pixels in each.
 const COIN_TURNS: u32 = 8;
+/// Things and figures from numbers, on the stage and in the editor.
+fn objects(robot: &mut Robot, folder: &Path) -> Done {
+    robot.make(folder, &Recipe::new("Things", Kind::ThreeD, Game::Empty))?;
+    let turned = |kind: &str, at: [f32; 3], turn: f32, components: Value| {
+        json!({ "kind": kind, "name": kind, "position": at, "rotation": [0.0, 180.0 + turn, 0.0],
+                "components": components })
+    };
+    let prop = |kind: &str, text: &str| json!({ "Prop": format!("(kind: {kind}, {text})") });
+    let usual = || json!({});
+    robot.empty_scene("things")?;
+    stage(robot)?;
+    let objects = [
+        turned(
+            "Door",
+            [-3.9, 0.0, -1.6],
+            14.0,
+            prop("Door", "open: 0.45, moss: 0.4"),
+        ),
+        turned("Ruin", [-1.9, 0.0, -2.0], 0.0, usual()),
+        turned("Window", [0.2, 0.55, -3.6], 0.0, usual()),
+        turned("Torch", [2.05, 1.3, -3.7], 0.0, usual()),
+        turned("Fire bowl", [3.1, 0.0, -1.7], 20.0, usual()),
+        turned("Grass block", [5.3, 0.0, -1.6], 24.0, usual()),
+        turned("Barrel", [-2.6, 0.0, 0.1], 10.0, usual()),
+        turned("Crate", [-1.35, 0.0, 0.0], 24.0, usual()),
+        turned("Chest", [0.15, 0.0, 0.7], -18.0, prop("Chest", "open: 1.0")),
+        turned("Metal drum", [1.5, 0.0, 0.0], 30.0, usual()),
+        turned("Ice block", [2.8, 0.0, 0.5], -24.0, usual()),
+        turned("Rock", [4.1, 0.0, 0.9], 0.0, usual()),
+        turned("Spikes", [-3.9, 0.0, 1.1], 14.0, usual()),
+        turned("Coin", [-0.75, 0.42, 1.5], 24.0, usual()),
+        turned("Domino", [-1.9, 0.0, 1.5], -24.0, usual()),
+    ];
+    robot.tool("objects_create", json!({ "objects": objects }))?;
+    look_from(robot, [0.0, 2.5, 8.6], -10.0)?;
+    robot.workspace().start();
+    robot.wait(30);
+    robot.save_game(&folder.join("things.png"), CLIP, false)?;
+    robot.workspace().stop();
+    robot.wait(2);
+
+    let chest = find_by_name(&robot.workspace().document, "Chest").ok_or("no chest")?;
+    robot.workspace().select(chest, false);
+    robot.tool(
+        "view_look",
+        json!({ "object": chest, "distance": 4.4, "yaw": 0.0, "pitch": -18.0 }),
+    )?;
+    robot.wait(SETTLE);
+    robot.save_picture(&folder.join("things-editor.png"))?;
+
+    robot.empty_scene("figures")?;
+    stage(robot)?;
+    let moving = |kind: &str, x: f32, turn: f32, clip: &str| {
+        let model = if kind == "Crab" { "Crab" } else { "Person" };
+        let player = format!("(clip: {clip:?}, model: {model:?}, looping: true)");
+        turned(
+            kind,
+            [x, 0.0, 0.0],
+            turn,
+            json!({ "AnimationPlayer": player }),
+        )
+    };
+    let objects = [
+        moving("Hiker", -4.2, -20.0, "Walk"),
+        moving("Farmer", -2.6, -12.0, "Idle"),
+        moving("Wizard", -1.0, -4.0, "Cheer"),
+        moving("Child", 0.5, 4.0, "Wave"),
+        moving("Strong person", 2.0, 10.0, "Idle"),
+        moving("Crab", 3.8, 16.0, "Snap"),
+        turned("Spiky ball", [5.3, 0.0, -0.4], 24.0, usual()),
+    ];
+    robot.tool("objects_create", json!({ "objects": objects }))?;
+    look_from(robot, [0.4, 1.7, 7.4], -5.0)?;
+    robot.workspace().start();
+    robot.wait(48);
+    robot.save_game(&folder.join("figures.png"), CLIP, false)?;
+    robot.workspace().stop();
+    robot.wait(2);
+    Ok(())
+}
+
 const COIN: u32 = 96;
 
 /// A sprite sheet: a gold coin that turns once.
@@ -807,9 +889,9 @@ fn animation(robot: &mut Robot, folder: &Path) -> Done {
     for (number, clip) in clips.iter().enumerate() {
         let x = (number as f32 - 2.5) * 1.75;
         objects.push(json!({
-            "prefab": "models/figure.glb", "name": clip, "position": [x, 1.0, 0.0],
+            "kind": "Person", "name": clip, "position": [x, 0.0, 0.0],
             "rotation": [0.0, 215.0, 0.0],
-            "components": { "AnimationPlayer": format!("(clip: {clip:?}, model: \"models/figure.glb\", looping: true)") },
+            "components": { "AnimationPlayer": format!("(clip: {clip:?}, model: \"Person\", looping: true)") },
         }));
         texts.push((*clip, [x, 2.6, 0.0]));
     }
@@ -859,7 +941,7 @@ fn animation(robot: &mut Robot, folder: &Path) -> Done {
 /// The window that makes sprites from models.
 fn sprite_recipe(robot: &mut Robot, folder: &Path) -> Done {
     robot.make(folder, &Recipe::new("Sprites", Kind::TwoD, Game::Empty))?;
-    let hero = include_bytes!("../../templates/models/figure.glb");
+    let hero = crate::kinds::figure_file();
     robot.workspace().project.write("models/hero.glb", hero)?;
     robot.tool(
         "sprite_set",

@@ -224,20 +224,41 @@ impl Workspace {
             }
             _ => self.document.materials.clone(),
         };
+        let view = target(renderer, (SIZE, SIZE));
+        if !self.draw_alone(renderer, &view, (SIZE, SIZE), document, node) {
+            // Only sounds or scripts. Its icon has to do.
+            job.finish(self, None);
+            return None;
+        }
+        Some((job, view))
+    }
+
+    /// Pictures one object in the light of a sun. `false` if there is nothing
+    /// to see.
+    pub fn draw_alone(
+        &mut self,
+        renderer: &mut Renderer,
+        view: &wgpu::TextureView,
+        size: (u32, u32),
+        mut document: Document,
+        node: Node,
+    ) -> bool {
         let mut sun = Node::default();
         for (name, text) in [
             ("DirectionalLight", "()"),
             ("Transform", "(rotation: (-0.42, 0.34, 0.17, 0.82))"),
         ] {
-            sun.components
-                .insert(name.into(), RawValue::from_ron(text).ok()?.to_owned());
+            let text = RawValue::from_ron(text).expect("a sound text").to_owned();
+            sun.components.insert(name.into(), text);
         }
         document.add(sun);
         let shown = document.add(node);
         if self.thumbs.world.is_none() {
             self.thumbs.world = Some(self.new_thumb_world());
         }
-        let world = self.thumbs.world.as_mut()?;
+        let Some(world) = self.thumbs.world.as_mut() else {
+            return false;
+        };
         world.follow(&document);
         // Sprites with pictures in rows show one of them.
         real_animation::preview(&mut world.app.world, None);
@@ -245,12 +266,10 @@ impl Workspace {
         while real_terrain::refresh(&mut world.app.world, None) {}
         real_paths::refresh(&mut world.app.world);
         world.app.update_transforms();
-        let entity = world.entity(shown)?;
-        let bounds = self.thumbs.picker.whole(&world.app.world, entity);
+        let entity = world.entity(shown);
+        let bounds = entity.and_then(|entity| self.thumbs.picker.whole(&world.app.world, entity));
         let Some(bounds) = bounds else {
-            // Only sounds or scripts. Its icon has to do.
-            job.finish(self, None);
-            return None;
+            return false;
         };
         let (camera, transform) = look_at(&bounds);
         let eye = Eye {
@@ -260,9 +279,8 @@ impl Workspace {
             surroundings: false,
             layers: Layers::FIRST,
         };
-        let view = target(renderer, (SIZE, SIZE));
-        renderer.render_eye(&mut world.app.world, &view, (SIZE, SIZE), &eye);
-        Some((job, view))
+        renderer.render_eye(&mut world.app.world, view, size, &eye);
+        true
     }
 
     /// The picture of a ready-made interface part in the project's theme.

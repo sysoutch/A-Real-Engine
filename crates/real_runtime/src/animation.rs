@@ -265,7 +265,7 @@ mod tests {
         app.insert_resource(real_audio::Audio::silent());
         let script = r#"local Test = {}
             function Test:start()
-                assert(#self.entity.animations == 5)
+                assert(#self.entity.animations == 7)
                 assert(not pcall(function() self.entity:play("Fly") end))
                 self.entity:play("Jump", { loop = false, fade = 0 })
             end

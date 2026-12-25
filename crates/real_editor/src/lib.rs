@@ -28,6 +28,7 @@ mod hub;
 mod icons;
 mod inspector;
 mod interface;
+mod kinds;
 mod live;
 mod logo;
 mod objects;

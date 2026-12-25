@@ -1,4 +1,4 @@
-//! Who the player is: a small figure, which is a model in 3D and flat pictures in
+//! Who the player is: a small figure, which is made from numbers in 3D and flat pictures in
 //! 2D, and a car that the engine builds.
 
 use std::f32::consts::FRAC_PI_2;
@@ -46,6 +46,14 @@ const FLAT_FIGURE: [(&str, Look, [f32; 2], [f32; 2]); 6] = [
     ("Legs", Look::Trousers, [0.0, -0.42], [0.8, 0.16]),
 ];
 
+/// Someone two meters tall, made from numbers. In the Inspector they get other
+/// clothes and hair.
+fn person(name: &'static str) -> Object {
+    Object::new(name)
+        .part("Figure", "(height: 2.0)")
+        .part("AnimationPlayer", "(model: \"Person\")")
+}
+
 impl Build<'_> {
     /// The body of a player in 3D, `size` times two meters tall. It is its
     /// own object, so that it can turn and hide without the player's place
@@ -65,8 +73,9 @@ impl Build<'_> {
         } else {
             "(states: [(name: \"Idle\")])"
         };
-        let model = Object::new("Figure")
-            .with_model("models/figure.glb")
+        // Its feet are a meter below the middle of the player.
+        let model = person("Figure")
+            .at(Vec3::NEG_Y)
             .part("AnimationStates", states);
         self.scene.add(model.inside(body));
     }
@@ -103,10 +112,9 @@ impl Build<'_> {
             self.scene.add(sun);
         }
         let car = self.scene.add(car.inside(player));
-        let driver = Object::new("Driver")
-            .at(DRIVER)
+        let driver = person("Driver")
+            .at(DRIVER + Vec3::NEG_Y * DRIVER_SIZE)
             .scale(DRIVER_SIZE, DRIVER_SIZE, DRIVER_SIZE)
-            .with_model("models/figure.glb")
             .part("AnimationStates", "(states: [(name: \"Sit\")])");
         self.scene.add(driver.inside(car));
     }

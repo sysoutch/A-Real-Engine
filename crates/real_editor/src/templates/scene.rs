@@ -129,12 +129,6 @@ impl Object {
         script.values.push((name, value));
     }
 
-    /// Makes the object from a model of the project.
-    pub fn with_model(mut self, name: &'static str) -> Self {
-        self.prefab = Some(name);
-        self
-    }
-
     pub fn inside(mut self, parent: usize) -> Self {
         self.parent = Some(parent);
         self

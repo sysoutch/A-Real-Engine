@@ -14,14 +14,11 @@
 
 use real_animation::AnimationPlayer;
 use real_audio::{Audio, AudioSettings, Sound};
-use real_engine::model::Model;
 use real_engine::prelude::*;
 
-#[path = "common/props.rs"]
-mod props;
-use props::{barrel_files, Shape};
 use real_paths::{PathSide, Pathway};
 use real_plants::Plant;
+use real_props::{Figure, Prop, PropKind};
 
 const LAKE: Vec2 = Vec2::new(0.0, 6.0);
 
@@ -278,59 +275,9 @@ fn bushes() -> Vec<(f32, f32, f32, f32)> {
     bushes
 }
 
-/// Both versions of a model stand the same way, so the low-poly one can take
-/// the place of the full one from far away and on low quality.
-fn stand(commands: &mut Commands, (full, low_poly): (Shape, Shape), place: Transform) {
-    commands.spawn((
-        MeshRenderer {
-            mesh: full.mesh,
-            material: full.material,
-        },
-        LowPoly {
-            mesh: low_poly.mesh,
-            material: low_poly.material,
-            distance: 0.0,
-        },
-        full.transform(place),
-    ));
-}
-
-fn place_props(
-    mut commands: Commands,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<Material>>,
-    mut images: ResMut<Assets<Image>>,
-    mut simple: ResMut<SimpleMeshes>,
-    mut clips: ResMut<Assets<AnimationClip>>,
-    walkers: Query<Entity, With<Walker>>,
-) {
-    let models: [(&[u8], &[u8]); 3] = [
-        barrel_files(),
-        (
-            include_bytes!("../../real_demos/models/crate.glb"),
-            include_bytes!("../../real_demos/models/crate_low.glb"),
-        ),
-        (
-            include_bytes!("landscape/ice_block.glb"),
-            include_bytes!("landscape/ice_block_low.glb"),
-        ),
-    ];
+fn place_props(mut commands: Commands, walkers: Query<Entity, With<Walker>>) {
     if let Ok(walker) = walkers.single() {
-        spawn_walker(&mut commands, walker, &mut clips, |bytes| {
-            Shape::read(bytes, &mut meshes, &mut materials, &mut images)
-        });
-    }
-    let mut read = |(full, low_poly)| {
-        let mut read = |bytes| Shape::read(bytes, &mut meshes, &mut materials, &mut images);
-        (read(full), read(low_poly))
-    };
-    let [barrel, crate_model, ice] = models.map(&mut read);
-    if let Some(material) = materials.get_mut(ice.0.material) {
-        material.params.y = 0.12;
-    }
-    for (_, low_poly) in [barrel, crate_model, ice] {
-        let faceted = meshes.get(low_poly.mesh).map(Mesh::faceted);
-        simple.insert(low_poly.mesh, meshes.add(faceted.unwrap_or_default()));
+        spawn_walker(&mut commands, walker);
     }
     for (index, (x, z, height, turn)) in FIRS.into_iter().enumerate() {
         // Three that differ, one of them slimmer.
@@ -351,14 +298,17 @@ fn place_props(
     for (x, z, height, turn) in BARRELS {
         // A little into the ground, so nothing floats on a slope.
         let place = Transform::from_xyz(x, ground(x, z) - height * 0.04, z)
-            .with_rotation(Quat::from_rotation_y(turn))
-            .with_scale(Vec3::splat(height));
-        stand(&mut commands, barrel, place);
+            .with_rotation(Quat::from_rotation_y(turn));
+        let barrel = Prop {
+            size: Vec3::new(0.97, 1.0, 0.97) * height,
+            ..Prop::of(PropKind::Barrel)
+        };
+        commands.spawn((barrel, place));
     }
     for (x, z, up, turn) in CRATES {
         let place = Transform::from_xyz(x, ground(x, z) - 0.05 + up, z)
             .with_rotation(Quat::from_rotation_y(turn));
-        stand(&mut commands, crate_model, place);
+        commands.spawn((Prop::of(PropKind::Crate), place));
     }
     for (index, (x, z, height, turn)) in bushes().into_iter().enumerate() {
         let kind = index % 3;
@@ -372,11 +322,15 @@ fn place_props(
             .with_scale(Vec3::splat(height));
         commands.spawn((bush, place));
     }
-    for (x, z, size, turn) in ICE_BLOCKS {
+    for (index, (x, z, size, turn)) in ICE_BLOCKS.into_iter().enumerate() {
         let place = Transform::from_xyz(x, ground(x, z) - size.y * 0.12, z)
-            .with_scale(size)
             .with_rotation(Quat::from_euler(EulerRot::YXZ, turn, 0.06, 0.05));
-        stand(&mut commands, ice, place);
+        let ice = Prop {
+            seed: 1 + index as u32,
+            size,
+            ..Prop::of(PropKind::IceBlock)
+        };
+        commands.spawn((ice, place));
     }
 }
 
@@ -436,52 +390,23 @@ struct Route {
     swims: bool,
 }
 
-/// Spawns the figure of the presets with its bones, walking, inside `parent`.
-/// Projects do this with a prefab; here it is done by hand, because an example
-/// of the engine alone has none.
-fn spawn_walker(
-    commands: &mut Commands,
-    parent: Entity,
-    clips: &mut Assets<AnimationClip>,
-    mut read: impl FnMut(&[u8]) -> Shape,
-) {
-    const FULL: &[u8] = include_bytes!("../../real_editor/templates/models/figure.glb");
-    const LOW: &[u8] = include_bytes!("../../real_editor/templates/models/figure_low.glb");
-    let (full, low_poly) = (read(FULL), read(LOW));
-    let model = Model::from_bytes(FULL).expect("the figure is damaged");
-    for (name, clip) in model.animations {
-        clips.add_named(format!("figure.glb#{name}"), clip);
-    }
-    let root = commands
-        .spawn((
-            AnimationPlayer {
-                clip: "Walk".into(),
-                model: "figure.glb".into(),
-                speed: 0.8,
-                ..Default::default()
-            },
-            ChildOf(parent),
-        ))
-        .id();
-    let mut nodes: Vec<Entity> = Vec::new();
-    for node in model.nodes {
-        let above = node.parent.map_or(root, |index| nodes[index]);
-        let mut part = commands.spawn((Name::new(node.name), node.transform, ChildOf(above)));
-        if node.mesh.is_some() {
-            part.insert((
-                MeshRenderer {
-                    mesh: full.mesh,
-                    material: full.material,
-                },
-                LowPoly {
-                    mesh: low_poly.mesh,
-                    material: low_poly.material,
-                    distance: 0.0,
-                },
-            ));
-        }
-        nodes.push(part.id());
-    }
+/// Spawns a figure with its bones, walking, inside `parent`, whose place is a
+/// meter above the ground.
+fn spawn_walker(commands: &mut Commands, parent: Entity) {
+    commands.spawn((
+        Figure {
+            height: 2.0,
+            ..Figure::default()
+        },
+        AnimationPlayer {
+            clip: "Walk".into(),
+            model: "Person".into(),
+            speed: 0.8,
+            ..Default::default()
+        },
+        Transform::from_xyz(0.0, -1.0, 0.0),
+        ChildOf(parent),
+    ));
 }
 
 /// Turns the walker to where it goes.
@@ -874,6 +799,7 @@ fn fly(
 fn main() {
     let mut app = App::new();
     app.add_plugin(real_paths::plugin);
+    app.add_plugin(real_props::plugin);
     app.add_systems(Stage::Startup, (setup, place_props).chain());
     real_animation::plugin(&mut app);
     app.add_systems(

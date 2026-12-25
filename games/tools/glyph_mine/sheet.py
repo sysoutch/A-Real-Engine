@@ -1,16 +1,12 @@
-"""Puts everything of Glyph Mine that becomes letters onto one picture.
+"""Turns pictures into letters, for everything in Glyph Mine that is not written by hand.
 
     cargo run -p real_demos --example letter_pictures -- <photos>
-    python games/tools/glyph_mine/sheet.py sheet <photos> <folder>
+    python games/tools/glyph_mine/sheet.py <photos> [folder]
 
-makes <folder>/sheet.png, where every letter will cover 12 by 24 pixels. The
-tool "Image To Ascii" of URage Now turns it into text (160 columns, "detailed").
-Save that text as games/glyph_mine/art/sheet.letters, and then
-
-    python games/tools/glyph_mine/sheet.py cut <photos>
-
-cuts it into games/glyph_mine/art/*.txt, with a color for each letter. The game
-itself is made from these files alone, see build.py.
+puts all of them onto one picture, where every letter covers 12 by 24 pixels, picks
+a letter for each such place by how light it is there, and writes them to
+games/glyph_mine/art/*.txt with a color for each letter. With a folder, that picture
+is saved there to look at. The game itself is made from these files alone, see build.py.
 """
 
 import math
@@ -236,25 +232,31 @@ def sheets(folder):
     return sheet, places
 
 
-def make_sheet(folder, target):
-    sheet, _ = sheets(folder)
+def shown(sheet):
+    """How light each pixel should look."""
     pixels = np.asarray(sheet).astype(float) / 255
     solid = pixels[..., 3] > 0.5
     light = pixels[..., :3] @ np.array([0.35, 0.45, 0.2])
     # Dark clothes would become dots. Color says that they are dark, and the
     # letters only have to show the shape.
-    light = np.where(solid, 0.16 + 0.84 * np.clip(light, 0, 1) ** 0.62, 0)
-    image = Image.fromarray((light * 255).astype(np.uint8)).convert("RGB")
-    target.mkdir(parents=True, exist_ok=True)
-    image.save(target / "sheet.png")
-    sheet.save(target / "colors.png")
-    print(target / "sheet.png", image.size)
+    return np.where(solid, 0.16 + 0.84 * np.clip(light, 0, 1) ** 0.62, 0)
 
 
 # ----------------------------------------------------------------- letters
 
 KEYS = "0123456789abcdefghijklmnopqrstuvwxyz"
 MOST_COLORS = 14
+# From letters that cover little of their place to those that cover much.
+LETTERS = " .,:;clodxkO0KXNW"
+
+
+def written(sheet):
+    """A line of letters for each row of places on the sheet."""
+    light = shown(sheet)
+    rows, columns = light.shape[0] // CELL[1], light.shape[1] // CELL[0]
+    places = light.reshape(rows, CELL[1], columns, CELL[0]).mean((1, 3))
+    steps = np.clip(places * len(LETTERS), 0, len(LETTERS) - 1).astype(int)
+    return ["".join(LETTERS[step] for step in row) for row in steps]
 
 
 def strong(color):
@@ -267,19 +269,22 @@ def strong(color):
     return np.clip(color / np.maximum(top, 1e-3) * (0.34 + 0.66 * top ** 0.8), 0, 1) * 255
 
 
-def cut(folder):
+def write(folder, target):
     sheet, places = sheets(folder)
-    lines = (ART / "sheet.letters").read_text(encoding="utf8").split("\n")
+    if target:
+        target.mkdir(parents=True, exist_ok=True)
+        sheet.save(target / "sheet.png")
+    lines = written(sheet)
     pixels = np.asarray(sheet).astype(float)
     found = {}
     for name, index, (left, top, columns, rows), _ in places:
         letters, colors = [], []
         for row in range(top, top + rows):
-            line = lines[row] if row < len(lines) else ""
+            line = lines[row]
             for column in range(left, left + columns):
                 area = pixels[row * CELL[1]:(row + 1) * CELL[1], column * CELL[0]:(column + 1) * CELL[0]]
                 solid = area[..., 3] > 128
-                letter = line[column] if column < len(line) else " "
+                letter = line[column]
                 share = solid.mean()
                 # What is far around a shape is noise, and a hole in it is dark.
                 letter = " " if share < 0.3 else "." if letter == " " else letter
@@ -304,8 +309,5 @@ def cut(folder):
 
 
 if __name__ == "__main__":
-    command, photos, *more = sys.argv[1:]
-    if command == "sheet":
-        make_sheet(Path(photos), Path(more[0]))
-    else:
-        cut(Path(photos))
+    photos, *more = map(Path, sys.argv[1:])
+    write(photos, more[0] if more else None)

@@ -3,6 +3,7 @@
 #![cfg(not(target_arch = "wasm32"))]
 
 use real_engine::prelude::*;
+use real_props::{Prop, PropKind};
 use real_sprites::{Looks, Pictures, Show, SpriteRecipe, Studio, Take};
 
 fn read(path: &str) -> Vec<u8> {
@@ -11,12 +12,16 @@ fn read(path: &str) -> Vec<u8> {
 }
 
 fn make(studio: &mut Studio, name: &str, model: &str, recipe: SpriteRecipe) -> Pictures {
+    let bytes = match model {
+        "trunk" => Prop::of(PropKind::Trunk).model(false).to_bytes().unwrap(),
+        file => read(file),
+    };
     let recipe = SpriteRecipe {
         model: "a.glb".into(),
         ..recipe
     };
     let started = std::time::Instant::now();
-    let made = studio.make(&recipe, &read(model), &mut |_, _| true);
+    let made = studio.make(&recipe, &bytes, &mut |_, _| true);
     let made = made.unwrap().expect("nobody stopped it");
     println!("{name}: {} pictures in {:?}", made.count, started.elapsed());
     if let Ok(folder) = std::env::var("SPRITES_OUT") {
@@ -113,7 +118,7 @@ fn models_become_pictures() {
         cut: 0.4,
         ..whole.clone()
     };
-    let trunk = "crates/real_demos/models/trunk.glb";
+    let trunk = "trunk";
     let whole = make(&mut studio, "trunk", trunk, whole);
     let cut = make(&mut studio, "trunk_cut", trunk, cut);
     let part = cut.size.y / whole.size.y;

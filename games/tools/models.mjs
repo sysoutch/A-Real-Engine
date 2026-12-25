@@ -1,6 +1,6 @@
 // Draws the ground of Coin rush's levels, what stands in the sea there, and the
 // wall of the knockdown demo: node games/tools/models.mjs. Everything else is
-// generated and brought to its place by fit.py.
+// made from a few numbers by the example `game_models` of the crate `real_props`.
 //
 // Every model is made of triangles with a color per corner, so none needs a
 // picture. Sizes are meters, Y is up. Models that look somewhere look along -Z,

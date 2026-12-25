@@ -20,7 +20,8 @@ from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / "crates/real_demos/src/platformer/pictures"
-MODELS = ROOT / "crates/real_demos/models"
+# Written by the engine from a few numbers, see `things`.
+MODELS = ROOT / "target/things"
 PAINTINGS = ROOT / "crates/real_demos/paintings"
 RUSH = ROOT / "games/coin_rush/models"
 PROGRAMS = ROOT / "target/release/examples"
@@ -42,7 +43,7 @@ THINGS = {
     "pine": (None, 0, 5.3),
     "rock": (RUSH / "rock.glb", 0, 0.9),
     "bush": (None, 0, 1.15),
-    "barrel": (ROOT / "crates/real_engine/examples/landscape/barrel.glb", 0, 0.95),
+    "barrel": (MODELS / "barrel.glb", 0, 0.95),
     "chest": (MODELS / "chest.glb", 20, 0.75),
     "brazier": (MODELS / "brazier.glb", 0, 1.0),
     "crate": (MODELS / "crate.glb", 0, 0.96),
@@ -237,6 +238,7 @@ def main():
     subprocess.run(["cargo", "build", "-q", "--release", "-p", "real_demos", "--example", "sprite_sheet",
                     "--example", "bake_level", "--example", "bake_backdrop", "--example", "bake_scenery"], cwd=ROOT, check=True)
     subprocess.run(["cargo", "build", "-q", "--release", "-p", "real_sprites", "--example", "pixels"], cwd=ROOT, check=True)
+    subprocess.run(["cargo", "run", "-q", "--release", "-p", "real_props", "--example", "write", "--", MODELS], cwd=ROOT, check=True)
     with tempfile.TemporaryDirectory() as folder:
         for name in THINGS:
             if not names or name in names:

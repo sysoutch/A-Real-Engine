@@ -65,6 +65,9 @@ pub struct Tone {
     pub end: f32,
 }
 
+/// A place on a sheet, where it faces there, and the ways across and along it.
+type Spot = (Vec3, Vec3, Vec3, Vec3);
+
 impl Tone {
     pub fn new(skin: Skin, color: Vec3) -> Self {
         Self {
@@ -557,13 +560,11 @@ impl Shape {
                 }
             }
         }
-        let mut rim = |a: (usize, usize),
-                       b: (usize, usize),
-                       out: &dyn Fn(&(Vec3, Vec3, Vec3, Vec3)) -> Vec3| {
+        let mut rim = |a: (usize, usize), b: (usize, usize), out: &dyn Fn(&Spot) -> Vec3| {
             let (a, b) = (spot(a.0, a.1), spot(b.0, b.1));
             for sign in [1.0, -1.0] {
-                let side = |spot: &(Vec3, Vec3, Vec3, Vec3)| spot.0 + spot.1 * thick * sign;
-                let edge = |spot: &(Vec3, Vec3, Vec3, Vec3)| spot.0 + out(spot) * thick * 0.8;
+                let side = |spot: &Spot| spot.0 + spot.1 * thick * sign;
+                let edge = |spot: &Spot| spot.0 + out(spot) * thick * 0.8;
                 let corners = [side(&a), side(&b), edge(&b), edge(&a)];
                 add(corners, out(&a) + a.1 * sign * 0.5, color(a.0, true));
             }
@@ -616,6 +617,7 @@ impl Shape {
     /// `cuts`, each a direction and how far from the middle it cuts. `soft` is
     /// how round its edges are, in meters. `color` gets a place on it, where
     /// that faces, and from 0 to 1 how close to an edge it is.
+    #[allow(clippy::too_many_arguments)]
     pub fn stone(
         &mut self,
         size: Vec3,

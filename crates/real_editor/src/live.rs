@@ -64,6 +64,7 @@ impl Live {
         to.insert_resource(from.resource::<Assets<Font>>().clone());
         // The shapes of plants that grew already, by those same handles.
         to.insert_resource(from.resource::<real_plants::Garden>().clone());
+        to.insert_resource(from.resource::<real_props::Store>().clone());
         to.insert_resource(from.resource::<Assets<Volume>>().clone());
         to.insert_resource(from.resource::<real_ui::GameTheme>().clone());
         to.insert_resource(Prefabs(from.resource::<Prefabs>().0.clone()));
