@@ -1,29 +1,29 @@
-palette #e15b65 #dd4958 #c76565 #8e466c #f63c44 #ea3443 #c53f57 #9b3559 #dd334c #de2237 #c62641 #b2304d #b32541 #a02d4c
+palette #e8c9d4 #e9a7b2 #ec8996 #e691a2 #eb8594 #e2859c #d78596 #c890c0 #e87f8e #de7e8d #db6f91 #dd678e #d2759c #b47eb7
 picture 0
 |              |              |
-| kdlok0Okoldx | 062201886aaa |
-|kKkOKXKK0Okk0x|5566004456b99a|
-| xx00000OOkxx | bb8405519bbc |
-|ldoxOO00Okdodc|bd3c92222c73d3|
-|  c  :cc:  l  |  c  accc  c  |
+|              |              |
+|odo okkkko lld|535 103303 523|
+|l0kKK0KK0K0k0o|bca42744745bac|
+|lkdk00KK00kdOc|9ccc888896cac6|
+|o    :;;:    l|6    dddd    6|
 picture 1
 |              |              |
-| cc  oxdl coo | 02  1888 aaa |
-|kKkOKXKK0Okk0o|5166001586a99c|
-|okx0K000OOkxk |aab6414489bbc |
-| ddkO000Okddol| d7a92222c73d7|
-| :cc:cllc  c  | dbddabcc  a  |
+|              |              |
+|;    lldo; loc|1    14302 525|
+|k0x0K0KK0K0k0c|aaa43743745bac|
+| Ok0KKKK00kokl| cc9888896cac6|
+|o;   ;c;:    c|99   dddd    6|
 picture 2
 |              |              |
-| kdlok0Okoldx | 062201886aaa |
-|kKkOKXKK0Okk0d|5566004456b99a|
-| xx00000OOkxk | bb8405519bbc |
-|cdoxOO00Okdooc|bd3c92222c73d3|
-|  c  :cc:  l  |  c  accc  c  |
+|              |              |
+|odo okkkko lld|535 103303 523|
+|l0kKK0KK0K0k0o|bca42744745bac|
+|lkdk00KK00kdOc|9ccc888896cac6|
+|o    :;;:    l|6    dddd    6|
 picture 3
 |              |              |
-| odc odxo  :c | 062 1188  a8 |
-|dKkOKXXKKOkx0x|5566000486aa9a|
-| kx0K000OOkkkl| bb84144897cab|
-|lodxO000Okxdd |bd3c92222c777 |
-|  c  cllc,cc: |  c  ccbb7cbd |
+|              |              |
+|;dl ;ooll;   ;|535 303213   1|
+|;0k0K0KK0KOd0O|bca42732734b8c|
+|dxok00KKK00OO |9ccc8888856ac |
+|c    :;c;   cl|6    dddd   96|

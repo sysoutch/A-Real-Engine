@@ -7,6 +7,7 @@
 | `real_particles` | Emitters; writes `Billboards` every frame |
 | `real_paths` | Paths and roads along a few points, cut out of the ground's own triangles, for both looks |
 | `real_vehicles` | Cars and sailing ships from a few numbers, whose wheels roll and which rock on waves |
+| `real_props` | Things (crates, chests, doors, rocks) and figures with bones from a few numbers, also as `.glb` |
 | `real_plants` | Trees and bushes from a few numbers; a component hook grows trunk and crown |
 | `real_animation` | Plays, blends and switches animations by moving entities; sprite animation |
 | `real_audio` | Sound effects, music, positional audio |

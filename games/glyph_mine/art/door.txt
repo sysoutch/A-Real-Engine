@@ -1,21 +1,21 @@
-palette #dcfee9 #cad5d7 #bec3d2 #abf7d7 #67dcb6 #93dac2 #aeb6c8 #bca98c #a6adb5 #9ea9c1 #8d6787 #d05b52 #cd2b3d #a13952
+palette #d4fce6 #cbd1e2 #94f1ce #66deb5 #bbc7d6 #adbacf #93b7b9 #b5aec5 #a1afcc #92a4c9 #b695b0 #b27599 #c45b71 #c74962
 picture 0
-|     dx0KK0xd     |     69222292     |
-|   KXNXXNXXNNX0   |   162622222262   |
-|  XWXXKKK0O0KXNK  |  212277bbb76616  |
-| dXK0k0K0OkkOKXNd | 6668ab7bcccc7229 |
-| xXKxxkkOOO00OXXx | 266aaddbccbbc266 |
-| xNXkOOOOOOKK0XNx | 222dccccccb7b126 |
-| dXKkkkOkOOOOOKXd | 666dccccccbbb669 |
-| 0K0xdxkkOkkOOKK0 | 699aadddccccb689 |
-| O00xdxxxxxddkK0O | 779adddddddda678 |
+|     lx0KKOxd:    |     141111486    |
+|   xKK00K00K00o   |   144585885898   |
+|  kK0OkkxkkxO0Ko  |  145abcccdca859  |
+|  OK0kkkkkkxk00k  |  458bbbbbddd789  |
+|  O00kxkxkkkkO0k  |  589ddddddcd789  |
+|  OOOkxkxkkOkkOO  |  566ddddddbc769  |
+|  00OkxkxkkxkO0k  |  559ddddcddd799  |
+|  0K0kkkkkkxkO0k  |  458bbbbbddd786  |
+|  xOkkkxxxkkkOOx  |  558aaaaaaaa589  |
 picture 1
-|     dx0KKKxd     |     69222292     |
-|   KXWXXXXXNNX0   |   162622222262   |
-|  XWXXKKXXKKKXNK  |  21225444456616  |
-| dXKKKNWWWWNXXXNd | 6668443333546229 |
-| xXK0NWMMMMWNKXXx | 2664430000344266 |
-| xNK0NWMMMMWNKXNx | 2224430000344126 |
-| dXK0NWMMMMWNKKXd | 6664430000344669 |
-| 0K00NWMMMMWNXKK0 | 6994430000344689 |
-| OOOO0KKXXXK0000O | 7794451111544678 |
+|     lx0KKOxd:    |     141111486    |
+|   xKK00K00K00o   |   144585885898   |
+|  kK0OO0000OO0Ko  |  145a663366a859  |
+|  OK0OKNNNNX000k  |  45833200223789  |
+|  O000XNWWWXKO0k  |  58932000023789  |
+|  OOO0XNWWWXKkOO  |  56632000023769  |
+|  00O0XNWWWXKO0k  |  55932000023799  |
+|  0K00XNWWWXKO0k  |  45832000023786  |
+|  xOkO0KKKK0OOOx  |  55832000023589  |

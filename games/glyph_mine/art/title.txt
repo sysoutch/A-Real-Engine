@@ -1,11 +1,11 @@
 palette #ffd957 #fdcb4e #f3c24c #f8b944 #fcae3c #f8a437 #ec9932 #fd952c #ec8827 #fc8421 #f67518 #fd630b #ea610e #f85201
 picture 0
-|   d0XWWXO    OK0     dX00    k0Kd 0KKKKK0k    0Kk    o00o      000Kl     O00Kl  KKx  0000     0Kx  000KKKKKK |   1100000    000     0000    0000 11111112    222    2222      22222     11111  000  0000     000  000000000 |
-|  0WWKO0NWWo  XMW      KMWx  lWWX  XWNK0KNWNo  XN0    dNNd      NNNN0    oWNNWd oWWO  NWWMK    WMO  WWWXXXXXX |  2211111111  111      1111  1111  2222223333  333    3333      33333    333222 1111  11111    111  111111111 |
-| OWNx    NNO  KNN       XNX  KNN   KNX    KNX  XXO    dXXd      XXOKNl   0N0XNo lNNk  XNXNWO   NWk  XNK       | 4443    333  333       333  334   444    445  555    5666      555555   444444 4444  333333   333  333       |
-| XXK          KNX       lNNxoNNd   KNX    0XX  XX0lllckXXo      XXokNO  lN0lXNo lNNk  XWkdNNk  XWk  XNXlllll  | 555          444       44455555   555    666  66666666666      666666  6655555 5555  5544444  444  44455555  |
-| XX0   dOkkk  KNX        xNXXNO    0XK   dKX0  KKKXXXXXKXo      KXlcXX  ONocXXo lXNk  XNO xNNo XNk  XXXNNNNWo | 777   77777  777        777777    777   8888  88888888888      888888  8877777 7777  777 7777 777  777777777 |
-| KXK   x0KNN  0XK         OXX0     0XKXXXXKk   KKOcclcxKKo      KXo OXxcX0 cXXo lXXx  KNk  kNXoKNk  KXK       | 999   99999  999         9999     999999aa8   aaa8888aaaa      aaa aaaaa9 9999 9999  999  9999999  999       |
-| OXKd    kKX  0XK         oXXd     OKKollc     0Kk    oKKo      0Ko lK00Xo lKKo lKXx  KXk   OXXKXx  KX0       | aaaa    aaa  aaa         aaaa     aaaaaaa     ccc    cccc      ccc acaaaa aaaa aaaa  aaa   aaaaaa  aaa       |
-|  0KKOxxKokX  0XK000KO    oXXd     OK0         0Kk    oKKo      0Ko  kKKO  lKKo lKXx  KXk    0XKXx  KKK000000c|  bbbbbbbbbb  bbbbbbbb    bbbb     bbb         ccc    cccc      ccc  cccc  bbbb bbbb  bbb    bbbbb  bbbbbbbbbb|
-|   dOKKOl xO  kOOOOOOk    cOOo     xOk         kkd    lkkl      kOl  ckOl  cOOc  OOo  kOx     OOOd  OOOOOOOOO |   dddddd dd  dddddddd    dddd     ddd         ddd    dddd      ddd  dddd  dddd  ddd  ddd     dddd  ddddddddd |
+|   lOKXXKx    O00     l00O    xOOo O0000Oko    OOx    ckkc      kkOO;     kOOO;  00d  OO0O     00d  0000OOOOO |   1100000    000     0000    0000 11111112    222    2222      22222     11111  000  0000     000  000000000 |
+|  0XX0kOXXXc  KXX      0XXo  cXX0  KXX0O0KKKl  KKO    lKKl      KKKKO    cXXXXc ;XXx  XXXX0    XXx  XXXKKKKKK |  2211111111  111      1111  1111  2222223333  333    3333      33333    333222 1111  11111    111  111111111 |
+| kKXd    XXx  KXX       KXK  0XX   0KK    0KK  KKk    lKKl      KKkKK;   OKkKKc ;XXx  XXKXXk   XXx  XXK       | 4443    333  333       333  334   444    445  555    5666      555555   444444 4444  333333   333  333       |
+| KKK          0XX       ;XXdlKKl   0KK    OKK  00O;;;;d00l      00ck0k  ;K0;KKc ;KKx  KKxlXXd  XXx  XXK;;;;;  | 555          444       44455555   555    666  66666666666      666666  6655555 5555  5544444  444  44455555  |
+| KK0   oxxxx  0KK        dKK0Kx    0KK   l00O  0000000000l      00c;00  k0l;KKc ;KKd  KKk dKKl KKx  KKKKKKKKc | 777   77777  777        777777    777   8888  88888888888      888888  8877777 7777  777 7777 777  777777777 |
+| 000   ok0KK  0KK         kKKO     O0000000x   00k;;;;oOOc      00l k0x:0O ;00c ;00d  KKx  xKKcKKd  KK0       | 999   99999  999         9999     999999aa8   aaa8888aaaa      aaa aaaaa9 9999 9999  999  9999999  999       |
+| k00o    xO0  O00         c00o     O00cc;:     OOx    cOOc      OOc ;OOkOc ;00c ;00d  00x   k0000d  00O       | aaaa    aaa  aaa         aaaa     aaaaaaa     ccc    cccc      ccc acaaaa aaaa aaaa  aaa   aaaaaa  aaa       |
+|  OO0kddOck0  O00OOOOk    c00o     kOO         OOx    cOOc      OOc  xOOk  :OO; :00d  00x    O000d  000OOOOOO:|  bbbbbbbbbb  bbbbbbbb    bbbb     bbb         ccc    cccc      ccc  cccc  bbbb bbbb  bbb    bbbbb  bbbbbbbbbb|
+|   lxOOx; dx  xxxxxxxx    ;xxc     dxx         xxo    ;dd;      xx;  :xx;  :xx:  xxl  xxd     xxxl  xxxxxxxxx |   dddddd dd  dddddddd    dddd     ddd         ddd    dddd      ddd  dddd  dddd  ddd  ddd     dddd  ddddddddd |

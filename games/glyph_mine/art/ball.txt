@@ -1,33 +1,33 @@
-palette #efaca5 #eba3a0 #e1a0a0 #e49898 #df8f94 #dd878e #cf8c99 #db7f89 #dc7783 #c07d98 #e06c7a #dd5f71 #d06c7f #b6668f
+palette #edb2b3 #e8a9ad #de9da7 #dc8f9e #d68598 #cc839d #d97c90 #d17991 #d9758a #dc6f86 #cb718c #bf6b98 #d86680 #d06a85
 picture 0
-|    ooddlo    |    003300    |
-|  kKXXXXXXKk  |  1547777451  |
-| 0XKKKKKKKKX0 | 37578aaa7773 |
-| XKKKKKKKKKKX | 388a8bbaa873 |
-| KXKK0KK0KKKK | 28c5ba8b4c63 |
-|  0KX0KK0X00  |  194c87d492  |
-|    dcdxcd    |    2d66d2    |
+|     l ;o     |     0 30     |
+|  ddk0000kOc  |  13884cc821  |
+| ok000OO0O0Oo | 16c78cc6d831 |
+| l00OOO0OO0Od | 496cdc4dd6a2 |
+| dOOO0OO0OOO  | 1acc6dd8a55  |
+|  cOkkOOOOd   |  12bb7bb55   |
+|     l d      |     0 2      |
 picture 1
-|    loxd o    |    0111 0    |
-|  kKXXXXXK0O  |  1457587731  |
-| OXKKKKKKKXX0 | 35a888b8b571 |
-|oXKKKKKKKKKKXc|155b7bab7a8550|
-| KKX0KK0K0KX0 | 2c5ca7b7b572 |
-|  Ok0X0XKXKO  |  29d5d76562  |
-|    looOdx    |    09d190    |
+|    l  x      |    0  1      |
+|  loO0O00Ok   |  1393d6893   |
+|  00O0OO0000l |  88c5cc99c31 |
+| kOOOOO0OOO0x | 2cdccd4dad42 |
+| l0OOOOOO0O0; | 14aa7cad4740 |
+|   kx0k0kOO   |   5b5b5b55   |
+|     l dc     |     2 12     |
 picture 2
-|    ldxxdo    |    113110    |
-|  xKKXXXXXOx  |  34b4a3c471  |
-| KXKKKKKKKKX0 | 4588a5aa4a50 |
-|dX0KKKK0KKKKX |06c5caab5a773 |
-| O0KK00KKKKX0 | 69c8cbaa8c52 |
-|  d00KKKXXKk  |  66d86c5650  |
-|    okkOxd    |    626262    |
+|      oc ;    |      22 0    |
+|   k0000O0l;  |   68977c391  |
+| d000O0O000O  | 1788c5c96c6  |
+| x0O0OO0O0O0k | 24c6cd6c4c62 |
+| ;OOOOOO0O00l | 2bbdcaa8d740 |
+|   OxOOOOx0   |   2bb5a573   |
+|     d  o     |     1  1     |
 picture 3
-|    ldxxdl    |    304310    |
-|  OKXXXNXXXx  |  3485a3c440  |
-| KKKKKKK0KKKx | 6c4c7b4b7781 |
-|l00KKKKKKKKKX |097cbaab8b871 |
-| kK0K0KKKKKX0 | 69c8baac8571 |
-|  xKKXKXXXKk  |  96967c7751  |
-|    xxkxdl    |    222631    |
+|     oo ;;    |     11 10    |
+|  c0k0OO0klo  |  1368cc4980  |
+| dOOOOO0O00x; | 149ccd7c7691 |
+| dkO0OO0O000l | 3bd4c78c8cc2 |
+| cOOOOOOO0OOx | 25ba8add7c40 |
+|   OkOO0OxO   |   3bba3a52   |
+|      o o     |      2 0     |

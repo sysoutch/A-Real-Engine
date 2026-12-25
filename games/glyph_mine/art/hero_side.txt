@@ -1,71 +1,71 @@
-palette #f0cf62 #ebc86a #e6bd55 #d99b69 #df9a96 #bc9068 #a097c0 #ae8495 #967b9f #96688a #9a5773 #3f62a6 #6b6d9f #3c8bdc
+palette #f1d260 #f1d04b #eac839 #d5b259 #dbb5a3 #c6a076 #93a2bd #6598ca #b78761 #92738e #a16354 #298de1 #526aad #2950b0
 picture 0
-|     k0K0O    |     10110    |
-|    dWNNNNNO  |    11002220  |
-|   lokK000d   |   76735533   |
-|  l0OkK0d     |  778c666     |
-|  OOOkK0l     |  978cddc     |
-|  lddoO0      |  a98c77      |
-|      x0      |      b6      |
-|      kkd     |      cca     |
-|      lod:    |      99a9    |
+|     dO0k     |     0011     |
+|    kXXXKKKo  |    00012222  |
+|    ckOOOd    |    585555    |
+|    OOOOl     |    55777     |
+|   ;kx0k;     |   889bbc     |
+|     cOO:     |     c76c     |
+|      o0      |      d4      |
+|      oo:     |      dca     |
+|      ddd     |      9aa     |
 picture 1
-|      kOOkd   |      00110   |
-|     0WWWNNKd |     10002220 |
-|    dk0K000x  |    77535532  |
-|   kOkkKOO    |   778c664    |
-|  k0OkOKx     |  9788ddc     |
-|  :look0xo    |  a9898644    |
-|     :xk      |     abb      |
-|    okxOl     |    c9cbc     |
-|      :ool    |      999a    |
+|      okkl    |      0012    |
+|     KXXKK0O  |     0011222  |
+|     xk0k0o   |     585853   |
+|    l0kOO;    |    556776    |
+|    kxOOoc    |    8abbc4    |
+|     ckOdc    |     c7644    |
+|     :oo      |     cdd      |
+|    odcd      |    a9dd      |
+|      :do:    |      99aa    |
 picture 2
-|     l0XXKk   |     100110   |
-|     0WNNXNNd |     10002220 |
-|    dxOKO0Oc  |    77735533  |
-|  ckOkkKO     |  7778c6c     |
-|  x0OOk00odd  |  9978cdd644  |
-|   cldkxkx    |   98ccbbc    |
-|   :lxd lko   |   9bbb bbc   |
-|  xOdc   xdl  |  c9cb   cc9  |
-|   c          |   9          |
+|      k00x    |      0012    |
+|     XXXK0K0  |     0012222  |
+|     kxOkO;   |     585555   |
+|    dOOOk     |    55677     |
+|    kxkOO;cd  |    8abbb644  |
+|     cxdoc    |     ccdc6    |
+|    :dl co    |    ddd dd    |
+|  dd;   ;do:  |  acd   99aa  |
+|   ,          |   a          |
 picture 3
-|      kOOkd   |      00110   |
-|     0WWWNNKd |     10002220 |
-|    oxOK0KKd  |    77535532  |
-|   k0kkKOl    |   7788667    |
-|  x0Okk00cdd  |  9978bdd644  |
-|  :loxkkOk    |  a988cbc6    |
-|  ollxxccddlo |  9abbbbbbc9a |
-| ckooc    dd  | b99cb    cc  |
+|      okkl    |      0012    |
+|     KXXKK0k  |     0011222  |
+|     kk0k0l   |     585853   |
+|    l0OOO;    |    556776    |
+|    kxkOk  d  |    8abbb  4  |
+|     ckxdl    |     9bdc4    |
+|  c;:oo:co;   |  acddddddd   |
+| ,l:::    ol: | aacdd    9aa |
 |              |              |
 picture 4
-|      xOOkd   |      00110   |
-|     0MWWNNKd |     10002220 |
-|    dk0K000x  |    77535532  |
-|   kOkkKOO    |   778c664    |
-|  k0OkOKx     |  9788ddc     |
-|  :look0xo    |  a9898644    |
-|      okc     |      bbb     |
-|    okkkxl    |    9acb9a    |
-|     dcc:     |     99cc     |
+|      okkl    |      0012    |
+|     KXXKK0O  |     0011222  |
+|     xk0k0o   |     585853   |
+|    l0kOO;    |    556776    |
+|    kxOOoc    |    8abbc4    |
+|     ckOdc    |     c7644    |
+|      lo      |      dd      |
+|    lddd;     |    acdd9     |
+|    :c ;;     |    aa aa     |
 picture 5
-|      OK0Ox   |      00110   |
-|     KWNNNXXd |     10002220 |
-|    kOOK00Xk  |    77535532  |
-|  cOOkOKOOx   |  7788c6844   |
-|  k0O00Od     |  9776ddc     |
-|   :lOKko     |   9977cb     |
-|  lodoccdk    |  99bb8bbb    |
-|  lx    :kxc  |  cc    999a  |
-|              |              |
+|      xOOo    |      0012    |
+|     KXXKKK0  |     0012222  |
+|     xk0kOl   |     585853   |
+|    oOkOOdlo  |    55777644  |
+|    kOOxl     |    86bbc     |
+|     kOd;     |     47dc     |
+|  ;lolo;ol    |  acdd4cdd    |
+|  ;l    ;d;   |  aa    cca   |
+|         ::   |         aa   |
 picture 6
-|      dkkxl   |      00110   |
-|     0MWWWX0o |     10002220 |
-|    dO0K00X0  |    75535532  |
-|   kOkOKO0Oc  |   788c66444  |
-|  k0O000x     |  9786ddc     |
-|  coo0KOl     |  98947cb     |
-| :xdooolxxc   | b99bb7cbbc   |
-|  c      cxxo |  9      b9aa |
-|              |              |
+|      lddc    |      0112    |
+|     KXXXKOx  |     0011222  |
+|     xO0k0d   |     533833   |
+|    c0kOOdco  |    53777644  |
+|    kOOko     |    86bbc     |
+|     kkd;     |     47dc     |
+| ,doldkloc    | aacdd4cdd    |
+|         cdlc |         dcaa |
+|          ,   |          a   |

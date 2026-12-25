@@ -385,10 +385,10 @@ pub(super) fn replace(context: &mut Context, arguments: &Value) -> Answer {
     for value in list {
         let id = find(workspace, value)?;
         let node = workspace.document.get(id).ok_or("it is gone")?;
-        if node.prefab.is_none() {
+        if !crate::workspace::can_be_replaced(node) {
             return Err(format!(
-                "Nothing was changed. {} is not made from a prefab or model. scene_objects \
-                 shows `from …` behind those that are.",
+                "Nothing was changed. {} is not made from a prefab, a model or numbers. \
+                 scene_objects shows `from …` behind those from prefabs and models.",
                 label(workspace, id)
             ));
         }

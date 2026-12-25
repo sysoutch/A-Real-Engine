@@ -841,10 +841,10 @@ impl Workspace {
                 None => {
                     let save = Action::MakePrefab(id);
                     item(ui, icons::PACKAGE, "Save as prefab", "", save);
-                    let is_made = |name: &&str| node.components.contains_key(*name);
-                    if ["Prop", "Figure"].iter().any(is_made) {
+                    if crate::workspace::can_be_replaced(&node) {
                         let save = Action::SaveModel(id);
                         item(ui, icons::FLOPPY_DISK, "Save as model (.glb)", "", save);
+                        self.replace_menu(ui, id, "", actions);
                     }
                 }
             }
@@ -939,13 +939,11 @@ impl Workspace {
         if all {
             let count = self.alike(id).len();
             let objects = if count == 1 { "object" } else { "objects" };
-            let from = file_label(prefab);
-            ui.add(
-                egui::Label::new(
-                    RichText::new(format!("{count} {objects} made from {from}")).weak(),
-                )
-                .truncate(),
-            );
+            let text = match prefab {
+                "" => format!("{count} {objects} with the same numbers"),
+                _ => format!("{count} {objects} made from {}", file_label(prefab)),
+            };
+            ui.add(egui::Label::new(RichText::new(text).weak()).truncate());
         }
         // For a single object, the same is one step up in the menu.
         if let (true, Some((name, low))) = (all, partner) {

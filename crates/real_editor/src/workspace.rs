@@ -6,9 +6,11 @@ use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
 use egui::Context;
+use real_animation::AnimationPlayer;
 use real_audio::Sound;
 use real_engine::prelude::*;
 use real_engine::render::{Eye, Renderer};
+use real_props::FigureKind;
 use real_runtime::{
     full_name, low_poly_name, pack_file, read_materials, AssetKind, MaterialFile, Project,
     BUILTIN_MATERIALS, BUILTIN_TERRAIN, BUILTIN_TILEMAP, MATERIAL_END, PREFAB_END, SCENE_END,
@@ -580,12 +582,18 @@ impl Workspace {
     /// Every object made from the same prefab or model as this one, itself
     /// included, in the order of the scene.
     pub fn alike(&self, id: Id) -> Vec<Id> {
-        let prefab = |id: Id| self.document.get(id)?.prefab.as_deref();
-        let Some(wanted) = prefab(id) else {
+        let made_from = |id: Id| {
+            let node = self.document.get(id)?;
+            let numbers = NUMBERS.iter().find_map(|name| node.components.get(*name));
+            let numbers = numbers.map(|text| text.get_ron());
+            node.prefab.as_deref().or(numbers)
+        };
+        let Some(wanted) = made_from(id) else {
             return Vec::new();
         };
         let ids = self.document.ids().iter().copied();
-        ids.filter(|&other| prefab(other) == Some(wanted)).collect()
+        ids.filter(|&other| made_from(other) == Some(wanted))
+            .collect()
     }
 
     /// The other version of a model, if the project has it: the low-poly one
@@ -610,7 +618,8 @@ impl Workspace {
         self.assets.iter().filter(fits).cloned().collect()
     }
 
-    /// Makes objects use another prefab or model.
+    /// Makes objects use another prefab or model. Things and figures made from
+    /// numbers become it as well.
     ///
     /// Each object stays the same object: its place in the hierarchy, its
     /// transform and the objects inside it stay. It keeps its name, unless
@@ -634,9 +643,10 @@ impl Workspace {
         let mut left_out = BTreeSet::new();
         for &id in ids {
             let node = self.document.get(id);
-            let Some(old) = node.and_then(|node| node.prefab.clone()) else {
+            let Some(node) = node.filter(|node| can_be_replaced(node)) else {
                 continue;
             };
+            let old = node.prefab.clone().unwrap_or_default();
             if old == with {
                 continue;
             }
@@ -660,6 +670,23 @@ impl Workspace {
                     }
                     stays
                 });
+                // The numbers it was made from, and the movements that came with them.
+                if NUMBERS
+                    .iter()
+                    .any(|name| node.components.remove(*name).is_some())
+                {
+                    let player = node.components.get("AnimationPlayer");
+                    let player = player.and_then(|text| text.into_rust::<AnimationPlayer>().ok());
+                    let own = |player: AnimationPlayer| {
+                        let model = player.model;
+                        FigureKind::ALL
+                            .iter()
+                            .any(|kind| format!("{kind:?}") == model)
+                    };
+                    if player.is_some_and(own) {
+                        node.components.remove("AnimationPlayer");
+                    }
+                }
                 node.prefab = Some(with.into());
             });
             replaced += 1;
@@ -1765,4 +1792,16 @@ fn stamp(path: &Path) -> Option<SystemTime> {
     std::fs::metadata(path)
         .and_then(|data| data.modified())
         .ok()
+}
+
+/// What makes a thing or a figure from numbers.
+const NUMBERS: [&str; 2] = ["Prop", "Figure"];
+
+/// Whether an object is made from a prefab, a model or numbers, so that another
+/// can take its place.
+pub fn can_be_replaced(node: &Node) -> bool {
+    node.prefab.is_some()
+        || NUMBERS
+            .iter()
+            .any(|name| node.components.contains_key(*name))
 }

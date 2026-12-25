@@ -58,7 +58,7 @@ Trees, cars, planes and ships need no files. The library shows them too, as entr
 
 ### What may go in (LIB-1, checked on 2026-12-25)
 
-The generated models were made with a local Hunyuan3D (told by the owner; which version is not noted, 2.0 and 2.1 say the same here). Its
+The generated models that the project had until 2026-12-25 were made with a local Hunyuan3D (told by the owner; which version is not noted, 2.0 and 2.1 say the same here). Its
 license claims no rights in results, but section 5(c) allows using, showing and passing on results only outside the
 European Union, the United Kingdom and South Korea. A library for everyone, given away as CC0, does not fit that.
 This is a reading of the text, not advice of a lawyer.
@@ -73,13 +73,15 @@ library. A model built anew by hand or from code, without the generated mesh or 
 | Trees, plants, cars, planes, ships, ground, paths, built-in shapes | yes | Our own code |
 | Scripts, shaders, prefabs without generated models, interface parts, particles | yes | Our own work |
 | Sounds and songs made by our scripts and the Beat Maker | yes, after a look at each | Our own, each file still has to be traced |
-| Generated models: crate (two), chest, barrel, drum, domino, torch, brazier, crab, raft, ruin, spikes, door, window, trunk, figure, ice_block (landscape), block_flat, block_tall, chaser, chaser_face, coin, hero, jetty, rock, with their low-poly versions | no, make them anew | Hunyuan3D, see above |
-| Sprites of the platformer that were rendered from those models | no, render them anew | Made from the same results |
+| Things and figures of `real_props`: crate, chest, barrel, drum, domino, torch, brazier, crab, raft, ruin, spikes, door, window, trunk, person, chaser with face, ice block, blocks, coin, hero, jetty, rock, with their low-poly versions | yes | Our own code, made anew from numbers on 2026-12-25 without anything of the generated models |
+| Sprites of the platformer, letters of Glyph Mine | yes, without the next row | Pictures of the things above |
+| Paintings behind the platformer (`crates/real_demos/paintings`: canopy, fern, mountains) | open | Generated pictures, not from Hunyuan3D |
+| The old generated models, in commits and releases before 2026-12-25 | no | Hunyuan3D, see above. The history was not rewritten |
 | Pictures from Qwen-Image | open | Apache 2.0, which has no limits by country and says nothing about results |
 
 Ways to make them anew:
-- **From code**, as with cars and ships: crate, chest, barrel, drum, domino, torch, brazier, blocks, coin, jetty, raft, spikes, door, window, rock,
-  trunk. Nothing to ask anybody, and sizes and colors can be changed.
+- **From code**, as with cars and ships: done for all of them with the crate `real_props`. New kinds go there. Nothing to ask
+  anybody, and sizes and colors can be changed.
 - **From a picture, built by code:** words, a picture from Qwen-Image, and an assistant that looks at it and writes the steps that
   build the model. Decided by the owner on 2026-12-25 as the way for new 3D models; pictures for 2D come straight from Qwen-Image. Keep the
   words, the picture and the script of each model, to show how it was made.

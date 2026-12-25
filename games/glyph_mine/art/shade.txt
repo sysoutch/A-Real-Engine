@@ -1,41 +1,41 @@
 palette #a68df6 #9076e1 #805ee6 #8367d7 #805de5 #805de4 #7f5de3 #7c5bde #7b5cd4 #7755d3 #b9449b #b2234f #7c4fbc #613a9f
 picture 0
-|    ldxxdl    |    888765    |
-|  cOXXXKKK0c  |  8811138742  |
-|  0KKNNKOOKK  |  8100018964  |
-| oKxxxXKdxxXd | 78dbb01bbd42 |
-| xKkOk00OOOKO | 67cac38ca944 |
-| kK00KddKKKK0 | 25677dd64442 |
-| OKK00OOKKK0O | 444449944442 |
-| O0d   OK0d   | 442   4442   |
+|    :lddl;    |    888765    |
+|  :k000OOOk:  |  8811138742  |
+|  kOKXX0OkOO  |  8100018964  |
+| cOodoK0ldoOl | 78dbb01bbd42 |
+| oOxxxOOxxkOk | 67cac38ca944 |
+| xOOOOooOOOOO | 25677dd64442 |
+| kOOOOkkOOOOO | 444449944442 |
+| OOl   xOOl   | 442   4442   |
 |              |              |
 picture 1
-|    ldxxdl    |    888765    |
-|  cOXXXKKK0c  |  8811138742  |
-|  0KKNNKOOKK  |  8100018964  |
-| oKxxxXKdxxXd | 78dbb01bbd42 |
-| xKkOO00OOOK0 | 67cac38ca944 |
-| kKK00ddKKKKKc| 25677dd644442|
-| 0KOKKOOKKOKK | 444449944444 |
-| d   xKKx   x | 2   4444   2 |
+|    :lddl;    |    888765    |
+|  :k000OOOk:  |  8811138742  |
+|  kOKXX0OkOO  |  8100018964  |
+| cOodoK0ldoOl | 78dbb01bbd42 |
+| dOxxxOOxxkOO | 67cac38ca944 |
+| xOOOOooOOOOO:| 25677dd644442|
+| kOOOOkkOOOOO | 444449944444 |
+| o   dOOd   d | 2   4444   2 |
 |              |              |
 picture 2
-|    ldxxdl    |    888765    |
-|  cOXXXKKK0c  |  8811138742  |
-|  0KKNNKOOKK  |  8100018964  |
-| dKxxxXKdxxXd | 78dbb01bbd42 |
-| 00OOO00OOOKO | 67cac38ca944 |
-| KKK00ddKKKK0 | 45677dd64442 |
-| O0KKK0O00KK0 | 444449944442 |
-|   d0KOl  d00 |   24442  242 |
+|    :lddl;    |    888765    |
+|  :k000OOOk:  |  8811138742  |
+|  kOKXX0OkOO  |  8100018964  |
+| lOodoK0ldoOl | 78dbb01bbd42 |
+| OOxxxOOxxkOk | 67cac38ca944 |
+| OOOOOooOOOOO | 45677dd64442 |
+| OOOOOkkOOOOO | 444449944442 |
+|   lOOx:  lOO |   24442  242 |
 |              |              |
 picture 3
-|    ldxxdl    |    888765    |
-|  cOXXXKKK0c  |  8811138742  |
-|  0KKNNKOOKK  |  8100018964  |
-| oKxxxXKdxxXo | 78dbb01bbd42 |
-| OKOOk00OOOKd | 67cac38ca942 |
-| KKK00xxKKKKk | 45677dd64444 |
-| KKKKKkkKK0K0 | 444449944444 |
-| lOKOl  lOKOl | 24442  24442 |
+|    :lddl;    |    888765    |
+|  :k000OOOk:  |  8811138742  |
+|  kOKXX0OkOO  |  8100018964  |
+| lOodoK0ldoOl | 78dbb01bbd42 |
+| kOxxxOOxxkOo | 67cac38ca942 |
+| OOOOOooOOOOx | 45677dd64444 |
+| OOOOOkkOOOOO | 444449944444 |
+| ckOkc  ckOkc | 24442  24442 |
 |              |              |

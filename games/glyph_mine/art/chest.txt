@@ -1,15 +1,15 @@
-palette #fdd442 #e49670 #de9857 #b098ac #e4805d #b8896e #9f88a6 #818db8 #c1864b #a67682 #7b7fa6 #c06a5c #a7666d #915821
+palette #fcd543 #cac2b2 #d1a387 #c8a99c #8badd3 #80a4cd #819fc8 #d39972 #c9916f #b89e96 #8e8e99 #c68a65 #c49243 #996439
 picture 0
-| Okxxxxddxxxk | 764144444477 |
-| KKNNXXNXXX00 | 331111244467 |
-| OOKKKKKKXKOO | 662222222297 |
-| OOOO0KK0OOOO | aa66522566a7 |
-| OkOO0O0OOOOk | aacc8955ccaa |
-| kkxkxxxxxxkk | aa9bbbbbb9a7 |
+| OdoooooooodO | 413322777734 |
+|o000000000000o|44322277777344|
+|o0OOOOOOOOOO0o|45988888bbb954|
+|lOOOOOKKOOOOOl|55666611666655|
+|;OOOOO00OOOOO;|569bbb77bbb955|
+|:OkxxkkkkkxkO;|559bbbbbbbb955|
 picture 1
-| 0OOOOOOOOkkO | 731114444467 |
-| dk0KXNWN0Okd | 9c82200088c9 |
-| cxNNNNNNNXxc | dd00000000dd |
-| OOOO0KK0O0OO | aa66522566a7 |
-| OkOO0O0OkOOk | aacc8955ccaa |
-| kkxkxxxxxkkk | aa9bbbbbb9a7 |
+|;OkxxxkxxxxkO;|44122227777344|
+| ddkk0KKKkxdd | adccc000cdda |
+| cdNNNNNNNNxc | dd00000000cd |
+|lOOOOOKKOOOOOl|55666611666655|
+|;OOOOO00OOOOO;|569bbb77bbb955|
+|:OkxxkkkkkxkO;|559bbbbbbbb955|

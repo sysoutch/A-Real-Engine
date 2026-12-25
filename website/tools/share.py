@@ -106,6 +106,7 @@ GUIDES = {
     "rust": ("Games in Rust", "img/docs/marble", (0.18, 0.0, 0.8)),
     "script-api": ("All script functions", "clips/docs/easing", (0.12, 0.0, 0.745)),
     "models": ("3D models", "img/docs/models", (0.37, 0.155, 0.68)),
+    "objects": ("Things and figures", "img/docs/things", (0.1, 0.0, 0.8)),
     "2d": ("2D games", "clips/docs/lamp", (0.32, 0.0, 0.93)),
     "animation": ("Animation", "clips/docs/movements", (0.205, 0.02, 0.81)),
     "landscape": ("Landscapes", "clips/skies", (0.1, 0.0, 0.516)),

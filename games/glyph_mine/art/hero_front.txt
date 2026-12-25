@@ -1,71 +1,71 @@
-palette #eccd79 #eecd67 #e6c263 #eaa497 #dbb36a #d5817a #baaeca #bb8ca3 #8b94c3 #975c75 #746894 #5497db #5e7bb7 #3762ab
+palette #edce66 #ecca4c #e7c67a #caab33 #c8a372 #e2baa0 #9caec9 #8a6781 #699ed4 #3689da #4b7bba #a6614d #3c62b5 #284ba9
 picture 0
-|    kXXXKl    |    002112    |
-|   kWNNNNK    |   3111124    |
-|    KXXXXx    |    444444    |
-|   lK00OO0c   |   bb788cbb   |
-|   0Ok00dkO   |   68cbbc63   |
-|  kXcxkko Xo  |  338dcdd 33  |
-|     kdxd     |     dddd     |
-|     kxkd     |     aaaa     |
-|    :oloo     |    99a99     |
+|     k00x     |     0011     |
+|    OXXKKx    |    201113    |
+|    lKKK0c    |    522244    |
+|    lO0Okc    |    888899    |
+|    kxOkdk    |    8a99a8    |
+|   x oxdl x   |   5 cacd 5   |
+|     lool     |     dddd     |
+|     olol     |     cdcc     |
+|     ocll     |     bbbb     |
 picture 1
-|    lkkkx     |    00421     |
-|   dWWWWW0    |   0111124    |
-|   dXXXXXO:   |   52222245   |
-|   lK0K00k    |   b87778b    |
-|   Kkk0OdkK   |   6ccbcc86   |
-|  ox kkko x   |  33 dddd 3   |
-|     kxkd     |     dddd     |
-|     kxxx     |     aaaa     |
-|    :xl       |    99a       |
+|     lddl     |     0011     |
+|    kXXKKd    |    001113    |
+|    xXKKKd    |    520004    |
+|    ;00Ok:    |    866689    |
+|   ;kxOkdx:   |   69a99c96   |
+|   x oxxl x   |   5 cacd 5   |
+|     lool     |     dddd     |
+|     ollo     |     cd77     |
+|     dl       |     bb       |
 picture 2
-|    lO0OOl    |    001212    |
-|   lNWNNWX    |   3111124    |
-|   dXXXXX0c   |   54224445   |
-|   xK0K0O0o   |   8b7777bb   |
-|   kKk00o Nx  |   66cbcc 33  |
-|     xxkd     |     dddd     |
-|    ckdkd     |    9dddd     |
-|     ::kd     |     9aaa     |
-|       xo     |       99     |
+|     okkd     |     0011     |
+|    oXXKKO    |    201113    |
+|    cXKKKx    |    522004    |
+|     OOOko    |     86689    |
+|    Okkko x   |    8aa9c 5   |
+|     oxxl     |     cccd     |
+|     dldl     |     77cd     |
+|       ol     |       cd     |
+|       ll     |       bb     |
 picture 3
-|     xxxd     |     0141     |
-|    XWWWWK    |    011112    |
-|   dXXXXX0l   |   54222245   |
-|   xK0K000c   |   887777bb   |
-|   OKk00ooNd  |   68abcc633  |
-|    okkOd     |    adddd     |
-|    :ockd     |    adddd     |
-|       Ox     |       aa     |
-|       ol     |       aa     |
+|     ;odl     |     0011     |
+|    lXXXKO    |    201113    |
+|    oXKKKk    |    520014    |
+|     O0OOl    |     66689    |
+|    kOkOoco   |    89a9c85   |
+|     dxxl     |     aacd     |
+|     ::dl     |     ddcd     |
+|       dl     |       cc     |
+|       cc     |       bb     |
 picture 4
-|    lkkkx     |    00421     |
-|   dWWWWW0    |   0111124    |
-|   dXXXXXO:   |   52222245   |
-|   lK0K00k    |   b87778b    |
-|   Kkk0OdkK   |   6ccbcc86   |
-|  ox kkko x   |  33 dddd 3   |
-|     kxkd     |     dddd     |
-|    lkdkd     |    9aaaa     |
-|      :xd     |      a99     |
+|     lddl     |     0011     |
+|    kXXKKd    |    001113    |
+|    xXKKKd    |    520004    |
+|    ;00Ok:    |    866689    |
+|   ;kxOkdx:   |   69a99c96   |
+|   x oxxl x   |   5 cacd 5   |
+|     oool     |     dddd     |
+|     olol     |     77cd     |
+|       oo     |       bb     |
 picture 5
-|    x0O0x     |    00411     |
-|   OWNNNWO    |   0111124    |
-|   dXXXXKd    |   5242445    |
-|   dK00O0k    |   b8777cb    |
-|  OXoO0OxKd   |  337cccc66   |
-|     kkko     |     dcdd     |
-|     kdxx     |     ddaa     |
-|     kd :     |     aa 9     |
-|    :do       |    99a       |
+|     dkkl     |     0011     |
+|    KXXKKl    |    001113    |
+|    kXXKK;    |    222244    |
+|    dOOOk     |    86689     |
+|   x dOxxO    |   5 a9a98    |
+|     oxdl     |     cacd     |
+|     oooo     |     cd77     |
+|     ol       |     cd       |
+|     ol       |     bb       |
 picture 6
-|    oxxxo     |    00411     |
-|   xWWWWWk    |   0111124    |
-|   kXXXXXx    |   5222225    |
-|   oKKK00d    |   b87578b    |
-|  kXdO0OkXd   |  338cccc66   |
-|   l kOOd     |   3 dcdd     |
-|     Odcl     |     dddd     |
-|     Od       |     aa       |
-|    :ol       |    aaa       |
+|     ldo;     |     0011     |
+|    KXXXKc    |    001113    |
+|    OXXKKc    |    200014    |
+|    d00Ok     |    86668     |
+|   ocdOkkk    |   58a9a99    |
+|   ; okxo:    |   5 aacd5    |
+|     od::     |     cddd     |
+|     oo       |     cc       |
+|     cc       |     bb       |

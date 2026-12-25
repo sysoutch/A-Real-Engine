@@ -1,41 +1,41 @@
-palette #efd071 #e9c75e #eac76c #e1b37e #d5af67 #d48c8d #9e9cc5 #9f8cb3 #6a8ac2 #99596f #896d91 #646b9a #5c6693 #3762aa
+palette #f1d15d #eac744 #e4c27d #d7b9a6 #cfab55 #819fc5 #6197ce #ab624b #4674b6 #328bdf #396bb8 #000000 #3155b6 #2448a8
 picture 0
-|    OXXXKl    |    002201    |
-|   kWNNNNKc   |   32111145   |
-|   kNXXXXNo   |   53333455   |
-|   oK00OOx    |   6876788    |
-|    dO00d     |    a8888     |
-|     kkkd     |     dbdd     |
-|     kdxd     |     dddd     |
-|     kxkd     |     bcbb     |
-|    cxodd     |    99a99     |
+|     kK0k     |     0001     |
+|    0XXKKx    |    200114    |
+|   dxKKK0ox   |   33222433   |
+|   lOO0OkOc   |   59656695   |
+|    :xOkd     |    95998     |
+|     dxxl     |     a8ad     |
+|     oloc     |     cddd     |
+|     olol     |     cdcd     |
+|     dloo     |     7777     |
 picture 1
-|    OXXXKl    |    002201    |
-|   kWNNNNKc   |   32111145   |
-|   dXXXXXX    |   5333345    |
-|   lK00OOx    |   6876788    |
-|    dO00d     |    a8888     |
-|     kkkd     |     dbdd     |
-|     kdxd     |     dddd     |
-|     kxkd     |     bcbb     |
-|    cxodd     |    99a99     |
+|     kK0k     |     0001     |
+|    0XXKKx    |    200114    |
+|  llkKKK0dol  |  3332224333  |
+|    kO0Okk    |    965669    |
+|     xOkd     |     5998     |
+|     dxxl     |     a8ad     |
+|     oloc     |     cddd     |
+|     olol     |     cdcd     |
+|     dloo     |     7777     |
 picture 2
-|    OXXXKl    |    002201    |
-|   OWNNNNKo   |   32111145   |
-|   0XXXXXN0   |   53333435   |
-|   oK00OOx    |   6876788    |
-|    dO00d     |    a8888     |
-|     kkkd     |     dbdd     |
-|     kdxd     |     dddd     |
-|     kxkd     |     bcbb     |
-|    cxodd     |    99a99     |
+|     kK0k     |     0001     |
+|    0XXKKx    |    200114    |
+| ll xKKK0o lo | 33 322243 33 |
+|   cOO0OkOc   |   59656695   |
+|    :xOkd     |    95998     |
+|     dxxl     |     a8ad     |
+|     oloc     |     cddd     |
+|     olol     |     cdcd     |
+|     dloo     |     7777     |
 picture 3
-|    OXXXKl    |    002201    |
-|   kWNNNNKl   |   32111145   |
-|  xKXXXXXKXd  |  5533334355  |
-|   dK00OOkc   |   68767887   |
-|    dO00d     |    a8888     |
-|     kkkd     |     dbdd     |
-|     kdxd     |     dddd     |
-|     kxkd     |     bcbb     |
-|    cxodd     |    99a99     |
+|     kK0k     |     0001     |
+|    0XXKKx    |    200114    |
+|;l; dKKK0l ;l |333 322243 33 |
+|   okO0OkOo   |   59556695   |
+|    ;xOkd:    |    959989    |
+|     dxxl     |     a8ad     |
+|     oloc     |     cddd     |
+|     olol     |     cdcd     |
+|     dloo     |     7777     |

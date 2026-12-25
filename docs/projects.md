@@ -178,12 +178,13 @@ delete what you like. [Scripting](scripting.md) explains how they work.
 
 ![Seven small games: a jump and run, a shooter, a kart race, a flight, blocks, an adventure and a puzzle](../website/img/docs/games.webp "What the game types make, most of them in 3D here.")
 
-3D projects also get a `models` folder with what they use: a figure and a
-crate, each with a low-poly version (`figure_low.glb`) for the
-low-poly style. The figure has the animations Idle, Walk, Run,
-Jump, Cheer and Sit. Its **AnimationStates** pick one by how fast the player
-moves, so no script has to. To use another figure, put its model into the folder
-and choose it with **Replace with…** (see [Models](models.md)).
+The figure and the crates of 3D projects are made [from numbers](objects.md), so they
+need no files. Select **Figure** in the hierarchy to give it other clothes, hair and
+colors. It has the animations Idle, Walk, Run, Jump, Cheer, Sit and Wave. Its
+**AnimationStates** pick one by how fast the player moves, so no script has to. To use a
+model of your own, put it into the `models` folder, right-click **Figure** and choose it with
+**Replace with…** (see [Models](models.md)). Its animations need the same names, or
+change the names in the states.
 
 In the kart game, players first choose a car: a kart, a small car, a sports car, an
 off-road car, a pickup or a van, in eight colors. Then they drive, drift with Space and jump over

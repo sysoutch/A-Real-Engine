@@ -125,6 +125,9 @@ project, with its low-poly version `<name>_low.glb` next to it. Lids, doors and 
 parts of their own. Other programs such as Blender open the file. The object in the
 scene stays as it is.
 
+To put a model of your own in place of a thing or figure, right-click it and choose
+**Replace with…**. It keeps its name, its place and its other components.
+
 ## Good to know
 
 - Things with the same numbers share their shapes. Use three or four seeds for a field

@@ -1,21 +1,21 @@
 palette #fefefe #f8f8f8 #f4f4f4 #e7e7e7 #dadada #d8d8d8 #d2d2d2 #cfcfcf #cecece #cdcdcd #c5c5c5 #b3b3b3 #a9a9a9 #9f9f9f
 picture 0
-| o0XXOc | 4422ab |
-|cNNNX00 |6784acd |
-|  0N0x  |  a5cd  |
-|   xo   |   7d   |
+| c0XXk: | 4422ab |
+|;KKX0kk |6784acd |
+|  OXkd  |  a5cd  |
+|   oc   |   7d   |
 picture 1
-| dXNNOc | 1001ab |
-|lMMMXK0 |1210acd |
-|  XMKx  |  21bd  |
-|   ko   |   1c   |
+| lXXXO: | 1001ab |
+|cWWWKkk |1210acd |
+|  KWOd  |  21bd  |
+|   xc   |   1c   |
 picture 2
-| o0XNKl | 441038 |
-|cNNWMWN |6763359 |
-|  0WWO  |  a359  |
-|   xx   |   56   |
+| c0XXK; | 441038 |
+|;KKNNXK |6763359 |
+|  ONXO  |  a359  |
+|   oo   |   56   |
 picture 3
-| o0XX0l | 442268 |
-|cNNNXKK |6784abb |
-|  0N0x  |  a5cc  |
-|   xo   |   7c   |
+| c0XXO; | 442268 |
+|;KKX0OO |6784abb |
+|  OXOd  |  a5cc  |
+|   oc   |   7c   |

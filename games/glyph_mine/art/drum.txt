@@ -1,9 +1,9 @@
-palette #9e91b5 #b38ab7 #bf84a5 #ab82b2 #c07fa3 #bf7799 #b480a5 #c86c91 #c16194 #d06181 #b9679e #9c66b1 #b65c9f #b94b95
+palette #e0d7de #bbc3d9 #c5accb #e7abbc #d393b5 #c097bc #d188a8 #e48096 #db819b #e07e94 #ca74ad #e37891 #d4539b #8d7bc4
 picture 0
-| lxkOOkxc | 83442461 |
-| kKKKKKKx | 3017750b |
-| k0OOOOOx | accddbbc |
-| k0000O0x | 8a1a88aa |
-| k000000x | 29999976 |
-| OKKK00Kk | 64257766 |
-| lkOOOOxl | 00655000 |
+| ;xkOOOx; | 64477777 |
+| d000000d | 5688866a |
+| xOOOOOOd | 5acccdda |
+| xXK000Kx | 0346a421 |
+| kNNXKXKk | 30011011 |
+| x00000Od | 9bb98855 |
+| cxO00Ox; | 99982566 |

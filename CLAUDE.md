@@ -29,6 +29,11 @@ Website: https://arealengine.com. Code: https://github.com/sysoutch/A-Real-Engin
   `real_*` and `RealEngine`.
 - Feature crates depend only on `real_engine` (`real_script` also on
   `real_scene`). `real_runtime` joins them, and `real_editor` builds on that.
+- `real_props` makes things (crates, doors, rocks) and figures from numbers. No generated models
+  come into this repository: their licenses do not allow it everywhere. The `.glb` files of the games that show things
+  are written by `cargo run -p real_props --example game_models`, never by hand, then rebuild the games.
+  `cargo run -p real_props --example write -- <folder>` writes one of each kind to look at. A new kind also needs its picture for the
+  menu: `cargo run -p real_editor -- --shot crates/real_editor/kinds kinds`.
 - `real_sprites` makes pictures from 3D models for the editor and the demos
   (desktop only). Games never contain it.
 - New script functions work in all languages: add them to
@@ -79,6 +84,10 @@ cargo fmt --check
   `cargo run -p real_demos --example interface_parts -- --tour <folder> 390x844
   fingers`. Its scene is written by `python games/tools/interface_parts/build.py`.
   The editor's Interface tab: `cargo run -p real_editor -- --shot <folder> parts`.
+- The sprites of the Platformer: `python crates/real_demos/tools/platformer_pictures.py`.
+  The letters of Glyph Mine: `cargo run -p real_demos --example letter_pictures -- <photos>`, `python
+  games/tools/glyph_mine/sheet.py <photos>`, then `build.py`. Both are also in two pictures of the front page:
+  `python website/tools/made.py <photos>`.
 - The same for Glyph Mine: `cargo run -p real_demos --example glyph_mine -- --tour
   <folder> 390x844 fingers`. Its scenes, prefabs, sounds and images are written by
   `python games/tools/glyph_mine/build.py` from the letters in `games/glyph_mine/art`

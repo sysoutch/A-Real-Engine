@@ -90,8 +90,22 @@ written as in a scene file, which is RON:
   wheels move by themselves. Loop the sounds "propeller" or "jet engine" with `entity:tune`. In a 2D game from the side
   put the `Airplane` into an object with `Dimension` `D2`, turned by -90 degrees around Y and with `solid: false`.
 - Models and prefabs of the project are placed with `prefab`, such as
-  `models/chest.glb`. 3D presets bring `models/figure.glb` (clips Idle, Walk, Run,
-  Jump, Cheer, Sit) and `crate.glb`. `prefab_get` lists them and shows what is in one.
+  `models/chest.glb`. `prefab_get` lists them and shows what is in one.
+- Things for games are built in and need no model file: "Crate", "Chest", "Barrel", "Metal drum", "Rock",
+  "Grass block", "Ice block", "Coin", "Torch", "Fire bowl", "Door", "Window", "Spikes", "Ruin", "Bare tree", "Raft",
+  "Jetty" and "Domino". Look there before making a model. Change the component `Prop` (kind, seed, size,
+  color, accent, parts, bands, metal, wear, moss, broken, open, filled, solid); a wrong kind of thing is
+  worse than a changed color, and `parts` counts boards, bricks or logs. They stand on the ground at their
+  object and look to negative Z. Lids, doors, shutters and spikes move by themselves when a script sets `open`:
+  `door:set("Prop", { open = 1 })`. They bring their own collision, which an object with a `Collider` of
+  its own does not get. Give a `RigidBody` to let one fall. Embers have no flame: add a fire effect and a light.
+- People and enemies: "Person", "Hiker", "Farmer", "Wizard", "Strong person", "Child", "Crab" and "Spiky ball".
+  Change the component `Figure` (kind Person, Crab or Chaser, height, width, head, color, accent, hair
+  None/Short/Long/Tail/Curly, hair_color, hat None/Cap/Straw/Pointed, hat_color, shirt, sleeves, trousers,
+  shoes, backpack). They bring their movements: an `AnimationPlayer` or `AnimationStates` on the same object
+  has `model: "Person"` (Idle, Walk, Run, Jump, Cheer, Sit, Wave) or `model: "Crab"` (Idle, Walk, Snap).
+  They have no collision of their own. 3D presets use a Person called `Figure` inside `Player`.
+- `model_save` writes a thing or figure as a `.glb`, only for people who want the file.
 - The Kart preset lets players choose one of six cars, each a `Car` inside `Player`. Their
   sizes, `CarPhysics` and extras are the table `KINDS` in `scripts/garage.lua`, and `kart.lua` drives.
   A script changes a car with `car:set("Car", {...})`. Give the sizes along with a new `kind`,

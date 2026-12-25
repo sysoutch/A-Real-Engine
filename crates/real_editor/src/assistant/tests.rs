@@ -1577,6 +1577,19 @@ fn a_thing_from_numbers_is_changed_and_written_as_a_model() {
     let problem = hands.run("model_save", json!({ "object": "Cube" }));
     assert!(problem.unwrap_err().contains("numbers"));
 
+    // A model takes the place of what is made from numbers.
+    hands.ok(
+        "prefab_replace",
+        json!({ "objects": ["Old one"], "with": "models/treasure.glb" }),
+    );
+    let document = &hands.robot.workspace().document;
+    let nodes = document.ids().iter().filter_map(|id| document.get(*id));
+    let changed = nodes.into_iter().find(|node| node.name == "Old one");
+    let changed = changed.unwrap();
+    assert_eq!(changed.prefab.as_deref(), Some("models/treasure.glb"));
+    let left = ["Figure", "AnimationPlayer"].map(|name| changed.components.contains_key(name));
+    assert_eq!(left, [false, false]);
+
     // Another kind starts with its own usual numbers.
     let text = |text: &str| real_scene::RawValue::from_ron(text).unwrap().to_owned();
     let of = |before: &str, after: &str| {

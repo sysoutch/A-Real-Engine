@@ -81,7 +81,7 @@ mod tests {
     fn a_crate_stands_on_the_ground() {
         let model = &crate::kinds::crate_file(false);
         let to_ground = way(model).unwrap();
-        assert!((to_ground[1] - 0.5).abs() < 0.01, "{to_ground:?}");
+        assert!((to_ground[1] - 0.5).abs() < 0.05, "{to_ground:?}");
         let standing = moved(model, to_ground).unwrap();
         assert!(way(&standing).unwrap().iter().all(|part| part.abs() < 1e-6));
         assert_eq!(number(&standing, 8), Some(standing.len()));

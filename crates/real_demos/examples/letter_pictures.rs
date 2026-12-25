@@ -77,7 +77,7 @@ fn recipes() -> Vec<(&'static str, SpriteRecipe)> {
                 ..recipe("hero", 1.9, 180.0)
             },
         ),
-        ("crab", recipe("crab", 1.0, 0.0)),
+        ("crab", recipe("crab", 1.0, 180.0)),
         (
             "ball",
             SpriteRecipe {
@@ -86,18 +86,18 @@ fn recipes() -> Vec<(&'static str, SpriteRecipe)> {
                     pictures_per_second: 8.0,
                 },
                 tint: Vec3::new(1.0, 0.8, 0.8),
-                ..recipe("ball", 1.4, 0.0)
+                ..recipe("ball", 1.4, 180.0)
             },
         ),
-        ("chest", recipe("chest", 0.9, 0.0)),
-        ("crate", recipe("crate", 1.0, 0.0)),
-        ("brazier", recipe("brazier", 1.3, 0.0)),
-        ("torch", recipe("torch", 1.2, 0.0)),
-        ("door", recipe("door", 2.0, 0.0)),
-        ("spikes", recipe("spikes", 0.8, 0.0)),
+        ("chest", recipe("chest", 0.9, 180.0)),
+        ("crate", recipe("crate", 1.0, 180.0)),
+        ("brazier", recipe("brazier", 1.3, 180.0)),
+        ("torch", recipe("torch", 1.2, 180.0)),
+        ("door", recipe("door", 2.0, 180.0)),
+        ("spikes", recipe("spikes", 0.8, 180.0)),
         ("wall", recipe(WALL, 1.0, 0.0)),
-        ("ruin", recipe("ruin", 2.0, 0.0)),
-        ("drum", recipe("drum", 1.0, 0.0)),
+        ("ruin", recipe("ruin", 2.0, 180.0)),
+        ("drum", recipe("drum", 1.0, 180.0)),
     ]
 }
 
