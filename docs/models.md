@@ -73,8 +73,8 @@ also have rules for what comes out. Look at the license of the one that you use
 **before** you fill a game with its results:
 
 - **Hunyuan3D 2.0 and 2.1** (3D models): the results may not be used in the European
-  Union, the United Kingdom and South Korea. This also counts for passing them on,
-  so for a game sold there. Above a million users a month, Tencent has to agree.
+  Union, the United Kingdom and South Korea. This also counts for passing them on
+  and showing them, so for every game that can be played there, sold or free. Above a million users a month, Tencent has to agree.
 - **Qwen-Image** (pictures): Apache 2.0, with no limits by country. It says nothing
   about the pictures themselves.
 
@@ -82,10 +82,16 @@ What to look at:
 
 - What counts is where you are **and** where your game can be bought or played. A
   game on Steam or on a website usually reaches all countries.
+- It is not only about selling. A free game, a demo on a website and a public
+  repository pass the models on as well.
 - Does it help to clean a model up? Do not count on it. A new mesh, a low-poly version,
   clean textures and repairs by hand still start from the result, and the license of
   Hunyuan3D names changing it too. It does not say from when on a model counts as your own.
   Ask a lawyer if a game depends on it, or take a model without such a rule.
+- A script that writes down all points and faces of a model, and builds it again from them,
+  makes a copy. The license of the model stays.
+- What does make a new model: a script with steps and measurements of its own, such as a box,
+  six planks on each side, iron corners. An assistant can write one from words or a picture.
 - Models that you make yourself or buy follow their own license. The trees, cars,
   planes, ships, grounds and shapes that the engine makes from numbers have no such limits.
 - Read again before a release: licenses change with new versions. This is how we
@@ -160,6 +166,32 @@ goes with the quality: a quarter on Low, half on Medium. It can change while the
 game runs, with `quality.textures("half")` in a script, and the images follow
 one after the other. Small images, pixel art and images for sprites and
 interfaces keep their size.
+
+### Images on the graphics card
+
+Images on models are kept compressed on the graphics card: they take a quarter of
+the memory, which matters most on phones and for large worlds. The files of the
+project and of an exported game stay as small as they are, so nothing takes
+longer to download. The engine compresses an image when a game shows it: first
+the image appears as it is, and a moment later its compressed copy takes its
+place in the background. Computers get BC7 and BC5, phones ASTC or ETC2. A card
+that reads none of them keeps the images as they are.
+
+These always stay exactly as they are:
+
+- sprites, the interface, pictures of the sky, and pixel art
+- images with fewer than 128 x 128 pixels, such as palettes
+- images whose width or height cannot be divided by 4. Most textures have 512,
+  1024 or 2048 pixels on each side
+- images that a script draws into
+- images that would lose too much. The engine measures that for each one
+
+In a photo or a painted texture the difference is hard to find even up close. If
+a chart or thin writing on a sign shows it, click the image or the model in the
+content with the right mouse button and choose **Keep it exact**. **Compress
+images** under **Project** turns it off for the whole game. Next to it is how
+much memory the images in the view take, and how much compression saves.
+`project.ron` keeps both as `compress_images` and `exact_images`.
 
 ## Stylized or low poly
 

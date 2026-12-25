@@ -61,6 +61,8 @@ pub enum Tab {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Next {
     Quit,
+    /// Installs a new version of the engine, which closes the editor.
+    Update,
     CloseProject,
     Scene(String),
     NewScene(String),
@@ -154,6 +156,8 @@ pub struct Workspace {
     pub worlds: crate::via::Worlds,
     pub sprites: crate::sprites::Sprites,
     pub urage: crate::urage::Urage,
+    /// New versions of the engine. The hub has the same one.
+    pub updates: crate::updates::Shared,
     pub scene_name: String,
     setup: fn(&mut App),
     /// Play without sound, for tests and pictures.
@@ -265,6 +269,7 @@ impl Workspace {
             project,
             worlds: Default::default(),
             sprites: Default::default(),
+            updates: crate::updates::Updates::shared(true),
             urage: match silent {
                 // Tests and pictures do not look for other programs.
                 true => Default::default(),
@@ -964,6 +969,7 @@ impl Workspace {
         self.assets = self.project.assets();
         self.forget_scripts();
         let mut materials = None;
+        let mut new_images = false;
         for (kind, name) in self.assets.clone() {
             let stamp = stamp(&self.project.path(&name));
             if self.stamps.get(&name).copied() == stamp {
@@ -982,6 +988,9 @@ impl Workspace {
                 .load_asset(&mut self.live.app.world, kind, &name)
             {
                 log::error!("{name}: {error}");
+            }
+            if matches!(kind, AssetKind::Image | AssetKind::Model) {
+                new_images = true;
             }
             // Changed scripts and shaders take effect in the running game.
             let runs = matches!(kind, AssetKind::Script | AssetKind::Shader);
@@ -1014,6 +1023,9 @@ impl Workspace {
                     document.materials.insert(name.clone(), file.clone());
                 });
             }
+        }
+        if new_images {
+            self.show_image_settings();
         }
         self.look_at_sprites();
     }
@@ -1233,7 +1245,7 @@ impl Workspace {
                     Err(error) => log::error!("{name}: {error}"),
                 }
             }
-            Next::Quit | Next::CloseProject => self.leave = Some(next),
+            Next::Quit | Next::Update | Next::CloseProject => self.leave = Some(next),
             // The prefabs are closed already.
             Next::Back => {}
         }

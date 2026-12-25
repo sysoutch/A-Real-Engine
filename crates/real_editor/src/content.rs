@@ -424,6 +424,9 @@ impl Workspace {
         if changes && widgets::entry(ui, icons::COPY, GRAY, "Make a copy") {
             self.new_material(Some(name));
         }
+        if matches!(kind, AssetKind::Image | AssetKind::Model) {
+            self.exact_entry(ui, kind, name);
+        }
         if widgets::entry(ui, icons::CLIPBOARD_TEXT, GRAY, "Copy its name") {
             ui.copy_text(name.into());
         }
@@ -431,6 +434,39 @@ impl Workspace {
             let file = self.project.path(name);
             crate::scripts::open_file(file.parent().unwrap_or(&file));
         }
+    }
+
+    /// Whether the graphics card may compress this image, or those of a model.
+    fn exact_entry(&mut self, ui: &mut Ui, kind: AssetKind, name: &str) {
+        let settings = &self.project.settings;
+        let is_exact = settings.exact_images.iter().any(|file| file == name);
+        let (icon, text) = match (is_exact, kind) {
+            (true, AssetKind::Model) => (icons::FILE_ZIP, "Compress its images"),
+            (true, _) => (icons::FILE_ZIP, "Compress it"),
+            (false, AssetKind::Model) => (icons::CHECKERBOARD, "Keep its images exact"),
+            (false, _) => (icons::CHECKERBOARD, "Keep it exact"),
+        };
+        let enabled = settings.compress_images;
+        let hint = "On models, the graphics card keeps images compressed, in a quarter of the \
+             memory. An image where the difference shows can stay as it is.";
+        let entry = widgets::entry_with(ui, icon, CYAN, text, "", enabled)
+            .on_hover_text(hint)
+            .on_disabled_hover_text("The project's settings keep all images exact.");
+        self.spots.push(("exact entry".into(), entry.rect));
+        if !entry.clicked() {
+            return;
+        }
+        if let Err(error) = self.keep_image_exact(name, !is_exact) {
+            log::error!("{error}");
+        }
+    }
+
+    /// Lets one image, or those of a model, stay as they are on the graphics
+    /// card, or no longer.
+    pub fn keep_image_exact(&mut self, name: &str, exact: bool) -> Result<(), String> {
+        self.project.set_exact_image(name, exact);
+        self.show_image_settings();
+        self.project.save()
     }
 
     /// What is being dragged, next to the mouse.

@@ -20,9 +20,9 @@ const own = {
   gem_digger: { play: [406, 187], stick: [92, 272], button: [682, 335] },
   // Jumps first, then walks with one thumb and jumps with the other.
   sky_garden: { play: [600, 200], stick: [150, 250], button: [600, 250] },
-  // Ask for another one, look around and set off.
-  car_maker: { play: [570, 330], stick: [200, 200], button: [727, 330] },
-  ship_maker: { play: [570, 330], stick: [200, 200], button: [727, 330] },
+  // Takes the wheel, then steers to the right with one thumb and goes ahead with the other.
+  car_maker: { play: [660, 330], stick: [122, 240], button: [760, 322], holds: 2500 },
+  ship_maker: { play: [660, 330], stick: [122, 240], button: [760, 322], holds: 2500 },
   // Takes the plasma cannon, then walks and fires.
   meltdown: { play: [426, 345], stick: [66, 309], button: [765, 328] },
 };
@@ -35,7 +35,9 @@ const play = (query, port) => {
     await send("Page.navigate", { url: build ? `${address}/${game}/?${renderer}` : `${address}/play/${query.replace("&", "/?")}${query.includes("&") ? "" : "/"}` });
     for (let tries = 0; tries < 60 && !(await run(`!!document.querySelector("#touch button") || !!document.querySelector("canvas") && !document.querySelector("#status")`)); tries++) await wait(500);
     await wait(3000);
-    const first = await look("start");
+    let first = await look("start");
+    // A busy computer needs longer for the first picture.
+    for (let tries = 0; first < 60 && tries < 10; tries++) await wait(1000).then(async () => (first = await look("start")));
     const places = own[game];
     if (places) {
       await touch("touchStart", [...places.play, 0]);
@@ -44,11 +46,13 @@ const play = (query, port) => {
       await wait(1200);
     }
     const [left, right] = places ? [places.stick, places.button] : await run(`[document.querySelector("#stick") ?? document.querySelector("#touch .right"), document.querySelector("#touch .jump, #touch .place")].map((part) => { const box = part.getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; })`);
+    // A stick is pushed up, and a button is only held down.
+    const up = places?.holds ? left : [left[0], left[1] - 45];
     await touch("touchStart", [...left, 0]);
-    await touch("touchMove", [left[0], left[1] - 45, 0]);
+    await touch("touchMove", [...up, 0]);
     await wait(500);
-    await touch("touchStart", [left[0], left[1] - 45, 0], [...right, 1]);
-    await wait(300);
+    await touch("touchStart", [...up, 0], [...right, 1]);
+    await wait(places?.holds ?? 300);
     const second = await look("play");
     await touch("touchEnd");
     if (first < 60 || second < 60) problems.add(`the picture is black (${first}, ${second})`);
@@ -58,6 +62,10 @@ const play = (query, port) => {
   });
 };
 
-const games = build ? [build] : ["landscape", "coin_rush", "platformer", "glyph_mine", "meltdown", "gem_digger", "car_maker", "ship_maker"];
-const found = await Promise.all(games.flatMap((game) => [game, `${game}&webgl`]).map((query, index) => play(query, Number(port) + index)));
-process.exit(found.some(Boolean) ? 1 : 0);
+// The website says which games it has now.
+const games = build ? [build] : (await (await fetch(`${address}/play/games.txt`)).text()).trim().split("\n").map((line) => line.split(" ")[0]);
+// One after the other: several games at once slow the computer down, and what
+// they say about their speed is worth nothing.
+let bad = false;
+for (const [index, query] of games.flatMap((game) => [game, `${game}&webgl`]).entries()) bad = (await play(query, Number(port) + index)) || bad;
+process.exit(bad ? 1 : 0);

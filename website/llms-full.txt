@@ -30,14 +30,34 @@ the editor while you watch: see [Working with an assistant](https://arealengine.
 
 ## New versions
 
-At the foot of the hub's menu is the version you have. When a newer one is
-out, **Get version …** appears above it and opens the download on
-arealengine.com. Run the new setup over the old one: your projects stay as
-they are.
+When a newer version is out, **Get version …** appears at the foot of the hub's
+menu, and a small sign at the top right of an open project. Click it to see
+what is new. Nothing opens or downloads by itself.
 
-To know this, the editor reads one small file from arealengine.com, at most
-once a day. It sends nothing about you or your projects. **Look for new
-versions** turns it off.
+1. **Download** gets the new version while you go on working. You can stop it
+   and go on later, also after a broken connection or on another day.
+2. **Install and reopen** asks about unsaved work, closes the editor, installs
+   the new version and opens the editor again with the same project. This takes
+   about a minute. Your projects stay as they are.
+
+**Later** hides the sign until the next day. **Leave out this version** hides it
+until a version after it is out.
+
+**Check for updates** is a button in the hub, in the **File** menu, and in the
+settings of a project under **A Real Engine**. It looks at once, also if **Look
+for new versions** is off, and always answers: a newer version is out, you have
+the newest one, or there is no connection and you can try again.
+
+To know of new versions, the editor reads one small file from arealengine.com,
+at most once a day. It sends nothing about you or your projects. **Look for new
+versions** turns it off. The download comes from the
+[releases on GitHub](https://github.com/sysoutch/A-Real-Engine/releases). It only
+runs if its size and checksum are those that arealengine.com names. If not, it
+is deleted.
+
+If you built the editor yourself, or copied its folder, it cannot replace itself
+and shows the link to the new version instead. Versions up to 0.4.1 also lead to
+the website: run the new setup over the old one.
 
 ## A new project
 
@@ -384,7 +404,7 @@ This page is written by `cargo run -p real_editor -- --tools docs/assistant-tool
 
 ## editor_status
 
-Says which project and scene the editor shows, whether a prefab is being edited instead of the scene, whether there are unsaved changes, whether the game is running, and what is selected. Call it first.
+Says which project and scene the editor shows, whether a prefab is being edited instead of the scene, whether there are unsaved changes, whether the game is running, what is selected, and whether a newer version of the engine is out. Only the user can install that one. Call it first.
 
 ## editor_close
 
@@ -414,9 +434,16 @@ Makes a new project from one of the editor's presets and opens it. The folder mu
 
 ## project_settings
 
-Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether it is 2D, the fix for mouse jumps in browsers, whether a game in a phone's browser fills the screen from the first touch on (`full_screen_on_phones`), and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.
+Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether images on models are compressed on the graphics card (`compress_images`, a quarter of the memory) and which files are left out (`exact_images`, see image_exact), whether it is 2D, the fix for mouse jumps in browsers, whether a game in a phone's browser fills the screen from the first touch on (`full_screen_on_phones`), and the platforms. Changes them if `change` is given, and saves them. Pixel art applies when the project is opened again.
 
 - `change`: Only the fields to change, for example (name: "Racer", platforms: [Desktop, Web]).
+
+## image_exact
+
+Keeps one image, or all images of a model, exactly as they are on the graphics card instead of compressed, or lets them be compressed again. On models, images are compressed: a quarter of the memory, with a loss that is hard to see. Use it if an image shows blocks or wrong colors, such as a chart or thin writing on a sign. Pixel art, sprites, the interface, images below 128 x 128 pixels and images whose sides cannot be divided by 4 are never compressed. Without a file it only says how much memory the images in the view take and which files are kept exact.
+
+- `exact`: true if left out.
+- `file`: An image or model of the project, for example images/sign.png.
 
 ## project_files
 
@@ -3159,8 +3186,8 @@ also have rules for what comes out. Look at the license of the one that you use
 **before** you fill a game with its results:
 
 - **Hunyuan3D 2.0 and 2.1** (3D models): the results may not be used in the European
-  Union, the United Kingdom and South Korea. This also counts for passing them on,
-  so for a game sold there. Above a million users a month, Tencent has to agree.
+  Union, the United Kingdom and South Korea. This also counts for passing them on
+  and showing them, so for every game that can be played there, sold or free. Above a million users a month, Tencent has to agree.
 - **Qwen-Image** (pictures): Apache 2.0, with no limits by country. It says nothing
   about the pictures themselves.
 
@@ -3168,10 +3195,16 @@ What to look at:
 
 - What counts is where you are **and** where your game can be bought or played. A
   game on Steam or on a website usually reaches all countries.
+- It is not only about selling. A free game, a demo on a website and a public
+  repository pass the models on as well.
 - Does it help to clean a model up? Do not count on it. A new mesh, a low-poly version,
   clean textures and repairs by hand still start from the result, and the license of
   Hunyuan3D names changing it too. It does not say from when on a model counts as your own.
   Ask a lawyer if a game depends on it, or take a model without such a rule.
+- A script that writes down all points and faces of a model, and builds it again from them,
+  makes a copy. The license of the model stays.
+- What does make a new model: a script with steps and measurements of its own, such as a box,
+  six planks on each side, iron corners. An assistant can write one from words or a picture.
 - Models that you make yourself or buy follow their own license. The trees, cars,
   planes, ships, grounds and shapes that the engine makes from numbers have no such limits.
 - Read again before a release: licenses change with new versions. This is how we
@@ -3246,6 +3279,32 @@ goes with the quality: a quarter on Low, half on Medium. It can change while the
 game runs, with `quality.textures("half")` in a script, and the images follow
 one after the other. Small images, pixel art and images for sprites and
 interfaces keep their size.
+
+### Images on the graphics card
+
+Images on models are kept compressed on the graphics card: they take a quarter of
+the memory, which matters most on phones and for large worlds. The files of the
+project and of an exported game stay as small as they are, so nothing takes
+longer to download. The engine compresses an image when a game shows it: first
+the image appears as it is, and a moment later its compressed copy takes its
+place in the background. Computers get BC7 and BC5, phones ASTC or ETC2. A card
+that reads none of them keeps the images as they are.
+
+These always stay exactly as they are:
+
+- sprites, the interface, pictures of the sky, and pixel art
+- images with fewer than 128 x 128 pixels, such as palettes
+- images whose width or height cannot be divided by 4. Most textures have 512,
+  1024 or 2048 pixels on each side
+- images that a script draws into
+- images that would lose too much. The engine measures that for each one
+
+In a photo or a painted texture the difference is hard to find even up close. If
+a chart or thin writing on a sign shows it, click the image or the model in the
+content with the right mouse button and choose **Keep it exact**. **Compress
+images** under **Project** turns it off for the whole game. Next to it is how
+much memory the images in the view take, and how much compression saves.
+`project.ron` keeps both as `compress_images` and `exact_images`.
 
 ## Stylized or low poly
 
@@ -3352,7 +3411,7 @@ looks, smooth and pixel art.
 [![A hut, a palm and barrels at night. A lamp moves past them, and their shadows turn with it](https://arealengine.com/clips/docs/lamp.webp "One lamp that moves. All shadows are made while the game runs.")](https://arealengine.com/clips/docs/lamp.mp4)
 
 Choose **2D** in the hub to start with a camera that fits. The game
-**Platformer** on the [website](https://arealengine.com/play/platformer/)
+**Platformer** in [`crates/real_demos`](https://github.com/sysoutch/A-Real-Engine/tree/main/crates/real_demos)
 uses everything described here.
 
 ## Sprites
@@ -5280,12 +5339,24 @@ report to an [issue on GitHub](https://github.com/sysoutch/A-Real-Engine/issues)
 It names your graphics card and the versions of its driver and of the program.
 Nothing is sent by itself.
 
+## How do I get a new version?
+
+From within the editor: **Check for updates** in the hub or in the **File** menu.
+[New versions](https://arealengine.com/docs/projects.md#new-versions) shows how it goes on.
+
+## What if an update does not work?
+
+The editor opens again as it was and says so. **Try again**, or download the
+setup from its page and run it over the old version. What the installer did is
+in `%LOCALAPPDATA%\A Real Engine\updates\install.log`. An assistant that is
+connected can stay so: it waits until the editor is open again.
+
 ## How do I start?
 
 [Download the setup](https://arealengine.com/#start), open A Real Engine, and make a
 project from a preset. It can be played at once.
 [Starting a project](https://arealengine.com/docs/projects.md) shows each step. To see what the engine can do
-first, [play a game in the browser](https://arealengine.com/play/coin_rush/).
+first, [play a game in the browser](https://arealengine.com/play/glyph_mine/).
 
 ## Where is the source code?
 

@@ -5,6 +5,26 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-25
 
+- Six games with models of Hunyuan3D are off the website until the new objects are in (Taskitty 219): Coin rush, Platformer, Gem digger, Landscape,
+  Car maker and Ship maker (these two have its crates and drums at the pier). One word in `play/play.js`, `away: true`, does it for the front page, the
+  page of the game, the sitemap, the server and the public repository of the games. Meltdown and Glyph Mine stay. Glyph Mine holds no models, but the letters of
+  its hero, chest and crates were made from pictures of them: draw these anew too. Not yet uploaded. Pictures and clips still show the old models.
+- Only one game at a time (Taskitty 216): `web/check.mjs` and the scripts for pictures and clips go one after the other, and Chromes of
+  several checks on one computer take turns (`web/chrome.mjs`). All 16 games good in 3 minutes, at 100 to 142 pictures a second.
+- New versions are downloaded and installed from within the editor (Taskitty 204, EDIT-15, `real_editor/src/updates`). The hub and the
+  bar of an open project show a quiet sign, whose card says what is new, how large it is, and downloads in the background: it can be stopped, and goes on
+  after a broken connection or another day. The next click asks about unsaved work, closes the editor, runs the installer without questions
+  and opens the editor again with the same project. "Later", "Leave out this version", and "Check for updates" in the hub, the File menu and the
+  settings. The address is built from the version, size and SHA-256 from `latest.json` are compared twice, and a wrong file is deleted. If the installation fails,
+  the old programs come back and the old editor opens and says so. `real_mcp` may keep running: it is renamed, tells assistants what goes on and waits.
+  "Check for updates" is a button in the hub above the version, and in the File menu and the settings. It looks whatever the switch and the limit
+  of once a day say, and always answers: looking, the newest (with number and time), a newer one, or no connection with "Try again".
+  An example that the user changed is no longer written over. From source, on macOS and on Linux the card links to the release.
+  Checked on this computer with a pretended 0.4.1 and 99.0.0 beside the real installation (`installer/test_update.py`): the whole way from a
+  project with unsaved changes and two assistants, and from the hub; stopping and going on; a connection that breaks every 8 MB; a forged file; a missing one; a full
+  disk (pretended); a second window; an installation that fails in the middle. Pictures of every state at 1600x900 and 900x600. The real installation
+  stayed as it was. Not checked: a real release from GitHub, an installation for all users (Windows asks for permission there), other computers and
+  virus scanners, the messages of macOS and Linux on such computers. Versions up to 0.4.1 do not have this yet and need the installer once more.
 - The window "New model" says before anything is made that the license of the AI model decides where a game may be released (Taskitty 215):
   Hunyuan3D leaves out the EU, the UK and South Korea. Also in `model_generate`, the skill and the guide about models.
 - Planned, not built: a free asset library in the editor and on the website, after 0.5.0 (Taskitty 205, `asset-library.md`, LIB-1 to LIB-8).
@@ -17,6 +37,35 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   `site.js` and the editor's `gem.rs`, and `share.py` makes `logo.png`, `installer/icon.ico` and the pictures for links. The spikes at its
   corners in the editor came from a line around each face; now lines lie only below inner edges. Checked with pictures: the menu of the
   logo in the hub and in a project, as image and in letters, the website in Chrome as computer and phone, icons from 16 pixels on.
+- The player drives in the Car maker and sails in the Ship maker (Taskitty 194, DEMO-7, `crates/real_demos/src/makers`). "Drive"
+  or WASD starts, "Watch" is the old round, and all settings also work on the way. A coast road with two ramps goes around the island;
+  ground, trunks, rocks, pier and crates are solid. `drive.rs` gives each kind its numbers for `CarPhysics`, changed by its size, weight,
+  wheels and spoiler; a car turns level in the air, R puts it back on its wheels, and the sea gives it back. `sail.rs` moves the ship with
+  sails, rudder and anchor; it stops at the shore, the pier and rocks. Keys, gamepad, five buttons for fingers, sounds made from code.
+  The mouse is never caught here: dragging looks around. Rust games without scenes get the physics from `real_runtime::driving`.
+- Roads (`real_paths`) took each new tire mark for ground and laid themselves anew, up to 137 ms for one step after a while of
+  driving. What is see-through is no ground now, and a step stays at 2 ms.
+  Checked: every kind of car, also the smallest and largest, drives around the island with the keys in a test; pictures of a drift, a jump and
+  all menus from 360x640 to 1920x1080 in both styles; Chrome with WebGPU and WebGL with keys and with two fingers, also inside the pages
+  of the website. Not checked: a person at the wheel, a gamepad, a real phone, how it sounds to an ear.
+  The builds in `website/play` grew from 17.6 to 24.5 MB (8 MB to load), as the physics is in them now.
+- Compressed images on the graphics card (Taskitty 198, REND-30): BC7 and BC5 on computers, ASTC, ETC2 and EAC on phones, today's
+  way where a card reads none. `render/blocks` has encoders of our own, and the engine compresses when a game shows an image, not
+  when it is exported (why: `decisions.md`). In a window the exact image shows first and the compressed one takes its place from
+  the background. Exact stay: pixel art, sprites, interface, sky, fewer than 128 x 128 pixels, sides that 4 does not divide, images
+  that scripts draw, and those that would lose too much. A project can turn it off (`compress_images`) or leave out files
+  (`exact_images`): in the settings, with the right mouse button on an image or model, or with the tool `image_exact`. No script
+  function was added. `FrameStats` has `image_memory` and `image_memory_saved`.
+  Measured on the RTX 3090 at 1920x1080 (`--example images -- games/coin_rush <folder>`), three times each: Coin rush 64.5 to 17.0 MB,
+  Night watch 55.9 to 15.0, Gem digger 19.5 to 5.9. A picture takes as long as before. The first one takes 15 to 160 ms
+  longer when all is compressed at once, as for `--shot`; with a window it does not wait. In Chrome the work runs for about two
+  seconds after the start, with 72 pictures a second instead of 144.
+  Fixed on the way: the editor crashed when the small picture of a model came just before the surroundings of a scene that glows.
+  Checked: pictures of seven scenes side by side, no difference to be seen; Coin rush, Gem digger, Sky garden and Glyph mine in Chrome with
+  WebGPU and WebGL; blocks read by other decoders (Pillow, Chrome's software renderer); ASTC and ETC2 in Coin rush with
+  that software renderer, for its first five or six images; the editor in three window sizes (`--shot <folder> images`).
+  All eight games in `website/play` are built with it and were played in Chrome, twice, with both renderers. Pauses in Coin rush after the
+  start: up to 70 ms, and up to 111 ms in the build from before (four runs each). Not checked: a real phone, a Mac, weak cards.
 - Many lamps (Taskitty 196, REND-34): 256 shine in one picture instead of the 8 nearest, and those out of sight do not count.
   `render/lamps.rs` cuts the space around the camera into 40 slices along each axis; each slice has a bit for every lamp that
   reaches into it, and a place only looks at lamps that are in all three of its slices. All of it fits into one buffer of
@@ -50,7 +99,7 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   Checked with pictures of all six cars, of drifts and a jump, in 3D and 2D, on six kinds of ground in both styles
   (`cargo run -p real_runtime --example driving`), and the exported kart in Chrome with WebGPU and WebGL. Not checked:
   a person at the wheel, a gamepad and a real phone. Asphalt made from the ground material no longer counts as earth, so
-  feet leave no prints on it either. The Car maker on the website still drives on a fixed round.
+  feet leave no prints on it either.
 - Smaller meshes on the graphics card (Taskitty 121, REND-31, `render/packed.rs`): 28 bytes for a point instead of
   36, indices of 16 bits up to 65,535 points, and triangles sorted so that the card computes about 27% fewer points
   for models that share them. The hero takes 31% less memory. What is see-through and what changes while the game runs keeps

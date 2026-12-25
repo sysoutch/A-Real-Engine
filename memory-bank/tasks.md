@@ -74,7 +74,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
   - [x] REND-28 Simpler versions of every model from afar, made by the engine while the game runs (`steps.rs`). Impostors are not needed for now: the coarsest step is about as cheap
   - [x] REND-29 Texture sizes by quality, changed while the game runs
   - [x] REND-31 Settings for each part of the picture, antialiasing among them
-  - [ ] REND-30 Compressed textures (BC on desktop, ASTC and ETC on phones): a quarter of the memory
+  - [x] REND-30 Compressed textures (BC on desktop, ASTC and ETC on phones): a quarter of the memory
   - [x] REND-31 Smaller meshes: 16 bit indices, packed normals, order that suits the graphics card's cache (`render/packed.rs`)
   - [ ] REND-32 Things that stand still joined into one mesh when a game is exported
   - [ ] REND-33 Baked light and shadow for things that stand still
@@ -178,6 +178,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] DEMO-2 3D scene: walk around, knock over objects, shadows, particles
 - [~] DEMO-3 Stress scene for sprites, bodies and particles (models done: `cargo run --release -p real_engine --example stress`)
 - [x] DEMO-6 Car maker and Ship maker: cars and ships from sliders, two demos. On the website together with Meltdown and Gem digger
+- [x] DEMO-7 Car maker and Ship maker: the player drives and sails, or watches the round. On the website after the next build of the games
 - [x] DEMO-5 Glyph Mine: a small 2D game made of letters only, also its menus and effects, three levels (`games/glyph_mine`). In `website/play` and on the first page, online with the next deploy
 - [ ] DEMO-4 Bottlefield slice: list what the engine lacks for it, then one map and one drink, single player. The game stays in JavaScript, so this needs GAME-13
 
@@ -199,6 +200,9 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] EDIT-11 Autosave and crash recovery
 - [x] EDIT-14 Modern look: neutral dark colors, large solid colored icons, folders
   and thumbnails for assets, floating tools in the scene, a status bar
+- [x] EDIT-15 New versions from within the editor: found, downloaded, checked and installed with two clicks (Windows installer only;
+  elsewhere a link to the release)
+- [ ] EDIT-16 Sign the installer and `latest.json`, so that a taken over website or GitHub account cannot send out programs (see `decisions.md`)
 - [x] EDIT-12 A real icon set (Phosphor) in the whole editor instead of emojis
 
 ## 8b. Assistants (LLM first)

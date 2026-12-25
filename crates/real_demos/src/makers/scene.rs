@@ -1,11 +1,14 @@
-//! An island with a round road near the shore, and a bay for ships.
+//! An island with a round road near the shore, one along its whole coast and one
+//! over its hills, and a bay for ships.
 
 use std::f32::consts::{PI, TAU};
+use std::sync::LazyLock;
 
 use bevy_ecs::prelude::*;
 use real_engine::model::Model;
 use real_engine::prelude::*;
 use real_paths::{PathSide, Pathway, RoadLines};
+use real_physics::{Collider, RigidBody, Teleport, Velocity};
 use real_plants::Plant;
 
 /// How high the island is where the road goes around.
@@ -17,6 +20,24 @@ const ISLAND: Vec2 = Vec2::new(0.0, 38.0);
 const RING: f32 = 7.4;
 const ROAD: f32 = 6.4;
 const PIER: f32 = 15.0;
+/// From the middle of the island to the road along the coast. It touches the
+/// ring where the car stands.
+const COAST: f32 = ISLAND.y + RING;
+/// The road over the hills.
+const HILL_ROAD: f32 = ROAD - 1.4;
+/// Beside a road, the ground is level for so many meters, and then goes over
+/// into the hills.
+const LEVEL: [f32; 2] = [1.0, 6.5];
+/// The same on the side of the coast road where the sea is.
+const LEVEL_AT_SEA: [f32; 2] = [1.6, 9.0];
+/// Ramps on the coast road: how far around the island from where the car
+/// stands, in radians, and how far to the side of the middle, towards the sea.
+/// The road turns away below a car that flies, so they are at its inner side.
+pub const RAMPS: [(f32, f32); 2] = [(-1.25, -1.6), (1.75, -1.6)];
+/// How long a slope is, and the level part between both, how wide and how high.
+const SLOPE: f32 = 4.8;
+const TOP: f32 = 1.6;
+const RAMP: Vec2 = Vec2::new(2.9, 0.95);
 /// On a rock in the sea, behind the car and the ship.
 const LIGHTHOUSE: Vec3 = Vec3::new(98.0, 3.2, -88.0);
 /// Where the finely divided part of the sea is.
@@ -39,7 +60,77 @@ fn way_out(z: f32) -> f32 {
     ((z - RING) * 0.06).sin() * 7.0
 }
 
+/// How far a place is from the middle of the coast road, towards the sea.
+fn from_coast(x: f32, z: f32) -> f32 {
+    (Vec2::new(x, z) - ISLAND).length() - COAST
+}
+
+/// A place on the coast road, `turn` around the island from where the car
+/// stands and `aside` towards the sea.
+pub fn coast(turn: f32, aside: f32) -> Vec3 {
+    let (sin, cos) = turn.sin_cos();
+    let far = COAST + aside;
+    let (x, z) = (ISLAND.x + sin * far, ISLAND.y - cos * far);
+    Vec3::new(x, height(x, z), z)
+}
+
+/// The other way around: how far around the island a place is.
+pub fn coast_turn(x: f32, z: f32) -> f32 {
+    (x - ISLAND.x).atan2(ISLAND.y - z)
+}
+
+/// How high the island is. Roads are level from side to side.
 pub fn height(x: f32, z: f32) -> f32 {
+    let mut high = wild(x, z);
+    let reach = |half: f32, far: f32| smooth(half + LEVEL[1], half + LEVEL[0], far.abs());
+    let half = ROAD * 0.5;
+    if z > RING {
+        let part = reach(HILL_ROAD * 0.5, x - way_out(z));
+        if part > 0.0 {
+            high += (wild(way_out(z), z) - high) * part;
+        }
+    }
+    let far = from_coast(x, z);
+    let part = match far > 0.0 {
+        true => smooth(half + LEVEL_AT_SEA[1], half + LEVEL_AT_SEA[0], far),
+        false => reach(half, far),
+    };
+    if part > 0.0 {
+        high += (coast_height(coast_turn(x, z)) - high) * part;
+    }
+    high
+}
+
+/// How high the coast road is. It goes softly over the hills: quick cars would
+/// take off at every bump, and roll into the sea.
+fn coast_height(turn: f32) -> f32 {
+    const STEPS: usize = 256;
+    /// How much of the way around each height is the middle of, and how much of
+    /// the hills is left.
+    const WIDE: i32 = 24;
+    const LEFT: f32 = 0.75;
+    static HEIGHTS: LazyLock<Vec<f32>> = LazyLock::new(|| {
+        let height = |step: i32| {
+            let (sin, cos) = (step as f32 / STEPS as f32 * TAU).sin_cos();
+            let at = ISLAND + Vec2::new(sin, -cos) * COAST;
+            wild(at.x, at.y)
+        };
+        let soft = |step: i32| {
+            let near = (-WIDE..=WIDE).map(|by| {
+                let share = 1.0 + (PI * by as f32 / (WIDE + 1) as f32).cos();
+                Vec2::new(height(step + by) * share, share)
+            });
+            let sum: Vec2 = near.sum();
+            GROUND + (sum.x / sum.y - GROUND) * LEFT
+        };
+        (0..STEPS as i32).map(soft).collect()
+    });
+    let at = (turn / TAU).rem_euclid(1.0) * STEPS as f32;
+    let (low, part) = (at as usize % STEPS, at.fract());
+    HEIGHTS[low] + (HEIGHTS[(low + 1) % STEPS] - HEIGHTS[low]) * part
+}
+
+fn wild(x: f32, z: f32) -> f32 {
     let shore = inland(x, z);
     if shore < 0.0 {
         return (shore * 0.24).max(-7.0);
@@ -51,10 +142,36 @@ pub fn height(x: f32, z: f32) -> f32 {
     GROUND * smooth(0.0, 6.0, shore) + hills * valley * (7.0 + bumps * 3.2)
 }
 
-fn is_road(x: f32, z: f32, beyond: f32) -> bool {
+pub fn is_road(x: f32, z: f32, beyond: f32) -> bool {
     let half = ROAD * 0.5 + beyond;
+    let hills = z > RING && from_coast(x, z) < 0.0;
     (Vec2::new(x, z).length() - RING).abs() < half
-        || z > RING && (x - way_out(z)).abs() < half - 0.7
+        || from_coast(x, z).abs() < half
+        || hills && (x - way_out(z)).abs() < half - (ROAD - HILL_ROAD) * 0.5
+}
+
+/// Whether a car that comes back from the sea can be put there: well inland,
+/// and not in a ramp.
+pub fn is_safe(x: f32, z: f32) -> bool {
+    let on_ramp = RAMPS.iter().any(|(turn, aside)| {
+        let ramp = coast(*turn, *aside);
+        Vec2::new(ramp.x - x, ramp.z - z).length() < SLOPE + TOP + 2.0
+    });
+    inland(x, z) > 6.5 && !on_ramp
+}
+
+/// What ships run into besides the shore: its middle and how wide it is.
+pub fn in_the_sea() -> impl Iterator<Item = (Vec2, f32)> {
+    let pier = (0..7).map(|step| (Vec2::new(PIER, -30.5 + step as f32 * 2.6), 1.9));
+    let rocks = [
+        (0.0, 0.0, 14.0),
+        (-13.0, 5.0, 6.0),
+        (6.0, -7.0, 9.0),
+        (8.0, 5.0, 8.0),
+    ];
+    let lighthouse = Vec2::new(LIGHTHOUSE.x, LIGHTHOUSE.z);
+    let rocks = rocks.map(|(x, z, wide)| (lighthouse + Vec2::new(x, z), wide));
+    pier.chain(rocks)
 }
 
 /// The ground seen from above: sand along the shore, and turf in two shades.
@@ -153,6 +270,90 @@ impl Pile {
     }
 }
 
+/// How long the boards are that lead up to the pier.
+const PIER_SLOPE: f32 = 3.4;
+
+/// How many boards a slope has.
+const BOARDS: u32 = 8;
+
+/// Some boards of a slope up to the middle of a ramp. A whole one is so large that
+/// the road below it would take it for ground. It begins at positive Z.
+fn slope(shown: std::ops::Range<u32>, seed: u32) -> Mesh {
+    let (from, to) = (TOP * 0.5 + SLOPE, TOP * 0.5);
+    let mut pile = Pile::default();
+    let mut dice = Dice(seed);
+    let length = (to - from).hypot(RAMP.y);
+    let turn = Quat::from_rotation_x((RAMP.y / (from - to)).atan());
+    let (yellow, dark) = (srgb(0.93, 0.70, 0.16), srgb(0.30, 0.22, 0.16));
+    for board in shown {
+        let part = (board as f32 + 0.5) / BOARDS as f32;
+        let shade = dice.from(0.42, 0.52);
+        let wood = srgb(shade * 1.14, shade * 0.86, shade * 0.60);
+        let at = Vec3::new(0.0, RAMP.y * part, from + (to - from) * part) - turn * Vec3::Y * 0.05;
+        let size = Vec3::new(RAMP.x, 0.10, length / BOARDS as f32 - 0.025);
+        let place = Transform::from_translation(at).with_rotation(turn);
+        pile.add(Mesh::cuboid(size), place, wood);
+        // Its sides are painted, so that one sees it from afar.
+        for side in [-1.0, 1.0] {
+            let edge = Vec3::new(side * (RAMP.x * 0.5 - 0.12), 0.0, 0.0) + turn * Vec3::Y * 0.006;
+            let place = Transform::from_translation(at + edge).with_rotation(turn);
+            let color = if board % 2 == 0 { yellow } else { dark };
+            pile.add(Mesh::cuboid(size.with_x(0.24)), place, color);
+        }
+        // Boards close its sides, down into the ground.
+        let wall = Vec3::new(0.08, (at.y - 0.06).max(0.02) + 0.3, size.z + 0.02);
+        for side in [-1.0, 1.0] {
+            let at = Vec3::new(side * (RAMP.x * 0.5 - 0.07), wall.y * 0.5 - 0.3, at.z);
+            pile.block(at, wall, 0.0, wood * Vec4::new(0.8, 0.8, 0.8, 1.0));
+        }
+    }
+    pile.0
+}
+
+/// Two slopes with a level part between them, on the coast road.
+fn ramps(world: &mut World, wood: Handle<Material>) {
+    let half = TOP * 0.5;
+    let middle = half + SLOPE * 0.5;
+    let mut top = Pile::default();
+    let size = Vec3::new(RAMP.x, 0.10, TOP - 0.02);
+    top.block(Vec3::Y * (RAMP.y - 0.05), size, 0.0, srgb(0.93, 0.70, 0.16));
+    for side in [-1.0, 1.0] {
+        let at = Vec3::new(side * (RAMP.x * 0.5 - 0.07), RAMP.y * 0.5 - 0.2, 0.0);
+        let wall = Vec3::new(0.08, RAMP.y + 0.2, TOP);
+        top.block(at, wall, 0.0, srgb(0.43, 0.32, 0.23));
+    }
+    let (lower, upper) = (slope(0..BOARDS / 2, 3), slope(BOARDS / 2..BOARDS, 4));
+    let mut meshes = world.resource_mut::<Assets<Mesh>>();
+    let meshes = [lower, upper, top.0].map(|mesh| meshes.add(mesh));
+    for (turn, aside) in RAMPS {
+        let place = coast(turn, aside);
+        // Along the road, on ground that goes up or down.
+        let ahead = coast(turn - middle / COAST, aside) - coast(turn + middle / COAST, aside);
+        let rotation = Transform::default().looking_at(ahead, Vec3::Y).rotation;
+        let ramp = Transform::from_translation(place).with_rotation(rotation);
+        let (wide, high) = (RAMP.x * 0.5, RAMP.y);
+        let mut corners = Vec::new();
+        for x in [-wide, wide] {
+            for (y, z) in [(0.0, half + SLOPE), (high, half), (-0.4, half + SLOPE)] {
+                corners.extend([Vec3::new(x, y, z), Vec3::new(x, y, -z)]);
+            }
+        }
+        let solid = Collider::convex(corners).with_friction(0.6);
+        let ramp = world.spawn((Name::new("Ramp"), ramp, solid)).id();
+        for (mesh, back) in [(0, false), (1, false), (0, true), (1, true), (2, false)] {
+            let turn = if back { PI } else { 0.0 };
+            world.spawn((
+                MeshRenderer {
+                    mesh: meshes[mesh],
+                    material: wood,
+                },
+                Transform::default().with_rotation(Quat::from_rotation_y(turn)),
+                ChildOf(ramp),
+            ));
+        }
+    }
+}
+
 /// A pier of planks on posts, from the beach out into the bay.
 fn pier() -> Mesh {
     let mut pile = Pile::default();
@@ -176,6 +377,22 @@ fn pier() -> Mesh {
     for side in [-1.25, 1.25] {
         let at = Vec3::new(PIER + side, deck - 0.17, (from + to) * 0.5);
         pile.block(at, Vec3::new(0.18, 0.24, from - to), 0.0, dark);
+    }
+    // Boards lead up to it from the beach.
+    let start = Vec3::new(
+        PIER,
+        height(PIER, from + PIER_SLOPE) + 0.03,
+        from + PIER_SLOPE,
+    );
+    let end = Vec3::new(PIER, deck, from);
+    let way = end - start;
+    let turn = Quat::from_rotation_x(way.y.atan2(-way.z));
+    for step in 0..8 {
+        let at = start + way * ((step as f32 + 0.5) / 8.0);
+        let size = Vec3::new(2.9 + dice.from(-0.1, 0.1), 0.09, way.length() / 8.0 - 0.03);
+        let place = Transform::from_translation(at).with_rotation(turn);
+        let wood = woods[dice.from(0.0, 3.99) as usize];
+        pile.add(Mesh::cuboid(size), place, wood);
     }
     for step in 0..6 {
         let z = from - 1.2 - step as f32 * 3.15;
@@ -261,6 +478,57 @@ fn sea(divisions: u32) -> Mesh {
     mesh
 }
 
+#[derive(Component)]
+pub struct Sea;
+
+/// How fast the finely divided part of the sea goes along, in meters per second.
+/// Where it is should not be seen to change.
+const SEA_FOLLOWS: f32 = 45.0;
+
+/// The fine waves are where the player is.
+pub fn move_sea(
+    time: Res<Time>,
+    maker: Res<super::Maker>,
+    mut seas: Query<&mut Transform, With<Sea>>,
+) {
+    let goal = match maker.is_away() {
+        true => maker.view.middle.with_y(0.0),
+        false => BAY,
+    };
+    for mut sea in &mut seas {
+        let way = goal - sea.translation;
+        if way.length() > 0.01 {
+            sea.translation += way.clamp_length_max(SEA_FOLLOWS * time.real_delta);
+        }
+    }
+}
+
+/// The ground for wheels in both looks.
+#[derive(Component)]
+pub struct SolidLooks([Collider; 2]);
+
+/// Without what is deep under water, where nothing gets to.
+fn solid_ground(mesh: &Mesh) -> Collider {
+    let places: Vec<Vec3> = mesh
+        .vertices
+        .iter()
+        .map(|one| one.position.into())
+        .collect();
+    let near = |three: &&[u32]| three.iter().any(|one| places[*one as usize].y > -3.5);
+    let shown = mesh.indices.chunks_exact(3).filter(near);
+    let indices = shown.map(|three| [three[0], three[1], three[2]]).collect();
+    Collider::mesh(places, indices).with_friction(0.8)
+}
+
+pub fn change_ground(style: Res<ArtStyle>, mut grounds: Query<(&SolidLooks, &mut Collider)>) {
+    if !style.is_changed() {
+        return;
+    }
+    for (looks, mut ground) in &mut grounds {
+        *ground = looks.0[(*style == ArtStyle::LowPoly) as usize].clone();
+    }
+}
+
 type Look = (Handle<Mesh>, Handle<Material>);
 
 fn read(world: &mut World, bytes: &[u8]) -> Look {
@@ -319,12 +587,20 @@ pub fn setup(world: &mut World) {
         ..Material::ground()
     };
     let material = paint(world, soil);
-    let mesh = both(
-        world,
+    let looks = [
         Mesh::terrain(LAND, 150, height),
-        Mesh::terrain(LAND, 80, height).faceted(),
-    );
-    world.spawn((Name::new("Island"), MeshRenderer { mesh, material }));
+        Mesh::terrain(LAND, 80, height),
+    ];
+    // Wheels stand on what is seen, which has fewer facets in the low-poly look.
+    let solid = [0, 1].map(|look| solid_ground(&looks[look]));
+    let [full, simple] = looks;
+    let mesh = both(world, full, simple.faceted());
+    world.spawn((
+        Name::new("Island"),
+        MeshRenderer { mesh, material },
+        solid[0].clone(),
+        SolidLooks(solid),
+    ));
 
     let mut grass = Material::grass();
     grass.texture = Some(picture);
@@ -357,16 +633,26 @@ pub fn setup(world: &mut World) {
         points: ring.collect(),
         lines: RoadLines::Middle,
         closed: true,
+        layer: 2,
+        ..road.clone()
+    });
+    let around = (0..48).map(|step| coast(step as f32 / 48.0 * TAU, 0.0));
+    world.spawn(Pathway {
+        points: around.collect(),
+        lines: RoadLines::Middle,
+        closed: true,
         layer: 1,
         ..road.clone()
     });
-    let out = (0..12).map(|step| {
-        let z = RING + 1.0 + step as f32 * 5.0;
+    // From the ring to the far side of the island.
+    let (from, to) = (RING + 1.0, ISLAND.y + COAST - 1.2);
+    let out = (0..17).map(|step| {
+        let z = from + (to - from) * step as f32 / 16.0;
         Vec3::new(way_out(z), height(way_out(z), z), z)
     });
     world.spawn(Pathway {
         points: out.collect(),
-        width: ROAD - 1.4,
+        width: HILL_ROAD,
         ..road
     });
 
@@ -375,18 +661,40 @@ pub fn setup(world: &mut World) {
     let material = paint(world, water);
     let mesh = both(world, sea(190), sea(70));
     let place = Transform::from_translation(BAY);
-    world.spawn((Name::new("Sea"), MeshRenderer { mesh, material }, place));
+    world.spawn((
+        Name::new("Sea"),
+        Sea,
+        MeshRenderer { mesh, material },
+        place,
+    ));
 
     let wood = paint(
         world,
         Material::lit(Vec4::ONE).metallic_roughness(0.0, 0.85),
     );
     let walls = paint(world, Material::lit(Vec4::ONE).metallic_roughness(0.0, 0.6));
-    let mesh = world.resource_mut::<Assets<Mesh>>().add(pier());
-    world.spawn(MeshRenderer {
+    let planks = pier();
+    let deck = Collider::cuboid(Vec3::new(3.0, 0.4, 17.6)).with_offset(Vec3::new(
+        PIER,
+        GROUND + 0.225 - 0.2,
+        -22.3,
+    ));
+    let (low, high) = (height(PIER, -13.5 + PIER_SLOPE) + 0.07, GROUND + 0.225);
+    let mut corners = Vec::new();
+    for x in [PIER - 1.45, PIER + 1.45] {
+        corners.extend(
+            [(low, -13.5 + PIER_SLOPE), (high, -13.5), (low - 0.5, -13.5)]
+                .map(|(y, z)| Vec3::new(x, y, z)),
+        );
+    }
+    let mesh = world.resource_mut::<Assets<Mesh>>().add(planks);
+    let shown = MeshRenderer {
         mesh,
         material: wood,
-    });
+    };
+    world.spawn((Name::new("Pier"), shown, deck));
+    world.spawn((Collider::convex(corners), Transform::default()));
+    ramps(world, wood);
     let mesh = both(world, lighthouse(32), lighthouse(9).faceted());
     let place = Transform::from_translation(LIGHTHOUSE)
         .with_scale(Vec3::splat(1.35))
@@ -410,8 +718,12 @@ fn rocks_and_islands(world: &mut World, both: impl Fn(&mut World, Mesh, Mesh) ->
         ..Material::rock()
     };
     let stone = world.resource_mut::<Assets<Material>>().add(stone);
+    let size = Vec3::new(1.0, 0.8, 1.0);
+    let solid = [3, 8, 21].map(|seed| {
+        let corners = Mesh::rock(size, seed, 2).vertices;
+        Collider::convex(corners.iter().map(|one| one.position.into()).collect())
+    });
     let shapes = [3, 8, 21].map(|seed| {
-        let size = Vec3::new(1.0, 0.8, 1.0);
         both(
             world,
             Mesh::rock(size, seed, 4),
@@ -457,6 +769,7 @@ fn rocks_and_islands(world: &mut World, both: impl Fn(&mut World, Mesh, Mesh) ->
             .with_scale(Vec3::splat(size));
         let mesh = shapes[index % 3];
         world.spawn((
+            solid[index % 3].clone(),
             MeshRenderer {
                 mesh,
                 material: stone,
@@ -505,7 +818,9 @@ fn plants(world: &mut World) {
         let is_free = if bush { 13.0 } else { 19.0 } < from_ring
             && (bush || z > -2.0 || x.abs() > 27.0)
             && inland(x, z) > 6.5
-            && !is_road(x, z, if bush { 1.4 } else { 2.6 });
+            && !is_road(x, z, if bush { 1.4 } else { 2.6 })
+            // Room for those who take a corner too fast.
+            && !(0.0..9.0).contains(&from_coast(x, z));
         let room = if bush { 1.1 } else { 2.3 };
         let near = |(other, wide): &(Vec2, f32)| other.distance(place) < room + wide;
         if !is_free || taken.iter().any(near) {
@@ -558,6 +873,47 @@ fn plants(world: &mut World) {
     }
 }
 
+/// Something loose, and where it belongs.
+#[derive(Component)]
+pub struct Loose(Transform);
+
+/// Puts everything back that was run over.
+pub fn tidy(world: &mut World) {
+    let mut loose = world.query::<(Entity, &Loose)>();
+    let loose: Vec<(Entity, Transform)> = loose.iter(world).map(|(it, at)| (it, at.0)).collect();
+    for (entity, place) in loose {
+        world
+            .entity_mut(entity)
+            .insert((place, Velocity::default(), Teleport));
+    }
+}
+
+/// Weighs little enough for a kart to push it away.
+const GOODS_WEIGH: f32 = 0.35;
+
+/// A box or a barrel around a model.
+fn solid_goods(world: &World, mesh: Handle<Mesh>, is_round: bool) -> Collider {
+    let mesh = world.resource::<Assets<Mesh>>().get(mesh);
+    let places = mesh.into_iter().flat_map(|mesh| &mesh.vertices);
+    let places = places.map(|one| Vec3::from(one.position));
+    let (low, high) = places.fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(low, high), at| {
+        (low.min(at), high.max(at))
+    });
+    let (size, middle) = (high - low, (high + low) * 0.5);
+    let shape = match is_round {
+        true => {
+            let around = (0..12).flat_map(|side| {
+                let (z, x) = (side as f32 / 12.0 * TAU).sin_cos();
+                let at = |y: f32| middle + Vec3::new(x * size.x, y * size.y, z * size.z) * 0.5;
+                [at(-1.0), at(1.0)]
+            });
+            Collider::convex(around.collect())
+        }
+        false => Collider::cuboid(size).with_offset(middle),
+    };
+    shape.with_density(GOODS_WEIGH)
+}
+
 /// Crates and barrels that wait at the pier.
 fn goods(world: &mut World) {
     let full = read(world, include_bytes!("../../models/crate.glb"));
@@ -593,6 +949,10 @@ fn goods(world: &mut World) {
         (drums, Vec3::new(PIER + 2.9, GROUND + 0.5, -10.2), 2.7, 1.0),
         (drums, Vec3::new(PIER + 3.8, GROUND + 0.5, -10.0), PI, 1.0),
     ] {
+        let solid = solid_goods(world, full.0, full.0 == drums.0 .0);
+        let place = Transform::from_translation(at)
+            .with_rotation(Quat::from_rotation_y(turn))
+            .with_scale(Vec3::splat(size));
         world.spawn((
             MeshRenderer {
                 mesh: full.0,
@@ -603,9 +963,10 @@ fn goods(world: &mut World) {
                 material: low.1,
                 distance: 0.0,
             },
-            Transform::from_translation(at)
-                .with_rotation(Quat::from_rotation_y(turn))
-                .with_scale(Vec3::splat(size)),
+            place,
+            Loose(place),
+            RigidBody::dynamic(),
+            solid,
         ));
     }
 }

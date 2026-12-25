@@ -94,6 +94,12 @@ collisions from them. What was dug is text (`changes`) against the asset. The im
 of rock, sand and turf are made by `render/terrain.rs`, and `terrain.wgsl` lays them
 on from three sides.
 
+Compressed images: `render/blocks` turns pixels into the blocks of BC, ASTC and ETC2, and
+`Family::of` picks what the card reads. `prepare_image` in `render/gpu.rs` decides: only images of
+materials, not of pictures, sprites or the interface, and none that scripts change. With a window
+`arrive.rs` packs them one after another once nothing else is waiting; without one they are packed
+at once on all processors. `ImageCompression` holds what a project leaves out.
+
 Models: `real_engine::model` reads a glTF file without knowing scenes.
 `real_runtime::add_model` turns it into the prefab "models/x.glb" and assets named
 "models/x.glb#part", so scenes, scripts and the editor need no code of their own
@@ -130,6 +136,14 @@ known to be good it is not drawn with. Values that objects have of their own
 (`ShaderValues`) become one bind group for all with the same ones, so they are still drawn
 together. A lit surface with a shader file uses 16 images, which is all that WebGL2
 allows for corners and pixels together: a new one in the engine's own group needs one of them back.
+
+Updates: `real_editor::updates` is one object that the hub and the open project share. `look.rs` reads `latest.json`,
+`download.rs` runs `curl` in a thread and checks the file, `install.rs` hands over to the setup, `view.rs` draws the sign
+and its card. The other half is `[Code]` in `installer/real-engine.iss`: it says that it runs, waits until the editor
+closed, renames programs that cannot be replaced (`real_mcp.exe` runs once for every assistant), and opens the
+editor with `--updated`. If it fails, it puts the old files back and opens the old editor. `real_mcp::Update` is the note
+between the two editors, and what `real_mcp` tells an assistant in the meantime. An old `real_mcp` goes on with
+the new editor, so what the two say to each other at the door may only grow. Try it: `installer/test-update.ps1`.
 
 Assistants: `real_editor::assistant` opens a "door", a TCP port on this computer
 only, and writes where it is and its key to `<temp>/a-real-engine/editors`.

@@ -44,7 +44,8 @@ PAGE = """<!DOCTYPE html>
 
 text = (play / "play.js").read_text(encoding="utf-8")
 games = dict(re.findall(r'\n  (\w+): \{ name: .*?\bwasm: "(\w+)"', text))
-assert len(games) == 8, f"play.js names versions of {len(games)} games"
+# Games that are away, see play.js, are not in it: they get removed there.
+assert games, "play.js names no versions"
 
 
 def git(*arguments):

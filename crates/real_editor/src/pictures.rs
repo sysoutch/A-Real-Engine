@@ -5,7 +5,9 @@ mod docs;
 mod flying;
 mod garage;
 mod ground;
+mod images;
 mod paths;
+mod updates;
 mod vehicles;
 
 use std::path::Path;
@@ -384,6 +386,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "website" => website_tour(&mut robot, folder),
         "assistant" => assistant_picture(&mut robot, folder),
         "hub" => hub_tour(&mut robot, folder),
+        "updates" => updates::tour(&mut robot, folder),
         "logo" => logo_tour(&mut robot, folder),
         "previews" => previews_tour(&mut robot, folder),
         "phones" => phones_tour(&mut robot, folder),
@@ -392,6 +395,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "letters" => letters_tour(&mut robot, folder),
         "shaders" => shaders_tour(&mut robot, folder, &PANEL_SIZES),
         "worlds" => worlds_tour(&mut robot, folder),
+        "images" => images::tour(&mut robot, folder),
         "paths" => paths::tour(&mut robot, folder),
         "garage" => garage::tour(&mut robot, folder),
         "driving" => garage::driving(&mut robot, folder),
@@ -413,7 +417,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "ground large" => ground::tour(&mut robot, folder, &PANEL_SIZES[2..]),
         _ if part.starts_with("docs") => docs::tour(&mut robot, folder, part[4..].trim()),
         _ => Err(format!(
-            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, previews, phones, export, worlds, ground, paths, garage, flying, plants, prefab, sprites, urage, panels, parts, letters, shaders"
+            "there is no part named `{part}`. Known: docs, replacer, website, assistant, hub, updates, previews, phones, export, worlds, ground, paths, garage, flying, plants, prefab, sprites, urage, panels, parts, letters, shaders"
         )),
     }
 }
@@ -1745,16 +1749,6 @@ fn hub_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     let place = folder.join(format!("projects-{}", std::process::id()));
     robot.wait(3);
     robot.hub_picture(folder, "01-no-projects")?;
-    // A newer version is out, and the switch for looking is on.
-    robot.editor.hub.newer = Some("0.5.0".into());
-    robot.editor.hub.looks_for_updates = true;
-    robot.hub_picture(folder, "01-newer-version")?;
-    let entry = robot.hub_spot("newer version")?;
-    robot.point(entry);
-    robot.wait(SETTLE);
-    robot.hub_picture(folder, "01-newer-version-hover")?;
-    robot.editor.hub.newer = None;
-    robot.editor.hub.looks_for_updates = false;
 
     let new = robot.hub_spot("new project")?;
     robot.click(new);

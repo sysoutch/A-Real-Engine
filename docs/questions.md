@@ -80,12 +80,24 @@ report to an [issue on GitHub](https://github.com/sysoutch/A-Real-Engine/issues)
 It names your graphics card and the versions of its driver and of the program.
 Nothing is sent by itself.
 
+## How do I get a new version?
+
+From within the editor: **Check for updates** in the hub or in the **File** menu.
+[New versions](projects.md#new-versions) shows how it goes on.
+
+## What if an update does not work?
+
+The editor opens again as it was and says so. **Try again**, or download the
+setup from its page and run it over the old version. What the installer did is
+in `%LOCALAPPDATA%\A Real Engine\updates\install.log`. An assistant that is
+connected can stay so: it waits until the editor is open again.
+
 ## How do I start?
 
 [Download the setup](https://arealengine.com/#start), open A Real Engine, and make a
 project from a preset. It can be played at once.
 [Starting a project](projects.md) shows each step. To see what the engine can do
-first, [play a game in the browser](https://arealengine.com/play/coin_rush/).
+first, [play a game in the browser](https://arealengine.com/play/glyph_mine/).
 
 ## Where is the source code?
 

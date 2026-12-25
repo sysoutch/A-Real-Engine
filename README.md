@@ -22,7 +22,7 @@ All of these come from the engine.
 
 | | |
 |---|---|
-| [![Coin rush: an island with trees, coins and a hero](website/img/coin-rush-small.webp)](https://arealengine.com/play/coin_rush/)<br>Coin rush, a whole small game with five levels. [Play it](https://arealengine.com/play/coin_rush/) | [![A 2D platformer with a cottage, trees and mountains in layers](website/img/platformer.webp)](https://arealengine.com/play/platformer/)<br>The 2D platformer. [Play it](https://arealengine.com/play/platformer/) |
+| ![Coin rush: an island with trees, coins and a hero](website/img/coin-rush-small.webp)<br>Coin rush, a whole small game with five levels. Soon back on the website | ![A 2D platformer with a cottage, trees and mountains in layers](website/img/platformer.webp)<br>The 2D platformer. Soon back on the website |
 | [![Glyph Mine: a dark mine with torches, a door, a crab and a hero, all made of letters](website/img/glyph-mine-small.webp)](https://arealengine.com/play/glyph_mine/)<br>Glyph Mine, a small game made of letters. [Play it](https://arealengine.com/play/glyph_mine/) | ![A world with a stream, a lane, a cottage and trees, open in the editor](website/img/worlds.webp)<br>A world built from a text file |
 | ![The editor with Coin rush open: hierarchy, scene view, inspector and files](website/img/editor.webp)<br>The editor | ![The hub, where a new project is put together from presets](website/img/hub.webp)<br>The hub makes a project from presets |
 | ![Paths of sand, earth, asphalt and snow in grass, each with another edge](website/img/roads.webp)<br>Paths and roads with edges of stones, snow and ice | ![Balls knocking over crates and treasure chests and a row of dominoes, with an explosion](website/img/knockdown.webp)<br>Physics and particles |

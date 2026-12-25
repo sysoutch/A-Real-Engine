@@ -10,7 +10,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="A Real Engine">
 <meta property="og:title" content="Play a game made with A Real Engine">
-<meta property="og:description" content="Coin rush, Glyph Mine, a platformer and a landscape to fly through. They run right in the browser.">
+<meta property="og:description" content="Small games and demos made with the engine. They run right in the browser.">
 <meta property="og:image" content="https://arealengine.com/img/share.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
@@ -18,7 +18,7 @@
 <meta property="og:image:alt" content="A meadow with a pond, pines and snowy hills, drawn by the engine. On it: A Real Engine, a game engine for 2D and 3D.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Play a game made with A Real Engine">
-<meta name="twitter:description" content="Coin rush, Glyph Mine, a platformer and a landscape to fly through. They run right in the browser.">
+<meta name="twitter:description" content="Small games and demos made with the engine. They run right in the browser.">
 <meta name="twitter:image" content="https://arealengine.com/img/share.jpg">
 <link rel="icon" href="../favicon.ico" sizes="48x48">
 <link rel="icon" href="../img/favicon.svg" sizes="any" type="image/svg+xml">
@@ -41,9 +41,14 @@
   #status img { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 700ms linear; animation: over 26s ease-in-out infinite alternate; }
   #status img.here { opacity: 1; }
   #status img + #message { font: 600 clamp(26px, 4vw, 44px)/1.1 "Bricolage Grotesque", Ubuntu, sans-serif; letter-spacing: -0.02em; text-shadow: 0 2px 24px rgb(0 0 0 / 0.7); }
-  #status:has(img)::before { content: ""; position: absolute; z-index: -1; inset: 0; background: radial-gradient(rgb(9 14 20 / 0.74), rgb(9 14 20 / 0.3) 75%); }
+  #status:has(img)::after { content: ""; position: absolute; z-index: -1; inset: 0; background: radial-gradient(rgb(9 14 20 / 0.74), rgb(9 14 20 / 0.3) 75%); }
   @keyframes over { from { transform: scale(1.02); } to { transform: scale(1.18) translate(-1.5%, -1%); } }
   @media (prefers-reduced-motion: reduce) { #status img { animation: none; } }
+  #others { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 8px !important; }
+  #others a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; border-radius: 8px; background: #ffc93c; color: #1c1503; font-weight: 500; text-decoration: none; }
+  #others a:last-child { background: rgb(20 32 42 / 0.72); color: #fff; }
+  #others a:hover { filter: brightness(1.1); }
+  #others a:focus-visible { outline: 2px solid #ffda66; outline-offset: 2px; }
   #stopped { position: fixed; inset: 0; z-index: 3; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 16px; background: rgb(20 32 42 / 0.92); color: #fff; font: 400 18px/1.5 Ubuntu, "Segoe UI", system-ui, sans-serif; text-align: center; }
   #stopped p { margin: 0; font-weight: 500; font-size: 22px; }
   #stopped small { max-width: 40ch; color: #c9d6de; font-size: 16px; }

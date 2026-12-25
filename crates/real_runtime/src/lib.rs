@@ -4,6 +4,7 @@
 mod animation;
 mod components;
 pub mod footsteps;
+mod images;
 mod interface;
 mod loading;
 mod material;
@@ -22,6 +23,7 @@ mod ui_parts;
 mod vehicles;
 
 pub use footsteps::{Footsteps, StepGround};
+pub use images::use_image_settings;
 pub use material::MaterialFile;
 pub use melt::{Aim, MeltWeapon, MeltWeaponKind};
 pub use model::{add_model, full_name, low_poly_name, MeshCollider, MeshShape};
@@ -70,6 +72,17 @@ pub fn plugin(app: &mut App) {
     components::register(&mut app.world.resource_mut());
     add_builtin_assets(&mut app.world);
     melt::add_builtin_assets(&mut app.world);
+}
+
+/// Everything that lets a [`real_vehicles::Car`] or an airplane drive among solid
+/// trees and leave marks, for games in Rust without scenes and scripts. It is
+/// part of [`plugin`], so add only one of both.
+pub fn driving(app: &mut App) {
+    app.add_plugin(real_physics::plugin)
+        .add_plugin(real_particles::plugin)
+        .add_plugin(plants::plugin)
+        .add_plugin(tires::plugin)
+        .add_plugin(vehicles::plugin);
 }
 
 /// Names of the materials that come with the engine.

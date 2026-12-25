@@ -3,6 +3,8 @@
 use std::ops::Range;
 use std::sync::Arc;
 
+use super::blocks::{self, Family, Kind, Loss};
+use super::compress::loses_too_much;
 use super::Image;
 
 /// What an image is needed for. The same one can have several uses.
@@ -13,8 +15,11 @@ pub(super) enum Purpose {
     Picture,
     /// Color on a mesh.
     Color,
-    /// Numbers on a mesh, such as the directions in a normal map.
+    /// Numbers on a mesh, such as how rough it is.
     Data,
+    /// The directions in a normal map. Only red and green count, because blue
+    /// follows from them.
+    Normals,
 }
 
 /// Images are not made smaller than this to save memory.
@@ -22,22 +27,55 @@ pub(super) const SMALLEST: u32 = 256;
 /// So many pixels are made in one step, which takes a millisecond or two in a
 /// browser.
 const PIXELS_PER_STEP: u32 = 1 << 16;
+/// So many pixels are put into blocks in one step, for the same reason.
+const PACKED_PER_STEP: u32 = 1 << 14;
+/// So many rows of blocks are one piece of work for a processor.
+const ROWS_AT_ONCE: u32 = 16;
 
 /// The whole image right away. `steps` says how many times width and height are
-/// halved to save memory.
+/// halved to save memory. With a `family` it is kept in blocks, if that does
+/// it no harm: the second value says whether it is.
 pub(super) fn upload(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     image: Arc<Image>,
     purpose: Purpose,
     steps: u32,
-) -> wgpu::TextureView {
+    family: Option<Family>,
+) -> (wgpu::TextureView, bool) {
     let limit = device.limits().max_texture_dimension_2d;
     let mut levels = Levels::new(image, purpose, steps, limit);
     while !levels.step() {}
+    if let Some(family) = family {
+        levels.pack(family);
+        levels.pack_all();
+    }
+    let is_packed = levels.is_packed();
     let mut sending = Sending::new(device, levels);
     sending.go_on(queue, usize::MAX);
-    sending.texture.create_view(&Default::default())
+    let view = sending.texture.create_view(&Default::default());
+    (view, is_packed)
+}
+
+/// How large the first level of an image gets, and how many times it is halved
+/// for that.
+pub(super) fn first_size(
+    image: &Image,
+    purpose: Purpose,
+    steps: u32,
+    limit: u32,
+) -> ((u32, u32), u32) {
+    let flat = purpose == Purpose::Picture || image.nearest;
+    let mut left = if flat { 0 } else { steps };
+    let mut size = (image.width, image.height);
+    let mut shrink = 0;
+    // Small images hardly take any memory, and would lose what they show.
+    while size.0 > limit || size.1 > limit || (left > 0 && size.0.min(size.1) > SMALLEST) {
+        left = left.saturating_sub(1);
+        size = half(size);
+        shrink += 1;
+    }
+    (size, shrink)
 }
 
 /// An image together with its smaller copies. From far away, reading only the
@@ -56,6 +94,15 @@ pub(super) struct Levels {
     made: Vec<Level>,
     /// The one that is being made.
     next: Option<Level>,
+    blocks: Option<Blocks>,
+}
+
+/// The levels in blocks, as far as they are done.
+struct Blocks {
+    kind: Kind,
+    done: Vec<Vec<u8>>,
+    next: Vec<u8>,
+    loss: Loss,
 }
 
 struct Level {
@@ -70,15 +117,7 @@ fn half((width, height): (u32, u32)) -> (u32, u32) {
 impl Levels {
     pub fn new(image: Arc<Image>, purpose: Purpose, steps: u32, limit: u32) -> Self {
         let flat = purpose == Purpose::Picture || image.nearest;
-        let mut left = if flat { 0 } else { steps };
-        let mut size = (image.width, image.height);
-        let mut shrink = 0;
-        // Small images hardly take any memory, and would lose what they show.
-        while size.0 > limit || size.1 > limit || (left > 0 && size.0.min(size.1) > SMALLEST) {
-            left = left.saturating_sub(1);
-            size = half(size);
-            shrink += 1;
-        }
+        let (size, shrink) = first_size(&image, purpose, steps, limit);
         let count = match flat {
             true => 1,
             false => size.0.max(size.1).ilog2() as usize + 1,
@@ -92,7 +131,83 @@ impl Levels {
             shrink,
             made: Vec::new(),
             next: None,
+            blocks: None,
         }
+    }
+
+    /// Puts the levels into blocks as well, once they are there.
+    pub fn pack(&mut self, family: Family) {
+        // Only the kinds for old phones differ, so this is quick for others.
+        let is_clear = family == Family::Etc2
+            && self.purpose != Purpose::Normals
+            && self.image.rgba.iter().skip(3).step_by(4).any(|&a| a < 255);
+        self.blocks = Some(Blocks {
+            kind: family.kind(self.purpose == Purpose::Normals, is_clear),
+            done: Vec::with_capacity(self.count),
+            next: Vec::new(),
+            loss: Loss::default(),
+        });
+    }
+
+    /// Whether it is kept in blocks. If they would do the image harm, it is
+    /// not.
+    pub fn is_packed(&self) -> bool {
+        self.blocks.is_some()
+    }
+
+    /// Goes on with the blocks. `at_once` says for how many pixels. Gives
+    /// whether nothing is left to do.
+    fn step_blocks(&mut self, at_once: Option<u32>) -> bool {
+        let Some(mut blocks) = self.blocks.take() else {
+            return true;
+        };
+        let index = blocks.done.len();
+        if index == self.count {
+            self.blocks = Some(blocks);
+            return true;
+        }
+        let (size, rgba) = self.level(index);
+        let across = size.0.div_ceil(blocks::SIDE);
+        let down = size.1.div_ceil(blocks::SIDE);
+        let line = across as usize * blocks.kind.bytes();
+        let row = (blocks.next.len() / line) as u32;
+        match at_once {
+            Some(pixels) => {
+                let rows = (pixels / (across * blocks::SIDE * blocks::SIDE)).max(1);
+                let rows = row..(row + rows).min(down);
+                let Blocks {
+                    kind, next, loss, ..
+                } = &mut blocks;
+                blocks::pack(*kind, rgba, size, rows, next, loss);
+            }
+            None => {
+                let parts = (down - row).div_ceil(ROWS_AT_ONCE) as usize;
+                let made = crate::background::each(parts, |part| {
+                    let start = row + part as u32 * ROWS_AT_ONCE;
+                    let rows = start..(start + ROWS_AT_ONCE).min(down);
+                    let (mut bytes, mut loss) = (Vec::new(), Loss::default());
+                    blocks::pack(blocks.kind, rgba, size, rows, &mut bytes, &mut loss);
+                    (bytes, loss)
+                });
+                for (bytes, loss) in made {
+                    blocks.next.extend(bytes);
+                    blocks.loss.add(loss);
+                }
+            }
+        }
+        if blocks.next.len() == line * down as usize {
+            blocks.done.push(std::mem::take(&mut blocks.next));
+            if index == 0 && loses_too_much(blocks.loss, self.purpose) {
+                return true;
+            }
+        }
+        self.blocks = Some(blocks);
+        false
+    }
+
+    /// All blocks right away, on all processors.
+    fn pack_all(&mut self) {
+        while !self.step_blocks(None) {}
     }
 
     /// Whether the image itself is the first level.
@@ -104,7 +219,7 @@ impl Levels {
     pub fn step(&mut self) -> bool {
         let ready = self.made.len() + usize::from(self.starts_whole());
         if self.shrink == 0 && ready >= self.count {
-            return true;
+            return self.step_blocks(Some(PACKED_PER_STEP));
         }
         let (from, size): (&[u8], _) = match self.made.last() {
             Some(level) => (&level.rgba, level.size),
@@ -163,9 +278,10 @@ impl Sending {
             mip_level_count: levels.count as u32,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            format: match levels.purpose {
-                Purpose::Data => wgpu::TextureFormat::Rgba8Unorm,
-                _ => wgpu::TextureFormat::Rgba8UnormSrgb,
+            format: match (&levels.blocks, levels.purpose) {
+                (Some(blocks), purpose) => blocks.kind.format(purpose == Purpose::Color),
+                (None, Purpose::Data | Purpose::Normals) => wgpu::TextureFormat::Rgba8Unorm,
+                (None, _) => wgpu::TextureFormat::Rgba8UnormSrgb,
             },
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
@@ -186,8 +302,16 @@ impl Sending {
     pub fn go_on(&mut self, queue: &wgpu::Queue, most: usize) -> usize {
         let mut sent = 0;
         while !self.is_done() && sent < most {
-            let ((width, height), rgba) = self.levels.level(self.level);
-            let line = width as usize * 4;
+            let (size, rgba) = self.levels.level(self.level);
+            // A row is one of blocks, if the image is kept in them.
+            let (bytes, side, line) = match &self.levels.blocks {
+                Some(blocks) => {
+                    let line = size.0.div_ceil(blocks::SIDE) as usize * blocks.kind.bytes();
+                    (&blocks.done[self.level][..], blocks::SIDE, line)
+                }
+                None => (rgba, 1, size.0 as usize * 4),
+            };
+            let height = size.1.div_ceil(side);
             let rows = ((most - sent) / line).clamp(1, (height - self.row) as usize);
             let start = self.row as usize * line;
             queue.write_texture(
@@ -196,20 +320,21 @@ impl Sending {
                     mip_level: self.level as u32,
                     origin: wgpu::Origin3d {
                         x: 0,
-                        y: self.row,
+                        y: self.row * side,
                         z: 0,
                     },
                     aspect: wgpu::TextureAspect::All,
                 },
-                &rgba[start..start + rows * line],
+                &bytes[start..start + rows * line],
                 wgpu::TexelCopyBufferLayout {
                     offset: 0,
                     bytes_per_row: Some(line as u32),
                     rows_per_image: None,
                 },
                 wgpu::Extent3d {
-                    width,
-                    height: rows as u32,
+                    // The smallest levels fill a part of a block.
+                    width: size.0.next_multiple_of(side),
+                    height: rows as u32 * side,
                     depth_or_array_layers: 1,
                 },
             );
@@ -234,7 +359,7 @@ struct Halver {
 
 impl Halver {
     fn new(purpose: Purpose) -> Self {
-        if purpose == Purpose::Data {
+        if matches!(purpose, Purpose::Data | Purpose::Normals) {
             return Self {
                 read: std::array::from_fn(|c| c as f32),
                 back: Vec::new(),

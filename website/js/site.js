@@ -530,7 +530,7 @@ for (const pocket of document.querySelectorAll("[data-gems]")) {
           row.querySelector("button:not(.taken)")?.focus({ preventScroll: true });
           return;
         }
-        text.replaceChildren(`All eight, and the logo stays ${color}. `, make("a", { href: `${pocket.dataset.gems}play/coin_rush/`, textContent: "The real game has a hero and a red ball." }));
+        text.replaceChildren(`All eight, and the logo stays ${color}. `, make("a", { href: `${pocket.dataset.gems}play/glyph_mine/`, textContent: "Glyph Mine has more of them, in the dark." }));
         again.hidden = false;
         again.focus({ preventScroll: true });
       });

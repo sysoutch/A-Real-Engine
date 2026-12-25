@@ -10,7 +10,7 @@
 use std::io::{BufRead, BufReader, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -28,10 +28,58 @@ pub struct Door {
     pub project: Option<String>,
     /// The editor's process, which names the file.
     pub process: u32,
+    /// The editor's program file. Editors before 0.5.0 do not say it.
+    #[serde(default)]
+    pub program: Option<String>,
 }
 
 fn home() -> PathBuf {
     std::env::temp_dir().join("a-real-engine")
+}
+
+/// A new version that is being installed. The editor writes it before it
+/// closes, and the one that opens afterwards reads and removes it. Until then
+/// it tells an assistant why no editor is open.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Update {
+    /// The version that was replaced, and the new one.
+    pub from: String,
+    pub to: String,
+    /// The folder of the project that was open.
+    pub project: Option<String>,
+    /// In seconds since 1970.
+    pub started: u64,
+}
+
+/// An installer that takes longer than this, in seconds, has failed.
+const LONGEST_UPDATE: u64 = 10 * 60;
+
+impl Update {
+    fn file() -> PathBuf {
+        home().join("update.json")
+    }
+
+    pub fn write(&self) -> Result<(), String> {
+        let text = serde_json::to_string(self).map_err(|error| error.to_string())?;
+        std::fs::create_dir_all(home())
+            .and_then(|()| std::fs::write(Self::file(), text))
+            .map_err(|error| format!("could not write the note about the update: {error}"))
+    }
+
+    pub fn read() -> Option<Self> {
+        serde_json::from_str(&std::fs::read_to_string(Self::file()).ok()?).ok()
+    }
+
+    pub fn remove() {
+        // Missing is fine.
+        std::fs::remove_file(Self::file()).ok();
+    }
+
+    pub fn is_under_way(&self) -> bool {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH);
+        let now = now.map_or(0, |time| time.as_secs());
+        now.saturating_sub(self.started) < LONGEST_UPDATE
+    }
 }
 
 fn doors_folder() -> PathBuf {

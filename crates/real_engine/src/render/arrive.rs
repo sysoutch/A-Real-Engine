@@ -153,6 +153,8 @@ pub(super) enum Work {
         /// How many times it is halved to save memory.
         steps: u32,
         nearest: bool,
+        /// It is there already, and only comes again in blocks.
+        again: bool,
     },
 }
 
@@ -192,7 +194,11 @@ pub(super) enum Arrived {
         steps: u32,
         nearest: bool,
         view: wgpu::TextureView,
+        /// Takes the place of the same image that was sent as it is.
+        again: bool,
     },
+    /// Blocks would do this image harm.
+    StaysExact { key: (u32, Purpose), version: u64 },
 }
 
 /// An image that is being sent.
@@ -201,6 +207,7 @@ struct Travelling {
     version: u64,
     steps: u32,
     nearest: bool,
+    again: bool,
     sending: Sending,
 }
 
@@ -210,6 +217,10 @@ pub(super) struct Arriving {
     made: VecDeque<Making>,
     travelling: Option<Travelling>,
     coming: HashSet<Key>,
+    /// Images that come again in blocks. They are there already, so everything
+    /// else goes first.
+    later: VecDeque<Making>,
+    packing: HashSet<Key>,
     /// Could not be made, so nobody should wait for them.
     broken: HashSet<Key>,
     /// Bytes of small things that this picture sent right away.
@@ -243,6 +254,15 @@ impl Arriving {
         }
     }
 
+    /// Puts an image that is there already into blocks, once there is nothing
+    /// else to do.
+    pub fn pack_later(&mut self, key: Key, version: u64, work: impl FnOnce() -> Work) {
+        if self.packing.insert(key) {
+            let work = work();
+            self.later.push_back(Making { key, version, work });
+        }
+    }
+
     pub fn is_broken(&self, key: Key) -> bool {
         self.broken.contains(&key)
     }
@@ -250,8 +270,16 @@ impl Arriving {
     /// Goes on with everything. Call it once before each picture.
     pub fn go_on(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) -> Vec<Arrived> {
         self.small = 0;
+        if self.worker.waiting() == 0 && self.made.is_empty() && self.travelling.is_none() {
+            if let Some(next) = self.later.pop_front() {
+                self.worker.add(next);
+            }
+        }
         for end in self.worker.collect(WORK_FOR) {
-            if end.broken {
+            let again = matches!(end.task.work, Work::Image { again: true, .. });
+            if end.broken && again {
+                log::error!("could not compress {:?}", end.task.key);
+            } else if end.broken {
                 log::error!("could not prepare {:?} for the graphics card", end.task.key);
                 self.broken.insert(end.task.key);
             } else {
@@ -267,12 +295,17 @@ impl Arriving {
                     self.travelling = Some(image);
                     continue;
                 }
-                self.coming.remove(&Key::Image(image.key.0, image.key.1));
+                let key = Key::Image(image.key.0, image.key.1);
+                match image.again {
+                    true => self.packing.remove(&key),
+                    false => self.coming.remove(&key),
+                };
                 arrived.push(Arrived::Image {
                     key: image.key,
                     version: image.version,
                     steps: image.steps,
                     nearest: image.nearest,
+                    again: image.again,
                     view: image.sending.texture.create_view(&Default::default()),
                 });
                 continue;
@@ -291,12 +324,20 @@ impl Arriving {
                         sorted,
                     });
                 }
+                (Key::Image(index, purpose), Work::Image { levels, again, .. })
+                    if again && !levels.is_packed() =>
+                {
+                    self.packing.remove(&key);
+                    let key = (index, purpose);
+                    arrived.push(Arrived::StaysExact { key, version });
+                }
                 (
                     Key::Image(index, purpose),
                     Work::Image {
                         levels,
                         steps,
                         nearest,
+                        again,
                     },
                 ) => {
                     self.travelling = Some(Travelling {
@@ -304,6 +345,7 @@ impl Arriving {
                         version,
                         steps,
                         nearest,
+                        again,
                         sending: Sending::new(device, *levels),
                     });
                 }

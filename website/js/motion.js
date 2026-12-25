@@ -35,6 +35,7 @@ for (const show of document.querySelectorAll("[data-slides]")) {
   // It names the game in the picture, and the button beside it plays that game.
   const name = element("span", { className: "slide-name" }, element("span"));
   const play = show.querySelector("[data-start]");
+  const there = { game: show.dataset.game, with: "", title: show.dataset.title };
   const steps = element("div", { className: "slide-steps", role: "group" });
   steps.setAttribute("aria-label", "Pictures from the engine");
   const buttons = slides.map((slide, index) => {
@@ -60,8 +61,12 @@ for (const show of document.querySelectorAll("[data-slides]")) {
     now = index;
     const { name: what, game, with: more = "" } = slides[index].dataset;
     name.firstChild.textContent = what;
-    Object.assign(show.dataset, { game, with: more, title: what.split(",")[0] });
-    play.href = `play/${game}/${more && `?${more}`}`;
+    // A game that is not on the website for now leaves the button to one that is.
+    const { away } = slides[index].dataset;
+    const plays = away === undefined ? { game, with: more, title: what.split(",")[0] } : there;
+    Object.assign(show.dataset, plays);
+    play.href = `play/${plays.game}/${plays.with && `?${plays.with}`}`;
+    play.lastElementChild.textContent = away === undefined ? "Play this in the browser" : `Play ${plays.title}`;
     name.classList.remove("fresh");
     void name.offsetWidth;
     name.classList.add("fresh");

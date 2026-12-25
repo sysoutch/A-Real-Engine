@@ -114,6 +114,9 @@ pub(crate) fn roll(world: &mut World) {
                         let wheel = driven.wheels[!front as usize * 2 + !left as usize];
                         place.translation.y = radius + wheel.lift;
                         turns = wheel.rolled;
+                    } else if place.translation.y != radius {
+                        // Physics drove it before.
+                        place.translation.y = radius;
                     }
                     place.rotation = wheel_turn(left, steered, turns);
                 }

@@ -6,7 +6,6 @@ crates/real_engine/examples/shaders.rs, under CLIPS."""
 import subprocess
 import sys
 import tempfile
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from PIL import Image
@@ -44,7 +43,6 @@ def film(name):
     return f"{name}: {len(frames) / 30:.0f} s, {size / 1e6:.1f} MB"
 
 
-# Two at a time: more would only wait for the graphics card.
-with ThreadPoolExecutor(2) as pool:
-    for line in pool.map(film, wanted):
-        print(line)
+# One game at a time, so that the computer stays usable.
+for line in map(film, wanted):
+    print(line)
