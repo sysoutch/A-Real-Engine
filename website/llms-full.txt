@@ -1442,8 +1442,8 @@ The editor's console says so when a page uses something that has no effect here.
   Make menus and scores with the [interface of the engine](https://arealengine.com/docs/interface.md).
 - **Your own shaders** do not run. A `ShaderMaterial` gets a plain color. The
   engine has [shader files](https://arealengine.com/docs/shaders.md) of its own.
-- **One sun.** Only one `DirectionalLight` has a direction and casts shadows. Of
-  the lamps, the eight nearest to the camera give light, without shadows.
+- **One sun.** Only one `DirectionalLight` has a direction and casts shadows.
+  Lamps give light without shadows, up to 256 in one picture.
 - **Models** are glTF files, as `.glb` or `.gltf`.
 - **Effects** besides bloom are missing. So are `CubeCamera`, clipping planes, and
   drawing into only a part of the screen with `setViewport` or `setScissor`.
@@ -4028,6 +4028,15 @@ These settings change the most:
 
 There is no motor and no gears inside. The idea of a car that is simple to tune and fun to
 drive comes from [ArcadeCarPhysics](https://github.com/SergeyMakeev/ArcadeCarPhysics) by Sergey Makeev.
+
+## Lamps
+
+**Create > 3D > Point light** and **Spotlight** make lamps for streets, caves and
+nights. Up to 256 of them shine in one picture, and a level can have many more:
+those out of sight do not count. A lamp costs time only where its light
+falls, so give it a **Range** no larger than you need. Lamps cast no shadows.
+
+[![A square at night with colored lamps](https://arealengine.com/img/docs/lamps.webp "256 lamps, in both looks.")](https://arealengine.com/img/docs/lamps.webp)
 
 ## Flying
 

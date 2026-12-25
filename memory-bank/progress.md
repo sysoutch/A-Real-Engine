@@ -5,6 +5,14 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-25
 
+- Many lamps (Taskitty 196, REND-34): 256 shine in one picture instead of the 8 nearest, and those out of sight do not count.
+  `render/lamps.rs` cuts the space around the camera into 40 slices along each axis; each slice has a bit for every lamp that
+  reaches into it, and a place only looks at lamps that are in all three of its slices. All of it fits into one buffer of
+  16 KB, the most that WebGL2 allows, as there is no room for another image. Every surface uses it: usual, drawn, low poly,
+  the plain one for weak cards, terrain, melting rock and smoke. Browsers refuse `fwidth` in such a loop, so drawn surfaces work it out
+  themselves. Measured on the RTX 3090 at 1920x1080 (`--example lamps -- --time`): 8 lamps 2.4 ms, 256 lamps
+  2.9 ms. With 8 lamps the picture is the same as before. Checked: Chrome with WebGPU and WebGL shows all lamps at
+  144 pictures a second; Coin rush, Gem digger and Meltdown play in both. Not measured: weak cards and phones.
 - Airplanes (Taskitty 195, PHYS-11). `PlanePhysics` (`real_physics/src/plane.rs`): wings carry by speed and by the
   angle of the air, stall when too slow or too steep, drag, flaps, rudders, three sprung wheels (shared with cars in `wheels.rs`), and
   a `help` that gets the plane level and keeps it from stalling. In 2D it flies from the side and rolls upright after half a

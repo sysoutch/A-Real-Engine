@@ -354,6 +354,15 @@ These settings change the most:
 There is no motor and no gears inside. The idea of a car that is simple to tune and fun to
 drive comes from [ArcadeCarPhysics](https://github.com/SergeyMakeev/ArcadeCarPhysics) by Sergey Makeev.
 
+## Lamps
+
+**Create > 3D > Point light** and **Spotlight** make lamps for streets, caves and
+nights. Up to 256 of them shine in one picture, and a level can have many more:
+those out of sight do not count. A lamp costs time only where its light
+falls, so give it a **Range** no larger than you need. Lamps cast no shadows.
+
+[![A square at night with colored lamps](../website/img/docs/lamps.webp "256 lamps, in both looks.")](../website/img/docs/lamps.webp)
+
 ## Flying
 
 `PlanePhysics` lets an airplane fly. Its wings only carry when air flows over them: it needs speed to

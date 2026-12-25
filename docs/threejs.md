@@ -115,8 +115,8 @@ The editor's console says so when a page uses something that has no effect here.
   Make menus and scores with the [interface of the engine](interface.md).
 - **Your own shaders** do not run. A `ShaderMaterial` gets a plain color. The
   engine has [shader files](shaders.md) of its own.
-- **One sun.** Only one `DirectionalLight` has a direction and casts shadows. Of
-  the lamps, the eight nearest to the camera give light, without shadows.
+- **One sun.** Only one `DirectionalLight` has a direction and casts shadows.
+  Lamps give light without shadows, up to 256 in one picture.
 - **Models** are glTF files, as `.glb` or `.gltf`.
 - **Effects** besides bloom are missing. So are `CubeCamera`, clipping planes, and
   drawing into only a part of the screen with `setViewport` or `setScissor`.

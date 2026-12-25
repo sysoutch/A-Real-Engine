@@ -6,6 +6,7 @@ mod aside;
 mod culling;
 mod decode;
 mod gpu;
+mod lamps;
 mod light_2d;
 mod mesh;
 mod mood;

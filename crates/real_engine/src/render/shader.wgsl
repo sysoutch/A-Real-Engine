@@ -22,7 +22,7 @@ struct Globals {
     sun_color: vec4<f32>,
     sky: vec4<f32>,           // color, target needs sRGB encoding
     horizon: vec4<f32>,       // color, fog density
-    counts: vec4<f32>,        // point lights, ambient, presences, the camera may be under water
+    counts: vec4<f32>,        // lamps, ambient, presences, the camera may be under water
     shadows: vec4<f32>,       // size of a shadow pixel, softness, strength, scene color can be read
     occlusion: vec4<f32>,     // strength, radius, scene depth can be read, openness can be read
     relief: vec4<f32>,        // steps into height maps, steps to the sun, how far away, how deep
@@ -46,7 +46,6 @@ struct Globals {
     plants: vec4<f32>,        // how many meters away plants begin to thin out, zero if they never do
     detail: vec4<f32>,        // water and snow: 0 low, 1 medium, 2 high; share of the blades of grass, the picture keeps true light
     presences: array<vec4<f32>, 8>, // position, radius
-    points: array<PointLight, 8>,
     flat_light: vec4<f32>,    // light on sprites from everywhere, there is light for sprites
     flat_counts: vec4<f32>,   // lights for sprites, their first row in extra_map, own shaders can read scene_color
     flat_lights: array<FlatLight, 16>,
@@ -68,6 +67,14 @@ struct Material {
     slant: vec4<f32>,         // turns images: across for down, down for across
 };
 
+// All lamps that shine into the picture, and which of them reach into each
+// slice of the space around the camera, see lamps.rs.
+struct Lamps {
+    each: array<PointLight, 256>,
+    slices: array<vec4<u32>, 240>, // two for each of 40 slices along x, y and z
+};
+
+@group(0) @binding(16) var<uniform> lamps: Lamps;
 @group(0) @binding(0) var<uniform> globals: Globals;
 @group(0) @binding(1) var shadow_map: texture_depth_2d_array;
 @group(0) @binding(2) var shadow_sampler: sampler_comparison;
@@ -496,6 +503,44 @@ fn fog_share(distance: f32) -> f32 {
     }
     let thick = distance * globals.horizon.a;
     return 1.0 - exp(-select(thick, thick * thick, globals.fog.x > 0.5));
+}
+
+// The lamps that can shine on a place, given out one after the other.
+struct NearLamps {
+    slices: vec3<i32>, // where the slices of the place begin
+    words: i32,        // how many groups of 32 lamps there are
+    word: i32,         // the group that is looked at
+    left: u32,         // those of the group that were not given out yet
+};
+
+const LAMP_SLICES: f32 = 40.0;
+const LAMPS_NEAR: f32 = 30.0; // meters, see NEAR in lamps.rs
+
+fn lamps_near(world: vec3<f32>) -> NearLamps {
+    let offset = world - globals.camera.xyz;
+    let share = offset / (abs(offset) + LAMPS_NEAR) * 0.5 + 0.5;
+    let slice = vec3<i32>(clamp(share * LAMP_SLICES, vec3<f32>(0.0), vec3<f32>(LAMP_SLICES - 1.0)));
+    let words = (i32(globals.counts.x) + 31) / 32;
+    return NearLamps((slice + vec3<i32>(0, 40, 80)) * 2, words, -1, 0u);
+}
+
+// The number of the next lamp, or -1 after the last one.
+fn next_lamp(near: ptr<function, NearLamps>) -> i32 {
+    while (*near).left == 0u {
+        (*near).word += 1;
+        let word = (*near).word;
+        if word >= (*near).words {
+            return -1;
+        }
+        let at = (*near).slices + word / 4;
+        let part = word % 4;
+        (*near).left = lamps.slices[at.x][part] & lamps.slices[at.y][part] & lamps.slices[at.z][part];
+    }
+    let left = (*near).left;
+    (*near).left = left & (left - 1u);
+    // WebGL2 cannot look for a bit, but the exponent of a number tells it.
+    let lowest = left & (~left + 1u);
+    return (*near).word * 32 + i32(bitcast<u32>(f32(lowest)) >> 23u) - 127;
 }
 
 // How much of a lamp's light goes this way: all of it, or what is inside the
@@ -962,8 +1007,9 @@ fn shade(
             * globals.sun_color.rgb * shadow(world, geometric) * bump_sun * (1.0 + light_pattern(world));
     }
 
-    for (var i = 0; i < i32(globals.counts.x); i++) {
-        let light = globals.points[i];
+    var near = lamps_near(world);
+    for (var i = next_lamp(&near); i >= 0; i = next_lamp(&near)) {
+        let light = lamps.each[i];
         let offset = light.position_range.xyz - world;
         let distance2 = max(dot(offset, offset), 0.01);
         let ratio = distance2 / (light.position_range.w * light.position_range.w);
@@ -1801,6 +1847,19 @@ fn fs_toon(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec
     return toon_picture(in, front, toon_surface(in, front));
 }
 
+fn lamp_most(lamp: PointLight) -> f32 {
+    return max(max(lamp.color.r, lamp.color.g), max(lamp.color.b, 0.001));
+}
+
+// How bright a lamp is at a place that lies this far from it, 0 to 4.
+fn toon_level(lamp: PointLight, offset: vec3<f32>) -> f32 {
+    let distance2 = max(dot(offset, offset), 0.01);
+    let ratio = distance2 / (lamp.position_range.w * lamp.position_range.w);
+    let window = clamp(1.0 - ratio * ratio, 0.0, 1.0);
+    let bright = lamp_most(lamp) * window * window * lamp_cone(lamp, offset) / distance2 * 0.31;
+    return bright / (bright + 0.6) * 4.0;
+}
+
 // Lights a surface like a drawing.
 fn toon_picture(in: Varyings, front: bool, s: LitSurface) -> vec4<f32> {
     let smooth_n = normalize(in.normal) * select(-1.0, 1.0, front);
@@ -1834,21 +1893,23 @@ fn toon_picture(in: Varyings, front: bool, s: LitSurface) -> vec4<f32> {
     color *= mix(mix(vec3<f32>(1.0), tint, 0.45), vec3<f32>(1.0), s.shading * openness_at(in.clip.xy));
 
     // Lamps throw pools of light with steps of their own.
-    for (var i = 0; i < i32(globals.counts.x); i++) {
-        let lamp = globals.points[i];
+    let across = dpdx(in.world);
+    let down = dpdy(in.world);
+    var near = lamps_near(in.world);
+    for (var i = next_lamp(&near); i >= 0; i = next_lamp(&near)) {
+        let lamp = lamps.each[i];
         let offset = lamp.position_range.xyz - in.world;
-        let distance2 = max(dot(offset, offset), 0.01);
-        let ratio = distance2 / (lamp.position_range.w * lamp.position_range.w);
-        let window = clamp(1.0 - ratio * ratio, 0.0, 1.0);
-        let most = max(max(lamp.color.r, lamp.color.g), max(lamp.color.b, 0.001));
-        let bright = most * window * window * lamp_cone(lamp, offset) / distance2 * 0.31;
         let turned = smoothstep(-0.02, 0.04 + material.params.y * 0.6, dot(n, normalize(offset)));
         // Three steps, wherever the lamp is as bright as they are.
-        let level = bright / (bright + 0.6) * 4.0;
-        let blur = clamp(max(fwidth(level), material.params.y), 0.02, 1.0);
+        let level = toon_level(lamp, offset);
+        // How much it changes to the next pixel. Browsers do not allow fwidth
+        // here, as neighbours can look at other lamps.
+        let change = abs(toon_level(lamp, offset - across) - level)
+            + abs(toon_level(lamp, offset - down) - level);
+        let blur = clamp(max(change, material.params.y), 0.02, 1.0);
         let stepped = floor(level) + smoothstep(1.0 - blur, 1.0, fract(level));
         let share = min(stepped / 4.0, 0.85);
-        color += base.rgb * lamp.color.rgb / most * turned * 0.6 * share / (1.0 - share);
+        color += base.rgb * lamp.color.rgb / lamp_most(lamp) * turned * 0.6 * share / (1.0 - share);
     }
 
     // The highlight is a patch with an edge.
@@ -3727,8 +3788,9 @@ fn simple_fog(color: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
 // What lamps add.
 fn simple_lamps(base: vec3<f32>, n: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
     var sum = vec3<f32>(0.0);
-    for (var i = 0; i < i32(globals.counts.x); i++) {
-        let light = globals.points[i];
+    var near = lamps_near(world);
+    for (var i = next_lamp(&near); i >= 0; i = next_lamp(&near)) {
+        let light = lamps.each[i];
         let offset = light.position_range.xyz - world;
         let far = max(dot(offset, offset), 0.01);
         let ratio = far / (light.position_range.w * light.position_range.w);
@@ -4197,8 +4259,9 @@ fn soft_shadow(world: vec3<f32>) -> f32 {
 fn cloud_light(world: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
     let around = dot(n, globals.sun_direction.xyz) * 0.5 + 0.5;
     var light = globals.sun_color.rgb * around * soft_shadow(world) / 3.14159;
-    for (var i = 0; i < i32(globals.counts.x); i++) {
-        let lamp = globals.points[i];
+    var near = lamps_near(world);
+    for (var i = next_lamp(&near); i >= 0; i = next_lamp(&near)) {
+        let lamp = lamps.each[i];
         let offset = lamp.position_range.xyz - world;
         let distance2 = max(dot(offset, offset), 0.05);
         let ratio = distance2 / (lamp.position_range.w * lamp.position_range.w);

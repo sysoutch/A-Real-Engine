@@ -78,7 +78,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
   - [x] REND-31 Smaller meshes: 16 bit indices, packed normals, order that suits the graphics card's cache (`render/packed.rs`)
   - [ ] REND-32 Things that stand still joined into one mesh when a game is exported
   - [ ] REND-33 Baked light and shadow for things that stand still
-  - [ ] REND-34 Many lamps: sort them into blocks of the view (clusters)
+  - [x] REND-34 Many lamps: 256 in one picture instead of 8, sorted into slices of the space around the camera
   - [ ] REND-35 Culling on the graphics card with indirect draws (not in WebGL2)
   - [x] REND-37 A quick first start with WebGL: smaller programs for the ground and the water (Taskitty 154)
   - [x] REND-38 2D lights that keep their result while nothing moves (Taskitty 152)

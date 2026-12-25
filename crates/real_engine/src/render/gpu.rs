@@ -14,6 +14,7 @@ use wgpu::util::DeviceExt;
 use super::around::{self, Sides};
 use super::arrive::{bytes_of, Arrived, Arriving, Key, Order, Sorted, Work};
 use super::culling::{box_around, join, Frustum, Hidden, Occluder, Piece, MOST_RANGES};
+use super::lamps::LampsUniform;
 use super::light_2d::{KeptRays, LightUniform, Lights2d, MAX_LIGHTS, RAYS};
 use super::overlay::OverlayPass;
 use super::own_shader::MAX_VALUES;
@@ -38,7 +39,6 @@ const SAMPLES: u32 = 4;
 const SMALLEST_SHADOWS: u32 = 256;
 /// There are up to eight pictures of this size.
 const LARGEST_SHADOWS: u32 = 4096;
-const MAX_POINTS: usize = 8;
 /// So many cameras in one picture can show the lights of a flat game.
 const LIT_VIEWS: usize = 4;
 /// How far above the calm surface and beside the water a camera still counts
@@ -60,14 +60,6 @@ const RESIZED_PER_FRAME: u32 = 1024 * 1024;
 const BONES_WIDTH: u32 = 1024;
 /// What every graphics card can do.
 const BONES_HEIGHT: u32 = 2048;
-
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-struct PointUniform {
-    position_range: Vec4,
-    color: Vec4,
-    aim: Vec4,
-}
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -105,7 +97,6 @@ struct Globals {
     plants: Vec4,
     detail: Vec4,
     presences: [Vec4; MAX_PRESENCES],
-    points: [PointUniform; MAX_POINTS],
     flat_light: Vec4,
     flat_counts: Vec4,
     flat_lights: [LightUniform; MAX_LIGHTS],
@@ -217,6 +208,8 @@ struct View {
     /// Where the camera is.
     place: Vec3,
     globals: Globals,
+    /// Nothing if none shines into the picture.
+    lamps: Option<Box<LampsUniform>>,
     clear: Option<Vec4>,
     sky: bool,
     /// What has to be drawn into the shadow maps, in this order.
@@ -499,6 +492,8 @@ struct Variant {
 
 struct ViewSlot {
     buffer: wgpu::Buffer,
+    /// Holds a [`LampsUniform`].
+    lamps: wgpu::Buffer,
     /// Made for the [`Targets`] with this number, whose pictures they read.
     main: Option<(u64, Groups)>,
     shadow: wgpu::BindGroup,
@@ -621,11 +616,8 @@ impl ShadowMaps {
     }
 }
 
-/// The sun with its place, and all point lights with theirs.
-type Lights<'a> = (Option<(DirectionalLight, Mat4)>, &'a [Lamp]);
-
 /// A light with its place and, for a spotlight, where it shines.
-type Lamp = (PointLight, Vec3, Option<(Vec3, SpotCone)>);
+pub(super) type Lamp = (PointLight, Vec3, Option<(Vec3, SpotCone)>);
 
 fn layers_of(layers: Option<&Layers>) -> u32 {
     layers.copied().unwrap_or_default().0
@@ -904,6 +896,7 @@ impl Renderer {
                 texture(12, wgpu::TextureSampleType::Float { filterable: true }),
                 sampler(13, wgpu::SamplerBindingType::Filtering),
                 texture(14, wgpu::TextureSampleType::Float { filterable: false }),
+                uniform(16),
             ],
         );
         // For passes that only read the scene depth.
@@ -1511,8 +1504,7 @@ impl Renderer {
             self.views.push(slot);
         }
         for (view, slot) in views.iter().zip(&self.views) {
-            self.queue
-                .write_buffer(&slot.buffer, 0, bytemuck::bytes_of(&view.globals));
+            self.send_view(view, slot);
             for pass in &view.shadow_passes {
                 let mut globals = view.globals;
                 globals.view_proj = pass.matrix;
@@ -1564,12 +1556,13 @@ impl Renderer {
         for index in 0..views.len() {
             let current = self.views[index].main.as_ref().map(|groups| groups.0);
             if current != Some(targets.number) {
-                let buffer = &self.views[index].buffer;
+                let slot = &self.views[index];
+                let buffer = (&slot.buffer, &slot.lamps);
                 let groups = Groups {
                     main: self.make_main_group(buffer, targets, &targets.scene_color, true),
                     early: self.make_main_group(buffer, targets, &self.white, false),
                     last: self.make_main_group(buffer, targets, &targets.scene_color_shiny, true),
-                    scene_depth: self.make_scene_depth_group(buffer, targets),
+                    scene_depth: self.make_scene_depth_group(&slot.buffer, targets),
                 };
                 self.views[index].main = Some((targets.number, groups));
             }
@@ -2011,17 +2004,17 @@ impl Renderer {
         };
         let mut slot = around.slot.take().unwrap_or_else(|| self.make_view_slot());
         if slot.main.is_none() {
+            let buffers = (&slot.buffer, &slot.lamps);
             let groups = Groups {
-                main: self.make_main_group(&slot.buffer, targets, &targets.scene_color, false),
-                early: self.make_main_group(&slot.buffer, targets, &self.white, false),
-                last: self.make_main_group(&slot.buffer, targets, &self.white, false),
+                main: self.make_main_group(buffers, targets, &targets.scene_color, false),
+                early: self.make_main_group(buffers, targets, &self.white, false),
+                last: self.make_main_group(buffers, targets, &self.white, false),
                 scene_depth: self.make_scene_depth_group(&slot.buffer, targets),
             };
             slot.main = Some((targets.number, groups));
         }
         let groups = &slot.main.as_ref().expect("made above").1;
-        self.queue
-            .write_buffer(&slot.buffer, 0, bytemuck::bytes_of(&view.globals));
+        self.send_view(&view, &slot);
         let mut encoder = self.device.create_command_encoder(&Default::default());
         self.draw_scene_depth(&mut encoder, &view, &slot, targets);
         {
@@ -2744,10 +2737,15 @@ impl Renderer {
                     world,
                     size,
                     (camera, *transform, own_light.as_ref()),
-                    (sun, &points),
+                    sun,
                     shadows.then_some(&maps),
                     &surroundings,
                 );
+                let shining = LampsUniform::new(&points, position, globals.view_proj);
+                let lamps = shining.map(|(lamps, count)| {
+                    globals.counts.x = count as f32;
+                    lamps
+                });
                 if around {
                     globals.detail.x = 0.0;
                     globals.detail.z *= 0.5;
@@ -3390,6 +3388,7 @@ impl Renderer {
                     occlusion: depth && occlusion,
                     under_water: camera.sky && globals.counts.w > 0.5,
                     globals,
+                    lamps,
                     clear: camera.clear,
                     sky: camera.sky,
                     shadow_passes,
@@ -3424,7 +3423,7 @@ impl Renderer {
         world: &World,
         size: (u32, u32),
         (camera, transform, own_light): (&Camera, Mat4, Option<&PlainLight>),
-        (sun, points): Lights,
+        sun: Option<(DirectionalLight, Mat4)>,
         shadows: Option<&SunMaps>,
         surroundings: &Surroundings,
     ) -> Globals {
@@ -3435,26 +3434,6 @@ impl Renderer {
         let view_proj = camera.matrix(size.0 as f32 / size.1 as f32) * transform.inverse();
 
         let sun_color = sun.map_or(Vec3::ZERO, |(light, _)| light.color * light.intensity);
-
-        let mut nearest = points.to_vec();
-        nearest.sort_by(|a, b| {
-            a.1.distance_squared(position)
-                .total_cmp(&b.1.distance_squared(position))
-        });
-        nearest.truncate(MAX_POINTS);
-        let mut uniforms = [PointUniform::zeroed(); MAX_POINTS];
-        for (uniform, (light, position, cone)) in uniforms.iter_mut().zip(&nearest) {
-            uniform.position_range = position.extend(light.range.max(0.01));
-            let color = light.color * light.intensity;
-            // Without a cone, every way is inside.
-            (uniform.color, uniform.aim) = match cone {
-                Some((ahead, cone)) => {
-                    let (inner, outer) = cone.cosines();
-                    (color.extend(inner), ahead.extend(outer))
-                }
-                None => (color.extend(-1.5), Vec4::new(0.0, 0.0, 0.0, -2.0)),
-            };
-        }
 
         let by_distance = |a: &Vec3, b: &Vec3| {
             a.distance_squared(position)
@@ -3520,7 +3499,8 @@ impl Renderer {
             sky: sky.extend(!self.format.is_srgb() as u32 as f32),
             horizon: horizon.extend(environment.fog_density),
             counts: Vec4::new(
-                nearest.len() as f32,
+                // Filled in when the lamps are sorted.
+                0.0,
                 environment.ambient,
                 near.len() as f32,
                 dived as u32 as f32,
@@ -3647,7 +3627,6 @@ impl Renderer {
                 .and_then(SnowTrails::area)
                 .map_or(Vec4::ZERO, |(center, size)| center.extend(size).extend(1.0)),
             presences,
-            points: uniforms,
             // Filled in by `light_sprites`.
             flat_light: Vec4::ZERO,
             flat_counts: Vec4::ZERO,
@@ -4488,7 +4467,7 @@ impl Renderer {
     /// were drawn before it.
     fn make_main_group(
         &self,
-        buffer: &wgpu::Buffer,
+        (buffer, lamps): (&wgpu::Buffer, &wgpu::Buffer),
         targets: &Targets,
         scene_color: &wgpu::TextureView,
         // Whether it can show mirror images.
@@ -4569,6 +4548,10 @@ impl Renderer {
                     binding: 14,
                     resource: wgpu::BindingResource::TextureView(&extra),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 16,
+                    resource: lamps.as_entire_binding(),
+                },
             ],
         })
     }
@@ -4597,6 +4580,15 @@ impl Renderer {
                 },
             ],
         })
+    }
+
+    fn send_view(&self, view: &View, slot: &ViewSlot) {
+        self.queue
+            .write_buffer(&slot.buffer, 0, bytemuck::bytes_of(&view.globals));
+        if let Some(lamps) = &view.lamps {
+            self.queue
+                .write_buffer(&slot.lamps, 0, bytemuck::bytes_of(&**lamps));
+        }
     }
 
     fn make_view_slot(&self) -> ViewSlot {
@@ -4629,8 +4621,15 @@ impl Renderer {
             (buffer, group)
         };
         let (buffer, shadow) = make();
+        let lamps = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("lamps"),
+            size: size_of::<LampsUniform>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
         ViewSlot {
             buffer,
+            lamps,
             main: None,
             shadow,
             maps: (0..self.shadow_maps.each.len())

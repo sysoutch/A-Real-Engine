@@ -749,7 +749,8 @@ impl Default for DirectionalLight {
     }
 }
 
-/// The eight nearest to the camera are used.
+/// Up to 256 shine in one picture, those nearest to the camera first. It only
+/// costs time where its light falls, so keep the range as small as possible.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[require(Transform)]
 #[serde(default)]

@@ -172,7 +172,8 @@ overhangs. Use it when players shall dig, or a flat floor is not enough.
 - Rivers lie below zero. Delete a preset's lawn that covers them.
 - Rock, sand and grass come from slope and height. Paint only the exceptions.
   Its colors are in its material: copy "terrain" with `material_set`.
-- Caves are dark. Put a warm PointLight in each, and look at a picture.
+- Caves are dark. Put a warm PointLight in each, and look at a picture. Up to
+  256 lamps shine in one picture. Keep their range small: it is what they cost.
 - Keep holes at least 1 meter in radius and walls 1 meter thick.
 - Scripts dig with `terrain.dig(place, radius, rough)`, ask with
   `terrain.is_solid`, and keep progress with
