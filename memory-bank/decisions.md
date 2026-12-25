@@ -12,6 +12,7 @@
 | Name | "A Real Engine", chosen by the user. Crates, folders and the C# namespace stay `real_*` and `RealEngine` | Renaming them has no use for anyone |
 | License | MIT, open source | Chosen by the user. Everyone may use it, also in games they sell |
 | Website | arealengine.com, on the user's own Vultr server | Static files only, so any web server works. Steps in `moving.md` |
+| Texts of the website and clips | No detailed amounts of anything, such as "19 weapons" or "23 maps" | Chosen by the user |
 | Games on the website | Their programs are stored in `sysoutch/A-Real-Engine-Games`, which only ever has one commit. The website's server fetches them from there with each deploy and serves them. GitHub Pages is the backup | Chosen by the user. This repository does not grow with builds and uploads stay small, but games do not depend on GitHub: it allows about 100 GB a month, and browsers of visitors only contact it if the server has no copy |
 | C# | .NET 10 inside the program (hostfxr), compiled with the SDK's own `csc` | No MSBuild, NuGet or network needed, and reloading takes about a second. Players will need .NET too until export brings it along (GAME-12, export) |
 | Worlds from text | Via, installed by the user with one click, not packed with the engine | It is an alpha version, needs Python and NumPy (about 35 MB), and finished games do not need it |
