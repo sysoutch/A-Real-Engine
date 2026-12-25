@@ -3492,6 +3492,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "real_props"
+version = "0.4.1"
+dependencies = [
+ "bevy_ecs",
+ "real_engine",
+ "serde",
+]
+
+[[package]]
 name = "real_runtime"
 version = "0.4.1"
 dependencies = [
@@ -3509,6 +3518,7 @@ dependencies = [
  "real_paths",
  "real_physics",
  "real_plants",
+ "real_props",
  "real_scene",
  "real_script",
  "real_terrain",

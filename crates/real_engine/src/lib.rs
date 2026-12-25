@@ -5,9 +5,11 @@ pub mod app;
 pub mod assets;
 pub mod background;
 pub mod cells;
+pub mod dice;
 pub mod input;
 mod logging;
 pub mod model;
+mod model_file;
 pub mod render;
 #[cfg(not(target_arch = "wasm32"))]
 mod starting;

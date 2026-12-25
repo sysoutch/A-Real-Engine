@@ -4,10 +4,10 @@ use std::f32::consts::{PI, TAU};
 
 use real_engine::prelude::*;
 
-use crate::dice::Dice;
 use crate::paint::{Half, Shades, GOLDEN};
 use crate::shape::Shape;
 use crate::Plant;
+use real_engine::dice::Dice;
 
 /// How a bough grows.
 struct Bough {

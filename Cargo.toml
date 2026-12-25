@@ -15,6 +15,7 @@ real_animation = { path = "crates/real_animation" }
 real_paths = { path = "crates/real_paths" }
 real_vehicles = { path = "crates/real_vehicles" }
 real_plants = { path = "crates/real_plants" }
+real_props = { path = "crates/real_props" }
 real_physics = { path = "crates/real_physics" }
 real_particles = { path = "crates/real_particles" }
 real_audio = { path = "crates/real_audio" }

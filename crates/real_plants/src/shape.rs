@@ -6,8 +6,8 @@ use std::f32::consts::TAU;
 use real_engine::prelude::*;
 use real_engine::render::Vertex;
 
-use crate::dice::Dice;
 use crate::paint::Shades;
+use real_engine::dice::Dice;
 
 /// How many meters of bark one picture shows, along a trunk.
 const BARK_LENGTH: f32 = 1.6;

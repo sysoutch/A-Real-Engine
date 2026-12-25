@@ -6,7 +6,6 @@
 //! have a version for the low-poly look. Plants with the same numbers share
 //! everything, so a forest needs only a few seeds.
 
-mod dice;
 mod fir;
 mod leafy;
 mod paint;

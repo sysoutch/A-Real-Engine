@@ -1,0 +1,541 @@
+//! Figures with bones, made from a few numbers: people, a crab and a spiky ball.
+
+mod body;
+mod chaser;
+mod crab;
+mod field;
+mod moves;
+mod person;
+
+use bevy_ecs::lifecycle::HookContext;
+use bevy_ecs::prelude::*;
+use bevy_ecs::world::DeferredWorld;
+use real_engine::model::{Model, ModelNode};
+use real_engine::prelude::*;
+use real_engine::render::{Bone, BoneWeights, Skin as Bones};
+use serde::{Deserialize, Serialize};
+
+use crate::shape::Skin;
+use crate::{given, surface, Store};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum FigureKind {
+    #[default]
+    Person,
+    Crab,
+    /// A ball full of spikes, which rolls when it moves.
+    Chaser,
+}
+
+impl FigureKind {
+    pub const ALL: [Self; 3] = [Self::Person, Self::Crab, Self::Chaser];
+
+    /// What people read.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Person => "Person",
+            Self::Crab => "Crab",
+            Self::Chaser => "Spiky ball",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum Hair {
+    None,
+    #[default]
+    Short,
+    Long,
+    /// Tied together at the back.
+    Tail,
+    Curly,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum Hat {
+    #[default]
+    None,
+    /// With a peak.
+    Cap,
+    Straw,
+    /// Of a wizard.
+    Pointed,
+}
+
+/// A figure with bones, which stands on the ground where its entity is and looks
+/// to negative Z.
+///
+/// An `AnimationPlayer` on the same entity moves it. Its `model` is the name of the
+/// kind. Person knows Idle, Walk, Run, Jump, Cheer, Sit and Wave, and Crab knows
+/// Idle, Walk and Snap.
+///
+/// It is built when the component is inserted. To change it, insert it again:
+/// changing its fields in place does nothing.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[require(Transform, EdgeBlend { amount: 0.0 })]
+#[component(immutable, on_insert = built)]
+#[serde(from = "FigureFile")]
+pub struct Figure {
+    pub kind: FigureKind,
+    /// Another number gives other locks and bumps.
+    pub seed: u32,
+    /// In meters, with a cap.
+    pub height: f32,
+    /// How stout a person is. Usual is 1.
+    pub width: f32,
+    /// How large the head of a person is, or the claws of a crab. Usual is 1.
+    pub head: f32,
+    /// Of the skin or the shell.
+    pub color: Vec3,
+    /// Spikes, tips and the belly. People do not have any.
+    pub accent: Vec3,
+    pub hair: Hair,
+    pub hair_color: Vec3,
+    pub hat: Hat,
+    pub hat_color: Vec3,
+    pub shirt: Vec3,
+    /// Long ones.
+    pub sleeves: bool,
+    pub trousers: Vec3,
+    /// Also for the belt and the backpack.
+    pub shoes: Vec3,
+    pub backpack: bool,
+}
+
+/// How a figure is read: what is missing depends on its kind.
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct FigureFile {
+    kind: FigureKind,
+    #[serde(deserialize_with = "given")]
+    seed: Option<u32>,
+    #[serde(deserialize_with = "given")]
+    height: Option<f32>,
+    #[serde(deserialize_with = "given")]
+    width: Option<f32>,
+    #[serde(deserialize_with = "given")]
+    head: Option<f32>,
+    #[serde(deserialize_with = "given")]
+    color: Option<Vec3>,
+    #[serde(deserialize_with = "given")]
+    accent: Option<Vec3>,
+    #[serde(deserialize_with = "given")]
+    hair: Option<Hair>,
+    #[serde(deserialize_with = "given")]
+    hair_color: Option<Vec3>,
+    #[serde(deserialize_with = "given")]
+    hat: Option<Hat>,
+    #[serde(deserialize_with = "given")]
+    hat_color: Option<Vec3>,
+    #[serde(deserialize_with = "given")]
+    shirt: Option<Vec3>,
+    #[serde(deserialize_with = "given")]
+    sleeves: Option<bool>,
+    #[serde(deserialize_with = "given")]
+    trousers: Option<Vec3>,
+    #[serde(deserialize_with = "given")]
+    shoes: Option<Vec3>,
+    #[serde(deserialize_with = "given")]
+    backpack: Option<bool>,
+}
+
+impl From<FigureFile> for Figure {
+    fn from(file: FigureFile) -> Self {
+        let usual = Self::of(file.kind);
+        Self {
+            kind: file.kind,
+            seed: file.seed.unwrap_or(usual.seed),
+            height: file.height.unwrap_or(usual.height),
+            width: file.width.unwrap_or(usual.width),
+            head: file.head.unwrap_or(usual.head),
+            color: file.color.unwrap_or(usual.color),
+            accent: file.accent.unwrap_or(usual.accent),
+            hair: file.hair.unwrap_or(usual.hair),
+            hair_color: file.hair_color.unwrap_or(usual.hair_color),
+            hat: file.hat.unwrap_or(usual.hat),
+            hat_color: file.hat_color.unwrap_or(usual.hat_color),
+            shirt: file.shirt.unwrap_or(usual.shirt),
+            sleeves: file.sleeves.unwrap_or(usual.sleeves),
+            trousers: file.trousers.unwrap_or(usual.trousers),
+            shoes: file.shoes.unwrap_or(usual.shoes),
+            backpack: file.backpack.unwrap_or(usual.backpack),
+        }
+    }
+}
+
+impl Default for Figure {
+    fn default() -> Self {
+        Self::of(FigureKind::default())
+    }
+}
+
+impl Figure {
+    /// The usual figure of a kind.
+    pub fn of(kind: FigureKind) -> Self {
+        let (height, color, accent) = match kind {
+            FigureKind::Person => (1.8, [0.80, 0.46, 0.30], [0.80, 0.46, 0.30]),
+            FigureKind::Crab => (0.8, [0.62, 0.040, 0.022], [0.86, 0.60, 0.36]),
+            FigureKind::Chaser => (1.1, [0.34, 0.012, 0.022], [0.84, 0.77, 0.64]),
+        };
+        Self {
+            kind,
+            seed: 1,
+            height,
+            width: 1.0,
+            head: 1.0,
+            color: color.into(),
+            accent: accent.into(),
+            hair: Hair::Short,
+            hair_color: Vec3::new(0.085, 0.030, 0.014),
+            hat: match kind {
+                FigureKind::Person => Hat::Cap,
+                _ => Hat::None,
+            },
+            hat_color: Vec3::new(0.86, 0.52, 0.035),
+            shirt: Vec3::new(0.030, 0.26, 0.66),
+            sleeves: false,
+            trousers: Vec3::new(0.022, 0.048, 0.150),
+            shoes: Vec3::new(0.165, 0.062, 0.028),
+            backpack: false,
+        }
+    }
+
+    /// Within what can be built.
+    fn sound(mut self) -> Self {
+        let usual = Self::of(self.kind);
+        let number = |value: f32, usual: f32| if value.is_finite() { value } else { usual };
+        self.height = number(self.height, usual.height).clamp(0.05, 50.0);
+        self.width = number(self.width, 1.0).clamp(0.75, 1.6);
+        self.head = number(self.head, 1.0).clamp(0.6, 1.5);
+        self
+    }
+
+    /// What has to be built anew when it changes.
+    fn key(self) -> Self {
+        let sound = self.sound();
+        Self {
+            height: 1.0,
+            // The bone of a head makes it larger.
+            head: if self.kind == FigureKind::Person {
+                1.0
+            } else {
+                sound.head
+            },
+            ..sound
+        }
+    }
+
+    /// How many times as large as described it is.
+    fn scale(&self) -> f32 {
+        let tall = match self.kind {
+            FigureKind::Person => person::TALL,
+            FigureKind::Crab => crab::TALL,
+            FigureKind::Chaser => chaser::TALL,
+        };
+        self.sound().height / tall
+    }
+
+    fn body(&self, fine: bool) -> Vec<Covered> {
+        let body = match self.kind {
+            FigureKind::Person => person::build(self, fine),
+            FigureKind::Crab => crab::build(self, fine),
+            FigureKind::Chaser => chaser::build(self, fine),
+        };
+        body.done(1.0)
+    }
+
+    fn bones(&self) -> Vec<Joint> {
+        let (names, parents, places): (Vec<&str>, Vec<Option<usize>>, Vec<Vec3>) = match self.kind {
+            FigureKind::Person => (
+                person::BONES.into(),
+                person::PARENTS.into(),
+                person::joints(self).into(),
+            ),
+            FigureKind::Crab => (
+                crab::BONES.into(),
+                crab::parents().into(),
+                crab::joints().into(),
+            ),
+            FigureKind::Chaser => (
+                chaser::BONES.into(),
+                vec![None, None],
+                vec![chaser::MIDDLE; 2],
+            ),
+        };
+        let all = names.into_iter().zip(parents).zip(places);
+        all.map(|((name, parent), place)| Joint {
+            name,
+            parent,
+            place,
+        })
+        .collect()
+    }
+
+    /// The figure as a model with bones and movements, which
+    /// [`Model::to_bytes`] writes as a `.glb` file. `low` gives the simple shapes
+    /// for the low-poly look, in the same order.
+    pub fn model(&self, low: bool) -> Model {
+        let own = self.key();
+        let scale = self.scale();
+        let mut model = Model::default();
+        let bones = own.bones();
+        for joint in &bones {
+            let before = joint
+                .parent
+                .map_or(Vec3::ZERO, |parent| bones[parent].place);
+            model.nodes.push(ModelNode {
+                name: joint.name.into(),
+                parent: joint.parent,
+                transform: Transform::from_translation((joint.place - before) * scale)
+                    .with_scale(Vec3::splat(self.bone_size(joint.name))),
+                mesh: None,
+                material: None,
+            });
+        }
+        let plain = own.body(false);
+        for (skin, full, weights) in own.body(true) {
+            let (mut mesh, weights) = match low {
+                true => {
+                    let same = plain.iter().find(|(own, ..)| *own == skin);
+                    let (_, mesh, weights) = same.cloned().unwrap_or((skin, full, weights));
+                    (mesh, weights)
+                }
+                false => (full, weights),
+            };
+            for vertex in &mut mesh.vertices {
+                vertex.position = (Vec3::from(vertex.position) * scale).to_array();
+            }
+            mesh.skin = Some(held(&bones, weights, scale));
+            let name = format!("{skin:?}");
+            let material = surface::saved(skin, low, &mut model.images);
+            model.materials.push(material);
+            model.meshes.push((name.clone(), mesh));
+            model.nodes.push(ModelNode {
+                name,
+                parent: None,
+                transform: Transform::default(),
+                mesh: Some(model.meshes.len() - 1),
+                material: Some(model.materials.len() - 1),
+            });
+        }
+        model.animations = self.clips(scale);
+        model
+    }
+
+    /// Only what hangs on one bone, without any bones, around that bone.
+    pub fn part(&self, bone: &str, low: bool) -> Model {
+        let mut model = self.model(low);
+        let Some(index) = model.nodes.iter().position(|node| node.name == bone) else {
+            return Model::default();
+        };
+        let middle = model.nodes[index].transform.translation;
+        for (_, mesh) in &mut model.meshes {
+            let Some(skin) = mesh.skin.take() else {
+                continue;
+            };
+            let is_own = |vertex: u32| skin.weights[vertex as usize].bones[0] as usize == index;
+            let mut kept = Mesh::default();
+            let mut known = std::collections::HashMap::new();
+            for vertex in mesh.indices.iter().filter(|vertex| is_own(**vertex)) {
+                let index = *known.entry(*vertex).or_insert_with(|| {
+                    let mut own = mesh.vertices[*vertex as usize];
+                    own.position = (Vec3::from(own.position) - middle).to_array();
+                    kept.vertices.push(own);
+                    kept.vertices.len() as u32 - 1
+                });
+                kept.indices.push(index);
+            }
+            *mesh = kept;
+        }
+        model.animations.clear();
+        let meshes = &model.meshes;
+        let has_mesh = |node: &ModelNode| {
+            let mesh = node.mesh.map(|mesh| &meshes[mesh].1);
+            mesh.is_some_and(|mesh| !mesh.indices.is_empty())
+        };
+        model.nodes.retain(has_mesh);
+        model
+    }
+
+    fn bone_size(&self, bone: &str) -> f32 {
+        match self.kind == FigureKind::Person && bone == "Head" {
+            true => self.sound().head,
+            false => 1.0,
+        }
+    }
+
+    fn clips(&self, scale: f32) -> Vec<(String, AnimationClip)> {
+        match self.kind {
+            FigureKind::Person => moves::person(scale),
+            FigureKind::Crab => moves::crab(scale),
+            FigureKind::Chaser => Vec::new(),
+        }
+    }
+}
+
+struct Joint {
+    name: &'static str,
+    parent: Option<usize>,
+    /// From the ground below the figure.
+    place: Vec3,
+}
+
+type Covered = (Skin, Mesh, Vec<BoneWeights>);
+
+fn held(bones: &[Joint], weights: Vec<BoneWeights>, scale: f32) -> Bones {
+    Bones {
+        weights,
+        bones: bones
+            .iter()
+            .map(|joint| Bone {
+                name: joint.name.into(),
+                bind: Mat4::from_translation(-joint.place * scale),
+            })
+            .collect(),
+    }
+}
+
+/// A part of a [`Figure`], which is an entity below it.
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+pub struct FigurePart;
+
+/// The ball of a chaser, which turns as far as it moves.
+#[derive(Component)]
+pub(crate) struct Rolls {
+    /// Where the ball touches the ground, and how large it is.
+    before: Option<Vec3>,
+    radius: f32,
+}
+
+pub(crate) fn roll(world: &mut World) {
+    let mut balls = world.query_filtered::<Entity, With<Rolls>>();
+    let balls: Vec<Entity> = balls.iter(world).collect();
+    for ball in balls {
+        let place = real_engine::transform::world_matrix(world, ball);
+        let (_, turn, at) = place.to_scale_rotation_translation();
+        let size = place.y_axis.truncate().length();
+        let Some(mut rolls) = world.get_mut::<Rolls>(ball) else {
+            continue;
+        };
+        let moved = at - rolls.before.replace(at).unwrap_or(at);
+        let radius = (rolls.radius * size).max(1e-3);
+        let flat = moved.with_y(0.0);
+        // Whoever is put somewhere else did not roll there.
+        if flat.length() < 1e-5 || flat.length() > radius * 4.0 {
+            continue;
+        }
+        let axis = Vec3::Y.cross(flat).normalize();
+        let more = Quat::from_axis_angle(axis, flat.length() / radius);
+        if let Some(mut own) = world.get_mut::<Transform>(ball) {
+            // From the world into the space of what it belongs to.
+            let above = turn * own.rotation.inverse();
+            own.rotation = (above.inverse() * more * turn).normalize();
+        }
+    }
+}
+
+/// The meshes of a figure by what covers them, each fine and plain.
+pub(crate) type Covers = Vec<(Skin, [Handle<Mesh>; 2])>;
+
+fn built(mut world: DeferredWorld, context: HookContext) {
+    let entity = context.entity;
+    world
+        .commands()
+        .queue(move |world: &mut World| build_entity(world, entity));
+}
+
+/// Figures that are as many times their height away show their simple shapes.
+const FAR: f32 = 24.0;
+
+fn build_entity(world: &mut World, entity: Entity) {
+    let Some(figure) = world.get::<Figure>(entity).copied() else {
+        return;
+    };
+    let children = world.get::<Children>(entity);
+    let children: Vec<Entity> = children.map(|all| all.to_vec()).unwrap_or_default();
+    for child in children {
+        if world.get::<FigurePart>(child).is_some() {
+            world.despawn(child);
+        }
+    }
+    let own = figure.key();
+    let mut store = world.remove_resource::<Store>().unwrap_or_default();
+    let covers = store.figure(world, own);
+    for (skin, _) in &covers {
+        let known = &mut store.skins[*skin as usize];
+        known.get_or_insert_with(|| surface::shared(world, *skin));
+    }
+    let skins = store.skins;
+    world.insert_resource(store);
+    register(world, &figure);
+    let size = Transform::default().with_scale(Vec3::splat(figure.scale()));
+    let root = (Name::new("Figure"), FigurePart, size, ChildOf(entity));
+    let root = world.spawn(root).id();
+    let bones = own.bones();
+    let mut entities: Vec<Entity> = Vec::new();
+    for joint in &bones {
+        let before = joint
+            .parent
+            .map_or(Vec3::ZERO, |parent| bones[parent].place);
+        let place = Transform::from_translation(joint.place - before)
+            .with_scale(Vec3::splat(figure.bone_size(joint.name)));
+        let parent = joint.parent.map_or(root, |parent| entities[parent]);
+        let bone = world.spawn((Name::new(joint.name), place, ChildOf(parent)));
+        entities.push(bone.id());
+    }
+    if figure.kind == FigureKind::Chaser {
+        world.entity_mut(entities[0]).insert(Rolls {
+            before: None,
+            radius: chaser::MIDDLE.y,
+        });
+    }
+    let far = figure.sound().height * FAR;
+    for (skin, [full, plain]) in covers {
+        let Some([look, plain_look]) = skins[skin as usize] else {
+            continue;
+        };
+        world.spawn((
+            Name::new(format!("{skin:?}")),
+            MeshRenderer {
+                mesh: full,
+                material: look,
+            },
+            LowPoly {
+                mesh: plain,
+                material: plain_look,
+                distance: far,
+            },
+            ChildOf(root),
+        ));
+    }
+}
+
+/// Makes the movements of a kind known by their names, such as "Person#Walk".
+fn register(world: &mut World, figure: &Figure) {
+    let Some(mut clips) = world.get_resource_mut::<Assets<AnimationClip>>() else {
+        return;
+    };
+    let kind = format!("{:?}#", figure.kind);
+    if clips.names().iter().any(|name| name.starts_with(&kind)) {
+        return;
+    }
+    for (name, clip) in figure.clips(1.0) {
+        clips.add_named(format!("{kind}{name}"), clip);
+    }
+}
+
+/// The meshes of a figure, ready to follow its bones.
+pub(crate) fn meshes(key: &Figure) -> Vec<(Skin, [Mesh; 2])> {
+    let bones = key.bones();
+    let plain = key.body(false);
+    let both = key.body(true).into_iter().map(|(skin, mut mesh, weights)| {
+        mesh.skin = Some(held(&bones, weights, 1.0));
+        let simple = plain.iter().find(|(own, ..)| *own == skin).cloned();
+        let simple = simple.map_or(mesh.clone(), |(_, mut simple, weights)| {
+            simple.skin = Some(held(&bones, weights, 1.0));
+            simple
+        });
+        (skin, [mesh, simple])
+    });
+    both.collect()
+}

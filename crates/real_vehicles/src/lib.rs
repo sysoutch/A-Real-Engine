@@ -8,7 +8,6 @@
 
 mod airplane;
 mod car;
-mod dice;
 mod flying;
 mod moving;
 mod shape;

@@ -5,10 +5,10 @@ use std::f32::consts::{PI, TAU};
 
 use real_engine::prelude::*;
 
-use crate::dice::Dice;
 use crate::paint::{Half, Shades, GOLDEN};
 use crate::shape::{ball, Shape};
 use crate::{Plant, PlantKind};
+use real_engine::dice::Dice;
 
 /// A bunch of leaves at the end of a branch.
 struct Bunch {

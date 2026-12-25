@@ -5,7 +5,7 @@ use std::f32::consts::{PI, TAU};
 
 use real_engine::prelude::*;
 
-use crate::dice::Dice;
+use real_engine::dice::Dice;
 
 /// The width and height of one picture of leaves, in pixels. Two of them stand
 /// next to each other.

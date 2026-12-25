@@ -5,9 +5,9 @@ use std::f32::consts::{PI, TAU};
 
 use real_engine::prelude::*;
 
-use crate::dice::Dice;
 use crate::shape::{curve, matte, steps, Kit, Look, Skin};
 use crate::Ship;
+use real_engine::dice::Dice;
 
 /// Where things are, in meters, with the water at zero.
 struct Plan {
