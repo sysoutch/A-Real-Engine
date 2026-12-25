@@ -6,6 +6,19 @@ others. A feature goes in when a game needs it.
 Status: `[ ]` to do, `[~]` in progress, `[x]` done and checked.
 Task IDs are stable: use them in progress notes and session briefs.
 
+## Release 0.5.0
+
+Decided by the owner on 2026-12-25. The release waits for all of these (numbers from Taskitty):
+
+- [ ] New objects from code instead of the models of Hunyuan3D, in the presets and all games, with toppings to choose for platforms (214)
+- [ ] Visual scripting (185)
+- [ ] Clean-up of models: inner faces, welding, fewer draw calls (220)
+- [x] Updates from within the editor (204)
+- [ ] Tilemaps (199) and pathfinding (200): finished, being merged
+- [ ] The six games back on the website, new pictures and clips (221), all tests, release notes
+
+After it, a small 0.5.1 tries the first real update.
+
 ## Order of work
 
 Decided on 2026-12-22, see `decisions.md`. Each block is needed by the next.
