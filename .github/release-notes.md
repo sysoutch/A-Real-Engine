@@ -3,7 +3,7 @@
 **The editor**
 - Scripts without code: connect nodes with the mouse. An AI can write them as Markdown, and the editor makes the nodes
 - Tilemaps: paint 2D levels with tiles that choose their own edges. Colliders and light come with them
-- Things and figures from numbers: 18 kinds, such as crates, doors, rocks and people, with sliders for their size and look
+- Things and figures from numbers: crates, doors, rocks, people and more, with sliders for their size and look
 - Platforms have a topping to choose: grass, snow, sand, moss, planks, ice, lava and more
 - "Turn into 2D" makes a sprite or pixel art from any object, also from all sides and with its animation
 - "Clean up" removes faces that nobody can see, joins corners and saves draw calls
@@ -14,8 +14,8 @@
 - Pathfinding: characters find their way around walls, over links and past each other, in 2D and 3D
 - Cars and airplanes have physics of their own, made to be fun to drive and fly
 - Scripts written for three.js run in the engine, for Windows and in browsers
-- Up to 256 lamps in one picture instead of the 8 nearest
-- Images on models take a quarter of the graphics memory, and meshes about a fifth less
+- Many more lamps can shine in one picture, not only the nearest ones
+- Images on models and meshes take much less graphics memory
 
 **For assistants**
 - New tools for tilemaps, pathfinding, nodes, models from parts, sprites, clean-up, speed and quality

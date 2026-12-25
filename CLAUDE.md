@@ -17,7 +17,7 @@ Website: https://arealengine.com. Code: https://github.com/sysoutch/A-Real-Engin
 - Track the plan in `memory-bank/`. Update tasks and progress with every feature.
 - Real icon sets (Phosphor), never emojis, in the editor, in games and on the website.
 - Say in simple words what was checked and what was not.
-- Never mention detailed amounts of anything on the website or in clips, such as "19 weapons" or "23 maps".
+- Never mention detailed amounts of anything on the website, in clips or in release notes, such as "19 weapons" or "23 maps".
   Say what there is without counting it.
 - Commit finished work locally. Never push, publish or deploy without being asked.
 - Ask before downloading anything.
