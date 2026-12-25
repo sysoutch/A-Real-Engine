@@ -5,6 +5,11 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-25
 
+- Figures in a crowd all come to their goal (Taskitty 228). The test with a hundred of them failed by chance, because looking for ways
+  may take 1.5 ms of real time in each step: tests now have no such limit and go the same way each time. It hid two mistakes. Who had
+  arrived and was nudged aside stayed up to a meter away: it now steps back when nobody walks by, without a second `on_arrive`. And one in
+  200 crowds had a figure wedged for good between two that stand at their goals: these now make room for who is held up. 2400 crowds with
+  other starts all arrived, most within 40 seconds, the slowest after 68. Not looked at in a game.
 - Assistants see how fast a game is and change its quality (Taskitty 225): `game_status` has pictures a second, the longest one, the
   time for scripts and physics, draw calls, triangles and memory; `quality_set` shows and sets the level, its parts and the size of
   images. The skill has a part about speed and names every group of script functions. Tests now stop when a menu, a window, a group of

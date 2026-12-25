@@ -371,10 +371,59 @@ fn followers_keep_their_distance_and_look() {
     assert!((1.6..2.2).contains(&far(&app)), "{}", far(&app));
 }
 
+#[test]
+fn who_was_nudged_away_goes_back_when_nobody_walks_by() {
+    let mut app = game(hall());
+    let goal = v(-3.0, 0.0, 5.0);
+    let entity = walker(&mut app, v(-6.0, 0.0, 5.0), goal);
+    run(&mut app, 3.0);
+    let state = |app: &App| app.world.get::<NavState>(entity).unwrap().clone();
+    assert!(state(&app).has_arrived());
+    // Somebody comes by just then, without touching it.
+    let other = walker(&mut app, v(-4.6, 0.0, 6.4), v(-4.6, 0.0, -6.0));
+    run(&mut app, 0.1);
+    let nudged = goal - Vec3::X * 0.7;
+    app.world.get_mut::<Transform>(entity).unwrap().translation = nudged;
+    run(&mut app, 0.1);
+    let far = |app: &App| place(app, entity).distance(goal);
+    assert!(far(&app) > 0.6, "it waits: {}", far(&app));
+    for _ in 0..80 {
+        run(&mut app, 0.1);
+        // Its scripts do not hear a second time that it is there.
+        assert!(state(&app).has_arrived() && !state(&app).is_walking());
+    }
+    assert!(app.world.get::<NavState>(other).unwrap().has_arrived());
+    assert!(far(&app) < 0.3, "{}", far(&app));
+    // Further away it is on its way again.
+    app.world.get_mut::<Transform>(entity).unwrap().translation = goal - Vec3::X * 3.0;
+    run(&mut app, 0.1);
+    assert!(state(&app).is_walking());
+}
+
+#[test]
+fn those_that_stand_make_room_for_one_that_cannot_get_through() {
+    let mut nav = Nav::default();
+    block(&mut nav, 1, v(20.0, 1.0, 20.0), v(0.0, -0.5, 0.0));
+    let mut app = game(nav);
+    // A row that is a little too close together to walk through.
+    for index in 0..9 {
+        let at = v(0.0, 0.0, (index - 4) as f32 * 1.57);
+        walker(&mut app, at, at);
+    }
+    run(&mut app, 1.0);
+    let goal = v(5.0, 0.0, 0.785);
+    let entity = walker(&mut app, v(-0.1, 0.0, 0.785), goal);
+    run(&mut app, 8.0);
+    let far = place(&app, entity).distance(goal);
+    assert!(far < 0.3, "{far}");
+}
+
 /// How long a crowd takes is printed with `--nocapture`.
 #[test]
 fn a_hundred_agents_get_past_each_other() {
     let mut nav = Nav::default();
+    // With a limit, it would go differently each time and on each computer.
+    nav.budget = f32::INFINITY;
     block(&mut nav, 1, v(32.0, 1.0, 32.0), v(0.0, -0.5, 0.0));
     for index in 0..16 {
         let at = v(
@@ -416,7 +465,7 @@ fn a_hundred_agents_get_past_each_other() {
     }
     let average = started.elapsed().as_secs_f32() * 1000.0 / steps as f32;
     println!("a step with 100 agents: {average:.2} ms, the slowest {slowest:.2} ms");
-    let there = |(one, goal): &&(Entity, Vec3)| place(&app, *one).distance(*goal) < 0.8;
+    let there = |(one, goal): &&(Entity, Vec3)| place(&app, *one).distance(*goal) < 0.7;
     let there = crowd.iter().filter(there).count();
     println!("{there} are there, the closest two came to {closest:.2} m");
     assert!(there == 100, "{there}");
