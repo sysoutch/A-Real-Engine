@@ -3340,6 +3340,7 @@ dependencies = [
  "real_animation",
  "real_audio",
  "real_engine",
+ "real_nav",
  "real_particles",
  "real_paths",
  "real_physics",
@@ -3371,6 +3372,7 @@ dependencies = [
  "real_audio",
  "real_engine",
  "real_mcp",
+ "real_nav",
  "real_particles",
  "real_paths",
  "real_physics",
@@ -3380,6 +3382,7 @@ dependencies = [
  "real_script",
  "real_sprites",
  "real_terrain",
+ "real_tiles",
  "real_ui",
  "real_vehicles",
  "rfd",
@@ -3447,6 +3450,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "real_nav"
+version = "0.4.1"
+dependencies = [
+ "bevy_ecs",
+ "log",
+ "real_engine",
+ "serde",
+ "web-time",
+]
+
+[[package]]
 name = "real_particles"
 version = "0.4.1"
 dependencies = [
@@ -3505,6 +3519,7 @@ dependencies = [
  "real_audio",
  "real_engine",
  "real_melt",
+ "real_nav",
  "real_particles",
  "real_paths",
  "real_physics",
@@ -3512,6 +3527,7 @@ dependencies = [
  "real_scene",
  "real_script",
  "real_terrain",
+ "real_tiles",
  "real_ui",
  "real_vehicles",
  "ron",
@@ -3581,6 +3597,19 @@ dependencies = [
  "real_engine",
  "serde",
  "web-time",
+]
+
+[[package]]
+name = "real_tiles"
+version = "0.4.1"
+dependencies = [
+ "bevy_ecs",
+ "image",
+ "log",
+ "pollster",
+ "real_engine",
+ "ron",
+ "serde",
 ]
 
 [[package]]

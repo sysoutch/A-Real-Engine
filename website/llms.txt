@@ -25,6 +25,7 @@
 - [Landscapes](https://arealengine.com/docs/landscape.md): Water, snow, grass and ground, mirror images, looks, shadows and quality.
 - [Ground to dig in](https://arealengine.com/docs/terrain.md): Ground with caves, tunnels and arches that players can dig in while the game runs.
 - [Rock that melts](https://arealengine.com/docs/melting.md): Rock that glows, runs down and gets real holes, and four ready-made weapons that do it.
+- [Figures that find their way](https://arealengine.com/docs/walking.md): Enemies and helpers walk around walls, up ramps and through doors, and past each other.
 - [Shaders](https://arealengine.com/docs/shaders.md): How to write your own surfaces: liquids, glass, bullet holes and cloth, with light and shadows from the engine.
 - [Worlds from text](https://arealengine.com/docs/worlds.md): Describe streams, roads, houses and woods in a text file and build the landscape with Via.
 - [User interfaces](https://arealengine.com/docs/interface.md): How to make menus, scores, health bars and sliders.

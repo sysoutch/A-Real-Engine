@@ -10,6 +10,7 @@ use real_engine::prelude::*;
 use real_scene::{Prefabs, SaveStore, Scene, Scenes};
 use real_script::{Saves, ScriptFiles};
 use real_terrain::Volume;
+use real_tiles::{TileMap, Tileset};
 use real_ui::Font;
 use serde::{Deserialize, Serialize};
 
@@ -26,6 +27,10 @@ pub const SPRITE_END: &str = ".sprite.ron";
 pub const SHADER_END: &str = ".wgsl";
 /// Ground made of volume, see `real_terrain`.
 pub const TERRAIN_END: &str = ".terrain";
+/// A level painted with tiles, see `real_tiles`.
+pub const TILEMAP_END: &str = ".tilemap.ron";
+/// What tiles there are to paint with.
+pub const TILESET_END: &str = ".tileset.ron";
 pub const SCRIPT_END: &str = ".lua";
 pub const CSHARP_END: &str = ".cs";
 pub const JAVASCRIPT_END: &str = ".js";
@@ -118,6 +123,10 @@ pub enum AssetKind {
     Font,
     /// Ground that players can dig in.
     Terrain,
+    /// What tiles there are.
+    Tileset,
+    /// A level painted with them.
+    Tilemap,
     /// How to make the pictures of a sprite from a model. Only the editor
     /// reads it.
     Sprite,
@@ -151,6 +160,10 @@ impl AssetKind {
             Some(Self::Font)
         } else if ends(&[TERRAIN_END]) {
             Some(Self::Terrain)
+        } else if ends(&[TILEMAP_END]) {
+            Some(Self::Tilemap)
+        } else if ends(&[TILESET_END]) {
+            Some(Self::Tileset)
         } else {
             None
         }
@@ -459,6 +472,16 @@ fn load_bytes(
             let ground = Volume::from_bytes(&bytes)?;
             let mut known = world.resource_mut::<Assets<Volume>>();
             known.add_named(name, ground);
+        }
+        AssetKind::Tilemap => {
+            let map = TileMap::from_ron(&text(bytes)?)?;
+            let mut known = world.resource_mut::<Assets<TileMap>>();
+            known.add_named(name, map);
+        }
+        AssetKind::Tileset => {
+            let set = Tileset::from_ron(&text(bytes)?)?;
+            let mut known = world.resource_mut::<Assets<Tileset>>();
+            known.add_named(name, set);
         }
         AssetKind::Material | AssetKind::Sprite => {}
     }

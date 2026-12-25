@@ -12,9 +12,12 @@ mod particles;
 mod prefabs;
 pub(crate) mod ron_text;
 mod sight;
+mod speed;
 mod sprites;
 mod terrain;
+mod tiles;
 mod tools;
+mod walking;
 
 #[cfg(test)]
 mod tests;

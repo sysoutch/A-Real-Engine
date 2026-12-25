@@ -58,6 +58,9 @@ pub const GROUND: &str = "Ground";
 /// The group of rock that melts and the weapons for it.
 pub const MELTING: &str = "Melting";
 
+/// The group of figures that find their way, and what leads them.
+pub const WALKING: &str = "Walking";
+
 /// Where a weapon is, seen from the camera that holds it.
 const IN_HAND: (&str, &str) = ("Transform", "(translation: (0.2, -0.17, -0.42))");
 
@@ -163,6 +166,34 @@ pub const TEMPLATES: &[Template] = &[
             IN_HAND,
         ],
     ),
+    template(
+        WALKING,
+        "Walking figure",
+        &[
+            ("MeshRenderer", r#"(mesh: "capsule")"#),
+            ("Collider", "(shape: Capsule(radius: 0.5, height: 2.0))"),
+            ("CharacterController", "()"),
+            ("NavAgent", "()"),
+        ],
+    ),
+    template(
+        WALKING,
+        "Walking figure (2D)",
+        &[
+            SPRITE,
+            FLAT,
+            BALL,
+            ("RigidBody", "(gravity_scale: 0.0, lock_rotation: (false, false, true))"),
+            ("NavAgent", "(turning: 0.0)"),
+        ],
+    ),
+    template(WALKING, "Jump", &[("NavLink", "()")]),
+    template(
+        WALKING,
+        "Ladder",
+        &[("NavLink", "(kind: Climb, to: (0.0, 3.0, -1.0))")],
+    ),
+    template(WALKING, "No-go area", &[("NavObstacle", "(size: (3.0, 2.0, 3.0))")]),
     template(VEHICLES, "Go-kart", &[("Car", "(kind: Kart)")]),
     template(VEHICLES, "Small car", &[("Car", "(kind: Small)")]),
     template(VEHICLES, "Sports car", &[("Car", "(kind: Sports)")]),
@@ -258,6 +289,7 @@ pub const TEMPLATES: &[Template] = &[
         &[("MeshRenderer", r#"(mesh: "path ice", material: "ice")"#)],
     ),
     template("2D", "Sprite", &[SPRITE]),
+    template("2D", "Tilemap", &[("Tilemap", "()")]),
     template("2D", "Text (2D)", &[("Text2d", "()")]),
     template("2D", "Letter picture", &[("Text2d", LETTER_PICTURE)]),
     template("2D", "Solid block", &[SPRITE, FLAT, ("Collider", "()"), ("Shadow2d", "()")]),

@@ -32,6 +32,8 @@ public sealed unsafe partial class Host
     internal readonly Dictionary<ulong, string> Tags = [];
     /// <summary>Components that are switched off, with their values.</summary>
     internal readonly Dictionary<(ulong, string), Data> Off = [];
+    /// <summary>How fast agents turned before a script took that over, in radians per second.</summary>
+    internal readonly Dictionary<ulong, float> Turning = [];
     internal readonly Dictionary<(ulong, string), float> Animated = [];
     internal readonly Dictionary<ulong, (float, float)> Ends = [];
     internal UnityEngine.Vector2 Axes;

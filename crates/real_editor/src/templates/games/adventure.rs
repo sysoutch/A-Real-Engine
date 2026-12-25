@@ -1,4 +1,5 @@
-//! Adventure: two rooms, signs to read and gems to find.
+//! Adventure: two rooms, signs to read, gems to find and a slime
+//! that finds its way to the player.
 
 use crate::templates::build::{Build, Button, Plan, Rig, FOUR_WAY};
 use crate::templates::looks::Look;
@@ -10,6 +11,8 @@ const WALL_HEIGHT: f32 = 2.0;
 /// Where the wall between the rooms is, and how wide its door is.
 const DIVIDER: f32 = 3.0;
 const DOOR: f32 = 4.0;
+/// Where the slime sleeps, out of sight of the door.
+const SLIME: [f32; 2] = [11.0, -1.5];
 const GEMS: [[f32; 2]; 3] = [[9.0, 6.0], [10.0, -6.0], [-9.0, 6.0]];
 
 pub fn build(build: &mut Build) {
@@ -31,7 +34,10 @@ pub fn build(build: &mut Build) {
     ] {
         build.solid("Wall", Look::Stone, at, size, WALL_HEIGHT);
     }
-    build.sign([-5.0, 3.0], "Welcome! Two gems lie behind the wall.");
+    build.sign(
+        [-5.0, 3.0],
+        "Welcome! Two gems lie behind the wall.\nA slime sleeps there. It finds its way to you.",
+    );
     build.sign(
         [7.0, 0.0],
         "Signs talk while you stand close.\nSee scripts/sign.lua.",
@@ -39,6 +45,8 @@ pub fn build(build: &mut Build) {
     for at in GEMS {
         build.pickup("Gem", Look::Gem, at);
     }
+
+    build.slime(SLIME);
 
     let player = build.player([-8.0, -4.0]);
     build.camera(Rig::Walker, player);

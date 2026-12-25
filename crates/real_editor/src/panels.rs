@@ -253,13 +253,18 @@ impl Workspace {
                     (Tool::Scale, "Scale (R)"),
                     (
                         Tool::Shape,
-                        "Shape ground: add, dig, smooth, flatten and paint (T)",
+                        match self.camera.two_d {
+                            true => "Paint tiles (T)",
+                            false => "Shape ground: add, dig, smooth, flatten and paint (T)",
+                        },
                     ),
                 ];
-                // Flat games have no ground to dig in.
-                let count = tools.len() - self.camera.two_d as usize;
-                for (tool, hint) in tools.into_iter().take(count) {
-                    let button = Button::new(icons::of_tool(tool), hint);
+                for (tool, hint) in tools {
+                    let icon = match tool == Tool::Shape && self.camera.two_d {
+                        true => icons::PAINT_BRUSH,
+                        false => icons::of_tool(tool),
+                    };
+                    let button = Button::new(icon, hint);
                     let button = button.on(self.tool == tool).show(ui);
                     self.spots.push((format!("tool {tool:?}"), button.rect));
                     if button.clicked() {
@@ -297,6 +302,17 @@ impl Workspace {
             widgets::floating(ui, "shown", |ui| {
                 let button = Button::new(icons::GRID_FOUR, "Show the grid");
                 self.grid ^= button.on(self.grid).show(ui).clicked();
+                let hint = match self.walking.ground {
+                    Some((ground, figure)) => format!(
+                        "Where figures can walk: {ground:.0} m² for one that is {:.1} m wide",
+                        figure.radius * 2.0
+                    ),
+                    None => "Show where figures with a NavAgent can walk".into(),
+                };
+                let button = Button::new(icons::PERSON_SIMPLE_HIKE, &hint);
+                let button = button.on(self.walking.shown).show(ui);
+                self.spots.push(("walkable".into(), button.rect));
+                self.walking.shown ^= button.clicked();
                 let hint = "Show how models move while editing";
                 let button = Button::new(icons::PERSON_SIMPLE_RUN, hint);
                 self.animate ^= button.on(self.animate).show(ui).clicked();
@@ -343,7 +359,9 @@ impl Workspace {
         let editing = self.play.is_none();
         // The world is only updated after the panels, so use its last state.
         self.lines.clear();
-        if self.grid {
+        // Tiles have a grid of their own.
+        let paints = editing && self.tool == Tool::Shape && self.camera.two_d;
+        if self.grid && !(paints && !self.tilemaps().is_empty()) {
             self.lines = overlay::grid(&self.camera, &screen);
         }
         // Interfaces are arranged in the game view.
@@ -357,13 +375,15 @@ impl Workspace {
             (width, height) if width > 0 && height > 0 => width as f32 / height as f32,
             _ => 16.0 / 9.0,
         };
-        overlay::selection(
-            &mut self.picker,
-            live,
-            &self.selection,
-            aspect,
-            &mut self.lines,
-        );
+        // The box around a level would be in the way of painting it.
+        let boxed = match paints {
+            true => &[],
+            false => &self.selection[..],
+        };
+        overlay::selection(&mut self.picker, live, boxed, aspect, &mut self.lines);
+        let chosen = selection.iter().filter_map(|&id| live.entity(id));
+        let chosen: Vec<Entity> = chosen.collect();
+        self.walking.lines(live, &chosen, editing, &mut self.lines);
         let icons: Vec<(Entity, Vec3)> = live
             .app
             .world
@@ -1438,6 +1458,7 @@ impl Workspace {
         match name {
             "MeshRenderer" => self.material_link(ui, id, name),
             "Terrain" => self.ground_links(ui, id),
+            "Tilemap" => self.tilemap_links(ui, id),
             _ => {}
         }
     }
@@ -1562,6 +1583,7 @@ impl Workspace {
                 Dialog::Sprite => crate::sprites::show(ui, self),
                 Dialog::Urage => crate::urage::show(ui, self),
                 Dialog::CleanUp(cleaning) => crate::clean::show(ui, self, cleaning),
+                Dialog::Tileset(window) => window.show(ui, self),
                 Dialog::Export => {
                     let (open, target) = crate::export::choose(ui);
                     export = target;

@@ -3,6 +3,7 @@
 //! on a plan, and this decides what that means in 2D and in 3D. What things
 //! look like is in `looks.rs`, what stands around a level in `scenery.rs`.
 
+use real_tiles::TileMap;
 use std::collections::BTreeMap;
 use std::f32::consts::FRAC_PI_2;
 
@@ -363,6 +364,14 @@ impl<'a> Build<'a> {
             (false, _) => {}
         }
         solid
+    }
+
+    /// A 2D level of tiles, with a file of its own.
+    pub fn level(&mut self, map: &TileMap) {
+        const FILE: &str = "levels/level.tilemap.ron";
+        self.file(FILE, map.to_ron());
+        let level = Object::new("Level").part("Tilemap", format!("(map: {FILE:?})"));
+        self.scene.add(level);
     }
 
     /// Grass and bushes along the far edge of ground seen from the side in
@@ -1096,6 +1105,79 @@ impl View {
 }
 
 impl Build<'_> {
+    /// A creature that sleeps until the player is close, and then finds its way
+    /// to them around every wall.
+    pub fn slime(&mut self, at: [f32; 2]) {
+        let slime = Object::new("Slime").script("slime", &[]);
+        if self.flat() {
+            let slime = slime
+                .at(self.spot(at) + Vec3::Z * 0.4)
+                .part("Dimension", "D2")
+                .part("Collider", "(shape: Sphere(radius: 0.4))")
+                .part(
+                    "RigidBody",
+                    "(gravity_scale: 0.0, lock_rotation: (false, false, true))",
+                )
+                .part(
+                    "NavAgent",
+                    "(speed: 4.2, turning: 0, radius: 0.45, stop_distance: 0.6)",
+                );
+            let slime = self.scene.add(slime);
+            let body = Object::new("Body")
+                .scale(0.95, 0.8, 1.0)
+                .part("Sprite", sprite(Look::Slime.color()));
+            let body = self.scene.add(body.inside(slime));
+            for (name, tone, at, size) in [
+                ("Shade", Look::Slime.shaded(), [0.0, -0.4], [1.0, 0.2]),
+                ("Shine", Look::Slime.lit(), [-0.18, 0.36], [0.4, 0.12]),
+                ("Eye", Look::White.color(), [-0.2, 0.08], [0.24, 0.32]),
+                ("Eye", Look::White.color(), [0.2, 0.08], [0.24, 0.32]),
+                ("Mouth", Look::Dark.color(), [0.0, -0.2], [0.26, 0.08]),
+            ] {
+                self.layer(body, name, tone, at, size);
+            }
+            for x in [-0.17, 0.23] {
+                let pupil = Object::new("Pupil")
+                    .at(Vec3::new(x, 0.05, 0.02))
+                    .scale(0.11, 0.17, 1.0)
+                    .part("Sprite", sprite(Look::Dark.color()))
+                    .inside(body);
+                self.scene.add(pupil);
+            }
+            return;
+        }
+        let slime = slime
+            .at(self.spot(at) + Vec3::Y * 0.5)
+            .part("Collider", "(shape: Sphere(radius: 0.5))")
+            .part("CharacterController", "()")
+            .part("Presence", "(radius: 0.8)")
+            .part(
+                "NavAgent",
+                "(speed: 4.2, radius: 0.5, height: 1.0, stop_distance: 0.6)",
+            );
+        let slime = self.scene.add(slime);
+        let body = Object::new("Body").at(Vec3::NEG_Y * 0.08);
+        let body = self.scene.add(body.inside(slime));
+        for (name, look, at, size) in [
+            ("Blob", Look::Slime, [0.0, 0.0, 0.0], [1.16, 0.84, 1.1]),
+            ("Eye", Look::White, [-0.2, 0.14, -0.43], [0.24, 0.3, 0.16]),
+            ("Eye", Look::White, [0.2, 0.14, -0.43], [0.24, 0.3, 0.16]),
+            (
+                "Pupil",
+                Look::Dark,
+                [-0.18, 0.14, -0.49],
+                [0.11, 0.16, 0.08],
+            ),
+            ("Pupil", Look::Dark, [0.18, 0.14, -0.49], [0.11, 0.16, 0.08]),
+        ] {
+            let part = Object::new(name)
+                .at(at.into())
+                .scale(size[0], size[1], size[2]);
+            let part = self.mesh(part, "sphere", look);
+            self.scene.add(part.inside(body));
+        }
+    }
+
     /// A board that shows `text` while the player stands close to it.
     pub fn sign(&mut self, at: [f32; 2], text: &str) {
         let lift = if self.flat() {

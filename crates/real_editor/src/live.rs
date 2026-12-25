@@ -65,6 +65,8 @@ impl Live {
         // The shapes of plants that grew already, by those same handles.
         to.insert_resource(from.resource::<real_plants::Garden>().clone());
         to.insert_resource(from.resource::<Assets<Volume>>().clone());
+        to.insert_resource(from.resource::<Assets<real_tiles::TileMap>>().clone());
+        to.insert_resource(from.resource::<Assets<real_tiles::Tileset>>().clone());
         to.insert_resource(from.resource::<real_ui::GameTheme>().clone());
         to.insert_resource(Prefabs(from.resource::<Prefabs>().0.clone()));
         to.insert_resource(from.resource::<ScriptFiles>().clone());
@@ -164,6 +166,7 @@ impl Live {
                 grounds.add_named(name.clone(), (**ground).clone());
             }
         }
+        document.levels.show(&self.shown.levels, world);
         world
             .resource_mut::<Environment>()
             .set_if_neq((*document.environment).clone());

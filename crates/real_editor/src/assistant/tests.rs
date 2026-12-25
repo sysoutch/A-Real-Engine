@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 use super::{call, list, Outcome, State};
 use crate::panels::find_by_name;
 use crate::pictures::Robot;
+use crate::workspace::{Action, Dialog};
 
 struct Folder(PathBuf);
 
@@ -1373,6 +1374,149 @@ fn ground_is_made_and_shaped() {
 }
 
 #[test]
+fn levels_are_painted_with_tiles() {
+    let folder = Folder::new("tilemap");
+    let mut hands = Hands::new();
+    hands.ok(
+        "project_create",
+        json!({ "folder": folder.0, "name": "Tiles", "kind": "2D", "game": "Empty" }),
+    );
+    let problem = hands.run("tilemap_get", json!({})).unwrap_err();
+    assert!(problem.contains("tilemap_make"), "{problem}");
+    let made = hands.ok("tilemap_make", json!({ "name": "Level", "size": 0.5 }));
+    assert!(
+        made.contains("0.5 by 0.5 m") && made.contains("Behind"),
+        "{made}"
+    );
+    assert!(made.contains("grass: solid, chooses its edges"), "{made}");
+    let painted = hands.ok(
+        "tilemap_paint",
+        json!({ "steps": [
+            { "do": "rows", "at": [0, 3], "rows": ["..bb", "/ggg", "gggg"],
+              "signs": { "g": "grass", "/": "slope", "b": "brick, mirrored" } },
+            { "do": "fill", "at": [-3, 0], "to": [-1, 1], "tile": "stone" },
+            { "do": "erase", "at": [3, 1] },
+            { "do": "line", "at": [0, 6], "to": [3, 6], "tile": "planks" },
+            { "do": "same", "at": [2, 3], "tile": "crate" },
+            { "do": "fill", "layer": "Behind", "at": [0, 4], "tile": "wall" },
+        ]}),
+    );
+    assert!(painted.contains("6 steps"), "{painted}");
+    let shown = hands.ok("tilemap_get", json!({}));
+    for row in [
+        "     6 ...pppp",
+        "     3 .....cc",
+        "     2 ...sggg",
+        "     1 aaaggg.",
+    ] {
+        assert!(shown.contains(row), "{row}\n{shown}");
+    }
+    let problem = hands
+        .run(
+            "tilemap_paint",
+            json!({ "steps": [{ "do": "fill", "at": [0, 0], "tile": "lava" }] }),
+        )
+        .unwrap_err();
+    assert!(
+        problem.contains("no tile `lava`") && problem.contains("grass"),
+        "{problem}"
+    );
+    let layer = hands.ok(
+        "tilemap_layer",
+        json!({ "layer": "Sky", "depth": -2, "color": [0.5, 0.5, 0.6] }),
+    );
+    assert!(layer.contains("Sky: depth -2, empty"), "{layer}");
+    let set = hands.ok(
+        "tileset_change",
+        json!({ "tileset": "cave", "image": "tiles/meadow.png", "tile": [128, 128], "tiles": [
+            { "name": "lava", "at": [0, 3], "frames": 4, "glows": true },
+            { "name": "ramp", "at": [8, 2], "solid": "slope", "heights": [0, 1] },
+        ]}),
+    );
+    assert!(
+        set.contains("10 columns") && set.contains("lava: moves, glows"),
+        "{set}"
+    );
+    hands.ok(
+        "tileset_change",
+        json!({ "tileset": "meadow", "tiles": [{ "name": "crate", "rename": "box" }] }),
+    );
+    assert!(hands.ok("tilemap_get", json!({})).contains("b box"));
+    let problem = hands
+        .run(
+            "objects_create",
+            json!({ "objects": [{ "kind": "Tilemap" }] }),
+        )
+        .unwrap_err();
+    assert!(problem.contains("tilemap_make"), "{problem}");
+}
+
+#[test]
+fn figures_find_their_way() {
+    let (_folder, mut hands) = empty_project("walking");
+    hands.ok(
+        "objects_create",
+        json!({ "objects": [
+            { "name": "Floor", "kind": "Cube", "position": [40, -0.5, 0], "scale": [12, 1, 12] },
+            { "name": "Tower", "kind": "Cube", "position": [42, 1, -4], "scale": [4, 2, 4] },
+            { "name": "Wall", "kind": "Cube", "position": [40, 1, 3], "scale": [1, 2, 6] },
+            { "name": "Goal", "position": [44, 0, 4] },
+            { "name": "Guard", "kind": "Capsule", "position": [36, 1, 4] },
+        ]}),
+    );
+    let problem = hands.run(
+        "nav_agent",
+        json!({ "objects": ["Guard"], "follow": "Nobody" }),
+    );
+    assert!(problem.unwrap_err().contains("Nobody"));
+    let made = hands.ok(
+        "nav_agent",
+        json!({ "objects": ["Guard"], "follow": "Goal", "speed": 5, "slope": 30 }),
+    );
+    assert!(made.contains("CharacterController"), "{made}");
+    let shown = hands.ok("nav_show", json!({ "agent": "Guard" }));
+    assert!(shown.contains("0.8 m wide"), "{shown}");
+
+    let ask = json!({ "from": "Guard", "to": "Goal" });
+    let way = hands.ok("nav_path", ask.clone());
+    assert!(way.contains("yellow"), "{way}");
+    let up = json!({ "from": "Guard", "to": [42, 2, -4] });
+    let way = hands.ok("nav_path", up.clone());
+    assert!(way.contains("NO WAY"), "{way}");
+    let far = json!({ "from": "Guard", "to": [42, 9, 200] });
+    assert!(hands.run("nav_path", far).is_err());
+
+    let bad = hands.ok(
+        "nav_link",
+        json!({ "from": [38, 0, -4], "to": [60, 2, -4] }),
+    );
+    assert!(bad.contains("`to`"), "{bad}");
+    let ladder = json!({ "from": [38, 0, -4], "to": [41.5, 2, -4], "kind": "climb" });
+    assert!(hands.ok("nav_link", ladder).contains("by themselves"));
+    let way = hands.ok("nav_path", up);
+    assert!(way.contains("yellow"), "{way}");
+
+    // In the game the guard gets there.
+    hands.ok("game_start", json!({}));
+    // Ways are worked out in the background, which does not know that this
+    // game runs faster than time.
+    let start = std::time::Instant::now();
+    let mut has_arrived = false;
+    while !has_arrived && start.elapsed().as_secs() < 30 {
+        hands.robot.wait(20);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        let live = hands.robot.workspace().shown();
+        let mut agents = live.app.world.query::<&real_nav::NavState>();
+        has_arrived = agents.single(&live.app.world).unwrap().has_arrived();
+    }
+    assert!(has_arrived);
+    let way = hands.ok("nav_path", ask);
+    assert!(way.contains("The way is"), "{way}");
+    hands.ok("game_stop", json!({}));
+    assert!(hands.ok("nav_show", json!({ "on": false })).contains("not"));
+}
+
+#[test]
 fn things_are_made_to_melt() {
     let (_folder, mut hands) = empty_project("melting");
     let made = hands.ok(
@@ -1522,4 +1666,134 @@ fn models_and_objects_can_be_cleaned_up() {
     assert!(problem.unwrap_err().contains("either"));
     let problem = hands.run("model_clean_up", json!({"objects": ["Cross"], "weld": 5}));
     assert!(problem.unwrap_err().contains("weld"));
+}
+
+/// The tool with which an assistant does what a menu does. Without a `_`, so
+/// that whoever teaches the editor something new has to name its tool here.
+fn tool_of_action(action: &Action) -> &'static str {
+    match action {
+        Action::Create(..) | Action::Effect(..) | Action::Part(..) => "objects_create",
+        Action::Rename(_) => "object_change",
+        Action::Duplicate => "objects_duplicate",
+        Action::Delete => "objects_delete",
+        Action::Focus => "view_look",
+        Action::MakePrefab(_) => "prefab_make",
+        Action::Unpack(_) => "prefab_unpack",
+        Action::EditPrefab(_) => "prefab_open",
+        Action::Replace(..) => "prefab_replace",
+        Action::CleanUp => "model_clean_up",
+        Action::SelectAll => "objects_select",
+    }
+}
+
+/// The same for windows. `None` is for what only the user decides.
+fn tool_of_dialog(dialog: &Dialog) -> Option<&'static str> {
+    match dialog {
+        Dialog::Unsaved(_) | Dialog::Recover(_) => None,
+        Dialog::NewScene(_) => Some("scene_new"),
+        // An assistant writes the file itself.
+        Dialog::NewScript(..) | Dialog::NewShader(..) => Some("project_files"),
+        Dialog::Export | Dialog::Exported(_) => Some("project_export"),
+        Dialog::Worlds => Some("world_build"),
+        Dialog::Sprite => Some("sprite_set"),
+        Dialog::Urage => Some("model_generate"),
+        Dialog::Tileset(_) => Some("tileset_change"),
+        Dialog::CleanUp(_) => Some("model_clean_up"),
+    }
+}
+
+#[test]
+fn assistants_reach_what_the_menus_reach() {
+    let id = crate::document::Id::default();
+    let actions = [
+        Action::Create("", None),
+        Action::Rename(id),
+        Action::Duplicate,
+        Action::Delete,
+        Action::Focus,
+        Action::MakePrefab(id),
+        Action::Unpack(id),
+        Action::EditPrefab(String::new()),
+        Action::Replace(id, String::new(), false),
+        Action::CleanUp,
+        Action::SelectAll,
+    ];
+    let dialogs = [
+        Dialog::NewScene(String::new()),
+        Dialog::NewShader(String::new(), None),
+        Dialog::Export,
+        Dialog::Worlds,
+        Dialog::Sprite,
+        Dialog::Urage,
+    ];
+    let wanted = actions.iter().map(tool_of_action);
+    let wanted = wanted.chain(dialogs.iter().filter_map(tool_of_dialog));
+    let tools = super::tools::document();
+    for tool in wanted.chain(["tileset_change", "quality_set"]) {
+        assert!(tools.contains(&format!("## {tool}\n")), "no tool {tool}");
+    }
+}
+
+/// An assistant that does not know that something exists builds it anew.
+#[test]
+fn the_skill_names_every_part_of_the_engine() {
+    let skill = super::files::SKILL;
+    let tools = super::tools::document();
+    let groups = tools.lines().filter_map(|line| line.strip_prefix("## "));
+    for tool in groups {
+        let group = tool.split('_').next().unwrap_or(tool);
+        assert!(skill.contains(group), "the skill says nothing about {tool}");
+    }
+    let mut app = App::new();
+    app.add_plugin(real_runtime::plugin);
+    let api = app.world.resource::<real_script::ScriptApi>();
+    for item in api.items() {
+        if let Some((group, _)) = item.name.split_once('.') {
+            let group = format!("{group}.");
+            assert!(
+                skill.contains(&group) || skill.contains(&group.replace("object.", "entity.")),
+                "the skill says nothing about {}",
+                item.name
+            );
+        }
+    }
+}
+
+#[test]
+fn assistants_see_how_fast_a_game_is_and_change_its_quality() {
+    let (_folder, mut hands) = empty_project("quality");
+    let shown = hands.ok("quality_set", json!({}));
+    assert!(
+        shown.contains("quality high") && shown.contains("shadows: high"),
+        "{shown}"
+    );
+    let low = hands.ok(
+        "quality_set",
+        json!({ "level": "low", "auto": true, "textures": "half",
+                "parts": { "shadows": "Ultra", "soft_edges": "off" } }),
+    );
+    for part in [
+        "quality low, auto is on",
+        "models: half",
+        "shadows: ultra, set",
+        "soft edges: off, set",
+    ] {
+        assert!(low.contains(part), "{part}\n{low}");
+    }
+    let back = hands.ok("quality_set", json!({ "parts": { "shadows": "auto" } }));
+    assert!(back.contains("shadows: low ("), "{back}");
+    for (bad, said) in [
+        (json!({ "level": "best" }), "lowest, low, medium"),
+        (json!({ "parts": { "sun": "low" } }), "clouds"),
+        (json!({ "parts": { "glow": "low" } }), "off, high"),
+    ] {
+        let problem = hands.run("quality_set", bad).unwrap_err();
+        assert!(problem.contains(said), "{problem}");
+    }
+    hands.ok("game_start", json!({}));
+    hands.robot.wait(60);
+    let status = hands.ok("game_status", json!({}));
+    assert!(status.contains("pictures a second"), "{status}");
+    assert!(status.contains("Quality: low, auto"), "{status}");
+    hands.ok("game_stop", json!({}));
 }

@@ -70,6 +70,7 @@ fn as_tree(mut scene: Scene, name: &str) -> Result<Scene, String> {
 fn on_stage(scene: &Scene, before: &Document) -> Document {
     let mut document = Document::from_scene(scene, before.materials.clone());
     document.grounds = before.grounds.clone();
+    document.levels = before.levels.clone();
     let mut stage = Environment {
         sky: srgb(0.2, 0.23, 0.3),
         horizon: srgb(0.3, 0.34, 0.42),
@@ -227,6 +228,7 @@ impl Workspace {
         self.live.follow(&self.document);
         real_terrain::refresh(&mut self.live.app.world, None);
         real_paths::refresh(&mut self.live.app.world);
+        real_tiles::refresh(&mut self.live.app.world);
         self.live.app.update_transforms();
         let two_d = self.camera.two_d;
         self.camera = EditorCamera::default();
@@ -265,6 +267,7 @@ impl Workspace {
         self.live.follow(&self.document);
         real_terrain::refresh(&mut self.live.app.world, None);
         real_paths::refresh(&mut self.live.app.world);
+        real_tiles::refresh(&mut self.live.app.world);
         self.live.app.update_transforms();
     }
 
@@ -312,6 +315,7 @@ impl Workspace {
         let text = scene.to_ron().map_err(|error| error.to_string())?;
         let materials = self.write_materials(&text)?;
         let grounds = self.write_grounds(&text)?;
+        let levels = self.write_levels(&text)?;
         self.project.write(name, &text)?;
 
         // What is in a file now is no unsaved change of the scene any more,
@@ -327,6 +331,12 @@ impl Workspace {
             for document in self.waiting() {
                 document.grounds.insert(name.clone(), ground.clone());
             }
+        }
+        let own = self.document.levels.clone();
+        for document in self.waiting() {
+            levels
+                .iter()
+                .for_each(|name| document.levels.take(name, &own));
         }
         let world = &mut self.live.app.world;
         let mut prefabs = world.resource_mut::<Prefabs>();

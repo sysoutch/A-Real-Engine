@@ -13,8 +13,11 @@ Decided by the owner on 2026-12-25. The release waits for all of these (numbers 
 - [ ] New objects from code instead of the models of Hunyuan3D, in the presets and all games, with toppings to choose for platforms (214)
 - [ ] Visual scripting (185)
 - [x] Clean-up of models: inner faces, welding, fewer draw calls (220)
+- [ ] 2D images and pixel art of the games taken anew from the new objects (223)
+- [ ] "Turn into 2D" for any object of a scene, smooth or as pixel art (224)
+- [ ] "New model" leads from words or a picture to a model that the assistant builds from code; URage Now comes last (218, after 214)
 - [x] Updates from within the editor (204)
-- [ ] Tilemaps (199) and pathfinding (200): finished, being merged
+- [x] Tilemaps (199) and pathfinding (200)
 - [ ] The six games back on the website, new pictures and clips (221), all tests, release notes
 
 After it, a small 0.5.1 tries the first real update.
@@ -64,7 +67,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] REND-9 HDR, tone mapping, bloom, anti-aliasing
 - [~] REND-10 Skybox and image-based lighting (skies, clouds, panorama pictures with light from them; HDR pictures and blurred mirror images are missing)
 - [x] REND-11 Frustum culling and transparent sorting
-- [ ] REND-12 Tilemaps
+- [x] REND-12 Tilemaps: layers, edges by neighbors, tiles that move, lamps and shadows, one-way planks, scripts that break walls, see `docs/2d.md` (Taskitty 199)
 - [x] REND-13 2D lights and shadows: lamps, sun and surroundings, soft shadows, normal maps, in stylized and pixel art
 - [ ] REND-14 Debug lines and shapes
 - [x] REND-15 Custom shaders and materials: shader files of the project, see `docs/shaders.md`
@@ -209,7 +212,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] EDIT-8 Asset browser with import and drag into scene
 - [x] EDIT-13 Hub before the editor, with presets for kind, platform, game type, camera and angle
 - [ ] EDIT-9 Console and profiler panels (console done, profiler missing)
-- [ ] EDIT-10 Tilemap, particle and animation editors
+- [~] EDIT-10 Tilemap, particle and animation editors (tilemaps done)
 - [x] EDIT-11 Autosave and crash recovery
 - [x] EDIT-14 Modern look: neutral dark colors, large solid colored icons, folders
   and thumbnails for assets, floating tools in the scene, a status bar
@@ -253,7 +256,7 @@ tool.
 - [x] GAME-17 Letters in the world: `Text2d`, with a color for each letter, pictures made of letters, light and shadows. `UiText` has the colors too, and the engine brings a monospace font
 - [x] GAME-14 Ready-made interface parts (29) with six themes, text fields, scrolling and fades
 - [ ] GAME-16 Visual scripting: scripts made by connecting nodes, like Blueprints in Unreal (asked for, needs a design round first; Taskitty 185)
-- [ ] GAME-9 Navigation and pathfinding
+- [x] GAME-9 Navigation and pathfinding (`real_nav`, `docs/walking.md`; Taskitty 200)
 - [x] GAME-10 C# scripts on desktop, same script API as Lua
 - [x] GAME-11 C# hot reload
 - [x] GAME-21 C# scripts written for Unity work as they are (`csharp/unity`, namespace `UnityEngine`)

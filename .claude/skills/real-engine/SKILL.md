@@ -183,6 +183,31 @@ overhangs. Use it when players shall dig, or a flat floor is not enough.
   `save.write("dug", terrain.changes())` and `terrain.restore`.
 - The underside is open: do not let players dig below the lowest meter.
 
+## Figures that find their way
+
+`nav_agent` lets enemies, helpers and crowds walk around walls, up ramps and
+stairs, through doors and past each other. Where they can walk comes from
+everything solid by itself, also after digging, melting and opening doors.
+Never write your own search for ways, and do not move enemies straight at the
+player.
+
+- With `follow`, they walk after an object without a script. Otherwise
+  `entity:walk_to(player)` or `entity:walk_to(place)` once, not every frame.
+  `on_arrive()` is called at the goal.
+- `nav_show` shows the ground in blue: look at it when somebody gets stuck.
+  `nav_path` says whether a place can be reached, so test levels with it: is
+  the key, the exit, every room within reach?
+- Give figures that are alike the same radius, height, step and slope. Each
+  other size costs ground of its own.
+- Enemies that wander: `nav.random(home, 8)`. To put somebody on the ground:
+  `nav.nearest(place)`. Whether one can walk straight there:
+  `nav.ray(from, to) == nil`.
+- Gaps, ledges and ladders need `nav_link`, with both ends on blue ground.
+- A curtain gets `NavObstacle` with `blocks: Nothing`, a fan or a lift that
+  always moves `blocks: Avoid`.
+- In 2D this is for games seen from above. In a jump and run, let enemies walk
+  to and fro between two places.
+
 ## Rock that melts
 
 `melt_make` lets objects melt, `melt_weapon` puts one of four weapons for it
@@ -286,6 +311,8 @@ not in the world. They have no `position` of the world.
   body, a script or another component stay objects of their own, and the original
   is kept. Copies of one mesh are drawn together already: clean one, do not join
   all. `closed: true` is for 3D printing, melting and other programs.
+- Ground, walls and platforms of a level from the side or from above are tiles, not many
+  sprites. See the next part.
 - `Shadow2d` stops the light. Without `size` it is as large as the sprite.
 - `Text2d` is text in the world, and pictures made of letters (ASCII art), with the
   kinds "Text (2D)" and "Letter picture". For pictures set `font` to `monospace`
@@ -296,6 +323,26 @@ not in the world. They have no `position` of the world.
   letters in view are drawn. The game `games/glyph_mine` is made this way.
 - The engine pairs images by name: `x_normal.png` shapes the light on `x.png`,
   and `x_pixel.png` is shown after `style.set("pixel art")`.
+
+## 2D levels painted with tiles
+
+- `tilemap_make` makes one, with a meadow of grass, stone, slopes, planks, water and
+  plants if you name no `tileset`. The preset "Jump and run" in 2D has one already.
+- `tilemap_paint` with `do: rows` paints a level as a picture of text. Look at it with
+  `view_picture`, then add details with `fill`, `line` and `erase`. Ask `tilemap_get`
+  before you change a map that somebody painted, and where things stand on it.
+- A tile fills from its column to the next one: ground in row -1 has its top at row 0,
+  which is y 0 if the map is at 0 and its tiles are 1 m.
+- Grass, stone, planks and walls choose their edges by themselves. Paint them as whole areas.
+- "slope" goes up to the right, "slope, mirrored" up to the left. Put grass below slopes
+  and next to them. For longer ones, "slope low" and then "slope high".
+- Paint plants, signs and dark walls on "Behind", and water or grass that covers the
+  player on "In front". Solid tiles belong on "Ground".
+- Jumps: check with a playing game that every platform can be reached.
+- `tileset_change` names the tiles of an image of the project and says what they do.
+- Scripts break walls with `tiles.remove(place, radius)`, ask with `tiles.get` and
+  `tiles.is_solid`, find painted things with `tiles.find("crystal")`, and keep changes
+  with `tiles.changes` and `tiles.restore`.
 
 ## Materials and the look
 
@@ -318,6 +365,26 @@ not in the world. They have no `position` of the world.
   stars, northern lights and a panorama image.
 - `environment_get` and `environment_set` are for the sky, fog, shadows,
   ambient occlusion, reflections and the look of the finished picture.
+
+## Fast on every computer
+
+- After building something large, start the game, let it run for some seconds and call
+  `game_status`: pictures a second, the longest one, the time for scripts and physics, draw
+  calls, triangles and memory. Tell the user if it got slow, and why.
+- `quality_set` shows the scene and the game as a weaker computer would, from `lowest` to
+  `ultra`, or sets single parts such as `shadows` and `water`. Look at a level once on `low`:
+  it still has to be readable. Set it back afterwards. It is not saved with the project.
+- Players choose for themselves. Give a game a settings menu with `quality.set("low")`,
+  `quality.set_part("shadows", "off")`, `quality.textures("half")` and `quality.auto(true)`,
+  which makes the picture cheaper by itself while a game is slow.
+- The engine does by itself: simpler versions of models far away, leaving out what is behind
+  something else or outside of the picture, drawing equal things together, and keeping the
+  shadows of things that stand still. Do not write scripts for that.
+- What helps: the same model and material many times instead of many different ones, `destroy`
+  for what is no longer needed, such as bullets, and no searching for objects in every frame:
+  find them once in `start`.
+- A model `tree_low.glb` next to `tree.glb` is its version for the low-poly style
+  (`style.set("low poly")`), with the same number of parts.
 
 ## Shader files
 
@@ -406,6 +473,12 @@ the next, `water.height` tells where the water's surface is, for boats, and
 the first scene shows is loaded before the game starts. `scene.load` goes on with
 the old scene until the new one is loaded, so nothing after it may expect the new
 scene at once.
+
+What is there, so that you do not build it anew: `audio.play` and `audio.music` for sounds,
+`audio.set_volume` for a settings menu, `physics.raycast`, `physics.near` and `physics.sweep` to
+find things, `camera.ray` and `camera.mouse` for what is under the mouse, `particles.play` for
+fire, smoke, sparks and explosions, `time.set_speed` for slow motion and pause, `input.lock_mouse` to look
+around, `nav.path` and `walk_to` for figures that find their way, and `quality.set` for slow computers.
 
 Move platforms and lifts in `fixed_update`, with a kinematic Rigid Body. What stands on
 them goes along by itself, so never write code for that into the player's script.
