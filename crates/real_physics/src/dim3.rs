@@ -78,6 +78,7 @@ fn turn_about(turn: Rotation, up: Vec3) -> Quat {
 /// kinematic ground that the character bumps into, but by how it moved in the
 /// step before, and gets stuck on it. Here it is already where it will be, so if
 /// there is some, Rapier does not get to know what kinds of bodies there are.
+#[allow(clippy::too_many_arguments)]
 fn walk(
     settings: &KinematicCharacterController,
     queries: &QueryPipeline,

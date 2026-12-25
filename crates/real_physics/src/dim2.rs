@@ -78,6 +78,7 @@ fn turn_about(_: Rotation, _: Vec3) -> Quat {
 }
 
 /// Moves a character and returns the distance covered.
+#[allow(clippy::too_many_arguments)]
 fn walk(
     settings: &KinematicCharacterController,
     queries: &QueryPipeline,

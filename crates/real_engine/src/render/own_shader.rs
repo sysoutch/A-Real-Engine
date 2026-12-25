@@ -832,6 +832,12 @@ fn vertex(point: Point) -> Point {
 }
 ";
 
+    /// It cannot say how many sizes an image has, and the game stays black.
+    #[test]
+    fn webgl_is_not_asked_for_what_it_lacks() {
+        assert!(!include_str!("shader.wgsl").contains("textureNumLevels"));
+    }
+
     /// Graphics cards may read more, so only a browser would notice.
     #[test]
     fn webgl_has_room_for_all_images() {

@@ -59,6 +59,8 @@
 | Scripts from Unity | A layer in the namespace `UnityEngine` inside the engine's own library, written from scratch. Only files that say `using UnityEngine;` see it. What is missing stays as a name whose error says what to write instead | No package to install, and scripts without that line do not change. A script that compiles and does nothing would be worse than an error |
 | Forward in scripts from Unity | Unity is left-handed with forward +Z, the engine right-handed with forward -Z. The layer mirrors Z wherever a script reads or writes: places and directions (x, y, -z), turns (-x, -y, z), sizes not | Both kinds of numbers stay right in their own world: `transform.forward` is where a model faces, and no script needs a changed sign. Not mirroring would have made every model walk backwards |
 | Ground to dig in | Our own volume of densities with surface nets, in blocks | Heights alone cannot have caves or arches. Surface nets give smooth ground with few triangles and need no tables. No new library was needed |
+| Tilemaps | Maps are text with a sign per tile. Blocks of 64 by 64 tiles are one rectangle each, and the graphics card looks up the tiles | Good to read and compare in git. No lines between tiles at any zoom, few draw calls, and changing a tile sends one small image |
+| Edges of tiles | By neighbors, best from 5 cells that are cut into quarters; also 16 or 47 cells | The least to draw for people who make their own tiles |
 
 ## Conventions
 

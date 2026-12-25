@@ -4295,7 +4295,8 @@ fn fs_tiles(in: Varyings) -> @location(0) vec4<f32> {
         // Every tile chooses for itself how small its picture is, and keeps
         // away from its edge, behind which another one begins.
         let steps = max(length(step_x * size), length(step_y * size));
-        let most = min(log2(min(size.x, size.y)), f32(textureNumLevels(color_texture)) - 1.0);
+        // WebGL cannot say how many sizes there are, but smooth images have all.
+        let most = log2(min(size.x, size.y));
         level = clamp(log2(max(steps, 0.0001)) - 0.4, 0.0, max(most, 0.0));
         let edge = min(vec2<f32>(0.5 * exp2(ceil(level))) / size, vec2<f32>(0.5));
         on = clamp(on, edge, 1.0 - edge);

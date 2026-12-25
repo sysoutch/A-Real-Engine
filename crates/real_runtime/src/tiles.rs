@@ -74,6 +74,7 @@ fn register(registry: &mut Registry) {
 }
 
 /// Collisions follow whatever scripts change.
+#[allow(clippy::type_complexity)]
 fn make_solid(
     mut commands: Commands,
     changed: Query<(Entity, &TilePart, Has<Collider>, Option<&More>), Changed<TilePart>>,

@@ -295,7 +295,7 @@ Says how large ground made of volume is, and shows a map of its heights with mar
 
 Makes a level painted with tiles, for 2D games: an object with a Tilemap, and a file for its tiles in levels/. Solid tiles are one collider without seams. Without a `tileset` it gets the meadow of the engine, with grass, stone, slopes, planks, water and more. Paint it with tilemap_paint. Use it for the ground, walls and platforms of 2D levels instead of many sprites.
 
-- `layers`: Behind (depth -0.5), Ground (0, solid) and In front (0.5) if left out.
+- `layers`: Behind (depth -0.5), Ground (0, solid) and In front (1) if left out.
 - `name`: Of the object.
 - `parent`: The object to put it inside of: a number or a name.
 - `position`: Where the left lower corner of column 0, row 0 is.
@@ -323,7 +323,7 @@ Says where the tiles of a Tilemap are in the world, which layers and which tiles
 Changes a layer of a Tilemap, or adds one if none has this name. With `tileset`, the whole map uses other tiles.
 
 - `color`: Multiplied with the pictures. Darker for what is behind.
-- `depth`: Higher ones are in front. Figures are usually at 0.
+- `depth`: Higher ones are in front. The figures of 2D presets are at 0.5.
 - `layer`
 - `name`: Another name for it.
 - `object`: Needed only if there is more than one: its number or name.
