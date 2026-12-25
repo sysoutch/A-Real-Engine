@@ -179,5 +179,7 @@ cargo fmt --check
   `website/download/latest.json`,
   which tells editors that a newer version is out, with its checksum and the first points of the
   release notes (keep those under 160 letters); then deploy. The download button finds
-  the newest setup by itself when it is clicked (`js/site.js`).
+  the newest setup by itself when it is clicked (`js/site.js`). The same command puts the notes of a new release into
+  `CHANGELOG.md`, from which it makes the page `changelog/` and `changelog.md`. What agents read first is
+  `website/agents.md` (written by hand) and `llms.md`.
 - Website: the "website" server in `.claude/launch.json`, port 8090.

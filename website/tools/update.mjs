@@ -1,7 +1,7 @@
 // Makes the parts of the website that come from elsewhere: the guides from
 // docs/, the scripts shown on the first page, the foot of every page, the
 // styles from tools/scss, and what search engines and assistants read: the
-// sitemap, llms.txt and a Markdown copy of every guide.
+// sitemap, llms.md, the changelog and a Markdown copy of every guide.
 //   node website/tools/update.mjs
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync as write } from "node:fs";
@@ -316,6 +316,7 @@ const footer = (root) => `<div class="edge gems" aria-hidden="true"></div>
       <nav aria-label="Guides">
         <p class="label">Guides</p>
 ${pages.map(([id, name]) => `        <a href="${root}docs/${id}.html">${name}</a>`).join("\n")}
+        <a href="${root}changelog/">What is new</a>
       </nav>
       <a class="maker" href="https://urage.net/">
         <img src="${root}img/urage-small.webp" width="72" height="72" alt="">
@@ -453,7 +454,7 @@ async function newestRelease() {
     const setup = found.assets.find((asset) => /^a-real-engine-[\d.]+-setup\.exe$/.test(asset.name));
     const version = found.tag_name.replace(/^v/, "");
     if (!setup || !/^\d+(\.\d+)*$/.test(version)) throw new Error("the newest release has no setup");
-    return { version, bytes: setup.size, sha256: await hashOf(found, setup), news: newsIn(found.body ?? "") };
+    return { version, bytes: setup.size, sha256: await hashOf(found, setup), news: newsIn(found.body ?? ""), day: found.published_at.slice(0, 10), notes: found.body ?? "" };
   } catch (error) {
     console.error(`The download button was left as it was: ${error.message}`);
     return null;
@@ -461,14 +462,26 @@ async function newestRelease() {
 }
 const release = await newestRelease();
 if (release) {
+  const { day, notes, ...latest } = release;
   mkdirSync(join(site, "download"), { recursive: true });
-  writeFileSync(join(site, "download", "latest.json"), JSON.stringify(release, null, 2) + "\n");
+  writeFileSync(join(site, "download", "latest.json"), JSON.stringify(latest, null, 2) + "\n");
+  addToChangelog(latest.version, day, notes);
+}
+
+/** Puts a new release on top of CHANGELOG.md, with its notes. One that is there already stays as it is. */
+function addToChangelog(version, day, notes) {
+  const path = join(repository, "CHANGELOG.md");
+  const text = read(path);
+  if (text.includes(`\n## ${version}\n`)) return;
+  const changes = notes.replaceAll("\r\n", "\n").split(/^(?:## Installing|\*\*Full Changelog)/m)[0]
+    .replace(/^## What is new.*\n/m, "").replace(/^\*\*([^*\n]+)\*\*\n(?=- )/gm, "### $1\n\n").trim();
+  const entry = `## ${version}\n\nReleased on ${day}.\n\n${changes}\n\n`;
+  writeFileSync(path, text.replace(/^(?=## )/m, () => entry));
 }
 
 // The setup that the pages lead to. A click asks GitHub for the newest one
 // (js/site.js), and this is what it gets if GitHub does not answer. So no page names
 // a version or size, which could be old.
-const releasesPage = "https://github.com/sysoutch/A-Real-Engine/releases/latest";
 const known = JSON.parse(read(site, "download", "latest.json")).version;
 const setup = `https://github.com/sysoutch/A-Real-Engine/releases/download/v${known}/a-real-engine-${known}-setup.exe`;
 const setupButton = `<a class="button" data-setup href="${setup}"><span class="icon windows" aria-hidden="true"></span>Download for Windows</a>`;
@@ -533,6 +546,35 @@ writeFileSync(
 const markdownOf = (id) => read(repository, "docs", `${id}.md`).replaceAll("](../website/", "](../");
 for (const [id] of pages) writeFileSync(join(site, "docs", `${id}.md`), markdownOf(id));
 
+// What is new in each version, for people and as Markdown. The page looks like a guide.
+const changelog = read(repository, "CHANGELOG.md");
+writeFileSync(join(site, "changelog.md"), changelog);
+{
+  const path = "changelog/";
+  const title = "What is new – A Real Engine";
+  const description = "What changed in each version of A Real Engine, the free game engine for 2D and 3D, with the newest one first.";
+  // Headings such as "Editor" come back in several versions, so their addresses begin with the version.
+  let version = "";
+  const body = convert(changelog.replace("# Changelog", "# What is new")).replace(/<h([23]) id="([^"]*)">/g, (_, level, id) => {
+    if (level === "2") version = id;
+    return `<h${level} id="${level === "2" ? id : `${version}-${id}`}">`;
+  });
+  const head = `<title>${title}</title>
+<meta name="description" content="${description}">
+<link rel="canonical" href="${home}${path}">
+${share(title, description, path)}
+<link rel="alternate" type="text/markdown" href="../changelog.md">
+`;
+  const made = page("", "What is new", body)
+    .replace(/<title>[\s\S]*?(?=<link rel="icon")/, () => head)
+    .replace('class="docs-page all-guides"', 'class="docs-page"')
+    .replace("Change the file in docs/ instead.", "Change CHANGELOG.md instead.")
+    .replace('<a href="./">Docs</a>', '<a href="../docs/">Docs</a>')
+    .replace(/<aside[\s\S]*?<\/aside>/, (aside) => aside.replaceAll('href="', 'href="../docs/'));
+  mkdirSync(join(site, path), { recursive: true });
+  writeFileSync(join(site, path, "index.html"), made);
+}
+
 // Games that are off the website for now, see `away` in play/play.js.
 const playing = read(join(site, "play/play.js"));
 const away = [...playing.matchAll(/\n  (\w+): \{ away: true,/g)].map(([, id]) => id);
@@ -547,13 +589,15 @@ const online = [...playing.matchAll(/\n  (\w+): \{ name: /g)].map(([, id]) => id
 }
 
 const summary = `A free, open source game engine for 2D and 3D games. It has an editor for Windows, scripts in Lua, JavaScript, TypeScript or C# or made of nodes without code, and games that run on Windows and in browsers (WebGPU or WebGL2). It is written in Rust under the MIT license. An AI assistant can build and play games in the open editor through its MCP server.`;
-writeFileSync(join(site, "llms.txt"), `# A Real Engine
+writeFileSync(join(site, "llms.md"), `# A Real Engine
 
 > ${summary}
 
 - Website: ${home}
 - Source code: https://github.com/sysoutch/A-Real-Engine
 - Games to try in a browser: ${online.map((id) => `${home}play/${id}/`).join(", ")}
+- [For AI agents](${home}agents.md): how to work in the editor through its MCP server
+- [Changelog](${home}changelog.md): what is new in each version
 - The engine is young. Android, Linux, macOS and iOS are planned and do not work yet. C# scripts do not run in browsers yet; Lua does.
 
 ## Guides
@@ -562,10 +606,10 @@ ${pages.map(([id, title]) => `- [${title}](${home}docs/${id}.md): ${abouts[id]}`
 
 ## Optional
 
-- [All guides in one file](${home}llms-full.txt)
+- [All guides in one file](${home}llms-full.md)
 - [License](${home}license.txt)
 `);
-writeFileSync(join(site, "llms-full.txt"), [`# A Real Engine\n\n> ${summary}\n`, ...pages.map(([id]) =>
+writeFileSync(join(site, "llms-full.md"), [`# A Real Engine\n\n> ${summary}\n`, ...pages.map(([id]) =>
   markdownOf(id).replaceAll("](../", `](${home}`).replace(/\]\(([\w-]+\.md(?:#[\w-]+)?)\)/g, `](${home}docs/$1)`))].join("\n---\n\n"));
 
 // The styles are written in tools/scss and built into the one file that the
@@ -677,12 +721,12 @@ writeFileSync(
     .replace(/<!-- download first -->[\s\S]*?<!-- end download first -->/, `<!-- download first -->
       ${setupButton}
       <!-- end download first -->`)
-    .replace(/<!-- setup -->[\s\S]*?<!-- end setup -->/, `<!-- setup -->The newest version, for Windows 10 and 11. <a href="${releasesPage}">What is new</a><!-- end setup -->`)
+    .replace(/<!-- setup -->[\s\S]*?<!-- end setup -->/, `<!-- setup -->The newest version, for Windows 10 and 11. <a href="changelog/">What is new</a><!-- end setup -->`)
     .replace(/<!-- download -->[\s\S]*?<!-- end download -->/, `<!-- download -->
       <p class="actions">
         ${setupButton}
       </p>
-      <p class="note">The <a href="${releasesPage}">newest version</a>, for Windows 10 and 11. Installs for you alone, without an administrator.</p>
+      <p class="note">The <a href="changelog/">newest version</a>, for Windows 10 and 11. Installs for you alone, without an administrator.</p>
       <!-- end download -->`)
     .replace(/<!-- share -->[\s\S]*?<!-- end share -->/, (all) => {
       const page = read(first);
@@ -779,6 +823,7 @@ for (const [old, now] of [["vehicle_maker", "car_maker"]]) {
 const places = [
   ["", ["website/index.html", "website/img", "website/clips"]],
   ["docs/", ["docs"]],
+  ["changelog/", ["CHANGELOG.md"]],
   ...pages.map(([id]) => [`docs/${id}.html`, [`docs/${id}.md`]]),
   ["play/", ["website/play/index.html"]],
   ...online.map((id) => [`play/${id}/`, [`website/play/${id}`, `website/img/share/${id}.jpg`]]),

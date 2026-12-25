@@ -48,7 +48,7 @@ Conversations with Claude do not come along. What it needs to know is in
   (WebGPU does not work without it).
 - Point the domain's A record (and AAAA for IPv6) to the server, also for `www`.
 - Open to search engines and assistants since the settings of 2026-12-23.
-  `update.mjs` writes `sitemap.xml`, `llms.txt`, `llms-full.txt` and a Markdown
+  `update.mjs` writes `sitemap.xml`, `llms.md`, `llms-full.md`, `changelog.md` and a Markdown
   copy of each guide. The sitemap is submitted by hand, once, in Google Search
   Console and Bing Webmaster Tools.
 - Still missing: where the code will be public, and a contact for the page.

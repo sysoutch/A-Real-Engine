@@ -1,5 +1,6 @@
 # Everybody is welcome: search engines, and assistants that answer questions or
-# learn from pages. A short overview for them is in /llms.txt.
+# learn from pages. A short overview for them is in /llms.md, and how to work
+# with the engine in /agents.md.
 User-agent: *
 Allow: /
 

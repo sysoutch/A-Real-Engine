@@ -5,6 +5,10 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-25
 
+- The website has a changelog (Taskitty 237): `CHANGELOG.md` with all versions, as the page `changelog/` and as `changelog.md`. `update.mjs` adds each new
+  release from its notes on GitHub. What AIs read is Markdown now: `llms.md` and `llms-full.md` instead of `.txt`, and a new `agents.md` (238) that says how
+  to work with the engine. The old addresses lead to the new ones once nginx has its new settings (`deploy.ps1 -Setup`). Checked: the page wide and as on a
+  phone, all links on it and in the Markdown files, and how the notes of 0.5.0 will look in it. Not checked: the new nginx settings on the server.
 - The website no longer says how many of something there are (Taskitty 235): front page, guides, summaries and descriptions of pictures. Limits, settings and steps
   that a reader needs stay in the guides, and so do download sizes. The clips have no such words in them. Checked: three changed parts of the front page, wide and as on a phone.
 - The website's download buttons find the newest setup by themselves (Taskitty 233): a click asks GitHub which one that is (`js/site.js`), and without an
