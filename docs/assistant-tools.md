@@ -239,6 +239,49 @@ Changes single settings of an object's particle effect, and leaves the others al
 - `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
 - `set`: Settings by name, as particles_get shows them, for example {"rate": 60, "lifetime": [0.5, 1.2], "gravity": [0, 2, 0], "shape": "Cone(angle: 0.3, radius: 0.2)", "color": [[0, [1, 0.6, 0.2, 1]], [1, [1, 0, 0, 0]]]}.
 
+## nav_agent
+
+Lets objects find their way around walls, up ramps and stairs, through doors, and past each other: enemies, helpers, crowds. Gives them the component NavAgent or changes it. With `follow` they walk after an object at once and without a script; otherwise scripts send them with walk_to. Where they can walk comes from everything solid by itself, and is worked out again where something changes. Not for 2D games seen from the side.
+
+- `acceleration`
+- `avoid`: Whether it steps aside for others.
+- `follow`: The name of the object to walk after. Empty for none.
+- `height`: How low ceilings may be, in meters.
+- `objects`, needed: Numbers or names.
+- `radius`: How much room it needs to each side, in meters. 0.4 for a new one.
+- `slope`: The steepest slope it walks up, in degrees.
+- `speed`: In meters per second. 3.5 for a new one.
+- `step`: The highest step it walks up, in meters.
+- `stop_distance`: How far before the goal it stops, in meters. 0.2 for a new one.
+- `turning`: How quickly it turns to where it walks, in degrees per second. 0 leaves its rotation alone, as in 2D.
+
+## nav_link
+
+Leads figures with a NavAgent where there is no ground between: over a gap, down from a ledge, up a ladder. Both ends have to be on ground where they can stand. Agents take it by themselves when it is the shorter way.
+
+- `both_ways`: false: only from the beginning to the end, for jumping down. true if left out.
+- `cost`: How many meters longer it counts than it is. More makes agents walk around if they can.
+- `from`, needed: Where it begins, on the ground.
+- `height`: How high a jump goes above its higher end, in meters.
+- `kind`: In an arc, straight up like on a ladder, or straight ahead. jump if left out. One of: jump, climb, walk.
+- `name`
+- `to`, needed: Where it ends, on the ground.
+
+## nav_show
+
+Shows in the scene view where figures can walk, as a blue layer with lines around it, together with links and the ways of agents, and says how much ground that is. Look at it with view_picture when an agent does not get somewhere. Also while the game runs.
+
+- `agent`: For a figure of its size: a number or a name. That of the first agent if left out.
+- `on`: false hides it. true if left out.
+
+## nav_path
+
+Asks for the way between two places: whether there is one, how long it is and around which corners it goes. The scene view shows it. For testing a level: is the key within reach, does the door block the way. Also while the game runs.
+
+- `agent`: For a figure of its size: a number or a name. That of the first agent if left out.
+- `from`, needed: An object, by number or name, or a place [x, y, z].
+- `to`, needed: An object, by number or name, or a place [x, y, z].
+
 ## melt_make
 
 Lets objects with a mesh melt: hit by a weapon from melt_weapon, or by the script functions melt.heat and melt.blast, they glow, run down and get holes that one can see and fall through, and cool down to scorched glass. For rocks, walls, pillars, floors and closed models up to about 10 meters. Costs nothing until something is hot. For a new rock, use objects_create with the kind Meltable rock. For a landscape that is dug, use terrain_make.
@@ -470,7 +513,16 @@ Stops the game. The scene is as it was before.
 
 ## game_status
 
-Says whether the game runs, for how long, and which texts its interface shows right now, such as a score.
+Says whether the game runs, for how long, and which texts its interface shows right now, such as a score. Also how fast it is: pictures a second, the longest one, the time for scripts and physics, draw calls, triangles and memory of the graphics card. Look at that after adding much to a game.
+
+## quality_set
+
+Shows the scene and the running game as a weaker or stronger computer would, and lists every part of the picture with its choices. Changes nothing without arguments. Use it to see whether a level still looks right on low, and how fast it is there. It is a setting of the editor and not saved with the project: players choose their own, with a script and quality.set.
+
+- `auto`: Whether the picture gets cheaper by itself while a game is slow. Turn it off to measure.
+- `level`: One of: lowest, low, medium, high, ultra.
+- `parts`: Parts that do not go with the level, for example {"shadows": "low", "soft edges": "off"}. "auto" lets a part go with the level again.
+- `textures`: How large images on models are. One of: auto, full, half, quarter.
 
 ## game_input
 

@@ -15,8 +15,9 @@ Decided by the owner on 2026-12-25. The release waits for all of these (numbers 
 - [ ] Clean-up of models: inner faces, welding, fewer draw calls (220)
 - [ ] 2D images and pixel art of the games taken anew from the new objects (223)
 - [ ] "Turn into 2D" for any object of a scene, smooth or as pixel art (224)
+- [ ] "New model" leads from words or a picture to a model that the assistant builds from code; URage Now comes last (218, after 214)
 - [x] Updates from within the editor (204)
-- [x] Tilemaps (199) and pathfinding (200): finished, being merged
+- [x] Tilemaps (199) and pathfinding (200)
 - [ ] The six games back on the website, new pictures and clips (221), all tests, release notes
 
 After it, a small 0.5.1 tries the first real update.
@@ -134,6 +135,7 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] ASSET-15 URage Now inside the editor: pictures, models, low-poly versions and sprites, for users and LLMs
 - [x] ASSET-21 Models made with URage Now, each remeshed and with a low-poly version: crate, chest, drum, domino, torch, coin, chaser and its face, both blocks, jetty, rock, leafy trees, hero, figure, kart, bush, ice block (pine and barrel before). `games/tools/fit.py` brings them to their places and gives hero and figure bones and animations. Still made in code on purpose: shore, beach, wall, flowers
 - [x] ASSET-14 2D sprites and sprite animations rendered from 3D models, smooth and in pixel art, with normal maps. In the editor it is a recipe saved in the project (`sprites/x.sprite.ron`): change the model or a value, and the pictures are made again, with a button or by itself. Works without ComfyUI (crate `real_sprites`)
+- [x] ASSET-16 Any object into 2D: "Turn into 2D…" for objects, prefabs and models, smooth and as pixel art, to 1, 4 or 8 sides, with ready-made and own palettes and mixed colors, put in the place of the object if wanted, `play_toward` for scripts, `sprite_set` for assistants
 - [x] ASSET-11 Grass in the scene depth, so it gets corner shade and shore foam too
 - [x] ASSET-12 Water mirrors the scene and bends what lies below it
 - [x] ASSET-15 Two styles for whole games, stylized and low poly, changed while playing
@@ -255,7 +257,7 @@ tool.
 - [x] GAME-17 Letters in the world: `Text2d`, with a color for each letter, pictures made of letters, light and shadows. `UiText` has the colors too, and the engine brings a monospace font
 - [x] GAME-14 Ready-made interface parts (29) with six themes, text fields, scrolling and fades
 - [ ] GAME-16 Visual scripting: scripts made by connecting nodes, like Blueprints in Unreal (asked for, needs a design round first; Taskitty 185)
-- [ ] GAME-9 Navigation and pathfinding
+- [x] GAME-9 Navigation and pathfinding (`real_nav`, `docs/walking.md`; Taskitty 200)
 - [x] GAME-10 C# scripts on desktop, same script API as Lua
 - [x] GAME-11 C# hot reload
 - [x] GAME-21 C# scripts written for Unity work as they are (`csharp/unity`, namespace `UnityEngine`)

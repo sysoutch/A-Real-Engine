@@ -78,6 +78,9 @@ static class Parts
         Shape<CircleCollider2D>("Sphere", true, _ => new { radius = 0.5f }),
         Shape<CapsuleCollider2D>("Capsule", true, _ => new { radius = 0.5f, height = 2f }),
         Shape<PolygonCollider2D>("Convex", true, null),
+        // Unity's agents stop right at their goal.
+        new(typeof(AI.NavMeshAgent), "NavAgent", () => new AI.NavMeshAgent(), null, _ => new { stop_distance = 0f }),
+        new(typeof(AI.NavMeshObstacle), "NavObstacle", () => new AI.NavMeshObstacle(), null, entity => new { blocks = "Avoid", size = Has(entity, "Collider") ? Vector.Zero : Vector.One }),
         new(typeof(Camera), "Camera", () => new Camera()),
         new(typeof(Light), "PointLight", () => new Light()),
         new(typeof(Light), "DirectionalLight", () => new Light()),

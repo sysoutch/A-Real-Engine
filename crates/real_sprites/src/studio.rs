@@ -461,6 +461,12 @@ impl Subject {
                     include(place.transform_point3(corner.extend(0.0)));
                 }
             }
+            if let Some(tiles) = world.get::<TileBlock>(entity) {
+                let (low, high) = (tiles.low.as_vec2(), tiles.high.as_vec2());
+                for corner in [low, high, low.with_x(high.x), low.with_y(high.y)] {
+                    include(place.transform_point3((corner * tiles.size).extend(0.0)));
+                }
+            }
             let shown = world.get::<MeshRenderer>(entity);
             let Some(mesh) = shown.and_then(|shown| meshes.get(shown.mesh)) else {
                 continue;

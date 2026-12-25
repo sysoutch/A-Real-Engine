@@ -185,21 +185,21 @@ fn lamps(robot: &mut Robot, folder: &Path) -> Done {
         ("Painted box", -2.9),
         ("Loaded crate", -1.0),
         ("Tree", 1.6),
-        ("Ship", 40.0),
+        ("Ship", 80.0),
     ];
     let mut objects = vec![
         json!({ "kind": "Sprite", "name": "Wall", "position": [0, 0, -5], "components": {
-            "Sprite": "(size: (60, 40), color: (0.10, 0.12, 0.16, 1.0))" }}),
+            "Sprite": "(size: (300, 120), color: (0.10, 0.12, 0.16, 1.0))" }}),
         json!({ "kind": "Surroundings (2D)", "name": "Night", "components": {
             "Light2d": "(kind: Surroundings, color: (0.10, 0.12, 0.20))" }}),
         json!({ "kind": "Lamp (2D)", "name": "Lamp", "position": [0, 0, 1], "components": {
             "Light2d": "(color: (1.0, 0.8, 0.55), intensity: 2.0, range: 9.0)" }}),
         json!({ "kind": "Lamp (2D)", "name": "Lamp below", "position": [0, 0, 1], "components": {
             "Light2d": "(color: (1.0, 0.8, 0.55), intensity: 2.0, range: 9.0)" }}),
-        json!({ "kind": "Sprite", "name": "Line", "position": [0, 0.98, -1], "components": {
-            "Sprite": "(size: (60, 0.04), unlit: true)" }}),
-        json!({ "kind": "Sprite", "name": "Line", "position": [0, -5.02, -1], "components": {
-            "Sprite": "(size: (60, 0.04), unlit: true)" }}),
+        json!({ "kind": "Sprite", "name": "Line", "position": [0, -0.02, -1], "components": {
+            "Sprite": "(size: (300, 0.04), unlit: true)" }}),
+        json!({ "kind": "Sprite", "name": "Line", "position": [0, -6.02, -1], "components": {
+            "Sprite": "(size: (300, 0.04), unlit: true)" }}),
     ];
     for (name, x) in all {
         let file = format!("2d {}", name.to_lowercase());
@@ -217,9 +217,22 @@ fn lamps(robot: &mut Robot, folder: &Path) -> Done {
         // Pixel art is the same prefab with the other image.
         let pixel = format!("sprites/{file} pixel.prefab.ron");
         let text = text.replace(&format!("{file}.png"), &format!("{file}_pixel.png"));
-        robot.workspace().project.write(&pixel, text)?;
+        robot.workspace().project.write(&pixel, text.as_str())?;
         robot.workspace().refresh();
-        for (prefab, y) in [(prefab, 1.0), (pixel, -5.0)] {
+        // Their lowest pixel that can be seen stands on the line. The ship is
+        // so large that its versions are beside each other.
+        let large = name == "Ship";
+        let places = [(prefab, "", x, 0.0), (pixel, "_pixel", x, -6.0)];
+        for (prefab, look, x, y) in places {
+            let (x, y) = match large && y < 0.0 {
+                true => (x + 34.0, 0.0),
+                false => (x, y),
+            };
+            let image = robot
+                .workspace()
+                .project
+                .path(&format!("images/{file}{look}.png"));
+            let y = y + feet(&image, &text)?;
             objects.push(json!({ "name": file, "prefab": prefab, "position": [x, y, 0] }));
         }
     }
@@ -234,21 +247,65 @@ fn lamps(robot: &mut Robot, folder: &Path) -> Done {
     robot.workspace().document.remove(&old);
     tool(robot, "objects_create", json!({ "objects": objects }))?;
     robot.workspace().camera.two_d = true;
-    robot
-        .workspace()
-        .camera
-        .look_at(Vec3::new(-2.0, -2.3, 0.0), 3.4);
     robot.workspace().selection.clear();
     robot.workspace().dialog = None::<Dialog>;
-    for (name, x) in [("left", -9.5), ("middle", 0.0), ("right", 5.0)] {
-        for (lamp, y) in [("Lamp", 3.0), ("Lamp below", -3.0)] {
-            let id = find_by_name(&robot.workspace().document, lamp).ok_or("no lamp")?;
-            robot.workspace().document.edit(id, |node| {
-                node.set_transform(&Transform::from_xyz(x, y, 1.0));
-            });
+    let shots = [
+        (
+            "lamp",
+            Vec3::new(-2.0, -1.6, 0.0),
+            3.6,
+            [-9.5, 0.0, 5.0],
+            1.0,
+        ),
+        (
+            "ship",
+            Vec3::new(97.0, 9.0, 0.0),
+            11.0,
+            [66.0, 97.0, 128.0],
+            5.0,
+        ),
+    ];
+    for (shot, center, radius, places, large) in shots {
+        robot.workspace().camera.look_at(center, radius);
+        for (name, x) in ["left", "middle", "right"].into_iter().zip(places) {
+            for (lamp, y) in [("Lamp", 3.0 * large), ("Lamp below", -3.0)] {
+                let id = find_by_name(&robot.workspace().document, lamp).ok_or("no lamp")?;
+                robot.workspace().document.edit(id, |node| {
+                    let light = format!(
+                        "(color: (1.0, 0.8, 0.55), intensity: 2.0, range: {:.1})",
+                        9.0 * large
+                    );
+                    if let Ok(light) = real_scene::RawValue::from_boxed_ron(light.into()) {
+                        node.components.insert("Light2d".into(), light);
+                    }
+                    node.set_transform(&Transform::from_xyz(x, y, large));
+                });
+            }
+            robot.wait(15);
+            robot.save_picture(&folder.join(format!("{shot}-{name}.png")))?;
         }
-        robot.wait(15);
-        robot.save_picture(&folder.join(format!("lamp-{name}.png")))?;
     }
     Ok(())
+}
+
+/// How far the middle of a sprite is above its lowest pixel that can be seen.
+fn feet(image: &Path, prefab: &str) -> Result<f32, String> {
+    let size = prefab
+        .split("size:(")
+        .nth(1)
+        .and_then(|rest| rest.split([',', ')']).nth(1));
+    let height: f32 = size
+        .and_then(|high| high.trim().parse().ok())
+        .ok_or("no size")?;
+    let image = image::open(image)
+        .map_err(|error| error.to_string())?
+        .into_rgba8();
+    let seen = image
+        .enumerate_pixels()
+        .filter(|(_, _, pixel)| pixel.0[3] > 40);
+    let last = seen
+        .map(|(_, y, _)| y + 1)
+        .max()
+        .ok_or("an empty picture")?;
+    Ok((last as f32 / image.height() as f32 - 0.5) * height)
 }

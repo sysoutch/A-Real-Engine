@@ -53,6 +53,11 @@ for how to write scripts. Arguments in brackets can be left out.
 - `melt.reset([object])`: Makes an object whole and cold again, or everything
 - `melt.target(weapon)`: What a weapon that fires hits right now, or nil: a table with `object`, `point`, `normal`, `distance` and `melts`, which is true for something Meltable
 - `melt.temperature(place)`: How hot a Meltable thing is at a place: 0 is cold, rock softens at 1.5, 3 is white hot
+- `nav.nearest(place, [distance], [options])`: The closest place where a figure can stand, at most `distance` (5) meters away, or nil. The options are those of nav.path
+- `nav.path(from, to, [options])`: The way from one place to another around everything solid, or nil if there is no ground close to one of them: a table with `points`, the corners from start to end, `length` in meters, and `complete`, which is false when the way ends as close as one gets. Options say for whom: `agent`, an object with a NavAgent, or `radius`, `height` and `step`. Without them, it is for the first NavAgent of the scene
+- `nav.random(place, [distance], [options])`: Some place that can be reached from another one, at most `distance` (10) meters away, or nil. For figures that wander about. The options are those of nav.path
+- `nav.ray(from, to, [options])`: Walks straight from one place towards another and gives where a wall or an edge stops it, or nil if nothing does. The options are those of nav.path
+- `nav.ready()`: Whether everything is worked out. After changes, that takes a moment, and until then figures walk by what was there before
 - `particles.play(effect, place, [options])`: Shows `"fire"`, `"embers"`, `"smoke"`, `"sparks"`, `"explosion"`, `"snow"`, `"rain"`, `"splash"`, `"magic"`, `"glitter"`, `"confetti"` or `"dust"` once. Options: `scale`
 - `physics.at(place)`: A list of the objects with a collider around a point, for example under the mouse
 - `physics.near(place, radius, [ignore])`: A list of the objects with a collider that reach into a ball or circle
@@ -116,6 +121,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object.air_speed (read only)`: How fast an object with PlanePhysics flies, in meters per second
 - `object.animation (read only)`: The name of the animation or state that is shown, or nil
 - `object.animations (read only)`: A list of the names that `play` knows
+- `object.arrived (read only)`: Whether an object with a NavAgent came to its goal
 - `object.bank (read only)`: How far an object with PlanePhysics leans to the right, in degrees
 - `object.car_speed (read only)`: How fast an object with CarPhysics drives, in meters per second. Below zero when it backs up
 - `object.children (read only)`: A list of the objects that belong to it
@@ -148,6 +154,8 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object.value`: How full a UiBar is, from 0 to 1
 - `object.velocity`: The speed in meters per second along X, Y and Z
 - `object.visible`: Whether an interface element and everything inside is shown
+- `object.walking (read only)`: Whether an object with a NavAgent is on its way to a goal
+- `object.way_left (read only)`: How many meters an object with a NavAgent still has to walk
 - `object.world_position`: The place in the world, whatever its parent is
 - `object.writing`: Whether the player writes in this UiField
 
@@ -164,6 +172,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object:get_shader(name)`: A value of the shader file that the object's material names
 - `object:keep()`: Keeps the object and everything inside when another scene is loaded
 - `object:look_at(place)`: Turns towards a place in the world
+- `object:pause_walking(on)`: Stands still, or walks on to the same goal
 - `object:play(animation, [options])`: Changes to an animation of the object or of what belongs to it. Does nothing if it is playing already. Options: `fade` in seconds, `speed`, `loop` and `restart`
 - `object:play_over(animation, [options])`: Plays an animation on top of the current one, such as waving while walking. Options: `part` (only move this part of the model and what hangs on it), `fade`, `speed` and `loop`
 - `object:play_toward(animation, x, y, [options])`: Changes to the pictures of an animation that look to where the object goes, for sprites made with 4 or 8 sides: `play_toward("run", 1, 0)` plays "run right". With 0, 0 it keeps looking to the same side. The name of a sprite without animations is "". Options: `speed`
@@ -173,10 +182,13 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object:set_force(force)`: Pushes a body all the time, until it is changed
 - `object:set_shader(name, [value])`: Changes a value of the shader file that the object's material names, only for this object and everything inside it: `object:set_shader("fill", 0.5)`. Takes a number, a vector, a list of numbers, or for colors also `"#c2410c"`. Without a value it is as the material says again
 - `object:stop_over()`: Ends what `play_over` started
+- `object:stop_walking()`: Ends what walk_to began, and what its NavAgent follows
 - `object:teleport(place)`: Moves a body somewhere else without touching what is in between, and stops it
 - `object:trigger(value)`: Sets off the rules in AnimationStates that wait for this trigger, for one frame
 - `object:tune(options)`: Changes how the object's AudioSource sounds while it plays. `set` would start it from the beginning. Options: `volume`, `pitch`, `pan`, `paused`, and `restart`, which does start it from the beginning
 - `object:turn(degrees)`: Turns by an angle around its own X, Y and Z
+- `object:walk_state()`: All about an object that walks, or nil without a NavAgent: a table with `walking`, `arrived`, `searching` while its way is worked out, `reachable`, `paused`, `crossing` while it is on a link, `goal`, the place it goes to, `left` in meters, `velocity`, and `points`, the corners that are still ahead
+- `object:walk_to(target, [distance])`: Walks to a place or after an object, around walls and other figures, and stops `distance` meters before it. Then `on_arrive` is called. Uses the object's NavAgent, or gives it one
 
 ## In JavaScript and TypeScript
 
@@ -232,6 +244,11 @@ melt.ray(origin: Vector, direction: Vector, distance?: number | null): { object:
 melt.reset(object?: Entity | null): void
 melt.target(weapon: Entity): { object: Entity | null; point: Vector; normal: Vector; distance: number; melts: boolean } | null
 melt.temperature(place: Vector): number
+nav.nearest(place: Vector, distance?: number | null, options?: { agent?: Entity; radius?: number; height?: number; step?: number }): Vector | null
+nav.path(from: Vector, to: Vector, options?: { agent?: Entity; radius?: number; height?: number; step?: number }): { points: Vector[]; length: number; complete: boolean } | null
+nav.random(place: Vector, distance?: number | null, options?: { agent?: Entity; radius?: number; height?: number; step?: number }): Vector | null
+nav.ray(from: Vector, to: Vector, options?: { agent?: Entity; radius?: number; height?: number; step?: number }): Vector | null
+nav.ready(): boolean
 particles.play(effect: string, place: Vector, options?: { scale?: number }): void
 physics.at(place: Vector): Entity[]
 physics.near(place: Vector, radius: number, ignore?: Entity | null): Entity[]
@@ -293,6 +310,7 @@ object.active: boolean
 object.airSpeed: number // read only
 object.animation: string | null // read only
 object.animations: string[] // read only
+object.arrived: boolean // read only
 object.bank: number // read only
 object.carSpeed: number // read only
 object.children: Entity[] // read only
@@ -325,6 +343,8 @@ object.up: Vector // read only
 object.value: number
 object.velocity: Vector
 object.visible: boolean
+object.walking: boolean // read only
+object.wayLeft: number // read only
 object.worldPosition: Vector
 object.writing: boolean
 
@@ -339,6 +359,7 @@ object.get(component: string): any
 object.getShader(name: string): number | Vector | number[] | null
 object.keep(): void
 object.lookAt(place: Vector): void
+object.pauseWalking(on: boolean): void
 object.play(animation: string, options?: { fade?: number; speed?: number; loop?: boolean; restart?: boolean }): void
 object.playOver(animation: string, options?: { part?: string; fade?: number; speed?: number; loop?: boolean }): void
 object.playToward(animation: string, x: number, y: number, options?: { speed?: number }): void
@@ -348,8 +369,11 @@ object.set(component: string, changes?: Record<string, unknown>): void
 object.setForce(force: Vector): void
 object.setShader(name: string, value?: number | Vector | number[] | string | null): void
 object.stopOver(): void
+object.stopWalking(): void
 object.teleport(place: Vector): void
 object.trigger(value: string): void
 object.tune(options: { volume?: number; pitch?: number; pan?: number; paused?: boolean; restart?: boolean }): void
 object.turn(degrees: Vector): void
+object.walkState(): { walking: boolean; arrived: boolean; searching: boolean; reachable: boolean; paused: boolean; crossing: boolean; goal: Vector | null; left: number; velocity: Vector; points: Vector[] } | null
+object.walkTo(target: Vector | Entity, distance?: number): void
 ```

@@ -1049,7 +1049,7 @@ fn ways_of(made: &Pictures) -> Vec<&'static str> {
         let ways: Vec<&str> = sides.ways().map(|(way, _)| way).collect();
         let mut clips = made.clips.iter().zip(ways.into_iter().cycle());
         !made.clips.is_empty()
-            && made.clips.len() % count == 0
+            && made.clips.len().is_multiple_of(count)
             && clips.all(|(clip, way)| {
                 clip.name
                     .strip_suffix(way)

@@ -302,6 +302,17 @@ impl Workspace {
             widgets::floating(ui, "shown", |ui| {
                 let button = Button::new(icons::GRID_FOUR, "Show the grid");
                 self.grid ^= button.on(self.grid).show(ui).clicked();
+                let hint = match self.walking.ground {
+                    Some((ground, figure)) => format!(
+                        "Where figures can walk: {ground:.0} m² for one that is {:.1} m wide",
+                        figure.radius * 2.0
+                    ),
+                    None => "Show where figures with a NavAgent can walk".into(),
+                };
+                let button = Button::new(icons::PERSON_SIMPLE_HIKE, &hint);
+                let button = button.on(self.walking.shown).show(ui);
+                self.spots.push(("walkable".into(), button.rect));
+                self.walking.shown ^= button.clicked();
                 let hint = "Show how models move while editing";
                 let button = Button::new(icons::PERSON_SIMPLE_RUN, hint);
                 self.animate ^= button.on(self.animate).show(ui).clicked();
@@ -370,6 +381,9 @@ impl Workspace {
             false => &self.selection[..],
         };
         overlay::selection(&mut self.picker, live, boxed, aspect, &mut self.lines);
+        let chosen = selection.iter().filter_map(|&id| live.entity(id));
+        let chosen: Vec<Entity> = chosen.collect();
+        self.walking.lines(live, &chosen, editing, &mut self.lines);
         let icons: Vec<(Entity, Vec3)> = live
             .app
             .world

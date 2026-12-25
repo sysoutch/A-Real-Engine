@@ -5,6 +5,7 @@
 | `real_engine` | App loop, time, input, transforms, assets, renderer |
 | `real_physics` | Rapier 2D and 3D behind shared components |
 | `real_particles` | Emitters; writes `Billboards` every frame |
+| `real_nav` | Where figures can walk, the ways there, and agents that make room for each other. Knows no physics: `real_runtime/src/nav` hands it what is solid |
 | `real_paths` | Paths and roads along a few points, cut out of the ground's own triangles, for both looks |
 | `real_vehicles` | Cars and sailing ships from a few numbers, whose wheels roll and which rock on waves |
 | `real_plants` | Trees and bushes from a few numbers; a component hook grows trunk and crown |
@@ -183,6 +184,12 @@ that games never load. `Studio` has a renderer of its own, which
 `real_editor::sprites::worker` runs on a thread, so the editor never waits. The
 fingerprint of recipe and model tells whether the images are up to date, and
 those of the images whether somebody painted on them (`sprites/files.rs`).
+The source is a model or a prefab. An object of a scene that is neither is
+written as `sprites/x 3D.prefab.ron` (`sprites/source.rs`), which the recipe
+follows, not the object. `real_sprites::source` loads such a prefab with all it
+names and leaves out what no picture shows: new components of that kind go into
+its list `LEFT_OUT`. An export leaves out what only recipes use
+(`sprites/export.rs`).
 
 Models from URage Now: `real_editor::urage` speaks HTTP with that program, on
 this computer only (`http.rs`). `work.rs` does the four steps on a thread, one

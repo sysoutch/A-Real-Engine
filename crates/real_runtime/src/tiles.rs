@@ -330,6 +330,45 @@ mod tests {
     }
 
     #[test]
+    fn ways_lead_around_tiles_and_through_gaps() {
+        let (mut app, figure) = game("a.lua", "");
+        app.world.despawn(figure);
+        app.world.spawn((
+            real_nav::NavAgent::default(),
+            Dimension::D2,
+            Transform::from_xyz(0.0, 3.0, 0.0),
+        ));
+        let length = |app: &mut App, from: Vec3, to: Vec3| {
+            let ends = [Data::from(from), Data::from(to)];
+            call(app, "nav.path", &ends);
+            for _ in 0..90 {
+                app.tick(1.0 / 60.0);
+            }
+            let Data::Map(way) = call(app, "nav.path", &ends) else {
+                panic!("there is no ground");
+            };
+            assert_eq!(way.get("complete"), Some(&true.into()), "{way:?}");
+            match way.get("length") {
+                Some(Data::Number(length)) => *length,
+                _ => panic!("{way:?}"),
+            }
+        };
+        // The ground goes from -4 to 36, seen from above here.
+        let (above, below) = (Vec3::new(0.5, 2.5, 0.0), Vec3::new(0.5, -1.5, 0.0));
+        let around = length(&mut app, above, below);
+        assert!(around > 9.0 && around < 14.0, "{around}");
+        // Around the slopes, which are one hill from 6 to 8.
+        let (left, right) = (Vec3::new(4.5, 1.6, 0.0), Vec3::new(9.5, 1.6, 0.0));
+        let over = length(&mut app, left, right);
+        assert!(over > 5.05 && over < 7.0, "{over}");
+        // A gap that is wide enough for it.
+        let (a, b) = (Vec3::new(-0.5, 0.5, 0.0), Vec3::new(1.5, 0.5, 0.0));
+        call(&mut app, "tiles.fill", &[a.into(), b.into(), Data::Nil]);
+        let through = length(&mut app, above, below);
+        assert!((through - 4.0).abs() < 0.05, "{through}");
+    }
+
+    #[test]
     fn figures_jump_through_planks() {
         let (mut app, figure) = game("a.lua", "");
         app.world.get_mut::<Transform>(figure).unwrap().translation = Vec3::new(12.0, 1.6, 0.0);

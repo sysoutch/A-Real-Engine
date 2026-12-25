@@ -4,11 +4,13 @@
 
 use std::path::Path;
 
+use real_engine::glam::IVec2;
 use real_runtime::Project;
 use real_sprites::{
     parts_of, Directions, Dither, Palette, Pictures, Show, Source, SpriteRecipe, Studio, Take,
     AHEAD, WAITING,
 };
+use real_tiles::{Layer, TileMap, Turn};
 
 fn entity(name: &str, more: &str) -> String {
     format!("(name: Some({name:?}), {more}),")
@@ -86,6 +88,21 @@ fn project(folder: &Path) -> Project {
             ),
         ],
     );
+    // A little island of tiles: a row of grass on two rows of bricks.
+    let tiles = Path::new(env!("CARGO_MANIFEST_DIR")).join("../real_editor/templates/tiles");
+    for name in ["meadow.png", "meadow_normal.png", "meadow.tileset.ron"] {
+        let file = format!("tiles/{name}");
+        write(folder, &file, std::fs::read(tiles.join(name)).unwrap());
+    }
+    let mut map = TileMap::new("tiles/meadow.tileset.ron", 1.0);
+    let mut layer = Layer::new("ground", 0.0);
+    for (x, y) in (0..5).flat_map(|x| (0..3).map(move |y| (x, y))) {
+        let name = if y == 2 { "grass" } else { "brick" };
+        layer.set(IVec2::new(x, y), map.cell(name, Turn::default()).unwrap());
+    }
+    map.layers.push(layer);
+    write(folder, "maps/island.tilemap.ron", map.to_ron());
+    one("island", r#""Tilemap": (map: "maps/island.tilemap.ron")"#);
     Project::load(folder).unwrap()
 }
 
@@ -145,6 +162,13 @@ fn objects_become_pictures() {
     let looks = made.smooth.unwrap().colors;
     let middle = looks.get_pixel(looks.width() / 2, looks.height() / 2).0;
     assert!(middle[1] > middle[0] && middle[1] > middle[2], "{middle:?}");
+
+    // Tiles are flat already, and still come out as they are.
+    let made = make(&mut studio, &project, "island", &recipe("island"));
+    assert!((made.own_height - 3.0).abs() < 0.1, "{}", made.own_height);
+    let looks = made.smooth.unwrap().colors;
+    let seen = looks.pixels().filter(|pixel| pixel.0[3] > 200).count();
+    assert!(seen * 10 > (looks.width() * looks.height()) as usize * 8);
 
     let parts = parts_of(&project, "prefabs/stack.prefab.ron");
     assert_eq!(parts.len(), 4, "{parts:?}");

@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pathfinding for enemies, helpers and crowds – A Real Engine</title>
+<meta name="description" content="Enemies and helpers walk around walls, up ramps and through doors, and past each other. A guide to A Real Engine, the free game engine for 2D and 3D.">
+<link rel="canonical" href="https://arealengine.com/docs/walking.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="A Real Engine">
+<meta property="og:title" content="Pathfinding for enemies, helpers and crowds – A Real Engine">
+<meta property="og:description" content="Enemies and helpers walk around walls, up ramps and through doors, and past each other.">
+<meta property="og:url" content="https://arealengine.com/docs/walking.html">
+<meta property="og:image" content="https://arealengine.com/img/share/docs-walking.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Pathfinding for enemies, helpers and crowds, next to a picture from this guide.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Pathfinding for enemies, helpers and crowds – A Real Engine">
+<meta name="twitter:description" content="Enemies and helpers walk around walls, up ramps and through doors, and past each other.">
+<meta name="twitter:image" content="https://arealengine.com/img/share/docs-walking.jpg">
+<link rel="alternate" type="text/markdown" href="walking.md">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"A Real Engine","item":"https://arealengine.com/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://arealengine.com/docs/"},{"@type":"ListItem","position":3,"name":"Figures that find their way","item":"https://arealengine.com/docs/walking.html"}]},{"@type":"TechArticle","headline":"Pathfinding for enemies, helpers and crowds","description":"Enemies and helpers walk around walls, up ramps and through doors, and past each other.","url":"https://arealengine.com/docs/walking.html","inLanguage":"en","dateModified":"2026-12-25","image":["https://arealengine.com/clips/docs/crowd.webp","https://arealengine.com/img/docs/walkable.webp"],"author":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"publisher":{"@type":"Organization","@id":"https://arealengine.com/#maker","name":"URage","url":"https://urage.net/","logo":"https://arealengine.com/img/urage.webp"},"about":{"@type":"SoftwareApplication","@id":"https://arealengine.com/#engine","name":"A Real Engine"}}]}</script>
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="icon" href="../img/favicon.svg" sizes="any" type="image/svg+xml">
+<link rel="icon" href="../img/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="../img/icon-180.png">
+<link rel="stylesheet" href="../css/site.css">
+<script src="../js/site.js" defer></script>
+<script src="../js/motion.js" defer></script>
+</head>
+<body class="docs-page">
+<!-- Made by tools/update.mjs. Change the file in docs/ instead. -->
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <a class="name" href="../"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g fill="none" stroke-width="0.8"><path d="M42.93,16.89 46.05,9.55" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M13.38,14.73 16.28,21.05" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M15.71,20.65 29.96,22.01" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M29.19,22.12 43.46,16.37" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M42.82,16.22 54.3,28.92" style="stroke:hsl(calc(var(--gem-hue, 44) - 7) 85% 50%)"/><path d="M9.08,35.9 16.28,20.33" style="stroke:hsl(calc(var(--gem-hue, 44) - 0) 94% 85%)"/><path d="M9.77,37.1 32.17,39.23" style="stroke:hsl(calc(var(--gem-hue, 44) - 2) 89% 67%)"/><path d="M31.82,39.59 29.51,21.57" style="stroke:hsl(calc(var(--gem-hue, 44) - 2) 89% 67%)"/><path d="M31.4,39.34 53.99,30.26" style="stroke:hsl(calc(var(--gem-hue, 44) - 4) 87% 59%)"/><path d="M39.27,59.05 31.63,38.82" style="stroke:hsl(calc(var(--gem-hue, 44) - 9) 82% 41%)"/></g><polygon points="43.09,16.52 46.52,8.45 37.26,3.83 22.28,6.14 12.88,13.64 16.11,20.69 29.56,21.97" style="fill:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><polygon points="43.09,16.52 55.1,29.81 61,15.89 46.52,8.45" style="fill:hsl(calc(var(--gem-hue, 44) - 7) 85% 50%)"/><polygon points="12.88,13.64 3,24.84 8.58,36.99 16.11,20.69" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 94% 85%)"/><polygon points="16.11,20.69 8.58,36.99 31.77,39.19 29.56,21.97" style="fill:hsl(calc(var(--gem-hue, 44) - 2) 89% 67%)"/><polygon points="29.56,21.97 31.77,39.19 55.1,29.81 43.09,16.52" style="fill:hsl(calc(var(--gem-hue, 44) - 4) 87% 59%)"/><polygon points="8.58,36.99 39.69,60.17 31.77,39.19" style="fill:hsl(calc(var(--gem-hue, 44) - 9) 82% 41%)"/><polygon points="31.77,39.19 39.69,60.17 55.1,29.81" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 80% 32%)"/></svg>A Real Engine</a>
+  <nav aria-label="Main">
+    <a href="../#scripts">Scripts</a>
+    <a href="../#editor">Editor</a>
+    <a href="../#platforms">Platforms</a>
+    <a href="../#start">Get started</a>
+    <a href="./">Docs</a>
+    <a class="get" href="https://github.com/sysoutch/A-Real-Engine/releases/download/v0.4.1/a-real-engine-0.4.1-setup.exe" title="Version 0.4.1 for Windows, 37 MB"><span class="icon download" aria-hidden="true"></span>Download</a>
+  </nav>
+</header>
+<div class="wide docs">
+<aside aria-label="Guides">
+  <a href="projects.html">Starting a project</a>
+  <a href="assistant.html">Working with an assistant</a>
+  <a href="assistant-tools.html">The assistant's tools</a>
+  <a href="scripting.html">Scripting in Lua</a>
+  <a href="javascript.html">Scripting in JavaScript and TypeScript</a>
+  <a href="threejs.html">Games written for three.js</a>
+  <a href="csharp.html">Scripting in C#</a>
+  <a href="unity.html">Scripts from Unity</a>
+  <a href="rust.html">Games in Rust</a>
+  <a href="script-api.html">Script functions</a>
+  <a href="models.html">3D models</a>
+  <a href="2d.html">2D games</a>
+  <a href="animation.html">Animation</a>
+  <a href="landscape.html">Landscapes</a>
+  <a href="terrain.html">Ground to dig in</a>
+  <a href="melting.html">Rock that melts</a>
+  <a href="walking.html" aria-current="page">Figures that find their way</a>
+  <a href="shaders.html">Shaders</a>
+  <a href="worlds.html">Worlds from text</a>
+  <a href="interface.html">User interfaces</a>
+  <a href="questions.html">Common questions</a>
+</aside>
+<main id="main"><article>
+<h1 id="figures-that-find-their-way">Figures that find their way</h1>
+<p>Enemies, helpers and whole crowds walk around walls, up ramps and stairs, over bridges and through open doors, and make room for each other. You say where to, and nothing has to be prepared: the engine works out by itself where they can walk, and again where something changes.</p>
+<figure data-clips style="max-width:768px"><div class="clip"><img src="../clips/docs/crowd.webp" width="960" height="540" loading="lazy" alt=""><video muted loop playsinline controls preload="none" poster="../img/clear.svg" width="960" height="540" aria-label="Two crowds change places through a yard with walls, a door and a bridge"><source src="../clips/docs/crowd.mp4" type="video/mp4"></video></div><figcaption>A hundred figures change places. The red door opens and closes.</figcaption></figure>
+<h2 id="a-follower-in-one-minute">A follower in one minute</h2>
+<ol><li>Choose <strong>Create &gt; Walking &gt; Walking figure</strong>, or select an object of your own and add the component <strong>NavAgent</strong>.</li><li>Write the name of an object into <strong>Follow</strong>, such as <code>Player</code>.</li><li>Press Play. The figure comes after it, whatever is in between.</li></ol>
+<p>A new project of the type <strong>Adventure</strong> has a slime that does this. It sleeps behind a wall until the player is near. Its script is <code>scripts/slime.lua</code>.</p>
+<h2 id="see-where-they-can-walk">See where they can walk</h2>
+<p>Press the button with the walker at the top right of the scene view. Everything blue is ground that figures can stand on, and the lines are where it ends.</p>
+<figure style="max-width:960px"><a class="zoom" href="../img/docs/walkable.webp"><img src="../img/docs/walkable.webp" srcset="../img/docs/walkable-small.webp 1000w, ../img/docs/walkable.webp 1920w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1920" height="1152" loading="lazy" alt="The scene view with blue ground on two floors, a ramp, a ladder and a jump"></a><figcaption>Blue ground on two floors. Pink are a ladder and a jump over the gap.</figcaption></figure>
+<p>The layer keeps a distance to walls, because the middle of a figure cannot get closer. It is worked out for the selected NavAgent, or for the first one in the scene: a wide figure does not fit through a narrow door. While the game runs, yellow lines show the way that each figure takes. A red one ends where it cannot get any further.</p>
+<p>Blue ground is wherever something solid is: a <strong>Collider</strong>, a <strong>MeshCollider</strong> or <a href="terrain.html">ground to dig in</a>.</p>
+<h2 id="the-settings-of-a-navagent">The settings of a NavAgent</h2>
+<ul><li><strong>Speed</strong> and <strong>Acceleration</strong>: how fast it walks, and how quickly it gets there.</li><li><strong>Turning</strong>: how quickly it turns to where it walks. 0 leaves its rotation alone.</li><li><strong>Stop distance</strong>: how far before the goal it stops.</li><li><strong>Follow</strong>: the name of an object that it walks after. Leave it empty if a script says where to.</li><li><strong>Avoid</strong>: whether it steps aside for others.</li><li><strong>Radius</strong> and <strong>Height</strong>: how much room it needs.</li><li><strong>Step</strong> and <strong>Slope</strong>: the highest step and the steepest slope that it walks up.</li></ul>
+<p>With a <strong>CharacterController</strong> it falls, stands on things and pushes them. A <strong>RigidBody</strong> works too, and in 2D it needs a <strong>Gravity scale</strong> of 0. Without either it is moved along the ground.</p>
+<p>Give figures that are alike the same radius, height, step and slope. For every other size the engine works out ground of its own.</p>
+<h2 id="in-scripts">In scripts</h2>
+<div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code><span class="k">local</span> Guard = { sight = 8 }
+
+<span class="k">function</span> Guard:start()
+    self.home = self.entity.position
+<span class="k">end</span>
+
+<span class="k">function</span> Guard:update()
+    <span class="k">local</span> player = find(<span class="s">&quot;Player&quot;</span>)
+    <span class="k">local</span> near = player.position:distance(self.entity.position) &lt; self.sight
+    <span class="k">if</span> near <span class="k">and</span> <span class="k">not</span> self.hunting <span class="k">then</span>
+        self.entity:walk_to(player)
+    <span class="k">elseif</span> self.hunting <span class="k">and</span> <span class="k">not</span> near <span class="k">then</span>
+        self.entity:walk_to(self.home)
+    <span class="k">end</span>
+    self.hunting = near
+<span class="k">end</span>
+
+<span class="k">function</span> Guard:on_arrive()
+    print(<span class="s">&quot;I am there&quot;</span>)
+<span class="k">end</span>
+
+<span class="k">return</span> Guard</code></pre></div>
+<p><code>walk_to</code> takes an object or a place. An object is followed, and <code>on_arrive()</code> is called whenever the figure has caught up with it. It works on any object: one without a NavAgent gets one. A second value is how far before the goal to stop.</p>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">On an object</th><th scope="col">What it does</th></tr></thead><tbody><tr><td><code>walk_to(target, distance)</code></td><td>Walks to a place, or after an object</td></tr><tr><td><code>stop_walking()</code></td><td>Forgets the goal</td></tr><tr><td><code>pause_walking(on)</code></td><td>Stands still, and later goes on to the same goal</td></tr><tr><td><code>walking</code>, <code>arrived</code>, <code>way_left</code></td><td>Whether it is on its way, whether it is there, and how many meters are left</td></tr><tr><td><code>walk_state()</code></td><td>All of that at once, and whether the goal can be reached</td></tr></tbody></table></div>
+<p>These ask about the ground, without anybody walking:</p>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Function</th><th scope="col">What it gives</th></tr></thead><tbody><tr><td><code>nav.path(from, to)</code></td><td>The <code>points</code>, the <code>length</code> and whether it is <code>complete</code>. If it is not, it ends as close as one gets</td></tr><tr><td><code>nav.nearest(place, distance)</code></td><td>The closest place to stand, for example to put a new enemy there</td></tr><tr><td><code>nav.random(place, distance)</code></td><td>Some place that can be reached from there, for figures that wander about</td></tr><tr><td><code>nav.ray(from, to)</code></td><td>Where a wall or an edge is on the straight line, or nothing if the way is free</td></tr></tbody></table></div>
+<p>They count for a figure of the size of the scene's first NavAgent. For another one, add <code>{ agent = object }</code>.</p>
+<p>In C# they are <code>Entity.WalkTo</code>, <code>OnArrive</code> and <code>Nav.Path</code>, and in JavaScript <code>entity.walkTo</code>, <code>onArrive</code> and <code>nav.path</code>. All of them are in the <a href="script-api.html">script functions</a>. Scripts from Unity with a <code>NavMeshAgent</code> <a href="unity.html">work as they are</a>.</p>
+<h2 id="doors-crates-and-dug-tunnels">Doors, crates and dug tunnels</h2>
+<p>Whatever stands still for a moment is a wall, and ways lead around it. When a door opens, a crate is pushed aside, a player digs a tunnel or rock melts away, only the ground around it is worked out again. That happens in the background, so the game does not stutter, and figures on their way look for a better one.</p>
+<p>While something moves, figures step aside for it. The component <strong>NavObstacle</strong> changes how an object is in the way:</p>
+<ul><li><strong>Wall</strong>: ways lead around it when it stands still, as without the component.</li><li><strong>Avoid</strong>: ways lead through it, and figures step aside. For what moves all the time.</li><li><strong>Nothing</strong>: figures walk as if it was not there, for curtains and things that give way.</li></ul>
+<p>With a <strong>Size</strong> it needs no Collider. <strong>Create &gt; Walking &gt; No-go area</strong> is such a box: it keeps figures out, but not the player.</p>
+<h2 id="jumps-and-ladders">Jumps and ladders</h2>
+<p>Where there is no ground between, a <strong>NavLink</strong> leads across. Choose <strong>Create &gt; Walking &gt; Jump</strong> or <strong>Ladder</strong>, and put it on the ground where it begins. <strong>To</strong> is where it ends, seen from there. Both ends must be on blue ground.</p>
+<ul><li><strong>Kind</strong>: <code>Jump</code> goes in an arc, <code>Climb</code> straight up, <code>Walk</code> straight ahead.</li><li><strong>Both ways</strong>: turn it off for ledges that one only jumps down from.</li><li><strong>Height</strong>: how high a jump goes above its higher end.</li><li><strong>Cost</strong>: how many meters longer it counts. With a large number, figures only take it if everything else is a long way round.</li></ul>
+<p>The link brings no picture. Put your own ladder there. While a figure is on a link, <code>walk_state().crossing</code> is true, for its animation.</p>
+<h2 id="in-2d">In 2D</h2>
+<p>Games that are seen from above work in the same way: ways lead around everything that has a <strong>Collider</strong> and the <strong>Dimension</strong> D2. Set <strong>Turning</strong> to 0 if the picture should not turn.</p>
+<p>Games seen from the side, such as a jump and run, have no ground in this sense. Let their enemies walk to and fro between two places, or fly straight.</p>
+<h2 id="in-rust">In Rust</h2>
+<p>The crate is <code>real_nav</code>:</p>
+<div class="listing"><div class="code-head"><span>Rust</span></div><pre tabindex="0"><code><span class="k">fn</span> hunt(<span class="k">mut</span> hunters: Query&lt;&amp;<span class="k">mut</span> NavState&gt;, player: Single&lt;Entity, With&lt;Player&gt;&gt;) {
+    <span class="k">for</span> <span class="k">mut</span> hunter <span class="k">in</span> &amp;<span class="k">mut</span> hunters {
+        hunter.walk_to(Goal::Object(*player));
+    }
+}</code></pre></div>
+<p><code>Nav</code> answers questions about ways: <code>nav.way(&amp;figure, from, to)</code>. The yard above is an example, and <code>--measure</code> says how long it takes on your computer:</p>
+<div class="listing"><div class="code-head"><span>Command</span></div><pre tabindex="0"><code>cargo run -p real_demos --example walkers</code></pre></div>
+<h2 id="good-to-know">Good to know</h2>
+<ul><li>Figures cannot walk onto a platform that is moving. Once it stands still, they can.</li><li>They walk everywhere at the same cost. There are no kinds of ground that they would rather avoid, apart from NavObstacle.</li><li>Trunks of a <strong>Plant</strong> are solid while the game runs. The layer shows them only then.</li><li>A hundred figures at once are no trouble. In a crowd, a <strong>RigidBody</strong> of the kind Kinematic costs about a third of a <strong>CharacterController</strong>, and no body at all even less.</li><li>At a goal that is taken, the others stand around it.</li><li>When a figure does not come: turn on the layer. If its goal is not on blue ground, the way ends as close as it gets, and <code>walk_state().reachable</code> is false.</li></ul>
+</article></main>
+</div>
+<div class="edge gems" aria-hidden="true"></div>
+<footer>
+  <div class="wide">
+    <div class="pocket" data-gems="../">
+      <p class="pocket-text" role="status">A Real Engine. As opposed to the other kind.</p>
+    </div>
+    <div class="end">
+      <div class="about">
+        <p class="name"><svg class="gem" aria-hidden="true" viewBox="0 0 64 64" width="32" height="32"><g fill="none" stroke-width="0.8"><path d="M42.93,16.89 46.05,9.55" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M13.38,14.73 16.28,21.05" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M15.71,20.65 29.96,22.01" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M29.19,22.12 43.46,16.37" style="stroke:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><path d="M42.82,16.22 54.3,28.92" style="stroke:hsl(calc(var(--gem-hue, 44) - 7) 85% 50%)"/><path d="M9.08,35.9 16.28,20.33" style="stroke:hsl(calc(var(--gem-hue, 44) - 0) 94% 85%)"/><path d="M9.77,37.1 32.17,39.23" style="stroke:hsl(calc(var(--gem-hue, 44) - 2) 89% 67%)"/><path d="M31.82,39.59 29.51,21.57" style="stroke:hsl(calc(var(--gem-hue, 44) - 2) 89% 67%)"/><path d="M31.4,39.34 53.99,30.26" style="stroke:hsl(calc(var(--gem-hue, 44) - 4) 87% 59%)"/><path d="M39.27,59.05 31.63,38.82" style="stroke:hsl(calc(var(--gem-hue, 44) - 9) 82% 41%)"/></g><polygon points="43.09,16.52 46.52,8.45 37.26,3.83 22.28,6.14 12.88,13.64 16.11,20.69 29.56,21.97" style="fill:hsl(calc(var(--gem-hue, 44) - 1) 92% 76%)"/><polygon points="43.09,16.52 55.1,29.81 61,15.89 46.52,8.45" style="fill:hsl(calc(var(--gem-hue, 44) - 7) 85% 50%)"/><polygon points="12.88,13.64 3,24.84 8.58,36.99 16.11,20.69" style="fill:hsl(calc(var(--gem-hue, 44) - 0) 94% 85%)"/><polygon points="16.11,20.69 8.58,36.99 31.77,39.19 29.56,21.97" style="fill:hsl(calc(var(--gem-hue, 44) - 2) 89% 67%)"/><polygon points="29.56,21.97 31.77,39.19 55.1,29.81 43.09,16.52" style="fill:hsl(calc(var(--gem-hue, 44) - 4) 87% 59%)"/><polygon points="8.58,36.99 39.69,60.17 31.77,39.19" style="fill:hsl(calc(var(--gem-hue, 44) - 9) 82% 41%)"/><polygon points="31.77,39.19 39.69,60.17 55.1,29.81" style="fill:hsl(calc(var(--gem-hue, 44) - 12) 80% 32%)"/></svg>A Real Engine</p>
+        <p>Open source under the <a href="../license.txt">MIT license</a>. Use it for anything, also for games you sell. The code is on <a href="https://github.com/sysoutch/A-Real-Engine">GitHub</a>.</p>
+      </div>
+      <nav aria-label="Guides">
+        <p class="label">Guides</p>
+        <a href="../docs/projects.html">Starting a project</a>
+        <a href="../docs/assistant.html">Working with an assistant</a>
+        <a href="../docs/assistant-tools.html">The assistant's tools</a>
+        <a href="../docs/scripting.html">Scripting in Lua</a>
+        <a href="../docs/javascript.html">Scripting in JavaScript and TypeScript</a>
+        <a href="../docs/threejs.html">Games written for three.js</a>
+        <a href="../docs/csharp.html">Scripting in C#</a>
+        <a href="../docs/unity.html">Scripts from Unity</a>
+        <a href="../docs/rust.html">Games in Rust</a>
+        <a href="../docs/script-api.html">Script functions</a>
+        <a href="../docs/models.html">3D models</a>
+        <a href="../docs/2d.html">2D games</a>
+        <a href="../docs/animation.html">Animation</a>
+        <a href="../docs/landscape.html">Landscapes</a>
+        <a href="../docs/terrain.html">Ground to dig in</a>
+        <a href="../docs/melting.html">Rock that melts</a>
+        <a href="../docs/walking.html">Figures that find their way</a>
+        <a href="../docs/shaders.html">Shaders</a>
+        <a href="../docs/worlds.html">Worlds from text</a>
+        <a href="../docs/interface.html">User interfaces</a>
+        <a href="../docs/questions.html">Common questions</a>
+      </nav>
+      <a class="maker" href="https://urage.net/">
+        <img src="../img/urage-small.webp" width="72" height="72" alt="">
+        <span><span class="label">Made by URage</span>We got angry at other engines, so we built one.</span>
+      </a>
+    </div>
+    <p class="small">All pictures and clips on this page come from the engine. The text is set in Ubuntu (<a href="../fonts/Ubuntu-license.txt">license</a>) and Hack (<a href="../fonts/Hack-Regular-license.txt">license</a>), the fonts of its editor, and the headings in Bricolage Grotesque (<a href="../fonts/BricolageGrotesque-license.txt">license</a>). The icons are from Phosphor (<a href="../icons/Phosphor-license.txt">license</a>). No gems were harmed in the making of this website.</p>
+  </div>
+</footer>
+</body>
+</html>

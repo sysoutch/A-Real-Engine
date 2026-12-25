@@ -1,6 +1,6 @@
 //! An open project: what is being edited, and everything that can be done to it.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
@@ -32,6 +32,7 @@ use crate::overlay::Picker;
 use crate::scripts::ScriptLanguage;
 use crate::templates;
 use crate::tiles::Levels;
+use crate::walking::Walking;
 
 mod prefab;
 
@@ -151,6 +152,57 @@ pub struct Play {
     pub live: Live,
     pub paused: bool,
     pub step: bool,
+    pub pace: Pace,
+}
+
+/// How long the newest pictures of a running game took.
+#[derive(Debug, Default)]
+pub struct Pace {
+    /// Seconds from one picture to the next, and milliseconds that the game
+    /// itself worked on it.
+    pictures: VecDeque<(f32, f32)>,
+}
+
+/// Times in milliseconds.
+#[derive(Debug, Clone, Copy)]
+pub struct PaceSummary {
+    /// Pictures a second.
+    pub rate: f32,
+    pub longest: f32,
+    /// Everything but drawing: on average, and at most.
+    pub work: f32,
+    pub most_work: f32,
+}
+
+impl Pace {
+    /// A few seconds.
+    const MOST: usize = 240;
+    /// Fewer say nothing.
+    const LEAST: usize = 20;
+
+    fn add(&mut self, delta: f32, work: f32) {
+        if self.pictures.len() == Self::MOST {
+            self.pictures.pop_front();
+        }
+        self.pictures.push_back((delta, work));
+    }
+
+    pub fn summary(&self) -> Option<PaceSummary> {
+        let count = self.pictures.len();
+        let seconds: f32 = self.pictures.iter().map(|(delta, _)| delta).sum();
+        if count < Self::LEAST || seconds <= 0.0 {
+            return None;
+        }
+        let most = |(a, b): (f32, f32), &(delta, work): &(f32, f32)| (a.max(delta), b.max(work));
+        let (longest, most_work) = self.pictures.iter().fold((0.0, 0.0), most);
+        let work: f32 = self.pictures.iter().map(|(_, work)| work).sum();
+        Some(PaceSummary {
+            rate: count as f32 / seconds,
+            longest: longest * 1000.0,
+            work: work / count as f32,
+            most_work,
+        })
+    }
 }
 
 /// A picture inside the editor's window.
@@ -206,6 +258,8 @@ pub struct Workspace {
     pub local: bool,
     pub snap: Snap,
     pub grid: bool,
+    /// Where figures can walk.
+    pub walking: Walking,
     /// Whether models move while editing.
     pub animate: bool,
     was_animated: bool,
@@ -313,6 +367,7 @@ impl Workspace {
             local: false,
             snap: Snap::default(),
             grid: true,
+            walking: Walking::default(),
             animate: true,
             was_animated: false,
             gizmo: Gizmo::default(),
@@ -1440,6 +1495,7 @@ impl Workspace {
             live,
             paused: false,
             step: false,
+            pace: Pace::default(),
         });
         self.set_quality(self.quality);
         self.gizmo.release();
@@ -1542,7 +1598,13 @@ impl Workspace {
             state.cursor_held = state.cursor_locked && state.focused && !play.paused;
             let step = std::mem::take(&mut play.step);
             let result = match (play.paused, step) {
-                (false, _) => play.live.tick(delta),
+                (false, _) => {
+                    let start = Instant::now();
+                    let result = play.live.tick(delta);
+                    let work = start.elapsed().as_secs_f32() * 1000.0;
+                    play.pace.add(delta, work);
+                    result
+                }
                 (true, true) => play.live.tick(1.0 / 60.0),
                 (true, false) => Ok(()),
             };
@@ -1561,9 +1623,29 @@ impl Workspace {
             real_particles::preview(world, delta);
             real_ui::arrange(world);
         }
+        self.show_walking(context);
         self.autosave();
         if self.looked.elapsed() > LOOK_AFTER {
             self.refresh();
+        }
+    }
+
+    /// Brings the layer that shows where figures can walk up to date.
+    fn show_walking(&mut self, context: &Context) {
+        let (editing, two_d) = (self.play.is_none(), self.camera.two_d);
+        let eye = self.camera.transform().w_axis.truncate();
+        let live = match &mut self.play {
+            Some(play) => &mut play.live,
+            None => &mut self.live,
+        };
+        let is_agent = |id: &Id| {
+            let entity = live.entity(*id)?;
+            live.app.world.get::<real_nav::NavAgent>(entity)?;
+            Some(entity)
+        };
+        let chosen = self.selection.iter().find_map(is_agent);
+        if self.walking.refresh(live, editing, chosen, eye, two_d) {
+            context.request_repaint();
         }
     }
 
@@ -1651,7 +1733,7 @@ impl Workspace {
             transform: self.camera.transform(),
             lines: &self.lines,
             surroundings: true,
-            layers: Layers::FIRST,
+            layers: Layers::FIRST | crate::walking::LAYER,
         };
         let live = match &mut self.play {
             Some(play) => &mut play.live,

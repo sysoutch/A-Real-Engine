@@ -30,7 +30,7 @@ const CLIP: (u32, u32) = (1280, 720);
 
 type Part = fn(&mut Robot, &Path) -> Done;
 
-const PARTS: [(&str, Part); 13] = [
+const PARTS: [(&str, Part); 14] = [
     ("projects", projects),
     ("assistant", assistant),
     ("scripting", scripting),
@@ -43,6 +43,7 @@ const PARTS: [(&str, Part); 13] = [
     ("tiles", tiles),
     ("animation", animation),
     ("landscape", landscape),
+    ("walking", walking),
     ("interface", interface),
 ];
 
@@ -699,6 +700,15 @@ fn shaders(robot: &mut Robot, folder: &Path) -> Done {
     Ok(())
 }
 
+fn walking(robot: &mut Robot, folder: &Path) -> Done {
+    robot.make(folder, &Recipe::new("Walking", Kind::ThreeD, Game::Empty))?;
+    super::walking::course(robot);
+    robot.workspace().walking.shown = true;
+    super::walking::look(robot);
+    robot.wait(90);
+    robot.save_picture(&folder.join("walkable.png"))
+}
+
 fn models(robot: &mut Robot, folder: &Path) -> Done {
     robot.coin_rush(folder)?;
     // One of several that are made from the same model.
@@ -924,14 +934,14 @@ fn sprites(robot: &mut Robot, folder: &Path) -> Done {
     ];
     for (index, way) in ways.into_iter().enumerate() {
         let (up, across) = (index as f32 * std::f32::consts::FRAC_PI_4).sin_cos();
-        for (look, x) in [("", -4.6), ("_pixel", 4.6)] {
+        for (look, x) in [("", -4.1), ("_pixel", 4.1)] {
             let text = runner
                 .replace("clip:\"\"", &format!("clip:\"run {way}\""))
                 .replace("runner.png", &format!("runner{look}.png"));
             let file = format!("prefabs/{way}{look}.prefab.ron");
             robot.workspace().project.write(&file, text)?;
             objects.push(json!({ "name": way, "prefab": file,
-                "position": [x + across * 2.9, up * 1.95, -up] }));
+                "position": [x + across * 2.45, up * 1.95, -up] }));
         }
     }
     robot.workspace().refresh();
