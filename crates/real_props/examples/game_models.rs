@@ -70,7 +70,7 @@ fn things() -> Vec<Thing> {
         ),
         thing(
             "rock",
-            prop(PropKind::Rock, |rock| rock.moss = 0.3),
+            prop(PropKind::Rock, |rock| rock.moss = 0.6),
             [[-0.53, -0.34, -0.52], [0.52, 0.58, 0.52]],
             &rocks,
         ),
@@ -128,7 +128,7 @@ fn things() -> Vec<Thing> {
         thing(
             "ruin",
             usual(PropKind::Ruin),
-            [[-0.71, -1.0, -0.87], [0.68, 0.97, 0.78]],
+            [[-0.52, -1.0, -0.58], [0.50, 0.97, 0.56]],
             &[COIN_RUSH],
         ),
         thing(

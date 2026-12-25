@@ -10,12 +10,17 @@ use rapier3d as rapier;
 use rapier3d::control::{CharacterCollision, CharacterLength, KinematicCharacterController};
 use rapier3d::math::{AngularInertia, Pose, Pose3, Rotation, Vector};
 use rapier3d::parry::bounding_volume::BoundingVolume;
+use rapier3d::parry::query::{Contact, ShapeCastHit, ShapeCastOptions};
 use rapier3d::prelude::{
-    Aabb, LockedAxes, QueryPipeline, RigidBodySet, Shape, SharedShape, TriMeshFlags,
+    Aabb, Collider, ColliderHandle, ContactModificationContext, LockedAxes, QueryPipeline,
+    RigidBodySet, Shape, SharedShape, TriMeshFlags,
 };
 use real_engine::glam::{Mat3, Quat, Vec3};
 
 use crate::components::Dimension;
+use crate::grid::Grid;
+
+pub(crate) type Grids = std::collections::HashMap<ColliderHandle, Grid>;
 
 const DIMENSION: Dimension = Dimension::D3;
 /// Axes that exist in this dimension.
@@ -73,9 +78,11 @@ fn turn_about(turn: Rotation, up: Vec3) -> Quat {
 /// kinematic ground that the character bumps into, but by how it moved in the
 /// step before, and gets stuck on it. Here it is already where it will be, so if
 /// there is some, Rapier does not get to know what kinds of bodies there are.
+#[allow(clippy::too_many_arguments)]
 fn walk(
     settings: &KinematicCharacterController,
     queries: &QueryPipeline,
+    _: &Grids,
     shape: &dyn Shape,
     start: &Pose,
     wanted: Vector,
@@ -119,6 +126,38 @@ fn meters(length: CharacterLength) -> f32 {
 fn cuboid(half: Vec3) -> SharedShape {
     SharedShape::cuboid(half.x, half.y, half.z)
 }
+
+fn cast(
+    queries: &QueryPipeline,
+    _: &Grids,
+    place: &Pose,
+    direction: Vector,
+    shape: &dyn Shape,
+    options: ShapeCastOptions,
+) -> Option<(ColliderHandle, ShapeCastHit)> {
+    queries.cast_shape(place, direction, shape, options)
+}
+
+fn contact(
+    queries: &QueryPipeline,
+    _: &Grids,
+    (shape, place): (&dyn Shape, &Pose),
+    (_, collider): (ColliderHandle, &Collider),
+    reach: f32,
+) -> Option<Contact> {
+    let relative = place.inv_mul(collider.position());
+    let contact = queries
+        .dispatcher
+        .contact(&relative, shape, collider.shape(), reach);
+    contact.ok().flatten()
+}
+
+/// Grids are flat.
+fn cells(_: &Grid) -> Option<SharedShape> {
+    None
+}
+
+fn smooth(_: &mut ContactModificationContext, _: &Grids) {}
 
 fn mesh(vertices: Vec<Vector>, indices: Vec<[u32; 3]>) -> Option<SharedShape> {
     // Keeps things from catching on the edges between flat triangles, and works

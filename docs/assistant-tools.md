@@ -51,7 +51,7 @@ Keeps one image, or all images of a model, exactly as they are on the graphics c
 
 Lists the project's files that the engine uses: scenes, prefabs, materials, images, models, sounds, scripts, shaders and fonts. Also looks for files that were just written, so call it after adding files to the project folder.
 
-- `kind`: One of: scene, prefab, material, image, model, sound, script, shader, font, sprite, ground.
+- `kind`: One of: scene, prefab, material, image, model, sound, script, shader, font, sprite, ground, tilemap, tileset.
 
 ## project_export
 
@@ -114,7 +114,7 @@ Shows one object in full: every component as it is written in the scene file, it
 
 ## objects_create
 
-Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Fir, Tree, Bush, Sun, Point light, Spotlight, 3D camera, Sprite, "Lamp (2D)", Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.
+Adds objects to the scene, one or many at once. Each is made from a kind (see catalog: Cube, Sphere, Plane, Water, Grass, Fir, Tree, Bush, Sun, Crate, Chest, Person, Point light, Spotlight, 3D camera, Sprite, "Lamp (2D)", Text, Button and more), from a prefab or model file, or from a particle effect, and can get other components right away. Without a position it is at the middle of the scene, or of its parent. The user sees it at once, and one call is one step of undo.
 
 - `objects`, needed
 
@@ -160,6 +160,13 @@ Without a name, lists the prefabs and models of the project, how many objects of
 ## prefab_make
 
 Saves an object with everything inside it as a prefab file, and makes the object the first use of it. Use it for things that appear many times, such as a coin or an enemy: more are placed with objects_create and `prefab`. The file is written at once.
+
+- `name`: The name of the file, without folder and ending. The object's name if left out.
+- `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
+
+## model_save
+
+Writes a thing or figure that is made from numbers (an object with a Prop or a Figure) as a .glb file into the project's models, with its simple shapes for the low-poly look beside it as name_low.glb. A lid or door is a part of its own in it, and a figure has its bones and movements. For people who want the file, for other programs or to change it by hand. A game does not need it: the numbers are smaller, and scripts can change them. The object stays as it is.
 
 - `name`: The name of the file, without folder and ending. The object's name if left out.
 - `object`, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.
@@ -297,6 +304,59 @@ Says how large ground made of volume is, and shows a map of its heights with mar
 
 - `at`: x, y, z in the world.
 - `object`: Needed only if there is more than one: its number or name.
+
+## tilemap_make
+
+Makes a level painted with tiles, for 2D games: an object with a Tilemap, and a file for its tiles in levels/. Solid tiles are one collider without seams. Without a `tileset` it gets the meadow of the engine, with grass, stone, slopes, planks, water and more. Paint it with tilemap_paint. Use it for the ground, walls and platforms of 2D levels instead of many sprites.
+
+- `layers`: Behind (depth -0.5), Ground (0, solid) and In front (1) if left out.
+- `name`: Of the object.
+- `parent`: The object to put it inside of: a number or a name.
+- `position`: Where the left lower corner of column 0, row 0 is.
+- `size`: How wide a tile is, in meters. 1 if left out.
+- `tileset`: Its file or its name. tileset_change makes one of an image.
+
+## tilemap_paint
+
+Paints tiles on a Tilemap, in the order given, as one step for undo. Places are [column, row] in whole tiles; rows go up, and tilemap_get says where column 0, row 0 is. `fill` a rectangle from `at` to `to`, or one tile; `erase` the same; a `line`; `same`: everything that hangs together with `at` and has the same tile, or an empty room with walls around it; `rows`: many tiles as a picture of text, which is best for whole levels. Tiles that join choose their edges by themselves, so paint only their name. Add ", mirrored", ", upside down" or ", turned" to a name to turn a tile: "slope" goes up to the right, "slope, mirrored" up to the left.
+
+- `object`: Needed only if there is more than one: its number or name.
+- `steps`, needed
+
+## tilemap_get
+
+Says where the tiles of a Tilemap are in the world, which layers and which tiles it has, and shows a layer as rows of characters.
+
+- `from`: [column, row] of the part to show. All of the layer if left out, as far as it fits.
+- `layer`: The first solid one if left out.
+- `object`: Needed only if there is more than one: its number or name.
+- `to`: [column, row]
+
+## tilemap_layer
+
+Changes a layer of a Tilemap, or adds one if none has this name. With `tileset`, the whole map uses other tiles.
+
+- `color`: Multiplied with the pictures. Darker for what is behind.
+- `depth`: Higher ones are in front. The figures of 2D presets are at 0.5.
+- `layer`
+- `name`: Another name for it.
+- `object`: Needed only if there is more than one: its number or name.
+- `remove`: Takes the layer and its tiles away.
+- `shadows`: Whether its tiles hold up 2D light. Usually only at depth 0.
+- `shown`
+- `solid`: Whether its solid tiles hold figures up. Usually only at depth 0.
+- `tileset`
+
+## tileset_change
+
+Says what the tiles of an image are and do, or makes a new tileset of an image of the project. Cells are [column, row] from the left upper corner of the image, from 0. Only what is named changes. An image x.png can have x_pixel.png for the pixel-art style and x_normal.png for 2D lights, laid out the same way.
+
+- `gap`: Pixels between tiles.
+- `image`: A file of the project, such as tiles/cave.png.
+- `margin`: Pixels around all tiles.
+- `tile`: The size of a tile in pixels.
+- `tiles`
+- `tileset`, needed: Its file or its name. A new name makes a new one, which needs `image`.
 
 ## model_generate
 

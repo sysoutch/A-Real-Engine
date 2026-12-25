@@ -53,10 +53,11 @@ fn no_problems(recipe: &Recipe, when: &str) {
 /// The game of a recipe, ready to run without a window or sound.
 fn game(recipe: &Recipe) -> App {
     let texts = files(recipe).expect("the recipe is valid");
-    let texts = texts.into_iter();
-    let mut files: Vec<(String, Vec<u8>)> = texts
-        .map(|(name, text)| (name, text.into_bytes()))
+    let mut files: Vec<(String, Vec<u8>)> = super::files::tiles(&texts)
+        .map(|(name, bytes)| (name.into(), bytes.into()))
         .collect();
+    let texts = texts.into_iter();
+    files.extend(texts.map(|(name, text)| (name, text.into_bytes())));
     let project = ron::to_string(&settings(recipe)).unwrap();
     files.push(("project.ron".into(), project.into_bytes()));
     let mut app = App::new();
@@ -510,6 +511,32 @@ fn coins_are_collected() {
     }
     assert!(places(&mut app, "Coin").len() < 4);
     no_problems(&recipe, "while collecting");
+}
+
+/// Runs through the whole level of tiles, without getting stuck anywhere.
+#[test]
+fn the_level_of_tiles_can_be_finished() {
+    watch_problems();
+    let recipe = Recipe::new("Test", Kind::TwoD, Game::Platformer);
+    let mut app = game(&recipe);
+    run(&mut app, 30);
+    let mut frames = 0;
+    loop {
+        let coins = places(&mut app, "Coin");
+        if coins.is_empty() {
+            break;
+        }
+        let at = player(&mut app);
+        let (right, jumps) = super::games::platformer::keys_at(at.x, &coins);
+        let mut input = app.world.resource_mut::<Input>();
+        input.set_key(KeyCode::KeyD, right);
+        input.set_key(KeyCode::Space, jumps);
+        run(&mut app, 1);
+        frames += 1;
+        assert!(frames < 900, "stuck at {at}");
+        assert!(at.y > -1.0, "fell at {at}");
+    }
+    no_problems(&recipe, "while running through");
 }
 
 #[test]

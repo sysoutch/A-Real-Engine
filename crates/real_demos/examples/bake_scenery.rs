@@ -9,6 +9,7 @@ use std::f32::consts::{PI, TAU};
 
 use real_engine::prelude::*;
 use real_engine::render::{Renderer, Vertex};
+use real_props::{Prop, PropKind};
 use real_scene::{spawn_one, SceneEntity};
 use real_sprites::cutout::{cut_out, normals};
 
@@ -52,9 +53,9 @@ struct Builder {
     parts: Vec<Part>,
 }
 
-/// A model that belongs to a thing, from the folder `models`.
+/// A thing from numbers that belongs to another one.
 struct Part {
-    model: &'static str,
+    model: PropKind,
     /// Where the middle of its lower edge is.
     foot: Vec3,
     turn: f32,
@@ -385,7 +386,7 @@ fn roots(builder: &mut Builder, dice: &mut Dice, radius: f32, count: u32, light:
 fn old_tree(builder: &mut Builder) {
     let mut dice = Dice(77);
     builder.parts.push(Part {
-        model: "trunk",
+        model: PropKind::Trunk,
         foot: Vec3::ZERO,
         turn: 0.0,
         height: 4.9,
@@ -456,7 +457,7 @@ fn old_tree(builder: &mut Builder) {
 fn leafy_tree(builder: &mut Builder) {
     let mut dice = Dice(4242);
     builder.parts.push(Part {
-        model: "trunk",
+        model: PropKind::Trunk,
         foot: Vec3::ZERO,
         turn: PI,
         height: 3.5,
@@ -945,17 +946,17 @@ fn cottage(builder: &mut Builder) {
     let foot = 0.36;
     let _ = door;
     builder.parts.push(Part {
-        model: "door",
+        model: PropKind::Door,
         foot: Vec3::new(x, foot - 0.02, front + 0.06),
-        turn: 0.0,
+        turn: PI,
         height: 1.72,
         paint: Vec3::new(0.72, 0.66, 0.62),
     });
     for x in [-1.36, 1.36] {
         builder.parts.push(Part {
-            model: "window",
+            model: PropKind::Window,
             foot: Vec3::new(x, 0.80, front + 0.07),
-            turn: 0.0,
+            turn: PI,
             height: 1.22,
             paint: Vec3::new(0.80, 0.72, 0.66),
         });
@@ -1096,17 +1097,16 @@ const THINGS: [Thing; 7] = [
 /// Puts a model into the scene, and its corners into `points`.
 fn add_part(
     app: &mut App,
-    loaded: &mut Vec<&str>,
+    loaded: &mut Vec<PropKind>,
     part: &Part,
     turn: Quat,
     points: &mut Vec<Vec3>,
 ) -> Entity {
-    let name = format!("part {}", part.model);
+    let name = format!("part {:?}", part.model);
     let world = &mut app.world;
     if !loaded.contains(&part.model) {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/models");
-        let path = std::path::Path::new(path).join(format!("{}.glb", part.model));
-        let bytes = std::fs::read(&path).expect("cannot read the model");
+        let model = Prop::of(part.model).model(false);
+        let bytes = model.to_bytes().expect("a model");
         real_runtime::add_model(world, &name, &bytes).expect("the model cannot be used");
         loaded.push(part.model);
     }

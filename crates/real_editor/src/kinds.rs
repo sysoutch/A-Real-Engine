@@ -130,7 +130,13 @@ fn card(ui: &mut Ui, name: &'static str) -> egui::Response {
             painter.text(middle, Align2::CENTER_CENTER, icon, solid(30.0), color);
         }
     }
-    let words = widgets::line(ui, name, font(12.5), rect.width() - 8.0);
+    // Long names get smaller letters before any are left out.
+    let whole = |size: f32| {
+        let words = ui.painter().layout_no_wrap(name.into(), font(size), TEXT);
+        words.size().x <= rect.width() - 6.0
+    };
+    let size = if whole(12.5) { 12.5 } else { 11.0 };
+    let words = widgets::line(ui, name, font(size), rect.width() - 6.0);
     let line = rect.bottom() - NAME * 0.5;
     let at = egui::pos2(
         rect.center().x - words.size().x * 0.5,

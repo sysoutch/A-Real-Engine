@@ -38,6 +38,8 @@ mod components;
 mod dim2;
 mod dim3;
 mod events;
+mod grid;
+mod grid2d;
 mod joint;
 mod plane;
 mod query;

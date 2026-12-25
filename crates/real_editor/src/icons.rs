@@ -22,6 +22,8 @@ pub fn of_asset(kind: AssetKind) -> &'static str {
         AssetKind::Shader => SPHERE,
         AssetKind::Font => TEXT_AA,
         AssetKind::Terrain => MOUNTAINS,
+        AssetKind::Tilemap => CHECKERBOARD,
+        AssetKind::Tileset => GRID_NINE,
         AssetKind::Sprite => CAMERA,
     }
 }
@@ -48,6 +50,8 @@ pub fn asset_color(kind: AssetKind) -> Color32 {
         AssetKind::Shader => CYAN,
         AssetKind::Font => GRAY,
         AssetKind::Terrain => GREEN,
+        AssetKind::Tilemap => LIME,
+        AssetKind::Tileset => APRICOT,
         AssetKind::Sprite => LIME,
     }
 }
@@ -88,6 +92,7 @@ pub fn of_component(name: &str) -> (&'static str, Color32) {
         "Plant" => (TREE, GREEN),
         "ShaderValues" => (SPHERE, CYAN),
         "Terrain" => (MOUNTAINS, GREEN),
+        "Tilemap" => (CHECKERBOARD, LIME),
         "Pathway" => (PATH, APRICOT),
         "Car" => (CAR, PINK),
         "Ship" => (SAILBOAT, BLUE),
@@ -148,6 +153,7 @@ pub fn of_node(node: &Node) -> (&'static str, Color32) {
         "Light2d",
         "ParticleEmitter",
         "Terrain",
+        "Tilemap",
         "MeltWeapon",
         "Meltable",
         "AudioSource",
@@ -221,6 +227,7 @@ pub fn of_template(name: &str) -> (&'static str, Color32) {
         "Raft" => (ROWS, APRICOT),
         "Jetty" => (BRIDGE, APRICOT),
         "Domino" => (DICE_FIVE, GRAY),
+        "Tilemap" => (CHECKERBOARD, LIME),
         "Plants" | "Tree" => (TREE, GREEN),
         "Fir" => (TREE_EVERGREEN, GREEN),
         "Snowy fir" => (TREE_EVERGREEN, CYAN),

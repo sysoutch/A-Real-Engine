@@ -31,6 +31,8 @@ enum Source {
     Material(Arc<MaterialFile>),
     /// An interface part, in this theme.
     Theme(Box<ThemeFile>),
+    /// A level made of tiles that is open here.
+    Level(Arc<real_tiles::TileMap>),
 }
 
 /// What there should be a picture of.
@@ -47,6 +49,7 @@ impl Source {
             (Self::File(a), Self::File(b)) => a == b,
             (Self::Material(a), Self::Material(b)) => Arc::ptr_eq(a, b),
             (Self::Theme(a), Self::Theme(b)) => a == b,
+            (Self::Level(a), Self::Level(b)) => Arc::ptr_eq(a, b),
             _ => false,
         }
     }
@@ -95,6 +98,9 @@ impl Workspace {
     fn thumb_source(&self, kind: AssetKind, name: &str) -> Source {
         match (kind, self.document.materials.get(name)) {
             (AssetKind::Material, Some(file)) => Source::Material(file.clone()),
+            _ if kind == AssetKind::Tilemap && self.document.levels.maps.contains_key(name) => {
+                Source::Level(self.document.levels.maps[name].clone())
+            }
             _ => Source::File(self.stamps.get(name).copied()),
         }
     }
@@ -112,7 +118,15 @@ impl Workspace {
                 let model = self.model_of_sprite(name)?;
                 return self.thumb(context, AssetKind::Model, &model);
             }
-            AssetKind::Model | AssetKind::Prefab | AssetKind::Material | AssetKind::Terrain => {}
+            AssetKind::Tileset => {
+                let image = self.document.levels.sets.get(name)?.image.clone();
+                return self.image_thumb(context, &image);
+            }
+            AssetKind::Model
+            | AssetKind::Prefab
+            | AssetKind::Material
+            | AssetKind::Terrain
+            | AssetKind::Tilemap => {}
             _ => return None,
         }
         let source = self.thumb_source(kind, name);
@@ -204,6 +218,10 @@ impl Workspace {
             let ground = format!("(ground: {:?})", job.name);
             let ground = RawValue::from_ron(&ground).ok()?.to_owned();
             node.components.insert("Terrain".into(), ground);
+        } else if kind == AssetKind::Tilemap {
+            let level = format!("(map: {:?})", job.name);
+            let level = RawValue::from_ron(&level).ok()?.to_owned();
+            node.components.insert("Tilemap".into(), level);
         } else {
             node.prefab = Some(job.name.clone());
         }
@@ -214,6 +232,9 @@ impl Workspace {
                 fog_density: 0.0,
                 ..Default::default()
             });
+        }
+        if kind == AssetKind::Tilemap {
+            document.levels = self.document.levels.clone();
         }
         document.materials = match kind {
             // The others do not change this picture.
@@ -265,6 +286,7 @@ impl Workspace {
         // Two times, because light in caves comes a little later.
         while real_terrain::refresh(&mut world.app.world, None) {}
         real_paths::refresh(&mut world.app.world);
+        real_tiles::refresh(&mut world.app.world);
         world.app.update_transforms();
         let entity = world.entity(shown);
         let bounds = entity.and_then(|entity| self.thumbs.picker.whole(&world.app.world, entity));

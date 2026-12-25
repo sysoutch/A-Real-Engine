@@ -3,6 +3,7 @@
 //! on a plan, and this decides what that means in 2D and in 3D. What things
 //! look like is in `looks.rs`, what stands around a level in `scenery.rs`.
 
+use real_tiles::TileMap;
 use std::collections::BTreeMap;
 use std::f32::consts::FRAC_PI_2;
 
@@ -363,6 +364,14 @@ impl<'a> Build<'a> {
             (false, _) => {}
         }
         solid
+    }
+
+    /// A 2D level of tiles, with a file of its own.
+    pub fn level(&mut self, map: &TileMap) {
+        const FILE: &str = "levels/level.tilemap.ron";
+        self.file(FILE, map.to_ron());
+        let level = Object::new("Level").part("Tilemap", format!("(map: {FILE:?})"));
+        self.scene.add(level);
     }
 
     /// Grass and bushes along the far edge of ground seen from the side in

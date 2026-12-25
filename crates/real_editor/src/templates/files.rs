@@ -41,6 +41,13 @@ const SCRIPTS: &[(&str, &str)] = scripts![
     "walk_2d",
 ];
 
+/// The tiles, for a project whose files use them.
+pub fn tiles(files: &[(String, String)]) -> impl Iterator<Item = (&'static str, &'static [u8])> {
+    let used = |(_, text): &(String, String)| text.contains(crate::tiles::MEADOW);
+    let tiles = files.iter().any(used).then(crate::tiles::meadow_files);
+    tiles.into_iter().flatten()
+}
+
 /// The text of a script. Its name is the file's without the ending.
 pub fn script(name: &str) -> &'static str {
     let found = SCRIPTS.iter().find(|(known, _)| *known == name);

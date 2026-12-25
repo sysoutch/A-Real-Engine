@@ -748,11 +748,12 @@ pub fn jetty(prop: &Prop) -> Vec<Piece> {
         let wood = prop.wood(prop.color, 1.0);
         for index in 0..count {
             let x = -half.x + wide * (index as f32 + 0.5);
-            let long = size.z * (1.0 - shape.dice.between(0.0, 0.05));
-            let at = Vec3::new(x, size.y - deck * 0.5, shape.dice.about(size.z * 0.012));
-            let turn = deep() * Quat::from_rotation_y(shape.dice.about(0.02));
-            let light = [1.0, 0.85, 1.10, 0.94, 1.03][index * 3 % 5];
-            let one = Vec3::new(long, deck, wide * 0.955);
+            let long = size.z * (1.0 - shape.dice.between(0.0, 0.13));
+            let sunk = shape.dice.between(0.0, 0.12) * deck;
+            let at = Vec3::new(x, size.y - deck * 0.5 - sunk, shape.dice.about(size.z * 0.03));
+            let turn = deep() * Quat::from_rotation_y(shape.dice.about(0.03));
+            let light = [1.0, 0.70, 1.18, 0.86, 1.06][index * 3 % 5];
+            let one = Vec3::new(long, deck, wide * 0.88);
             board(
                 &mut shape,
                 at,

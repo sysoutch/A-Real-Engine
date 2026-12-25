@@ -18,7 +18,7 @@ use std::path::Path;
 
 use real_runtime::{Project, ProjectSettings};
 
-pub(crate) use games::flying;
+pub(crate) use games::{flying, platformer};
 pub use options::{
     platform_about, platform_label, Angle, Camera, Game, Kind, Platform, Recipe, PLATFORMS,
 };
@@ -65,6 +65,9 @@ pub fn create(folder: &Path, recipe: &Recipe) -> Result<(), String> {
     let project = Project::create(folder, settings(recipe))?;
     for (name, text) in &files {
         project.write(name, text)?;
+    }
+    for (name, bytes) in files::tiles(&files) {
+        project.write(name, bytes)?;
     }
     // So that an assistant can work in it right away. The game is fine
     // without these files.

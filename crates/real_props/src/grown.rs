@@ -56,9 +56,11 @@ impl Shape {
         let start = self.dice.between(0.0, 60.0);
         self.tint(skin, mark, |at, normal, color| {
             let spots = rough(at * 2.6 / size + Vec3::splat(start));
-            let green = spots * 1.5 + normal.y * 0.55 - 1.25 + much * 1.5;
+            let green = spots * 1.5 + normal.y * 0.80 - 1.40 + much * 1.5;
             let light = 0.85 + 0.35 * noise(at * 9.0 / size);
-            color.lerp(moss * light, (green * 3.0).clamp(0.0, 1.0))
+            // A clear edge with a little shade below it, as painted ones have.
+            let shade = 1.0 - 0.45 * (1.0 - (green + 0.04).abs() * 9.0).max(0.0);
+            color.lerp(moss * light, (green * 9.0).clamp(0.0, 1.0)) * shade
         });
     }
 

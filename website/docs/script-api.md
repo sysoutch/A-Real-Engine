@@ -90,6 +90,17 @@ for how to write scripts. Arguments in brackets can be left out.
 - `terrain.restore(changes)`: Brings back what terrain.changes gave
 - `terrain.smooth(place, radius, [seconds])`: Takes bumps and edges away, as a brush does that is held there for some seconds (0.25)
 - `terrain.tunnel(from, to, radius, [rough])`: Digs a round tunnel between two places. Gives how many cubic meters went away
+- `tiles.center(place)`: The middle of the tile at a place, also where none is, or nil without a Tilemap
+- `tiles.changes()`: Everything that scripts changed about the tiles since the scene started, as text. Keep it with save.write
+- `tiles.fill(from, to, tile, [layer])`: Puts a tile into every place between two corners. Nil takes them away. Gives how many changed
+- `tiles.find(tile, [layer])`: The middle of every tile with this name, however it is turned. For coins, doors and enemies that are painted into the level
+- `tiles.get(place, [layer])`: The name of the tile of a Tilemap at a place, such as "grass" or "slope, mirrored", or nil. Without a layer it is the one in front
+- `tiles.is_solid(place)`: Whether figures cannot go there because of a tile
+- `tiles.remove(place, [radius], [layer])`: Takes away the tile there, or all whose middle is not farther away than the radius. Without a layer it is from all that figures touch. Gives how many went away
+- `tiles.reset()`: Undoes everything that scripts changed about the tiles since the scene started
+- `tiles.restore(changes)`: Brings back what tiles.changes gave
+- `tiles.set(place, tile, [layer])`: Puts a tile there, by its name in the tileset. "slope, mirrored", "slope, turned" and "slope, upside down" turn it. Nil takes it away. Without a layer it goes into the one that figures stand on. Gives whether anything changed
+- `tiles.size()`: How wide and high a tile is in the world, or nil without a Tilemap
 - `time.delta()`: Seconds since the last frame
 - `time.now()`: Seconds since the game started
 - `time.set_speed(speed)`: 1 is normal, 0.5 is slow motion, 0 stops everything
@@ -257,6 +268,17 @@ terrain.reset(): void
 terrain.restore(changes: string): void
 terrain.smooth(place: Vector, radius: number, seconds?: number): void
 terrain.tunnel(from: Vector, to: Vector, radius: number, rough?: number): number
+tiles.center(place: Vector): Vector | null
+tiles.changes(): string
+tiles.fill(from: Vector, to: Vector, tile: string | null, layer?: string): number
+tiles.find(tile: string, layer?: string): Vector[]
+tiles.get(place: Vector, layer?: string): string | null
+tiles.isSolid(place: Vector): boolean
+tiles.remove(place: Vector, radius?: number | null, layer?: string): number
+tiles.reset(): void
+tiles.restore(changes: string): void
+tiles.set(place: Vector, tile: string | null, layer?: string): boolean
+tiles.size(): Vector | null
 time.delta(): number
 time.now(): number
 time.setSpeed(speed: number): void
