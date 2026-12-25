@@ -28,6 +28,7 @@ const pages = [
   ["projects", "Starting a project"],
   ["assistant", "Working with an assistant"],
   ["assistant-tools", "The assistant's tools"],
+  ["visual-scripting", "Scripts without code"],
   ["scripting", "Scripting in Lua"],
   ["javascript", "Scripting in JavaScript and TypeScript"],
   ["threejs", "Games written for three.js"],
@@ -54,6 +55,7 @@ const titles = {
   projects: "Start a 2D or 3D game from a preset and export it",
   assistant: "Make games with an AI assistant over MCP",
   "assistant-tools": "All MCP tools of the game editor",
+  "visual-scripting": "Visual scripting: connect nodes instead of writing code",
   scripting: "Game scripting in Lua",
   javascript: "Game scripting in JavaScript and TypeScript",
   threejs: "Run three.js games on computers, phones and the web",
@@ -80,6 +82,7 @@ const abouts = {
   projects: "The hub, and the presets for game types, cameras and platforms. Start here.",
   assistant: "Let an assistant such as Claude build and play your game in the open editor while you watch.",
   "assistant-tools": "Everything an assistant can do in the editor, tool by tool.",
+  "visual-scripting": "Make scripts with the mouse by connecting nodes, and watch them work while the game plays.",
   scripting: "How to write a first script, wait, react to touches and find mistakes.",
   javascript: "How a script looks in JavaScript, what TypeScript adds, vectors, waiting and several files.",
   threejs: "Which scripts for three.js run in the engine, what is different, and how they use the engine as well.",
@@ -125,21 +128,23 @@ const words = {
   wgsl: "const else false fn for if let loop override return struct true var while value image bool f32 i32 u32 vec2 vec3 vec4 vec2f vec3f vec4f mat4x4f",
   toml: "true false",
   ron: "true false",
+  // Scripts made of nodes, as docs/visual-scripting.md writes them.
+  markdown: "and else false go if not on or this true",
 };
 
 // What the line above a block of code says.
 const languages = {
-  lua: "Lua", cs: "C#", js: "JavaScript", ts: "TypeScript", rust: "Rust", wgsl: "WGSL", toml: "TOML",
-  ron: "Scene file", prompt: "Prompt", "": "Command",
+  lua: "Lua", cs: "C#", js: "JavaScript", ts: "TypeScript", rust: "Rust", wgsl: "WGSL", toml: "TOML", markdown: "Markdown", ron: "Scene file",
+  prompt: "Prompt", "": "Command",
 };
 
 function highlight(code, language) {
   if (!words[language]) return escape(code);
   const known = new Set(words[language].split(" "));
-  const note = { lua: "--[^\\n]*", toml: "#[^\\n]*" }[language] ?? "//[^\\n]*";
+  const note = { lua: "--[^\\n]*", toml: "#[^\\n]*", markdown: "#+ [^\\n]*" }[language] ?? "//[^\\n]*";
   const parts = new RegExp(`(${note})|("(?:\\\\.|[^"\\\\\\n])*")|([A-Za-z_]\\w*)|[\\s\\S]`, "g");
   return code.replace(parts, (all, comment, string, word) => {
-    const kind = comment ? "c" : string ? "s" : word && known.has(word) ? "k" : "";
+    const kind = comment ? (language === "markdown" ? "k" : "c") : string ? "s" : word && known.has(word) ? "k" : "";
     return kind ? `<span class="${kind}">${escape(all)}</span>` : escape(all);
   });
 }

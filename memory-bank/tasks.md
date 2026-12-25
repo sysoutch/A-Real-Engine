@@ -12,6 +12,8 @@ Decided by the owner on 2026-12-25. The release waits for all of these (numbers 
 
 - [x] New objects from code instead of the models of Hunyuan3D, in the presets and all games, with toppings to choose for platforms (214)
 - [ ] Visual scripting (185)
+- [ ] New objects from code instead of the models of Hunyuan3D, in the presets and all games, with toppings to choose for platforms (214)
+- [x] Visual scripting (185), also from Markdown by an AI (222)
 - [x] Clean-up of models: inner faces, welding, fewer draw calls (220)
 - [ ] 2D images and pixel art of the games taken anew from the new objects (223)
 - [ ] "Turn into 2D" for any object of a scene, smooth or as pixel art (224)
@@ -256,7 +258,7 @@ tool.
 - [x] GAME-16 The same icon set for the interfaces of games
 - [x] GAME-17 Letters in the world: `Text2d`, with a color for each letter, pictures made of letters, light and shadows. `UiText` has the colors too, and the engine brings a monospace font
 - [x] GAME-14 Ready-made interface parts (29) with six themes, text fields, scrolling and fades
-- [ ] GAME-16 Visual scripting: scripts made by connecting nodes, like Blueprints in Unreal (asked for, needs a design round first; Taskitty 185)
+- [x] GAME-16 Visual scripting: scripts made by connecting nodes, like Blueprints in Unreal (`docs/visual-scripting.md`; Taskitty 185), also written by an AI as Markdown (Taskitty 222)
 - [x] GAME-9 Navigation and pathfinding (`real_nav`, `docs/walking.md`; Taskitty 200)
 - [x] GAME-10 C# scripts on desktop, same script API as Lua
 - [x] GAME-11 C# hot reload

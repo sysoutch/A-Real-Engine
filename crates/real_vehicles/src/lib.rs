@@ -8,6 +8,7 @@
 
 mod airplane;
 mod car;
+// Needs a thread of its own, which browsers do not have.
 #[cfg(not(target_arch = "wasm32"))]
 mod clean;
 mod flying;

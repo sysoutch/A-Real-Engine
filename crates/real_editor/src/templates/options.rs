@@ -232,6 +232,49 @@ impl Angle {
     }
 }
 
+/// What the scripts of the preset are made of. Every other language can be added
+/// to a project later.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Language {
+    Lua,
+    Nodes,
+}
+
+impl Language {
+    pub const ALL: [Self; 2] = [Self::Lua, Self::Nodes];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Lua => "Lua",
+            Self::Nodes => "Nodes",
+        }
+    }
+
+    pub fn about(self) -> &'static str {
+        match self {
+            Self::Lua => "Short texts to read and change. Other languages can be added any time",
+            Self::Nodes => "Connected with the mouse, without writing code",
+        }
+    }
+
+    /// `None` if a preset has scripts of this kind, else why not.
+    pub fn problem(self, game: Game, camera: Option<Camera>) -> Option<&'static str> {
+        match (self, game, camera) {
+            (_, Game::Empty, _) => {
+                Some("An empty project has no scripts. Add them later in any language.")
+            }
+            (Self::Lua, ..) => None,
+            (Self::Nodes, Game::Platformer, Some(Camera::Both)) => {
+                Some("Changing between two cameras is written in Lua. Choose one of them.")
+            }
+            (Self::Nodes, Game::Platformer, _) => None,
+            (Self::Nodes, ..) => {
+                Some("Jump and run is ready-made with nodes. The other games come with Lua.")
+            }
+        }
+    }
+}
+
 /// Everything that is chosen for a new project.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Recipe {
@@ -243,6 +286,7 @@ pub struct Recipe {
     pub camera: Option<Camera>,
     /// `None` where no angle can be chosen.
     pub angle: Option<Angle>,
+    pub language: Language,
 }
 
 impl Recipe {
@@ -255,6 +299,7 @@ impl Recipe {
             game,
             camera,
             angle,
+            language: Language::Lua,
         }
     }
 
@@ -295,6 +340,9 @@ impl Recipe {
             let usual = usual.filter(|angle| angles.contains(angle));
             self.angle = usual.or(angles.first().copied());
         }
+        if self.language.problem(self.game, self.camera).is_some() {
+            self.language = Language::Lua;
+        }
         if self.platforms.is_empty() {
             self.platforms.push(Platform::Desktop);
         }
@@ -306,6 +354,12 @@ impl Recipe {
         settled.settle();
         if settled.camera != self.camera || settled.angle != self.angle {
             return Some("this camera and angle do not fit the game".into());
+        }
+        if settled.language != self.language {
+            return self
+                .language
+                .problem(self.game, self.camera)
+                .map(|why| why.trim_end_matches('.').to_string());
         }
         self.platforms
             .is_empty()

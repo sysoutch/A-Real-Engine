@@ -1,0 +1,33 @@
+(
+    variables: [
+        (name: "active", kind: Flag, usual: Some(Bool(true)), shown: true),
+        (name: "target", kind: Text, usual: Some(Text("Player")), shown: true),
+        (name: "softness", kind: Number, usual: Some(Number(0.15)), shown: true),
+        (name: "ahead", kind: Number, usual: Some(Number(0.0)), shown: true),
+    ],
+    nodes: {
+        1: (kind: "on frame", at: (0.0, 0.0), next: {"then": 2}),
+        2: (kind: "branch", at: (0.0, 10.0), with: {"condition": From(3, "result")}, next: {"yes": 8}),
+        3: (kind: "and", at: (0.0, 20.0), with: {"a": From(4, "value"), "b": From(5, "result")}),
+        4: (kind: "get", of: "active", at: (0.0, 30.0)),
+        5: (kind: "exists", at: (0.0, 40.0), with: {"value": From(6, "result")}),
+        6: (kind: "find", at: (0.0, 50.0), with: {"name": From(7, "value")}),
+        7: (kind: "get", of: "target", at: (0.0, 60.0)),
+        8: (kind: "set object.position", at: (0.0, 70.0), with: {"value": From(9, "result")}),
+        9: (kind: "mix places", at: (0.0, 80.0), with: {"a": From(10, "result"), "b": From(11, "result"), "part": From(18, "result")}),
+        10: (kind: "object.position", at: (0.0, 90.0)),
+        11: (kind: "change place", at: (0.0, 100.0), with: {"place": From(13, "result"), "z": From(12, "z")}),
+        12: (kind: "split place", at: (0.0, 110.0), with: {"place": From(10, "result")}),
+        13: (kind: "add places", at: (0.0, 120.0), with: {"a": From(14, "result"), "b": From(15, "result")}),
+        14: (kind: "object.position", at: (0.0, 130.0), with: {"object": From(6, "result")}),
+        15: (kind: "times place", at: (0.0, 140.0), with: {"by": From(17, "value"), "place": From(16, "result")}),
+        16: (kind: "object.velocity", at: (0.0, 150.0), with: {"object": From(6, "result")}),
+        17: (kind: "get", of: "ahead", at: (0.0, 160.0)),
+        18: (kind: "limit", at: (0.0, 170.0), with: {"value": From(19, "result")}),
+        19: (kind: "divide", at: (0.0, 180.0), with: {"a": From(1, "seconds"), "b": From(20, "value")}),
+        20: (kind: "get", of: "softness", at: (0.0, 190.0)),
+    },
+    frames: [
+        (text: "Catches up with the player, but keeps its own Z", at: (-100.0, -100.0), size: (9000.0, 9000.0), color: 1),
+    ],
+)

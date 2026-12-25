@@ -470,7 +470,8 @@ fn vertex(point: Point) -> Point {   // optional: position, normal, local, uv, c
 ## Scripts
 
 Scripts are files in the project's `scripts` folder, in Lua (`.lua`),
-JavaScript (`.js`), TypeScript (`.ts`) or C# (`.cs`). Use the language that the
+JavaScript (`.js`), TypeScript (`.ts`), C# (`.cs`) or made of nodes (`.nodes.ron`, see
+below). Use the language that the
 project already uses. C# does not run in browsers. A C# file is named like
 its class: `scripts/BigEnemy.cs` has the class `BigEnemy`. Write them with your normal file tools. The editor notices new and
 changed files by itself, also while the game runs. Then give a script to an
@@ -515,6 +516,70 @@ are added with `a.plus(b)` and `a.times(2)`, and `this.task(function* () { yield
 1; })` waits, not `await`. TypeScript only has its types taken out, so no `enum`,
 `namespace` or decorators. `.editor/real-engine.d.ts` in the project lists
 everything with its types.
+
+### Scripts made of nodes
+
+For people who do not write code: nodes that are connected with wires in the editor's
+Nodes tab. Use them when the project already has `.nodes.ron` files or when the user asks
+for nodes, blocks or something without code. They run everywhere, also in browsers.
+
+- Never write these files by hand. The easiest way is Markdown: write the script as below
+  and give it to `nodes_from_markdown`, which makes the nodes, puts them in order, shows
+  them to the user and names every wrong line. `nodes_get` with `as: "markdown"` reads one,
+  so that you can change it and give it back.
+- `nodes_change` changes single nodes and leaves all others where the user put them. Use it
+  for small changes to a script that the user has arranged. `nodes_get` also shows a script
+  as nodes with their numbers, as Lua or as JavaScript.
+- Look nodes up with `nodes_catalog` first (`search`, or `group` such as Flow). It gives
+  the names of sockets (`with`), results and ways on (`next`). Do not invent any.
+- White wires say what happens next, and begin at an event: `on start`, `on frame`,
+  `on step` (for bodies and characters), `on touch`, `on key`, `on message`. Colored
+  wires carry values: `"with": {"a": {"from": "speed"}, "b": 2}`. Name an `output` if
+  a node gives several.
+- A socket for an object that is left empty means the script's own object.
+- `glide` changes something smoothly over seconds, `wait` waits, `once` lets through
+  the first time only. Loops of a platform: lead the way `done` back to the first glide.
+- Variables keep a value for each object. With `shown` they are settings in the inspector.
+- Scripts of all languages talk with `send` and `on message`. In Lua that is
+  `other:send("got_coin")`, and a function `got_coin` in a Lua script hears a `send` node.
+- Put `frames` with a short title around groups, so that the user finds their way.
+
+```markdown
+# Lift
+
+## Variables
+- height: number = 3, shown
+- low: place = [0, 0, 0]
+
+## Goes up and down
+- on start
+  - low = this.position
+  - up = glide(seconds: 2)
+    - this.position = low + [0, height * part, 0]
+  - wait(seconds: 1)
+  - glide(seconds: 2)
+    - this.position = low + [0, height * (1 - part), 0]
+  - wait(seconds: 1)
+  - go to up
+
+## Carries only the player
+- on touch
+  - if other.name == "Player"
+    - audio.play(sound: "lift", volume: 0.5)
+  - else
+    - print(value: other.name + " is too heavy")
+```
+
+- Bullets at the margin are events. Steps are inside of them, one after the other. `if` and
+  loops hold their steps inside, and the next step at the same level follows after them.
+- `x = value` sets a variable from `## Variables`; any other name stands for a result or a
+  value, which is worked out anew each time it is used. `x += 1` adds.
+- Inside of an event or a loop, what it gives has its own name: `seconds`, `other`, `number`,
+  `part`. If a node gives several values, choose one: `hit.place`.
+- `other.position`, `this.velocity = [0, 5, 0]`, `other:destroy()`; formulas with
+  `+ - * / %`, `== != > < >= <=`, `and or not`.
+- `nodes_from_markdown` without `markdown` answers with all rules.
+- While the game runs `nodes_get` also shows what variables hold and where it stopped.
 
 ## Playing
 

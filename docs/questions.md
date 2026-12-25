@@ -6,8 +6,8 @@ missing.
 ## What is A Real Engine?
 
 A game engine for 2D and 3D games, with an editor for Windows. You build scenes
-in the editor and write the game in Lua, JavaScript, TypeScript or C#. The engine
-itself is written in Rust, and its source code is open.
+in the editor and write the game in Lua, JavaScript, TypeScript or C#, or connect
+nodes [without writing code](visual-scripting.md). The engine itself is written in Rust, and its source code is open.
 
 ## What does it cost?
 
@@ -15,6 +15,12 @@ Nothing. It has the MIT license: no fees, no share of your sales, no account and
 no logo before your game. That also holds for games you sell. The libraries
 inside have licenses of their own, and an exported game comes with their texts in
 `licenses.txt`.
+
+## Can I make a game without writing code?
+
+Yes. Scripts can be made of [nodes that you connect with the mouse](visual-scripting.md),
+like Blueprints in Unreal. The preset **Jump and run** comes made of nodes if you want, and
+any script of nodes can be shown as Lua or JavaScript when you are curious.
 
 ## Do I need to know Rust?
 

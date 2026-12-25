@@ -26,6 +26,8 @@ materials in their folders.
 - Do not edit `.scene.ron` or `.material.ron` files by hand while the editor
   has the project open.
 - Scripts are plain files in `scripts`, in Lua, JavaScript, TypeScript or C#. Write them directly.
+- Files that end in `.nodes.ron` are scripts made of nodes. Read and change them with the
+  `nodes_…` tools.
 - Look at a picture (`view_picture`) after every change that can be seen,
   and play the game (`game_start`) before saying that something works.
 ";

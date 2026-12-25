@@ -37,6 +37,8 @@ pub const JAVASCRIPT_END: &str = ".js";
 pub const TYPESCRIPT_END: &str = ".ts";
 /// Types for code editors, which are not scripts.
 const TYPES_END: &str = ".d.ts";
+/// Scripts that are connected instead of written.
+pub use real_script::nodes::NODES_END;
 /// Where tools for JavaScript put thousands of files of their own.
 const TOOLS_FOLDER: &str = "node_modules";
 const SETTINGS: &str = "project.ron";
@@ -152,7 +154,13 @@ impl AssetKind {
             Some(Self::Sound)
         } else if ends(&[TYPES_END]) {
             None
-        } else if ends(&[SCRIPT_END, CSHARP_END, JAVASCRIPT_END, TYPESCRIPT_END]) {
+        } else if ends(&[
+            SCRIPT_END,
+            NODES_END,
+            CSHARP_END,
+            JAVASCRIPT_END,
+            TYPESCRIPT_END,
+        ]) {
             Some(Self::Script)
         } else if ends(&[SHADER_END]) {
             Some(Self::Shader)

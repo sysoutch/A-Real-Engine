@@ -28,6 +28,14 @@ pub fn of_asset(kind: AssetKind) -> &'static str {
     }
 }
 
+/// Scripts made of nodes look different from written ones.
+pub fn of_script(file: &str) -> &'static str {
+    match real_script::is_nodes(file) {
+        true => GRAPH,
+        false => CODE,
+    }
+}
+
 pub fn of_tool(tool: Tool) -> &'static str {
     match tool {
         Tool::Select => CURSOR,
@@ -60,6 +68,7 @@ pub fn of_tab(tab: Tab) -> (&'static str, Color32) {
     match tab {
         Tab::Scene => (CUBE_FOCUS, CYAN),
         Tab::Game => (GAME_CONTROLLER, GREEN),
+        Tab::Nodes => (GRAPH, YELLOW),
         Tab::Hierarchy => (TREE_STRUCTURE, APRICOT),
         Tab::Inspector => (SLIDERS_HORIZONTAL, BLUE),
         Tab::Assets => (FOLDERS, AMBER),
@@ -295,7 +304,7 @@ pub fn of_template(name: &str) -> (&'static str, Color32) {
     }
 }
 
-use crate::templates::{Angle, Camera, Game, Kind, Platform};
+use crate::templates::{Angle, Camera, Game, Kind, Language, Platform};
 
 pub fn of_kind(kind: Kind) -> (&'static str, Color32) {
     match kind {
@@ -343,6 +352,13 @@ pub fn of_camera(camera: Camera) -> &'static str {
         Camera::FirstPerson => EYE,
         Camera::ThirdPerson => USER_FOCUS,
         Camera::Both => SWAP,
+    }
+}
+
+pub fn of_language(language: Language) -> &'static str {
+    match language {
+        Language::Lua => CODE,
+        Language::Nodes => GRAPH,
     }
 }
 

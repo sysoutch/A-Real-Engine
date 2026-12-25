@@ -49,6 +49,7 @@
   <a href="projects.html">Starting a project</a>
   <a href="assistant.html">Working with an assistant</a>
   <a href="assistant-tools.html" aria-current="page">The assistant's tools</a>
+  <a href="visual-scripting.html">Scripts without code</a>
   <a href="scripting.html">Scripting in Lua</a>
   <a href="javascript.html">Scripting in JavaScript and TypeScript</a>
   <a href="threejs.html">Games written for three.js</a>
@@ -83,7 +84,7 @@
 <ul><li><code>folder</code>, needed</li><li><code>unsaved</code>: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.</li></ul>
 <h2 id="project-create">project_create</h2>
 <p>Makes a new project from one of the editor's presets and opens it. The folder must be empty or not exist yet. The preset brings a scene, a player, a camera and scripts that can be played at once. It also writes the files an assistant needs: .mcp.json, the real-engine skill and AGENTS.md.</p>
-<ul><li><code>angle</code>: Where a camera that is not in the player's head looks from. The usual one if left out. One of: Free, Side, Top down, Isometric.</li><li><code>camera</code>: 3D only. The usual one of the game if left out. One of: First person, Third person, Both.</li><li><code>folder</code>, needed: The full path of the new project's folder.</li><li><code>game</code>, needed: Empty has a camera, a light and falling boxes, and no scripts. One of: Empty, Jump and run, Shooter, Kart, Flying, Blocks, Adventure, Puzzle.</li><li><code>kind</code>, needed: One of: 2D, 3D.</li><li><code>name</code>: The name of the game. The folder's name if left out.</li><li><code>platforms</code>: Desktop if left out. Mobile adds buttons on the screen.</li><li><code>unsaved</code>: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.</li></ul>
+<ul><li><code>angle</code>: Where a camera that is not in the player's head looks from. The usual one if left out. One of: Free, Side, Top down, Isometric.</li><li><code>camera</code>: 3D only. The usual one of the game if left out. One of: First person, Third person, Both.</li><li><code>folder</code>, needed: The full path of the new project's folder.</li><li><code>game</code>, needed: Empty has a camera, a light and falling boxes, and no scripts. One of: Empty, Jump and run, Shooter, Kart, Flying, Blocks, Adventure, Puzzle.</li><li><code>kind</code>, needed: One of: 2D, 3D.</li><li><code>name</code>: The name of the game. The folder's name if left out.</li><li><code>platforms</code>: Desktop if left out. Mobile adds buttons on the screen.</li><li><code>scripts</code>: What the scripts of the preset are made of. Lua if left out. Nodes are for people who do not write code, so far only for Jump and run with one camera. One of: Lua, Nodes.</li><li><code>unsaved</code>: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.</li></ul>
 <h2 id="project-settings">project_settings</h2>
 <p>Shows the project's settings: name, the icon of the exported game (an image of the project, best square with 256 pixels or more), the scene the game starts with, pixel art, whether images on models are compressed on the graphics card (<code>compress_images</code>, a quarter of the memory) and which files are left out (<code>exact_images</code>, see image_exact), whether it is 2D, the fix for mouse jumps in browsers, whether a game in a phone's browser fills the screen from the first touch on (<code>full_screen_on_phones</code>), and the platforms. Changes them if <code>change</code> is given, and saves them. Pixel art applies when the project is opened again.</p>
 <ul><li><code>change</code>: Only the fields to change, for example (name: &quot;Racer&quot;, platforms: [Desktop, Web]).</li></ul>
@@ -171,6 +172,29 @@
 <h2 id="particles-set">particles_set</h2>
 <p>Changes single settings of an object's particle effect, and leaves the others alone. Can also start over from one of the ready-made effects, or give the particles an image of the project.</p>
 <ul><li><code>effect</code>: Replaces all settings with a ready-made effect first, such as fire or smoke. catalog lists them. Also gives an object without particles an effect.</li><li><code>image</code>: An image of the project for the particles, such as images/leaf.png, or &quot;none&quot; for the picture in the settings.</li><li><code>object</code>, needed: An object of the scene: its number from scene_objects, or its name if only one object has it.</li><li><code>set</code>: Settings by name, as particles_get shows them, for example {&quot;rate&quot;: 60, &quot;lifetime&quot;: [0.5, 1.2], &quot;gravity&quot;: [0, 2, 0], &quot;shape&quot;: &quot;Cone(angle: 0.3, radius: 0.2)&quot;, &quot;color&quot;: [[0, [1, 0.6, 0.2, 1]], [1, [1, 0, 0, 0]]]}.</li></ul>
+<h2 id="nodes-catalog">nodes_catalog</h2>
+<p>Lists the nodes that scripts can be made of: events, branches, loops, maths, and one for every function of the engine. Without anything it lists all names by group. With <code>group</code> or <code>search</code> it shows what each node takes (<code>with</code>), gives, and its ways on (<code>next</code>).</p>
+<ul><li><code>group</code>: Such as Events, Flow, Physics or Sound.</li><li><code>search</code>: Words of its name or of what it does.</li></ul>
+<h2 id="nodes-get">nodes_get</h2>
+<p>Shows a script made of nodes: its variables, functions, nodes and wires in short lines, and its mistakes. Or shows the same script as Lua or JavaScript. While the game runs, also what its variables hold for each object, and where it stopped if something went wrong.</p>
+<ul><li><code>as</code>: nodes if left out. markdown can be changed and given to nodes_from_markdown. One of: nodes, markdown, lua, javascript.</li><li><code>script</code>, needed: Such as scripts/player.nodes.ron, or just player.</li></ul>
+<h2 id="nodes-from-markdown">nodes_from_markdown</h2>
+<p>Makes a whole script of nodes from Markdown, which is the easiest way to write one. Bullets are steps, what is indented happens inside, headings become frames, values are written like formulas. For example:</p>
+<div class="listing"><div class="code-head"><span>Markdown</span></div><pre tabindex="0"><code><span class="k"># Coin</span>
+
+<span class="k">## Variables</span>
+- worth: number = 1, shown
+
+<span class="k">## Is collected</span>
+- <span class="k">on</span> touch
+  - <span class="k">if</span> other.name == <span class="s">&quot;Player&quot;</span>
+    - send(object: other, message: <span class="s">&quot;found&quot;</span>, first: worth)
+    - <span class="k">this</span>:destroy()</code></pre></div>
+<p>Without <code>markdown</code> it answers with all rules. The nodes and their sockets are in nodes_catalog. All nodes of a script that exists are replaced, in one step of undo. If lines are wrong nothing is made, and the answer names them.</p>
+<ul><li><code>markdown</code>: The script. nodes_get with <code>as</code> markdown shows one that exists.</li><li><code>script</code>: Such as scripts/player.nodes.ron, or just player. The first heading if left out. Made if there is none.</li></ul>
+<h2 id="nodes-change">nodes_change</h2>
+<p>Makes or changes a script made of nodes, and shows it to the user. Only what is named changes, and one call is one step of undo. It works while the game runs, which goes on with the new script. Nodes without a place are put in order. Answers with the numbers of new nodes and with all mistakes.</p>
+<ul><li><code>create</code>: Make the script if there is none with this name.</li><li><code>frames</code>: Boxes with a title around nodes that belong together.</li><li><code>functions</code>: To add or change. A node <code>function</code> with the name in <code>of</code> is where it begins. Other scripts call it with <code>send</code>.</li><li><code>nodes</code>: By the number of the node, or by any name for a new one, which can be used in the same call to connect it. For example {&quot;begin&quot;: {&quot;kind&quot;: &quot;on touch&quot;, &quot;next&quot;: &quot;sound&quot;}, &quot;sound&quot;: {&quot;kind&quot;: &quot;audio.play&quot;, &quot;with&quot;: {&quot;sound&quot;: &quot;coin&quot;}}}.</li><li><code>remove</code>: Nodes to take away, with their wires.</li><li><code>script</code>, needed: Such as scripts/player.nodes.ron, or just player.</li><li><code>tidy</code>: Put all nodes in order. Happens by itself for a new script.</li><li><code>variables</code>: To add or change. They keep a value for each object.</li></ul>
 <h2 id="nav-agent">nav_agent</h2>
 <p>Lets objects find their way around walls, up ramps and stairs, through doors, and past each other: enemies, helpers, crowds. Gives them the component NavAgent or changes it. With <code>follow</code> they walk after an object at once and without a script; otherwise scripts send them with walk_to. Where they can walk comes from everything solid by itself, and is worked out again where something changes. Not for 2D games seen from the side.</p>
 <ul><li><code>acceleration</code></li><li><code>avoid</code>: Whether it steps aside for others.</li><li><code>follow</code>: The name of the object to walk after. Empty for none.</li><li><code>height</code>: How low ceilings may be, in meters.</li><li><code>objects</code>, needed: Numbers or names.</li><li><code>radius</code>: How much room it needs to each side, in meters. 0.4 for a new one.</li><li><code>slope</code>: The steepest slope it walks up, in degrees.</li><li><code>speed</code>: In meters per second. 3.5 for a new one.</li><li><code>step</code>: The highest step it walks up, in meters.</li><li><code>stop_distance</code>: How far before the goal it stops, in meters. 0.2 for a new one.</li><li><code>turning</code>: How quickly it turns to where it walks, in degrees per second. 0 leaves its rotation alone, as in 2D.</li></ul>
@@ -302,6 +326,7 @@
         <a href="../docs/projects.html">Starting a project</a>
         <a href="../docs/assistant.html">Working with an assistant</a>
         <a href="../docs/assistant-tools.html">The assistant's tools</a>
+        <a href="../docs/visual-scripting.html">Scripts without code</a>
         <a href="../docs/scripting.html">Scripting in Lua</a>
         <a href="../docs/javascript.html">Scripting in JavaScript and TypeScript</a>
         <a href="../docs/threejs.html">Games written for three.js</a>

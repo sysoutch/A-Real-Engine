@@ -27,7 +27,7 @@ pub struct Editor {
 }
 
 fn layout() -> DockState<Tab> {
-    let mut dock = DockState::new(vec![Tab::Scene, Tab::Game]);
+    let mut dock = DockState::new(vec![Tab::Scene, Tab::Game, Tab::Nodes]);
     let tree = dock.main_surface_mut();
     let [middle, _] = tree.split_right(NodeIndex::root(), 0.77, vec![Tab::Inspector]);
     let [middle, _] = tree.split_left(middle, 0.2, vec![Tab::Hierarchy]);

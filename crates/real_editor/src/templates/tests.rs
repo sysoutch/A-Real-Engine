@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use real_engine::prelude::*;
 use real_vehicles::{Car, CarKind};
 
-use super::options::{Angle, Camera, Game, Kind, Platform, Recipe};
+use super::options::{Angle, Camera, Game, Kind, Language, Platform, Recipe};
 use super::{files, settings};
 
 const STEP: f32 = 1.0 / 60.0;
@@ -154,6 +154,70 @@ fn every_project_runs_and_its_player_can_be_moved() {
             run(&mut app, 20);
         }
         no_problems(&recipe, "while playing");
+    }
+}
+
+#[test]
+fn a_jump_and_run_made_of_nodes_plays_like_the_one_in_lua() {
+    watch_problems();
+    let fits = |recipe: &Recipe| {
+        Language::Nodes
+            .problem(recipe.game, recipe.camera)
+            .is_none()
+    };
+    let recipes: Vec<Recipe> = Recipe::all(Platform::Desktop)
+        .into_iter()
+        .filter(fits)
+        .collect();
+    // From the side in 2D, first person, and from three angles.
+    assert_eq!(recipes.len(), 5);
+    for lua in recipes
+        .iter()
+        .cloned()
+        .chain(recipes.iter().cloned().map(with_touch))
+    {
+        let mut nodes = lua.clone();
+        nodes.language = Language::Nodes;
+        for (name, _) in files(&nodes).unwrap() {
+            assert!(!name.ends_with(".lua"), "{name}");
+        }
+        let play = |recipe: &Recipe| {
+            let mut app = game(recipe);
+            run(&mut app, 60);
+            let mut seen = vec![player(&mut app), places(&mut app, "Camera")[0]];
+            hold(&mut app, KeyCode::KeyD, 40);
+            seen.push(player(&mut app));
+            hold(&mut app, KeyCode::Space, 14);
+            seen.extend([player(&mut app), places(&mut app, "Camera")[0]]);
+            run(&mut app, 60);
+            // One coin is right where the player is.
+            let coin = places(&mut app, "Coin")[0];
+            let world = &mut app.world;
+            let mut all = world.query::<(&Name, &mut Transform)>();
+            let mut all = all.iter_mut(world);
+            let (_, mut at) = all.find(|(name, _)| name.as_str() == "Player").unwrap();
+            at.translation = coin;
+            run(&mut app, 30);
+            assert_eq!(places(&mut app, "Coin").len(), 3, "{}", recipe.slug());
+            // Off the edge and back to the start.
+            let world = &mut app.world;
+            let mut all = world.query::<(&Name, &mut Transform)>();
+            let mut all = all.iter_mut(world);
+            let (_, mut at) = all.find(|(name, _)| name.as_str() == "Player").unwrap();
+            at.translation.y = -30.0;
+            run(&mut app, 90);
+            seen.push(player(&mut app));
+            no_problems(recipe, "while playing");
+            seen
+        };
+        let (first, second) = (play(&lua), play(&nodes));
+        for (step, (a, b)) in first.iter().zip(&second).enumerate() {
+            let slug = lua.slug();
+            assert!(
+                a.distance(*b) < 0.05,
+                "{slug}, {step}: {a} in Lua, {b} with nodes"
+            );
+        }
     }
 }
 

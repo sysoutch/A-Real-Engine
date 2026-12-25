@@ -1,6 +1,7 @@
 //! Runs the editor without a window, driven by made-up input. Used to look at
 //! it and to test it.
 
+mod by_mouse;
 mod clean;
 mod docs;
 mod flat;
@@ -8,6 +9,8 @@ mod flying;
 mod garage;
 mod ground;
 mod images;
+mod nodes;
+mod nodes_guide;
 mod paths;
 mod props;
 mod tiles;
@@ -47,6 +50,8 @@ pub struct Robot {
     pointer: Pos2,
     /// Of the made-up window, in points.
     pub size: (u32, u32),
+    /// Shows a mouse in the pictures, and whether its button is held.
+    pub hand: Option<bool>,
     /// Pixels per point: above 1 the pictures get larger and sharper.
     pub scale: f32,
     /// A text to look for in the next frame, and where it is.
@@ -69,6 +74,7 @@ impl Robot {
             size: SIZE,
             scale: 1.0,
             wanted: None,
+            hand: None,
         }
     }
 
@@ -101,7 +107,13 @@ impl Robot {
         }
         let pixels = self.pixels();
         let editor = &mut self.editor;
-        let mut output = self.context.run_ui(input, |ui| editor.ui(ui, STEP));
+        let hand = self.hand.map(|held| (self.pointer, held));
+        let mut output = self.context.run_ui(input, |ui| {
+            editor.ui(ui, STEP);
+            if let Some((at, held)) = hand {
+                nodes_guide::paint_mouse(ui.ctx(), at, held);
+            }
+        });
         if let Some((text, place)) = &mut self.wanted {
             for shape in &output.shapes {
                 if let egui::Shape::Text(own) = &shape.shape {
@@ -210,19 +222,6 @@ impl Robot {
         let spot = self.workspace().spot(name);
         spot.map(|rect| rect.center())
             .ok_or_else(|| format!("the editor shows no `{name}`"))
-    }
-
-    pub fn press(&mut self, key: egui::Key) {
-        for pressed in [true, false] {
-            let event = Event::Key {
-                key,
-                physical_key: None,
-                pressed,
-                repeat: false,
-                modifiers: egui::Modifiers::NONE,
-            };
-            self.frame(vec![event], None);
-        }
     }
 
     /// Where a text is written, such as the name of a menu's entry.
@@ -461,6 +460,9 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "panels small" => panels_tour(&mut robot, folder, &PANEL_SIZES[..2]),
         "panels large" => panels_tour(&mut robot, folder, &PANEL_SIZES[2..]),
         "ground" => ground::tour(&mut robot, folder, &PANEL_SIZES),
+        "nodes" => nodes::tour(&mut robot, folder),
+        "nodes export" => by_mouse::exports(&mut robot, folder),
+        "nodes game" => by_mouse::tour(&mut robot, folder),
         "ground small" => ground::tour(&mut robot, folder, &PANEL_SIZES[1..2]),
         "tiles" => tiles::tour(&mut robot, folder, &PANEL_SIZES),
         "tiles preset" => tiles::preset(&mut robot, folder),
@@ -470,7 +472,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "ground large" => ground::tour(&mut robot, folder, &PANEL_SIZES[2..]),
         _ if part.starts_with("docs") => docs::tour(&mut robot, folder, part[4..].trim()),
         _ => Err(format!(
-            "there is no part named `{part}`. Known: docs, clean, replacer, website, assistant, hub, updates, previews, phones, export, worlds, ground, tiles, paths, garage, flying, plants, props, kinds, prefab, sprites, flat, urage, panels, parts, letters, shaders"
+            "there is no part named `{part}`. Known: docs, clean, replacer, website, assistant, hub, updates, previews, phones, export, worlds, ground, nodes, nodes game, nodes export, tiles, paths, garage, flying, plants, props, kinds, prefab, sprites, flat, urage, panels, parts, letters, shaders"
         )),
     }
 }
@@ -1842,6 +1844,23 @@ fn hub_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
     robot.click(first);
     robot.point(Pos2::ZERO);
     robot.hub_picture(folder, "08-first-person-has-no-angle")?;
+
+    // Scripts made of nodes, where they fit and where they do not.
+    robot
+        .editor
+        .hub
+        .choose(Recipe::new("Hills", Kind::ThreeD, Game::Platformer));
+    let nodes = robot.hub_spot("scripts Nodes")?;
+    robot.click(nodes);
+    robot.point(Pos2::ZERO);
+    robot.hub_picture(folder, "08-scripts-of-nodes")?;
+    robot
+        .editor
+        .hub
+        .choose(Recipe::new("Speedy", Kind::ThreeD, Game::Kart));
+    let nodes = robot.hub_spot("scripts Nodes")?;
+    robot.point(nodes);
+    robot.hub_picture(folder, "08-nodes-do-not-fit-hover")?;
 
     // The last platform cannot be taken away.
     robot

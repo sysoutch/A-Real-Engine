@@ -32,6 +32,7 @@ mod interface;
 mod kinds;
 mod live;
 mod logo;
+mod nodes;
 mod objects;
 mod overlay;
 mod panels;

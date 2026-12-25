@@ -597,6 +597,11 @@ public sealed class Entity : IEquatable<Entity>
     /// <summary>A value of the shader file that the object's material names. Two or four numbers are a List.</summary>
     public Data GetShader(string name) => Method("get_shader", name);
 
+    /// <summary>A variable of a script made of nodes on this object: <c>Variable("points")</c>. A default Data if none has it.</summary>
+    public Data Variable(string name) => Method("variable", name);
+    /// <summary>Changes a variable of a script made of nodes on this object.</summary>
+    public void SetVariable(string name, Data value) => Method("set_variable", name, value);
+
     /// <summary>Changes to an animation of the object or of what belongs to it. Does nothing if it is playing already.</summary>
     public void Play(string animation, float? fade = null, float? speed = null, bool? loop = null, bool? restart = null) =>
         Method("play", animation, Engine.Options(("fade", fade), ("speed", speed), ("loop", loop), ("restart", restart)));

@@ -20,7 +20,7 @@ editor again after installing it. Nothing else is downloaded.
 Select an object in the editor, press **Add script**, then **New script…**, and
 choose **C#**.
 
-![The window for a new script, with a name and the choice between Lua, JavaScript, TypeScript and C#](../website/img/docs/new-csharp.webp "A new script in C#.")
+![The window for a new script, with a name and the choice between Lua, JavaScript, TypeScript, C# and nodes](../website/img/docs/new-csharp.webp "A new script in C#.")
 
 ```csharp
 public class Player : Script

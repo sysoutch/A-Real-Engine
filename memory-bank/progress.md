@@ -19,6 +19,26 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   Glyph Mine in Chrome as a phone with WebGPU and WebGL, 134 to 144 pictures a second. Not checked: Car maker and Ship maker in a browser, real phones,
   slow computers. Meltdown stopped once with an access violation while its pictures were made, and not in three tries after that: the cause is not known.
   Not done: `website/play` has the old builds, and six games stay off the website until they are built anew (Taskitty 219, 221).
+- Scripts made of nodes (Taskitty 185, GAME-16): files ending in `.nodes.ron`, connected with the mouse in the new tab Nodes,
+  with every script function as a node. While the game runs, wires light up and show values, and a mistake marks its node.
+  The same script can be read and saved as Lua or JavaScript. New Jump and run projects can be made of nodes. Assistants have
+  `nodes_catalog`, `nodes_get`, `nodes_change` and `nodes_from_markdown`.
+- Nodes as Markdown (Taskitty 222): an AI writes headings, bullets and formulas, and the editor makes nodes with frames of them.
+  "As text", "Markdown" in the Nodes tab has a button that copies the rules and all nodes for an AI that is not connected.
+  Wrong lines are listed, and nothing is made until they are right. Places of nodes are not in the Markdown.
+  Checked: a coin, a door, a platform and a player made by mouse alone, by an assistant's tools and as Markdown play in the
+  editor; the mouse-made game and both presets, exported, play on Windows and in Chrome with WebGPU and WebGL; undo and redo of every step
+  give the same file; all preset scripts are the same after Markdown and back; pictures of all states from 900 to 2560 wide.
+  Measured (release, 1000 objects with the script): a small script 0.73 ms a frame, 5.41 ms in Lua; 500 nodes 20.2 ms, and 8.6 ms as
+  Lua. The editor with 504 nodes needs 1 to 8 ms a frame, 17 ms at worst. Not checked: a real AI in a chat window writing from the
+  copied rules, a person at the mouse, phones.
+  Tiles and finding a way are nodes as well, with the event "When it arrives".
+- The bot that tests Coin rush failed the volcano in some builds: one step of physics earlier or later, and it died 33 times in the
+  same rhythm. Even one empty resource more could cause it. It now waits a different time after each try. That the order
+  of systems can shift a character by one step after it is put back to the start is still so, and not looked into.
+- Who set off before the ground around the goal was worked out could say that it had arrived up to 4 m too early, and stay there
+  (1 of 8 runs of the tests). A way now only counts as complete when nothing unknown lies closer to the goal.
+- Vehicles did not build for browsers since their clean-up came: it is left out there now, so the player can be built again.
 - Figures in a crowd all come to their goal (Taskitty 228). The test with a hundred of them failed by chance, because looking for ways
   may take 1.5 ms of real time in each step: tests now have no such limit and go the same way each time. It hid two mistakes. Who had
   arrived and was nudged aside stayed up to a meter away: it now steps back when nobody walks by, without a second `on_arrive`. And one in

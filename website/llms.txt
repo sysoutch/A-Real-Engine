@@ -12,6 +12,7 @@
 - [Starting a project](https://arealengine.com/docs/projects.md): The hub, and the presets for game types, cameras and platforms. Start here.
 - [Working with an assistant](https://arealengine.com/docs/assistant.md): Let an assistant such as Claude build and play your game in the open editor while you watch.
 - [The assistant's tools](https://arealengine.com/docs/assistant-tools.md): Everything an assistant can do in the editor, tool by tool.
+- [Scripts without code](https://arealengine.com/docs/visual-scripting.md): Make scripts with the mouse by connecting nodes, and watch them work while the game plays.
 - [Scripting in Lua](https://arealengine.com/docs/scripting.md): How to write a first script, wait, react to touches and find mistakes.
 - [Scripting in JavaScript and TypeScript](https://arealengine.com/docs/javascript.md): How a script looks in JavaScript, what TypeScript adds, vectors, waiting and several files.
 - [Games written for three.js](https://arealengine.com/docs/threejs.md): Which scripts for three.js run in the engine, what is different, and how they use the engine as well.

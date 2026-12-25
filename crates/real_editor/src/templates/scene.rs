@@ -191,8 +191,8 @@ fn transform_text(transform: &Transform) -> String {
     format!("({})", fields.join(", "))
 }
 
-fn script_text(script: &Script) -> String {
-    let mut text = format!("(file: \"scripts/{}.lua\"", script.name);
+fn script_text(script: &Script, end: &str) -> String {
+    let mut text = format!("(file: \"scripts/{}{end}\"", script.name);
     if !script.values.is_empty() {
         let values = script.values.iter().map(|(name, value)| {
             let value = match value {
@@ -235,8 +235,9 @@ impl Scene {
         scripts.map(|script| script.name)
     }
 
-    /// The file, in the format of `real_scene`.
-    pub fn text(&self) -> String {
+    /// The file, in the format of `real_scene`. The names of scripts have this
+    /// ending.
+    pub fn text(&self, end: &str) -> String {
         let mut text = format!("(\n    version: {},\n", real_scene::VERSION);
         if let Some(environment) = &self.environment {
             writeln!(text, "    environment: Some({environment}),").ok();
@@ -260,7 +261,8 @@ impl Scene {
                 writeln!(text, "                {name:?}: {part},").ok();
             }
             if !object.scripts.is_empty() {
-                let scripts: Vec<_> = object.scripts.iter().map(script_text).collect();
+                let scripts = object.scripts.iter();
+                let scripts: Vec<_> = scripts.map(|script| script_text(script, end)).collect();
                 let scripts = scripts.join(", ");
                 writeln!(text, "                \"Scripts\": [{scripts}],").ok();
             }

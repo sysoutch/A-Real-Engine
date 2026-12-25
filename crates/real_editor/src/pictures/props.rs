@@ -170,7 +170,7 @@ fn menus(robot: &mut Robot, folder: &Path) -> Result<(), String> {
             robot.wait(12);
             let name = format!("6-menu-{}{end}.png", group.to_lowercase());
             robot.save_picture(&folder.join(name))?;
-            robot.press(egui::Key::Escape);
+            robot.press(egui::Key::Escape, egui::Modifiers::NONE);
             robot.wait(5);
         }
     }

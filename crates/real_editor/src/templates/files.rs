@@ -49,6 +49,36 @@ pub fn tiles(files: &[(String, String)]) -> impl Iterator<Item = (&'static str, 
     tiles.into_iter().flatten()
 }
 
+macro_rules! node_scripts {
+    ($($name:literal),* $(,)?) => {
+        &[$((
+            $name,
+            include_str!(concat!("../../templates/scripts/nodes/", $name, ".nodes.ron")),
+        )),*]
+    };
+}
+
+/// The same as some of the scripts above, with the same settings.
+const NODE_SCRIPTS: &[(&str, &str)] = node_scripts![
+    "camera_2d",
+    "counter",
+    "first_person",
+    "follow",
+    "orbit",
+    "pickup",
+    "run",
+    "touch",
+    "walk",
+];
+
+/// A script made of nodes. Its name is the file's without the ending.
+pub fn node_script(name: &str) -> &'static str {
+    let found = NODE_SCRIPTS.iter().find(|(known, _)| *known == name);
+    found
+        .unwrap_or_else(|| panic!("there is no `{name}` made of nodes"))
+        .1
+}
+
 /// The text of a script. Its name is the file's without the ending.
 pub fn script(name: &str) -> &'static str {
     let found = SCRIPTS.iter().find(|(known, _)| *known == name);
