@@ -31,9 +31,12 @@ jobs:
           - part: the editor
             id: editor
             packages: -p real_editor
+          - part: the games
+            id: games
+            packages: -p real_demos
           - part: everything else
             id: rest
-            packages: --workspace --exclude real_editor
+            packages: --workspace --exclude real_editor --exclude real_demos
     env:
       # Nobody looks into these programs with a debugger, and without what it
       # needs they are built faster and their cache is much smaller.
