@@ -3,7 +3,9 @@
 # Needs Inno Setup 6 (winget install JRSoftware.InnoSetup), Node.js, and what
 # browser builds need (see README.md), for the player that exports to the web use.
 # The installer is written to dist\installer. Nothing is uploaded.
-param([switch]$SkipBuild)
+# On GitHub the parts are built on several computers at once (.github/workflows/build.yml):
+# -OnlyPrograms builds the programs and stops, -SkipBuild packs what is there.
+param([switch]$SkipBuild, [switch]$OnlyPrograms)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $target = Join-Path $root 'target\installer'
@@ -33,6 +35,7 @@ try {
             cargo build --release -p real_editor -p real_runtime -p real_mcp --target-dir $target
             if ($LASTEXITCODE) { throw 'the build failed' }
         } finally { Remove-Item Env:RUSTFLAGS }
+        if ($OnlyPrograms) { return }
         # The player for browsers. It checks for the user name itself.
         & (Join-Path $root 'web\build.ps1') -Player
     }

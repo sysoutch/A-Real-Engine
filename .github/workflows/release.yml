@@ -17,41 +17,13 @@ concurrency:
   group: release
   cancel-in-progress: false
 
-env:
-  CARGO_TERM_COLOR: always
-
 jobs:
-  test:
-    name: Tests
+  # Before anything long starts.
+  version:
+    name: Version
     runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      # For the tests of C# scripts. Without it they are skipped.
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: "10.0.x"
-      - name: Rust
-        run: rustup toolchain install stable --profile minimal --component rustfmt
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target/debug
-          key: test-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: test-${{ runner.os }}-
-      - name: Format
-        run: cargo fmt --check
-      - name: Tests
-        run: cargo test --workspace
-
-  installer:
-    name: Installer
-    needs: test
-    runs-on: windows-latest
-    permissions:
-      # To make the release and attach the installer.
-      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - name: Version
@@ -63,51 +35,32 @@ jobs:
             throw "The tag $env:GITHUB_REF_NAME does not fit version $version in Cargo.toml."
           }
           "version=$version" >> $env:GITHUB_OUTPUT
-      - name: Rust
-        run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
-      # Makes the player for browsers. The version has to be the one in Cargo.lock.
-      - name: wasm-bindgen
-        shell: pwsh
-        run: |
-          $lock = Get-Content Cargo.lock -Raw
-          $version = [regex]::Match($lock, 'name = "wasm-bindgen"\s+version = "([^"]+)"').Groups[1].Value
-          cargo install wasm-bindgen-cli --version $version --locked
-          if ($LASTEXITCODE) { throw 'wasm-bindgen could not be installed' }
-      - name: Inno Setup
-        shell: pwsh
-        run: |
-          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
-            choco install innosetup --yes --no-progress
-          }
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target/installer
-            target/web_player
-          key: installer-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: installer-${{ runner.os }}-
-      - name: Build the installer
-        shell: pwsh
-        run: .\installer\build.ps1
-      - name: Checksum
-        shell: pwsh
-        run: |
-          $setup = "dist\installer\a-real-engine-${{ steps.version.outputs.version }}-setup.exe"
-          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
-          "$hash  $(Split-Path $setup -Leaf)" | Set-Content "$setup.sha256"
-          Copy-Item target\installer\licenses.txt dist\installer\licenses.txt
-      - uses: actions/upload-artifact@v4
+
+  build:
+    name: Build
+    needs: version
+    uses: ./.github/workflows/build.yml
+
+  release:
+    name: Release
+    # Only when all tests passed and the installer is there.
+    needs: [version, build]
+    runs-on: windows-latest
+    permissions:
+      # To make the release and attach the installer.
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
         with:
           name: installer
-          path: dist/installer/
+          path: dist/installer
       - name: Release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $version = '${{ steps.version.outputs.version }}'
+          $version = '${{ needs.version.outputs.version }}'
           $tag = "v$version"
           $files = Get-ChildItem dist\installer -File | ForEach-Object FullName
           $options = @('--title', "A Real Engine $version", '--notes-file', '.github\release-notes.md', '--generate-notes')

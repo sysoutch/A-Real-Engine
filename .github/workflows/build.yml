@@ -1,0 +1,210 @@
+# Tests everything and builds the programs, in parts that run at the same time.
+#
+# release.yml uses it for each release. It also runs when the code on main
+# changes, for two reasons: mistakes show up before a release, and GitHub lets a
+# release only use caches that were saved on main. Caches saved by a tag are of
+# no use to the next tag, so only runs on main save them.
+name: Build
+
+on:
+  workflow_call:
+  push:
+    branches: [main]
+    paths: ["crates/**", "games/**", "docs/**", "web/**", "installer/**", "Cargo.*", ".github/workflows/**"]
+
+# A newer push to main makes the run of the older one pointless.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  test:
+    name: Tests of ${{ matrix.part }}
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        include:
+          - part: the editor
+            id: editor
+            packages: -p real_editor
+          - part: everything else
+            id: rest
+            packages: --workspace --exclude real_editor
+    env:
+      # Nobody looks into these programs with a debugger, and without what it
+      # needs they are built faster and their cache is much smaller.
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+      # For the tests of C# scripts. Without it they are skipped.
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Rust
+        id: rust
+        shell: pwsh
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt
+          "version=$((rustc +stable --version).Split(' ')[1])" >> $env:GITHUB_OUTPUT
+      - name: Format
+        if: matrix.id == 'rest'
+        run: cargo fmt --check
+      - uses: actions/cache/restore@v4
+        id: cache
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target/debug
+          key: tests-${{ matrix.id }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: tests-${{ matrix.id }}-${{ steps.rust.outputs.version }}-
+      - name: Tests
+        run: cargo test ${{ matrix.packages }}
+      # Our own crates are built anew each time, so only the libraries are kept.
+      - name: Keep only the libraries
+        if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+        run: cargo clean --workspace
+      - uses: actions/cache/save@v4
+        if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target/debug
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+  programs:
+    name: Programs for Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        id: rust
+        shell: pwsh
+        run: |
+          rustup toolchain install stable --profile minimal
+          "version=$((rustc +stable --version).Split(' ')[1])" >> $env:GITHUB_OUTPUT
+      - uses: actions/cache/restore@v4
+        id: cache
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target/installer
+          key: programs-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: programs-${{ steps.rust.outputs.version }}-
+      - name: Build the programs
+        shell: pwsh
+        run: .\installer\build.ps1 -OnlyPrograms
+      - uses: actions/upload-artifact@v4
+        with:
+          name: programs
+          path: target/installer/release/real_*.exe
+          if-no-files-found: error
+      - name: Keep only the libraries
+        if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+        run: cargo clean --workspace --release --target-dir target\installer
+      - uses: actions/cache/save@v4
+        if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target/installer
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+  web_player:
+    name: Player for browsers
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        id: rust
+        shell: pwsh
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          "version=$((rustc +stable --version).Split(' ')[1])" >> $env:GITHUB_OUTPUT
+          # It has to be the version in Cargo.lock.
+          $lock = Get-Content Cargo.lock -Raw
+          "bindgen=$([regex]::Match($lock, 'name = "wasm-bindgen"\s+version = "([^"]+)"').Groups[1].Value)" >> $env:GITHUB_OUTPUT
+      - uses: actions/cache/restore@v4
+        id: bindgen
+        with:
+          path: ~/.cargo/bin/wasm-bindgen.exe
+          key: wasm-bindgen-${{ steps.rust.outputs.bindgen }}
+      - name: wasm-bindgen
+        if: steps.bindgen.outputs.cache-hit != 'true'
+        run: cargo install wasm-bindgen-cli --version ${{ steps.rust.outputs.bindgen }} --locked
+      - uses: actions/cache/save@v4
+        if: github.ref == 'refs/heads/main' && steps.bindgen.outputs.cache-hit != 'true'
+        with:
+          path: ~/.cargo/bin/wasm-bindgen.exe
+          key: ${{ steps.bindgen.outputs.cache-primary-key }}
+      - uses: actions/cache/restore@v4
+        id: cache
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target/web_player
+          key: web-player-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: web-player-${{ steps.rust.outputs.version }}-
+      - name: Build the player
+        shell: pwsh
+        run: .\web\build.ps1 -Player
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web_player
+          path: dist/web_player/
+          if-no-files-found: error
+      - name: Keep only the libraries
+        if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+        run: cargo clean --workspace --release --target wasm32-unknown-unknown --target-dir target\web_player
+      - uses: actions/cache/save@v4
+        if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target/web_player
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+  installer:
+    name: Installer
+    needs: [programs, web_player]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: programs
+          path: target/installer/release
+      - uses: actions/download-artifact@v4
+        with:
+          name: web_player
+          path: dist/web_player
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --yes --no-progress
+          }
+      - name: Pack the installer
+        shell: pwsh
+        run: .\installer\build.ps1 -SkipBuild
+      - name: Checksum
+        shell: pwsh
+        run: |
+          $setup = Get-Item dist\installer\a-real-engine-*-setup.exe
+          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
+          "$hash  $($setup.Name)" | Set-Content "$setup.sha256"
+          Copy-Item target\installer\licenses.txt dist\installer\licenses.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: dist/installer/
+          if-no-files-found: error

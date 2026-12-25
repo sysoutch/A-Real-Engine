@@ -174,7 +174,8 @@ cargo fmt --check
   `.github/release-notes.md`, commit and push,
   then push a tag that names it (`git tag v0.4.0`, `git push origin v0.4.0`).
   `.github/workflows/release.yml` tests, builds the installer and makes the
-  release. Started by hand under Actions, it makes a draft instead. Only when
+  release. The parts are in `build.yml` and run at the same time. It also runs when code on `main` changes:
+  only what that saves makes releases faster, so push `main` and let it finish before the tag. Started by hand under Actions, it makes a draft instead. Only when
   the owner asks. After a release, `node website/tools/update.mjs` renews
   `website/download/latest.json`,
   which tells editors that a newer version is out, with its checksum and the first points of the
