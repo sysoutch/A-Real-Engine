@@ -3516,6 +3516,7 @@ dependencies = [
  "real_engine",
  "ron",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

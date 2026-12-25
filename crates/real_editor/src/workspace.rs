@@ -96,7 +96,7 @@ pub enum Dialog {
     /// Pictures of a model, for 2D games.
     Sprite,
     /// Models made by another program.
-    Urage,
+    NewModel,
     /// Takes out what is too much in a model or in objects.
     CleanUp(Box<crate::clean::Cleaning>),
     /// What the tiles of an image do.
@@ -228,6 +228,7 @@ pub struct Workspace {
     pub worlds: crate::via::Worlds,
     pub sprites: crate::sprites::Sprites,
     pub urage: crate::urage::Urage,
+    pub new_model: crate::new_model::NewModel,
     /// New versions of the engine. The hub has the same one.
     pub updates: crate::updates::Shared,
     pub scene_name: String,
@@ -347,6 +348,7 @@ impl Workspace {
             worlds: Default::default(),
             sprites: Default::default(),
             updates: crate::updates::Updates::shared(true),
+            new_model: Default::default(),
             urage: match silent {
                 // Tests and pictures do not look for other programs.
                 true => Default::default(),
@@ -882,6 +884,16 @@ impl Workspace {
             }
             Err(_) => self.say("The clipboard does not contain objects"),
         }
+    }
+
+    /// Puts a model into the scene, standing on the ground in front of the camera.
+    pub fn put_model(&mut self, file: &str) {
+        let mut at = self.camera.focus();
+        // The camera looks at a point a little above the ground.
+        if at.y.abs() <= 2.0 {
+            at.y = 0.0;
+        }
+        self.drop_asset(AssetKind::Model, file, at, None);
     }
 
     /// A project file dropped into the scene view.

@@ -20,8 +20,8 @@ use serde_json::{json, Map, Value};
 
 use super::ron_text::{merge, unknown};
 use super::{
-    animation, cleaning, generate, interface, melting, nodes, particles, prefabs, sight, speed,
-    sprites, terrain, tiles, walking,
+    animation, building, cleaning, generate, interface, melting, nodes, particles, prefabs, sight,
+    speed, sprites, terrain, tiles, walking,
 };
 use super::{Outcome, State, View};
 use crate::console;
@@ -624,6 +624,58 @@ pub(super) const TOOLS: &[Tool] = &[
         run: tiles::change_set,
     },
     Tool {
+        name: "model_build",
+        about: "Builds a 3D model from parts with measurements and colors: boxes with round edges, cylinders and cones, balls, turned shapes such as a vase, tubes along points, outlines with holes, and cut-outs. This is the usual way to a new model: look at the user's picture or think of one, note its proportions, and write its parts from the large ones to the small ones. Look first whether a built-in thing fits (catalog, objects_create). Writes models/<name>.glb, a low-poly version beside it, and the list of parts, and answers with a picture from four sides, next to the original if there is one. Compare, then call it again with `change` until it is right: usually three to six rounds. Meters, Y is up, the front looks to -Z as everywhere in the engine, so its own right side is +X, and it stands on the ground at 0. The model belongs to whoever designed it: never copy points out of somebody's model. With only `model`, shows the list and the picture.",
+        input: r##""properties": {
+            "model": {"type": "string", "description": "Its name, such as street lamp."},
+            "about": {"type": "string", "description": "What it is, for whoever changes it later."},
+            "picture": {"type": "string", "description": "An image inside the project that it shall look like, such as .references/street lamp.png. It is shown next to the model."},
+            "colors": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Colors with a name for the parts, such as {\"wood\": \"#8a5a2b\"}. Later calls add to them."},
+            "groups": {"type": "array", "description": "What a game moves by itself, such as a lid, a door or a wheel. Each becomes an object of its own that scripts find by its name.", "items": {"type": "object", "properties": {
+                "name": {"type": "string"},
+                "at": {"type": "array", "items": {"type": "number"}, "description": "[x, y, z] of the hinge or axle that it turns around."},
+                "turn": {"type": "array", "items": {"type": "number"}, "description": "How it is turned at the start, in degrees. Its parts are given as if it was not."},
+                "inside": {"type": "string", "description": "Another group that carries it."}
+            }, "required": ["name", "at"]}},
+            "parts": {"type": "array", "description": "All parts. Replaces the ones that are there.", "items": {"type": "object", "properties": {
+                "name": {"type": "string", "description": "For changing it later."},
+                "shape": {"type": "string", "enum": ["box", "round", "ball", "turned", "tube", "outline"], "description": "box: `size`. round: a cylinder or cone, upright, with `height`, `radius`, `top`. ball: `size`. These three lie around their middle. turned: `line` around the upright axis. tube: along `points` with `radius`. outline: a flat shape that stands upright and looks along Z, with `outline`, `holes` and `depth`."},
+                "size": {"type": "array", "items": {"type": "number"}, "description": "[width, height, depth]"},
+                "height": {"type": "number"},
+                "radius": {"type": "number"},
+                "top": {"type": "number", "description": "round: the radius of its upper end, 0 for a tip. tube: the radius at its end. box: how many times as wide its upper side is, such as 0.7."},
+                "line": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}, "description": "turned: [distance from the axis, height] along its outside, from the bottom to the top, and down again inside for something hollow. The same place at the start and end makes a ring, such as a tire."},
+                "points": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}, "description": "tube: [x, y, z] of each bend. The same place at the start and end closes it."},
+                "outline": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}, "description": "outline: [x, y] of each corner, around it."},
+                "holes": {"type": "array", "items": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}}, "description": "outline: the corners of each hole, such as windows."},
+                "depth": {"type": "number", "description": "outline: how thick it is."},
+                "smooth": {"type": "boolean", "description": "turned, tube, outline: a soft curve through the places instead of corners."},
+                "round": {"type": "number", "description": "How round the edges are, in meters. A little if left out, 0 for sharp ones, more for soft and toy-like things."},
+                "sides": {"type": "integer", "description": "How many sides something round has. Up to 6 are flat, such as 6 for a nut. Finds a number itself."},
+                "at": {"type": "array", "items": {"type": "number"}, "description": "[x, y, z] in the model. 0, 0, 0 if left out."},
+                "turn": {"type": "array", "items": {"type": "number"}, "description": "Degrees around x, y and z."},
+                "scale": {"type": "array", "items": {"type": "number"}, "description": "[x, y, z], for example to make something round oval."},
+                "color": {"type": "string", "description": "#8a5a2b, or a name in `colors`."},
+                "skin": {"type": "string", "enum": ["paint", "wood", "stone", "rock", "iron", "gold", "soft", "ice", "glass", "glow", "lamp"], "description": "What it is made of. paint if left out: smooth, also for plastic. wood, stone, rock, iron and ice have a drawn pattern. gold is any bright metal. soft is cloth, leaves, rope or skin. glow is embers and lamp a warm light."},
+                "worn": {"type": "number", "description": "How much lighter its edges are. 0.12 if left out, 0 for new things."},
+                "uneven": {"type": "number", "description": "0 to 1, how much it looks made by hand. Each copy is different."},
+                "cuts": {"type": "array", "description": "What is taken out of it: box, round or ball, with their measurements, `at` and `turn` as seen from the middle of the part. Let them stick out where they shall go through.", "items": {"type": "object"}},
+                "copies": {"type": "array", "description": "The same part again, with {\"count\": 5, \"step\": [0.2, 0, 0]} in a row, or {\"count\": 8, \"around\": \"y\", \"center\": [0, 0, 0], \"angle\": 360} around an axis of the model. Two of them make a grid.", "items": {"type": "object"}},
+                "mirror": {"type": "array", "items": {"type": "string", "enum": ["x", "y", "z"]}, "description": "Also on the other side of the model's middle, such as [\"x\"] for a left and a right arm, [\"x\", \"z\"] for four legs."},
+                "group": {"type": "string", "description": "The group that it moves with. Its place stays that in the whole model."},
+                "fine_only": {"type": "boolean", "description": "Leave it out of the low-poly version, for rivets and other small things."}
+            }, "required": ["shape", "color"]}},
+            "change": {"type": "array", "items": {"type": "object"}, "description": "Later calls: parts by `name` with only the fields that change, null takes one away. New names are added."},
+            "remove": {"type": "array", "items": {"type": "string"}, "description": "Later calls: names of parts that go."},
+            "seed": {"type": "integer", "description": "Another number moves uneven parts another way."},
+            "turn": {"type": "number", "description": "For one large picture instead of four: from which side, in degrees. 0 is the front, 90 its own right side (+X), -90 its left one, 180 the back."},
+            "tilt": {"type": "number", "description": "For one large picture: how far from above, in degrees."},
+            "low_poly": {"type": "boolean", "description": "Show the low-poly version."},
+            "replace": {"type": "boolean", "description": "Replace a model of this name that was not built from parts."}
+        }, "required": ["model"]"##,
+        run: building::build,
+    },
+    Tool {
         name: "model_generate",
         about: "Makes a 3D model of one single thing from words or from a picture with URage Now, a program of its own that has to run on the user's computer: a picture, a model from it, a clean mesh, and a low-poly version. Writes models/<name>.glb and models/<name>_low.glb into the project. This keeps the user's graphics card busy for several minutes, so only do it when the user asked for a model or agreed. Tell them before the first one that the license of the AI model in URage Now decides where a game with the result may be released: Hunyuan3D leaves out the European Union, the United Kingdom and South Korea. Answers at once; follow the work with model_generate_status. Only one is made at a time. Never use it for ground, hills, beaches or water: use world_build, or planes with a material.",
         input: r#""properties": {
@@ -896,7 +948,7 @@ impl Context<'_> {
         if workspace.play.is_some() {
             return Err("The game is running. Call game_stop before changing the scene.".into());
         }
-        if let Some(dialog) = &workspace.dialog {
+        if let Some(dialog) = question(workspace) {
             return Err(format!(
                 "The editor asks the user something first: {}. Ask them to answer it.",
                 dialog_name(dialog)
@@ -930,6 +982,18 @@ fn spare_root(workspace: &Workspace, ids: &[Id]) -> Result<(), String> {
     }
 }
 
+/// The window that waits for the user. One that only shows how a model grows
+/// that the assistant was asked for is in nobody's way.
+fn question(workspace: &Workspace) -> Option<&Dialog> {
+    let only_shows = |dialog: &&Dialog| {
+        matches!(dialog, Dialog::NewModel) && workspace.new_model.asked.is_some()
+    };
+    workspace
+        .dialog
+        .as_ref()
+        .filter(|dialog| !only_shows(dialog))
+}
+
 fn dialog_name(dialog: &Dialog) -> &'static str {
     match dialog {
         Dialog::Unsaved(_) => "whether to save the changes",
@@ -941,7 +1005,7 @@ fn dialog_name(dialog: &Dialog) -> &'static str {
         Dialog::Exported(_) => "what the export wrote",
         Dialog::Worlds => "the window for worlds made from text",
         Dialog::Tileset(_) => "what the tiles of an image do",
-        Dialog::Urage => "the window for models from URage Now",
+        Dialog::NewModel => "the window for a new model",
         Dialog::Sprite => "the window for sprites made from objects",
         Dialog::CleanUp(_) => "how to clean up a model",
     }
@@ -1171,7 +1235,7 @@ fn status(context: &mut Context, _: &Value) -> Answer {
     if let Some(material) = &workspace.material {
         let _ = writeln!(text, "The inspector shows the material {material}");
     }
-    if let Some(dialog) = &workspace.dialog {
+    if let Some(dialog) = question(workspace) {
         let _ = writeln!(text, "The editor asks the user: {}", dialog_name(dialog));
     }
     if let Some(speed) = super::frames_per_second() {

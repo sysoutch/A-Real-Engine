@@ -135,7 +135,38 @@ fn crossed([a, b, c]: [Vec3; 3], from: Vec3, way: Vec3) -> Option<f32> {
     (u >= 0.0 && v >= 0.0 && u + v <= 1.0 && far > 1e-4).then_some(far)
 }
 
-pub fn shade(meshes: &mut [Mesh], floor: Option<f32>, fine: bool) {
+/// Gives triangles on one flat side the same light, by how large each is.
+fn even_out(mesh: &Mesh, lights: &mut [f32]) {
+    type Side = ([i32; 3], i32, [u8; 4]);
+    let mut sides: HashMap<Side, (f32, f32)> = HashMap::new();
+    let triangles: Vec<(Side, f32)> = mesh
+        .vertices
+        .chunks_exact(3)
+        .map(|three| {
+            let [a, b, c] = [0, 1, 2].map(|at| Vec3::from(three[at].position));
+            let normal = Vec3::from(three[0].normal);
+            let side = (
+                (normal * 50.0).round().as_ivec3().to_array(),
+                (normal.dot(a) * 500.0).round() as i32,
+                three[0].color,
+            );
+            (side, (b - a).cross(c - a).length())
+        })
+        .collect();
+    for ((side, area), light) in triangles.iter().zip(lights.chunks_exact(3)) {
+        let sum = sides.entry(*side).or_default();
+        *sum = (sum.0 + light[0] * area, sum.1 + area);
+    }
+    for ((side, _), light) in triangles.iter().zip(lights.chunks_exact_mut(3)) {
+        let (sum, area) = sides[side];
+        if area > 0.0 {
+            light.fill(sum / area);
+        }
+    }
+}
+
+/// `even` gives each flat side of the simple shapes one light.
+pub fn shade(meshes: &mut [Mesh], floor: Option<f32>, fine: bool, even: bool) {
     let points = || meshes.iter().flat_map(|mesh| &mesh.vertices);
     let points = || points().map(|vertex| Vec3::from(vertex.position));
     let low = points().fold(Vec3::INFINITY, Vec3::min);
@@ -200,6 +231,11 @@ pub fn shade(meshes: &mut [Mesh], floor: Option<f32>, fine: bool) {
             }
         }
         all.push(own);
+    }
+    if even && !fine {
+        for (mesh, lights) in meshes.iter().zip(&mut all) {
+            even_out(mesh, lights);
+        }
     }
     for (mesh, lights) in meshes.iter_mut().zip(all) {
         for (vertex, light) in mesh.vertices.iter_mut().zip(lights) {

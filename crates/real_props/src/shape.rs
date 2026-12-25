@@ -8,9 +8,11 @@ use std::f32::consts::{PI, TAU};
 use real_engine::dice::Dice;
 use real_engine::prelude::*;
 use real_engine::render::Vertex;
+use serde::{Deserialize, Serialize};
 
 /// What a face is covered with. Each is one material.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Skin {
     /// With drawn grain, along the length of a board.
     Wood,
@@ -96,7 +98,7 @@ pub struct Shape {
     pub dice: Dice,
 }
 
-fn bytes(color: Vec3) -> [u8; 4] {
+pub fn bytes(color: Vec3) -> [u8; 4] {
     let [r, g, b] = (color.clamp(Vec3::ZERO, Vec3::ONE) * 255.0 + 0.5).to_array();
     [r as u8, g as u8, b as u8, 255]
 }
@@ -812,13 +814,23 @@ impl Shape {
 
     /// The finished meshes. `floor` is where the ground is, if it stands on some.
     pub fn done(self, floor: Option<f32>) -> [Mesh; SKINS] {
+        self.finish(floor, false)
+    }
+
+    /// The same with one light on each flat side of the simple shapes, which
+    /// suits large sides.
+    pub fn done_even(self, floor: Option<f32>) -> [Mesh; SKINS] {
+        self.finish(floor, true)
+    }
+
+    fn finish(self, floor: Option<f32>, even: bool) -> [Mesh; SKINS] {
         let fine = self.fine;
         let mut meshes = self.meshes;
         if !fine {
             meshes = meshes.map(|mesh| mesh.faceted());
         }
         meshes.iter_mut().for_each(tidy);
-        crate::shade::shade(&mut meshes, floor, fine);
+        crate::shade::shade(&mut meshes, floor, fine, even);
         if !fine {
             for vertex in meshes.iter_mut().flat_map(|mesh| &mut mesh.vertices) {
                 vertex.uv = [0.0; 2];

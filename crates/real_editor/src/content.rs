@@ -136,10 +136,8 @@ impl Workspace {
             if widgets::entry(ui, sprite, LIME, "Turn something into 2D…") {
                 self.open_sprite(None);
             }
-            let wand = icons::MAGIC_WAND;
-            if self.urage.answered && widgets::entry(ui, wand, PURPLE, "New model with URage Now…")
-            {
-                self.open_urage(None);
+            if widgets::entry(ui, icons::CUBE, PURPLE, "New model…") {
+                self.open_new_model(None);
             }
             if widgets::entry(ui, icons::CODE, YELLOW, "New script…") {
                 let language = self.usual_language();
@@ -432,10 +430,8 @@ impl Workspace {
                         self.open_sprite(Some(&file));
                     }
                 }
-                let wand = icons::MAGIC_WAND;
-                if self.urage.answered && widgets::entry(ui, wand, PURPLE, "Make a model of it…")
-                {
-                    self.open_urage(Some(name));
+                if widgets::entry(ui, icons::CUBE, PURPLE, "Make a model of it…") {
+                    self.open_new_model(Some(name));
                 }
             }
             AssetKind::Prefab => {

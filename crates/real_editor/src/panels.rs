@@ -1652,7 +1652,7 @@ impl Workspace {
                 }
                 Dialog::Worlds => crate::via::show(ui, self),
                 Dialog::Sprite => crate::sprites::show(ui, self),
-                Dialog::Urage => crate::urage::show(ui, self),
+                Dialog::NewModel => crate::new_model::show(ui, self),
                 Dialog::CleanUp(cleaning) => crate::clean::show(ui, self, cleaning),
                 Dialog::Tileset(window) => window.show(ui, self),
                 Dialog::Export => {

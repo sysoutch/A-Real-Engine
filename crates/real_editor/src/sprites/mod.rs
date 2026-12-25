@@ -496,6 +496,20 @@ impl Workspace {
         let known = self.sprites.known.get(file);
         let known = known.ok_or_else(|| format!("There is no sprite recipe named {file}."))?;
         let recipe = known.recipe.clone()?;
+        let made = self.photograph(file, recipe, longest)?;
+        let written = self.write_sprite(file, &made, force);
+        let written = written.map_err(|refused| refused.to_string())?;
+        Ok((made, written))
+    }
+
+    /// Makes pictures and waits for them, without writing any file. `file` only
+    /// is a name for them.
+    pub fn photograph(
+        &mut self,
+        file: &str,
+        recipe: SpriteRecipe,
+        longest: Duration,
+    ) -> Result<Box<Finished>, String> {
         self.sprites.answer = None;
         let job = Job {
             file: file.into(),
@@ -506,7 +520,7 @@ impl Workspace {
         };
         self.sprites.order(job, &self.project, self.setup);
         let start = Instant::now();
-        let made = loop {
+        loop {
             // Nothing else may take the place of this order meanwhile.
             while let Some(news) = self.sprites.worker.as_ref().and_then(Worker::news) {
                 if let News::Done(result) = news {
@@ -515,17 +529,14 @@ impl Workspace {
                 }
             }
             if let Some(answer) = self.sprites.answer.take() {
-                break answer?;
+                return answer;
             }
             if start.elapsed() > longest {
                 self.sprites.job = None;
                 return Err("The pictures took too long. Ask for fewer or smaller ones.".into());
             }
             std::thread::sleep(Duration::from_millis(5));
-        };
-        let written = self.write_sprite(file, &made, force);
-        let written = written.map_err(|refused| refused.to_string())?;
-        Ok((made, written))
+        }
     }
 
     /// Adds a sprite to the scene, where the camera looks. Its pictures have to

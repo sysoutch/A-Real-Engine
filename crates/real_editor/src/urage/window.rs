@@ -1,4 +1,4 @@
-//! The window that makes models with URage Now.
+//! The part of the window for new models that makes them with URage Now.
 
 use egui::{pos2, vec2, Align2, Color32, DragValue, Rect, RichText, Sense, Stroke, Ui};
 use real_runtime::{low_poly_name, AssetKind};
@@ -9,10 +9,6 @@ use crate::theme::*;
 use crate::widgets::{self, Tool};
 use crate::workspace::{file_label, Dialog, Workspace};
 
-const LARGEST: egui::Vec2 = vec2(880.0, 690.0);
-const AROUND: egui::Vec2 = vec2(72.0, 84.0);
-/// Below this width, everything is in one column.
-const SIDE_BY_SIDE: f32 = 640.0;
 const STEP: f32 = 58.0;
 /// Faces of a model and its low-poly version, for things that are simple, usual
 /// or have many parts.
@@ -27,14 +23,14 @@ const HELP: &str = "For single things: a chest, a lamp, a tree, a figure. Larger
                     that repeat, so use Worlds, or planes with a material.";
 
 /// Said before anything is made, as it cannot be changed afterwards.
-const LICENSE: &str = "The license of the AI model in URage Now decides. Hunyuan3D, for \
+const LICENSE: &str = "The license of the AI model decides. Hunyuan3D, for \
                        example, leaves out the European Union, the United Kingdom and South \
                        Korea, also for games that contain its models.";
 const LICENSE_GUIDE: &str = "https://arealengine.com/docs/models.html#before-you-release-a-game";
 
 #[derive(Default)]
 struct Clicked {
-    close: bool,
+    assistant: bool,
     make: bool,
     stop: bool,
     go_on: bool,
@@ -47,19 +43,9 @@ struct Clicked {
 }
 
 /// Returns whether to keep the window open.
-pub fn show(ui: &mut Ui, workspace: &mut Workspace) -> bool {
-    let room = ui.ctx().content_rect().size() - AROUND;
-    let size = room.min(LARGEST).max(vec2(260.0, 200.0));
-    ui.set_width(size.x);
-    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+pub fn content(ui: &mut Ui, workspace: &mut Workspace, narrow: bool) -> bool {
     let mut clicked = Clicked::default();
-    ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
-        ui.set_clip_rect(rect.expand(4.0));
-        page(ui, workspace, &mut clicked);
-    });
-    if workspace.urage.is_looking() {
-        ui.ctx().request_repaint();
-    }
+    page(ui, workspace, narrow, &mut clicked);
     follow(workspace, clicked)
 }
 
@@ -102,18 +88,17 @@ fn follow(workspace: &mut Workspace, clicked: Clicked) -> bool {
         return false;
     }
     if let (Some(file), true) = (&done, clicked.place) {
-        let at = workspace.camera.focus();
-        workspace.drop_asset(AssetKind::Model, file, at, None);
+        workspace.put_model(file);
         return false;
     }
-    !clicked.close
+    if clicked.assistant {
+        workspace.use_painted();
+    }
+    true
 }
 
-fn page(ui: &mut Ui, workspace: &mut Workspace, clicked: &mut Clicked) {
-    head(ui, &workspace.urage, clicked);
-    ui.add_space(8.0);
+fn page(ui: &mut Ui, workspace: &mut Workspace, narrow: bool, clicked: &mut Clicked) {
     let whole = ui.available_rect_before_wrap();
-    let narrow = whole.width() < SIDE_BY_SIDE;
     let foot = if narrow { 84.0 } else { 46.0 };
     let (above, below) = whole.split_top_bottom_at_y(whole.bottom() - foot);
     ui.scope_builder(egui::UiBuilder::new().max_rect(above), |ui| {
@@ -133,35 +118,6 @@ fn page(ui: &mut Ui, workspace: &mut Workspace, clicked: &mut Clicked) {
     });
 }
 
-fn head(ui: &mut Ui, urage: &Urage, clicked: &mut Clicked) {
-    ui.horizontal(|ui| {
-        widgets::badge(ui, icons::MAGIC_WAND, PURPLE, 34.0);
-        let width = ui.available_width() - 40.0;
-        ui.vertical(|ui| {
-            ui.set_max_width(width);
-            ui.spacing_mut().item_spacing.y = 1.0;
-            ui.label(widgets::line(ui, "New model", medium(18.0), width));
-            let answers = urage.answers || urage.is_working();
-            let (color, words) = match (answers, urage.is_looking()) {
-                (true, _) => (GOOD, "URage Now is ready on this computer"),
-                (_, true) => (WEAK, "Looking for URage Now…"),
-                _ => (WARN, "URage Now does not answer"),
-            };
-            let words = widgets::line(ui, words, font(11.5), width - 14.0);
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 5.0;
-                let (dot, _) = ui.allocate_exact_size(vec2(8.0, 12.0), Sense::hover());
-                ui.painter().circle_filled(dot.center(), 3.5, color);
-                ui.label(RichText::new(words.text()).size(11.5).color(WEAK));
-            });
-        });
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let close = Tool::new(icons::X, "Close").color(WEAK).show(ui);
-            clicked.close = close.clicked();
-        });
-    });
-}
-
 /// The program is not there: what to do, and where it was looked for.
 fn missing(ui: &mut Ui, workspace: &mut Workspace) {
     let frame = egui::Frame::new()
@@ -171,8 +127,8 @@ fn missing(ui: &mut Ui, workspace: &mut Workspace) {
         .inner_margin(12);
     frame.show(ui, |ui| {
         ui.set_width(ui.available_width());
-        let words = "Start URage Now on this computer. What you chose here stays. If it listens \
-                     at another address, change it:";
+        let words = "URage Now is a free program that paints pictures and makes models on your own graphics \
+                     card, and it does not answer. Start it, or look at another address:";
         ui.add(egui::Label::new(words).wrap());
         ui.add_space(6.0);
         ui.horizontal(|ui| {
@@ -273,7 +229,7 @@ fn help(ui: &mut Ui) {
 }
 
 /// The name of a field, above it.
-fn above(ui: &mut Ui, text: &str) {
+pub fn above(ui: &mut Ui, text: &str) {
     ui.add_space(12.0);
     ui.label(RichText::new(text).font(medium(BODY)));
     ui.add_space(3.0);
@@ -282,7 +238,7 @@ fn above(ui: &mut Ui, text: &str) {
 fn form(ui: &mut Ui, workspace: &mut Workspace, clicked: &mut Clicked) {
     ui.spacing_mut().item_spacing.y = 3.0;
     let mut from_words = workspace.urage.form.from_words;
-    let half = (ui.available_width() - 4.0) * 0.5 - 2.0;
+    let half = (ui.available_width() - 6.0) * 0.5;
     widgets::group(ui, |ui| {
         for (value, icon, text, hint) in [
             (true, icons::TEXT_AA, "From words", "Describe the thing"),
@@ -329,30 +285,15 @@ fn form(ui: &mut Ui, workspace: &mut Workspace, clicked: &mut Clicked) {
         }
     } else {
         above(ui, "Picture of one thing, on a plain background");
-        picture_field(ui, workspace);
+        picture_field(ui, workspace, |_, _| {});
     }
 
     above(ui, "Name");
-    let suggested = workspace.urage.form.chosen_name();
-    let field = egui::TextEdit::singleline(&mut workspace.urage.form.name)
-        .hint_text(suggested)
-        .margin(egui::Margin::symmetric(10, 7))
-        .desired_width(f32::INFINITY);
-    if ui.add(field).changed() {
-        workspace.urage.problem = None;
-    }
-    let name = workspace.urage.form.chosen_name();
-    let file = format!("models/{name}.glb");
-    if workspace.project.path(&file).exists() {
-        ui.horizontal(|ui| {
-            widgets::check(ui, &mut workspace.urage.form.replace);
-            ui.label(format!("Replace the {name} that is there"));
-        });
-    }
+    name_field(ui, workspace, false);
 
     above(ui, "How much detail?");
     let form = &mut workspace.urage.form;
-    let third = (ui.available_width() - 4.0) / 3.0 - 2.0;
+    let third = (ui.available_width() - 8.0) / 3.0;
     widgets::group(ui, |ui| {
         for (text, hint, faces, low) in DETAILS {
             let on = (form.faces, form.low_faces) == (faces, low);
@@ -382,8 +323,37 @@ fn form(ui: &mut Ui, workspace: &mut Workspace, clicked: &mut Clicked) {
     }
 }
 
+/// The name of the model, and whether it takes the place of one that is there.
+/// `both` if it can come from words and a picture.
+pub fn name_field(ui: &mut Ui, workspace: &mut Workspace, both: bool) {
+    let name = |urage: &Urage| match both {
+        true => urage.form.name_for_all(),
+        false => urage.form.chosen_name(),
+    };
+    let suggested = name(&workspace.urage);
+    let field = egui::TextEdit::singleline(&mut workspace.urage.form.name)
+        .hint_text(suggested)
+        .margin(egui::Margin::symmetric(10, 7))
+        .desired_width(f32::INFINITY);
+    if ui.add(field).changed() {
+        workspace.urage.problem = None;
+    }
+    let name = name(&workspace.urage);
+    let file = format!("models/{name}.glb");
+    if workspace.project.path(&file).exists() {
+        ui.horizontal(|ui| {
+            widgets::check(ui, &mut workspace.urage.form.replace);
+            ui.label(format!("Replace the {name} that is there"));
+        });
+    }
+}
+
 /// The chosen picture, and where to take another one from.
-fn picture_field(ui: &mut Ui, workspace: &mut Workspace) {
+pub fn picture_field(
+    ui: &mut Ui,
+    workspace: &mut Workspace,
+    more: impl FnOnce(&mut Ui, &mut Workspace),
+) {
     let images: Vec<String> = workspace
         .assets
         .iter()
@@ -441,11 +411,12 @@ fn picture_field(ui: &mut Ui, workspace: &mut Workspace) {
                     workspace.choose_picture(&name);
                 }
             }
+            more(ui, workspace);
         });
     });
 }
 
-fn paint_picture(ui: &Ui, urage: &mut Urage, bytes: &[u8], room: Rect) {
+pub fn paint_picture(ui: &Ui, urage: &mut Urage, bytes: &[u8], room: Rect) {
     if urage.picture.is_none() {
         let picture = image::load_from_memory(bytes).unwrap_or_default();
         let picture = picture.thumbnail(768, 768).into_rgba8();
@@ -502,31 +473,46 @@ fn work(ui: &mut Ui, workspace: &mut Workspace, room: Rect, narrow: bool) {
     });
 }
 
-fn show_stage(ui: &mut Ui, workspace: &mut Workspace, stage: Rect) {
+/// A finished model beside its low-poly version.
+pub fn show_models(ui: &mut Ui, workspace: &mut Workspace, stage: Rect, file: &str) {
     ui.painter().rect_filled(stage, RADIUS, INPUT);
-    if let Phase::Done(file) = workspace.urage.phase.clone() {
-        let models = [
-            (Some(file.clone()), "The model"),
-            (low_poly_name(&file), "Low-poly version"),
-        ];
-        let width = stage.width() * 0.5;
-        for (place, (file, words)) in models.into_iter().enumerate() {
-            let left = stage.left() + width * place as f32;
-            let half = Rect::from_min_size(pos2(left, stage.top()), vec2(width, stage.height()));
-            let side = (width - 24.0).min(stage.height() - 56.0).max(20.0);
-            let middle = half.center() - vec2(0.0, 12.0);
-            let picture = Rect::from_center_size(middle, vec2(side, side));
-            let Some(file) = file else { continue };
-            if let Some(texture) = workspace.thumb(ui.ctx(), AssetKind::Model, &file) {
-                let source = egui::load::SizedTexture::new(texture, picture.size());
-                egui::Image::new(source).paint_at(ui, picture);
-            }
-            let at = pos2(half.center().x, picture.bottom() + 6.0);
+    let models = [
+        (Some(file.to_string()), "The model"),
+        (low_poly_name(file), "Low-poly version"),
+    ];
+    let width = stage.width() * 0.5;
+    for (place, (file, words)) in models.into_iter().enumerate() {
+        let left = stage.left() + width * place as f32;
+        let half = Rect::from_min_size(pos2(left, stage.top()), vec2(width, stage.height()));
+        let side = (width - 24.0).min(stage.height() - 56.0).max(20.0);
+        let middle = half.center() - vec2(0.0, 12.0);
+        let picture = Rect::from_center_size(middle, vec2(side, side));
+        let Some(file) = file else { continue };
+        if let Some(texture) = workspace.thumb(ui.ctx(), AssetKind::Model, &file) {
+            let source = egui::load::SizedTexture::new(texture, picture.size());
+            egui::Image::new(source).paint_at(ui, picture);
+        } else {
+            let middle = picture.center();
             let painter = ui.painter();
-            painter.text(at, Align2::CENTER_TOP, words, font(SMALL), WEAK);
+            painter.text(
+                middle,
+                Align2::CENTER_CENTER,
+                icons::CUBE,
+                solid(38.0),
+                LINE,
+            );
         }
-        return;
+        let at = pos2(half.center().x, picture.bottom() + 6.0);
+        let painter = ui.painter();
+        painter.text(at, Align2::CENTER_TOP, words, font(SMALL), WEAK);
     }
+}
+
+fn show_stage(ui: &mut Ui, workspace: &mut Workspace, stage: Rect) {
+    if let Phase::Done(file) = workspace.urage.phase.clone() {
+        return show_models(ui, workspace, stage, &file);
+    }
+    ui.painter().rect_filled(stage, RADIUS, INPUT);
     let bytes = workspace.urage.picture().map(<[u8]>::to_vec);
     match bytes {
         Some(bytes) => paint_picture(ui, &mut workspace.urage, &bytes, stage.shrink(12.0)),
@@ -643,6 +629,7 @@ fn icon_of(step: Step) -> &'static str {
 fn bottom(ui: &mut Ui, workspace: &mut Workspace, narrow: bool, clicked: &mut Clicked) {
     let check = workspace.check_form().err();
     let urage = &workspace.urage;
+    let paints = workspace.new_model.paints;
     let good = |words: String| (icons::CHECK_CIRCLE, GOOD, words);
     let (icon, color, words): (&str, Color32, String) = match &urage.phase {
         _ if urage.problem.is_some() => {
@@ -677,6 +664,8 @@ fn bottom(ui: &mut Ui, workspace: &mut Workspace, narrow: bool, clicked: &mut Cl
         },
     };
     let mut spots = Vec::new();
+    // Where there is little room, the less important ones are only icons.
+    let small = |ui: &mut Ui, icon: &str, text: &str| widgets::side_button(ui, icon, text, narrow);
     let mut buttons = |ui: &mut Ui| {
         let mut button = |name: &str, button: egui::Response| {
             spots.push((name.to_string(), button.rect));
@@ -685,8 +674,8 @@ fn bottom(ui: &mut Ui, workspace: &mut Workspace, narrow: bool, clicked: &mut Cl
         let on = urage.answers;
         match &urage.phase {
             Phase::Form => {
-                let paints = urage.form.from_words && urage.form.look_first;
-                let text = if paints {
+                let looks = urage.form.from_words && urage.form.look_first;
+                let text = if looks {
                     "Paint the picture"
                 } else {
                     "Make the model"
@@ -702,11 +691,21 @@ fn bottom(ui: &mut Ui, workspace: &mut Workspace, narrow: bool, clicked: &mut Cl
                 });
             }
             Phase::Look => {
-                let go_on = widgets::primary(ui, icons::CUBE, "Make the model", on);
-                clicked.go_on = button("go on", go_on);
-                let another = widgets::secondary(ui, icons::ARROWS_CLOCKWISE, "Another picture");
+                let hint = "Your assistant builds a model like it from parts";
+                let icon = icons::ROBOT;
+                if paints {
+                    let words = "Use it for my assistant";
+                    let use_it = widgets::primary(ui, icon, words, true).on_hover_text(hint);
+                    clicked.assistant = button("for assistant", use_it);
+                } else {
+                    let go_on = widgets::primary(ui, icons::CUBE, "Make the model", on);
+                    clicked.go_on = button("go on", go_on);
+                    let use_it = widgets::secondary(ui, icon, "For my assistant");
+                    clicked.assistant = button("for assistant", use_it.on_hover_text(hint));
+                }
+                let another = small(ui, icons::ARROWS_CLOCKWISE, "Another picture");
                 clicked.another = button("another picture", another);
-                clicked.change = button("change", widgets::secondary(ui, "", "Change"));
+                clicked.change = button("change", small(ui, icons::PENCIL_SIMPLE, "Change"));
             }
             Phase::Done(_) => {
                 let icon = icons::of_asset(AssetKind::Sprite);
@@ -714,13 +713,13 @@ fn bottom(ui: &mut Ui, workspace: &mut Workspace, narrow: bool, clicked: &mut Cl
                 clicked.sprite = button("sprite of model", sprite);
                 let place = widgets::secondary(ui, icons::PLUS_CIRCLE, "Put into the scene");
                 clicked.place = button("place model", place);
-                clicked.new = button("new model", widgets::secondary(ui, "", "Another model"));
+                clicked.new = button("new model", small(ui, icons::PLUS, "Another model"));
             }
             Phase::Failed(..) => {
                 let again = widgets::primary(ui, icons::ARROWS_CLOCKWISE, "Try again", on);
                 let again = again.on_hover_text("Goes on where it stopped");
                 clicked.go_on = button("try again", again);
-                clicked.change = button("change", widgets::secondary(ui, "", "Change"));
+                clicked.change = button("change", small(ui, icons::PENCIL_SIMPLE, "Change"));
             }
         }
     };
@@ -737,41 +736,4 @@ fn bottom(ui: &mut Ui, workspace: &mut Workspace, narrow: bool, clicked: &mut Cl
         });
     }
     workspace.spots.extend(spots);
-}
-
-/// The button in the bar at the top, which also says how the work goes.
-pub fn bar_button(ui: &mut Ui, workspace: &mut Workspace, roomy: bool) {
-    let urage = &workspace.urage;
-    if !urage.answered && !urage.is_working() {
-        return;
-    }
-    let text = match (&urage.phase, roomy) {
-        (Phase::Working, _) => format!("{} of 4", urage.step as usize + 1),
-        (_, true) => "New model".into(),
-        _ => String::new(),
-    };
-    let hint = match urage.phase {
-        Phase::Working => "A model is being made with URage Now",
-        Phase::Look => "The picture for a model is ready",
-        Phase::Failed(..) => "The model could not be made",
-        Phase::Done(_) if !urage.seen => "The new model is ready",
-        _ => "Make a 3D model from words or a picture with URage Now",
-    };
-    let tool = Tool::new(icons::MAGIC_WAND, hint).text(&text).large();
-    let dot = match urage.phase {
-        Phase::Look | Phase::Failed(..) => Some(WARN),
-        Phase::Done(_) if !urage.seen => Some(GOOD),
-        _ => None,
-    };
-    let button = tool.color(PURPLE).show(ui);
-    workspace.spots.push(("urage".into(), button.rect));
-    if let Some(color) = dot {
-        let at = button.rect.left_top() + vec2(24.0, 9.0);
-        ui.painter().circle_filled(at, 4.0, color);
-        let ring = Stroke::new(1.5, BAR);
-        ui.painter().circle_stroke(at, 4.5, ring);
-    }
-    if button.clicked() {
-        workspace.open_urage(None);
-    }
 }

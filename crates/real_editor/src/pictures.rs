@@ -9,6 +9,7 @@ mod flying;
 mod garage;
 mod ground;
 mod images;
+mod new_model;
 mod nodes;
 mod nodes_guide;
 mod paths;
@@ -451,7 +452,8 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "walking" => walking::tour(&mut robot, folder),
         "sprites" => sprites_tour(&mut robot, folder),
         "flat" => flat::tour(&mut robot, folder),
-        "urage" => urage_tour(&mut robot, folder),
+        "urage" => new_model::urage(&mut robot, folder),
+        "new model" => new_model::tour(&mut robot, folder),
         "prefab" => prefab_tour(&mut robot, folder, &PANEL_SIZES),
         "prefab small" => prefab_tour(&mut robot, folder, &PANEL_SIZES[..2]),
         "prefab large" => prefab_tour(&mut robot, folder, &PANEL_SIZES[2..]),
@@ -504,161 +506,6 @@ pub(crate) fn painted_crate() -> Result<Vec<u8>, String> {
         .write_to(&mut png, image::ImageFormat::Png)
         .map_err(|error| error.to_string())?;
     Ok(png.into_inner())
-}
-
-/// The window for models from URage Now in every state, with a program that
-/// only pretends to be URage Now.
-fn urage_tour(robot: &mut Robot, folder: &Path) -> Result<(), String> {
-    use crate::urage::{Fake, Step};
-    let mut number = 0;
-    let mut save = |robot: &mut Robot, name: &str| {
-        number += 1;
-        robot.save_picture(&folder.join(format!("{number:02}-{name}.png")))
-    };
-    let project = folder.join(format!("project-{}-urage", std::process::id()));
-    robot
-        .editor
-        .create(&project, &Recipe::new("Models", Kind::ThreeD, Game::Empty));
-    robot.wait(3);
-    save(robot, "without")?;
-    let fake = Fake::start(painted_crate()?, std::time::Duration::from_millis(100));
-    robot.urage_at(&fake)?;
-    robot.workspace().open_urage(None);
-    robot.wait(20);
-    save(robot, "form")?;
-    robot.workspace().urage.form.about =
-        "A wooden crate with iron corners and rivets, painted by hand".into();
-    robot.wait(3);
-    save(robot, "filled")?;
-    robot.workspace().urage.form.about = "A sandy beach with a few palms".into();
-    robot.wait(3);
-    save(robot, "terrain")?;
-    robot.workspace().urage.form.about = "A wooden crate with iron corners".into();
-    let pictures = robot.spot("from a picture")?;
-    robot.click(pictures);
-    robot.wait(3);
-    save(robot, "from-picture")?;
-    let file = folder.join("crate photo.png");
-    std::fs::write(&file, painted_crate()?).map_err(|error| error.to_string())?;
-    robot.workspace().choose_picture_file(&file);
-    std::fs::remove_file(&file).ok();
-    robot.wait(3);
-    save(robot, "picture-chosen")?;
-    let words = robot.spot("from words")?;
-    robot.click(words);
-    robot.wait(2);
-
-    fake.state().busy = true;
-    let make = robot.spot("make model")?;
-    robot.click(make);
-    robot.until(|workspace| workspace.urage.waiting)?;
-    save(robot, "waiting")?;
-    fake.state().time = std::time::Duration::from_secs(3);
-    fake.state().busy = false;
-    robot.until(|workspace| !workspace.urage.waiting)?;
-    robot.workspace().urage.since -= std::time::Duration::from_secs(41);
-    robot.wait(2);
-    save(robot, "painting")?;
-    robot.until(|workspace| !workspace.urage.is_working())?;
-    save(robot, "look")?;
-    let go_on = robot.spot("go on")?;
-    robot.click(go_on);
-    robot.until(|workspace| workspace.urage.step == Step::Model)?;
-    robot.wait(5);
-    robot.workspace().urage.since -= std::time::Duration::from_secs(74);
-    robot.wait(2);
-    save(robot, "building")?;
-    robot.workspace().dialog = None;
-    robot.wait(20);
-    save(robot, "closed")?;
-    robot.workspace().open_urage(None);
-    fake.state().time = std::time::Duration::from_millis(100);
-    fake.state().broken = Some("/api/model3d-remesh");
-    robot.wait(20);
-    robot.until(|workspace| !workspace.urage.is_working())?;
-    save(robot, "failed")?;
-    fake.state().broken = None;
-    let again = robot.spot("try again")?;
-    robot.click(again);
-    robot.until(|workspace| !workspace.urage.is_working())?;
-    robot.show_folder(AssetKind::Model, folder)?;
-    save(robot, "finished")?;
-    for (name, size) in [("small", (800, 600)), ("tiny", (480, 640))] {
-        robot.size = size;
-        robot.wait(3);
-        save(robot, &format!("finished-{name}"))?;
-    }
-    robot.workspace().open_urage(None);
-    robot.workspace().urage.form.about = "A wooden crate with iron corners".into();
-    robot.workspace().urage.form.name = "crate".into();
-    robot.wait(3);
-    save(robot, "form-tiny")?;
-    robot.workspace().urage.form.replace = true;
-    robot.size = (800, 600);
-    robot.wait(3);
-    save(robot, "form-small")?;
-    fake.state().time = std::time::Duration::from_secs(5);
-    let make = robot.spot("make model")?;
-    robot.click(make);
-    robot.until(|workspace| workspace.urage.usual[0].is_some())?;
-    robot.size = (480, 640);
-    robot.wait(5);
-    save(robot, "painting-tiny")?;
-    let stop = robot.spot("stop model")?;
-    robot.click(stop);
-    robot.until(|workspace| !workspace.urage.is_working())?;
-    robot.size = SIZE;
-    // The steps after the model come to their end first.
-    fake.state().time = std::time::Duration::from_secs(1);
-    robot.workspace().urage.form.look_first = false;
-    robot.workspace().make_model()?;
-    robot.until(|workspace| workspace.urage.step == Step::Mesh)?;
-    robot.wait(2);
-    let stop = robot.spot("stop model")?;
-    robot.click(stop);
-    robot.wait(1);
-    save(robot, "stopping")?;
-    robot.until(|workspace| !workspace.urage.is_working())?;
-    // A model that got ready while the window was closed.
-    fake.state().time = std::time::Duration::from_millis(100);
-    robot.workspace().urage.form.look_first = false;
-    robot.workspace().make_model()?;
-    robot.workspace().dialog = None;
-    robot.until(|workspace| !workspace.urage.is_working())?;
-    robot.wait(3);
-    save(robot, "ready")?;
-    let button = robot.spot("urage")?;
-    robot.click(button);
-    robot.wait(20);
-    save(robot, "ready-opened")?;
-    let new = robot.spot("new model")?;
-    robot.click(new);
-    robot.workspace().urage.form.about = "A wooden crate".into();
-    for (name, size) in [("", SIZE), ("-tiny", (480, 640))] {
-        robot.size = size;
-        // Nobody listens there.
-        robot
-            .workspace()
-            .urage
-            .set_address("http://127.0.0.1:9", true)?;
-        robot.until(|workspace| !workspace.urage.answers)?;
-        save(robot, &format!("not-running{name}"))?;
-    }
-    robot.workspace().dialog = None;
-    robot.size = SIZE;
-    let picture = painted_crate()?;
-    robot
-        .workspace()
-        .project
-        .write("images/chest.png", &picture)?;
-    robot.show_folder(AssetKind::Image, folder)?;
-    let tile = robot.spot("asset images/chest.png")?;
-    robot.right_click(tile);
-    robot.wait(20);
-    save(robot, "image-menu")?;
-    robot.workspace().open_urage(Some("images/chest.png"));
-    robot.wait(20);
-    save(robot, "from-project")
 }
 
 /// The window for sprites in every state, and the sprite in a scene.

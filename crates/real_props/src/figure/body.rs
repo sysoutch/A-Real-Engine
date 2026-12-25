@@ -144,7 +144,7 @@ impl Body {
         for (_, mesh, _) in &mut self.parts {
             meshes.push(std::mem::take(mesh));
         }
-        crate::shade::shade(&mut meshes, Some(0.0), self.fine);
+        crate::shade::shade(&mut meshes, Some(0.0), self.fine, false);
         for (part, mut mesh) in self.parts.iter_mut().zip(meshes) {
             for vertex in &mut mesh.vertices {
                 vertex.position = (Vec3::from(vertex.position) * scale).to_array();

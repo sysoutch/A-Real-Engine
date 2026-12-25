@@ -1,6 +1,6 @@
 //! Models made from words or pictures with URage Now, a program of its own on
-//! this computer. The engine needs none of it: everything here only shows when
-//! the program answers.
+//! this computer. The engine needs none of it: it is the last of the ways in the
+//! window for a new model.
 
 mod fake;
 mod http;
@@ -19,10 +19,11 @@ use real_runtime::{low_poly_name, AssetKind};
 use serde::{Deserialize, Serialize};
 
 pub use fake::Fake;
-pub use window::{bar_button, show};
+pub use window::{above, content, name_field, paint_picture, picture_field, show_models};
 pub use work::Step;
 
 use crate::hub::{remember, remembered};
+use crate::new_model::Way;
 use crate::workspace::{file_label, safe_name, Dialog, Workspace};
 use http::Server;
 use work::{Brake, End, Kept, News, Order};
@@ -116,11 +117,25 @@ impl Form {
         safe_name(&words.join(" "), "model")
     }
 
+    /// The same where words and a picture can be given together.
+    pub fn name_for_all(&self) -> String {
+        let from_words = !self.about.trim().is_empty() || self.picture.is_none();
+        let form = Self {
+            from_words,
+            ..self.clone()
+        };
+        form.chosen_name()
+    }
+
     /// Whether this sounds like ground, which has to be made in another way.
     pub fn is_terrain(&self) -> bool {
+        self.from_words && self.is_about_terrain()
+    }
+
+    pub fn is_about_terrain(&self) -> bool {
         let words = self.about.to_lowercase();
         let mut words = words.split(|c: char| !c.is_alphanumeric());
-        self.from_words && words.any(|word| TERRAIN.contains(&word))
+        words.any(|word| TERRAIN.contains(&word))
     }
 }
 
@@ -325,11 +340,26 @@ impl Urage {
         }
     }
 
+    /// Whether somebody should see how it went.
+    pub fn wants_a_look(&self) -> bool {
+        match &self.phase {
+            Phase::Look | Phase::Failed(..) => true,
+            Phase::Done(_) => !self.seen,
+            _ => false,
+        }
+    }
+
+    /// The picture that shows is another one now.
+    pub fn renew_picture(&mut self) {
+        self.picture = None;
+    }
+
     /// Back to the choices, which stay as they were.
     pub fn change(&mut self) {
         if self.job.is_none() {
             self.phase = Phase::Form;
             self.problem = None;
+            self.picture = None;
         }
     }
 }
@@ -358,7 +388,8 @@ fn prepared(bytes: &[u8]) -> Result<Vec<u8>, String> {
 }
 
 impl Workspace {
-    /// Opens the window, with a picture of the project if one is given.
+    /// Opens the window where URage Now makes models, with a picture of the
+    /// project if one is given.
     pub fn open_urage(&mut self, picture: Option<&str>) {
         let urage = &mut self.urage;
         urage.look_again();
@@ -375,7 +406,8 @@ impl Workspace {
         if let (Some(picture), true) = (picture, urage.job.is_none()) {
             self.choose_picture(picture);
         }
-        self.dialog = Some(Dialog::Urage);
+        self.new_model.way = Way::Urage;
+        self.dialog = Some(Dialog::NewModel);
     }
 
     /// Takes a picture of the project.
@@ -525,7 +557,8 @@ impl Workspace {
         };
         self.urage.job = None;
         self.urage.waiting = false;
-        let is_open = matches!(self.dialog, Some(Dialog::Urage));
+        let is_open =
+            matches!(self.dialog, Some(Dialog::NewModel)) && self.new_model.way == Way::Urage;
         let (phase, words) = match end {
             End::Done(full, low) => match self.take_model(&full, &low) {
                 Ok(file) => {

@@ -1760,7 +1760,7 @@ fn tool_of_dialog(dialog: &Dialog) -> Option<&'static str> {
         Dialog::Export | Dialog::Exported(_) => Some("project_export"),
         Dialog::Worlds => Some("world_build"),
         Dialog::Sprite => Some("sprite_set"),
-        Dialog::Urage => Some("model_generate"),
+        Dialog::NewModel => Some("model_build"),
         Dialog::Tileset(_) => Some("tileset_change"),
         Dialog::CleanUp(_) => Some("model_clean_up"),
     }
@@ -1791,7 +1791,7 @@ fn assistants_reach_what_the_menus_reach() {
         Dialog::Export,
         Dialog::Worlds,
         Dialog::Sprite,
-        Dialog::Urage,
+        Dialog::NewModel,
     ];
     let wanted = actions.iter().map(tool_of_action);
     let wanted = wanted.chain(dialogs.iter().filter_map(tool_of_dialog));

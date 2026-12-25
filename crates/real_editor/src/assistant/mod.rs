@@ -3,6 +3,7 @@
 //! passes its calls on to the door that is opened here.
 
 mod animation;
+mod building;
 mod cleaning;
 mod files;
 mod generate;
@@ -40,7 +41,7 @@ use serde_json::{json, Value};
 use crate::editor::Editor;
 use crate::screen::{photo, Screen};
 
-pub use files::set_up;
+pub use files::{is_set_up, set_up};
 pub use tools::{call, document, list};
 
 /// Pictures are made smaller than this, so that they stay quick to look at.

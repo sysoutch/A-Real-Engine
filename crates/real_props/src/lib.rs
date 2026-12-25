@@ -12,6 +12,7 @@ mod figure;
 mod grown;
 mod labels;
 mod metal;
+mod recipe;
 mod shade;
 mod shape;
 mod stone;
@@ -31,7 +32,9 @@ use serde::{Deserialize, Deserializer, Serialize};
 pub use body::Body;
 pub use build::{Motion, Solid};
 pub use figure::{Bag, Figure, FigureKind, FigurePart, Hair, Hat};
-use shape::{Skin, SKINS};
+pub use recipe::{Axis, BuiltModel, Copies, Cut, ModelPart, ModelRecipe, PartGroup, PartShape};
+pub use shape::Skin;
+use shape::SKINS;
 pub use topping::{Litter, Topping};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]

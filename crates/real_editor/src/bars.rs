@@ -114,8 +114,8 @@ impl Workspace {
             self.worlds.look_again();
             self.dialog = Some(Dialog::Worlds);
         }
-        if self.urage.answered && entry(ui, icons::MAGIC_WAND, PURPLE, "New model…") {
-            self.open_urage(None);
+        if entry(ui, icons::CUBE, PURPLE, "New model…") {
+            self.open_new_model(None);
         }
         if entry(ui, icons::EXPORT, CYAN, "Export…") {
             self.dialog = Some(Dialog::Export);
@@ -181,13 +181,7 @@ impl Workspace {
         let hint = "Writes .mcp.json, the real-engine skill and AGENTS.md, and renews the \
                     skill. Your own notes are never changed.";
         if button.on_hover_text(hint).clicked() {
-            match crate::assistant::set_up(&self.project.folder) {
-                Ok(written) => self.say(written.summary()),
-                Err(problem) => {
-                    log::error!("{problem}");
-                    self.say("Could not set up the assistant, see the console");
-                }
-            }
+            self.set_up_assistant();
         }
     }
 
@@ -282,7 +276,7 @@ impl Workspace {
                 self.worlds.look_again();
                 self.dialog = Some(Dialog::Worlds);
             }
-            crate::urage::bar_button(ui, self, !text("New model").is_empty());
+            crate::new_model::bar_button(ui, self, !text("New model").is_empty());
         });
     }
 

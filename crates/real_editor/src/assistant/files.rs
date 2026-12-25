@@ -80,6 +80,13 @@ fn server() -> Value {
     server
 }
 
+/// Whether an assistant finds what it needs in a project.
+pub fn is_set_up(folder: &Path) -> bool {
+    [SKILL_FILE, SERVERS_FILE]
+        .iter()
+        .all(|file| folder.join(file).is_file())
+}
+
 /// Writes what is missing, and renews the skill. Never changes the user's own
 /// notes, and keeps other servers in `.mcp.json`.
 pub fn set_up(folder: &Path) -> Result<Written, String> {

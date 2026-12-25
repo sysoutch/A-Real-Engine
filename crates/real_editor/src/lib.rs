@@ -13,6 +13,7 @@
 
 mod assistant;
 mod bars;
+mod built;
 mod camera;
 mod clean;
 mod console;
@@ -32,6 +33,7 @@ mod interface;
 mod kinds;
 mod live;
 mod logo;
+mod new_model;
 mod nodes;
 mod objects;
 mod overlay;

@@ -568,6 +568,18 @@ pub fn secondary(ui: &mut Ui, icon: &str, text: &str) -> Response {
     ui.add(button.min_size(vec2(0.0, 32.0)))
 }
 
+/// One that says what it does below the mouse where there is little room.
+pub fn side_button(ui: &mut Ui, icon: &str, text: &str, narrow: bool) -> Response {
+    if !narrow {
+        return secondary(ui, icon, text);
+    }
+    let icon = egui::RichText::new(icon).font(solid(17.0)).color(TEXT);
+    let button = egui::Button::new(icon).min_size(vec2(36.0, 32.0));
+    let button = ui.add(button).on_hover_text(text);
+    button.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, text));
+    button
+}
+
 /// A wide button for one of a few choices, with an icon, a name and a line
 /// about it.
 pub fn choice(ui: &mut Ui, icon: &str, color: Color32, name: &str, about: &str) -> Response {
@@ -633,7 +645,9 @@ pub fn status(ui: &mut Ui, icon: &str, color: Color32, words: &str, more: &str) 
 pub fn nothing(ui: &mut Ui, icon: &str, words: &str) {
     let room = ui.available_rect_before_wrap();
     let painter = ui.painter().with_clip_rect(room);
-    let words = painter.layout(words.into(), font(BODY), WEAK, room.width() - 24.0);
+    let mut words = LayoutJob::simple(words.into(), font(BODY), WEAK, room.width() - 24.0);
+    words.halign = egui::Align::Center;
+    let words = painter.layout_job(words);
     let size = words.size();
     let middle = room.center();
     // In a low panel, the words matter more than the picture.
@@ -650,5 +664,5 @@ pub fn nothing(ui: &mut Ui, icon: &str, words: &str) {
     } else {
         middle.y - size.y * 0.5
     };
-    painter.galley(pos2(middle.x - size.x * 0.5, top), words, WEAK);
+    painter.galley(pos2(middle.x, top), words, WEAK);
 }
