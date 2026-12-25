@@ -91,7 +91,7 @@ pub fn show(context: &mut Context, arguments: &Value) -> Answer {
         let _ = writeln!(answer, "{} lead across gaps.", counted(links, "link"));
     }
     answer += "Pink lines are links, yellow ones are the ways of agents while the game runs. \
-               Look at it with screenshot.";
+               Look at it with view_picture.";
     done(answer)
 }
 

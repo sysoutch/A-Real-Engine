@@ -5,6 +5,13 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-25
 
+- Assistants see how fast a game is and change its quality (Taskitty 225): `game_status` has pictures a second, the longest one, the
+  time for scripts and physics, draw calls, triangles and memory; `quality_set` shows and sets the level, its parts and the size of
+  images. The skill has a part about speed and names every group of script functions. Tests now stop when a menu, a window, a group of
+  tools or a group of script functions is unknown to the assistant. Tried through MCP in Coin rush. The numbers leave out the time of
+  the graphics card, which the engine does not measure.
+- Tilemaps and pathfinding work together: ways lead around solid tiles and slopes, and through gaps that a script makes. Planks that
+  one can jump up through count as walls in worlds seen from above. Smooth pictures of tiles are not compressed.
 - Six games with models of Hunyuan3D are off the website until the new objects are in (Taskitty 219): Coin rush, Platformer, Gem digger, Landscape,
   Car maker and Ship maker (these two have its crates and drums at the pier). One word in `play/play.js`, `away: true`, does it for the front page, the
   page of the game, the sitemap, the server and the public repository of the games. Meltdown and Glyph Mine stay. Glyph Mine holds no models, but the letters of

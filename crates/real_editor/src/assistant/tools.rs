@@ -20,8 +20,8 @@ use serde_json::{json, Map, Value};
 
 use super::ron_text::{merge, unknown};
 use super::{
-    animation, generate, interface, melting, particles, prefabs, sight, sprites, terrain, tiles,
-    walking,
+    animation, generate, interface, melting, particles, prefabs, sight, speed, sprites, terrain,
+    tiles, walking,
 };
 use super::{Outcome, State, View};
 use crate::console;
@@ -359,7 +359,7 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "nav_show",
-        about: "Shows in the scene view where figures can walk, as a blue layer with lines around it, together with links and the ways of agents, and says how much ground that is. Look at it with a screenshot when an agent does not get somewhere. Also while the game runs.",
+        about: "Shows in the scene view where figures can walk, as a blue layer with lines around it, together with links and the ways of agents, and says how much ground that is. Look at it with view_picture when an agent does not get somewhere. Also while the game runs.",
         input: r#""properties": {
             "on": {"type": "boolean", "description": "false hides it. true if left out."},
             "agent": {"description": "For a figure of its size: a number or a name. That of the first agent if left out.", "type": ["integer", "string"]}
@@ -685,9 +685,20 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "game_status",
-        about: "Says whether the game runs, for how long, and which texts its interface shows right now, such as a score.",
+        about: "Says whether the game runs, for how long, and which texts its interface shows right now, such as a score. Also how fast it is: pictures a second, the longest one, the time for scripts and physics, draw calls, triangles and memory of the graphics card. Look at that after adding much to a game.",
         input: r#""properties": {}"#,
         run: game_status,
+    },
+    Tool {
+        name: "quality_set",
+        about: "Shows the scene and the running game as a weaker or stronger computer would, and lists every part of the picture with its choices. Changes nothing without arguments. Use it to see whether a level still looks right on low, and how fast it is there. It is a setting of the editor and not saved with the project: players choose their own, with a script and quality.set.",
+        input: r#""properties": {
+            "level": {"type": "string", "enum": ["lowest", "low", "medium", "high", "ultra"]},
+            "auto": {"type": "boolean", "description": "Whether the picture gets cheaper by itself while a game is slow. Turn it off to measure."},
+            "parts": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Parts that do not go with the level, for example {\"shadows\": \"low\", \"soft edges\": \"off\"}. \"auto\" lets a part go with the level again."},
+            "textures": {"type": "string", "enum": ["auto", "full", "half", "quarter"], "description": "How large images on models are."}
+        }"#,
+        run: speed::quality_set,
     },
     Tool {
         name: "game_input",
@@ -2335,6 +2346,7 @@ fn game_status(context: &mut Context, _: &Value) -> Answer {
             let _ = writeln!(text, "  {}", line.replace('\n', " / "));
         }
     }
+    text += &speed::report(workspace);
     done(text)
 }
 

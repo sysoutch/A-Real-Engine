@@ -174,7 +174,7 @@
 <p>Leads figures with a NavAgent where there is no ground between: over a gap, down from a ledge, up a ladder. Both ends have to be on ground where they can stand. Agents take it by themselves when it is the shorter way.</p>
 <ul><li><code>both_ways</code>: false: only from the beginning to the end, for jumping down. true if left out.</li><li><code>cost</code>: How many meters longer it counts than it is. More makes agents walk around if they can.</li><li><code>from</code>, needed: Where it begins, on the ground.</li><li><code>height</code>: How high a jump goes above its higher end, in meters.</li><li><code>kind</code>: In an arc, straight up like on a ladder, or straight ahead. jump if left out. One of: jump, climb, walk.</li><li><code>name</code></li><li><code>to</code>, needed: Where it ends, on the ground.</li></ul>
 <h2 id="nav-show">nav_show</h2>
-<p>Shows in the scene view where figures can walk, as a blue layer with lines around it, together with links and the ways of agents, and says how much ground that is. Look at it with a screenshot when an agent does not get somewhere. Also while the game runs.</p>
+<p>Shows in the scene view where figures can walk, as a blue layer with lines around it, together with links and the ways of agents, and says how much ground that is. Look at it with view_picture when an agent does not get somewhere. Also while the game runs.</p>
 <ul><li><code>agent</code>: For a figure of its size: a number or a name. That of the first agent if left out.</li><li><code>on</code>: false hides it. true if left out.</li></ul>
 <h2 id="nav-path">nav_path</h2>
 <p>Asks for the way between two places: whether there is one, how long it is and around which corners it goes. The scene view shows it. For testing a level: is the key within reach, does the door block the way. Also while the game runs.</p>
@@ -255,7 +255,10 @@
 <h2 id="game-stop">game_stop</h2>
 <p>Stops the game. The scene is as it was before.</p>
 <h2 id="game-status">game_status</h2>
-<p>Says whether the game runs, for how long, and which texts its interface shows right now, such as a score.</p>
+<p>Says whether the game runs, for how long, and which texts its interface shows right now, such as a score. Also how fast it is: pictures a second, the longest one, the time for scripts and physics, draw calls, triangles and memory of the graphics card. Look at that after adding much to a game.</p>
+<h2 id="quality-set">quality_set</h2>
+<p>Shows the scene and the running game as a weaker or stronger computer would, and lists every part of the picture with its choices. Changes nothing without arguments. Use it to see whether a level still looks right on low, and how fast it is there. It is a setting of the editor and not saved with the project: players choose their own, with a script and quality.set.</p>
+<ul><li><code>auto</code>: Whether the picture gets cheaper by itself while a game is slow. Turn it off to measure.</li><li><code>level</code>: One of: lowest, low, medium, high, ultra.</li><li><code>parts</code>: Parts that do not go with the level, for example {&quot;shadows&quot;: &quot;low&quot;, &quot;soft edges&quot;: &quot;off&quot;}. &quot;auto&quot; lets a part go with the level again.</li><li><code>textures</code>: How large images on models are. One of: auto, full, half, quarter.</li></ul>
 <h2 id="game-input">game_input</h2>
 <p>Holds keys down in the running game for a while and answers when they are released. Use it to try the game: walk, jump, shoot. Keys have the names scripts use: letters, digits, left, right, up, down, space, enter, escape, shift, ctrl. Menus work with keys too: the first arrow or enter only chooses a button, the next enter presses it.</p>
 <ul><li><code>keys</code>, needed</li><li><code>seconds</code>: 0.25 if left out, 10 at most.</li></ul>

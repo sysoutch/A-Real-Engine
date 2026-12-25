@@ -15,8 +15,9 @@ Decided by the owner on 2026-12-25. The release waits for all of these (numbers 
 - [ ] Clean-up of models: inner faces, welding, fewer draw calls (220)
 - [ ] 2D images and pixel art of the games taken anew from the new objects (223)
 - [ ] "Turn into 2D" for any object of a scene, smooth or as pixel art (224)
+- [ ] "New model" leads from words or a picture to a model that the assistant builds from code; URage Now comes last (218, after 214)
 - [x] Updates from within the editor (204)
-- [x] Tilemaps (199) and pathfinding (200): finished, being merged
+- [x] Tilemaps (199) and pathfinding (200)
 - [ ] The six games back on the website, new pictures and clips (221), all tests, release notes
 
 After it, a small 0.5.1 tries the first real update.
