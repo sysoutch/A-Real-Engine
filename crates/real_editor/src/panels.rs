@@ -925,6 +925,9 @@ impl Workspace {
                 Action::MakePrefab(id),
             ),
         }
+        if widgets::entry(ui, icons::BROOM, GRAY, "Clean up…") {
+            actions.push(Action::CleanUp);
+        }
         if can_be_flat {
             let icon = icons::of_asset(AssetKind::Sprite);
             let flat = widgets::entry_with(ui, icon, LIME, "Turn into 2D…", "", true);
@@ -1632,6 +1635,7 @@ impl Workspace {
                 Dialog::Worlds => crate::via::show(ui, self),
                 Dialog::Sprite => crate::sprites::show(ui, self),
                 Dialog::Urage => crate::urage::show(ui, self),
+                Dialog::CleanUp(cleaning) => crate::clean::show(ui, self, cleaning),
                 Dialog::Tileset(window) => window.show(ui, self),
                 Dialog::Export => {
                     let (open, target) = crate::export::choose(ui);

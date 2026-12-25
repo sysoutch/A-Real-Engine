@@ -1,5 +1,7 @@
 //! Reads 3D models in the glTF format, from `.glb` and `.gltf` files.
 
+mod write;
+
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -14,6 +16,7 @@ use crate::render::{
     Bone, BoneWeights, Image, ImageReader, Material, Mesh, Skin, Transparency, Vertex,
 };
 use crate::transform::Transform;
+pub use write::write_meshes;
 
 /// Everything in a model file. Names are unique within their list.
 #[derive(Debug, Clone, Default)]
@@ -192,12 +195,18 @@ pub fn pack<'a>(
             Err(problem) => log::warn!("{problem}"),
         }
     }
-    data.resize(data.len().next_multiple_of(4), 0);
     if !data.is_empty() {
         root["bufferViews"] = Value::Array(views);
+    }
+    Ok(Cow::Owned(put_together(root, data)?))
+}
+
+/// A `.glb` file from its description and its data.
+fn put_together(mut root: Value, mut data: Vec<u8>) -> Result<Vec<u8>, String> {
+    data.resize(data.len().next_multiple_of(4), 0);
+    if !data.is_empty() {
         root["buffers"] = json!([{ "byteLength": data.len() }]);
     }
-
     let mut text = root.to_string().into_bytes();
     text.resize(text.len().next_multiple_of(4), b' ');
     let total = 12 + 8 + text.len() + 8 + data.len();
@@ -214,7 +223,7 @@ pub fn pack<'a>(
         glb.extend_from_slice(kind);
         glb.extend_from_slice(chunk);
     }
-    Ok(Cow::Owned(glb))
+    Ok(glb)
 }
 
 /// "textures/red%20brick.png" becomes "red brick".

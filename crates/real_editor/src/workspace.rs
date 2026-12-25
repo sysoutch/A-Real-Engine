@@ -93,6 +93,8 @@ pub enum Dialog {
     Sprite,
     /// Models made by another program.
     Urage,
+    /// Takes out what is too much in a model or in objects.
+    CleanUp(Box<crate::clean::Cleaning>),
     /// What the tiles of an image do.
     Tileset(crate::tiles::SetWindow),
 }
@@ -145,6 +147,8 @@ pub enum Action {
     /// Makes an object use another prefab or model. With `true`, every object
     /// made from the same one does.
     Replace(Id, String, bool),
+    /// Opens the window that cleans up the selected objects.
+    CleanUp,
     SelectAll,
 }
 
@@ -600,6 +604,9 @@ impl Workspace {
             Action::Replace(id, with, all) => {
                 let ids = if all { self.alike(id) } else { vec![id] };
                 self.replace(&ids, &with);
+            }
+            Action::CleanUp => {
+                self.open_clean_up(crate::clean::Target::Objects(self.selection.clone()));
             }
             Action::SelectAll => self.selection = self.document.ids().to_vec(),
         }

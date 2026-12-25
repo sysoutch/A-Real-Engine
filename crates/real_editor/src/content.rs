@@ -451,6 +451,13 @@ impl Workspace {
             }
             _ => {}
         }
+        if matches!(kind, AssetKind::Model | AssetKind::Prefab) {
+            let entry = widgets::entry_with(ui, icons::BROOM, CYAN, "Clean up…", "", true);
+            self.spots.push(("clean up".into(), entry.rect));
+            if entry.clicked() {
+                self.open_clean_up(crate::clean::Target::File(name.into()));
+            }
+        }
         let changes = kind == AssetKind::Material;
         if changes && widgets::entry(ui, icons::PALETTE, PINK, "Change") {
             self.material = Some(name.into());

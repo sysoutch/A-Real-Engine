@@ -282,7 +282,7 @@ impl Workspace {
     /// Lets the sprite stand where the object is, as large as it is. The object
     /// becomes the sprite, so its name and its place among the others stay.
     /// Returns what there is to say.
-    pub fn put_in_place(
+    pub fn put_sprite_in_place(
         &mut self,
         file: &str,
         id: Id,

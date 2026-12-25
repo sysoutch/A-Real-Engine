@@ -429,7 +429,7 @@ impl Workspace {
                 let (Some((id, _)), Some(shown)) = (open.object.clone(), open.shown.take()) else {
                     return;
                 };
-                let put = self.put_in_place(&file, id, &shown.pictures);
+                let put = self.put_sprite_in_place(&file, id, &shown.pictures);
                 if let Some(open) = &mut self.sprites.open {
                     open.shown = Some(shown);
                     if put.is_ok() {

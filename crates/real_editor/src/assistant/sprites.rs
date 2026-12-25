@@ -255,7 +255,7 @@ pub(super) fn set(context: &mut Context, arguments: &Value) -> Answer {
     let (made, said) = photographed(workspace, &file, arguments)?;
     let mut text = format!("{file}: {said}\n{}{from}", described(&file, &made.pictures));
     if let (Some(id), true) = (object, in_place) {
-        let put = workspace.put_in_place(&file, id, &made.pictures)?;
+        let put = workspace.put_sprite_in_place(&file, id, &made.pictures)?;
         let _ = write!(text, "\n{put}");
     }
     Ok(Outcome::Shown(contact_sheet(&made.pictures)?, text))
