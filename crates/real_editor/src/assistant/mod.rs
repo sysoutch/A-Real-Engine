@@ -206,6 +206,9 @@ impl Assistant {
             key: random_key(),
             project: None,
             process: std::process::id(),
+            program: std::env::current_exe()
+                .ok()
+                .map(|program| program.to_string_lossy().into_owned()),
         };
         door.write()?;
         // So that the tools are known while no editor is open.

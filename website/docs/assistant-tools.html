@@ -72,7 +72,7 @@
 <p>What an assistant can do in the open editor, through the <code>real-engine</code> MCP server. <a href="assistant.html">Working with an assistant</a> says how to set it up.</p>
 <p>This page is written by <code>cargo run -p real_editor -- --tools docs/assistant-tools.md</code>.</p>
 <h2 id="editor-status">editor_status</h2>
-<p>Says which project and scene the editor shows, whether a prefab is being edited instead of the scene, whether there are unsaved changes, whether the game is running, and what is selected. Call it first.</p>
+<p>Says which project and scene the editor shows, whether a prefab is being edited instead of the scene, whether there are unsaved changes, whether the game is running, what is selected, and whether a newer version of the engine is out. Only the user can install that one. Call it first.</p>
 <h2 id="editor-close">editor_close</h2>
 <p>Closes the editor. Only when the user asks for it, or when the editor itself has to be built again.</p>
 <ul><li><code>unsaved</code>: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.</li></ul>

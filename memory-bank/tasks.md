@@ -200,6 +200,9 @@ After that, when a game needs it: impostors and baked light (REND-24), phones.
 - [x] EDIT-11 Autosave and crash recovery
 - [x] EDIT-14 Modern look: neutral dark colors, large solid colored icons, folders
   and thumbnails for assets, floating tools in the scene, a status bar
+- [x] EDIT-15 New versions from within the editor: found, downloaded, checked and installed with two clicks (Windows installer only;
+  elsewhere a link to the release)
+- [ ] EDIT-16 Sign the installer and `latest.json`, so that a taken over website or GitHub account cannot send out programs (see `decisions.md`)
 - [x] EDIT-12 A real icon set (Phosphor) in the whole editor instead of emojis
 
 ## 8b. Assistants (LLM first)

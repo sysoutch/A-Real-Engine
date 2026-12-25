@@ -1107,6 +1107,15 @@ impl Workspace {
         if open {
             widgets::settings(ui, |ui| self.project_settings(ui));
         }
+        let id = egui::Id::unique("engine section");
+        let name = "A Real Engine";
+        let (open, _) = widgets::section(ui, id, icons::DIAMOND, YELLOW, name, false);
+        if open {
+            let updates = self.updates.clone();
+            widgets::settings(ui, |ui| {
+                crate::updates::section(ui, &mut updates.borrow_mut(), &mut self.spots);
+            });
+        }
     }
 
     fn sky_inspector(&mut self, ui: &mut Ui) {

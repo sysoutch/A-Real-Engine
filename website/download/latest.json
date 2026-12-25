@@ -1,4 +1,12 @@
 {
   "version": "0.4.1",
-  "bytes": 36999221
+  "bytes": 36999221,
+  "sha256": "3784dc8fdd9e609a61e91d3ba075331f14ce1cb46cdf39a23fe9f224e8cee489",
+  "news": [
+    "If the graphics driver crashes at the first start, the editor and finished games now try again by themselves, with Vulkan, DirectX 12 and OpenGL, and…",
+    "If nothing works, a message says so, instead of a window that disappears",
+    "What happened is written to a report in %LOCALAPPDATA%\\A Real Engine\\reports. Nothing is sent by itself",
+    "Microsoft's runtime library (VCRUNTIME140.dll) is no longer needed. Export your games again, so that they profit too",
+    "Players choose one of six kinds of cars in eight colors"
+  ]
 }

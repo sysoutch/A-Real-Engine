@@ -11,7 +11,10 @@ Every tool call that changes the scene shows at once and is one step of undo.
 
 ## Start
 
-1. `editor_status`. If no editor is open, `editor_open`.
+1. `editor_status`. If no editor is open, `editor_open`. It also says when a
+   newer version of the engine is out: tell the user once, and leave installing
+   it to them. While they do, the editor is closed for about a minute;
+   `editor_open` waits for it.
 2. No project yet? `project_create` makes one from a preset (2D or 3D; Empty,
    Jump and run, Shooter, Kart, Flying, Blocks, Adventure or Puzzle) and opens it.
    It can be played at once.

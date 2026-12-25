@@ -6,7 +6,7 @@ This page is written by `cargo run -p real_editor -- --tools docs/assistant-tool
 
 ## editor_status
 
-Says which project and scene the editor shows, whether a prefab is being edited instead of the scene, whether there are unsaved changes, whether the game is running, and what is selected. Call it first.
+Says which project and scene the editor shows, whether a prefab is being edited instead of the scene, whether there are unsaved changes, whether the game is running, what is selected, and whether a newer version of the engine is out. Only the user can install that one. Call it first.
 
 ## editor_close
 

@@ -400,7 +400,37 @@ const plain = (markdown) =>
 // names its version and size, and download/latest.json tells the same to
 // editors that look for a newer version. Without a connection, or before the
 // first release, both stay as they are.
+//
+// Editors before 0.5.0 read only `version` from latest.json. Newer ones
+// download the setup and compare it with `bytes` and `sha256` before it runs,
+// and show `news`. They build the address from the version themselves.
 const releases = "https://api.github.com/repos/sysoutch/A-Real-Engine/releases/latest";
+/** The SHA-256 of the setup, as GitHub counted it, and as the release workflow wrote it beside it. */
+async function hashOf(found, setup) {
+  const counted = setup.digest?.match(/^sha256:([0-9a-f]{64})$/)?.[1];
+  const list = found.assets.find((asset) => asset.name === `${setup.name}.sha256`);
+  const answer = list && (await fetch(list.browser_download_url, { signal: AbortSignal.timeout(10000) }));
+  if (answer && !answer.ok) throw new Error(`GitHub answered ${answer.status} for the checksum`);
+  const written = answer && (await answer.text()).match(/^\ufeff?([0-9a-f]{64})\s/i)?.[1].toLowerCase();
+  if (counted && written && counted !== written) throw new Error("the setup is not the one that the workflow built");
+  if (!counted && !written) throw new Error("the newest release has no checksum");
+  return written ?? counted;
+}
+
+/** What is new, in at most six lines: the first point of every part of the release notes, then the second ones. */
+function newsIn(notes) {
+  const parts = [[]];
+  for (const line of notes.split(/^## Installing/m)[0].split(/\r?\n/)) {
+    const point = line.match(/^- (.+)/)?.[1];
+    if (point) parts.at(-1).push(plain(point).replace(/\.$/, ""));
+    else if (/^(\*\*|#)/.test(line)) parts.push([]);
+  }
+  const chosen = parts.flatMap((points, part) => points.map((text, place) => ({ text, place, part })));
+  chosen.sort((a, b) => a.place - b.place || a.part - b.part);
+  const kept = chosen.slice(0, 6).sort((a, b) => a.part - b.part || a.place - b.place);
+  return kept.map(({ text }) => (text.length > 160 ? `${text.slice(0, 158).replace(/\s+\S*$/, "")}…` : text));
+}
+
 async function newestRelease() {
   try {
     const answer = await fetch(releases, {
@@ -412,7 +442,7 @@ async function newestRelease() {
     const setup = found.assets.find((asset) => /^a-real-engine-[\d.]+-setup\.exe$/.test(asset.name));
     const version = found.tag_name.replace(/^v/, "");
     if (!setup || !/^\d+(\.\d+)*$/.test(version)) throw new Error("the newest release has no setup");
-    return { version, bytes: setup.size, address: setup.browser_download_url };
+    return { version, bytes: setup.size, sha256: await hashOf(found, setup), news: newsIn(found.body ?? "") };
   } catch (error) {
     console.error(`The download button was left as it was: ${error.message}`);
     return null;
@@ -421,8 +451,7 @@ async function newestRelease() {
 const release = await newestRelease();
 if (release) {
   mkdirSync(join(site, "download"), { recursive: true });
-  const latest = { version: release.version, bytes: release.bytes };
-  writeFileSync(join(site, "download", "latest.json"), JSON.stringify(latest, null, 2) + "\n");
+  writeFileSync(join(site, "download", "latest.json"), JSON.stringify(release, null, 2) + "\n");
 }
 
 // The setup that the pages lead to. Without a connection, the one they knew.

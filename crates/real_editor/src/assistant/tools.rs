@@ -65,7 +65,7 @@ const UNSAVED: &str = r#""unsaved": {"description": "What to do with unsaved cha
 const TOOLS: &[Tool] = &[
     Tool {
         name: "editor_status",
-        about: "Says which project and scene the editor shows, whether a prefab is being edited instead of the scene, whether there are unsaved changes, whether the game is running, and what is selected. Call it first.",
+        about: "Says which project and scene the editor shows, whether a prefab is being edited instead of the scene, whether there are unsaved changes, whether the game is running, what is selected, and whether a newer version of the engine is out. Only the user can install that one. Call it first.",
         input: r#""properties": {}"#,
         run: status,
     },
@@ -853,11 +853,8 @@ fn status(context: &mut Context, _: &Value) -> Answer {
         if let Some(problem) = &context.editor.hub.problem {
             let _ = write!(text, "\nThe hub says: {problem}");
         }
-        if let Some(newer) = &context.editor.hub.newer {
-            let _ = write!(
-                text,
-                "\nVersion {newer} of the engine is out. The user can get it in the hub."
-            );
+        if let Some(news) = context.editor.hub.updates.borrow().for_assistant() {
+            let _ = write!(text, "\n{news}");
         }
         text += "\nCall project_open with a folder, or project_create to make a new project.";
         return done(text);
@@ -904,6 +901,9 @@ fn status(context: &mut Context, _: &Value) -> Answer {
         None => "not running",
     };
     let _ = writeln!(text, "Game: {game}");
+    if let Some(news) = workspace.updates.borrow().for_assistant() {
+        let _ = writeln!(text, "{news}");
+    }
     let selection: Vec<String> = workspace
         .selection
         .iter()

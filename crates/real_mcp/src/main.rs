@@ -26,7 +26,7 @@ mod server {
     use std::process::{Command, Stdio};
     use std::time::{Duration, Instant};
 
-    use real_mcp::{same_folder, text_result, tools_file, Door};
+    use real_mcp::{same_folder, text_result, tools_file, Door, Update};
     use serde_json::{json, Value};
 
     const INSTRUCTIONS: &str = "Works in the open editor of A Real Engine, where the user \
@@ -127,7 +127,8 @@ mod server {
                 "name": "editor_status",
                 "description": "Says whether the editor is open, which project and scene it \
                     shows, whether the scene has unsaved changes, whether the game is \
-                    running, and what is selected. Call it first.",
+                    running, what is selected, and whether a newer version of the engine \
+                    is out. Only the user can install that one. Call it first.",
                 "inputSchema": { "type": "object", "properties": {} }
             }
         ])
@@ -146,10 +147,7 @@ mod server {
             // The one talked to last comes first, the others newest first.
             doors.sort_by_key(|door| Some(door.process) != self.talking.get());
             let Some(project) = project else {
-                return doors
-                    .into_iter()
-                    .next()
-                    .ok_or_else(|| "The editor is not open. Call editor_open first.".into());
+                return doors.into_iter().next().ok_or_else(why_closed);
             };
             let shows = |door: &Door, folder: Option<&Path>| match (&door.project, folder) {
                 (Some(open), Some(folder)) => same_folder(Path::new(open), folder),
@@ -168,7 +166,7 @@ mod server {
                      to open {} in an editor of its own.",
                     project.display()
                 ),
-                None => "The editor is not open. Call editor_open first.".into(),
+                None => why_closed(),
             })
         }
 
@@ -300,6 +298,10 @@ mod server {
                     return Ok(text_of(&answer));
                 }
             }
+            if updating().is_some() {
+                // The installer opens it. Another one would be in its way.
+                return self.wait_for_update(project.as_deref());
+            }
             let program = self.program()?;
             let mut command = Command::new(&program);
             if let Some(folder) = &project {
@@ -336,6 +338,22 @@ mod server {
                 }
             }
             Err("The editor was started, but did not answer in time. Look at its window.".into())
+        }
+
+        /// Waits until the installer opened the new editor, with the project
+        /// that was open before.
+        fn wait_for_update(&self, project: Option<&Path>) -> Result<String, String> {
+            let started = Instant::now();
+            while started.elapsed() < START && updating().is_some() {
+                std::thread::sleep(Duration::from_millis(300));
+            }
+            let door = self.door(project)?;
+            Ok(match (door.project, project) {
+                (None, Some(_)) => "The editor was updated and is open again, without a project. \
+                     Call editor_open once more to open it."
+                    .into(),
+                _ => "The editor was updated and is open again.".into(),
+            })
         }
 
         fn program(&self) -> Result<String, String> {
@@ -389,6 +407,24 @@ mod server {
     #[cfg(not(windows))]
     fn keep_own_pipes() {}
 
+    /// The new version that is being installed right now.
+    fn updating() -> Option<Update> {
+        Update::read().filter(Update::is_under_way)
+    }
+
+    /// Why no editor answers, and what to do about it.
+    fn why_closed() -> String {
+        match updating() {
+            Some(update) => format!(
+                "The user is updating the editor to version {}. It is closed for about a minute \
+                 and opens again by itself. Call editor_open to wait for it. Everything goes on \
+                 as before then.",
+                update.to
+            ),
+            None => "The editor is not open. Call editor_open first.".into(),
+        }
+    }
+
     fn names(tools: &Value) -> Vec<String> {
         let tools = tools.as_array().map(Vec::as_slice).unwrap_or_default();
         let name = |tool: &Value| Some(tool.get("name")?.as_str()?.to_string());
@@ -413,6 +449,7 @@ mod server {
                 key: String::new(),
                 project: project.map(String::from),
                 process,
+                program: None,
             }
         }
 
