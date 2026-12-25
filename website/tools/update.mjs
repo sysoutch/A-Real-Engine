@@ -408,10 +408,9 @@ function guideData(id, title) {
 const plain = (markdown) =>
   markdown.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[`*]/g, "").replace(/\s+/g, " ").trim();
 
-// The setup is on GitHub, as the newest release. The page links to it and
-// names its version and size, and download/latest.json tells the same to
-// editors that look for a newer version. Without a connection, or before the
-// first release, both stay as they are.
+// The setup is on GitHub, as the newest release. download/latest.json tells its
+// version, size and checksum to editors that look for a newer version. Without a connection, or before the
+// first release, it stays as it is.
 //
 // Editors before 0.5.0 read only `version` from latest.json. Newer ones
 // download the setup and compare it with `bytes` and `sha256` before it runs,
@@ -466,16 +465,15 @@ if (release) {
   writeFileSync(join(site, "download", "latest.json"), JSON.stringify(release, null, 2) + "\n");
 }
 
-// The setup that the pages lead to. Without a connection, the one they knew.
-const known = JSON.parse(read(site, "download", "latest.json"));
-const setup = {
-  version: known.version,
-  size: `${Math.round(known.bytes / 1e6)} MB`,
-  address: `https://github.com/sysoutch/A-Real-Engine/releases/download/v${known.version}/a-real-engine-${known.version}-setup.exe`,
-};
-const setupButton = `<a class="button" href="${setup.address}"><span class="icon windows" aria-hidden="true"></span>Download for Windows</a>`;
+// The setup that the pages lead to. A click asks GitHub for the newest one
+// (js/site.js), and this is what it gets if GitHub does not answer. So no page names
+// a version or size, which could be old.
+const releasesPage = "https://github.com/sysoutch/A-Real-Engine/releases/latest";
+const known = JSON.parse(read(site, "download", "latest.json")).version;
+const setup = `https://github.com/sysoutch/A-Real-Engine/releases/download/v${known}/a-real-engine-${known}-setup.exe`;
+const setupButton = `<a class="button" data-setup href="${setup}"><span class="icon windows" aria-hidden="true"></span>Download for Windows</a>`;
 /** In the bar at the top of every page. */
-const setupLink = `<a class="get" href="${setup.address}" title="Version ${setup.version} for Windows, ${setup.size}"><span class="icon download" aria-hidden="true"></span>Download</a>`;
+const setupLink = `<a class="get" data-setup href="${setup}" title="The newest version, for Windows"><span class="icon download" aria-hidden="true"></span>Download</a>`;
 
 const page = (id, title, body) => `<!DOCTYPE html>
 <html lang="en">
@@ -600,7 +598,6 @@ const seconds = (film) => {
 
 const homeData = (html) => {
   const description = unescape(html.match(/<meta name="description" content="([^"]*)">/)[1]);
-  const known = existsSync(join(site, "download", "latest.json")) ? JSON.parse(read(site, "download", "latest.json")) : null;
   return data(
     maker,
     { "@type": "WebSite", "@id": `${home}#site`, name: "A Real Engine", alternateName: "arealengine.com", url: home, publisher: { "@id": maker["@id"] } },
@@ -613,7 +610,7 @@ const homeData = (html) => {
       applicationCategory: "DeveloperApplication",
       applicationSubCategory: "Game engine",
       operatingSystem: "Windows 10, Windows 11",
-      ...(known && { softwareVersion: known.version, fileSize: `${Math.round(known.bytes / 1e6)} MB`, downloadUrl: setup.address }),
+      downloadUrl: setup,
       offers: { "@type": "Offer", price: 0, priceCurrency: "EUR" },
       isAccessibleForFree: true,
       license: "https://opensource.org/license/mit",
@@ -680,12 +677,12 @@ writeFileSync(
     .replace(/<!-- download first -->[\s\S]*?<!-- end download first -->/, `<!-- download first -->
       ${setupButton}
       <!-- end download first -->`)
-    .replace(/<!-- setup -->[\s\S]*?<!-- end setup -->/, `<!-- setup -->Version ${setup.version}, ${setup.size}, for Windows 10 and 11.<!-- end setup -->`)
+    .replace(/<!-- setup -->[\s\S]*?<!-- end setup -->/, `<!-- setup -->The newest version, for Windows 10 and 11. <a href="${releasesPage}">What is new</a><!-- end setup -->`)
     .replace(/<!-- download -->[\s\S]*?<!-- end download -->/, `<!-- download -->
       <p class="actions">
         ${setupButton}
       </p>
-      <p class="note">Version ${setup.version}, ${setup.size}, for Windows 10 and 11. Installs for you alone, without an administrator.</p>
+      <p class="note">The <a href="${releasesPage}">newest version</a>, for Windows 10 and 11. Installs for you alone, without an administrator.</p>
       <!-- end download -->`)
     .replace(/<!-- share -->[\s\S]*?<!-- end share -->/, (all) => {
       const page = read(first);

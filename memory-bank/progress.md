@@ -5,6 +5,9 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-25
 
+- The website's download buttons find the newest setup by themselves (Taskitty 233): a click asks GitHub which one that is (`js/site.js`), and without an
+  answer within 3 seconds it takes the version that the page knows. The file keeps its version in its name, and pages no longer name a version or size.
+  `latest.json` for the updater still comes with a deploy, because its checksum is worth more from the own server. Checked in Chrome, with and without GitHub.
 - Version 0.5.0 is prepared, not released (Taskitty 221): release notes, installer, and all eight games back on the website with the new objects, built anew.
   Each was played in Chrome as a phone, with WebGPU and WebGL, and looked at: no complaints, 133 to 144 pictures a second on the RTX 3090.
   The front page shows what is new: nodes, painted levels, sprites from any object, things from numbers, pathfinding, models built by an assistant,

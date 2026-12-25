@@ -173,8 +173,9 @@ cargo fmt --check
   then push a tag that names it (`git tag v0.4.0`, `git push origin v0.4.0`).
   `.github/workflows/release.yml` tests, builds the installer and makes the
   release. Started by hand under Actions, it makes a draft instead. Only when
-  the owner asks. After a release, `node website/tools/update.mjs` points the
-  page's download button to it and renews `website/download/latest.json`,
+  the owner asks. After a release, `node website/tools/update.mjs` renews
+  `website/download/latest.json`,
   which tells editors that a newer version is out, with its checksum and the first points of the
-  release notes (keep those under 160 letters); then deploy.
+  release notes (keep those under 160 letters); then deploy. The download button finds
+  the newest setup by itself when it is clicked (`js/site.js`).
 - Website: the "website" server in `.claude/launch.json`, port 8090.

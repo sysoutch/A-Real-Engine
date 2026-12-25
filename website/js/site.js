@@ -543,3 +543,19 @@ for (const pocket of document.querySelectorAll("[data-gems]")) {
   pocket.append(row, again);
   start();
 }
+
+// A download button leads to the setup that was the newest when this page was
+// written. A click asks GitHub whether there is a newer one by now.
+document.addEventListener("click", async (event) => {
+  const link = event.target.closest("a[data-setup]");
+  if (!link || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  let address = link.href;
+  try {
+    const answer = await fetch("https://api.github.com/repos/sysoutch/A-Real-Engine/releases/latest", { signal: AbortSignal.timeout(3000) });
+    const { assets } = await answer.json();
+    const setup = assets.find(({ name }) => /^a-real-engine-[\d.]+-setup\.exe$/.test(name));
+    if (setup?.browser_download_url.startsWith("https://github.com/sysoutch/A-Real-Engine/releases/download/")) address = setup.browser_download_url;
+  } catch { /* The known one is good enough. */ }
+  location.assign(address);
+});
