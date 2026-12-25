@@ -1,12 +1,13 @@
 {
-  "version": "0.4.1",
-  "bytes": 36999221,
-  "sha256": "3784dc8fdd9e609a61e91d3ba075331f14ce1cb46cdf39a23fe9f224e8cee489",
+  "version": "0.5.0",
+  "bytes": 40916452,
+  "sha256": "967eb5d2829db7d26f180ecf74ebabfece7637884c3e00a050b571168b0ab18a",
   "news": [
-    "If the graphics driver crashes at the first start, the editor and finished games now try again by themselves, with Vulkan, DirectX 12 and OpenGL, and…",
-    "If nothing works, a message says so, instead of a window that disappears",
-    "What happened is written to a report in %LOCALAPPDATA%\\A Real Engine\\reports. Nothing is sent by itself",
-    "Microsoft's runtime library (VCRUNTIME140.dll) is no longer needed. Export your games again, so that they profit too",
-    "Players choose one of six kinds of cars in eight colors"
+    "Scripts without code: connect nodes with the mouse. An AI can write them as Markdown, and the editor makes the nodes",
+    "Tilemaps: paint 2D levels with tiles that choose their own edges. Colliders and light come with them",
+    "Pathfinding: characters find their way around walls, over links and past each other, in 2D and 3D",
+    "Cars and airplanes have physics of their own, made to be fun to drive and fly",
+    "New tools for tilemaps, pathfinding, nodes, models from parts, sprites, clean-up, speed and quality",
+    "The example games and presets no longer contain 3D models made by an AI model. Theirs are built by code, under the MIT license like the engine"
   ]
 }

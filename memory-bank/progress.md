@@ -5,6 +5,8 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-25
 
+- **0.5.0 is released** on GitHub, with the setup, its checksum and the licenses. It took about an hour, so releases are built in parts at the same time now
+  (Taskitty 239, `build.yml`). Not checked: installing this setup from GitHub, and how long the new build takes.
 - The website has a changelog (Taskitty 237): `CHANGELOG.md` with all versions, as the page `changelog/` and as `changelog.md`. `update.mjs` adds each new
   release from its notes on GitHub. What AIs read is Markdown now: `llms.md` and `llms-full.md` instead of `.txt`, and a new `agents.md` (238) that says how
   to work with the engine. The old addresses lead to the new ones once nginx has its new settings (`deploy.ps1 -Setup`). Checked: the page wide and as on a
