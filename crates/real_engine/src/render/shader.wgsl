@@ -65,7 +65,7 @@ struct Material {
     options: vec4<f32>,       // cutout limit, unlit, see-through, has a color image
     outline: vec4<f32>,       // color, width
     uv: vec4<f32>,            // how often images repeat, how far they are moved
-    slant: vec4<f32>,         // turns images: across for down, down for across, planes that cut it
+    slant: vec4<f32>,         // turns images: across for down, down for across, planes that cut it, whether shadows never fall on it
     cuts: array<vec4<f32>, 4>, // what is below one of these is left out
 };
 
@@ -601,6 +601,14 @@ fn shadow_map_at(world: vec3<f32>) -> i32 {
     return map;
 }
 
+// The shadow on a thing whose material may do without.
+fn shadow_on(world: vec3<f32>, normal: vec3<f32>) -> f32 {
+    if material.slant.w > 0.5 {
+        return 1.0;
+    }
+    return shadow(world, normal);
+}
+
 fn shadow(world: vec3<f32>, normal: vec3<f32>) -> f32 {
     let strength = globals.sun_direction.w * globals.shadows.z;
     if strength <= 0.0 {
@@ -1102,7 +1110,7 @@ fn shade(
     // Sides that turn away from the sun need no shadow.
     if dot(n, globals.sun_direction.xyz) > 0.0 {
         color = light_term(n, v, globals.sun_direction.xyz, base, metallic, roughness)
-            * globals.sun_color.rgb * shadow(world, geometric) * bump_sun * (1.0 + light_pattern(world));
+            * globals.sun_color.rgb * shadow_on(world, geometric) * bump_sun * (1.0 + light_pattern(world));
     }
 
     var near = lamps_near(world);
@@ -2020,7 +2028,7 @@ fn toon_picture(in: Varyings, front: bool, s: LitSurface) -> vec4<f32> {
     // Shadows of other things, as dark as asked for, with an edge as crisp as
     // that of the thing's own shade.
     let strength = globals.sun_direction.w * globals.shadows.z;
-    let open = 1.0 - (1.0 - shadow(in.world + l * 0.08, s.geometric)) / max(strength, 0.001);
+    let open = 1.0 - (1.0 - shadow_on(in.world + l * 0.08, s.geometric)) / max(strength, 0.001);
     let fuzzy = max(fwidth(open) * 0.7, 0.06 + 0.44 * material.params.y);
     // Sides that turn away have their own steps. The shadow that a thing throws
     // on itself there would fray them.
@@ -3956,7 +3964,7 @@ fn simple_lamps(base: vec3<f32>, n: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
 fn simple(in: Varyings, front: bool, base: vec3<f32>, glow: vec3<f32>) -> vec3<f32> {
     let smooth_n = normalize(in.normal) * select(-1.0, 1.0, front);
     let n = select(smooth_n, facet(in.world, smooth_n), low_poly());
-    let lit = max(dot(n, globals.sun_direction.xyz), 0.0) * shadow(in.world, n);
+    let lit = max(dot(n, globals.sun_direction.xyz), 0.0) * shadow_on(in.world, n);
     return simple_fog(simple_light(base, n, lit) + simple_lamps(base, n, in.world) + glow, in.world);
 }
 

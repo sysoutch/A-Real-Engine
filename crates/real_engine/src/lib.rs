@@ -35,9 +35,9 @@ pub mod prelude {
     pub use crate::render::{
         srgb, AllTriangles, ArtStyle, Billboard, Billboards, Camera, Culling, Detail,
         DirectionalLight, DrawOrder, Drawing, EdgeBlend, Environment, FineGround, FogShape,
-        FrameStats, Image, ImageCompression, Layers, Light2d, Light2dKind, Line, Lines, Look,
-        LookPreset, LowPoly, Material, Mesh, MeshRenderer, NoShadow, NormalImages, OnlyShadow,
-        Overlay, OverlayQuad, OwnLight, PathEdge, PathPlaces, PathShape, PictureCamera,
+        FrameStats, FullShadow, Image, ImageCompression, Layers, Light2d, Light2dKind, Line, Lines,
+        Look, LookPreset, LowPoly, Material, Mesh, MeshRenderer, NoShadow, NormalImages,
+        OnlyShadow, Overlay, OverlayQuad, OwnLight, PathEdge, PathPlaces, PathShape, PictureCamera,
         PixelImages, PlainLight, PointLight, Presence, Projection, Quality, QualityLevel,
         QualityPart, Road, ShadePattern, Shader, ShaderField, ShaderKind, ShaderProgram,
         ShaderValue, ShaderValues, Shades2d, Shadow2d, SimpleMeshes, SkyPreset, Skybox, SnowTrail,

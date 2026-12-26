@@ -387,6 +387,7 @@ struct Candidate {
     /// How far anything of it is from the middle, without the room to move.
     scale: f32,
     shades: bool,
+    solid_shadow: bool,
 }
 
 /// What to draw into a shadow map, each with the version of its mesh.
@@ -442,6 +443,8 @@ struct Model {
     tint: Vec4,
     /// Casts a shadow.
     shades: bool,
+    /// See [`FullShadow`].
+    solid_shadow: bool,
     /// Only its shadow is shown.
     unseen: bool,
     /// See [`AllTriangles`].
@@ -1480,10 +1483,18 @@ impl Renderer {
                 self.prepare_outline(world, mesh);
             }
         }
-        for draw in views.iter().flat_map(|view| {
-            let casters = view.shadow_passes.iter().flat_map(|pass| &pass.casters);
-            view.opaque.iter().chain(&view.blended).chain(casters)
-        }) {
+        let passes = views.iter().flat_map(|view| &view.shadow_passes);
+        for draw in passes.flat_map(|pass| &pass.casters) {
+            if let Pipeline::Mesh(look) = draw.pipeline {
+                if let Some(shadow) = look.shadow() {
+                    self.pipelines.prepare(&self.device, shadow);
+                }
+            }
+        }
+        for draw in views
+            .iter()
+            .flat_map(|view| view.opaque.iter().chain(&view.blended))
+        {
             self.pipelines.prepare(&self.device, draw.pipeline);
             if let Pipeline::Mesh(look) = draw.pipeline {
                 let others = [
@@ -2823,6 +2834,7 @@ impl Renderer {
             (
                 Option<&'a NoShadow>,
                 Option<&'a OnlyShadow>,
+                Option<&'a FullShadow>,
                 Option<&'a AllTriangles>,
             ),
             Option<&'a Layers>,
@@ -2836,7 +2848,7 @@ impl Renderer {
             bones,
             values,
             tint,
-            (no_shadow, only_shadow, exact),
+            (no_shadow, only_shadow, full_shadow, exact),
             layers,
             order,
         ) in world.query::<Shown>().iter(world)
@@ -2855,6 +2867,7 @@ impl Renderer {
                 matrix: transform.0,
                 tint: tint.map_or(Vec4::ONE, |tint| tint.0),
                 shades: no_shadow.is_none(),
+                solid_shadow: full_shadow.is_some(),
                 unseen: only_shadow.is_some(),
                 exact: exact.is_some(),
                 bones: None,
@@ -3280,6 +3293,7 @@ impl Renderer {
                         radius,
                         scale,
                         shades: model.shades,
+                        solid_shadow: model.solid_shadow,
                         order: model.order,
                     });
                 }
@@ -3314,6 +3328,7 @@ impl Renderer {
                         radius,
                         scale,
                         shades,
+                        solid_shadow,
                         order: model_order,
                     } = candidate;
                     let matrix = &instance.model;
@@ -3323,7 +3338,8 @@ impl Renderer {
                     {
                         in_view = !is_hidden(matrix, shape.low, shape.high, room, shape.count / 3);
                     }
-                    if shadows && shades && !around && look.shadow().is_some() {
+                    let casts = if solid_shadow { look.solid() } else { look };
+                    if shadows && shades && !around && casts.shadow().is_some() {
                         let place = maps.place(center);
                         if (0..maps.len()).any(|map| maps.holds(map, place, radius)) {
                             let version = self.meshes.get(&full).map_or(0, |mesh| mesh.version);
@@ -3334,7 +3350,7 @@ impl Renderer {
                                 .chain(versions)
                                 .fold(number_of(matrix), mix);
                             casters.push(Caster {
-                                look,
+                                look: casts,
                                 material: material_index,
                                 variant,
                                 mesh: full,
@@ -3348,7 +3364,7 @@ impl Renderer {
                                 // time.
                                 still: keeps_shadows
                                     && !look.skinned
-                                    && look.shadow().is_none_or(|shadow| shadow.own().is_none())
+                                    && casts.shadow().is_none_or(|shadow| shadow.own().is_none())
                                     && kept.is_still(number),
                             });
                         }
@@ -4698,7 +4714,10 @@ impl Renderer {
             ),
             outline: material.outline,
             uv: material.uv,
-            slant: material.uv_slant.extend(cut.len() as f32).extend(0.0),
+            slant: material
+                .uv_slant
+                .extend(cut.len() as f32)
+                .extend(f32::from(u8::from(material.no_shadows))),
             cuts,
         };
         let buffer = self.make_uniform(uniform);
@@ -5343,6 +5362,8 @@ fn same_besides_numbers(one: &Material, other: &Material) -> bool {
         && one.normal_texture == other.normal_texture
         && one.surface_texture == other.surface_texture
         && one.emissive_texture == other.emissive_texture
+        && one.covers == other.covers
+        && one.no_shadows == other.no_shadows
         && one.images == other.images
         && one.surface == other.surface
         && one.transparency == other.transparency

@@ -153,6 +153,8 @@ impl MaterialFile {
             values: self.values.clone(),
             numbers: Vec::new(),
             adds: false,
+            covers: false,
+            no_shadows: false,
             images: self
                 .images
                 .iter()

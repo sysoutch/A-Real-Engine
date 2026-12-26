@@ -54,6 +54,8 @@ impl Blend {
 pub(super) struct Look {
     pub surface: Surface,
     pub blend: Blend,
+    /// See-through, and still hides what lies behind it.
+    pub covers: bool,
     pub double_sided: bool,
     /// A negative scale turns triangles around.
     pub mirrored: bool,
@@ -105,6 +107,7 @@ impl Look {
         Self {
             surface: material.surface,
             blend,
+            covers: material.covers && blend.is_see_through() && !material.on_top,
             double_sided,
             mirrored,
             // Water and grass have movements of their own.
@@ -173,6 +176,21 @@ impl Look {
                 || self.surface == Surface::Ground && self.view == ViewMode::Material,
             ..self
         })
+    }
+
+    /// How it casts its shadow with [`FullShadow`](super::FullShadow).
+    pub fn solid(self) -> Self {
+        let blend = match self.own {
+            Own::Shader { cuts: true, .. } => Blend::Cutout,
+            _ if self.blend.is_see_through() => Blend::None,
+            _ => self.blend,
+        };
+        Self {
+            blend,
+            covers: false,
+            on_top: false,
+            ..self
+        }
     }
 
     /// The program for its shadow, if it has one.
@@ -1298,6 +1316,7 @@ impl Pipelines {
             Pipeline::Depth { objects: true, .. } | Pipeline::OwnDepth { objects: true, .. }
         );
         let cutout = matches!(pipeline, Pipeline::Mesh(look) if look.blend == Blend::Cutout);
+        let covers = matches!(pipeline, Pipeline::Mesh(look) if look.covers);
         let Parts {
             layout,
             buffers,
@@ -1404,11 +1423,11 @@ impl Pipelines {
             },
             depth_stencil: (!pipeline.is_screen_pass()).then(|| wgpu::DepthStencilState {
                 format: if shadow || still { SHADOW } else { DEPTH },
-                depth_write_enabled: Some(solid && pipeline != Pipeline::Sky),
+                depth_write_enabled: Some((solid || covers) && pipeline != Pipeline::Sky),
                 depth_compare: Some(match pipeline {
                     // Things that mirror are drawn twice, at the same depth.
                     Pipeline::Mesh(look) if look.on_top => wgpu::CompareFunction::Always,
-                    Pipeline::Mesh(_) if solid => wgpu::CompareFunction::LessEqual,
+                    Pipeline::Mesh(_) if solid || covers => wgpu::CompareFunction::LessEqual,
                     Pipeline::Mesh(_)
                     | Pipeline::Outline { .. }
                     | Pipeline::Shadow { .. }
@@ -1572,6 +1591,7 @@ mod tests {
             surface: Surface::Lit,
             own: Own::None,
             blend: Blend::None,
+            covers: false,
             double_sided: false,
             mirrored: false,
             skinned: false,

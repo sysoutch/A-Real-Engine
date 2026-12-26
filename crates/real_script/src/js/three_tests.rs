@@ -831,3 +831,49 @@ fn shaders_of_a_page_show_their_effects() {
     let dark = has(|[r, g, b, _]| r < 30 && g < 30 && b < 30);
     assert!(dark > 300, "the line around the box: {dark}");
 }
+
+/// A red wall between the sun and a white floor, seen from above.
+fn dark_floor(wall: &str, floor: &str) -> Option<usize> {
+    let page = r##"
+        import * as THREE from "three";
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 100);
+        camera.position.set(0, 9, 0.01);
+        camera.lookAt(0, 0, 0);
+        const renderer = new THREE.WebGLRenderer();
+        renderer.shadowMap.enabled = true;
+        const sun = new THREE.DirectionalLight(0xffffff, 2);
+        sun.position.set(4, 4, 0);
+        sun.castShadow = true;
+        scene.add(sun, new THREE.AmbientLight(0xffffff, 0.3));
+        const floor = new THREE.Mesh(new THREE.BoxGeometry(12, 0.1, 8), new THREE.MeshStandardMaterial());
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2, 3), new THREE.MeshStandardMaterial({ color: "red" }));
+        wall.position.y = 1;
+        wall.castShadow = true;
+        floor.receiveShadow = true;
+        WALL
+        FLOOR
+        scene.add(floor, wall);
+        renderer.setAnimationLoop(() => renderer.render(scene, camera));
+    "##;
+    let picture = picture_of(&page.replace("WALL", wall).replace("FLOOR", floor))?;
+    let (pixels, _) = picture.rgba.as_chunks::<4>();
+    let is_dark = |pixel: &&[u8; 4]| pixel[0].abs_diff(pixel[1]) < 30 && pixel[1] < 150;
+    Some(pixels.iter().filter(is_dark).count())
+}
+
+#[test]
+fn shadows_fall_as_in_three_js() {
+    let Some(solid) = dark_floor("", "") else {
+        return;
+    };
+    assert!(solid > 500, "a wall shades the floor: {solid}");
+    let glass = "wall.material.transparent = true; wall.material.opacity = 0.2;";
+    let glass = dark_floor(glass, "").unwrap();
+    assert!(glass > solid / 2, "so does glass: {glass} of {solid}");
+    let never = dark_floor("", "floor.receiveShadow = false;").unwrap();
+    assert!(
+        never < solid / 20,
+        "but not where it is not wanted: {never}"
+    );
+}

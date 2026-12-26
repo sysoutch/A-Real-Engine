@@ -291,7 +291,7 @@ pub enum Transparency {
     None,
     /// Holes where alpha is below this limit, for leaves and fences.
     Cutout(f32),
-    /// See-through, for glass. Casts no shadow.
+    /// See-through, for glass. Casts no shadow without [`FullShadow`].
     Blend,
 }
 
@@ -379,6 +379,11 @@ pub struct Material {
     /// See-through things add their light to what is behind them, instead of
     /// covering it. Only for those with a [`ShaderProgram`](super::ShaderProgram).
     pub adds: bool,
+    /// See-through things hide what is drawn after them and lies behind them,
+    /// also their own back. Others show all their sides through each other.
+    pub covers: bool,
+    /// No shadow falls on it, not even its own.
+    pub no_shadows: bool,
     /// How often its images repeat across and down, and how far they are
     /// moved, as shares of their size.
     pub uv: Vec4,
@@ -488,6 +493,8 @@ impl Material {
             images: BTreeMap::new(),
             numbers: Vec::new(),
             adds: false,
+            covers: false,
+            no_shadows: false,
             uv: Vec4::new(1.0, 1.0, 0.0, 0.0),
             uv_slant: Vec2::ZERO,
             on_top: false,
@@ -632,6 +639,8 @@ impl Material {
             images: BTreeMap::new(),
             numbers: Vec::new(),
             adds: false,
+            covers: false,
+            no_shadows: false,
             ..self.clone()
         }
     }
@@ -884,6 +893,11 @@ pub struct Tint(pub Vec4);
 /// An object that is shown but casts no shadow.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Default)]
 pub struct NoShadow;
+
+/// A see-through object that casts the shadow of a solid one, such as a bottle
+/// of dark glass. Others that are see-through cast none.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Default)]
+pub struct FullShadow;
 
 /// An object that casts a shadow but is not shown itself: a simple shape in
 /// place of many small ones, or a player who only sees the own shadow.

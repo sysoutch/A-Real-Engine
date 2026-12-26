@@ -415,28 +415,39 @@ function cutsOf(material) {
   return planes.slice(0, MOST_CUTS).flatMap(({ normal, constant }) => [normal.x, normal.y, normal.z, constant]);
 }
 
-const newState = () => ({ entry: null, seen: -1, was: "", disposed: false });
+const newState = () => ({ entry: null, seen: -1, was: "", disposed: false, others: null });
 
-/** Copies of one thing have a shader of their own. */
-function copiesState(sent, tinted) {
-  const name = tinted ? "tinted" : "copies";
-  sent[name] ??= newState();
-  return sent[name];
-}
+const isLit = (m) => m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshStandardMaterial;
 
-function materialOf(material, object) {
-  let sent = sentOf(material, () => {
+/** What the renderer has of a material, for one object. Copies of one thing have
+ * a shader of their own, and shadows only fall on what wants them. */
+function stateOf(material, object) {
+  const sent = sentOf(material, () => {
     material.addEventListener?.("dispose", () => {
       const known = material[SENT];
-      for (const one of [known, known?.copies, known?.tinted]) if (one) one.disposed = true;
+      if (!known) return;
+      known.disposed = true;
+      for (const one of Object.values(known.others ?? {})) one.disposed = true;
     });
     return newState();
   });
+  const copies = object?.isInstancedMesh === true && hasProgram(material);
+  const way = (copies ? (object.instanceColor === null ? 1 : 2) : 0) + (neverShaded(material, object) ? 3 : 0);
+  if (!way) return sent;
+  sent.others ??= {};
+  return (sent.others[way] ??= newState());
+}
+
+/** Whether no shadow falls on it, although there are some. */
+const neverShaded = (material, object) => object?.isMesh === true && !object.receiveShadow
+  && cutter?.shadowMap.enabled === true && (isLit(material) || material.isMeshToonMaterial === true);
+
+function materialOf(material, object) {
+  const sent = stateOf(material, object);
   const written = hasProgram(material) && !object?.isPoints;
   if (object?.isPoints && material.isShaderMaterial) hint("points cannot have a shader of the page yet, so they get a plain color");
   const instanced = object?.isInstancedMesh === true;
   const tinted = instanced && object.instanceColor !== null;
-  if (written && instanced) sent = copiesState(sent, tinted);
   sent.disposed = false;
   if (sent.entry && !sent.entry.gone) {
     sent.entry.used = round;
@@ -449,7 +460,7 @@ function materialOf(material, object) {
   const m = material;
   // Whatever decides which mesh it needs, and whether it is shown at all.
   sent.entry.ways = (m.flatShading ? 1 : 0) | (m.vertexColors ? 2 : 0) | (m.wireframe ? 4 : 0) | (m.visible === false ? 8 : 0) | (m.side << 4);
-  const lit = m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshStandardMaterial;
+  const lit = isLit(m);
   let color = m.isShaderMaterial ? colorOfShader(m) : m.isMeshNormalMaterial ? new Color(1, 1, 1) : m.color ?? new Color(1, 1, 1);
   const glows = m.blending === AdditiveBlending;
   const clear = m.transmission > 0;
@@ -481,6 +492,9 @@ function materialOf(material, object) {
     holes: m.alphaTest > 0 ? m.alphaTest : m.alphaHash ? 0.5 : 0,
     blend: m.transparent || glows || clear,
     on_top: m.depthTest === false,
+    // three.js draws the back of these first, and then the front. Here both come at once.
+    no_shadows: neverShaded(m, object),
+    covers: m.depthWrite && (m.side !== DoubleSide || m.forceSinglePass === true),
     cuts,
     offset: m.polygonOffset ? [m.polygonOffsetFactor, m.polygonOffsetUnits] : undefined,
     uv: uvOf(map ?? m.alphaMap ?? m.normalMap ?? m.roughnessMap ?? m.emissiveMap ?? m.aoMap),
@@ -569,8 +583,9 @@ function isAsBefore(object, geometry, quick, view) {
   const { entry, mesh } = quick;
   if (entry.gone || mesh.gone) return false;
   // Many share a material and a shape, which are looked at once.
-  if (material[SENT]?.seen !== round) materialOf(material);
-  if (material[SENT].entry !== entry || entry.ways !== quick.ways) return false;
+  const sent = stateOf(material, object);
+  if (sent.seen !== round) materialOf(material, object);
+  if (sent.entry !== entry || entry.ways !== quick.ways) return false;
   if (geometry[SENT]?.seen !== round) shapeOf(geometry);
   if (geometry[SENT].stamp !== mesh.stamp) return false;
   mesh.used = round;

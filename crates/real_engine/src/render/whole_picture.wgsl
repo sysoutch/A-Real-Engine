@@ -10,6 +10,11 @@ fn page_light(
     s.base = vec4<f32>(max(base.rgb, vec3<f32>(0.0)), clamp(base.a, 0.0, 1.0));
     s.n = normalize(page_turned_back(normal));
     s.geometric = normalize(page_in.normal) * select(-1.0, 1.0, page_front);
+    // The program may show something else there than the shape, such as the top
+    // of a liquid on the back of its glass.
+    if dot(s.geometric, s.n) < 0.2 {
+        s.geometric = s.n;
+    }
     s.metallic = clamp(metal, 0.0, 1.0);
     s.roughness = clamp(rough, 0.0, 1.0);
     s.shading = 1.0;

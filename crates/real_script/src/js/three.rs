@@ -538,7 +538,13 @@ fn instances(world: &mut World, id: u32, places: &[f32], colors: &[f32]) {
                 }
             }
             None => {
-                let part = (Generated, AllTriangles, FixedMatrix(matrix), tint);
+                let part = (
+                    Generated,
+                    AllTriangles,
+                    FullShadow,
+                    FixedMatrix(matrix),
+                    tint,
+                );
                 let mut made = world.spawn((part, ChildOf(holder)));
                 if let Some(renderer) = renderer {
                     made.insert(renderer);
@@ -850,6 +856,8 @@ fn make_thing(world: &mut World, fields: &Fields) -> Result<(), String> {
     let part = (
         Generated,
         AllTriangles,
+        // As in three.js, where glass shades like everything else.
+        FullShadow,
         FixedMatrix(matrix),
         ChildOf(holder),
     );
@@ -984,6 +992,8 @@ fn material(world: &mut World, fields: &Fields) -> Material {
     }
     let shader = fields.id("program");
     made.shader = shader.and_then(|id| known.programs.get(&id)).copied();
+    made.no_shadows = fields.flag("no_shadows");
+    made.covers = fields.flag("covers");
     made.adds = made.shader.is_some() && fields.flag("adds");
     let ids = fields.numbers("picture_ids").into_iter();
     let named = fields.texts("picture_names").into_iter().zip(ids);

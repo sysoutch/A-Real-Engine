@@ -212,11 +212,25 @@ fn some_things_are_only_shadows() {
     app.world.entity_mut(caster).insert(OnlyShadow);
     let shadow = picture(&mut renderer, &mut app);
     assert_eq!(count(&shadow, &is_red), 0);
+    // Glass casts a shadow only if asked to.
+    let mut glass = Material::lit(red.with_w(0.1));
+    glass.transparency = Transparency::Blend;
+    let glass = app.world.resource_mut::<Assets<Material>>().add(glass);
+    let mut entity = app.world.entity_mut(caster);
+    entity.get_mut::<MeshRenderer>().unwrap().material = glass;
+    let clear = picture(&mut renderer, &mut app);
+    app.world.entity_mut(caster).insert(FullShadow);
+    let dark = picture(&mut renderer, &mut app);
     app.world.despawn(caster);
     let empty = picture(&mut renderer, &mut app);
-    let both = shadow.rgba.chunks(4).zip(empty.rgba.chunks(4));
-    let darker = both.filter(|(with, without)| with[0] as i32 + 30 < without[0] as i32);
-    assert!(darker.count() > 20, "the shadow is still there");
+    let darker = |image: &Image| {
+        let both = image.rgba.chunks(4).zip(empty.rgba.chunks(4));
+        both.filter(|(with, without)| with[0] as i32 + 30 < without[0] as i32)
+            .count()
+    };
+    assert!(darker(&shadow) > 20, "the shadow is still there");
+    assert_eq!(darker(&clear), 0);
+    assert_eq!(darker(&dark), darker(&shadow));
 }
 
 #[test]
