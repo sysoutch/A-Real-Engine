@@ -17,10 +17,9 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   vehicles solid sees those that are off as well.
   `cargo run --release -p real_demos --example switching` measures it. Before, the first change to 2D took about 140 ms, the camera from above as well, and going from pixel
   art back to a world with depth about 45 ms every time.
-  Checked: all tests, a bot that plays the demo to its end, and the owner played it on this computer. Not checked: how long a switch takes now in numbers, pictures at large sizes, speed at 4K,
-  browsers with WebGPU and WebGL, phones.
-  Still to do: previews of the hub, pictures of the website and the browser build of Hybrid. All games of the website need a new build, because the engine changed. The place of
-  the ASCII button in `web/check.mjs` is worked out, not tried.
+  Checked: all tests, a bot that plays the demo to its end, and the owner played it on this computer. Hybrid in Chrome at the size of a phone, with WebGPU and WebGL, ASCII on and
+  off (`web/check.mjs`). Not checked: how long a switch takes now in numbers, speed at 4K, real phones.
+- New previews of Hybrid in the hub, new pictures of it on the website and for shared links, and all games of the website built again for browsers (Taskitty 278).
 - C# scripts with `using UnityEngine;` do not compile any more (Taskitty 272): the owner does not want them. The whole layer is gone, with its tests, notes, the part of the
   C# guide and the page that led there. The engine's own functions that came with it stay (`active`, `copy`, `tune`, `find_with`, `physics.sweep`, `physics.overlap` and others),
   and `crates/real_runtime/tests/languages.rs` tests them in all languages. **The next release notes have to say that this was removed**: 0.4.0 and 0.5.0 have it.
