@@ -588,7 +588,7 @@ impl<'a> Build<'a> {
         self.take_scripts(&prefab);
         self.files.insert(
             format!("prefabs/{file}.prefab.ron"),
-            prefab.text(self.script_end()),
+            prefab.text(self.recipe.language),
         );
     }
 
@@ -831,7 +831,11 @@ impl<'a> Build<'a> {
                     self.third_person(rig, player),
                 );
                 self.help("Change view", "V");
-                let switch = [("first", first.name.into()), ("second", third.name.into())];
+                let switch = match self.recipe.language {
+                    // It finds them by their class.
+                    Language::CSharp => Vec::new(),
+                    _ => vec![("first", first.name.into()), ("second", third.name.into())],
+                };
                 let camera = third.script(true);
                 let (name, values) = first.settings(false);
                 camera.script(name, &values).script("switch_view", &switch)
@@ -1046,32 +1050,26 @@ impl<'a> Build<'a> {
 
     // -------------------------------------------------------------------- files
 
-    fn script_end(&self) -> &'static str {
-        match self.recipe.language {
-            Language::Lua => real_runtime::SCRIPT_END,
-            Language::Nodes => real_runtime::NODES_END,
-        }
+    /// The file of a script, for texts that tell where to look.
+    pub fn script_file(&self, name: &str) -> String {
+        files::script_file(name, self.recipe.language)
     }
 
     fn take_scripts(&mut self, scene: &Scene) {
-        if self.recipe.language == Language::Nodes {
-            let catalogue = crate::nodes::usual_catalogue();
-            for name in scene.scripts() {
-                let file = format!("scripts/{name}{}", self.script_end());
-                let text = || crate::nodes::in_order(files::node_script(name), &catalogue);
-                self.files.entry(file).or_insert_with(text);
-            }
-            return;
-        }
+        let language = self.recipe.language;
         let mut wanted: Vec<_> = scene.scripts().collect();
         while let Some(name) = wanted.pop() {
-            let file = format!("scripts/{name}.lua");
+            let file = self.script_file(name);
             if self.files.contains_key(&file) {
                 continue;
             }
-            let text = files::script(name);
-            wanted.extend(files::required(text));
-            self.files.insert(file, text.into());
+            let text = files::script(name, language);
+            wanted.extend(files::required(text, language));
+            let text = match language {
+                Language::Nodes => crate::nodes::in_order(text, &crate::nodes::usual_catalogue()),
+                _ => text.into(),
+            };
+            self.files.insert(file, text);
         }
     }
 
@@ -1096,8 +1094,8 @@ impl<'a> Build<'a> {
         }
         let scene = std::mem::take(&mut self.scene);
         self.take_scripts(&scene);
-        let end = self.script_end();
-        self.files.insert(SCENE.into(), scene.text(end));
+        let text = scene.text(self.recipe.language);
+        self.files.insert(SCENE.into(), text);
         self.files
     }
 }

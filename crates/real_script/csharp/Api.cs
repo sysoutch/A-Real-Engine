@@ -619,7 +619,9 @@ public sealed class Entity : IEquatable<Entity>
     public void Trigger(string value) => Method("trigger", value);
 
     /// <summary>The script of this type on the object, or null: <c>other.Script&lt;Player&gt;()</c>.</summary>
-    public T Script<T>() where T : class => Host.ScriptOf<T>(this);
+    public T Script<T>() where T : class => Host.ScriptsOn<T>(this).FirstOrDefault();
+    /// <summary>All scripts of the object that have this type, or are based on it.</summary>
+    public T[] Scripts<T>() where T : class => Host.ScriptsOn<T>(this).ToArray();
 
     /// <summary>
     /// Calls a function in all scripts of the object that have it. Scripts in

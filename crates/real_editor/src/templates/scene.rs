@@ -4,6 +4,9 @@ use std::fmt::Write;
 
 use real_engine::prelude::*;
 
+use super::files::{script_file, setting};
+use super::options::Language;
+
 /// A setting of a script, as the inspector shows it.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
@@ -191,8 +194,8 @@ fn transform_text(transform: &Transform) -> String {
     format!("({})", fields.join(", "))
 }
 
-fn script_text(script: &Script, end: &str) -> String {
-    let mut text = format!("(file: \"scripts/{}{end}\"", script.name);
+fn script_text(script: &Script, language: Language) -> String {
+    let mut text = format!("(file: {:?}", script_file(script.name, language));
     if !script.values.is_empty() {
         let values = script.values.iter().map(|(name, value)| {
             let value = match value {
@@ -201,7 +204,7 @@ fn script_text(script: &Script, end: &str) -> String {
                 Value::Text(value) => format!("Text({value:?})"),
                 Value::Vector(value) => format!("Vector({})", vector(*value)),
             };
-            format!("{name:?}: {value}")
+            format!("{:?}: {value}", setting(name, language))
         });
         let values: Vec<_> = values.collect();
         write!(text, ", values: {{{}}}", values.join(", ")).ok();
@@ -235,9 +238,9 @@ impl Scene {
         scripts.map(|script| script.name)
     }
 
-    /// The file, in the format of `real_scene`. The names of scripts have this
-    /// ending.
-    pub fn text(&self, end: &str) -> String {
+    /// The file, in the format of `real_scene`. The scripts are those of this
+    /// language.
+    pub fn text(&self, language: Language) -> String {
         let mut text = format!("(\n    version: {},\n", real_scene::VERSION);
         if let Some(environment) = &self.environment {
             writeln!(text, "    environment: Some({environment}),").ok();
@@ -262,7 +265,9 @@ impl Scene {
             }
             if !object.scripts.is_empty() {
                 let scripts = object.scripts.iter();
-                let scripts: Vec<_> = scripts.map(|script| script_text(script, end)).collect();
+                let scripts: Vec<_> = scripts
+                    .map(|script| script_text(script, language))
+                    .collect();
                 let scripts = scripts.join(", ");
                 writeln!(text, "                \"Scripts\": [{scripts}],").ok();
             }

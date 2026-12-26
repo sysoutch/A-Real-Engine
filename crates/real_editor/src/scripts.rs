@@ -420,8 +420,8 @@ impl Workspace {
         Some(file)
     }
 
-    /// What to suggest for a new script. The presets come with Lua, so any
-    /// other language is there because the user wanted it.
+    /// What to suggest for a new script. Without a choice the presets come with Lua,
+    /// so any other language is there because the user wanted it.
     pub fn usual_language(&self) -> ScriptLanguage {
         let scripts = self.assets.iter();
         let scripts = scripts.filter(|(kind, _)| *kind == AssetKind::Script);

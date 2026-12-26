@@ -7,6 +7,11 @@ first level of Coin rush, with a simple menu.
 They run on computers and in browsers. In a browser, the browser itself runs them. On a computer,
 a small JavaScript engine inside the program does. There is nothing to install.
 
+## A new game in JavaScript or TypeScript
+
+Choose one of them under **Scripts** when you [make a project](projects.md#in-which-language).
+Every game type comes with short scripts to read and change.
+
 ## A first script
 
 Select an object in the editor, press **Add script**, then **New script…**, and

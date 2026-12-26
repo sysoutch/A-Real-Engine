@@ -73,6 +73,84 @@ fn game(recipe: &Recipe) -> App {
     app
 }
 
+/// Every project that can be chosen for computers, with scripts of this language.
+fn all(language: Language) -> Vec<Recipe> {
+    let mut recipes = Recipe::all(Platform::Desktop);
+    for recipe in &mut recipes {
+        if recipe.game != Game::Empty {
+            recipe.language = language;
+        }
+    }
+    recipes
+}
+
+fn recipe(kind: Kind, game: Game, language: Language) -> Recipe {
+    let mut recipe = Recipe::new("Test", kind, game);
+    recipe.language = language;
+    recipe
+}
+
+/// Tests in one language, in a module of their own.
+macro_rules! in_language {
+    ($module:ident, $language:ident, $($test:ident),*) => {
+        mod $module {
+            use super::Language;
+
+            $(#[test]
+            fn $test() {
+                if Language::$language == Language::CSharp && !real_script::dotnet::can_compile() {
+                    println!("C# is not checked, because the .NET SDK is missing");
+                    return;
+                }
+                super::$test(Language::$language);
+            })*
+        }
+    };
+}
+
+macro_rules! in_every_language {
+    ($($test:ident),* $(,)?) => {
+        in_language!(lua, Lua, $($test),*);
+        in_language!(javascript, JavaScript, $($test),*);
+        in_language!(csharp, CSharp, $($test),*);
+    };
+}
+
+// JavaScript is made from TypeScript, so this one is about the types.
+in_language!(
+    typescript,
+    TypeScript,
+    every_project_runs_and_its_player_can_be_moved
+);
+// C# does not run on phones.
+in_language!(
+    lua_phones,
+    Lua,
+    phones_are_played_with_several_fingers,
+    every_project_for_phones_runs_too
+);
+in_language!(
+    javascript_phones,
+    JavaScript,
+    phones_are_played_with_several_fingers,
+    every_project_for_phones_runs_too
+);
+in_language!(javascript_alike, JavaScript, plays_like_lua);
+in_language!(csharp_alike, CSharp, plays_like_lua);
+
+in_every_language![
+    every_project_runs_and_its_player_can_be_moved,
+    karts_roll_and_steer,
+    planes_take_off_and_come_back_after_a_crash,
+    players_choose_their_car,
+    players_jump_where_there_is_gravity,
+    shooters_remove_targets,
+    crates_are_pushed_until_something_is_in_the_way,
+    coins_are_collected,
+    the_level_of_tiles_can_be_finished,
+    a_slime_finds_the_player_behind_a_wall,
+];
+
 fn run(app: &mut App, frames: u32) {
     for _ in 0..frames {
         app.tick(STEP);
@@ -105,17 +183,21 @@ fn with_touch(mut recipe: Recipe) -> Recipe {
     recipe
 }
 
-#[test]
-fn every_project_runs_and_its_player_can_be_moved() {
-    watch_problems();
-    let recipes = Recipe::all(Platform::Desktop);
+fn every_project_runs_and_its_player_can_be_moved(language: Language) {
+    let recipes = all(language);
     // Every kind has every game, and nothing is offered twice.
-    assert_eq!(recipes.len(), 50);
-    for recipe in recipes
-        .iter()
-        .cloned()
-        .chain(recipes.iter().cloned().map(with_touch))
-    {
+    let without_scripts = 2;
+    assert_eq!(recipes.len(), 48 + without_scripts);
+    can_be_played(recipes);
+}
+
+fn every_project_for_phones_runs_too(language: Language) {
+    can_be_played(all(language).into_iter().map(with_touch));
+}
+
+fn can_be_played(recipes: impl IntoIterator<Item = Recipe>) {
+    watch_problems();
+    for recipe in recipes {
         let mut app = game(&recipe);
         run(&mut app, 90);
         no_problems(&recipe, "while standing still");
@@ -157,12 +239,69 @@ fn every_project_runs_and_its_player_can_be_moved() {
     }
 }
 
+/// Every object with its place, and every text, after pressing a bit of everything.
+fn seen_while_playing(recipe: &Recipe) -> Vec<String> {
+    let mut app = game(recipe);
+    run(&mut app, 30);
+    let mut seen = Vec::new();
+    for key in [
+        KeyCode::KeyD,
+        KeyCode::Space,
+        KeyCode::KeyV,
+        KeyCode::KeyW,
+        KeyCode::KeyC,
+        KeyCode::Enter,
+        KeyCode::KeyR,
+    ] {
+        hold(&mut app, key, 14);
+        for button in [MouseButton::Left, MouseButton::Right] {
+            app.world.resource_mut::<Input>().set_mouse(button, true);
+            run(&mut app, 2);
+            app.world.resource_mut::<Input>().set_mouse(button, false);
+            run(&mut app, 1);
+        }
+        let world = &mut app.world;
+        let mut all = world.query::<(&Name, &Transform, Option<&real_ui::UiText>)>();
+        let mut now: Vec<String> = all
+            .iter(world)
+            .map(|(name, at, text)| {
+                // Not all languages count with the same accuracy.
+                let place = (at.translation * 10.0).round() / 10.0 + Vec3::ZERO;
+                let text = text.map(|text| text.text.as_str()).unwrap_or_default();
+                format!("{key:?} {} {place} {text}", name.as_str())
+            })
+            .collect();
+        now.sort();
+        seen.extend(now);
+    }
+    no_problems(recipe, "while comparing");
+    seen
+}
+
+fn plays_like_lua(language: Language) {
+    watch_problems();
+    for other in all(language) {
+        let mut lua = other.clone();
+        lua.language = Language::Lua;
+        let (wanted, found) = (seen_while_playing(&lua), seen_while_playing(&other));
+        let differ: Vec<_> = wanted.iter().zip(&found).filter(|(a, b)| a != b).collect();
+        assert!(
+            differ.is_empty() && wanted.len() == found.len(),
+            "{}: {} of {} differ, such as {:#?}",
+            other.slug(),
+            differ.len(),
+            wanted.len(),
+            &differ[..differ.len().min(6)]
+        );
+    }
+}
+
 #[test]
 fn a_jump_and_run_made_of_nodes_plays_like_the_one_in_lua() {
     watch_problems();
     let fits = |recipe: &Recipe| {
         Language::Nodes
-            .problem(recipe.game, recipe.camera)
+            .problem(recipe.game, recipe.camera, &recipe.platforms)
             .is_none()
     };
     let recipes: Vec<Recipe> = Recipe::all(Platform::Desktop)
@@ -221,8 +360,7 @@ fn a_jump_and_run_made_of_nodes_plays_like_the_one_in_lua() {
     }
 }
 
-#[test]
-fn karts_roll_and_steer() {
+fn karts_roll_and_steer(language: Language) {
     watch_problems();
     let turned = |app: &mut App, wanted: &str| {
         let world = &mut app.world;
@@ -240,7 +378,7 @@ fn karts_roll_and_steer() {
         "Back right wheel",
         "Steering wheel",
     ];
-    for recipe in Recipe::all(Platform::Desktop) {
+    for recipe in all(language) {
         if recipe.game != Game::Kart {
             continue;
         }
@@ -273,10 +411,9 @@ fn karts_roll_and_steer() {
     }
 }
 
-#[test]
-fn planes_take_off_and_come_back_after_a_crash() {
+fn planes_take_off_and_come_back_after_a_crash(language: Language) {
     watch_problems();
-    for recipe in Recipe::all(Platform::Desktop) {
+    for recipe in all(language) {
         if recipe.game != Game::Flying {
             continue;
         }
@@ -317,8 +454,7 @@ fn planes_take_off_and_come_back_after_a_crash() {
     }
 }
 
-#[test]
-fn players_choose_their_car() {
+fn players_choose_their_car(language: Language) {
     use real_engine::input::TouchPhase;
     use real_ui::UiState;
     watch_problems();
@@ -328,7 +464,7 @@ fn players_choose_their_car() {
         let found = named.iter(world).find(|(_, it)| it.as_str() == name);
         found.unwrap_or_else(|| panic!("no {name}")).0
     };
-    for recipe in Recipe::all(Platform::Desktop) {
+    for recipe in all(language) {
         if recipe.game != Game::Kart {
             continue;
         }
@@ -367,8 +503,7 @@ fn players_choose_their_car() {
 }
 
 /// Steers with one finger on a button while others look, shoot and jump.
-#[test]
-fn phones_are_played_with_several_fingers() {
+fn phones_are_played_with_several_fingers(language: Language) {
     use real_engine::input::TouchPhase;
     use real_ui::UiState;
     watch_problems();
@@ -389,7 +524,7 @@ fn phones_are_played_with_several_fingers() {
         let mut cameras = world.query_filtered::<&Transform, With<real_engine::prelude::Camera>>();
         cameras.single(world).unwrap().rotation
     };
-    for recipe in Recipe::all(Platform::Desktop) {
+    for recipe in all(language) {
         if !matches!(recipe.game, Game::Shooter | Game::Blocks) {
             continue;
         }
@@ -460,10 +595,9 @@ fn phones_are_played_with_several_fingers() {
     }
 }
 
-#[test]
-fn players_jump_where_there_is_gravity() {
+fn players_jump_where_there_is_gravity(language: Language) {
     watch_problems();
-    for recipe in Recipe::all(Platform::Desktop) {
+    for recipe in all(language) {
         let jumps = match recipe.game {
             Game::Platformer => true,
             Game::Shooter | Game::Blocks => !recipe.two_d() || recipe.angle == Some(Angle::Side),
@@ -490,12 +624,11 @@ fn players_jump_where_there_is_gravity() {
     }
 }
 
-#[test]
-fn shooters_remove_targets() {
+fn shooters_remove_targets(language: Language) {
     watch_problems();
     // The mouse is in the corner of the picture, so only some views aim at a
     // target. All of them must make bullets.
-    for recipe in Recipe::all(Platform::Desktop) {
+    for recipe in all(language) {
         if recipe.game != Game::Shooter {
             continue;
         }
@@ -514,7 +647,7 @@ fn shooters_remove_targets() {
         no_problems(&recipe, "while shooting");
     }
     // First person looks straight at a target from the start.
-    let mut recipe = Recipe::new("Test", Kind::ThreeD, Game::Shooter);
+    let mut recipe = recipe(Kind::ThreeD, Game::Shooter, language);
     recipe.camera = Some(Camera::FirstPerson);
     recipe.angle = None;
     let mut app = game(&recipe);
@@ -528,11 +661,10 @@ fn shooters_remove_targets() {
     no_problems(&recipe, "while hitting");
 }
 
-#[test]
-fn crates_are_pushed_until_something_is_in_the_way() {
+fn crates_are_pushed_until_something_is_in_the_way(language: Language) {
     watch_problems();
     for kind in Kind::ALL {
-        let recipe = Recipe::new("Test", kind, Game::Puzzle);
+        let recipe = recipe(kind, Game::Puzzle, language);
         let mut app = game(&recipe);
         run(&mut app, 10);
         let crates = places(&mut app, "Crate");
@@ -555,10 +687,9 @@ fn crates_are_pushed_until_something_is_in_the_way() {
     }
 }
 
-#[test]
-fn coins_are_collected() {
+fn coins_are_collected(language: Language) {
     watch_problems();
-    let recipe = Recipe::new("Test", Kind::TwoD, Game::Platformer);
+    let recipe = recipe(Kind::TwoD, Game::Platformer, language);
     let mut app = game(&recipe);
     run(&mut app, 30);
     assert_eq!(places(&mut app, "Coin").len(), 4);
@@ -578,10 +709,9 @@ fn coins_are_collected() {
 }
 
 /// Runs through the whole level of tiles, without getting stuck anywhere.
-#[test]
-fn the_level_of_tiles_can_be_finished() {
+fn the_level_of_tiles_can_be_finished(language: Language) {
     watch_problems();
-    let recipe = Recipe::new("Test", Kind::TwoD, Game::Platformer);
+    let recipe = recipe(Kind::TwoD, Game::Platformer, language);
     let mut app = game(&recipe);
     run(&mut app, 30);
     let mut frames = 0;
@@ -603,10 +733,9 @@ fn the_level_of_tiles_can_be_finished() {
     no_problems(&recipe, "while running through");
 }
 
-#[test]
-fn a_slime_finds_the_player_behind_a_wall() {
+fn a_slime_finds_the_player_behind_a_wall(language: Language) {
     for kind in Kind::ALL {
-        let recipe = Recipe::new("Test", kind, Game::Adventure);
+        let recipe = recipe(kind, Game::Adventure, language);
         let mut app = game(&recipe);
         // The test is faster than any game, so it waits for the ground.
         let run = |app: &mut App, frames: u32| {

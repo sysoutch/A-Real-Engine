@@ -237,39 +237,66 @@ impl Angle {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Language {
     Lua,
+    JavaScript,
+    TypeScript,
+    CSharp,
     Nodes,
 }
 
 impl Language {
-    pub const ALL: [Self; 2] = [Self::Lua, Self::Nodes];
+    pub const ALL: [Self; 5] = [
+        Self::Lua,
+        Self::JavaScript,
+        Self::TypeScript,
+        Self::CSharp,
+        Self::Nodes,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
             Self::Lua => "Lua",
+            Self::JavaScript => "JavaScript",
+            Self::TypeScript => "TypeScript",
+            Self::CSharp => "C#",
             Self::Nodes => "Nodes",
         }
     }
 
     pub fn about(self) -> &'static str {
         match self {
-            Self::Lua => "Short texts to read and change. Other languages can be added any time",
+            Self::Lua => "Simple, and runs everywhere",
+            Self::JavaScript => "The language of the web. Runs everywhere",
+            Self::TypeScript => "JavaScript with types, for more help from code editors",
+            Self::CSharp => "Like in Unity, for games on computers",
             Self::Nodes => "Connected with the mouse, without writing code",
         }
     }
 
     /// `None` if a preset has scripts of this kind, else why not.
-    pub fn problem(self, game: Game, camera: Option<Camera>) -> Option<&'static str> {
+    pub fn problem(
+        self,
+        game: Game,
+        camera: Option<Camera>,
+        platforms: &[Platform],
+    ) -> Option<&'static str> {
         match (self, game, camera) {
             (_, Game::Empty, _) => {
                 Some("An empty project has no scripts. Add them later in any language.")
             }
-            (Self::Lua, ..) => None,
+            (Self::Lua | Self::JavaScript | Self::TypeScript, ..) => None,
+            (Self::CSharp, ..) if platforms.contains(&Platform::Web) => {
+                Some("C# does not run in browsers. Take JavaScript or Lua for them.")
+            }
+            (Self::CSharp, ..) if platforms.contains(&Platform::Mobile) => {
+                Some("C# does not run on phones. Take JavaScript or Lua for them.")
+            }
+            (Self::CSharp, ..) => None,
             (Self::Nodes, Game::Platformer, Some(Camera::Both)) => {
-                Some("Changing between two cameras is written in Lua. Choose one of them.")
+                Some("Changing between two cameras is not made of nodes yet. Choose one of them.")
             }
             (Self::Nodes, Game::Platformer, _) => None,
             (Self::Nodes, ..) => {
-                Some("Jump and run is ready-made with nodes. The other games come with Lua.")
+                Some("Only Jump and run is ready-made with nodes. The other games come with code.")
             }
         }
     }
@@ -321,6 +348,11 @@ impl Recipe {
         Angle::ALL.into_iter().filter(fits).collect()
     }
 
+    /// `None` if this project can have scripts of this kind, else why not.
+    pub fn language_problem(&self, language: Language) -> Option<&'static str> {
+        language.problem(self.game, self.camera, &self.platforms)
+    }
+
     /// The usual camera and angle of the game, after the kind or game changed.
     pub fn reset_view(&mut self) {
         (self.camera, self.angle) = self.game.usual(self.kind);
@@ -340,7 +372,7 @@ impl Recipe {
             let usual = usual.filter(|angle| angles.contains(angle));
             self.angle = usual.or(angles.first().copied());
         }
-        if self.language.problem(self.game, self.camera).is_some() {
+        if self.language_problem(self.language).is_some() {
             self.language = Language::Lua;
         }
         if self.platforms.is_empty() {
@@ -357,8 +389,7 @@ impl Recipe {
         }
         if settled.language != self.language {
             return self
-                .language
-                .problem(self.game, self.camera)
+                .language_problem(self.language)
                 .map(|why| why.trim_end_matches('.').to_string());
         }
         self.platforms

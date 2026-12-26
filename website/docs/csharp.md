@@ -15,6 +15,11 @@ yet, so use Lua or [JavaScript](javascript.md) for games that go there.
 The .NET SDK 10 or newer from <https://dotnet.microsoft.com/download>. Start the
 editor again after installing it. Nothing else is downloaded.
 
+## A new game in C#
+
+Choose **C#** under **Scripts** when you [make a project](projects.md#in-which-language). Every
+game type comes with short C# scripts to read and change.
+
 ## A first script
 
 Select an object in the editor, press **Add script**, then **New script…**, and
@@ -72,7 +77,9 @@ Functions that a script can have: `Start`, `Update`, `FixedUpdate`, `OnTouch`,
 `Send` also reaches scripts in other languages, and the other way round. In Lua
 `OnHit` is called `on_hit`, and in JavaScript `onHit`. They are told a moment
 later, at the latest in the next frame.
-`Script<T>()` only finds C# scripts.
+`Script<T>()` only finds C# scripts. `Scripts<T>()` gives all of an object that have a type
+or are based on it: the presets have a class `View` for all cameras, so that other scripts
+can turn them on and off.
 
 Functions that a game adds [in Rust](rust.md) are called by name:
 `Call("game.add_score", 5)`.

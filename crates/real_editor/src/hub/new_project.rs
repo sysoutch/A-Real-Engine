@@ -4,11 +4,10 @@ use std::path::PathBuf;
 
 use egui::{vec2, ScrollArea, Ui, UiBuilder};
 
-use real_runtime::{NODES_END, SCRIPT_END};
-
 use super::widgets::{self, Mark, Weight};
 use super::{previews, Hub, Outcome};
 use crate::icons;
+use crate::scripts::ScriptLanguage;
 use crate::templates::{self, Angle, Camera, Game, Kind, Language, Platform, Recipe, PLATFORMS};
 use crate::theme::*;
 
@@ -45,8 +44,7 @@ impl Summary {
         let files = templates::files(recipe).unwrap_or_default();
         let scripts = files.iter().filter_map(|(name, _)| {
             let name = name.strip_prefix("scripts/")?;
-            let end = [NODES_END, SCRIPT_END].into_iter();
-            let name = end.filter_map(|end| name.strip_suffix(end)).next()?;
+            let name = name.strip_suffix(ScriptLanguage::of(name).end())?;
             Some(name.to_string())
         });
         Self {
@@ -57,6 +55,12 @@ impl Summary {
         }
     }
 }
+
+const NO_DOTNET: &str =
+    "C# needs the .NET SDK 10 or newer. Install it, then start the editor again.";
+/// Rust cannot be a choice, because the installed editor has no compiler for it.
+const RUST: &str = "Rust is not a script. It is compiled into a program of its own:";
+const RUST_GUIDE: &str = "https://arealengine.com/docs/rust.html";
 
 fn is_used(folder: &std::path::Path) -> bool {
     std::fs::read_dir(folder).is_ok_and(|mut entries| entries.next().is_some())
@@ -304,11 +308,22 @@ fn choices(hub: &mut Hub, ui: &mut Ui) {
         label: language.label(),
         about: language.about(),
         chosen: recipe.language == language && recipe.game != Game::Empty,
-        problem: language.problem(recipe.game, recipe.camera),
+        problem: recipe.language_problem(language),
     });
     widgets::section(ui, "Scripts");
     if let Some(index) = chips(hub, ui, "scripts", &languages) {
         hub.recipe.language = Language::ALL[index];
+    }
+    if hub.recipe.language == Language::CSharp && !real_script::dotnet::can_compile() {
+        widgets::note(ui, icons::WARNING, NO_DOTNET, WARN);
+    }
+    if hub.recipe.game != Game::Empty {
+        ui.add_space(4.0);
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = 4.0;
+            widgets::text(ui, RUST, SMALL, WEAK);
+            ui.hyperlink_to(egui::RichText::new("Games in Rust").size(SMALL), RUST_GUIDE);
+        });
     }
 
     if hub.recipe != before {
@@ -428,8 +443,8 @@ fn promises(summary: &Summary) -> Vec<(&'static str, String)> {
         0 => "No scripts.".to_string(),
         count => {
             let made = match recipe.language {
-                Language::Lua => "short Lua scripts to read and change",
                 Language::Nodes => "scripts made of nodes to look at and change",
+                code => &format!("short {} scripts to read and change", code.label()),
             };
             format!("{count} {made}: {}.", summary.scripts.join(", "))
         }

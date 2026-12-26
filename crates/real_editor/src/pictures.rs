@@ -9,6 +9,7 @@ mod flying;
 mod garage;
 mod ground;
 mod images;
+mod languages;
 mod new_model;
 mod nodes;
 mod nodes_guide;
@@ -429,6 +430,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "website" => website_tour(&mut robot, folder),
         "assistant" => assistant_picture(&mut robot, folder),
         "hub" => hub_tour(&mut robot, folder),
+        "languages" => languages::tour(&mut robot, folder),
         "updates" => updates::tour(&mut robot, folder),
         "logo" => logo_tour(&mut robot, folder),
         "previews" => previews_tour(&mut robot, folder),
@@ -474,7 +476,7 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "ground large" => ground::tour(&mut robot, folder, &PANEL_SIZES[2..]),
         _ if part.starts_with("docs") => docs::tour(&mut robot, folder, part[4..].trim()),
         _ => Err(format!(
-            "there is no part named `{part}`. Known: docs, clean, replacer, website, assistant, hub, updates, previews, phones, export, worlds, ground, nodes, nodes game, nodes export, tiles, paths, garage, flying, plants, props, kinds, prefab, sprites, flat, urage, panels, parts, letters, shaders"
+            "there is no part named `{part}`. Known: docs, clean, replacer, website, assistant, hub, languages, updates, previews, phones, export, worlds, ground, nodes, nodes game, nodes export, tiles, paths, garage, flying, plants, props, kinds, prefab, sprites, flat, urage, panels, parts, letters, shaders"
         )),
     }
 }

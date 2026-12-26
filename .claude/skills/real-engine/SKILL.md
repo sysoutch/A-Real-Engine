@@ -17,7 +17,9 @@ Every tool call that changes the scene shows at once and is one step of undo.
    `editor_open` waits for it.
 2. No project yet? `project_create` makes one from a preset (2D or 3D; Empty,
    Jump and run, Shooter, Kart, Flying, Blocks, Adventure or Puzzle) and opens it.
-   It can be played at once.
+   It can be played at once. `scripts` chooses what it is written in: Lua,
+   JavaScript, TypeScript, C# or Nodes. Ask the user if you do not know which one
+   they like. C# does not run in browsers and on phones, so not with those platforms.
 3. `scene_objects` shows the scene as a tree. Objects have a number and a
    name. Tools take either; use the number when names repeat.
 4. `catalog` lists the kinds of objects, particle effects, meshes, materials
@@ -111,7 +113,7 @@ written as in a scene file, which is RON:
   They have no collision of their own. 3D presets use a Person called `Figure` inside `Player`.
 - `model_save` writes a thing or figure as a `.glb`, only for people who want the file.
 - The Kart preset lets players choose one of six cars, each a `Car` inside `Player`. Their
-  sizes, `CarPhysics` and extras are the table `KINDS` in `scripts/garage.lua`, and `kart.lua` drives.
+  sizes, `CarPhysics` and extras are the table `KINDS` in `scripts/garage.lua`, and `kart.lua` drives (`Kinds` in `Garage.cs` in C#).
   A script changes a car with `car:set("Car", {...})`. Give the sizes along with a new `kind`,
   because it keeps those it had.
 

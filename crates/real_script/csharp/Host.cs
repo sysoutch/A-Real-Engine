@@ -462,8 +462,8 @@ public sealed unsafe partial class Host
         return name.ToString();
     }
 
-    internal static T ScriptOf<T>(Entity entity) where T : class =>
-        Current.StatesOf(entity).Where(state => !state.Removed).Select(state => state.Self).OfType<T>().FirstOrDefault();
+    internal static IEnumerable<T> ScriptsOn<T>(Entity entity) where T : class =>
+        Current.StatesOf(entity).Where(state => !state.Removed).Select(state => state.Self).OfType<T>();
 
     internal static void Send(Entity entity, string function, object[] values)
     {

@@ -5,6 +5,12 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-26
 
+- New projects can be written in Lua, JavaScript, TypeScript, C# or nodes (Taskitty 243), after the owner missed the other languages on that page.
+  The preset scripts exist in TypeScript, from which `tools/javascript.mjs` makes those in JavaScript, and in C#, where camera scripts share a class
+  `View` and `Entity.Scripts<T>()` is new. C# cannot be chosen for browsers and phones, and has no buttons for fingers. Rust is compiled, so the page
+  leads to its guide instead. Checked: tests make and play every preset in each language and compare objects and texts with Lua; TypeScript's
+  own checker finds nothing wrong in the scripts; one project per language made with the mouse in the hub and played in the editor. Kart in JavaScript and Flying in TypeScript,
+  exported, also run in Chrome. Not checked: real phones, and the page on a computer without .NET.
 - Clean-up cuts faces where parts meet and gives them common corners there, now also for games (Taskitty 242), after the owner saw the ragged opening
   behind the car's mirror. `clean/fewer.rs` takes the corners out again that cutting made and nothing needs, so that car and plane still have fewer
   triangles than before; the ship has a little more. `CleanUp::spare` leaves cuts out that are too small to see, such as between thin ropes; those faces only

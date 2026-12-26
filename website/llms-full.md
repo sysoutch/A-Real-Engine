@@ -74,10 +74,29 @@ fit together cannot be chosen, and says why when the mouse is on it.
 | Game type | What the player does, see below |
 | Camera | First person, third person, or both with **V** to change. Only in 3D |
 | Angle | Where a camera outside of the player looks from: free, sidescroller, top-down or isometric |
+| Scripts | What the game is written in: Lua, JavaScript, TypeScript, C# or nodes |
 
 The choice sets up the controls and is kept in `project.ron`. It can be changed
 in the editor under **Project**. A finished game can be exported for Windows
 and for browsers, see [below](#exporting-a-game). Apps for phones follow.
+
+### In which language
+
+![The last row of the page, with Lua, JavaScript, TypeScript, C# and nodes, and C# chosen](https://arealengine.com/img/docs/new-languages.webp "The same small game in the language that you know.")
+
+Every game type comes in every language and plays the same in all of them. Not sure? Take
+Lua, which is the shortest to read.
+
+- [Lua](https://arealengine.com/docs/scripting.md), [JavaScript and TypeScript](https://arealengine.com/docs/javascript.md) run everywhere.
+- [C#](https://arealengine.com/docs/csharp.md) is for games on computers. If you choose **Web** or **Mobile**, it cannot be
+  chosen. It needs the .NET SDK, and the page says so if that is missing.
+- [Nodes](https://arealengine.com/docs/visual-scripting.md) are connected with the mouse. So far, only **Jump and run** with
+  one camera is ready-made with them.
+- [Rust](https://arealengine.com/docs/rust.md) is not among them, because it is compiled into a program of its own.
+  The guide shows how to begin.
+
+This is only the start. Scripts in other languages can be added to any project and work
+together.
 
 ## Exporting a game
 
@@ -167,6 +186,8 @@ at the end for browsers.
 
 ## Game types
 
+The names of the scripts are those in Lua. In C#, `fly_camera` is called `FlyCamera`.
+
 | Game type | You get | Scripts to look at |
 | --- | --- | --- |
 | Empty | A camera, a light and boxes that fall | none |
@@ -179,7 +200,7 @@ at the end for browsers.
 | Puzzle | Crates to push onto marks | `step`, `puzzle` |
 
 Every project is small on purpose: a scene, a player, a camera and a few short
-Lua scripts in its `scripts` folder. They are starting points, so change and
+scripts in its `scripts` folder. They are starting points, so change and
 delete what you like. [Scripting](https://arealengine.com/docs/scripting.md) explains how they work.
 
 ![Small games: a jump and run, a shooter, a kart race, a flight, blocks, an adventure and a puzzle](https://arealengine.com/img/docs/games.webp "What the game types make, most of them in 3D here.")
@@ -431,7 +452,7 @@ Makes a new project from one of the editor's presets and opens it. The folder mu
 - `kind`, needed: One of: 2D, 3D.
 - `name`: The name of the game. The folder's name if left out.
 - `platforms`: Desktop if left out. Mobile adds buttons on the screen.
-- `scripts`: What the scripts of the preset are made of. Lua if left out. Nodes are for people who do not write code, so far only for Jump and run with one camera. One of: Lua, Nodes.
+- `scripts`: What the scripts of the preset are made of. Lua if left out. Ask the user which language they know. C# is for games on computers only, not for Web and Mobile. Nodes are for people who do not write code, so far only for Jump and run with one camera. One of: Lua, JavaScript, TypeScript, C#, Nodes.
 - `unsaved`: What to do with unsaved changes of the open scene, and of a prefab that is open for editing. Needed only if there are some. One of: save, discard.
 
 ## project_settings
@@ -1530,6 +1551,11 @@ first level of Coin rush, with a simple menu.
 They run on computers and in browsers. In a browser, the browser itself runs them. On a computer,
 a small JavaScript engine inside the program does. There is nothing to install.
 
+## A new game in JavaScript or TypeScript
+
+Choose one of them under **Scripts** when you [make a project](https://arealengine.com/docs/projects.md#in-which-language).
+Every game type comes with short scripts to read and change.
+
 ## A first script
 
 Select an object in the editor, press **Add script**, then **New script…**, and
@@ -1922,6 +1948,11 @@ yet, so use Lua or [JavaScript](https://arealengine.com/docs/javascript.md) for 
 The .NET SDK 10 or newer from <https://dotnet.microsoft.com/download>. Start the
 editor again after installing it. Nothing else is downloaded.
 
+## A new game in C#
+
+Choose **C#** under **Scripts** when you [make a project](https://arealengine.com/docs/projects.md#in-which-language). Every
+game type comes with short C# scripts to read and change.
+
 ## A first script
 
 Select an object in the editor, press **Add script**, then **New script…**, and
@@ -1979,7 +2010,9 @@ Functions that a script can have: `Start`, `Update`, `FixedUpdate`, `OnTouch`,
 `Send` also reaches scripts in other languages, and the other way round. In Lua
 `OnHit` is called `on_hit`, and in JavaScript `onHit`. They are told a moment
 later, at the latest in the next frame.
-`Script<T>()` only finds C# scripts.
+`Script<T>()` only finds C# scripts. `Scripts<T>()` gives all of an object that have a type
+or are based on it: the presets have a class `View` for all cameras, so that other scripts
+can turn them on and off.
 
 Functions that a game adds [in Rust](https://arealengine.com/docs/rust.md) are called by name:
 `Call("game.add_score", 5)`.

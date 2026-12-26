@@ -363,6 +363,9 @@ pub fn of_camera(camera: Camera) -> &'static str {
 pub fn of_language(language: Language) -> &'static str {
     match language {
         Language::Lua => CODE,
+        Language::JavaScript => FILE_JS,
+        Language::TypeScript => FILE_TS,
+        Language::CSharp => FILE_C_SHARP,
         Language::Nodes => GRAPH,
     }
 }

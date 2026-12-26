@@ -40,7 +40,10 @@ pub fn build(build: &mut Build) {
     );
     build.sign(
         [7.0, 0.0],
-        "Signs talk while you stand close.\nSee scripts/sign.lua.",
+        &format!(
+            "Signs talk while you stand close.\nSee {}.",
+            build.script_file("sign")
+        ),
     );
     for at in GEMS {
         build.pickup("Gem", Look::Gem, at);

@@ -53,7 +53,10 @@ Website: https://arealengine.com. Code: https://github.com/sysoutch/A-Real-Engin
 - `.mcp.json` connects this repository's own editor. An open editor locks
   `real_editor.exe`: close it with the tool `editor_close` before building.
 - Presets for new projects are in `crates/real_editor/src/templates`, and their
-  Lua scripts in `crates/real_editor/templates/scripts`. A test makes and plays
+  scripts in `crates/real_editor/templates/scripts`, in Lua, TypeScript and C#. Change all three:
+  tests compare how they play. Those in `javascript` are made from TypeScript, never by hand:
+  `node crates/real_editor/templates/scripts/tools/javascript.mjs`. Pictures of a project made and played in each
+  language: `cargo run -p real_editor -- --shot <folder> languages`. A test makes and plays
   every combination, so add new choices to `options.rs` first. The hub
   shows a picture of each preset: after changing what a preset makes, run
   `cargo run -p real_editor -- --shot crates/real_editor/previews previews`.

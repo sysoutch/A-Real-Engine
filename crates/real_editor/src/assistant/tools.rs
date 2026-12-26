@@ -94,7 +94,7 @@ pub(super) const TOOLS: &[Tool] = &[
             "game": {"enum": ["Empty", "Jump and run", "Shooter", "Kart", "Flying", "Blocks", "Adventure", "Puzzle"], "description": "Empty has a camera, a light and falling boxes, and no scripts."},
             "camera": {"enum": ["First person", "Third person", "Both"], "description": "3D only. The usual one of the game if left out."},
             "angle": {"enum": ["Free", "Side", "Top down", "Isometric"], "description": "Where a camera that is not in the player's head looks from. The usual one if left out."},
-            "scripts": {"enum": ["Lua", "Nodes"], "description": "What the scripts of the preset are made of. Lua if left out. Nodes are for people who do not write code, so far only for Jump and run with one camera."},
+            "scripts": {"enum": ["Lua", "JavaScript", "TypeScript", "C#", "Nodes"], "description": "What the scripts of the preset are made of. Lua if left out. Ask the user which language they know. C# is for games on computers only, not for Web and Mobile. Nodes are for people who do not write code, so far only for Jump and run with one camera."},
             "platforms": {"type": "array", "items": {"enum": ["Desktop", "Web", "Mobile"]}, "description": "Desktop if left out. Mobile adds buttons on the screen."},
             UNSAVED
         }, "required": ["folder", "kind", "game"]"#,
@@ -1307,9 +1307,6 @@ fn project_create(context: &mut Context, arguments: &Value) -> Answer {
     }
     if let Some(language) = text(arguments, "scripts") {
         recipe.language = choice(language, &Language::ALL, Language::label)?;
-        if let Some(problem) = recipe.language.problem(game, recipe.camera) {
-            return Err(problem.into());
-        }
     }
     if let Some(platforms) = arguments.get("platforms").and_then(Value::as_array) {
         recipe.platforms.clear();
@@ -1318,6 +1315,12 @@ fn project_create(context: &mut Context, arguments: &Value) -> Answer {
             recipe
                 .platforms
                 .push(choice(wanted, &PLATFORMS, platform_label)?);
+        }
+    }
+    if let Some(problem) = recipe.language_problem(recipe.language) {
+        // Lua is what nobody asked for, and an empty project just has none.
+        if text(arguments, "scripts").is_some() {
+            return Err(problem.into());
         }
     }
     if recipe.problem().is_some() {

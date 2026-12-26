@@ -68,10 +68,29 @@ fit together cannot be chosen, and says why when the mouse is on it.
 | Game type | What the player does, see below |
 | Camera | First person, third person, or both with **V** to change. Only in 3D |
 | Angle | Where a camera outside of the player looks from: free, sidescroller, top-down or isometric |
+| Scripts | What the game is written in: Lua, JavaScript, TypeScript, C# or nodes |
 
 The choice sets up the controls and is kept in `project.ron`. It can be changed
 in the editor under **Project**. A finished game can be exported for Windows
 and for browsers, see [below](#exporting-a-game). Apps for phones follow.
+
+### In which language
+
+![The last row of the page, with Lua, JavaScript, TypeScript, C# and nodes, and C# chosen](../img/docs/new-languages.webp "The same small game in the language that you know.")
+
+Every game type comes in every language and plays the same in all of them. Not sure? Take
+Lua, which is the shortest to read.
+
+- [Lua](scripting.md), [JavaScript and TypeScript](javascript.md) run everywhere.
+- [C#](csharp.md) is for games on computers. If you choose **Web** or **Mobile**, it cannot be
+  chosen. It needs the .NET SDK, and the page says so if that is missing.
+- [Nodes](visual-scripting.md) are connected with the mouse. So far, only **Jump and run** with
+  one camera is ready-made with them.
+- [Rust](rust.md) is not among them, because it is compiled into a program of its own.
+  The guide shows how to begin.
+
+This is only the start. Scripts in other languages can be added to any project and work
+together.
 
 ## Exporting a game
 
@@ -161,6 +180,8 @@ at the end for browsers.
 
 ## Game types
 
+The names of the scripts are those in Lua. In C#, `fly_camera` is called `FlyCamera`.
+
 | Game type | You get | Scripts to look at |
 | --- | --- | --- |
 | Empty | A camera, a light and boxes that fall | none |
@@ -173,7 +194,7 @@ at the end for browsers.
 | Puzzle | Crates to push onto marks | `step`, `puzzle` |
 
 Every project is small on purpose: a scene, a player, a camera and a few short
-Lua scripts in its `scripts` folder. They are starting points, so change and
+scripts in its `scripts` folder. They are starting points, so change and
 delete what you like. [Scripting](scripting.md) explains how they work.
 
 ![Small games: a jump and run, a shooter, a kart race, a flight, blocks, an adventure and a puzzle](../img/docs/games.webp "What the game types make, most of them in 3D here.")
