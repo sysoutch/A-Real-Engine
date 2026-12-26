@@ -197,6 +197,17 @@ fn page_image_at_2(uv: vec2<f32>, level: f32) -> vec4<f32> { return textureSampl
 fn page_image_at_3(uv: vec2<f32>, level: f32) -> vec4<f32> { return textureSampleLevel(emissive_texture, color_sampler, uv, level); }
 fn page_image_at_4(uv: vec2<f32>, level: f32) -> vec4<f32> { return textureSampleLevel(height_texture, color_sampler, uv, level); }
 fn page_image_at_5(uv: vec2<f32>, level: f32) -> vec4<f32> { return textureSampleLevel(glue_image_1, color_sampler, uv, level); }
+// The middle of the pixel there, so that nothing of its neighbors is mixed in.
+fn page_pixel_of(uv: vec2<f32>, size: vec2<u32>) -> vec2<f32> {
+    let whole = vec2<f32>(size);
+    return (floor(uv * whole) + 0.5) / whole;
+}
+fn page_image_sharp_0(uv: vec2<f32>) -> vec4<f32> { return textureSampleGrad(color_texture, color_sampler, page_pixel_of(uv, textureDimensions(color_texture)), dpdx(uv), dpdy(uv)); }
+fn page_image_sharp_1(uv: vec2<f32>) -> vec4<f32> { return textureSampleGrad(normal_texture, color_sampler, page_pixel_of(uv, textureDimensions(normal_texture)), dpdx(uv), dpdy(uv)); }
+fn page_image_sharp_2(uv: vec2<f32>) -> vec4<f32> { return textureSampleGrad(surface_texture, color_sampler, page_pixel_of(uv, textureDimensions(surface_texture)), dpdx(uv), dpdy(uv)); }
+fn page_image_sharp_3(uv: vec2<f32>) -> vec4<f32> { return textureSampleGrad(emissive_texture, color_sampler, page_pixel_of(uv, textureDimensions(emissive_texture)), dpdx(uv), dpdy(uv)); }
+fn page_image_sharp_4(uv: vec2<f32>) -> vec4<f32> { return textureSampleGrad(height_texture, color_sampler, page_pixel_of(uv, textureDimensions(height_texture)), dpdx(uv), dpdy(uv)); }
+fn page_image_sharp_5(uv: vec2<f32>) -> vec4<f32> { return textureSampleGrad(glue_image_1, color_sampler, page_pixel_of(uv, textureDimensions(glue_image_1)), dpdx(uv), dpdy(uv)); }
 fn page_size_0() -> vec2<i32> { return vec2<i32>(textureDimensions(color_texture)); }
 fn page_size_1() -> vec2<i32> { return vec2<i32>(textureDimensions(normal_texture)); }
 fn page_size_2() -> vec2<i32> { return vec2<i32>(textureDimensions(surface_texture)); }

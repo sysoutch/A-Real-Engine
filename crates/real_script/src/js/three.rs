@@ -121,7 +121,8 @@ const KEEPS_NORMALS: u32 = 4;
 const FLIPPED: u32 = 1;
 const IS_DATA: u32 = 2;
 const USUAL: u32 = 4;
-const PLACE_BITS: u32 = 3;
+const SHARP: u32 = 8;
+const PLACE_BITS: u32 = 4;
 
 /// Something that is shown.
 struct Thing {
@@ -994,6 +995,7 @@ fn material(world: &mut World, fields: &Fields) -> Material {
     made.shader = shader.and_then(|id| known.programs.get(&id)).copied();
     made.no_shadows = fields.flag("no_shadows");
     made.covers = fields.flag("covers");
+    made.plain_shadow = fields.flag("plain_shadow");
     made.adds = made.shader.is_some() && fields.flag("adds");
     let ids = fields.numbers("picture_ids").into_iter();
     let named = fields.texts("picture_names").into_iter().zip(ids);
@@ -1022,6 +1024,7 @@ fn program(world: &mut World, fields: &Fields) -> Data {
             flipped: has(FLIPPED),
             data: has(IS_DATA),
             usual: has(USUAL),
+            sharp: has(SHARP),
         }
     });
     let made = glsl::translate(

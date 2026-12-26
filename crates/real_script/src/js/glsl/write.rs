@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write;
 
 use super::words::{strength, Placed, Word};
-use super::{names, vector, Base, Failed, Shared, Stage, Type, BOOL, FLOAT, INT};
+use super::{names, vector, Base, Failed, Picture, Shared, Stage, Type, BOOL, FLOAT, INT};
 
 type Result<T> = std::result::Result<T, Failed>;
 
@@ -1211,7 +1211,7 @@ impl<'a> Writer<'a> {
                 false => format!("`{name}` is no image"),
             }));
         };
-        let flipped = self.shared.pictures[known].flipped;
+        let Picture { flipped, sharp, .. } = self.shared.pictures[known];
         let at = self.shared.place(known);
         let at = at.ok_or_else(|| self.failed("a material has no room for so many images"))?;
         let mut inputs = Vec::new();
@@ -1241,6 +1241,7 @@ impl<'a> Writer<'a> {
         };
         let level = level.map(|level| level.code.as_str());
         let code = match level {
+            None if sharp => format!("page_image_sharp_{at}({place})"),
             None => format!("page_image_{at}({place})"),
             Some(level) => format!("page_image_at_{at}({place}, {level})"),
         };

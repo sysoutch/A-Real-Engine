@@ -779,13 +779,15 @@ fn a_shader_that_changes_nothing_looks_the_same() {
     let (Some(usual), Some(own)) = (usual, own) else {
         return;
     };
+    let red = |pixel: &[u8]| pixel[0] > 120 && pixel[1] < 60;
+    assert!(usual.rgba.chunks(4).any(red), "there is a red ball");
     let pairs = usual.rgba.iter().zip(&own.rgba);
     let far = pairs.filter(|(a, b)| a.abs_diff(**b) > 6).count();
     let share = far as f32 / usual.rgba.len() as f32;
     assert!(share < 0.01, "{share} of the picture is different");
 }
 
-/// Holes that also show in the shadow, a line around a thing, waves, light that
+/// Holes, a line around a thing, waves, light that
 /// adds up, numbers of corners, and planes that cut.
 const EFFECTS: &str = r##"
     renderer.localClippingEnabled = true;
@@ -876,4 +878,11 @@ fn shadows_fall_as_in_three_js() {
         never < solid / 20,
         "but not where it is not wanted: {never}"
     );
+    let gone = "wall.material.onBeforeCompile = (shader) => { shader.fragmentShader =
+        shader.fragmentShader.replace('#include <map_fragment>', 'discard;'); };";
+    let kept = dark_floor(gone, "").unwrap();
+    assert!(kept > solid / 2, "shaders leave shadows alone: {kept}");
+    let asked = format!("{gone} wall.customDepthMaterial = new THREE.MeshDepthMaterial();");
+    let follows = dark_floor(&asked, "").unwrap();
+    assert!(follows < solid / 20, "unless a page asks: {follows}");
 }

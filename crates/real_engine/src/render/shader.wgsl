@@ -1188,11 +1188,12 @@ fn cut_share(world: vec3<f32>) -> f32 {
 
 // Whether one of the planes takes this place away.
 fn is_cut(world: vec3<f32>) -> bool {
-    var cut = false;
-    for (var k = 0; k < i32(material.slant.z); k++) {
-        cut = cut || dot(material.cuts[k].xyz, world) + material.cuts[k].w < 0.0;
-    }
-    return cut;
+    // Those that are not used are 0 and take nothing away. A loop here took
+    // everything away in browsers with WebGL.
+    let at = vec4<f32>(world, 1.0);
+    let first = min(dot(material.cuts[0], at), dot(material.cuts[1], at));
+    let second = min(dot(material.cuts[2], at), dot(material.cuts[3], at));
+    return min(first, second) < 0.0;
 }
 
 fn cutout_left_out(in: CutoutVaryings) -> bool {

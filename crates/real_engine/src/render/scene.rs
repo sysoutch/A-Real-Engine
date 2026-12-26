@@ -382,6 +382,9 @@ pub struct Material {
     /// See-through things hide what is drawn after them and lies behind them,
     /// also their own back. Others show all their sides through each other.
     pub covers: bool,
+    /// Its shadow is that of the shape without its own shader, whatever that
+    /// moves or cuts away.
+    pub plain_shadow: bool,
     /// No shadow falls on it, not even its own.
     pub no_shadows: bool,
     /// How often its images repeat across and down, and how far they are
@@ -494,6 +497,7 @@ impl Material {
             numbers: Vec::new(),
             adds: false,
             covers: false,
+            plain_shadow: false,
             no_shadows: false,
             uv: Vec4::new(1.0, 1.0, 0.0, 0.0),
             uv_slant: Vec2::ZERO,
@@ -640,6 +644,7 @@ impl Material {
             numbers: Vec::new(),
             adds: false,
             covers: false,
+            plain_shadow: false,
             no_shadows: false,
             ..self.clone()
         }

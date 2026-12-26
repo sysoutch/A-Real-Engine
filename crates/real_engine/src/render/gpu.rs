@@ -2432,7 +2432,8 @@ impl Renderer {
                 continue;
             }
             pass.set_pipeline(self.pipelines.get(pipeline));
-            if look.blend == Blend::Cutout || pipeline.own().is_some() {
+            let cutout = matches!(pipeline, Pipeline::Shadow { cutout: true, .. });
+            if cutout || pipeline.own().is_some() {
                 pass.set_bind_group(1, material, &[]);
             }
             self.draw_geometry(&mut pass, draw);
@@ -5363,6 +5364,7 @@ fn same_besides_numbers(one: &Material, other: &Material) -> bool {
         && one.surface_texture == other.surface_texture
         && one.emissive_texture == other.emissive_texture
         && one.covers == other.covers
+        && one.plain_shadow == other.plain_shadow
         && one.no_shadows == other.no_shadows
         && one.images == other.images
         && one.surface == other.surface

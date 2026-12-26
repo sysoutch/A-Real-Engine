@@ -154,6 +154,7 @@ impl MaterialFile {
             numbers: Vec::new(),
             adds: false,
             covers: false,
+            plain_shadow: false,
             no_shadows: false,
             images: self
                 .images

@@ -177,6 +177,8 @@ pub(super) struct Picture {
     pub data: bool,
     /// The material brings it in any case, such as `map`.
     pub usual: bool,
+    /// Its pixels are squares, also from close by.
+    pub sharp: bool,
 }
 
 /// The images of a material that a page can use for its own, in this order.

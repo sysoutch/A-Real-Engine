@@ -432,7 +432,8 @@ function stateOf(material, object) {
     return newState();
   });
   const copies = object?.isInstancedMesh === true && hasProgram(material);
-  const way = (copies ? (object.instanceColor === null ? 1 : 2) : 0) + (neverShaded(material, object) ? 3 : 0);
+  const way = (copies ? (object.instanceColor === null ? 1 : 2) : 0) + (neverShaded(material, object) ? 3 : 0)
+    + (object?.customDepthMaterial && hasProgram(material) ? 6 : 0);
   if (!way) return sent;
   sent.others ??= {};
   return (sent.others[way] ??= newState());
@@ -492,6 +493,8 @@ function materialOf(material, object) {
     holes: m.alphaTest > 0 ? m.alphaTest : m.alphaHash ? 0.5 : 0,
     blend: m.transparent || glows || clear,
     on_top: m.depthTest === false,
+    // What a shader does shows in a shadow only if the page asks for that.
+    plain_shadow: written && !object?.customDepthMaterial && !(m.alphaTest > 0) && !cuts?.length,
     // three.js draws the back of these first, and then the front. Here both come at once.
     no_shadows: neverShaded(m, object),
     covers: m.depthWrite && (m.side !== DoubleSide || m.forceSinglePass === true),

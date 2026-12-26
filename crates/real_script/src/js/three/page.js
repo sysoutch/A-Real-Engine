@@ -209,6 +209,8 @@ class Element extends Target {
   removeAttribute(name) { delete this.attributes[name]; }
   querySelector(wanted) { return search(this, wanted)[0] ?? null; }
   querySelectorAll(wanted) { return search(this, wanted); }
+  matches(wanted) { return fitting(wanted)(this); }
+  closest(wanted) { return pathOf(this).find((one) => one.matches?.(wanted)) ?? null; }
   getBoundingClientRect() {
     const { width, height } = now;
     return { x: 0, y: 0, left: 0, top: 0, right: width, bottom: height, width, height };
@@ -228,14 +230,19 @@ class Element extends Target {
   }
 }
 
-function search(root, wanted) {
-  const found = [];
+/** Tells whether something is what a page looks for. */
+function fitting(wanted) {
   const parts = String(wanted).split(",").map((part) => part.trim().split(/\s+/).at(-1));
-  const fits = (one) => parts.some((part) => {
+  return (one) => parts.some((part) => {
     if (part[0] === "#") return one.id === part.slice(1);
     if (part[0] === ".") return one.classList.contains(part.slice(1));
     return one.tagName === part.toUpperCase();
   });
+}
+
+function search(root, wanted) {
+  const found = [];
+  const fits = fitting(wanted);
   const look = (one) => one.children.forEach((child) => {
     if (fits(child)) found.push(child);
     look(child);

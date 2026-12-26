@@ -1,14 +1,14 @@
 // Shaders that pages write themselves: whole ones, and changes to those of the
 // usual materials. The engine translates them, see `glsl/mod.rs`.
 import { Color, Matrix3, Matrix4, NoColorSpace, Vector2 } from "./math.js";
-import { Material } from "./core.js";
+import { Material, NearestFilter } from "./core.js";
 import { LIT, OWNABLE, PLAIN, ShaderChunk } from "./chunks.js";
 import { hint } from "./page.js";
 
 const { command } = $engine;
 
 // What is known about an image. Also in `three.rs`.
-const [FLIPPED, IS_DATA, USUAL, PLACE_BITS] = [1, 2, 4, 3];
+const [FLIPPED, IS_DATA, USUAL, SHARP, PLACE_BITS] = [1, 2, 4, 8, 4];
 
 const value = (all) => Object.fromEntries(Object.entries(all).map(([name, one]) => [name, { value: one }]));
 export const UniformsUtils = {
@@ -123,6 +123,7 @@ function waysOf(one, isUsual) {
   const known = isPicture(one) ? pictureIn(one) : null;
   return (known?.flipY !== false || known?._target ? FLIPPED : 0)
     | (known && known.colorSpace !== NoColorSpace && !known._target ? 0 : IS_DATA)
+    | (known?.magFilter === NearestFilter ? SHARP : 0)
     // The first place of a material is that of its map.
     | (isUsual ? USUAL | (0 << PLACE_BITS) : 0);
 }
@@ -168,7 +169,7 @@ export function programOf(state, material, ways) {
   key = key * 4 + m.side;
   const usual = isShaderMaterial ? "" : "map";
   let seen = 0;
-  for (const name of state.images) seen = seen * 8 + waysOf(uniforms[name], name === usual);
+  for (const name of state.images) seen = seen * 16 + waysOf(uniforms[name], name === usual);
   if (state.key === key && state.seen === seen) return state.program;
   state.key = key;
   state.seen = seen;

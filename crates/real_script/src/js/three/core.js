@@ -13,6 +13,7 @@ export const [NoBlending, NormalBlending, AdditiveBlending, SubtractiveBlending,
   [0, 1, 2, 3, 4, 5];
 export const [RepeatWrapping, ClampToEdgeWrapping, MirroredRepeatWrapping] = [1000, 1001, 1002];
 export const [WebGLCoordinateSystem, WebGPUCoordinateSystem] = [2000, 2001];
+export const [BasicDepthPacking, RGBADepthPacking] = [3200, 3201];
 export const [NearestFilter, NearestMipmapNearestFilter, NearestMipmapLinearFilter] = [1003, 1004, 1005];
 export const [LinearFilter, LinearMipmapNearestFilter, LinearMipmapLinearFilter] = [1006, 1007, 1008];
 export const [UnsignedByteType, FloatType, HalfFloatType] = [1009, 1015, 1016];
@@ -961,6 +962,9 @@ export const MeshPhysicalMaterial = kind("MeshPhysicalMaterial", () => ({
 export const MeshToonMaterial = kind("MeshToonMaterial", () => ({ ...surface(), gradientMap: null }));
 export const MeshNormalMaterial = kind("MeshNormalMaterial", surface);
 export const MeshMatcapMaterial = kind("MeshMatcapMaterial", () => ({ ...surface(), matcap: null }));
+/** Only say that the shadow of a thing follows its shader, see `customDepthMaterial`. */
+export const MeshDepthMaterial = kind("MeshDepthMaterial", () => ({ ...surface(), depthPacking: BasicDepthPacking }));
+export const MeshDistanceMaterial = kind("MeshDistanceMaterial", surface);
 export const LineBasicMaterial = kind("LineBasicMaterial", () => ({ linewidth: 1, linecap: "round", linejoin: "round", map: null }));
 export const LineDashedMaterial = kind("LineDashedMaterial", () => ({ scale: 1, dashSize: 3, gapSize: 1 }), LineBasicMaterial);
 export const PointsMaterial = kind("PointsMaterial", () => ({ map: null, alphaMap: null, size: 1, sizeAttenuation: true }));

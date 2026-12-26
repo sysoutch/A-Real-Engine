@@ -30,6 +30,9 @@ pub(super) enum Own {
         /// How many vectors it reads for every corner, see
         /// [`Mesh::extras`](super::Mesh::extras).
         extras: u8,
+        /// A whole program, which passes other values from corners to pixels
+        /// than those of the engine.
+        whole: bool,
     },
 }
 
@@ -56,6 +59,8 @@ pub(super) struct Look {
     pub blend: Blend,
     /// See-through, and still hides what lies behind it.
     pub covers: bool,
+    /// Its own shader changes nothing about its shadow.
+    pub plain_shadow: bool,
     pub double_sided: bool,
     /// A negative scale turns triangles around.
     pub mirrored: bool,
@@ -108,6 +113,7 @@ impl Look {
             surface: material.surface,
             blend,
             covers: material.covers && blend.is_see_through() && !material.on_top,
+            plain_shadow: material.plain_shadow,
             double_sided,
             mirrored,
             // Water and grass have movements of their own.
@@ -195,6 +201,18 @@ impl Look {
 
     /// The program for its shadow, if it has one.
     pub fn shadow(&self) -> Option<Pipeline> {
+        let parts = self.solid_parts()?;
+        if self.plain_shadow && parts.own().is_some() {
+            return Some(Pipeline::Shadow {
+                cutout: false,
+                skinned: self.skinned,
+            });
+        }
+        Some(parts)
+    }
+
+    /// What is left of it once its own shader moved it and cut into it.
+    fn solid_parts(&self) -> Option<Pipeline> {
         let solid = matches!(
             self.surface,
             Surface::Lit
@@ -212,6 +230,7 @@ impl Look {
                 bends,
                 cuts,
                 extras,
+                ..
             } if bends || cutout => Pipeline::OwnDepth {
                 shader: version,
                 extras,
@@ -238,7 +257,7 @@ impl Look {
                 objects,
             });
         }
-        self.shadow().map(|shadow| match shadow {
+        self.solid_parts().map(|shadow| match shadow {
             Pipeline::Shadow { cutout, skinned } => Pipeline::Depth {
                 cutout,
                 skinned,
@@ -380,6 +399,11 @@ impl Pipeline {
     /// Smaller programs that can stand in for this one, best first.
     fn simpler(self) -> &'static [&'static str] {
         match self {
+            // The small ones do not fit to what its corners pass on.
+            Self::Mesh(Look {
+                own: Own::Shader { whole: true, .. },
+                ..
+            }) => &[],
             Self::Mesh(look) if look.view == ViewMode::Material => match look.surface {
                 Surface::Lit | Surface::Toon => &["fs_lit_simple"],
                 Surface::Ground => &["fs_ground_simple", "fs_lit_simple"],
@@ -1014,6 +1038,7 @@ impl Pipelines {
                 bends: shader.has_vertex(),
                 cuts: shader.whole.as_ref().is_some_and(|whole| whole.cuts),
                 extras: shader.whole.as_ref().map_or(0, |whole| whole.extras as u8),
+                whole: shader.whole.is_some(),
             },
         }
     }
@@ -1592,6 +1617,7 @@ mod tests {
             own: Own::None,
             blend: Blend::None,
             covers: false,
+            plain_shadow: false,
             double_sided: false,
             mirrored: false,
             skinned: false,
@@ -1618,6 +1644,15 @@ mod tests {
             let problems = renderer.pipelines().problems(renderer.device(), pipeline);
             assert!(problems.is_empty(), "{problems:?}");
         }
+        let own = Own::Shader {
+            version: 1,
+            bends: true,
+            cuts: false,
+            extras: 0,
+            whole: true,
+        };
+        let whole = Pipeline::Mesh(Look { own, ..look });
+        assert!(whole.simpler().is_empty(), "none of them fits");
         let problems = renderer
             .pipelines()
             .problems(renderer.device(), Pipeline::Sky);
@@ -1633,6 +1668,7 @@ mod tests {
                 bends,
                 cuts: false,
                 extras: 0,
+                whole: false,
             };
             Look::new(&material, own, false, false).outline()
         };

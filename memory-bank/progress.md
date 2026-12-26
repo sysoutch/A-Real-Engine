@@ -10,7 +10,11 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   (`whole_shader.wgsl`, `whole_picture.wgsl`, `whole_depth.wgsl`). A shader with a mistake looks plain, and the console says why. Checked: tests, one of which draws
   the same scene with usual materials and through page shaders and compares the pictures, and a picture with holes, outline, waves, added light and cuts. All shaders
   that Bottlefield's Yard asks for in its first minute are translated without a complaint, without a window. `normalScale` used to change the shading instead of the bumps; fixed.
-  Not checked: how Bottlefield looks with them, browsers, phones and speed. Missing: numbers per copy, images in the vertex shader, points, lists of lights, `depthTexture`.
+  Then compared with the real three.js, for Bottlefield's drinks and for `three_pages/pages/shaders.js`, and in Chrome with WebGPU and WebGL, also with the size of a
+  phone. That found: glass casts whole shadows, things without `receiveShadow` get none, see-through things may hide each other (`covers`), images with hard pixels
+  stay sharp, shadows do not follow a page's shader unless it gives a `customDepthMaterial`, programs of pages have no plainer stand-in (Chrome refused it, and the
+  shader counted as broken), and a loop over the clipping planes took everything away with WebGL. With WebGL the programs take some seconds, and things appear one by one.
+  Not checked: real phones and speed. Missing: numbers per copy, images in the vertex shader, points, lists of lights, `depthTexture`.
 - No comparisons with other engines in visible text (Taskitty 258): the New project window and two guides had some.
 - Browsers refused the shader since the clipping planes: `&&` and `||` next to each other need parentheses there, and Windows says nothing. No game would have
   shown anything with WebGPU. Fixed before any of it was pushed. A test looks for it in the engine's shaders, and a game's own shader files are told so in the console.
