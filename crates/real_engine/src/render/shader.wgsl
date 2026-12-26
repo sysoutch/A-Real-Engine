@@ -64,7 +64,8 @@ struct Material {
     options: vec4<f32>,       // cutout limit, unlit, see-through, has a color image
     outline: vec4<f32>,       // color, width
     uv: vec4<f32>,            // how often images repeat, how far they are moved
-    slant: vec4<f32>,         // turns images: across for down, down for across
+    slant: vec4<f32>,         // turns images: across for down, down for across, planes that cut it
+    cuts: array<vec4<f32>, 4>, // what is below one of these is left out
 };
 
 // All lamps that shine into the picture, and which of them reach into each
@@ -1062,11 +1063,41 @@ struct CutoutVaryings {
     @location(0) uv: vec2<f32>,
     @location(1) alpha: f32,
     @location(2) @interpolate(flat) object: vec3<f32>,
+    @location(3) world: vec3<f32>,
 };
+
+// How much of a pixel the planes of the material leave of it.
+fn cut_share(world: vec3<f32>) -> f32 {
+    let across = dpdx(world);
+    let down = dpdy(world);
+    // Faces that are seen from the side change a lot from pixel to pixel.
+    let pixel = 1.5 / pixels_per_meter(distance(world, globals.camera.xyz));
+    var share = 1.0;
+    for (var k = 0; k < i32(material.slant.z); k++) {
+        let plane = material.cuts[k];
+        let step = clamp(abs(dot(plane.xyz, across)) + abs(dot(plane.xyz, down)), 0.00001, pixel);
+        share = min(share, clamp((dot(plane.xyz, world) + plane.w) / step + 0.5, 0.0, 1.0));
+    }
+    return share;
+}
+
+// Whether one of the planes takes this place away.
+fn is_cut(world: vec3<f32>) -> bool {
+    var cut = false;
+    for (var k = 0; k < i32(material.slant.z); k++) {
+        cut = cut || dot(material.cuts[k].xyz, world) + material.cuts[k].w < 0.0;
+    }
+    return cut;
+}
+
+fn cutout_left_out(in: CutoutVaryings) -> bool {
+    let alpha = textureSample(color_texture, color_sampler, in.uv).a * in.alpha;
+    return material.options.x > 0.0 && alpha < material.options.x || is_cut(in.world);
+}
 
 @fragment
 fn fs_depth_cutout(in: CutoutVaryings) {
-    if textureSample(color_texture, color_sampler, in.uv).a * in.alpha < material.options.x {
+    if cutout_left_out(in) {
         discard;
     }
 }
@@ -1129,6 +1160,7 @@ fn cutout_depth(v: VertexIn, i: InstanceIn, m: mat4x4<f32>) -> CutoutVaryings {
     out.uv = shown_uv(v.uv);
     out.alpha = v.color.a * i.color.a * material.color.a;
     out.object = i.region.yzw;
+    out.world = world;
     return out;
 }
 
@@ -1172,7 +1204,7 @@ fn fs_object(in: ObjectVaryings) -> @location(0) vec4<f32> {
 
 @fragment
 fn fs_object_cutout(in: CutoutVaryings) -> @location(0) vec4<f32> {
-    if textureSample(color_texture, color_sampler, in.uv).a * in.alpha < material.options.x {
+    if cutout_left_out(in) {
         discard;
     }
     return vec4<f32>(in.object, 1.0);
@@ -1745,11 +1777,17 @@ fn lit_picture(in: Varyings, s: LitSurface) -> vec4<f32> {
             discard;
         }
     }
+    if material.slant.z > 0.5 {
+        alpha *= cut_share(in.world);
+        if alpha <= 0.0 {
+            discard;
+        }
+    }
     if material.options.y > 0.5 {
         let plain = clamp(s.base.rgb + s.glow, vec3<f32>(0.0), vec3<f32>(1.0));
         // It shines as bright as white paper, whatever its color would mean as
         // light, see fs_bloom_bright.
-        let solid = material.options.x <= 0.0 && material.options.z < 0.5;
+        let solid = material.options.x <= 0.0 && material.options.z < 0.5 && material.slant.z < 0.5;
         // The fog of the engine leaves it alone, other kinds do not.
         let fog = select(0.0, fog_share(distance(in.world, globals.camera.xyz)), globals.fog.x > 0.5);
         let shown = mix(plain, globals.horizon.rgb, fog);
@@ -1942,6 +1980,12 @@ fn toon_picture(in: Varyings, front: bool, s: LitSurface) -> vec4<f32> {
     var alpha = select(1.0, base.a, material.options.z > 0.5);
     if material.options.x > 0.0 {
         alpha = clamp((base.a - material.options.x) / max(fwidth(base.a), 0.0001) + 0.5, 0.0, 1.0);
+        if alpha <= 0.0 {
+            discard;
+        }
+    }
+    if material.slant.z > 0.5 {
+        alpha *= cut_share(in.world);
         if alpha <= 0.0 {
             discard;
         }
@@ -3818,7 +3862,7 @@ fn simple(in: Varyings, front: bool, base: vec3<f32>, glow: vec3<f32>) -> vec3<f
 @fragment
 fn fs_lit_simple(in: Varyings, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let base = textureSample(color_texture, color_sampler, in.uv) * material.color * in.color;
-    if material.options.x > 0.0 && base.a < material.options.x {
+    if material.options.x > 0.0 && base.a < material.options.x || is_cut(in.world) {
         discard;
     }
     let alpha = select(1.0, base.a, material.options.z > 0.5);

@@ -943,6 +943,76 @@ fn on_top(renderer: &mut Renderer, look: Look) {
     assert!(green[1] > 250 && green[0] < 5, "{green:?}");
 }
 
+/// Red in the middle and blue behind it, with a change to the red material.
+fn red_before_blue(renderer: &mut Renderer, red: Material, camera: Option<Vec4>) -> Image {
+    let mut app = world(Look::default());
+    let red = material(&mut app, red);
+    spawn_square(&mut app, 2.0, red, Vec3::ZERO);
+    let blue = material(&mut app, plain(Vec3::Z));
+    spawn_square(&mut app, 3.0, blue, Vec3::new(0.0, 0.0, -1.0));
+    let mut cameras = app.world.query::<&mut Camera>();
+    for mut found in cameras.iter_mut(&mut app.world) {
+        found.near_plane = camera;
+    }
+    picture(renderer, &mut app)
+}
+
+#[test]
+fn planes_cut_things_and_pictures() {
+    let Some(mut renderer) = renderer(false) else {
+        return;
+    };
+    let is = |shown: &Image, (x, y): (u32, u32), channel: usize| {
+        let color = pixel(shown, x, y);
+        assert!(color[channel] > 200, "{color:?} at {x} {y}");
+    };
+    let (middle, near) = (SIZE / 2, SIZE / 25);
+    // Only the left half stays, then only its upper part.
+    for transparency in [Transparency::None, Transparency::Blend] {
+        let mut red = Material {
+            cuts: vec![Vec4::new(-1.0, 0.0, 0.0, 0.0)],
+            transparency,
+            ..plain(Vec3::X)
+        };
+        let shown = red_before_blue(&mut renderer, red.clone(), None);
+        is(&shown, (middle - near, middle + near), 0);
+        is(&shown, (middle + near, middle + near), 2);
+        red.cuts.push(Vec4::Y);
+        let shown = red_before_blue(&mut renderer, red, None);
+        is(&shown, (middle - near, middle - near), 0);
+        is(&shown, (middle - near, middle + near), 2);
+    }
+    // A picture that begins behind the red square does not show it.
+    let begins = Some(Vec4::new(0.0, 0.0, -1.0, -0.5));
+    let shown = red_before_blue(&mut renderer, plain(Vec3::X), begins);
+    is(&shown, (middle, middle), 2);
+    let slanted = Vec3::new(-0.4, 0.0, -1.0).normalize().extend(0.0);
+    let shown = red_before_blue(&mut renderer, plain(Vec3::X), Some(slanted));
+    is(&shown, (middle - near, middle), 0);
+    is(&shown, (middle + near, middle), 2);
+}
+
+#[test]
+fn marks_lie_on_what_is_in_the_same_place() {
+    let Some(mut renderer) = renderer(false) else {
+        return;
+    };
+    for (offset, channel) in [(-4.0, 1), (4.0, 0)] {
+        let mut app = world(Look::default());
+        let red = material(&mut app, plain(Vec3::X));
+        spawn_square(&mut app, 3.0, red, Vec3::ZERO);
+        let mark = Material {
+            depth_offset: Vec2::splat(offset),
+            ..plain(Vec3::Y)
+        };
+        let mark = material(&mut app, mark);
+        spawn_square(&mut app, 2.0, mark, Vec3::ZERO);
+        let shown = picture(&mut renderer, &mut app);
+        let color = pixel(&shown, SIZE / 2, SIZE / 2);
+        assert!(color[channel] > 200, "{offset}: {color:?}");
+    }
+}
+
 #[test]
 fn who_stands_lower_is_in_front() {
     let Some(mut renderer) = renderer(false) else {

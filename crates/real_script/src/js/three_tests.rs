@@ -363,6 +363,59 @@ fn a_second_camera_draws_on_top() {
 }
 
 #[test]
+fn a_page_splits_the_screen_and_cuts_things() {
+    let (mut app, _) = run(
+        r#"
+        import * as THREE from "three";
+        const scene = new THREE.Scene();
+        const eyes = [1, 2].map((x) => {
+          const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);
+          camera.position.set(x, 0, 5);
+          return camera;
+        });
+        const renderer = new THREE.WebGLRenderer();
+        renderer.setSize(400, 200);
+        renderer.localClippingEnabled = true;
+        const data = new Uint8Array([255, 0, 0, 255, 255, 128, 0, 255]);
+        const mask = new THREE.DataTexture(data, 2, 1);
+        mask.needsUpdate = true;
+        scene.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({
+          alphaMap: mask, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+          clippingPlanes: [new THREE.Plane(new THREE.Vector3(0, -1, 0), 0.25)],
+        })));
+        renderer.setScissorTest(true);
+        renderer.setAnimationLoop(() => {
+          eyes.forEach((camera, i) => {
+            renderer.setViewport(i * 200, 0, 200, 200);
+            renderer.setScissor(i * 200, 0, 200, 200);
+            renderer.render(scene, camera);
+          });
+        });
+        "#,
+        3,
+    );
+    let mut eyes = app.world.query::<(&PictureCamera, &FixedMatrix)>();
+    let mut places: Vec<_> = eyes
+        .iter(&app.world)
+        .map(|(eye, place)| (eye.size, place.0.w_axis.x))
+        .collect();
+    places.sort_by(|a, b| a.1.total_cmp(&b.1));
+    assert_eq!(places, [((200, 200), 1.0), ((200, 200), 2.0)]);
+    let materials = app.world.resource::<Assets<Material>>();
+    let mut shown = app.world.try_query::<&MeshRenderer>().unwrap();
+    let cut = shown
+        .iter(&app.world)
+        .filter_map(|shown| materials.get(shown.material))
+        .find(|material| !material.cuts.is_empty())
+        .expect("something is cut");
+    assert_eq!(cut.cuts, [Vec4::new(0.0, -1.0, 0.0, 0.25)]);
+    assert_eq!(cut.depth_offset, Vec2::new(-2.0, -4.0));
+    let images = app.world.resource::<Assets<Image>>();
+    let mask = images.get(cut.texture.unwrap()).unwrap();
+    assert_eq!([mask.rgba[3], mask.rgba[7]], [0, 128]);
+}
+
+#[test]
 fn six_images_become_one_sky() {
     let page = r##"
         import * as THREE from "three";

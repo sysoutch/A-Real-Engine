@@ -44,6 +44,7 @@ impl CameraPicture {
             order: 0,
             clear: Some(self.clear),
             sky: self.sky,
+            near_plane: None,
         }
     }
 }

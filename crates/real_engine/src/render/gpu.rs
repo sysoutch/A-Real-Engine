@@ -129,8 +129,9 @@ struct MaterialUniform {
     outline: Vec4,
     /// How often images repeat, and how far they are moved.
     uv: Vec4,
-    /// X and Y turn and slant images.
+    /// X and Y turn and slant images, Z is how many planes cut it.
     slant: Vec4,
+    cuts: [Vec4; Material::MOST_CUTS],
 }
 
 #[repr(C)]
@@ -3444,6 +3445,7 @@ impl Renderer {
                     && (!surroundings.waters.is_empty() || opaque.iter().any(|draw| draw.late));
                 let glass = glass && quality.level > QualityLevel::Low && !around;
                 let depth = camera.sky
+                    && camera.near_plane.is_none()
                     && !opaque.is_empty()
                     && (occlusion
                         || around
@@ -3515,7 +3517,8 @@ impl Renderer {
         let quality = quality_of(world);
         let skybox = &environment.skybox;
         let position = transform.w_axis.truncate();
-        let view_proj = camera.matrix(size.0 as f32 / size.1 as f32) * transform.inverse();
+        let aspect = size.0 as f32 / size.1 as f32;
+        let view_proj = camera.sight(aspect, transform);
 
         let sun_color = sun.map_or(Vec3::ZERO, |(light, _)| light.color * light.intensity);
 
@@ -3574,7 +3577,7 @@ impl Renderer {
 
         Globals {
             view_proj,
-            inv_view_proj: view_proj.inverse(),
+            inv_view_proj: transform * camera.matrix(aspect).inverse(),
             light_view_proj: shadows.map_or(Mat4::IDENTITY, SunMaps::matrix),
             shadow_maps: shadows.map_or([Vec4::ZERO; MAX_CASCADES], SunMaps::uniforms),
             camera: position.extend(world.resource::<Time>().elapsed as f32),
@@ -4391,6 +4394,10 @@ impl Renderer {
             Surface::Ground => material.color2.w.min(0.0),
             _ => 0.0,
         };
+        let cut = &material.cuts[..material.cuts.len().min(Material::MOST_CUTS)];
+        let cut = if material.is_cut() { cut } else { &[] };
+        let mut cuts = [Vec4::ZERO; Material::MOST_CUTS];
+        cuts[..cut.len()].copy_from_slice(cut);
         let uniform = MaterialUniform {
             color: material.color,
             color2: material.color2,
@@ -4405,7 +4412,8 @@ impl Renderer {
             ),
             outline: material.outline,
             uv: material.uv,
-            slant: material.uv_slant.extend(0.0).extend(0.0),
+            slant: material.uv_slant.extend(cut.len() as f32).extend(0.0),
+            cuts,
         };
         let buffer = self.make_uniform(uniform);
         let [a, b, c, d, e, _] = images;

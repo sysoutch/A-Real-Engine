@@ -7,6 +7,9 @@ fn behind(at: Place, bend: vec2<f32>) -> vec4<f32> {
 
 // Leaves out what the shader cuts away.
 fn glue_cut(in: GlueVaryings, front: bool) {
+    if is_cut(in.world) {
+        discard;
+    }
     if material.options.x <= 0.0 {
         return;
     }

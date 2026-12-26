@@ -146,6 +146,8 @@ impl MaterialFile {
             uv: Vec4::new(1.0, 1.0, 0.0, 0.0),
             uv_slant: Vec2::ZERO,
             on_top: self.on_top,
+            cuts: Vec::new(),
+            depth_offset: Vec2::ZERO,
             height_texture: image(&self.height_texture),
             shader,
             values: self.values.clone(),

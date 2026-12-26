@@ -3,8 +3,10 @@
 import { Color, LinearSRGBColorSpace, Matrix4, NoColorSpace, Vector2, Vector3, Vector4 } from "./math.js";
 import {
   AdditiveBlending, BackSide, DoubleSide, EquirectangularReflectionMapping, EquirectangularRefractionMapping,
-  Mesh, MeshBasicMaterial, NearestFilter, NoToneMapping, Object3D, PCFShadowMap, Texture,
+  Mesh, MeshBasicMaterial, NearestFilter, NoToneMapping, Object3D, OrthographicCamera, PCFShadowMap, Scene, Texture,
+  WebGLCoordinateSystem, WebGPUCoordinateSystem,
 } from "./core.js";
+import { WebGLRenderTarget } from "./loaders.js";
 import { edges, PlaneGeometry } from "./shapes.js";
 import { Canvas, colors, hint, page, shown } from "./page.js";
 
@@ -45,6 +47,9 @@ let layers = new Map();
 const SCREEN = 1;
 const MOST_LAYERS = 32;
 let boss = null;
+/** The renderer whose planes cut what is sent. */
+let cutter = null;
+const MOST_CUTS = 4;
 let last = new Map();
 
 function* allRecords() {
@@ -359,7 +364,6 @@ function uvOf(texture) {
 // ----------------------------------------------------------------- materials
 
 const UNKNOWN = {
-  alphaMap: "Put it into the fourth color of `map`",
   bumpMap: "Use a `normalMap`",
   displacementMap: "Move the points of the shape instead",
   lightMap: "Multiply it into `map`",
@@ -370,6 +374,32 @@ function colorOfShader(material) {
   hint(`${material.type}: shaders written for three.js do not run here, so it gets a plain color. The engine has shader files of its own`);
   const values = Object.values(material.uniforms ?? {}).map((uniform) => uniform?.value);
   return values.find((value) => value?.isColor) ?? new Color(0xcccccc);
+}
+
+/** The map of a material together with its `alphaMap`, as one image. */
+function maskedOf(sent, map, mask, glows) {
+  const [color, holes] = [imageOf(map, true, glows), imageOf(mask, false)];
+  // A mask that is drawn by a camera cannot be read, and one that loads shows later.
+  if (holes === undefined || mask._target || map?._target) return color;
+  const key = `${color}:${map?.version}|${holes}:${mask.version}`;
+  if (sent.masked?.key !== key || sent.masked.entry.gone) {
+    const entry = sent.masked?.entry.gone === false ? sent.masked.entry : keep("images", () => sent.disposed);
+    sent.masked = { key, entry };
+    command("masked", { id: entry.id, color, mask: holes });
+  }
+  sent.masked.entry.used = round;
+  return sent.masked.entry.id;
+}
+
+/** The planes that cut a material, four numbers for each. */
+function cutsOf(material) {
+  if (!cutter) return undefined;
+  const own = cutter.localClippingEnabled ? material.clippingPlanes ?? [] : [];
+  const planes = [...cutter.clippingPlanes, ...own];
+  if (!planes.length) return undefined;
+  if (material.clipIntersection && own.length > 1) hint("`clipIntersection` has no effect: each plane cuts by itself");
+  if (planes.length > MOST_CUTS) hint(`only ${MOST_CUTS} planes can cut a material`);
+  return planes.slice(0, MOST_CUTS).flatMap(({ normal, constant }) => [normal.x, normal.y, normal.z, constant]);
 }
 
 function materialOf(material) {
@@ -408,13 +438,15 @@ function materialOf(material) {
     opacity: clear ? m.opacity * (1 - m.transmission * 0.8) : m.transparent ? m.opacity : 1,
     metal,
     rough,
-    map: imageOf(map, true, glows),
+    map: m.alphaMap ? maskedOf(sent, map, m.alphaMap, glows) : imageOf(map, true, glows),
     bump_strength: m.normalScale?.x ?? 1,
     both_sides: m.side === DoubleSide,
     holes: m.alphaTest > 0 ? m.alphaTest : m.alphaHash ? 0.5 : 0,
     blend: m.transparent || glows || clear,
     on_top: m.depthTest === false,
-    uv: uvOf(map ?? m.normalMap ?? m.roughnessMap ?? m.emissiveMap ?? m.aoMap),
+    cuts: cutsOf(m),
+    offset: m.polygonOffset ? [m.polygonOffsetFactor, m.polygonOffsetUnits] : undefined,
+    uv: uvOf(map ?? m.alphaMap ?? m.normalMap ?? m.roughnessMap ?? m.emissiveMap ?? m.aoMap),
   };
   let glow = null;
   if (lit || m.isMeshToonMaterial) {
@@ -445,6 +477,7 @@ function materialOf(material) {
 // ------------------------------------------------------------------- objects
 
 const seenFrom = new Matrix4();
+const turned = new Matrix4();
 const point = new Vector3();
 const places = { ids: [], matrices: [] };
 const flags = { ids: [], values: [] };
@@ -772,6 +805,7 @@ function sendScene(view, light) {
     const away = point.setFromMatrixPosition(camera.matrixWorld).distanceTo(sun.to);
     fields.shadow_distance = Math.round(Math.min(300, Math.max(8, camera.isOrthographicCamera ? (shot.far ?? 100) : Math.min(away, 100) + sun.far * 0.7)));
   }
+  fields.near_plane = nearPlaneOf(camera);
   Object.assign(fields, {
     sky: picture !== undefined || whole !== undefined || view.sky !== null, background: flat(back), picture, whole,
     sky_light: scene.backgroundIntensity ?? 1,
@@ -798,6 +832,20 @@ function sendScene(view, light) {
   if (now === was.scene) return;
   was.scene = now;
   command(view.layer === SCREEN ? "scene" : "over", { ...fields, camera: matrix.elements, layer: view.layer, order: view.order });
+}
+
+const slanted = new Vector4();
+/** The near plane that a page wrote into the projection, such as for a portal. */
+function nearPlaneOf({ projectionMatrix, matrixWorldInverse, coordinateSystem }) {
+  const e = projectionMatrix?.elements;
+  if (!e || (Math.abs(e[2]) < 1e-9 && Math.abs(e[6]) < 1e-9)) return undefined;
+  // In WebGL depth begins at -1, in WebGPU at 0.
+  const w = coordinateSystem === WebGPUCoordinateSystem ? 0 : 1;
+  const [x, y, z, d] = [0, 4, 8, 12].map((at) => e[at + 2] + e[at + 3] * w);
+  slanted.set(x, y, z, d).applyMatrix4(turned.copy(matrixWorldInverse).transpose());
+  const { x: a, y: b, z: c, w: far } = slanted;
+  const long = Math.hypot(a, b, c) || 1;
+  return [a / long, b / long, c / long, far / long];
 }
 
 // ------------------------------------------------------------------- picture
@@ -916,6 +964,7 @@ function sync() {
   round++;
   const isNew = drawn !== null;
   const { renderer } = drawn ?? shots.values().next().value;
+  cutter = renderer;
   drawShots();
   if (isNew) drawScreen();
 
@@ -959,6 +1008,15 @@ page.leave = (owner) => {
   command("leave");
 };
 
+const rectangle = (x, y, width, height) => (x.isVector4 ? [x.x, x.y, x.z, x.w] : [x, y, width, height]);
+
+/** An image for a rectangle of the screen, and what shows it there. */
+function newPart() {
+  const target = new WebGLRenderTarget(1, 1);
+  const material = new MeshBasicMaterial({ map: target.texture, transparent: true, depthTest: false });
+  return { target, quad: new Mesh(new PlaneGeometry(1, 1), material) };
+}
+
 export class WebGLRenderer {
   constructor(options = {}) {
     this.isWebGLRenderer = true;
@@ -971,6 +1029,13 @@ export class WebGLRenderer {
     /** Bloom, from the passes of an EffectComposer. */
     this._effects = {};
     this._target = null;
+    this.coordinateSystem = WebGLCoordinateSystem;
+    this._viewport = new Vector4(0, 0, this._size.x, this._size.y);
+    this._scissor = this._viewport.clone();
+    this._scissorTest = false;
+    /** Rectangles of the screen with images of their own, and what they lie on. */
+    this._parts = [];
+    this._sheets = [];
     this.shadowMap = { enabled: false, type: PCFShadowMap, autoUpdate: true, needsUpdate: false };
     this.toneMapping = NoToneMapping;
     this.toneMappingExposure = 1;
@@ -993,17 +1058,26 @@ export class WebGLRenderer {
     if (!camera.parent && camera.matrixWorldAutoUpdate) camera.updateMatrixWorld();
     const wipes = (this.autoClear && this.autoClearColor) || scene.background?.isColor;
     const clearedDepth = this._clearedDepth;
+    if (this._target) {
+      this._clearedDepth = false;
+      return this._shoot(scene, camera, wipes, this._target);
+    }
+    const part = this._rectangle();
+    if (part) {
+      this._drawPart(scene, camera, wipes, part);
+      this._clearedDepth = false;
+      return;
+    }
     this._clearedDepth = false;
-    if (this._target) return this._shoot(scene, camera, wipes);
-    if (!drawn || wipes) drawn = { scenes: [scene], camera, renderer: this, overlays: [] };
+    if (!drawn || wipes) drawn = { scenes: [scene], camera, renderer: this, overlays: [], parts: 0 };
     else if (drawn.scenes.includes(scene) && !drawn.overlays.length) drawn.camera = camera;
     else if (drawn.camera === camera && !clearedDepth && !drawn.overlays.length) drawn.scenes.push(scene);
     else drawn.overlays.push({ scene, camera });
   }
   /** Notes what goes into a render target. The page may hide or change some of it
    * right after that. */
-  _shoot(scene, camera, wipes) {
-    const target = this._target;
+  _shoot(scene, camera, wipes, target, screenAlpha) {
+    const isScreen = screenAlpha !== undefined;
     if (target.isWebGLCubeRenderTarget) return hint("surroundings that are drawn into a cube are not shown. Smooth things mirror the sky of the engine");
     camera.updateWorldMatrix(true, false);
     const objects = [];
@@ -1019,12 +1093,14 @@ export class WebGLRenderer {
     const { background, environment, fog, environmentIntensity, backgroundIntensity } = scene;
     const { isOrthographicCamera, isPerspectiveCamera, zoom } = camera;
     shots.set(target, {
-      objects, renderer: this, shadows: this.shadowMap.enabled, film: false, back: this._clear.clone(), alpha: this._alpha,
+      objects, renderer: this, shadows: this.shadowMap.enabled, back: this._clear.clone(),
+      film: isScreen && this.toneMapping !== NoToneMapping, alpha: screenAlpha ?? this._alpha,
       over: scene.overrideMaterial, sent: false,
       scene: { background: background?.isColor ? background.clone() : background, environment, fog, environmentIntensity, backgroundIntensity },
       camera: {
         isOrthographicCamera, isPerspectiveCamera, zoom, _shown: { ...camera._shown }, matrixWorld: camera.matrixWorld.clone(),
         matrixWorldInverse: camera.matrixWorldInverse.clone(), layers: camera.layers,
+        projectionMatrix: camera.projectionMatrix.clone(), coordinateSystem: camera.coordinateSystem,
       },
     });
   }
@@ -1042,7 +1118,10 @@ export class WebGLRenderer {
     };
     this._loop = requestAnimationFrame(step);
   }
-  setSize(width, height) { this._size.set(width, height); }
+  setSize(width, height) {
+    this._size.set(width, height);
+    this.setViewport(0, 0, width, height);
+  }
   getSize(to) { return to.copy(this._size); }
   getDrawingBufferSize(to) { return to.copy(this._size).multiplyScalar(this._ratio).floor(); }
   setDrawingBufferSize(width, height, ratio) {
@@ -1051,11 +1130,63 @@ export class WebGLRenderer {
   }
   setPixelRatio(ratio) { this._ratio = ratio ?? this._ratio; }
   getPixelRatio() { return this._ratio; }
-  setViewport() {}
-  getViewport(to) { return to.set(0, 0, this._size.x, this._size.y); }
-  getCurrentViewport(to) { return to.set(0, 0, this._size.x * this._ratio, this._size.y * this._ratio); }
-  setScissor() {}
-  setScissorTest() {}
+  setViewport(x, y, width, height) { this._viewport.set(...rectangle(x, y, width, height)); }
+  getViewport(to) { return to.copy(this._viewport); }
+  getCurrentViewport(to) { return to.copy(this._viewport).multiplyScalar(this._ratio); }
+  setScissor(x, y, width, height) { this._scissor.set(...rectangle(x, y, width, height)); }
+  getScissor(to) { return to.copy(this._scissor); }
+  setScissorTest(on) { this._scissorTest = on; }
+  getScissorTest() { return this._scissorTest; }
+  /** The rectangle that the next drawing goes into, or none for all of the screen. */
+  _rectangle() {
+    const [{ x: right, y: top }, seen] = [this._size, this._viewport];
+    const cut = this._scissorTest ? this._scissor : seen;
+    const [x, y] = [Math.max(seen.x, cut.x, 0), Math.max(seen.y, cut.y, 0)];
+    const [w, h] = [Math.min(seen.x + seen.z, cut.x + cut.z, right) - x, Math.min(seen.y + seen.w, cut.y + cut.w, top) - y];
+    const whole = [seen, new Vector4(x, y, w, h)].every((one) => one.x <= 0 && one.y <= 0 && one.z >= right - 1 && one.w >= top - 1);
+    return whole ? null : { seen, x, y, w, h };
+  }
+  /** Draws into a rectangle of the screen: into an image of its own, which then lies there. */
+  _drawPart(scene, camera, wipes, { seen, x, y, w, h }) {
+    if (wipes && !this._scissorTest) drawn = null;
+    drawn ??= { scenes: [new Scene()], camera: new OrthographicCamera(), renderer: this, overlays: [], parts: 0 };
+    if (w <= 0 || h <= 0) return;
+    const place = [seen.x, seen.y, seen.z, seen.w, x, y, w, h].join();
+    const { last } = drawn;
+    if (last && !wipes && !this._clearedDepth && !this._clearedPart && last.place === place && last.camera === camera) {
+      this._shoot(scene, camera, false, last.target);
+      return;
+    }
+    const sheet = this._sheetFor(drawn.overlays.at(-1));
+    const number = drawn.parts++;
+    const part = (this._parts[number] ??= newPart());
+    const { target, quad } = part;
+    const size = [seen.z, seen.w].map((side) => Math.max(1, Math.round(side * this._ratio)));
+    if (target.width !== size[0] || target.height !== size[1]) target.setSize(...size);
+    target.texture.repeat.set(w / seen.z, h / seen.w);
+    const below = seen._down ? seen.y + seen.w - y - h : y - seen.y;
+    target.texture.offset.set((x - seen.x) / seen.z, below / seen.w);
+    quad.scale.set(w, h, 1);
+    quad.position.set(x + w / 2, seen._down ? this._size.y - y - h / 2 : y + h / 2, 0);
+    quad.renderOrder = number;
+    sheet.scene.add(quad);
+    quad.updateMatrixWorld();
+    const covers = wipes || this._clearedPart || scene.background;
+    this._shoot(scene, camera, true, target, covers ? this._alpha : 0);
+    this._clearedPart = false;
+    drawn.last = { place, camera, target };
+  }
+  /** What rectangles that are drawn one after another lie on. */
+  _sheetFor(top) {
+    if (top?.quads) return top;
+    const number = drawn.overlays.filter((one) => one.quads).length;
+    const sheet = (this._sheets[number] ??= { scene: new Scene(), camera: new OrthographicCamera(), quads: true });
+    sheet.scene.clear();
+    Object.assign(sheet.camera, { left: 0, right: this._size.x, bottom: 0, top: this._size.y, near: -10, far: 10 });
+    sheet.camera.updateProjectionMatrix();
+    drawn.overlays.push(sheet);
+    return sheet;
+  }
   setClearColor(color, alpha = 1) {
     this._clear.set(color);
     this._alpha = alpha;
@@ -1065,6 +1196,7 @@ export class WebGLRenderer {
   getClearAlpha() { return this._alpha; }
   clear(color = true) {
     if (this._target) shots.delete(this._target);
+    else if (color && this._scissorTest && this._rectangle()) this._clearedPart = true;
     else if (color) drawn = null;
     else this._clearedDepth = true;
   }
@@ -1091,6 +1223,9 @@ export class WebGPURenderer extends WebGLRenderer {
     super(options);
     this.isWebGLRenderer = false;
     this.isWebGPURenderer = true;
+    this.coordinateSystem = WebGPUCoordinateSystem;
+    // Here rectangles are counted from the top.
+    this._viewport._down = true;
   }
 }
 

@@ -605,6 +605,7 @@ pub(super) fn command(world: &mut World, data: &[Data]) -> Result<Data, String> 
         }
         "image" => return Ok(image(world, &fields)),
         "surface" => return surface(world, &fields),
+        "masked" => return masked(world, &fields),
         "model" => return model(world, fields.text("file")),
         "forget things" => ids().for_each(|id| forget(world, id)),
         "forget meshes" => ids().for_each(|id| {
@@ -880,7 +881,17 @@ fn material(world: &mut World, fields: &Fields) -> Material {
         made.uv_slant = Vec2::new(slant_x, slant_y);
     }
     made.on_top = fields.flag("on_top");
+    made.cuts = planes(&fields.numbers("cuts"));
+    if let [slope, steps] = fields.numbers("offset")[..] {
+        made.depth_offset = Vec2::new(slope, steps);
+    }
     made
+}
+
+/// Planes, four numbers for each.
+fn planes(numbers: &[f32]) -> Vec<Vec4> {
+    let planes = numbers.chunks_exact(4).map(Vec4::from_slice);
+    planes.filter(|plane| plane.is_finite()).collect()
 }
 
 /// The camera, the background, the fog and the light from everywhere.
@@ -931,6 +942,7 @@ fn camera_of(fields: &Fields) -> Camera {
         order: 0,
         clear: Some(fields.vector("background").extend(alpha)),
         sky: fields.flag("sky"),
+        near_plane: planes(&fields.numbers("near_plane")).first().copied(),
     }
 }
 
@@ -1347,6 +1359,45 @@ fn surface(world: &mut World, fields: &Fields) -> Result<Data, String> {
         height,
         rgba,
         nearest: false,
+    };
+    asset(world, self::images, id, image);
+    Ok(Data::Nil)
+}
+
+/// An image whose opacity comes from the green of another one.
+fn masked(world: &mut World, fields: &Fields) -> Result<Data, String> {
+    let id = fields.id("id").ok_or("this needs an id")?;
+    let known = shown(world);
+    let [color, mask] = ["color", "mask"].map(|name| known.images.get(&fields.id(name)?).copied());
+    let images = world.resource::<Assets<Image>>();
+    let filled =
+        |image: Option<Handle<Image>>| images.get(image?).filter(|image| !image.is_empty());
+    let Some(mask) = filled(mask) else {
+        return Ok(Data::Nil);
+    };
+    let color = filled(color);
+    let width = color.map_or(0, |image| image.width).max(mask.width);
+    let height = color.map_or(0, |image| image.height).max(mask.height);
+    let mut rgba = Vec::with_capacity((width * height * 4) as usize);
+    for y in 0..height {
+        for x in 0..width {
+            let at = |image: &Image| {
+                let (x, y) = (x * image.width / width, y * image.height / height);
+                let at = (y * image.width + x) as usize * 4;
+                <[u8; 4]>::try_from(image.rgba.get(at..at + 4)?).ok()
+            };
+            let [red, green, blue, alpha] = color.and_then(at).unwrap_or([255; 4]);
+            let [_, share, ..] = at(mask).unwrap_or([255; 4]);
+            let alpha = (u32::from(alpha) * u32::from(share) / 255) as u8;
+            rgba.extend([red, green, blue, alpha]);
+        }
+    }
+    let nearest = color.unwrap_or(mask).nearest;
+    let image = Image {
+        width,
+        height,
+        rgba,
+        nearest,
     };
     asset(world, self::images, id, image);
     Ok(Data::Nil)

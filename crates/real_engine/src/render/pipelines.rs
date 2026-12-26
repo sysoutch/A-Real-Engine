@@ -60,7 +60,12 @@ pub(super) struct Look {
     /// Plain gray or edges only have programs of their own, so that the
     /// usual look pays nothing for them.
     pub view: ViewMode,
+    /// How far it is moved in depth: by its slope and by steps, in quarters.
+    pub offset: [i16; 2],
 }
+
+/// Offsets in depth are whole numbers, so that programs can be compared.
+const OFFSET_STEPS: f32 = 4.0;
 
 impl Look {
     pub fn new(material: &Material, own: Own, mirrored: bool, skinned: bool) -> Self {
@@ -71,6 +76,7 @@ impl Look {
                 Blend::Alpha
             }
             (Surface::Lit | Surface::Toon, Transparency::Cutout(_)) => Blend::Cutout,
+            _ if material.is_cut() => Blend::Cutout,
             _ => Blend::None,
         };
         let double_sided = match material.surface {
@@ -97,6 +103,10 @@ impl Look {
             picture: material.surface == Surface::Lit && material.unlit && blend != Blend::None,
             on_top: material.on_top && blend == Blend::Alpha && own != Own::Broken,
             own,
+            offset: material
+                .depth_offset
+                .to_array()
+                .map(|part| (part * OFFSET_STEPS) as i16),
             view: ViewMode::Material,
         }
     }
@@ -1358,7 +1368,18 @@ impl Pipelines {
                         clamp: 0.0,
                     }
                 } else {
-                    Default::default()
+                    match pipeline {
+                        // Lines cannot be moved.
+                        Pipeline::Mesh(look) if look.view != ViewMode::Wire => {
+                            let [slope, steps] = look.offset.map(|part| part as f32 / OFFSET_STEPS);
+                            wgpu::DepthBiasState {
+                                constant: steps as i32,
+                                slope_scale: slope,
+                                clamp: 0.0,
+                            }
+                        }
+                        _ => Default::default(),
+                    }
                 },
             }),
             multisample: wgpu::MultisampleState {
@@ -1499,6 +1520,7 @@ mod tests {
             picture: false,
             on_top: false,
             view: ViewMode::Material,
+            offset: [0, 0],
         };
         for surface in [
             Surface::Lit,

@@ -106,6 +106,31 @@ Things can only be in one place, though: if you move one between two calls, both
 show where it was last. A picture drawn a single time waits until everything
 in it is loaded. Pages cannot read its pixels or a `depthTexture`.
 
+## Split screens and small pictures
+
+`setViewport`, `setScissor` and `setScissorTest` work, for two players on one
+screen or a map in a corner:
+
+```js
+renderer.setScissorTest(true);
+players.forEach(({ camera }, i) => {
+	const half = innerWidth / 2;
+	renderer.setViewport(i * half, 0, half, innerHeight);
+	renderer.setScissor(i * half, 0, half, innerHeight);
+	renderer.render(scene, camera);
+});
+```
+
+Each part is a picture of its own, so bloom and other effects of the whole screen
+do not reach into it. As in three.js, a `WebGLRenderer` counts from the bottom and a
+`WebGPURenderer` from the top.
+
+## Cut things open
+
+`clippingPlanes` of a material or of the renderer cut things, such as a drink at its
+level. Up to four count for one material, each cuts by itself, and shadows are cut too.
+A camera whose near plane was laid on a slanted plane, as for portals, works as well.
+
 ## What is different
 
 The editor's console says so when a page uses something that has no effect here.
@@ -117,8 +142,7 @@ The editor's console says so when a page uses something that has no effect here.
 - **One sun.** Only one `DirectionalLight` has a direction and casts shadows.
   Lamps give light without shadows, up to 256 in one picture.
 - **Models** are glTF files, as `.glb` or `.gltf`.
-- **Effects** besides bloom are missing. So are `CubeCamera`, clipping planes, and
-  drawing into only a part of the screen with `setViewport` or `setScissor`.
+- **Effects** besides bloom are missing. So are `CubeCamera` and `clipIntersection`.
 - **Things from npm** do not work, except single files that need only `three`.
 - `fetch` and other ways into the internet do not exist.
 - Colors are a little different where light is very bright.

@@ -114,6 +114,11 @@ pub struct Camera {
     pub clear: Option<Vec4>,
     /// Draw the environment's sky instead of the clear color.
     pub sky: bool,
+    /// Shows only what is above this plane of the world, such as what lies behind a
+    /// portal. The camera has to be below it. Effects that need the depth of the
+    /// scene are left out then. For the numbers see [`Material::cuts`].
+    #[serde(skip)]
+    pub near_plane: Option<Vec4>,
 }
 
 impl Default for Camera {
@@ -133,6 +138,7 @@ impl Camera {
             order: 0,
             clear: Some(Vec4::new(0.0, 0.0, 0.0, 1.0)),
             sky: true,
+            near_plane: None,
         }
     }
 
@@ -146,7 +152,27 @@ impl Camera {
             order: 0,
             clear: Some(srgb(0.1, 0.11, 0.14)),
             sky: false,
+            near_plane: None,
         }
+    }
+
+    /// From the world to the picture, for a camera at `place`. With a
+    /// [`Self::near_plane`], that is where the picture begins.
+    pub(super) fn sight(&self, aspect: f32, place: Mat4) -> Mat4 {
+        let plain = self.matrix(aspect) * place.inverse();
+        let Some(plane) = self.near_plane else {
+            return plain;
+        };
+        // The farthest corner of the picture stays the farthest.
+        let seen = place.transpose() * plane;
+        let corner = Vec4::new(seen.x.signum(), seen.y.signum(), 1.0, 1.0);
+        let reach = plane.dot(plain.inverse() * corner);
+        if reach <= 0.0 {
+            return plain;
+        }
+        let mut rows = plain.transpose();
+        rows.z_axis = plane / reach;
+        rows.transpose()
     }
 
     pub fn matrix(&self, aspect: f32) -> Mat4 {
@@ -357,6 +383,14 @@ pub struct Material {
     /// Drawn over everything else, even what is in front of it. For
     /// [`Surface::Lit`] and [`Surface::Toon`].
     pub on_top: bool,
+    /// Planes that cut it, for [`Surface::Lit`] and [`Surface::Toon`]: what is below
+    /// one of them is left out, such as the drink above its level in a glass. X, Y and
+    /// Z are the direction of a plane in the world, and W is how far the world's
+    /// middle is above it. The first [`Material::MOST_CUTS`] count.
+    pub cuts: Vec<Vec4>,
+    /// Pulls it nearer to the camera when both lie in the same place, such as a mark on
+    /// a wall: by its slope, and by the smallest steps of depth. Below zero is nearer.
+    pub depth_offset: Vec2,
 }
 
 /// Surfaces rougher than this mirror nothing. Also in `shader.wgsl`.
@@ -382,7 +416,8 @@ impl Material {
             self.surface,
             Surface::Lit | Surface::Toon | Surface::SnowIce | Surface::Rock | Surface::Melt
         );
-        solid && self.outline.w > 0.0 && self.transparency == Transparency::None
+        let whole = self.transparency == Transparency::None && !self.is_cut();
+        solid && self.outline.w > 0.0 && whole
     }
 
     /// Drawn like a cartoon: a light color, a colored shade with a crisp edge,
@@ -449,7 +484,17 @@ impl Material {
             uv: Vec4::new(1.0, 1.0, 0.0, 0.0),
             uv_slant: Vec2::ZERO,
             on_top: false,
+            cuts: Vec::new(),
+            depth_offset: Vec2::ZERO,
         }
+    }
+
+    /// How many planes can cut a material.
+    pub const MOST_CUTS: usize = 4;
+
+    /// Whether planes cut it.
+    pub(super) fn is_cut(&self) -> bool {
+        matches!(self.surface, Surface::Lit | Surface::Toon) && !self.cuts.is_empty()
     }
 
     /// Turns its images around their middle, counterclockwise, in radians.

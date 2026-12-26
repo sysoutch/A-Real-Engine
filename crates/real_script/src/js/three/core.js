@@ -12,6 +12,7 @@ export const [FrontSide, BackSide, DoubleSide] = [0, 1, 2];
 export const [NoBlending, NormalBlending, AdditiveBlending, SubtractiveBlending, MultiplyBlending, CustomBlending] =
   [0, 1, 2, 3, 4, 5];
 export const [RepeatWrapping, ClampToEdgeWrapping, MirroredRepeatWrapping] = [1000, 1001, 1002];
+export const [WebGLCoordinateSystem, WebGPUCoordinateSystem] = [2000, 2001];
 export const [NearestFilter, NearestMipmapNearestFilter, NearestMipmapLinearFilter] = [1003, 1004, 1005];
 export const [LinearFilter, LinearMipmapNearestFilter, LinearMipmapLinearFilter] = [1006, 1007, 1008];
 export const [UnsignedByteType, FloatType, HalfFloatType] = [1009, 1015, 1016];
@@ -786,6 +787,9 @@ export class Material extends EventDispatcher {
     this.toneMapped = true;
     this.visible = true;
     this.polygonOffset = false;
+    this.polygonOffsetFactor = this.polygonOffsetUnits = 0;
+    this.clippingPlanes = null;
+    this.clipIntersection = this.clipShadows = false;
     this.wireframe = false;
     this.userData = {};
     this.version = 0;
@@ -807,6 +811,7 @@ export class Material extends EventDispatcher {
     for (const [name, value] of Object.entries(source)) {
       if (["id", "uuid", "version", "_listeners", "type"].includes(name)) continue;
       if (value?.isColor || value?.isVector2) this[name] = value.clone();
+      else if (name === "clippingPlanes") this[name] = value?.map((plane) => plane.clone()) ?? null;
       else if (name === "userData") this.userData = { ...value };
       else this[name] = value;
     }
@@ -1274,6 +1279,7 @@ export class Camera extends Object3D {
   constructor() {
     super();
     this.type = "Camera";
+    this.coordinateSystem = WebGLCoordinateSystem;
     this.matrixWorldInverse = new Matrix4();
     this.projectionMatrix = new Matrix4();
     this.projectionMatrixInverse = new Matrix4();
