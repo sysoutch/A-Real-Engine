@@ -865,11 +865,12 @@ fn menus_sounds_and_animations_work() {
     assert_eq!(told, ["clicked", "toggle False", "choice 1", "text Kim"]);
 }
 
-/// The script in the guide has to work as well.
+/// The script in our notes has to work as well.
 #[test]
-fn the_script_in_the_guide_plays() {
-    let guide = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/unity.md");
-    let guide = std::fs::read_to_string(guide).expect("the guide is there");
+fn the_script_in_the_notes_plays() {
+    let guide =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../memory-bank/scripts-from-unity.md");
+    let guide = std::fs::read_to_string(guide).expect("the notes are there");
     let (_, script) = guide.split_once("```csharp").expect("it has a script");
     let (script, _) = script.split_once("```").expect("the script has an end");
     let Some(mut game) = Game::new(&[], &[("PlayerController.cs", script)], WORLD_OF_GUIDE) else {

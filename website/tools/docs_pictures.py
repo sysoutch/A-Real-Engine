@@ -26,6 +26,7 @@ PICTURES = {
         "phone": ("phone", None),
         "export": ("export", (548, 270, 1372, 890)),
     },
+    "library": {},
     "assistant": {"menu": ("menu", (0, 0, 1200, 720))},
     "scripting": {
         "script": ("script", None),
@@ -40,7 +41,6 @@ PICTURES = {
         "nodes-text": ("text", (344, 100, 1690, 936)),
         "nodes-markdown": ("markdown", (344, 100, 1690, 936)),
     },
-    "unity": {"unity": ("unity", None)},
     "rust": {"rust-editor": ("rust-editor", None)},
     "models": {"models": ("models", None), "new-model": ("new-model", None), "clean-up": ("clean-up", None), "replace": ("replace", (0, 0, 1440, 900))},
     "objects": {"things": ("things", None), "things-editor": ("things-editor", None), "toppings": ("toppings", None), "figures": ("figures", None)},
@@ -158,10 +158,25 @@ def film(guide, name, taken):
     picture.resize((width, height), Image.LANCZOS).save(clips / f"{name}.webp", quality=84, method=6)
 
 
+def library(taken):
+    save(Image.open(taken / "editor.png"), "library")
+    # Only the game, without the editor around it.
+    for file, name in (("stylized", "library-camp"), ("low-poly", "library-camp-low-poly")):
+        game = Image.open(taken / f"{file}.png").crop((252, 160, 2188, 1150))
+        save(game.crop((90, 0, 1850, 990)).resize((1600, 900), Image.LANCZOS), name)
+
+
 def take(guide):
     # The guide about Rust shows an editor that was built with a game.
     editor = "examples/editor" if guide == "rust" else "real_editor"
     with tempfile.TemporaryDirectory() as folder:
+        if guide == "library":
+            # Needs a copy of the repository A-Real-Engine-Assets next to this one.
+            shop = next(up / "a-real-engine-assets" for up in root.parents if (up / "a-real-engine-assets").is_dir())
+            run = [root / "target/release/real_editor", "--shot", folder, f"library-camp {shop}"]
+            subprocess.run(run, cwd=root, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            library(Path(folder))
+            return
         run = [root / "target/release" / editor, "--shot", folder, f"docs {guide}"]
         subprocess.run(run, cwd=root, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         taken = Path(folder) / guide

@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync as write } from "node:fs";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { libraryFolder } from "./assets.mjs";
 import { faces, HUE as GEM_HUE, large, rust as gemForEditor, seams, small } from "./gem.mjs";
 
 const site = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -33,10 +34,10 @@ const pages = [
   ["javascript", "Scripting in JavaScript and TypeScript"],
   ["threejs", "Games written for three.js"],
   ["csharp", "Scripting in C#"],
-  ["unity", "Scripts from Unity"],
   ["rust", "Games in Rust"],
   ["script-api", "Script functions"],
   ["models", "3D models"],
+  ["library", "The library"],
   ["objects", "Things and figures"],
   ["2d", "2D games"],
   ["animation", "Animation"],
@@ -61,10 +62,10 @@ const titles = {
   javascript: "Game scripting in JavaScript and TypeScript",
   threejs: "Run three.js games on computers, phones and the web",
   csharp: "Game scripting in C#",
-  unity: "Use C# scripts from Unity in another engine",
   rust: "Write a game in Rust, step by step",
   "script-api": "Lua, JavaScript and C# script functions",
   models: "3D models: glTF, low-poly versions and quality",
+  library: "Free game assets in the editor: models, sounds and working things",
   objects: "Crates, doors, rocks and people made from numbers",
   "2d": "2D games with lights, shadows and pixel art",
   animation: "Character and sprite animation",
@@ -89,10 +90,10 @@ const abouts = {
   javascript: "How a script looks in JavaScript, what TypeScript adds, vectors, waiting and several files.",
   threejs: "Which scripts for three.js run in the engine, what is different, and how they use the engine as well.",
   csharp: "What is different in C#, what you need for it, and the names of the functions.",
-  unity: "Which C# scripts written for Unity work as they are, what is different, and what to write instead.",
   rust: "A small game from an empty folder, and Rust together with the editor and scripts.",
   "script-api": "Every function and property that scripts can use, in one list.",
   models: "How to bring in glTF models, make them solid and use them in scripts.",
+  library: "Free models, effects, sounds and things that already work, added with a double-click.",
   objects: "Crates, chests, doors, rocks, people and a crab that are built in, with their settings.",
   "2d": "Depth, lights and shadows for flat pictures, and one game smooth or as pixel art.",
   animation: "How characters and sprites move, and how rules switch between animations.",
@@ -304,15 +305,19 @@ const pageIcons = (root) => `<link rel="icon" href="${root}favicon.ico" sizes="4
 <link rel="apple-touch-icon" href="${root}img/icon-180.png">`;
 const logo = () => `${gem(32)}A Real Engine`;
 
-// The foot sorts the guides by what somebody wants to do. A guide that is in no
-// group stops this script, so that none gets lost.
-const groups = [
-  ["Begin", "map-pin", ["projects", "assistant", "assistant-tools", "questions"]],
-  ["Write the game", "code", ["visual-scripting", "scripting", "javascript", "csharp", "rust", "threejs", "unity", "script-api"]],
-  ["Build the world", "hills", ["landscape", "terrain", "melting", "worlds", "models", "objects", "shaders"]],
-  ["Bring it to life", "run", ["2d", "animation", "walking", "cameras", "interface"]],
+/** The last version of the editor without the Library tab. */
+const LIBRARY_AFTER = "0.5.0";
+const LIBRARY_KINDS = [["Play", "Ready to play"], ["Things", "Things"], ["Nature", "Nature"], ["Figures", "Figures"], ["Vehicles", "Vehicles"], ["Effects", "Effects"], ["Materials", "Materials"], ["Sounds", "Sounds"], ["Music", "Music"]];
+
+// The foot has five groups with plain names, which fit next to each other. Only the
+// guides that most people look for are there; docs/ has all of them.
+const footGroups = () => [
+  ["Engine", "cube", [["#start", "Download"], ["#editor", "Editor"], ["#platforms", "Platforms"], ["changelog/", "What is new"], ["docs/questions.html", "Common questions"]]],
+  ["Guides", "map-pin", [["docs/projects.html", "Start a project"], ["docs/assistant.html", "Work with an assistant"], ["docs/2d.html", "2D games"], ["docs/landscape.html", "Landscapes"], ["docs/models.html", "3D models"], ["docs/animation.html", "Animation"], ["docs/interface.html", "User interfaces"], ["docs/shaders.html", "Shaders"], ["docs/", "All guides"]]],
+  ["Scripting", "code", [["docs/scripting.html", "Lua"], ["docs/javascript.html", "JavaScript"], ["docs/csharp.html", "C#"], ["docs/rust.html", "Rust"], ["docs/visual-scripting.html", "Nodes, without code"], ["docs/threejs.html", "Games for three.js"], ["docs/script-api.html", "All functions"]]],
+  ["Library", "storefront", LIBRARY_KINDS.map(([kind, name]) => [`library/?kind=${kind.toLowerCase()}`, name])],
+  ["Demo games", "pad", playable()],
 ];
-for (const [id] of pages) if (!groups.some(([, , ids]) => ids.includes(id))) throw new Error(`the foot of the pages has no group for the guide ${id}`);
 const playable = () => [...read(join(site, "play/play.js")).matchAll(/\n  (\w+): \{ name: "([^"]+)"/g)].map(([, id, name]) => [`play/${id}/`, name]);
 
 // The same on every page: a way down into a mine. `root` leads from the page
@@ -325,7 +330,6 @@ const footer = (root) => {
 ${links.map(([path, words]) => `            <li><a href="${root}${path}">${words}</a></li>`).join("\n")}
           </ul>
         </div>`;
-  const guides = groups.map(([name, sign, ids]) => group(name, sign, ids.map((id) => [`docs/${id}.html`, pages.find(([other]) => other === id)[1]])));
   return `<div class="edge gems" aria-hidden="true"></div>
 <footer>
   <div class="layer upper">
@@ -342,8 +346,8 @@ ${links.map(([path, words]) => `            <li><a href="${root}${path}">${words
   </div>
   <div class="layer middle">
     <div class="wide">
-      <nav class="veins" aria-label="Guides and games">
-${[...guides, group("Play", "pad", playable())].join("\n")}
+      <nav class="veins" aria-label="Everything on this website">
+${footGroups().map((one) => group(...one)).join("\n")}
       </nav>
     </div>
   </div>
@@ -554,6 +558,7 @@ ${pageIcons("../")}
     <a href="../#editor">Editor</a>
     <a href="../#platforms">Platforms</a>
     <a href="../#start">Get started</a>
+    <a href="../library/">Library</a>
     <a href="./">Docs</a>
     ${setupLink}
   </nav>
@@ -627,6 +632,56 @@ beside({
   description: "What an AI agent has to know to build games with A Real Engine: what to read, how to get ready, and how to work in the open editor.",
 });
 
+// The library. Its script shows the list that is online. The page itself has the
+// names and lines of what was there when it was made, for search engines and
+// whoever has no scripts. Without a copy of its repository they stay as they are.
+{
+  const place = join(site, "library", "index.html");
+  const folder = libraryFolder();
+  const before = existsSync(place) ? read(place).match(/<div class="shelves">[\s\S]*?<!-- end shelves -->/)?.[0] : undefined;
+  const { entries } = folder ? JSON.parse(read(folder, "index.json")) : { entries: [] };
+  const shelf = ([kind, name]) => `<section><h2>${name}</h2><ul>
+${entries.filter(({ card }) => card.kind === kind).map(({ id, card }) => `<li id="${id}"><span class="name">${escape(card.name)}</span><p>${escape(card.about)}</p></li>`).join("\n")}
+</ul></section>`;
+  const shelves = folder ? `<div class="shelves">\n${LIBRARY_KINDS.map(shelf).join("\n")}\n</div><!-- end shelves -->` : before;
+  if (!shelves) throw new Error("the page of the library needs a copy of A-Real-Engine-Assets next to this repository");
+  // Until a version with the tab is out, the page says so.
+  const isOut = known.localeCompare(LIBRARY_AFTER, "en", { numeric: true }) > 0;
+  const how = isOut ? "The Library tab of the editor adds them with a double-click." : "The next version of the editor gets a Library tab that adds them with a double-click.";
+  const title = "Free game assets, ready to use – A Real Engine";
+  const description = "Free models, effects, materials, sounds and music for games, and things that already work: doors with keys, coins, traps and moving platforms.";
+  const picture = { file: "share/library", alt: "A door, a chest, a tree and a kart from the library of A Real Engine." };
+  const head = `<title>${title}</title>
+<meta name="description" content="${description}">
+<link rel="canonical" href="${home}library/">
+${share(title, description, "library/", "website", picture)}
+`;
+  const main = `<main id="main" class="wide library" data-library="${isOut ? "tab" : "soon"}">
+<div class="library-head">
+<div>
+<h1>Library</h1>
+<p>Free things for your game, in two styles. Many already work: a door that waits for its key, a chest that opens, a platform that moves. ${how}</p>
+</div>
+<img src="../img/docs/library-camp.webp" srcset="../img/docs/library-camp-small.webp 1000w, ../img/docs/library-camp.webp 1600w" sizes="(min-width: 1024px) 50vw, 100vw" width="1600" height="900" alt="Three people at a camp fire, with a locked door, a chest of gold, coins and trees" fetchpriority="high">
+</div>
+<div class="library-bar"><form role="search"><span class="icon search" aria-hidden="true"></span><input type="search" placeholder="Search the library" aria-label="Search the library" autocomplete="off" spellcheck="false"></form></div>
+<div class="kinds" role="group" aria-label="Kinds"></div>
+<p class="library-status" role="status"></p>
+${shelves}
+</main>
+<dialog class="entry" aria-labelledby="entry-name"></dialog>`;
+  const made = page("", "Library", "")
+    .replace(/<title>[\s\S]*?(?=<link rel="icon")/, () => head)
+    .replace('class="docs-page all-guides"', 'class="library-page"')
+    .replace("Change the file in docs/ instead.", "Change that file instead.")
+    .replace('<a href="./">Docs</a>', '<a href="../docs/">Docs</a>')
+    .replace('<a href="../library/">Library</a>', '<a href="./" aria-current="page">Library</a>')
+    .replace('<script src="../js/motion.js" defer></script>', '<script src="../js/motion.js" defer></script>\n<script src="../js/library.js" defer></script>')
+    .replace(/<div class="wide docs">[\s\S]*?<\/main>\n<\/div>/, () => main);
+  mkdirSync(join(site, "library"), { recursive: true });
+  writeFileSync(place, made);
+}
+
 // Games that are off the website for now, see `away` in play/play.js.
 const playing = read(join(site, "play/play.js"));
 const away = [...playing.matchAll(/\n  (\w+): \{ away: true,/g)].map(([, id]) => id);
@@ -650,6 +705,7 @@ writeFileSync(join(site, "llms.md"), `# A Real Engine
 - Games to try in a browser: ${online.map((id) => `${home}play/${id}/`).join(", ")}
 - [For AI agents](${home}agents.md): how to work in the editor through its MCP server
 - [Changelog](${home}changelog.md): what is new in each version
+- [Library](${home}library/): free models, effects, materials, sounds and things that already work, for games. As data: https://assets.arealengine.com/index.json
 - The engine is young. Android, Linux, macOS and iOS are planned and do not work yet.
 
 ## Guides
@@ -858,6 +914,17 @@ ${away.includes(id) ? '<meta name="robots" content="noindex">' : data({ "@type":
   writeFileSync(join(site, path, "manifest.json"), `${JSON.stringify({ name, start_url: "./", scope: "./", display: "fullscreen", background_color: "#14161c", theme_color: "#14161c", icons: [{ src: "../../img/icon-192.png", sizes: "192x192", type: "image/png" }] }, null, 2)}\n`);
 }
 
+// A guide that is now a part of another one.
+writeFileSync(join(site, "docs", "unity.html"), `<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Scripting in C# – A Real Engine</title>
+<link rel="canonical" href="${home}docs/csharp.html">
+<meta http-equiv="refresh" content="0; url=csharp.html#scripts-from-your-other-projects">
+<p>This is now in <a href="csharp.html#scripts-from-your-other-projects">Scripting in C#</a>.</p>
+</html>
+`);
+
 // Pages that have another name now.
 for (const [old, now] of [["vehicle_maker", "car_maker"]]) {
   mkdirSync(join(site, "play", old), { recursive: true });
@@ -877,6 +944,7 @@ const places = [
   ["", ["website/index.html", "website/img", "website/clips"]],
   ["docs/", ["docs"]],
   ["changelog/", ["CHANGELOG.md"]],
+  ["library/", ["website/library/index.html"]],
   ["agents/", ["website/agents.md"]],
   ...pages.map(([id]) => [`docs/${id}.html`, [`docs/${id}.md`]]),
   ["play/", ["website/play/index.html"]],

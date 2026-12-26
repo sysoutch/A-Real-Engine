@@ -25,7 +25,7 @@ pub struct Bounds {
 }
 
 impl Bounds {
-    fn around(points: impl Iterator<Item = Vec3>) -> Option<Self> {
+    pub fn around(points: impl Iterator<Item = Vec3>) -> Option<Self> {
         points.fold(None, |bounds: Option<Self>, point| {
             Some(match bounds {
                 None => Self {

@@ -109,9 +109,17 @@ LIB-1 to LIB-4 are useful on their own, with the files inside the installer. Tha
 
 ## What the owner has to do
 
-- Done on 2026-12-25: yes to the licenses, to the public repository `sysoutch/A-Real-Engine-Assets` (made, still without entries) and
+- Done on 2026-12-25: yes to the licenses, to the public repository `sysoutch/A-Real-Engine-Assets` (entries online since 2026-12-26) and
   to uploads of entries to it. The address `assets` points to the server.
+- To do: deploy the website, then run `website\tools\assets_setup.ps1` once more. The server then fetches the library itself, every hour.
 - Done too: `website\tools\assets_setup.ps1` gave the address its certificate (until 2027-03-25, certbot should renew it). Until the library is online, the address leads to the website.
+
+## As built
+
+- The builder is the editor: `--library <folder> [ids]` checks entries, takes pictures and writes `index.json`. Our entries come from `games/tools/library/build.py`.
+- Files lie flat in `library/<id>/`, not in `models/`, `prefabs/` and so on. Existing files are never replaced.
+- No turning clips, no 3D view and no "Open in the editor" yet.
+- Horses need a version after 0.5.0, although their entries say 0.5.0. No version has both the tab and no horses, so nobody meets this in the editor, only with ZIP files.
 
 ## Not now
 

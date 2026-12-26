@@ -50,6 +50,13 @@ impl Hands {
                 text
             }
             Outcome::Picture(..) => "a picture".into(),
+            Outcome::When(mut wait) => loop {
+                if let Some(result) = wait(&mut self.robot.editor) {
+                    break result.expect("it works");
+                }
+                self.robot.wait(1);
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            },
         })
     }
 

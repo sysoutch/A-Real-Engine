@@ -104,10 +104,10 @@ GUIDES = {
     "javascript": ("Scripts in JavaScript", "img/docs/new-javascript", (0.06, 0.0, 0.72)),
     "threejs": ("Games written for three.js", "img/docs/sky-garden", (0.2, 0.0, 0.82)),
     "csharp": ("Scripts in C#", "img/docs/new-csharp", (0.06, 0.0, 0.72)),
-    "unity": ("Scripts from Unity", "img/docs/unity", (0.42, 0.13, 0.98)),
     "rust": ("Games in Rust", "img/docs/marble", (0.18, 0.0, 0.8)),
     "script-api": ("All script functions", "clips/docs/easing", (0.12, 0.0, 0.745)),
     "models": ("3D models", "img/docs/models", (0.37, 0.155, 0.68)),
+    "library": ("The library", "img/docs/library-camp", (0.12, 0.0, 0.78)),
     "objects": ("Things and figures", "img/docs/things", (0.1, 0.0, 0.8)),
     "2d": ("2D games", "clips/docs/lamp", (0.32, 0.0, 0.93)),
     "animation": ("Animation", "clips/docs/movements", (0.205, 0.02, 0.81)),
@@ -128,7 +128,10 @@ def save(picture, name):
     picture.convert("RGB").save(site / "img" / "share" / f"{name}.jpg", quality=86, optimize=True, progressive=True)
 
 
-for name, (title, path, (right, down), zoom) in GAMES.items():
+# The page of the library looks like a game's, with a line of its own.
+PAGES = {"library": ("Free things for games", "img/docs/library-camp", (0.5, 0.35), 1.0)}
+
+for name, (title, path, (right, down), zoom) in {**GAMES, **PAGES}.items():
     picture = Image.open(site / f"{path}.webp").convert("RGB")
     scale = max(SIZE[0] / picture.width, SIZE[1] / picture.height) * zoom
     picture = picture.resize((round(picture.width * scale), round(picture.height * scale)), Image.LANCZOS)
@@ -144,7 +147,7 @@ for name, (title, path, (right, down), zoom) in GAMES.items():
     draw.rounded_rectangle(card, 24, fill=PAPER)
     draw.text((card[0] + 34, card[1] + 62), title, font=face, fill=INK, anchor="lm")
     picture.alpha_composite(gem(44), (card[0] + 32, card[1] + 114))
-    draw.text((card[0] + 86, card[1] + 137), "Play it in your browser", font=text(29), fill=SOFT, anchor="lm")
+    draw.text((card[0] + 86, card[1] + 137), "Play it in your browser" if name in GAMES else "The library", font=text(29), fill=SOFT, anchor="lm")
     save(picture, name)
 
 for name, (title, path, (left, top, right)) in GUIDES.items():
