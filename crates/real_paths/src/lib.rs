@@ -191,7 +191,23 @@ struct Laid {
     lifts: [f32; 2],
     sources: Vec<Source>,
     places: Places,
+    /// Whether it is switched off, and then the ground knows nothing of it.
+    off: bool,
+    /// Where its middle runs on the ground, and how far it reaches to its sides.
+    middle: Vec<Vec3>,
+    half: f32,
     shown: [Option<ShownPart>; PARTS.len()],
+}
+
+impl Laid {
+    /// Tells the ground where the path is.
+    fn tell(&self, world: &mut World, path: Entity) {
+        let (middle, half) = match self.off {
+            true => (Vec::new(), 0.0),
+            false => (self.middle.clone(), self.half),
+        };
+        world.resource_mut::<PathPlaces>().set(path, middle, half);
+    }
 }
 
 /// Where the points of a path are in the world, for tools that move them.
@@ -248,18 +264,49 @@ pub fn refresh(world: &mut World) {
     lay_all(world, true);
 }
 
+/// Those that are switched off are laid too, so that nothing stops when they are
+/// switched on. They only meet each other, and what they lie on may be off as well.
 fn lay_all(world: &mut World, is_tool: bool) {
-    let mut all = world.query::<(Entity, &Pathway)>();
-    let mut paths: Vec<Entity> = all.iter(world).map(|(entity, _)| entity).collect();
+    let mut all = world.query_filtered::<(Entity, &Pathway, Has<Disabled>), Allow<Disabled>>();
+    let mut paths: Vec<(Entity, bool)> = all
+        .iter(world)
+        .map(|(entity, _, is_off)| (entity, is_off))
+        .collect();
     let mut state = std::mem::take(&mut *world.resource_mut::<AllLaid>());
-    if paths.is_empty() && state.paths.is_empty() {
-        *world.resource_mut::<AllLaid>() = state;
-        return;
+    if !paths.is_empty() || !state.paths.is_empty() {
+        paths.sort_unstable();
+        forget_gone(world, &mut state, &paths);
+        state.waited += 1;
+        let looks = is_tool || state.waited >= LOOK;
+        if looks {
+            state.waited = 0;
+        }
+        for off in [false, true] {
+            let group = paths.iter().filter(|(_, is_off)| *is_off == off);
+            let group: Vec<Entity> = group.map(|(entity, _)| *entity).collect();
+            if !group.is_empty() {
+                lay_group(world, &mut state, &group, off, looks, is_tool);
+            }
+        }
     }
-    paths.sort_unstable();
-    forget_gone(world, &mut state, &paths);
-    state.waited += 1;
-    let mut looks = is_tool || state.waited >= LOOK;
+    *world.resource_mut::<AllLaid>() = state;
+}
+
+fn lay_group(
+    world: &mut World,
+    state: &mut AllLaid,
+    paths: &[Entity],
+    off: bool,
+    mut looks: bool,
+    is_tool: bool,
+) {
+    // Nothing shows a path that is off, so the ground keeps its grass there.
+    for path in paths {
+        if let Some(laid) = state.paths.get_mut(path).filter(|laid| laid.off != off) {
+            laid.off = off;
+            laid.tell(world, *path);
+        }
+    }
     let matrices: Vec<Mat4> = paths
         .iter()
         .map(|path| world_matrix(world, *path))
@@ -277,11 +324,9 @@ fn lay_all(world: &mut World, is_tool: bool) {
     let news = changed.contains(&true);
     looks |= news;
     if !looks {
-        *world.resource_mut::<AllLaid>() = state;
         return;
     }
-    state.waited = 0;
-    let grounds = grounds(world, &mut state, is_tool);
+    let grounds = grounds(world, state, off, is_tool);
     let lines: Vec<Option<(Pathway, Line)>> = paths
         .iter()
         .zip(&matrices)
@@ -322,6 +367,9 @@ fn lay_all(world: &mut World, is_tool: bool) {
                 lifts: [0.0; 2],
                 sources: Vec::new(),
                 places: Places::default(),
+                off,
+                middle: Vec::new(),
+                half: 0.0,
                 shown: Default::default(),
             }
         });
@@ -334,7 +382,7 @@ fn lay_all(world: &mut World, is_tool: bool) {
         }
         lay(
             world,
-            &mut state,
+            state,
             *entity,
             &mut laid,
             (order, lifts[order]),
@@ -343,7 +391,6 @@ fn lay_all(world: &mut World, is_tool: bool) {
         );
         state.paths.insert(*entity, laid);
     }
-    *world.resource_mut::<AllLaid>() = state;
 }
 
 /// How high each path has to lie to be seen where it crosses others, for both
@@ -384,12 +431,12 @@ fn ground_or_line<'a>(path: &Pathway, ground: &'a Ground, inverse: Mat4, lift: f
     }
 }
 
-fn forget_gone(world: &mut World, state: &mut AllLaid, paths: &[Entity]) {
+fn forget_gone(world: &mut World, state: &mut AllLaid, paths: &[(Entity, bool)]) {
     let gone: Vec<Entity> = state
         .paths
         .keys()
         .copied()
-        .filter(|entity| paths.binary_search(entity).is_err())
+        .filter(|entity| paths.iter().all(|(path, _)| path != entity))
         .collect();
     for entity in gone {
         let laid = state.paths.remove(&entity);
@@ -404,18 +451,27 @@ fn forget_gone(world: &mut World, state: &mut AllLaid, paths: &[Entity]) {
 }
 
 /// Everything that a path can lie on, with the box around it.
-fn grounds(world: &mut World, state: &mut AllLaid, is_tool: bool) -> Vec<(Source, Vec3, Vec3)> {
+fn grounds(
+    world: &mut World,
+    state: &mut AllLaid,
+    with_off: bool,
+    is_tool: bool,
+) -> Vec<(Source, Vec3, Vec3)> {
     let mut all = world.query_filtered::<(
         Entity,
         &MeshRenderer,
         Option<&LowPoly>,
         Option<&FineGround>,
-    ), Without<PathPart>>();
+        Has<Disabled>,
+    ), (Without<PathPart>, Allow<Disabled>)>();
     let meshes = world.resource::<Assets<Mesh>>();
     let materials = world.resource::<Assets<Material>>();
     let simpler = world.resource::<SimpleMeshes>();
     let mut found = Vec::new();
-    for (entity, shown, low_poly, fine) in all.iter(world) {
+    for (entity, shown, low_poly, fine, is_off) in all.iter(world) {
+        if is_off && !with_off {
+            continue;
+        }
         // What one sees through, such as tire marks, lies on the ground itself.
         let solid = |it: &&Material| it.transparency != Transparency::Blend;
         let Some(surface) = (materials.get(shown.material).filter(solid)).map(|it| it.surface)
@@ -631,7 +687,8 @@ fn lay(
             middle = line.on(&places[0]);
         }
     }
-    world.resource_mut::<PathPlaces>().set(entity, middle, half);
+    (laid.middle, laid.half) = (middle, half);
+    laid.tell(world, entity);
     for (index, part) in parts.into_iter().enumerate() {
         let has_some = |part: &([Mesh; 2], _)| part.0.iter().any(|mesh| !mesh.indices.is_empty());
         let Some((made, keys)) = part.filter(has_some) else {

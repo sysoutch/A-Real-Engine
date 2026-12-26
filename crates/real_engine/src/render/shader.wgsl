@@ -4829,10 +4829,12 @@ fn letter_at(place: vec2<f32>, part: LetterPart, color: vec3<f32>) -> vec3<f32> 
     if dot_at.x < 5 && dot_at.y >= 1 && dot_at.y < 7 {
         ink = f32((letter_dots(letter) >> u32((dot_at.y - 1) * 5 + dot_at.x)) & 1u);
     }
-    // The letter has the full color, and behind it is a little of the same.
+    // The letter has the full color, and behind it is most of the same. Where nothing
+    // happens the letters are calm, so that figures and edges stand out.
     let most = max(max(seen.r, max(seen.g, seen.b)), 0.001);
     let full = seen / most * mix(0.45, 1.0, sqrt(most));
-    let shown = mix(seen * 0.42, full, ink);
+    let loud = mix(0.7, 1.0, smoothstep(0.02, 0.14, length(slope)));
+    let shown = mix(seen * 0.54, full, ink * loud);
     if globals.sky.a < 0.5 {
         return to_light(shown);
     }

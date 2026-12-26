@@ -1250,7 +1250,7 @@ fn a_picture_made_of_letters_keeps_its_colors_and_shows_dots() {
     let mut app = world(Look::default());
     square(&mut app, 4.0, plain(Vec3::new(0.7, 0.1, 0.05)));
     let usual = picture(&mut renderer, &mut app);
-    app.insert_resource(ArtStyle::Ascii);
+    app.insert_resource(Ascii(true));
     let letters = picture(&mut renderer, &mut app);
     let middle = |image: &Image| -> Vec<[i32; 3]> {
         let at = (56..72).flat_map(|y| (56..72).map(move |x| (x, y)));

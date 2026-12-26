@@ -77,6 +77,10 @@ impl Live {
         scenes.all.insert(scene.into(), document.to_scene(None));
         scenes.current = scene.into();
         to.insert_resource(scenes);
+        // Nothing stops when something is switched on, as in the finished game.
+        live.app
+            .world
+            .init_resource::<real_engine::render::Preload>();
         live.follow(document);
         live
     }

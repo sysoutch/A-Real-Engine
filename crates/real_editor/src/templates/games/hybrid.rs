@@ -1,5 +1,6 @@
-//! Hybrid: one course of crates and coins that looks 3D, low poly, 2D, like pixel art
-//! and like letters, seen from every side. Whoever plays changes both at any time.
+//! Hybrid: one course of crates and coins that looks 3D, low poly, 2D or like pixel art,
+//! seen from every side, and each of them can be made of letters. Whoever plays changes
+//! all of it at any time.
 //!
 //! Figures move in the same 3D world all the time. What they stand on is apart from
 //! what is seen, and `hybrid.lua` switches the groups inside "World" on and off.
@@ -231,6 +232,7 @@ pub fn build(build: &mut Build) {
     build.help("Move", "WASD or arrows");
     build.help("Jump", "Space");
     build.help("Look of the world", "L");
+    build.help("ASCII", "T");
     build.help("Camera", "V");
     let left = format!("Coins left: {}", COINS.len());
     let below = "(anchor: Top, position: (0, 172))";
@@ -518,12 +520,11 @@ fn pictures_of_player(build: &mut Build, player: usize, flat: Option<bool>) {
 
 /// The name of a look or camera, which is also what `hybrid.lua` calls it, and its icon.
 type Choice = (&'static str, &'static str);
-const LOOKS: [Choice; 7] = [
+const LOOKS: [Choice; 6] = [
     ("3D", "cube"),
     ("Low poly", "polygon"),
     ("2D", "image"),
     ("Pixel art", "checkerboard"),
-    ("ASCII", "text-aa"),
     ("2D in 3D", "person-arms-spread"),
     ("Pixel art in 3D", "game-controller"),
 ];
@@ -535,7 +536,8 @@ const VIEWS: [Choice; 5] = [
     ("Isometric", "perspective"),
 ];
 
-/// Two rows of buttons at the top, with the names of what is chosen below them.
+/// Two rows of buttons at the top, beside them the one for letters, which goes with
+/// everything, and below the names of what is chosen.
 fn choices(build: &mut Build, look: &str, view: &str) {
     const SIDE: f32 = 48.0;
     const GAP: f32 = 6.0;
@@ -547,8 +549,11 @@ fn choices(build: &mut Build, look: &str, view: &str) {
     const PALE: &str = "(1, 1, 1, 1)";
     const WORDS: f32 = 22.0;
     let long = |count: usize| count as f32 * (SIDE + GAP) - GAP;
+    // The button for letters is as high as both rows, behind a line.
+    const ASCII: f32 = 70.0;
+    const APART: f32 = 25.0;
     let size = (
-        long(LOOKS.len()) + EDGE * 2.0,
+        long(LOOKS.len()) + APART + ASCII + EDGE * 2.0,
         (SIDE + GAP) * 2.0 + WORDS + EDGE * 2.0,
     );
     let interface = build.interface();
@@ -566,7 +571,11 @@ fn choices(build: &mut Build, look: &str, view: &str) {
             .enumerate()
     {
         let down = EDGE + row as f32 * (SIDE + GAP);
-        let place = format!("(anchor: Top, position: (0, {down}), size: (0, {SIDE}))");
+        // In the middle of what is left of the line.
+        let place = format!(
+            "(anchor: Top, position: ({}, {down}), size: (0, {SIDE}))",
+            -(APART + ASCII) * 0.5
+        );
         let row = Object::interface(name, &place)
             .part("UiList", format!("(direction: Right, gap: {GAP})"))
             .inside(bar);
@@ -592,6 +601,58 @@ fn choices(build: &mut Build, look: &str, view: &str) {
             build.scene.add(button);
         }
     }
+    let high = SIDE * 2.0 + GAP;
+    let line = format!(
+        "(anchor: TopRight, position: ({}, {}), size: (2, {}))",
+        -(EDGE + ASCII + APART * 0.5 - 1.0),
+        EDGE + 8.0,
+        high - 16.0
+    );
+    let line = Object::interface("Line", &line)
+        .part("UiPanel", "(color: (1, 1, 1, 0.16), corner: 1)")
+        .inside(bar);
+    build.scene.add(line);
+    let place = format!("(anchor: TopRight, position: (-{EDGE}, {EDGE}), size: ({ASCII}, {high}))");
+    let ascii = Object::interface("ASCII", &place)
+        .part("UiPanel", format!("(color: {OFF}, corner: 10)"))
+        .part("UiButton", "(keyboard: false)")
+        .part("UiToggle", "(on: false, one_of_many: false)")
+        .part("UiHint", "(text: \"Shows this world as letters\")")
+        .inside(bar);
+    let ascii = build.scene.add(ascii);
+    let world = if look == "2D" { "in 2D" } else { "in 3D" };
+    let parts = [
+        (
+            "Icon",
+            12.0,
+            36.0,
+            "UiIcon",
+            format!("(name: \"text-aa\", filled: true, size: 34, color: {PALE})"),
+        ),
+        (
+            "Name",
+            50.0,
+            22.0,
+            "UiText",
+            format!("(text: \"ASCII\", size: 19, color: {PALE})"),
+        ),
+        (
+            "Where",
+            72.0,
+            18.0,
+            "UiText",
+            format!("(text: {world:?}, size: 15, color: {PALE})"),
+        ),
+    ];
+    for (name, down, high, kind, look) in parts {
+        let place =
+            format!("(anchor: Top, position: (0, {down}), size: (0, {high}), fill: (1, 0))");
+        let part = Object::interface(name, &place)
+            .part(kind, look)
+            .inside(ascii);
+        build.scene.add(part);
+    }
+
     let words = Object::interface(
         "Chosen",
         &format!("(anchor: Bottom, position: (0, -{EDGE}), size: (0, {WORDS}), fill: (1, 0))"),

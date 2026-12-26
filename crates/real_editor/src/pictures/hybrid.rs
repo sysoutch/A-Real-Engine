@@ -8,7 +8,7 @@ use real_ui::UiText;
 use super::Robot;
 use crate::templates::{Angle, Camera, Game, Kind, Platform, Recipe};
 
-const LOOKS: usize = 7;
+const LOOKS: usize = 6;
 
 /// `cargo run -p real_editor -- --shot <folder> hybrid`, or `"hybrid wide"` and
 /// `"hybrid high"` for a phone held both ways. A name after that takes only looks that
@@ -57,8 +57,15 @@ pub fn tour(robot: &mut Robot, folder: &Path, how: &str) -> Result<(), String> {
                 robot.wait(70);
                 resize(robot, size);
                 robot.workspace().shown().app.tick(1.0 / 60.0);
-                let name = now.replace(", ", "-").replace(' ', "_").to_lowercase();
-                robot.save_game(&folder.join(format!("{name}.png")), size, true)?;
+                for _ in 0..2 {
+                    let name = chosen(robot)?.replace(", ", "-").replace(' ', "_");
+                    let name = format!("{}.png", name.to_lowercase());
+                    robot.save_game(&folder.join(name), size, true)?;
+                    // Once more made of letters, or without them again.
+                    hold(robot, KeyCode::KeyT, 2);
+                    robot.wait(4);
+                    robot.workspace().shown().app.tick(1.0 / 60.0);
+                }
                 hold(robot, KeyCode::KeyA, 25);
             }
             hold(robot, KeyCode::KeyV, 2);

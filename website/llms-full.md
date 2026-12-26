@@ -225,7 +225,7 @@ The names of the scripts are those in Lua. In C#, `fly_camera` is called `FlyCam
 | Blocks | A meadow of blossom trees to build on | `blocks`, `aim` |
 | Adventure | Two walled gardens at night, with fires, signs, gems, a horse to ride in 3D, and a slime that [finds its way](https://arealengine.com/docs/walking.md) to the player | `sign`, `pickup`, `slime` |
 | Puzzle | A temple in the snow, with crates to push onto marks | `step`, `puzzle` |
-| Hybrid | A course of crates that is 3D, low poly, 2D, pixel art or ASCII, seen from every side | `hybrid`, `walk`, `follow` |
+| Hybrid | A course of crates that is 3D, low poly, 2D or pixel art, all of it also in ASCII, seen from every side | `hybrid`, `walk`, `follow` |
 
 Every project is small on purpose: a scene, a player, a camera and a few short
 scripts in its `scripts` folder. They are starting points, so change and
@@ -237,19 +237,22 @@ delete what you like. [Scripting](https://arealengine.com/docs/scripting.md) exp
 
 ### Hybrid
 
-One world, and whoever plays decides how it looks: 3D, low poly, 2D, pixel art, colored
-letters, or pictures that stand in the 3D world, painted or in pixel art. **L** changes the
-look, **V** the camera, and the buttons at the top do both, also with a finger. There is first person, third person, from the side, from above and isometric. The flat
+One world, and whoever plays decides how it looks: 3D, low poly, 2D, pixel art,
+or pictures that stand in the 3D world, painted or in pixel art. **L** changes the
+look, **V** the camera, and **T** shows whatever is seen as ASCII, made of colored letters. The buttons at the top
+do all of it, also with a finger. ASCII is remembered for the worlds with depth and for the flat ones separately:
+`ascii_3d` and `ascii_2d` of the script `hybrid` say how the game starts. There is first person, third person, from the side, from above and isometric. The flat
 worlds have those from the side and from above.
 
-![One small world in its looks side by side: 3D, low poly, 2D, pixel art and colored letters](https://arealengine.com/img/docs/hybrid.webp "One world in its looks, in the order in which the key L goes through them.")
+![One small world in its looks side by side: 3D, low poly, 2D, pixel art and colored letters](https://arealengine.com/img/docs/hybrid.webp "One world in several looks, the last of them in ASCII.")
 
 [Play it in the browser](https://arealengine.com/play/hybrid/): the project `games/hybrid` adds music, a menu for
-pauses and an end to it, and every coin turns the world into the next look.
+pauses and an end to it, and every coin shows the world in another look, some of them in ASCII.
 
 The player always moves in the same 3D world, with the same collisions. The object **World** holds a group for
 everything that is seen, and `hybrid` [switches the groups off and on](https://arealengine.com/docs/scripting.md#switch-objects-off-and-on),
-together with the look of all images and the settings of the camera. To make a game of your own from it, take out
+together with the look of all images and the settings of the camera. All of them are loaded ahead of time, so that
+changing the look does not stop the game. To make a game of your own from it, take out
 what you do not need: delete a group, its button in **Choices** and its line in the script. As 2D, the
 project starts with the flat look, and as 3D with the camera that you choose under **Default camera**.
 
@@ -1606,6 +1609,10 @@ The game then starts without it. The editor does not show it either, and its nam
 things that belong together inside an empty object, and one line changes a whole
 world: the game type [Hybrid](https://arealengine.com/docs/projects.md#hybrid) works like this. Objects that are switched off are still
 among the `children` of their parent, so that is how a script finds them.
+
+What is switched off is prepared too: its shapes are made, and its images and models come to the graphics
+card soon after the start, also those for the [other styles](https://arealengine.com/docs/models.md). So the game does not have to stop for that when you
+switch it on. It needs memory like everything else, so leave out what is never shown.
 
 ## Any component
 
@@ -3322,8 +3329,10 @@ for how to write scripts. Arguments in brackets can be left out.
 - `scene.name()`: The name of the scene that is shown
 - `scene.restart()`: Starts this scene again
 - `sky.set(name)`: Gives the game a ready-made sky and turns its sun to suit: Clear, Fair, Overcast, Storm, Golden hour, Sunset, Night, Aurora or Candy
-- `style.get()`: How the game is drawn: `"stylized"`, `"low poly"`, `"pixel art"` or `"ascii"`
-- `style.set(name)`: Draws the whole game `"stylized"`, `"low poly"` with flat facets and plain colors, `"ascii"` as colored letters, or in 2D `"pixel art"` with the images whose names end with `_pixel`
+- `style.get()`: How the game is drawn: `"stylized"`, `"low poly"` or `"pixel art"`
+- `style.is_ascii()`: Whether the picture is made of colored letters
+- `style.set(name)`: Draws the whole game `"stylized"`, `"low poly"` with flat facets and plain colors, or in 2D `"pixel art"` with the images whose names end with `_pixel`
+- `style.set_ascii(on)`: Shows the whole game as colored letters, whatever its style is. The interface stays as it is
 - `terrain.add(place, radius, [kind], [rough])`: Adds a ball of ground. `kind` is "auto", "grass", "sand", "rock", "earth" or "bare". Gives how many cubic meters were added
 - `terrain.changes()`: Everything that was dug, added and painted since the scene started, as text. Keep it with save.write
 - `terrain.depth(place)`: How many meters a place is inside the ground, negative outside, or nil without a Terrain. Only exact close to the surface
@@ -3526,8 +3535,10 @@ scene.load(name: string): void
 scene.name(): string
 scene.restart(): void
 sky.set(name: string): void
-style.get(): "stylized" | "low poly" | "pixel art" | "ascii"
-style.set(name: "stylized" | "low poly" | "pixel art" | "ascii"): void
+style.get(): "stylized" | "low poly" | "pixel art"
+style.isAscii(): boolean
+style.set(name: "stylized" | "low poly" | "pixel art"): void
+style.setAscii(on: boolean): void
 terrain.add(place: Vector, radius: number, kind?: "auto" | "grass" | "sand" | "rock" | "earth" | "bare", rough?: number): number
 terrain.changes(): string
 terrain.depth(place: Vector): number | null
@@ -3952,7 +3963,8 @@ A game can be drawn in two styles, and change between them while it runs:
 
 ![Coin rush in the stylized and in the low poly style](https://arealengine.com/img/docs/styles.webp "The same game in both styles.")
 
-`style.set("ascii")` draws the finished picture with colored letters, in 2D too, and leaves the interface as it is.
+`style.set_ascii(true)` draws the finished picture with colored letters, in each style and in 2D too, and leaves
+the interface as it is.
 Scripts change it with `style.set("low poly")` and `style.set("stylized")`, and
 `style.get()` says which one is on. The settings of Coin rush do it with two
 buttons. In Rust it is the resource `ArtStyle`, and `SimpleMeshes` says which
@@ -4656,12 +4668,13 @@ was made.
 Any game, 2D or 3D, can also be shown as letters while it plays, without changing anything in it:
 
 ```lua
-style.set("ascii")
+style.set_ascii(true)
 ```
 
-Each letter stands for a small part of the finished picture and has its color. Bright parts get thick letters, and
-lines follow the edges of things. The interface stays as it is, so that it can be read. The game type
-[Hybrid](https://arealengine.com/docs/projects.md#hybrid) has it as one of its looks.
+It goes with every style, and `style.is_ascii()` says whether it is on. Each letter stands for a small part of the finished picture and has its color. Bright parts get thick letters, and
+lines follow the edges of things. The interface stays as it is, so that it can be read. Letters
+keep their size when the window grows: in full screen there are more of them, and the picture gets finer. The game type
+[Hybrid](https://arealengine.com/docs/projects.md#hybrid) has a button for it, and remembers it for its 3D and its flat worlds separately.
 
 ## Levels painted with tiles
 

@@ -5,6 +5,22 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-26
 
+- ASCII is a switch of its own and goes with every style (Taskitty 274): `style.set_ascii(true)` and `style.is_ascii()` in place of `style.set("ascii")`, the resource
+  `Ascii` in Rust. In Hybrid, T, a button beside the looks or B on a gamepad switch it, and it is remembered for worlds with depth and flat ones separately (`ascii_3d`,
+  `ascii_2d`). The coins of the demo show every look, and ASCII once in a flat world and once in one with depth. Letters are calmer where nothing happens, so
+  that figures and edges stand out.
+- Letters keep their size when the window grows, and a larger one shows more of them (Taskitty 275): `letter_height` in `gpu.rs` goes by the pixel density of the
+  display. Pictures without a window name it with the size, such as `--shot <folder> 2880x1620@2`.
+- What is switched off is ready (also Taskitty 274): maps, ground, paths, texts and solid shapes are made while they are off, and `prepare_unseen` in `gpu.rs` brings their meshes
+  and images to the graphics card, those of the other styles too, with the programs for the kind of picture that is not shown yet. Games with a window
+  do it little by little; the editor does it when a game starts (`Preload`). Children that are made below something that is off are off too, and what makes trees, props and
+  vehicles solid sees those that are off as well.
+  `cargo run --release -p real_demos --example switching` measures it. Before, the first change to 2D took about 140 ms, the camera from above as well, and going from pixel
+  art back to a world with depth about 45 ms every time.
+  Checked: all tests, a bot that plays the demo to its end, and the owner played it on this computer. Not checked: how long a switch takes now in numbers, pictures at large sizes, speed at 4K,
+  browsers with WebGPU and WebGL, phones.
+  Still to do: previews of the hub, pictures of the website and the browser build of Hybrid. All games of the website need a new build, because the engine changed. The place of
+  the ASCII button in `web/check.mjs` is worked out, not tried.
 - C# scripts with `using UnityEngine;` do not compile any more (Taskitty 272): the owner does not want them. The whole layer is gone, with its tests, notes, the part of the
   C# guide and the page that led there. The engine's own functions that came with it stay (`active`, `copy`, `tune`, `find_with`, `physics.sweep`, `physics.overlap` and others),
   and `crates/real_runtime/tests/languages.rs` tests them in all languages. **The next release notes have to say that this was removed**: 0.4.0 and 0.5.0 have it.

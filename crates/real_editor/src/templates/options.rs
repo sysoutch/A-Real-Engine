@@ -115,7 +115,7 @@ impl Game {
             Self::Blocks => "Put blocks on a grid and take them away again",
             Self::Adventure => "Walk around, read signs and find gems",
             Self::Puzzle => "Push crates onto marks, one square at a time",
-            Self::Hybrid => "3D, low poly, 2D, pixel art and ASCII in one world",
+            Self::Hybrid => "3D, low poly, 2D and pixel art in one world, or ASCII",
         }
     }
 

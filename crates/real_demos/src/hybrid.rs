@@ -1,5 +1,6 @@
 //! The project in `games/hybrid`: a course of crates that can be seen in 3D, low
-//! poly, 2D, as pixel art, as letters and as pictures in a 3D world, from every side.
+//! poly, 2D, as pixel art and as pictures in a 3D world, each also made of letters, from
+//! every side.
 //! Its files are built into the program, so it also runs in a browser. They are
 //! written by `games/tools/hybrid/build.py`, and so is the list of them here.
 
@@ -128,23 +129,32 @@ pub fn game(app: &mut App) {
     real_runtime::add_files(app, files.collect()).expect("the project is complete");
 }
 
-/// Seconds that each look is shown at first.
-const LOOK: f32 = 2.0;
-/// How many looks there are.
-const LOOKS: f32 = 7.0;
+/// When the bot presses which key, to show every look for a while, and letters in a flat
+/// world and in one with depth.
+const KEYS: [(f32, KeyCode); 9] = [
+    (2.0, KeyCode::KeyL),
+    (4.0, KeyCode::KeyL),
+    (6.0, KeyCode::KeyL),
+    (8.0, KeyCode::KeyT),
+    (10.0, KeyCode::KeyL),
+    (12.0, KeyCode::KeyL),
+    (14.0, KeyCode::KeyL),
+    (14.3, KeyCode::KeyT),
+    (16.0, KeyCode::KeyT),
+];
 
 /// Shows the world in every look, makes a pause, and then collects the coins.
 pub fn bot(world: &mut World, time: f32) {
     // A short pause in between.
-    let after = time - LOOK * LOOKS;
+    let after = time - 16.0;
     if after > 1.5 {
         return collect(world, time);
     }
     let mut input = world.resource_mut::<Input>();
-    input.set_key(
-        KeyCode::KeyL,
-        (LOOK..LOOK * LOOKS + 0.1).contains(&time) && time % LOOK < 0.1,
-    );
+    for key in [KeyCode::KeyL, KeyCode::KeyT] {
+        let now = |(at, other): &(f32, KeyCode)| *other == key && (*at..at + 0.1).contains(&time);
+        input.set_key(key, KEYS.iter().any(now));
+    }
     let turns = [0.3, 1.2].iter().any(|at| (*at..at + 0.1).contains(&after));
     input.set_key(KeyCode::KeyP, turns);
 }
@@ -185,10 +195,19 @@ mod tests {
     use super::*;
 
     #[test]
-    fn each_coin_shows_another_look_until_the_end() {
+    fn the_coins_show_every_look_and_letters_in_both_kinds_of_worlds() {
         let mut app = App::new();
         app.insert_resource(real_audio::Audio::silent());
         game(&mut app);
+        let all = [
+            "2D",
+            "2D in 3D, ASCII",
+            "3D",
+            "Low poly",
+            "Pixel art",
+            "Pixel art in 3D",
+            "Pixel art, ASCII",
+        ];
         let mut seen = std::collections::BTreeSet::new();
         let won = crate::play(&mut app, collect, 90.0, |app| {
             let mut elements = app
@@ -198,15 +217,18 @@ mod tests {
             for (name, element, text) in elements.iter(&app.world) {
                 match (name.as_str(), text) {
                     ("Chosen", Some(text)) => {
-                        let look = text.text.split(',').next().unwrap_or_default();
+                        // Without the camera.
+                        let look = text.text.rsplit_once(',').unwrap_or_default().0;
                         seen.insert(look.to_string());
                     }
                     ("Won", _) => won = element.visible,
                     _ => {}
                 }
             }
-            won && seen.len() as f32 == LOOKS
+            // The last one shows once the player has landed.
+            won && seen.len() >= all.len()
         });
         assert!(won, "only saw {seen:?}");
+        assert_eq!(seen.iter().map(String::as_str).collect::<Vec<_>>(), all);
     }
 }

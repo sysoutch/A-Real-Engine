@@ -6,8 +6,11 @@ local Controls = require("controls")
 local Hybrid = {
 	look = "3D", -- the names of the buttons in "Looks" and "Cameras"
 	view = "Third person",
+	ascii_3d = false, -- whether worlds with depth are made of letters
+	ascii_2d = false, -- and flat ones
 	look_key = "l",
 	view_key = "v",
+	ascii_key = "t",
 }
 
 -- `flat` worlds have a camera without far and near, and pictures as bright as they are.
@@ -16,7 +19,6 @@ local LOOKS = {
 	{ name = "Low poly", style = "low poly", groups = { "World 3D", "Models" } },
 	{ name = "2D", style = "stylized", flat = true, pictures = true },
 	{ name = "Pixel art", style = "pixel art", flat = true, pictures = true },
-	{ name = "ASCII", style = "ascii", groups = { "World 3D", "Models" } },
 	{ name = "2D in 3D", style = "stylized", pictures = true, groups = { "World 3D", "Cutouts" } },
 	{ name = "Pixel art in 3D", style = "pixel art", pictures = true, groups = { "World 3D", "Cutouts" } },
 }
@@ -70,6 +72,11 @@ function Hybrid:start()
 	self:show()
 end
 
+-- What says whether this world is made of letters: flat ones have a choice of their own.
+local function letters(look)
+	return look.flat and "ascii_2d" or "ascii_3d"
+end
+
 -- A flat world is only seen from the side and from above.
 function Hybrid:shown_view(look)
 	local view = named(VIEWS, self.view)
@@ -91,15 +98,19 @@ function Hybrid:update()
 			return not look.flat or view.flat_offset ~= nil
 		end)
 		self:show()
+	elseif input.key_pressed(self.ascii_key) or input.pad_pressed("b") then
+		self[letters(look)] = not self[letters(look)]
+		self:show()
 	end
 end
 
 -- One of the buttons was pressed.
 function Hybrid:on_toggle(button, on)
-	if not on then
+	if button.name == "ASCII" then
+		self[letters(named(LOOKS, self.look))] = on
+	elseif not on then
 		return
-	end
-	if button.parent.name == "Looks" then
+	elseif button.parent.name == "Looks" then
 		self.look = button.name
 	else
 		self.view = button.name
@@ -111,6 +122,7 @@ function Hybrid:show()
 	local look = named(LOOKS, self.look)
 	local view = self:shown_view(look)
 	style.set(look.style)
+	style.set_ascii(self[letters(look)])
 	self:show_world(look, view)
 	self:show_player(look, view)
 	self:show_camera(look, view)
@@ -200,7 +212,18 @@ local function show_button(button, on)
 	button:set("UiIcon", { color = on and INK or PALE })
 end
 
+-- It has an icon, its name, and for which worlds it is.
+local function show_ascii(button, on, world)
+	button.on = on
+	button:set("UiPanel", { color = on and ON or OFF })
+	local icon, name, where = table.unpack(button.children)
+	icon:set("UiIcon", { color = on and INK or PALE })
+	name:set("UiText", { color = on and INK or PALE })
+	where:set("UiText", { color = on and INK or PALE, text = world })
+end
+
 function Hybrid:show_buttons(look, view)
+	local ascii = self[letters(look)]
 	for _, row in ipairs(self.entity.children) do
 		if row.name == "Looks" then
 			for _, button in ipairs(row.children) do
@@ -211,8 +234,10 @@ function Hybrid:show_buttons(look, view)
 				show_button(button, button.name == view.name)
 				button.visible = not look.flat or named(VIEWS, button.name).flat_offset ~= nil
 			end
-		else
-			row.text = look.name .. ", " .. view.name
+		elseif row.name == "ASCII" then
+			show_ascii(row, ascii, look.flat and "in 2D" or "in 3D")
+		elseif row.name == "Chosen" then
+			row.text = look.name .. (ascii and ", ASCII, " or ", ") .. view.name
 		end
 	end
 end

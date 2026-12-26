@@ -9,11 +9,13 @@ pub(crate) fn plugin(app: &mut App) {
         .add_systems(Stage::FixedPost, make_solid.before(PhysicsSet::Step));
 }
 
-/// A plant that changes grows new parts, so each trunk needs this only once.
+/// A plant that changes grows new parts, so each trunk needs this only once. Also while
+/// it is switched off: later it would not be new any more.
+#[allow(clippy::type_complexity)]
 fn make_solid(
     mut commands: Commands,
-    grown: Query<(Entity, &PlantPart, &ChildOf), Added<PlantPart>>,
-    plants: Query<&Plant, Without<Collider>>,
+    grown: Query<(Entity, &PlantPart, &ChildOf), (Added<PlantPart>, Allow<Disabled>)>,
+    plants: Query<&Plant, (Without<Collider>, Allow<Disabled>)>,
 ) {
     for (trunk, part, parent) in &grown {
         let plant = plants.get(parent.parent()).ok();
@@ -32,6 +34,25 @@ fn make_solid(
 mod tests {
     use super::*;
     use real_physics::RigidBody;
+
+    #[test]
+    fn a_tree_that_starts_switched_off_is_ready_and_solid_once_it_is_on() {
+        let mut app = App::new();
+        app.insert_resource(real_audio::Audio::silent());
+        app.add_plugin(crate::plugin);
+        let tree = app.world.spawn(Plant::fir()).id();
+        real_scene::set_active(&mut app.world, tree, false);
+        (0..5).for_each(|_| app.tick(0.02));
+        let solid = |app: &mut App| {
+            let mut found = app
+                .world
+                .query_filtered::<(), (With<PlantPart>, With<Collider>)>();
+            found.iter(&app.world).count()
+        };
+        assert_eq!(solid(&mut app), 0, "nothing of it is in the game yet");
+        real_scene::set_active(&mut app.world, tree, true);
+        assert_eq!(solid(&mut app), 1);
+    }
 
     #[test]
     fn trunks_stop_things_and_bushes_do_not() {

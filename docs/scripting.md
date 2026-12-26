@@ -256,6 +256,10 @@ things that belong together inside an empty object, and one line changes a whole
 world: the game type [Hybrid](projects.md#hybrid) works like this. Objects that are switched off are still
 among the `children` of their parent, so that is how a script finds them.
 
+What is switched off is prepared too: its shapes are made, and its images and models come to the graphics
+card soon after the start, also those for the [other styles](models.md). So the game does not have to stop for that when you
+switch it on. It needs memory like everything else, so leave out what is never shown.
+
 ## Any component
 
 Everything in the inspector can be read and changed by its name in the scene

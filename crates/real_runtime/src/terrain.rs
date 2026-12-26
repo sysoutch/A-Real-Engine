@@ -92,10 +92,11 @@ fn register(registry: &mut Registry) {
         .hint("Terrain.friction", Hint::Range(0.0, 2.0));
 }
 
-/// Collisions follow whatever is dug.
+/// Collisions follow whatever is dug, also while the ground is switched off.
+#[allow(clippy::type_complexity)]
 fn make_solid(
     mut commands: Commands,
-    changed: Query<(Entity, &TerrainPart, Has<Collider>), Changed<TerrainPart>>,
+    changed: Query<(Entity, &TerrainPart, Has<Collider>), (Changed<TerrainPart>, Allow<Disabled>)>,
 ) {
     for (entity, part, is_solid) in &changed {
         if !part.solid || part.shape.is_empty() {

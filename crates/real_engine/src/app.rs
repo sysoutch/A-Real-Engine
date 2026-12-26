@@ -1,3 +1,4 @@
+use bevy_ecs::entity_disabling::Disabled;
 use bevy_ecs::prelude::*;
 use bevy_ecs::schedule::{ScheduleLabel, Schedules};
 use bevy_ecs::system::ScheduleSystem;
@@ -6,7 +7,7 @@ use crate::animation::AnimationClip;
 use crate::assets::Assets;
 use crate::input::Input;
 use crate::render::{
-    dress_standing_sprites, find_bones, leave_trails, tune_quality, ArtStyle, Billboards,
+    dress_standing_sprites, find_bones, leave_trails, tune_quality, ArtStyle, Ascii, Billboards,
     Environment, Image, Lines, Material, Mesh, NormalImages, Overlay, PixelImages, Quality, Shader,
     SimpleMeshes, SnowTrails, StandingParts,
 };
@@ -76,6 +77,7 @@ impl App {
         world.init_resource::<SnowTrails>();
         world.init_resource::<Quality>();
         world.init_resource::<ArtStyle>();
+        world.init_resource::<Ascii>();
         world.init_resource::<SimpleMeshes>();
         world.init_resource::<crate::render::PathPlaces>();
         world.init_resource::<PixelImages>();
@@ -85,6 +87,19 @@ impl App {
         world.init_resource::<Assets<Material>>();
         world.init_resource::<Assets<Shader>>();
         world.init_resource::<Assets<AnimationClip>>();
+
+        // What is made below an object that is switched off is off too.
+        world.add_observer(
+            |new: On<Add<ChildOf>>,
+             parents: Query<&ChildOf, Allow<Disabled>>,
+             off: Query<(), With<Disabled>>,
+             mut commands: Commands| {
+                let parent = parents.get(new.entity).map(ChildOf::parent);
+                if parent.is_ok_and(|parent| off.contains(parent)) {
+                    commands.entity(new.entity).try_insert(Disabled);
+                }
+            },
+        );
 
         let mut app = Self {
             world,

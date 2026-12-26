@@ -73,11 +73,14 @@ fn register(registry: &mut Registry) {
         .hint("Tilemap.friction", Hint::Range(0.0, 2.0));
 }
 
-/// Collisions follow whatever scripts change.
+/// Collisions follow whatever scripts change, also while the map is switched off.
 #[allow(clippy::type_complexity)]
 fn make_solid(
     mut commands: Commands,
-    changed: Query<(Entity, &TilePart, Has<Collider>, Option<&More>), Changed<TilePart>>,
+    changed: Query<
+        (Entity, &TilePart, Has<Collider>, Option<&More>),
+        (Changed<TilePart>, Allow<Disabled>),
+    >,
 ) {
     for (entity, part, is_solid, more) in &changed {
         for old in more.into_iter().flat_map(|more| &more.0) {

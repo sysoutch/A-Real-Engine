@@ -199,10 +199,14 @@ public static class Quality
 
 public static class Style
 {
-    /// <summary>How the game is drawn: "stylized", "low poly", "pixel art" or "ascii".</summary>
+    /// <summary>How the game is drawn: "stylized", "low poly" or "pixel art".</summary>
     public static string Get() => Host.Function("style.get").Text;
-    /// <summary>Draws the whole game "stylized", "low poly" with flat facets and plain colors, "ascii" as colored letters, or in 2D "pixel art" with the images whose names end with "_pixel".</summary>
+    /// <summary>Draws the whole game "stylized", "low poly" with flat facets and plain colors, or in 2D "pixel art" with the images whose names end with "_pixel".</summary>
     public static void Set(string name) => Host.Function("style.set", name);
+    /// <summary>Whether the picture is made of colored letters.</summary>
+    public static bool IsAscii() => Host.Function("style.is_ascii").Bool;
+    /// <summary>Shows the whole game as colored letters, whatever its style is. The interface stays as it is.</summary>
+    public static void SetAscii(bool on) => Host.Function("style.set_ascii", on);
 }
 
 public static class Scene

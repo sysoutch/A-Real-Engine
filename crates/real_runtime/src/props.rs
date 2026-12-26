@@ -11,11 +11,13 @@ pub(crate) fn plugin(app: &mut App) {
 }
 
 /// A thing that changes gets new parts, so each part needs this only once. Those
-/// with a collider of their own keep that.
+/// with a collider of their own keep that. Also while they are switched off: later they
+/// would not be new any more.
+#[allow(clippy::type_complexity)]
 fn make_solid(
     mut commands: Commands,
-    built: Query<(Entity, &PropPart, &ChildOf), Added<PropPart>>,
-    others: Query<(), (With<Prop>, Without<Collider>)>,
+    built: Query<(Entity, &PropPart, &ChildOf), (Added<PropPart>, Allow<Disabled>)>,
+    others: Query<(), (With<Prop>, Without<Collider>, Allow<Disabled>)>,
 ) {
     for (part, shapes, parent) in &built {
         if !others.contains(parent.parent()) {

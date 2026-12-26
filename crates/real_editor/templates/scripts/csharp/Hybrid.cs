@@ -5,8 +5,11 @@ public class Hybrid : Script
 {
     public string look = "3D"; // the names of the buttons in "Looks" and "Cameras"
     public string view = "Third person";
+    public bool ascii3d = false; // whether worlds with depth are made of letters
+    public bool ascii2d = false; // and flat ones
     public string lookKey = "l";
     public string viewKey = "v";
+    public string asciiKey = "t";
 
     // Flat worlds have a camera without far and near, and pictures as bright as they are.
     // Those with pictures show them instead of models.
@@ -21,7 +24,6 @@ public class Hybrid : Script
         new("Low poly", "low poly", false, false, "World 3D", "Models"),
         new("2D", "stylized", true, true),
         new("Pixel art", "pixel art", true, true),
-        new("ASCII", "ascii", false, false, "World 3D", "Models"),
         new("2D in 3D", "stylized", false, true, "World 3D", "Cutouts"),
         new("Pixel art in 3D", "pixel art", false, true, "World 3D", "Cutouts"),
     };
@@ -56,6 +58,17 @@ public class Hybrid : Script
         return Fits(way, now) ? way : WayOf("Side");
     }
 
+    // Whether this world is made of letters: flat ones have a choice of their own.
+    bool InLetters(Look now) => now.Flat ? ascii2d : ascii3d;
+
+    void SetLetters(Look now, bool on)
+    {
+        if (now.Flat)
+            ascii2d = on;
+        else
+            ascii3d = on;
+    }
+
     public override void Start() => Show();
 
     public override void Update(float dt)
@@ -75,14 +88,21 @@ public class Hybrid : Script
             view = Ways[index].Name;
             Show();
         }
+        else if (Input.KeyPressed(asciiKey) || Input.PadPressed("b"))
+        {
+            SetLetters(now, !InLetters(now));
+            Show();
+        }
     }
 
     // One of the buttons was pressed.
     public override void OnToggle(Entity button, bool on)
     {
-        if (!on)
+        if (button.Name == "ASCII")
+            SetLetters(LookOf(look), on);
+        else if (!on)
             return;
-        if (button.Parent.Name == "Looks")
+        else if (button.Parent.Name == "Looks")
             look = button.Name;
         else
             view = button.Name;
@@ -94,6 +114,7 @@ public class Hybrid : Script
         var now = LookOf(look);
         var way = ShownWay(now);
         Style.Set(now.Style);
+        Style.SetAscii(InLetters(now));
         ShowWorld(now, way);
         ShowPlayer(now, way);
         ShowCamera(now, way);
@@ -192,8 +213,20 @@ public class Hybrid : Script
         button.SetComponent("UiIcon", new { color = on ? Ink : Pale });
     }
 
+    // It has an icon, its name, and for which worlds it is.
+    static void ShowAscii(Entity button, bool on, string world)
+    {
+        button.On = on;
+        button.SetComponent("UiPanel", new { color = on ? On : Off });
+        var color = on ? Ink : Pale;
+        button.Children[0].SetComponent("UiIcon", new { color });
+        button.Children[1].SetComponent("UiText", new { color });
+        button.Children[2].SetComponent("UiText", new { color, text = world });
+    }
+
     void ShowButtons(Look now, Way way)
     {
+        var ascii = InLetters(now);
         foreach (var row in Entity.Children)
         {
             if (row.Name == "Looks")
@@ -209,9 +242,13 @@ public class Hybrid : Script
                     button.Visible = Fits(WayOf(button.Name), now);
                 }
             }
-            else
+            else if (row.Name == "ASCII")
             {
-                row.Text = $"{now.Name}, {way.Name}";
+                ShowAscii(row, ascii, now.Flat ? "in 2D" : "in 3D");
+            }
+            else if (row.Name == "Chosen")
+            {
+                row.Text = $"{now.Name}{(ascii ? ", ASCII" : "")}, {way.Name}";
             }
         }
     }

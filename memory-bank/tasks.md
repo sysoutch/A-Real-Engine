@@ -280,7 +280,7 @@ tool.
 - [x] GAME-26 three.js: own shaders (`ShaderMaterial`, `onBeforeCompile`), translated from GLSL (Taskitty 257)
 - [x] GAME-19 Footprints and dust that fit the ground (`Footsteps`)
 - [x] GAME-20 Paths and roads as one object (`Pathway`, crate `real_paths`)
-- [x] GAME-27 The style ASCII for any game (`style.set("ascii")`)
+- [x] GAME-27 ASCII for any game, in every style (`style.set_ascii(true)`)
 - [x] GAME-18 Vehicles made from code: cars first, then a pirate ship, with settings and a seed, without ComfyUI
 
 ## 10. Shipping

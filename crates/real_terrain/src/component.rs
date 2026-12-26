@@ -141,9 +141,10 @@ fn show(world: &mut World) {
 
 /// Brings what is shown in line with the ground, seen from `eye`. Games do this
 /// by themselves, tools call it before they draw. Says whether some of it is
-/// left for the next time.
+/// left for the next time. Ground that is switched off is made too, so that nothing
+/// stops when it is switched on.
 pub fn refresh(world: &mut World, eye: Option<Vec3>) -> bool {
-    let mut all = world.query::<(Entity, &Terrain)>();
+    let mut all = world.query_filtered::<(Entity, &Terrain), Allow<Disabled>>();
     let all: Vec<(Entity, Terrain)> = all.iter(world).map(|(e, t)| (e, *t)).collect();
     forget_gone(world);
     let mut is_busy = false;
