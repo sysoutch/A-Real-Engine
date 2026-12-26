@@ -28,10 +28,12 @@ const MOST_ENTRIES: usize = 10_000;
 /// Bytes of one file. Music is the largest there is.
 const LARGEST_FILE: u64 = 24 * 1024 * 1024;
 
-/// The shelves of the library.
+/// What an entry is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Kind {
     Play,
+    /// Several files that make one whole feature of a game.
+    Systems,
     Things,
     Nature,
     Figures,
@@ -43,8 +45,9 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Play,
+        Self::Systems,
         Self::Things,
         Self::Nature,
         Self::Figures,
@@ -58,6 +61,7 @@ impl Kind {
     pub fn name(self) -> &'static str {
         match self {
             Self::Play => "Ready to play",
+            Self::Systems => "Systems",
             Self::Things => "Things",
             Self::Nature => "Nature",
             Self::Figures => "Figures",
@@ -74,6 +78,60 @@ impl Kind {
         Self::ALL.into_iter().find(|kind| {
             kind.name().eq_ignore_ascii_case(name) || format!("{kind:?}").eq_ignore_ascii_case(name)
         })
+    }
+}
+
+/// What people look at together. The kinds of models share a shelf, and each has
+/// a part of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Shelf {
+    #[default]
+    Everything,
+    Models,
+    Of(Kind),
+}
+
+impl Shelf {
+    /// In their order. The parts of a shelf come after it.
+    pub fn all() -> impl Iterator<Item = Self> {
+        let kinds = Kind::ALL.into_iter().flat_map(|kind| {
+            let models = (kind == Kind::Things).then_some(Self::Models);
+            models.into_iter().chain([Self::Of(kind)])
+        });
+        [Self::Everything].into_iter().chain(kinds)
+    }
+
+    /// Whether it is a part of the shelf with models.
+    pub fn is_part(self) -> bool {
+        let Self::Of(kind) = self else {
+            return false;
+        };
+        matches!(
+            kind,
+            Kind::Things | Kind::Nature | Kind::Figures | Kind::Vehicles
+        )
+    }
+
+    pub fn has(self, kind: Kind) -> bool {
+        match self {
+            Self::Everything => true,
+            Self::Models => Self::Of(kind).is_part(),
+            Self::Of(one) => one == kind,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Everything => "Everything",
+            Self::Models => "Models",
+            Self::Of(kind) => kind.name(),
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::all()
+            .find(|shelf| shelf.name().eq_ignore_ascii_case(name))
+            .or_else(|| Kind::from_name(name).map(Self::Of))
     }
 }
 
@@ -355,8 +413,8 @@ impl Index {
         Ok(all)
     }
 
-    /// What fits the words, the best first. All of a kind without any words.
-    pub fn search(&self, text: &str, kind: Option<Kind>) -> Vec<&Entry> {
+    /// What fits the words, the best first. All of a shelf without any words.
+    pub fn search(&self, text: &str, shelf: Shelf) -> Vec<&Entry> {
         let text = text.to_lowercase();
         let words: Vec<String> = text
             .split(|c: char| !c.is_alphanumeric())
@@ -366,11 +424,11 @@ impl Index {
                 _ => word.into(),
             })
             .collect();
-        let of_kind = |entry: &&Entry| kind.is_none_or(|kind| entry.card.kind == kind);
+        let is_there = |entry: &&Entry| shelf.has(entry.card.kind);
         let mut found: Vec<(usize, &Entry)> = self
             .entries
             .iter()
-            .filter(of_kind)
+            .filter(is_there)
             .map(|entry| (entry.points(&words), entry))
             .filter(|(points, _)| words.is_empty() || *points > 0)
             .collect();

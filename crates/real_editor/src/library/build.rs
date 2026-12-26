@@ -284,6 +284,7 @@ fn named(text: &str) -> Vec<String> {
 fn studio_color(kind: Kind) -> Vec4 {
     let [red, green, blue] = match kind {
         Kind::Play => [0.36, 0.42, 0.20],
+        Kind::Systems => [0.16, 0.24, 0.42],
         Kind::Things => [0.46, 0.34, 0.24],
         Kind::Nature => [0.24, 0.42, 0.36],
         Kind::Figures => [0.26, 0.36, 0.52],

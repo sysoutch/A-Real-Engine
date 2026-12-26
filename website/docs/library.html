@@ -77,10 +77,10 @@
 </aside>
 <main id="main"><article>
 <h1 id="the-library">The library</h1>
-<p>Free things for your game, right in the editor: doors that wait for their key, chests, trees, figures, cars, fire, materials, sounds and music. Everything in it may be used in games that you give away or sell, in every country. The tab is in all versions after 0.5.0.</p>
+<p>Free things for your game, right in the editor: doors that wait for their key, chests, a gun that melts rock, trees, figures, cars, fire, materials, sounds and music. Everything in it may be used in games that you give away or sell, in every country. The tab is in all versions after 0.5.0.</p>
 <figure style="max-width:960px"><a class="zoom" href="../img/docs/library.webp"><img src="../img/docs/library.webp" srcset="../img/docs/library-small.webp 1000w, ../img/docs/library.webp 1600w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1600" height="900" loading="lazy" alt="The editor with the Library tab and a camp made from it"></a><figcaption>Everything on this island comes from the library</figcaption></figure>
 <h2 id="put-something-into-your-game">Put something into your game</h2>
-<ol><li>Open the <strong>Library</strong> tab, next to <strong>Assets</strong>. The list is fetched when you open it, never before.</li><li>Choose a shelf, or search: <code>winter</code>, <code>trap</code>, <code>gold</code>.</li><li>Double-click a picture, or drag it to its place in the scene.</li></ol>
+<ol><li>Open the <strong>Library</strong> tab, next to <strong>Assets</strong>. The list is fetched when you open it, never before.</li><li>Choose a shelf, or search: <code>winter</code>, <code>trap</code>, <code>gold</code>. <strong>Models</strong> has things, nature, figures and vehicles.</li><li>Double-click a picture, or drag it to its place in the scene.</li></ol>
 <p>One click on a picture shows more about it: what it does, who made it, its license and its files. The triangle switches all pictures to low poly, to see how things look in that style. Sounds and songs have a play button.</p>
 <p>A thing brings everything it needs along. The locked door comes with its key, its script and its sounds. Materials, sounds and songs go into the project only, for you to use where you like: the button with the clipboard copies the name that a script needs.</p>
 <div class="listing"><div class="code-head"><span>Lua</span></div><pre tabindex="0"><code>audio.play(<span class="s">&quot;library/gem-sound/gem.wav&quot;</span>)</code></pre></div>
@@ -88,6 +88,13 @@
 <p>These work as soon as they are in the scene. They look for an object with the name <code>Player</code>; all presets have one. Another name can be set in the Inspector, below <strong>Scripts</strong>.</p>
 <figure style="max-width:960px"><a class="zoom" href="../img/docs/library-camp.webp"><img src="../img/docs/library-camp.webp" srcset="../img/docs/library-camp-small.webp 1000w, ../img/docs/library-camp.webp 1600w" sizes="(min-width: 1320px) 960px, (min-width: 1024px) 70vw, 94vw" width="1600" height="900" loading="lazy" alt="A camp with a door, a chest, a fire and people"></a><figcaption>The door stays shut until somebody takes the key</figcaption></figure>
 <div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">Thing</th><th scope="col">What it does</th><th scope="col">Good to know</th></tr></thead><tbody><tr><td>Locked door</td><td>Opens for the player</td><td>Stays shut while an object with the name in <code>key</code> is in the scene</td></tr><tr><td>Key, coin</td><td>Are gone when the player takes them</td><td>A text of the interface with the name <code>Coins</code> counts the coins</td></tr><tr><td>Treasure chest</td><td>Opens, and coins come out</td><td>Any other prefab can be in it</td></tr><tr><td>Moving platform, lift</td><td>Go back and forth</td><td><code>way</code> says how far, <code>ahead</code> lets several take turns</td></tr><tr><td>Crumbling stone</td><td>Falls when somebody steps on it, and comes back</td><td></td></tr><tr><td>Spring cushion</td><td>Throws up whoever steps on it</td><td></td></tr><tr><td>Spike trap</td><td>Comes out of the ground and goes back in</td><td>Calls <code>hurt(damage)</code> in the scripts of whoever it hits</td></tr><tr><td>Checkpoint</td><td>Lights up, and brings back who fell</td><td></td></tr><tr><td>Portal</td><td>Leads to another object or scene</td><td>Give <code>to</code> or <code>scene</code> a name</td></tr></tbody></table></div>
+<h2 id="systems">Systems</h2>
+<p>Whole features of a game, made of several files that work together. More of them will follow.</p>
+<h3 id="melt-gun">Melt Gun</h3>
+<p>A gun on a stand, with rocks to try it on. Walk to the stand to take the gun. Rock that it hits glows, runs down and gets holes that one can see and walk through.</p>
+<div class="table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th scope="col">To do</th><th scope="col">Mouse and keys</th><th scope="col">Gamepad</th><th scope="col">Fingers</th></tr></thead><tbody><tr><td>Fire</td><td>Left button</td><td>Right trigger</td><td>The round button</td></tr><tr><td>Choose heat beam, laser, plasma or thermite</td><td><code>1</code> to <code>4</code>, or <code>Q</code> for the next</td><td><code>Y</code></td><td>Touch its picture</td></tr></tbody></table></div>
+<ul><li>It works in games that look through the player's eyes and in those that see the player from behind or above, and changes when the view does. Seen from above, it shoots where the mouse is.</li><li>Give your own rocks and walls the component <strong>Meltable</strong>, and they melt too.</li><li>To start with the gun in the hand, put <code>gun.prefab.ron</code> from the folder <code>library/melt-gun</code> into the scene instead of the stand.</li><li>In the Inspector of the gun, below <strong>Scripts</strong>, choose what it starts with and whether it shows its crosshair and buttons.</li></ul>
+<p><a href="melting.html">Rock that melts</a> tells more about it.</p>
 <h2 id="what-is-yours">What is yours</h2>
 <p>The files are copied into the folder <code>library</code> of your project, one folder for each thing. Change them as you like. Adding the same thing again uses the files that are there, and never replaces what you changed. <strong>Undo</strong> takes the object out of the scene; the files stay.</p>
 <p>What you have seen once stays on the computer, so it can be added without a connection too.</p>
@@ -156,10 +163,8 @@
           <p class="label"><span class="icon storefront" aria-hidden="true"></span>Library</p>
           <ul>
             <li><a href="../library/?kind=play">Ready to play</a></li>
-            <li><a href="../library/?kind=things">Things</a></li>
-            <li><a href="../library/?kind=nature">Nature</a></li>
-            <li><a href="../library/?kind=figures">Figures</a></li>
-            <li><a href="../library/?kind=vehicles">Vehicles</a></li>
+            <li><a href="../library/?kind=systems">Systems</a></li>
+            <li><a href="../library/?kind=models">Models</a></li>
             <li><a href="../library/?kind=effects">Effects</a></li>
             <li><a href="../library/?kind=materials">Materials</a></li>
             <li><a href="../library/?kind=sounds">Sounds</a></li>

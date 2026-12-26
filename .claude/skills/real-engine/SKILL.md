@@ -132,9 +132,11 @@ written as in a scene file, which is RON:
 ## The library: look there first
 
 Before you build something common yourself, call `library_search` with one or two words (`door`, `winter`, `coin`) or a
-`kind`. There are finished props, plants, figures, vehicles, effects, materials, sounds and songs, and under `Ready to play`
+`kind`. There are finished models (`Models`, or only its parts `Things`, `Nature`, `Figures` and `Vehicles`), effects, materials, sounds and songs, and under `Ready to play`
 things that already work: `locked-door`, `key`, `coin`, `treasure-chest`, `moving-platform`, `lift`, `crumbling-stone`,
-`spring`, `spike-trap`, `checkpoint`, `portal`. All of it may be used in games that are sold.
+`spring`, `spike-trap`, `checkpoint`, `portal`. Under `Systems` are whole features of several files:
+`melt-gun` is a stand from which the player takes a gun that melts rock in four ways, with crosshair, buttons for fingers and both
+camera views. `library/melt-gun/gun.prefab.ron` is the gun alone, for a player who has it from the start. All of it may be used in games that are sold.
 
 - `library_add` with the `entry` and a `position` copies the files into `library/<entry>/` and puts the thing there, with all it
   needs. Its answer names the files and the new object. Materials, sounds and songs only come into the project: use the name from the answer.

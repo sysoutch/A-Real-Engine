@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 
-use super::entry::{is_path, is_welcome};
+use super::entry::{is_path, is_welcome, Shelf};
 use super::*;
 use crate::pictures::Robot;
 use crate::templates::{Game, Kind as Dimension, Recipe};
@@ -257,4 +257,18 @@ fn wait_for<T: Send + 'static>(job: &fetch::Job<T>) -> Result<T, String> {
         }
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
+}
+
+/// Every kind is on one shelf, and those of models also on the one they share.
+#[test]
+fn models_share_a_shelf() {
+    for kind in Kind::ALL {
+        let on: Vec<Shelf> = Shelf::all().filter(|shelf| shelf.has(kind)).collect();
+        let shared = Shelf::Of(kind).is_part();
+        assert_eq!(on.len(), if shared { 3 } else { 2 }, "{kind:?}");
+        assert_eq!(on.contains(&Shelf::Models), shared);
+    }
+    assert_eq!(Shelf::from_name("models"), Some(Shelf::Models));
+    assert_eq!(Shelf::from_name("play"), Some(Shelf::Of(Kind::Play)));
+    assert_eq!(Shelf::from_name("zebras"), None);
 }

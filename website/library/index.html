@@ -57,6 +57,7 @@
 </div>
 <div class="library-bar"><form role="search"><span class="icon search" aria-hidden="true"></span><input type="search" placeholder="Search the library" aria-label="Search the library" autocomplete="off" spellcheck="false"></form></div>
 <div class="kinds" role="group" aria-label="Kinds"></div>
+<div class="kinds parts" role="group" hidden></div>
 <p class="library-status" role="status"></p>
 <div class="shelves">
 <section><h2>Ready to play</h2><ul>
@@ -72,7 +73,10 @@
 <li id="spring"><span class="name">Spring cushion</span><p>Throws whoever steps on it high into the air. Set the speed.</p></li>
 <li id="treasure-chest"><span class="name">Treasure chest</span><p>Opens once when the player comes near, and coins come out. Any other prefab can be in it.</p></li>
 </ul></section>
-<section><h2>Things</h2><ul>
+<section><h2>Systems</h2><ul>
+<li id="melt-gun"><span class="name">Melt Gun</span><p>Rock glows, runs down and gets holes to walk through. Take the gun from its stand: heat beam, laser, plasma or thermite. Works in both camera views, with mouse, gamepad and fingers.</p></li>
+</ul></section>
+<section><h2>Models</h2><h3>Things</h3><ul>
 <li id="barrel"><span class="name">Barrel</span><p>Wood with iron hoops.</p></li>
 <li id="campfire"><span class="name">Campfire</span><p>Logs in a ring of stones, with flames, sparks and a light that flickers.</p></li>
 <li id="chest"><span class="name">Chest</span><p>A chest with a round lid, without a script. To open it, set `open`.</p></li>
@@ -94,8 +98,8 @@
 <li id="torch"><span class="name">Torch</span><p>Burns and lights up what is around.</p></li>
 <li id="water-barrel"><span class="name">Water barrel</span><p>An open barrel, full of water.</p></li>
 <li id="window"><span class="name">Window with flowers</span><p>Shutters, a small roof and flowers.</p></li>
-</ul></section>
-<section><h2>Nature</h2><ul>
+</ul>
+<h3>Nature</h3><ul>
 <li id="autumn-tree"><span class="name">Autumn tree</span><p>Orange leaves.</p></li>
 <li id="bare-tree"><span class="name">Bare tree</span><p>An old trunk without a leaf.</p></li>
 <li id="bush"><span class="name">Bush</span><p>Leaves from the ground up.</p></li>
@@ -110,8 +114,8 @@
 <li id="rocks"><span class="name">Group of rocks</span><p>Large and small ones, ready to fill a corner.</p></li>
 <li id="snowy-fir"><span class="name">Snowy fir</span><p>Snow lies on its boughs.</p></li>
 <li id="tree"><span class="name">Tree</span><p>A round crown of leaves.</p></li>
-</ul></section>
-<section><h2>Figures</h2><ul>
+</ul>
+<h3>Figures</h3><ul>
 <li id="child"><span class="name">Child</span><p>Curly hair and a scarf. Knows how to walk, run, jump, wave, swim and climb.</p></li>
 <li id="courier"><span class="name">Courier</span><p>A cap, a blue jacket and a full bag. Knows how to walk, run, jump, wave, swim and climb.</p></li>
 <li id="crab"><span class="name">Crab</span><p>Walks and snaps with its claws.</p></li>
@@ -123,8 +127,8 @@
 <li id="smith"><span class="name">Smith</span><p>Strong arms and a red shirt. Knows how to walk, run, jump, wave, swim and climb.</p></li>
 <li id="spiky-ball"><span class="name">Spiky ball</span><p>Hides behind an iron mask. Good for chasing the player.</p></li>
 <li id="wizard"><span class="name">Wizard</span><p>Long hair and a pointed hat. Knows how to walk, run, jump, wave, swim and climb.</p></li>
-</ul></section>
-<section><h2>Vehicles</h2><ul>
+</ul>
+<h3>Vehicles</h3><ul>
 <li id="airplane"><span class="name">Airplane</span><p>For the first lessons in the air.</p></li>
 <li id="biplane"><span class="name">Biplane</span><p>Two wings above each other.</p></li>
 <li id="go-kart"><span class="name">Go-kart</span><p>Open, with free wheels.</p></li>
@@ -252,10 +256,8 @@
           <p class="label"><span class="icon storefront" aria-hidden="true"></span>Library</p>
           <ul>
             <li><a href="../library/?kind=play">Ready to play</a></li>
-            <li><a href="../library/?kind=things">Things</a></li>
-            <li><a href="../library/?kind=nature">Nature</a></li>
-            <li><a href="../library/?kind=figures">Figures</a></li>
-            <li><a href="../library/?kind=vehicles">Vehicles</a></li>
+            <li><a href="../library/?kind=systems">Systems</a></li>
+            <li><a href="../library/?kind=models">Models</a></li>
             <li><a href="../library/?kind=effects">Effects</a></li>
             <li><a href="../library/?kind=materials">Materials</a></li>
             <li><a href="../library/?kind=sounds">Sounds</a></li>

@@ -292,7 +292,7 @@ impl Workspace {
                         Shown::Theme => continue,
                     };
                     let here = self.parts.shown == shown && self.parts.search.is_empty();
-                    let row = tree_row(ui, icon, color, name, &count, here);
+                    let row = tree_row(ui, 0.0, icon, color, name, &count, here);
                     self.spots.push((format!("parts {name}"), row.rect));
                     if row.clicked() {
                         self.parts.shown = shown;
@@ -620,6 +620,7 @@ fn font_field(ui: &mut Ui, id: &str, none: &str, names: &[String], font: &mut Op
 
 pub fn tree_row(
     ui: &mut Ui,
+    inset: f32,
     icon: &str,
     color: Color32,
     name: &str,
@@ -635,7 +636,7 @@ pub fn tree_row(
         painter.rect_filled(rect, 0.0, CARD);
     }
     let left = egui::Align2::LEFT_CENTER;
-    let at = rect.left_center() + vec2(12.0, 0.0);
+    let at = rect.left_center() + vec2(12.0 + inset, 0.0);
     painter.text(at, left, icon, solid(16.0), color);
     let at = at + vec2(24.0, 0.0);
     painter.text(at, left, name, font(BODY), TEXT);

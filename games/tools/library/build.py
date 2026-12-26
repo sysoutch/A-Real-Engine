@@ -233,6 +233,52 @@ def ready():
           })
 
 
+# ---------------------------------------------------------------- systems
+
+GLASS = "(0.02, 0.03, 0.05, 0.55)"
+# The ways of the gun, as in scripts/melt_gun.lua: icon and color.
+WAYS = [("fire", (0.4, 0.7, 1, 1)), ("line-segment", (1, 0.28, 0.22, 1)), ("atom", (0.62, 0.45, 1, 1)), ("bomb", (1, 0.6, 0.2, 1))]
+
+
+def melt_gun():
+    def rock(name, at, turn, size):
+        return part(name, at=at, turn=around_y(turn), scale=size, MeshRenderer=mesh("rock", "rock"), MeshCollider="()", Meltable="()")
+
+    screen = [part("Melt Gun screen", UiElement="(fill: (1, 1))"),
+              part("Crosshair", 0, UiElement="(anchor: Center)", UiIcon='(name: "plus", size: 22, outline: 2)'),
+              part("Way", 0, UiElement="(anchor: Bottom, position: (0, -84))", UiText='(text: "Heat beam", size: 20, outline: 2)'),
+              part("Ways", 0, UiElement="(anchor: Bottom, position: (0, -16))", UiList="(direction: Right, gap: 8)")]
+    for index, (icon, color) in enumerate(WAYS):
+        color = f"({', '.join(map(str, color))})"
+        screen.append(part(f"Way {index + 1}", 3, UiElement="(size: (60, 60))",
+                           UiPanel=f"(color: {GLASS}, corner: 16, border: 2, border_color: {color})",
+                           UiIcon=f'(name: "{icon}", filled: true, size: 28, color: {color})', UiButton="(keyboard: false)"))
+        screen.append(part("Key", len(screen) - 1, UiElement="(anchor: TopLeft, position: (7, 3))",
+                           UiText=f'(text: "{index + 1}", size: 13, color: (0.75, 0.8, 0.88, 1))'))
+    touch = len(screen)
+    screen += [part("Touch", 0, UiElement="(fill: (1, 1), visible: false)"),
+               part("Melt fire", touch, UiElement="(anchor: Right, position: (-28, 0), size: (112, 112))",
+                    UiPanel=f"(color: {GLASS}, corner: 56)", UiIcon='(name: "fire", filled: true, size: 50)', UiButton="(keyboard: false)")]
+    entry("melt-gun", "Systems", "Melt Gun",
+          "Rock glows, runs down and gets holes to walk through. Take the gun from its stand: heat beam, laser, plasma or thermite. "
+          "Works in both camera views, with mouse, gamepad and fingers.",
+          ["gun", "weapon", "melt", "laser", "plasma", "destruction", "shooter", "rock"], "melt-gun.prefab.ron", {
+              "melt-gun.prefab.ron": prefab(
+                  part("Melt Gun", Collider=sensor((1.9, 2.4, 1.9), (0, 1.2, 0)), Scripts=script("melt-gun", "stand")),
+                  part("Stand", Prop="(kind: Block, size: (0.8, 0.85, 0.8), body: Stone, top: Slabs, moss: 0.2)"),
+                  part("Shown gun", at=(0, 1.35, 0), turn=around_y(-60), scale=(3.2, 3.2, 3.2), MeshRenderer=mesh("heat beam", "heat beam")),
+                  part("Glow", at=(0, 1.7, -0.4), PointLight="(color: (0.4, 0.7, 1), intensity: 5, range: 4)"),
+                  rock("Large rock", (-1.35, -0.08, 1.3), 20, (2.0, 2.1, 1.9)),
+                  rock("Rock", (1.35, -0.06, 0.9), 130, (1.3, 1.25, 1.3))),
+              "gun.prefab.ron": prefab(
+                  part("Melt Gun in hand", MeshRenderer=mesh("heat beam", "heat beam"), MeltWeapon="()", Scripts=script("melt-gun", "gun"))),
+              "screen.prefab.ron": prefab(*screen),
+              "stand.lua": HERE / "scripts/melt_stand.lua",
+              "gun.lua": HERE / "scripts/melt_gun.lua",
+              "taken.wav": SOUNDS / "light.wav",
+          })
+
+
 # ---------------------------------------------------------------- things
 
 
@@ -559,7 +605,7 @@ def about_text(kind, name, about, tags, main, needs):
 def main(folder):
     if not (folder / "LICENSE-CC0.txt").exists():
         sys.exit(f"{folder} is not the repository of the assets")
-    for make in (ready, things, nature, figures, vehicles, effects, materials, heard):
+    for make in (ready, melt_gun, things, nature, figures, vehicles, effects, materials, heard):
         make()
     for id, (kind, name, about, tags, main_file, files, needs) in ENTRIES.items():
         home = folder / "entries" / id

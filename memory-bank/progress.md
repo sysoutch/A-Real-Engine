@@ -5,6 +5,13 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-26
 
+- The library has a shelf **Models**, and things, nature, figures and vehicles are its parts (Taskitty 271, LIB-11): on the website, in the foot, in the editor and for assistants.
+  The files of the entries still name one of the parts, so nothing online had to change. `Shelf` in `library/entry.rs`, `GROUPS` in `js/library.js`, `LIBRARY_KINDS` in `update.mjs`.
+- The library has a shelf **Systems** for whole features, and the Melt Gun is the first on it (Taskitty 270, LIB-9): a stand, a gun with four ways to melt, crosshair, buttons
+  for fingers. It holds itself in front of the eyes or in the hand of the figure, whatever the view is. `cargo run -p real_editor -- --shot <folder> "library-systems <its
+  folder>"` plays it in two presets. Found on the way: `on_leave` came for things that were destroyed, and every script that asked for their name failed. It does not come any more.
+  The entry is online; a website that does not know the shelf yet leaves it out.
+  Checked: both views, all four ways, mouse, fingers on a wide and a high screen. Not checked: a real gamepad, a real phone, the sounds, 2D (it is for 3D only).
 - The guide "Scripts from Unity" is gone (Taskitty 268): the owner does not want a page about another engine. The C# guide has a short part about bringing scripts along, the old
   address leads there, and the list of what works is in `scripts-from-unity.md`. The scripts still run as before.
 - The asset library (Taskitty 207 to 212, LIB-2 to LIB-7). The tab **Library** beside Assets (`crates/real_editor/src/library`) reads the list from assets.arealengine.com,

@@ -94,7 +94,7 @@ cargo fmt --check
   their place, and all of them under a moving lamp), and `sprites` for the states of the window.
 - The asset library lies in the repository A-Real-Engine-Assets next to this one. `python games/tools/library/build.py <its folder>` writes our entries,
   `cargo run -p real_editor -- --library <its folder> [ids]` checks them, takes their pictures and writes the list; then `update.mjs`. Its commits need the noreply
-  address of GitHub. Pictures of the tab: `cargo run -p real_editor -- --shot <folder> "library <its folder>"`, and `"library-camp <its folder>"` for the pictures of the website.
+  address of GitHub. Pictures of the tab: `cargo run -p real_editor -- --shot <folder> "library <its folder>"`, and `"library-camp <its folder>"` for the pictures of the website. `"library-systems <its folder>"` plays the systems in new projects.
   The server gets it from GitHub every hour (`website/tools/fetch_library.sh`, installed by `assets_setup.ps1`).
 - Every ready-made interface part in every state and theme:
   `cargo run -p real_demos --example interface_parts -- --tour <folder> 390x844

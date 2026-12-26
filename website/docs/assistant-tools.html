@@ -214,7 +214,7 @@
 <ul><li><code>agent</code>: For a figure of its size: a number or a name. That of the first agent if left out.</li><li><code>from</code>, needed: An object, by number or name, or a place [x, y, z].</li><li><code>to</code>, needed: An object, by number or name, or a place [x, y, z].</li></ul>
 <h2 id="library-search">library_search</h2>
 <p>Looks into the free asset library of the engine: things that work at once (doors with keys, coins, moving platforms, traps, checkpoints), props, plants, figures, vehicles, effects, materials, sounds and music. Look here before making something common yourself. All of it may be used in games that are sold. Shows what it found in the Library tab.</p>
-<ul><li><code>kind</code>: Ready to play, Things, Nature, Figures, Vehicles, Effects, Materials, Sounds or Music.</li><li><code>text</code>: One or a few words, such as door or winter. All of a kind if left out.</li></ul>
+<ul><li><code>kind</code>: Ready to play, Systems, Models, Effects, Materials, Sounds or Music. Models has the parts Things, Nature, Figures and Vehicles, which can be asked for alone.</li><li><code>text</code>: One or a few words, such as door or winter. All of a kind if left out.</li></ul>
 <h2 id="library-add">library_add</h2>
 <p>Adds something from the asset library to the project, with everything it needs, into the folder library/&lt;entry&gt;, and puts it into the scene. Materials, sounds and music only come into the project: use them by the name in the answer. Files that are there already are never replaced. Undo takes the object away again.</p>
 <ul><li><code>entry</code>, needed: The name from library_search, such as locked-door.</li><li><code>place</code>: false adds only the files.</li><li><code>position</code>: Where it stands, [x, y, z]. In front of the camera if left out.</li></ul>
@@ -381,10 +381,8 @@
           <p class="label"><span class="icon storefront" aria-hidden="true"></span>Library</p>
           <ul>
             <li><a href="../library/?kind=play">Ready to play</a></li>
-            <li><a href="../library/?kind=things">Things</a></li>
-            <li><a href="../library/?kind=nature">Nature</a></li>
-            <li><a href="../library/?kind=figures">Figures</a></li>
-            <li><a href="../library/?kind=vehicles">Vehicles</a></li>
+            <li><a href="../library/?kind=systems">Systems</a></li>
+            <li><a href="../library/?kind=models">Models</a></li>
             <li><a href="../library/?kind=effects">Effects</a></li>
             <li><a href="../library/?kind=materials">Materials</a></li>
             <li><a href="../library/?kind=sounds">Sounds</a></li>

@@ -1,6 +1,6 @@
 # The library
 
-Free things for your game, right in the editor: doors that wait for their key, chests,
+Free things for your game, right in the editor: doors that wait for their key, chests, a gun that melts rock,
 trees, figures, cars, fire, materials, sounds and music. Everything in it may be used in
 games that you give away or sell, in every country. The tab is in all versions after 0.5.0.
 
@@ -9,7 +9,7 @@ games that you give away or sell, in every country. The tab is in all versions a
 ## Put something into your game
 
 1. Open the **Library** tab, next to **Assets**. The list is fetched when you open it, never before.
-2. Choose a shelf, or search: `winter`, `trap`, `gold`.
+2. Choose a shelf, or search: `winter`, `trap`, `gold`. **Models** has things, nature, figures and vehicles.
 3. Double-click a picture, or drag it to its place in the scene.
 
 One click on a picture shows more about it: what it does, who made it, its license and its files.
@@ -42,6 +42,29 @@ all presets have one. Another name can be set in the Inspector, below **Scripts*
 | Spike trap | Comes out of the ground and goes back in | Calls `hurt(damage)` in the scripts of whoever it hits |
 | Checkpoint | Lights up, and brings back who fell | |
 | Portal | Leads to another object or scene | Give `to` or `scene` a name |
+
+## Systems
+
+Whole features of a game, made of several files that work together. More of them will follow.
+
+### Melt Gun
+
+A gun on a stand, with rocks to try it on. Walk to the stand to take the gun. Rock that it hits glows,
+runs down and gets holes that one can see and walk through.
+
+| To do | Mouse and keys | Gamepad | Fingers |
+| --- | --- | --- | --- |
+| Fire | Left button | Right trigger | The round button |
+| Choose heat beam, laser, plasma or thermite | `1` to `4`, or `Q` for the next | `Y` | Touch its picture |
+
+- It works in games that look through the player's eyes and in those that see the player from behind or
+  above, and changes when the view does. Seen from above, it shoots where the mouse is.
+- Give your own rocks and walls the component **Meltable**, and they melt too.
+- To start with the gun in the hand, put `gun.prefab.ron` from the folder `library/melt-gun` into the scene
+  instead of the stand.
+- In the Inspector of the gun, below **Scripts**, choose what it starts with and whether it shows its crosshair and buttons.
+
+[Rock that melts](melting.md) tells more about it.
 
 ## What is yours
 

@@ -47,7 +47,7 @@ return Player
 | `update(dt)` | Every frame |
 | `fixed_update(dt)` | 60 times a second, before each physics step. Move physics objects here |
 | `on_touch(other)` | Something started touching this object, or entered its sensor |
-| `on_leave(other)` | It stopped touching |
+| `on_leave(other)` | It stopped touching. Not called for something that was destroyed |
 | `on_arrive()` | It came to the goal of [`walk_to`](walking.md), or to what its NavAgent follows |
 | `on_click(button)` | A button of the interface was pressed: this object, or one inside of it |
 | `on_animation_end(name)` | An animation that does not repeat is over, here or on something that belongs to this object |

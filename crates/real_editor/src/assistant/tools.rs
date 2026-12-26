@@ -458,7 +458,7 @@ pub(super) const TOOLS: &[Tool] = &[
         about: "Looks into the free asset library of the engine: things that work at once (doors with keys, coins, moving platforms, traps, checkpoints), props, plants, figures, vehicles, effects, materials, sounds and music. Look here before making something common yourself. All of it may be used in games that are sold. Shows what it found in the Library tab.",
         input: r#""properties": {
             "text": {"type": "string", "description": "One or a few words, such as door or winter. All of a kind if left out."},
-            "kind": {"type": "string", "description": "Ready to play, Things, Nature, Figures, Vehicles, Effects, Materials, Sounds or Music."}
+            "kind": {"type": "string", "description": "Ready to play, Systems, Models, Effects, Materials, Sounds or Music. Models has the parts Things, Nature, Figures and Vehicles, which can be asked for alone."}
         }"#,
         run: library::search,
     },

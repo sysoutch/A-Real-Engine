@@ -6,7 +6,7 @@ use egui::{
 };
 use real_runtime::AssetKind;
 
-use super::entry::{is_code, Entry, Kind};
+use super::entry::{is_code, Entry, Kind, Shelf};
 use super::Place;
 use crate::icons;
 use crate::theme::*;
@@ -14,6 +14,8 @@ use crate::widgets::{self, Tool};
 use crate::workspace::Workspace;
 
 const SHELVES: f32 = 172.0;
+/// How far the parts of a shelf are moved in.
+const PART: f32 = 18.0;
 /// From these widths on, there is room for the shelves and for the details.
 const WITH_SHELVES: f32 = 700.0;
 const WITH_DETAILS: f32 = 560.0;
@@ -37,8 +39,7 @@ pub struct DraggedEntry(pub String);
 
 /// What the panel shows.
 pub struct Shown {
-    /// `None` for all shelves.
-    pub kind: Option<Kind>,
+    pub shelf: Shelf,
     pub search: String,
     pub picked: Option<String>,
     /// How wide the pictures are.
@@ -50,7 +51,7 @@ pub struct Shown {
 impl Default for Shown {
     fn default() -> Self {
         Self {
-            kind: None,
+            shelf: Shelf::Everything,
             search: String::new(),
             picked: None,
             size: 144.0,
@@ -59,12 +60,15 @@ impl Default for Shown {
     }
 }
 
-fn of_kind(kind: Option<Kind>) -> (&'static str, Color32, &'static str) {
-    let Some(kind) = kind else {
-        return (icons::SQUARES_FOUR, GREEN, "Everything");
+fn sign(shelf: Shelf) -> (&'static str, Color32) {
+    let kind = match shelf {
+        Shelf::Everything => return (icons::SQUARES_FOUR, GREEN),
+        Shelf::Models => return (icons::CUBE, CYAN),
+        Shelf::Of(kind) => kind,
     };
-    let (icon, color) = match kind {
+    match kind {
         Kind::Play => (icons::PUZZLE_PIECE, LIME),
+        Kind::Systems => (icons::STACK, BLUE),
         Kind::Things => (icons::TREASURE_CHEST, APRICOT),
         Kind::Nature => (icons::TREE, GREEN),
         Kind::Figures => (icons::PERSON, BLUE),
@@ -73,8 +77,7 @@ fn of_kind(kind: Option<Kind>) -> (&'static str, Color32, &'static str) {
         Kind::Materials => (icons::PALETTE, PINK),
         Kind::Sounds => (icons::SPEAKER_HIGH, PURPLE),
         Kind::Music => (icons::MUSIC_NOTES, PURPLE),
-    };
-    (icon, color, kind.name())
+    }
 }
 
 fn is_heard(entry: &Entry) -> bool {
@@ -146,14 +149,21 @@ impl Workspace {
         ui.spacing_mut().item_spacing.x = 5.0;
         let width = ui.available_width();
         if width < WITH_SHELVES {
-            let (icon, color, name) = of_kind(self.library.shown.kind);
+            let shelf = self.library.shown.shelf;
+            let ((icon, color), name) = (sign(shelf), shelf.name());
             let pick = Tool::new(icon, "What is shown").text(name).color(color);
             let button = pick.raised().arrow().menu(ui, |ui| {
                 ui.set_min_width(170.0);
-                for kind in std::iter::once(None).chain(Kind::ALL.map(Some)) {
-                    let (icon, color, name) = of_kind(kind);
-                    if widgets::entry(ui, icon, color, name) {
-                        self.show_shelf(kind);
+                for shelf in Shelf::all() {
+                    let (icon, color) = sign(shelf);
+                    let clicked = ui.horizontal(|ui| {
+                        if shelf.is_part() {
+                            ui.add_space(PART);
+                        }
+                        widgets::entry(ui, icon, color, shelf.name())
+                    });
+                    if clicked.inner {
+                        self.show_shelf(shelf);
                     }
                 }
             });
@@ -196,9 +206,9 @@ impl Workspace {
         });
     }
 
-    fn show_shelf(&mut self, kind: Option<Kind>) {
+    fn show_shelf(&mut self, shelf: Shelf) {
         let shown = &mut self.library.shown;
-        shown.kind = kind;
+        shown.shelf = shelf;
         shown.search.clear();
         shown.picked = None;
     }
@@ -208,14 +218,17 @@ impl Workspace {
         let area = egui::ScrollArea::vertical().id_salt("shelves");
         area.auto_shrink(false).show(ui, |ui| {
             ui.add_space(4.0);
-            for kind in std::iter::once(None).chain(Kind::ALL.map(Some)) {
-                let (icon, color, name) = of_kind(kind);
+            let open = self.library.shown.shelf;
+            let open = open == Shelf::Models || open.is_part();
+            for shelf in Shelf::all().filter(|shelf| open || !shelf.is_part()) {
+                let ((icon, color), name) = (sign(shelf), shelf.name());
                 let shown = &self.library.shown;
-                let here = shown.kind == kind && shown.search.is_empty();
-                let row = crate::parts::tree_row(ui, icon, color, name, "", here);
+                let here = shown.shelf == shelf && shown.search.is_empty();
+                let inset = if shelf.is_part() { PART } else { 0.0 };
+                let row = crate::parts::tree_row(ui, inset, icon, color, name, "", here);
                 self.spots.push((format!("shelf {name}"), row.rect));
                 if row.clicked() {
-                    self.show_shelf(kind);
+                    self.show_shelf(shelf);
                 }
             }
         });
@@ -235,8 +248,11 @@ impl Workspace {
         };
         let shown = &self.library.shown;
         let search = shown.search.trim();
-        let kind = shown.kind.filter(|_| search.is_empty());
-        let found: Vec<Entry> = index.search(search, kind).into_iter().cloned().collect();
+        let shelf = match search.is_empty() {
+            true => shown.shelf,
+            false => Shelf::Everything,
+        };
+        let found: Vec<Entry> = index.search(search, shelf).into_iter().cloned().collect();
         if found.is_empty() {
             let words = match search.is_empty() {
                 true => "Nothing on this shelf yet.",
@@ -250,7 +266,7 @@ impl Workspace {
         let room = ui.available_width() - 10.0;
         let columns = ((room + GAP_BETWEEN) / (width + GAP_BETWEEN)) as usize;
         let columns = columns.max(1);
-        let area = egui::ScrollArea::vertical().id_salt(("library", kind));
+        let area = egui::ScrollArea::vertical().id_salt(("library", shelf));
         area.auto_shrink(false).show(ui, |ui| {
             ui.add_space(8.0);
             ui.spacing_mut().item_spacing = vec2(GAP_BETWEEN, GAP_BETWEEN);
@@ -324,7 +340,7 @@ impl Workspace {
             let done = line.with_max_x(line.left() + line.width() * part.max(0.05));
             painter.rect_filled(done, 2.0, ACCENT);
         }
-        let (icon, color, _) = of_kind(Some(entry.card.kind));
+        let (icon, color) = sign(Shelf::Of(entry.card.kind));
         let line = pos2(rect.left() + 9.0, rect.bottom() - NAME * 0.5);
         painter.text(line, Align2::LEFT_CENTER, icon, solid(16.0), color);
         let words = widgets::line(ui, &entry.card.name, font(12.5), rect.width() - 38.0);
@@ -348,7 +364,7 @@ impl Workspace {
         }
         let painter = ui.painter();
         painter.rect_filled(place, 4.0, INPUT);
-        let (icon, color, _) = of_kind(Some(entry.card.kind));
+        let (icon, color) = sign(Shelf::Of(entry.card.kind));
         if entry.pictures.is_empty() {
             // Sounds show a wave of their own, always the same for each.
             wave(ui, place, &entry.id, color, self.library.is_heard(entry));
@@ -372,7 +388,7 @@ impl Workspace {
                 painter.image(texture, rect, WHOLE, Color32::WHITE);
             }
             None => {
-                let (icon, color, _) = of_kind(Some(entry.card.kind));
+                let (icon, color) = sign(Shelf::Of(entry.card.kind));
                 let middle = Align2::CENTER_CENTER;
                 painter.text(rect.center(), middle, icon, solid(30.0), color);
             }

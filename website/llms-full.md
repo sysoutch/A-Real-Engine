@@ -810,7 +810,7 @@ Asks for the way between two places: whether there is one, how long it is and ar
 
 Looks into the free asset library of the engine: things that work at once (doors with keys, coins, moving platforms, traps, checkpoints), props, plants, figures, vehicles, effects, materials, sounds and music. Look here before making something common yourself. All of it may be used in games that are sold. Shows what it found in the Library tab.
 
-- `kind`: Ready to play, Things, Nature, Figures, Vehicles, Effects, Materials, Sounds or Music.
+- `kind`: Ready to play, Systems, Models, Effects, Materials, Sounds or Music. Models has the parts Things, Nature, Figures and Vehicles, which can be asked for alone.
 - `text`: One or a few words, such as door or winter. All of a kind if left out.
 
 ## library_add
@@ -1373,7 +1373,7 @@ return Player
 | `update(dt)` | Every frame |
 | `fixed_update(dt)` | 60 times a second, before each physics step. Move physics objects here |
 | `on_touch(other)` | Something started touching this object, or entered its sensor |
-| `on_leave(other)` | It stopped touching |
+| `on_leave(other)` | It stopped touching. Not called for something that was destroyed |
 | `on_arrive()` | It came to the goal of [`walk_to`](https://arealengine.com/docs/walking.md), or to what its NavAgent follows |
 | `on_click(button)` | A button of the interface was pressed: this object, or one inside of it |
 | `on_animation_end(name)` | An animation that does not repeat is over, here or on something that belongs to this object |
@@ -4008,7 +4008,7 @@ refused, so export them without compression.
 
 # The library
 
-Free things for your game, right in the editor: doors that wait for their key, chests,
+Free things for your game, right in the editor: doors that wait for their key, chests, a gun that melts rock,
 trees, figures, cars, fire, materials, sounds and music. Everything in it may be used in
 games that you give away or sell, in every country. The tab is in all versions after 0.5.0.
 
@@ -4017,7 +4017,7 @@ games that you give away or sell, in every country. The tab is in all versions a
 ## Put something into your game
 
 1. Open the **Library** tab, next to **Assets**. The list is fetched when you open it, never before.
-2. Choose a shelf, or search: `winter`, `trap`, `gold`.
+2. Choose a shelf, or search: `winter`, `trap`, `gold`. **Models** has things, nature, figures and vehicles.
 3. Double-click a picture, or drag it to its place in the scene.
 
 One click on a picture shows more about it: what it does, who made it, its license and its files.
@@ -4050,6 +4050,29 @@ all presets have one. Another name can be set in the Inspector, below **Scripts*
 | Spike trap | Comes out of the ground and goes back in | Calls `hurt(damage)` in the scripts of whoever it hits |
 | Checkpoint | Lights up, and brings back who fell | |
 | Portal | Leads to another object or scene | Give `to` or `scene` a name |
+
+## Systems
+
+Whole features of a game, made of several files that work together. More of them will follow.
+
+### Melt Gun
+
+A gun on a stand, with rocks to try it on. Walk to the stand to take the gun. Rock that it hits glows,
+runs down and gets holes that one can see and walk through.
+
+| To do | Mouse and keys | Gamepad | Fingers |
+| --- | --- | --- | --- |
+| Fire | Left button | Right trigger | The round button |
+| Choose heat beam, laser, plasma or thermite | `1` to `4`, or `Q` for the next | `Y` | Touch its picture |
+
+- It works in games that look through the player's eyes and in those that see the player from behind or
+  above, and changes when the view does. Seen from above, it shoots where the mouse is.
+- Give your own rocks and walls the component **Meltable**, and they melt too.
+- To start with the gun in the hand, put `gun.prefab.ron` from the folder `library/melt-gun` into the scene
+  instead of the stand.
+- In the Inspector of the gun, below **Scripts**, choose what it starts with and whether it shows its crosshair and buttons.
+
+[Rock that melts](https://arealengine.com/docs/melting.md) tells more about it.
 
 ## What is yours
 

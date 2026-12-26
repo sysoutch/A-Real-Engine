@@ -324,6 +324,9 @@ The plan is in `asset-library.md`.
 - [x] LIB-5 About 60 entries
 - [x] LIB-6 Website of the library, guide (left out: links that open the editor)
 - [x] LIB-7 Repository, server and address (the owner still has to deploy and run `assets_setup.ps1`)
+- [x] LIB-9 A shelf for complete systems, with the Melt Gun as the first one
+- [x] LIB-11 One shelf for models, with things, nature, figures and vehicles as its parts
+- [ ] LIB-10 More systems, each one tried in the presets: ask the owner which come next
 - [ ] LIB-8 Entries by others through pull requests
 
 ## Later, if a game needs it

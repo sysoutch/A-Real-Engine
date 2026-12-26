@@ -8,7 +8,7 @@ use egui::Pos2;
 use super::Robot;
 use crate::camera::Ray;
 use crate::document::Id;
-use crate::library::{Kind, Place};
+use crate::library::{Kind, Place, Shelf};
 use crate::templates::{Game, Kind as Dimension, Recipe};
 use crate::workspace::Tab;
 use real_engine::prelude::*;
@@ -36,17 +36,28 @@ pub fn tour(robot: &mut Robot, shop: &Path, folder: &Path) -> Result<(), String>
     for size in SIZES {
         robot.size = size;
         let shown = &mut robot.workspace().library.shown;
-        (shown.kind, shown.picked, shown.low) = (None, None, false);
+        (shown.shelf, shown.picked, shown.low) = (Shelf::Everything, None, false);
         all_pictures(robot)?;
         picture(robot, "all")?;
+        // Without room for the shelves they are in a menu.
+        if let Ok(menu) = robot.spot("library shelves") {
+            robot.click(menu);
+            robot.wait(5);
+            picture(robot, "menu")?;
+            robot.click(menu);
+        }
         for (what, kind, entry) in [
             ("play", Kind::Play, "locked-door"),
+            ("models", Kind::Things, "chest"),
             ("nature", Kind::Nature, "grove"),
             ("sounds", Kind::Sounds, "gem-sound"),
             ("materials", Kind::Materials, "lava"),
         ] {
             robot.workspace().library.shown.picked = None;
-            robot.workspace().library.shown.kind = Some(kind);
+            robot.workspace().library.shown.shelf = match what {
+                "models" => Shelf::Models,
+                _ => Shelf::Of(kind),
+            };
             all_pictures(robot)?;
             robot.workspace().library.shown.picked = Some(entry.into());
             all_pictures(robot)?;
@@ -55,7 +66,7 @@ pub fn tour(robot: &mut Robot, shop: &Path, folder: &Path) -> Result<(), String>
         }
         let low = robot.spot("library low")?;
         robot.click(low);
-        robot.workspace().library.shown.kind = Some(Kind::Vehicles);
+        robot.workspace().library.shown.shelf = Shelf::Of(Kind::Vehicles);
         all_pictures(robot)?;
         picture(robot, "low")?;
         for word in ["winter", "zebra"] {
@@ -148,7 +159,7 @@ pub fn camp(robot: &mut Robot, shop: &Path, folder: &Path) -> Result<(), String>
     workspace.selection.clear();
     workspace.camera.turn_to(yaw, pitch);
     workspace.camera.look_at(Vec3::new(0.2, 0.9, -1.6), 3.4);
-    workspace.library.shown.kind = Some(Kind::Play);
+    workspace.library.shown.shelf = Shelf::Of(Kind::Play);
     workspace.library.shown.picked = Some("locked-door".into());
     all_pictures(robot)?;
     robot.wait(90);
@@ -192,7 +203,7 @@ fn all_pictures(robot: &mut Robot) -> Result<(), String> {
 
 /// Adds things as a user does.
 fn by_mouse(robot: &mut Robot, folder: &Path) -> Result<(), String> {
-    robot.workspace().library.shown.kind = Some(Kind::Things);
+    robot.workspace().library.shown.shelf = Shelf::Of(Kind::Things);
     robot.workspace().library.shown.low = false;
     all_pictures(robot)?;
     let there = robot.workspace().document.ids().len();

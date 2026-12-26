@@ -344,7 +344,7 @@ Asks for the way between two places: whether there is one, how long it is and ar
 
 Looks into the free asset library of the engine: things that work at once (doors with keys, coins, moving platforms, traps, checkpoints), props, plants, figures, vehicles, effects, materials, sounds and music. Look here before making something common yourself. All of it may be used in games that are sold. Shows what it found in the Library tab.
 
-- `kind`: Ready to play, Things, Nature, Figures, Vehicles, Effects, Materials, Sounds or Music.
+- `kind`: Ready to play, Systems, Models, Effects, Materials, Sounds or Music. Models has the parts Things, Nature, Figures and Vehicles, which can be asked for alone.
 - `text`: One or a few words, such as door or winter. All of a kind if left out.
 
 ## library_add

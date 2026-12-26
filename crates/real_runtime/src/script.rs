@@ -43,10 +43,15 @@ fn report_touches(
     mut entered: MessageReader<TriggerStarted>,
     mut left: MessageReader<TriggerStopped>,
     physics: Res<Physics>,
+    there: Query<()>,
     mut events: ResMut<ScriptEvents>,
 ) {
     let mut report = |name: &'static str, a: Entity, b: Entity, sensor: bool| {
         for (target, other) in [(a, b), (b, a)] {
+            // A script could not even ask what it was.
+            if !there.contains(other) {
+                continue;
+            }
             let body = |collider| physics.body_of(collider).unwrap_or(collider);
             // Scripts from Unity ask for more than the object.
             let arguments = vec![
@@ -486,4 +491,53 @@ fn effects(api: &mut ScriptApi) {
         }
         Ok(())
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use real_physics::{Collider, RigidBody};
+    use real_script::{Script, ScriptFiles, Scripts};
+
+    const AREA: &str = r#"local Area = {}
+        function Area:on_leave(other)
+            self.entity.name = "called"
+            self.entity.name = "left by " .. other.name
+        end
+        return Area"#;
+
+    /// A script could not even ask for the name of what was destroyed.
+    #[test]
+    fn only_what_is_still_there_leaves() {
+        let mut app = App::new();
+        app.insert_resource(real_audio::Audio::silent());
+        app.add_plugin(crate::plugin);
+        let mut files = app.world.resource_mut::<ScriptFiles>();
+        files.set("scripts/area.lua", AREA);
+        let mut area = Collider::cuboid(Vec3::splat(4.0));
+        area.sensor = true;
+        let scripts = Scripts(vec![Script::new("scripts/area.lua")]);
+        let area = app
+            .world
+            .spawn((Name::new("Area"), Transform::default(), area, scripts));
+        let area = area.id();
+        let ball = |app: &mut App| {
+            let shape = (RigidBody::kinematic(), Collider::sphere(0.5));
+            let ball = app
+                .world
+                .spawn((Name::new("Ball"), Transform::default(), shape));
+            let ball = ball.id();
+            (0..5).for_each(|_| app.tick(1.0 / 60.0));
+            ball
+        };
+        let name = |app: &App| app.world.get::<Name>(area).unwrap().to_string();
+        let gone = ball(&mut app);
+        app.world.despawn(gone);
+        (0..5).for_each(|_| app.tick(1.0 / 60.0));
+        assert_eq!(name(&app), "Area");
+        let away = ball(&mut app);
+        app.world.get_mut::<Transform>(away).unwrap().translation.x = 50.0;
+        (0..5).for_each(|_| app.tick(1.0 / 60.0));
+        assert_eq!(name(&app), "left by Ball");
+    }
 }

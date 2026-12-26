@@ -6,6 +6,7 @@
   const SPARE = "https://raw.githubusercontent.com/sysoutch/A-Real-Engine-Assets/main/";
   const KINDS = {
     Play: ["Ready to play", "puzzle"],
+    Systems: ["Systems", "stack"],
     Things: ["Things", "chest"],
     Nature: ["Nature", "tree"],
     Figures: ["Figures", "person"],
@@ -15,6 +16,11 @@
     Sounds: ["Sounds", "speaker"],
     Music: ["Music", "music"],
   };
+  // Kinds that share a shelf: its name, icon and what it has.
+  const GROUPS = { Models: ["Models", "cube", ["Things", "Nature", "Figures", "Vehicles"]] };
+  const groupOf = (name) => Object.keys(GROUPS).find((group) => group === name || GROUPS[group][2].includes(name));
+  const SHELVES = [...new Set(Object.keys(KINDS).map((name) => groupOf(name) ?? name))];
+  const isOn = (shelf, name) => !shelf || shelf === name || GROUPS[shelf]?.[2].includes(name);
   const LOOKS = { stylized: "Stylized", low_poly: "Low poly" };
   const LICENSES = {
     "CC0-1.0": "CC0: use it for anything, also in games you sell. Nobody has to be named.",
@@ -29,6 +35,7 @@
   const shelves = shop.querySelector(".shelves");
   const search = shop.querySelector("input");
   const kinds = shop.querySelector(".kinds");
+  const parts = shop.querySelector(".parts");
   const status = shop.querySelector(".library-status");
   const sheet = document.querySelector("dialog.entry");
   const sound = new Audio();
@@ -115,12 +122,12 @@
     const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
     const rank = ({ card }) => {
       const name = card.name.toLowerCase();
-      const all = [name, card.about, card.kind, KINDS[card.kind]?.[0], ...card.tags].join(" ").toLowerCase();
+      const all = [name, card.about, card.kind, KINDS[card.kind]?.[0], groupOf(card.kind), ...card.tags].join(" ").toLowerCase();
       if (!words.every((word) => all.includes(word))) return 0;
       return words.every((word) => name.includes(word)) ? 2 : 1;
     };
     return entries
-      .filter((entry) => !kind || entry.card.kind === kind)
+      .filter((entry) => isOn(kind, entry.card.kind))
       .map((entry) => [rank(entry), entry])
       .filter(([rank]) => rank)
       .sort((a, b) => b[0] - a[0])
@@ -133,13 +140,19 @@
 
   function draw() {
     const found = matching();
-    const groups = search.value.trim()
-      ? [["", found]]
-      : Object.keys(KINDS).map((name) => [name, found.filter((entry) => entry.card.kind === name)]);
-    shelves.replaceChildren(...groups.filter(([, some]) => some.length).map(([name, some]) =>
-      make("section", { "data-kind": name || null },
-        name ? make("h2", {}, icon(KINDS[name][1]), KINDS[name][0]) : null,
-        make("ul", {}, ...some.map(card)))));
+    const list = (some) => make("ul", {}, ...some.map(card));
+    const of = (name) => found.filter((entry) => entry.card.kind === name);
+    const heading = (level, [name, sign]) => make(level, {}, icon(sign), name);
+    const section = (name) => {
+      const some = found.filter((entry) => isOn(name, entry.card.kind));
+      if (!some.length) return null;
+      const inside = GROUPS[name]
+        ? GROUPS[name][2].filter((part) => of(part).length).flatMap((part) => [heading("h3", KINDS[part]), list(of(part))])
+        : [list(some)];
+      return make("section", { "data-kind": name }, heading("h2", GROUPS[name] ?? KINDS[name]), ...inside);
+    };
+    const sections = search.value.trim() ? [found.length ? make("section", {}, list(found)) : null] : SHELVES.map(section);
+    shelves.replaceChildren(...sections.filter(Boolean));
     if (!found.length) {
       const again = make("button", { type: "button", class: "button second", onclick: () => { search.value = ""; choose(""); search.focus(); } }, "Show everything");
       shelves.append(make("div", { class: "nothing" }, icon("storefront"), make("p", {}, "Nothing in the library fits these words."), again));
@@ -148,13 +161,28 @@
     showHeard();
   }
 
-  function choose(name) {
+  const chip = (value, words, sign) => make("button", { type: "button", value, "aria-pressed": value === kind, onclick: () => choose(value, true) }, sign ? icon(sign) : null, words);
+  // `isAsked`: somebody pressed a button, which keeps the keyboard's place.
+  function choose(name, isAsked = false) {
+    const inParts = isAsked && parts.contains(document.activeElement);
     kind = name;
-    for (const button of kinds.children) button.setAttribute("aria-pressed", button.value === kind);
+    const group = groupOf(kind);
+    for (const button of kinds.children) button.setAttribute("aria-pressed", button.value === (group ?? kind));
+    parts.hidden = !group;
+    if (group) {
+      parts.setAttribute("aria-label", `Kinds of ${GROUPS[group][0].toLowerCase()}`);
+      parts.replaceChildren(...[group, ...GROUPS[group][2]].map((name) => chip(name, name === group ? `All ${GROUPS[group][0].toLowerCase()}` : KINDS[name][0], name === group ? null : KINDS[name][1])));
+    }
     const address = new URL(location.href);
     if (kind) address.searchParams.set("kind", kind.toLowerCase());
     else address.searchParams.delete("kind");
     history.replaceState(null, "", address);
+    // On a phone the rows go on beyond the edge: the chosen button comes into sight.
+    for (const row of [kinds, parts]) {
+      const button = row.querySelector('[aria-pressed="true"]');
+      if (button) row.scrollTo({ left: button.offsetLeft - (row.clientWidth - button.offsetWidth) / 2 });
+    }
+    if (inParts) [...parts.children].find((button) => button.value === kind)?.focus({ preventScroll: true });
     draw();
   }
 
@@ -299,7 +327,10 @@
   }
 
   shop.querySelector(".library-bar").append(looks());
-  kinds.append(...["", ...Object.keys(KINDS)].map((name) => make("button", { type: "button", value: name, "aria-pressed": name === kind, onclick: () => choose(name) }, icon(name ? KINDS[name][1] : "storefront"), name ? KINDS[name][0] : "Everything")));
+  kinds.append(...["", ...SHELVES].map((name) => {
+    const [words, sign] = GROUPS[name] ?? KINDS[name] ?? ["Everything", "storefront"];
+    return chip(name, words, sign);
+  }));
   search.addEventListener("input", draw);
   search.form.addEventListener("submit", (event) => event.preventDefault());
   read().then((list) => {
@@ -311,7 +342,7 @@
     entries = list;
     shop.classList.add("ready");
     const asked = new URLSearchParams(location.search).get("kind");
-    choose(Object.keys(KINDS).find((name) => name.toLowerCase() === asked) ?? "");
+    choose([...Object.keys(GROUPS), ...Object.keys(KINDS)].find((name) => name.toLowerCase() === asked) ?? "");
     // A link to one thing: the page behind it shows the same shelf.
     if (shown()) shelves.querySelector(`a[href="#${shown().id}"]`)?.scrollIntoView({ block: "center", behavior: "instant" });
     follow();

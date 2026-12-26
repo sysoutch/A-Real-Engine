@@ -307,7 +307,7 @@ const logo = () => `${gem(32)}A Real Engine`;
 
 /** The last version of the editor without the Library tab. */
 const LIBRARY_AFTER = "0.5.0";
-const LIBRARY_KINDS = [["Play", "Ready to play"], ["Things", "Things"], ["Nature", "Nature"], ["Figures", "Figures"], ["Vehicles", "Vehicles"], ["Effects", "Effects"], ["Materials", "Materials"], ["Sounds", "Sounds"], ["Music", "Music"]];
+const LIBRARY_KINDS = [["Play", "Ready to play"], ["Systems", "Systems"], ["Models", "Models", [["Things", "Things"], ["Nature", "Nature"], ["Figures", "Figures"], ["Vehicles", "Vehicles"]]], ["Effects", "Effects"], ["Materials", "Materials"], ["Sounds", "Sounds"], ["Music", "Music"]];
 
 // The foot has five groups with plain names, which fit next to each other. Only the
 // guides that most people look for are there; docs/ has all of them.
@@ -640,9 +640,10 @@ beside({
   const folder = libraryFolder();
   const before = existsSync(place) ? read(place).match(/<div class="shelves">[\s\S]*?<!-- end shelves -->/)?.[0] : undefined;
   const { entries } = folder ? JSON.parse(read(folder, "index.json")) : { entries: [] };
-  const shelf = ([kind, name]) => `<section><h2>${name}</h2><ul>
+  const list = (kind) => `<ul>
 ${entries.filter(({ card }) => card.kind === kind).map(({ id, card }) => `<li id="${id}"><span class="name">${escape(card.name)}</span><p>${escape(card.about)}</p></li>`).join("\n")}
-</ul></section>`;
+</ul>`;
+  const shelf = ([kind, name, parts]) => `<section><h2>${name}</h2>${parts ? parts.map(([part, words]) => `<h3>${words}</h3>${list(part)}`).join("\n") : list(kind)}</section>`;
   const shelves = folder ? `<div class="shelves">\n${LIBRARY_KINDS.map(shelf).join("\n")}\n</div><!-- end shelves -->` : before;
   if (!shelves) throw new Error("the page of the library needs a copy of A-Real-Engine-Assets next to this repository");
   // Until a version with the tab is out, the page says so.
@@ -666,6 +667,7 @@ ${share(title, description, "library/", "website", picture)}
 </div>
 <div class="library-bar"><form role="search"><span class="icon search" aria-hidden="true"></span><input type="search" placeholder="Search the library" aria-label="Search the library" autocomplete="off" spellcheck="false"></form></div>
 <div class="kinds" role="group" aria-label="Kinds"></div>
+<div class="kinds parts" role="group" hidden></div>
 <p class="library-status" role="status"></p>
 ${shelves}
 </main>

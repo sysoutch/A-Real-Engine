@@ -24,7 +24,7 @@ use serde::{Deserialize, Serialize};
 
 pub use build::build;
 use entry::Index;
-pub use entry::{Entry, Kind};
+pub use entry::{Entry, Kind, Shelf};
 use entry::{Listed, FOLDER};
 use fetch::{Job, Source, Store, Wanted};
 pub use view::DraggedEntry;

@@ -7,7 +7,7 @@ use serde_json::Value;
 use super::tools::{text, vector, Answer, Context};
 use super::Outcome;
 use crate::editor::Editor;
-use crate::library::{Added, Entry, Kind, Place};
+use crate::library::{Added, Entry, Place, Shelf};
 use crate::workspace::{Tab, Workspace};
 
 /// More are only counted: whoever searches should use better words.
@@ -54,20 +54,20 @@ fn row(workspace: &Workspace, entry: &Entry) -> String {
 pub fn search(context: &mut Context, arguments: &Value) -> Answer {
     let words = arguments.get("text").and_then(Value::as_str).unwrap_or("");
     let words = words.to_string();
-    let kind = match arguments.get("kind").and_then(Value::as_str) {
-        None => None,
-        Some(name) => Some(Kind::from_name(name).ok_or_else(|| {
-            let known: Vec<&str> = Kind::ALL.iter().map(|kind| kind.name()).collect();
+    let shelf = match arguments.get("kind").and_then(Value::as_str) {
+        None => Shelf::Everything,
+        Some(name) => Shelf::from_name(name).ok_or_else(|| {
+            let known: Vec<&str> = Shelf::all().map(Shelf::name).collect();
             format!("There is no kind `{name}`, only {}.", known.join(", "))
-        })?),
+        })?,
     };
     with_list(context, move |workspace| {
         workspace.show = Some(Tab::Library);
-        workspace.library.shown.kind = kind;
+        workspace.library.shown.shelf = shelf;
         workspace.library.shown.search = words.clone();
         workspace.library.shown.picked = None;
         let index = workspace.library.index.as_ref();
-        let found = index.map_or(Vec::new(), |index| index.search(&words, kind));
+        let found = index.map_or(Vec::new(), |index| index.search(&words, shelf));
         if found.is_empty() {
             return Ok(
                 "The library has nothing that fits. Try one word, or none for all of a kind."
