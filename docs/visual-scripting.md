@@ -2,8 +2,7 @@
 
 A script can be made of nodes that you connect with the mouse. It does the same as
 a script in [Lua](scripting.md), [JavaScript](javascript.md) or [C#](csharp.md), and
-all of them can be used in one game. If you know Blueprints from Unreal, you know how
-this works.
+all of them can be used in one game.
 
 ![The editor with the tab Nodes, in which a new script moves the ball with the arrow keys](../website/img/docs/nodes.webp "A new script moves its object with the arrow keys.")
 

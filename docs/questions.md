@@ -18,8 +18,8 @@ inside have licenses of their own, and an exported game comes with their texts i
 
 ## Can I make a game without writing code?
 
-Yes. Scripts can be made of [nodes that you connect with the mouse](visual-scripting.md),
-like Blueprints in Unreal. The preset **Jump and run** comes made of nodes if you want, and
+Yes. Scripts can be made of [nodes that you connect with the mouse](visual-scripting.md).
+The preset **Jump and run** comes made of nodes if you want, and
 any script of nodes can be shown as Lua or JavaScript when you are curious.
 
 ## Do I need to know Rust?

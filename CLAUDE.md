@@ -1,6 +1,6 @@
 # A Real Engine
 
-A game engine like Unity in Rust, for 2D and 3D, meant to become production
+A game engine in Rust, for 2D and 3D, meant to become production
 ready. It is for the owner's own games, and open source (MIT) for everyone else.
 Website: https://arealengine.com. Code: https://github.com/sysoutch/A-Real-Engine.
 
@@ -19,6 +19,8 @@ Website: https://arealengine.com. Code: https://github.com/sysoutch/A-Real-Engin
 - Say in simple words what was checked and what was not.
 - Never mention detailed amounts of anything on the website, in clips or in release notes, such as "19 weapons" or "23 maps".
   Say what there is without counting it.
+- Never compare with other engines, such as "Like in Unity", in the editor, the guides, the website, clips or release notes.
+  Only the guide about scripts written for Unity names it, because it is about them.
 - Commit finished work locally. Never push, publish or deploy without being asked.
 - Ask before downloading anything.
 - This repository will be public. Keep names, email addresses, server addresses

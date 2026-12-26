@@ -267,7 +267,9 @@ impl Language {
             Self::Lua => "Simple, and runs everywhere",
             Self::JavaScript => "The language of the web. Runs everywhere",
             Self::TypeScript => "JavaScript with types, for more help from code editors",
-            Self::CSharp => "Like in Unity. In browsers, the game gets larger with it",
+            Self::CSharp => {
+                "With types, and fast on computers. In browsers, the game gets larger with it"
+            }
             Self::Nodes => "Connected with the mouse, without writing code",
         }
     }
