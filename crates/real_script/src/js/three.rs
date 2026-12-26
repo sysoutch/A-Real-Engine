@@ -120,6 +120,8 @@ struct Thing {
     bones: Vec<Entity>,
     /// Casts a shadow.
     shades: bool,
+    /// Only its shadow is shown.
+    unseen: bool,
     /// Only its copies are shown, never the thing itself.
     instanced: bool,
     instances: Vec<Entity>,
@@ -453,14 +455,20 @@ fn place(world: &mut World, id: u32, matrix: Mat4) {
 }
 
 fn instances(world: &mut World, id: u32, places: &[f32], colors: &[f32]) {
-    let Some((holder, (renderer, shades, layers, order), whole, mut entities)) =
+    let Some((holder, (renderer, shades, unseen, layers, order), whole, mut entities)) =
         shown(world).things.get_mut(&id).map(|thing| {
             let renderer = thing.renderer.filter(|_| thing.layers != 0);
             thing.places = matrices(places).collect();
             let entities = std::mem::take(&mut thing.instances);
             (
                 thing.holder,
-                (renderer, thing.shades, Layers(thing.layers), thing.order),
+                (
+                    renderer,
+                    thing.shades,
+                    thing.unseen,
+                    Layers(thing.layers),
+                    thing.order,
+                ),
                 thing.matrix,
                 entities,
             )
@@ -489,6 +497,9 @@ fn instances(world: &mut World, id: u32, places: &[f32], colors: &[f32]) {
                 }
                 if !shades {
                     made.insert(NoShadow);
+                }
+                if unseen {
+                    made.insert(OnlyShadow);
                 }
                 if layers != Layers::default() {
                     made.insert(layers);
@@ -645,6 +656,15 @@ pub(super) fn command(world: &mut World, data: &[Data]) -> Result<Data, String> 
     Ok(Data::Nil)
 }
 
+/// How much can be done at once. Pages choose their quality by it.
+fn cores() -> usize {
+    use std::sync::OnceLock;
+    static CORES: OnceLock<usize> = OnceLock::new();
+    // Browsers do not say it here. Most devices have at least this many.
+    const USUAL: usize = 8;
+    *CORES.get_or_init(|| std::thread::available_parallelism().map_or(USUAL, |all| all.get()))
+}
+
 fn window(world: &World) -> Data {
     let window = world.resource::<WindowState>();
     let scale = window.scale_factor.max(0.1);
@@ -655,6 +675,7 @@ fn window(world: &World) -> Data {
         ("locked", window.cursor_held.into()),
         ("touch", world.resource::<Input>().touch_device.into()),
         ("time", world.resource::<Time>().elapsed.into()),
+        ("cores", (cores() as f32).into()),
     ])
 }
 
@@ -745,6 +766,7 @@ fn make_thing(world: &mut World, fields: &Fields) -> Result<(), String> {
     if let Some(thing) = shown(world).things.get_mut(&id) {
         thing.renderer = renderer;
         thing.shades = fields.flag("shades");
+        thing.unseen = fields.flag("unseen");
         thing.order = order;
         layers = thing.layers;
         let same = thing.bones.len() == bones;
@@ -776,6 +798,7 @@ fn make_thing(world: &mut World, fields: &Fields) -> Result<(), String> {
         layers,
         order,
         shades: fields.flag("shades"),
+        unseen: fields.flag("unseen"),
         bones,
         instanced,
         instances: Vec::new(),
@@ -794,6 +817,7 @@ fn apply_renderer(world: &mut World, id: u32) {
     };
     let renderer = thing.renderer.filter(|_| thing.layers != 0);
     let (shades, layers, order) = (thing.shades, Layers(thing.layers), thing.order);
+    let unseen = thing.unseen;
     let mut entities = thing.instances.clone();
     if !thing.instanced {
         entities.push(thing.entity);
@@ -809,6 +833,10 @@ fn apply_renderer(world: &mut World, id: u32) {
         match shades {
             true => entity.remove::<NoShadow>(),
             false => entity.insert(NoShadow),
+        };
+        match unseen {
+            true => entity.insert(OnlyShadow),
+            false => entity.remove::<OnlyShadow>(),
         };
         match layers == Layers::default() {
             true => entity.remove::<Layers>(),

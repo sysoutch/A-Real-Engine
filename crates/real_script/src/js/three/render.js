@@ -505,12 +505,17 @@ function partsOf(object, view) {
 
 const hasOwnHook = (object, name) => object[name] !== Object3D.prototype[name];
 
+const ONLY_SHADOW = "only";
+
+/** Whether it casts a shadow, or is nothing but one. */
+const shadesOf = (object, view) => (view.onlyShadows ? ONLY_SHADOW : object.castShadow && view.shadows);
+
 /** Most things are what they were a moment ago, and at most somewhere else. */
 function isAsBefore(object, geometry, quick, view) {
   const { material } = object;
   if (quick.material !== material || quick.geometry !== geometry || view.over) return false;
   if (quick.order !== object.renderOrder) return false;
-  if (quick.shades !== (object.castShadow && view.shadows)) return false;
+  if (quick.shades !== shadesOf(object, view)) return false;
   const { entry, mesh } = quick;
   if (entry.gone || mesh.gone) return false;
   // Many share a material and a shape, which are looked at once.
@@ -608,7 +613,7 @@ function showObject(object, view) {
     const { color = new Color(1, 1, 1) } = material;
     const own = isLine ? `${color.r},${color.g},${color.b},${material.transparent ? material.opacity : 1}` : "";
     const size = object.isPoints ? `${material.size}${material.sizeAttenuation}` : "";
-    const casts = object.castShadow && view.shadows;
+    const casts = shadesOf(object, view);
     const now = `${kind}/${mesh?.id}/${entry?.id}/${bones?.key}/${own}/${size}/${casts}/${object.renderOrder}`;
     if (now !== part.was) {
       if (part.was && part.was.split("/")[0] !== kind) {
@@ -621,7 +626,7 @@ function showObject(object, view) {
         id: part.id, kind, mesh: mesh?.id, material: entry?.id, bones: bones ? bones.skeleton.bones.length : 0,
         instanced: object.isInstancedMesh === true, matrix: matrixWorld.elements,
         color: isLine ? flat(color) : vec(1, 1, 1), opacity: isLine && material.transparent ? material.opacity : 1,
-        size: material.size, shrinks: material.sizeAttenuation !== false, shades: casts,
+        size: material.size, shrinks: material.sizeAttenuation !== false, shades: casts !== false, unseen: casts === ONLY_SHADOW,
         order: object.renderOrder,
       });
       part.poses = undefined;
@@ -928,6 +933,24 @@ function showBackdropAgain(view) {
   if (!background.isCubeTexture && !isPanorama(background) && !background._around) showBackdrop(background, view);
 }
 
+/** Some pages put a function of their own around `shadowMap.render`, and show things
+ * only for as long as it runs. Those are seen as shadows and not themselves. */
+function showCasters(scene, view, lights) {
+  const { shadowMap } = view.renderer;
+  if (shadowMap.render === drawShadows) return;
+  gathers = (scene, camera) => walk(scene, camera, (object) => {
+    if (object.isMesh && object.castShadow && sent(object)?.stayed !== round) showObject(object, { ...view, onlyShadows: true });
+  });
+  try {
+    shadowMap.render(lights.filter((light) => light.castShadow), scene, view.camera);
+  } finally {
+    gathers = null;
+  }
+}
+const sent = (object) => records.get(object);
+let gathers = null;
+function drawShadows(_, scene, camera) { gathers?.(scene, camera); }
+
 function drawScreen() {
   const { scenes, camera, renderer, overlays } = drawn;
   drawn = null;
@@ -945,6 +968,7 @@ function drawScreen() {
       walk(scene, camera, (object) => use(object, view, lights));
     }
     view.scene = scenes[0];
+    if (shadows && layer === SCREEN) scenes.forEach((scene) => showCasters(scene, view, lights));
     sendScene(view, lightsOf(lights, view));
   };
   draw(scenes, camera, SCREEN, 1);
@@ -1036,7 +1060,7 @@ export class WebGLRenderer {
     /** Rectangles of the screen with images of their own, and what they lie on. */
     this._parts = [];
     this._sheets = [];
-    this.shadowMap = { enabled: false, type: PCFShadowMap, autoUpdate: true, needsUpdate: false };
+    this.shadowMap = { enabled: false, type: PCFShadowMap, autoUpdate: true, needsUpdate: false, render: drawShadows };
     this.toneMapping = NoToneMapping;
     this.toneMappingExposure = 1;
     this.outputColorSpace = "srgb";

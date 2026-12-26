@@ -9,7 +9,11 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
   shown anything with WebGPU. Fixed before any of it was pushed. A test looks for it in the engine's shaders, and a game's own shader files are told so in the console.
 - First slice of Bottlefield (Taskitty 6): its own scripts, unchanged, build the map Yard and its drinks with faces and guns in the engine, and a drink walks
   with the game's own movement. For that, pages for three.js got `MutationObserver`, `URLSearchParams` and `Option`, a `performance.now()` that goes on during long
-  work, and a minute instead of ten seconds to begin.
+  work, and a minute instead of ten seconds to begin. Things that a page shows only while `shadowMap.render` runs are shadows without the thing
+  itself: `OnlyShadow` in the engine, for all games written in Rust. Pages hear how many cores there are (it was always four, and Bottlefield chose its
+  lowest quality). Shapes are moved and measured in tight loops, about six times as fast. The project is made by `tools/real-engine/build.mjs` in
+  Bottlefield's own repository. It takes about half a minute to begin on this computer, nearly all of it Bottlefield painting its textures pixel by pixel.
+  Missing: own shaders (liquid, damage, frost and outlines look plain), guns that shoot, bots, sounds, the HTML of its menus and HUD.
 - Better mirror images (Taskitty 254), after the owner's picture of the polished floor: the ball had a comb of gaps and stairs below it. Its lower half was
   never on the screen, so looking there could not find it. Flat things and water now get a true image: the scene is drawn again from behind the one that
   covers most of the picture (`mirror.rs`), with a slanted near plane, into the same texture as the surroundings, because browsers have no room for another.

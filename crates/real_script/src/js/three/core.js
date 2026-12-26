@@ -464,8 +464,35 @@ export class BufferAttribute {
     }
     return this;
   }
-  applyMatrix4(m) { return this._each((v) => v.applyMatrix4(m)); }
-  applyNormalMatrix(m) { return this._each((v) => v.applyNormalMatrix(m)); }
+  /** Its numbers, if they are simply three for each point. Large shapes are
+   * then changed without a vector for every point, which takes much longer. */
+  get _points() { return this.itemSize === 3 && !this.normalized && this.isBufferAttribute ? this.array : null; }
+  applyMatrix4(m) {
+    const all = this._points;
+    const [a, b, c, p, d, e, f, q, g, h, i, r, x, y, z, w] = m.elements;
+    if (!all || p !== 0 || q !== 0 || r !== 0 || w !== 1) return this._each((v) => v.applyMatrix4(m));
+    for (let at = 0, end = this.count * 3; at < end; at += 3) {
+      const u = all[at], v = all[at + 1], o = all[at + 2];
+      all[at] = a * u + d * v + g * o + x;
+      all[at + 1] = b * u + e * v + h * o + y;
+      all[at + 2] = c * u + f * v + i * o + z;
+    }
+    return this;
+  }
+  applyNormalMatrix(m) {
+    const all = this._points;
+    if (!all) return this._each((v) => v.applyNormalMatrix(m));
+    const [a, b, c, d, e, f, g, h, i] = m.elements;
+    for (let at = 0, end = this.count * 3; at < end; at += 3) {
+      const u = all[at], v = all[at + 1], o = all[at + 2];
+      const x = a * u + d * v + g * o, y = b * u + e * v + h * o, z = c * u + f * v + i * o;
+      const length = Math.sqrt(x * x + y * y + z * z) || 1;
+      all[at] = x / length;
+      all[at + 1] = y / length;
+      all[at + 2] = z / length;
+    }
+    return this;
+  }
   transformDirection(m) { return this._each((v) => v.transformDirection(m)); }
 }
 BufferAttribute.prototype.isBufferAttribute = true;
@@ -632,13 +659,35 @@ export class BufferGeometry extends EventDispatcher {
     const { center } = this.boundingSphere;
     new Box3().setFromBufferAttribute(position).getCenter(center);
     let far = 0;
-    for (let i = 0; i < position.count; i++) far = Math.max(far, center.distanceToSquared(place.fromBufferAttribute(position, i)));
+    const all = position._points;
+    if (all) {
+      const { x, y, z } = center;
+      for (let i = 0, end = position.count * 3; i < end; i += 3) {
+        const a = all[i] - x, b = all[i + 1] - y, c = all[i + 2] - z, away = a * a + b * b + c * c;
+        if (away > far) far = away;
+      }
+    } else for (let i = 0; i < position.count; i++) far = Math.max(far, center.distanceToSquared(place.fromBufferAttribute(position, i)));
     this.boundingSphere.radius = Math.sqrt(far);
   }
   computeVertexNormals() {
     const { index, attributes: { position } } = this;
     if (!position) return;
     const all = new Float32Array(position.count * 3);
+    const points = position._points, order = index?.isBufferAttribute ? index.array : null;
+    if (points && (order || !index)) {
+      for (let i = 0, end = index ? index.count : position.count; i + 2 < end; i += 3) {
+        const p = (order ? order[i] : i) * 3, q = (order ? order[i + 1] : i + 1) * 3, r = (order ? order[i + 2] : i + 2) * 3;
+        const x = points[q], y = points[q + 1], z = points[q + 2];
+        const ax = points[r] - x, ay = points[r + 1] - y, az = points[r + 2] - z;
+        const bx = points[p] - x, by = points[p + 1] - y, bz = points[p + 2] - z;
+        const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+        all[p] += nx; all[p + 1] += ny; all[p + 2] += nz;
+        all[q] += nx; all[q + 1] += ny; all[q + 2] += nz;
+        all[r] += nx; all[r + 1] += ny; all[r + 2] += nz;
+      }
+      this._setNormals(all);
+      return;
+    }
     const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
     const corners = index ? index.count : position.count;
     for (let i = 0; i + 2 < corners; i += 3) {
@@ -653,22 +702,36 @@ export class BufferGeometry extends EventDispatcher {
         all[k * 3 + 2] += c.z;
       }
     }
+    this._setNormals(all);
+  }
+  _setNormals(all) {
     const normal = new BufferAttribute(all, 3);
     normal.version = (this.attributes.normal?.version ?? -1) + 1;
     this.setAttribute("normal", normal);
     this.normalizeNormals();
   }
-  normalizeNormals() { this.attributes.normal._each((v) => v.normalize()); }
+  normalizeNormals() {
+    const { normal } = this.attributes;
+    const all = normal._points;
+    if (!all) return void normal._each((v) => v.normalize());
+    for (let i = 0, end = normal.count * 3; i < end; i += 3) {
+      const x = all[i], y = all[i + 1], z = all[i + 2], length = Math.sqrt(x * x + y * y + z * z) || 1;
+      all[i] = x / length;
+      all[i + 1] = y / length;
+      all[i + 2] = z / length;
+    }
+  }
   computeTangents() {}
   toNonIndexed() {
     if (!this.index) return this;
     const flat = new BufferGeometry();
+    const { count } = this.index;
+    const order = this.index.isBufferAttribute ? this.index.array : Uint32Array.from({ length: count }, (_, i) => this.index.getX(i));
     for (const [name, attribute] of Object.entries(this.attributes)) {
       const { itemSize, array } = attribute;
-      const to = new array.constructor(this.index.count * itemSize);
-      for (let i = 0; i < this.index.count; i++) {
-        const from = this.index.getX(i) * itemSize;
-        for (let k = 0; k < itemSize; k++) to[i * itemSize + k] = array[from + k];
+      const to = new array.constructor(count * itemSize);
+      for (let i = 0, at = 0; i < count; i++) {
+        for (let from = order[i] * itemSize, end = from + itemSize; from < end; from++) to[at++] = array[from];
       }
       flat.setAttribute(name, new BufferAttribute(to, itemSize, attribute.normalized));
     }

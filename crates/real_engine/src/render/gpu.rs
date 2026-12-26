@@ -441,6 +441,8 @@ struct Model {
     tint: Vec4,
     /// Casts a shadow.
     shades: bool,
+    /// Only its shadow is shown.
+    unseen: bool,
     /// Where its bones start.
     bones: Option<u32>,
     layers: u32,
@@ -2805,7 +2807,7 @@ impl Renderer {
             Option<&'a BoneEntities>,
             Option<&'a ShaderValues>,
             Option<&'a Tint>,
-            Option<&'a NoShadow>,
+            (Option<&'a NoShadow>, Option<&'a OnlyShadow>),
             Option<&'a Layers>,
             Option<&'a DrawOrder>,
         );
@@ -2817,7 +2819,7 @@ impl Renderer {
             bones,
             values,
             tint,
-            no_shadow,
+            (no_shadow, only_shadow),
             layers,
             order,
         ) in world.query::<Shown>().iter(world)
@@ -2836,6 +2838,7 @@ impl Renderer {
                 matrix: transform.0,
                 tint: tint.map_or(Vec4::ONE, |tint| tint.0),
                 shades: no_shadow.is_none(),
+                unseen: only_shadow.is_some(),
                 bones: None,
                 layers: layers_of(layers),
                 order: order.map_or(0, |order| order.0),
@@ -3215,7 +3218,7 @@ impl Renderer {
                                 _ => 1.0,
                             };
                             let radius = shape.radius * scale * room + MOVING_MARGIN * (room - 1.0);
-                            let in_view = seen.touches(center, radius);
+                            let in_view = !model.unseen && seen.touches(center, radius);
                             // What bends in the wind, has holes or can be seen
                             // through hides nothing.
                             let solid = look.blend == Blend::None
@@ -3234,7 +3237,7 @@ impl Renderer {
                             }
                             (in_view, room, center, radius, scale)
                         }
-                        None => (true, 1.0, Vec3::ZERO, 0.0, 1.0),
+                        None => (!model.unseen, 1.0, Vec3::ZERO, 0.0, 1.0),
                     };
                     candidates.push(Candidate {
                         look,

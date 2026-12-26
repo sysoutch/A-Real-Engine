@@ -181,6 +181,45 @@ fn kept_shadows_look_like_new_ones() {
 }
 
 #[test]
+fn some_things_are_only_shadows() {
+    let Some(mut renderer) = renderer(false) else {
+        return;
+    };
+    let mut app = world(Look::default());
+    app.world.spawn((
+        DirectionalLight::default(),
+        Transform::default().looking_at(Vec3::new(0.0, -1.0, -0.6), Vec3::Y),
+    ));
+    let mut place = |size: Vec3, at: Vec3, color: Vec4| {
+        let world = &mut app.world;
+        let mesh = world.resource_mut::<Assets<Mesh>>().add(Mesh::cuboid(size));
+        let material = world
+            .resource_mut::<Assets<Material>>()
+            .add(Material::lit(color));
+        let place = Transform::from_translation(at);
+        world.spawn((MeshRenderer { mesh, material }, place)).id()
+    };
+    place(Vec3::new(60.0, 0.2, 60.0), Vec3::NEG_Y * 2.0, Vec4::ONE);
+    let red = Vec4::new(1.0, 0.0, 0.0, 1.0);
+    let caster = place(Vec3::ONE * 1.5, Vec3::new(0.0, 0.4, 0.0), red);
+    let count = |image: &Image, test: &dyn Fn([i32; 3]) -> bool| {
+        let all = (0..SIZE * SIZE).map(|at| pixel(image, at % SIZE, at / SIZE));
+        all.filter(|color| test(*color)).count()
+    };
+    let is_red = |[red, green, _]: [i32; 3]| red > green * 2 + 20;
+    let whole = picture(&mut renderer, &mut app);
+    assert!(count(&whole, &is_red) > 20);
+    app.world.entity_mut(caster).insert(OnlyShadow);
+    let shadow = picture(&mut renderer, &mut app);
+    assert_eq!(count(&shadow, &is_red), 0);
+    app.world.despawn(caster);
+    let empty = picture(&mut renderer, &mut app);
+    let both = shadow.rgba.chunks(4).zip(empty.rgba.chunks(4));
+    let darker = both.filter(|(with, without)| with[0] as i32 + 30 < without[0] as i32);
+    assert!(darker.count() > 20, "the shadow is still there");
+}
+
+#[test]
 fn shadows_do_not_crawl_when_the_camera_moves() {
     let (Some(mut one), Some(mut other)) = (renderer(false), renderer(false)) else {
         return;

@@ -36,12 +36,13 @@ pub mod prelude {
         srgb, ArtStyle, Billboard, Billboards, Camera, Culling, Detail, DirectionalLight,
         DrawOrder, Drawing, EdgeBlend, Environment, FineGround, FogShape, FrameStats, Image,
         ImageCompression, Layers, Light2d, Light2dKind, Line, Lines, Look, LookPreset, LowPoly,
-        Material, Mesh, MeshRenderer, NoShadow, NormalImages, Overlay, OverlayQuad, OwnLight,
-        PathEdge, PathPlaces, PathShape, PictureCamera, PixelImages, PlainLight, PointLight,
-        Presence, Projection, Quality, QualityLevel, QualityPart, Road, ShadePattern, Shader,
-        ShaderField, ShaderKind, ShaderValue, ShaderValues, Shades2d, Shadow2d, SimpleMeshes,
-        SkyPreset, Skybox, SnowTrail, SnowTrails, SpareMaterials, SpotCone, Sprite, SpriteFoot,
-        Surface, TextureSize, TileBlock, Tint, TrailKind, Transparency, Uploads, ViewMode,
+        Material, Mesh, MeshRenderer, NoShadow, NormalImages, OnlyShadow, Overlay, OverlayQuad,
+        OwnLight, PathEdge, PathPlaces, PathShape, PictureCamera, PixelImages, PlainLight,
+        PointLight, Presence, Projection, Quality, QualityLevel, QualityPart, Road, ShadePattern,
+        Shader, ShaderField, ShaderKind, ShaderValue, ShaderValues, Shades2d, Shadow2d,
+        SimpleMeshes, SkyPreset, Skybox, SnowTrail, SnowTrails, SpareMaterials, SpotCone, Sprite,
+        SpriteFoot, Surface, TextureSize, TileBlock, Tint, TrailKind, Transparency, Uploads,
+        ViewMode,
     };
     pub use crate::time::Time;
     pub use crate::transform::{FixedMatrix, Generated, GlobalTransform, Transform};

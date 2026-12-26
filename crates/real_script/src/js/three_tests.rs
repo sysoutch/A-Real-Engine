@@ -479,3 +479,85 @@ fn pages_find_what_they_ask_the_browser_for() {
         ]
     );
 }
+
+#[test]
+fn what_a_page_shows_only_to_the_sun_is_a_shadow() {
+    let page = r#"
+        import * as THREE from "three";
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera();
+        const renderer = new THREE.WebGLRenderer();
+        renderer.shadowMap.enabled = true;
+        const sun = new THREE.DirectionalLight();
+        sun.castShadow = true;
+        const box = () => new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+        const [seen, caster, neither] = [box(), box(), box()];
+        caster.castShadow = seen.castShadow = true;
+        caster.visible = neither.visible = false;
+        scene.add(sun, seen, caster, neither);
+        const draw = renderer.shadowMap.render.bind(renderer.shadowMap);
+        renderer.shadowMap.render = (...all) => {
+          caster.visible = neither.visible = true;
+          draw(...all);
+          caster.visible = neither.visible = false;
+        };
+        let frame = 0;
+        renderer.setAnimationLoop(() => {
+          if (++frame === 3) caster.visible = true;
+          renderer.render(scene, camera);
+        });
+    "#;
+    let count = |frames| {
+        let (mut app, _) = run(page, frames);
+        let world = &mut app.world;
+        let only = world.query_filtered::<&MeshRenderer, With<OnlyShadow>>();
+        let all = world.query::<&MeshRenderer>().iter(world).count();
+        ({ only }.iter(world).count(), all)
+    };
+    assert_eq!(count(2), (1, 2));
+}
+
+/// Simple shapes take a shorter way. Interleaved ones take the long one.
+#[test]
+fn shapes_are_the_same_on_the_short_and_the_long_way() {
+    let page = r#"
+        import * as THREE from "three";
+        const long = (attribute) => {
+          const { array, itemSize } = attribute;
+          return new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(array.slice(), itemSize), itemSize, 0);
+        };
+        const short = new THREE.TorusKnotGeometry(1, 0.3, 20, 6);
+        const other = short.clone();
+        for (const name of ["position", "normal"]) other.setAttribute(name, long(short.attributes[name]));
+        const matrix = new THREE.Matrix4().compose(
+          new THREE.Vector3(1, 2, 3), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.3, 1, 2)), new THREE.Vector3(1, 2, 0.5),
+        );
+        const compare = (name, a, b) => {
+          const [one, two] = [Array.from(a), Array.from(b)];
+          const far = one.length === two.length ? Math.max(...one.map((value, i) => Math.abs(value - two[i]))) : "length";
+          note(`${name} ${far < 1e-6 ? "same" : far}`);
+        };
+        const all = (name) => compare(name, short.attributes[name].array, other.attributes[name].array);
+        for (const shape of [short, other]) {
+          shape.applyMatrix4(matrix);
+          shape.computeBoundingBox();
+          shape.computeBoundingSphere();
+        }
+        all("position");
+        all("normal");
+        compare("box", Object.values(short.boundingBox.min), Object.values(other.boundingBox.min));
+        compare("ball", [short.boundingSphere.radius], [other.boundingSphere.radius]);
+        const perspective = new THREE.Matrix4().makePerspective(-1, 1, 1, -1, 1, 10);
+        const [near, far] = [new THREE.BoxGeometry().translate(0, 0, -3), new THREE.BoxGeometry().translate(0, 0, -3)];
+        far.setAttribute("position", long(far.attributes.position));
+        [near, far].forEach((shape) => shape.attributes.position.applyMatrix4(perspective));
+        compare("perspective", near.attributes.position.array, far.attributes.position.array);
+        short.computeVertexNormals();
+        other.computeVertexNormals();
+        all("normal");
+        compare("corners", short.toNonIndexed().attributes.position.array, other.toNonIndexed().attributes.position.array);
+    "#;
+    let (_, all) = run(page, 1);
+    assert_eq!(all.len(), 7);
+    assert!(all.iter().all(|line| line.ends_with(" same")), "{all:?}");
+}

@@ -876,6 +876,11 @@ pub struct Tint(pub Vec4);
 #[derive(Component, Debug, Clone, Copy, PartialEq, Default)]
 pub struct NoShadow;
 
+/// An object that casts a shadow but is not shown itself: a simple shape in
+/// place of many small ones, or a player who only sees the own shadow.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Default)]
+pub struct OnlyShadow;
+
 /// Light from everywhere and fog that do not come from the [`Environment`]'s
 /// sky. For worlds with rules of their own, such as those of three.js scripts.
 /// Without this resource the sky decides. See also [`OwnLight`].

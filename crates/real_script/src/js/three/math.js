@@ -796,7 +796,24 @@ export class Box3 {
   }
   setFromBufferAttribute(a) {
     this.makeEmpty();
-    for (let i = 0; i < a.count; i++) this.expandByPoint(someVector.fromBufferAttribute(a, i));
+    const all = a._points;
+    if (!all) {
+      for (let i = 0; i < a.count; i++) this.expandByPoint(someVector.fromBufferAttribute(a, i));
+      return this;
+    }
+    let { x: left, y: low, z: near } = this.min;
+    let { x: right, y: high, z: far } = this.max;
+    for (let i = 0, end = a.count * 3; i < end; i += 3) {
+      const x = all[i], y = all[i + 1], z = all[i + 2];
+      if (x < left) left = x;
+      if (x > right) right = x;
+      if (y < low) low = y;
+      if (y > high) high = y;
+      if (z < near) near = z;
+      if (z > far) far = z;
+    }
+    this.min.set(left, low, near);
+    this.max.set(right, high, far);
     return this;
   }
   setFromPoints(points) {

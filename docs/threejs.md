@@ -143,6 +143,9 @@ The editor's console says so when a page uses something that has no effect here.
   Lamps give light without shadows, up to 256 in one picture.
 - **Models** are glTF files, as `.glb` or `.gltf`.
 - **Effects** besides bloom are missing. So are `CubeCamera` and `clipIntersection`.
+- **Loops over every pixel** or millions of numbers take much longer on computers
+  and phones than in a browser, because scripts are not compiled there. Paint
+  such images once and load them. A page may take up to a minute to begin.
 - **Things from npm** do not work, except single files that need only `three`.
 - `fetch` and other ways into the internet do not exist.
 - Colors are a little different where light is very bright.

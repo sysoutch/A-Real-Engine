@@ -5,7 +5,7 @@
 import { colors, Context2D, FontFace, fonts, ImageData, Path2D, sheet } from "./canvas.js";
 export { colors, ImageData };
 
-const now = { time: 0, began: Date.now(), width: 1280, height: 720, scale: 1, touch: false, locked: false };
+const now = { time: 0, began: Date.now(), cores: 8, width: 1280, height: 720, scale: 1, touch: false, locked: false };
 const run = (owner, self, listener, ...values) => $engine.run(owner, self, listener, ...values);
 
 const hinted = new Set();
@@ -513,7 +513,7 @@ const names = {
   sessionStorage: storage,
   navigator: {
     userAgent: "A Real Engine", platform: "A Real Engine", language: "en", languages: ["en"], onLine: true,
-    hardwareConcurrency: 4, getGamepads: () => [], vibrate: () => false,
+    get hardwareConcurrency() { return now.cores; }, getGamepads: () => [], vibrate: () => false,
     get maxTouchPoints() { return now.touch ? 5 : 0; },
   },
   location: { href: "", search: "", hash: "", pathname: "/", host: "", hostname: "", origin: "", protocol: "", reload() {} },
@@ -702,7 +702,7 @@ function look() {
   const info = $engine.command("window");
   const changed = info.width !== now.width || info.height !== now.height;
   Object.assign(now, {
-    began: Date.now(),
+    began: Date.now(), cores: info.cores,
     time: info.time * 1000, scale: info.scale, touch: info.touch, locked: info.locked,
     // A window that is not open yet has no size.
     width: info.width || now.width, height: info.height || now.height,
