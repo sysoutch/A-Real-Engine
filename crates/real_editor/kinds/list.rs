@@ -42,6 +42,8 @@ const PICTURES: &[(&str, &[u8])] = &[
     ("Strong person", include_bytes!("strong-person.jpg")),
     ("Child", include_bytes!("child.jpg")),
     ("Crab", include_bytes!("crab.jpg")),
+    ("Horse", include_bytes!("horse.jpg")),
+    ("Horse to ride", include_bytes!("horse-to-ride.jpg")),
     ("Spiky ball", include_bytes!("spiky-ball.jpg")),
     ("Go-kart", include_bytes!("go-kart.jpg")),
     ("Small car", include_bytes!("small-car.jpg")),

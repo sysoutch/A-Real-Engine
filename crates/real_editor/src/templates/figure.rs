@@ -20,14 +20,32 @@ pub(super) const CAR_SCALE_2D: f32 = 0.5;
 const DRIVER: Vec3 = Vec3::new(0.0, 0.52, 0.14);
 const DRIVER_SIZE: f32 = 0.66;
 
+/// Hands on the rim of the steering wheel, which turns them along.
+const HANDS_ON_WHEEL: &str = "(
+                    feet: false,
+                    reach: [
+                        (part: \"Hand left\", to: \"Steering wheel\", at: (-0.13, 0.03, 0.02)),
+                        (part: \"Hand right\", to: \"Steering wheel\", at: (0.13, 0.03, 0.02)),
+                    ],
+                )";
+
 const STATES: &str = "(
                     states: [
                         (name: \"Idle\"),
                         (name: \"Move\", clips: [(clip: \"Walk\", at: 1.5), (clip: \"Run\", at: 6)], speed: 1.3),
                         (name: \"Jump\", looping: false),
+                        (name: \"Swim\"), (name: \"Float\"), (name: \"Climb\"), (name: \"Ride\"),
                     ],
                     transitions: [
-                        (from: \"\", to: \"Jump\", when: [(value: \"grounded\", is: Below(0.5))], fade: 0.1),
+                        (from: \"\", to: \"Ride\", when: [(value: \"riding\", is: Above(0.5))], fade: 0.25),
+                        (from: \"\", to: \"Climb\", when: [(value: \"climbing\", is: Above(0.5))], fade: 0.15),
+                        (from: \"\", to: \"Swim\", when: [(value: \"swimming\", is: Above(0.5)), (value: \"speed\", is: Above(0.4))], fade: 0.4),
+                        (from: \"\", to: \"Float\", when: [(value: \"swimming\", is: Above(0.5)), (value: \"speed\", is: Below(0.4))], fade: 0.5),
+                        (from: \"\", to: \"Jump\", when: [(value: \"grounded\", is: Below(0.5)), (value: \"swimming\", is: Below(0.5)), (value: \"climbing\", is: Below(0.5)), (value: \"riding\", is: Below(0.5))], fade: 0.1),
+                        (from: \"Ride\", to: \"Idle\", when: [(value: \"riding\", is: Below(0.5))], fade: 0.25),
+                        (from: \"Climb\", to: \"Idle\", when: [(value: \"climbing\", is: Below(0.5))], fade: 0.15),
+                        (from: \"Swim\", to: \"Move\", when: [(value: \"swimming\", is: Below(0.5))], fade: 0.3),
+                        (from: \"Float\", to: \"Idle\", when: [(value: \"swimming\", is: Below(0.5))], fade: 0.3),
                         (from: \"Jump\", to: \"Move\", when: [(value: \"grounded\", is: Above(0.5)), (value: \"speed\", is: Above(0.3))], fade: 0.1),
                         (from: \"Jump\", to: \"Idle\", when: [(value: \"grounded\", is: Above(0.5))], fade: 0.15),
                         (from: \"Idle\", to: \"Move\", when: [(value: \"speed\", is: Above(0.3))], fade: 0.15),
@@ -74,9 +92,13 @@ impl Build<'_> {
             "(states: [(name: \"Idle\")])"
         };
         // Its feet are a meter below the middle of the player.
-        let model = person("Figure")
+        let mut model = person("Figure")
             .at(Vec3::NEG_Y)
             .part("AnimationStates", states);
+        if walks {
+            // Feet stand on steps and slopes, and hands hold on.
+            model = model.part("Limbs", "()");
+        }
         self.scene.add(model.inside(body));
     }
 
@@ -115,7 +137,8 @@ impl Build<'_> {
         let driver = person("Driver")
             .at(DRIVER + Vec3::NEG_Y * DRIVER_SIZE)
             .scale(DRIVER_SIZE, DRIVER_SIZE, DRIVER_SIZE)
-            .part("AnimationStates", "(states: [(name: \"Sit\")])");
+            .part("AnimationStates", "(states: [(name: \"Sit\")])")
+            .part("Limbs", HANDS_ON_WHEEL);
         self.scene.add(driver.inside(car));
     }
 }

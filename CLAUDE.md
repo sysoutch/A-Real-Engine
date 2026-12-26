@@ -130,6 +130,8 @@ cargo fmt --check
   the "web" server: `node web/check.mjs http://localhost:8080 <folder> 9451 glyph_mine`.
 - Never start several games, demos, editors or browsers with games at once, also not for
   checks and pictures: one after the other.
+- Swimming, climbing, riding and all gaits of the horse: `cargo run -p real_runtime --example moves -- --shot <folder>`, and
+  hands and feet that reach: the example `limbs`.
 - A hundred figures that find their way: `cargo run -p real_demos --example walkers -- --shot
   <folder>`, and `-- --measure` for how long a step takes.
 - Speed in a browser: never trust the app's built-in browser for it, which

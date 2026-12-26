@@ -43,6 +43,9 @@ public static class Controls
     // True in the frame in which the player asks for a jump.
     public static bool Jump() => Input.KeyPressed("space") || Input.PadPressed("a") || Tapped("Jump");
 
+    // True while the player wants to go down in the water.
+    public static bool Dive() => Input.Key("c") || Input.Pad("left bumper") || Held("Dive");
+
     // For cars: throttle and steering from -1 to 1, and whether the handbrake is on.
     // Unlike when walking, both can be all the way at once.
     public static (float Throttle, float Steer, bool Handbrake) Drive()

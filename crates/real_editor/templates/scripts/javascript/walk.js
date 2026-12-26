@@ -12,7 +12,8 @@ function cameraAxes() {
 	return [forward.normalized(), right.normalized()];
 }
 
-// Walks and jumps in a 3D world. Needs a CharacterController.
+// Walks and jumps in a 3D world. Needs a CharacterController. With Swimming and
+// Climbing on the same object, the velocity moves it in water and up walls too.
 export default class Walk extends Script {
 	speed = 6; // meters per second
 	jump = 8;
@@ -42,11 +43,13 @@ export default class Walk extends Script {
 		}
 
 		let up = entity.velocity.y;
-		if (this._jumpAsked && entity.grounded) {
+		// A jump also lets go of a wall and leaps out of the water.
+		if (this._jumpAsked && (entity.grounded || entity.climbing || entity.swimming)) {
 			up = this.jump;
 			audio.play("jump", { variation: 0.1 });
 		}
 		this._jumpAsked = false;
+		if (entity.swimming && Controls.dive()) up = -this.speed * 0.5;
 		entity.velocity = vec(way.x * this.speed, up, way.z * this.speed);
 
 		if (way.length() > 0.1) this.body.lookAt(entity.position.plus(way));

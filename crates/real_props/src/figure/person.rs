@@ -68,6 +68,19 @@ pub fn joints(figure: &Figure) -> [Vec3; 11] {
     ]
 }
 
+/// From a forearm to its palm and from a shin to its sole, by the name of the bone.
+pub fn tip(bone: &str) -> Option<Vec3> {
+    const PALM: f32 = 0.066;
+    let down = (WRIST - ELBOW).normalize();
+    let palm = WRIST + down * PALM - ELBOW;
+    match bone {
+        "Hand right" => Some(palm),
+        "Hand left" => Some(palm * Vec3::new(-1.0, 1.0, 1.0)),
+        "Foot right" | "Foot left" => Some(Vec3::NEG_Y * KNEE.y),
+        _ => None,
+    }
+}
+
 /// How wide the body is. Usual is 1.
 pub fn wide(figure: &Figure) -> f32 {
     figure.width

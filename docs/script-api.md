@@ -127,6 +127,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object.children (read only)`: A list of the objects that belong to it
 - `object.choice`: Which option of a UiChoice is chosen, counted from 0
 - `object.climb (read only)`: How fast an object with PlanePhysics gets higher, in meters per second. Below zero when it sinks
+- `object.climbing (read only)`: Whether an object with `Climbing` holds on to something with `Climbable`
 - `object.enabled`: Whether a UiButton can be pressed
 - `object.forward (read only)`: Where it looks, with a length of 1
 - `object.grounded (read only)`: Whether an object with a CharacterController stands on something, or one with CarPhysics or PlanePhysics on its wheels
@@ -142,6 +143,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object.picture`: Which picture of a Text2d is shown, counted from 0, if its text holds several
 - `object.playing (read only)`: Whether the object's AudioSource makes a sound now
 - `object.position`: The place inside its parent. Change it as a whole: writing to `position.x` only changes a copy
+- `object.riding (read only)`: What an object rides, or nil
 - `object.right (read only)`: The direction to its right, with a length of 1
 - `object.rotation`: The rotation in degrees around X, Y and Z
 - `object.scale`: The size along X, Y and Z
@@ -149,6 +151,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object.sliding (read only)`: How much the tires of an object with CarPhysics slide, from 0 to 1
 - `object.spin`: The turning speed in degrees per second around X, Y and Z
 - `object.stalled (read only)`: How far the wings of an object with PlanePhysics have lost the air, from 0 to 1. It is too slow, or its nose is too high
+- `object.swimming (read only)`: Whether an object with `Swimming` is in water that is deep enough to swim. Its velocity then moves it up and down too
 - `object.text`: What a UiText or a Text2d says
 - `object.up (read only)`: The direction above it, with a length of 1
 - `object.value`: How full a UiBar is, from 0 to 1
@@ -169,15 +172,19 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object:fade(opacity, [seconds])`: Changes the opacity of an interface element and everything inside over some time, or 0.3 seconds: `panel:fade(0)`
 - `object:fly(throttle, pitch, roll, [yaw], [flaps], [brake])`: Flies an object with PlanePhysics until it is told otherwise. The throttle goes from 0 to 1, pitch from -1, nose down, to 1, nose up, and roll and yaw, the rudder, from -1, left, to 1, right. Flaps go from 0, in, to 1, out. Roll and yaw also steer on the ground, where the brake works
 - `object:get(component)`: A copy of a component's settings as a table, or nil if it has no such component
+- `object:get_off()`: Ends what `ride` started, beside the animal
 - `object:get_shader(name)`: A value of the shader file that the object's material names
 - `object:keep()`: Keeps the object and everything inside when another scene is loaded
+- `object:let_go([part])`: Ends what `reach` started, for one hand or foot or for all of them
 - `object:look_at(place)`: Turns towards a place in the world
 - `object:pause_walking(on)`: Stands still, or walks on to the same goal
 - `object:play(animation, [options])`: Changes to an animation of the object or of what belongs to it. Does nothing if it is playing already. Options: `fade` in seconds, `speed`, `loop` and `restart`
 - `object:play_over(animation, [options])`: Plays an animation on top of the current one, such as waving while walking. Options: `part` (only move this part of the model and what hangs on it), `fade`, `speed` and `loop`
 - `object:play_toward(animation, x, y, [options])`: Changes to the pictures of an animation that look to where the object goes, for sprites made with 4 or 8 sides: `play_toward("run", 1, 0)` plays "run right". With 0, 0 it keeps looking to the same side. The name of a sprite without animations is "". Options: `speed`
 - `object:push(impulse)`: Gives a body a single push. Heavier ones move less
+- `object:reach(part, target, [options])`: Lets a hand or foot of a model with `Limbs` hold on to a place in the world or to an object, until `let_go`: `reach("Hand right", door)`. Options: `at` (where on the object, in its own space), `strength` (from 0 to 1) and `fade` (seconds until it is there)
 - `object:remove(component)`: Takes a component away
+- `object:ride(animal)`: Sits down on an object with `Mount`, such as a horse. The velocity that a script sets for the rider then moves the animal, until `get_off`
 - `object:set(component, [changes])`: Changes some settings of a component, and adds it if it is missing: `object:set("PointLight", { intensity = 5 })`
 - `object:set_force(force)`: Pushes a body all the time, until it is changed
 - `object:set_shader(name, [value])`: Changes a value of the shader file that the object's material names, only for this object and everything inside it: `object:set_shader("fill", 0.5)`. Takes a number, a vector, a list of numbers, or for colors also `"#c2410c"`. Without a value it is as the material says again
@@ -191,6 +198,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object:variable(name)`: What a variable of a script made of nodes on the object holds, or nil: `door:variable("is open")`
 - `object:walk_state()`: All about an object that walks, or nil without a NavAgent: a table with `walking`, `arrived`, `searching` while its way is worked out, `reachable`, `paused`, `crossing` while it is on a link, `goal`, the place it goes to, `left` in meters, `velocity`, and `points`, the corners that are still ahead
 - `object:walk_to(target, [distance])`: Walks to a place or after an object, around walls and other figures, and stops `distance` meters before it. Then `on_arrive` is called. Uses the object's NavAgent, or gives it one
+- `object:watch([target])`: Turns the head of a model with `Limbs` to a place in the world or to an object. Without a target, it looks ahead again
 
 ## In JavaScript and TypeScript
 
@@ -318,6 +326,7 @@ object.carSpeed: number // read only
 object.children: Entity[] // read only
 object.choice: number
 object.climb: number // read only
+object.climbing: boolean // read only
 object.enabled: boolean
 object.forward: Vector // read only
 object.grounded: boolean // read only
@@ -333,6 +342,7 @@ object.parent: Entity | null
 object.picture: number
 object.playing: boolean // read only
 object.position: Vector
+object.riding: Entity | null // read only
 object.right: Vector // read only
 object.rotation: Vector
 object.scale: Vector
@@ -340,6 +350,7 @@ object.scroll: number
 object.sliding: number // read only
 object.spin: Vector
 object.stalled: number // read only
+object.swimming: boolean // read only
 object.text: string
 object.up: Vector // read only
 object.value: number
@@ -358,15 +369,19 @@ object.emit(on: boolean): void
 object.fade(opacity: number, seconds?: number): void
 object.fly(throttle: number, pitch: number, roll: number, yaw?: number, flaps?: number, brake?: boolean): void
 object.get(component: string): any
+object.getOff(): void
 object.getShader(name: string): number | Vector | number[] | null
 object.keep(): void
+object.letGo(part?: string): void
 object.lookAt(place: Vector): void
 object.pauseWalking(on: boolean): void
 object.play(animation: string, options?: { fade?: number; speed?: number; loop?: boolean; restart?: boolean }): void
 object.playOver(animation: string, options?: { part?: string; fade?: number; speed?: number; loop?: boolean }): void
 object.playToward(animation: string, x: number, y: number, options?: { speed?: number }): void
 object.push(impulse: Vector): void
+object.reach(part: string, target: Vector | Entity, options?: { at?: Vector; strength?: number; fade?: number }): void
 object.remove(component: string): void
+object.ride(animal: Entity): void
 object.set(component: string, changes?: Record<string, unknown>): void
 object.setForce(force: Vector): void
 object.setShader(name: string, value?: number | Vector | number[] | string | null): void
@@ -380,4 +395,5 @@ object.turn(degrees: Vector): void
 object.variable(name: string): any
 object.walkState(): { walking: boolean; arrived: boolean; searching: boolean; reachable: boolean; paused: boolean; crossing: boolean; goal: Vector | null; left: number; velocity: Vector; points: Vector[] } | null
 object.walkTo(target: Vector | Entity, distance?: number): void
+object.watch(target?: Vector | Entity | null): void
 ```

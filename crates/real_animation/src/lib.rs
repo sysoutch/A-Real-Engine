@@ -2,6 +2,7 @@
 //! switches them by rules.
 
 mod blend;
+pub mod ik;
 mod player;
 mod sprite;
 mod states;

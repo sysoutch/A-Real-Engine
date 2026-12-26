@@ -5,6 +5,12 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-26
 
+- IK, swimming, climbing and horse riding (Taskitty 246 to 249). `Limbs` puts feet on steps and slopes and lets hands hold on and heads look (`reach`,
+  `let_go`, `watch`). `Swimming`, `Climbing`, `Climbable` and `Mount` need no script but the one that walks. A horse is a new kind of `Figure`, with
+  coats, a saddle, and idle, walk, trot, gallop, jump and graze. People got Swim, Float, Climb and Ride. In all script languages, the Create menu and
+  the players of new 3D projects; whoever drives a kart holds the wheel. Checked: tests, and pictures of all of it (`--example moves`, `--example limbs`).
+  Not checked: a glTF model from elsewhere in pictures, and phones. The scene view does not show IK, only the running game.
+
 - C# runs in browsers, also on phones (Taskitty 245). The export compiles the scripts against .NET for browsers and puts that next to the page: Microsoft's
   files as they are, and one pack with the scripts and only the libraries that they use. `web\build.ps1 -Player` fetches .NET from nuget.org
   (`web/dotnet`), and the installer brings it along, so people who make games only need the .NET SDK as before, and players nothing. .NET and the engine

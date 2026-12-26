@@ -123,7 +123,7 @@ fn figures_have_bones_and_movements() {
             sleeves: index % 2 == 1,
             ..person
         });
-    let others = [FigureKind::Crab, FigureKind::Chaser].map(Figure::of);
+    let others = [FigureKind::Crab, FigureKind::Chaser, FigureKind::Horse].map(Figure::of);
     for figure in people.chain(others) {
         let [full, low] = [false, true].map(|low| figure.model(low));
         assert_eq!(full.meshes.len(), low.meshes.len());
@@ -150,9 +150,13 @@ fn figures_have_bones_and_movements() {
             .map(|(name, _)| name.as_str())
             .collect();
         let wanted: &[&str] = match figure.kind {
-            FigureKind::Person => &["Idle", "Walk", "Run", "Jump", "Cheer", "Sit", "Wave"],
+            FigureKind::Person => &[
+                "Idle", "Walk", "Run", "Jump", "Cheer", "Sit", "Wave", "Swim", "Float", "Climb",
+                "Ride",
+            ],
             FigureKind::Crab => &["Idle", "Walk", "Snap"],
             FigureKind::Chaser => &[],
+            FigureKind::Horse => &["Idle", "Walk", "Trot", "Gallop", "Graze", "Jump"],
         };
         assert!(wanted.iter().all(|name| names.contains(name)), "{names:?}");
     }

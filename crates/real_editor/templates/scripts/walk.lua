@@ -1,6 +1,7 @@
 local Controls = require("controls")
 
--- Walks and jumps in a 3D world. Needs a CharacterController.
+-- Walks and jumps in a 3D world. Needs a CharacterController. With Swimming and
+-- Climbing on the same object, the velocity moves it in water and up walls too.
 local Walk = {
 	speed = 6, -- meters per second
 	jump = 8,
@@ -47,11 +48,15 @@ function Walk:fixed_update()
 	end
 
 	local up = entity.velocity.y
-	if self.jump_asked and entity.grounded then
+	-- A jump also lets go of a wall and leaps out of the water.
+	if self.jump_asked and (entity.grounded or entity.climbing or entity.swimming) then
 		up = self.jump
 		audio.play("jump", { variation = 0.1 })
 	end
 	self.jump_asked = false
+	if entity.swimming and Controls.dive() then
+		up = -self.speed * 0.5
+	end
 	entity.velocity = vec(way.x * self.speed, up, way.z * self.speed)
 
 	if way:length() > 0.1 then

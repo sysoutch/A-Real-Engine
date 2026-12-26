@@ -252,7 +252,9 @@ tool.
 - [x] GAME-5 Skeletal animation with blending
 - [x] GAME-6 Animation state machines
 - [x] GAME-7 Tweens and timers
-- [ ] GAME-15 More animation: shape keys, movement taken from the animation, feet that reach the ground
+- [ ] GAME-15 More animation: shape keys, movement taken from the animation
+- [x] GAME-16 Hands and feet that reach (IK): feet on steps and slopes, hands that hold on, heads that look
+- [x] GAME-17 Swimming, climbing, and riding a horse made from numbers
 - [x] GAME-8 Game UI: text, images, buttons, anchors, gamepad focus
 - [x] GAME-16 The same icon set for the interfaces of games
 - [x] GAME-17 Letters in the world: `Text2d`, with a color for each letter, pictures made of letters, light and shadows. `UiText` has the colors too, and the engine brings a monospace font

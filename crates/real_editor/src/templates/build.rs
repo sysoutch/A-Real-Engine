@@ -697,6 +697,9 @@ impl<'a> Build<'a> {
             .at(self.spot(at) + Vec3::Y * PLAYER_HEIGHT)
             .part("Collider", "(shape: Capsule(radius: 0.5, height: 2.0))")
             .part("CharacterController", "()")
+            // In water that is deep enough, and up what has a Climbable.
+            .part("Swimming", "()")
+            .part("Climbing", "()")
             // Grass bends away from the player.
             .part("Presence", "(radius: 0.9)")
             // Prints and dust, by what the ground is made of.

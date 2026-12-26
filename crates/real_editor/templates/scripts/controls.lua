@@ -17,6 +17,11 @@ function Controls.jump()
 	return input.key_pressed("space") or input.pad_pressed("a") or Controls.tapped.Jump == true
 end
 
+-- True while the player wants to go down in the water.
+function Controls.dive()
+	return input.key("c") or input.pad("left bumper") or Controls.held.Dive == true
+end
+
 -- For cars: throttle and steering from -1 to 1, and whether the handbrake is on.
 -- Unlike when walking, both can be all the way at once.
 function Controls.drive()

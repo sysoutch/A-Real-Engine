@@ -471,6 +471,12 @@ public sealed class Entity : IEquatable<Entity>
     public float? Mass => Get("mass") is { IsNil: false } mass ? mass.Number : null;
     /// <summary>Whether an object with a CharacterController stands on something, or one with CarPhysics or PlanePhysics on its wheels.</summary>
     public bool Grounded => Get("grounded").Bool;
+    /// <summary>Whether an object with Swimming is in water that is deep enough to swim. Its velocity then moves it up and down too.</summary>
+    public bool Swimming => Get("swimming").Bool;
+    /// <summary>Whether an object with Climbing holds on to something with Climbable.</summary>
+    public bool Climbing => Get("climbing").Bool;
+    /// <summary>What it rides, or null.</summary>
+    public Entity Riding => Get("riding").Entity;
     /// <summary>How fast an object with CarPhysics drives, in meters per second. Below zero when it backs up.</summary>
     public float CarSpeed => Get("car_speed").Number;
     /// <summary>How much the tires of an object with CarPhysics slide, from 0 to 1.</summary>
@@ -611,6 +617,24 @@ public sealed class Entity : IEquatable<Entity>
     /// <summary>Plays an animation on top of the current one. <paramref name="part"/> limits it to a part of the model.</summary>
     public void PlayOver(string animation, string part = null, float? fade = null, float? speed = null, bool? loop = null) =>
         Method("play_over", animation, Engine.Options(("part", part), ("fade", fade), ("speed", speed), ("loop", loop)));
+    /// <summary>Lets a hand or foot of a model with Limbs hold on to a place in the world, until <see cref="LetGo"/>: <c>Reach("Hand right", place)</c>. <paramref name="strength"/> goes from 0 to 1, and <paramref name="fade"/> is how many seconds it takes.</summary>
+    public void Reach(string part, Vector place, float? strength = null, float? fade = null) =>
+        Method("reach", part, place, Engine.Options(("strength", strength), ("fade", fade)));
+    /// <summary>Lets a hand or foot of a model with Limbs hold on to an object, and go along with it. <paramref name="at"/> says where on the object, in its own space.</summary>
+    public void Reach(string part, Entity target, Vector? at = null, float? strength = null, float? fade = null) =>
+        Method("reach", part, target, Engine.Options(("at", at), ("strength", strength), ("fade", fade)));
+    /// <summary>Ends what Reach started, for one hand or foot or for all of them.</summary>
+    public void LetGo(string part = null) => Method("let_go", part);
+    /// <summary>Turns the head of a model with Limbs to a place in the world.</summary>
+    public void Watch(Vector place) => Method("watch", place);
+    /// <summary>Turns the head of a model with Limbs to an object. With null, it looks ahead again.</summary>
+    public void Watch(Entity target) => Method("watch", target);
+
+    /// <summary>Sits down on an object with Mount, such as a horse. The velocity that a script sets for the rider then moves the animal, until <see cref="GetOff"/>.</summary>
+    public void Ride(Entity animal) => Method("ride", animal);
+    /// <summary>Ends what <see cref="Ride"/> started, beside the animal.</summary>
+    public void GetOff() => Method("get_off");
+
     /// <summary>Ends what <see cref="PlayOver"/> started.</summary>
     public void StopOver() => Method("stop_over");
     /// <summary>Sets a value that the rules in AnimationStates ask about.</summary>

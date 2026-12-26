@@ -105,12 +105,22 @@ written as in a scene file, which is RON:
   `litter` (Usual, Grass, Flowers, Pebbles, Leaves, Mushrooms, Icicles, Crystals) and `tufts` for how much of it. The same
   toppings lie on Rock, Jetty, Raft, Ruin and IceBlock, and footsteps know them. Change `size` and never the scale, and set
   `join_left`, `join_right`, `join_front` or `join_back` where another block goes on side by side. Give a `RigidBody` to let one fall. Embers have no flame: add a fire effect and a light.
-- People and enemies: "Person", "Explorer", "Hiker", "Farmer", "Wizard", "Strong person", "Child", "Crab" and "Spiky ball".
-  Change the component `Figure` (kind Person, Crab or Chaser, height, width, head, color, accent, hair
+- People and enemies: "Person", "Explorer", "Hiker", "Farmer", "Wizard", "Strong person", "Child", "Crab", "Horse", "Horse to ride" and "Spiky ball".
+  Change the component `Figure` (kind Person, Crab, Horse or Chaser, height, width, head, color, accent, hair
   None/Short/Long/Tail/Curly, hair_color, hat None/Cap/Straw/Pointed/Goggles, hat_color, shirt, sleeves, trousers,
   shoes, boots, vest, vest_color, scarf, scarf_color, bag None/Backpack/Satchel, bag_color, eyes, freckles). They bring their movements: an `AnimationPlayer` or `AnimationStates` on the same object
-  has `model: "Person"` (Idle, Walk, Run, Jump, Cheer, Sit, Wave) or `model: "Crab"` (Idle, Walk, Snap).
+  has `model: "Person"` (Idle, Walk, Run, Jump, Cheer, Sit, Wave, Swim, Float, Climb, Ride), `model: "Crab"` (Idle, Walk, Snap) or
+  `model: "Horse"` (Idle, Walk, Trot, Gallop, Jump, Graze). For a horse, `freckles` are spots, `accent` its socks, `hair_color` its mane, `vest`
+  a saddle and `scarf_color` its blanket.
   They have no collision of their own. 3D presets use a Person called `Figure` inside `Player`.
+- Swimming, climbing and riding need no scripts for the movement: put `Swimming` and `Climbing` on a player with a
+  `CharacterController`, `Climbable` on a wall or ladder with a collider (`rungs` in meters, `sideways: false` for ladders), and `Mount`
+  on an animal with a `CharacterController`. The walk script goes on setting the velocity. Get on with `player:ride(horse)`
+  and off with `player:get_off()`. Ask for `entity.swimming`, `climbing` and `riding`; the rules in `AnimationStates` know them as values. Give a
+  rule for jumping the conditions that these are below 0.5. The players of 3D presets have all of it.
+- `Limbs` beside the `AnimationPlayer` puts feet on steps and slopes. Hands hold on with `figure:reach("Hand right", object, { at = vec(..) })`
+  until `let_go`, and `figure:watch(object)` turns the head. For something held all the time, set `reach` in the component. The scene view does
+  not show it, only the running game.
 - `model_save` writes a thing or figure as a `.glb`, only for people who want the file.
 - The Kart preset lets players choose one of six cars, each a `Car` inside `Player`. Their
   sizes, `CarPhysics` and extras are the table `KINDS` in `scripts/garage.lua`, and `kart.lua` drives (`Kinds` in `Garage.cs` in C#).

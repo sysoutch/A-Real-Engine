@@ -1,4 +1,5 @@
-// Walks and jumps in a 3D world. Needs a CharacterController.
+// Walks and jumps in a 3D world. Needs a CharacterController. With Swimming and
+// Climbing on the same object, the velocity moves it in water and up walls too.
 public class Walk : Script
 {
     public float speed = 6; // meters per second
@@ -45,12 +46,15 @@ public class Walk : Script
         }
 
         var up = Entity.Velocity.Y;
-        if (jumpAsked && Entity.Grounded)
+        // A jump also lets go of a wall and leaps out of the water.
+        if (jumpAsked && (Entity.Grounded || Entity.Climbing || Entity.Swimming))
         {
             up = jump;
             Audio.Play("jump", variation: 0.1f);
         }
         jumpAsked = false;
+        if (Entity.Swimming && Controls.Dive())
+            up = -speed * 0.5f;
         Entity.Velocity = new Vector(way.X * speed, up, way.Z * speed);
 
         if (way.Length > 0.1f)

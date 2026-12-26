@@ -80,6 +80,63 @@ With Animation States, `play` goes to the state with that name.
 
 `games/coin_rush` shows all of this: open it in the editor and select `Hero`.
 
+## Hands and feet that reach
+
+Animations do not know what is around someone. Add **Limbs** to the object with the
+Animation Player, and the feet stand on steps and slopes instead of in them. That works
+for figures from the Create menu and for models with usual names for their bones, such as
+those from Mixamo.
+
+Hands and feet can also hold on to something, and the head can look at it:
+
+```lua
+local body = find("Figure")
+body:reach("Hand right", find("Lever"))
+body:reach("Hand left", find("Box"), { at = vec(-0.3, 0.5, 0) })
+body:watch(find("Lever"))
+body:let_go()
+body:watch()
+```
+
+`at` is a place on the object, in its own space. The hand goes along when the object
+moves. `strength` and `fade` make it softer. If something is held all the time, such as a
+steering wheel, set it under **reach** of Limbs, without a script. This only shows while the
+game runs, not in the scene view.
+
+## Swimming, climbing and riding
+
+These need a player with a Character Controller, and no other script than the one that
+walks: the velocity that it sets then means something else.
+
+| Component | What it does |
+| --- | --- |
+| `Swimming` | In water that is deep enough, the player floats, and swims where they walk to. A velocity upwards leaps out, and one downwards dives |
+| `Climbing` | Walks up and down what has a `Climbable`, and pulls the player over the edge at the top. A jump lets go |
+| `Climbable` | On a wall or a ladder with a collider. `rungs` says how far apart they are, so that hands and feet find them. Turn `sideways` off for a ladder. Rungs of a ladder need no collider of their own |
+| `Mount` | On an animal with a Character Controller, such as the "Horse to ride" from the Create menu. It has its own top speed, and turns and gets faster more slowly than people |
+
+Getting on and off takes a script:
+
+```lua
+function Player:update()
+	if not input.key_pressed("e") then
+		return
+	end
+	local horse = find("Horse to ride")
+	if self.entity.riding then
+		self.entity:get_off()
+	elseif (horse.position - self.entity.position):length() < 2.5 then
+		self.entity:ride(horse)
+	end
+end
+```
+
+The hands of the rider hold the reins and their feet stand in the stirrups if the model has
+Limbs. Scripts can ask for `swimming`, `climbing` and `riding`, and the rules in Animation States know
+the values `swimming`, `climbing`, `climb_speed` and `riding` too. A `Person` brings the
+animations `Swim`, `Float`, `Climb` and `Ride`. The players of new 3D projects can
+do all of this already: C dives and Space jumps.
+
 ## Sprites
 
 Put the pictures side by side into one image, in rows of the same size. Add a

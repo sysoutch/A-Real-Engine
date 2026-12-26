@@ -3344,6 +3344,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object.children (read only)`: A list of the objects that belong to it
 - `object.choice`: Which option of a UiChoice is chosen, counted from 0
 - `object.climb (read only)`: How fast an object with PlanePhysics gets higher, in meters per second. Below zero when it sinks
+- `object.climbing (read only)`: Whether an object with `Climbing` holds on to something with `Climbable`
 - `object.enabled`: Whether a UiButton can be pressed
 - `object.forward (read only)`: Where it looks, with a length of 1
 - `object.grounded (read only)`: Whether an object with a CharacterController stands on something, or one with CarPhysics or PlanePhysics on its wheels
@@ -3359,6 +3360,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object.picture`: Which picture of a Text2d is shown, counted from 0, if its text holds several
 - `object.playing (read only)`: Whether the object's AudioSource makes a sound now
 - `object.position`: The place inside its parent. Change it as a whole: writing to `position.x` only changes a copy
+- `object.riding (read only)`: What an object rides, or nil
 - `object.right (read only)`: The direction to its right, with a length of 1
 - `object.rotation`: The rotation in degrees around X, Y and Z
 - `object.scale`: The size along X, Y and Z
@@ -3366,6 +3368,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object.sliding (read only)`: How much the tires of an object with CarPhysics slide, from 0 to 1
 - `object.spin`: The turning speed in degrees per second around X, Y and Z
 - `object.stalled (read only)`: How far the wings of an object with PlanePhysics have lost the air, from 0 to 1. It is too slow, or its nose is too high
+- `object.swimming (read only)`: Whether an object with `Swimming` is in water that is deep enough to swim. Its velocity then moves it up and down too
 - `object.text`: What a UiText or a Text2d says
 - `object.up (read only)`: The direction above it, with a length of 1
 - `object.value`: How full a UiBar is, from 0 to 1
@@ -3386,15 +3389,19 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object:fade(opacity, [seconds])`: Changes the opacity of an interface element and everything inside over some time, or 0.3 seconds: `panel:fade(0)`
 - `object:fly(throttle, pitch, roll, [yaw], [flaps], [brake])`: Flies an object with PlanePhysics until it is told otherwise. The throttle goes from 0 to 1, pitch from -1, nose down, to 1, nose up, and roll and yaw, the rudder, from -1, left, to 1, right. Flaps go from 0, in, to 1, out. Roll and yaw also steer on the ground, where the brake works
 - `object:get(component)`: A copy of a component's settings as a table, or nil if it has no such component
+- `object:get_off()`: Ends what `ride` started, beside the animal
 - `object:get_shader(name)`: A value of the shader file that the object's material names
 - `object:keep()`: Keeps the object and everything inside when another scene is loaded
+- `object:let_go([part])`: Ends what `reach` started, for one hand or foot or for all of them
 - `object:look_at(place)`: Turns towards a place in the world
 - `object:pause_walking(on)`: Stands still, or walks on to the same goal
 - `object:play(animation, [options])`: Changes to an animation of the object or of what belongs to it. Does nothing if it is playing already. Options: `fade` in seconds, `speed`, `loop` and `restart`
 - `object:play_over(animation, [options])`: Plays an animation on top of the current one, such as waving while walking. Options: `part` (only move this part of the model and what hangs on it), `fade`, `speed` and `loop`
 - `object:play_toward(animation, x, y, [options])`: Changes to the pictures of an animation that look to where the object goes, for sprites made with 4 or 8 sides: `play_toward("run", 1, 0)` plays "run right". With 0, 0 it keeps looking to the same side. The name of a sprite without animations is "". Options: `speed`
 - `object:push(impulse)`: Gives a body a single push. Heavier ones move less
+- `object:reach(part, target, [options])`: Lets a hand or foot of a model with `Limbs` hold on to a place in the world or to an object, until `let_go`: `reach("Hand right", door)`. Options: `at` (where on the object, in its own space), `strength` (from 0 to 1) and `fade` (seconds until it is there)
 - `object:remove(component)`: Takes a component away
+- `object:ride(animal)`: Sits down on an object with `Mount`, such as a horse. The velocity that a script sets for the rider then moves the animal, until `get_off`
 - `object:set(component, [changes])`: Changes some settings of a component, and adds it if it is missing: `object:set("PointLight", { intensity = 5 })`
 - `object:set_force(force)`: Pushes a body all the time, until it is changed
 - `object:set_shader(name, [value])`: Changes a value of the shader file that the object's material names, only for this object and everything inside it: `object:set_shader("fill", 0.5)`. Takes a number, a vector, a list of numbers, or for colors also `"#c2410c"`. Without a value it is as the material says again
@@ -3408,6 +3415,7 @@ for how to write scripts. Arguments in brackets can be left out.
 - `object:variable(name)`: What a variable of a script made of nodes on the object holds, or nil: `door:variable("is open")`
 - `object:walk_state()`: All about an object that walks, or nil without a NavAgent: a table with `walking`, `arrived`, `searching` while its way is worked out, `reachable`, `paused`, `crossing` while it is on a link, `goal`, the place it goes to, `left` in meters, `velocity`, and `points`, the corners that are still ahead
 - `object:walk_to(target, [distance])`: Walks to a place or after an object, around walls and other figures, and stops `distance` meters before it. Then `on_arrive` is called. Uses the object's NavAgent, or gives it one
+- `object:watch([target])`: Turns the head of a model with `Limbs` to a place in the world or to an object. Without a target, it looks ahead again
 
 ## In JavaScript and TypeScript
 
@@ -3535,6 +3543,7 @@ object.carSpeed: number // read only
 object.children: Entity[] // read only
 object.choice: number
 object.climb: number // read only
+object.climbing: boolean // read only
 object.enabled: boolean
 object.forward: Vector // read only
 object.grounded: boolean // read only
@@ -3550,6 +3559,7 @@ object.parent: Entity | null
 object.picture: number
 object.playing: boolean // read only
 object.position: Vector
+object.riding: Entity | null // read only
 object.right: Vector // read only
 object.rotation: Vector
 object.scale: Vector
@@ -3557,6 +3567,7 @@ object.scroll: number
 object.sliding: number // read only
 object.spin: Vector
 object.stalled: number // read only
+object.swimming: boolean // read only
 object.text: string
 object.up: Vector // read only
 object.value: number
@@ -3575,15 +3586,19 @@ object.emit(on: boolean): void
 object.fade(opacity: number, seconds?: number): void
 object.fly(throttle: number, pitch: number, roll: number, yaw?: number, flaps?: number, brake?: boolean): void
 object.get(component: string): any
+object.getOff(): void
 object.getShader(name: string): number | Vector | number[] | null
 object.keep(): void
+object.letGo(part?: string): void
 object.lookAt(place: Vector): void
 object.pauseWalking(on: boolean): void
 object.play(animation: string, options?: { fade?: number; speed?: number; loop?: boolean; restart?: boolean }): void
 object.playOver(animation: string, options?: { part?: string; fade?: number; speed?: number; loop?: boolean }): void
 object.playToward(animation: string, x: number, y: number, options?: { speed?: number }): void
 object.push(impulse: Vector): void
+object.reach(part: string, target: Vector | Entity, options?: { at?: Vector; strength?: number; fade?: number }): void
 object.remove(component: string): void
+object.ride(animal: Entity): void
 object.set(component: string, changes?: Record<string, unknown>): void
 object.setForce(force: Vector): void
 object.setShader(name: string, value?: number | Vector | number[] | string | null): void
@@ -3597,6 +3612,7 @@ object.turn(degrees: Vector): void
 object.variable(name: string): any
 object.walkState(): { walking: boolean; arrived: boolean; searching: boolean; reachable: boolean; paused: boolean; crossing: boolean; goal: Vector | null; left: number; velocity: Vector; points: Vector[] } | null
 object.walkTo(target: Vector | Entity, distance?: number): void
+object.watch(target?: Vector | Entity | null): void
 ```
 
 ---
@@ -4114,7 +4130,7 @@ To let a crate fall, give it a `RigidBody`.
 
 ![An explorer, a hiker, a farmer, a wizard, a child and a crab](https://arealengine.com/img/docs/figures.webp "People get their clothes, hair and hats from settings")
 
-The component `Figure` has three kinds: `Person`, `Crab` and `Chaser`, a ball with
+The component `Figure` has these kinds: `Person`, `Crab`, `Horse`, and `Chaser`, a ball with
 spikes that hides behind an iron mask.
 
 | Setting | What it does |
@@ -4142,8 +4158,15 @@ Figures have bones and bring their movements. Add an `AnimationPlayer` or
 "AnimationPlayer": (model: "Person", clip: "Walk", looping: true),
 ```
 
-`Person` knows `Idle`, `Walk`, `Run`, `Jump`, `Cheer`, `Sit` and `Wave`, and `Crab`
-knows `Idle`, `Walk` and `Snap`. How to switch between them is in
+`Person` knows `Idle`, `Walk`, `Run`, `Jump`, `Cheer`, `Sit`, `Wave`, `Swim`, `Float`, `Climb`
+and `Ride`. `Crab` knows `Idle`, `Walk` and `Snap`, and `Horse` knows `Idle`, `Walk`, `Trot`,
+`Gallop`, `Jump` and `Graze`.
+
+For a horse, `color` is its coat, `accent` its socks, `hair_color` its mane, `freckles` gives it
+spots, and `vest` a saddle with reins, in `vest_color`, on a blanket in `scarf_color`.
+[Someone can ride it](https://arealengine.com/docs/animation.md#swimming-climbing-and-riding).
+
+How to switch between them is in
 [Animation](https://arealengine.com/docs/animation.md).
 
 ## Save one as a model
@@ -4659,6 +4682,63 @@ With Animation States, `play` goes to the state with that name.
 [![A figure goes from standing to walking, running and jumping, while a label shows its speed and state](https://arealengine.com/clips/docs/rules.webp "The rules at work: only the speed of the figure changes.")](https://arealengine.com/clips/docs/rules.mp4)
 
 `games/coin_rush` shows all of this: open it in the editor and select `Hero`.
+
+## Hands and feet that reach
+
+Animations do not know what is around someone. Add **Limbs** to the object with the
+Animation Player, and the feet stand on steps and slopes instead of in them. That works
+for figures from the Create menu and for models with usual names for their bones, such as
+those from Mixamo.
+
+Hands and feet can also hold on to something, and the head can look at it:
+
+```lua
+local body = find("Figure")
+body:reach("Hand right", find("Lever"))
+body:reach("Hand left", find("Box"), { at = vec(-0.3, 0.5, 0) })
+body:watch(find("Lever"))
+body:let_go()
+body:watch()
+```
+
+`at` is a place on the object, in its own space. The hand goes along when the object
+moves. `strength` and `fade` make it softer. If something is held all the time, such as a
+steering wheel, set it under **reach** of Limbs, without a script. This only shows while the
+game runs, not in the scene view.
+
+## Swimming, climbing and riding
+
+These need a player with a Character Controller, and no other script than the one that
+walks: the velocity that it sets then means something else.
+
+| Component | What it does |
+| --- | --- |
+| `Swimming` | In water that is deep enough, the player floats, and swims where they walk to. A velocity upwards leaps out, and one downwards dives |
+| `Climbing` | Walks up and down what has a `Climbable`, and pulls the player over the edge at the top. A jump lets go |
+| `Climbable` | On a wall or a ladder with a collider. `rungs` says how far apart they are, so that hands and feet find them. Turn `sideways` off for a ladder. Rungs of a ladder need no collider of their own |
+| `Mount` | On an animal with a Character Controller, such as the "Horse to ride" from the Create menu. It has its own top speed, and turns and gets faster more slowly than people |
+
+Getting on and off takes a script:
+
+```lua
+function Player:update()
+	if not input.key_pressed("e") then
+		return
+	end
+	local horse = find("Horse to ride")
+	if self.entity.riding then
+		self.entity:get_off()
+	elseif (horse.position - self.entity.position):length() < 2.5 then
+		self.entity:ride(horse)
+	end
+end
+```
+
+The hands of the rider hold the reins and their feet stand in the stirrups if the model has
+Limbs. Scripts can ask for `swimming`, `climbing` and `riding`, and the rules in Animation States know
+the values `swimming`, `climbing`, `climb_speed` and `riding` too. A `Person` brings the
+animations `Swim`, `Float`, `Climb` and `Ride`. The players of new 3D projects can
+do all of this already: C dives and Space jumps.
 
 ## Sprites
 

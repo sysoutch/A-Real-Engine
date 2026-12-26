@@ -6,10 +6,12 @@ mod components;
 pub mod footsteps;
 mod images;
 mod interface;
+mod limbs;
 mod loading;
 mod material;
 mod melt;
 mod model;
+mod moves;
 mod nav;
 mod pack;
 mod parts;
@@ -26,9 +28,13 @@ mod vehicles;
 
 pub use footsteps::{Footsteps, StepGround};
 pub use images::use_image_settings;
+pub use limbs::{LimbState, Limbs, Reach, Target};
 pub use material::MaterialFile;
 pub use melt::{Aim, MeltWeapon, MeltWeaponKind};
 pub use model::{add_model, full_name, low_poly_name, MeshCollider, MeshShape};
+pub use moves::{
+    get_off, ride, ClimbState, Climbable, Climbing, Mount, Riding, SwimState, Swimming,
+};
 pub use nav::{look_at_scene, stand_in_scene};
 pub use pack::{
     open_pack, open_pack_bytes, pack_of_program, read_pack, write_pack, Files, COMPILED_FOLDER,
@@ -74,7 +80,9 @@ pub fn plugin(app: &mut App) {
         .add_plugin(nav::plugin)
         .add_plugin(interface::plugin)
         .add_plugin(ui_parts::plugin)
-        .add_plugin(animation::plugin);
+        .add_plugin(animation::plugin)
+        .add_plugin(limbs::plugin)
+        .add_plugin(moves::plugin);
     components::register(&mut app.world.resource_mut());
     add_builtin_assets(&mut app.world);
     melt::add_builtin_assets(&mut app.world);

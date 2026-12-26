@@ -27,6 +27,11 @@ export const Controls = {
 		return input.keyPressed("space") || input.padPressed("a") || tapped.Jump === true;
 	},
 
+	// True while the player wants to go down in the water.
+	dive() {
+		return input.key("c") || input.pad("left bumper") || held.Dive === true;
+	},
+
 	// For cars: throttle and steering from -1 to 1, and whether the handbrake is on.
 	// Unlike when walking, both can be all the way at once.
 	drive() {

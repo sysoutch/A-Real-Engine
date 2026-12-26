@@ -267,6 +267,12 @@ Several sessions may work in this folder at once:
 - Build and test with `-p <crate>`.
 - Write notes to `memory-bank/progress-<crate>.md`, not to shared files.
 
+Limbs and movements (`real_runtime`): `limbs.rs` bends arms and legs after the animation with `Limb` of `real_animation::ik`. `moves` turns
+the velocity that a walk script sets into swimming, climbing or riding, in `FixedPost` between `PhysicsSet::Drive` and `PhysicsSet::Step`: a y that the script
+changed counts as a wish, the rest is ours. A rider loses their controller, collider and body until they get off (`Riding` keeps them), and
+sits on the bone "Body" of the horse, whose places are `HORSE_PLACES`. In `PostUpdate`: values for the animation, `Animate`, `PhysicsSet::Show`,
+`climb::hold` and `ride::settle`, `BendLimbs`, transforms.
+
 Stage order: `Startup`, then per frame `FixedUpdate` and `FixedPost` (zero or
 more times), `PreUpdate`, `Update`, `PostUpdate`, draw. Physics writes smooth
 positions in `PreUpdate`, and in `PostUpdate` (`PhysicsSet::Show`, before the transforms)
