@@ -188,6 +188,53 @@ mod tests {
         finishes(2);
     }
 
+    /// On a fast screen there are several pictures between two steps of physics. The
+    /// rock once met a crate there that it had already broken, and hung in its shaft.
+    #[test]
+    fn a_rock_breaks_crates_and_goes_back() {
+        const FAST: f32 = 1.0 / 240.0;
+        let mut app = started(2);
+        play(&mut app, 8.0, |world| {
+            let scenes = world.resource::<real_scene::Scenes>();
+            scenes.current.contains("rolling_stones") && !shows(world, "Menu")
+        });
+        let put = |app: &mut App, at: Vec2| {
+            let mut all = app.world.query::<(&Name, &mut Transform)>();
+            for (name, mut place) in all.iter_mut(&mut app.world) {
+                if name.as_str() == "Hero" {
+                    place.translation = at.extend(0.0);
+                }
+            }
+        };
+        // It hangs above the shaft with the crates.
+        let shaft = 40.0;
+        let rock = |app: &mut App| {
+            let rocks = places(&mut app.world, "Ball");
+            let mut rocks = rocks
+                .into_iter()
+                .filter(|rock| (rock.x - shaft).abs() < 1.0);
+            rocks.next().expect("a rock above the shaft").y
+        };
+        let home = rock(&mut app);
+        let crates = places(&mut app.world, "Crate").len();
+        put(&mut app, Vec2::new(shaft, home - 7.0));
+        let mut lowest = home;
+        for frame in 0..(14.0 / FAST) as u32 {
+            app.tick(FAST);
+            if frame == (0.4 / FAST) as u32 {
+                put(&mut app, Vec2::new(shaft - 32.0, home - 14.5));
+            }
+            lowest = lowest.min(rock(&mut app));
+        }
+        assert!(
+            places(&mut app.world, "Crate").len() < crates,
+            "it broke none"
+        );
+        assert!(home - lowest > 13.0, "it only fell {}", home - lowest);
+        let left = home - rock(&mut app);
+        assert!(left < 0.1, "it still hangs {left} below its place");
+    }
+
     /// The list at the top names every file of the project.
     #[test]
     fn no_file_is_missing() {

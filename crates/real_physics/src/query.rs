@@ -7,7 +7,8 @@ use crate::{dim2, dim3};
 /// Both simulations. Use it to ask what is where.
 ///
 /// Answers describe the world as of the last fixed step, so something spawned
-/// or moved since then is not seen in its new place yet. 2D ignores Z.
+/// or moved since then is not seen in its new place yet. What was removed is not
+/// found any more. 2D ignores Z.
 #[derive(Resource, Default)]
 pub struct Physics {
     pub(crate) d2: dim2::Simulation,

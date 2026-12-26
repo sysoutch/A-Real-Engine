@@ -85,6 +85,7 @@ pub enum PhysicsSet {
 
 pub fn plugin(app: &mut App) {
     app.world.init_resource::<Physics>();
+    app.world.add_observer(systems::forget);
     app.world.init_resource::<PhysicsSettings>();
     app.world.init_resource::<Messages<CollisionStarted>>();
     app.world.init_resource::<Messages<CollisionStopped>>();

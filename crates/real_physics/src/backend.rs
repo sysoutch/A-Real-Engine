@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use bevy_ecs::change_detection::DetectChanges;
-use bevy_ecs::entity::{Entity, EntityHashMap};
+use bevy_ecs::entity::{Entity, EntityHashMap, EntityHashSet};
 use bevy_ecs::hierarchy::ChildOf;
 use real_engine::glam::{Mat4, Quat, Vec3};
 use real_engine::transform::Transform;
@@ -190,6 +190,8 @@ pub(crate) struct Simulation {
     grids: Grids,
     /// Colliders to forget once the step has reported their last events.
     removed: Vec<ColliderHandle>,
+    /// Those that were taken away since the last step, which queries leave out.
+    gone: EntityHashSet,
     /// Colliders and bodies whose place in the query tree is out of date.
     moved_colliders: Vec<ColliderHandle>,
     moved_bodies: Vec<RigidBodyHandle>,
@@ -266,6 +268,7 @@ impl Simulation {
         self.sync_bodies(ecs, dt);
         self.sync_colliders(ecs, dt);
         self.remove_stale();
+        self.gone.clear();
         if self.bodies.is_empty() && self.removed.is_empty() {
             return;
         }
@@ -1438,11 +1441,19 @@ impl Simulation {
 
 // Queries.
 impl Simulation {
+    /// Lets queries forget a collider before the next step does.
+    pub fn forget(&mut self, collider: Entity) {
+        if self.colliders.contains_key(&collider) {
+            self.gone.insert(collider);
+        }
+    }
+
     fn accepts(&self, handle: ColliderHandle, filter: &PhysicsFilter) -> bool {
         self.owners.get(&handle).is_some_and(|owner| {
             owner.memberships & filter.mask != 0
                 && (filter.sensors || !owner.sensor)
                 && filter.exclude != Some(owner.entity)
+                && !self.gone.contains(&owner.entity)
                 && filter.exclude != Some(owner.body)
         })
     }

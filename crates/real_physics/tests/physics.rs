@@ -474,3 +474,29 @@ fn settings_survive_saving() {
     let sparse: RigidBody = ron::from_str("(kind: Fixed)").unwrap();
     assert_eq!(sparse, RigidBody::fixed());
 }
+
+/// Between two steps, rays must not meet what was removed after the first one:
+/// a rock that broke a crate still saw it there, and stopped halfway.
+#[test]
+fn nothing_meets_what_is_gone() {
+    for dimension in BOTH {
+        let mut app = app();
+        let place = Transform::from_xyz(3.0, 0.0, 0.0);
+        let wood = Collider::sphere(0.5);
+        let wood = app.world.spawn((wood, place, dimension)).id();
+        run(&mut app, 1);
+        let meets = |app: &App| {
+            let physics = app.world.resource::<Physics>();
+            let all = PhysicsFilter::default();
+            let hit = physics.raycast(dimension, Vec3::ZERO, Vec3::X, 9.0, all);
+            let hits = physics.raycast_all(dimension, Vec3::ZERO, Vec3::X, 9.0, all);
+            let point = physics.overlap_point(dimension, Vec3::X * 3.0, all);
+            (hit.map(|hit| hit.entity), hits.len(), point.len())
+        };
+        assert_eq!(meets(&app), (Some(wood), 1, 1));
+        app.world.despawn(wood);
+        assert_eq!(meets(&app), (None, 0, 0));
+        run(&mut app, 1);
+        assert_eq!(meets(&app), (None, 0, 0));
+    }
+}

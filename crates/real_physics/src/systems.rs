@@ -226,3 +226,11 @@ pub(crate) fn restore(mut physics: ResMut<Physics>, mut ecs: Ecs) {
     physics.d2.restore(&mut ecs);
     physics.d3.restore(&mut ecs);
 }
+
+/// Games move between two steps too, and must not meet what is not there any more.
+pub(crate) fn forget(gone: On<Remove<Collider>>, physics: Option<ResMut<Physics>>) {
+    if let Some(mut physics) = physics {
+        physics.d2.forget(gone.entity);
+        physics.d3.forget(gone.entity);
+    }
+}
