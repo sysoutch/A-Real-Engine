@@ -13,13 +13,12 @@ using System.Text;
 namespace RealEngine.Internal;
 
 /// <summary>One object with one script.</summary>
-sealed partial class State
+sealed class State
 {
     public string File;
     public Entity Entity;
     public Data Values;
-    /// <summary>A <see cref="Script"/>, or a MonoBehaviour from Unity.</summary>
-    public object Self;
+    public Script Self;
     public bool Started, Failed;
 }
 
@@ -30,7 +29,7 @@ public sealed partial class Host
     enum Op { New, Drop, Load, Create, Forget, Run, Deliver, Properties, Rest, Needs }
 
     // Calls to the engine that scripts do not see.
-    const int ScriptsOf = -1, ReportOp = -2, LogOp = -3, SendOp = -4, RESTING = -5, IsPrefabOp = -6;
+    const int ScriptsOf = -1, ReportOp = -2, LogOp = -3, SendOp = -4;
 
     static readonly Dictionary<long, Host> hosts = [];
     static long last;
@@ -44,6 +43,8 @@ public sealed partial class Host
     readonly Dictionary<Type, object> fresh = [];
     readonly Dictionary<(Type, string), MethodInfo[]> methods = [];
     List<State> order = [];
+    /// <summary>The objects that are not active, whose scripts do nothing.</summary>
+    HashSet<ulong> resting = [];
     /// <summary>Where the compiled scripts are, if they can be thrown away.</summary>
     AssemblyLoadContext scripts;
     Assembly assembly;
@@ -95,18 +96,14 @@ public sealed partial class Host
                 Load(values[0].Text, values[1].List.Select(file => file.Text).ToList());
                 break;
             case Op.Create:
-                if (byObject.Count == 0)
-                    SceneStart = Time.Now() is var now ? (float)now : 0;
                 foreach (var entity in values[0].List)
                     StatesOf(entity.Entity);
                 break;
             case Op.Rest:
-                Rest(values[0].List);
+                resting = values[0].List.Select(one => one.Entity.Id).ToHashSet();
                 break;
             case Op.Forget:
                 var gone = values[0].List.Select(entity => entity.Entity.Id).ToHashSet();
-                if (hasBodies)
-                    Lost(order.Where(state => gone.Contains(state.Entity.Id)));
                 foreach (var entity in gone)
                     byObject.Remove(entity);
                 order = order.Where(state => byObject.ContainsKey(state.Entity.Id)).ToList();
@@ -118,9 +115,8 @@ public sealed partial class Host
                 if (resting.Contains(values[0].Entity.Id))
                     break;
                 var (target, name) = (values[0].Entity, values[1].Text);
-                Hear(target, name, values[2].List);
                 if (byObject.TryGetValue(target.Id, out var states))
-                    foreach (var state in states.Where(state => state.Started && !state.Failed && !state.Removed && !Listens(state, target, name)).ToArray())
+                    foreach (var state in states.Where(state => state.Started && !state.Failed).ToArray())
                         Guard(state, () => CallNamed(state.Self, name, values[2].List.Cast<object>().ToArray()));
                 break;
             case Op.Properties:
@@ -131,19 +127,13 @@ public sealed partial class Host
 
     void RunAll(string stage, float delta)
     {
-        if (hasBodies)
-            Before(stage, delta);
         // Scripts can add others while they run.
         for (var i = 0; i < order.Count; i++)
         {
             var state = order[i];
             if (state.Self == null || state.Failed || resting.Contains(state.Entity.Id))
                 continue;
-            if (state.Self is not Script self)
-            {
-                RunBody(state, stage);
-                continue;
-            }
+            var self = state.Self;
             try
             {
                 switch (stage)
@@ -166,8 +156,6 @@ public sealed partial class Host
                 Fail(state, problem);
             }
         }
-        if (hasBodies)
-            After(stage, delta);
     }
 
     // ------------------------------------------------------------ to the engine
@@ -193,13 +181,11 @@ public sealed partial class Host
 
     internal static void Log(string text) => Current.Ask(LogOp, out _, text);
 
-    internal static bool IsPrefab(string name) => Current.Ask(IsPrefabOp, out var answer, name) && answer.Bool;
-
     // ----------------------------------------------------------------- problems
 
-    static string Describe(Exception problem, string help = "")
+    static string Describe(Exception problem)
     {
-        var text = (problem is ScriptException ? problem.Message : $"{problem.Message} ({problem.GetType().Name})") + help;
+        var text = problem is ScriptException ? problem.Message : $"{problem.Message} ({problem.GetType().Name})";
         var lines = new List<string>();
         var functions = new List<string>();
         foreach (var frame in new StackTrace(problem, true).GetFrames())
@@ -226,14 +212,11 @@ public sealed partial class Host
         if (state.Failed)
             return;
         state.Failed = true;
-        var help = problem is NullReferenceException or ScriptException ? Empty(state) : "";
-        Ask(ReportOp, out _, state.File, Describe(problem, help));
+        Ask(ReportOp, out _, state.File, Describe(problem));
     }
 
     void Guard(State state, Action run)
     {
-        var before = running;
-        running = state;
         try
         {
             run();
@@ -241,10 +224,6 @@ public sealed partial class Host
         catch (Exception problem)
         {
             Fail(state, problem);
-        }
-        finally
-        {
-            running = before;
         }
     }
 
@@ -269,12 +248,9 @@ public sealed partial class Host
         return states;
     }
 
-    object Make(State state)
+    Script Make(State state)
     {
-        var made = New(state.Added ?? TypeOf(state.File));
-        if (made is UnityEngine.MonoBehaviour body)
-            return Prepare(state, body);
-        var self = (Script)made;
+        var self = (Script)New(TypeOf(state.File));
         self.Entity = state.Entity;
         if (state.Values.Kind == Data.Kinds.Map)
             foreach (var (name, value) in state.Values.Map)
@@ -285,14 +261,12 @@ public sealed partial class Host
     }
 
     /// <summary>A new object of a type of the game. Its constructor may be private.</summary>
-    internal static object Make(Type type) => New(type);
-
-    internal static object New(Type type) =>
+    static object New(Type type) =>
         Activator.CreateInstance(type, BindingFlags.DoNotWrapExceptions | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance, null, null, null);
 
     Type TypeOf(string file) => types.TryGetValue(file, out var type) && type != null
         ? type
-        : throw new ScriptException($"needs a class named `{ClassName(file)}` that is based on Script or MonoBehaviour");
+        : throw new ScriptException($"needs a class named `{ClassName(file)}` that is based on Script");
 
     /// <summary>"scripts/BigEnemy.cs" has "BigEnemy", and so does "scripts/big enemy.cs".</summary>
     static string ClassName(string file)
@@ -311,13 +285,13 @@ public sealed partial class Host
     }
 
     internal static IEnumerable<T> ScriptsOn<T>(Entity entity) where T : class =>
-        Current.StatesOf(entity).Where(state => !state.Removed).Select(state => state.Self).OfType<T>();
+        Current.StatesOf(entity).Select(state => state.Self).OfType<T>();
 
     internal static void Send(Entity entity, string function, object[] values)
     {
         var host = Current;
         foreach (var state in host.StatesOf(entity).ToArray())
-            if (state.Self != null && !state.Failed && !state.Removed)
+            if (state.Self != null && !state.Failed)
                 host.Guard(state, () => host.CallNamed(state.Self, function, values));
         Data[] all;
         try
@@ -341,13 +315,12 @@ public sealed partial class Host
         {
             const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
             found = methods[key] = self.GetType().GetMethods(all)
-                .Where(method => Plain(method.Name) == Plain(name) && !method.IsGenericMethod
-                    && method.DeclaringType != typeof(object) && method.DeclaringType != typeof(UnityEngine.Object))
+                .Where(method => Plain(method.Name) == Plain(name) && !method.IsGenericMethod && method.DeclaringType != typeof(object))
                 .ToArray();
         }
         if (found.Length == 0)
             return;
-        // Like in Lua, values that the function does not want are left out.
+        // As in Lua, values that the function does not want are left out.
         var method = found.FirstOrDefault(method => method.GetParameters().Length == values.Length) ?? found[0];
         var parameters = method.GetParameters();
         var given = new object[parameters.Length];
@@ -377,15 +350,6 @@ public sealed partial class Host
     {
         var type = TypeOf(file);
         var script = FreshOf(type);
-        if (script is UnityEngine.MonoBehaviour)
-        {
-            UnityEngine.Setting.Fill(script);
-            return UnityEngine.Setting.Of(type).Select(one => (Data)new Dictionary<string, Data>
-            {
-                ["name"] = one.Name,
-                ["value"] = one.Show(script),
-            }).ToList();
-        }
         var list = Settings(type).Select(field => (Data)new Dictionary<string, Data>
         {
             ["name"] = field.Name,
@@ -400,15 +364,13 @@ public sealed partial class Host
     {
         var (next, loaded) = Open(path);
         var known = loaded.GetTypes().Where(type => !type.IsAbstract && !type.ContainsGenericParameters
-            && (type.IsSubclassOf(typeof(Script)) || type.IsSubclassOf(typeof(UnityEngine.MonoBehaviour)))).ToList();
+            && type.IsSubclassOf(typeof(Script))).ToList();
         var (oldScripts, oldAssembly) = (scripts, assembly);
         var oldFresh = new Dictionary<Type, object>(fresh);
         (scripts, assembly) = (next, loaded);
         types.Clear();
         fresh.Clear();
         methods.Clear();
-        Found.Clear();
-        LookForUnknown(known);
         foreach (var file in files)
             types[file] = known.FirstOrDefault(type => type.Name.Equals(ClassName(file), StringComparison.OrdinalIgnoreCase));
         if (oldAssembly == null)
@@ -420,17 +382,13 @@ public sealed partial class Host
         }
 
         var move = new Move(oldAssembly, loaded);
-        var pairs = new List<(State State, object Old, object New)>();
+        var pairs = new List<(State State, Script Old, Script New)>();
         foreach (var state in order)
         {
             var old = state.Self;
             (state.Failed, state.Self) = (false, null);
-            if (state.Added != null)
-                state.Added = loaded.GetType(state.Added.FullName) ?? state.Added;
             Guard(state, () => state.Self = Make(state));
-            if (state.Self == null)
-                continue;
-            if (old == null)
+            if (state.Self == null || old == null)
                 continue;
             move.Known[old] = state.Self;
             pairs.Add((state, old, state.Self));
@@ -443,21 +401,6 @@ public sealed partial class Host
             {
                 usual ??= oldFresh[old.GetType()] = New(old.GetType());
                 var given = state.Values.Kind == Data.Kinds.Map ? state.Values.Map : [];
-                if (self is UnityEngine.MonoBehaviour next)
-                {
-                    if (old is not UnityEngine.MonoBehaviour last)
-                        return;
-                    var settings = UnityEngine.Setting.Of(old.GetType()).Where(one => !one.IsReference).ToDictionary(one => one.Name);
-                    move.Fields(old, self, typeof(UnityEngine.MonoBehaviour), (field, value) =>
-                        settings.TryGetValue(field.Name, out var setting) && given.TryGetValue(field.Name, out var own)
-                            // What nobody changed gets the new version's value.
-                            ? !Equals(own.ToString(), setting.Show(old).ToString())
-                            : !Equals(field.GetValue(usual), value));
-                    MoveBody(last, next);
-                    return;
-                }
-                if (old is not Script)
-                    return;
                 move.Fields(old, self, typeof(Script), (field, value) =>
                 {
                     // What nobody changed gets the new version's value.
@@ -466,16 +409,8 @@ public sealed partial class Host
                     return !Equals(field.GetValue(usual), value);
                 });
                 if (state.Started)
-                    ((Script)self).Reloaded();
+                    self.Reloaded();
             });
-        }
-        if (hasBodies)
-        {
-            MoveEvents(move);
-            // Coroutines have ended, and can be started again there.
-            foreach (var (state, _, _) in pairs)
-                if (state.Body != null && state.Shown)
-                    Tell(state, "OnEnable");
         }
         oldScripts?.Unload();
         Ask(LogOp, out _, "The C# scripts were loaded again");
@@ -533,21 +468,11 @@ class Move(Assembly old, Assembly next)
             return type.IsInstanceOfType(moved);
         moved = value;
         var from = value.GetType();
-        if (value is Delegate or UnityEngine.Coroutine || from.Name.StartsWith('<'))
+        if (value is Delegate || from.Name.StartsWith('<'))
             return false;
-        if (value is UnityEngine.Events.UnityEventBase heard && !IsOld(from))
-        {
-            heard.Renew(this);
-            return type.IsInstanceOfType(value);
-        }
         if (!IsOld(from))
             return type.IsInstanceOfType(value);
-        if (value is UnityEngine.MonoBehaviour { Owner.Prefab: not null } part && New(from) is { } same)
-        {
-            Known[value] = moved = UnityEngine.Parts.OfPrefab(part.Owner, same);
-            return type.IsInstanceOfType(moved);
-        }
-        if (value is Script or UnityEngine.MonoBehaviour)
+        if (value is Script)
             return false; // It belongs to an object that is gone.
         if (New(from) is not { } into || !type.IsAssignableFrom(into))
             return false;
@@ -594,17 +519,6 @@ class Move(Assembly old, Assembly next)
             Known[value] = moved;
         Fields(value, moved, null);
         return true;
-    }
-
-    /// <summary>The same function of the same script in the new version, or null.</summary>
-    public Delegate Call(Delegate call)
-    {
-        if (!IsOld(call.Method.DeclaringType) && !IsOld(call.GetType()))
-            return call;
-        object target = null;
-        if (call.Target != null && !Known.TryGetValue(call.Target, out target) || New(call.GetType()) is not { } type)
-            return null;
-        return target == null ? null : Delegate.CreateDelegate(type, target, call.Method.Name, false, false);
     }
 
     /// <summary>The same type in the new version.</summary>

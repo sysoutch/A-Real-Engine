@@ -5,6 +5,9 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 
 ## 2026-12-26
 
+- C# scripts with `using UnityEngine;` do not compile any more (Taskitty 272): the owner does not want them. The whole layer is gone, with its tests, notes, the part of the
+  C# guide and the page that led there. The engine's own functions that came with it stay (`active`, `copy`, `tune`, `find_with`, `physics.sweep`, `physics.overlap` and others),
+  and `crates/real_runtime/tests/languages.rs` tests them in all languages. **The next release notes have to say that this was removed**: 0.4.0 and 0.5.0 have it.
 - The library has a shelf **Models**, and things, nature, figures and vehicles are its parts (Taskitty 271, LIB-11): on the website, in the foot, in the editor and for assistants.
   The files of the entries still name one of the parts, so nothing online had to change. `Shelf` in `library/entry.rs`, `GROUPS` in `js/library.js`, `LIBRARY_KINDS` in `update.mjs`.
 - The library has a shelf **Systems** for whole features, and the Melt Gun is the first on it (Taskitty 270, LIB-9): a stand, a gun with four ways to melt, crosshair, buttons

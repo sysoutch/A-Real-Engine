@@ -915,17 +915,6 @@ ${away.includes(id) ? '<meta name="robots" content="noindex">' : data({ "@type":
   writeFileSync(join(site, path, "manifest.json"), `${JSON.stringify({ name, start_url: "./", scope: "./", display: "fullscreen", background_color: "#14161c", theme_color: "#14161c", icons: [{ src: "../../img/icon-192.png", sizes: "192x192", type: "image/png" }] }, null, 2)}\n`);
 }
 
-// A guide that is now a part of another one.
-writeFileSync(join(site, "docs", "unity.html"), `<!DOCTYPE html>
-<html lang="en">
-<meta charset="utf-8">
-<title>Scripting in C# – A Real Engine</title>
-<link rel="canonical" href="${home}docs/csharp.html">
-<meta http-equiv="refresh" content="0; url=csharp.html#scripts-from-your-other-projects">
-<p>This is now in <a href="csharp.html#scripts-from-your-other-projects">Scripting in C#</a>.</p>
-</html>
-`);
-
 // Pages that have another name now.
 for (const [old, now] of [["vehicle_maker", "car_maker"]]) {
   mkdirSync(join(site, "play", old), { recursive: true });

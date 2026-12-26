@@ -21,7 +21,6 @@ use bevy_ecs::query::QueryState;
 use real_engine::prelude::*;
 
 use crate::api::{Item, ScriptApi};
-use crate::core::is_resting;
 use crate::data::Data;
 use crate::{
     describe, is_csharp, new_resting, post, settings_from, Language, Letters, ScriptEvent,
@@ -50,8 +49,6 @@ const SCRIPTS: i32 = -1;
 const REPORT: i32 = -2;
 const LOG: i32 = -3;
 const SEND: i32 = -4;
-const RESTING: i32 = -5;
-const IS_PREFAB: i32 = -6;
 
 use wire::{build, is_ready, Build, Wire};
 #[cfg(not(target_arch = "wasm32"))]
@@ -116,16 +113,6 @@ impl Lent<'_> {
                 } else {
                     log::error!("{file}: {problem}");
                 }
-            }
-            (RESTING, _) => {
-                let known = self.known.iter().copied();
-                let resting = known.filter(|one| is_resting(self.world, *one));
-                return Ok(resting.collect::<Vec<_>>().into());
-            }
-            (IS_PREFAB, _) => {
-                let names = self.world.resource::<real_scene::Prefabs>().0.keys();
-                let found = real_scene::match_name(names.map(String::as_str), text(0));
-                return Ok(found.is_some().into());
             }
             (LOG, _) => log::info!("{}", text(0)),
             (SEND, [Data::Entity(target), Data::Text(name), Data::List(arguments)]) => {

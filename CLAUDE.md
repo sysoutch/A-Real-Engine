@@ -20,7 +20,7 @@ Website: https://arealengine.com. Code: https://github.com/sysoutch/A-Real-Engin
 - Never mention detailed amounts of anything on the website, in clips or in release notes, such as "19 weapons" or "23 maps".
   Say what there is without counting it.
 - Never compare with other engines, such as "Like in Unity", in the editor, the guides, the website, clips or release notes.
-  Only the short part "Scripts from your other projects" of the C# guide names it. No page about another engine.
+  No page about another engine, and no code that runs scripts of one.
 - Commit finished work locally. Never push, publish or deploy without being asked.
 - Ask before downloading anything.
 - This repository will be public. Keep names, email addresses, server addresses

@@ -53,7 +53,7 @@ fn report_touches(
                 continue;
             }
             let body = |collider| physics.body_of(collider).unwrap_or(collider);
-            // Scripts from Unity ask for more than the object.
+            // Whether it is a sensor, and which part of the object it was.
             let arguments = vec![
                 Data::Entity(body(other)),
                 Data::Bool(sensor),

@@ -1067,8 +1067,8 @@ mod tests {
             assert!(plain.contains(&name.to_string()), "{name} of {plain:?}");
         }
         assert!(!plain.contains(&json), "{plain:?}");
-        let uses = "using UnityEngine; public class Spinner : MonoBehaviour \
-                    { void Start() => Debug.Log(JsonUtility.ToJson(this)); }";
+        let uses = "public class Spinner : Script { public override void Start() \
+                    => Print(System.Text.Json.JsonSerializer.Serialize(5)); }";
         assert!(libraries(uses).contains(&json));
 
         let to = folder.0.join("game");

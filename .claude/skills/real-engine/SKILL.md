@@ -603,12 +603,8 @@ around, `nav.path` and `walk_to` for figures that find their way, and `quality.s
 Move platforms and lifts in `fixed_update`, with a kinematic Rigid Body. What stands on
 them goes along by itself, so never write code for that into the player's script.
 
-C# scripts written for Unity work as they are, with `using UnityEngine;` at the top.
-Leave them so when the user brings them, and do not translate them. In them forward is
-+Z, so Z has the other sign than in the editor and in all tools. Fields for objects and
-prefabs get a name as text (`{"target": Text("Player")}`). If something is missing, the
-console says what to write instead. Write new scripts with
-the engine's own functions.
+C# scripts for other engines do not compile here. When the user brings some, translate them: a class is based on
+`Script`, `Start()` and `Update(float dt)` are overridden, and only the functions of this engine are used. Forward is -Z.
 
 In JavaScript, names are written `input.keyPressed` and `entity.lookAt`, vectors
 are added with `a.plus(b)` and `a.times(2)`, and `this.task(function* () { yield

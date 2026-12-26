@@ -2203,17 +2203,6 @@ that object until it is changed; everything else goes on.
   projects from people you trust. Lua and JavaScript cannot do that.
 - The engine can only be used while it runs a script, not from other threads.
 
-## Scripts from your other projects
-
-If a script begins with `using UnityEngine;`, leave it as it is and put it into `scripts`. The
-engine has classes of its own under these names, so most of them run without a change, and
-nothing has to be installed. If a script needs something that is missing, the console names the line and
-what to write instead. Fields for objects and prefabs take a name as text, and Z counts the
-other way round than in the editor.
-
-For new scripts, use the engine's own functions, as in the rest of this guide. A Real Engine has no
-connection to Unity Technologies.
-
 ## Code editors
 
 The editor writes `Scripts.csproj` into the project. Open the project's folder in

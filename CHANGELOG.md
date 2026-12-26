@@ -68,7 +68,6 @@ Released on 2026-12-24.
 ### Scripts
 
 - JavaScript and TypeScript, in games for Windows and for browsers
-- C# scripts written for Unity run with few or no changes
 - Saved games
 
 ### Games

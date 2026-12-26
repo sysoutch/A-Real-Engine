@@ -267,7 +267,7 @@ tool.
 - [x] GAME-9 Navigation and pathfinding (`real_nav`, `docs/walking.md`; Taskitty 200)
 - [x] GAME-10 C# scripts on desktop, same script API as Lua
 - [x] GAME-11 C# hot reload
-- [x] GAME-21 C# scripts written for Unity work as they are (`csharp/unity`, namespace `UnityEngine`)
+- [x] GAME-21 C# scripts written for Unity work as they are: removed again on 2026-12-26, not wanted (Taskitty 272)
 - [ ] GAME-12 C# on web and mobile
 - [x] GAME-13 JavaScript and TypeScript scripts, same script API, on computers (QuickJS) and in browsers
 - [x] GAME-22 Scripts written for three.js run in the engine (`docs/threejs.md`, `games/three_js`)
