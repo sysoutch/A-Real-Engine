@@ -14,15 +14,15 @@
 // nor GitHub gets its program. Take the word out, run update.mjs, and the game is back everywhere.
 const FLAT = ["shadows", "water", "snow", "plants", "ground", "soft edges", "corner shade", "reflections", "clouds", "models", "textures"];
 const games = {
-  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 48683911, wasm: "8200e32056cea1b4", back: "#3a1410", picture: "volcano", escape: true },
-  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 19276289, wasm: "25b8c480f8c42365", back: "#101a3c", picture: "ruins", without: FLAT, touch: { sides: true, jump: true } },
-  glyph_mine: { name: "Glyph Mine", size: 38645907, wasm: "8c709ec0e353f4de", back: "#050406", dark: true, ascii: true, escape: true, without: [...FLAT, "resolution"], parts: { resolution: "high" } },
-  hybrid: { name: "Hybrid", right: true, size: 42346999, wasm: "4e5c5dc6cfed1ac2", back: "#1d3440", picture: "looks", mouse: true, escape: true },
-  meltdown: { name: "Meltdown", right: true, style: "low poly", size: 36751357, wasm: "5a7fdfca86187ecf", back: "#2a1a14", picture: "melt", mouse: true, sky: true, escape: true },
-  gem_digger: { name: "Gem digger", right: true, style: "low poly", size: 37839982, wasm: "f902509597fa4e80", back: "#1d3440", picture: "river", mouse: true, sky: true, escape: true },
-  car_maker: { name: "Car maker", half: true, style: "low poly", size: 23826901, wasm: "c6a3c82bdc99161c", back: "#1d3440", picture: "vehicles", sky: true, escape: true },
-  ship_maker: { name: "Ship maker", half: true, style: "low poly", size: 23819964, wasm: "384b20390e9246d7", back: "#1d3440", picture: "ship", sky: true, escape: true },
-  landscape: { name: "Landscape", style: "low poly", size: 13599108, wasm: "3c111b11501a2c8b", back: "#3c2a44", picture: "sunset", mouse: true, sky: true, touch: { stick: true, places: 10 } },
+  coin_rush: { name: "Coin rush", sky: true, style: "low poly", size: 50168134, wasm: "425aaf53e60134db", back: "#3a1410", picture: "volcano", escape: true },
+  platformer: { name: "Platformer", sky: true, style: "pixel art", size: 19592884, wasm: "84cc5438ff1a7fc4", back: "#101a3c", picture: "ruins", without: FLAT, touch: { sides: true, jump: true } },
+  glyph_mine: { name: "Glyph Mine", size: 40402604, wasm: "51b33f2ead216874", back: "#050406", dark: true, ascii: true, escape: true, without: [...FLAT, "resolution"], parts: { resolution: "high" } },
+  hybrid: { name: "Hybrid", right: true, low: true, size: 42346999, wasm: "4e5c5dc6cfed1ac2", back: "#1d3440", picture: "looks", mouse: true, escape: true },
+  meltdown: { name: "Meltdown", right: true, style: "low poly", size: 38508630, wasm: "10313760b3c463f9", back: "#2a1a14", picture: "melt", mouse: true, sky: true, escape: true },
+  gem_digger: { name: "Gem digger", right: true, style: "low poly", size: 39597085, wasm: "b0b045f351801300", back: "#1d3440", picture: "river", mouse: true, sky: true, escape: true },
+  car_maker: { name: "Car maker", half: true, style: "low poly", size: 24167437, wasm: "98820fba58e7af2d", back: "#1d3440", picture: "vehicles", sky: true, escape: true },
+  ship_maker: { name: "Ship maker", half: true, style: "low poly", size: 24161006, wasm: "e032d71dc108d0f2", back: "#1d3440", picture: "ship", sky: true, escape: true },
+  landscape: { name: "Landscape", style: "low poly", size: 14099843, wasm: "6f74afd936398a3b", back: "#3c2a44", picture: "sunset", mouse: true, sky: true, touch: { stick: true, places: 10 } },
 };
 
 const parameters = new URLSearchParams(location.search);
@@ -417,6 +417,8 @@ function showPanel(canvas) {
   if (window.top !== window && !parameters.has("clear")) panel.classList.add("inside");
   // These games say in the other corner how they are played.
   if (game.right) panel.classList.add("right");
+  // This one has buttons at the upper edge too: fingers find the panel between those below.
+  if (game.low) panel.classList.add("low");
   // And this one has buttons of its own on the right half.
   if (game.half) panel.classList.add("half");
   const speed = document.createElement("div");

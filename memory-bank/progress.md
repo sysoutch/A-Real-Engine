@@ -14,8 +14,9 @@ Newest first. Task IDs refer to `tasks.md`. Feature crates keep their own
 - ASCII is a style of the engine: `style.set("ascii")` shows any game as colored letters (`ArtStyle::Ascii`, `in_letters` in `shader.wgsl`). The last pass draws them, so the
   interface stays readable. Thick letters are bright, and lines follow edges. The size goes by the shorter side of the screen.
   In the first version the whole look ran inside a loop, and with WebGL every game lost its graphics card at the start: compilers there write out each round of a loop.
-  Windows and WebGPU said nothing. Keep loops in the last pass small, and run `web/check.mjs`. Checked now with WebGPU and WebGL as a phone. The games on the website were
-  not rebuilt with this engine yet.
+  Windows and WebGPU said nothing. Keep loops in the last pass small, and run `web/check.mjs`. Checked now with WebGPU and WebGL as a phone.
+- All games of the website are built again with this engine and were played by `web/check.mjs` in Chrome as a phone, with WebGPU and WebGL. Their pictures
+  showed that the website's bar covered the buttons of Hybrid on phones: `low` in `play.js` puts it between the buttons below. Not uploaded yet, and not deployed.
 - Objects can start switched off (Taskitty 264): the component `Off`, an eye in the hierarchy and a switch in the inspector, `object.active` in all languages.
 - New 3D projects have first and third person, and "Default camera" says which one is there at the start (Taskitty 266). A script made of nodes and
   `switch_view` name a variable of one script as `follow.active`.
