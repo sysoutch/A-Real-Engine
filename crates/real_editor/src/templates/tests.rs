@@ -337,7 +337,10 @@ fn a_jump_and_run_made_of_nodes_plays_like_the_one_in_lua() {
                     let world = &mut app.world;
                     let mut all = world.query::<(&Name, &Transform)>();
                     let mut all = all.iter(world);
-                    all.find(|(name, _)| name.as_str() == "Body").unwrap().1.scale
+                    all.find(|(name, _)| name.as_str() == "Body")
+                        .unwrap()
+                        .1
+                        .scale
                 }));
             }
             run(&mut app, 60);

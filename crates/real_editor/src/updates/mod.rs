@@ -26,9 +26,10 @@ use real_mcp::Update;
 use crate::hub::{change_settings, settings};
 pub use download::Problem;
 use download::{End, Job};
-use release::{is_newer, Source};
-pub use release::{own_version, Release};
-pub use system::For;
+pub use look::agent;
+use release::Source;
+pub use release::{is_newer, own_version, Release};
+pub use system::{curl, hash_of, For};
 pub use view::{covers, hub_check, hub_entry, hub_version, section, sign, ABOUT};
 
 /// Seconds between two looks, and how long "Later" lasts.

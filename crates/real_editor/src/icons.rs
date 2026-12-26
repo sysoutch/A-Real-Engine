@@ -72,6 +72,7 @@ pub fn of_tab(tab: Tab) -> (&'static str, Color32) {
         Tab::Hierarchy => (TREE_STRUCTURE, APRICOT),
         Tab::Inspector => (SLIDERS_HORIZONTAL, BLUE),
         Tab::Assets => (FOLDERS, AMBER),
+        Tab::Library => (STOREFRONT, GREEN),
         Tab::Interface => (LAYOUT, PINK),
         Tab::Console => (TERMINAL_WINDOW, PURPLE),
     }

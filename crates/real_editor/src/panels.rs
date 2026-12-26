@@ -19,6 +19,7 @@ use crate::document::{Document, Id};
 use crate::gizmo::{Setup, Tool};
 use crate::icons;
 use crate::inspector::{self, readable, Fields};
+use crate::library::{DraggedEntry, Place};
 use crate::objects::TEMPLATES;
 use crate::overlay;
 use crate::parts::{DraggedPart, Shown};
@@ -53,6 +54,7 @@ impl egui_dock::TabViewer for Workspace {
             Tab::Hierarchy => self.hierarchy_tab(ui),
             Tab::Inspector => self.inspector_tab(ui),
             Tab::Assets => self.assets_tab(ui),
+            Tab::Library => self.library_tab(ui),
             Tab::Interface => self.parts_tab(ui),
             Tab::Console => {
                 if let Some((file, node)) = console::ui(ui, &mut self.spots) {
@@ -475,20 +477,21 @@ impl Workspace {
             self.scene_menu(ui, &response, &screen);
         }
         if let (Some(asset), Some(at)) = (
-            response.dnd_release_payload::<DraggedAsset>(),
+            crate::widgets::dropped::<DraggedAsset>(&response),
             response.hover_pos().or(pointer),
         ) {
             if editing {
-                let onto = self.picker.pick(&mut self.live, &screen, at);
-                let ray = screen.ray(at);
-                let normal = if self.camera.two_d { Vec3::Z } else { Vec3::Y };
-                let ground = self.ground_at(&ray).map(|(_, place, _)| place);
-                let plane = || ray.plane(Vec3::ZERO, normal);
-                let place = ground
-                    .or_else(plane)
-                    .filter(|place| place.distance(screen.eye) < 200.0 || self.camera.two_d)
-                    .unwrap_or_else(|| self.camera.focus());
+                let (place, onto) = self.place_under(&screen, at);
                 self.drop_asset(asset.0, &asset.1, place, onto);
+            }
+        }
+        if let (Some(entry), Some(at)) = (
+            crate::widgets::dropped::<DraggedEntry>(&response),
+            response.hover_pos().or(pointer),
+        ) {
+            if editing {
+                let (place, onto) = self.place_under(&screen, at);
+                self.start_adding(&entry.0, Place::At(place, onto));
             }
         }
         if !self.camera.two_d {
@@ -497,6 +500,24 @@ impl Workspace {
         self.scene_toolbar(ui, rect);
         self.brush_panel(ui, rect, rect.top() + 8.0 + widgets::SMALLER + 6.0);
         self.prefab_frame(ui, rect);
+    }
+
+    /// Where something dropped at a point of the view lands, and on which object.
+    fn place_under(
+        &mut self,
+        screen: &crate::camera::Screen,
+        at: egui::Pos2,
+    ) -> (Vec3, Option<Id>) {
+        let onto = self.picker.pick(&mut self.live, screen, at);
+        let ray = screen.ray(at);
+        let normal = if self.camera.two_d { Vec3::Z } else { Vec3::Y };
+        let ground = self.ground_at(&ray).map(|(_, place, _)| place);
+        let plane = || ray.plane(Vec3::ZERO, normal);
+        let place = ground
+            .or_else(plane)
+            .filter(|place| place.distance(screen.eye) < 200.0 || self.camera.two_d)
+            .unwrap_or_else(|| self.camera.focus());
+        (place, onto)
     }
 
     /// A click with the right button opens the menu of the object under the
@@ -630,14 +651,14 @@ impl Workspace {
             }
         } else {
             let pointer = ui.input(|input| input.pointer.latest_pos());
-            let dropped = response.dnd_release_payload::<DraggedAsset>();
+            let dropped = crate::widgets::dropped::<DraggedAsset>(&response);
             if let (Some(asset), Some(at)) = (dropped, response.hover_pos().or(pointer)) {
                 let place = (at - rect.min) * ui.pixels_per_point();
                 let onto = self.element_at(Vec2::new(place.x, place.y));
                 let at = self.dropped_at(rect, at);
                 self.drop_on_interface(asset.0, &asset.1, at, onto);
             }
-            let dropped = response.dnd_release_payload::<DraggedPart>();
+            let dropped = crate::widgets::dropped::<DraggedPart>(&response);
             if let (Some(part), Some(at)) = (dropped, response.hover_pos().or(pointer)) {
                 let place = (at - rect.min) * ui.pixels_per_point();
                 let onto = self.element_at(Vec2::new(place.x, place.y));
@@ -749,7 +770,7 @@ impl Workspace {
                 self.selection.clear();
                 self.material = None;
             }
-            if let Some(nodes) = empty.dnd_release_payload::<DraggedNodes>() {
+            if let Some(nodes) = crate::widgets::dropped::<DraggedNodes>(&empty) {
                 drop = Some((nodes.0.clone(), None, None));
             }
             empty.context_menu(|ui| create_menu(ui, None, actions));
@@ -891,7 +912,7 @@ impl Workspace {
                 painter.rect_stroke(rect, 3.0, line, egui::StrokeKind::Inside);
             }
         }
-        if let Some(nodes) = response.dnd_release_payload::<DraggedNodes>() {
+        if let Some(nodes) = crate::widgets::dropped::<DraggedNodes>(&response) {
             let ids = nodes.0.clone();
             if !ids.contains(&id) {
                 *drop = Some(if above {

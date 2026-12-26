@@ -666,3 +666,10 @@ pub fn nothing(ui: &mut Ui, icon: &str, words: &str) {
     };
     painter.galley(pos2(middle.x, top), words, WEAK);
 }
+
+/// What was dropped here, if it is of this kind. Asking egui itself for one
+/// kind throws things of all others away.
+pub fn dropped<Kind: Send + Sync + 'static>(on: &egui::Response) -> Option<std::sync::Arc<Kind>> {
+    let right = egui::DragAndDrop::has_payload_of_type::<Kind>(&on.ctx);
+    right.then(|| on.dnd_release_payload()).flatten()
+}

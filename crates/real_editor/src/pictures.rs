@@ -10,6 +10,7 @@ mod garage;
 mod ground;
 mod images;
 mod languages;
+mod library;
 mod new_model;
 mod nodes;
 mod nodes_guide;
@@ -470,6 +471,11 @@ pub fn save_part(folder: &Path, part: &str, setup: fn(&mut App)) -> Result<(), S
         "prefab small" => prefab_tour(&mut robot, folder, &PANEL_SIZES[..2]),
         "prefab large" => prefab_tour(&mut robot, folder, &PANEL_SIZES[2..]),
         "parts" => parts_tour(&mut robot, folder),
+        // With a folder that has the repository of the library.
+        some if some.starts_with("library ") => {
+            let shop = Path::new(&some["library ".len()..]);
+            library::tour(&mut robot, shop, folder)
+        }
         "panels" => panels_tour(&mut robot, folder, &PANEL_SIZES),
         "panels small" => panels_tour(&mut robot, folder, &PANEL_SIZES[..2]),
         "panels large" => panels_tour(&mut robot, folder, &PANEL_SIZES[2..]),

@@ -422,7 +422,7 @@ impl Workspace {
         Some((job, view))
     }
 
-    fn new_thumb_world(&self) -> Live {
+    pub fn new_thumb_world(&self) -> Live {
         let mut world = self.live_for(&Document::default());
         let mut environment = world.app.world.resource_mut::<Environment>();
         environment.ambient = 1.1;

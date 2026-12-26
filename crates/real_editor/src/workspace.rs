@@ -59,6 +59,8 @@ pub enum Tab {
     Hierarchy,
     Inspector,
     Assets,
+    /// Free things to add, see `library`.
+    Library,
     /// Ready-made parts of interfaces, and their theme.
     Interface,
     Console,
@@ -304,6 +306,7 @@ pub struct Workspace {
     pub thumbs: crate::thumbs::Thumbs,
     /// What the ready-made interface parts show.
     pub parts: crate::parts::PartsPanel,
+    pub library: crate::library::Library,
     pub nodes: crate::nodes::Nodes,
 
     pub dialog: Option<Dialog>,
@@ -413,6 +416,7 @@ impl Workspace {
             content: Default::default(),
             thumbs: Default::default(),
             parts: Default::default(),
+            library: crate::library::Library::new(silent),
             nodes: Default::default(),
             dialog: None,
             message: None,
@@ -899,12 +903,68 @@ impl Workspace {
 
     /// Puts a model into the scene, standing on the ground in front of the camera.
     pub fn put_model(&mut self, file: &str) {
-        let mut at = self.camera.focus();
-        // The camera looks at a point a little above the ground.
-        if at.y.abs() <= 2.0 {
-            at.y = 0.0;
-        }
+        let at = self.free_ground();
         self.drop_asset(AssetKind::Model, file, at, None);
+    }
+
+    /// A place on the ground in front of the camera where nothing stands yet.
+    pub fn free_ground(&mut self) -> Vec3 {
+        /// Things this large are ground, water or sky.
+        const GROUND: f32 = 12.0;
+        const GAP: f32 = 1.25;
+        const RINGS: i32 = 6;
+        let mut middle = self.camera.focus();
+        // The camera looks at a point a little above the ground.
+        if middle.y.abs() <= 2.0 {
+            middle.y = 0.0;
+        }
+        let flat = self.camera.two_d;
+        let seen = move |at: Vec3| Vec2::new(at.x, if flat { at.y } else { at.z });
+        let mut taken = Vec::new();
+        for &id in self.document.ids() {
+            let Some(entity) = self.live.entity(id) else {
+                continue;
+            };
+            let world = &self.live.app.world;
+            let place = world.get::<GlobalTransform>(entity).map(|place| place.0);
+            let bounds = self.picker.whole(world, entity);
+            if let (Some(place), Some(bounds)) = (place, bounds) {
+                let corners = bounds.corners(place).map(seen);
+                let low = corners.into_iter().reduce(Vec2::min).unwrap_or_default();
+                let high = corners.into_iter().reduce(Vec2::max).unwrap_or_default();
+                if (high - low).max_element() < GROUND {
+                    taken.push((low - GAP, high + GAP));
+                }
+            }
+        }
+        let places = (0..=RINGS).flat_map(|ring| {
+            let count = (ring * 8).max(1);
+            (0..count).map(move |step| {
+                let turn = std::f32::consts::TAU * step as f32 / count as f32;
+                let way = Vec2::from_angle(turn) * ring as f32 * GAP;
+                match flat {
+                    true => middle + way.extend(0.0),
+                    false => middle + Vec3::new(way.x, 0.0, way.y),
+                }
+            })
+        });
+        let is_free = |at: &Vec3| {
+            let at = seen(*at);
+            !taken
+                .iter()
+                .any(|(low, high)| at.cmpgt(*low).all() && at.cmplt(*high).all())
+        };
+        let mut at = places.into_iter().find(is_free).unwrap_or(middle);
+        if !flat {
+            let above = crate::camera::Ray {
+                origin: at + Vec3::Y * 30.0,
+                direction: Vec3::NEG_Y,
+            };
+            if let Some((_, ground, _)) = self.ground_at(&above) {
+                at.y = ground.y;
+            }
+        }
+        at
     }
 
     /// A project file dropped into the scene view.
@@ -1662,6 +1722,7 @@ impl Workspace {
             self.commit();
             self.save_theme();
         }
+        self.work_on_library(context, delta);
         self.finish_nodes();
         self.settle();
         let document = &self.document;

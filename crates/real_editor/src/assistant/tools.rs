@@ -20,8 +20,8 @@ use serde_json::{json, Map, Value};
 
 use super::ron_text::{merge, unknown};
 use super::{
-    animation, building, cleaning, generate, interface, melting, nodes, particles, prefabs, sight,
-    speed, sprites, terrain, tiles, walking,
+    animation, building, cleaning, generate, interface, library, melting, nodes, particles,
+    prefabs, sight, speed, sprites, terrain, tiles, walking,
 };
 use super::{Outcome, State, View};
 use crate::console;
@@ -452,6 +452,25 @@ pub(super) const TOOLS: &[Tool] = &[
             "agent": {"description": "For a figure of its size: a number or a name. That of the first agent if left out.", "type": ["integer", "string"]}
         }, "required": ["from", "to"]"#,
         run: walking::path,
+    },
+    Tool {
+        name: "library_search",
+        about: "Looks into the free asset library of the engine: things that work at once (doors with keys, coins, moving platforms, traps, checkpoints), props, plants, figures, vehicles, effects, materials, sounds and music. Look here before making something common yourself. All of it may be used in games that are sold. Shows what it found in the Library tab.",
+        input: r#""properties": {
+            "text": {"type": "string", "description": "One or a few words, such as door or winter. All of a kind if left out."},
+            "kind": {"type": "string", "description": "Ready to play, Things, Nature, Figures, Vehicles, Effects, Materials, Sounds or Music."}
+        }"#,
+        run: library::search,
+    },
+    Tool {
+        name: "library_add",
+        about: "Adds something from the asset library to the project, with everything it needs, into the folder library/<entry>, and puts it into the scene. Materials, sounds and music only come into the project: use them by the name in the answer. Files that are there already are never replaced. Undo takes the object away again.",
+        input: r#""properties": {
+            "entry": {"type": "string", "description": "The name from library_search, such as locked-door."},
+            "position": {"type": "array", "items": {"type": "number"}, "description": "Where it stands, [x, y, z]. In front of the camera if left out."},
+            "place": {"type": "boolean", "description": "false adds only the files."}
+        }, "required": ["entry"]"#,
+        run: library::add,
     },
     Tool {
         name: "melt_make",

@@ -18,6 +18,7 @@ use real_script::dotnet;
 
 use crate::dress::dress;
 use crate::icons;
+use crate::library::{self, CREDITS_FILE};
 use crate::theme::*;
 use crate::widgets;
 use crate::workspace::{Dialog, Workspace};
@@ -444,6 +445,9 @@ pub fn export_web(
         Ok(text) => parts.push((LICENSES, text)),
         Err(_) => notes.push(NO_LICENSES.into()),
     }
+    if let Some(text) = library::credits_text(project) {
+        parts.push((CREDITS_FILE, text.into_bytes()));
+    }
     std::fs::create_dir_all(folder).map_err(failed(folder))?;
     let mut written = Vec::new();
     for (name, bytes) in parts {
@@ -575,6 +579,17 @@ pub fn export_with(
         add(LICENSES.into());
     } else {
         notes.push(NO_LICENSES.into());
+    }
+    let to = folder.join(CREDITS_FILE);
+    match library::credits_text(project) {
+        Some(text) => {
+            std::fs::write(&to, text).map_err(failed(&to))?;
+            add(CREDITS_FILE.into());
+        }
+        // One of an older export would be wrong now.
+        None => {
+            std::fs::remove_file(&to).ok();
+        }
     }
     Ok(Export {
         target: Target::Windows,

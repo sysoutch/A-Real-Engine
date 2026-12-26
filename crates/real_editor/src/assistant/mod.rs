@@ -8,6 +8,7 @@ mod cleaning;
 mod files;
 mod generate;
 mod interface;
+mod library;
 mod melting;
 mod nodes;
 mod particles;
@@ -163,7 +164,12 @@ pub enum Outcome {
     Picture(View, Option<(u32, u32)>),
     /// A picture as PNG that is there already, and words about it.
     Shown(Vec<u8>, String),
+    /// Answers as soon as this gives something. It is asked with every frame.
+    When(Waiting),
 }
+
+/// What an answer waits for, such as files from the internet.
+pub type Waiting = Box<dyn FnMut(&mut Editor) -> Option<Result<String, String>>>;
 
 /// What tools change besides the editor itself.
 #[derive(Default)]
@@ -190,6 +196,7 @@ pub struct Assistant {
     state: State,
     later: Vec<(Instant, String, Sender<Value>)>,
     pictures: Vec<Wanted>,
+    waiting: Vec<(Waiting, Sender<Value>)>,
 }
 
 fn random_key() -> String {
@@ -236,6 +243,7 @@ impl Assistant {
             state: State::default(),
             later: Vec::new(),
             pictures: Vec::new(),
+            waiting: Vec::new(),
         })
     }
 
@@ -278,8 +286,22 @@ impl Assistant {
                            ask the user to bring it back.";
             answer.send(text_result(problem, true)).ok();
         }
+        self.waiting
+            .retain_mut(|(wait, answer)| match wait(editor) {
+                None => true,
+                Some(result) => {
+                    let failed = result.is_err();
+                    let (Ok(text) | Err(text)) = result;
+                    if !failed {
+                        note(&text);
+                    }
+                    answer.send(text_result(text, failed)).ok();
+                    false
+                }
+            });
         // An answer that is still owed counts as work too.
-        if !self.later.is_empty() || !self.pictures.is_empty() {
+        let owed = !self.later.is_empty() || !self.waiting.is_empty();
+        if owed || !self.pictures.is_empty() {
             called();
         }
         while let Ok(request) = self.requests.try_recv() {
@@ -295,6 +317,7 @@ impl Assistant {
                     self.later
                         .push((Instant::now() + time, text, request.answer));
                 }
+                Ok(Outcome::When(wait)) => self.waiting.push((wait, request.answer)),
                 Ok(Outcome::Shown(png, text)) => {
                     note(&text);
                     request.answer.send(with_picture(png, &text)).ok();

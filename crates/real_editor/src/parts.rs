@@ -618,7 +618,7 @@ fn font_field(ui: &mut Ui, id: &str, none: &str, names: &[String], font: &mut Op
     }
 }
 
-fn tree_row(
+pub fn tree_row(
     ui: &mut Ui,
     icon: &str,
     color: Color32,

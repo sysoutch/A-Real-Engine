@@ -36,7 +36,11 @@ fn layout() -> DockState<Tab> {
     let tree = dock.main_surface_mut();
     let [middle, _] = tree.split_right(NodeIndex::root(), 0.77, vec![Tab::Inspector]);
     let [middle, _] = tree.split_left(middle, 0.2, vec![Tab::Hierarchy]);
-    tree.split_below(middle, 0.7, vec![Tab::Assets, Tab::Interface, Tab::Console]);
+    tree.split_below(
+        middle,
+        0.7,
+        vec![Tab::Assets, Tab::Library, Tab::Interface, Tab::Console],
+    );
     dock
 }
 
